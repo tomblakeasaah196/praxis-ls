@@ -1,6 +1,7 @@
 /** Extra charges (MOD-28): the saved simulations, the rate cards and what a file knows. All SQL lives here. */
 "use strict";
 const { insertOne, page, jsonbFields, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /* ── Saved simulations ────────────────────────────────────────────────────── */
 
@@ -22,6 +23,8 @@ async function getSim(client, id) {
   return rows[0] || null;
 }
 
+const ORDER = sortable("extra_charge_simulation", "s", { created_at: "s.created_at", gate_out: "s.gate_out" });
+
 async function listSims(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -32,8 +35,8 @@ async function listSims(client, q = {}) {
   }
   const first = focusFirst(q, params, "s.extra_charge_simulation_id");
   const { rows } = await client.query(
-    `SELECT ${SIM_COLS}, ${TOTAL_COL} FROM extra_charge_simulation s LEFT JOIN dossier d ON d.dossier_id = s.dossier_id
-      WHERE ${wh.join(" AND ")} ORDER BY ${first}s.created_at DESC, s.extra_charge_simulation_id LIMIT $1 OFFSET $2`,
+    `SELECT ${SIM_COLS}, ${ORDER.changed}, ${TOTAL_COL} FROM extra_charge_simulation s LEFT JOIN dossier d ON d.dossier_id = s.dossier_id
+      WHERE ${wh.join(" AND ")} ORDER BY ${first}${ORDER.by(q, "s.created_at DESC")}, s.extra_charge_simulation_id LIMIT $1 OFFSET $2`,
     params,
   );
   return listed(rows, { limit, offset });

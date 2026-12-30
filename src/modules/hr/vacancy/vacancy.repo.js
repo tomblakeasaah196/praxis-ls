@@ -1,6 +1,7 @@
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
 const { insertOne, updateOne, getById, listComplete, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /**
  * What "still hiring" means, in one place.
@@ -127,6 +128,9 @@ function boardWhere(q, params, scopeIds) {
   return wh.length ? "WHERE " + wh.join(" AND ") : "";
 }
 
+const ORDER = sortable("vacancy", "vacancy", { created_at: "created_at", closes_on: "closes_on", name: "lower(title)" });
+const POOL_ORDER = sortable("applicant", "a", { ai_score: "a.ai_score", applied_at: "a.applied_at" });
+
 module.exports = {
   ...base,
 
@@ -136,8 +140,8 @@ module.exports = {
     const params = [limit, offset];
     const where = boardWhere(q, params, scopeIds);
     const { rows } = await client.query(
-      `SELECT *, ${TOTAL_COL} FROM vacancy ${where}
-        ORDER BY created_at DESC, vacancy_id DESC LIMIT $1 OFFSET $2`,
+      `SELECT *, ${ORDER.changed}, ${TOTAL_COL} FROM vacancy ${where}
+        ORDER BY ${ORDER.by(q, "created_at DESC")}, vacancy_id DESC LIMIT $1 OFFSET $2`,
       params,
     );
     return splitTotal(rows);
@@ -252,11 +256,11 @@ module.exports = {
     const params = [limit, offset];
     const filter = poolFilter(q.q, params);
     const { rows } = await client.query(
-      `SELECT a.*, v.title AS vacancy_title, ${TOTAL_COL}
+      `SELECT a.*, v.title AS vacancy_title, ${POOL_ORDER.changed}, ${TOTAL_COL}
          FROM job_applicant a
          LEFT JOIN vacancy v ON v.vacancy_id = a.vacancy_id
         WHERE a.status IN ('TALENT_POOL', 'REJECTED') ${NOT_HIRED} ${filter}
-        ORDER BY a.ai_score DESC NULLS LAST, a.applied_at DESC NULLS LAST, a.applicant_id
+        ORDER BY ${POOL_ORDER.by(q, "a.ai_score DESC NULLS LAST, a.applied_at DESC NULLS LAST")}, a.applicant_id
         LIMIT $1 OFFSET $2`,
       params,
     );

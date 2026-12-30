@@ -1,6 +1,7 @@
 /** Goods-received-note repository (MOD-61). All GRN SQL lives here. */
 "use strict";
 const { insertOne, appendLine, getById, page, updateOne, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertGRN = (client, data) => insertOne(client, "goods_received_note", data);
 const lockGRN = async (client, id) => (await client.query("SELECT * FROM goods_received_note WHERE grn_id = $1 FOR UPDATE", [id])).rows[0] || null;
@@ -35,6 +36,10 @@ async function deliveryNotesOf(client, dossierId) {
   return rows;
 }
 
+/** The day the register shows: when the goods came, or when the note was entered. */
+const DAY = "COALESCE(grn.received_on, grn.created_at::date)";
+const ORDER = sortable("goods_received_note", "grn", { received_on: DAY });
+
 /** The receipts by the day the goods came, the newest first. */
 async function listGRN(client, q = {}) {
   const { limit, offset } = page(q);
@@ -48,11 +53,11 @@ async function listGRN(client, q = {}) {
   const { rows } = await client.query(
     `SELECT grn.*, grn.doc_number AS ref, ${DELIVERY_NOTE},
             (SELECT po.doc_number FROM purchase_order po WHERE po.po_id = grn.po_id) AS order_ref,
-            COALESCE((SELECT COUNT(*) FROM goods_received_line grl WHERE grl.grn_id = grn.grn_id), 0)::int AS line_count, ${TOTAL_COL}
+            COALESCE((SELECT COUNT(*) FROM goods_received_line grl WHERE grl.grn_id = grn.grn_id), 0)::int AS line_count, ${ORDER.changed}, ${TOTAL_COL}
        FROM goods_received_note grn
        LEFT JOIN delivery_note dn ON dn.delivery_note_id = grn.delivery_note_id
       WHERE ${wh.join(" AND ")}
-      ORDER BY ${first}COALESCE(grn.received_on, grn.created_at::date) DESC, grn.created_at DESC, grn.grn_id LIMIT $1 OFFSET $2`,
+      ORDER BY ${first}${ORDER.by(q, `${DAY} DESC, grn.created_at DESC`)}, grn.grn_id LIMIT $1 OFFSET $2`,
     params,
   );
   return listed(rows, { limit, offset });

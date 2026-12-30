@@ -64,6 +64,7 @@ import { amount, money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/operations-api";
 import { incoterms, serviceScope } from "@shared";
 import { Select } from "@/components/ui/modal";
+import { RecordDetails } from "@/components/record-details";
 import { cardLabel, flowLabel, incotermLabel } from "@/lib/quote-request-api";
 import { ServiceTypeAssumptions } from "./service-type-assumptions";
 import { useLiveOnly } from "./service-types-live";
@@ -1174,6 +1175,7 @@ function OverviewTab({
         </div>
       </div>
       <QuoteCardPanel st={st} onSaveMode={onSaveMode} canEdit={canEdit} />
+      <RecordDetails kind="service_type" id={st.service_type_id} readWith={d} />
     </div>
   );
 }

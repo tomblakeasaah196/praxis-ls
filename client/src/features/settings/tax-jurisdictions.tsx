@@ -53,10 +53,12 @@
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl } from "@/components/list-order";
 import { localName, tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useToast } from "@/components/ui/toast";
 import { periodLabel } from "@/features/hr/payroll-shared";
+import { useListOrder } from "@/lib/list-order";
 import { errMsg, useList, useRefresh, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -84,6 +86,7 @@ import { KpiDetailsModal } from "@/components/kpi-details-modal";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { Callout } from "@/components/ui/callout";
 import { Pill, type Tone } from "@/components/ui/pill";
+import { RecordDetails } from "@/components/record-details";
 import { num, percentFmt, dateFmt, todayISO } from "@/lib/format";
 import {
   BracketsEditor,
@@ -1418,11 +1421,14 @@ function JurisdictionDossier({ id }: { id: string }) {
         />
 
       {tab === "Overview" ? (
-        groups.size === 0 ? (
-          <EmptyState title={tr("Nothing configured")} hint={tr("Add a tax code to begin.")} />
-        ) : (
-          <OverviewTable groups={groups} unmappedBy={unmappedBy} />
-        )
+        <div className="space-y-4">
+          {groups.size === 0 ? (
+            <EmptyState title={tr("Nothing configured")} hint={tr("Add a tax code to begin.")} />
+          ) : (
+            <OverviewTable groups={groups} unmappedBy={unmappedBy} />
+          )}
+          <RecordDetails kind="tax_jurisdiction" id={id} readWith={d.data} />
+        </div>
       ) : (
         <CodeGroupTable
           jurisdictionId={id}
@@ -1524,7 +1530,13 @@ type JurisdictionRow = Record<string, unknown> & { jurisdiction_id?: string };
 export function TaxJurisdictionsPage() {
   const can = useCan("MOD-07");
   const reload = useRefresh();
-  const { rows, error, loading } = useList<JurisdictionRow>("/tax-jurisdictions");
+  const { sort, ...order } = useListOrder("/tax-jurisdictions", "country_code", {
+    also: [
+      { by: "country_code", label: tr("Country"), as: "name" },
+      { by: "name", label: tr("Name"), as: "name" },
+    ],
+  });
+  const { rows, error, loading } = useList<JurisdictionRow>("/tax-jurisdictions", { sort });
   const [createOpen, setCreateOpen] = React.useState(false);
   const [q, setQ] = React.useState("");
 
@@ -1589,6 +1601,7 @@ export function TaxJurisdictionsPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <SortControl order={order} />
             <IndexList>
               {loading ? (
                 <LoadingRow label={tr("Loading jurisdictions…")} />
@@ -1617,6 +1630,7 @@ export function TaxJurisdictionsPage() {
                       key={id}
                       selected={id === selId}
                       onClick={() => select(r)}
+                      changedAt={r.changed_at}
                       className="items-center justify-between gap-2"
                     >
                       <span className="min-w-0">

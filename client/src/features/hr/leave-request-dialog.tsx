@@ -19,6 +19,7 @@ import { Modal } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
+import { RecordDetails } from "@/components/record-details";
 import {
   daysText,
   isLeave,
@@ -142,6 +143,7 @@ export function LeaveRequestDialog({
             <Fact label={tr("Why It Was Rejected")}>{r.decision_note}</Fact>
             <Fact label={r.status === "CANCELLED" ? tr("Why It Was Cancelled") : tr("Why It Ended Early")}>{r.cancel_note}</Fact>
           </dl>
+          <RecordDetails kind="leave_allowance" id={r.leave_request_id} readWith={r} />
           {r.document_vault_id && (
             <Button size="sm" variant="outline" loading={busy === "document"} onClick={() => void openDocument()}>
               {tr("Open the Document")}

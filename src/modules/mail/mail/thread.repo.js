@@ -1498,6 +1498,26 @@ const timelineByEntity = (client, entityRef, { limit = 100, userId = null } = {}
   ).then((r) => r.rows);
 };
 
+/**
+ * The moment of the latest email on a record, of those this person may open, or
+ * null: a client's or a supplier's last activity (record_details). The same two
+ * predicates as the timeline above, for the same reason. What was deleted, set
+ * aside or not sent yet does not count.
+ */
+const lastOnEntity = (client, entityRef, { userId = null } = {}) => {
+  if (!userId) return Promise.resolve(null);
+  return client.query(
+    `SELECT max(m.received_at) AS at
+       FROM email_message m
+       JOIN email_thread t ON t.email_thread_id = m.email_thread_id
+       JOIN email_connection c ON c.email_connection_id = t.email_connection_id
+      WHERE t.entity_ref = $1 AND ${READABLE}
+        AND t.email_connection_id IN ${accessible(2)}
+        AND ${vis(2)}`,
+    [entityRef, userId],
+  ).then((r) => (r.rows[0] && r.rows[0].at) || null);
+};
+
 /* ── A record's own correspondence ─────────────────────────────────────────
  *
  * LED-03, the owner's decision of 23/12/2026: whoever can open a lead can READ
@@ -1857,7 +1877,7 @@ module.exports = {
   adoptLocalSend, adoptLegacyCopy, translateExternalIds, externalIdsFor, deleteThreadIfEmpty,
   threadInConnection, threadByKey, joinConversation, plainThread, READABLE,
   conversationCandidates, replyParent, resortSnapshot, applyResort, recomputeThreads, countConversations,
-  streamRules, knownParty, timelineByEntity, linkedThreads, linkedThread, linkedAttachment, firstWrittenTo,
+  streamRules, knownParty, timelineByEntity, lastOnEntity, linkedThreads, linkedThread, linkedAttachment, firstWrittenTo,
   unknownSenderBatch, setRecoveredSender, partyNameOf,
   headIfVisible, newestToAnswer, lastToAnswer, received, messageHead, UNKNOWN_SENDER, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, secondCopiesOf, deleteSecondCopies, untieSecondCopies,

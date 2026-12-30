@@ -34,6 +34,7 @@ import type { Column } from "@/components/data-list";
 import { useCan } from "@/lib/route-access";
 import { tenant } from "@/lib/api-client";
 import { dateFmt, money } from "@/lib/format";
+import { useListOrder } from "@/lib/list-order";
 import { useResource } from "@/lib/use-resource";
 import { listQuotationPage, quotationHref, type QuotationListRow } from "@/lib/quotation-api";
 import { stageLabel } from "@/lib/lead-api";
@@ -102,7 +103,8 @@ function QuotationsList() {
     return () => window.clearTimeout(t);
   }, [q]);
 
-  const res = useResource(() => listQuotationPage({ status, q: term, offset: page * PAGE, limit: PAGE }), [status, term, page]);
+  const { sort, ...order } = useListOrder("/quotations", "-created_at", { restart: () => setPage(0) });
+  const res = useResource(() => listQuotationPage({ status, q: term, sort, offset: page * PAGE, limit: PAGE }), [status, term, sort, page]);
   const data = res.data;
   const moneyVisible = data?.moneyVisible !== false;
   // Euros and francs are never added together: one currency's totals at a time.
@@ -131,8 +133,8 @@ function QuotationsList() {
     },
     ...(data?.marginVisible ? MARGIN_COLUMNS() : []),
     { key: "status", label: tr("Status"), render: (r) => <Pill tone={statusTone(r.status)}>{statusLabel(r.status)}</Pill> },
-    { key: "viewed_at", label: tr("Viewed"), render: (r) => (r.viewed_at ? dateFmt(r.viewed_at) : "") },
-    { key: "valid_until", label: tr("Valid Until"), render: (r) => (r.valid_until ? dateFmt(r.valid_until) : "") },
+    { key: "viewed_at", label: tr("Viewed"), sort: "viewed_at", render: (r) => (r.viewed_at ? dateFmt(r.viewed_at) : "") },
+    { key: "valid_until", label: tr("Valid Until"), sort: "valid_until", sortAs: "due", render: (r) => (r.valid_until ? dateFmt(r.valid_until) : "") },
   ];
 
   const filtered = Boolean(status || term);
@@ -172,6 +174,7 @@ function QuotationsList() {
           </div>
         ) : undefined
       }
+      order={order}
       columns={columns}
       rows={data ? data.rows : null}
       error={res.error}

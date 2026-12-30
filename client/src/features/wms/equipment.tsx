@@ -12,8 +12,10 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader } from "@/components/data-list";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { useListOrder } from "@/lib/list-order";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/wms-api";
 import { useFocusRow } from "@/lib/use-focus-row";
@@ -192,12 +194,15 @@ export function EquipmentPage() {
   // A status move asks for a different grant per target state. The map is the
   // one the route mounts, so only the moves this role may make are offered.
   const mayMove = useCanMove("MOD-37", transitionActions.equipmentStatus);
-  const equipment = useResource(() => api.listEquipment(), []);
+  const { sort, ...order } = useListOrder("/equipment", "name", {
+    also: [{ by: "name", label: tr("Name"), as: "name" }],
+  });
+  const equipment = useList<api.Equipment>("/equipment?limit=200", { sort });
   const locs = useResource(() => api.listLocations(), []);
   // `?focus=<wms_equipment_id>` — a location 360's drill-in lands on that card:
   // scrolled into view (`[data-row-key]`) and ringed. The board has no detail
   // view to open; the card, with its actions, is the record.
-  const { focusId } = useFocusRow(equipment.data);
+  const { focusId } = useFocusRow(equipment.rows);
   const { rows: users } = useList<Usr>("/users?limit=200");
   const [checkout, setCheckout] = React.useState<api.Equipment | null>(null);
   const [creating, setCreating] = React.useState(false);
@@ -230,11 +235,11 @@ export function EquipmentPage() {
     COLUMNS.forEach((c) => {
       m[c] = [];
     });
-    (equipment.data || []).forEach((e) => {
+    (equipment.rows || []).forEach((e) => {
       (m[e.status] || (m[e.status] = [])).push(e);
     });
     return m;
-  }, [equipment.data]);
+  }, [equipment.rows]);
 
   function actions(e: api.Equipment) {
     const b = busy === e.wms_equipment_id;
@@ -306,45 +311,49 @@ export function EquipmentPage() {
           ))}
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {COLUMNS.map((col) => (
-            <div key={col}>
-              <div className="mb-2 flex items-center justify-between px-1">
-                <Pill tone={COL_TONE[col]}>{COL_LABEL[col]}</Pill>
-                <span className="micro">{byStatus[col]?.length || 0}</span>
+        <>
+          {(equipment.rows?.length ?? 0) > 1 && <SortControl order={order} className="mb-3 justify-end" />}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {COLUMNS.map((col) => (
+              <div key={col}>
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <Pill tone={COL_TONE[col]}>{COL_LABEL[col]}</Pill>
+                  <span className="micro">{byStatus[col]?.length || 0}</span>
+                </div>
+                <div className="space-y-2 rounded-lg border bg-muted/30 p-2 min-h-24">
+                  {equipment.loading ? (
+                    <div className="px-2 py-3 micro">{tr("Loading…")}</div>
+                  ) : (
+                    (byStatus[col] || []).map((e) => (
+                      <div
+                        key={e.wms_equipment_id}
+                        data-row-key={e.wms_equipment_id}
+                        className={cn(
+                          "rounded-md border bg-card p-3",
+                          focusId === e.wms_equipment_id &&
+                            "ring-2 ring-ring ring-offset-1 ring-offset-background",
+                        )}
+                      >
+                        <div className="text-sm font-medium text-foreground">
+                          {e.label}
+                        </div>
+                        <div className="mt-0.5 micro">
+                          {e.status === "IN_USE" && e.assigned_to
+                            ? userMap[e.assigned_to] || "assigned"
+                            : slot(e) || "—"}
+                        </div>
+                        <UpdatedOn at={e.changed_at} className="mt-0.5" />
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {actions(e)}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
-              <div className="space-y-2 rounded-lg border bg-muted/30 p-2 min-h-24">
-                {equipment.loading ? (
-                  <div className="px-2 py-3 micro">{tr("Loading…")}</div>
-                ) : (
-                  (byStatus[col] || []).map((e) => (
-                    <div
-                      key={e.wms_equipment_id}
-                      data-row-key={e.wms_equipment_id}
-                      className={cn(
-                        "rounded-md border bg-card p-3",
-                        focusId === e.wms_equipment_id &&
-                          "ring-2 ring-ring ring-offset-1 ring-offset-background",
-                      )}
-                    >
-                      <div className="text-sm font-medium text-foreground">
-                        {e.label}
-                      </div>
-                      <div className="mt-0.5 micro">
-                        {e.status === "IN_USE" && e.assigned_to
-                          ? userMap[e.assigned_to] || "assigned"
-                          : slot(e) || "—"}
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {actions(e)}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </>
       )}
       {checkout && (
         <CheckoutModal

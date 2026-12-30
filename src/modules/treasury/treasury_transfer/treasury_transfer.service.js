@@ -112,7 +112,7 @@ async function get(client, id) {
 async function list(client, q = {}) {
   const statuses = q.status ? [q.status] : (q.view ? shared.VIEW_STATUSES[q.view] : null);
   const out = await repo.list(client, {
-    statuses, accountId: q.account_id || null, q: q.q || null,
+    statuses, accountId: q.account_id || null, q: q.q || null, sort: q.sort,
     limit: q.limit || 50, offset: q.offset || 0,
   });
   return { ...out, tiles: await repo.kpis(client) };

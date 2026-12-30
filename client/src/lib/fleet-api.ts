@@ -16,6 +16,8 @@ export type Vehicle = {
   entity_id?: string | null;
   entity_name?: string | null;
   created_at?: string | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 export type Dispatch = {

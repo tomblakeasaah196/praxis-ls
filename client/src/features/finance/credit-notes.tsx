@@ -29,7 +29,7 @@ import { useCan } from "@/lib/route-access";
 
 export function CreditNotesPage() {
   const can = useCan("MOD-51");
-  const notes = useRegister<CreditNote>("/credit-notes");
+  const notes = useRegister<CreditNote>("/credit-notes", {}, { opensBy: "-invoice_date" });
   const reload = notes.reload;
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
@@ -100,6 +100,7 @@ export function CreditNotesPage() {
     {
       key: "date",
       label: tr("Date"),
+      sort: "invoice_date",
       render: (r) => (
         <>
           {dateFmt(r.invoice_date ?? r.created_at)}

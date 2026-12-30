@@ -42,6 +42,7 @@ import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import { AccessLink } from "@/components/ui/access-link";
 import { Callout } from "@/components/ui/callout";
+import { RecordDetails } from "@/components/record-details";
 import { useDuplicateCheck } from "./lead-capture";
 
 const ENQUIRY_TYPES = ["GENERAL_ENQUIRY", "PARTNERSHIP", "CAREERS", "MEDIA"];
@@ -473,6 +474,8 @@ export function ManageEnquiryModal({
             </>
           )}
         </div>
+
+        <RecordDetails kind="contact_enquiry" id={id} readWith={detail} />
       </div>
     </Modal>
   );

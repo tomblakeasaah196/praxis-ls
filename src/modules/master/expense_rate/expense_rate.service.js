@@ -213,7 +213,7 @@ async function create(client, { dictionaryItemId, rateProviderId = null, contain
       note,
       price_includes_vat: priceIncludesVat === true,
     });
-    await audit(client, { actorUserId: actor.user_id || null, action: replaced ? events.REPLACED : events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.expense_rate_id), before, after: row });
+    await audit(client, { actorUserId: actor.user_id || null, action: replaced ? events.REPLACED : events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.expense_rate_id), before, after: row, partOf: await repo.lineRef(client, dictionaryItemId) });
     await client.query("COMMIT");
     return row;
   } catch (err) { await client.query("ROLLBACK"); throw err; }
@@ -233,7 +233,7 @@ async function update(client, { id, patch = {}, actor = {} }) {
   }
   if (patch.note === undefined) return before;
   const row = await repo.update(client, id, { note: patch.note || null });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row, partOf: await repo.lineRef(client, before.dictionary_item_id) });
   return row;
 }
 
@@ -242,7 +242,7 @@ async function remove(client, { id, actor = {} }) {
   await client.query("BEGIN");
   try {
     const { before, reopened } = await withdrawCore(client, await repo.get(client, id));
-    await audit(client, { actorUserId: actor.user_id || null, action: events.WITHDRAWN, moduleKey: events.MODULE, entityRef: ref(id), before, after: reopened });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.WITHDRAWN, moduleKey: events.MODULE, entityRef: ref(id), before, after: reopened, partOf: await repo.lineRef(client, before.dictionary_item_id) });
     await client.query("COMMIT");
     return { deleted: true, reopened: reopened ? reopened.expense_rate_id : null };
   } catch (err) { await client.query("ROLLBACK"); throw err; }

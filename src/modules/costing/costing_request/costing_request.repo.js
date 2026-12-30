@@ -9,6 +9,7 @@
 
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { sentBackAtSql, sentBackWhySql } = require("../costing/sent-back.sql");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /**
  * The containers the request asks for (15610, E2E-18), as Operations read
@@ -151,14 +152,16 @@ function where(q = {}, userId = null) {
   return { where: wh.length ? "WHERE " + wh.join(" AND ") : "", params };
 }
 
-/** One page of the queue, soonest deadline first while working; newest priced first after. */
+const ORDER = sortable("costing_request", "cr", { due_at: "cr.due_at", created_at: "cr.created_at" });
+
+/** One page of the queue, soonest deadline first while working; the last changed first after. */
 async function list(client, q = {}, { userId = null } = {}) {
   const limit = Math.min(Number(q.limit) || 50, 200);
   const offset = Number(q.offset) || 0;
   const { where: w, params } = where(q, userId);
-  const order = q.view === "priced" || q.view === "all" ? "cr.updated_at DESC" : "cr.due_at ASC, cr.created_at";
+  const order = ORDER.by(q, q.view === "priced" || q.view === "all" ? "changed_at DESC" : "cr.due_at ASC, cr.created_at");
   const { rows } = await client.query(
-    `SELECT ${COLUMNS} FROM ${FROM} ${w} ORDER BY ${order} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    `SELECT ${COLUMNS}, ${ORDER.changed} FROM ${FROM} ${w} ORDER BY ${order}, cr.costing_request_id LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     params.concat([limit, offset]),
   );
   const { rows: t } = await client.query(`SELECT count(*)::int AS n FROM ${FROM} ${w}`, params);

@@ -56,6 +56,7 @@ import { Pill } from "@/components/ui/pill";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
+import { RecordDetails } from "@/components/record-details";
 // A status is never shown raw (FRONTEND_GUIDE §5). The module that owns it says
 // how it is said out loud, so these maps are read rather than copied.
 import { statusLabel } from "@/features/costing/costing-model";
@@ -191,6 +192,7 @@ function DetailsTab({
         />
       )}
       <RelatedRail header={header} onJump={onJump} onChanged={onChanged} />
+      <RecordDetails kind="dossier" id={fileId} readWith={header} />
       {editing && block && (
         <ContainerEditor
           dossierId={fileId}

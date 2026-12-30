@@ -2,6 +2,7 @@
 "use strict";
 const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { AppError } = require("../../../utils/errors");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /* ── Currency master ──────────────────────────────────────────────────────── */
 
@@ -48,15 +49,19 @@ async function getCurrency(client, code) {
   return rows[0] || null;
 }
 
+const ORDER = sortable("currency", "currency", { code: "code" });
+
 /**
  * The Currencies-page list. `all` includes deactivated rows (so they can be
  * re-activated); `usage` attaches a per-currency reference count and flags the
  * most-used one. Usage is opt-in because it scans every referencing table, and
  * the currency dropdowns that also hit this endpoint do not need it.
  */
-async function listCurrenciesRich(client, { all = false, usage = false } = {}) {
+async function listCurrenciesRich(client, { all = false, usage = false, sort } = {}) {
   const where = all ? "" : "WHERE is_active = true";
-  const { rows } = await client.query(`SELECT * FROM currency ${where} ORDER BY is_base DESC, code`);
+  const { rows } = await client.query(
+    `SELECT *, ${ORDER.changed} FROM currency ${where} ORDER BY ${ORDER.by({ sort }, "is_base DESC, code")}`,
+  );
   if (!usage) return rows;
   const counts = await usageCounts(client);
   const maxN = Math.max(0, ...Object.values(counts));

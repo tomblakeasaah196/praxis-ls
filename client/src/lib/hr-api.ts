@@ -2147,6 +2147,8 @@ export type Employee = {
   account_username?: string | null;
   account_status?: string | null;
   account_last_login_at?: string | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 /** The wizard asks for a maiden name only where one exists: a woman whose name
@@ -3190,6 +3192,8 @@ export type Vacancy = {
    *  without re-interviewing anybody. Open by shape: the later questions are
    *  generated from the earlier answers. */
   intake_json?: Record<string, unknown> | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 export type Applicant = {
   applicant_id: string;
@@ -3985,6 +3989,8 @@ export type OnboardingChecklist = {
   done_items: number;
   overdue_items?: number;
   mandatory_outstanding?: number;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 export type OnboardingChecklistDetail = OnboardingChecklist & {

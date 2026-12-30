@@ -229,7 +229,7 @@ export function PurchaseRequestsPage() {
   const mayMove = useCanMove("MOD-62", transitionActions.purchaseRequestTransition);
   const canOrder = useCan("MOD-60");
   const toast = useToast();
-  const requests = useRegister<api.PurchaseRequest>("/purchase-requests");
+  const requests = useRegister<api.PurchaseRequest>("/purchase-requests", {}, { opensBy: "-created_at" });
   const reload = requests.reload;
   const [open, setOpen] = React.useState(false);
   const [ordering, setOrdering] = React.useState<api.PurchaseRequest | null>(null);

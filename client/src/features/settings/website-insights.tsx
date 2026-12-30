@@ -55,6 +55,7 @@ import { Modal, ConfirmDialog, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
 import { HubCrumb } from "@/components/tabbed-hub";
+import { useListOrder } from "@/lib/list-order";
 import { useList, useRefresh, errMsg } from "@/lib/use-resource";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/insights-api";
@@ -83,7 +84,8 @@ type KindFilter = "all" | api.InsightKind;
 
 export function WebsiteInsightsPage() {
   const can = useCan("MOD-80");
-  const { rows, error, loading } = useList<api.InsightArticle>("/insights");
+  const { sort, ...order } = useListOrder("/insights", "-published_at");
+  const { rows, error, loading } = useList<api.InsightArticle>("/insights", { sort });
   const refresh = useRefresh();
   const nav = useNavigate();
   const [creating, setCreating] = React.useState(false);
@@ -154,6 +156,7 @@ export function WebsiteInsightsPage() {
     {
       key: "published_at",
       label: tr("Date"),
+      sort: "published_at",
       /* The article's date: the one it prints with. A library dated to the
          events it discusses is sorted and read by this column, so it is on
          the row rather than one click away. */
@@ -355,6 +358,7 @@ export function WebsiteInsightsPage() {
       rows={shown}
       error={error}
       loading={loading}
+      order={order}
       rowKey={(r) => r.insight_article_id}
       onRowClick={(r) => nav(`/settings/website/articles/${r.insight_article_id}`)}
       empty={

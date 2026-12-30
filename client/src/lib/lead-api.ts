@@ -45,6 +45,8 @@ export type LeadRow = {
   open_value?: number | string | null;
   open_currency?: string | null;
   open_requests?: number;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 export type LeadTiles = {
@@ -62,6 +64,7 @@ export type LeadListQuery = {
   due?: "today" | "overdue" | "";
   has_value?: boolean;
   q?: string;
+  sort?: string;
   limit?: number;
   offset?: number;
 };
@@ -74,6 +77,7 @@ export async function listLeads(query: LeadListQuery): Promise<LeadPage> {
   if (query.due) p.set("due", query.due);
   if (query.has_value) p.set("has_value", "true");
   if (query.q && query.q.trim()) p.set("q", query.q.trim());
+  if (query.sort) p.set("sort", query.sort);
   p.set("limit", String(query.limit ?? 50));
   p.set("offset", String(query.offset ?? 0));
   const res = await tenantPaged<LeadRow[]>(`/leads?${p.toString()}`);

@@ -844,6 +844,8 @@ export type ServiceType = {
   default_duration_days?: number | null;
   duration_basis?: DurationBasis | null;
   is_open_ended?: boolean | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 export type ServiceTypeInput = {
   key?: string;

@@ -139,10 +139,11 @@ export function stoppedWords(r: { status: string; cancelled_at?: string | null; 
 
 /* ── Operations' queue (MOD-46) ─────────────────────────────────────────────── */
 
-export async function listCostingRequests(query: { view?: CostingRequestView; q?: string; limit?: number; offset?: number }) {
+export async function listCostingRequests(query: { view?: CostingRequestView; q?: string; sort?: string; limit?: number; offset?: number }) {
   const p = new URLSearchParams();
   if (query.view) p.set("view", query.view);
   if (query.q && query.q.trim()) p.set("q", query.q.trim());
+  if (query.sort) p.set("sort", query.sort);
   p.set("limit", String(query.limit ?? 50));
   p.set("offset", String(query.offset ?? 0));
   const res = await tenantPaged<CostingRequest[]>(`/costing-requests?${p.toString()}`);

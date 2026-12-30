@@ -554,13 +554,17 @@ export function UsersPage() {
   // D6: people removed after signing in are archived, and listed only here.
   const archivedView = filter === "ARCHIVED";
   // The server searches and filters: this screen holds one page of the people.
-  const users = useRegister<User>("/users", {
-    register: 1,
-    q: search || undefined,
-    archived: archivedView ? 1 : undefined,
-    new_email: filter === "NEW_EMAIL" ? 1 : undefined,
-    status: ["ACTIVE", "SUSPENDED", "LOCKED"].includes(filter) ? filter : undefined,
-  });
+  const users = useRegister<User>(
+    "/users",
+    {
+      register: 1,
+      q: search || undefined,
+      archived: archivedView ? 1 : undefined,
+      new_email: filter === "NEW_EMAIL" ? 1 : undefined,
+      status: ["ACTIVE", "SUSPENDED", "LOCKED"].includes(filter) ? filter : undefined,
+    },
+    { opensBy: "name" },
+  );
   const { reload } = users;
   const [form, setForm] = React.useState<{
     user: User | null;
@@ -716,6 +720,8 @@ export function UsersPage() {
     {
       key: "full_name",
       label: tr("Name"),
+      sort: "name",
+      sortAs: "name",
       render: (r) => (
         <span className="font-medium text-foreground">{r.full_name}</span>
       ),
@@ -757,6 +763,7 @@ export function UsersPage() {
     {
       key: "last_login_at",
       label: tr("Last Sign-in"),
+      sort: "last_login_at",
       render: (r) => dateFmt(r.last_login_at),
     },
     {

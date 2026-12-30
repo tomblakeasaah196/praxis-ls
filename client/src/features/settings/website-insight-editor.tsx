@@ -48,6 +48,7 @@ import { FileDrop, fileDropProps } from "@/components/ui/file-drop";
 import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl } from "@/lib/image-compress";
 import { Callout } from "@/components/ui/callout";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { slug as suggestSlug, isValidSlug } from "@/lib/slug";
 import { tr, trc, tv } from "@/lib/i18n";
@@ -815,6 +816,8 @@ export function WebsiteInsightEditorPage() {
           </Field>
         </div>
       </SettingsCard>
+
+      <RecordDetails kind="insight_article" id={articleId} readWith={data} />
 
       {saveError && <ErrorState message={saveError} />}
 

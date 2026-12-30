@@ -61,6 +61,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
+import { RecordDetails } from "@/components/record-details";
 import { ShipmentDetailsPanel } from "@/features/operations/shipment-details";
 import { AskedShipmentPanel } from "./asked-shipment";
 import { useFormDraft } from "@/lib/form-draft";
@@ -1151,6 +1152,8 @@ export function CostingSheet360({
             steps={steps}
             waiting={waits ? waitingWords(approval) : steps.length ? null : tr("Not yet submitted.")}
           />
+
+          <RecordDetails kind="costing" id={id} readWith={c} />
         </div>
       </div>
 

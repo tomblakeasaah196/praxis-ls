@@ -645,7 +645,7 @@ async function comeInto(callId: string, { ring = null, muted = false, groupId = 
   const mine = newTap("joining");
   const seconds = state.ringSecondsLeft;
   handled.delete(callId);
-  set({ ...fresh(), phase: "joining", target: callId, targetGroup: groupId, ring, ringSecondsLeft: seconds, refused: null, cut: null });
+  set({ ...fresh(), phase: "joining", target: callId, targetGroup: groupId, ring, ringSecondsLeft: seconds, muted, refused: null, cut: null });
   /** It still rings: Answer can be pressed again. */
   const again = (text: string, full = false) => {
     if (!mine()) return;
@@ -668,7 +668,7 @@ async function comeInto(callId: string, { ring = null, muted = false, groupId = 
     const entry = await joinGroupCall(callId);
     if (left?.stay && left.stay < entry.stay) void GroupRecording.leftOpen(left);
     if (!mine()) return changedTheirMind(entry, ready);
-    goOn({ entry, ready, muted });
+    goOn({ entry, ready, muted: state.muted });
   } catch (err) {
     release(ready);
     if (!undecided(err)) handled.set(callId, Date.now());
@@ -1055,7 +1055,8 @@ function isMuted(muted: boolean): void {
   if (direct && direct.localMuted !== muted) direct.setMuted(muted);
 }
 export function setGroupMuted(muted: boolean): void {
-  if (!on) return;
+  // The key is there before the microphone is: it is how this page will go in.
+  if (!on) return state.phase === "joining" ? set({ muted }) : undefined;
   if (!on.engine.setMuted(muted)) return say(tr("The host has locked the microphones."));
   isMuted(muted);
 }
@@ -1302,7 +1303,7 @@ async function wasHere(theirs: GroupCallView): Promise<boolean> {
         seat: Number(kept.side.slice(1)) || 0, stay: kept.stay ?? 0, key: kept.key, part,
         unheard: kept.recorded === false && !!theirs.recording_on_at,
       },
-      call: theirs, ready, muted: kept.muted,
+      call: theirs, ready, muted: state.muted,
     });
   } catch (err) {
     if (!mine()) return true;

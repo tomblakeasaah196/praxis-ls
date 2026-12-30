@@ -448,7 +448,7 @@ async function receive(client, {
     return rows[0];
   });
   await audit(client, {
-    actorUserId: actor.user_id || null, action: "employee.document_received", moduleKey: MODULE, entityRef: ref(employeeId),
+    actorUserId: actor.user_id || null, outsider: !actor.user_id, action: "employee.document_received", moduleKey: MODULE, entityRef: ref(employeeId),
     after: { request_id: request ? request.request_id : null, document_id: doc.document_id, document_type: documentTypeCode },
   });
   return doc;

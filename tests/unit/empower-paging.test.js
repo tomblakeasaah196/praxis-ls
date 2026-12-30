@@ -166,7 +166,7 @@ describe("candidate.repo", () => {
   it("pages applicants with the role, stage and search as parameters", async () => {
     const client = fake([{ applicant_id: "a1", _total: "300" }]);
     const out = await candidates.listPage(client, {
-      vacancyId: "v1", status: "SHORTLISTED", q: "customs", sort: "recent", limit: "25", offset: "25",
+      vacancyId: "v1", status: "SHORTLISTED", q: "customs", sort: "-applied_at", limit: "25", offset: "25",
     });
     const { sql, params } = client.calls[0];
     expect(params).toEqual(expect.arrayContaining(["v1", "SHORTLISTED", "%customs%", 25, 25]));

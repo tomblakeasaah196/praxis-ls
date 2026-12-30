@@ -13,7 +13,9 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { Pagination } from "@/components/ui/pagination";
 import { Checkbox } from "@/components/ui/checkbox";
+import { SortControl, SortHeading, UpdatedOn } from "@/components/list-order";
 import { cell } from "@/lib/format";
+import { sortedBy, type ListOrder, type SortAs, type SortBy } from "@/lib/list-order";
 import { useRovingRows } from "@/lib/use-roving-rows";
 import type { Density } from "@/lib/density";
 import type { RowSelection } from "@/lib/use-row-selection";
@@ -33,7 +35,28 @@ export type Column<T> = {
   srLabel?: string;
   render?: (row: T) => React.ReactNode;
   className?: string;
+  /**
+   * What `?sort=` calls the thing this column shows. Under a list that has an
+   * `order`, the heading and the Sort menu then sort by it. The names each list
+   * takes are in its query on the server; `register-sort-names.test.js` checks
+   * them against this one.
+   */
+  sort?: string;
+  /** How its two ways read: the newest first (the default), the soonest, A to Z, the highest. */
+  sortAs?: SortAs;
 };
+
+/**
+ * A day and an amount are read on one line. The grey line takes room from the
+ * columns after it, and they would break first; on a small screen they still may.
+ */
+const onOneLine = <T,>(c: Column<T>) =>
+  isRightAligned(c) || (!!c.sort && (!c.sortAs || c.sortAs === "date" || c.sortAs === "due")) ? "xl:whitespace-nowrap" : undefined;
+
+/** What a table can be sorted by: the columns that say their name to the API. */
+export function sortsOf<T>(columns: Column<T>[]): SortBy[] {
+  return columns.flatMap((c) => (c.sort ? [{ by: c.sort, label: c.label, as: c.sortAs }] : []));
+}
 
 /**
  * The heading a screen reader announces for a column.
@@ -209,6 +232,8 @@ export function DataList<T extends Record<string, unknown>>({
   maxHeight,
   highlightRowKey,
   pagination,
+  order,
+  orderMenu = true,
 }: {
   columns: Column<T>[];
   rows: T[] | null;
@@ -247,6 +272,15 @@ export function DataList<T extends Record<string, unknown>>({
   /** The pager under the table, for a list read page by page (`useRegister`).
    *  It draws nothing when one page holds everything. */
   pagination?: React.ComponentProps<typeof Pagination>;
+  /**
+   * The order of a list the server sorts (`useRegister`, `useListOrder`). Each
+   * record then says when somebody last changed it, in grey under the first
+   * column, and the reader sorts by that day or by any column with a `sort`: from
+   * the menu above the table, or from the column's own heading.
+   */
+  order?: ListOrder;
+  /** False when the screen draws the Sort menu itself, among its filters (`<ListPage>`). */
+  orderMenu?: boolean;
 }) {
   const shiftRef = React.useRef(false);
   const roving = useRovingRows(rows?.length ?? 0, !!onRowClick);
@@ -296,8 +330,21 @@ export function DataList<T extends Record<string, unknown>>({
     selectionLabel?.(r) ??
     String(columns[0] ? (r[columns[0].key] ?? rowKey(r, i)) : rowKey(r, i));
 
+  const heading = (c: Column<T>) =>
+    order && c.sort ? (
+      <SortHeading sort={{ by: c.sort, label: c.label, as: c.sortAs }} order={order}>
+        {headerLabel(c)}
+      </SortHeading>
+    ) : (
+      headerLabel(c)
+    );
+
   return (
     <>
+      {/* One record has no order. A page past the first says there are more. */}
+      {order && orderMenu && (rows.length > 1 || !!pagination?.page) && (
+        <SortControl order={order} columns={sortsOf(columns)} className="mb-2 justify-end" />
+      )}
       {/* Table — sm and up. Below that it would overflow, so we swap to cards. */}
       <div className="hidden sm:block">
         <Table
@@ -337,8 +384,12 @@ export function DataList<T extends Record<string, unknown>>({
                 // A heading sits where its figures sit (PPL-11): on the right
                 // above a right-aligned column. Only the alignment is taken
                 // from the column; its width and colour are the cells' own.
-                <TH key={c.key} className={isRightAligned(c) ? "text-right" : undefined}>
-                  {headerLabel(c)}
+                <TH
+                  key={c.key}
+                  className={isRightAligned(c) ? "text-right" : undefined}
+                  aria-sort={order && c.sort ? (sortedBy(c.sort, order.value) ?? "none") : undefined}
+                >
+                  {heading(c)}
                 </TH>
               ))}
             </TR>
@@ -401,7 +452,7 @@ export function DataList<T extends Record<string, unknown>>({
                   {columns.map((c, ci) => {
                     const val = c.render ? c.render(r) : cell(r[c.key]);
                     return (
-                      <TD key={c.key} className={c.className}>
+                      <TD key={c.key} className={cn(order && onOneLine(c), c.className)}>
                         {onRowClick && ci === 0 ? (
                           <RowActivator onClick={() => onRowClick(r)}>
                             {val}
@@ -409,6 +460,8 @@ export function DataList<T extends Record<string, unknown>>({
                         ) : (
                           val
                         )}
+                        {/* Outside the button, whose name is the record's. */}
+                        {order && ci === 0 && <UpdatedOn at={r.changed_at} />}
                       </TD>
                     );
                   })}
@@ -507,6 +560,7 @@ export function DataList<T extends Record<string, unknown>>({
                         <span className="micro shrink-0">{c.label}</span>
                         <span className="min-w-0 text-right text-sm">
                           {val}
+                          {order && ci === 0 && <UpdatedOn at={r.changed_at} />}
                         </span>
                       </div>
                     ) : (

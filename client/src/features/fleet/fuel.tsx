@@ -145,7 +145,7 @@ export function FuelLogPage() {
   const can = useCan("MOD-43");
   const vehicles = useResource(() => api.listVehicles(), []);
   const [veh, setVeh] = React.useState("");
-  const fills = useRegister<api.FuelLog>("/fuel", { vehicle_id: veh || undefined });
+  const fills = useRegister<api.FuelLog>("/fuel", { vehicle_id: veh || undefined }, { opensBy: "-created_at" });
   const [logging, setLogging] = React.useState(false);
 
   // One vehicle's efficiency, counted by the server over every fill it has had.
@@ -155,7 +155,8 @@ export function FuelLogPage() {
   const cols: Column<api.FuelLog>[] = [
     {
       key: "when",
-      label: "Date",
+      label: tr("Date"),
+      sort: "created_at",
       render: (r) => (
         <span className="num text-muted-foreground">
           {dateFmt(r.created_at)}

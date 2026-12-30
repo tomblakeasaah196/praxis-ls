@@ -266,6 +266,28 @@ single most common thing screens get wrong here.
 their rows — filtering, joining an id→name map, merging two endpoints. A scaffold that owned
 the fetch would be escaped immediately, which is what happened to `ResourceList`.
 
+#### The grey Updated line, and the order a reader gives a list
+
+Every list shows the day a person last changed each record, in grey under its number or name, and
+sorts by it and by the dates it shows (owner, 30 December 2026). Everybody who may open the list
+sees both. The server does the sorting: a list is read one page at a time, so an order made in the
+browser would hold for fifty rows and be wrong for the rest.
+
+- **A register** gets both from `useRegister(path, filters, { opensBy: "-invoice_date" })`, whose
+  `table` goes to `<ListPage>` or `<DataList>`. A column sorts when it names what to sort by:
+  `{ key: "due", label: tr("Due"), sort: "due_on", sortAs: "due" }`.
+- **A side list** keeps its order with `useListOrder()` (`lib/list-order.ts`), draws `<SortControl>`
+  above and gives each row its day: `<IndexRow changedAt={r.changed_at}>`. A board of cards draws
+  `<UpdatedOn at={r.changed_at}>` under the name.
+- **On the server** the list's repository says what it sorts by with
+  `sortable("invoice", "i", { invoice_date: "i.issued_on" })` (`src/shared/records/changed-at.js`).
+  Any other name is refused with `INVALID_SORT`.
+- **A list opens by the paper's own date**, newest first; people and companies open from A to Z.
+
+`tests/unit/register-sort-names.test.js` checks that what a page offers is what its list takes, and
+`tests/integration/register-order.test.js` that every one of them runs, in LIVE and in TEST. Give a
+new list its line in `tests/helpers/register-lists.js`.
+
 ### 3.3 A write form — `<Form>` + a shared schema
 
 ```tsx
@@ -334,6 +356,8 @@ return `{ rows | data, error, loading, reload }`.
 | -------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Page shell                       | `<PageContainer>`                                                                         | `wide` (2160) · `standard` (1280) · `reading` (768) · `full`. Never write `mx-auto max-w-*`.                                                                    |
 | List screen                      | `<ListPage>`                                                                              | §3.2.                                                                                                                                                           |
+| The order of a list              | `useRegister` · `useListOrder()` + `<SortControl>` + `<IndexRow changedAt>`               | The grey "Updated" line and the sort menu, sorted by the server. §3.2.                                                              |
+| Who created, changed, approved it | `<RecordDetails kind id readWith>`                                                       | On a record's own page, for those who approve there; draws nothing for the others. §3.16.                                          |
 | Table                            | `Table, THead, TBody, TR, TH, TD`                                                         | `components/ui/table.tsx`                                                                                                                                       |
 | Surface                          | `<Card>` / `<Panel>`                                                                      | `Panel` = titled card. Never nest cards.                                                                                                                        |
 | Modal                            | `<Dialog>`                                                                                | Has the focus trap + restore the old `Modal` lacked. `Modal` is now an alias of it.                                                                             |
@@ -897,6 +921,27 @@ been ordered yet.
 **`"Paste a file"` is a keyboard affordance and is hidden under
 `@media (pointer: coarse)`** — not under a width breakpoint. A narrow desktop
 window still has a Ctrl+V and should keep the button.
+
+#### Who created it, who changed it, who approved it: `<RecordDetails>`
+
+One card says it on every record's own page: the last card of a 360's Overview, the end of a window
+that shows one record, and the panel beside a paper.
+
+```tsx
+<RecordDetails kind="client" id={partyId} readWith={data} />
+```
+
+- **Only for those who hold `approve` in the record's module** (owner, 30 December 2026). For the
+  others it draws nothing and asks nothing, so the page needs no condition of its own. The server
+  refuses them too.
+- `kind` is the name the audit trail gives the record (`recordModules`, `packages/shared`).
+- `readWith` is what the page read of the record, or a list of its parts. When the page reads it
+  again after a save, the card is read again.
+- **Never show the name of who changed a record to everybody**, on a list or on a page. The day alone
+  is the grey line of its register.
+
+A new kind of record gets its card in the same change, or its reason in
+`client/src/components/record-details-places.test.ts`.
 
 ---
 

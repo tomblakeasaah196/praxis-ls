@@ -1,5 +1,6 @@
 "use strict";
 const { insertOne, getById, updateOne, page, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /**
  * Columns a caller may write on an advance. Everything else — the two cached
@@ -40,6 +41,8 @@ async function getForUpdate(client, id) {
   return rows[0] || null;
 }
 
+const ORDER = sortable("regie_advance", "regie_advance", { issued_on: "issued_on" });
+
 /** The advances by the day the cash was handed over, the newest first. */
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
@@ -58,7 +61,7 @@ async function list(client, q = {}) {
   // checked, so the register can say which advances are waiting on Finance.
   const { rows } = await client.query(
     "SELECT regie_advance.*, (SELECT COUNT(*)::int FROM regie_claim c WHERE c.regie_advance_id = regie_advance.regie_advance_id AND c.status = 'PENDING') AS pending_claims, "
-      + `${TOTAL_COL} FROM regie_advance ${where} ORDER BY ${first}issued_on DESC, created_at DESC, regie_advance_id LIMIT $1 OFFSET $2`,
+      + `${ORDER.changed}, ${TOTAL_COL} FROM regie_advance ${where} ORDER BY ${first}${ORDER.by(q, "issued_on DESC, created_at DESC")}, regie_advance_id LIMIT $1 OFFSET $2`,
     params,
   );
   return listed(rows, { limit, offset });

@@ -199,6 +199,15 @@ const optionalPercent = blankToUndefined(
   ),
 );
 
+/**
+ * `?sort=` of a list: the name of what its page sorts by, `-name` for the
+ * latest first. Which names a list takes is its own query's business
+ * (src/shared/db/query-helpers.js `resolveSort`), and it refuses any other: a
+ * rule has only to let the name through, or the list opens in its own order
+ * whatever the reader chose.
+ */
+const sort = z.string().trim().max(64).optional();
+
 // Named `exports.x =` assignments, NOT `module.exports = { x }`.
 //
 // Both are identical to Node, so the API is unaffected — but the client is
@@ -227,3 +236,4 @@ exports.optionalDate = optionalDate;
 exports.phone = phone;
 exports.normalizePhone = normalizePhone;
 exports.optionalPercent = optionalPercent;
+exports.sort = sort;

@@ -1,6 +1,7 @@
 "use strict";
 
-const { insertOne, updateOne, getById, page } = require("../../../shared/db/query-helpers");
+const { insertOne, updateOne, getById, page, listed, TOTAL_COL } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const ELIGIBLE_STATUSES = ["COMPLETED", "FINANCIALLY_PENDING", "CLOSED"];
 const insert = (client, data) => insertOne(client, "success_story", data);
@@ -89,23 +90,34 @@ async function eligible(client, query = {}) {
   return { rows, total: count.rows[0]?.total || 0, limit, offset };
 }
 
+/** `date` is what a card says: the day it was published, or the day it was started. */
+const ORDER = sortable("success_story", "success_story", { date: "CASE WHEN is_published THEN published_at ELSE created_at END" });
+
+/** What a card says a story is, which is what its chips filter by. */
+const STATUS_IS = {
+  DRAFT: "is_published = false AND signed_off_by IS NULL",
+  SIGNED_OFF: "is_published = false AND signed_off_by IS NOT NULL",
+  PUBLISHED: "is_published = true",
+};
+
 async function list(client, query = {}) {
-  const { limit, offset } = page(query);
+  const at = page(query);
   const where = [];
   const params = [];
-  if (query.published_only === "true" || query.published_only === true) where.push("is_published = true");
+  if (query.published_only === "true" || query.published_only === true) where.push(STATUS_IS.PUBLISHED);
+  if (Object.hasOwn(STATUS_IS, query.status)) where.push(STATUS_IS[query.status]);
   if (query.q) {
     params.push(`%${String(query.q).trim()}%`);
     where.push(`(title ILIKE $${params.length} OR COALESCE(headline, '') ILIKE $${params.length})`);
   }
-  params.push(limit, offset);
+  params.push(at.limit, at.offset);
   const { rows } = await client.query(
-    `SELECT * FROM success_story ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-      ORDER BY COALESCE(published_at, created_at) DESC
+    `SELECT *, ${ORDER.changed}, ${TOTAL_COL} FROM success_story ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+      ORDER BY ${ORDER.by(query, "COALESCE(published_at, created_at) DESC")}, success_story_id
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
-  return rows;
+  return listed(rows, at);
 }
 
 /**

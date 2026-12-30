@@ -31,6 +31,7 @@ const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
 const { assertNotOwn } = require("../../../shared/rbac/own-record");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const MODULE = "MOD-17";
 
@@ -127,6 +128,8 @@ async function list(client, q = {}) {
   return rows;
 }
 
+const ORDER = sortable("salary_advance", "a", { created_at: "a.created_at" });
+
 /**
  * One page of deductions, newest first, with the true count of matches.
  *
@@ -151,9 +154,9 @@ async function listPage(client, q = {}) {
     wh.push(`(e.full_name ILIKE ${p} OR coalesce(a.kind, 'ADVANCE') ILIKE ${p} OR a.status ILIKE ${p} OR coalesce(a.reason, '') ILIKE ${p})`);
   }
   const { rows } = await client.query(
-    `${SELECT.replace("SELECT a.*,", `SELECT a.*, ${TOTAL_COL},`)}
+    `${SELECT.replace("SELECT a.*,", `SELECT a.*, ${ORDER.changed}, ${TOTAL_COL},`)}
       ${wh.length ? "WHERE " + wh.join(" AND ") : ""}
-      ORDER BY a.created_at DESC, a.salary_advance_id DESC
+      ORDER BY ${ORDER.by(q, "a.created_at DESC")}, a.salary_advance_id DESC
       LIMIT $1 OFFSET $2`,
     params,
   );

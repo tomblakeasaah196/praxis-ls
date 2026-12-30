@@ -61,6 +61,9 @@ async function enter(muted = false) {
   await wait(0);
 }
 const sent = () => rooms.mine!.localParticipant.sent!;
+/** Whether my voice gets to the others, and what they read beside my name. */
+const heard = () => rooms.mine!.localParticipant.heard;
+const readsMuted = () => rooms.mine!.localParticipant.taken!.muted;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -189,7 +192,8 @@ describe("the microphone", () => {
     expect(log).toEqual(["in", "muted by host"]);
     expect(mics[0].enabled).toBe(false);
     expect(engine.setMuted(false)).toBe(true);
-    expect(sent().isMuted).toBe(false);
+    await wait(0);
+    expect(heard()).toBe(true);
   });
 
   it("does not take a microphone that ended for something the host did", async () => {
@@ -214,7 +218,8 @@ describe("the microphone", () => {
     expect(sent().isMuted).toBe(true);
     expect(sent().mediaStreamTrack.readyState).toBe("live");
     engine.setMuted(false);
-    expect(sent().isMuted).toBe(false);
+    await wait(0);
+    expect(heard()).toBe(true);
   });
 
   it("changes the device without a break, and keeps the old one when that fails", async () => {
@@ -279,6 +284,121 @@ describe("the microphone", () => {
     expect(mics).toHaveLength(2);
     expect(sent().mediaStreamTrack.id).toBe(mics[1].id);
     expect(sent().mediaStreamTrack.readyState).toBe("live");
+  });
+});
+
+/* The call server drops the sound of a track it thinks is muted, and the library
+ * throws away what is said of one that is still on its way: a button that says
+ * the microphone is open, and nobody who hears it. */
+describe("muted or opened while the microphone is on its way into the room", () => {
+  /** From here on the room takes a second to take a microphone. */
+  function slow() {
+    rooms.publishing = () => new Promise((ok) => { setTimeout(ok, 1_000); });
+  }
+  const press = async (muted: boolean) => {
+    expect(engine.setMuted(muted)).toBe(true);
+    await wait(0);
+  };
+
+  it("is heard when it is opened right after the host has unlocked", async () => {
+    await enter();
+    rooms.last.rights(false);
+    await wait(0);
+    slow();
+    rooms.last.rights(true);
+    await wait(200);
+    expect(log.at(-1)).toBe("free");
+    await press(false);
+    await wait(1_000);
+    expect(heard()).toBe(true);
+    expect(readsMuted()).toBe(false);
+  });
+
+  it("is silent from the press on, and read as muted once it is there", async () => {
+    slow();
+    await enter();
+    await wait(200);
+    const copy = rooms.last.localParticipant.given!.mediaStreamTrack;
+    expect(copy.enabled).toBe(true);
+    engine.setMuted(true);
+    // At once, not a moment later.
+    expect(copy.enabled).toBe(false);
+    await wait(1_000);
+    expect(sent().mediaStreamTrack.enabled).toBe(false);
+    expect(readsMuted()).toBe(true);
+  });
+
+  it("is heard when the call is entered muted and opened at once", async () => {
+    slow();
+    await enter(true);
+    await wait(200);
+    await press(false);
+    await wait(1_000);
+    expect(log).toEqual(["in"]);
+    expect(heard()).toBe(true);
+  });
+
+  it("is heard when it is opened while the page comes back into the room", async () => {
+    await enter(true);
+    slow();
+    engine.comeBack();
+    await wait(200);
+    await press(false);
+    await wait(1_000);
+    expect(rooms.all).toHaveLength(2);
+    expect(heard()).toBe(true);
+  });
+
+  it("is as it was pressed last, however often", async () => {
+    slow();
+    await enter(true);
+    for (const muted of [false, true, false, true, false]) await press(muted);
+    await wait(1_000);
+    expect([heard(), readsMuted()]).toEqual([true, false]);
+    // And twice in one breath, once it is there.
+    engine.setMuted(true);
+    engine.setMuted(false);
+    engine.setMuted(true);
+    await wait(0);
+    expect([sent().mediaStreamTrack.enabled, readsMuted()]).toEqual([false, true]);
+  });
+
+  it("is heard when it is opened while the library makes the room anew by itself", async () => {
+    await enter(true);
+    slow();
+    void rooms.last.makesAnew();
+    await wait(200);
+    await press(false);
+    await wait(1_000);
+    expect(rooms.all).toHaveLength(1);
+    expect(heard()).toBe(true);
+  });
+
+  it("is silent at once, and read as muted, when that happens the other way round", async () => {
+    await enter();
+    slow();
+    void rooms.last.makesAnew();
+    await wait(200);
+    const copy = rooms.last.localParticipant.given!.mediaStreamTrack;
+    engine.setMuted(true);
+    expect(copy.enabled).toBe(false);
+    await wait(1_000);
+    expect(readsMuted()).toBe(true);
+    expect(sent().mediaStreamTrack.enabled).toBe(false);
+  });
+
+  it("stays silent when the device is changed while the line is made anew", async () => {
+    await enter();
+    // Only the line for the words is gone: the sound still travels.
+    rooms.last.state = "signalReconnecting";
+    rooms.last.say("SignalReconnecting");
+    engine.setMuted(true);
+    expect(await engine.switchMicrophone("headset")).toBe(true);
+    expect(sent().mediaStreamTrack.enabled).toBe(false);
+    rooms.last.state = "connected";
+    rooms.last.say("Reconnected");
+    await wait(0);
+    expect(readsMuted()).toBe(true);
   });
 });
 
@@ -384,7 +504,7 @@ describe("a cut, and the return", () => {
     await wait(TAKE_OVER_MS);
     expect(rooms.all).toHaveLength(2);
     expect(rooms.last.connectedWith!.pass).toBe("p2");
-    expect(rooms.all[0].state).toBe("out");
+    expect(rooms.all[0].state).toBe("disconnected");
     expect(sent().isMuted).toBe(true);
     expect(mics[0].readyState).toBe("live");
     expect(log).toEqual(["in", "recovering", "back", "in"]);

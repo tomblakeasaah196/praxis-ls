@@ -403,6 +403,8 @@ async function storeClientFile(c, { clientId, dossierId = null, docTypeCode = nu
     status: "PENDING",
     slug,
     actor: {},
+    outsider: true,
+    partOf: [`client:${clientId}`, dossierId && `dossier:${dossierId}`],
   });
 }
 
@@ -972,6 +974,7 @@ async function reviewRequest(c, { requestId, decision, note = null, document = n
     await audit(c, {
       actorUserId: actor.user_id || null, action: `client_request.${next.toLowerCase()}`, moduleKey: MODULE_OPS,
       entityRef: `client_request:${requestId}`, before: { status: current.status },
+      partOf: [`client:${current.client_id}`, current.dossier_id && `dossier:${current.dossier_id}`],
       after: { status: next, note, client_document_id: filed ? filed.document_id : null },
     });
     return reviewed;

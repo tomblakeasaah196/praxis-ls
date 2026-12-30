@@ -5,11 +5,14 @@
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
 const { page, appendLine, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const base = makeRepo({ table: "grn_inbound", pk: "grn_inbound_id", activeColumn: null, searchColumn: null, orderBy: "created_at DESC",
   // API F-29: explicit allow-list; anything else is refused, not interpolated.
   sortable: ["created_at"],
 });
+
+const ORDER = sortable("inbound", "gi", { created_at: "gi.created_at" });
 
 module.exports = {
   ...base,
@@ -25,11 +28,11 @@ module.exports = {
     const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
     const first = focusFirst(q, params, "gi.grn_inbound_id");
     const { rows } = await client.query(
-      `SELECT gi.*, wl.zone, wl.aisle, wl.rack, wl.bin, wl.yard, ${TOTAL_COL}
+      `SELECT gi.*, wl.zone, wl.aisle, wl.rack, wl.bin, wl.yard, ${ORDER.changed}, ${TOTAL_COL}
          FROM grn_inbound gi
          LEFT JOIN warehouse_location wl ON wl.location_id = gi.putaway_location
          ${where}
-        ORDER BY ${first}gi.created_at DESC, gi.grn_inbound_id
+        ORDER BY ${first}${ORDER.by(q, "gi.created_at DESC")}, gi.grn_inbound_id
         LIMIT $1 OFFSET $2`,
       params,
     );

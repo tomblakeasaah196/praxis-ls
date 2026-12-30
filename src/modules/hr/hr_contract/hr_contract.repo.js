@@ -5,10 +5,17 @@
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
 const { page } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const base = makeRepo({ table: "hr_contract", pk: "hr_contract_id", activeColumn: null, searchColumn: null, orderBy: "created_at DESC",
   // API F-29: explicit allow-list; anything else is refused, not interpolated.
   sortable: ["created_at"],
+});
+
+/** Sorted on the current term of each engagement: the day it takes effect, and the day it ends or ended, as the screen says them. */
+const ORDER = sortable("hr_contract", "hc", {
+  effective_on: "effective_on",
+  ends_on: "CASE WHEN status = 'ENDED' THEN COALESCE(ended_on, end_on) ELSE end_on END",
 });
 
 module.exports = {
@@ -230,7 +237,8 @@ ${unwarned ? `          AND NOT EXISTS (
    * engagements, and all the terms of each engagement on it come back together.
    *
    * The head is the latest `effective_on` (undated last, then the larger id),
-   * the same rule the screen applies. `total` is the number of engagements.
+   * the same rule the screen applies, and the list is sorted by what the head
+   * shows. `total` is the number of engagements.
    * `q` matches the person, the kind, the title and the document number.
    */
   async listGroupsPage(client, q = {}) {
@@ -245,7 +253,7 @@ ${unwarned ? `          AND NOT EXISTS (
     }
     const { rows } = await client.query(
       `WITH base AS (
-         SELECT hc.*, e.full_name AS employee_name,
+         SELECT hc.*, e.full_name AS employee_name, ${ORDER.changed},
                 CASE WHEN hc.employee_id IS NOT NULL
                      THEN hc.employee_id::text || '::' || COALESCE(hc.kind, '')
                      ELSE 'solo::' || hc.hr_contract_id::text END AS engagement_key
@@ -254,21 +262,21 @@ ${unwarned ? `          AND NOT EXISTS (
            ${where}
        ),
        heads AS (
-         SELECT DISTINCT ON (engagement_key) engagement_key, effective_on, created_at
+         SELECT DISTINCT ON (engagement_key) engagement_key, effective_on, end_on, ended_on, status, created_at, changed_at
            FROM base
           ORDER BY engagement_key, effective_on DESC NULLS LAST, hr_contract_id DESC
        ),
        paged AS (
-         SELECT engagement_key, effective_on, created_at, COUNT(*) OVER() AS _total
+         SELECT engagement_key, COUNT(*) OVER() AS _total,
+                row_number() OVER (ORDER BY ${ORDER.by(q, "effective_on DESC NULLS LAST, created_at DESC")}, engagement_key) AS _place
            FROM heads
-          ORDER BY effective_on DESC NULLS LAST, created_at DESC, engagement_key
+          ORDER BY _place
           LIMIT $1 OFFSET $2
        )
        SELECT b.*, p._total
          FROM base b
          JOIN paged p ON p.engagement_key = b.engagement_key
-        ORDER BY p.effective_on DESC NULLS LAST, p.created_at DESC, p.engagement_key,
-                 b.effective_on DESC NULLS LAST, b.hr_contract_id DESC`,
+        ORDER BY p._place, b.effective_on DESC NULLS LAST, b.hr_contract_id DESC`,
       params,
     );
     const total = rows.length ? Number(rows[0]._total) : 0;

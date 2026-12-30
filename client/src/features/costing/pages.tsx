@@ -290,7 +290,7 @@ export function CostingPage() {
   const qs = React.useMemo(() => JSON.stringify(query), [query]);
 
   // `?focus=` is the record open over the list, so it stays where it is in it.
-  const list = useRegister<api.Costing>("/costings", query, { bringForward: false });
+  const list = useRegister<api.Costing>("/costings", query, { opensBy: "-created_at", bringForward: false });
   const kpis = useResource(() => api.costingKpis(query), [qs]);
   const rows = list.rows;
   const navigate = useNavigate();
@@ -345,6 +345,7 @@ export function CostingPage() {
     {
       key: "date",
       label: trc("Raised", "costing"),
+      sort: "created_at",
       render: (r) => (r.created_at ? dateFmt(r.created_at) : ""),
     },
     {
@@ -1297,7 +1298,7 @@ export function CashRequestsPage() {
   const list = useRegister<api.CashRequest>(
     "/cash-requests",
     { stage: stage === "all" ? undefined : stage },
-    { bringForward: false },
+    { opensBy: "-created_at", bringForward: false },
   );
   const { rows, reload } = list;
   // 12771 — the strip counted statuses in the browser, over whichever page it
@@ -1432,7 +1433,7 @@ export function CashRequestsPage() {
       render: (r) => money(r.total_budget, r.currency || "XAF"),
     },
     // What is urgent, for whoever decides (BIL-09). Empty for a request a person typed.
-    { key: "due_on", label: tr("Due"), render: (r) => dateFmt(r.due_on) },
+    { key: "due_on", label: tr("Due"), sort: "due_on", sortAs: "due", render: (r) => dateFmt(r.due_on) },
     {
       key: "status",
       label: tr("Status"),
@@ -1601,7 +1602,7 @@ export function CashRequestsPage() {
  */
 export function RegiePage() {
   const can = useCan("MOD-49");
-  const list = useRegister<api.Regie>("/regie");
+  const list = useRegister<api.Regie>("/regie", {}, { opensBy: "-issued_on" });
   // `error` and `loading` are destructured because DataList REQUIRES them —
   // they are not optional props. Passing the real ones (rather than nulls to
   // satisfy the compiler) means a failed watchlist fetch shows as an error
@@ -1659,6 +1660,7 @@ export function RegiePage() {
     {
       key: "issued_on",
       label: trc("Issued", "advancedate"),
+      sort: "issued_on",
       render: (r) => dateFmt(r.issued_on || r.created_at),
     },
     {

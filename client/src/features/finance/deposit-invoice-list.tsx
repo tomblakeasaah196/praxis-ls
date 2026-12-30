@@ -7,7 +7,6 @@
  * puts it first, whatever its age, so the link always finds it.
  */
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
 import { depositInvoice } from "@shared";
 import { DocButton } from "@/components/doc-button";
 import type { Column } from "@/components/data-list";
@@ -25,8 +24,8 @@ import { useCan } from "@/lib/route-access";
 import { statusWords } from "@/lib/status-words";
 import { tenant } from "@/lib/api-client";
 import { useDebounced } from "@/lib/use-debounced";
-import { useFocusRow } from "@/lib/use-focus-row";
-import { useListPaged, useRefresh, useResource } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { useRefresh, useResource } from "@/lib/use-resource";
 import { DepositInvoiceDialog } from "./deposit-invoice-dialog";
 import { DepositViews } from "./deposit-view-switch";
 import { useDepositRights } from "./deposit-views";
@@ -71,13 +70,9 @@ export function DepositInvoiceList() {
   const rights = useDepositRights();
   /** The money is Finance's alone. */
   const can = useCan("MOD-50");
-  const [params] = useSearchParams();
-  const focus = params.get("focus") || undefined;
   const [q, setQ] = React.useState("");
   const search = useDebounced(q.trim(), 300);
   const [status, setStatus] = React.useState("");
-  const [page, setPage] = React.useState(0);
-  React.useEffect(() => setPage(0), [search, status]);
   const [asking, setAsking] = React.useState(false);
   /** The deposit invoice money is recorded on; empty, one the window finds or makes. */
   const [recording, setRecording] = React.useState<string | null>(null);
@@ -85,13 +80,17 @@ export function DepositInvoiceList() {
   const [refunding, setRefunding] = React.useState<DepositRow | null>(null);
   const refresh = useRefresh();
 
-  const list = useListPaged<DepositRow>(DEPOSITS_PATH, { page, q: search, status, focus });
+  const list = useRegister<DepositRow>(
+    DEPOSITS_PATH,
+    { q: search, status },
+    { opensBy: "-issued_on", also: [{ by: "issued_on", label: tr("Date") }], pageSize: 25 },
+  );
   const totals = useResource(() => tenant<DepositTotals>(`${DEPOSITS_PATH}/totals`), []);
   const t = totals.data;
 
   // A link may name the deposit recorded on one: the row is its deposit invoice's.
+  const focus = list.focusId;
   const focused = focus ? (list.rows || []).find((r) => r.id === focus || r.advance_ids.includes(focus)) : undefined;
-  useFocusRow(list.rows);
 
   const columns: Column<DepositRow>[] = [
     { key: "doc_number", label: tr("Number"), render: (r) => <Numbered r={r} /> },
@@ -184,12 +183,9 @@ export function DepositInvoiceList() {
           </Select>
         </div>
       }
+      {...list.table}
       columns={columns}
-      rows={list.rows}
-      error={list.error}
-      loading={list.loading}
       rowKey={(r) => (focused && r === focused && focus ? focus : r.id)}
-      highlightRowKey={focus}
       empty={{ title: tr("No deposits yet"), hint: tr("Ask a client for a deposit, or record what one already paid."), action: ask }}
       filtered={filtered}
       emptyFiltered={{
@@ -206,7 +202,6 @@ export function DepositInvoiceList() {
           </Button>
         ),
       }}
-      pagination={{ page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: setPage }}
     >
       <DepositInvoiceDialog open={asking} onClose={() => setAsking(false)} />
       <RecordDeposit open={recording !== null} depositInvoiceId={recording} onClose={() => setRecording(null)} onPaid={refresh} />

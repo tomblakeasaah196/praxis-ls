@@ -5,6 +5,7 @@ const { cameBackSql } = require("../../../shared/finance/entry-stands.sql");
 const { supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
 const { requestDueSql } = require("../../../shared/finance/request-due.sql");
 const { STAGES } = require("./cash_request.rules");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertCR = (client, data) => insertOne(client, "cash_request", data);
 const getCR = (client, id) => getById(client, "cash_request", "cash_request_id", id);
@@ -172,6 +173,8 @@ function filterSql(q = {}, params = [], alias = "") {
   return wh;
 }
 
+const ORDER = sortable("cash_request", "cr", { created_at: "cr.created_at", due_on: requestDueSql("cr") });
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -201,9 +204,9 @@ async function list(client, q = {}) {
             COALESCE((SELECT SUM(l.budget_amount)
                         FROM cash_request_line l
                        WHERE l.cash_request_id = cr.cash_request_id), 0) AS total_budget,
-            ${requestDueSql("cr")} AS due_on, ${TOTAL_COL}
+            ${requestDueSql("cr")} AS due_on, ${ORDER.changed}, ${TOTAL_COL}
        FROM cash_request cr ${where}
-      ORDER BY ${first}cr.created_at DESC, cr.cash_request_id
+      ORDER BY ${first}${ORDER.by(q, "cr.created_at DESC")}, cr.cash_request_id
       LIMIT $1 OFFSET $2`,
     params,
   );

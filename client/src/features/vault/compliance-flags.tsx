@@ -284,7 +284,6 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
             pageSize={PAGE_SIZE}
             total={data.total}
             onPageChange={setPage}
-            className="flex-col items-start sm:flex-row sm:items-center"
           />
         </>
       )}
@@ -394,7 +393,6 @@ function WaivedList({ canRevoke }: { canRevoke: boolean }) {
         pageSize={PAGE_SIZE}
         total={total}
         onPageChange={setPage}
-        className="flex-col items-start sm:flex-row sm:items-center"
       />
       {confirmEl}
     </>

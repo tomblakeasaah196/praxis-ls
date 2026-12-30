@@ -215,7 +215,7 @@ export function DispatchPage() {
   // A status move asks for a different grant per target state. The map is the
   // one the route mounts, so only the moves this role may make are offered.
   const mayMove = useCanMove("MOD-42", transitionActions.dispatchStatus);
-  const disp = useRegister<api.Dispatch>("/dispatch");
+  const disp = useRegister<api.Dispatch>("/dispatch", {}, { opensBy: "-check_out_at" });
   const [creating, setCreating] = React.useState(false);
   const [odo, setOdo] = React.useState<{
     dispatch: api.Dispatch;
@@ -266,7 +266,8 @@ export function DispatchPage() {
     },
     {
       key: "out",
-      label: "Out",
+      label: tr("Out"),
+      sort: "check_out_at",
       render: (d) => (
         <span className="num text-muted-foreground">
           {d.check_out_at
@@ -277,7 +278,8 @@ export function DispatchPage() {
     },
     {
       key: "in",
-      label: "In",
+      label: tr("In"),
+      sort: "check_in_at",
       render: (d) => (
         <span className="num text-muted-foreground">
           {d.check_in_at

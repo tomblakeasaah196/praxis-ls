@@ -47,6 +47,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { AccessLink } from "@/components/ui/access-link";
 import { EntityPicker } from "@/components/entity-picker";
+import { RecordDetails } from "@/components/record-details";
 import { ApiError } from "@/lib/api-client";
 import { channelLabel, serviceNameOf } from "@/lib/quote-request-api";
 import { SentBackCallout } from "@/features/costing/sent-back-callout";
@@ -655,6 +656,8 @@ export function RequestSheet({
           <QuoteRoutingFacts request={r as Record<string, unknown>} />
 
           <AttachmentsPanel requestId={r.quote_request_id} />
+
+          <RecordDetails kind="quote_request" id={r.quote_request_id} readWith={r} />
         </div>
       )}
 

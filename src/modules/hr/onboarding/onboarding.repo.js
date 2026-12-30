@@ -7,8 +7,11 @@
  */
 "use strict";
 const { insertOne, getById, updateOne, listComplete } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /* ── Checklists ─────────────────────────────────────────────────────────── */
+
+const ORDER = sortable("onboarding_checklist", "c", { starts_on: "c.starts_on" });
 
 /**
  * The checklist list, with progress counted in SQL.
@@ -18,7 +21,7 @@ const { insertOne, getById, updateOne, listComplete } = require("../../../shared
  * three days late belongs at the top, and a screen that filters after fetching
  * can only sort the page it happens to have.
  */
-async function listChecklists(client, { status = null } = {}) {
+async function listChecklists(client, { status = null, sort } = {}) {
   const params = [];
   let where = "";
   if (status) { params.push(status); where = `WHERE c.status = $${params.length}`; }
@@ -27,7 +30,7 @@ async function listChecklists(client, { status = null } = {}) {
     `SELECT c.onboarding_checklist_id, c.employee_id, c.status, c.created_at,
             c.starts_on, c.completed_at, c.cancelled_at, c.cancel_reason, c.onboarding_template_id, c.applicant_id,
             e.full_name AS employee_name, e.department, e.job_title,
-            t.name AS template_name,
+            t.name AS template_name, ${ORDER.changed},
             count(i.onboarding_item_id)::int                                     AS total_items,
             count(i.onboarding_item_id) FILTER (WHERE i.is_done)::int            AS done_items,
             count(i.onboarding_item_id) FILTER (
@@ -42,7 +45,7 @@ async function listChecklists(client, { status = null } = {}) {
        LEFT JOIN onboarding_item i     ON i.onboarding_checklist_id = c.onboarding_checklist_id
        ${where}
       GROUP BY c.onboarding_checklist_id, e.full_name, e.department, e.job_title, t.name
-      ORDER BY overdue_items DESC, c.created_at DESC`,
+      ORDER BY ${ORDER.by({ sort }, "overdue_items DESC, c.created_at DESC")}, c.onboarding_checklist_id`,
     params,
     { label: "Onboarding checklists", ceiling: 5000 },
   );

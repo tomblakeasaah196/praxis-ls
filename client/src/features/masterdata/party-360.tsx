@@ -74,6 +74,7 @@ import {
   type KpiDetailHeader,
   type KpiDetailRow,
 } from "@/components/kpi-details-modal";
+import { RecordDetails } from "@/components/record-details";
 
 // Deep-link targets (§3.1) — the real hub-section routes confirmed in
 // src/app/app.tsx. A `focus` query hints the record to the destination list,
@@ -2634,6 +2635,7 @@ export function PartyDossier({
               />
             </div>
           )}
+          <RecordDetails kind={isClient ? "client" : "supplier"} id={partyId} readWith={d} />
         </div>
       )}
 

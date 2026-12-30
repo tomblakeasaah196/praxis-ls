@@ -8,6 +8,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl } from "@/components/list-order";
 import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { useRecordParam } from "@/app/layout/nav-trail-context";
@@ -21,6 +22,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { PageHeader } from "@/components/data-list";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { usePartyRegister, REGISTER_PAGE_SIZE } from "@/features/masterdata/party-register";
 import { money, num, dateFmt, dateTimeFmt, enumLabel } from "@/lib/format";
@@ -242,6 +244,8 @@ function VehicleDetail({
           ))}
         </MiniTable>
       )}
+      {tab === "Work orders" && <RecordDetails kind="vehicle" id={vehicle.vehicle_id} readWith={vehicle} />}
+
       {tab === "Dispatch" && (
         <MiniTable
           empty={dispRows.length === 0}
@@ -388,7 +392,7 @@ function NewVehicleForm({
       description="Add a vehicle to the fleet registry."
     >
       <form className="space-y-4" onSubmit={submit}>
-        <Field label={tr("Registration")} required>
+        <Field label={trc("Registration", "vehicle")} required>
           <Input
             value={f.registration}
             onChange={(e) => set("registration", e.target.value)}
@@ -430,7 +434,7 @@ function NewVehicleForm({
 
 export function VehiclesPage() {
   const can = useCan("MOD-39");
-  const vehicles = usePartyRegister<api.Vehicle>("/vehicles", (v) => v.vehicle_id);
+  const vehicles = usePartyRegister<api.Vehicle>("/vehicles", (v) => v.vehicle_id, trc("Registration", "vehicle"));
   const { rows, q, setQ } = vehicles;
   const [creating, setCreating] = React.useState(false);
 
@@ -495,6 +499,7 @@ export function VehiclesPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <SortControl order={vehicles.order} />
             <IndexList>
               {vehicles.loading ? (
                 <div className="px-3 py-4 micro">{tr("Loading…")}</div>
@@ -506,6 +511,7 @@ export function VehiclesPage() {
                     key={v.vehicle_id}
                     selected={v.vehicle_id === selId}
                     onClick={() => selectId(v.vehicle_id)}
+                    changedAt={v.changed_at}
                     className="items-center justify-between"
                   >
                     <span className="num font-medium">

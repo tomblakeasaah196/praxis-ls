@@ -38,6 +38,8 @@ export type Client = {
   is_active: boolean;
   registration_status?: string | null;
   verification_status?: string | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 // Country-first form blocks (PR3-B §2) — the service persists these as their
 // own rows (party_registration / *_contact / *_address) in the create tx.
@@ -185,6 +187,8 @@ export type Supplier = {
   verification_status?: string | null;
   avl_status?: string | null;
   supplier_type_id?: string | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 export type SupplierInput = {
   name: string;
@@ -318,6 +322,8 @@ export type Entity = {
   deactivation_reason?: string | null;
   status_changed_at?: string | null;
   is_active: boolean;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 export type EntityInput = Partial<Omit<Entity, "entity_id" | "is_active">> & {
   code: string;
@@ -1208,6 +1214,8 @@ export type RateProvider = {
   sort_order?: number;
   is_system?: boolean;
   is_active?: boolean;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 export type RateProviderInput = {
   kind: RateProviderKind;
@@ -1463,6 +1471,8 @@ export type DictItem = {
   varies_by_equipment?: boolean;
   service_type_key?: string | null;
   is_active: boolean;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 export type DictInput = {
   label_fr: string;

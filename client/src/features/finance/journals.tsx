@@ -460,9 +460,9 @@ function JournalReverseForm({
   );
 }
 
-const JOURNAL_COLS = [
+const JOURNAL_COLS: { key: string; label: string; sort?: string }[] = [
   { key: "entry_no", label: "No." },
-  { key: "entry_date", label: "Date" },
+  { key: "entry_date", label: "Date", sort: "entry_date" },
   { key: "description", label: "Description" },
   { key: "source_doc_ref", label: "Source Ref" },
   { key: "status", label: "Status" },
@@ -470,7 +470,7 @@ const JOURNAL_COLS = [
 
 export function JournalsPage() {
   const can = useCan("MOD-55");
-  const entries = useRegister("/journal-entries");
+  const entries = useRegister("/journal-entries", {}, { opensBy: "-entry_date" });
   const reload = entries.reload;
   const [postOpen, setPostOpen] = React.useState(false);
   const [reverseTarget, setReverseTarget] = React.useState<Record<
@@ -485,7 +485,8 @@ export function JournalsPage() {
   const columns: Column<Record<string, unknown>>[] = [
     ...JOURNAL_COLS.map((c): Column<Record<string, unknown>> => ({
       key: c.key,
-      label: c.label,
+      label: tr(c.label),
+      sort: c.sort,
       render: (r) => (
         <span className="text-sm">
           {c.key === "entry_date"

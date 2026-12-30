@@ -15,6 +15,8 @@ export type WarehouseLocation = {
   bin?: string | null;
   yard?: string | null;
   capacity_units?: number | string | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 /** Where a list's row lies, sent with the row itself: a screen's own list of
@@ -139,6 +141,8 @@ export type Equipment = {
   aisle?: string | null;
   rack?: string | null;
   bin?: string | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 /** The allocation board shows every piece at once: as many as the API sends in one answer. */
 export const listEquipment = () => tenant<Equipment[]>("/equipment?limit=200");

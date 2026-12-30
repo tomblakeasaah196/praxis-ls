@@ -165,7 +165,7 @@ async function entryReversed(client, { entryId, onDate, actor = {}, ip = null })
   }
   const files = await repo.filesPaidBy(client, receipt.receipt_id);
   for (const file of files) await holdFile(client, file.dossier_id);
-  await repo.holdReceipt(client, receipt.receipt_id);
+  const invoices = await repo.holdReceipt(client, receipt.receipt_id);
   const { paid, asked } = await repo.refundsBeyond(client, { clientId: receipt.client_id, entityId: receipt.entity_id });
   if (paid > 0) throw new AppError("RECEIPT_REFUNDED", "Money of this receipt was given back to the client, so it did arrive and cannot be reversed.", 409);
   if (asked > 0) throw new AppError("RECEIPT_REFUND_ASKED", "A payment request asks to give money of this receipt back to the client. Reject that request first, then reverse the receipt.", 409);
@@ -173,7 +173,7 @@ async function entryReversed(client, { entryId, onDate, actor = {}, ip = null })
   for (const move of await repo.movesOf(client, { receiptId: receipt.receipt_id, sourceDocRef: ref(receipt.receipt_id) })) {
     await journalEntry.reverseWithin(client, { entryId: move, reason: `Receipt ${receipt.doc_number || ""} was reversed`.replace("  ", " "), entryDate: onDate, actor, ip });
   }
-  await audit(client, { actorUserId: actor.user_id || null, action: "receipt.reversed", moduleKey: events.MODULE, entityRef: ref(receipt.receipt_id), after: { on: onDate }, ip });
+  await audit(client, { actorUserId: actor.user_id || null, action: "receipt.reversed", moduleKey: events.MODULE, entityRef: ref(receipt.receipt_id), partOf: invoices.map((id) => `invoice:${id}`), after: { on: onDate }, ip });
   // A deposit nobody needed, or money another credit note freed, may cover what this one no longer does.
   for (const file of files) {
     await depositMoves().useOnInvoices(client, { clientId: file.client_id, dossierId: file.dossier_id, entityId: file.entity_id, onDate, actor, ip });

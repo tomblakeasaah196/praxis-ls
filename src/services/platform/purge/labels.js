@@ -321,6 +321,7 @@ const WORDS = {
   secure_link: ["secure link", "secure links"],
   secure_link_view: ["opening of a secure link", "openings of secure links"],
   document_activity: ["line of a file's history", "lines of files' history"],
+  record_change: ["date a record was last changed", "dates records were last changed"],
   soft_delete: ["deleted record kept for restore", "deleted records kept for restore"],
   attachment_extraction: ["text read from a file", "texts read from files"],
   media_attachment: ["attached picture", "attached pictures"],

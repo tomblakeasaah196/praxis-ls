@@ -5,6 +5,7 @@
 "use strict";
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { insertOne, getById, page, TOTAL_COL, figureCols, splitTotal, focusFirst, updateOne } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 const { POSTED_SQL, owedSql, creditedSql, invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
 const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
 const { refundAskedSql, leftSql } = require("../../../shared/finance/deposits.sql");
@@ -52,6 +53,8 @@ const INVOICE_FIGURES = {
   billed: "SUM(i.total_ttc)",
 };
 
+const ORDER = sortable("invoice", "i", { invoice_date: invoiceDateSql("i"), payment_due_on: "i.payment_due_on" });
+
 /**
  * One page of final invoices, plus how many match the filter in total.
  *
@@ -87,13 +90,13 @@ async function listInvoices(client, q = {}) {
       "(SELECT sum(il.line_ht) FROM invoice_line il WHERE il.invoice_id = i.invoice_id) END AS lines_ht, " +
       `${invoiceDateSql("i")} AS invoice_date, CASE WHEN i.status IN ${POSTED_SQL} THEN ${owedSql("i")} END AS owed, ` +
       `CASE WHEN i.status IN ${POSTED_SQL} THEN ${creditedSql("i")} END AS credited, ` +
-      "c.name AS client_name, d.ref AS dossier_ref, " +
+      `c.name AS client_name, d.ref AS dossier_ref, ${ORDER.changed}, ` +
       `${TOTAL_COL}${figureCols(INVOICE_FIGURES)} FROM invoice i ` +
       "LEFT JOIN client_master c ON c.client_id = i.client_id " +
       "LEFT JOIN dossier d ON d.dossier_id = i.dossier_id " +
       "WHERE " + wh.join(" AND ") +
       // By the date the row shows, newest first; the day it was saved only settles a tie.
-      ` ORDER BY ${first}invoice_date DESC, i.created_at DESC, i.invoice_id LIMIT $1 OFFSET $2`,
+      ` ORDER BY ${first}${ORDER.by(q, "invoice_date DESC, i.created_at DESC")}, i.invoice_id LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows, INVOICE_FIGURES);

@@ -9,6 +9,7 @@
 import * as React from "react";
 import { tr, tv, trc } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl } from "@/components/list-order";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
@@ -689,6 +690,7 @@ export function SuppliersPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <SortControl order={suppliers.order} />
             <IndexList>
               {suppliers.loading ? (
                 <LoadingRow label={tr("Loading suppliers…")} />
@@ -718,6 +720,7 @@ export function SuppliersPage() {
                       key={s.supplier_id}
                       selected={s.supplier_id === selId}
                       onClick={() => select(s)}
+                      changedAt={s.changed_at}
                       className="items-center justify-between gap-2"
                     >
                       <span className="truncate font-medium">{s.name}</span>
