@@ -1011,6 +1011,9 @@ Nothing visible to users.
 >   and was called `in-progress`. `readRoomLine` now takes the pair the transport names.
 > - From the container, Postgres and Redis cannot be reached. Port 7880 listens on the
 >   machine itself only. Without a pass the door answers 401.
+> - LiveKit's own log said the sound buffer of the machine was too small (0.2 MB, it
+>   wants 5). Nothing had been lost, but this machine is shared: the setup script now
+>   raises it, and the setup page says it for a machine elsewhere.
 > - Still to do by hand: a phone on mobile data and an office network, with Test Calls.
 
 - `docker/sfu/livekit.yaml`, the compose service and network (§3.2), the

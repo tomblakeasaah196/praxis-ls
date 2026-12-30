@@ -24,7 +24,8 @@
 #
 # Safe to run again: it keeps the key pair it made, changes only what is not
 # already right, and touches nothing of a one-to-one call but the relay's speed
-# limit, once, when nobody is on a call. Before changing .env or nginx it keeps
+# limit, once, when nobody is on a call. It gives this machine more room for sound
+# that waits (one line in /etc/sysctl.d). Before changing .env or nginx it keeps
 # a copy, and puts nginx back exactly as it was if `nginx -t` refuses the
 # change. It deletes nothing, ever.
 set -euo pipefail
@@ -39,6 +40,8 @@ INCLUDE="include snippets/$SNIPPET;"
 UPSTREAM="${NGINX_UPSTREAM:-praxis_api}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 RELAY_BPS=200000
+SYSCTL_DIR="${SYSCTL_DIR:-/etc/sysctl.d}"
+BUFFER=5000000; BUFFER_FILE="$SYSCTL_DIR/60-praxis-group-calls.conf"; RAISED=0
 PAUSED=0; KEPT=""
 
 die() { printf 'FATAL: %s\n' "$*" >&2; exit 1; }
@@ -100,6 +103,24 @@ elsewhere() {
   local a; a="$(get_env SFU_INTERNAL_URL)"
   if printf '%s\n' "$a" | grep -qE '^https?://(sfu|localhost|127\.0\.0\.1)([:/]|$)'; then a=""; fi
   say "$a"
+}
+# How much sound may wait for the call server. Linux allows about 0.2 MB, which many
+# voices at once fill in a tenth of a second, and a shared machine sometimes loses its
+# processor for longer: what does not fit is lost. LiveKit asks for 5 MB when it
+# starts. It is one setting for the whole machine: a container cannot have its own.
+buffer_is_right() {
+  local n; n="$(sysctl -n net.core.rmem_max 2>/dev/null | tr -d '\r' || true)"
+  case "$n" in ''|*[!0-9]*) return 0 ;; esac # this machine does not say: leave it
+  [ "$n" -ge "$BUFFER" ]
+}
+raise_buffer() {
+  if buffer_is_right; then return 0; fi
+  install -d "$SYSCTL_DIR"
+  printf '%s\n' "# The call server for group calls: room for the sound that waits (scripts/group-calls-setup.sh)." \
+    "net.core.rmem_max = $BUFFER" > "$BUFFER_FILE"
+  sysctl -q -p "$BUFFER_FILE" >/dev/null 2>&1 || true
+  if buffer_is_right; then RAISED=1; say "raised the sound buffer to $BUFFER bytes ($BUFFER_FILE)"
+  else say "SOUND BUFFER NOT RAISED: this machine refuses it. Group calls work, with less room for a slow moment."; fi
 }
 answers() { curl -fsS --max-time 3 http://127.0.0.1:7880/ >/dev/null 2>&1; }
 
@@ -224,6 +245,8 @@ if [ "$MODE" = check ]; then
       say "- PORTS: something else already uses 7880, 7881 or 7882"
     fi
   fi
+  if buffer_is_right; then say "- sound buffer: right already"
+  else say "- sound buffer: would be raised to $BUFFER bytes, for this machine"; fi
   say "- nginx: $(sites_with_app | count) site file(s) go to the app, $(sites_to_change | count) would get the group calls block"
   if [ -z "$(get_env TURN_HOST)" ]; then say "- relay: none on this server"
   elif [ "$(get_env TURN_MAX_BPS)" = "$RELAY_BPS" ]; then say "- relay: its speed limit is right already"
@@ -259,6 +282,7 @@ if [ "$MODE" = update ]; then
   say "no new group call starts from now; waiting for the ones in progress"
   wait_until_nobody rooms "group call(s) still have people in them" \
     || die "people are still in group calls after $WAIT_MIN minutes: nothing was replaced, group calls may start again"
+  raise_buffer
   sfu up -d --no-deps --force-recreate sfu
   wait_for_answer
   app_agrees || die "the new call server refuses the app: docker compose --profile group-calls logs sfu"
@@ -313,6 +337,8 @@ if [ "$AT" = here ]; then set_env SFU_PUBLIC_URL ""; set_env SFU_INTERNAL_URL "h
 [ -n "$(get_env SFU_INTERNAL_URL)" ] || set_env SFU_INTERNAL_URL "http://sfu:7880"
 
 # The container, before anything points at it.
+WAS_RUNNING=0; if answers; then WAS_RUNNING=1; fi
+raise_buffer
 sfu up -d --no-deps sfu
 wait_for_answer
 
@@ -354,6 +380,10 @@ if [ -n "$(get_env TURN_HOST)" ] && [ "$(get_env TURN_MAX_BPS)" != "$RELAY_BPS" 
   else
     say "RELAY NOT CHANGED: people were still on calls after $WAIT_MIN minutes. Run this again later."
   fi
+fi
+# One that was already running asked for its buffer before it was raised.
+if [ "$RAISED" = 1 ] && [ "$WAS_RUNNING" = 1 ]; then
+  say "the call server takes the new sound buffer when it starts: run this once with --update"
 fi
 say ""
 say "Installed. If your hosting provider has its own firewall, open there: UDP 7882 and TCP 7881."
