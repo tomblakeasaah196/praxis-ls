@@ -11,7 +11,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
@@ -93,6 +93,7 @@ import { SamePersonNotice } from "./same-person";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { PeopleViews } from "./section-view-switch";
 import { PageSettingsButton } from "@/components/page-settings-button";
+import { RecordDetails } from "@/components/record-details";
 import { EmployeePapersSettingsDialog } from "./employee-papers-settings";
 import { PersonalAllowances } from "./leave-settings";
 import { EmployeePapersPanel } from "./employee-papers-panel";
@@ -2151,6 +2152,7 @@ export function EmployeeDetail({
             />
           )}
           <ProfilePanel e={employee} />
+          <RecordDetails kind="employee" id={eid} readWith={employee} />
         </div>
       )}
       {tab === "Documents" && (
@@ -2552,6 +2554,7 @@ export function EmployeesPage() {
                     key={e.employee_id}
                     selected={e.employee_id === selId}
                     onClick={() => select(e)}
+                    changedAt={e.changed_at}
                     className="items-center justify-between gap-2"
                   >
                     <span className="min-w-0 flex-1">
@@ -2561,7 +2564,6 @@ export function EmployeesPage() {
                       <span className="block truncate micro">
                         {[e.staff_no, e.job_title].filter(Boolean).join(" · ")}
                       </span>
-                      <UpdatedOn at={e.changed_at} />
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
                       {!e.account_user_id && (

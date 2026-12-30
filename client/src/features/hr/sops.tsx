@@ -44,6 +44,7 @@ import { Callout } from "@/components/ui/callout";
 import { FormattedText } from "./formatted-text";
 import { DepartmentSelect, type DepartmentValue } from "@/components/department-select";
 import { JobTitleSelect } from "@/components/job-title-select";
+import { RecordDetails } from "@/components/record-details";
 import { type TrainingView } from "./section-views";
 import { TrainingViews } from "./section-view-switch";
 import * as api from "@/lib/hr-api";
@@ -679,6 +680,8 @@ export function SopDocumentModal({
             </div>
           </div>
         )}
+
+        {!draft && <RecordDetails kind="sop_document" id={sop.sop_document_id} readWith={sop} />}
 
         {!draft && (
           <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">

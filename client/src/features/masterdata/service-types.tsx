@@ -20,7 +20,7 @@ import { useRecordParam } from "@/app/layout/nav-trail-context";
 import { pageShell } from "@/lib/layout";
 import { localName, tr } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
@@ -193,6 +193,7 @@ export function ServiceTypesPage() {
                     key={r.service_type_id}
                     selected={r.service_type_id === selId}
                     onClick={() => selectId(r.service_type_id)}
+                    changedAt={r.changed_at}
                     className="flex-col gap-0.5"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -218,7 +219,6 @@ export function ServiceTypesPage() {
                           file?" is a question the list should answer. */}
                       {r.ops_reference_code ? <span className="ml-1.5 font-mono opacity-70">·&nbsp;{r.ops_reference_code}</span> : null}
                     </span>
-                    <UpdatedOn at={r.changed_at} />
                   </IndexRow>
                 ))
               )}

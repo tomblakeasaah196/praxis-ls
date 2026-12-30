@@ -8,7 +8,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { Link } from "react-router-dom";
@@ -33,6 +33,7 @@ import {
   KPI_PAGE_SIZE,
   type KpiDetailRow,
 } from "@/components/kpi-details-modal";
+import { RecordDetails } from "@/components/record-details";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 
 const shell = pageShell.wide;
@@ -572,6 +573,9 @@ function LocationDetail({ location }: { location: api.WarehouseLocation }) {
             />
           </>
         ))}
+
+      {/* No Overview here: with what the slot opens on, or alone where none of its tabs is the reader's. */}
+      {(!tab || tab === tabs[0]) && <RecordDetails kind="warehouse_location" id={lid} readWith={location} />}
     </div>
   );
 }
@@ -711,11 +715,10 @@ export function LocationsPage() {
                         key={l.location_id}
                         selected={l.location_id === selId}
                         onClick={() => select(l)}
-                        className="py-1.5"
+                        changedAt={l.changed_at}
                       >
-                        <span className="min-w-0">
-                          <span className="num block truncate font-medium">{api.locationLabel(l)}</span>
-                          <UpdatedOn at={l.changed_at} />
+                        <span className="num min-w-0 truncate font-medium">
+                          {api.locationLabel(l)}
                         </span>
                       </IndexRow>
                     ))}
@@ -728,7 +731,6 @@ export function LocationsPage() {
               pageSize={locs.pageSize}
               total={locs.total}
               onPageChange={setPage}
-              className="mt-2 flex-wrap gap-2"
             />
           </IndexPane>
           {current ? (

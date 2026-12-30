@@ -29,6 +29,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
+import { RecordDetails } from "@/components/record-details";
 import { COSTING_BASE } from "./costing-model";
 import { askedShipment } from "./asked-facts";
 import { DueCell, RequestDocuments } from "./asked-shipment";
@@ -388,6 +389,7 @@ function CostingRequestSheet({
           </Field>
         </div>
       )}
+      <RecordDetails kind="costing_request" id={r.costing_request_id} readWith={r} className="mt-4" />
     </Dialog>
   );
 }

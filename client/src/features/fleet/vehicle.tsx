@@ -8,7 +8,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { useRecordParam } from "@/app/layout/nav-trail-context";
@@ -22,6 +22,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { PageHeader } from "@/components/data-list";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { usePartyRegister, REGISTER_PAGE_SIZE } from "@/features/masterdata/party-register";
 import { money, num, dateFmt, dateTimeFmt, enumLabel } from "@/lib/format";
@@ -243,6 +244,8 @@ function VehicleDetail({
           ))}
         </MiniTable>
       )}
+      {tab === "Work orders" && <RecordDetails kind="vehicle" id={vehicle.vehicle_id} readWith={vehicle} />}
+
       {tab === "Dispatch" && (
         <MiniTable
           empty={dispRows.length === 0}
@@ -508,13 +511,11 @@ export function VehiclesPage() {
                     key={v.vehicle_id}
                     selected={v.vehicle_id === selId}
                     onClick={() => selectId(v.vehicle_id)}
+                    changedAt={v.changed_at}
                     className="items-center justify-between"
                   >
-                    <span className="min-w-0">
-                      <span className="num block truncate font-medium">
-                        {v.registration || v.vehicle_id.slice(0, 8)}
-                      </span>
-                      <UpdatedOn at={v.changed_at} />
+                    <span className="num font-medium">
+                      {v.registration || v.vehicle_id.slice(0, 8)}
                     </span>
                     <Pill tone={VSTATUS_TONE[v.status || ""] || "mute"}>
                       {enumLabel(v.status)}

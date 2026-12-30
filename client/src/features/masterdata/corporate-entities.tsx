@@ -35,7 +35,7 @@ import * as React from "react";
 import { flushSync } from "react-dom";
 import { tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { useSearchParams } from "react-router-dom";
 import { useFieldHighlight } from "@/lib/use-url-tab";
 import { useMainLogo, useReloadBranding } from "@/app/branding/branding-context";
@@ -1155,14 +1155,12 @@ export function CorporateEntitiesPage() {
                       setSelId(en.entity_id);
                       setSelRow(en);
                     }}
+                    changedAt={en.changed_at}
                     className="items-center justify-between gap-2"
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate">
-                        <span className="num font-medium">{en.code}</span> ·{" "}
-                        {en.legal_name}
-                      </span>
-                      <UpdatedOn at={en.changed_at} />
+                    <span className="min-w-0 truncate">
+                      <span className="num font-medium">{en.code}</span> ·{" "}
+                      {en.legal_name}
                     </span>
                     <Pill tone={LIFECYCLE_TONE[statusOf(en)] || "mute"}>
                       {lifecycleLabel(statusOf(en))}

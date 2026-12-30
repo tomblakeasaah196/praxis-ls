@@ -25,6 +25,7 @@ const expenseRate = require("./schemas/expense-rate");
 const carrier = require("./schemas/carrier");
 const access = require("./schemas/access");
 const moduleNames = require("./data/modules");
+const recordModules = require("./data/record-modules");
 const clientPortal = require("./schemas/client-portal");
 const conversationCertificate = require("./schemas/conversation-certificate");
 const compliance = require("./schemas/compliance");
@@ -420,6 +421,10 @@ exports.access = access;
 // names, in English and French, that the access editor shows and the server
 // lays over platform.module_catalogue. One copy, so the two cannot drift.
 exports.moduleNames = moduleNames;
+// The module each kind of record belongs to (30/12/2026). The route that tells a
+// record's details asks for this module's right to approve, and the pages offer
+// them to the same people.
+exports.recordModules = recordModules;
 // The Help Center (doc/HELP_CENTER.md §9): what the client may ask the help API
 // and the tree it receives, already cut to the reader. Shared because the
 // panel's search box must refuse exactly what POST /help/search refuses.

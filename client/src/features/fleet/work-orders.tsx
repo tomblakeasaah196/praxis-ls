@@ -20,6 +20,7 @@ import {
   type Transition,
 } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
 import { money, num, dateFmt, enumLabel } from "@/lib/format";
@@ -216,6 +217,8 @@ function WorkOrderDetail({
             </Button>
           </form>
         )}
+
+        <RecordDetails kind="work_order" id={order.work_order_id} readWith={[order, parts.data]} />
       </div>
     </Modal>
   );

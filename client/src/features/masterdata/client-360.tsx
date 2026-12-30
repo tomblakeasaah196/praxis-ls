@@ -7,7 +7,7 @@
  */
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useRecordParam, useTrailTitle } from "@/app/layout/nav-trail-context";
@@ -211,12 +211,10 @@ export function ClientsPage() {
                       key={c.client_id}
                       selected={c.client_id === selId}
                       onClick={() => select(c)}
+                      changedAt={c.changed_at}
                       className="items-center justify-between gap-2"
                     >
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium">{c.name}</span>
-                        <UpdatedOn at={c.changed_at} />
-                      </span>
+                      <span className="truncate font-medium">{c.name}</span>
                       <Pill tone={tone}>{label}</Pill>
                     </IndexRow>
                   );

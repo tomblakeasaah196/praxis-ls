@@ -59,7 +59,6 @@ d("every list, in every order (real Postgres)", () => {
       // A record that keeps no day comes after those that do, either way.
       const known = (list_) => list_.filter((t) => t !== null);
       for (const [sort, way] of [["-changed_at", -1], ["changed_at", 1]]) {
-        // eslint-disable-next-line no-await-in-loop
         const read = await days(sort);
         expect(read).toEqual([...known(read).sort((a, b) => way * (a - b)), ...read.filter((t) => t === null)]);
       }

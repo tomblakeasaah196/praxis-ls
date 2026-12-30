@@ -18,6 +18,7 @@ import { Panel } from "@/components/ui/panel";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { AccessLink } from "@/components/ui/access-link";
 import { useToast } from "@/components/ui/toast";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateFmt, dateTimeFmt, withScheme } from "@/lib/format";
 import * as api from "@/lib/candidate-api";
@@ -206,6 +207,8 @@ export function OverviewPanel({
           </ul>
         </Panel>
       )}
+
+      <RecordDetails kind="applicant" id={local.applicant_id} readWith={local} />
     </div>
   );
 }

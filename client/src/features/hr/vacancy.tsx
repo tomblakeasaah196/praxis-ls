@@ -9,7 +9,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,7 @@ import { deleteVacancyPermanently } from "@/lib/candidate-api";
 import { VacancyWizard } from "./vacancy-wizard";
 import { VacancyEditor } from "./vacancy-editor";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { RecordDetails } from "@/components/record-details";
 import { useCan, useCanMove, useCanUseModule } from "@/lib/route-access";
 import { TalentPoolView } from "./talent-pool";
 import { transitionActions } from "@praxis/shared";
@@ -1085,6 +1086,8 @@ function Pipeline({
         ))}
       </div>
 
+      <RecordDetails kind="vacancy" id={vacancy.vacancy_id} readWith={[vacancy, applicants.data]} />
+
       {/* Behind a click, not under the board. It is a setup step somebody
           performs once per role and then reads never — sitting open under the
           pipeline it was permanent furniture between a recruiter and the
@@ -1305,13 +1308,11 @@ export function VacanciesPage() {
                       setFresh(null);
                       setSelId(v.vacancy_id);
                     }}
+                    changedAt={v.changed_at}
                     className="items-center justify-between gap-2"
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">
-                        {v.title || v.vacancy_id.slice(0, 8)}
-                      </span>
-                      <UpdatedOn at={v.changed_at} />
+                    <span className="truncate font-medium">
+                      {v.title || v.vacancy_id.slice(0, 8)}
                     </span>
                     <Pill tone={VAC_TONE[v.status] || "mute"}>
                       {enumLabel(v.status)}

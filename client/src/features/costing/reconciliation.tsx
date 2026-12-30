@@ -64,6 +64,7 @@ import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { roundedAmount } from "@/lib/amount";
 import { PROOF_ACCEPT, PROOF_MAX_BYTES } from "@/lib/cost-proof";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import { RecordDetails } from "@/components/record-details";
 
 const statusTone = (s: api.ReconStatus): Tone =>
   s === "SETTLED" ? "ok" : s === "SUBMITTED" ? "warn" : "mute";
@@ -1120,6 +1121,8 @@ function FileSheet() {
               </AccessLink>
             </p>
           </Panel>
+
+          <RecordDetails kind="dossier_reconciliation" id={s.reconciliation_id} readWith={s} />
         </div>
       )}
 

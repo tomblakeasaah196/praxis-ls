@@ -29,6 +29,7 @@ import { PaymentReminders } from "./payment-reminders";
 import { DocButton } from "@/components/doc-button";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill, type Tone } from "@/components/ui/pill";
+import { RecordDetails } from "@/components/record-details";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
@@ -568,6 +569,7 @@ function ReceiptDrawer({
               )}
             </div>
           )}
+          <RecordDetails kind="payment_receipt" id={receipt.receipt_id} readWith={rec} />
           <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
             {left > 0 && can("approve") && (
               <Button size="sm" variant="outline" onClick={onUse}>

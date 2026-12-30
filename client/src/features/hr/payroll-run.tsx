@@ -47,6 +47,7 @@ import { useToast } from "@/components/ui/toast";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { getApplyOptions } from "@/lib/my-signature-api";
 import { DataList, type Column } from "@/components/data-list";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { ApiError } from "@/lib/api-client";
 import { num, dateFmt, dateDmy } from "@/lib/format";
@@ -1253,6 +1254,8 @@ export function RunView({
           />
         </div>
       )}
+
+      <RecordDetails kind="payroll_run" id={runId} readWith={d} />
 
       {openEmployee && (
         <PayslipPanel items={rows.some((r) => r.employee_id === openEmployee) ? rows : items} employeeId={openEmployee} sent={["SUBMITTED", "VALIDATED", "DISBURSED"].includes(d.status)} onOpen={open} onClose={close} extra={correctionOf} />

@@ -37,7 +37,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { Pill } from "@/components/ui/pill";
 import { Pagination } from "@/components/ui/pagination";
 import { MoreMenu } from "@/components/ui/more-menu";
@@ -73,7 +73,7 @@ function useDebounced(value: string, ms = 300) {
 function LeadIndexRow({ r, selected, onOpen, moneyVisible }: { r: LeadRow; selected: boolean; onOpen: () => void; moneyVisible: boolean }) {
   const value = moneyVisible && Number(r.open_value || 0) > 0 ? moneyCompact(Number(r.open_value), r.open_currency || "XAF") : null;
   return (
-    <IndexRow selected={selected} onClick={onOpen} className="items-center gap-2">
+    <IndexRow selected={selected} onClick={onOpen} changedAt={r.changed_at} className="items-center gap-2">
       {/* No avatar: a company is only ever its initial here, and the room is
           the next step's (owner 17/12/2026). */}
       <span className="flex min-w-0 flex-1 flex-col">
@@ -95,7 +95,6 @@ function LeadIndexRow({ r, selected, onOpen, moneyVisible }: { r: LeadRow; selec
           )}
           {value ? <span className="num shrink-0">{value}</span> : null}
         </span>
-        <UpdatedOn at={r.changed_at} />
       </span>
     </IndexRow>
   );

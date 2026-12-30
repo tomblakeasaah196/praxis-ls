@@ -104,6 +104,24 @@ d("the day a person last changed a record (real Postgres)", () => {
     expect(back).toEqual(expect.arrayContaining(by(me, `invoice:${invoiceId}`, `payment_receipt:${receiptId}`)));
   }));
 
+  test("a deposit the client paid: on the deposit invoice that asked for it", isolated(async () => {
+    const file = await acceptedFile();
+    const { deposit_invoice_id: asked } = await at("finance/deposit_invoice/deposit_invoice.service").issue(c, { dossierId: file.dossierId, amount: 1000000, issuedOn: bench.today, actor: bench.actor });
+    let paid;
+    const refs = await moved(async () => { ({ advance: paid } = await owner.pay(file, 400000, { depositInvoiceId: asked })); });
+    expect(refs).toEqual(expect.arrayContaining(by(me, `advance:${paid.advance_id}`, `deposit_invoice:${asked}`)));
+  }));
+
+  test("a price set on a line of the dictionary: on the line, and corrected the same day on both", isolated(async () => {
+    const dictionary = at("master/financial_dictionary/financial_dictionary.service");
+    const { id, code } = await one("SELECT dictionary_item_id AS id, code FROM dictionary_item WHERE code = $1", [`#S${bench.tag}`]);
+    const price = (rate) => moved(() => dictionary.supersedeRate(c, { id, data: { rate, effective_from: bench.today }, actor: bench.actor }));
+    expect(await price(1500)).toEqual(by(me, `dict:${code}`));
+    const again = await price(1600);
+    const { expense_rate_id: rateId } = await one("SELECT expense_rate_id FROM expense_rate WHERE dictionary_item_id = $1 AND effective_to IS NULL", [id]);
+    expect(again).toEqual(by(me, `dict:${code}`, `expense_rate:${rateId}`));
+  }));
+
   test("a client who answers from a link: the record moves, and nobody of ours is named", isolated(async () => {
     const file = await bench.newFile("SEA_FREIGHT_IMPORT", {});
     const id = await quote({ client_id: file.clientId, dossier_id: file.dossierId });
@@ -196,12 +214,17 @@ d("the day a person last changed a record (real Postgres)", () => {
       await line(8, { who: me, action: "credit_note.updated", ref: `credit_note:${invoice}` });
       await line(5, { action: "quotation.accepted", ref: `quotation:${invoice2}` });
       await line(2, { action: "client.compliance_checked", ref: `client:${opened}` });
+      await line(6, { who: me, action: "dictionary_item.updated", ref: `dict:#S${bench.tag}` });
+      await line(7, { who: me, action: "meeting.minutes_saved", ref: `meeting:${contact}#minutes` });
       await c.query("DELETE FROM record_change");
       await c.query(MIGRATION);
       expect(await kept(`client:${client}`)).toEqual([{ days: 12, changed_by: me }]);
       expect(await kept(`invoice:${invoice}`)).toEqual([{ days: 8, changed_by: me }]);
       expect(await kept(`quotation:${invoice2}`)).toEqual([{ days: 5, changed_by: null }]);
       expect(await kept(`client:${opened}`)).toEqual([]);
+      // A code of the dictionary begins with a #; after an id, it names a part of the record.
+      expect(await kept(`dict:#S${bench.tag}`)).toEqual([{ days: 6, changed_by: me }]);
+      expect(await kept(`meeting:${contact}`)).toEqual([{ days: 7, changed_by: me }]);
 
       const { n } = await one("SELECT count(*)::int AS n FROM record_change");
       expect((await one("SELECT count(DISTINCT entity_ref)::int AS n FROM record_change")).n).toBe(n);

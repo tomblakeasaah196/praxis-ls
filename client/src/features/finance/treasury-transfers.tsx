@@ -42,6 +42,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import { RecordDetails } from "@/components/record-details";
 import { useUpload } from "@/lib/use-upload";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useResource, errMsg } from "@/lib/use-resource";
@@ -590,6 +591,8 @@ function TransferDetail({
         </dl>
 
         <Slips t={t} canAttach={can("edit")} onChanged={done(tr("Slip attached."))} />
+
+        <RecordDetails kind="treasury_transfer" id={t.treasury_transfer_id} readWith={t} />
 
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
           {t.status === "DRAFT" && can("edit") && (

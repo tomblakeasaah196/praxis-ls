@@ -19,6 +19,7 @@ import {
   type Transition,
 } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
 import { num, dateFmt } from "@/lib/format";
@@ -272,6 +273,8 @@ function OrderDetail({
             </Button>
           </form>
         )}
+
+        <RecordDetails kind="outbound" id={order.outbound_order_id} readWith={[order, lines.data]} />
       </div>
     </Modal>
   );

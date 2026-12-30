@@ -53,7 +53,7 @@
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { localName, tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useToast } from "@/components/ui/toast";
@@ -86,6 +86,7 @@ import { KpiDetailsModal } from "@/components/kpi-details-modal";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { Callout } from "@/components/ui/callout";
 import { Pill, type Tone } from "@/components/ui/pill";
+import { RecordDetails } from "@/components/record-details";
 import { num, percentFmt, dateFmt, todayISO } from "@/lib/format";
 import {
   BracketsEditor,
@@ -1420,11 +1421,14 @@ function JurisdictionDossier({ id }: { id: string }) {
         />
 
       {tab === "Overview" ? (
-        groups.size === 0 ? (
-          <EmptyState title={tr("Nothing configured")} hint={tr("Add a tax code to begin.")} />
-        ) : (
-          <OverviewTable groups={groups} unmappedBy={unmappedBy} />
-        )
+        <div className="space-y-4">
+          {groups.size === 0 ? (
+            <EmptyState title={tr("Nothing configured")} hint={tr("Add a tax code to begin.")} />
+          ) : (
+            <OverviewTable groups={groups} unmappedBy={unmappedBy} />
+          )}
+          <RecordDetails kind="tax_jurisdiction" id={id} readWith={d.data} />
+        </div>
       ) : (
         <CodeGroupTable
           jurisdictionId={id}
@@ -1626,6 +1630,7 @@ export function TaxJurisdictionsPage() {
                       key={id}
                       selected={id === selId}
                       onClick={() => select(r)}
+                      changedAt={r.changed_at}
                       className="items-center justify-between gap-2"
                     >
                       <span className="min-w-0">
@@ -1636,7 +1641,6 @@ export function TaxJurisdictionsPage() {
                           {String(r.country_code ?? "")} ·{" "}
                           {String(r.currency ?? "")}
                         </span>
-                        <UpdatedOn at={r.changed_at} />
                       </span>
                       <Pill tone={active ? "ok" : "mute"}>
                         {active ? tr("Active") : tr("Inactive")}

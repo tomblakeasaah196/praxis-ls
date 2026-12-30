@@ -37,6 +37,7 @@ import { Pill } from "@/components/ui/pill";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Textarea } from "@/components/ui/textarea";
+import { RecordDetails } from "@/components/record-details";
 import { tenant } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { focusFirstInvalid } from "@/lib/focus-first-invalid";
@@ -242,6 +243,7 @@ function TicketThread({
           )}
         </form>
       )}
+      {t && <RecordDetails kind="q_ticket" id={ticketId} readWith={data.data} className="mt-4" />}
       {closeDialog}
     </Dialog>
   );

@@ -252,7 +252,6 @@ d("every register, past its first page (real Postgres)", () => {
   const through = async (r, ids, sort) => {
     const found = [];
     for (let offset = 0, total = 1; offset < total; offset += 200) {
-      // eslint-disable-next-line no-await-in-loop
       const page = await asked(r, { sort, limit: 200, offset });
       total = page.total;
       found.push(...page.rows.map((x) => x[r.id]).filter((id) => ids.includes(id)));
@@ -314,7 +313,6 @@ d("every register, past its first page (real Postgres)", () => {
       const [older, last] = [ids[N - 1], ids[N - 2]];
       const { kind } = LISTS[address];
       for (const [id, inDays] of [[older, 2000], [last, 1500], [last, 2001]]) {
-        // eslint-disable-next-line no-await-in-loop
         await c.query("INSERT INTO record_change (entity_ref, changed_at) VALUES ($1, now() + $2 * interval '1 day')", [`${kind}:${id}`, inDays]);
       }
       const { rows } = await asked(r, { sort: "-changed_at" });

@@ -54,7 +54,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { StatusPill, statusTone } from "@/components/ui/pill";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
@@ -164,11 +164,10 @@ function DocumentIndexRow({
   // (matched on the sender's company domain when it arrived), then the email.
   const sub = mail ? [r.party, r.mail_subject, dateFmt(r.created_at)] : [typeName(r), areaOf(r), dateFmt(r.created_at)];
   const row = (
-    <IndexRow selected={selected} onClick={onOpen} className="items-center gap-2">
+    <IndexRow selected={selected} onClick={onOpen} changedAt={r.changed_at} className="items-center gap-2">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">{rowName(r, tr("Document"))}</span>
         <span className="truncate text-xs text-muted-foreground">{sub.filter(Boolean).join(" · ")}</span>
-        <UpdatedOn at={r.changed_at} />
       </span>
       <ExpiryPill expires={r.expires} />
       {r.status && r.status.toUpperCase() !== "VERIFIED" ? <StatusPill status={statusWord(r.status)} tone={statusTone(r.status)} /> : null}

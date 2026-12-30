@@ -99,7 +99,6 @@ async function heard(address, query) {
   let refused = null;
   for (const handle of byKey.get(`GET ${address}`).handles) {
     if (handle.name === "authMiddleware") continue;
-    // eslint-disable-next-line no-await-in-loop
     await handle(req, res, (err) => { refused = refused || err || null; });
     if (refused) throw refused;
   }

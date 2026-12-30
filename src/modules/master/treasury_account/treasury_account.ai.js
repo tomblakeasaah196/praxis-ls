@@ -21,8 +21,10 @@ async function wide(client, caller) {
 }
 
 async function listForReader(client, params, caller) {
-  const rows = await service.list(client, params);
-  if (await wide(client, caller)) return rows;
+  const reads = await wide(client, caller);
+  // Nor an order by the day an account was last changed, which a picker does not say.
+  const rows = await service.list(client, reads ? params : { ...params, sort: undefined });
+  if (reads) return rows;
   const cut = rows.map(access.forPicker);
   for (const k of ["total", "limit", "offset"]) if (rows[k] !== undefined) cut[k] = rows[k];
   return cut;

@@ -5,7 +5,6 @@
  * the service, so the bound here is about size, not about safety.
  */
 const { z } = require("zod");
-const { common } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 const STAGES = ["APPLIED", "SHORTLISTED", "INTERVIEWED", "HIRED", "REJECTED", "TALENT_POOL"];
@@ -17,7 +16,8 @@ const listQuery = z.object({
   q: z.string().trim().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(2000).optional(),
   offset: z.coerce.number().int().min(0).optional(),
-  sort: common.sort,
+  // Which names it takes is the list's own to say (candidate.repo.js).
+  sort: z.string().trim().max(64).optional(),
 });
 
 const stageCountsQuery = z.object({

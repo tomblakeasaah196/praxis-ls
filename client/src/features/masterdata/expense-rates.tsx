@@ -37,7 +37,7 @@ import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { localName, tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { Button } from "@/components/ui/button";
 import { PageSettingsButton } from "@/components/page-settings-button";
 import { PageActionsMenu } from "@/components/page-actions-menu";
@@ -901,6 +901,7 @@ export function ExpenseRatesPage() {
                     key={r.dictionary_item_id}
                     selected={r.dictionary_item_id === selId}
                     onClick={() => setSelId(r.dictionary_item_id)}
+                    changedAt={r.changed_at}
                     className="items-center justify-between gap-2"
                   >
                     <span className="min-w-0">
@@ -910,7 +911,6 @@ export function ExpenseRatesPage() {
                       <span className="block truncate text-xs text-muted-foreground">
                         {localName(r.label_en, r.label_fr)}
                       </span>
-                      <UpdatedOn at={r.changed_at} />
                     </span>
                     {r.pricing_mode === "FORMULA" ? (
                       <Pill tone="warn">{tr("Formula")}</Pill>

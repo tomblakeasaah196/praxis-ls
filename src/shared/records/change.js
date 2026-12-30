@@ -48,6 +48,9 @@ const ALSO_CALLED = Object.freeze({
   grn: "inbound",
   cycle_count_sheet: "cycle_count",
   trip_sheet: "fleet_dispatch",
+  account_opening: "client_application",
+  salary_advance_agreement: "salary_advance_request",
+  reconciliation_statement: "dossier_reconciliation",
 });
 
 const inside = (parent, column) => [[parent, column]];
@@ -112,7 +115,7 @@ const NOT_A_CHANGE = new Set([
 /** The last word of an act that only reads or copies: `client.bank_revealed`, `sop.rendered`. */
 const READS = /(^|[._])(read|revealed|rendered|exported|export|downloaded)$/;
 
-const UUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i;
 
 /** The record a name of the trail points to, by the one name it has here, or null: `credit_note:<id>` → `invoice:<id>`. */
 function recordOf(entityRef) {
@@ -120,10 +123,13 @@ function recordOf(entityRef) {
   const at = ref.indexOf(":");
   const name = ref.slice(0, Math.max(at, 0));
   const kind = Object.prototype.hasOwnProperty.call(ALSO_CALLED, name) ? ALSO_CALLED[name] : name;
-  // A part of the record (`meeting:<id>#minutes`) is the record.
-  const id = ref.slice(at + 1).split("#")[0];
+  const id = ref.slice(at + 1);
   if (!id || !isKind(kind)) return null;
-  return `${kind}:${UUID.test(id) ? id.toLowerCase() : id}`;
+  // What follows an id names a part of the record, or a round of it: the record
+  // is meant (`meeting:<id>#minutes`, `reconciliation_statement:<id>:rev2`). A
+  // code is a code, and those of the dictionary begin with a # (`dict:#D035`).
+  const [uuid] = UUID.exec(id) || [];
+  return `${kind}:${uuid ? uuid.toLowerCase() : id}`;
 }
 
 /** Every record one line of the trail is about: its own, and those it sits inside. */

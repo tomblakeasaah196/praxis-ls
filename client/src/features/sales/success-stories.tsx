@@ -25,6 +25,7 @@ import { cell, dateFmt } from "@/lib/format";
 import { StatusPill } from "@/components/ui/pill";
 import { Chips } from "@/components/ui/chips";
 import { Select } from "@/components/ui/select";
+import { RecordDetails } from "@/components/record-details";
 import { useCan } from "@/lib/route-access";
 
 const STORY_FILTERS = [
@@ -509,6 +510,8 @@ export function StoryForm({
           )}
           {mediaError && <p className="text-xs text-destructive">{mediaError}</p>}
         </section>
+
+        <RecordDetails kind="success_story" id={editing?.success_story_id as string | undefined} readWith={editing} />
 
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2">

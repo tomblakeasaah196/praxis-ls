@@ -48,6 +48,7 @@ import { useToast } from "@/components/ui/toast";
 import { EmployeeSelect } from "@/components/employee-select";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { RecordDetails } from "@/components/record-details";
 import { useRegister } from "@/lib/use-register";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useEmployeeSearch } from "@/lib/employee-search";
@@ -906,6 +907,11 @@ function CaseDialog({
               </p>
               {query.close_note && <p className="hint">{query.close_note}</p>}
             </Block>
+          )}
+          {query ? (
+            <RecordDetails kind="hr_query" id={query.hr_query_id} readWith={query} />
+          ) : (
+            <RecordDetails kind="hr_sanction" id={sanctionRow?.hr_sanction_id} readWith={sanctionRow} />
           )}
         </div>
       )}

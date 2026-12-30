@@ -14,12 +14,13 @@ import { Button } from "@/components/ui/button";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { AccessLink } from "@/components/ui/access-link";
 import { ErrorState, LoadingRow, EmptyState } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
+import { RecordDetails } from "@/components/record-details";
 import { useListOrder } from "@/lib/list-order";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
@@ -80,6 +81,7 @@ export function ApplicationsList({
             key={a.client_application_id}
             selected={false}
             onClick={() => onOpen(a.client_application_id)}
+            changedAt={a.changed_at}
             className="items-center justify-between gap-3"
           >
             <span className="min-w-0">
@@ -94,7 +96,6 @@ export function ApplicationsList({
                   .filter(Boolean)
                   .join(" · ")}
               </span>
-              <UpdatedOn at={a.changed_at} />
             </span>
             <span className="flex shrink-0 items-center gap-2">
               {a.possible_matches && a.possible_matches.length ? (
@@ -521,6 +522,8 @@ function ApplicationBody({
             <p className="micro">{tr("No papers yet")}</p>
           )}
         </Section>
+
+        <RecordDetails kind="client_application" id={app.client_application_id} readWith={app} />
       </div>
     </Modal>
   );

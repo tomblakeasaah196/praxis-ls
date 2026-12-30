@@ -54,6 +54,7 @@ import { usePrompt } from "@/components/ui/use-prompt";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { DepartmentSelect, type DepartmentValue } from "@/components/department-select";
 import { JobTitleSelect } from "@/components/job-title-select";
+import { RecordDetails } from "@/components/record-details";
 import { useCan } from "@/lib/route-access";
 
 /** Five states, not a boolean `is_late`. DUE_SOON is the only one where acting
@@ -402,6 +403,8 @@ function ChecklistDrawer({
               </Button>
             </form>
           )}
+
+          <RecordDetails kind="onboarding_checklist" id={id} readWith={c} />
 
           {error && <ErrorState message={error} />}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">

@@ -3,8 +3,9 @@
  * sorts, and the heading that does the same (lib/list-order.ts).
  *
  * `<DataList>` and `<ListPage>` draw all three from their `order`, which a
- * register's `table` carries. A side list, a board of cards or a table of its own
- * puts `<SortControl>` above and `<UpdatedOn>` under the name.
+ * register's `table` carries. A side list puts `<SortControl>` above and gives the
+ * day to its `<IndexRow changedAt>`; a board of cards or a table of its own draws
+ * `<UpdatedOn>` under the name.
  *
  * WHO SEES THEM. Everybody who may open the list (owner, 30/12/2026). Who created
  * a record, who changed it and when it was created are for those who approve
@@ -17,17 +18,24 @@ import { tr, tv } from "@/lib/i18n";
 import { nextOrder, orderChoices, sortedBy, type ListOrder, type SortBy } from "@/lib/list-order";
 import { Select } from "@/components/ui/select";
 
-/** "Updated 16 Jan 2027", under a record's number or name. Nothing where no day is kept. */
+/**
+ * "Updated 16 Jan 2027", under a record's number or name. Nothing where no day is kept.
+ * On a small screen it goes on two lines before it makes a table wider than the page.
+ */
 export function UpdatedOn({ at, className }: { at: unknown; className?: string }) {
   if (!at) return null;
   return (
-    <span className={cn("block whitespace-nowrap text-xs font-normal text-muted-foreground", className)}>
-      {tv("Updated {{date}}", { date: dateFmt(at) })}
+    <span className={cn("block text-xs font-normal text-muted-foreground xl:whitespace-nowrap", className)}>
+      {/* The date itself is never cut in two. */}
+      {tv("Updated {{date}}", { date: dateFmt(at).replace(/ /g, "\u00a0") })}
     </span>
   );
 }
 
-/** The menu above a list. `columns` is what its headings name, when it is a table. */
+/**
+ * The menu above a list. `columns` is what its headings name, when it is a table.
+ * It fills a side list and a phone; above a register it stops at its longest words.
+ */
 export function SortControl({ order, columns, className }: { order: ListOrder; columns?: SortBy[]; className?: string }) {
   return (
     <div className={cn("flex min-w-0 items-center gap-2", className)}>
@@ -37,7 +45,7 @@ export function SortControl({ order, columns, className }: { order: ListOrder; c
       </span>
       <Select
         aria-label={tr("Sort by")}
-        className="h-9 min-w-0"
+        className="h-9 min-w-0 sm:max-w-xs"
         value={order.value}
         onValueChange={order.onChange}
         options={orderChoices(order, columns)}

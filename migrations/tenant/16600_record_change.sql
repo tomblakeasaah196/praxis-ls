@@ -47,7 +47,9 @@ COMMENT ON COLUMN record_change.changed_by IS
 WITH line AS (
   SELECT l.ledger_id, l.created_at, l.actor_user_id, l.action, l.before_json, l.after_json,
          split_part(l.entity_ref, ':', 1) AS name,
-         split_part(substr(l.entity_ref, strpos(l.entity_ref, ':') + 1), '#', 1) AS id
+         -- What follows an id names a part of the record or a round of it, and the
+         -- record is meant. A code is a code: the dictionary's begin with a #.
+         COALESCE(lower(substring(substr(l.entity_ref, strpos(l.entity_ref, ':') + 1) FROM '^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}')), substr(l.entity_ref, strpos(l.entity_ref, ':') + 1)) AS id
     FROM immutable_ledger l
    WHERE l.entity_ref LIKE '%_:_%'
      AND (l.actor_user_id IS NOT NULL
@@ -135,7 +137,7 @@ about AS (
   SELECT line.*, v.of_name, v.of_id
     FROM line JOIN document_vault d ON line.name = 'document_vault' AND d.doc_id::text = line.id
    CROSS JOIN LATERAL (VALUES
-           (split_part(d.entity_ref, ':', 1), split_part(substr(d.entity_ref, strpos(d.entity_ref, ':') + 1), '#', 1)),
+           (split_part(d.entity_ref, ':', 1), COALESCE(lower(substring(substr(d.entity_ref, strpos(d.entity_ref, ':') + 1) FROM '^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}')), substr(d.entity_ref, strpos(d.entity_ref, ':') + 1))),
            ('dossier', d.dossier_id::text),
            ('client', CASE WHEN COALESCE(d.entity_ref, d.dossier_id::text) IS NULL OR d.entity_ref ~ '^(client_request|payment_proof):' THEN d.client_id::text END),
            ('supplier', CASE WHEN COALESCE(d.entity_ref, d.dossier_id::text) IS NULL THEN d.supplier_id::text END)
@@ -144,7 +146,8 @@ about AS (
 -- The one name each kind of record has here, as KINDS and ALSO_CALLED in
 -- src/shared/records. A name that is not in it has no register and no page.
 kind(name, kind) AS (VALUES
-  ('client', 'client'), ('client_onboarding', 'client'), ('client_application', 'client_application'),
+  ('client', 'client'), ('client_onboarding', 'client'),
+  ('client_application', 'client_application'), ('account_opening', 'client_application'),
   ('supplier', 'supplier'), ('corporate_entity', 'corporate_entity'), ('company_seal', 'corporate_entity'),
   ('employee', 'employee'), ('treasury_account', 'treasury_account'), ('treasury_category', 'treasury_category'),
   ('account', 'account'), ('currency', 'currency'), ('dict', 'dict'), ('expense_rate', 'expense_rate'),
@@ -155,6 +158,7 @@ kind(name, kind) AS (VALUES
   ('dossier', 'dossier'), ('extra_charges', 'dossier'), ('delivery_summary', 'dossier'),
   ('transit_order', 'transit_order'), ('delivery_note', 'delivery_note'), ('q_ticket', 'q_ticket'),
   ('costing', 'costing'), ('costing_request', 'costing_request'), ('dossier_reconciliation', 'dossier_reconciliation'),
+  ('reconciliation_statement', 'dossier_reconciliation'),
   ('cash_request', 'cash_request'), ('regie_advance', 'regie_advance'),
   ('invoice', 'invoice'), ('final_invoice', 'invoice'), ('credit_note', 'invoice'), ('invoice_package', 'invoice'),
   ('deposit_invoice', 'deposit_invoice'), ('advance', 'advance'), ('proforma_advance', 'advance'),
@@ -171,7 +175,8 @@ kind(name, kind) AS (VALUES
   ('hr_contract', 'hr_contract'), ('employment_contract', 'hr_contract'), ('appraisal_review', 'appraisal_review'),
   ('leave_allowance', 'leave_allowance'), ('sop_document', 'sop_document'), ('onboarding_checklist', 'onboarding_checklist'),
   ('payroll_run', 'payroll_run'), ('payroll', 'payroll_run'), ('salary_advance', 'salary_advance'),
-  ('salary_advance_request', 'salary_advance_request'), ('training', 'training'), ('succession_plan', 'succession_plan'),
+  ('salary_advance_request', 'salary_advance_request'), ('salary_advance_agreement', 'salary_advance_request'),
+  ('training', 'training'), ('succession_plan', 'succession_plan'),
   ('talent_pool', 'talent_pool'), ('hr_query', 'hr_query'), ('hr_sanction', 'hr_sanction'),
   ('document_vault', 'document_vault'), ('insight_article', 'insight_article'),
   ('app_user', 'app_user'), ('user_capability', 'app_user')

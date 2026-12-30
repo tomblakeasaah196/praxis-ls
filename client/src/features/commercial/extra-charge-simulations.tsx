@@ -28,6 +28,7 @@ import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { RecordDetails } from "@/components/record-details";
 import { groupTypes, searchWords, typeLabel } from "@/lib/container-types";
 import {
   NOTHING_TRIED, aboutFreeDays, boxProblem, createSimulation, daysIn, extraChargeRates, fileExtraCharges, numberIn, previewExtraCharges, triesOf, triesWrong, updateSimulation, usualDays,
@@ -472,6 +473,8 @@ function SimulationWindow({
               />
             )
           )}
+          {/* Of the one that was saved: what is typed over it is another. */}
+          {saved && !touched && <RecordDetails kind="extra_charge_simulation" id={saved.extra_charge_simulation_id} readWith={saved} />}
         </div>
       </div>
     </Dialog>

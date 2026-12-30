@@ -14,7 +14,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { MODULE_NAMES } = require("@praxis/shared").moduleNames;
+const { moduleNames: { MODULE_NAMES }, recordModules: { RECORD_MODULES } } = require("@praxis/shared");
 const { KINDS, isKind } = require("../../src/shared/records/kinds");
 const { ALSO_CALLED, INSIDE, NOT_A_CHANGE, READS, recordOf, recordsIn, isChange, changeIn } = require("../../src/shared/records/change");
 const { buildCatalogue } = require("../../scripts/db/check-query-columns");
@@ -33,6 +33,13 @@ describe("the kinds of record", () => {
     // The day a record was created stands in until somebody changes it.
     expect([name, columns.has("created_at")]).toEqual([name, !kind.undated]);
     expect([name, Object.keys(MODULE_NAMES)]).toEqual([name, expect.arrayContaining([kind.module])]);
+  });
+
+  // The pages read the module from the shared package, and the server from here.
+  it("are the ones the shared package names, with their type", () => {
+    const typed = /export type RecordKind =([^;]+);/.exec(fs.readFileSync(path.join(__dirname, "../../packages/shared/index.d.ts"), "utf8"))[1];
+    expect(Object.keys(RECORD_MODULES).sort()).toEqual(Object.keys(KINDS).sort());
+    expect(typed.match(/"([a-z_]+)"/g).map((n) => JSON.parse(n)).sort()).toEqual(Object.keys(KINDS).sort());
   });
 
   it("gives each table one name, so a record has one last change", () => {
@@ -55,12 +62,23 @@ describe("the record a line of the trail names", () => {
     expect(recordOf(`invoice:${ID}`)).toBe(`invoice:${ID}`);
     expect(recordOf(`credit_note:${ID}`)).toBe(`invoice:${ID}`);
     expect(recordOf(`employment_contract:${ID}`)).toBe(`hr_contract:${ID}`);
+    // A paper is signed under a name of its own, and signing it changes the record.
+    expect(recordOf(`salary_advance_agreement:${ID}`)).toBe(`salary_advance_request:${ID}`);
+    expect(recordOf(`account_opening:${ID}`)).toBe(`client_application:${ID}`);
     expect(recordOf("currency:USD")).toBe("currency:USD");
   });
 
   it("is the same record when the line names a part of it, or writes its id in capitals", () => {
     expect(recordOf(`meeting:${ID}#minutes`)).toBe(`meeting:${ID}`);
+    expect(recordOf(`reconciliation_statement:${ID}:rev2`)).toBe(`dossier_reconciliation:${ID}`);
     expect(recordOf(`client:${ID.toUpperCase()}`)).toBe(`client:${ID}`);
+  });
+
+  // Every code of the financial dictionary: cut at its #, no line of it was ever changed.
+  it("keeps the # a code of the dictionary begins with", () => {
+    expect(recordOf("dict:#D035")).toBe("dict:#D035");
+    expect(changeIn({ actorUserId: ME, action: "dictionary_item.updated", entityRef: "dict:#D035" })).toEqual({ refs: ["dict:#D035"], by: ME });
+    expect(recordsIn({ entityRef: `expense_rate:${ID}`, partOf: "dict:#D035" })).toEqual([`expense_rate:${ID}`, "dict:#D035"]);
   });
 
   it("is nothing for a name with no register or page, or no id", () => {

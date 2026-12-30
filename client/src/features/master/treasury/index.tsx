@@ -23,7 +23,7 @@
 import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -313,6 +313,7 @@ export function TreasuryMasterPage() {
                       key={id}
                       selected={sel}
                       onClick={() => openAccount(a)}
+                      changedAt={a.changed_at}
                       className="flex-col gap-1"
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -353,7 +354,6 @@ export function TreasuryMasterPage() {
                           {cell(a.currency)}
                         </span>
                       </div>
-                      <UpdatedOn at={a.changed_at} />
                     </IndexRow>
                   );
                 })

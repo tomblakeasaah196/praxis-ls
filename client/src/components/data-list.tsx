@@ -46,6 +46,13 @@ export type Column<T> = {
   sortAs?: SortAs;
 };
 
+/**
+ * A day and an amount are read on one line. The grey line takes room from the
+ * columns after it, and they would break first; on a small screen they still may.
+ */
+const onOneLine = <T,>(c: Column<T>) =>
+  isRightAligned(c) || (!!c.sort && (!c.sortAs || c.sortAs === "date" || c.sortAs === "due")) ? "xl:whitespace-nowrap" : undefined;
+
 /** What a table can be sorted by: the columns that say their name to the API. */
 export function sortsOf<T>(columns: Column<T>[]): SortBy[] {
   return columns.flatMap((c) => (c.sort ? [{ by: c.sort, label: c.label, as: c.sortAs }] : []));
@@ -445,7 +452,7 @@ export function DataList<T extends Record<string, unknown>>({
                   {columns.map((c, ci) => {
                     const val = c.render ? c.render(r) : cell(r[c.key]);
                     return (
-                      <TD key={c.key} className={c.className}>
+                      <TD key={c.key} className={cn(order && onOneLine(c), c.className)}>
                         {onRowClick && ci === 0 ? (
                           <RowActivator onClick={() => onRowClick(r)}>
                             {val}

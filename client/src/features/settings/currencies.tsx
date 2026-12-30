@@ -16,7 +16,7 @@
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { tr, trc, tn, tv, currentLocale } from "@/lib/i18n";
 import { countryName, countryTerms, currencyName, currencyTerms } from "@/lib/names";
 import { fold } from "@/lib/search-match";
@@ -46,6 +46,7 @@ import { Modal, Field, Select, ConfirmDialog } from "@/components/ui/modal";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useToast } from "@/components/ui/toast";
 import { PageSettingsButton } from "@/components/page-settings-button";
+import { RecordDetails } from "@/components/record-details";
 import { num, dateTimeFmt, dateFmt, todayISO } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 
@@ -1328,6 +1329,8 @@ function CurrencyDossier({
         {d.countries.length > 0 && <CountryChips countries={d.countries} />}
       </SectionCard>
 
+      <RecordDetails kind="currency" id={c.code} readWith={d} />
+
       {/* Rate history & trend */}
       <SectionCard
         title={d.base ? tv("Rate History vs {{base}}", { base: d.base }) : trc("Rate History", "fx")}
@@ -2043,15 +2046,15 @@ export function CurrenciesPage() {
                     key={c.code}
                     selected={c.code === selId}
                     onClick={() => pick(c.code)}
+                    changedAt={c.changed_at}
                     className="items-center gap-2"
                   >
                     <span aria-hidden className="w-5 text-center">
                       {flagOf(ccyLib.representativeCountry(c.code))}
                     </span>
                     <span className="num w-10 font-medium">{c.code}</span>
-                    <span className="min-w-0 flex-1 text-muted-foreground">
-                      <span className="block truncate">{currencyName(c.code, c.name)}</span>
-                      <UpdatedOn at={c.changed_at} />
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                      {currencyName(c.code, c.name)}
                     </span>
                     {/* One pill vocabulary with the 360 (audit C-08). */}
                     {c.is_base && <Pill tone="blue">{tr("Base")}</Pill>}

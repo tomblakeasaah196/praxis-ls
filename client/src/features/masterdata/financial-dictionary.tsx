@@ -14,7 +14,7 @@
  */
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { SortControl, UpdatedOn } from "@/components/list-order";
+import { SortControl } from "@/components/list-order";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useUrlTab } from "@/lib/use-url-tab";
@@ -49,6 +49,7 @@ import { DictUsageDrill } from "./financial-dictionary-usage";
 import { SetRateModal } from "./rate-modals";
 import { vatBasisLine } from "@/lib/vat-basis";
 import { PencilIcon } from "@/components/ui/icons";
+import { RecordDetails } from "@/components/record-details";
 import { dictLabel, itemDescription, readerName } from "@/lib/dict-label";
 import { territoryLabel } from "./service-type-labels";
 import { isDesktopNow } from "@/lib/use-media-query";
@@ -249,6 +250,7 @@ export function FinancialDictionaryPage() {
                     key={r.dictionary_item_id}
                     selected={r.dictionary_item_id === selId}
                     onClick={() => selectId(r.dictionary_item_id)}
+                    changedAt={r.changed_at}
                     className="items-center justify-between gap-2"
                   >
                     <span className="min-w-0">
@@ -258,7 +260,6 @@ export function FinancialDictionaryPage() {
                       <span className="block truncate text-xs text-muted-foreground">
                         {readerName(r.label_en, r.label_fr)}
                       </span>
-                      <UpdatedOn at={r.changed_at} />
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
                       {r.is_active === false && (
@@ -657,6 +658,7 @@ function DictDossier({
             />
             <KV k={tr("Description")} v={itemDescription(it.description) || "—"} />
           </Panel>
+          <RecordDetails kind="dict" id={it.code} readWith={d} />
         </div>
       )}
 

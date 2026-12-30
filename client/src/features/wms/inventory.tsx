@@ -13,6 +13,7 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
 import { num, dateFmt } from "@/lib/format";
@@ -238,6 +239,8 @@ function ItemDetail({
             }}
           />
         </div>
+
+        <RecordDetails kind="inventory" id={item.inventory_item_id} readWith={[item, moves.data]} />
       </div>
     </Modal>
   );

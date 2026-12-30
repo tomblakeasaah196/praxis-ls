@@ -71,6 +71,7 @@ import { FilingCalendar } from "./entity-filing-calendar";
 import { ACCOUNT_KIND } from "@/features/master/treasury/treasury-helpers";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { EntityPicker } from "@/components/entity-picker";
+import { RecordDetails } from "@/components/record-details";
 import { money, num, percentFmt, dateDmy, dateTimeFmt, enumLabel, toDateInput, labelOf } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
 import { serverWords } from "@/lib/server-words";
@@ -2273,6 +2274,8 @@ export function EntityDossier({
               );
             })()}
           </Section>
+
+          <RecordDetails kind="corporate_entity" id={e.entity_id} readWith={d.data} />
         </div>
       )}
 
