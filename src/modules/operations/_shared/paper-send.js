@@ -291,7 +291,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       const body = await words.dressed(client, words.covering({ docType, data: printed, language, message: input.message, sign }), { company });
       const who = into ? await people(client, id) : null;
       info = into ? await mail((m) => conversations().send(m, {
-        actor, into, env, slug, sendPoint, signed: !into.thread,
+        actor, into, env, slug, sendPoint, signed: !into.thread, companyId: row.entity_id || null,
         message: { to: input.to, cc, bcc, subject, html: body.html, text: body.text, files: [attachment] },
         entityRef: who && who.party_id ? `client:${who.party_id}` : null,
       })) : await require("../../../services/email.service").send(client, {

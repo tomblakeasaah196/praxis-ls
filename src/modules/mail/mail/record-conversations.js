@@ -171,9 +171,10 @@ async function open(mail, { actor, conversationId = null, connectionId = null })
  * @param {object} message { to, cc, bcc, subject, html, text, files: [{ filename, content, contentType }] }
  *                        `subject` only where there is no conversation to give it
  * @param {boolean} signed  the sender's signature is added, as on any email they write
+ * @param {string|null} companyId  the company whose paper it is: what the law makes it print goes on the email
  * @param {string|null} entityRef  who the conversation is with, linked when it had nobody
  */
-async function send(mail, { actor, into, message, entityRef = null, sendPoint, env = "live", slug = null, signed = false }) {
+async function send(mail, { actor, into, message, entityRef = null, sendPoint, env = "live", slug = null, signed = false, companyId = null }) {
   const { thread, parent, connectionId } = into;
   const threadId = thread ? thread.email_thread_id : null;
   const subject = into.subject || message.subject;
@@ -201,6 +202,7 @@ async function send(mail, { actor, into, message, entityRef = null, sendPoint, e
       email_draft_id: draft.email_draft_id, email_thread_id: threadId, reply_to_message_id: parent ? parent.email_message_id : null,
       // A paper's answer closes in the company's name already.
       no_signature: !signed,
+      ...(companyId ? { letter_entity_id: companyId } : {}),
       // A TEST record is not a LIVE one: nothing of it is linked to LIVE mail.
       entity_ref: env === "live" ? entityRef : null,
       environment: env, sendPoint, slug,

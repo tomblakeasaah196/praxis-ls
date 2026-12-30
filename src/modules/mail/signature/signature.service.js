@@ -16,7 +16,9 @@ const gapsMod = require("./signature.gaps");
 const zipMod = require("./signature.zip");
 const htmlMod = require("./signature.html");
 const pngMod = require("./signature.png");
-const { resolveLanguage } = require("./language");
+const statutory = require("./signature.statutory");
+const { resolveLanguage, writtenLanguage, WITH_GERMAN } = require("./language");
+const { authoredText } = require("../assist/assist.language");
 const { formatSignerName } = require("../../../services/signatures/names");
 const events = require("./signature.events");
 const { AppError } = require("../../../utils/errors");
@@ -182,6 +184,9 @@ function inputsFor(person, entity, profile, template, mailbox, language, identit
     // `entity_address`, which moves no `updated_at` above. The offices are
     // what the card prints, so they are hashed as they are.
     offices: (entity && entity.offices) || null,
+    // Its own legal line is not drawn. The line that replaces it is added after
+    // the cache (`underLaw`), so its facts are never stale and are not hashed.
+    ...(entity && entity.statutory ? { statutory: true } : {}),
   };
 }
 
@@ -252,6 +257,11 @@ function teamOf(mailbox, { system, language, signAs, person }) {
 /**
  * Resolve the signature that should go on a message being sent NOW.
  *
+ * A company the law makes print its particulars (signature.statutory) carries
+ * them under whatever this returns, on their own when there is no signature:
+ * the person switched theirs off, or the caller asked for `legalOnly`.
+ * `writtenText` is the message itself, which decides the language of that line.
+ *
  * @returns {{ html, text, model, language, cached }}
  */
 async function resolveFor(client, {
@@ -268,14 +278,17 @@ async function resolveFor(client, {
   format = "HTML",
   scale = 1,
   tenantSlug = null,
+  legalOnly = false,
+  writtenText = null,
 } = {}) {
-  const language = resolveLanguage({
+  const languages = {
     explicit: langHint,
     partyLanguage,
     repliedMessageLanguage,
     senderUiLanguage,
     tenantDefault,
-  });
+  };
+  const language = resolveLanguage(languages);
 
   /*
    * The mailbox it is going out from, read FIRST, because it decides what kind
@@ -302,12 +315,6 @@ async function resolveFor(client, {
     && !(await repo.sharedAcrossTheWall(client, connectionId));
   const team = teamOf(mailbox, { system, language, signAs: named ? signAs : "TEAM", person });
   const profile = userId && !system ? await repo.getProfile(client, userId) : null;
-  // A person switching THEIR signature off does not switch off the team's: the
-  // signature on a shared mailbox belongs to the mailbox.
-  if (profile && profile.is_enabled === false && !system && !team) {
-    return { html: "", text: "", model: null, language, cached: false, disabled: true };
-  }
-
   /*
    * WHICH COMPANY IS THIS SIGNATURE FROM?
    *
@@ -340,6 +347,16 @@ async function resolveFor(client, {
       ? "employee"
       : ((identity && identity.entity_id) ? "mailbox" : "fallback");
   const entity = await repo.loadEntity(client, documentEntityId || (person && person.entity_id) || (identity && identity.entity_id) || null);
+  const facts = (entity && entity.statutory) || null;
+  const underLaw = (r) => withLegalLine(r, facts, writtenLanguage(authoredText(writtenText)) || resolveLanguage(languages, WITH_GERMAN));
+  // A person switching THEIR signature off does not switch off the team's: the
+  // signature on a shared mailbox belongs to the mailbox. Nor the company's
+  // line, which is not theirs to switch off.
+  const off = Boolean(profile && profile.is_enabled === false && !system && !team);
+  if (off || legalOnly) {
+    const none = { html: "", text: "", model: null, language, cached: false };
+    return facts ? underLaw({ ...none, legal_only: true }) : { ...none, disabled: true };
+  }
   // A team render takes the company's template for the MAILBOX's department,
   // never the sender's personal pick: every message from info@ looks the same.
   const template = team
@@ -353,7 +370,7 @@ async function resolveFor(client, {
       templateId: profile && profile.signature_template_id,
     });
   if (!template) {
-    return { html: "", text: "", model: null, language, cached: false };
+    return underLaw({ html: "", text: "", model: null, language, cached: false, legal_only: true });
   }
 
   const branding = await repo.loadBranding(client);
@@ -398,14 +415,14 @@ async function resolveFor(client, {
     model.card_png_url = cached.storage_path
       ? mediaUrl(await tenantMediaOrigin(client), cached.storage_path)
       : null;
-    return {
+    return underLaw({
       html: format === "HTML" ? cached.content : htmlMod.render(model),
       text: resolveMod.textContent(model),
       model,
       language,
       cached: true,
       source_hash: hash,
-    };
+    });
   }
 
   const model = modelFrom(person, entity, profile, template, mailbox, language, identity, system, extras);
@@ -434,10 +451,24 @@ async function resolveFor(client, {
       language, format, scale, content: html, source_hash: hash,
       storage_path: model.card_png_url ? storagePathOf(model.card_png_url) : null,
     });
-    return { html, text, model, language, cached: false, source_hash: hash };
+    return underLaw({ html, text, model, language, cached: false, source_hash: hash });
   }
 
-  return { html: htmlMod.render(model), text, model, language, cached: false, source_hash: hash };
+  return underLaw({ html: htmlMod.render(model), text, model, language, cached: false, source_hash: hash });
+}
+
+/** The company's particulars under a signature, or alone where there is none. */
+function withLegalLine(r, facts, lang) {
+  const line = statutory.line(facts, lang);
+  if (!line) return r;
+  return {
+    ...r,
+    html: `${r.html || ""}${htmlMod.legalHtml(line, lang, (r.model && r.model.width_px) || undefined)}`,
+    text: [r.text, line].filter(Boolean).join("\n"),
+    legal_line: line,
+    legal_language: lang,
+    legal_facts: facts,
+  };
 }
 
 /**
@@ -707,6 +738,7 @@ async function cardPreview(client, { userId, language = "en", can = {} } = {}) {
       kind: r.model.kind, document: null, html: r.html,
       width: r.model.width_px, height: r.model.height_px,
       gaps: gapsMod.gaps(r.model, can),
+      legal_line: r.legal_line || null, legal_language: r.legal_language || null,
     };
   }
   const fontsCss = require("./signature.fonts").fontFaceCss();
@@ -720,6 +752,9 @@ async function cardPreview(client, { userId, language = "en", can = {} } = {}) {
     fonts: r.model.fonts,
     language: r.language,
     gaps: gapsMod.gaps(r.model, can),
+    // Text under the card in the email, so it is not in the card's document.
+    legal_line: r.legal_line || null,
+    legal_language: r.legal_language || null,
   };
 }
 
@@ -973,7 +1008,7 @@ async function saveAddresses(client, { entity_id: entityId, addresses = [] } = {
 async function signatureForUse(client, { userId, language = "en" } = {}) {
   // Through module.exports so a test can stand in for the full render.
   const r = await module.exports.resolveFor(client, { userId, language, format: "HTML" });
-  if (!r || r.disabled || !r.html) {
+  if (!r || r.disabled || r.legal_only || !r.html) {
     throw new AppError("NOT_FOUND", "There is no signature for this person yet", 404);
   }
   return { html: r.html, text: r.text, language: r.language };

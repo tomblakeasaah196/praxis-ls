@@ -829,7 +829,10 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 4. **Some details are missing** (« Certaines informations manquent ») liste ce qui manque à votre signature,
    chaque élément avec un lien vers l'endroit où le renseigner.
 5. **Live Preview** (« Aperçu en direct ») montre la signature en **English** (« Anglais ») ou en **French**
-   (« Français »).
+   (« Français »). Pour une société immatriculée en Allemagne, une petite ligne en dessous donne ce que la
+   loi allemande exige sur chaque e-mail : forme juridique, siège social, tribunal et numéro du registre,
+   et gérants. Praxis l'ajoute de lui-même, dans la langue de votre e-mail, même quand votre signature est
+   désactivée.
 6. Les e-mails envoyés depuis Praxis la portent déjà. Pour l'utiliser dans Outlook ou Gmail, appuyez sur
    **Copy Signature** (« Copier la signature ») et collez-la dans leurs paramètres de signature, ou
    téléchargez une image PNG de la carte dans l'une des trois tailles proposées.

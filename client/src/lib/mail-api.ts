@@ -1664,6 +1664,9 @@ export type SignatureCard = {
   width: number;
   height: number;
   language?: string;
+  /** What the law makes the company print under the signature, as text. Null for most countries. */
+  legal_line?: string | null;
+  legal_language?: string | null;
 };
 
 /** The card exactly as it will be rendered to PNG. See signature.service.cardPreview. */
