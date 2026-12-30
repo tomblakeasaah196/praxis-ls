@@ -186,6 +186,26 @@ describe("rooms and the people in them", () => {
     expect(mockApi.removeParticipant).toHaveBeenCalledWith(CALL, ANA, { revokeTokenTs: 1_700_000_001n });
   });
 
+  // Measured against LiveKit 1.14.1: a removal that crosses the page's own leaving
+  // gets no answer for three seconds, and the pass opens the room afterwards. The
+  // second request answers in 5 ms, and the pass is refused.
+  const noAnswer = [
+    ["LiveKit gives up", () => Object.assign(new Error("request timed out"), { status: 408, code: "deadline_exceeded" })],
+    ["LiveKit finds nobody", () => Object.assign(new Error("no response from servers"), { status: 503, code: "unavailable" })],
+    ["our own limit is first", () => Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError", code: 23 })],
+  ];
+  test.each(noAnswer)("taking out somebody who is just leaving is asked again, so that their pass dies: %s", async (_when, error) => {
+    mockApi.removeParticipant.mockRejectedValueOnce(error());
+    expect(await room.remove({ callId: CALL, userId: ANA, now: 1_700_000_000_400 })).toBe(true);
+    expect(mockApi.removeParticipant.mock.calls).toEqual(Array(2).fill([CALL, ANA, { revokeTokenTs: 1_700_000_001n }]));
+  });
+
+  test("a call server that never answers is asked twice and no more, and it is said", async () => {
+    mockApi.removeParticipant.mockRejectedValue(noAnswer[0][1]());
+    await expect(room.remove({ callId: CALL, userId: ANA })).rejects.toMatchObject({ code: "GROUP_CALLS_UNAVAILABLE" });
+    expect(mockApi.removeParticipant).toHaveBeenCalledTimes(2);
+  });
+
   test("muting closes this person's open microphones and nothing else", async () => {
     mockApi.listRooms.mockResolvedValue([{ name: CALL, numParticipants: 2, creationTime: 1n }]);
     mockApi.listParticipants.mockResolvedValue([
