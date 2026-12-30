@@ -133,6 +133,15 @@ async function newcomer(o) {
   };
 }
 
+async function cases(o) {
+  const x = await open("both", "cases", o);
+  const r = await require("./cases").run(x);
+  return {
+    counted: { "cases made on purpose": r.cases, requests: r.asked, "addresses opened in turn by both companies": r.turns },
+    findings: [...r.wrong.map((w) => line(w)), ...r.leaks.map((l) => line(l)), ...telling(r.tells)], notes: [...r.said, ...r.notes],
+  };
+}
+
 async function crowd(o) {
   const x = await open("both", "crowd", { ...o, keys: ["superA", "hrA", "ceoA", "superB", "mailB", "hrB"], pool: 2 });
   const r = await require("./breakin").crowd(x);
@@ -194,6 +203,7 @@ const PARTS = {
   become: { group: "changes", run: become },
   newcomer: { group: "changes", run: newcomer, needsWall: true },
   before: { group: "changes", run: before, needsWall: true },
+  cases: { group: "changes", run: cases },
 
   "totals-a": { group: "same", world: "a", run: (o) => totals("a", o) },
   "totals-b": { group: "same", world: "b", run: (o) => totals("b", o) },
