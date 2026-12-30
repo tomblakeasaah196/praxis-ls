@@ -47,7 +47,7 @@ export const countOn = (call: Pick<GroupCallState, "people">): number => call.pe
 export const placesLeft = (call: Pick<GroupCallState, "people" | "max_people">): number =>
   Math.max(0, call.max_people - call.people.filter(isOnStage).length);
 
-const nameOf = (name: string | null | undefined): string => name || tr("Someone");
+export const nameOf = (name: string | null | undefined): string => name || tr("Someone");
 
 /**
  * The faces on the stage: this person first, then the others in the order they
@@ -166,6 +166,9 @@ export function noticeWords(n: GroupNotice, me: string | null): string | null {
     case "host":
       if (forMe) return tr("You are the host now");
       return tv("{{name}} is the host now", { name: who });
+    case "show_stopped":
+      // The others read that it is no longer shown.
+      return forMe ? tv("{{name}} stopped your screen", { name: by }) : null;
     default:
       return null;
   }

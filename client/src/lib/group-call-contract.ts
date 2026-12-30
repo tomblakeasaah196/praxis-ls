@@ -19,3 +19,5 @@ export type AddToGroupCall = Body<"people">;
 export type LockGroupCall = Body<"lock">;
 /** `user_id`: hand over now. `next`: who leads when I leave. One of the two. */
 export type GroupCallHost = Body<"host">;
+/** Show a screen, or stop. `user_id`: whose picture the host stops. */
+export type ShowOnGroupCall = Body<"show">;

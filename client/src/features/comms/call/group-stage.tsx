@@ -85,14 +85,21 @@ export type GroupStageProps = {
   onMuteAll?: () => void;
   onLock?: (locked: boolean) => void;
   onEndForAll?: () => void;
+  /** A screen that somebody shows (group-show-surfaces.tsx): the picture, where it
+   *  stands, and the row above the keys that shows one or says that I do. */
+  picture?: React.ReactNode;
+  pictureAt?: "in" | "beside" | "over";
+  share?: React.ReactNode;
+  /** The host ends the picture of somebody else. */
+  onStopScreen?: () => void;
 };
 
 /** Two of them side by side: on a phone each has 40 pixels of its own. */
 const TOP_KEY = "h-10 w-10 text-muted-foreground md:h-8 md:w-8";
 
 /** What the host can do to everybody at once. */
-function HostMenu({ locked, onMuteAll, onLock, onEndForAll }: {
-  locked: boolean; onMuteAll?: () => void; onLock?: (locked: boolean) => void; onEndForAll?: () => void;
+function HostMenu({ locked, onMuteAll, onLock, onEndForAll, onStopScreen }: {
+  locked: boolean; onMuteAll?: () => void; onLock?: (locked: boolean) => void; onEndForAll?: () => void; onStopScreen?: () => void;
 }) {
   return (
     <DropdownMenu
@@ -106,6 +113,7 @@ function HostMenu({ locked, onMuteAll, onLock, onEndForAll }: {
       <DropdownItem onSelect={onMuteAll}>{tr("Mute Everyone")}</DropdownItem>
       {/* @access:open the host of this call, on their own call: POST /calls/:id/lock needs only the Calls view, and the server refuses anyone but the host. */}
       <DropdownItem onSelect={() => onLock?.(!locked)}>{locked ? tr("Unlock Microphones") : tr("Lock Microphones")}</DropdownItem>
+      {onStopScreen && <DropdownItem onSelect={onStopScreen}>{tr("Stop the Shared Screen")}</DropdownItem>}
       <DropdownSeparator />
       <DropdownItem destructive onSelect={onEndForAll}>{tr("End for Everyone")}</DropdownItem>
     </DropdownMenu>
@@ -117,6 +125,7 @@ export function GroupStage({
   recordingEnabled = false, recovering = false, away = false, micNeedsTap = false, quality = null, notice = null, problem = null,
   audio, noise, audioBlocked = false, beside, actions, onAdd, adding, onMute, onLeave, onMinimise, onToggleNoise,
   onAudioRoute, onAudioOutput, onTapToHear, onTakeMicrophoneBack, onMuteAll, onLock, onEndForAll,
+  picture, pictureAt = "in", share, onStopScreen,
 }: GroupStageProps) {
   const name = title || tr("Group Call");
   const live = elapsedS !== null && !entering;
@@ -127,7 +136,7 @@ export function GroupStage({
   const soundShown = hasSound && (soundOpen || audio.failed);
   const waiting = entering ? tr("Connecting…") : faces.some((f) => f.state === "ringing") ? tr("Calling…") : tr("Waiting for others to join…");
   const box = React.useRef<HTMLElement>(null);
-  const cover = useCallCover(box, useIsTouch() && !audioBlocked && !micNeedsTap);
+  const cover = useCallCover(box, useIsTouch() && !audioBlocked && !micNeedsTap && !picture);
   const [confirm, confirmDialog] = useConfirm();
   const endForAll = async () => {
     const sure = await confirm({
@@ -151,6 +160,9 @@ export function GroupStage({
   ) : quality && live && !away ? (
     <QualityLine quality={quality} />
   ) : null;
+  const wide = !!picture && pictureAt === "beside";
+  // On a phone it takes the place of everything but the keys.
+  const over = !!picture && pictureAt === "over";
   const count = <p className="flex-none whitespace-nowrap text-label text-muted-foreground">{people > 0 && peopleWords(people)}</p>;
 
   return (
@@ -165,16 +177,18 @@ export function GroupStage({
         "fixed inset-0 z-[70] flex flex-col p-6 text-foreground md:inset-auto md:bottom-4 md:right-4 md:max-h-[calc(100dvh-2rem)] md:w-[380px] md:rounded-2xl md:border md:border-border md:px-5 md:pb-5 md:pt-3 md:shadow-[var(--shadow-l)]",
         cover.covered ? "overflow-hidden" : "overflow-y-auto",
         callGround(design),
+        wide && "md:inset-4 md:max-h-none md:w-auto",
+        over && "p-3 md:inset-0 md:max-h-none md:w-auto md:rounded-none md:border-0 md:p-3",
       )}
     >
       {cover.covered && (
         <CallCover line={live ? fmtClock(elapsedS) : waiting} byKeyboard={cover.byKeyboard} onOpen={cover.uncover} />
       )}
-      <div {...(cover.covered ? { inert: "" } : {})} className="flex min-h-0 flex-1 flex-col gap-3">
-        <header className="flex min-h-8 flex-none items-center justify-between gap-3">
+      <div {...(cover.covered ? { inert: "" } : {})} className={cn("flex min-h-0 flex-1 flex-col gap-3", wide && "md:w-[300px] md:self-end")}>
+        <header className={cn("flex min-h-8 flex-none items-center justify-between gap-3", over && "hidden")}>
           <RecordingNotice recorded={recordingEnabled} />
           <span className="-mr-2 flex flex-none items-center gap-1">
-            {host && <HostMenu locked={locked} onMuteAll={onMuteAll} onLock={onLock} onEndForAll={() => void endForAll()} />}
+            {host && <HostMenu locked={locked} onMuteAll={onMuteAll} onLock={onLock} onEndForAll={() => void endForAll()} onStopScreen={onStopScreen} />}
             {onMinimise && (
               <Button variant="ghost" size="icon" className={TOP_KEY} onClick={onMinimise} aria-label={tr("Minimise Call")} icon={null}>
                 <MinimizeIcon width={16} height={16} />
@@ -184,7 +198,7 @@ export function GroupStage({
         </header>
 
         {design === "route" ? (
-          <div className="flex-none" data-call-design="route">
+          <div className={cn("flex-none", over && "hidden")} data-call-design="route">
             <div className="flex items-baseline justify-between gap-4">
               <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold">{name}</h2>
               <div className="flex-none text-right">{clock}</div>
@@ -192,7 +206,7 @@ export function GroupStage({
             <div className="flex items-center justify-between gap-4">{count}{mine}</div>
           </div>
         ) : (
-          <div className="flex flex-none flex-col items-center text-center" data-call-design="portrait">
+          <div className={cn("flex flex-none flex-col items-center text-center", over && "hidden")} data-call-design="portrait">
             <h2 id={titleId} className="max-w-full break-words text-title font-semibold">{name}</h2>
             <div className="flex items-baseline gap-2">{clock}{live && count}</div>
             {!live && count}
@@ -203,11 +217,12 @@ export function GroupStage({
         {/* What just happened. The line keeps its place when it is empty, so
             nothing under it moves each time somebody comes or goes. */}
         <p role="status" className="sr-only">{held ? tr("The host has locked the microphones.") : null}</p>
-        <p role="status" data-group-notice="" className={cn("-my-1 min-h-5 flex-none break-words text-label text-foreground", design === "portrait" && "text-center")}>
+        <p role="status" data-group-notice="" className={cn("-my-1 min-h-5 flex-none break-words text-label text-foreground", design === "portrait" && "text-center", over && "hidden")}>
           {notice}
         </p>
+        {!adding && picture}
 
-        <div className="-mx-2 flex min-h-[8.5rem] flex-1 flex-col overflow-y-auto px-2 md:flex-auto">
+        <div className={cn("-mx-2 flex min-h-[8.5rem] flex-1 flex-col overflow-y-auto px-2 md:flex-auto", over && "hidden")}>
           {adding
             ? <GroupAddPanel {...adding} />
             // On a phone the photos stand in the middle of what is left; with
@@ -243,6 +258,7 @@ export function GroupStage({
             </div>
           )}
         </div>
+        {!adding && share}
 
         <div className={cn("flex flex-none items-start", design === "route" ? "gap-2" : "justify-center gap-3")}>
           <CallKey

@@ -158,6 +158,13 @@ export class FakeGroupServer {
       case "lockGroupCall":
         this.moves({ mics_locked: args[1] as boolean });
         return this.state();
+      case "showGroupCall": {
+        const { on, user_id: whose = this.me } = args[1] as { on: boolean; user_id?: string };
+        const shows = this.live().presenter_id;
+        if (on && shows && shows !== this.me) throw new ApiError("SOMEONE_IS_SHOWING", "taken", 409, { user_id: shows } as never);
+        if (on ? !shows : shows === whose) this.moves({ presenter_id: on ? this.me : null });
+        return this.state();
+      }
       case "setGroupCallHost":
         this.moves({ host_id: args[1] as string });
         return this.state();

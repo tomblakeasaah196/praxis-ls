@@ -1,0 +1,216 @@
+/**
+ * Showing a screen in a call, as it is drawn (guide, chapter G5): the choice, the
+ * line of whoever shows, and the picture for the others.
+ *
+ * These take plain values and know no store; group-show-surfaces.tsx gives them
+ * theirs. WHOEVER SHOWS ALWAYS READS SO, with the button that stops it, on every
+ * surface their call has. Whoever looks reads whose screen it is, and why the
+ * picture is slow or stands still.
+ */
+import * as React from "react";
+import { tn, tr, trc, tv } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { MonitorIcon, StopIcon } from "@/components/ui/icons";
+import { InfoHint } from "@/components/ui/info-hint";
+import { PinchFrame } from "./pinch-frame";
+
+export type ShownWhat = "page" | "window";
+/** `slow`: one picture a second. `paused`: none, until the voices are clean. */
+export type Pace = "full" | "slow" | "paused";
+
+/** The row all of it stands in, above the keys of the call. */
+const ROW = "flex min-h-11 w-full items-center gap-3 rounded-lg bg-accent px-3 py-1.5 text-sm text-foreground";
+
+/**
+ * Share Screen, on a computer: it opens the two ways in its own place, as Sound
+ * does. Where the browser cannot leave the call out of the picture there is only
+ * one way, and the button is that one.
+ */
+export function ShareKey({ page, open, busy = false, problem = null, onOpen, onShow }: {
+  /** This browser can show the page without the call on it. */
+  page: boolean;
+  /** The two ways are open. */
+  open: boolean;
+  busy?: boolean;
+  problem?: string | null;
+  onOpen: (open: boolean) => void;
+  onShow: (what: ShownWhat) => void;
+}) {
+  const id = React.useId();
+  return (
+    <div className="flex flex-none flex-col gap-2" data-show="choice">
+      {problem && <Callout tone="bad">{problem}</Callout>}
+      {open && (
+        <div id={id} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+          <p className="flex items-center gap-1.5 text-label font-medium">
+            {tr("What do you want to show?")}
+            <InfoHint label={tr("About Showing a Screen")} panelClassName="z-[80]">
+              {tr("This Praxis Page: the others see this page and what you open on it, never the call or a message that arrives. Another Window: you choose it in your browser. A screen is never recorded.")}
+            </InfoHint>
+          </p>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" className="h-10 min-w-0 flex-1 px-2" onClick={() => onShow("page")} icon={null}>{tr("This Praxis Page")}</Button>
+            <Button variant="outline" size="sm" className="h-10 min-w-0 flex-1 px-2" onClick={() => onShow("window")} icon={null}>{tr("Another Window")}</Button>
+          </div>
+        </div>
+      )}
+      <Button
+        variant="ghost"
+        className="h-11 w-full bg-accent text-foreground"
+        icon={<MonitorIcon width={18} height={18} />}
+        loading={busy}
+        {...(page ? { "aria-expanded": open, "aria-controls": open ? id : undefined } : {})}
+        onClick={() => (page ? onOpen(!open) : onShow("window"))}
+      >
+        {tr("Share Screen")}
+      </Button>
+    </div>
+  );
+}
+
+/** Some of them have a page that is too old to draw it. */
+const cannotSeeWords = (names: string[]): string | null => (!names.length ? null
+  : names.length === 1
+    ? tv("{{name}} has an old version open and cannot see your screen. After the call, ask them to press Reload.", { name: names[0] })
+    : tn(names.length, "{{n}} person has an old version open and cannot see your screen. After the call, ask them to press Reload.",
+      "{{n}} people have an old version open and cannot see your screen. After the call, ask them to press Reload."));
+
+/** For whoever shows: on the call's screen, its bar, its line in the conversation
+ *  and, for a window, over a locked Praxis. */
+export function ShowingLine({ what, blind = [], onStop, className }: {
+  what: ShownWhat;
+  /** The names of those who cannot see it. */
+  blind?: string[];
+  onStop: () => void;
+  className?: string;
+}) {
+  const cannot = cannotSeeWords(blind);
+  return (
+    <div className={cn("flex flex-none flex-col gap-1.5", className)} data-show="mine">
+      <div className={ROW}>
+        <MonitorIcon width={18} height={18} aria-hidden className="flex-none text-primary-ink" />
+        <p role="status" className="min-w-0 flex-1 break-words font-medium">
+          {what === "page" ? tr("You are showing this page") : tr("You are showing a window")}
+        </p>
+        <Button size="sm" className="flex-none" onClick={onStop} icon={<StopIcon width={12} height={12} />}>{tr("Stop Showing")}</Button>
+      </div>
+      {cannot && <p role="status" className="text-label text-warn">{cannot}</p>}
+    </div>
+  );
+}
+
+/** After a refresh: the browser gave the picture up with the page. */
+export function NotShownLine({ onAgain, onDismiss, className }: { onAgain: () => void; onDismiss: () => void; className?: string }) {
+  return (
+    <div className={cn("flex-none", ROW, "flex-wrap gap-y-1.5", className)} data-show="lost">
+      <p role="status" className="min-w-0 flex-1 basis-40 break-words">{tr("Your screen is no longer shown")}</p>
+      <span className="ml-auto flex flex-none gap-2">
+        <Button variant="ghost" size="sm" onClick={onDismiss} icon={null}>{tr("Dismiss")}</Button>
+        <Button variant="outline" size="sm" onClick={onAgain} icon={null}>{trc("Show Again", "screen")}</Button>
+      </span>
+    </div>
+  );
+}
+
+/** On a surface with no room for the picture: that there is one. */
+export function TheyShowLine({ name, className }: { name: string; className?: string }) {
+  return (
+    <p role="status" data-show="theirs" className={cn("flex min-w-0 items-center gap-1.5 text-label text-foreground", className)}>
+      <MonitorIcon width={14} height={14} aria-hidden className="flex-none" />
+      <span className="line-clamp-2 min-w-0 break-words">{tv("{{name}} is showing a screen", { name })}</span>
+    </p>
+  );
+}
+
+/** The whole of a computer's screen for one thing, and Escape to come back. */
+function useWholeScreen<T extends HTMLElement>() {
+  const at = React.useRef<T>(null);
+  const [on, setOn] = React.useState(false);
+  React.useEffect(() => {
+    const look = () => setOn(!!at.current && document.fullscreenElement === at.current);
+    document.addEventListener("fullscreenchange", look);
+    return () => document.removeEventListener("fullscreenchange", look);
+  }, []);
+  const change = () => void (on ? document.exitFullscreen() : at.current!.requestFullscreen()).catch(() => {
+    /* @silent:teardown — the browser would not, or was out of it already: the
+       picture stays as large as it is. */
+  });
+  return { at, on, change, can: !!document.fullscreenEnabled };
+}
+
+/**
+ * The picture. `large`: it has the room, and the people stand beside it; on a
+ * phone they step aside for it. A computer can give it all of its screen too: a
+ * page shown from one laptop to another is not readable at half its size.
+ */
+export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large, onLarge, onAnyway, className }: {
+  name: string;
+  /** The picture itself. */
+  children: React.ReactNode;
+  /** Its width by its height. */
+  ratio?: number;
+  /** A first picture has arrived. */
+  here: boolean;
+  /** `slow` only when it is for the voices: a phone that begins slowly is told nothing. */
+  pace: Pace;
+  large: boolean;
+  onLarge: (large: boolean) => void;
+  onAnyway: () => void;
+  className?: string;
+}) {
+  const whole = useWholeScreen<HTMLElement>();
+  return (
+    <figure
+      ref={whole.at}
+      className={cn("m-0 flex min-h-0 flex-none flex-col gap-2", (large || whole.on) && "flex-1", large && "md:absolute md:bottom-5 md:left-5 md:right-[344px] md:top-3", whole.on && "bg-background p-3", className)}
+      data-show="picture"
+      data-show-pace={pace}
+    >
+      <figcaption className="flex flex-none items-center justify-between gap-3">
+        <span className="flex min-w-0 flex-col">
+          <TheyShowLine name={name} />
+          <span role="status" className="text-label text-muted-foreground empty:hidden">
+            {pace === "slow" ? tr("Slower, to keep the voices clear") : null}
+          </span>
+        </span>
+        <span className="-mr-2 flex flex-none">
+          {whole.can && (large || whole.on) && (
+            <Button variant="ghost" size="sm" className="max-md:hidden" onClick={whole.change} icon={null}>
+              {whole.on ? tr("Exit Full Screen") : tr("Full Screen")}
+            </Button>
+          )}
+          {!whole.on && (
+            <Button variant="ghost" size="sm" onClick={() => onLarge(!large)} icon={null}>
+              {large ? tr("Make Smaller") : tr("Make Larger")}
+            </Button>
+          )}
+        </span>
+      </figcaption>
+      <div className={cn("relative flex min-h-0", (large || whole.on) && "flex-1", "max-md:-mx-6", large && "max-md:-mx-3")}>
+        <PinchFrame className={cn("w-full border border-border bg-muted max-md:border-x-0 md:rounded-lg", !large && !whole.on && "max-h-[46dvh]")}>
+          <div
+            className={cn("grid h-full w-full place-items-center transition-opacity duration-200", pace === "paused" && "opacity-40")}
+            style={large || whole.on ? undefined : { aspectRatio: String(ratio) }}
+          >
+            {children}
+          </div>
+        </PinchFrame>
+        {/* Outside the frame, so that it is never enlarged with the picture. */}
+        {(!here || pace === "paused") && (
+          <div className="pointer-events-none absolute inset-0 grid place-items-center p-3">
+            {pace === "paused" ? (
+              <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 text-foreground shadow-[var(--shadow-l)]">
+                <p role="status" className="min-w-0 text-center text-sm">{tr("Picture paused to keep the voices clear")}</p>
+                <Button variant="outline" size="sm" onClick={onAnyway} icon={null}>{tr("Show Anyway")}</Button>
+              </div>
+            ) : (
+              <p role="status" className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground">{tr("The picture is on its way…")}</p>
+            )}
+          </div>
+        )}
+      </div>
+    </figure>
+  );
+}

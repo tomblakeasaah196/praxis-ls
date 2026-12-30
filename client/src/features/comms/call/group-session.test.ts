@@ -45,6 +45,14 @@ class StandInRoom {
     noiseWanted: false, stream: null as MediaStream | null, track: null, deviceId: null,
     take: async (s: MediaStream) => { this.mic.stream = s; }, borrow: () => {}, setNoise: async () => {}, reopen: async () => true,
   };
+  /** What is sent of a screen, and what was asked of theirs. */
+  picture = {
+    sent: [] as unknown[],
+    show: async (track: unknown) => void this.picture.sent.push(track),
+    hide: () => void this.picture.sent.push(null),
+    look: () => {},
+    showAnyway: () => {},
+  };
   constructor(readonly me: string, readonly d: RoomEvents) { W.rooms.push(this); }
   get noiseWanted() { return this.mic.noiseWanted; }
   enter(pass: RoomPass) { void this.goIn(pass); }
@@ -106,7 +114,7 @@ vi.mock("@/lib/smartcomm-api", async (real) => ({
 vi.mock("@/lib/group-call-api", async (real) => ({
   ...(await real<object>()),
   ...route(["startGroupCall", "joinGroupCall", "leaveGroupCall", "groupCallAlive", "addToGroupCall", "removeFromGroupCall", "muteOnGroupCall",
-    "muteAllOnGroupCall", "lockGroupCall", "setGroupCallHost", "endGroupCall"]),
+    "muteAllOnGroupCall", "lockGroupCall", "setGroupCallHost", "endGroupCall", "showGroupCall"]),
 }));
 vi.mock("./people-sound", () => ({ playPeopleNote: (what: string) => void W.notes.push(what) }));
 vi.mock("./ringback", () => ({ syncRingback: (p: string) => { if (W.ringback.at(-1) !== p) W.ringback.push(p); } }));
@@ -792,5 +800,96 @@ describe("while Praxis is locked", () => {
     expect(p.now().notice).toBe("The host muted you");
     await press(p.mod.leaveGroup);
     expect(W.line).toBeNull();
+  });
+});
+
+describe("a screen that is shown", () => {
+  /** What the browser would give: a picture of this page. */
+  const chooses = async () => {
+    const taken = { what: "page", track: { id: "screen" }, stopped: false, stop: () => { taken.stopped = true; }, onEnded: () => {} };
+    vi.spyOn(await import("./screen-capture"), "takeScreen").mockResolvedValue(taken as never);
+    return taken;
+  };
+  const shows = async (p: Page) => {
+    const taken = await chooses();
+    await press(() => p.mod.groupShow.show("page"));
+    expect(p.mod.groupShow.now().mine).toBe("page");
+    return taken;
+  };
+  const presenter = () => server.call!.presenter_id;
+
+  it("is mine once Praxis says so, and goes into the room of the call", async () => {
+    const p = await page();
+    await onTheCall(p);
+    const taken = await shows(p);
+    expect(server.asked("showGroupCall")[0].args).toEqual(["gc1", { on: true, stay: 1 }, null]);
+    expect(presenter()).toBe(W.ME);
+    expect(room().picture.sent).toEqual([taken.track]);
+    await press(() => p.mod.groupShow.stop());
+    expect(presenter()).toBeNull();
+    expect(taken.stopped).toBe(true);
+  });
+
+  it("the host ends that of somebody else, by name", async () => {
+    const p = await page();
+    await onTheCall(p, { amadou: "JOINED", berthe: "JOINED" });
+    await then(() => server.moves({ host_id: W.ME, presenter_id: "berthe" }));
+    await press(p.mod.stopTheirScreen);
+    expect(server.asked("showGroupCall").at(-1)!.args).toEqual(["gc1", { on: false, user_id: "berthe" }]);
+    expect(p.now().notice).toBe("Berthe stopped showing");
+  });
+
+  it("the host ended mine: it is said who, and it is not called lost", async () => {
+    const p = await page();
+    await onTheCall(p);
+    const taken = await shows(p);
+    await then(() => { server.moves({ presenter_id: null }); server.says("show_stopped", "amadou", W.ME); });
+    expect(taken.stopped).toBe(true);
+    expect(p.now().notice).toBe("Amadou stopped your screen");
+    expect(p.mod.groupShow.now().lost).toBe(false);
+  });
+
+  it("goes on over a line that was cut: Praxis is told that this page still shows", async () => {
+    const p = await page();
+    await onTheCall(p);
+    await shows(p);
+    await act(async () => { room().comeBack(); await vi.advanceTimersByTimeAsync(0); });
+    expect(server.asked("joinGroupCall").at(-1)!.args).toEqual(["gc1", 1, "key-gc1", true]);
+    expect(p.mod.groupShow.now()).toMatchObject({ mine: "page", lost: false });
+    // Whoever shows nothing says nothing of it.
+    await press(() => p.mod.groupShow.stop());
+    await act(async () => { room().comeBack(); await vi.advanceTimersByTimeAsync(0); });
+    expect(server.asked("joinGroupCall").at(-1)!.args).toHaveLength(3);
+  });
+
+  it("is gone with a refresh, and it is said", async () => {
+    const before = await page();
+    await onTheCall(before);
+    await shows(before);
+    refreshed();
+    server.call!.presenter_id = W.ME;
+    const p = await page();
+    expect(p.now().phase).toBe("in_call");
+    expect(p.mod.groupShow.now()).toMatchObject({ mine: null, lost: true });
+  });
+
+  it("this page is not shown while Praxis is locked", async () => {
+    const p = await page();
+    await onTheCall(p);
+    const taken = await shows(p);
+    const { tokenStore } = await import("@/lib/token-store");
+    vi.spyOn(tokenStore, "isLocked").mockReturnValue(true);
+    await act(async () => { W.onLock.forEach((fn) => fn()); await vi.advanceTimersByTimeAsync(0); });
+    expect(taken.stopped).toBe(true);
+    expect(server.asked("showGroupCall").at(-1)!.args).toEqual(["gc1", { on: false, stay: 1 }, "key-gc1"]);
+  });
+
+  it("ends with the call", async () => {
+    const p = await page();
+    await onTheCall(p);
+    const taken = await shows(p);
+    await press(p.mod.leaveGroup);
+    expect(taken.stopped).toBe(true);
+    expect(p.mod.groupShow.now().mine).toBeNull();
   });
 });

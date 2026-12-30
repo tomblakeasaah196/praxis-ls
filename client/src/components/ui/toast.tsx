@@ -34,6 +34,7 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { XIcon } from "@/components/ui/icons";
+import { TopLayer } from "@/components/ui/top-layer";
 import { tr } from "@/lib/i18n";
 
 export type ToastTone = "success" | "error" | "info";
@@ -123,6 +124,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {/* The region is always mounted, not created with the first toast: a live
           region added to the DOM at the same moment as its content is not
           reliably announced. */}
+      <TopLayer rank={1}>
       <div
         aria-live="polite"
         aria-atomic="false"
@@ -167,6 +169,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           </div>
         ))}
       </div>
+      </TopLayer>
     </ToastContext.Provider>
   );
 }

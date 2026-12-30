@@ -73,6 +73,7 @@ import { fromNotice } from "@/lib/overlay";
 import { useIsTouch } from "@/lib/use-media-query";
 import { useScrollWhenLocked } from "@/lib/use-scroll-when-locked";
 import { CheckIcon, ChevronIcon, SearchIcon } from "@/components/ui/icons";
+import { useOnTop } from "@/components/ui/on-top";
 
 /** A list longer than this gets a search box. Ten rows fit without scrolling. */
 export const SEARCH_OVER = 10;
@@ -565,6 +566,7 @@ function SelectList({
     </>
   );
 
+  const onTop = useOnTop();
   return (
     <RadixPopover.Root
       open
@@ -576,7 +578,7 @@ function SelectList({
       }}
     >
       <RadixPopover.Anchor virtualRef={triggerRef} />
-      <RadixPopover.Portal>
+      <RadixPopover.Portal container={onTop}>
         <RadixPopover.Content
           // The listbox inside is the popup. Radix's default role="dialog" would
           // announce an unnamed dialog around it.
