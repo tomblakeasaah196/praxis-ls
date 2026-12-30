@@ -7,6 +7,7 @@
 const { insertOne, getById, page, updateOne, jsonbFields } = require("../../shared/db/query-helpers");
 const { AppError } = require("../../utils/errors");
 const { shownAvatarOfUser } = require("../../shared/people/shown-avatar");
+const { config } = require("../../config/env");
 
 // ── Channels (comms_group) ──
 const insertChannel = (client, data) => insertOne(client, "comms_group", data);
@@ -103,6 +104,8 @@ const GROUP_CALL_SQL =
   "CASE WHEN gc.call_id IS NOT NULL THEN json_build_object(" +
   "  'call_id', gc.call_id, 'status', gc.status, 'started_at', gc.started_at, 'recording_enabled', false, " +
   "  'people', (SELECT COUNT(*)::int FROM comms_call_participant cp WHERE cp.call_id = gc.call_id AND cp.state = 'JOINED'), " +
+  `  'places_left', GREATEST(0, ${Number(config.GROUP_CALL_MAX_PEOPLE)} - (SELECT COUNT(*)::int FROM comms_call_participant cp ` +
+  "     WHERE cp.call_id = gc.call_id AND cp.state IN ('JOINED', 'RINGING', 'WAITING'))), " +
   "  'names', (SELECT COALESCE(json_agg(n.full_name ORDER BY n.seat), '[]'::json) FROM (SELECT u.full_name, cp.seat " +
   "     FROM comms_call_participant cp JOIN app_user u ON u.user_id = cp.user_id " +
   "    WHERE cp.call_id = gc.call_id AND cp.state = 'JOINED' ORDER BY cp.seat LIMIT 2) n), " +

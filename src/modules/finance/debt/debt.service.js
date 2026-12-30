@@ -609,7 +609,7 @@ async function list(client, q = {}) {
   const statuses = q.status ? [q.status] : financing.VIEWS[q.view || "all"];
   const { rows, total } = await repo.list(client, {
     statuses, direction: q.direction || null, facility: q.facility || null, dossierId: q.dossier_id || null, partyId: q.party_id || null,
-    q: q.q || null, limit: q.limit || 50, offset: q.offset || 0,
+    q: q.q || null, sort: q.sort, limit: q.limit || 50, offset: q.offset || 0,
   });
   return { rows: await withNext(client, rows), total };
 }

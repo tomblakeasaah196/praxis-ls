@@ -627,7 +627,7 @@ async function decline(client, { request, party, reason, actor = {} }) {
     payload: { request_id: request.request_id, party_id: party.party_id, reason },
   });
   await audit(client, {
-    actorUserId: actor.user_id || null, action: events.DECLINED, moduleKey: events.MODULE,
+    actorUserId: actor.user_id || null, outsider: !actor.user_id, action: events.DECLINED, moduleKey: events.MODULE,
     entityRef: request.entity_ref,
     after: { request_id: request.request_id, party_id: party.party_id, reason },
   });

@@ -434,6 +434,10 @@ async function createDocument(client, opts) {
     // A file whose very bytes are the evidence (an email as it was received, a
     // certificate a fingerprint is printed on) is never made lighter.
     exact = false,
+    // The records this file goes on, where `entityRef` alone does not name one,
+    // and `outsider` when somebody without an account here sent it: both for the
+    // day those records last changed (shared/records/change.js).
+    partOf = null, outsider = false,
     slug, actor = {},
   } = opts;
   if (status !== "VERIFIED" && status !== "PENDING") {
@@ -533,7 +537,7 @@ async function createDocument(client, opts) {
   });
   await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: "document_vault:" + row.doc_id, actorUserId: actor.user_id || null });
   await repo.logActivity(client, { docId: row.doc_id, userId: row.uploaded_by, action: replacesDocId ? "NEW_VERSION" : "UPLOADED" });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: "document_vault:" + row.doc_id, after: { doc_id: row.doc_id, doc_type: row.doc_type, content_hash: contentHash } });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: "document_vault:" + row.doc_id, partOf: partOf || library.sitsOn(row), outsider, after: { doc_id: row.doc_id, doc_type: row.doc_type, content_hash: contentHash } });
   return row;
 }
 
@@ -543,7 +547,7 @@ async function archiveDocument(client, { id, actor = {} }) {
   if (!doc) throw new AppError("NOT_FOUND", "Document not found", 404);
   const row = await repo.archive(client, id);
   await repo.logActivity(client, { docId: id, userId: await resolveActorId(client, actor.user_id), action: "ARCHIVED" });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.ARCHIVED, moduleKey: events.MODULE, entityRef: "document_vault:" + id, before: doc, after: row });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.ARCHIVED, moduleKey: events.MODULE, entityRef: "document_vault:" + id, partOf: library.sitsOn(doc), before: doc, after: row });
   return row;
 }
 

@@ -5,6 +5,7 @@ const {
 } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { acrossTheWall } = require("../../../shared/db/viewer");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /**
  * Columns a caller may write. Declared explicitly rather than inferred from the
@@ -111,10 +112,12 @@ async function update(client, id, fields, { allow = WRITABLE } = {}) {
  */
 const updateInternal = (client, id, fields) => update(client, id, fields, { allow: null });
 
+const ORDER = sortable("corporate_entity", "corporate_entity", { code: "code", name: "legal_name" });
+
 /**
  * List entities with optional filters.
  *
- * ONE STATIC SQL STRING, every filter bound. The previous form assembled the
+ * ONE SQL STRING, every filter bound. The previous form assembled the
  * WHERE clause by concatenation — `"is_active = $" + params.length` — and only
  * ever concatenated placeholders, so it was not actually injectable. But `q` is
  * `req.query`, and "user input reaches a query built by string concatenation" is
@@ -126,7 +129,11 @@ const updateInternal = (client, id, fields) => update(client, id, fields, { allo
  * `($n::type IS NULL OR col = $n)` is the standard way to make an optional
  * filter static. It costs an index scan on a table with a handful of rows per
  * tenant — entities are counted in single digits — which is a price worth paying
- * to have no query construction at all.
+ * to have no filter construction at all.
+ *
+ * The ORDER BY is the one part that varies. Nothing of the request is in it:
+ * `ORDER.by` reads `?sort=` as a NAME, answers with the SQL this file wrote
+ * beside that name, and refuses any other (db/query-helpers `resolveSort`).
  *
  * PR-09 (CE-03 / CE-35): the SELECT also carries `COUNT(*) OVER() AS _total`,
  * so a caller that pages through the list knows the true match count before
@@ -135,14 +142,14 @@ const updateInternal = (client, id, fields) => update(client, id, fields, { allo
  * `?limit=200` (the `page()` maximum) and filtered those rows in the browser,
  * so entity 201 was unreachable from any picker no matter what it was called.
  */
-const LIST_SQL = `
-  SELECT *, COUNT(*) OVER() AS _total FROM corporate_entity
+const listSql = (order) => `
+  SELECT *, ${ORDER.changed}, COUNT(*) OVER() AS _total FROM corporate_entity
    WHERE ($3::boolean IS NULL OR is_active = $3)
      AND ($4::text    IS NULL OR registration_status = $4)
      AND ($5::uuid    IS NULL OR parent_entity_id = $5)
      AND ($6::text    IS NULL OR country_code = $6)
      AND ($7::text    IS NULL OR code ILIKE $7 OR legal_name ILIKE $7 OR trading_name ILIKE $7)
-   ORDER BY code ASC
+   ORDER BY ${order}, entity_id
    LIMIT $1 OFFSET $2`;
 
 /**
@@ -157,7 +164,7 @@ const LIST_SQL = `
 async function listPaged(client, q = {}) {
   const { limit, offset } = page(q);
   const isActive = q.is_active === undefined ? null : (q.is_active === "true" || q.is_active === true);
-  const { rows } = await client.query(LIST_SQL, [
+  const { rows } = await client.query(listSql(ORDER.by(q, "code ASC")), [
     limit,
     offset,
     isActive,

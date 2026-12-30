@@ -26,6 +26,7 @@ const { criticalFrench } = require("../notifications/critical-words");
 const { resolve, describe } = require("../notifications/record-label");
 const requestContext = require("../../config/request-context");
 const { asSystem } = require("../db/viewer");
+const { changeIn, keptWith } = require("../records/change");
 
 // Roles that receive Watch-the-Watcher alerts (role.code, seeded in
 // 9020_seed_rbac_events.sql). CEO already sees everything by design; MANAGEMENT
@@ -307,6 +308,21 @@ async function emit(client, e) {
   });
 }
 
+const LEDGER_LINE = `INSERT INTO immutable_ledger (
+       actor_user_id, actor_role, actor_name_snapshot, actor_email_snapshot,
+       action, module_key, entity_ref,
+       before_json, after_json, ip, request_id,
+       is_sensitive, metadata
+     )
+     SELECT (SELECT user_id FROM app_user WHERE user_id = $1),
+            $2, $3, $4,
+            $5, $6, $7,
+            $8, $9, $10, $11,
+            COALESCE($12, false), COALESCE($13, '{}'::jsonb)`;
+
+/** The same line, and the day the record it is about was last changed by a person. */
+const LEDGER_LINE_OF_A_CHANGE = keptWith(LEDGER_LINE, "$14", "$15");
+
 /**
  * Append to the immutable ledger.
  *
@@ -344,37 +360,34 @@ async function audit(client, a) {
   //   - metadata: free-form jsonb (channel_name for a comms.message_posted,
   //     count for a bulk op) so the humaniser has facts to compose from
   //     without piling more columns on. Defaults to {} at the column level.
-  await client.query(
-    `INSERT INTO immutable_ledger (
-       actor_user_id, actor_role, actor_name_snapshot, actor_email_snapshot,
-       action, module_key, entity_ref,
-       before_json, after_json, ip, request_id,
-       is_sensitive, metadata
-     )
-     SELECT (SELECT user_id FROM app_user WHERE user_id = $1),
-            $2, $3, $4,
-            $5, $6, $7,
-            $8, $9, $10, $11,
-            COALESCE($12, false), COALESCE($13, '{}'::jsonb)`,
-    [
-      a.actorUserId || null,
-      a.actorRole || null,
-      a.actorName || null,
-      a.actorEmail || null,
-      a.action,
-      a.moduleKey || null,
-      a.entityRef || null,
-      jsonParam(a.before ?? null),
-      jsonParam(a.after ?? null),
-      a.ip || null,
-      // OBS T1: which request wrote this row. An explicit value wins so a
-      // background job that DOES know its originating request (a queued job
-      // carrying the id in its payload) can say so.
-      a.requestId || currentRequestId(),
-      a.isSensitive === true ? true : null,
-      jsonParam(a.metadata ?? null),
-    ],
-  );
+  const line = [
+    a.actorUserId || null,
+    a.actorRole || null,
+    a.actorName || null,
+    a.actorEmail || null,
+    a.action,
+    a.moduleKey || null,
+    a.entityRef || null,
+    jsonParam(a.before ?? null),
+    jsonParam(a.after ?? null),
+    a.ip || null,
+    // OBS T1: which request wrote this row. An explicit value wins so a
+    // background job that DOES know its originating request (a queued job
+    // carrying the id in its payload) can say so.
+    a.requestId || currentRequestId(),
+    a.isSensitive === true ? true : null,
+    jsonParam(a.metadata ?? null),
+  ];
+  // Two more things a caller may say, for the registers and the 360s
+  // (shared/records/change.js, which has the rules):
+  //   - partOf: the record this one sits inside, `dossier:<id>`, or a list of
+  //     them, where neither `after` nor `before` carries its id.
+  //   - outsider: true when somebody without an account here did it, from a link
+  //     or their portal. With no actor, the system did it.
+  const change = changeIn(a);
+  await (change
+    ? client.query(LEDGER_LINE_OF_A_CHANGE, [...line, change.refs, change.by])
+    : client.query(LEDGER_LINE, line));
 }
 
 /**

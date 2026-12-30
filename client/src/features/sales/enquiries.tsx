@@ -40,9 +40,12 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/pill";
 import { Chips } from "@/components/ui/chips";
 import { PageHeader } from "@/components/data-list";
+import { Pagination } from "@/components/ui/pagination";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { pageShell } from "@/lib/layout";
 import { dateFmt, enumLabel, labelOf } from "@/lib/format";
+import { useListOrder } from "@/lib/list-order";
 import { errMsg } from "@/lib/use-resource";
 import { useFocusOpen } from "@/lib/use-focus-row";
 import { ManageEnquiryModal } from "./enquiry-forms";
@@ -95,6 +98,9 @@ function KpiCard({ label, value, accent }: { label: string; value: number; accen
   );
 }
 
+/** Messages on one page of the list. */
+const PAGE = 50;
+
 export function EnquiriesPage() {
   const [statusFilter, setStatusFilter] = React.useState("");
   const [typeFilter, setTypeFilter] = React.useState("");
@@ -102,6 +108,14 @@ export function EnquiriesPage() {
   const [data, setData] = React.useState<{ rows: any[]; total: number; kpi: Kpi } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [managing, setManaging] = React.useState<any | null>(null);
+
+  const [page, setPage] = React.useState(0);
+  const { sort, ...order } = useListOrder("/intake/enquiries", "-created_at", {
+    also: [{ by: "created_at", label: tr("Received") }],
+    restart: () => setPage(0),
+  });
+  // Another question starts on its first page.
+  React.useEffect(() => setPage(0), [statusFilter, typeFilter, search]);
 
   const params = React.useCallback(() => {
     const p = new URLSearchParams();
@@ -114,8 +128,11 @@ export function EnquiriesPage() {
   const reload = React.useCallback(async () => {
     setError(null);
     try {
-      const qs = params().toString();
-      const out = await tenant<any>(`/intake/enquiries${qs ? `?${qs}` : ""}`);
+      const p = params();
+      p.set("limit", String(PAGE));
+      p.set("offset", String(page * PAGE));
+      if (sort) p.set("sort", sort);
+      const out = await tenant<any>(`/intake/enquiries?${p.toString()}`);
       // The backend returns { rows, total, kpi } directly (not wrapped in
       // data). Some endpoints wrap; tolerate both.
       const payload = out && typeof out === "object" && "rows" in out ? out : out?.data;
@@ -127,7 +144,7 @@ export function EnquiriesPage() {
     } catch (e) {
       setError(errMsg(e));
     }
-  }, [params]);
+  }, [params, page, sort]);
 
   React.useEffect(() => {
     void reload();
@@ -190,48 +207,53 @@ export function EnquiriesPage() {
           hint={tr("Messages from the website contact form land here to be classified, answered and routed.")}
         />
       ) : (
-        <div className="space-y-2">
-          {rows.map((r) => {
-            const id = String(r.contact_enquiry_id);
-            const status = String(r.status || "NEW");
-            // ONE source of truth for "was this triaged" — the FKs, never a
-            // status value. The legacy computed its analogue two different ways
-            // and the two disagreed.
-            const routed = Boolean(r.lead_id);
-            return (
-              // No initials circle: a sender has no picture, and a letter alone
-              // only takes room (owner, 17/12/2026).
-              <div key={id} className="lux-card flex items-center gap-3 p-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-semibold text-foreground">
-                      {String(r.subject || "") || tr("(no subject)")}
-                    </p>
-                    <StatusPill status={status} />
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                      {labelOf(TYPE_LABEL, String(r.enquiry_type || ""))}
-                    </span>
-                    {routed && (
-                      <span className="rounded-full bg-[color-mix(in_srgb,var(--primary)_12%,transparent)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-primary-ink">
-                        {tr("Lead Raised")}
+        <>
+          {(data.total > 1) && <SortControl order={order} className="mb-2 justify-end" />}
+          <div className="space-y-2">
+            {rows.map((r) => {
+              const id = String(r.contact_enquiry_id);
+              const status = String(r.status || "NEW");
+              // ONE source of truth for "was this triaged" — the FKs, never a
+              // status value. The legacy computed its analogue two different ways
+              // and the two disagreed.
+              const routed = Boolean(r.lead_id);
+              return (
+                // No initials circle: a sender has no picture, and a letter alone
+                // only takes room (owner, 17/12/2026).
+                <div key={id} className="lux-card flex items-center gap-3 p-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {String(r.subject || "") || tr("(no subject)")}
+                      </p>
+                      <StatusPill status={status} />
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                        {labelOf(TYPE_LABEL, String(r.enquiry_type || ""))}
                       </span>
-                    )}
+                      {routed && (
+                        <span className="rounded-full bg-[color-mix(in_srgb,var(--primary)_12%,transparent)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-primary-ink">
+                          {tr("Lead Raised")}
+                        </span>
+                      )}
+                    </div>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {[r.name, r.company_name, r.email].filter(Boolean).join(" · ") ||
+                        tr("Anonymous")}
+                      {" · "}
+                      {enumLabel(String(r.source || "WEBSITE"))} · {dateFmt(r.created_at)}
+                      {r.responded_at ? ` · ${tv("answered {{date}}", { date: dateFmt(r.responded_at) })}` : ""}
+                    </p>
+                    <UpdatedOn at={r.changed_at} />
                   </div>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {[r.name, r.company_name, r.email].filter(Boolean).join(" · ") ||
-                      tr("Anonymous")}
-                    {" · "}
-                    {enumLabel(String(r.source || "WEBSITE"))} · {dateFmt(r.created_at)}
-                    {r.responded_at ? ` · ${tv("answered {{date}}", { date: dateFmt(r.responded_at) })}` : ""}
-                  </p>
+                  <Button size="sm" variant="outline" onClick={() => setManaging(r)}>
+                    {tr("Manage")}
+                  </Button>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => setManaging(r)}>
-                  {tr("Manage")}
-                </Button>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+          <Pagination page={page} pageSize={PAGE} total={data.total} onPageChange={setPage} />
+        </>
       )}
 
       <ManageEnquiryModal enquiry={managing} onClose={() => setManaging(null)} onDone={reload} />

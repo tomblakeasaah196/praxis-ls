@@ -34,7 +34,7 @@ export function InvoicesPage() {
   // Every invoice, a page at a time, by the date it shows. `?focus=<invoice_id>`
   // from the client 360's KPI drill-in comes first, ringed, so the user can act
   // on it from the list.
-  const invoices = useRegister("/final-invoices");
+  const invoices = useRegister("/final-invoices", {}, { opensBy: "-invoice_date" });
   const reload = invoices.reload;
   const [draftOpen, setDraftOpen] = React.useState(false);
   const [submitTarget, setSubmitTarget] = React.useState<Record<
@@ -105,6 +105,7 @@ export function InvoicesPage() {
     {
       key: "date",
       label: tr("Date"),
+      sort: "invoice_date",
       // A draft is dated when it is submitted: until then, the day it was saved.
       render: (r) => (
         <>
@@ -118,6 +119,8 @@ export function InvoicesPage() {
     {
       key: "due",
       label: tr("Due"),
+      sort: "payment_due_on",
+      sortAs: "due",
       render: (r) => dateFmt(invField(r, ["payment_due_on"]) as string | null),
     },
     {

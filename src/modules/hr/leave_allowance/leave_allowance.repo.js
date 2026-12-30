@@ -11,11 +11,14 @@
 const { makeRepo } = require("../../../shared/crud/resource");
 const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { FACTS } = require("./leave.calendar");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const base = makeRepo({ table: "leave_request", pk: "leave_request_id", activeColumn: null, searchColumn: null, orderBy: "created_at DESC",
   // API F-29: explicit allow-list; anything else is refused, not interpolated.
   sortable: ["created_at"],
 });
+
+const ORDER = sortable("leave_allowance", "lr", { starts_on: "lr.starts_on" });
 
 module.exports = {
   ...base,
@@ -51,12 +54,12 @@ module.exports = {
     const { rows } = await client.query(
       `SELECT lr.*, e.full_name AS employee_name,
               lt.code AS leave_type_code, lt.name AS leave_type_name, lt.is_paid AS leave_type_is_paid,
-              ${TOTAL_COL}
+              ${ORDER.changed}, ${TOTAL_COL}
          FROM leave_request lr
          LEFT JOIN employee e ON e.employee_id = lr.employee_id
          LEFT JOIN leave_type lt ON lt.leave_type_id = lr.leave_type_id
          ${where}
-        ORDER BY lr.starts_on DESC NULLS LAST, lr.created_at DESC, lr.leave_request_id DESC
+        ORDER BY ${ORDER.by(q, "lr.starts_on DESC NULLS LAST, lr.created_at DESC")}, lr.leave_request_id DESC
         LIMIT $1 OFFSET $2`,
       params,
     );

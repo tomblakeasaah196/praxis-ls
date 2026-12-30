@@ -24,7 +24,8 @@ import * as api from "@/lib/operations-api";
 import { useRecordOpener } from "@/lib/record-360";
 import { useCan } from "@/lib/route-access";
 import { useDebounced } from "@/lib/use-debounced";
-import { useListPaged, useRefreshList, useResource } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { useResource } from "@/lib/use-resource";
 import { PaperPills } from "./paper-approval";
 import { directionLabel, paperTitle, regimeCodes } from "./paper-words";
 import { TRANSIT_ORDERS_PATH, TransitOrder360Modal } from "./transit-order-360";
@@ -36,12 +37,14 @@ export function TransitOrdersPage() {
   const can = useCan("MOD-30");
   const [status, setStatus] = React.useState("");
   const [q, setQ] = React.useState("");
-  const [page, setPage] = React.useState(0);
   const search = useDebounced(q, 300);
-  // Page 3 of the last search is usually past the end of this one.
-  React.useEffect(() => setPage(0), [search, status]);
 
-  const list = useListPaged<api.TransitOrder>("/transit-orders", { q: search, status, page, pageSize: PAGE_SIZE });
+  // `?focus=` is the record open over the list, so it stays where it is in it.
+  const list = useRegister<api.TransitOrder>(
+    "/transit-orders",
+    { q: search, status },
+    { opensBy: "-created_at", bringForward: false, pageSize: PAGE_SIZE },
+  );
   const { data: counts, reload: reloadCounts } = useResource(() => api.transitOrderSummary(), []);
   const [creating, setCreating] = React.useState(false);
 
@@ -53,10 +56,8 @@ export function TransitOrdersPage() {
   );
   useTrailTitle(sheetRecord ? paperTitle("TRANSIT_ORDER", sheetRecord) : null);
 
-  // Every page and every search of it, not only the one on screen.
-  const refreshList = useRefreshList("/transit-orders");
   const refresh = () => {
-    refreshList();
+    list.reload();
     reloadCounts();
   };
 
@@ -148,10 +149,8 @@ export function TransitOrdersPage() {
           className="w-full sm:max-w-sm"
         />
       }
+      {...list.table}
       columns={columns}
-      rows={list.rows}
-      error={list.error}
-      loading={list.loading}
       rowKey={(r) => r.transit_order_id}
       onRowClick={openRecord}
       empty={{
@@ -174,7 +173,6 @@ export function TransitOrdersPage() {
           </Button>
         ),
       }}
-      pagination={{ page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: setPage }}
     >
       {creating && (
         <TransitForm

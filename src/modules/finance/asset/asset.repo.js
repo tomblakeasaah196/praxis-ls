@@ -3,6 +3,7 @@
  */
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, figureCols, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insert = (client, data) => insertOne(client, "asset", data);
 const findById = (client, id) => getById(client, "asset", "asset_id", id);
@@ -26,6 +27,8 @@ const FIGURES = {
   cost: "SUM(acquisition_cost)",
 };
 
+const ORDER = sortable("asset", "asset", { acquired_on: "acquired_on" });
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -35,8 +38,8 @@ async function list(client, q = {}) {
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const first = focusFirst(q, params, "asset_id");
   const { rows } = await client.query(
-    `SELECT *, ${TOTAL_COL}${figureCols(FIGURES)} FROM asset ${where}
-      ORDER BY ${first}acquired_on DESC, created_at DESC, asset_id LIMIT $1 OFFSET $2`,
+    `SELECT *, ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)} FROM asset ${where}
+      ORDER BY ${first}${ORDER.by(q, "acquired_on DESC, created_at DESC")}, asset_id LIMIT $1 OFFSET $2`,
     params,
   );
   return listed(rows, { limit, offset }, FIGURES);

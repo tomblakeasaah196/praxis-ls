@@ -10,6 +10,7 @@ const { plannedCostSql, currencyJoin } = require("../../../shared/finance/line-m
 const { ordersInFrancs } = require("../../../shared/finance/orders-in-francs");
 const { asRead } = require("../../../shared/db/wall-words");
 const { nameSql } = require("./operations_file.in_charge");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /**
  * Every column of `dossier` a caller may write, and nothing else.
@@ -168,6 +169,8 @@ function parseIds(raw) {
   return ids.length ? ids.slice(0, MAX_IDS) : null;
 }
 
+const ORDER = sortable("dossier", "d", { created_at: "d.created_at" });
+
 async function listPaged(client, q = {}) {
   // Resolve a known set of files by id — what a picker does to name the file a
   // form already holds, and what a table does to turn its rows' dossier_id
@@ -215,7 +218,7 @@ async function listPaged(client, q = {}) {
   }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const sql =
-    `SELECT d.*, cm.name AS client_name, ${TOTAL_COL}, ` +
+    `SELECT d.*, cm.name AS client_name, ${ORDER.changed}, ${TOTAL_COL}, ` +
     "st.key AS service_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr, st.territory AS service_territory, " +
     "rp.name AS rate_provider_name, rp.kind AS rate_provider_kind, " +
     IN_CHARGE_COLS +
@@ -226,7 +229,7 @@ async function listPaged(client, q = {}) {
     "LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
     "LEFT JOIN rate_provider rp ON rp.rate_provider_id = d.rate_provider_id " +
     IN_CHARGE_JOIN +
-    where + " ORDER BY d.created_at DESC, d.dossier_id LIMIT $1 OFFSET $2";
+    where + ` ORDER BY ${ORDER.by(q, "d.created_at DESC")}, d.dossier_id LIMIT $1 OFFSET $2`;
   const { rows } = await client.query(sql, params);
   return splitTotal(rows);
 }

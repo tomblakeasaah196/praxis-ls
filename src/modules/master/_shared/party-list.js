@@ -9,13 +9,15 @@
  *   q       name, legal name, trading name, reference, NIU, RCCM and email,
  *           and a code the party had before its codes were renumbered (NUM-02)
  *   order   name, then id: stable, so records created together (an import, the
- *           TEST data) no longer swap places on every load (X-02)
+ *           TEST data) no longer swap places on every load (X-02); or `?sort=`,
+ *           by the day somebody last changed them (records/changed-at.js)
  *   merged  a merged duplicate (`merged_into_id` set) is history, not a record
  *           to work on: left out unless `include_merged=true` (A-06). It stays
  *           openable by id.
  */
 "use strict";
 const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /** `%` and `_` typed in the box are characters, not wildcards. */
 const likeOf = (s) => `%${String(s).trim().replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
@@ -49,10 +51,11 @@ function build(spec, q = {}) {
 async function listPaged(client, { table, pk }, q = {}) {
   const { limit, offset } = page(q);
   const { params, where } = build({ table, pk }, q);
+  const order = sortable(KIND[table], table, { name: "lower(name)" });
   params.push(limit, offset);
   const { rows } = await client.query(
-    `SELECT *, ${TOTAL_COL} FROM ${table} ${where}
-      ORDER BY lower(name) ASC, ${pk} ASC
+    `SELECT *, ${order.changed}, ${TOTAL_COL} FROM ${table} ${where}
+      ORDER BY ${order.by(q, "lower(name) ASC")}, ${pk} ASC
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );

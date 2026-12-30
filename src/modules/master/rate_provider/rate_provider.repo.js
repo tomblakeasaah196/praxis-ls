@@ -1,6 +1,7 @@
 /** Rate provider repository (MOD-10) — carriers and rate-setting authorities. */
 "use strict";
 const { insertOne, updateOne, getById, page } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const WRITABLE = ["kind", "code", "name", "carrier_code", "country_code", "sort_order", "is_active"];
 const insert = (client, data) => insertOne(client, "rate_provider", data, "*", WRITABLE);
@@ -17,6 +18,8 @@ async function findSame(client, { kind, code, name }) {
   return rows[0] || null;
 }
 
+const ORDER = sortable("rate_provider", "rate_provider", { name: "name" });
+
 async function list(client, q = {}) {
   const { limit, offset } = page({ ...q, limit: q.limit || 200 });
   const params = [limit, offset];
@@ -32,7 +35,8 @@ async function list(client, q = {}) {
   if (q.q) { params.push(`%${q.q}%`); wh.push(`(code::text ILIKE $${params.length} OR name ILIKE $${params.length})`); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await client.query(
-    `SELECT * FROM rate_provider ${where} ORDER BY kind, sort_order, name LIMIT $1 OFFSET $2`,
+    `SELECT *, ${ORDER.changed} FROM rate_provider ${where}
+      ORDER BY ${ORDER.by(q, "kind, sort_order, name")}, rate_provider_id LIMIT $1 OFFSET $2`,
     params,
   );
   return rows;

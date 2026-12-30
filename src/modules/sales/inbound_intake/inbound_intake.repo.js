@@ -2,6 +2,7 @@
  *  All SQL lives here. */
 "use strict";
 const { insertOne, updateOne, getById, page } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const TABLE = "contact_enquiry";
 const RESPONSE_TABLE = "contact_enquiry_response";
@@ -95,9 +96,8 @@ function buildWhere(q = {}, { includeStatus = true } = {}) {
   return { where: wh.length ? "WHERE " + wh.join(" AND ") : "", params };
 }
 
-const SORTABLE = ["created_at", "status", "enquiry_type", "name"];
-const orderBy = (q = {}) =>
-  `ORDER BY ${SORTABLE.includes(q.sort) ? q.sort : "created_at"} ${q.dir === "asc" ? "ASC" : "DESC"}`;
+const NEWEST = "created_at DESC";
+const ORDER = sortable("contact_enquiry", TABLE, { created_at: "created_at" });
 
 /**
  * List + total + the KPI GROUP BY.
@@ -116,7 +116,8 @@ async function listEnquiries(client, q = {}) {
   const { where, params } = buildWhere(q);
 
   const { rows } = await client.query(
-    `SELECT * FROM ${TABLE} ${where} ${orderBy(q)} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    `SELECT *, ${ORDER.changed} FROM ${TABLE} ${where}
+      ORDER BY ${ORDER.by(q, NEWEST)}, contact_enquiry_id LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     params.concat([limit, offset]),
   );
   const { rows: totalRows } = await client.query(
@@ -144,7 +145,7 @@ async function listEnquiries(client, q = {}) {
 async function listEnquiriesForExport(client, q = {}, cap = 10000) {
   const { where, params } = buildWhere(q);
   const { rows } = await client.query(
-    `SELECT * FROM ${TABLE} ${where} ${orderBy(q)} LIMIT $${params.length + 1}`,
+    `SELECT * FROM ${TABLE} ${where} ORDER BY ${NEWEST}, contact_enquiry_id LIMIT $${params.length + 1}`,
     params.concat([cap + 1]),
   );
   return { rows: rows.slice(0, cap), truncated: rows.length > cap };

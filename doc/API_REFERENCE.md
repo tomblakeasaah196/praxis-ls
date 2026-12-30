@@ -2503,6 +2503,12 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/reconciliation/statements/preview` | — |
 | GET | `/api/tenant/reconciliation/workspace` | — |
 
+### `tenant/record-details`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/record-details/:kind/:id` | — |
+
 ### `tenant/reference`
 
 | Method | Path | Body validated |

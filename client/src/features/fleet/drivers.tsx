@@ -229,7 +229,7 @@ function RenewModal({
 
 export function DriversPage() {
   const can = useCan("MOD-44");
-  const licences = useRegister<api.DriverLicense>("/drivers");
+  const licences = useRegister<api.DriverLicense>("/drivers", {}, { opensBy: "expires_on" });
   const [creating, setCreating] = React.useState(false);
   const [renewing, setRenewing] = React.useState<api.DriverLicense | null>(
     null,
@@ -270,7 +270,9 @@ export function DriversPage() {
     },
     {
       key: "exp",
-      label: "Expires",
+      label: tr("Expires"),
+      sort: "expires_on",
+      sortAs: "due",
       render: (r) => (
         <span className="num text-muted-foreground">
           {dateFmt(r.expires_on)}

@@ -18,6 +18,10 @@
  * just the page number: "51–100 of 1,284" tells an operator where they are in a
  * way "Page 2" does not.
  *
+ * IN A SLIM LIST it goes on two lines: the range, then the two buttons side by
+ * side, without the page number the range already tells. It follows the width it
+ * is given, not the window's: the side list of a 360 is 260px on a wide screen.
+ *
  * @example
  * const [page, setPage] = React.useState(0);
  * const limit = 50;
@@ -67,40 +71,41 @@ export function Pagination({
   if (!canPrev && !canNext) return null;
 
   return (
-    <nav
-      aria-label={tr("Pagination")}
-      className={cn("mt-4 flex items-center justify-between gap-4", className)}
-    >
-      {/* aria-live so the range is announced after a page change — otherwise a
-          screen-reader user hears only that the button was pressed. */}
-      <p aria-live="polite" className="text-label text-muted-foreground">
-        {total === undefined ? (
-          tv("Showing {{from}} to {{to}}", { from: num(from), to: num(to) })
-        ) : (
-          tv("Showing {{from}} to {{to}} of {{total}}", { from: num(from), to: num(to), total: num(total) })
-        )}
-      </p>
+    <nav aria-label={tr("Pagination")} className={cn("mt-4 [container-type:inline-size]", className)}>
+      <div className="flex items-center justify-between gap-4 [@container(max-width:30rem)]:flex-col [@container(max-width:30rem)]:items-stretch [@container(max-width:30rem)]:gap-2">
+        {/* aria-live so the range is announced after a page change — otherwise a
+            screen-reader user hears only that the button was pressed. */}
+        <p aria-live="polite" className="text-label text-muted-foreground">
+          {total === undefined ? (
+            tv("Showing {{from}} to {{to}}", { from: num(from), to: num(to) })
+          ) : (
+            tv("Showing {{from}} to {{to}} of {{total}}", { from: num(from), to: num(to), total: num(total) })
+          )}
+        </p>
 
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          onClick={() => onPageChange(page - 1)}
-          disabled={!canPrev}
-        >
-          {tr("Previous")}
-        </Button>
-        <span className="text-label tabular-nums text-muted-foreground">
-          {pageCount === undefined
-            ? tv("Page {{n}}", { n: page + 1 })
-            : tv("Page {{n}} of {{total}}", { n: page + 1, total: num(pageCount) })}
-        </span>
-        <Button
-          variant="outline"
-          onClick={() => onPageChange(page + 1)}
-          disabled={!canNext}
-        >
-          {tr("Next")}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="[@container(max-width:30rem)]:flex-1"
+            onClick={() => onPageChange(page - 1)}
+            disabled={!canPrev}
+          >
+            {tr("Previous")}
+          </Button>
+          <span className="text-label tabular-nums text-muted-foreground [@container(max-width:30rem)]:hidden">
+            {pageCount === undefined
+              ? tv("Page {{n}}", { n: page + 1 })
+              : tv("Page {{n}} of {{total}}", { n: page + 1, total: num(pageCount) })}
+          </span>
+          <Button
+            variant="outline"
+            className="[@container(max-width:30rem)]:flex-1"
+            onClick={() => onPageChange(page + 1)}
+            disabled={!canNext}
+          >
+            {tr("Next")}
+          </Button>
+        </div>
       </div>
     </nav>
   );

@@ -19,6 +19,7 @@ import {
   type Transition,
 } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
 import { num, dateFmt } from "@/lib/format";
@@ -272,6 +273,8 @@ function OrderDetail({
             </Button>
           </form>
         )}
+
+        <RecordDetails kind="outbound" id={order.outbound_order_id} readWith={[order, lines.data]} />
       </div>
     </Modal>
   );
@@ -279,7 +282,7 @@ function OrderDetail({
 
 export function OutboundPage() {
   const can = useCan("MOD-36");
-  const orders = useRegister<api.OutboundOrder>(api.OUTBOUND_PATH);
+  const orders = useRegister<api.OutboundOrder>(api.OUTBOUND_PATH, {}, { opensBy: "-created_at" });
   const inv = useResource(() => api.listInventory(), []);
   const [view, setView] = React.useState<api.OutboundOrder | null>(null);
   const [creating, setCreating] = React.useState(false);
@@ -323,12 +326,14 @@ export function OutboundPage() {
     },
     {
       key: "created",
-      label: "Created",
+      label: tr("Created"),
+      sort: "created_at",
       render: (o) => <span className="num">{dateFmt(o.created_at)}</span>,
     },
     {
       key: "dispatched",
-      label: "Dispatched",
+      label: tr("Dispatched"),
+      sort: "dispatched_at",
       render: (o) =>
         o.dispatched_at ? (
           <span className="num">{dateFmt(o.dispatched_at)}</span>

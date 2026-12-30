@@ -40,7 +40,8 @@ import { useRecordOpener } from "@/lib/record-360";
 import { useCan } from "@/lib/route-access";
 import { useDebounced } from "@/lib/use-debounced";
 import { useFocusRow } from "@/lib/use-focus-row";
-import { errMsg, useList, useListPaged, useRefreshList } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { errMsg, useList, useListPaged } from "@/lib/use-resource";
 import { MilestoneCell } from "./components";
 import { DossierForm } from "./dossier-form";
 import { DossierWizard } from "./dossier-wizard";
@@ -85,14 +86,11 @@ export function OperationsFilesPage() {
    *  neither, beside whatever status is chosen. An alert links to them. */
   const [mine, setMine] = React.useState(() => searchParams.get("mine") === "1");
   const [late, setLate] = React.useState(() => searchParams.get("late") === "1");
-  const [page, setPage] = React.useState(0);
   const [creating, setCreating] = React.useState(false);
   const [editing, setEditing] = React.useState<api.Dossier | null>(null);
   const [editError, setEditError] = React.useState<string | null>(null);
 
   const search = useDebounced(q, 300);
-  // Page 3 of the last filter is usually past the end of this one.
-  React.useEffect(() => setPage(0), [search, status, serviceTypeId, mine, late]);
 
   const { rows: serviceTypes } = useList<api.ServiceType>("/service-types");
 
@@ -100,12 +98,11 @@ export function OperationsFilesPage() {
   const isLate = { late: "true" };
   const asked = { q: search, service_type_id: serviceTypeId || undefined };
   const filters = { ...asked, ...(mine ? isMine : {}), ...(late ? isLate : {}) };
-  const list = useListPaged<api.Dossier>("/operations", {
-    ...filters,
-    status: status === "ALL" ? undefined : status,
-    page,
-    pageSize: PAGE_SIZE,
-  });
+  const list = useRegister<api.Dossier>(
+    "/operations",
+    { ...filters, status: status === "ALL" ? undefined : status },
+    { opensBy: "-created_at", bringForward: false, pageSize: PAGE_SIZE },
+  );
   const counts: Record<StatusKey, number> = {
     ALL: useStatusCount(filters, "ALL"),
     OPEN: useStatusCount(filters, "OPEN"),
@@ -131,7 +128,7 @@ export function OperationsFilesPage() {
 
   // A write refreshes the table AND every chip: each count is its own request,
   // and reloading only the table left the chips one step behind (OUT-2).
-  const refreshFiles = useRefreshList("/operations");
+  const refreshFiles = list.reload;
   const { mayMove, move, busyId, error: moveError, dialog } = useFileMoves(refreshFiles);
 
   // The form starts from the file as it is now
@@ -310,10 +307,8 @@ export function OperationsFilesPage() {
           </div>
         </>
       }
+      {...list.table}
       columns={columns}
-      rows={list.rows}
-      error={list.error}
-      loading={list.loading}
       rowKey={(r) => r.dossier_id}
       onRowClick={openFile}
       highlightRowKey={focusId}
@@ -340,12 +335,6 @@ export function OperationsFilesPage() {
             {tr("Clear Filters")}
           </Button>
         ),
-      }}
-      pagination={{
-        page: list.page,
-        pageSize: list.pageSize,
-        total: list.total,
-        onPageChange: setPage,
       }}
     >
       {problem && <ErrorState message={problem} />}

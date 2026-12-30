@@ -34,6 +34,7 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState } from "@/components/ui/states";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { num as figure, percentFmt } from "@/lib/format";
 import { kpiName } from "./kpi-names";
@@ -704,6 +705,8 @@ export function AppraisalReviewModal({
               )}
             </div>
           </div>
+
+          <RecordDetails kind="appraisal_review" id={reviewId} readWith={r} />
 
           {error && <ErrorState message={error} />}
           <div className="flex flex-wrap justify-end gap-2 border-t pt-3">

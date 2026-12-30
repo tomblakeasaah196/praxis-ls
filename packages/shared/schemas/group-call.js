@@ -32,8 +32,12 @@ const start = z.object({
 }).strict();
 
 /** Answer, join, or come back: with `stay` when it is the same page. `showing`:
- *  it lost the line only, and still has the picture it was showing (G5). */
-const join = z.object({ app, stay: stay.optional(), showing: z.boolean().optional() }).strict();
+ *  it lost the line only, and still has the picture it was showing (G5).
+ *  `leave_current`: End and Join. The call this person is on ends with it, or, if
+ *  there is no place on this one, goes on as if nothing had been asked. */
+const join = z.object({
+  app, stay: stay.optional(), showing: z.boolean().optional(), leave_current: z.boolean().optional(),
+}).strict();
 
 /** `closing`: only the page closes, and it may be opening again. */
 const leave = z.object({ stay: stay.optional(), closing: z.boolean().optional() }).strict();

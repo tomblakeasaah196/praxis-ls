@@ -23,6 +23,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
+import { RecordDetails } from "@/components/record-details";
 import { DiscoveryCapture } from "./meeting-discovery";
 import { useCan } from "@/lib/route-access";
 
@@ -139,6 +140,7 @@ export function MeetingDialog({ meetingId, onClose, onChanged }: { meetingId: st
           ]}
         />
       ) : null}
+      <RecordDetails kind="meeting" id={meetingId} readWith={data} className="mt-5" />
     </Dialog>
   );
 }

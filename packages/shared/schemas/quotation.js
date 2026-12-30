@@ -19,7 +19,7 @@
  *                       the button is disabled with the reason on any other.
  */
 const { z } = require("zod");
-const { uuid, isoDate } = require("./common");
+const { uuid, isoDate, sort } = require("./common");
 const { lineAmount, lineCost } = require("../rules/line-money");
 const { round, sumOf } = require("../rules/rounding");
 const { BASES: DEPOSIT_BASES } = require("../rules/deposit-asked");
@@ -419,11 +419,12 @@ function hasItsFigure(v, ctx) {
 const askDeposit = z.object(depositFields).strict().superRefine(hasItsFigure);
 const aiAskDeposit = z.object({ ...depositFields, quotation_id: uuid }).strict().superRefine(hasItsFigure);
 
-/** Billing, Pro Formas: its search and its page. */
+/** Billing, Pro Formas: its search, its order and its page. */
 const proFormasQuery = z.object({
   q: z.string().trim().max(120).optional(),
   client_id: uuid.optional(),
   dossier_id: uuid.optional(),
+  sort,
   limit: z.coerce.number().int().positive().optional(),
   offset: z.coerce.number().int().nonnegative().optional(),
 });

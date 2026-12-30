@@ -171,6 +171,40 @@ describe("Send for Signature on the View page (EMP-04 rules)", () => {
   });
 });
 
+// What the page says of the record itself: created, changed, approved (src/modules/record_details).
+describe("the record a paper is the page of", () => {
+  const ID = "0B6F0F0E-1111-4222-8333-444455556666";
+  const behind = (docType) => view.recordBehind(view.refOf(docType, ID));
+  const { KINDS } = require("../../src/shared/records/kinds");
+
+  test.each([
+    ["FINAL_INVOICE", "invoice"], ["CREDIT_NOTE", "invoice"], ["DEPOSIT_INVOICE", "deposit_invoice"], ["PROFORMA_ADVANCE", "advance"],
+    ["QUOTATION", "quotation"], ["PRO_FORMA", "quotation"], ["PURCHASE_ORDER", "purchase_order"], ["SUPPLIER_INVOICE", "supplier_invoice"],
+    ["PURCHASE_REQUEST", "purchase_request"], ["GOODS_RECEIVED", "goods_received_note"], ["GRN", "inbound"], ["TRIP_SHEET", "fleet_dispatch"],
+    ["EMPLOYMENT_CONTRACT", "hr_contract"], ["ACCOUNT_OPENING", "client_application"], ["SALARY_ADVANCE_AGREEMENT", "salary_advance_request"],
+  ])("%s is the page of its %s", (docType, kind) => {
+    expect(behind(docType)).toEqual({ kind, id: ID.toLowerCase() });
+  });
+
+  test.each(["DELIVERY_SUMMARY", "EXTRA_CHARGES"])("%s is drawn from a file, and is not the file", (docType) => {
+    expect(behind(docType)).toBeNull();
+  });
+
+  test.each(["PAYSLIP", "DUNNING_LETTER", "BANK_AUTHORISATION", "BANK_RECONCILIATION"])("%s has no record of its own", (docType) => {
+    expect(behind(docType)).toBeNull();
+  });
+
+  test("whatever the paper, what it names is a kind of record whose details can be asked for", () => {
+    const { hasDetails } = require("../../src/modules/record_details/record_details.service");
+    const named = RECORD_TYPES.map(behind).filter(Boolean).map((r) => r.kind);
+    expect(named.length).toBeGreaterThan(20);
+    for (const kind of named) {
+      expect(KINDS[kind]).toBeTruthy();
+      expect(hasDetails(kind)).toBe(true);
+    }
+  });
+});
+
 describe("the history beside the page", () => {
   test("newest first, capped", () => {
     const rows = [{ at: "2026-12-01T00:00:00Z", kind: "a" }, { at: "2026-12-03T00:00:00Z", kind: "b" }, { at: "2026-12-02T00:00:00Z", kind: "c" }];

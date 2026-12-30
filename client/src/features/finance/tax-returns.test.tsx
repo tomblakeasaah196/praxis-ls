@@ -37,7 +37,9 @@ const open = async () => {
   renderScreen(<TaxCenterPage />, { path: "/accounting/tax", routes: { "/tax/declarations": RETURNS } });
   const user = userEvent.setup({ delay: null });
   await user.click(await screen.findByRole("button", { name: "Declarations / Filing" }));
-  return { user, row: async (period: string) => within((await screen.findByText(period)).closest("tr") as HTMLElement) };
+  // The table, and not the cards a phone reads instead, which are drawn too.
+  const table = within(await screen.findByRole("table"));
+  return { user, row: async (period: string) => within((await table.findByText(period)).closest("tr") as HTMLElement) };
 };
 
 beforeEach(() => {

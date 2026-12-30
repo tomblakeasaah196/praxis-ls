@@ -20,6 +20,7 @@ import { useRecordParam } from "@/app/layout/nav-trail-context";
 import { pageShell } from "@/lib/layout";
 import { localName, tr } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl } from "@/components/list-order";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
@@ -29,7 +30,8 @@ import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useRefresh, useResource } from "@/lib/use-resource";
+import { useListOrder } from "@/lib/list-order";
+import { useList, useRefresh } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
 import { serviceScope } from "@shared";
 import { ServiceTypeForm } from "./service-type-form";
@@ -47,10 +49,10 @@ export function ServiceTypesPage() {
   const canAnywhere = useCan("MOD-79");
   const can = useLiveOnly(canAnywhere);
   const [includeInactive, setIncludeInactive] = React.useState(false);
-  const list = useResource(
-    () => api.listServiceTypes({ includeInactive }),
-    [includeInactive],
-  );
+  const { sort, ...order } = useListOrder("/service-types", "name", {
+    also: [{ by: "name", label: tr("Name"), as: "name" }],
+  });
+  const list = useList<api.ServiceType>(includeInactive ? "/service-types?includeInactive=1" : "/service-types", { sort });
   // A save refreshes the list AND the open record's dossier (X-03). The forms
   // used to reload the list only, so after Edit the header kept the old name.
   const refresh = useRefresh();
@@ -69,7 +71,7 @@ export function ServiceTypesPage() {
     null,
   );
 
-  const rows = React.useMemo(() => list.data || [], [list.data]);
+  const rows = React.useMemo(() => list.rows || [], [list.rows]);
   // The open record lives in the URL (`?focus=<id>`), so a ⌘K result, a
   // drill-in or the back arrow can land on one (meeting 6, G5).
   const {
@@ -179,6 +181,7 @@ export function ServiceTypesPage() {
               />
               {tr("Show archived")}
             </label>
+            <SortControl order={order} />
             <IndexList>
               {list.loading ? (
                 <LoadingRow label={tr("Loading service types…")} />
@@ -190,6 +193,7 @@ export function ServiceTypesPage() {
                     key={r.service_type_id}
                     selected={r.service_type_id === selId}
                     onClick={() => selectId(r.service_type_id)}
+                    changedAt={r.changed_at}
                     className="flex-col gap-0.5"
                   >
                     <div className="flex items-center justify-between gap-2">

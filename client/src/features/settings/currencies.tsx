@@ -16,12 +16,14 @@
 
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl } from "@/components/list-order";
 import { tr, trc, tn, tv, currentLocale } from "@/lib/i18n";
 import { countryName, countryTerms, currencyName, currencyTerms } from "@/lib/names";
 import { fold } from "@/lib/search-match";
 import { serverWords } from "@/lib/server-words";
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
+import { useListOrder } from "@/lib/list-order";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { currencies as ccyLib } from "@shared";
@@ -44,6 +46,7 @@ import { Modal, Field, Select, ConfirmDialog } from "@/components/ui/modal";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useToast } from "@/components/ui/toast";
 import { PageSettingsButton } from "@/components/page-settings-button";
+import { RecordDetails } from "@/components/record-details";
 import { num, dateTimeFmt, dateFmt, todayISO } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 
@@ -60,6 +63,7 @@ type Currency = {
   most_used?: boolean;
   created_at?: string;
   updated_at?: string;
+  changed_at?: string | null;
 };
 type Rate = {
   base_code?: string;
@@ -1325,6 +1329,8 @@ function CurrencyDossier({
         {d.countries.length > 0 && <CountryChips countries={d.countries} />}
       </SectionCard>
 
+      <RecordDetails kind="currency" id={c.code} readWith={d} />
+
       {/* Rate history & trend */}
       <SectionCard
         title={d.base ? tv("Rate History vs {{base}}", { base: d.base }) : trc("Rate History", "fx")}
@@ -1797,7 +1803,10 @@ export function CurrenciesPage() {
   const mayEdit = can("edit");
   const mayEditSettings = can("edit", "MOD-70");
   const toast = useToast();
-  const cur = useList<Currency>("/currencies?all=1&usage=1");
+  const { sort, ...order } = useListOrder("/currencies", "code", {
+    also: [{ by: "code", label: tr("Code"), as: "name" }],
+  });
+  const cur = useList<Currency>("/currencies?all=1&usage=1", { sort });
   // Sync-status drives the freshness banner (audit #6). The old unused
   // `/currencies/rates` prefetch (audit #10) was removed — the page never
   // rendered it; the dossier owns rate history.
@@ -2025,6 +2034,7 @@ export function CurrenciesPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <SortControl order={order} />
             <IndexList>
               {filtered.length === 0 ? (
                 <div className="px-3 py-4 text-sm text-muted-foreground">
@@ -2036,6 +2046,7 @@ export function CurrenciesPage() {
                     key={c.code}
                     selected={c.code === selId}
                     onClick={() => pick(c.code)}
+                    changedAt={c.changed_at}
                     className="items-center gap-2"
                   >
                     <span aria-hidden className="w-5 text-center">

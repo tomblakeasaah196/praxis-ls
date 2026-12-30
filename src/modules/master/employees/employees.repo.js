@@ -9,6 +9,7 @@ const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("
 const { asSystem } = require("../../../shared/db/viewer");
 const { shownAvatar } = require("../../../shared/people/shown-avatar");
 const { NEW_WORK_EMAIL } = require("../../security/app_user/app_user.repo");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insert = (client, data) => insertOne(client, "employee", data);
 
@@ -60,6 +61,8 @@ async function update(client, id, fields) {
   if (!Object.keys(fields).length) return getBare(client, id);
   return updateOne(client, "employee", "employee_id", id, fields, "*", null, { touch: "updated_at" });
 }
+
+const ORDER = sortable("employee", "e", { name: "e.full_name" });
 
 /**
  * Filtered, paginated list.
@@ -123,7 +126,7 @@ async function listPage(client, q = {}) {
   const { rows } = await client.query(
     `SELECT e.*, ce.legal_name AS entity_name, ce.code AS entity_code,
             u.user_id AS account_user_id, u.email AS account_email,
-            u.status AS account_status, ${shownAvatar("u", "e")} AS shown_avatar_ref, ${TOTAL_COL}
+            u.status AS account_status, ${shownAvatar("u", "e")} AS shown_avatar_ref, ${ORDER.changed}, ${TOTAL_COL}
        FROM employee e
        LEFT JOIN corporate_entity ce ON ce.entity_id = e.entity_id
        LEFT JOIN LATERAL (
@@ -134,7 +137,7 @@ async function listPage(client, q = {}) {
           LIMIT 1
        ) u ON true
        ${where}
-      ORDER BY e.is_active DESC, e.full_name ASC, e.employee_id ASC
+      ORDER BY ${ORDER.by(q, "e.is_active DESC, e.full_name ASC")}, e.employee_id ASC
       LIMIT $1 OFFSET $2`,
     params,
   );

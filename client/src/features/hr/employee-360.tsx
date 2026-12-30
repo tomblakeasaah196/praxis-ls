@@ -11,6 +11,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl } from "@/components/list-order";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
@@ -52,6 +53,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { FileDrop } from "@/components/ui/file-drop";
 import { compressImage } from "@/lib/image-compress";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import { useListOrder } from "@/lib/list-order";
 import { useResource, useList, useListPaged, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
@@ -91,6 +93,7 @@ import { SamePersonNotice } from "./same-person";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { PeopleViews } from "./section-view-switch";
 import { PageSettingsButton } from "@/components/page-settings-button";
+import { RecordDetails } from "@/components/record-details";
 import { EmployeePapersSettingsDialog } from "./employee-papers-settings";
 import { PersonalAllowances } from "./leave-settings";
 import { EmployeePapersPanel } from "./employee-papers-panel";
@@ -2149,6 +2152,7 @@ export function EmployeeDetail({
             />
           )}
           <ProfilePanel e={employee} />
+          <RecordDetails kind="employee" id={eid} readWith={employee} />
         </div>
       )}
       {tab === "Documents" && (
@@ -2373,6 +2377,10 @@ export function EmployeesPage() {
   const term = useDebounced(q.trim(), 300);
   // A new question starts at the first page: page 4 of another list may not exist.
   React.useEffect(() => setPage(0), [term, lens]);
+  const { sort, ...order } = useListOrder("/employees", "name", {
+    also: [{ by: "name", label: tr("Name"), as: "name" }],
+    restart: () => setPage(0),
+  });
   const employees = useListPaged<api.Employee>("/employees", {
     page,
     pageSize: PAGE_SIZE,
@@ -2382,6 +2390,7 @@ export function EmployeesPage() {
     has_account: lens === "NO_LOGIN" ? "false" : undefined,
     status: lens === "PENDING" ? "PENDING" : undefined,
     papers: lens === "MISSING" || lens === "TO_CHECK" || lens === "EXPIRING" ? lens : undefined,
+    sort,
   });
   // Papers chips (15280) carry their own counts and show only when non-zero:
   // a chip that always reads 0 trains people to skip the row.
@@ -2533,6 +2542,7 @@ export function EmployeesPage() {
                 </button>
               ))}
             </div>
+            <SortControl order={order} />
             <IndexList>
               {employees.loading ? (
                 <div className="px-3 py-4 micro">{tr("Loading…")}</div>
@@ -2544,6 +2554,7 @@ export function EmployeesPage() {
                     key={e.employee_id}
                     selected={e.employee_id === selId}
                     onClick={() => select(e)}
+                    changedAt={e.changed_at}
                     className="items-center justify-between gap-2"
                   >
                     <span className="min-w-0 flex-1">

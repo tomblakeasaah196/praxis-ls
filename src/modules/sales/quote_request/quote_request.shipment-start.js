@@ -35,14 +35,14 @@ function columnsOf(answers) {
   return out;
 }
 
-/** Write the answers onto an open file. Returns the columns written. */
-async function applyToFile(client, { dossierId, answers, actor = {} }) {
+/** Write the answers onto an open file. Returns the columns written. `outsider`: the client is giving them now. */
+async function applyToFile(client, { dossierId, answers, actor = {}, outsider = false }) {
   const cols = columnsOf(answers);
   if (!dossierId || !Object.keys(cols).length) return {};
   const fileRepo = require("../../operations/operations_file/operations_file.repo");
   await fileRepo.update(client, dossierId, cols);
   await audit(client, {
-    actorUserId: actor.user_id || null, action: "dossier.shipment_start", moduleKey: "MOD-29",
+    actorUserId: actor.user_id || null, outsider, action: "dossier.shipment_start", moduleKey: "MOD-29",
     entityRef: `dossier:${dossierId}`, after: cols,
   });
   return cols;
@@ -64,7 +64,7 @@ async function save(client, { quoteRequestId, answers, actor = {} }) {
   const dossierId = rows[0] ? rows[0].dossier_id : null;
   if (!dossierId) return { saved: Boolean(rows[0]), on_file: false };
   try {
-    await applyToFile(client, { dossierId, answers: cols, actor });
+    await applyToFile(client, { dossierId, answers: cols, actor, outsider: !actor.user_id });
     return { saved: true, on_file: true };
   } catch (err) {
     // The answers stay on the request, where the file's panel can still be

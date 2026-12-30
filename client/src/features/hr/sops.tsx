@@ -31,9 +31,9 @@ import { DocButton } from "@/components/doc-button";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { HouseRulesView } from "./house-rules";
 import { OnboardingView } from "./onboarding";
-import { useListPaged, useResource, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
-import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { Markdown } from "@/components/markdown";
 import { dateFmt, todayISO } from "@/lib/format";
@@ -44,6 +44,7 @@ import { Callout } from "@/components/ui/callout";
 import { FormattedText } from "./formatted-text";
 import { DepartmentSelect, type DepartmentValue } from "@/components/department-select";
 import { JobTitleSelect } from "@/components/job-title-select";
+import { RecordDetails } from "@/components/record-details";
 import { type TrainingView } from "./section-views";
 import { TrainingViews } from "./section-view-switch";
 import * as api from "@/lib/hr-api";
@@ -680,6 +681,8 @@ export function SopDocumentModal({
           </div>
         )}
 
+        {!draft && <RecordDetails kind="sop_document" id={sop.sop_document_id} readWith={sop} />}
+
         {!draft && (
           <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
             {active && can("delete") && (
@@ -759,16 +762,12 @@ function ProceduresView() {
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [cat, setCat] = React.useState("ALL");
   const [term, setTerm] = React.useState("");
-  const [page, setPage] = React.useState(0);
   const search = useDebounced(term.trim(), 300);
-  React.useEffect(() => setPage(0), [search, cat]);
-  const paged = useListPaged<api.SopDocument>("/sops", {
-    page,
-    pageSize: PAGE_SIZE,
-    q: search,
-    category: cat === "ALL" ? undefined : cat,
-  });
-  const { rows, error, loading } = paged;
+  const paged = useRegister<api.SopDocument>(
+    "/sops",
+    { q: search, category: cat === "ALL" ? undefined : cat },
+    { opensBy: "name", pageSize: PAGE_SIZE, bringForward: false },
+  );
   const summary = useResource(() => api.sopSummary(), []);
   const reload = React.useCallback(() => {
     paged.reload();
@@ -777,7 +776,6 @@ function ProceduresView() {
   const total = summary.data?.total ?? 0;
   const activeCount = summary.data?.active ?? 0;
   const categories = summary.data?.categories ?? [];
-  const filtered = rows || [];
   const cols: Column<api.SopDocument>[] = [
     {
       key: "doc_number",
@@ -787,6 +785,8 @@ function ProceduresView() {
     {
       key: "title",
       label: tr("Title"),
+      sort: "name",
+      sortAs: "name",
       render: (r) => (
         <span className="font-medium text-foreground">{r.title || ""}</span>
       ),
@@ -879,10 +879,8 @@ function ProceduresView() {
         />
       </div>
       <DataList
+        {...paged.table}
         columns={cols}
-        rows={loading ? null : filtered}
-        error={error}
-        loading={loading}
         rowKey={(r) => r.sop_document_id}
         // The whole row opens the document — the register's reason to exist.
         onRowClick={(r) => setOpenId(r.sop_document_id)}
@@ -891,7 +889,6 @@ function ProceduresView() {
           hint: search || cat !== "ALL" ? tr("Try a word from the title or another category.") : tr("Add your first procedure."),
         }}
       />
-      <Pagination page={paged.page} pageSize={paged.pageSize} total={paged.total} onPageChange={setPage} />
       {creating && (
         <SopForm
           onClose={() => setCreating(false)}

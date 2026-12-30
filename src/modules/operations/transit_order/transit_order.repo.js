@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const answer = require("../_shared/paper-answer");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertTO = (client, data) => insertOne(client, "transit_order", data);
 const getTO = (client, id) => getById(client, "transit_order", "transit_order_id", id);
@@ -68,6 +69,8 @@ async function update(client, id, fields) {
   return updateOne(client, "transit_order", "transit_order_id", id, fields, "*", null);
 }
 
+const ORDER = sortable("transit_order", "t", { created_at: "t.created_at" });
+
 /**
  * One page of the list, newest first, with how many match in all: past the
  * fiftieth order a bare list ends without saying so.
@@ -94,7 +97,7 @@ async function listPaged(client, q = {}) {
   }
 
   const { rows } = await client.query(
-    `SELECT ${COLUMNS}, ${TOTAL_COL} ${FROM} WHERE ${wh.join(" AND ")} ORDER BY t.created_at DESC, t.transit_order_id LIMIT $1 OFFSET $2`,
+    `SELECT ${COLUMNS}, ${ORDER.changed}, ${TOTAL_COL} ${FROM} WHERE ${wh.join(" AND ")} ORDER BY ${ORDER.by(q, "t.created_at DESC")}, t.transit_order_id LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows);

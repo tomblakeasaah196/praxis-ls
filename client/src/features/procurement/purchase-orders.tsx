@@ -197,7 +197,7 @@ export function PurchaseOrdersPage() {
   const mayUnlock = (action: string) =>
     can(transitionActions.actionFor(transitionActions.purchaseOrderUnlock, action));
   // `?focus=<po_id>` from the supplier 360's "Open POs" drill-in comes first.
-  const orders = useRegister<api.PurchaseOrder>("/purchase-orders");
+  const orders = useRegister<api.PurchaseOrder>("/purchase-orders", {}, { opensBy: "-created_at" });
   const reload = orders.reload;
   const { rows: entities } = useList<Entity>("/entities");
   const [open, setOpen] = React.useState(false);
@@ -312,7 +312,7 @@ export function PurchaseOrdersPage() {
       className: "num text-right",
       render: (r) => (r.money && r.money[key] > 0 ? money(r.money[key], r.currency || "XAF") : "—"),
     })),
-    { key: "due_on", label: "Due", render: (r) => (r.due_on ? dateFmt(r.due_on) : "—") },
+    { key: "due_on", label: tr("Due"), sort: "due_on", sortAs: "due", render: (r) => (r.due_on ? dateFmt(r.due_on) : "—") },
     {
       key: "status",
       label: "Status",

@@ -28,7 +28,7 @@ import { useCan } from "@/lib/route-access";
 
 export function GoodsReceivedPage() {
   const can = useCan("MOD-61");
-  const receipts = useRegister<api.Grn>("/goods-received");
+  const receipts = useRegister<api.Grn>("/goods-received", {}, { opensBy: "-received_on" });
   const reload = receipts.reload;
   const [open, setOpen] = React.useState(false);
   const [linking, setLinking] = React.useState<api.Grn | null>(null);
@@ -58,7 +58,8 @@ export function GoodsReceivedPage() {
     },
     {
       key: "created_at",
-      label: "Received",
+      label: tr("Received"),
+      sort: "received_on",
       render: (r) => dateFmt(r.received_on || r.created_at),
     },
     {

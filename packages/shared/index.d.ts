@@ -1475,7 +1475,7 @@ export declare namespace groupCall {
     ring: z.ZodDefault<z.ZodArray<z.ZodString>>;
     record: z.ZodOptional<z.ZodBoolean>;
   }>;
-  const join: z.ZodObject<{ app: z.ZodNumber; stay: z.ZodOptional<z.ZodNumber>; showing: z.ZodOptional<z.ZodBoolean> }>;
+  const join: z.ZodObject<{ app: z.ZodNumber; stay: z.ZodOptional<z.ZodNumber>; showing: z.ZodOptional<z.ZodBoolean>; leave_current: z.ZodOptional<z.ZodBoolean> }>;
   const leave: z.ZodObject<{ stay: z.ZodOptional<z.ZodNumber>; closing: z.ZodOptional<z.ZodBoolean> }>;
   const people: z.ZodObject<{ app: z.ZodOptional<z.ZodNumber>; user_ids: z.ZodArray<z.ZodString> }>;
   const lock: z.ZodObject<{ locked: z.ZodBoolean }>;
@@ -2958,6 +2958,26 @@ export declare namespace moduleNames {
   >;
   const SMART_COMMS_TABS: ReadonlyArray<{ key: string; route: string; label: string }>;
   function moduleText(key: string): ModuleText | null;
+}
+
+/* ── The kinds of record, and the module of each (data/record-modules.js) ── */
+
+export type RecordKind =
+  | "client" | "client_application" | "supplier" | "corporate_entity" | "employee" | "treasury_account"
+  | "treasury_category" | "account" | "currency" | "dict" | "expense_rate" | "tax_jurisdiction"
+  | "service_type" | "rate_provider" | "lead" | "meeting" | "quote_request" | "contact_enquiry"
+  | "success_story" | "quotation" | "extra_charge_simulation" | "dossier" | "transit_order" | "delivery_note"
+  | "q_ticket" | "costing" | "costing_request" | "dossier_reconciliation" | "cash_request" | "regie_advance"
+  | "invoice" | "deposit_invoice" | "advance" | "payment_receipt" | "asset" | "journal_entry"
+  | "debt_engagement" | "tax_declaration" | "treasury_transfer" | "purchase_request" | "purchase_order"
+  | "goods_received_note" | "supplier_invoice" | "inbound" | "warehouse_location" | "inventory" | "outbound"
+  | "equipment" | "cycle_count" | "vehicle" | "vehicle_compliance" | "work_order" | "fleet_dispatch"
+  | "fuel_log" | "driver_license" | "incident" | "vacancy" | "applicant" | "hr_contract" | "appraisal_review"
+  | "leave_allowance" | "sop_document" | "onboarding_checklist" | "payroll_run" | "salary_advance"
+  | "salary_advance_request" | "training" | "succession_plan" | "talent_pool" | "hr_query" | "hr_sanction"
+  | "document_vault" | "insight_article" | "app_user";
+export declare namespace recordModules {
+  const RECORD_MODULES: Readonly<Record<RecordKind, string>>;
 }
 
 /* ── Help Center (doc/HELP_CENTER.md §9) ─────────────────────────────────── */

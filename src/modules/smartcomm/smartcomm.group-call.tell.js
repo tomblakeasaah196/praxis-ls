@@ -165,6 +165,8 @@ function progressOf({ call, people, state: s }) {
     recording_enabled: s.recording_enabled,
     started_at: s.started_at,
     people: here.length,
+    // Not the same as eight less those on it: whoever is being called keeps one.
+    places_left: rules.placesLeft(people, config.GROUP_CALL_MAX_PEOPLE),
     names: here.slice(0, 2).map((p) => p.name),
   };
 }

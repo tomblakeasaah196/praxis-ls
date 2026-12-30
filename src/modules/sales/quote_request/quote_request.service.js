@@ -790,7 +790,7 @@ async function addClientDocument(client, { clientId, id, file, documentKind = nu
       const kind = (await repo.hasPrimary(client, id)) ? "ADDITIONAL" : "PRIMARY";
       const link = await repo.addAttachment(client, { quote_request_id: id, vault_id: doc.doc_id, kind, document_kind: documentKind });
       await audit(client, {
-        actorUserId: null, action: events.ATTACHMENT_ADDED, moduleKey: events.MODULE, entityRef: ref(id),
+        actorUserId: null, outsider: true, action: events.ATTACHMENT_ADDED, moduleKey: events.MODULE, entityRef: ref(id),
         after: { ...link, source: "client_portal", by },
       });
       return { id: link.quote_request_attachment_id, name: doc.original_name, document_kind: documentKind, kind, created_at: link.created_at };

@@ -21,6 +21,7 @@ const registry = require("../../../services/documents/templates/registry");
 const documentFacts = require("../../../services/documents/templates/document-facts");
 const { moduleKeyForDocType, alsoReadDocType } = require("../../vault/document_vault/document_vault.types");
 const { owedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { recordOf } = require("../../../shared/records/change");
 const paperLanguage = require("../../../services/documents/paper-language");
 const service = require("./template.service");
 const sendable = require("./template.sendable");
@@ -28,6 +29,19 @@ const approverSigns = require("../../vault/document_signature/approver-signs");
 
 /** The ref every signature, signing link and email of a document is filed under. */
 const refOf = (docType, id) => `${String(docType).toLowerCase()}:${id}`;
+
+/**
+ * The record this paper is the page of, for what the page says of it beside the
+ * paper (src/modules/record_details). Null for a paper that has none of its own,
+ * and for one drawn from a file: a delivery summary is not the file.
+ */
+function recordBehind(ref) {
+  const record = recordOf(ref);
+  if (!record) return null;
+  const at = record.indexOf(":");
+  const kind = record.slice(0, at);
+  return kind === "dossier" ? null : { kind, id: record.slice(at + 1) };
+}
 
 /** What an invoice still owes (invoice-owed.sql). */
 async function invoiceOwed(client, invoiceId) {
@@ -242,6 +256,7 @@ async function summary(client, { docType, recordId, language = null }) {
     doc_type: docType,
     record_id: recordId,
     ref,
+    record: recordBehind(ref),
     title: tpl.title,
     number: documentFacts.docNumber(data),
     // Goods handed over without a signature say so here too (BIL-10).
@@ -319,4 +334,4 @@ function sortHistory(items, max = 20) {
     .slice(0, max);
 }
 
-module.exports = { summary, mailHistory, sortHistory, sentRows, refOf, contractSigning };
+module.exports = { summary, mailHistory, sortHistory, sentRows, refOf, recordBehind, contractSigning };

@@ -443,6 +443,7 @@ async function insertOpenApplication(client, { data, slug, onSaved = () => {} })
   });
   await audit(client, {
     actorUserId: null,
+    outsider: true,
     action: vacancyEvents.APPLICANT_ADDED,
     moduleKey: vacancyEvents.MODULE,
     entityRef,

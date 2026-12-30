@@ -13,9 +13,9 @@ import { Modal, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
 import { DataList, type Column } from "@/components/data-list";
-import { useListPaged, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
-import { Pagination } from "@/components/ui/pagination";
 import { tenant } from "@/lib/api-client";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
@@ -158,14 +158,12 @@ function PastApplicants() {
   // not on the pool (HIR-21).
   const canConsider = useCan("MOD-11")("edit");
   const [term, setTerm] = React.useState("");
-  const [page, setPage] = React.useState(0);
   const [considering, setConsidering] = React.useState<ConsiderSource | null>(null);
   // The query scans applicants across every vacancy, so it waits for a pause in
   // the typing, and it is read twenty-five at a time: it used to stop at a
   // hundred and say nothing about the rest.
   const q = useDebounced(term.trim(), 400);
-  React.useEffect(() => setPage(0), [q]);
-  const pool = useListPaged<api.Applicant>("/vacancies/talent-pool", { page, pageSize: PAGE_SIZE, q });
+  const pool = useRegister<api.Applicant>("/vacancies/talent-pool", { q }, { opensBy: "-ai_score", pageSize: PAGE_SIZE, bringForward: false });
 
   const cols: Column<api.Applicant>[] = [
     {
@@ -217,6 +215,8 @@ function PastApplicants() {
     {
       key: "score",
       label: tr("AI Match"),
+      sort: "ai_score",
+      sortAs: "figure",
       // The provisional marker survives into this table for the same reason it
       // survives onto the pipeline card: the number means two different things
       // and this is a list somebody skims.
@@ -231,6 +231,7 @@ function PastApplicants() {
     {
       key: "when",
       label: tr("Applied"),
+      sort: "applied_at",
       render: (r) => (
         <span className="num text-muted-foreground">
           {dateFmt(r.applied_at)}
@@ -284,17 +285,14 @@ function PastApplicants() {
         />
       </div>
       <DataList
+        {...pool.table}
         columns={cols}
-        rows={pool.rows}
-        error={pool.error}
-        loading={pool.loading}
         rowKey={(r) => r.applicant_id}
         empty={{
           title: q ? tr("Nobody matched") : tr("No past applicants yet"),
           hint: q ? tr("Try a different skill or spelling.") : undefined,
         }}
       />
-      <Pagination page={pool.page} pageSize={pool.pageSize} total={pool.total} onPageChange={setPage} />
       {considering && (
         <ConsiderDialog
           source={considering}
@@ -323,14 +321,8 @@ export function TalentPoolView() {
   const [confirm, confirmDialog] = useConfirm();
   const [editing, setEditing] = React.useState<Talent | null>(null);
   const [term, setTerm] = React.useState("");
-  const [page, setPage] = React.useState(0);
   const q = useDebounced(term.trim(), 400);
-  React.useEffect(() => setPage(0), [q]);
-  const { rows, error, loading, reload, ...paging } = useListPaged<Talent>("/talent-pool", {
-    page,
-    pageSize: PAGE_SIZE,
-    q,
-  });
+  const { table, reload } = useRegister<Talent>("/talent-pool", { q }, { opensBy: "-created_at", pageSize: PAGE_SIZE, bringForward: false });
   const [creating, setCreating] = React.useState(false);
   const [considering, setConsidering] = React.useState<ConsiderSource | null>(null);
   const cols: Column<Talent>[] = [
@@ -377,6 +369,7 @@ export function TalentPoolView() {
     {
       key: "created_at",
       label: tr("Added"),
+      sort: "created_at",
       render: (r) => (
         <span className="num text-muted-foreground">
           {dateFmt(r.created_at)}
@@ -386,6 +379,7 @@ export function TalentPoolView() {
     {
       key: "last",
       label: tr("Last Approached"),
+      sort: "last_considered_at",
       // Stops two recruiters ringing the same person about two roles in the
       // same week — the thing that makes a company look disorganised to exactly
       // the people it wants to hire.
@@ -470,17 +464,14 @@ export function TalentPoolView() {
         />
       </div>
       <DataList
+        {...table}
         columns={cols}
-        rows={rows}
-        error={error}
-        loading={loading}
         rowKey={(r) => r.talent_pool_id}
         empty={{
           title: q ? tr("Nobody matched") : tr("Nobody added by hand"),
           hint: q ? tr("Try a different skill or spelling.") : undefined,
         }}
       />
-      <Pagination page={paging.page} pageSize={paging.pageSize} total={paging.total} onPageChange={setPage} />
       {creating && (
         <TalentForm onClose={() => setCreating(false)} onSaved={reload} />
       )}

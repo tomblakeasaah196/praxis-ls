@@ -143,7 +143,7 @@ const PLACES = {
   "the call's conversation, not drawn yet": { path: "/comms?channel=g1", strips: [] },
 } as const;
 const RUNNING = {
-  call_id: "gc1", status: "IN_CALL" as const, started_at: "2026-12-30T09:00:00Z", recording_enabled: false, people: 5,
+  call_id: "gc1", status: "IN_CALL" as const, started_at: "2026-12-30T09:00:00Z", recording_enabled: false, people: 5, places_left: 3,
   names: ["Amadou Diop", "Berthe Ewane"], my_state: null, may_join: true,
 };
 const show = (place: keyof typeof PLACES = "another screen", { running = null as typeof RUNNING | null, more = null as React.ReactNode } = {}) => render(
@@ -357,7 +357,7 @@ describe("the quiet way in", () => {
 
   it("ends nobody's call for one that is full: no button, on the line, on the row, at the top", async () => {
     D.state = onTwo();
-    const full = { ...RUNNING, people: 8 };
+    const full = { ...RUNNING, people: 8, places_left: 0 };
     const row = (
       <>
         <RowJoinKey groupId="g1" name="Operations" call={callInChat(undefined, full)!} />
@@ -368,12 +368,24 @@ describe("the quiet way in", () => {
     act(() => setCallView("bar"));
     expect(await within(line()!).findByText("This call is full (8 people).")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /join/i })).toBeNull();
-    // Seven are on it and one is being called: only the server knows.
-    act(() => G.set({ progress: { g1: { ...full, group_id: "g1", live: true, people: 7 } } }));
+    // Six are on it and two are being called, who keep their places.
+    const told = (people: number, places_left: number) => ({ progress: { g1: { ...full, group_id: "g1", live: true, people, places_left } } });
+    act(() => G.set(told(6, 0)));
+    expect(within(line()!).getByText("This call is full (8 people).")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /join/i })).toBeNull();
+    // One of them said no; and then somebody was quicker than the line.
+    act(() => G.set(told(6, 1)));
     expect(within(line()!).getByRole("button", { name: "End and Join" })).toBeInTheDocument();
     act(() => G.set({ full: "gc1", refused: { callId: "gc1", groupId: "g1", text: "This call is full (8 people).", running: null } }));
     expect(within(line()!).getAllByText("This call is full (8 people).")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: /join/i })).toBeNull();
+  });
+
+  it("a full call has a place for whoever it is calling", () => {
+    const full = { ...RUNNING, people: 6, places_left: 0 };
+    expect(callInChat(undefined, full)).toMatchObject({ full: true });
+    expect(callInChat(undefined, { ...full, my_state: "RINGING" })).toMatchObject({ full: false });
+    expect(callInChat(undefined, { ...full, my_state: "BUSY" })).toMatchObject({ full: true });
   });
 
   it("the unread number stands beside the time while Join has its place", () => {

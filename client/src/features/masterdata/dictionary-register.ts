@@ -13,6 +13,8 @@
  */
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
+import { tr } from "@/lib/i18n";
+import { useListOrder } from "@/lib/list-order";
 import { useListPaged, useResource } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import * as api from "@/lib/masterdata-api";
@@ -27,6 +29,10 @@ export function useDictionaryRegister({
   includeInactive?: boolean;
 } = {}) {
   const [page, setPage] = React.useState(0);
+  const { sort, ...order } = useListOrder("/financial-dictionary", "code", {
+    also: [{ by: "code", label: tr("Code"), as: "name" }],
+    restart: () => setPage(0),
+  });
   const [q, setQ] = React.useState("");
   const search = useDebounced(q.trim(), 300);
   const paged = useListPaged<api.DictItem>("/financial-dictionary", {
@@ -35,6 +41,7 @@ export function useDictionaryRegister({
     q: search || undefined,
     direction: direction || undefined,
     include_inactive: includeInactive ? "true" : undefined,
+    sort,
   });
   // A new search or filter starts on its first page.
   React.useEffect(() => {
@@ -70,6 +77,8 @@ export function useDictionaryRegister({
     page,
     setPage,
     total: paged.total,
+    /** What it is sorted by, for `<SortControl>`. */
+    order,
     loading: paged.loading,
     error: paged.error,
     reload: () => {

@@ -135,6 +135,16 @@ d("showing a screen in a group call", () => {
       await shows(cat, id);
     });
 
+    it("whoever shows goes to another call, with End and Join", async () => {
+      const { id } = await three();
+      await shows(bob, id);
+      const there = await dan.start(await w.chat("Rates", [bob, dan]), []);
+      await bob.join(there.callId, { app: 3, leave_current: true });
+      expect(await presenter(id)).toBeNull();
+      expect([ann, cat].map(read)).toEqual([null, null]);
+      expect(may(there.callId, bob)).toEqual([TrackSource.MICROPHONE]);
+    });
+
     it("whoever shows is taken out", async () => {
       const { id } = await three();
       await shows(bob, id);

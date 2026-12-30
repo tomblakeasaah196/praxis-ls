@@ -24,7 +24,7 @@ import { ApiError } from "@/lib/api-client";
 import { activity } from "@/lib/activity";
 import { reportFailure } from "@/lib/fault-capture";
 import {
-  addToGroupCall, endGroupCall, groupCallAlive, joinGroupCall, leaveGroupCall, lockGroupCall, muteAllOnGroupCall, muteOnGroupCall,
+  addToGroupCall, endAndJoinGroupCall, endGroupCall, groupCallAlive, joinGroupCall, leaveGroupCall, lockGroupCall, muteAllOnGroupCall, muteOnGroupCall,
   removeFromGroupCall, setGroupCallHost, showGroupCall, startGroupCall,
   type GroupCallAnswer, type GroupCallState, type GroupCallView, type GroupEnded, type GroupEntry, type GroupNotice, type GroupPerson,
   type GroupProgress, type GroupRing, type GroupStanding,
@@ -44,9 +44,9 @@ import {
 import { forgetCall, memoryIsBack, recallCall, releaseCall, rememberCall, rememberMuted, takeCall } from "./call-memory";
 import { MicWatch } from "./call-mic-watch";
 import { clearCalledMeanwhile, directCall, myUserId, RING_EXPIRY_GRACE_MS, type Phase } from "./call-session";
-import { codeOf, errText, micErrText, undecided } from "./call-trouble";
+import { codeOf, errText, micErrText, notConnectedText, undecided } from "./call-trouble";
 import {
-  changeWords, fullWords, groupRingWords, isOnStage, nobodyAnswered, notRungWords, noticeWords, onItWith, placesLeft, type RoomFact,
+  changeWords, groupRingWords, isOnStage, nobodyAnswered, notRungWords, noticeWords, onItWith, placesLeft, type RoomFact,
 } from "./group-view";
 import { GroupShow } from "./group-show";
 import { HandOver } from "./hand-over";
@@ -134,8 +134,6 @@ export const HEARD_LATELY_MS = 28_000;
 /** The direct way is closed this long after the call of two has ended. */
 export const CLOSE_DIRECT_MS = 3_000;
 const ENDED_MS = 4_000;
-/** End and Join waits this long for the end of the other call to be said. */
-const END_FIRST_MS = 3_000;
 /** A ring this young is kept when a read that may have raced it does not list it. */
 const RING_GRACE_MS = 4_000;
 /** Another page that had this call lets go of it as soon as it hears so. */
@@ -169,6 +167,8 @@ let tap = 0;
 /** The server's clock less this device's. */
 let offset = 0;
 let ringingSince = 0;
+/** End and Join was pressed for this call, and Praxis has not answered yet. */
+let moving: { target: string; targetGroup: string | null } | null = null;
 /** The rings this page answered, declined or saw the end of, and when. Somebody
  *  can be called to the same call again, so it is only for reads that raced it. */
 const handled = new Map<string, number>();
@@ -225,7 +225,7 @@ function asPhase(): Phase {
 
 /** What is not about one call stays. */
 const fresh = (): GroupSessionState => ({
-  ...INITIAL, elsewhere: state.elsewhere, progress: state.progress, invite: state.invite, full: state.full,
+  ...INITIAL, ...moving, elsewhere: state.elsewhere, progress: state.progress, invite: state.invite, full: state.full,
 });
 const subscribe = (fn: () => void) => {
   subs.add(fn);
@@ -317,7 +317,7 @@ function onState(s: GroupCallState, growing = false): void {
   } else if (state.invite?.callId === id) set({ invite: null });
 
   // The one being started is told of here before its own answer is.
-  const goingIn = (state.phase === "joining" && state.target === id) || (state.phase === "starting" && s.caller_id === myUserId());
+  const goingIn = moving?.target === id || (state.phase === "joining" && state.target === id) || (state.phase === "starting" && s.caller_id === myUserId());
   if (mine === "JOINED" && on?.callId !== id && !goingIn && !isEnding(id) && LIVE.has(s.status)) isElsewhere(s);
   else if (state.elsewhere?.callId === id && mine !== "JOINED") set({ elsewhere: null });
 }
@@ -427,17 +427,18 @@ const release = ({ mic, context }: { mic: MediaStream | null; context: AudioCont
 /**
  * What a tap has to do before its first await: sound may play from here on, and
  * the library is on its way. Then the microphone, and only then is anybody told.
+ * `inHand`: one that is open already.
  */
-async function openHere(mine: () => boolean): Promise<Ready> {
+async function openHere(mine: () => boolean, inHand: MediaStream | null = null): Promise<Ready> {
   unlockAudio();
   askNoiseWish();
   void loadRoomLibrary().catch(() => {
     /* @silent:teardown — asked for again when the room is entered. */
   });
   const context = noiseWanted() ? primeNoiseContext() : null;
-  let mic: MediaStream | null = null;
+  let mic = inHand;
   try {
-    mic = await openMic();
+    mic ??= await openMic();
     // The last call's end may still be on its way: the server would refuse this
     // one as "already on a call".
     if (anyEnding()) await flushCallEnds();
@@ -474,7 +475,7 @@ export async function startGroup(groupId: string, ring: string[]): Promise<void>
     release(ready);
     if (!mine()) return;
     const running = codeOf(err) === "GROUP_CALL_RUNNING" ? ((err as ApiError).details as { call_id?: string } | null)?.call_id : null;
-    refuse(errText(err), running ?? null);
+    refuse(whyNot(err), running ?? null);
   }
 }
 
@@ -500,44 +501,85 @@ export async function joinGroup(callId: string, groupId: string | null = null): 
   await comeInto(callId, { groupId, muted: recallCall(callId, myUserId())?.muted });
 }
 
-/** End the call I am on, and go into this one. */
+/**
+ * End the call I am on, and go into this one.
+ *
+ * NOBODY IS EVER ON NEITHER. Praxis does both in one step or none of it, and this
+ * page lets go of nothing before the answer: until then the call I am on is heard
+ * as before. What could still go wrong here goes wrong first, so the microphone
+ * for the new call is in hand before anything is asked.
+ */
 export async function endAndJoin(callId: string, groupId: string | null = null): Promise<void> {
-  if (state.target) return;
-  unlockAudio();
-  set({ target: callId, targetGroup: groupId });
-  const why = await noPlaceOn(callId);
-  if (why) {
+  if (moving) return;
+  moving = { target: callId, targetGroup: groupId };
+  const before = tap;
+  set({ ...moving, refused: null });
+  /** Everything is as it was, and this is why. */
+  const stay = (text: string, full = false) => {
+    moving = null;
     // The line that asks me over says by itself that it is full.
-    const said = why.full && state.invite?.callId === callId;
-    return set({
-      target: null, targetGroup: null, full: why.full ? callId : state.full,
-      refused: said ? state.refused : { callId, groupId, text: why.text, running: null },
+    const said = full && state.invite?.callId === callId && state.invite.full !== null;
+    set({
+      target: null, targetGroup: null, full: full ? callId : state.full,
+      refused: said ? null : { callId, groupId, text, running: null },
     });
+  };
+  let ready: Ready;
+  try {
+    ready = await openHere(() => true, sameMicrophone());
+  } catch (err) {
+    return stay(micErrText(err));
   }
-  // The rest of its recording goes up by itself; nobody waits for that here.
-  await Promise.race([Promise.all([endDirect(), on ? leaveGroup() : null]), new Promise((r) => setTimeout(r, END_FIRST_MS))]);
-  set({ target: null, invite: state.invite?.callId === callId ? null : state.invite });
-  await joinGroup(callId, groupId);
+  let entry: GroupEntry;
+  try {
+    entry = await moveTo(callId);
+  } catch (err) {
+    release(ready);
+    const full = codeOf(err) === "CALL_FULL";
+    // How it stands now: how many places it has, or, when only the answer was
+    // lost, that I am on it.
+    if (full) await reread(callId);
+    stay(whyNot(err), full);
+    if (!full) void reread(callId);
+    return;
+  }
+  moving = null;
+  // Another tap took over while Praxis answered: that one counts.
+  if (tap !== before) {
+    if (on?.callId === callId || state.target === callId) release(ready);
+    else changedTheirMind(entry, ready);
+    return;
+  }
+  // Praxis has ended the other one: this page only lets go of it. The rest of its
+  // recording goes up by itself.
+  void endDirect();
+  if (on) finish(on.callId, "left");
+  newTap("joining");
+  goOn({ entry, ready, muted: recallCall(callId, myUserId())?.muted });
 }
 
-/**
- * Why that call would not take me, asked while I am still on this one: nobody
- * ends a call for one that is full. It keeps no place: somebody can still take
- * the last one in the moment between the two.
- */
-async function noPlaceOn(callId: string): Promise<{ text: string; full?: boolean } | null> {
+/** When only the answer was lost, asking again is the same question. */
+async function moveTo(callId: string): Promise<GroupEntry> {
   try {
-    const now = await getCall(callId);
-    if (now.kind !== "GROUP") return null;
-    onState(now);
-    if (!LIVE.has(now.status)) return { text: tr("This call has already ended") };
-    if (now.may_join === false) return { text: tr("You were removed from this call.") };
-    const mine = mineIn(now);
-    return placesLeft(now) || (mine && isOnStage(mine)) ? null : { text: fullWords(now.max_people), full: true };
+    return await endAndJoinGroupCall(callId);
   } catch (err) {
-    return { text: errText(err) };
+    if (!undecided(err)) throw err;
+    return endAndJoinGroupCall(callId);
   }
 }
+
+/** A copy of the microphone of the call I am on, which goes on when that call
+ *  lets go of its own. None, when it gives nothing now. */
+function sameMicrophone(): MediaStream | null {
+  const mic = on?.engine.mic.stream ?? directCall()?.engine.stream ?? null;
+  const track = mic?.getAudioTracks()[0];
+  return track?.readyState === "live" && !track.muted ? mic!.clone() : null;
+}
+
+/** What stands in front of Praxis answers in its own words ("Bad Gateway"), and
+ *  those say nothing to a person. What Praxis itself says always has a code. */
+const whyNot = (err: unknown): string =>
+  codeOf(err) === "ERROR" && undecided(err) ? notConnectedText() : errText(err);
 
 function newTap(phase: GroupPhase): () => boolean {
   if (endedTimer) clearTimeout(endedTimer);
@@ -576,7 +618,7 @@ async function comeInto(callId: string, { ring = null, muted = false, groupId = 
   } catch (err) {
     release(ready);
     if (!undecided(err)) handled.set(callId, Date.now());
-    again(errText(err), codeOf(err) === "CALL_FULL");
+    again(whyNot(err), codeOf(err) === "CALL_FULL");
   }
 }
 
@@ -708,7 +750,7 @@ async function newPass(callId: string): Promise<RoomPass | null> {
     if (on?.callId !== callId) return null;
     if (codeOf(err) === "CALL_REMOVED") finish(callId, "removed");
     else if (["CALL_MOVED_ON", "NOT_FOUND"].includes(codeOf(err) ?? "") || (err instanceof ApiError && err.status === 401)) await itIsOver(callId);
-    else noWayIn(callId, errText(err));
+    else noWayIn(callId, whyNot(err));
     return null;
   }
 }
@@ -1002,7 +1044,7 @@ async function asked(name: string, what: () => Promise<GroupCallAnswer | unknown
     if (now?.rev !== undefined) heard(now as GroupCallAnswer);
     return true;
   } catch (err) {
-    set({ problem: errText(err) });
+    set({ problem: whyNot(err) });
     if (state.call && !undecided(err)) void reread(state.call.call_id);
     return false;
   } finally {
@@ -1274,8 +1316,7 @@ function wireGroupSocket(): void {
     });
     s.on("call:group_progress", (p: GroupProgress) => {
       if (!p?.group_id) return;
-      // Something has changed on it: there may be a place now.
-      const freed = state.full === p.call_id;
+      const freed = state.full === p.call_id && p.places_left > 0;
       set({
         progress: { ...state.progress, [p.group_id]: p.live ? p : null },
         ...(freed ? { full: null, refused: state.refused?.callId === p.call_id ? null : state.refused } : {}),

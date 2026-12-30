@@ -16,7 +16,8 @@ const listQuery = z.object({
   q: z.string().trim().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(2000).optional(),
   offset: z.coerce.number().int().min(0).optional(),
-  sort: z.enum(["recent", "score", "rating", "name"]).optional(),
+  // Which names it takes is the list's own to say (candidate.repo.js).
+  sort: z.string().trim().max(64).optional(),
 });
 
 const stageCountsQuery = z.object({

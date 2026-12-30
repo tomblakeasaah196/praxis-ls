@@ -201,7 +201,7 @@ function CountSheet({
 
 export function CycleCountsPage() {
   const can = useCan("MOD-38");
-  const counts = useRegister<api.CycleCount>(api.CYCLE_COUNTS_PATH);
+  const counts = useRegister<api.CycleCount>(api.CYCLE_COUNTS_PATH, {}, { opensBy: "-created_at" });
   const locs = useResource(() => api.listLocations(), []);
   const [open, setOpen] = React.useState(false);
 
@@ -222,7 +222,8 @@ export function CycleCountsPage() {
     },
     {
       key: "when",
-      label: "Counted",
+      label: tr("Counted"),
+      sort: "created_at",
       render: (c) => <span className="num">{dateFmt(c.created_at)}</span>,
     },
     {

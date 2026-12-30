@@ -126,6 +126,7 @@ const PASSING = new Set([
   "notification", "reminder", "workspace_reminder", "ai_document", "ai_chunk", "ai_action_run",
   "email_binding_suggestion", "email_attachment_classification", "email_send_log", "secure_link_view",
   "signature_scan", "quotation_view", "document_activity", "portal_notify_outbox", "portal_notify_sent", "task_notice",
+  "record_change",
 ]);
 
 /** What a purge does with this undeclared link: 'goes', 'clear', 'remove' (from a list) or null (its own rule). */

@@ -27,6 +27,7 @@ import { ColumnsMenu, BulkBar } from "@/components/ui/table-controls";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
 import { useRowSelection } from "@/lib/use-row-selection";
 import { exportCsv } from "@/lib/export-csv";
+import { useListOrder } from "@/lib/list-order";
 import { useList, errMsg } from "@/lib/use-resource";
 import { num } from "@/lib/format";
 import * as api from "@/lib/finance-api";
@@ -203,8 +204,9 @@ function AccountForm({
 
 export function ChartOfAccountsPage() {
   const can = useCan("MOD-06");
+  const { sort, ...order } = useListOrder("/chart-of-accounts", "code");
   const { rows, error, loading, reload } =
-    useList<api.Account>("/chart-of-accounts");
+    useList<api.Account>("/chart-of-accounts", { sort });
   const [editing, setEditing] = React.useState<api.Account | "new" | null>(
     null,
   );
@@ -239,6 +241,8 @@ export function ChartOfAccountsPage() {
     {
       key: "code",
       label: "Code",
+      sort: "code",
+      sortAs: "name",
       render: (a) => (
         <span className="num font-medium text-foreground">{a.code}</span>
       ),
@@ -361,6 +365,7 @@ export function ChartOfAccountsPage() {
         rows={filtered}
         error={error}
         loading={loading}
+        order={order}
         rowKey={(a) => a.code}
         onRowClick={(a) => setEditing(a)}
         selection={selection}
