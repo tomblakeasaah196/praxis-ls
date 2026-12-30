@@ -24,16 +24,20 @@ const requestContext = require("../../config/request-context");
 const identityCache = require("../../shared/cache/identity-cache");
 const { commsDb } = require("./smartcomm.env");
 const repo = require("./smartcomm.call.repo");
+const { isGroup, isDirectOf, isLive } = require("./smartcomm.call.vocab");
 
 const TYP = "call";
 /** How long after the end the last of a recording may still come up. */
 const AFTER_END_MS = 10 * 60_000;
 /** The key's own end, whatever the row says: a full ring, a full call, the ten
- *  minutes, and some slack. */
+ *  minutes, and some slack. A group can ring for ten minutes, not one. */
 const TTL_S = 45 * 60;
+const GROUP_TTL_S = 60 * 60;
 
-function issue({ callId, userId, slug }) {
-  return jwt.sign({ typ: TYP, call: callId, slug }, config.JWT_ACCESS_SECRET, { subject: String(userId), expiresIn: TTL_S });
+function issue({ callId, userId, slug, group = false }) {
+  return jwt.sign({ typ: TYP, call: callId, slug }, config.JWT_ACCESS_SECRET, {
+    subject: String(userId), expiresIn: group ? GROUP_TTL_S : TTL_S,
+  });
 }
 
 /** One refusal for every reason: the page's answer to all of them is the same
@@ -52,7 +56,7 @@ function read(key) {
 
 /** May this side still use its key on this call? */
 async function stillOpen(client, call, userId, now = Date.now()) {
-  if (call.status === "RINGING" || call.status === "IN_CALL") return true;
+  if (isLive(call)) return true;
   // Only a call that connected has an end time; a ring's end is its window's.
   const endedAt = new Date(call.ended_at || call.started_at).getTime();
   if (!(now - endedAt < AFTER_END_MS)) return false;
@@ -61,6 +65,23 @@ async function stillOpen(client, call, userId, now = Date.now()) {
   if (declared === null || declared === undefined) return true;
   const received = (await repo.listRecordingParts(client, call.call_id)).filter((p) => p.side === side).length;
   return received < Number(declared);
+}
+
+/**
+ * The same for a group call: somebody who came in, and whom nobody has taken out
+ * since. After the end it still says that it ended, and nothing more.
+ */
+async function groupStillOpen(client, call, userId, now = Date.now()) {
+  const me = await require("./smartcomm.group-call.repo").personOn(client, { callId: call.call_id, userId });
+  if (!me || !me.joined_at || me.state === "REMOVED") return false;
+  return isLive(call) || now - new Date(call.ended_at || call.started_at).getTime() < AFTER_END_MS;
+}
+
+/** This person's call, while their key opens it; or null. */
+async function callFor(client, { callId, userId }) {
+  const call = await repo.findCall(client, callId);
+  if (isGroup(call)) return (await groupStillOpen(client, call, userId)) ? call : null;
+  return isDirectOf(call, userId) && (await stillOpen(client, call, userId)) ? call : null;
 }
 
 /**
@@ -77,11 +98,7 @@ async function callKeyAuth(req, _res, next) {
   if (req.viewAs) req.viewAs(claims.sub);
   const user = await req.identityDb((c) => identityCache.getAuthUser(c, claims.sub));
   if (!user || user.status !== "ACTIVE") throw refused();
-  const call = await commsDb(req, async (c) => {
-    const row = await repo.findCall(c, claims.call);
-    if (!row || (row.caller_id !== claims.sub && row.callee_id !== claims.sub)) return null;
-    return (await stillOpen(c, row, claims.sub)) ? row : null;
-  });
+  const call = await commsDb(req, (c) => callFor(c, { callId: claims.call, userId: claims.sub }));
   if (!call) throw refused();
   req.user = { user_id: user.user_id, role_ids: user.role_ids || [], is_ceo: false };
   req.params.id = call.call_id;
@@ -91,4 +108,4 @@ async function callKeyAuth(req, _res, next) {
   next();
 }
 
-module.exports = { issue, read, callKeyAuth, AFTER_END_MS };
+module.exports = { issue, read, callFor, callKeyAuth, AFTER_END_MS };

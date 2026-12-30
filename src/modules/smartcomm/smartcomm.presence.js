@@ -57,6 +57,7 @@ const keyOf = {
   view: (slug, env, callId, uid) => `presence:view:${slug}:${env}:${callId}:${uid}`,
   silent: (slug, env, callId) => `presence:silent:${slug}:${env}:${callId}`,
   serving: () => "presence:serving",
+  group: (slug, callId) => `presence:group:${slug}:${callId}`,
 };
 
 /**
@@ -197,6 +198,30 @@ async function clearMediaAlive(redis, { slug, env, userIds, callId }) {
   }
 }
 
+/* ── Who is heard on a group call ───────────────────────────────────────────
+ *
+ * The same beat, and its own key: one sorted set per call, person by the time
+ * they were last heard. The clock compares it with who is in the room on the
+ * call server (smartcomm.group-call.clock.js); on its own it ends nothing.
+ */
+const GROUP_KEY_S = 3_600;
+async function markOnGroup(redis, { slug, callId, userId, now = Date.now() }) {
+  await redis.multi()
+    .zadd(keyOf.group(slug, callId), now, userId)
+    .expire(keyOf.group(slug, callId), GROUP_KEY_S)
+    .exec();
+}
+
+/** `{ uid: ms }`: when each person on the call was last heard. */
+async function heardOnGroup(redis, { slug, callId }) {
+  const flat = await redis.zrange(keyOf.group(slug, callId), 0, -1, "WITHSCORES");
+  const out = {};
+  for (let i = 0; i + 1 < flat.length; i += 2) out[flat[i]] = Number(flat[i + 1]);
+  return out;
+}
+
+const forgetGroup = (redis, { slug, callId }) => redis.del(keyOf.group(slug, callId));
+
 /**
  * This person's page left the screen during the call, and whether its
  * microphone went on working there (smartcomm.call.hold.js). The whole call's
@@ -240,4 +265,7 @@ module.exports = {
   clearSilent,
   markServing,
   servingSince,
+  markOnGroup,
+  heardOnGroup,
+  forgetGroup,
 };

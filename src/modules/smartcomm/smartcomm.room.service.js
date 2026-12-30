@@ -216,6 +216,8 @@ async function people(callId) {
     userId: p.identity,
     since: new Date(Number(p.joinedAt) * 1000),
     tracks: p.tracks.map((t) => ({ sid: t.sid, source: t.source, muted: t.muted })),
+    // What they may send now, to compare with what `rightsOf` says.
+    may: p.permission && p.permission.canPublish ? [...p.permission.canPublishSources] : [],
   }));
 }
 
@@ -277,7 +279,7 @@ async function closeRoom(callId) {
 }
 
 module.exports = {
-  configured, healthy, answering, paused, pause, forgetHealth, publicUrl,
+  configured, healthy, answering, unavailable, paused, pause, forgetHealth, publicUrl,
   rightsOf, passFor,
   makeRoom, rooms, people, setRights, mute, remove, closeRoom,
   TrackSource, PASS_TTL_S, PAUSE_KEY, PAUSE_S,

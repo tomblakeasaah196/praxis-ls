@@ -26,6 +26,7 @@ const realtime = require("../../realtime");
 const requestContext = require("../../config/request-context");
 const viewers = require("../../shared/db/viewer");
 const { atomically } = require("../../shared/db/tx");
+const { isDirectOf } = require("./smartcomm.call.vocab");
 const { AppError } = require("../../utils/errors");
 const { logger } = require("../../config/logger");
 
@@ -77,7 +78,7 @@ const cannotHold = () => new AppError("CALL_CANNOT_HOLD", "This call cannot go o
 
 async function mine(client, id, actor) {
   const call = await repo.findCall(client, id);
-  if (!call || (call.caller_id !== actor.user_id && call.callee_id !== actor.user_id)) throw notFound();
+  if (!isDirectOf(call, actor.user_id)) throw notFound();
   return call;
 }
 
@@ -186,6 +187,8 @@ async function switchTo(client, { id, actor, tenantMeta = null, env = "live" }) 
       });
     }
     const theirs = otherOf(current, me);
+    // Somebody is being called into the one they are on: it is not left behind.
+    if (await require("./smartcomm.group-call.repo").grownFrom(client, current.call_id)) throw cannotHold();
     if (await viewers.asSystem(client, (c) => repo.anyHeldCall(c, { userIds: [theirs], exceptId: id }))) throw cannotHold();
     return repo.swapCalls(client, {
       from: { callId: current.call_id, side: sideOf(current, me) },
@@ -285,6 +288,7 @@ async function checkView(client, { callId, userId, tenantMeta = null, env = "liv
 }
 
 module.exports = {
+  cannotHold,
   HOLD_MAX_S,
   VIEW_CONFIRM_MS,
   sideOf,
