@@ -26,6 +26,7 @@ const { decimalsOf, decimalsSettling } = require("../../../shared/finance/curren
 const fx = require("../../../shared/finance/foreign-currency");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
+const { sameList } = require("../../../shared/db/query-helpers");
 const { assertSupplierUsable } = require("../supplier-eligibility");
 
 // Read when used: a request asks this one for nothing, and is told what was ordered of it.
@@ -434,7 +435,10 @@ async function get(client, id) {
   po.payments = await repo.listPayments(client, id);
   return po;
 }
-const list = async (client, q = {}) => shown(client, await repo.listPO(client, q));
+async function list(client, q = {}) {
+  const orders = await repo.listPO(client, q);
+  return sameList(orders, await shown(client, orders));
+}
 
 // A cleared approval chain approves+locks the issued PO (BUILD_CONVENTIONS §2/§5).
 // In one transaction with the decision: its last approver signs it (approver-signs.js).

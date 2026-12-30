@@ -17,10 +17,12 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { EmptyState, ErrorState } from "@/components/ui/states";
+import { Pagination } from "@/components/ui/pagination";
 import { PageHeader } from "@/components/data-list";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { usePartyRegister, REGISTER_PAGE_SIZE } from "@/features/masterdata/party-register";
 import { money, num, dateFmt, dateTimeFmt, enumLabel } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { useCan } from "@/lib/route-access";
@@ -428,31 +430,27 @@ function NewVehicleForm({
 
 export function VehiclesPage() {
   const can = useCan("MOD-39");
-  const vehicles = useResource(() => api.listVehicles(), []);
-  const [q, setQ] = React.useState("");
+  const vehicles = usePartyRegister<api.Vehicle>("/vehicles", (v) => v.vehicle_id);
+  const { rows, q, setQ } = vehicles;
   const [creating, setCreating] = React.useState(false);
 
-  const rows = React.useMemo(() => vehicles.data || [], [vehicles.data]);
   // The open record lives in the URL (`?focus=<id>`), so a ⌘K result, a
   // drill-in or the back arrow can land on one (meeting 6, G5).
   const {
+    record,
     id: focusId,
     openId: selectId,
     close: closeSel,
-  } = useRecordParam(rows, (v) => v.vehicle_id);
+  } = useRecordParam(vehicles.known, (v) => v.vehicle_id);
   // The desktop's first-row default stays out of the URL; a pick is a step.
-  const [defaultId, setDefaultId] = React.useState<string | null>(null);
-  const selId = focusId ?? defaultId;
-  const filtered = q
-    ? rows.filter((v) =>
-        (v.registration || "").toLowerCase().includes(q.toLowerCase()),
-      )
-    : rows;
-  const selected = rows.find((v) => v.vehicle_id === selId) || null;
+  // Held as the row itself: a search or another page must not close it.
+  const [first, setFirst] = React.useState<api.Vehicle | null>(null);
+  const selId = focusId ?? first?.vehicle_id ?? null;
+  const selected = focusId ? record : rows.find((v) => v.vehicle_id === selId) ?? first;
   // Opens the first vehicle beside a desktop's detail pane — never on a
   // phone, where it is a full-screen sheet over the list (SplitPane onClose).
   React.useEffect(() => {
-    if (!selId && rows.length && isDesktopNow()) setDefaultId(rows[0].vehicle_id);
+    if (!selId && rows.length && isDesktopNow()) setFirst(rows[0]);
   }, [rows, selId]);
 
   return (
@@ -486,7 +484,7 @@ export function VehiclesPage() {
           active={!!selected}
           recordKey={selId}
           onClose={() => {
-            setDefaultId(null);
+            setFirst(null);
             closeSel();
           }}
           sheetTitle={selected?.registration}
@@ -500,10 +498,10 @@ export function VehiclesPage() {
             <IndexList>
               {vehicles.loading ? (
                 <div className="px-3 py-4 micro">{tr("Loading…")}</div>
-              ) : filtered.length === 0 ? (
+              ) : rows.length === 0 ? (
                 <div className="px-3 py-4 micro">No vehicles.</div>
               ) : (
-                filtered.map((v) => (
+                rows.map((v) => (
                   <IndexRow
                     key={v.vehicle_id}
                     selected={v.vehicle_id === selId}
@@ -520,6 +518,12 @@ export function VehiclesPage() {
                 ))
               )}
             </IndexList>
+            <Pagination
+              page={vehicles.page}
+              pageSize={REGISTER_PAGE_SIZE}
+              total={vehicles.total}
+              onPageChange={vehicles.setPage}
+            />
           </IndexPane>
           {selected ? (
             <VehicleDetail vehicle={selected} onChanged={vehicles.reload} />

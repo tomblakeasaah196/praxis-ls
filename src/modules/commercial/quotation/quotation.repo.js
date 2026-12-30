@@ -131,7 +131,7 @@ async function list(client, q = {}, { figures = false } = {}) {
             COALESCE(cm.name, cm.legal_name, l.company_name) AS client_name, l.company_name AS lead_name,
             ${figures ? "f.line_count AS figure_lines, f.price AS figure_price, f.cost AS figure_cost, f.uncosted AS figure_uncosted, " : ""}${TOTAL_COL}
        ${LIST_FROM}${figures ? FIGURES_JOIN : ""}
-       ${where} ORDER BY q.created_at DESC LIMIT $1 OFFSET $2`,
+       ${where} ORDER BY q.created_at DESC, q.quotation_id LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows);

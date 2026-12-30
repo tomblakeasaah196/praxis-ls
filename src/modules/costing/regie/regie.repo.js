@@ -1,5 +1,5 @@
 "use strict";
-const { insertOne, getById, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, updateOne, page, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
 
 /**
  * Columns a caller may write on an advance. Everything else — the two cached
@@ -40,9 +40,9 @@ async function getForUpdate(client, id) {
   return rows[0] || null;
 }
 
+/** The advances by the day the cash was handed over, the newest first. */
 async function list(client, q = {}) {
-  const limit = Math.min(Math.max(parseInt(q.limit, 10) || 50, 1), 200);
-  const offset = Math.max(parseInt(q.offset, 10) || 0, 0);
+  const { limit, offset } = page(q);
   const params = [limit, offset];
   const wh = [];
   if (q.state) { params.push(q.state); wh.push("state = $" + params.length); }
@@ -53,14 +53,15 @@ async function list(client, q = {}) {
     wh.push("(amount - justified_amount - returned_amount) > 0");
   }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const first = focusFirst(q, params, "regie_advance_id");
   // `pending_claims` (15570): what the holder declared and Finance has not yet
   // checked, so the register can say which advances are waiting on Finance.
   const { rows } = await client.query(
-    "SELECT regie_advance.*, (SELECT COUNT(*)::int FROM regie_claim c WHERE c.regie_advance_id = regie_advance.regie_advance_id AND c.status = 'PENDING') AS pending_claims "
-      + "FROM regie_advance " + where + " ORDER BY created_at DESC LIMIT $1 OFFSET $2",
+    "SELECT regie_advance.*, (SELECT COUNT(*)::int FROM regie_claim c WHERE c.regie_advance_id = regie_advance.regie_advance_id AND c.status = 'PENDING') AS pending_claims, "
+      + `${TOTAL_COL} FROM regie_advance ${where} ORDER BY ${first}issued_on DESC, created_at DESC, regie_advance_id LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  return listed(rows, { limit, offset });
 }
 
 async function listAgeable(client) {

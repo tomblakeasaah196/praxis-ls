@@ -11,6 +11,7 @@ import { InfoIcon } from "@/components/ui/icons";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
+import { Pagination } from "@/components/ui/pagination";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cell } from "@/lib/format";
 import { useRovingRows } from "@/lib/use-roving-rows";
@@ -207,6 +208,7 @@ export function DataList<T extends Record<string, unknown>>({
   freezeFirstColumn,
   maxHeight,
   highlightRowKey,
+  pagination,
 }: {
   columns: Column<T>[];
   rows: T[] | null;
@@ -242,6 +244,9 @@ export function DataList<T extends Record<string, unknown>>({
    * Undefined means no highlight.
    */
   highlightRowKey?: string | null;
+  /** The pager under the table, for a list read page by page (`useRegister`).
+   *  It draws nothing when one page holds everything. */
+  pagination?: React.ComponentProps<typeof Pagination>;
 }) {
   const shiftRef = React.useRef(false);
   const roving = useRovingRows(rows?.length ?? 0, !!onRowClick);
@@ -519,6 +524,7 @@ export function DataList<T extends Record<string, unknown>>({
           );
         })}
       </div>
+      {pagination && <Pagination {...pagination} />}
     </>
   );
 }

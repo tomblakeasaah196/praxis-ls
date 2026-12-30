@@ -37,17 +37,6 @@ export const TONES: Record<string, Tone> = {
 };
 export const tone = (s?: string | null): Tone =>
   TONES[String(s || "").toUpperCase()] || "mute";
-export const map = <T extends Record<string, unknown>>(
-  rows: T[] | null,
-  id: string,
-  name: string,
-) => {
-  const m: Record<string, string> = {};
-  (rows || []).forEach((r) => {
-    m[String(r[id])] = String(r[name] ?? "");
-  });
-  return m;
-};
 
 /** The delivery notes of an order's operations file (BIL-10). None while no order is chosen. */
 export const useOrderDeliveryNotes = (poId: string | null | undefined) =>

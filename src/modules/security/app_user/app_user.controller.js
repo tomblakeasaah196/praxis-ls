@@ -1,6 +1,7 @@
 // search:none — logins are administered on Security › Users; the people behind them are found as Employees.
 "use strict";
 const { asyncHandler } = require("../../../utils/errors");
+const { sendList } = require("../../../shared/http/paged");
 const service = require("./app_user.service");
 const accessService = require("./app_user.access");
 const knownDevice = require("./known-device");
@@ -8,7 +9,7 @@ const signingWindow = require("../../vault/document_signature/signing-window.ser
 const { logger } = require("../../../config/logger");
 
 const actor = (req) => req.user || { user_id: null };
-const list = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.listUsers(c, req.query)) }));
+const list = asyncHandler(async (req, res) => sendList(res, await req.identityDb((c) => service.listUsers(c, req.query))));
 const get = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.getUser(c, req.params.id)) }));
 const linkableEmployees = asyncHandler(async (req, res) => res.json({ data: await req.identityDb((c) => service.listLinkableEmployees(c)) }));
 // `tenantId` is passed so the seat entitlement (WS-S3) can be checked against

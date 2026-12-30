@@ -3,11 +3,12 @@
 const service = require("./regie.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { readUpload } = require("../../../shared/http/upload.middleware");
+const { sendList } = require("../../../shared/http/paged");
 const actor = (req) => req.user || { user_id: null };
 const holder = (req) => (req.user && req.user.user_id) || null;
 
 module.exports = {
-  list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
+  list: asyncHandler(async (req, res) => sendList(res, await req.tenantDb((c) => service.list(c, req.query)))),
 
   watchlist: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.watchlist(c, req.query)) })),

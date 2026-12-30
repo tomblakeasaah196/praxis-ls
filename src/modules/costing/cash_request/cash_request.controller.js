@@ -3,6 +3,8 @@
 const signingProof = require("../../vault/document_signature/signing-proof.service");
 const service = require("./cash_request.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { sendList } = require("../../../shared/http/paged");
+const { sameList } = require("../../../shared/db/query-helpers");
 const { enqueueDocument } = require("../../../services/documents/generate");
 const { pendingApprovalsFor } = require("../../workflow/pending-approval");
 const actor = (req) => req.user || { user_id: null };
@@ -46,7 +48,10 @@ module.exports = {
   setCashAdvance: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.setCashAdvance(c, { id: req.params.id, isCashAdvance: req.body.is_cash_advance, actor: actor(req) })) })),
   payingAccounts: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.payingAccounts(c)) })),
-  list: asyncHandler(async (req, res) => res.json({ data: await withApproval(req, await req.tenantDb((c) => service.list(c, req.query))) })),
+  list: asyncHandler(async (req, res) => {
+    const rows = await req.tenantDb((c) => service.list(c, req.query));
+    sendList(res, sameList(rows, await withApproval(req, rows)));
+  }),
   // The KPI strip, over the same filter the page used — so "Approved: 3" means
   // three matching requests, not three on this page.
   kpis: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.kpis(c, req.query)) })),

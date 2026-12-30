@@ -170,7 +170,6 @@ describe("the costing set's write actions are reachable from the client", () => 
    */
   test("every cash_request route has a client function", () => {
     for (const fn of [
-      "listCashRequests",
       "getCashRequest",
       "createCashRequest",
       "transitionCashRequest",
@@ -179,6 +178,9 @@ describe("the costing set's write actions are reachable from the client", () => 
     ]) {
       expect(api).toMatch(new RegExp(`export const ${fn}\\b`));
     }
+    // The list is read a page at a time, by its screen.
+    const pages = fs.readFileSync(path.join(CLIENT, "features", "costing", "pages.tsx"), "utf8");
+    expect(pages).toMatch(/useRegister<api\.CashRequest>\(\s*"\/cash-requests"/);
   });
 
   test("the costing unlock loop has one too", () => {

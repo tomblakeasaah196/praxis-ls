@@ -226,7 +226,7 @@ async function listPaged(client, q = {}) {
     "LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
     "LEFT JOIN rate_provider rp ON rp.rate_provider_id = d.rate_provider_id " +
     IN_CHARGE_JOIN +
-    where + " ORDER BY d.created_at DESC LIMIT $1 OFFSET $2";
+    where + " ORDER BY d.created_at DESC, d.dossier_id LIMIT $1 OFFSET $2";
   const { rows } = await client.query(sql, params);
   return splitTotal(rows);
 }

@@ -10,15 +10,14 @@ import { pageShell } from "@/lib/layout";
 import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { RequestPaymentButton } from "@/features/costing/request-payment-button";
-import { ApiError } from "@/lib/api-client";
-import { dateFmt, money as moneyFmt, smartCell } from "@/lib/format";
+import { useRegister } from "@/lib/use-register";
+import { dateFmt, money as moneyFmt, num, smartCell } from "@/lib/format";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
 import { DocButton } from "@/components/doc-button";
-import * as fin from "@/lib/finance-api";
 import type { CreditNote } from "@/lib/finance-api";
 import { invoiceStatus } from "./shared";
 import {
@@ -30,38 +29,17 @@ import { useCan } from "@/lib/route-access";
 
 export function CreditNotesPage() {
   const can = useCan("MOD-51");
-  const [rows, setRows] = React.useState<CreditNote[] | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const [nonce, setNonce] = React.useState(0);
+  const notes = useRegister<CreditNote>("/credit-notes");
+  const reload = notes.reload;
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
   const [submitTarget, setSubmitTarget] = React.useState<CreditNote | null>(null);
-  const reload = () => setNonce((n) => n + 1);
-
-  React.useEffect(() => {
-    let live = true;
-    setRows(null);
-    setError(null);
-    fin
-      .listCreditNotes()
-      .then((d) => live && setRows(Array.isArray(d) ? d : []))
-      .catch((e) => {
-        if (!live) return;
-        if (e instanceof ApiError && e.status === 403)
-          setError(tr("You don't have permission to view this."));
-        else setError(e instanceof ApiError ? e.message : tr("Failed to load."));
-      });
-    return () => {
-      live = false;
-    };
-  }, [nonce]);
 
   const isDraft = (r: CreditNote) => {
     const s = String(r.status ?? "").toUpperCase();
     return s === "" || s === "DRAFT";
   };
 
-  const list = rows ?? [];
   const columns: Column<CreditNote>[] = [
     {
       key: "ref",
@@ -193,15 +171,13 @@ export function CreditNotesPage() {
       />
       <HubTabs />
       <KpiRow>
-        <KpiTile label={tr("Credit Notes")} value={String(list.length)} />
-        <KpiTile label={tr("Drafts")} value={String(list.filter(isDraft).length)} />
-        <KpiTile label={tr("Waiting for Approval")} value={String(list.filter((r) => r.status === "SUBMITTED_FOR_APPROVAL").length)} />
+        <KpiTile label={tr("Credit Notes")} value={num(notes.total)} />
+        <KpiTile label={tr("Drafts")} value={num(notes.figure("drafts"))} />
+        <KpiTile label={tr("Waiting for Approval")} value={num(notes.figure("waiting"))} />
       </KpiRow>
       <DataList
+        {...notes.table}
         columns={columns}
-        rows={list}
-        loading={rows === null}
-        error={error}
         rowKey={(r) => r.invoice_id}
         empty={{
           title: tr("No credit notes yet"),
