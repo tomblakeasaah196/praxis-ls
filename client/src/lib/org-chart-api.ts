@@ -53,9 +53,29 @@ export type OrgPerson = {
   last_seen_at?: string | null;
 };
 
+/** The CEO of the other company, on each chart while the companies are kept
+ *  apart: a card to look at and write to. In no department, count or record. */
+export type OrgCeo = {
+  employee_id: string;
+  full_name: string;
+  job_title: string | null;
+  /** The company they lead. */
+  company: string | null;
+  avatar_ref?: string | null;
+  user_id?: string | null;
+  presence_hidden?: boolean;
+  last_seen_at?: string | null;
+};
+
+/** One of the companies a CEO keeps apart (the company wall). */
+export type OrgCompany = { entity_id: string; name: string };
+
 export type OrgChart = {
+  /** Both companies, for a CEO while they are kept apart. Otherwise empty. */
+  companies?: OrgCompany[];
   departments: OrgDepartment[];
   people: OrgPerson[];
+  ceos?: OrgCeo[];
   totals: {
     departments: number;
     people: number;
@@ -74,10 +94,11 @@ export const fetchOrgPersonCard = (employeeId: string) =>
 export const fetchOrgPresence = () =>
   tenant<{ online: Record<string, boolean> }>("/employees/org-chart/presence");
 
-/** The whole chart as a PDF, drawn on the server by the document engine. */
-export const downloadOrgChartPdf = (lang: "en" | "fr") =>
+/** The chart as a PDF, drawn on the server by the document engine. Where the
+ *  companies are kept apart it holds one of them, and must be told which. */
+export const downloadOrgChartPdf = (lang: "en" | "fr", entityId?: string) =>
   tenantDownload(
-    `/employees/org-chart/pdf?lang=${lang}`,
+    `/employees/org-chart/pdf?lang=${lang}${entityId ? `&entity_id=${encodeURIComponent(entityId)}` : ""}`,
     lang === "fr" ? "organigramme.pdf" : "organisation-chart.pdf",
   );
 
@@ -107,6 +128,7 @@ export const createDepartment = (body: {
   code: string;
   name: string;
   parent_scope_id: string | null;
+  entity_id?: string | null;
 }) => tenant<{ scope_id: string }>("/scopes", { method: "POST", body });
 
 /** Refused by the server, in words, while anything still hangs from it. */

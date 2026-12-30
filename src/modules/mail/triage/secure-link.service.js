@@ -59,7 +59,7 @@ async function list(client, { entityRef = null, includeExpired = false } = {}, a
             u.full_name AS created_by_name,
             (l.revoked_at IS NULL AND l.expires_at > now()) AS is_live
        FROM secure_link l
-       LEFT JOIN app_user u ON u.user_id = l.created_by
+       LEFT JOIN person_seen u ON u.user_id = l.created_by
       WHERE ($1::text IS NULL OR l.entity_ref = $1)
         AND ($2::boolean OR (l.revoked_at IS NULL AND l.expires_at > now()))
       ORDER BY l.created_at DESC

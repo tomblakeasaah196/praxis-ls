@@ -23,7 +23,12 @@ const { requireVisibleThread } = require("../mail/visible");
 
 const M = "MOD-72";
 const router = express.Router();
-router.use(authMiddleware);
+// Its own paths only, like every file mounted at /mail beside mail/mail.routes.js.
+// A path missing here fails tests/security/mail-public-addresses.test.js.
+router.use([
+  "/threads", "/secure-links", "/sla-policies", "/business-hours", "/holidays",
+  "/followups", "/followup", "/verified-domains", "/bounces", "/archive",
+], authMiddleware);
 const actor = (req) => req.user || { user_id: null };
 
 router.post("/threads/:id/claim", requireFeature("mail.shared_inbox"), requirePermission(M, "edit"), requireVisibleThread(),

@@ -2689,16 +2689,22 @@ async function renewSubscriptions(client) {
   return { renewed: results.length, results };
 }
 
+/** The project in the name of a Google topic or subscription (`projects/<project>/…`). */
+const googleProject = (name) => (/^projects\/([^/]+)\//.exec(name) || [])[1] || null;
+
 /** Gmail Cloud Pub/Sub push → sync the mailbox named in the decoded payload. */
 async function handleGmailNotification(client, body, ctx = {}) {
   const dataB64 = body && body.message && body.message.data;
   if (!dataB64) return { ignored: true };
-  // G-6: a Gmail Pub/Sub push carries the `subscription` we watched. Only accept
-  // pushes from our configured topic — a forged/spurious push is dropped before
-  // any decode/lookup. (The subscription is the deployment's GOOGLE_PUBSUB_TOPIC
-  // with a Pub/Sub subscription id suffix, so a prefix match on the project/topic.)
+  // G-6: a push names the subscription it came through, never the topic:
+  // `projects/<project>/subscriptions/<name>`, while GOOGLE_PUBSUB_TOPIC is
+  // `projects/<project>/topics/<name>`. What the two share is the project, and a
+  // push from another one is dropped before any decode or lookup. (The topic was
+  // looked for inside the subscription, where it can never be: every real notice
+  // was acknowledged and dropped.)
   const subscription = (body && body.subscription) || "";
-  if (config.GOOGLE_PUBSUB_TOPIC && subscription && !subscription.includes(config.GOOGLE_PUBSUB_TOPIC)) {
+  if (config.GOOGLE_PUBSUB_TOPIC && subscription && googleProject(subscription) !== googleProject(config.GOOGLE_PUBSUB_TOPIC)) {
+    logger.warn({ subscription }, "[mail] a Google notice from another project than GOOGLE_PUBSUB_TOPIC was ignored");
     return { ignored: true };
   }
   let payload;

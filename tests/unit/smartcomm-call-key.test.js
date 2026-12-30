@@ -106,6 +106,7 @@ beforeEach(() => {
   jest.spyOn(calls, "hangup").mockResolvedValue({ call_id: CALL, status: "ENDED" });
   jest.spyOn(calls, "reportFailure").mockResolvedValue({ call_id: CALL, status: "ENDED" });
   jest.spyOn(calls, "recordMediaBeat").mockResolvedValue({ recorded: true, status: "IN_CALL" });
+  for (const name of ["hold", "resume", "view", "rejoin"]) jest.spyOn(calls, name).mockResolvedValue({ call_id: CALL });
   jest.spyOn(pipeline, "registerPart").mockResolvedValue({ part_index: 1 });
   jest.spyOn(pipeline, "completeSide").mockResolvedValue({ parts: 1 });
 });
@@ -142,6 +143,24 @@ describe("what the key opens", () => {
       expect(fn.mock.calls[0][1]).toMatchObject({ id: CALL, actor: { user_id: ME }, env: "live" });
     }
     expect(calls.reportFailure.mock.calls[0][1].stage).toBe("media");
+  });
+
+  // Owner, 29/12/2026: a locked phone loses its microphone to a phone call too,
+  // and a locked page can be refreshed.
+  test("going on hold, coming back, leaving the screen, and taking the call up again", async () => {
+    const a = app();
+    expect((await as(request(a).post("/held-call/hold")).send({})).status).toBe(200);
+    expect((await as(request(a).post("/held-call/hold")).send({ of: "them" })).status).toBe(200);
+    expect((await as(request(a).post("/held-call/resume")).send({})).status).toBe(200);
+    expect((await as(request(a).post("/held-call/view")).send({ out: true, mic: true })).status).toBe(200);
+    expect((await as(request(a).post("/held-call/rejoin")).send({ device: "page-2" })).status).toBe(200);
+    expect(calls.hold.mock.calls.map(([, args]) => args.of)).toEqual(["me", "them"]);
+    expect(calls.view.mock.calls[0][1]).toMatchObject({ id: CALL, out: true, mic: true });
+    for (const fn of [calls.hold, calls.resume, calls.view, calls.rejoin]) {
+      expect(fn.mock.calls[0][1]).toMatchObject({ id: CALL, actor: { user_id: ME }, env: "live" });
+    }
+    // Never another call: going from one to the other is a signed-in page's.
+    expect((await as(request(a).post("/held-call/switch")).send({})).status).not.toBe(200);
   });
 
   test("this side's recording, and the word that it is complete", async () => {

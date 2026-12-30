@@ -4,16 +4,24 @@
  * reports connection or failure to the session, and runs the client's 29:00
  * warning and 30:00 hang-up (the server sweep is the authority).
  *
- * Signalling is the "perfect negotiation" pattern (calls audit E1–E3): every
- * description goes out from `negotiationneeded`, the callee is polite (it
- * rolls back on glare), the caller is impolite (it ignores a colliding
- * offer), and remote candidates wait until there is a remote description.
- * Only the caller opens the first negotiation. Either side can restart ICE.
+ * Who offers, in which round and in what order is call-negotiation.ts; whether
+ * the other side's voice arrives is call-sound.ts. This decides when to repair:
+ * at once when three seconds bring no sound, when the live connection is back
+ * and when the other side asks, then every five seconds until there is sound
+ * again or thirty seconds have passed (point 14).
+ *
+ * On hold (`setHeld`) it judges nothing and sends nothing: one of the two is
+ * away, and the page of a phone that is away may be frozen (point 17).
  *
  * Signalling transport is not owned here: `onSignal`/`onIce` hand SDP and
  * candidates to the session, which routes them over the comms socket.
  */
 import type { IceConfig } from "@/lib/smartcomm-api";
+import { Negotiation, type NegotiatingConnection, type SessionDescription } from "./call-negotiation";
+import { packetsReceived, SoundWatch, SOUND_CHECK_MS } from "./call-sound";
+
+export type { SessionDescription } from "./call-negotiation";
+export { GIVE_UP_MS, NO_SOUND_MS, SOUND_CHECK_MS } from "./call-sound";
 
 export const RING_TIMEOUT_S = 60;
 export const MAX_CALL_S = 1800;
@@ -35,10 +43,17 @@ export function rtcConfiguration(ice: IceConfig): RTCConfiguration {
  *  connection none ever does, and "Connecting" then had no end (FN-5). */
 export const ICE_GRACE_MS = 30_000;
 
-/** Recovery window after ICE drops mid-call. A Wi-Fi → 4G switch needs the
- *  socket to reconnect (socket.io backs off up to ~5 s) before the restart
- *  offer can even travel, then a fresh ICE check; ten seconds was not enough. */
-export const ICE_RECOVERY_MS = 20_000;
+/** While there is no sound, a new attempt this often. */
+export const REPAIR_EVERY_MS = 5_000;
+/** Two attempts are at least this far apart: the second is delayed, not
+ *  dropped, because it is asked for by something the first did not know. */
+export const REPAIR_GAP_MS = 800;
+/** An old tab says "I am listening" right after it has answered. Asked for
+ *  within this long of an answer, a new offer would only start over. */
+const JUST_ANSWERED_MS = 1_000;
+/** The longest an attempt waits for a fresh relay credential: the network it
+ *  comes over may be the one that is gone. */
+const TURN_WAIT_MS = 1_500;
 
 /** Refresh the TURN credential before an ICE restart when it expires within
  *  this long (GET /calls/:id/turn). */
@@ -159,8 +174,12 @@ export type EnginePhase =
   | "ended";
 
 export type EngineEvents = {
-  /** Local SDP ready to send to the other participant (offer, then answer). */
-  onSignal?: (sdp: string, kind: "offer" | "answer") => void;
+  /** A description ready to send to the other participant, with its round. */
+  onSignal?: (sdp: string, kind: "offer" | "answer", round?: number) => void;
+  /** The callee needs a new offer: only the caller makes them. */
+  onAskOffer?: () => void;
+  /** This side is back on the call with a new connection (point 15). */
+  onRejoin?: () => void;
   /** Local ICE candidate ready to trickle. `null` = gathering finished. */
   onIce?: (candidate: unknown | null) => void;
   /** Media path is up. The session calls the server's accept from here. */
@@ -194,30 +213,30 @@ const MIC_CONSTRAINTS: MediaStreamConstraints = {
   video: false,
 };
 
-export type SessionDescription = { type: "offer" | "answer"; sdp: string };
+/** A call this device is coming back to: how long it has been going on. */
+export type ResumedCall = { sinceMs: number };
 
-type PCT = {
-  setRemoteDescription(d: SessionDescription): Promise<void>;
-  createOffer(options?: { iceRestart?: boolean }): Promise<{ sdp?: string }>;
-  createAnswer(): Promise<{ sdp?: string }>;
-  setLocalDescription(d?: { type: "offer" | "answer" | "rollback"; sdp?: string }): Promise<void>;
+/** This device's part in a hold. `waiting`: the other person is away, and the
+ *  microphone here stays open and disabled, or the page may not play the chords.
+ *  `away`: this person is, and nothing is sent until they are back. */
+export type Held = "waiting" | "away";
+
+/** What one call leaves to the next one on this device: a microphone that was
+ *  asked for, and a player that is allowed to play (point 19). */
+export type Handed = { mic: MediaStream; audio: HTMLAudioElement | null; micDevice: string | null; sinkId: string };
+
+type PCT = NegotiatingConnection & {
   addTrack(track: MediaStreamTrack, stream: MediaStream): unknown;
-  addIceCandidate(c?: unknown): Promise<void>;
   close(): void;
   onicecandidate: ((e: { candidate: unknown | null }) => void) | null;
   oniceconnectionstatechange: ((e: Event) => void) | null;
-  onnegotiationneeded?: (() => void) | null;
   ontrack: ((e: { streams: MediaStream[] }) => void) | null;
   iceConnectionState?: string;
-  signalingState?: string;
-  localDescription?: { type: string; sdp: string } | null;
-  remoteDescription?: { type: string; sdp: string } | null;
   getConfiguration?: () => RTCConfiguration;
   setConfiguration?: (c: RTCConfiguration) => void;
   getStats?: () => Promise<unknown>;
   getSenders?: () => Array<{ track?: MediaStreamTrack | null; replaceTrack?: (t: MediaStreamTrack | null) => Promise<void> }>;
   getReceivers?: () => Array<{ playoutDelayHint?: number | null }>;
-  restartIce?: () => void;
   [k: string]: unknown;
 };
 
@@ -238,15 +257,13 @@ export class CallEngine {
   /** Injected for tests — the session can swap in a fake connection. */
   connectionFactory?: () => PCT;
 
-  /* ── Perfect negotiation (audit E1–E3) ─────────────────────────────────── */
-  private makingOffer = false;
-  private ignoreOffer = false;
-  private isSettingRemoteAnswerPending = false;
-  /** Remote candidates that arrived before a remote description. */
-  private pendingCandidates: Array<unknown | null> = [];
-  private hasRemoteDescription = false;
-  /** Has an answer to one of our offers been applied? */
-  private answered = false;
+  /* ── Agreeing on a way, and finding it again (point 14) ─────────────────── */
+  private negotiation: Negotiation;
+  private watch: SoundWatch | null = null;
+  private soundTimer: ReturnType<typeof setInterval> | null = null;
+  private repairEvery: ReturnType<typeof setInterval> | null = null;
+  private repairSoon: ReturnType<typeof setTimeout> | null = null;
+  private lastRepair = -Infinity;
   private ice: IceConfig | null = null;
   /** A fresh ICE config for this call (GET /calls/:id/turn), set by the session. */
   refreshIce?: () => Promise<IceConfig>;
@@ -274,21 +291,24 @@ export class CallEngine {
   private noiseReason: NoiseFilterReason | null = null;
   private noiseStop: (() => void) | null = null;
   private originalTrack: MediaStreamTrack | null = null;
+  /** What the other side is meant to hear: the microphone, or the filter's. */
+  private outTrack: MediaStreamTrack | null = null;
+  private muted = false;
+  private held: Held | null = null;
   private statsTimer: ReturnType<typeof setInterval> | null = null;
-  private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
-  private restartAttempts = 0;
   private recovering = false;
   quality: QualitySample = { state: "good", rttMs: null, jitterMs: null, lossPct: null };
   private statsWindow = new StatsWindow();
 
-  constructor(events: EngineEvents, isCaller: boolean) {
+  constructor(events: EngineEvents, isCaller: boolean, private readonly resumed?: ResumedCall) {
     this.events = events;
     this.isCaller = isCaller;
-  }
-
-  /** The callee yields on glare; the caller does not. */
-  private get polite(): boolean {
-    return !this.isCaller;
+    this.negotiation = new Negotiation({
+      isCaller,
+      pc: () => this.pc,
+      renew: () => this.renewConnection(),
+      send: ({ type, sdp, round }) => this.events.onSignal?.(sdp, type, round),
+    });
   }
 
   /** The local mic stream, so the recorder taps the track the call uses. */
@@ -296,20 +316,20 @@ export class CallEngine {
     return this.localStream;
   }
 
+  /** The person's own Mute, which a hold neither uses nor changes. */
   get localMuted(): boolean {
-    const t = this.localStream?.getAudioTracks()[0];
-    return t ? !t.enabled : true;
+    return this.localStream?.getAudioTracks()[0] ? this.muted : true;
   }
 
   /** True once an answer to one of our offers has been applied. */
   get hasRemoteAnswer(): boolean {
-    return this.answered;
+    return this.isCaller && this.negotiation.settled;
   }
 
   /** Has this call ever had sound here? "Connection lost" and "could not
-   *  connect" are told apart by it. */
+   *  connect" are told apart by it. A call come back to has. */
   get hadSound(): boolean {
-    return this.connectedAt > 0;
+    return this.connectedAt > 0 || !!this.resumed;
   }
 
   /**
@@ -318,7 +338,7 @@ export class CallEngine {
    * does not start the count again.
    */
   expectMedia(): void {
-    if (this.connectedAt || this.iceGraceTimer || this.phase === "ended") return;
+    if (this.hadSound || this.iceGraceTimer || this.held || this.phase === "ended") return;
     this.iceGraceTimer = setTimeout(() => this.fail("ice_timeout"), ICE_GRACE_MS);
   }
 
@@ -327,9 +347,45 @@ export class CallEngine {
     return { status: this.noiseStatus, reason: this.noiseReason };
   }
 
-  /** The track the peer connection is actually sending. */
-  get outboundTrack(): MediaStreamTrack | null {
-    return this.pc?.getSenders?.()?.[0]?.track ?? this.localStream?.getAudioTracks()[0] ?? null;
+  /**
+   * The call goes on hold, or comes off it (null). Off hold it looks for the
+   * sound at once: the network may have changed meanwhile, and the other page
+   * may have been frozen for longer than a way through it stays open.
+   */
+  setHeld(held: Held | null): void {
+    if (this.held === held || this.isOver()) return;
+    const before = this.held;
+    this.held = held;
+    this.applyMute();
+    void this.send(this.outTrack).catch(() => {
+      /* @silent:teardown — the connection is closing under us; the one that
+         replaces it is given the track, or none, when it is made. */
+    });
+    if (held && !before) {
+      this.stopRepeating();
+      this.setRecovering(false);
+      this.clearIceGrace();
+    }
+    if (held || !before || !this.pc) return;
+    if (this.resumed && !this.connectedAt) return this.startReconnecting();
+    this.expectMedia();
+    this.repair();
+  }
+
+  /** Is the raw microphone heard? Neither when muted nor while waiting. */
+  private applyMute(): void {
+    const t = this.localStream?.getAudioTracks()[0];
+    if (t) t.enabled = !this.muted && this.held !== "waiting";
+  }
+
+  /** The other side hears this track from now on, or nothing while this person
+   *  is away. The sender is the one that says no, so a failure is the caller's. */
+  private async send(track: MediaStreamTrack | null): Promise<void> {
+    const sender = this.pc?.getSenders?.()?.[0];
+    if (sender && typeof sender.replaceTrack === "function") {
+      await sender.replaceTrack(this.held === "away" ? null : track);
+    }
+    this.outTrack = track;
   }
 
   /** Turn the filter on or off mid-call. Never rejects. */
@@ -346,11 +402,10 @@ export class CallEngine {
   }
 
   setMuted(muted: boolean) {
-    const t = this.localStream?.getAudioTracks()[0];
-    if (t) {
-      t.enabled = !muted;
-      this.events.onLocalMuted?.(muted);
-    }
+    // Kept for the start as well: somebody who had muted comes back muted.
+    this.muted = muted;
+    this.applyMute();
+    if (this.localStream?.getAudioTracks()[0]) this.events.onLocalMuted?.(muted);
   }
 
   /** The input device the microphone is open on, as far as it can be known:
@@ -390,33 +445,46 @@ export class CallEngine {
    * filter (audit E5). The engine owns it from here and closes it if unused.
    */
   async switchMicrophone(deviceId: string, opts: { noiseContext?: AudioContext | null } = {}): Promise<boolean> {
+    if (!deviceId) return this.discardContext(opts.noiseContext);
+    return this.swapMicrophone(deviceId, opts);
+  }
+
+  /**
+   * Open the microphone again and put it in (point 18): the device took it away
+   * and has not brought it back, which an iPhone does not always do. The same
+   * device if it is still there, else the one the system gives.
+   */
+  async reopenMicrophone(): Promise<boolean> {
+    return (this.micDevice !== null && (await this.swapMicrophone(this.micDevice))) || this.swapMicrophone(null);
+  }
+
+  /** An AudioContext nobody took over. Always false: "it did not happen". */
+  private discardContext(context: AudioContext | null | undefined): false {
+    if (context && context !== this.noiseContext && context.state !== "closed") {
+      void context.close().catch(() => {
+        /* @silent:teardown — a context that was never used. */
+      });
+    }
+    return false;
+  }
+
+  private async swapMicrophone(deviceId: string | null, opts: { noiseContext?: AudioContext | null } = {}): Promise<boolean> {
     const spare = opts.noiseContext ?? null;
-    const discard = () => {
-      if (spare && spare !== this.noiseContext && spare.state !== "closed") {
-        void spare.close().catch(() => {
-          /* @silent:teardown — a context that was never used. */
-        });
-      }
-      return false;
-    };
+    const discard = () => this.discardContext(spare);
     const old = this.localStream;
-    const sender = this.pc?.getSenders?.()?.[0];
-    if (!deviceId || !old || this.isOver() || this.micSwap) return discard();
-    if (!sender || typeof sender.replaceTrack !== "function") return discard();
-    const replace = sender.replaceTrack.bind(sender);
+    if (!old || this.isOver() || this.micSwap) return discard();
+    if (typeof this.pc?.getSenders?.()?.[0]?.replaceTrack !== "function") return discard();
 
     const swap = (async (): Promise<boolean> => {
       let fresh: MediaStream | null = null;
       try {
-        fresh = await openMic(deviceId);
+        fresh = await openMic(deviceId ?? undefined);
         const track = fresh.getAudioTracks()[0];
         // The call ended, or was torn down, while the device was opening.
         if (!track || this.localStream !== old || this.isOver()) throw new Error("call moved on");
-        track.enabled = !this.localMuted;
-        await replace(track);
+        track.enabled = !this.muted && this.held !== "waiting";
+        await this.send(track);
         if (this.localStream !== old || this.isOver()) throw new Error("call moved on");
-        // Muted or unmuted during the swap: the old track is still the truth.
-        track.enabled = !this.localMuted;
       } catch {
         /* @silent:teardown — the device would not open, the sender refused the
            track, or the call ended meanwhile. The old microphone was never
@@ -434,7 +502,9 @@ export class CallEngine {
       if (this.noiseStatus === "on") this.noiseStatus = "off";
       this.localStream = fresh;
       this.originalTrack = fresh.getAudioTracks()[0] || null;
-      this.micDevice = deviceId;
+      if (deviceId) this.micDevice = deviceId;
+      // Muted, unmuted or put on hold during the swap.
+      this.applyMute();
       old.getTracks().forEach((t) => t.stop());
 
       if (!refilter) {
@@ -505,117 +575,134 @@ export class CallEngine {
   /**
    * Start the connection on an open mic. The session opens the mic before it
    * dials or accepts (audit E6) and passes it in; without one this opens it.
-   * The caller's offer goes out from `negotiationneeded` once the track is
-   * added; the callee waits for that offer.
+   * The caller makes the first offer; the callee waits for it. What arrived
+   * before this was ready has been kept, in its order.
+   *
+   * Coming back to a call (`resumed`), it starts out reconnecting: the other
+   * side is told, and has thirty seconds to be heard.
    */
   async start(ice: IceConfig, mic?: MediaStream): Promise<void> {
     this.ice = ice;
     this.localStream = mic ?? (await openMic());
     this.originalTrack = this.localStream.getAudioTracks()[0] || null;
-    const pc = this.makeConnection(ice);
-    this.pc = pc;
-
-    pc.onnegotiationneeded = () => void this.negotiate();
-    pc.onicecandidate = (e) => this.events.onIce?.(e.candidate || null);
-    pc.ontrack = (e) => {
-      // An empty streams array (a mid-call renegotiation) keeps the stream.
-      if (e.streams.length > 0) this.remoteStream = e.streams[0];
-      if (!this.remoteStream) return;
-      this.attachRemoteAudio(this.remoteStream);
-      this.events.onRemoteStream?.(this.remoteStream);
-    };
-    pc.oniceconnectionstatechange = () => this.iceStateChanged();
+    this.outTrack = this.originalTrack;
+    this.applyMute();
+    this.pc = this.connect(this.originalTrack);
     this.phase = this.isCaller ? "dialing" : "connecting";
-    this.localStream.getAudioTracks().forEach((t) => pc.addTrack(t, this.localStream!));
+    this.negotiation.open();
+    if (this.resumed) {
+      this.startClock();
+      // On hold there is nothing to hear yet, and a way through is made ready.
+      if (this.held) this.repair();
+      else this.startReconnecting();
+    } else if (this.isCaller) {
+      void this.negotiation.offer();
+      this.phase = "connecting";
+    }
 
     // The filter is attached off the media path: the call starts on the raw
     // track and swaps the filtered one in with replaceTrack (no renegotiation).
     if (this.noiseWanted) void this.attachNoise();
   }
 
-  /**
-   * A description from the other side — the heart of perfect negotiation.
-   * Throws only for a description that could not be applied; a colliding
-   * offer the impolite side ignores and a duplicate are not errors.
-   */
-  async applyRemoteDescription(desc: SessionDescription): Promise<void> {
-    const pc = this.pc;
-    if (!pc) throw new Error("engine not started");
-    // The same offer again (the caller re-sent it after `call:ready`, or the
-    // socket delivered it twice): answer it again, do not renegotiate.
-    if (desc.type === "offer" && pc.signalingState === "stable" && pc.remoteDescription?.sdp === desc.sdp) {
-      const local = pc.localDescription;
-      if (local && local.type === "answer") this.events.onSignal?.(local.sdp, "answer");
-      return;
+  /** A new connection, sending this track. */
+  private connect(track: MediaStreamTrack | null): PCT {
+    const pc = this.makeConnection(this.ice!);
+    pc.onicecandidate = (e) => {
+      if (this.pc === pc) this.events.onIce?.(e.candidate || null);
+    };
+    pc.ontrack = (e) => {
+      if (this.pc !== pc) return;
+      // An empty streams array (a mid-call renegotiation) keeps the stream.
+      if (e.streams.length > 0) this.remoteStream = e.streams[0];
+      if (!this.remoteStream) return;
+      this.attachRemoteAudio(this.remoteStream);
+      this.events.onRemoteStream?.(this.remoteStream);
+    };
+    pc.oniceconnectionstatechange = () => {
+      if (this.pc === pc) this.iceStateChanged();
+    };
+    if (track) {
+      const sender = pc.addTrack(track, this.localStream!) as ReturnType<NonNullable<PCT["getSenders"]>>[number] | undefined;
+      if (this.held === "away") void sender?.replaceTrack?.(null);
     }
-    const readyForOffer =
-      !this.makingOffer && (pc.signalingState === "stable" || this.isSettingRemoteAnswerPending);
-    const offerCollision = desc.type === "offer" && !readyForOffer;
-    this.ignoreOffer = !this.polite && offerCollision;
-    if (this.ignoreOffer) return;
+    return pc;
+  }
 
-    this.isSettingRemoteAnswerPending = desc.type === "answer";
+  /** A call come back to: no sound yet, and thirty seconds to find it. */
+  private startReconnecting(): void {
+    this.watchSound(true);
+    this.setRecovering(true);
+    this.repairLoop();
+  }
+
+  /**
+   * The other side has a new connection, and this one cannot talk to it: a new
+   * one here too. The microphone, mute, the noise filter, the recording and the
+   * call's clock go on as they were; nobody has to do anything.
+   */
+  private async renewConnection(): Promise<void> {
+    // A microphone being changed puts its new track on the old connection.
+    await this.afterMicSwap();
+    const old = this.pc;
+    if (!old || this.isOver()) return;
+    this.pc = this.connect(this.outTrack);
     try {
-      // The polite side on glare: drop our offer first. Explicit, because
-      // older engines do not roll back implicitly.
-      if (offerCollision) {
-        try {
-          await pc.setLocalDescription({ type: "rollback" });
-        } catch {
-          /* @silent:parse — our offer was not set after all; nothing to roll back. */
-        }
-      }
-      await pc.setRemoteDescription(desc);
-    } finally {
-      this.isSettingRemoteAnswerPending = false;
+      old.close();
+    } catch {
+      // @silent:teardown — a connection already closed closes nothing.
     }
-    this.hasRemoteDescription = true;
-    if (desc.type === "answer") this.answered = true;
-    await this.flushCandidates();
-
-    if (desc.type === "offer") {
-      await this.setLocal();
-      const answer = pc.localDescription;
-      if (answer?.sdp) this.events.onSignal?.(answer.sdp, "answer");
-    }
-    this.expectMedia();
+    this.watch?.startAgain();
+    this.statsWindow = new StatsWindow();
   }
 
-  /** A remote offer (kept for callers of the pre-PR-4 API). */
-  applyRemoteOffer(sdp: string): Promise<void> {
-    return this.applyRemoteDescription({ type: "offer", sdp });
+  /** A description from the other side. Never rejects (call-negotiation.ts). */
+  applyRemoteDescription(desc: SessionDescription): Promise<void> {
+    // The other side has answered, or this one is about to.
+    void this.negotiation.receive(desc).then(() => {
+      if (this.negotiation.settled) this.expectMedia();
+    });
+    return this.negotiation.idle();
   }
 
-  /** A remote answer (kept for callers of the pre-PR-4 API). */
-  applyRemoteAnswer(sdp: string): Promise<void> {
-    return this.applyRemoteDescription({ type: "answer", sdp });
+  /** One of the other side's addresses; `null` is the last of them (audit E2). */
+  addRemoteIceCandidate(candidate: unknown | null): Promise<void> {
+    return this.negotiation.candidate(candidate);
+  }
+
+  /** The callee is listening: the caller's offer may have gone out while their
+   *  app was closed (E3). Nothing to ask for once one has arrived. */
+  async askForOffer(): Promise<void> {
+    await this.negotiation.idle();
+    if (!this.isCaller && !this.isOver() && !this.negotiation.settled) this.events.onAskOffer?.();
   }
 
   /**
-   * A remote candidate. Buffered until the remote description is set (audit
-   * E2); `null` is end-of-candidates. A candidate for an offer we ignored is
-   * dropped.
-   */
-  async addRemoteIceCandidate(candidate: unknown | null): Promise<void> {
-    if (!this.pc || this.phase === "ended") return;
-    if (!this.hasRemoteDescription || this.isSettingRemoteAnswerPending) {
-      this.pendingCandidates.push(candidate);
-      return;
-    }
-    await this.applyCandidate(candidate);
-  }
-
-  /**
-   * The callee says it is listening (`call:ready`, sent once its engine is
-   * up). If our offer has had no answer — it went out while their app was
-   * closed — send the current one again. Nothing else re-offers (audit E3).
+   * The other side asks for an offer (`call:ready`). Before the first answer it
+   * gets the present one again; after it, their sound is gone and they need a
+   * new one.
    */
   peerReady(): void {
-    const pc = this.pc;
-    if (!this.isCaller || !pc || this.phase === "ended") return;
-    if (pc.signalingState !== "have-local-offer") return;
-    const local = pc.localDescription;
-    if (local?.type === "offer" && local.sdp) this.events.onSignal?.(local.sdp, "offer");
+    if (!this.isCaller || !this.pc || this.isOver()) return;
+    if (!this.negotiation.settled) {
+      void this.negotiation.offerAgain();
+      return;
+    }
+    if (!this.connectedAt && Date.now() - this.negotiation.settledAt < JUST_ANSWERED_MS) return;
+    this.repair();
+  }
+
+  /** The other side is back with a new connection (`call:rejoin`, point 15). */
+  peerRejoined(): void {
+    if (!this.pc || this.isOver()) return;
+    void this.negotiation.partnerIsNew();
+    if (this.isCaller) this.repair();
+  }
+
+  /** The live connection dropped and is back: what was said meanwhile is lost,
+   *  and the network may be another one. No harm to a call that is well. */
+  liveConnectionBack(): void {
+    if (this.pc && !this.isOver()) this.repair();
   }
 
   /** Play the remote audio after "Tap to hear" (a fresh gesture). */
@@ -633,15 +720,35 @@ export class CallEngine {
     }
   }
 
+  /** Let go of this call and leave its microphone running for the next one. */
+  handOver(): Handed | null {
+    const { localStream: mic, audioElement: audio, micDevice, sinkId } = this;
+    if (!mic || this.isOver()) return null;
+    this.localStream = null;
+    this.audioElement = null;
+    if (audio) audio.srcObject = null;
+    this.stop();
+    return { mic, audio, micDevice, sinkId };
+  }
+
+  /** What the call before this one left; its microphone goes to `start`. */
+  takeOver({ audio, micDevice, sinkId }: Handed): void {
+    this.audioElement = audio;
+    this.micDevice = micDevice;
+    this.sinkId = sinkId;
+  }
+
   /** Tear everything down. Idempotent. */
   stop() {
     if (this.phase === "ended") return;
     this.phase = "ended";
     this.clearTimers();
     this.clearStats();
-    this.clearRecovery();
+    this.stopRepairing();
+    if (this.soundTimer) clearInterval(this.soundTimer);
+    this.soundTimer = null;
     this.clearIceGrace();
-    this.pendingCandidates = [];
+    this.negotiation.close();
     this.noiseStop?.();
     this.noiseStop = null;
     try {
@@ -675,65 +782,6 @@ export class CallEngine {
     return new RTCPeerConnection(rtcConfiguration(ice)) as unknown as PCT;
   }
 
-  /** `negotiationneeded`: make our offer and send it. */
-  private async negotiate(): Promise<void> {
-    const pc = this.pc;
-    if (!pc || this.phase === "ended") return;
-    // The callee answers the caller's offer; it only offers itself once a
-    // negotiation exists (an ICE restart), never to open the call.
-    if (!this.isCaller && !this.hasRemoteDescription) return;
-    try {
-      this.makingOffer = true;
-      await this.setLocal();
-      const offer = pc.localDescription;
-      if (offer?.type === "offer" && offer.sdp) {
-        this.events.onSignal?.(offer.sdp, "offer");
-        if (this.isCaller && this.phase === "dialing") this.phase = "connecting";
-      }
-    } catch {
-      /* @silent:parse — the state moved under us (a remote offer arrived
-         mid-offer, or the call ended); the other side's description or the
-         ICE timers decide what happens next. */
-    } finally {
-      this.makingOffer = false;
-    }
-  }
-
-  /** setLocalDescription() with no argument, or the explicit form for an
-   *  engine that does not have the implicit one. */
-  private async setLocal(): Promise<void> {
-    const pc = this.pc!;
-    try {
-      await pc.setLocalDescription();
-      return;
-    } catch (err) {
-      if (!(err instanceof TypeError)) throw err;
-    }
-    const made = pc.signalingState === "have-remote-offer" ? await pc.createAnswer() : await pc.createOffer();
-    if (!made.sdp) throw new Error("no local SDP");
-    await pc.setLocalDescription({
-      type: pc.signalingState === "have-remote-offer" ? "answer" : "offer",
-      sdp: made.sdp,
-    });
-  }
-
-  private async flushCandidates(): Promise<void> {
-    const queued = this.pendingCandidates;
-    this.pendingCandidates = [];
-    for (const c of queued) await this.applyCandidate(c);
-  }
-
-  private async applyCandidate(candidate: unknown | null): Promise<void> {
-    try {
-      // No argument = end-of-candidates.
-      await (candidate === null ? this.pc!.addIceCandidate() : this.pc!.addIceCandidate(candidate));
-    } catch {
-      /* @silent:parse — a candidate for an offer we ignored, or one for an ICE
-         generation that has moved on, cannot be applied and changes nothing;
-         a real failure surfaces through the ICE state. */
-    }
-  }
-
   private attachRemoteAudio(stream: MediaStream) {
     const el = this.audioElement ?? (typeof Audio !== "undefined" ? new Audio() : null);
     if (!el) return;
@@ -755,80 +803,116 @@ export class CallEngine {
       });
   }
 
+  /**
+   * The browser's word counts for one thing: the first connection. Whether
+   * there is sound after that is read from the sound (call-sound.ts). "Failed"
+   * before the first connection is tried again, for as long as the answered
+   * call has to get its sound.
+   */
   private iceStateChanged() {
     const state = String(this.pc?.iceConnectionState || "");
     if (state === "connected" || state === "completed") {
-      // The first connection, or a recovery that worked. The call's clock
-      // starts once; a restart must not reset 30:00.
-      this.clearRecovery();
-      if (this.connectedAt) return;
-      this.connectedAt = Date.now();
-      this.phase = "in_call";
-      this.clearIceGrace();
-      this.events.onConnected?.();
-      this.startClock();
-      this.startStats();
-    } else if (state === "disconnected") {
-      // Mid-call: restart ICE (a network change). Before the first connection
-      // the setup grace timer is already counting.
-      if (this.connectedAt) this.beginRecovery();
-    } else if (state === "failed") {
-      if (this.connectedAt && this.restartAttempts < 2) this.beginRecovery(true);
-      else this.fail("ice_failed");
+      if (!this.resumed) this.connected();
+    } else if (state === "failed" && !this.connectedAt && !this.resumed) {
+      this.repair();
     }
   }
 
-  private clearRecovery() {
-    if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
-    this.recoveryTimer = null;
-    if (this.recovering) {
-      this.recovering = false;
-      this.events.onRecovering?.(false);
-    }
-    if (this.connectedAt) this.restartAttempts = 0;
+  /** Sound, for the first time here. The call's clock starts once. */
+  private connected() {
+    if (this.connectedAt || this.isOver()) return;
+    this.connectedAt = Date.now();
+    this.phase = "in_call";
+    this.clearIceGrace();
+    this.events.onConnected?.();
+    if (!this.resumed) this.startClock();
+    this.startStats();
+    if (!this.watch) this.watchSound(false);
   }
 
-  /** The path died mid-call: restart ICE, and fail honestly if it does not
-   *  come back within ICE_RECOVERY_MS. Either side may restart; glare is
-   *  settled by the polite/impolite roles. */
-  private beginRecovery(force = false) {
-    if (this.phase === "ended") return;
-    if (!this.recovering) {
-      this.recovering = true;
-      this.events.onRecovering?.(true);
-    }
-    if (force || this.restartAttempts < 2) {
-      this.restartAttempts += 1;
-      void this.restartIce();
-    }
-    if (!this.recoveryTimer) {
-      this.recoveryTimer = setTimeout(() => this.fail("ice_failed"), ICE_RECOVERY_MS);
-    }
+  private watchSound(lost: boolean) {
+    const watch = new SoundWatch(Date.now(), lost);
+    this.watch = watch;
+    if (this.soundTimer) clearInterval(this.soundTimer);
+    let reading = false;
+    this.soundTimer = setInterval(() => {
+      if (reading) return;
+      reading = true;
+      const pc = this.pc;
+      void this.packets().then((n) => {
+        reading = false;
+        // A count of a connection that was replaced meanwhile says nothing.
+        if (this.isOver() || this.pc !== pc || this.watch !== watch) return;
+        if (this.held) return watch.skip(n);
+        const verdict = watch.read(n);
+        if (verdict === "sound") {
+          this.connected();
+          this.setRecovering(false);
+          // Only the repeating stops. An attempt that was put off a moment is
+          // still made: it may be the OTHER side that hears nothing.
+          this.stopRepeating();
+        } else if (verdict === "lost" && !this.recovering) {
+          this.setRecovering(true);
+          this.repairLoop();
+        } else if (verdict === "over") {
+          this.fail("network");
+        }
+      });
+    }, SOUND_CHECK_MS);
   }
 
-  /** Refresh the TURN credential if it is close to expiry, then restart. */
-  private async restartIce(): Promise<void> {
-    await this.refreshIceIfStale();
-    const pc = this.pc;
-    if (!pc || this.phase === "ended") return;
+  private async packets(): Promise<number | null> {
     try {
-      if (typeof pc.restartIce === "function") {
-        // `negotiationneeded` fires and negotiate() sends the offer.
-        pc.restartIce();
-        return;
-      }
-      if (pc.signalingState !== "stable") return;
-      this.makingOffer = true;
-      const offer = await pc.createOffer({ iceRestart: true });
-      if (!offer.sdp) return;
-      await pc.setLocalDescription({ type: "offer", sdp: offer.sdp });
-      this.events.onSignal?.(offer.sdp, "offer");
+      return packetsReceived(await this.pc?.getStats?.());
     } catch {
-      /* @silent:parse — a restart that cannot be minted leaves the recovery
-         timer to decide; there is no second action to take here. */
-    } finally {
-      this.makingOffer = false;
+      /* @silent:parse — no reading is no sound; the next one is half a second away. */
+      return null;
     }
+  }
+
+  private setRecovering(on: boolean) {
+    if (this.recovering === on) return;
+    this.recovering = on;
+    this.events.onRecovering?.(on);
+  }
+
+  /** At once, then every five seconds until there is sound. */
+  private repairLoop() {
+    if (this.held) return;
+    this.repair();
+    this.repairEvery ??= setInterval(() => this.repair(), REPAIR_EVERY_MS);
+  }
+
+  private stopRepeating() {
+    if (this.repairEvery) clearInterval(this.repairEvery);
+    this.repairEvery = null;
+  }
+
+  private stopRepairing() {
+    this.stopRepeating();
+    if (this.repairSoon) clearTimeout(this.repairSoon);
+    this.repairSoon = null;
+  }
+
+  /** One attempt: the caller offers a new way, the callee asks for one. */
+  private repair() {
+    if (this.repairSoon) return;
+    const wait = this.lastRepair + REPAIR_GAP_MS - Date.now();
+    if (wait > 0) {
+      this.repairSoon = setTimeout(() => {
+        this.repairSoon = null;
+        this.repair();
+      }, wait);
+      return;
+    }
+    this.lastRepair = Date.now();
+    void this.refreshIceIfStale().then(() => {
+      if (this.isOver()) return;
+      const back = this.resumed && !this.negotiation.settled;
+      if (back) this.events.onRejoin?.();
+      if (this.isCaller) void this.negotiation.offer();
+      else if (!back) this.events.onAskOffer?.();
+    });
   }
 
   private async refreshIceIfStale(): Promise<void> {
@@ -836,9 +920,12 @@ export class CallEngine {
     if (!this.refreshIce || !Number.isFinite(expiresAt)) return;
     if (expiresAt - Date.now() > TURN_REFRESH_MARGIN_MS) return;
     try {
-      const fresh = await this.refreshIce();
+      const fresh = await Promise.race([
+        this.refreshIce(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), TURN_WAIT_MS)),
+      ]);
       const pc = this.pc;
-      if (!pc || this.phase === "ended") return;
+      if (!fresh || !pc || this.phase === "ended") return;
       this.ice = fresh;
       pc.setConfiguration?.({ ...(pc.getConfiguration?.() ?? {}), ...rtcConfiguration(fresh) });
     } catch {
@@ -930,10 +1017,9 @@ export class CallEngine {
     }
     this.noiseStop = result.stop;
     const filteredTrack = result.stream.getAudioTracks()[0];
-    const sender = this.pc?.getSenders?.()?.[0];
-    if (sender && filteredTrack && typeof sender.replaceTrack === "function") {
+    if (filteredTrack) {
       try {
-        await sender.replaceTrack(filteredTrack);
+        await this.send(filteredTrack);
       } catch {
         // Keep the raw track rather than a track nothing is sending.
         result.stop();
@@ -965,10 +1051,9 @@ export class CallEngine {
     await this.afterMicSwap();
     this.noiseStop?.();
     this.noiseStop = null;
-    const sender = this.pc?.getSenders?.()?.[0];
-    if (sender && typeof sender.replaceTrack === "function" && this.originalTrack) {
+    if (this.originalTrack) {
       try {
-        await sender.replaceTrack(this.originalTrack);
+        await this.send(this.originalTrack);
       } catch {
         /* @silent:teardown — the connection or sender is going away. */
       }
@@ -988,7 +1073,7 @@ export class CallEngine {
 
   private startClock() {
     this.clearTimers();
-    let elapsed = 0;
+    let elapsed = Math.floor((this.resumed?.sinceMs ?? 0) / 1000);
     this.tickTimer = setInterval(() => {
       elapsed += 1;
       this.events.onTick?.(elapsed);

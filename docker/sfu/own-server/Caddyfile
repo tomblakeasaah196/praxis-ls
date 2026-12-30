@@ -1,0 +1,31 @@
+# The way in to a call server on a machine of its own.
+{
+	# A person's pass travels in the address, and Caddy writes the whole address
+	# down when a request fails: that log is left out.
+	log default {
+		exclude http.log.error http.log.access
+	}
+}
+
+{$SFU_HOST} {
+	# Where people join. Voice does not pass here: it goes straight to UDP 7882
+	# or TCP 7881.
+	@join path /rtc /rtc/*
+	handle @join {
+		reverse_proxy sfu:7880
+	}
+
+	# Where Praxis gives its orders: from the Praxis servers only, and only when
+	# signed with the key pair.
+	@orders {
+		path /twirp/*
+		remote_ip {$PRAXIS_SERVER_IPS}
+	}
+	handle @orders {
+		reverse_proxy sfu:7880
+	}
+
+	handle {
+		respond 404
+	}
+}

@@ -16,7 +16,12 @@ const { EventEmitter } = require("events");
 const mockEmits = [];
 jest.mock("@socket.io/redis-emitter", () => ({
   Emitter: class {
-    to(room) { return { emit: (event, payload) => mockEmits.push({ room, event, payload }) }; }
+    // One emit to several rooms is one publish: the first is the person's own,
+    // the second the locked page that holds this call's key (point 14h).
+    to(rooms) {
+      const [room, keyRoom] = [].concat(rooms);
+      return { emit: (event, payload) => mockEmits.push({ room, event, payload, ...(keyRoom ? { keyRoom } : {}) }) };
+    }
   },
 }));
 jest.mock("../../src/config/redis", () => ({
@@ -27,11 +32,13 @@ jest.mock("../../src/config/redis", () => ({
 const CALL = "55555555-5555-5555-5555-555555555555";
 const U1 = "11111111-1111-1111-1111-111111111111";
 const U2 = "22222222-2222-2222-2222-222222222222";
-const mockDb = { call: null, connections: 0, envs: [] };
+const mockDb = { call: null, connections: 0, envs: [], delays: [] };
 jest.mock("../../src/services/tenant/registry.service", () => ({
   withTenantConnection: async (_tenant, env, fn) => {
     mockDb.connections += 1;
     mockDb.envs.push(env);
+    const wait = mockDb.delays.shift();
+    if (wait) await new Promise((r) => setTimeout(r, wait));
     return fn({
       query: async (sql, params) => {
         const c = mockDb.call;
@@ -65,6 +72,7 @@ beforeEach(() => {
   mockEmits.length = 0;
   mockDb.connections = 0;
   mockDb.envs = [];
+  mockDb.delays = [];
   mockDb.call = { call_id: CALL, caller_id: U1, callee_id: U2, status: "IN_CALL" };
   realtime.resetEmitterForTests();
 });
@@ -182,6 +190,101 @@ describe("C5: a per-socket rate limit", () => {
       expect(icesTo(U2).length).toBe(relayed + 1);
     } finally {
       jest.useRealTimers();
+    }
+  });
+});
+
+describe("coming back after a lost connection (owner, 29/12/2026, point 14)", () => {
+  const to = (uid) => mockEmits.filter((e) => e.room === `t:acme:comms:u:${uid}`);
+
+  test("the round of an offer and of an answer travels with it", async () => {
+    const s = fakeSocket();
+    realtime.attachCallSignals(s);
+    s.emit("call:offer", { callId: CALL, sdp: "v=0", round: 7 });
+    s.emit("call:answer", { callId: CALL, sdp: "v=1", round: 7 });
+    await flush();
+    expect(to(U2).map((e) => e.payload)).toEqual([
+      { call_id: CALL, sdp: "v=0", round: 7 },
+      { call_id: CALL, sdp: "v=1", round: 7 },
+    ]);
+  });
+
+  test("anything but a whole number is left out, and the description still goes (an old tab sends none)", async () => {
+    const s = fakeSocket();
+    realtime.attachCallSignals(s);
+    for (const round of ["7", 1.5, -1, NaN, null, {}, 1e12, undefined]) s.emit("call:offer", { callId: CALL, sdp: "v=0", round });
+    await flush();
+    expect(to(U2)).toHaveLength(8);
+    for (const e of to(U2)) expect(e.payload).toEqual({ call_id: CALL, sdp: "v=0" });
+  });
+
+  test("on a new connection the candidates never overtake their offer, however long the first look-up takes", async () => {
+    // Each signal asked the database for itself until one answer was in, and
+    // the answers came back in any order. A candidate that arrives before its
+    // offer belongs to nothing and is lost.
+    mockDb.delays = [30, 1, 1];
+    const s = fakeSocket();
+    realtime.attachCallSignals(s);
+    s.emit("call:offer", { callId: CALL, sdp: "v=0", round: 2 });
+    s.emit("call:ice", { callId: CALL, candidate: { candidate: "a" } });
+    s.emit("call:ice", { callId: CALL, candidate: { candidate: "b" } });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(to(U2).map((e) => e.payload.candidate?.candidate ?? e.payload.sdp)).toEqual(["v=0", "a", "b"]);
+    expect(mockDb.connections).toBe(1);
+  });
+
+  test("a look-up that found no live call is not remembered", async () => {
+    mockDb.call.status = "ENDED";
+    const s = fakeSocket();
+    realtime.attachCallSignals(s);
+    s.emit("call:offer", { callId: CALL, sdp: "v=0" });
+    await flush();
+    mockDb.call.status = "IN_CALL";
+    s.emit("call:offer", { callId: CALL, sdp: "v=0" });
+    await flush();
+    expect(to(U2)).toHaveLength(1);
+  });
+
+  test("`call:rejoin` reaches the other person with nothing but the call id", async () => {
+    const s = fakeSocket();
+    realtime.attachCallSignals(s);
+    s.emit("call:rejoin", { callId: CALL, sdp: "smuggled" });
+    await flush();
+    expect(to(U2).map((e) => [e.event, e.payload])).toEqual([["call:rejoin", { call_id: CALL }]]);
+  });
+});
+
+describe("a socket opened with the key to one call (point 14h)", () => {
+  const OTHER = "66666666-6666-6666-6666-666666666666";
+
+  test("signals that call, and no other", async () => {
+    const s = fakeSocket();
+    s.data.onlyCall = CALL;
+    realtime.attachCallSignals(s);
+    s.emit("call:offer", { callId: CALL, sdp: "v=0", round: 1 });
+    await flush();
+    expect(offersTo(U2)).toHaveLength(1);
+
+    mockDb.call = { ...mockDb.call, call_id: OTHER };
+    for (const event of ["call:offer", "call:answer", "call:ice", "call:ready", "call:rejoin", "call:mute", "call:ring_ack"]) {
+      s.emit(event, { callId: OTHER, sdp: "v=0", candidate: null, muted: true });
+    }
+    await flush();
+    expect(mockEmits).toHaveLength(1);
+    expect(mockDb.connections).toBe(1);
+  });
+
+  test("what is sent about a call also goes to the page holding its key; nothing else does", () => {
+    const room = realtime.callKeyRoom("acme", CALL, U2);
+    for (const event of ["call:offer", "call:answer", "call:ice", "call:ready", "call:rejoin", "call:mute", "call:accepted", "call:ended"]) {
+      mockEmits.length = 0;
+      realtime.publishToCommsUser("acme", U2, event, { call_id: CALL });
+      expect(mockEmits).toEqual([{ room: `t:acme:comms:u:${U2}`, keyRoom: room, event, payload: { call_id: CALL } }]);
+    }
+    for (const event of ["call:ringing", "call:busy", "call:summary_ready", "notification:new", "comms:presence"]) {
+      mockEmits.length = 0;
+      realtime.publishToCommsUser("acme", U2, event, { call_id: CALL });
+      expect(mockEmits).toEqual([{ room: `t:acme:comms:u:${U2}`, event, payload: { call_id: CALL } }]);
     }
   });
 });
@@ -314,7 +417,7 @@ describe("a malformed event cannot take the process down", () => {
   test.each([null, 42, "x", [1], true])("payload %p on every call event is ignored without throwing", async (payload) => {
     const s = fakeSocket();
     realtime.attachCallSignals(s);
-    for (const event of ["call:offer", "call:answer", "call:ice", "call:ring_ack", "call:ready", "call:mute"]) {
+    for (const event of ["call:offer", "call:answer", "call:ice", "call:ring_ack", "call:ready", "call:rejoin", "call:mute"]) {
       expect(() => s.emit(event, payload)).not.toThrow();
     }
     await flush();

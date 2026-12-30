@@ -1,7 +1,8 @@
 /**
  * A scan on its way to being searchable (doc/DOCUMENT_LIBRARY.md §12): how far
  * the server is, the time left counting down, and Skip. It is worked out from
- * the pages left and what one takes now, so it shows after the first page.
+ * the pages left and what one takes now; before the first page, from what one took
+ * on the last scans. A server that never read any says it shows after the first page.
  */
 import { useEffect, useRef, useState } from "react";
 import type { ReferenceFile } from "@/lib/api";

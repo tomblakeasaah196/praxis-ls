@@ -23,12 +23,13 @@ import { PhoneDownIcon, MicIcon, MicOffIcon, MinimizeIcon, NoiseFilterIcon, Spea
 import type { CallScreen } from "@/lib/smartcomm-api";
 import type { QualitySample } from "./call-engine";
 import type { Phase, SessionState } from "./call-session";
+import { HoldLine, OtherCallLines } from "./call-beside";
 import { useIsTouch } from "@/lib/use-media-query";
 import type { AudioState, PhoneRoute } from "./audio-route";
 import type { Voices } from "./call-voice";
 import { callGround } from "./call-ground";
 import { CallKey, CallStage, type Person } from "./call-stage";
-import { CalledMeanwhileLine, KeepScreenOnNote, RecordingNotice, QualityLine, PeerMutedLine, SoundControl } from "./call-parts";
+import { KeepScreenOnNote, ReconnectingLine, RecordingNotice, QualityLine, PeerMutedLine, SoundControl } from "./call-parts";
 import { CallCover } from "./call-cover";
 import { useCallCover } from "./use-call-cover";
 import { fmtClock, noiseUnavailable } from "./call-time";
@@ -45,8 +46,12 @@ type Props = {
   muted: boolean;
   /** The other side's microphone is muted (`call:mute`). */
   peerMuted?: boolean;
-  /** Somebody rang meanwhile and was told this person is on a call. */
-  calledMeanwhile?: SessionState["calledMeanwhile"];
+  /** One of the two is away (point 17): nobody is heard, nothing is recorded. */
+  hold?: SessionState["hold"];
+  /** This phone gives the microphone back only for a tap. */
+  micNeedsTap?: boolean;
+  /** The person called is on another call: this one waits for them. */
+  peerBusy?: boolean;
   /** Who is speaking, for the movement around their photo. */
   voices?: Voices;
   /** The sound control this device can offer, if any (audio-route.ts). */
@@ -74,7 +79,7 @@ type Props = {
 };
 
 export function CallOverlay({
-  design, name, photo, me, phase, elapsedS, warning, muted, peerMuted = false, calledMeanwhile = null, voices, audio,
+  design, name, photo, me, phase, elapsedS, warning, muted, peerMuted = false, hold = null, micNeedsTap = false, peerBusy = false, voices, audio,
   recordingEnabled = false, recordingLost = 0,
   quality, recovering = false, noise, awayLine = "", audioBlocked = false,
   onTapToHear, onHangup, onMute, onToggleNoise, onMinimise, onAudioRoute, onAudioOutput,
@@ -88,9 +93,10 @@ export function CallOverlay({
   const soundShown = hasSound && (soundOpen || audio.failed);
   const calling = phase === "connecting" ? tr("Connecting…") : tr("Calling…");
   // On a phone the screen covers itself when nobody touches it (call-cover.tsx).
-  // Not while the browser waits for a tap to play the other person's voice.
+  // Not while the browser waits for a tap: to play the other person's voice, or
+  // to give the microphone back.
   const box = React.useRef<HTMLElement>(null);
-  const cover = useCallCover(box, useIsTouch() && !audioBlocked);
+  const cover = useCallCover(box, useIsTouch() && !audioBlocked && !micNeedsTap);
 
   return (
     <section
@@ -124,7 +130,7 @@ export function CallOverlay({
               design={design}
               me={me}
               peer={{ name: who, photo }}
-              state={!live ? "ringing" : recovering ? "broken" : "live"}
+              state={!live ? "ringing" : recovering || hold ? "broken" : "live"}
               voices={voices}
             >
               {live ? (
@@ -136,14 +142,14 @@ export function CallOverlay({
                   {calling}
                 </p>
               )}
-              {!live && awayLine && (
-                <p className="mt-0.5 text-sm text-muted-foreground" aria-live="polite">{awayLine}</p>
+              {!live && (peerBusy || awayLine) && (
+                <p className="mt-0.5 text-sm text-muted-foreground" aria-live="polite">
+                  {peerBusy ? tr("On another call. Waiting for an answer…") : awayLine}
+                </p>
               )}
-              {recovering ? (
-                <p role="status" aria-live="polite" className="mt-0.5 text-label text-warn">{tr("Reconnecting…")}</p>
-              ) : (
-                live && quality && <QualityLine quality={quality} />
-              )}
+              {live && <HoldLine hold={hold} name={name} needsTap={micNeedsTap} />}
+              <ReconnectingLine on={live && recovering && !hold} className="mt-0.5" />
+              {live && quality && !hold && !recovering && <QualityLine quality={quality} />}
               {live && (
                 // Both microphones, one under the other: mine, then theirs when
                 // it is muted. Mine is in view only when it is muted; that it is
@@ -155,12 +161,12 @@ export function CallOverlay({
                   <PeerMutedLine muted={peerMuted} name={name} />
                 </div>
               )}
-              <CalledMeanwhileLine called={calledMeanwhile} className="flex justify-center" />
             </CallStage>
           </div>
         </div>
 
         {/* Banners, in the flow: none can cover another or the timer (F3). */}
+        <OtherCallLines />
         <KeepScreenOnNote />
         {recordingLost > 0 && (
           <Callout tone="warn">

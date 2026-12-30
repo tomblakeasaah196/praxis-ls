@@ -973,7 +973,7 @@ d("drafts, the answer clock and second copies", () => {
         try { return await live.as(p, fn); } finally { delete c[VIEWER]; }
       };
 
-      test("a colleague of the other company is refused a second send and a retry, without being told a name", async () => {
+      test("a colleague of the other company is refused a second send and a retry, and is told the company, never the name", async () => {
         await clientWrites();
         await sync();
         const open = (p) => as(p, async () => {
@@ -989,14 +989,14 @@ d("drafts, the answer clock and second copies", () => {
 
         const queued = await as(w.ann, () => press(hers, w.ann.user));
         const refusal = (fn) => as(w.sue, () => fn().then(() => null, (e) => ({ code: e.code, message: e.message })));
-        expect(await refusal(() => press(his, w.sue.user))).toEqual({ code: "SERVER_DRAFT_SENT", message: "This email is being sent now." });
+        expect(await refusal(() => press(his, w.sue.user))).toEqual({ code: "SERVER_DRAFT_SENT", message: `${w.north.name} is sending this email now.` });
         await as(w.ann, () => flush(queued.email_send_queue_id));
         const row = await queueRow(queued.email_send_queue_id);
         expect(row).toMatchObject({ status: "SENT", server_draft_outcome: "TRASHED" });
         // Praxis kept its copy, for the readers on both sides.
         const readers = await all("SELECT user_id FROM email_message_state WHERE email_message_id = $1", [row.sent_message_id]);
         expect(readers.map((r) => r.user_id)).toEqual(expect.arrayContaining([w.ann.user, w.sue.user]));
-        const sent = { code: "SERVER_DRAFT_SENT", message: "This email was already sent from Praxis." };
+        const sent = { code: "SERVER_DRAFT_SENT", message: `${w.north.name} already sent this email from Praxis.` };
         expect(await refusal(() => press(his, w.sue.user))).toEqual(sent);
         expect(await refusal(() => outbox.retry(c, { user_id: w.sue.user }, failed.email_send_queue_id))).toEqual(sent);
         expect(mockBox.sent).toHaveLength(1);

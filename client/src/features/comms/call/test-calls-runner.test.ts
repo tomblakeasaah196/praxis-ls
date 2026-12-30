@@ -10,6 +10,9 @@ import type { DiagResult } from "@/lib/smartcomm-api";
 import { ApiError } from "@/lib/api-client";
 
 const stream = { getTracks: () => [{ stop: vi.fn() }] } as unknown as MediaStream;
+const IN = { reached: true, entered: true, path: "udp" as const, enterMs: 900, rttMs: 90, lossPct: 0, error: null };
+const OUT = { reached: true, entered: false, path: null, enterMs: null, rttMs: null, lossPct: null, error: "could not establish pc connection" };
+const ROOM = { url: null, pass: "p", relay: [{ urls: ["turn:turn.example.test:3478"], username: "u", credential: "c" }] };
 const ICE = { iceServers: [{ urls: ["stun:turn.example.test:3478"] }], turnConfigured: true };
 
 function deps(over: Partial<DeviceDeps> = {}): DeviceDeps {
@@ -23,8 +26,9 @@ function deps(over: Partial<DeviceDeps> = {}): DeviceDeps {
     noiseFilter: async () => ({ status: "on", reason: null, inPeak: 0.2, outPeak: 0.15 }),
     stunAddress: async () => true,
     relayCall: async () => ({ connected: true, stats: { rttMs: 80, jitterMs: 5, lossPct: 0 } }),
-    record: async () => [1, 2, 3].map((index) => ({ index, blob: new Blob(["x"]), durationMs: 3000, mimeType: "audio/webm" })),
+    record: async () => [1, 2, 3].map((index) => ({ index, blob: new Blob(["x"]), startedMs: 0, durationMs: 3000, mimeType: "audio/webm" })),
     decodes: async () => true,
+    enterRoom: async () => IN,
     now: () => (t += 50),
     ...over,
   };
@@ -126,9 +130,9 @@ describe("the device steps", () => {
   it("a part that does not decode alone: step 8, and nothing is uploaded", async () => {
     const { a, reports, uploads } = api();
     await runDeviceSteps(a, deps({ decodes: vi.fn(async (b: Blob) => b.size !== 2) as DeviceDeps["decodes"], record: async () => [
-      { index: 1, blob: new Blob(["x"]), durationMs: 3000, mimeType: "audio/webm" },
-      { index: 2, blob: new Blob(["xy"]), durationMs: 3000, mimeType: "audio/webm" },
-      { index: 3, blob: new Blob(["x"]), durationMs: 3000, mimeType: "audio/webm" },
+      { index: 1, blob: new Blob(["x"]), startedMs: 0, durationMs: 3000, mimeType: "audio/webm" },
+      { index: 2, blob: new Blob(["xy"]), startedMs: 0, durationMs: 3000, mimeType: "audio/webm" },
+      { index: 3, blob: new Blob(["x"]), startedMs: 0, durationMs: 3000, mimeType: "audio/webm" },
     ] }));
     expect(red(reports)).toEqual(["recording"]);
     expect(reports.recording.code).toBe("PART_UNDECODABLE");
@@ -160,5 +164,51 @@ describe("the device steps", () => {
     const { a, reports } = api({ upload: async () => { throw new ApiError("BAD_STORAGE_BUFFER", "Only binary buffers can be stored", 400); } });
     await runDeviceSteps(a, deps());
     expect(reports.recording).toMatchObject({ status: "fail", code: "SERVER_ERROR" });
+  });
+
+  describe("step 12, group calls", () => {
+    const group = async (enterRoom: DeviceDeps["enterRoom"], room = ROOM) => {
+      const { a, reports } = api({ room: async () => room });
+      await runDeviceSteps(a, deps({ enterRoom }));
+      return reports.group_calls;
+    };
+
+    it("is not run where no call server is installed", async () => {
+      const enterRoom = vi.fn(async () => IN);
+      const { a, reports } = api();
+      await runDeviceSteps(a, deps({ enterRoom }));
+      expect(enterRoom).not.toHaveBeenCalled();
+      expect(reports.group_calls).toBeUndefined();
+    });
+
+    it("tries directly, then the relay alone, and says which way the sound went", async () => {
+      const enterRoom = vi.fn(async (_room: unknown, relay: boolean) => ({ ...IN, path: relay ? ("relay" as const) : ("tcp" as const) }));
+      const r = await group(enterRoom);
+      expect(enterRoom.mock.calls.map((c) => c[1])).toEqual([false, true]);
+      expect(r).toMatchObject({ status: "pass", detail: { direct: true, relay: true, path: "tcp" } });
+      expect(r.cause).toMatch(/TCP/);
+    });
+
+    it("passes through the relay alone on a network that blocks the rest", async () => {
+      const r = await group(async (_room, relay) => (relay ? { ...IN, path: "relay" } : OUT));
+      expect(r).toMatchObject({ status: "pass", detail: { direct: false, relay: true, path: "relay" } });
+      expect(r.cause).toMatch(/relay/);
+    });
+
+    it("a network that lets nothing through is the network's fault; no answer is the server's", async () => {
+      expect(await group(async () => OUT)).toMatchObject({ status: "fail", code: "GROUP_CALLS_BLOCKED" });
+      expect(await group(async () => ({ ...OUT, reached: false }))).toMatchObject({ status: "fail", code: "GROUP_SERVER_REFUSED", cause: expect.stringContaining("could not establish pc connection") });
+    });
+
+    it("warns when the relay way is broken, or the line is weak", async () => {
+      expect(await group(async (_room, relay) => (relay ? OUT : IN))).toMatchObject({ status: "warn", code: "GROUP_RELAY_FAILED" });
+      expect(await group(async () => ({ ...IN, lossPct: 9 }))).toMatchObject({ status: "warn", code: "GROUP_LINE_WEAK" });
+    });
+
+    it("a relay that is not configured is not tried", async () => {
+      const enterRoom = vi.fn(async () => IN);
+      expect(await group(enterRoom, { ...ROOM, relay: [] })).toMatchObject({ status: "pass" });
+      expect(enterRoom).toHaveBeenCalledTimes(1);
+    });
   });
 });

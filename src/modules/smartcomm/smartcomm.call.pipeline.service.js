@@ -146,6 +146,54 @@ function declaredParts(call, side, parts, now = Date.now()) {
   return parts.filter((p) => p.side === side).reduce((m, p) => Math.max(m, Number(p.part_index)), 0);
 }
 
+/** Two parts this close are one after the other: nothing is missing between
+ *  them. A return leaves about a second. */
+const PART_SEAM_SECONDS = 3;
+
+/**
+ * One side's part numbers from 1 to `count`, each with where it lies, in
+ * seconds from the answer: `{ index, part, from, to, unused }`.
+ *
+ * A part says where it begins (`started_ms`, 16510). One recorded before that
+ * begins where the one before it ends, the rule it was recorded under, and a
+ * number that never arrived takes its nominal two minutes. Adding lengths up
+ * would pull everything after a hold or a return out of step with the other
+ * person, which is why they are not added up any more.
+ *
+ * A number that is missing between two parts that follow each other was never
+ * used: a call taken up on another device leaves two for the first one's last
+ * pieces (smartcomm.call.service.js rejoin). Nothing is missing there.
+ */
+function layOut(mine, count) {
+  const slots = [];
+  for (let i = 1, end = 0; i <= count; i += 1) {
+    const part = mine.find((p) => Number(p.part_index) === i) || null;
+    const from = startOf(part) ?? end;
+    end = from + (part ? Number(part.duration_seconds) || 0 : PART_NOMINAL_SECONDS);
+    slots.push({ index: i, part, from, to: end, unused: false });
+  }
+  // The numbers that never arrived, between a part and one that knows its start.
+  for (let i = 0; i < slots.length; i += 1) {
+    if (slots[i].part) continue;
+    const from = i ? slots[i - 1].to : 0;
+    let next = i;
+    while (next < slots.length && !slots[next].part) next += 1;
+    const to = next < slots.length ? startOf(slots[next].part) : null;
+    if (to !== null) {
+      const unused = to - from <= PART_SEAM_SECONDS;
+      slots.slice(i, next).forEach((slot, n) => Object.assign(slot, { from: n ? to : from, to: Math.max(from, to), unused }));
+    }
+    i = next;
+  }
+  return slots;
+}
+
+/** Where a part says it begins, in seconds, or null. */
+function startOf(part) {
+  const ms = part ? part.started_ms : null;
+  return ms === null || ms === undefined ? null : Number(ms) / 1000;
+}
+
 const isSettled = (p) => p && (p.transcript_status === "OK" || p.transcript_status === "FAILED");
 
 /** Every declared part of both sides has a result, on an ended call. */
@@ -154,17 +202,14 @@ function finaliseReady(call, parts, now = Date.now()) {
   return SIDES.every((side) => {
     const declared = declaredParts(call, side, parts, now);
     if (declared === null) return false;
-    for (let i = 1; i <= declared; i += 1) {
-      if (!isSettled(parts.find((p) => p.side === side && Number(p.part_index) === i))) return false;
-    }
-    return true;
+    return layOut(parts.filter((p) => p.side === side), declared).every((slot) => slot.unused || isSettled(slot.part));
   });
 }
 
 /**
  * The stretches of each side with no certified words, in seconds from the
- * start of that side's recording. A part that failed, never settled or never
- * arrived is a gap; adjacent gaps merge.
+ * answer. A part that failed, never settled or never arrived is a gap; adjacent
+ * gaps merge. A hold is not one: nothing was recorded then, on purpose.
  */
 function transcriptGaps({ call, parts }) {
   const gaps = [];
@@ -173,21 +218,18 @@ function transcriptGaps({ call, parts }) {
     const declared = call[`${side}_parts_declared`];
     const highest = mine.reduce((m, p) => Math.max(m, Number(p.part_index)), 0);
     const count = Math.max(Number(declared) || 0, highest);
-    let offset = 0;
     let open = null;
-    for (let i = 1; i <= count; i += 1) {
-      const p = mine.find((x) => Number(x.part_index) === i);
-      const seconds = p ? Number(p.duration_seconds) || 0 : PART_NOMINAL_SECONDS;
-      if (p && p.transcript_status === "OK") {
+    for (const { index, part, from, to, unused } of layOut(mine, count)) {
+      if (unused) continue;
+      if (part && part.transcript_status === "OK") {
         open = null;
-      } else if (open) {
-        open.to_s += seconds;
-        open.parts.push(i);
+      } else if (open && from - open.to_s <= PART_SEAM_SECONDS) {
+        open.to_s = to;
+        open.parts.push(index);
       } else {
-        open = { side, from_s: offset, to_s: offset + seconds, parts: [i] };
+        open = { side, from_s: from, to_s: to, parts: [index] };
         gaps.push(open);
       }
-      offset += seconds;
     }
   }
   return gaps;
@@ -264,21 +306,15 @@ function buildAttributedTranscript({ rows, names = {}, gaps = [], parts = [] }) 
 const TURN_PAUSE_SECONDS = 6;
 
 /**
- * Seconds from the start of a side's recording to the start of each of its
- * parts: the recorded durations of the parts before it, or the nominal length
- * for one that never arrived. Keyed `side:part_index`.
+ * Seconds from the answer to the start of each part, keyed `side:part_index`
+ * (`layOut`: a part's own start where it has one, else the lengths before it).
  */
 function partOffsets(parts = []) {
   const at = new Map();
   for (const side of SIDES) {
     const mine = parts.filter((p) => p.side === side);
     const highest = mine.reduce((m, p) => Math.max(m, Number(p.part_index)), 0);
-    let offset = 0;
-    for (let i = 1; i <= highest; i += 1) {
-      at.set(`${side}:${i}`, offset);
-      const p = mine.find((x) => Number(x.part_index) === i);
-      offset += p ? Number(p.duration_seconds) || 0 : PART_NOMINAL_SECONDS;
-    }
+    for (const slot of layOut(mine, highest)) at.set(`${side}:${slot.index}`, slot.from);
   }
   return at;
 }
@@ -309,8 +345,8 @@ function safeParse(text) {
  * know nothing of each other; what joins them is time. A part starts a known
  * number of seconds into its side (`partOffsets`), and the speech service
  * says how far into the part each sentence was said (`segments`, 14570). Both
- * sides start recording when the media connects, so the two clocks are one to
- * within about a second, which is enough to say who spoke after whom.
+ * sides count from the answer, so the two clocks are one to within about a
+ * second, which is enough to say who spoke after whom.
  *
  * Sentences are laid on that one clock and gathered into turns: a turn runs
  * until the other person speaks, or the same person pauses for more than
@@ -579,7 +615,7 @@ function assertRecordingWindow(call, now = Date.now()) {
  * A part that already has a result is acknowledged and left alone.
  */
 async function registerPart(client, {
-  callId, actor, side, partIndex, partCount, durationMs, language = null, file,
+  callId, actor, side, partIndex, partCount, durationMs, startedMs = null, language = null, file,
   slug = null, tenantMeta = null, env = "live",
 }) {
   const { call, side: mine } = await participantCall(client, callId, actor.user_id);
@@ -641,6 +677,7 @@ async function registerPart(client, {
       mediaType: sniffed.mediaType,
       sizeBytes: file.buffer.length,
       durationSeconds: seconds,
+      startedMs,
     });
     if (row) await storage.put(file.buffer, { key, contentType: sniffed.mediaType });
     return row;

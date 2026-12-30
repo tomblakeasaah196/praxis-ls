@@ -17,7 +17,10 @@ const c = require("./certified_copy.controller");
 const v = require("./certified_copy.validator");
 
 const router = express.Router();
-router.use(authMiddleware);
+// Its own paths only: this file is mounted at /mail before mail/mail.routes.js,
+// and a sign-in asked of everything answered Microsoft's and Google's returns
+// and notices "sign in first" (25/12 to 30/12/2026).
+router.use("/threads", authMiddleware);
 
 const gates = [requireFeature("mail.core"), requirePermission("MOD-72", "export"), requireVisibleThread()];
 

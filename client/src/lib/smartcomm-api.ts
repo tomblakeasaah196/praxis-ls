@@ -833,7 +833,7 @@ export type CallStatus =
   | "ENDED" | "NO_ANSWER" | "CANCELLED" | "DECLINED" | "BUSY" | "FAILED";
 export type CallEndReason =
   | "hangup" | "declined" | "cancelled" | "no_answer" | "busy" | "max_duration" | "ice_failed"
-  | "disconnected";
+  | "disconnected" | "hold_timeout";
 
 export type IceServer = {
   urls: string | string[];
@@ -850,8 +850,18 @@ export type IceConfig = {
   expiresAt?: string | null;
 };
 
-export type Call = {
+/** Who is away from a call that is on hold, and since when; both null when it is
+ *  not. `at` is the server's time when it said so. */
+export type CallHoldState = {
+  caller_away_since?: string | null;
+  callee_away_since?: string | null;
+  at?: number;
+};
+
+export type Call = CallHoldState & {
   call_id: string;
+  /** The person called is on another call: this one waits (not a ring yet). */
+  waiting?: boolean;
   group_id: string;
   caller_id: string;
   callee_id: string;
@@ -937,17 +947,27 @@ export const eraseUserCallRecords = (userId: string) =>
  *  the dialer's config for the engine to start collecting candidates. */
 /** What dial and accept answer with: the row, this side's ICE config, and the
  *  key to this one call (below). */
-export type StartedCall = Call & { ice: IceConfig; call_key?: string | null };
+export type StartedCall = Call & {
+  ice: IceConfig;
+  call_key?: string | null;
+  /** Hold and Answer: the call that went on hold for this one. */
+  on_hold?: CallHoldState & { call_id: string };
+};
 export const dialCall = (groupId: string) =>
   tenant<StartedCall>(`/smartcomm/calls`, { method: "POST", body: { group_id: groupId } });
 /** Accept carries the acceptor's own ICE config — the callee's engine starts
  *  at answer time and needs TURN creds in the same response. */
-export const acceptCall = (id: string, opts: { record?: boolean } = {}) =>
-  tenant<StartedCall>(`/smartcomm/calls/${id}/accept`, {
-    method: "POST",
+export const acceptCall = (id: string, opts: { record?: boolean; hold?: boolean } = {}) => {
+  const body = {
     // `record: false` answers without recording (PR-6, audit G5).
-    ...(opts.record === false ? { body: { record: false } } : {}),
+    ...(opts.record === false ? { record: false } : {}),
+    // The call I am on goes on hold for this one.
+    ...(opts.hold ? { hold: true } : {}),
+  };
+  return tenant<StartedCall>(`/smartcomm/calls/${id}/accept`, {
+    method: "POST", ...(Object.keys(body).length ? { body } : {}),
   });
+};
 export const declineCall = (id: string) =>
   tenant<Call>(`/smartcomm/calls/${id}/decline`, { method: "POST" });
 
@@ -967,7 +987,16 @@ export const getCallState = (id: string, key?: string | null): Promise<CallState
   key ? tenant<CallState>(HELD, byKey(key)) : getCall(id);
 
 /** The call I am on or that is ringing, from either end, on whichever device. */
-export type CurrentCall = Call & { side: CallRecordSide; since: string };
+export type CurrentCall = Call & {
+  side: CallRecordSide;
+  since: string;
+  /** While it rings. */
+  ring_seconds_left?: number;
+  /** The other call I am on, which is on hold. */
+  held_call?: (Call & { side: CallRecordSide }) | null;
+  /** Somebody who waits for me while I am on this one. */
+  waiting_call?: (Call & { ring_seconds_left?: number }) | null;
+};
 export const getCurrentCall = () => tenant<CurrentCall | null>(`/smartcomm/calls/current`);
 
 /**
@@ -978,15 +1007,42 @@ export const getCurrentCall = () => tenant<CurrentCall | null>(`/smartcomm/calls
  * call stands: one that is over there is ended here.
  */
 export const reportCallAlive = (id: string, key?: string | null) =>
-  tenant<{ recorded: boolean; status: CallStatus }>(key ? `${HELD}/alive` : `/smartcomm/calls/${id}/alive`, {
+  tenant<CallHoldState & { recorded: boolean; status: CallStatus }>(key ? `${HELD}/alive` : `/smartcomm/calls/${id}/alive`, {
     method: "POST", ...(key ? byKey(key) : {}),
   });
-/** The hang-up route, shared with the keep-alive `fetch` a closing page sends
- *  (call-session.ts), so the two can never point at different URLs (audit A10). */
-export const callHangupPath = (id: string, key?: string | null) => (key ? `${HELD}/hangup` : `/smartcomm/calls/${id}/hangup`);
-export const callHangupUrl = (id: string, key?: string | null) => `/api/tenant${callHangupPath(id, key)}`;
+
+/**
+ * Taking a call up on this page: it was refreshed, or the call moves here from
+ * another device (owner, 29/12/2026). The answer holds what dial and accept gave
+ * the first page. `device` is this page; every other one of mine lets go.
+ */
+export type RejoinedCall = StartedCall & {
+  side: CallRecordSide;
+  /** How long ago it was answered, by the server's clock. */
+  elapsed_ms: number;
+  /** The highest part of my recording there, and the first number free for a
+   *  device that does not know its own. */
+  last_part: number;
+  next_part: number;
+};
+const onCall = (id: string, what: string, key?: string | null) => (key ? `${HELD}/${what}` : `/smartcomm/calls/${id}/${what}`);
+export const rejoinCall = (id: string, device: string, key?: string | null) =>
+  tenant<RejoinedCall>(onCall(id, "rejoin", key), { method: "POST", ...(key ? byKey(key) : {}), body: { device } });
+
+/** My device lost its microphone, or (`them`) theirs did and their page is
+ *  frozen. `keepalive`: this page may be frozen a moment later. */
+export const holdCall = (id: string, of: "me" | "them", key?: string | null) =>
+  tenant<CallHoldState>(onCall(id, "hold", key), { method: "POST", keepalive: true, ...(key ? byKey(key) : {}), body: { of } });
+export const resumeCall = (id: string, key?: string | null) =>
+  tenant<CallHoldState>(onCall(id, "resume", key), { method: "POST", ...(key ? byKey(key) : {}) });
+/** A phone's page left the screen, or is back; `mic`: its microphone still works. */
+export const reportCallView = (id: string, view: { out: boolean; mic?: boolean }, key?: string | null) =>
+  tenant<CallHoldState>(onCall(id, "view", key), { method: "POST", keepalive: true, ...(key ? byKey(key) : {}), body: view });
+/** Go to the call that is on hold; the one I am on goes on hold instead. */
+export const switchCall = (id: string) =>
+  tenant<CallHoldState & { on_hold?: CallHoldState & { call_id: string } }>(`/smartcomm/calls/${id}/switch`, { method: "POST" });
 export const hangupCall = (id: string, key?: string | null) =>
-  tenant<Call>(callHangupPath(id, key), { method: "POST", ...(key ? byKey(key) : {}) });
+  tenant<Call>(onCall(id, "hangup", key), { method: "POST", ...(key ? byKey(key) : {}) });
 /**
  * The call failed on this device: ICE exhausted, or the engine could not start.
  * `reason` is what actually broke ("ice_failed", "NotReadableError: ..."), which
@@ -1169,7 +1225,7 @@ export type CallCard = {
 // ── Test calls (calls audit PR-7, O5) ─────────────────────────────────────
 export type DiagStepKey =
   | "worker" | "schedules" | "signals" | "ring" | "microphone" | "audio"
-  | "connection" | "recording" | "transcription" | "summary" | "cleanup";
+  | "connection" | "recording" | "transcription" | "summary" | "cleanup" | "group_calls";
 export type DiagStatus = "pending" | "running" | "pass" | "warn" | "fail" | "skipped";
 export type DiagCheck = { label: string; ok: boolean; ms?: number | null; match?: number | null; error?: string | null; heard?: string };
 export type DiagStep = {
@@ -1216,6 +1272,9 @@ export const ackDiagSignal = (id: string, nonce: string) =>
 export const diagRing = (id: string, endpoint: string) =>
   tenant<{ nonce: string; result: TestRingResult }>(`${DIAG}/${id}/ring`, { method: "POST", body: { endpoint } });
 export const diagIce = (id: string) => tenant<IceConfig & { turnConfigured?: boolean }>(`${DIAG}/${id}/ice`);
+/** A room of this run's own on the call server for group calls. */
+export const diagRoom = (id: string) =>
+  tenant<{ url: string | null; pass: string; relay: RTCIceServer[] }>(`${DIAG}/${id}/room`, { method: "POST" });
 export const reportDiagStep = (id: string, key: DiagStepKey, result: DiagResult) =>
   tenant<DiagRun>(`${DIAG}/${id}/steps/${key}`, { method: "PUT", body: result });
 export const uploadDiagPart = (id: string, index: number, file: File) =>
@@ -1231,6 +1290,9 @@ export const uploadCallPart = (
     part_index: number;
     part_count: number;
     duration_ms?: number;
+    /** When it began, in ms from the answer: a hold or a return leaves time
+     *  that nobody recorded, and adding up lengths forgets it. */
+    started_ms?: number;
     language?: "en" | "fr";
   },
   key?: string | null,

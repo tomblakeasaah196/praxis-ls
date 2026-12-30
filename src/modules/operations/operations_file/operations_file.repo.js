@@ -8,6 +8,7 @@ const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
 const { POSTED_SQL, owedSql, netBilledSql } = require("../../../shared/finance/invoice-owed.sql");
 const { plannedCostSql, currencyJoin } = require("../../../shared/finance/line-money.sql");
 const { ordersInFrancs } = require("../../../shared/finance/orders-in-francs");
+const { asRead } = require("../../../shared/db/wall-words");
 const { nameSql } = require("./operations_file.in_charge");
 
 /**
@@ -106,7 +107,9 @@ const IS_LATE =
   "AND ml.status <> 'DONE' AND ml.health IN ('DELAYED','BREACH_FORECAST')))";
 
 const insert = (client, data) => insertOne(client, "dossier", data, "*", WRITABLE);
-const get = (client, id) => getById(client, "dossier", "dossier_id", id);
+/** Whoever closed the file is a name kept on it: their company, for a reader of the other one (ACC-09). */
+const asReadHere = async (client, row) => (row && row.closed_by_name ? (await asRead(client, [row], ["closed_by_name"]))[0] : row);
+const get = async (client, id) => asReadHere(client, await getById(client, "dossier", "dossier_id", id));
 
 /** The same row, held until the transaction ends: two people saving, starting or
  *  cancelling one file take turns, and the second sees what the first did. */
@@ -119,7 +122,7 @@ async function update(client, id, fields) {
   // PERF S19/S20: was a hand-rolled SET builder, which bypassed the
   // identifier validation and allow-list in query-helpers.
   if (!Object.keys(fields).length) return get(client, id);
-  return updateOne(client, "dossier", "dossier_id", id, fields, "*", WRITABLE, { touch: "updated_at" });
+  return asReadHere(client, await updateOne(client, "dossier", "dossier_id", id, fields, "*", WRITABLE, { touch: "updated_at" }));
 }
 
 /**

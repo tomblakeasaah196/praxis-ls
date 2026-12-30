@@ -14,6 +14,7 @@ const { atomically } = require("../../shared/db/tx");
 const vocab = require("./smartcomm.call.vocab");
 
 const ACTIVE_STATUSES = ["RINGING", "IN_CALL"];
+const ON_HOLD = "(caller_away_since IS NOT NULL OR callee_away_since IS NOT NULL)";
 
 /** The user's active call (either role), or null. For NAMING the busy error;
  *  the partial unique indexes — not this SELECT — are the actual guard,
@@ -32,13 +33,13 @@ async function findActiveCall(client, userId) {
  *  `{ call: null, busyWith }` when a partial unique index rejected the insert
  *  because one of the two users is already on a call (guide D8). The service
  *  decides which of the two users it was and says so in the error. */
-async function insertCall(client, { groupId, callerId, calleeId, turnToken = null }) {
+async function insertCall(client, { groupId, callerId, calleeId, turnToken = null, waiting = false }) {
   try {
     const { rows } = await client.query(
-      `INSERT INTO comms_call (group_id, caller_id, callee_id, status, turn_token)
-       VALUES ($1, $2, $3, 'RINGING', $4)
+      `INSERT INTO comms_call (group_id, caller_id, callee_id, status, turn_token, waiting)
+       VALUES ($1, $2, $3, 'RINGING', $4, $5)
        RETURNING *`,
-      [groupId, callerId, calleeId, turnToken],
+      [groupId, callerId, calleeId, turnToken, waiting],
     );
     return { call: rows[0], busyWith: null };
   } catch (err) {
@@ -59,18 +60,126 @@ async function findCall(client, callId) {
   return rows[0] || null;
 }
 
-/** The same call with both names, for the person asking which call they are on. */
-async function currentCallForUser(client, userId) {
+/** This person's calls that are not over, with both names and how long ago each
+ *  was answered: at most one live, one on hold and one ringing. */
+async function openCallsForUser(client, userId) {
   const { rows } = await client.query(
-    `SELECT c.*, cu.full_name AS caller_name, bu.full_name AS callee_name
+    `SELECT c.*, cu.full_name AS caller_name, bu.full_name AS callee_name,
+            (EXTRACT(EPOCH FROM (now() - c.connected_at)) * 1000)::int AS elapsed_ms
      FROM comms_call c
      JOIN app_user cu ON cu.user_id = c.caller_id
      JOIN app_user bu ON bu.user_id = c.callee_id
      WHERE (c.caller_id = $1 OR c.callee_id = $1) AND c.status IN ('RINGING','IN_CALL')
-     LIMIT 1`,
+     ORDER BY c.started_at`,
     [userId],
   );
+  return rows;
+}
+
+/* ── On hold, waiting, and going from one call to the other (16510) ──────── */
+
+/** One thing at a time for these people: what they are on is about to change.
+ *  Held until the transaction ends; always taken in the same order. */
+async function lockPeople(client, userIds) {
+  for (const id of [...new Set(userIds)].sort()) {
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('comms_call:' || $1::text, 0))", [id]);
+  }
+}
+
+/** Does any of them have a call on hold, on either side of it? */
+async function anyHeldCall(client, { userIds, exceptId = null }) {
+  const { rows } = await client.query(
+    `SELECT EXISTS (SELECT 1 FROM comms_call
+       WHERE status = 'IN_CALL' AND ${ON_HOLD}
+         AND (caller_id = ANY($1::uuid[]) OR callee_id = ANY($1::uuid[]))
+         AND ($2::uuid IS NULL OR call_id <> $2)) AS held`,
+    [userIds, exceptId],
+  );
+  return rows[0].held === true;
+}
+
+/** The call this person is on: the one they are not away from. The other one may
+ *  be, and then they are the one who waits on it. */
+async function callTheyAreOn(client, { userId, exceptId = null }) {
+  const { rows } = await client.query(
+    `SELECT * FROM comms_call
+     WHERE status = 'IN_CALL'
+       AND ((caller_id = $1 AND caller_away_since IS NULL) OR (callee_id = $1 AND callee_away_since IS NULL))
+       AND ($2::uuid IS NULL OR call_id <> $2)
+     LIMIT 1`,
+    [userId, exceptId],
+  );
   return rows[0] || null;
+}
+
+/** What somebody is on, in numbers only: how many answered calls, how many
+ *  that ring them or that they dialled, how many callers who wait. */
+async function openCallCounts(client, userId) {
+  const { rows } = await client.query(
+    `SELECT count(*) FILTER (WHERE status = 'IN_CALL')::int AS in_call,
+            count(*) FILTER (WHERE status = 'RINGING' AND NOT waiting)::int AS ringing,
+            count(*) FILTER (WHERE status = 'RINGING' AND waiting)::int AS waiting
+     FROM comms_call
+     WHERE (caller_id = $1 OR callee_id = $1) AND status IN ('RINGING','IN_CALL')`,
+    [userId],
+  );
+  return rows[0];
+}
+
+const AWAY_COLUMNS = { caller: "caller_away_since", callee: "callee_away_since" };
+function awayColumn(side) {
+  if (!AWAY_COLUMNS[side]) throw new Error(`invalid call side: ${side}`);
+  return AWAY_COLUMNS[side];
+}
+
+async function setAway(client, { callId, side }) {
+  const col = awayColumn(side);
+  const { rows } = await client.query(
+    `UPDATE comms_call SET ${col} = COALESCE(${col}, clock_timestamp())
+     WHERE call_id = $1 AND status = 'IN_CALL' RETURNING *`,
+    [callId],
+  );
+  return rows[0] || null;
+}
+
+async function clearAway(client, { callId, side }) {
+  const { rows } = await client.query(
+    `UPDATE comms_call SET ${awayColumn(side)} = NULL WHERE call_id = $1 AND status = 'IN_CALL' RETURNING *`,
+    [callId],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * The live call goes on hold and the held one comes back, in one transaction.
+ * The unique indexes are checked as each row is written, and either order would
+ * count one person twice on the way, so the first is not counted for a moment
+ * (`waiting`).
+ */
+async function swapCalls(client, { from, to }) {
+  const set = (waiting) => client.query(
+    `UPDATE comms_call SET waiting = $2${waiting ? "" : `, ${awayColumn(from.side)} = clock_timestamp()`}
+     WHERE call_id = $1 AND status = 'IN_CALL' RETURNING *`,
+    [from.callId, waiting],
+  );
+  if (!(await set(true)).rows[0]) return { left: null, joined: null };
+  const joined = await clearAway(client, to);
+  const { rows } = await set(false);
+  return { left: rows[0] || null, joined };
+}
+
+/** Whoever waited for one of these people, and need not any more: that person
+ *  has no answered call left. The ring is an ordinary one from now on. */
+async function releaseWaiting(client, userIds) {
+  const { rows } = await client.query(
+    `UPDATE comms_call w SET waiting = false
+     WHERE w.callee_id = ANY($1::uuid[]) AND w.status = 'RINGING' AND w.waiting
+       AND NOT EXISTS (SELECT 1 FROM comms_call c
+                        WHERE c.status = 'IN_CALL' AND (c.caller_id = w.callee_id OR c.callee_id = w.callee_id))
+     RETURNING *`,
+    [userIds],
+  );
+  return rows;
 }
 
 /**
@@ -91,7 +200,7 @@ async function insertBusyCall(client, { groupId, callerId, calleeId }) {
 /** Guarded transition: only moves the row if it is still `fromStatus`.
  *  Returns the updated row, or null when someone got there first. The
  *  end-reason set is enforced here since 14040 dropped its CHECK (audit B1). */
-async function transition(client, { callId, fromStatus, status, fields = {} }) {
+async function transition(client, { callId, fromStatus, status, fields = {}, heldForS = null }) {
   if (fields.end_reason !== undefined && fields.end_reason !== null
       && !vocab.END_REASONS.includes(fields.end_reason)) {
     throw new Error(`invalid call end reason: ${fields.end_reason}`);
@@ -102,9 +211,15 @@ async function transition(client, { callId, fromStatus, status, fields = {} }) {
     params.push(value);
     setCols.push(`${col} = $${params.length}`);
   }
+  // The end of a hold: only a call that is still on it, and has been that long.
+  let stillHeld = "";
+  if (heldForS !== null) {
+    params.push(heldForS);
+    stillHeld = ` AND LEAST(caller_away_since, callee_away_since) <= clock_timestamp() - make_interval(secs => $${params.length}::int)`;
+  }
   const { rows } = await client.query(
     `UPDATE comms_call SET ${setCols.join(", ")}
-     WHERE call_id = $1 AND status = $2
+     WHERE call_id = $1 AND status = $2${stillHeld}
      RETURNING *`,
     params,
   );
@@ -169,6 +284,7 @@ async function listRingingForUser(client, { userId, windowS }) {
      JOIN app_user u ON u.user_id = c.caller_id
      WHERE c.callee_id = $1
        AND c.status = 'RINGING'
+       AND NOT c.waiting
        AND c.started_at > now() - make_interval(secs => $2::int)
      ORDER BY c.started_at DESC`,
     [userId, windowS],
@@ -335,25 +451,26 @@ async function lastSeen(client, userIds) {
  * leaves storage alone and never re-sends it to a provider.
  */
 async function upsertRecordingPart(client, {
-  callId, side, partIndex, partCount, vaultRef, mediaType, sizeBytes, durationSeconds,
+  callId, side, partIndex, partCount, vaultRef, mediaType, sizeBytes, durationSeconds, startedMs = null,
 }) {
   if (!Number.isInteger(durationSeconds) || durationSeconds < 0 || durationSeconds > vocab.PART_MAX_SECONDS) {
     throw new Error(`invalid part duration: ${durationSeconds}`);
   }
   const { rows } = await client.query(
     `INSERT INTO comms_call_recording
-       (call_id, side, part_index, part_count, vault_ref, media_type, size_bytes, duration_seconds)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       (call_id, side, part_index, part_count, vault_ref, media_type, size_bytes, duration_seconds, started_ms)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (call_id, side, part_index) DO UPDATE SET
        part_count       = EXCLUDED.part_count,
        vault_ref        = EXCLUDED.vault_ref,
        media_type       = EXCLUDED.media_type,
        size_bytes       = EXCLUDED.size_bytes,
        duration_seconds = EXCLUDED.duration_seconds,
+       started_ms       = EXCLUDED.started_ms,
        error            = NULL
      WHERE comms_call_recording.transcript_status = 'PENDING'
      RETURNING *`,
-    [callId, side, partIndex, partCount, vaultRef, mediaType, sizeBytes, durationSeconds],
+    [callId, side, partIndex, partCount, vaultRef, mediaType, sizeBytes, durationSeconds, startedMs],
   );
   return rows[0] || null;
 }
@@ -887,7 +1004,15 @@ module.exports = {
   ensureTurnToken,
   ACTIVE_STATUSES,
   findActiveCall,
-  currentCallForUser,
+  openCallsForUser,
+  lockPeople,
+  anyHeldCall,
+  callTheyAreOn,
+  openCallCounts,
+  setAway,
+  clearAway,
+  swapCalls,
+  releaseWaiting,
   insertCall,
   insertBusyCall,
   findCall,

@@ -205,12 +205,58 @@ const NUDGE_GAP_MS = 1_000;
 let lastNudge = 0;
 
 export function reconnectCommsSocketNow(): void {
-  if (!socket || closedByUs || socket.connected || !signedIn()) return;
+  const mine = socket && !closedByUs && !socket.connected && signedIn();
+  const calls = callLine && !callLine.connected;
+  if (!mine && !calls) return;
   const now = Date.now();
   if (now - lastNudge < NUDGE_GAP_MS) return;
   lastNudge = now;
-  clearTimeout(hungUpTimer);
-  socket.disconnect().connect();
+  if (mine) {
+    clearTimeout(hungUpTimer);
+    socket!.disconnect().connect();
+  }
+  if (calls) callLine!.disconnect().connect();
+}
+
+/**
+ * Drop a line that says it is up and may not be, and open it again. After a
+ * change of network a line can go on looking alive until the server's next beat
+ * is missed, which is longer than a call has to find its sound again.
+ */
+export function renewCommsSocket(): void {
+  if (callLine) callLine.disconnect().connect();
+  else if (socket && !closedByUs && signedIn()) socket.disconnect().connect();
+}
+
+/* ── The line of one call, on a locked page (owner, 29/12/2026, 14h) ──────── */
+
+/**
+ * Locking closes the page's own line, and the call goes on. The key to that one
+ * call opens a line for its signals and nothing else: no rings, no messages, no
+ * bell (src/realtime/index.js). It is a connection of its own, never the page's
+ * with another token, so nothing that listens there can hear it or speak.
+ */
+let callLine: Socket | null = null;
+
+export function openCallLine(key: string): Socket {
+  closeCallLine();
+  callLine = io("/", {
+    forceNew: true,
+    transports: secondWay ? BOTH_WAYS : FIRST_WAY,
+    auth: (cb) => cb({ token: key, env: "live", host: window.location.hostname }),
+  });
+  return callLine;
+}
+
+export function closeCallLine(): void {
+  callLine?.disconnect();
+  callLine = null;
+}
+
+const closed = new Set<() => void>();
+/** Told when the page's own line is closed by a lock or a sign-out. */
+export function onCommsSocketClosed(fn: () => void): void {
+  closed.add(fn);
 }
 
 if (typeof window !== "undefined") {
@@ -334,6 +380,7 @@ export function disconnectCommsSocket() {
   closedByUs = true;
   socket.disconnect();
   socket.sendBuffer = [];
+  for (const fn of closed) fn();
 }
 
 type Handlers = Record<string, (payload: any) => void>;

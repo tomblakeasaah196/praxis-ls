@@ -166,6 +166,10 @@ main server's relay, nearer to Lagos and Douala, and fall back to the ops server
 only when it does not answer. While the ops server stands in, its own relay comes
 first.
 
+Group calls go through a call server (`doc/GROUP_CALLS_SERVER_SETUP.md`). One that runs
+on the main server is lost with it, so the stand-in is started without its keys and
+offers one-to-one calls only. One on a machine of its own answers the stand-in too.
+
 ## 7. Watching the copy
 
 Every ten seconds the standby agent writes a heartbeat on the main server and times

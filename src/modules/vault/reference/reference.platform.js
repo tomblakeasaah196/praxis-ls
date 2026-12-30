@@ -8,10 +8,10 @@ const { reference: shared } = require("@praxis/shared");
 const countries = require("@praxis/shared/data/countries");
 const platformDb = require("../../../services/platform/db");
 const { AppError } = require("../../../utils/errors");
-const { included, queueReading, queueScan, queueAskAgain } = require("./reference.service");
+const { included, queueReading, queueScan, hurryScan, queueAskAgain } = require("./reference.service");
 
 const FOLDER = "reference-library";
-const place = (actor) => ({ folder: FOLDER, actorId: actor.platform_user_id, queueReading: (fileId) => queueReading("included", fileId), queueScan: (fileId, done) => queueScan("included", fileId, done) });
+const place = (actor) => ({ folder: FOLDER, actorId: actor.platform_user_id, queueReading: (fileId) => queueReading("included", fileId), queueScan: (fileId, at) => queueScan("included", fileId, at), hurryScan });
 
 async function note(actor, action, doc, payload = {}) {
   await platformDb.query("INSERT INTO platform.platform_audit (actor_id, tenant_id, action, entity_ref, payload) VALUES ($1,NULL,$2,$3,$4)", [
@@ -65,7 +65,7 @@ async function tellScanned(_db, file) {
 async function publish(actor, id, { ask_again_by: by = null } = {}) {
   if (by && by < new Date().toISOString().slice(0, 10)) throw new AppError("VALIDATION_ERROR", "Choose today or a later day.", 422, { ask_again_by: ["Choose today or a later day."] });
   await included.repo.setAskAgain(db, id, by);
-  const doc = await included.publish(db, id, actor.platform_user_id);
+  const doc = await included.publish(db, id, actor.platform_user_id, place(actor));
   if (by) await queueAskAgain(id);
   return doc;
 }
@@ -104,7 +104,7 @@ module.exports = {
   tidy: async () => {
     const { uploads, unread, scans } = await included.tidy(db);
     for (const fileId of unread) await queueReading("included", fileId);
-    for (const f of scans) await queueScan("included", f.file_id, f.scan_done);
+    for (const f of scans) await queueScan("included", f.file_id, { from: f.scan_done, live: f.live });
     return { uploads, unread: unread.length + scans.length };
   },
 };

@@ -61,7 +61,7 @@ describe("soft locks are advisory, never a block", () => {
   test("a colleague's live lock is REPORTED, not an error", async () => {
     const c = fakeClient([
       lockRow("u-marie"),
-      { match: /SELECT full_name FROM app_user/, rows: [{ full_name: "Marie" }] },
+      { match: /SELECT full_name FROM person_seen/, rows: [{ full_name: "Marie" }] },
     ]);
     const out = await workflow.takeLock(c, "t-1", ME);
     // §9.2: "advisory, never a hard block, because a stale lock that blocks a
