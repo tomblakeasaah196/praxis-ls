@@ -12,7 +12,9 @@
  */
 import { tenant } from "./api-client";
 import type { AddToGroupCall, GroupCallHost, JoinGroupCall, LeaveGroupCall, LockGroupCall, StartGroupCall } from "./group-call-contract";
-import { CALL_APP, HELD, byKey, type CallStatus, type IceConfig } from "./smartcomm-api";
+import {
+  CALL_APP, HELD, byKey, type CallStatus, type CallSummaryStatus, type CallTranscriptState, type IceConfig,
+} from "./smartcomm-api";
 
 /** What became of one person on a call (guide §3.5). */
 export type GroupPersonState =
@@ -70,7 +72,11 @@ export type GroupCallState = {
 export type GroupCallView = GroupCallState & {
   my_state?: GroupPersonState | null;
   may_join?: boolean;
-  transcription_state?: string | null;
+  /** Its transcript and summary: not for who never came in, or was taken out. */
+  may_read?: boolean;
+  transcription_state?: CallTranscriptState | null;
+  draft_status?: CallSummaryStatus | null;
+  summary_update_available?: boolean;
 };
 
 /** Somebody who was asked for and is not being rung, and why. */

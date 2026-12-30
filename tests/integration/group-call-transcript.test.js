@@ -236,12 +236,18 @@ d("the words of a group call", () => {
     const s = await summaryOf(ann, id);
     expect(s.summary).toMatchObject({ draft_status: "PENDING_REVIEW" });
     expect(s.people.map((p) => p.side)).toEqual(["p1", "p2", "p3"]);
+    // Where the summary stands, in the list of calls and on the call's own page.
+    const stands = async (who) => [
+      (await who.ok.get("/calls?app=3")).find((x) => x.call_id === id), await who.ok.get(`/calls/${id}?app=3`),
+    ].map((x) => [x.draft_status, x.summary_update_available]);
+    expect(await stands(ann)).toEqual([["PENDING_REVIEW", false], ["PENDING_REVIEW", false]]);
     const send = (who, body) => who.post(`/calls/${id}/summary/send`, body);
     expect(await send(bob, {})).toMatchObject({ status: 403, code: "NOT_CALLER" });
     const words = (raisedBy) => ({ summary_text: "We load on Friday.", key_points: [{ text: "On Friday", raised_by: raisedBy }], follow_ups: [] });
     for (const wrong of ["p7", "caller"]) expect((await send(ann, words(wrong))).status).toBeGreaterThanOrEqual(400);
     expect((await stored(id)).draft_status).toBe("PENDING_REVIEW");
     expect(await send(ann, words(null))).toMatchObject({ status: 200, data: { draft_status: "SENT", is_update: false } });
+    expect(await stands(bob)).toEqual([["SENT", false], ["SENT", false]]);
   });
 
   it("a line that was cut: the page goes on with its stay, and a first piece that never arrived is named and waited for", async () => {
@@ -301,7 +307,8 @@ d("the words of a group call", () => {
       for (const ask of [pipeline.getTranscript, pipeline.getSummary]) {
         await asSystem((x) => expect(ask(x, { callId: id, actor: { user_id: who.id } })).rejects.toMatchObject({ code: "CALL_RECORD_CLOSED", status: 403 }));
       }
-      expect((await who.ok.get("/calls?app=3")).filter((x) => x.call_id === id).map((x) => x.may_read)).toEqual([false]);
+      expect((await who.ok.get("/calls?app=3")).filter((x) => x.call_id === id).map((x) => [x.may_read, x.draft_status])).toEqual([[false, undefined]]);
+      expect((await who.ok.get(`/calls/${id}?app=3`)).draft_status).toBeUndefined();
     }
     expect([(await ann.ok.get(`/calls/${id}?app=3`)).may_read, (await cat.ok.get(`/calls/${id}?app=3`)).may_read]).toEqual([true, true]);
     for (const who of [ann, cat]) expect(said(await transcript(who, id)).map((x) => x[1])).toEqual(expect.arrayContaining(["I will send the papers tonight", "oui d'accord", "the price is two million"]));

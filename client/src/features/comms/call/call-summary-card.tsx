@@ -32,10 +32,12 @@ import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
 import { dateDmy } from "@/lib/format";
 import * as api from "@/lib/smartcomm-api";
-import type { CallCard, CallTranscriptView } from "@/lib/smartcomm-api";
+import type { CallCard, CallSpeaker, CallTranscriptView } from "@/lib/smartcomm-api";
 import { provenanceLabel } from "./call-provenance";
-import { RecordingStartedAt, TranscriptConversation } from "./transcript-conversation";
-import { callDuration, callStartedAt, isConversation } from "./call-labels";
+import { NotInTranscript, RecordingStartedAt, TranscriptConversation } from "./transcript-conversation";
+import { callDuration, callStartedAt, isConversation, speakerName } from "./call-labels";
+import { myUserId } from "./call-session";
+import { SummaryWords } from "./summary-words";
 
 /** The attributed transcript, opened on demand. */
 function TranscriptPanel({ callId, onClose }: { callId: string; onClose: () => void }) {
@@ -87,13 +89,14 @@ function TranscriptPanel({ callId, onClose }: { callId: string; onClose: () => v
               .map((s) => (
                 <div key={s.side}>
                   <p className="text-micro font-medium text-foreground">
-                    {s.name || (s.side === "caller" ? tr("Caller") : tr("Person Called"))}
+                    {speakerName(s.side, s.name)}
                   </p>
                   <p className="whitespace-pre-wrap text-xs text-muted-foreground">{s.text}</p>
                 </div>
               ))
           )}
-          {view.state === "TRANSCRIPTION_FAILED" && (
+          <NotInTranscript people={view.people} compact />
+          {view.state === "TRANSCRIPTION_FAILED" && !view.people && (
             <p className="text-micro text-muted-foreground">
               {tr("The certified transcript could not be produced: this is the in-call capture.")}
             </p>
@@ -132,6 +135,12 @@ export function CallSummaryCardView({
   // CALL-05: the start time and a labelled length. A bare "17:33" beside the
   // date read as the hour the call happened.
   const dur = callDuration(card.duration_seconds);
+  // A group's points stand under names, and its transcript is for those who were on it.
+  const { people } = card;
+  const who = (side: CallSpeaker | null) => (people
+    ? people.find((p) => p.side === side)?.name || null
+    : side === "callee" ? speakerName("callee", card.callee_name) : speakerName("caller", card.caller_name));
+  const mayOpen = !people || people.some((p) => p.user_id === myUserId());
   const when = callStartedAt(card.started_at) || (card.ended_at ? dateDmy(card.ended_at) : null);
 
   return (
@@ -146,37 +155,13 @@ export function CallSummaryCardView({
         </p>
       </div>
       <p className="mt-0.5 text-micro text-muted-foreground">{provenanceLabel(card.provenance)}</p>
-
-      <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{card.summary_text}</p>
-
-      {card.key_points.length > 0 && (
-        <ul className="mt-2 space-y-0.5">
-          {card.key_points.map((p, i) => (
-            <li key={`kp-${i}`} className="text-xs text-foreground">
-              • {p.text}{" "}
-              <span className="text-micro text-muted-foreground">
-                ({p.raised_by === "caller" ? card.caller_name || tr("Caller") : card.callee_name || tr("Person Called")})
-              </span>
-            </li>
-          ))}
-        </ul>
+      {!!people?.length && (
+        <p className="break-words text-micro text-muted-foreground">
+          {tv("On the call: {{names}}", { names: people.map((p) => p.name).filter(Boolean).join(", ") })}
+        </p>
       )}
 
-      {card.follow_ups.length > 0 && (
-        <div className="mt-2">
-          <p className="text-micro font-medium text-muted-foreground">{tr("Follow-Ups")}</p>
-          <ul className="space-y-0.5">
-            {card.follow_ups.map((f, i) => (
-              <li key={`fu-${i}`} className="text-xs text-foreground">
-                • {f.text}
-                {/* Who does it was chosen in the draft and never shown (C14). */}
-                {` · ${f.owner === "callee" ? card.callee_name || tr("Person Called") : card.caller_name || tr("Caller")}`}
-                {f.due ? ` · ${dateDmy(f.due)}` : ""}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <SummaryWords compact summary={card} who={who} />
 
       {card.update_available && (
         <p className="mt-2 text-micro text-muted-foreground">
@@ -184,13 +169,15 @@ export function CallSummaryCardView({
         </p>
       )}
 
-      <button
-        type="button"
-        onClick={() => setShowTranscript((v) => !v)}
-        className="mt-2 text-micro text-primary-ink underline-offset-2 hover:underline"
-      >
-        {showTranscript ? tr("Hide Transcript") : tr("Show Transcript")}
-      </button>
+      {mayOpen && (
+        <button
+          type="button"
+          onClick={() => setShowTranscript((v) => !v)}
+          className="mt-2 text-micro text-primary-ink underline-offset-2 hover:underline"
+        >
+          {showTranscript ? tr("Hide Transcript") : tr("Show Transcript")}
+        </button>
+      )}
       {showTranscript && <TranscriptPanel callId={id} onClose={() => setShowTranscript(false)} />}
     </div>
   );

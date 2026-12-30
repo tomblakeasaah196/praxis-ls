@@ -273,8 +273,8 @@ async function handleCallTest(data, words) {
  * the reader's language, with a day-first date in the device's own timezone.
  */
 const CALL_SUMMARY_STRINGS = {
-  en: { title: "Call summary ready", with: "Your call with {name}", plain: "Your call", when: " on {date} at {time}", tail: ". Review and send the summary." },
-  fr: { title: "Résumé d'appel prêt", with: "Votre appel avec {name}", plain: "Votre appel", when: " le {date} à {time}", tail: ". Relisez et envoyez le résumé." },
+  en: { title: "Call summary ready", with: "Your call with {name}", plain: "Your call", group: "Your group call", when: " on {date} at {time}", tail: ". Review and send the summary." },
+  fr: { title: "Résumé d'appel prêt", with: "Votre appel avec {name}", plain: "Votre appel", group: "Votre appel de groupe", when: " le {date} à {time}", tail: ". Relisez et envoyez le résumé." },
 };
 
 function callSummaryText(d, lang) {
@@ -289,7 +289,7 @@ function callSummaryText(d, lang) {
   }
   const secs = Number(d.duration_seconds) || 0;
   const minutes = secs > 0 ? ` (${Math.max(1, Math.round(secs / 60))} min)` : "";
-  const who = d.peer_name ? w.with.replace("{name}", d.peer_name) : w.plain;
+  const who = d.group ? w.group : d.peer_name ? w.with.replace("{name}", d.peer_name) : w.plain;
   return { title: w.title, body: who + when + minutes + w.tail };
 }
 

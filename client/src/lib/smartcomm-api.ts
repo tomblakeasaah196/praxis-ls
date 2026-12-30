@@ -1120,8 +1120,17 @@ export type CallTranscriptState =
 export type CallTranscriptProvider = "groq" | "gemini" | "browser-live";
 export type CallProvenance = CallTranscriptProvider | "transcript-only";
 
-export type CallSummaryKeyPoint = { text: string; raised_by: CallRecordSide };
-export type CallSummaryFollowUp = { text: string; owner: CallRecordSide; due: string | null };
+/** In a group, null is nobody in particular. */
+export type CallSummaryKeyPoint = { text: string; raised_by: CallSpeaker | null };
+export type CallSummaryFollowUp = { text: string; owner: CallSpeaker | null; due: string | null };
+/** Somebody who was on a group call, and the side their words stand under. */
+export type CallVoice = { side: CallSpeaker; user_id: string; name: string | null };
+/** What became of one person's words in a group (`heardOf` on the server). */
+export type CallVoiceHeard = CallVoice & {
+  status: "SPOKE" | "SAID_NOTHING" | "NOT_RECORDED" | "NOT_TRANSCRIBED" | "PENDING" | "NOTHING_TO_RECORD" | "ERASED" | "DELETED";
+};
+/** KEPT: of a call that grew from one of two. It stays on the call's record. */
+export type CallSummaryStatus = "PENDING_REVIEW" | "SENT" | "DISCARDED" | "KEPT";
 
 export type CallSummaryDraft = {
   summary_id: string;
@@ -1130,7 +1139,7 @@ export type CallSummaryDraft = {
   follow_ups: CallSummaryFollowUp[];
   language: "en" | "fr";
   provenance: CallProvenance;
-  draft_status: "PENDING_REVIEW" | "SENT" | "DISCARDED";
+  draft_status: CallSummaryStatus;
   sent_message_id: string | null;
   update_available: boolean;
   update_message_id: string | null;
@@ -1140,7 +1149,7 @@ export type CallSummaryDraft = {
 /** A stretch of one side's recording with no transcript: a part that failed
  *  on both providers, is still pending, or never arrived. Seconds from the
  *  start of that side's recording. */
-export type CallTranscriptGap = { side: CallRecordSide; from_s: number; to_s: number; parts: number[] };
+export type CallTranscriptGap = { side: CallSpeaker; from_s: number; to_s: number; parts: number[] };
 
 /** A caller's draft waiting in a conversation (the pinned card). */
 export type PendingCallSummary = {
@@ -1167,11 +1176,13 @@ export type CallSummaryView = {
   transcription_reason: CallTranscriptReason | null;
   recording_enabled: boolean;
   is_caller: boolean;
+  /** A group's people. */
+  people?: CallVoice[];
   summary: CallSummaryDraft | null;
 };
 
 export type CallTranscriptSide = {
-  side: CallRecordSide;
+  side: CallSpeaker;
   label: string;
   name: string | null;
   provider: CallTranscriptProvider | null;
@@ -1188,7 +1199,7 @@ export type CallTranscriptSide = {
 
 /** One turn of a call read as a conversation (the server's `buildTurns`). */
 export type CallTranscriptTurn = {
-  side: CallRecordSide;
+  side: CallSpeaker;
   name: string | null;
   /** Seconds from the start of the call's recording to when the turn began. */
   at_s: number;
@@ -1214,7 +1225,7 @@ export type CallTranscriptView = {
   timed?: boolean;
   turns?: CallTranscriptTurn[];
   parts: {
-    side: CallRecordSide;
+    side: CallSpeaker;
     part_index: number;
     language: "en" | "fr";
     provider: CallTranscriptProvider;
@@ -1222,7 +1233,7 @@ export type CallTranscriptView = {
   }[];
   /** Every recorded part and where it stands. */
   recording?: {
-    side: CallRecordSide;
+    side: CallSpeaker;
     part_index: number;
     status: "PENDING" | "OK" | "FAILED";
     duration_seconds: number;
@@ -1232,6 +1243,8 @@ export type CallTranscriptView = {
   gaps?: CallTranscriptGap[];
   /** Seconds into the call, when the recording was turned on during it (G0). */
   recording_started_s?: number | null;
+  /** Everybody who was on a group, also those who are not in the text. */
+  people?: CallVoiceHeard[];
 };
 
 /** The card a chat reader sees for a posted call summary. Resolved on every
@@ -1244,7 +1257,7 @@ export type CallCard = {
   follow_ups: CallSummaryFollowUp[];
   language: "en" | "fr";
   provenance: CallProvenance;
-  draft_status: "PENDING_REVIEW" | "SENT" | "DISCARDED";
+  draft_status: CallSummaryStatus;
   update_available: boolean;
   duration_seconds: number | null;
   /** When the call was placed (CALL-05); older servers send none. */
@@ -1254,6 +1267,9 @@ export type CallCard = {
   transcription_state: CallTranscriptState | null;
   caller_name: string | null;
   callee_name: string | null;
+  kind?: "GROUP";
+  /** A group's people: only they can open its transcript. */
+  people?: CallVoice[];
 };
 
 // ── Test calls (calls audit PR-7, O5) ─────────────────────────────────────
@@ -1346,7 +1362,7 @@ export const completeCallRecording = (callId: string, body: { side: CallSpeaker;
     { method: "POST", body, ...(key ? byKey(key) : {}) },
   );
 /** An admin runs a failed part through Groq, then Gemini, once more. */
-export const rerunCallPart = (callId: string, side: CallRecordSide, part: number) =>
+export const rerunCallPart = (callId: string, side: CallSpeaker, part: number) =>
   tenant<{ call_id: string; side: CallRecordSide; part_index: number; status: string }>(
     `/smartcomm/calls/${callId}/recording/${side}/${part}/rerun`,
     { method: "POST" },

@@ -44,6 +44,7 @@ const byCall = (people) => {
 /** What one person reads of a call: the whole of it, and their own place in it. */
 function mine(call, people, userId, { chatName, recording }) {
   const me = people.find((p) => p.user_id === userId);
+  const readable = mayRead(me);
   return {
     ...tell.stateOf(call, people, { chatName, recording }),
     // Not "being prepared": a call that is not recorded has no words to wait for.
@@ -51,7 +52,12 @@ function mine(call, people, userId, { chatName, recording }) {
     my_state: me ? me.state : null,
     may_join: isLive(call) && (!me || me.state !== "REMOVED"),
     // Its transcript and its summary: not for who never came in, or was taken out.
-    may_read: mayRead(me),
+    may_read: readable,
+    // Where its summary stands, as the list of two people's calls has it.
+    ...(readable && call.draft_status ? {
+      draft_status: call.draft_status === "SENDING" ? "PENDING_REVIEW" : call.draft_status,
+      summary_update_available: call.summary_update_available === true,
+    } : {}),
   };
 }
 
@@ -59,7 +65,10 @@ function mine(call, people, userId, { chatName, recording }) {
 async function view(client, { id, actor, app }) {
   if (!knowsGroups(app)) throw notFound();
   const { call } = await openTo(client, { id, actor });
-  return one(client, call, actor.user_id);
+  const summary = isLive(call) ? null : await callRepo.getSummary(client, id);
+  return one(client, summary ? {
+    ...call, draft_status: summary.draft_status, summary_update_available: summary.update_available,
+  } : call, actor.user_id);
 }
 
 /** The groups on somebody's list of calls. */

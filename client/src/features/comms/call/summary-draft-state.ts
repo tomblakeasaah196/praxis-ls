@@ -19,6 +19,7 @@ import type {
   CallSummaryView,
   CallTranscriptGap,
   CallTranscriptReason,
+  CallVoice,
 } from "@/lib/smartcomm-api";
 import { ApiError } from "@/lib/api-client";
 
@@ -42,6 +43,8 @@ export type DraftState = {
   gaps: CallTranscriptGap[];
   /** Why the transcript is incomplete, when it is (audit N4). */
   reason: CallTranscriptReason | null;
+  /** Of a group: its people, who a point or a task can be of. */
+  people: CallVoice[] | null;
   /** The caller changed something since the last server round-trip. */
   dirty: boolean;
   regenerating: boolean;
@@ -63,6 +66,7 @@ export const EMPTY: DraftState = {
   updateAvailable: false,
   gaps: [],
   reason: null,
+  people: null,
   dirty: false,
   regenerating: false,
   languageBefore: null,
@@ -85,7 +89,7 @@ export const summaryDraftReducer = (state: DraftState, action: DraftAction): Dra
   switch (action.type) {
     case "loaded": {
       const loaded = summaryDraftReducer(state, { type: "loadedSummary", view: action.view });
-      return { ...loaded, gaps: action.view.gaps || [], reason: action.view.transcription_reason ?? null };
+      return { ...loaded, gaps: action.view.gaps || [], reason: action.view.transcription_reason ?? null, people: action.view.people ?? null };
     }
     case "loadedSummary": {
       const s = action.view.summary;
@@ -98,7 +102,7 @@ export const summaryDraftReducer = (state: DraftState, action: DraftAction): Dra
       if (s.draft_status === "DISCARDED") {
         return { ...EMPTY, status: "discarded", language: s.language };
       }
-      if (s.draft_status === "SENT" && !s.update_available) {
+      if (s.draft_status === "KEPT" || (s.draft_status === "SENT" && !s.update_available)) {
         // Already posted, and the record has not improved since: there is
         // nothing to review, and the panel says so instead of offering an edit
         // the server would refuse with a 409.

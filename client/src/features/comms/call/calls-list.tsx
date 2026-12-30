@@ -18,7 +18,7 @@ import { useRecordOpener } from "@/lib/record-360";
 import type { GroupCallView } from "@/lib/group-call-api";
 import { CALL_APP, type CallListRow } from "@/lib/smartcomm-api";
 import { myUserId } from "./call-session";
-import { callDuration, callOutcome, offersCallBack, peerOf, summaryBadge } from "./call-labels";
+import { callDuration, callOutcome, groupSummaryBadge, offersCallBack, peerOf, summaryBadge } from "./call-labels";
 import { CallBackButton } from "./call-back-button";
 import { useCallCapabilities } from "./call-capabilities";
 import { CallStatePill } from "./call-state-pill";
@@ -61,9 +61,7 @@ export function CallsListPage() {
       key: "summary",
       label: tr("Summary"),
       render: (r) => {
-        // A group is not recorded: nothing waits for a summary.
-        if (isGroup(r)) return null;
-        const badge = summaryBadge(r, r.caller_id === me);
+        const badge = isGroup(r) ? groupSummaryBadge(r, r.caller_id === me) : summaryBadge(r, r.caller_id === me);
         return (
           <span className="flex flex-wrap gap-1">
             {badge && (
@@ -71,7 +69,7 @@ export function CallsListPage() {
                 <span>{badge.label}</span>
               </Pill>
             )}
-            <CallStatePill state={r.transcription_state} />
+            <CallStatePill state={isGroup(r) && (!r.connected_at || r.may_read === false) ? null : r.transcription_state} partial={isGroup(r) && !!r.draft_status} />
           </span>
         );
       },

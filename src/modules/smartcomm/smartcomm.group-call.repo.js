@@ -324,10 +324,12 @@ async function onLiveGroup(client, { callId, userId }) {
  *  Not one they were never rung for (do not disturb), as with two people. */
 async function listForUser(client, userId, { limit = 50 } = {}) {
   const { rows } = await client.query(
-    `SELECT c.*, CASE WHEN g.kind <> 'DIRECT' THEN g.name END AS channel_name, p.state AS my_state, p.joined_at AS my_joined_at
+    `SELECT c.*, CASE WHEN g.kind <> 'DIRECT' THEN g.name END AS channel_name, p.state AS my_state, p.joined_at AS my_joined_at,
+            s.draft_status, s.update_available AS summary_update_available
        FROM comms_call_participant p
        JOIN comms_call c ON c.call_id = p.call_id
        JOIN comms_group g ON g.group_id = c.group_id
+       LEFT JOIN comms_call_summary s ON s.call_id = c.call_id
       WHERE p.user_id = $1 AND NOT (p.state = 'DND' AND p.joined_at IS NULL)
       ORDER BY c.started_at DESC
       LIMIT $2`,
