@@ -863,7 +863,7 @@ returned. Draw it with the existing three bars (`QualityLine`).
     on it is hidden. Ask that through a function written like
     `company_wall_hidden_groups()`, because the participants' own rule would hide
     the very rows it must count. The same test is written a second time in
-    `company_wall_ref_ok`, for alerts and history.
+    `company_wall_about_ok` (16521), for alerts and history.
   - The two new tables follow their call, as `comms_call_recording` does.
     `tests/integration/company-wall.test.js` fails until they have their rule.
   - Everyone on a call hears and sees everyone else. So a person can be added, or
@@ -1113,6 +1113,119 @@ work.
 ### G2. Group calls, server side
 
 `feat(comms): group calls on the server, behind a switch`
+
+> **BUILT 30/12/2026.** Migrations `16530` (tenant), `0161` (platform), seed `91994`.
+> The service is eight files, each with one job: `rules` (decides, reads nothing),
+> `turn` (one change under the locks, and what follows from it), `service` (what a
+> person does), `clock` (what happens when nobody does anything), `tell` and `ring`
+> (who is told), `reads`, `repo`. Every change of a call goes through `turn()`: add
+> the next one there. What differs from the text above and below:
+>
+> **The life of a call**
+>
+> - The two minutes (nobody came, or one person alone) and "who leads next, the longest
+>   on the call" count from `state_at`, a column §3.4 does not have.
+> - Somebody the clock finds gone has `LEFT` at the time they were last heard, and the
+>   two minutes of whoever stays count from then.
+> - The call server is asked before the locks and told after them. If it does not answer
+>   then, the next look (30 s) takes out whoever is in a room without a place, and sets
+>   again rights that differ.
+> - Two looks without a room end a call only 25 s apart at least; Redis or our own
+>   server away in between ends nothing.
+> - `End` on a call that nobody joined yet is `CANCELLED`. During a move it ends the call
+>   of the two as well.
+> - The starter who comes back leads again, but not after giving the lead away while on
+>   the call: a refresh does not take it back.
+> - A room takes two people more than the call has places: somebody who has just left can
+>   still be in it when the next one arrives. The rows decide how many are on a call.
+>
+> **A call that grows**
+>
+> - Its caller, and first host, is the caller of the one-to-one call, whoever pressed Add
+>   Someone.
+> - Somebody added who is on another call reads the quiet line for 60 s. The move waits as
+>   long for their answer as for a ring.
+> - Everybody added is on do not disturb: no group is made, and the answer is
+>   `CALLEE_DND` as when one dials.
+> - One of the two is taken out by the host before both have arrived: their one-to-one call
+>   ends too, as `became_group`.
+> - Leave, by one of the two while their own call is still on, hangs that one up, and the
+>   end of it takes them out of the group in the same transaction.
+>
+> **Who may do what**
+>
+> - Whoever called somebody may take that ring back, host or not. Taking back the last ring
+>   of a call that grows ends it as `CANCELLED`, not "no answer".
+> - Leaving, saying no, ending and `/alive` are not behind `group_calls`: a switch turned
+>   off keeps nobody on a call.
+> - One call at a time per conversation: a second start answers `GROUP_CALL_RUNNING` with
+>   the `call_id` to join.
+> - An answer to start and to add says who was not rung and why:
+>   `not_rung: [{user_id, name, why}]`, `why` one of `dnd`, `busy`, `too_many`,
+>   `inactive`.
+> - A group ignores "Relay-only calls": that choice hides one colleague's address from
+>   the other, and here only our own server ever sees one.
+>
+> **What the other readers say**
+>
+> - The chat list: any call moves a conversation up; `last_call` stays the last call of
+>   two people, `group_call` is there only while a group is on.
+> - A missed group call counts as unread in its conversation. Somebody called from outside
+>   it, or into a call that grew, finds it in the bell only
+>   (`comms.group_call_missed`), because nothing of theirs would show it.
+> - The console counts a group in the same numbers as any call, and in one of its own,
+>   `group_calls_started` (hence `0161`). A group that rang nobody is not "a ring that
+>   reached no device".
+> - A group may ring for eleven minutes before the daily check calls it stuck.
+> - On a certified conversation a group names who came in, and nobody who was only called.
+> - `transcription_state` is `NO_RECORDING` for every group, never "being prepared".
+>
+> **The company wall:** a group with one person on it whom a reader may not see is hidden
+> from that reader whole. Somebody who cannot be added because of the wall gets the same
+> words as somebody who does not exist. Only a CEO, who sees both, reads
+> `COMPANIES_APART`; anybody else who comes in at the same moment as the other company
+> reads that the call does not exist, which is what they read a second later. The rule for
+> alerts and history is one line of `company_wall_about_ok`, which `16530` writes again
+> whole: a later migration that rewrites that function must keep the line.
+>
+> **For G3**
+>
+> - `GET /calls/current?app=2` gives the one-to-one call with the group it is becoming in
+>   `group_call`.
+> - `/alive` answers `here: false` when the page's place is gone (another device, or taken
+>   out). It needs the `stay` that `join` gave.
+> - The phone's notifications are `data.kind` `group_ring` (`caller_name`,
+>   `channel_name`, `people`, `recording`) and `group_cancel` (`outcome`: `answered`,
+>   `missed`, `busy`, `ended`). The service worker says them in French. A page from
+>   before G3 shows the English and opens the conversation.
+> - `call-labels.ts` needs words for `became_group`, `ended_by_host`, `everyone_left` and
+>   `call_server`; the console has them. The console's own answer now carries `groups`
+>   (how many of the calls were group calls), and no tile shows it yet.
+> - The French of every sentence the server says is in the dictionary already.
+> - Type every request with `client/src/lib/group-call-contract.ts`: it is the shared
+>   schema itself, so a body the API would refuse does not compile.
+>
+> **For G4**
+>
+> - `side` is `p<seat>` in the pipeline already. `isGroup` stands at each place that
+>   refuses or skips a group there: take them out one by one.
+> - `callIdsForUser` (erasing one person's records) knows one-to-one calls only.
+> - `rules.nameless()` is what a locked page may read of a call.
+>
+> **Measured** (`node scripts/load-calls.js --slug=<tenant> --tenants=0 --groups=5`, five
+> calls of eight at one company, on a laptop, with a stand-in for the call server that
+> answers in 5 to 25 ms):
+>
+> | Request | Half of them within | The slowest |
+> | --- | --- | --- |
+> | Join (35) | 0.11 s | 0.21 s |
+> | `/alive` (435) | 0.01 s | 0.85 s |
+> | Start (5, all at once) | 0.55 s | 0.86 s |
+> | Add (5) | 0.10 s | 0.19 s |
+>
+> Everybody knew of an answer after 0.18 s and of the end after 0.12 s, at worst. A ring
+> ended 0.8 s late at most. A page that died was noticed after 30 to 61 s. Four connections
+> were enough for the whole company: no request gave up waiting for one.
 
 - Migration (§3.4), feature seed, `smartcomm.group-call.repo.js`,
   `smartcomm.group-call.service.js`, routes, validators in `packages/shared`,
@@ -1732,7 +1845,7 @@ A starting point. The glossary (`doc/BRAND_GLOSSARY_FR_EN.md`) wins.
 | Chapter | Tenant | Platform |
 | --- | --- | --- |
 | G0 | `comms_call`: 5 columns | |
-| G2 | `comms_call`: 8 columns, `callee_id` may be empty, one index re-created, one new; `comms_call_participant`; `comms_call_stay`; `feature_state` and `ai_feature_flag` rows; the company wall's rules for calls (§4) | Seed: `group_calls` |
+| G2 | `comms_call`: 8 columns, `callee_id` may be empty, one index re-created, one new; `comms_call_participant`; `comms_call_stay`; `feature_state` and `ai_feature_flag` rows; the company wall's rules for calls (§4) | Seed: `group_calls`; `comms_call_metric.group_calls_started` |
 | G4 | Drop the two `side` CHECKs; voice stretches on `comms_call_recording` | |
 
 Take the next free number on the day (§0.1, 13). Each is reversible, can run twice,
@@ -1751,6 +1864,16 @@ and says its DOWN.
 | `GROUP_CALLS_FULL` | All rooms are taken (§3.5) | All group calls are in use. Try again in a few minutes. |
 | `GROUP_CALLS_UNAVAILABLE` | The call server is down or not installed | Group calls are not available right now. One-to-one calls work. |
 | `NOT_HOST` | A host action by someone else | Only the host can do this. |
+| `GROUP_CALL_RUNNING` | A second start in one conversation; `details.call_id` | A call is already going on in this conversation. Join it. |
+| `CALL_REMOVED` | Coming back after the host took them out | You were removed from this call. |
+| `CALL_STILL_RINGING` | One of the two asks for the group before anybody answered | Nobody has answered yet. Stay on the call you are on. |
+| `CANNOT_ADD` | Somebody who does not exist, or whom the reader may not see | That person cannot be added to this call. |
+| `NOT_ON_THIS_CALL` | Adding people without being on the call | Join this call first. |
+| `NOT_ON_THE_CALL_NOW` | The host mutes or names somebody who is not there | {{name}} is not on this call now. |
+| `USE_LEAVE` | The host removes themselves | Press Leave to go. |
+| `NOT_A_GROUP_CHANNEL` | A start from a conversation of two | Group calls start from a group conversation. |
+| `CHAT_ARCHIVED` | A start from an archived conversation | This conversation is archived. |
+| `COMPANIES_APART` | A CEO puts people of both companies on one call | Your companies are kept apart, so one call cannot hold people of both. |
 | `SOMEONE_IS_SHOWING` | A second person wants to show a screen | {{name}} is already showing a screen. |
 | `STAFF_CALLS_ONLY` | A client's or an auditor's chat | Group calls are for colleagues only. |
 
@@ -1760,7 +1883,8 @@ and says its DOWN.
 ### 10.3 New files
 
 Server: `smartcomm.room.service.js`, `smartcomm.group-call.repo.js`,
-`smartcomm.group-call.service.js`, `docker/sfu/livekit.yaml`,
+`smartcomm.group-call.service.js`, and beside them `.rules`, `.turn`, `.clock`,
+`.tell`, `.ring`, `.reads`; `docker/sfu/livekit.yaml`,
 `scripts/group-calls-setup.sh`, `doc/GROUP_CALLS_SERVER_SETUP.md`.
 App: §3.10.
 
@@ -1777,8 +1901,14 @@ Each must be right with group rows present (G2) or with more than two people (G4
   `comms-call-canary.service.js`, `purge/files.js`, `purge/labels.js`
 - `src/jobs/handlers/comms-call-canary.js`, `scripts/load-calls.js`,
   `scripts/video/ground.js`
-- `client/src/lib/audit-action.ts`,
+- `client/src/lib/audit-action.ts`, `audit-humanize.ts`,
   `platform-console/src/features/ops/OpsCommsCalls.tsx`
+- found in G2: `smartcomm.call.hold.js`, `smartcomm.call.key.js`,
+  `smartcomm.certificate.service.js` and `.compose.js` with their template,
+  `src/realtime/index.js`
+
+`tests/integration/group-call-readers.test.js` puts five group calls in the table by
+hand and asks each of them. A new reader goes in there.
 
 And in the app, everything that says "caller" or "callee": `call-labels.ts`,
 `call-peer.ts`, `calls-list.tsx`, `call-record.tsx`, `call-summary-card.tsx`,
