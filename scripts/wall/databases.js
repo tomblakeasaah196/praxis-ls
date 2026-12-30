@@ -56,6 +56,16 @@ async function withAdmin(dbName, fn) {
 
 const dbNameOf = (slug) => `tenant_${slug.replace(/-/g, "_")}`;
 
+/** The old base goes. Its line in the platform stays under another name: the platform's own history points at it and is never erased. */
+async function setAside() {
+  assertOurs(dbNameOf(BASE_SLUG));
+  await withAdmin("postgres", (c) => c.query(`DROP DATABASE IF EXISTS ${ident(dbNameOf(BASE_SLUG))} WITH (FORCE)`));
+  await withAdmin(config.DB_NAME, async (c) => {
+    for (const t of ["tenant_database", "subdomain"]) await c.query(`DELETE FROM platform.${t} WHERE tenant_id = (SELECT tenant_id FROM platform.tenant WHERE slug = $1)`, [BASE_SLUG]);
+    await c.query("UPDATE platform.tenant SET slug = $2, status = 'ARCHIVED' WHERE slug = $1", [BASE_SLUG, `${BASE_SLUG}-${Date.now()}`]);
+  });
+}
+
 /** Every migration of an organisation with a fingerprint of its text. */
 function migrationsNow() {
   const dir = path.join(__dirname, "../../migrations/tenant");
@@ -83,13 +93,15 @@ async function ensureBase() {
   const same = Object.keys(ran).length > 0 && Object.entries(ran).every(([f, print]) => now[f] === print);
   if (exists && same) await migrateTenant(BASE_SLUG);
   else {
-    if (exists) await dropCopies([{ slug: BASE_SLUG, dbName: dbNameOf(BASE_SLUG) }]);
+    if (exists) await setAside();
     await provisionTenant({ slug: BASE_SLUG, name: "Wall Check" });
   }
   fs.mkdirSync(KEPT, { recursive: true });
   fs.writeFileSync(kept, JSON.stringify(now));
-  if (!(await dbCredentials.hasOwnCredential(BASE_SLUG))) {
-    await ensureTenantRole(BASE_SLUG, dbNameOf(BASE_SLUG));
+  // A base made anew finds the role of the old one, which has no right on it yet.
+  const anew = exists && !same;
+  if (anew || !(await dbCredentials.hasOwnCredential(BASE_SLUG))) {
+    await ensureTenantRole(BASE_SLUG, dbNameOf(BASE_SLUG), { rotate: anew });
   }
   return { slug: BASE_SLUG, dbName: dbNameOf(BASE_SLUG) };
 }
