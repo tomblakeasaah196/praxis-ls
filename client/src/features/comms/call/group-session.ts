@@ -93,6 +93,7 @@ export type GroupSessionState = {
   /** Why the last thing this person asked for did not take. */
   problem: string | null;
   /** Something of the host's, or adding people, is on its way. */
+  /** People are being added. */
   busy: boolean;
   /** A group that calls me while I am on another call: End and Join. */
   invite: { callId: string; from: string | null; chat: string | null; recorded: boolean } | null;
@@ -797,7 +798,7 @@ export async function leaveElsewhere(): Promise<void> {
 
 export async function endForEveryone(): Promise<void> {
   const id = state.call?.call_id;
-  if (id) await asked(async () => {
+  if (id) await asked("end", async () => {
     await endGroupCall(id);
     finish(id, "left");
   });
@@ -912,11 +913,18 @@ export const readGroupVoices = async (): Promise<Record<string, number>> => (on 
 
 /* ── The host, and adding people ─────────────────────────────────────────── */
 
-/** One thing asked of the server. The state it answers with is as good as an
- *  event; what it refuses is said where it was asked. */
-async function asked(what: () => Promise<GroupCallAnswer | unknown>): Promise<boolean> {
-  if (state.busy) return false;
-  set({ busy: true, problem: null });
+/**
+ * One thing asked of the server. The state it answers with is as good as an
+ * event; what it refuses is said where it was asked. The same thing is not asked
+ * twice at once, and nothing waits for another: an answer can take seconds (the
+ * room is told first), and "End for Everyone" must not be lost meanwhile.
+ */
+const asking = new Set<string>();
+const ADDING = "add";
+async function asked(name: string, what: () => Promise<GroupCallAnswer | unknown>): Promise<boolean> {
+  if (asking.has(name)) return false;
+  asking.add(name);
+  set({ busy: asking.has(ADDING), problem: null });
   try {
     const now = (await what()) as Partial<GroupCallAnswer> | undefined;
     if (now?.rev !== undefined) heard(now as GroupCallAnswer);
@@ -926,18 +934,19 @@ async function asked(what: () => Promise<GroupCallAnswer | unknown>): Promise<bo
     if (state.call && !undecided(err)) void reread(state.call.call_id);
     return false;
   } finally {
-    set({ busy: false });
+    asking.delete(name);
+    set({ busy: asking.has(ADDING) });
   }
 }
-const withCall = (what: (id: string) => Promise<unknown>) => async (): Promise<void> => {
+const onCall = async (name: string, what: (id: string) => Promise<unknown>): Promise<void> => {
   const id = state.call?.call_id;
-  if (id) await asked(() => what(id));
+  if (id) await asked(name, () => what(id));
 };
-export const muteSomeone = (userId: string) => withCall((id) => muteOnGroupCall(id, userId))();
-export const removeSomeone = (userId: string) => withCall((id) => removeFromGroupCall(id, userId))();
-export const makeHost = (userId: string) => withCall((id) => setGroupCallHost(id, userId))();
-export const muteEveryone = withCall(muteAllOnGroupCall);
-export const lockMicrophones = (locked: boolean) => withCall((id) => lockGroupCall(id, locked))();
+export const muteSomeone = (userId: string) => onCall(`mute ${userId}`, (id) => muteOnGroupCall(id, userId));
+export const removeSomeone = (userId: string) => onCall(`remove ${userId}`, (id) => removeFromGroupCall(id, userId));
+export const makeHost = (userId: string) => onCall(`host ${userId}`, (id) => setGroupCallHost(id, userId));
+export const muteEveryone = () => onCall("mute all", muteAllOnGroupCall);
+export const lockMicrophones = (locked: boolean) => onCall(`lock ${locked}`, (id) => lockGroupCall(id, locked));
 export const clearGroupProblem = (): void => set({ problem: null });
 
 /** Add people to the group, or make a group of the call of two. True when done:
@@ -945,7 +954,7 @@ export const clearGroupProblem = (): void => set({ problem: null });
 export async function addPeople(userIds: string[]): Promise<boolean> {
   const id = state.call && state.phase !== "ended" ? state.call.call_id : directCall()?.callId;
   if (!id || !userIds.length) return false;
-  return asked(async () => {
+  return asked(ADDING, async () => {
     const now = await addToGroupCall(id, userIds);
     if (now.from_call_id && state.call?.call_id !== now.call_id) grow(now);
     else heard(now);

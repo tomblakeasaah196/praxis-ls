@@ -467,6 +467,26 @@ describe("the host", () => {
     expect(p.now().call!.host_id).toBe("amadou");
   });
 
+  it("does the next thing at once while the server is still at the last one, and the same thing once", async () => {
+    const p = await page();
+    await press(() => p.mod.startGroup("ops", ["amadou", "berthe"]));
+    const answer = server.answer.bind(server);
+    server.answer = (name, args) => (name === "removeFromGroupCall"
+      ? new Promise((r) => setTimeout(() => r(answer(name, args)), 3_000)) : answer(name, args)) as never;
+    await act(async () => {
+      void p.mod.removeSomeone("berthe");
+      void p.mod.removeSomeone("berthe");
+      void p.mod.lockMicrophones(true);
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(p.now().call!.mics_locked).toBe(true);
+    await act(async () => { void p.mod.endForEveryone(); await vi.advanceTimersByTimeAsync(50); });
+    expect(server.asked("endGroupCall")).toHaveLength(1);
+    expect(p.now().phase).toBe("ended");
+    await wait(4_000);
+    expect(server.asked("removeFromGroupCall")).toHaveLength(1);
+  });
+
   it("reads a refusal where it was asked", async () => {
     const p = await page();
     await onTheCall(p);
