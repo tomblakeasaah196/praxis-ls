@@ -159,6 +159,14 @@ restore test. `FORCE=1` reinstalls all of it. A new Caddyfile is validated befor
 replaces the working one. The console's files go into a release folder and one link
 (`console/current`) is swapped, so a visitor never gets half of one version.
 
+The images of the web server and the watch service are downloaded **first**, before any
+part is recreated, one at a time, and a failed download is tried again up to three times
+after 5, 10 and 20 seconds (`ops-server/deploy/pull-images.sh`, also used by the outside
+watcher's installer): Docker now and then drops one with "unable to lease content", and
+the same download works a moment later. When the last try fails too, the run ends red with
+Docker's own words. The live copy and the console's files are updated all the same; the web
+server and the watch service keep running as they were, and the next run updates them.
+
 **When the main server is down** the Deploy workflow cannot succeed, so run Deploy Ops
 Server by hand: Actions, Deploy Ops Server, Run workflow (optionally with a commit).
 
@@ -305,7 +313,7 @@ fails quietly and retries, and works again the moment DNS points back.
 | `ops-server/edge/docker-compose.yml` | Caddy and the watch service |
 | `ops-server/watch/watch.js` | The watch service |
 | `src/services/platform/watch-pass.js` | The pass format, run by both servers |
-| `ops-server/deploy/bundle.sh`, `receive.sh`, `install-all.sh`, `bootstrap.sh`, `tls-mode.sh` | Building, receiving and installing a release; the one-time setup; the certificate choice |
+| `ops-server/deploy/bundle.sh`, `receive.sh`, `install-all.sh`, `pull-images.sh`, `bootstrap.sh`, `tls-mode.sh` | Building, receiving and installing a release; the one-time setup; the certificate choice |
 | `.github/workflows/deploy-ops.yaml` | Deploy Ops Server |
 | `platform-console/src/features/ops/OpsServer.tsx` | The Ops Server screen, and the panels Status and Backups show when the main server is down |
 | `platform-console/src/lib/watch-api.ts`, `reachability.ts` | The pass, the watch calls, and "is the main server answering" |
