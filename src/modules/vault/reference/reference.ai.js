@@ -21,6 +21,7 @@ const HOW_TO_ANSWER =
   "You found the page; you do not explain the law. Give the sentence exactly as written here, in quotation marks and in its own language, "
   + "then link [the document, page N](link). Add no meaning, advice, calculation or conclusion of your own, and nothing about the law from memory. "
   + "`sentence` missing: the page is hard to read, so say it is on that page and link it, without quoting. "
+  + "`check_figures`: the page is a scan, so give no figure and no date; say it is on that page, link it, and say that the figures are to be checked on the page itself. "
   + "Asked what it means or what to do: say that you only show where the text says it, and that a qualified person can explain it.";
 const NOTHING_FOUND = "No page of Learning answers this. Say so, and do not answer from memory what a law says. They can open Learning (/library/learning) and search a text themselves.";
 
@@ -35,6 +36,7 @@ async function findInLearning(client, payload, caller) {
       page: p.page,
       ...(p.chapter ? { chapter: p.chapter } : {}),
       ...(p.sentence ? { sentence: p.sentence } : {}),
+      ...(p.check_figures ? { check_figures: true } : {}),
       link: p.link,
       _shown: p.shown,
     })),

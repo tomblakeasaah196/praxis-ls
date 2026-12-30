@@ -24,7 +24,7 @@
 const { ARTICLE } = require("./reference.passages");
 
 /** Moves when the rules change: every text is then looked at again by the worker (reference.engine.js, tidy). */
-const VERSION = 1;
+const VERSION = 2;
 const MOST = 2000;
 const LONGEST = 300;
 /** Under this many there is no list, only a few words that look like one. */
@@ -97,6 +97,10 @@ const ROMAN_NUMBER = /^X{0,3}(?:IX|IV|V?I{0,3})$/;
 /** Stamped over a heading: what is read after it is of the stamp, so the heading is given without its name. */
 const STAMP = /\s*\b(?:certified\s+tr\p{L}+\s+copy|copie\s+certifi\p{L}+)\b.*$/iu;
 
+/** "CHAPTERI", printed in one word: all capitals, a Roman number and nothing after it. PARTI is a word. */
+const GLUED = new RegExp(String.raw`^(?!PARTI\b)(${KINDS.map(([, name]) => name).join("|").toUpperCase().replace(/\\S/g, String.raw`\s`)})([IVXL]+)(?![\p{L}\p{N}])`, "u");
+const unglued = (line) => line.replace(GLUED, (all, kind, number) => (ROMAN_NUMBER.test(number) ? `${kind} ${number}` : all));
+
 /** Read through a stamp or a signature: signs no heading has, a digit inside a word. */
 const NOISE = /[|=~_<>\\{}‘]|\p{L}\d|\d\p{L}{2}/u;
 /** On a scan a name is given when it reads as one: no such sign, and some of its words are the text's elsewhere too. */
@@ -115,7 +119,8 @@ function restored(line) {
 
 /** A line as a heading: `{ kind, label, number, rest }`, or null. */
 function headingOf(printedLine, before = "") {
-  const line = restored(printedLine.replace(STAMP, ""));
+  const apart = unglued(printedLine);
+  const line = restored(apart.replace(STAMP, ""));
   if (!/^\p{Lu}/u.test(line) || GOES_ON.test(before)) return null;
   if (ALONE.test(line)) return { kind: "annex", label: line, number: 0, rest: "", between: "", whole: true };
   for (const [kind, re] of HEADING) {
@@ -125,7 +130,7 @@ function headingOf(printedLine, before = "") {
     if (/^[a-z]+$/.test(m[2]) && m[2].length < 4) return null;
     if (/^[a-hjk]$/i.test(m[2]) && kind !== "annex") return null;
     if (IN_A_SENTENCE.test(m[3]) && !/^(?:er|ère|ere)\b/.test(m[3])) return null;
-    return { kind, word: m[1], worn: line !== printedLine, label: `${m[1]} ${m[2]}`, number: valueOf(m[2]), arabic: /^\d/.test(m[2]), rest: m[3].replace(BETWEEN, "").trim(), between: m[3].slice(0, m[3].length - m[3].replace(BETWEEN, "").length) };
+    return { kind, word: m[1], worn: line !== apart, label: `${m[1]} ${m[2]}`, number: valueOf(m[2]), arabic: /^\d/.test(m[2]), rest: m[3].replace(BETWEEN, "").trim(), between: m[3].slice(0, m[3].length - m[3].replace(BETWEEN, "").length) };
   }
   return null;
 }
