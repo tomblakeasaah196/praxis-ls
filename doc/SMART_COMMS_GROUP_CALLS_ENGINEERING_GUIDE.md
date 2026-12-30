@@ -812,9 +812,9 @@ returned. Draw it with the existing three bars (`QualityLine`).
 
 - **Order:** G0, G1, G2, G3, G4, G5, G6. G0 and G1 do not depend on each other.
   G5 and G6 do not depend on each other.
-- **Between G3 and G4 a group call is not recorded, and says so.** The server
-  answers "not recorded" for every group, the tick is not shown, and the screens
-  read "This call is not recorded." Never show "recorded" before it is true.
+- **Never show "recorded" before it is true**, nor "not recorded" before it is known.
+  Between G3 and G4 no group call was recorded, and every screen said so. From G4 the
+  starter's choice counts (D11), and while a page is still joining it says nothing of it.
 - **Permissions:** the existing `MOD-64V`. `view` to join, `create` to start.
   Being host is a fact of the call, not a permission.
 - **Feature:** `group_calls`, catalogue row in a platform seed like
@@ -840,12 +840,13 @@ returned. Draw it with the existing three bars (`QualityLine`).
   | `app` | From | The page understands |
   | --- | --- | --- |
   | 1 | G0 | that recording can start during a call |
-  | 2 | G3 | group calls, and moving into one |
-  | 3 | G5 | a screen shown to it |
+  | 2 | G3 | group calls, and moving into one. No longer enough: see 3 |
+  | 3 | G4 | that a group can be recorded, and recording its own person. From here every group call asks for 3 |
+  | 4 | G5 | a screen shown to it |
 
   When the other person's page is too old, the server refuses with 409
   `OTHER_APP_OLD`: Record This Call during a call (1), Add Someone (2, for both
-  people), Share Screen in a one-to-one call (3). In a group the screen is shown
+  people; since G4 this asks for 3), Share Screen in a one-to-one call (4). In a group the screen is shown
   anyway, and the person showing reads who cannot see it. Never leave someone out
   in silence: a call recorded without its line on one of the two screens is "the
   one failure this must not have" (the comment above `recordingEnabled`).
@@ -1500,6 +1501,64 @@ back in the room; one-to-one calls behave as before.
 >   asked sooner than needed and a group's words come later. The limits of a day are not
 >   counted here: Groq's own 429 says when its day is over. A wrong figure costs time in a
 >   group; in a call of two it can cost a part when both services are full, as before.
+>
+> **BUILT 30/12/2026, the screens.** Each device records its own person, in
+> `group-recording.ts`, with the recorder, the outbox and the re-sending of a call of two.
+> What differs from the text above and below:
+>
+> **The choice to record**
+>
+> - The tick is in the start panel, on the calling screen while nobody has joined, and then
+>   the button **Record This Call**, for the starter only: on the call's screen and on the
+>   strip in the conversation. Turned on, everybody reads "Recording started" for 5 s, then
+>   "This call is recorded." with an ⓘ that says what is done with it.
+> - Where the company does not record there is no tick, and the start sends `record: false`.
+> - Nothing is said of the recording while a page does not know it yet (it is joining).
+> - `APP_LEVEL` is 3: a page of before G4 would be on a recorded call without recording its
+>   person and without saying so. It is asked to reload, as for any group call (§4).
+>
+> **The record of a group call**
+>
+> - Its order is Summary, Transcript, People: what most come for is first.
+> - **Everybody who was on the call reads the summary there**, once it is sent or kept.
+>   Before that the others read "The person who started the call checks the summary first."
+>   `draft_status` and `summary_update_available` come with the record and with the list, only
+>   for whoever may read.
+> - The starter can give each key point and each follow-up to **any person of the call, or to
+>   nobody** ("Nobody Named"): on eight voices the model names the wrong one more easily
+>   than on two, and a wrong name must be put right without rewriting the sentence.
+> - Whoever is not in the transcript stands once under it, "Not in the Transcript", with the
+>   reason: did not speak, not recorded, could not be transcribed, left before it started.
+> - "Transcript Incomplete" stands beside the summary's badge when somebody's words are
+>   missing: a group's summary can be sent all the same, and its reader must know.
+> - The card in the conversation names everybody who was on the call, and offers the
+>   transcript only to them. The others in the chat read the summary.
+> - The starter of a call that grew has nothing to check or to send: no badge and no card ask
+>   them to.
+> - The notification of a phone says "Your group call".
+>
+> **Read end to end, 30/12/2026,** in real Chrome, one browser per person, on one laptop, with
+> the real server and worker, a real LiveKit and ffmpeg. The voices are made by a computer and
+> **the speech service and the writer are stand-ins on the same laptop** that know the
+> sentences: they prove who, when, in which order and that nothing is lost, and **say nothing of
+> how well a real service hears**.
+>
+> | What | Result |
+> | --- | --- |
+> | Three voices, English and French, and a silent fourth; 21 sentences, two at once, one across the border of two parts, one person leaves and comes back | every sentence whole, in order, under the right name; times off by 0.5 s at most |
+> | A sentence said on mute | nowhere |
+> | A call of two becomes a group | each has its own transcript, no false gap at the change; the third cannot read the call of two |
+> | Recording turned on during the call | starts there; what was said before is nowhere |
+> | A line cut for about 14 s while its owner goes on talking | every sentence is there |
+> | Two refreshes in the middle | no sentence lost |
+> | Somebody the host takes out | their words stay under their name; they read nothing |
+>
+> A browser drops up to 60 ms of sound where it closes one part of a recording and opens the
+> next (measured: 60 ms), once in two minutes, in calls of two as well. A word can be nicked
+> there; the server joins the two sides without a pause, so the sentence stays one.
+>
+> **Not tested:** the real speech services and the real model on a group, real phones, a real
+> keyboard beside the microphone.
 
 - `smartcomm.call.pipeline.service.js` has about 58 places that know two sides.
   Replace `SIDES` by `sidesOf(call, people)`: `["caller","callee"]` for a
@@ -2057,7 +2116,7 @@ A starting point. The glossary (`doc/BRAND_GLOSSARY_FR_EN.md`) wins.
 | --- | --- | --- |
 | G0 | `comms_call`: 5 columns | |
 | G2 | `comms_call`: 8 columns, `callee_id` may be empty, one index re-created, one new; `comms_call_participant`; `comms_call_stay`; `feature_state` and `ai_feature_flag` rows; the company wall's rules for calls (§4) | Seed: `group_calls`; `comms_call_metric.group_calls_started` |
-| G4 | Drop the two `side` CHECKs; voice stretches on `comms_call_recording` | |
+| G4 | `16540`: the two `side` CHECKs dropped; `words_erased_at` and `removed_at` on `comms_call_participant`; `first_in_room_at` on `comms_call_stay`; `voice` and `voice_ms` on `comms_call_recording` | |
 
 Take the next free number on the day (§0.1, 13). Each is reversible, can run twice,
 and says its DOWN.
@@ -2087,6 +2146,8 @@ and says its DOWN.
 | `COMPANIES_APART` | A CEO puts people of both companies on one call | Your companies are kept apart, so one call cannot hold people of both. |
 | `SOMEONE_IS_SHOWING` | A second person wants to show a screen | {{name}} is already showing a screen. |
 | `STAFF_CALLS_ONLY` | A client's or an auditor's chat | Group calls are for colleagues only. |
+| `CALL_RECORD_CLOSED` | Somebody the host took out opens the transcript or the summary | You were taken out of this call, so its transcript and summary are not open to you. |
+| `SUMMARY_ON_RECORD` | Send, rewrite or discard of a summary that stays on the record | This summary stays on the call's record. It is not sent to a conversation. |
 
 `RECORDING_OFF` and `NOT_CALLER` exist already: reuse them. Run
 `node scripts/generate-api-docs.js`.

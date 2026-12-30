@@ -63,7 +63,7 @@ export function CallsListPage() {
       render: (r) => {
         const badge = isGroup(r) ? groupSummaryBadge(r, r.caller_id === me) : summaryBadge(r, r.caller_id === me);
         return (
-          <span className="flex flex-wrap gap-1">
+          <span className="flex flex-wrap justify-end gap-1 sm:justify-start">
             {badge && (
               <Pill tone={badge.tone}>
                 <span>{badge.label}</span>

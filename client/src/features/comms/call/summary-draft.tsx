@@ -26,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Segmented } from "@/components/ui/segmented";
 import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
+import { cn } from "@/lib/cn";
 import * as api from "@/lib/smartcomm-api";
 import { EMPTY, isEditable, reasonOf, sendablePayload, summaryDraftReducer } from "./summary-draft-state";
 import { provenanceLabel } from "./call-provenance";
@@ -285,9 +286,11 @@ export function CallSummaryEditor({
               </InfoHint>
               <div className="clear-left space-y-2 pt-2">
                 {state.points.map((p, i) => (
-                  <div key={i} className="flex flex-wrap items-center gap-x-2 sm:flex-nowrap">
+                  <div key={i} className={cn("flex flex-wrap items-center gap-x-2 sm:flex-nowrap", people && "gap-y-2")}>
                     <Input
-                      className="min-w-0 flex-1"
+                      // Among several people the name is a list to choose from: on a phone it
+                      // goes under the words, which would keep room for one of them beside it.
+                      className={cn("min-w-0 flex-1", people && "basis-full sm:basis-0")}
                       aria-label={tv("Key point {{n}}", { n: i + 1 })}
                       value={p.text}
                       maxLength={callSummary.LIMITS.textMax}
