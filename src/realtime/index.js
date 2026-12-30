@@ -317,7 +317,7 @@ function initSocket(httpServer) {
   });
 
   attachMailBridge();
-  announceServing();
+  announceServing(httpServer);
 
   // Error Command Center. A SEPARATE namespace, not another handler on `/`:
   // the connection handler above authenticates tenant users (typ="access",
@@ -522,12 +522,23 @@ function attachCallSignals(socket) {
  * check counts a call's silence only from when one was (field note FN-5), so
  * that both API processes being down does not end the calls going on meanwhile.
  */
-function announceServing() {
+function announceServing(httpServer) {
   const presence = require("../modules/smartcomm/smartcomm.presence");
-  const say = () => presence.markServing(require("../config/redis").getClient())
-    .catch((err) => logger.warn({ err }, "presence: could not say this process is serving"));
+  // Taken once: a beat that looks it up again could do so after this module's
+  // test file has ended, and fail the next one.
+  const redis = require("../config/redis");
+  const say = async () => {
+    try {
+      await presence.markServing(redis.getClient());
+    } catch (err) {
+      logger.warn({ err }, "presence: could not say this process is serving");
+    }
+  };
   void say();
-  setInterval(say, presence.PRESENCE.servingBeatMs).unref();
+  const beat = setInterval(say, presence.PRESENCE.servingBeatMs);
+  beat.unref();
+  // Closed, it hears nobody any more.
+  if (typeof httpServer?.once === "function") httpServer.once("close", () => clearInterval(beat));
 }
 
 /**
@@ -638,13 +649,13 @@ function attachPresence(socket) {
  * tries — if Redis comes up even briefly after boot, live `mail:new` resumes
  * (interval polling remains the safety net regardless).
  */
-function attachMailBridge(attempt = 0) {
+function attachMailBridge(attempt = 0, redis = require("../config/redis")) {
   let subscriber;
   try {
-    subscriber = require("../config/redis").getSubscriber();
+    subscriber = redis.getSubscriber();
   } catch {
     const delay = Math.min(500 * 2 ** Math.min(attempt, 5), 15000); // 500ms → 16s, capped
-    setTimeout(() => attachMailBridge(attempt + 1), delay);
+    setTimeout(() => attachMailBridge(attempt + 1, redis), delay).unref();
     return;
   }
   subscriber.on("error", () => { /* redis will retry via its own reconnect logic */ });

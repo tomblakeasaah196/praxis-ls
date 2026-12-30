@@ -957,6 +957,13 @@ One-to-one calls, today's screens. No group code. **Auto-merge off.**
 >   needs the session.
 > - Turning the recording on during a call is in the audit log
 >   (`comms.call_recording_on`).
+> - **A page that was being refreshed when recording was turned on** reads "Recording
+>   started" and plays the two notes when it is back. The browser keeps whether its
+>   person last read that the call is recorded (`recorded`, beside `muted`, in
+>   `call-memory.ts`).
+> - **The event wins over an older answer.** An answer to accept or rejoin that left the
+>   server before the change can arrive after the event (`asHeard()` in
+>   `call-session.ts`).
 >
 > **Not changed: the Help Center** (paused until 4 January 2027). To correct, each in
 > both languages: `smart-comms` (Calls: who decides, the second answer button, why a
@@ -1702,7 +1709,9 @@ A starting point. The glossary (`doc/BRAND_GLOSSARY_FR_EN.md`) wins.
 | Reconnecting | Reconnexion en cours |
 | You could not join the group call. | Vous n'avez pas pu rejoindre l'appel de groupe. |
 | The group call was cut. Start it again. | L'appel de groupe a été coupé. Relancez-le. |
-| {{name}} has an old version open. Ask them to press Reload, then try again. | {{name}} utilise une ancienne version. Demandez-lui d'appuyer sur Recharger, puis réessayez. |
+| {{name}} has an old version open, so this call cannot be recorded. After the call, ask them to press Reload. | {{name}} utilise une ancienne version : cet appel ne peut pas être enregistré. Après l'appel, demandez-lui d'appuyer sur Recharger. |
+| {{name}} has an old version open, so nobody can be added to this call. After the call, ask them to press Reload. | {{name}} utilise une ancienne version : personne ne peut être ajouté à cet appel. Après l'appel, demandez-lui d'appuyer sur Recharger. |
+| {{name}} has an old version open, so you cannot share your screen in this call. After the call, ask them to press Reload. | {{name}} utilise une ancienne version : vous ne pouvez pas partager votre écran dans cet appel. Après l'appel, demandez-lui d'appuyer sur Recharger. |
 | Calls here are recorded. Reload into the new version, then press Answer. | Les appels sont enregistrés ici. Rechargez la nouvelle version, puis appuyez sur Répondre. |
 | Share Screen | Partager l'écran |
 | This Praxis Page | Cette page Praxis |
@@ -1734,7 +1743,7 @@ and says its DOWN.
 | Code | When | What the person reads |
 | --- | --- | --- |
 | `CALL_IS_RECORDED` | A page opened before G0 answers and asks for no recording | Calls here are recorded. Reload into the new version, then press Answer. |
-| `OTHER_APP_OLD` | The other person's page is too old for this (§4) | {{name}} has an old version open. Ask them to press Reload, then try again. |
+| `OTHER_APP_OLD` | The other person's page is too old for this (§4) | {{name}} has an old version open, so ..., and what to do after the call (§9 has the sentence for each of the three). The app's own Reload ends a call, so never ask for it during one. |
 | `RECORDING_STAYS_ON` | Someone tries to stop a recording that runs | Recording cannot be stopped during a call. |
 | `CALL_NOT_RECORDED` | A device sends sound of a call that is not recorded | This call is not recorded. |
 | `CALL_FULL` | A ninth person | This call is full (8 people). |
