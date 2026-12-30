@@ -24,6 +24,7 @@ import { ScreenError } from "@/components/connection/screen-error";
 import { Record360Header, Record360Page } from "@/components/record-360";
 import * as api from "@/lib/smartcomm-api";
 import type { Call, CallRecordSide, CallTranscriptView } from "@/lib/smartcomm-api";
+import type { GroupCallView } from "@/lib/group-call-api";
 import { myUserId } from "./call-session";
 import { CallSummaryEditor } from "./summary-draft";
 import {
@@ -31,6 +32,7 @@ import {
 } from "./call-labels";
 import { CallBackButton } from "./call-back-button";
 import { CallStatePill } from "./call-state-pill";
+import { GroupRecord } from "./group-record";
 import { RecordingStartedAt, TranscriptConversation } from "./transcript-conversation";
 
 export const CALLS_PATH = "/comms/calls";
@@ -167,7 +169,7 @@ function calleeSummaryLine(status: Call["draft_status"]): string {
 }
 
 export function CallRecord({ callId, variant }: { callId: string; variant: "page" | "modal" }) {
-  const [call, setCall] = React.useState<Call | null>(null);
+  const [call, setCall] = React.useState<Call | GroupCallView | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   const load = React.useCallback(() => {
@@ -183,6 +185,7 @@ export function CallRecord({ callId, variant }: { callId: string; variant: "page
 
   if (error) return <ScreenError message={error} what={tr("Call")} onRetry={load} />;
   if (!call) return <LoadingRow />;
+  if (call.kind === "GROUP") return <GroupRecord call={call} variant={variant} />;
 
   const me = myUserId();
   const isCaller = call.caller_id === me;

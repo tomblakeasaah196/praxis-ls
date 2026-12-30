@@ -24,12 +24,11 @@ import {
 } from "./call-engine";
 import { presentRing, updateRingNotification, dismissRingNotification, parseCallLink, type RingChannel } from "./ring-surface";
 import { takeCallIntent } from "./call-intent";
-import { fetchCallPrefs, saveCallPrefs } from "@/lib/preferences";
 import {
   dialCall, acceptCall, reportCallAlive, getCall, getCallState, getCallTurn, getCurrentCall,
   getRingingCalls, holdCall, rejoinCall, reportCallView, resumeCall, setCallRecording, switchCall,
   type Call, type CallHoldState, type CallRecordSide, type CallState, type CallStatus, type CurrentCall,
-  type RejoinedCall, type RingingCall, type StartedCall,
+  type RejoinedCall, type RingingCall, type RingingGroup, type StartedCall,
 } from "@/lib/smartcomm-api";
 import { anyEnding, endOnServer, flushCallEnds, isEnding } from "./call-end-outbox";
 import {
@@ -42,23 +41,24 @@ import {
 } from "./call-memory";
 import { MicWatch } from "./call-mic-watch";
 import { syncChords } from "./call-chords";
-import {
-  audioControl, canSetSinkId, listAudioDevices, type AudioState, type PhoneRoute,
-} from "./audio-route";
+import type { AudioState, PhoneRoute } from "./audio-route";
+import { codeOf, errText, failureReason, micErrText, notConnectedText, undecided } from "./call-trouble";
+import { askNoiseWish, companyNoiseIs, noiseWanted, wishNoise } from "./noise-wish";
+import { groupIsOn, phaseIs, registerDirect, theGroup } from "./one-call";
+import { SoundControl } from "./sound-control";
 import {
   getCommsSocket, commsSocketReady, closeCallLine, onCommsSocketClosed, openCallLine, renewCommsSocket,
 } from "@/lib/comms-socket";
+import type { GroupCallView } from "@/lib/group-call-api";
 import { ApiError } from "@/lib/api-client";
 import { reportFailure } from "@/lib/fault-capture";
 import { reportClientError } from "@/lib/error-reporting";
 import { tr } from "@/lib/i18n";
 import { tokenStore } from "@/lib/token-store";
 import { unlockAudio } from "@/lib/notif-sound";
-import { syncRingback } from "./ringback";
 import { playRecordingStarted } from "./recording-sound";
-import { callAudioContext, isHandheld, syncCallAwake } from "./call-awake";
+import { callAudioContext, isHandheld } from "./call-awake";
 import { activity } from "@/lib/activity";
-import { registerLiveCall } from "@/lib/live-call";
 
 export { callUploads, resumeCallUploads };
 
@@ -261,11 +261,6 @@ let mediaBeatTimer: ReturnType<typeof setInterval> | null = null;
 /** The caller's last choice about one call, while the server is being told. */
 let recordingWish: { callId: string; on: boolean } | null = null;
 let recordingStartedTimer: ReturnType<typeof setTimeout> | null = null;
-/** undefined = not asked yet; null = follows the tenant default. */
-let userNoisePref: boolean | null | undefined;
-/** The tenant's default for the yard filter, from the call row. Off until a
- *  row says otherwise (audit E5: off until verified on devices). */
-let tenantNoiseDefault = false;
 /** A ring deep link or notification action, kept until the ring resolves. */
 let pendingLink: { callId: string; action: "accept" | "decline" | null } | null = null;
 
@@ -291,10 +286,7 @@ function set(patch: Partial<SessionState>) {
     void Promise.race([recordingQueued(), new Promise((r) => setTimeout(r, SETTLE_MS))]).finally(callHold);
     callHold = null;
   }
-  // CALL-04: the caller's ringback follows the phase, whatever moved it.
-  syncRingback(state.phase);
-  // A phone's screen is held on for the whole call, locked or not (FN-6).
-  syncCallAwake(state.phase);
+  phaseIs("direct", state.phase);
   for (const fn of subs) fn();
 }
 /** The state a call starts from: what is not about one call stays. */
@@ -332,28 +324,6 @@ export function myUserId(): string | null {
 }
 const currentUserId = myUserId;
 
-/** The server's error text, translated for the cases it can be. */
-function errText(err: unknown): string {
-  if (err instanceof ApiError) {
-    if (err.code === "CALLER_BUSY") return tr("You are already on a call");
-    if (err.code === "CALLEE_BUSY") return tr("That person is on another call");
-    if (err.message) return err.message;
-  }
-  return tr("Could not connect the call");
-}
-
-/** Why the microphone could not be opened, in words a person can act on. */
-function micErrText(err: unknown): string {
-  const name = err instanceof Error ? err.name : "";
-  if (name === "NotAllowedError" || name === "SecurityError") {
-    return tr("Microphone blocked. Allow it for this site to make and take calls");
-  }
-  if (name === "NotFoundError" || (err instanceof Error && err.message === "no-media-device")) {
-    return tr("No microphone found on this device");
-  }
-  return tr("The microphone could not be opened");
-}
-
 function clearRing() {
   if (ringTimer) clearInterval(ringTimer);
   ringTimer = null;
@@ -364,23 +334,7 @@ function clearEndTimer() {
   if (endTimer) clearTimeout(endTimer);
   endTimer = null;
 }
-/** Why a call cannot start or be answered right now, when it is this device. */
-const notConnectedText = () => tr("Praxis is not connected. Check your connection and try again.");
-
-/** The server did not decide this: the network, a gateway, a fault, "not now". */
-function undecided(err: unknown): boolean {
-  const status = err instanceof ApiError ? err.status : 0;
-  return status === 0 || status === 401 || status === 408 || status === 429 || status >= 500;
-}
-
-const codeOf = (err: unknown): string | undefined => (err instanceof ApiError ? err.code : undefined);
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** "NotReadableError: Could not start audio source", for the call's record. */
-function failureReason(err: unknown): string {
-  if (err instanceof Error) return `${err.name}: ${err.message}`.slice(0, 120);
-  return String(err ?? "unknown").slice(0, 120);
-}
 
 /** Local ring countdown; at zero the row is re-read. */
 function startRingCountdown(onZero: () => void) {
@@ -401,26 +355,7 @@ function startRingCountdown(onZero: () => void) {
 function applyRow(row: Call) {
   if (row.recording_enabled !== undefined) set({ recordingEnabled: row.recording_enabled });
   if (row.recording_available !== undefined) set({ recordingChoice: row.recording_available });
-  if (row.noise_suppression !== undefined) tenantNoiseDefault = row.noise_suppression === true;
-}
-
-/** The effective filter setting: the person's override, else the tenant's. */
-function resolveNoiseEnabled(): boolean {
-  return userNoisePref === undefined || userNoisePref === null
-    ? tenantNoiseDefault
-    : userNoisePref;
-}
-
-/** Load the per-user override once per tab; a failure follows the tenant. */
-function ensureNoisePref(): void {
-  if (userNoisePref !== undefined) return;
-  fetchCallPrefs()
-    .then((p) => {
-      userNoisePref = p.noiseSuppression;
-    })
-    .catch(() => {
-      /* @silent:parse — the tenant default is the honest fallback. */
-    });
+  companyNoiseIs(row.noise_suppression);
 }
 
 function toIdleIfEnded(callId: string) {
@@ -490,6 +425,23 @@ function doneWith(callId: string): void {
   });
 }
 
+/**
+ * This call became a group while its two people talked (guide §3.7), or it ended
+ * while they were on their way into one. Nothing is said about it and the
+ * microphone stays open: the group has it, and closes this call's own way to the
+ * other person a moment later (hand-over.ts).
+ */
+function goesOnAsGroup(callId: string): boolean {
+  if (state.call?.call_id !== callId || !engine || !theGroup()?.takes(callId, engine)) return false;
+  // BEFORE the engine is let go: the recorder's final chunk needs the open mic.
+  stopRecording({ complete: true });
+  engine = null;
+  stopEngine();
+  doneWith(callId);
+  set({ ...fresh(), phase: "idle", waitingCaller: null });
+  return true;
+}
+
 /** A call of mine is over: stop here, whoever ended it. The recorder's tail
  *  goes up exactly as if End Call had been pressed. With another call of mine on
  *  hold, that one goes on where this one stopped (point 19). */
@@ -498,6 +450,7 @@ function endHere(callId: string, patch: { call?: Call | null; endedReason: Ended
   overCalls.add(callId);
   void dismissRingNotification(callId);
   if (parked?.row.call_id === callId) return parkedIsOver(patch);
+  if (goesOnAsGroup(callId)) return;
   const next = parked;
   const ended = { call: patch.call ?? state.call, reason: patch.endedReason, name: state.peerName };
   // BEFORE the engine stops: the recorder's final chunk needs the open mic.
@@ -855,79 +808,16 @@ function announceMute(callId: string, sync = false): void {
 
 /* ── Where the sound plays (audio-route.ts) ──────────────────────────────── */
 
-/**
- * Read the device list and work out which sound control, if any, this device
- * can offer. Runs when media connects and whenever the list changes (a
- * headset plugged in or taken out). Never throws: no list is no control.
- */
-async function refreshAudio(): Promise<void> {
-  const e = engine;
-  if (!e || state.phase !== "in_call") return;
-  const devices = await listAudioDevices();
-  if (engine !== e || phaseNow() !== "in_call") return;
-  // The chosen output device was unplugged: back to the system default,
-  // rather than a call that plays into a device that is gone. Only on a list
-  // that came back with something in it: an empty one is a browser that would
-  // not answer, and that is no reason to move the sound.
-  const sink = e.outputDeviceId;
-  if (sink && devices.length > 0 && !devices.some((d) => d.kind === "audiooutput" && d.deviceId === sink)) {
-    await e.setOutputDevice("");
-    if (engine !== e) return;
-  }
-  const control = audioControl(devices, {
-    canSetSink: canSetSinkId(),
-    micDeviceId: e.micDeviceId,
-    sinkId: e.outputDeviceId,
-  });
-  set({ audio: { ...control, busy: state.audio.busy, failed: state.audio.failed } });
-}
-
-/**
- * Speaker, earpiece or headset on a phone (Android Chrome). Called from the
- * tap. The route follows the microphone device in use, so this moves the call
- * onto another microphone; the engine keeps the mute state and rebuilds the
- * noise filter, and the recorder starts its next part on the new microphone.
- * Any failure leaves the call and its sound exactly where they were.
- */
-export async function setAudioRoute(route: PhoneRoute): Promise<void> {
-  const e = engine;
-  const audio = state.audio;
-  if (!e || state.phase !== "in_call" || audio.kind !== "route" || audio.busy) return;
-  const target = audio.routes.find((r) => r.route === route);
-  if (!target || audio.current === route) return;
-  // Inside the tap: a running context for the filter's rebuilt graph (E5).
-  const noiseContext = e.noiseWanted && e.noiseFilter.status !== "unavailable" ? primeNoiseContext() : null;
-  set({ audio: { ...audio, busy: true, failed: false } });
-  const ok = await e.switchMicrophone(target.deviceId, { noiseContext });
-  if (engine !== e) return;
+const sound = new SoundControl({
+  engine: () => (phaseNow() === "in_call" ? engine : null),
+  get: () => state.audio,
+  set: (audio) => set({ audio }),
   // The recorder follows the microphone: its next part is the new one.
-  if (ok && e.stream) recordFrom(e.stream);
-  // The device list may have changed under the swap (a headset plugged in):
-  // `busy` is cleared whatever the control has become.
-  const now = state.audio;
-  if (now.kind === "route") {
-    set({ audio: { ...now, busy: false, failed: !ok, current: ok ? route : now.current } });
-  } else {
-    set({ audio: { ...now, busy: false, failed: false } });
-  }
-}
-
-/** The output device on a desktop (setSinkId). Called from the chooser. */
-export async function setAudioOutput(deviceId: string): Promise<void> {
-  const e = engine;
-  const audio = state.audio;
-  if (!e || audio.kind !== "output" || audio.busy || audio.current === deviceId) return;
-  if (!audio.outputs.some((o) => o.deviceId === deviceId)) return;
-  set({ audio: { ...audio, busy: true, failed: false } });
-  const ok = await e.setOutputDevice(deviceId);
-  if (engine !== e) return;
-  const now = state.audio;
-  if (now.kind === "output") {
-    set({ audio: { ...now, busy: false, failed: !ok, current: ok ? deviceId : now.current } });
-  } else {
-    set({ audio: { ...now, busy: false, failed: false } });
-  }
-}
+  moved: recordFrom,
+});
+const refreshAudio = (): Promise<void> => sound.refresh();
+export const setAudioRoute = (route: PhoneRoute): Promise<void> => sound.route(route);
+export const setAudioOutput = (deviceId: string): Promise<void> => sound.output(deviceId);
 
 /** Things primed inside the tap that no engine took over: release them. */
 function releasePrimed(audio: HTMLAudioElement | null, noise: AudioContext | null) {
@@ -966,7 +856,8 @@ function endRingLocally(callId: string, reason: EndedReason) {
 async function syncFromRow(callId: string) {
   let row: Call | null = null;
   try {
-    row = await getCall(callId);
+    const said = await getCall(callId);
+    row = said.kind === "GROUP" ? null : said;
   } catch {
     /* @silent:parse — a 404/403 means the row is gone or never ours; the
        expiry below ends the ring. */
@@ -1038,8 +929,8 @@ function presentIncoming(ring: IncomingRing): boolean {
   if (state.call?.call_id === id && state.phase === "incoming") recordingIs(id, ring.call.recording_enabled);
   if (state.call?.call_id === id && state.phase !== "ended") return false;
   if (state.phase !== "idle" && state.phase !== "ended") return false;
-  if (ring.secondsLeft <= 0) return false;
-  if (ring.noiseSuppression !== undefined) tenantNoiseDefault = ring.noiseSuppression === true;
+  if (ring.secondsLeft <= 0 || groupIsOn()) return false;
+  companyNoiseIs(ring.noiseSuppression);
   clearEndTimer();
   ringStartedAt = Date.now();
   set({
@@ -1050,7 +941,7 @@ function presentIncoming(ring: IncomingRing): boolean {
     peerName: ring.peerName,
     ringSecondsLeft: ring.secondsLeft,
     recordingEnabled: ring.call.recording_enabled === true,
-    noise: { enabled: resolveNoiseEnabled(), status: "off", reason: null },
+    noise: { enabled: noiseWanted(), status: "off", reason: null },
   });
   startRingCountdown(() => void syncFromRow(id));
   return true;
@@ -1073,8 +964,10 @@ function ackRing(callId: string, channel: RingChannel) {
  */
 export async function dial(groupId: string, peerName: string | null, peerPhoto: string | null = null): Promise<void> {
   if (state.phase !== "idle" && state.phase !== "ended") return;
-  ensureNoisePref();
-  const wantNoise = resolveNoiseEnabled();
+  // The server would say the same, a second later and with the microphone open.
+  if (groupIsOn()) return set({ phase: "idle", lastError: tr("You are already on a call") });
+  askNoiseWish();
+  const wantNoise = noiseWanted();
   // Inside the tap: the ringback (CALL-04) needs a running context.
   unlockAudio();
   const audio = primeRemoteAudio();
@@ -1177,8 +1070,8 @@ export async function answer(): Promise<void> {
   const call = state.call;
   if (!call || state.phase !== "incoming") return;
   const id = call.call_id;
-  ensureNoisePref();
-  const wantNoise = resolveNoiseEnabled();
+  askNoiseWish();
+  const wantNoise = noiseWanted();
   const audio = primeRemoteAudio();
   const noiseCtx = wantNoise ? primeNoiseContext() : null;
   // The ring's countdown goes on: it is still ringing until the server says so.
@@ -1293,7 +1186,7 @@ async function comeBack(to: Resting, how: {
   const written = remembered === null ? 0 : lastPartHere(id, to.side);
   clearRing();
   clearEndTimer();
-  ensureNoisePref();
+  askNoiseWish();
   handledRings.add(id);
   returning = id;
   applyRow(to.row);
@@ -1321,7 +1214,7 @@ async function comeBack(to: Resting, how: {
     if (still()) leaveElsewhere(to, micErrText(err));
     return;
   }
-  const wantNoise = resolveNoiseEnabled();
+  const wantNoise = noiseWanted();
   const primed: Primed = {
     audio: handed?.audio ?? primeRemoteAudio(), noiseCtx: wantNoise ? primeNoiseContext() : null, handed,
   };
@@ -1549,7 +1442,7 @@ export async function holdAndAnswer(): Promise<void> {
   handledRings.add(row.call_id);
   const handed = park();
   clearEndTimer();
-  const wantNoise = resolveNoiseEnabled();
+  const wantNoise = noiseWanted();
   set({
     ...fresh(), waitingCaller: null, phase: "connecting", call: row, peerName: caller.name,
     noise: { enabled: wantNoise, status: "off", reason: null },
@@ -1616,6 +1509,8 @@ export async function hangup(): Promise<void> {
  */
 async function endFromHere(call: Call, what: "hangup" | "decline", endedReason: EndedReason): Promise<void> {
   const id = call.call_id;
+  // Leaving in the middle of a move is leaving both (guide §3.7, step 8).
+  theGroup()?.leavesWith(id);
   endHere(id, { endedReason });
   const row = await endOnServer({ callId: id, what, key: what === "hangup" ? keyOf(id) : null });
   if (row) rowOfEnded(id, row);
@@ -1661,7 +1556,7 @@ export async function endCallAndSettle(waitMs = SETTLE_MS): Promise<void> {
 /** The longest a sign-out waits for the recording's last piece. */
 export const SETTLE_MS = 12_000;
 
-registerLiveCall({ on: onCallHere, end: () => endCallAndSettle() });
+registerDirect({ on: onCallHere, end: () => endCallAndSettle() });
 
 /** "Tap to hear": play the other side's voice from a fresh gesture (E4). */
 export async function resumeAudio(): Promise<void> {
@@ -1769,12 +1664,13 @@ function makeEngine(
         rememberMuted(callId, m);
         muteRecording(m);
         announceMute(callId);
+        theGroup()?.directMuted(m);
       },
     },
     isCaller,
     resumed,
   );
-  e.noiseWanted = resolveNoiseEnabled();
+  e.noiseWanted = noiseWanted();
   e.audioElement = primed.audio;
   if (primed.handed) e.takeOver({ ...primed.handed, audio: primed.audio });
   e.noiseContext = primed.noiseCtx;
@@ -1821,8 +1717,11 @@ export function reconcileRinging(force = false): Promise<void> {
   lastReconcile = now;
   reconciling = (async () => {
     let rows: RingingCall[];
+    let groups: RingingGroup[];
     try {
-      rows = await getRingingCalls();
+      const all = await getRingingCalls();
+      rows = all.filter((r): r is RingingCall => r.kind !== "GROUP");
+      groups = all.filter((r): r is RingingGroup => r.kind === "GROUP");
     } catch (err) {
       // 403: calls are off for this tenant, or not this person's to use.
       if (err instanceof ApiError && err.status === 403) set({ callsAvailable: false });
@@ -1843,6 +1742,7 @@ export function reconcileRinging(force = false): Promise<void> {
         break;
       }
     }
+    theGroup()?.ringing(groups);
   })().finally(() => {
     reconciling = null;
   });
@@ -1883,10 +1783,13 @@ export function askCurrent(force = false): Promise<void> {
   lastAsked = now;
   asking = (async () => {
     let theirs: CurrentCall | null;
+    let group: GroupCallView | null;
     try {
       const said = await getCurrentCall();
-      // A call has a number; an answer without one is no call.
-      theirs = said?.call_id ? said : null;
+      // A call has a number; an answer without one is no call. A group is the
+      // other store's, whether I am on it or this call is becoming one.
+      theirs = said?.call_id && said.kind !== "GROUP" ? said : null;
+      group = said?.kind === "GROUP" ? said : theirs?.group_call ?? null;
     } catch {
       /* @silent:parse — offline, signed out, or calls are off: nothing is known,
          so nothing is changed. The next connect or return asks again. */
@@ -1894,6 +1797,7 @@ export function askCurrent(force = false): Promise<void> {
     }
     const first = starting;
     starting = false;
+    void theGroup()?.current(group, { first, growing: !!theirs });
     // A dial in flight: whatever the server lists may be that very call.
     if (phaseNow() === "dialing" || state.switching) return;
     const mine = holding() ? state.call?.call_id ?? null : null;
@@ -1987,6 +1891,7 @@ function onWorkerMessage(msg: WorkerMessage) {
   } else if (msg.type === "praxis:call-cancel") {
     const id = msg.data?.call_id;
     if (id) endRingLocally(id, reasonForOutcome(msg.data?.outcome));
+    if (id) theGroup()?.ringIsOver(id, msg.data?.outcome);
   } else if (msg.type === "praxis:call-action") {
     const id = msg.call_id;
     const act = msg.act === "accept" || msg.act === "decline" ? msg.act : null;
@@ -2004,6 +1909,8 @@ let pageWired = false;
 
 /** Listen for calls. Called at every sign-in and unlock. */
 export function wireCallSocket(): void {
+  // Before the first question below, whose answer may be a group.
+  theGroup()?.wire();
   const s = getCommsSocket();
   if (wiredSocket !== s) {
     wiredSocket = s;
@@ -2179,7 +2086,7 @@ function wireSocket(s: ReturnType<typeof getCommsSocket>): void {
   // Call Back.
   s.on("call:busy", (p: { call_id: string; group_id: string; from?: { user_id: string; name?: string | null } }) => {
     if (state.waitingCaller?.callId === p?.call_id) set({ waitingCaller: null });
-    if (!p?.call_id || !p.from || p.from.user_id === currentUserId() || !holding()) return;
+    if (!p?.call_id || !p.from || p.from.user_id === currentUserId() || !(holding() || groupIsOn())) return;
     set({ calledMeanwhile: { callId: p.call_id, groupId: p.group_id, name: p.from.name ?? null } });
   });
 
@@ -2261,8 +2168,6 @@ export async function readCallVoice(): Promise<VoiceLevels> {
  * mid-call can start a fresh AudioContext in the gesture.
  */
 export async function setNoise(enabled: boolean): Promise<void> {
-  ensureNoisePref();
-  userNoisePref = enabled;
   if (enabled && engine && (!engine.noiseContext || engine.noiseContext.state === "closed")) {
     engine.noiseContext = primeNoiseContext();
   }
@@ -2275,9 +2180,7 @@ export async function setNoise(enabled: boolean): Promise<void> {
       reason: enabled ? state.noise.reason : null,
     },
   });
-  void saveCallPrefs({ noiseSuppression: enabled }).catch(() => {
-    /* @silent:storage — the switch took effect for this call either way. */
-  });
+  wishNoise(enabled);
   await engine?.setNoiseSuppression(enabled);
 }
 
@@ -2330,7 +2233,12 @@ async function hydrateFromLink(link: { callId: string; action: "accept" | "decli
 
   let row: Call | null = null;
   try {
-    row = await getCall(link.callId);
+    const said = await getCall(link.callId);
+    if (said.kind === "GROUP") {
+      pendingLink = null;
+      return void (await theGroup()?.intent(said, link.action));
+    }
+    row = said;
   } catch {
     /* @silent:parse — an unknown or forbidden id is the same as an expired
        one: nothing to answer. */
@@ -2375,6 +2283,18 @@ async function hydrateFromLink(link: { callId: string; action: "accept" | "decli
 }
 
 export { setMuted };
+
+/** The group I was on is over, and so is the line about who called meanwhile. */
+export function clearCalledMeanwhile(): void {
+  if (state.calledMeanwhile) set({ calledMeanwhile: null });
+}
+
+/** The call of two this device is on and talks on, for the group that grows
+ *  from it (guide §3.7). */
+export function directCall(): { callId: string; engine: CallEngine; muted: boolean; audio: AudioState } | null {
+  return engine && state.call && state.phase === "in_call"
+    ? { callId: state.call.call_id, engine, muted: state.muted, audio: state.audio } : null;
+}
 
 /** The end of my other call, or what did not work, has been said. */
 export function clearOtherEnded(): void {

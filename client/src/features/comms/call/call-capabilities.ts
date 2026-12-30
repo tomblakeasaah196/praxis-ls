@@ -11,7 +11,7 @@ import * as React from "react";
 import { fetchCallCapabilities, type CallCapabilities, type CallScreen } from "@/lib/smartcomm-api";
 import { warmUpCalls } from "./call-warmup";
 
-const NONE: CallCapabilities = { calls: false, can_dial: false, recording: false, settings_admin: false };
+const NONE: CallCapabilities = { calls: false, can_dial: false, recording: false, settings_admin: false, group: null };
 export const DEFAULT_CALL_SCREEN: CallScreen = "route";
 
 let value: CallCapabilities | null = null;

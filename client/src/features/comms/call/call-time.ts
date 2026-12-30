@@ -4,6 +4,7 @@
  * call-parts.tsx so that file exports components only.
  */
 import { tr } from "@/lib/i18n";
+import type { QualitySample } from "./call-engine";
 import type { Phase } from "./call-session";
 
 /** The server's ring window (smartcomm.call.service RING_TIMEOUT_S). */
@@ -18,6 +19,12 @@ export function fmtClock(s: number): string {
 export function ringingFor(s: number): string {
   return fmtClock(Math.min(RING_WINDOW_S, Math.max(0, s)));
 }
+
+const QUALITY_WORDS: Record<QualitySample["state"], string> = {
+  good: "Good connection", fair: "Fair connection", poor: "Poor connection",
+};
+/** The network in words, beside its three bars (call-parts.tsx). */
+export const qualityWords = (state: QualitySample["state"]): string => tr(QUALITY_WORDS[state]);
 
 /** The honest line for a noise filter that did not load (§4.4, §4.7). */
 export function noiseUnavailable(reason: string | null): string {

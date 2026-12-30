@@ -4,6 +4,7 @@
  * messages, members, unread + pin.
  */
 import { tenant, uploadFile, tenantObjectUrl, tenantBlob, download } from "./api-client";
+import type { ChatGroupCall, GroupCallView, GroupRing } from "./group-call-api";
 
 export type ChannelKind =
   "DEPARTMENT" | "PROJECT" | "DOSSIER" | "DIRECT" | "CLIENT" | "AUDITOR";
@@ -262,8 +263,13 @@ export type GroupEvent = {
 /** A call, as the chat list and the thread need it: who rang whom, and how it ended. */
 export type ChatCall = {
   call_id: string;
+  /** Absent from an older server, which knows only calls of two people. */
+  kind?: "DIRECT" | "GROUP";
+  /** A group's: everybody who was asked, and when they came in, if they did. */
+  people?: { user_id: string; name: string | null; avatar_ref?: string | null; joined_at?: string | null }[];
   caller_id: string;
-  callee_id: string;
+  /** Null for a group: it is nobody's in particular. */
+  callee_id: string | null;
   status: "RINGING" | "IN_CALL" | "ENDED" | "NO_ANSWER" | "CANCELLED" | "DECLINED" | "BUSY" | "FAILED";
   duration_seconds?: number | null;
   /** Why it ended: a lost connection reads differently from a hang-up. */
@@ -298,6 +304,8 @@ export type Channel = {
   /** The newest call in this conversation, if any: the list previews it when
    *  it is newer than the last message ("Missed voice call"). */
   last_call?: ChatCall | null;
+  /** The group call going on here now, and this reader's own place in it. */
+  group_call?: ChatGroupCall | null;
   /** The newer of the last message and the last call: what the list sorts by. */
   last_activity_at?: string | null;
   /** Calls to the reader that nobody answered since they last read; also in `unread`. */
@@ -487,11 +495,11 @@ export type ThreadPage = {
  * thread opens a message it does not hold yet (16 Dec 2026).
  */
 export const getThread = (id: string, opts: { beforeId?: string | null; throughId?: string | null } = {}) => {
-  const p = new URLSearchParams();
+  // `app`: this page can draw a group call among the messages.
+  const p = new URLSearchParams({ app: String(CALL_APP) });
   if (opts.beforeId) p.set("before_id", opts.beforeId);
   if (opts.throughId) p.set("through_id", opts.throughId);
-  const qs = p.toString();
-  return tenant<ThreadPage>(`/smartcomm/channels/${id}/messages${qs ? `?${qs}` : ""}`);
+  return tenant<ThreadPage>(`/smartcomm/channels/${id}/messages?${p.toString()}`);
 };
 export const postMessage = (
   id: string,
@@ -833,7 +841,7 @@ export type CallStatus =
   | "ENDED" | "NO_ANSWER" | "CANCELLED" | "DECLINED" | "BUSY" | "FAILED";
 export type CallEndReason =
   | "hangup" | "declined" | "cancelled" | "no_answer" | "busy" | "max_duration" | "ice_failed"
-  | "disconnected" | "hold_timeout";
+  | "disconnected" | "hold_timeout" | "became_group";
 
 export type IceServer = {
   urls: string | string[];
@@ -860,6 +868,8 @@ export type CallHoldState = {
 
 export type Call = CallHoldState & {
   call_id: string;
+  /** A group is another shape: GroupCallView. */
+  kind?: "DIRECT";
   /** The person called is on another call: this one waits (not a ring yet). */
   waiting?: boolean;
   group_id: string;
@@ -905,6 +915,9 @@ export type CallCapabilities = {
   can_test?: boolean;
   /** The design of the call screen: one for the whole company. */
   call_screen?: CallScreen;
+  /** Group calls: null when the company has none, and nothing is said of them.
+   *  Not available while the call server is away. */
+  group?: { available: boolean; max_people: number } | null;
 };
 /** Route: both people and the line between them. Portrait: the other person, large. */
 export type CallScreen = "route" | "portrait";
@@ -949,10 +962,11 @@ export const eraseUserCallRecords = (userId: string) =>
 
 /**
  * How new this page is (smartcomm.call.vocab APP_LEVELS on the server), said at
- * the dial, at the answer, on a return and with every beat. The server does not turn the
- * recording on towards a page that would not hear of it.
+ * the dial, at the answer, on a return, with every beat and with every read of
+ * calls. The server does not turn the recording on towards a page that would not
+ * hear of it (1), and gives a group call only to one that knows what it is (2).
  */
-const CALL_APP = 1;
+export const CALL_APP = 2;
 
 /** Dial on a DIRECT channel. The partner is resolved server-side; `ice` is
  *  the dialer's config for the engine to start collecting candidates. */
@@ -988,13 +1002,13 @@ export const declineCall = (id: string) =>
  * can still end the call, say it is alive and send its recording. A device that
  * has the key uses it signed in as well: one way, always the one that works.
  */
-const HELD = "/smartcomm/held-call";
-const byKey = (key: string) => ({ auth: false, headers: { Authorization: `Bearer ${key}` } });
+export const HELD = "/smartcomm/held-call";
+export const byKey = (key: string) => ({ auth: false, headers: { Authorization: `Bearer ${key}` } });
 
 /** How the call stands now: the row, or from the key only its state. */
 export type CallState = Pick<Call, "call_id" | "status"> & Partial<Call>;
 export const getCallState = (id: string, key?: string | null): Promise<CallState> =>
-  key ? tenant<CallState>(HELD, byKey(key)) : getCall(id);
+  key ? tenant<CallState>(HELD, byKey(key)) : (getCall(id) as Promise<Call>);
 
 /** The call I am on or that is ringing, from either end, on whichever device. */
 export type CurrentCall = Call & {
@@ -1006,8 +1020,10 @@ export type CurrentCall = Call & {
   held_call?: (Call & { side: CallRecordSide }) | null;
   /** Somebody who waits for me while I am on this one. */
   waiting_call?: (Call & { ring_seconds_left?: number }) | null;
+  /** The group this call is becoming (guide §3.7). */
+  group_call?: GroupCallView | null;
 };
-export const getCurrentCall = () => tenant<CurrentCall | null>(`/smartcomm/calls/current`);
+export const getCurrentCall = () => tenant<CurrentCall | GroupCallView | null>(`/smartcomm/calls/current?app=${CALL_APP}`);
 
 /**
  * "My audio is still up" (field notes FN-2 and FN-5). It is the only thing the
@@ -1079,8 +1095,8 @@ export type CallListRow = Call & {
   notified_at?: string | null;
   summary_update_available?: boolean | null;
 };
-export const listCalls = () => tenant<CallListRow[]>(`/smartcomm/calls`);
-export const getCall = (id: string) => tenant<Call>(`/smartcomm/calls/${id}`);
+export const listCalls = () => tenant<(CallListRow | GroupCallView)[]>(`/smartcomm/calls?app=${CALL_APP}`);
+export const getCall = (id: string) => tenant<Call | GroupCallView>(`/smartcomm/calls/${id}?app=${CALL_APP}`);
 
 /* ── The call record half (Smart Comms PR-2) ─────────────────────────────────
  * Recorded audio goes up in PARTS as they are cut (every 120 s, each a
@@ -1368,9 +1384,11 @@ export type RingingCall = Call & {
   recording_enabled: boolean;
   noise_suppression: boolean;
 };
+/** A group that rings for me (lib/group-call-api.ts). */
+export type RingingGroup = GroupRing & { kind: "GROUP"; status: CallStatus; ring_seconds_left: number };
 /** Calls ringing for me now: read on connect, reconnect and return to the
  *  foreground, so an app opened mid-ring shows the ring. */
-export const getRingingCalls = () => tenant<RingingCall[]>(`/smartcomm/calls/ringing`);
+export const getRingingCalls = () => tenant<(RingingCall | RingingGroup)[]>(`/smartcomm/calls/ringing?app=${CALL_APP}`);
 
 /** What a test ring did (the push service's answer for this device). */
 export type TestRingResult = { sent: number; failed: number; total: number; pruned?: number; reason?: string };

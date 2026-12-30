@@ -27,6 +27,8 @@ export function endedToast(
     case "busy": return { tone: "info", text: tr("That person is on another call") };
     case "hold_timeout": return { tone: "info", text: tr("Call ended after 5 minutes on hold") };
     case "ice_failed": return { tone: "error", text: tr("Could not connect the call") };
+    // This device could not come along (guide §3.7): a card offers the way in.
+    case "became_group": return { tone: "info", text: tr("The call goes on as a group call") };
     default: return { tone: "info", text: tr("Call ended") };
   }
 }

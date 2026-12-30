@@ -18,6 +18,7 @@ import type { QualitySample } from "./call-engine";
 import type { AudioState, PhoneRoute } from "./audio-route";
 import type { Phase } from "./call-session";
 import { useKeepScreenOnNote } from "./call-awake";
+import { qualityWords } from "./call-time";
 
 /** A filled red dot while the call is recorded, an empty one while it is not. */
 function RecordingDot({ on }: { on: boolean }) {
@@ -92,10 +93,10 @@ export function RecordingChoice({
   );
 }
 
-const QUALITY: Record<QualitySample["state"], { bars: number; ink: string; words: string }> = {
-  good: { bars: 3, ink: "bg-ok", words: "Good connection" },
-  fair: { bars: 2, ink: "bg-warn", words: "Fair connection" },
-  poor: { bars: 1, ink: "bg-bad", words: "Poor connection" },
+const QUALITY: Record<QualitySample["state"], { bars: number; ink: string }> = {
+  good: { bars: 3, ink: "bg-ok" },
+  fair: { bars: 2, ink: "bg-warn" },
+  poor: { bars: 1, ink: "bg-bad" },
 };
 /** There is no sound and it is being brought back (point 14), on every surface
  *  of the call. The live region stays; only the word comes and goes. */
@@ -109,17 +110,24 @@ export function ReconnectingLine({ on, className }: { on: boolean; className?: s
 
 const BAR_HEIGHT = ["h-[5px]", "h-2", "h-[11px]"];
 
-/** The link quality from getStats (§3.4): bars, colour AND words, never colour alone. */
-export function QualityLine({ quality }: { quality: QualitySample }) {
-  const { bars, ink, words } = QUALITY[quality.state];
+/** The three bars alone. Whoever draws them says the words beside them. */
+export function QualityBars({ state, className }: { state: QualitySample["state"]; className?: string }) {
+  const { bars, ink } = QUALITY[state];
   return (
-    <p className="flex items-center justify-center gap-1.5 text-label text-muted-foreground" aria-live="polite">
-      <span aria-hidden className="flex items-end gap-[2px]">
-        {BAR_HEIGHT.map((height, i) => (
-          <span key={height} className={cn("w-[3px] rounded-[1px]", height, i < bars ? ink : "bg-border")} />
-        ))}
-      </span>
-      {tr(words)}
+    <span aria-hidden className={cn("flex items-end gap-[2px]", className)} data-call-bars={bars}>
+      {BAR_HEIGHT.map((height, i) => (
+        <span key={height} className={cn("w-[3px] rounded-[1px]", height, i < bars ? ink : "bg-border")} />
+      ))}
+    </span>
+  );
+}
+
+/** The link quality from getStats (§3.4): bars, colour AND words, never colour alone. */
+export function QualityLine({ quality, className }: { quality: Pick<QualitySample, "state">; className?: string }) {
+  return (
+    <p className={cn("flex items-center justify-center gap-1.5 text-label text-muted-foreground", className)} aria-live="polite">
+      <QualityBars state={quality.state} />
+      {qualityWords(quality.state)}
     </p>
   );
 }
