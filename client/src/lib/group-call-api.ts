@@ -141,6 +141,8 @@ export type GroupProgress = {
   recording_enabled: boolean;
   started_at: string;
   people: number;
+  /** Whoever is being called keeps a place, and is not among `people`. */
+  places_left: number;
   names: (string | null)[];
 };
 
@@ -174,6 +176,10 @@ export const startGroupCall = (groupId: string, ring: string[]) =>
 /** Answer, join by the line, or come back: with `stay` when it is the same page. */
 export const joinGroupCall = (id: string, stay?: number | null, key?: string | null) =>
   byEither<GroupEntry>(id, "join", { app: CALL_APP, ...(stay ? { stay } : {}) } satisfies JoinGroupCall, key);
+/** End and Join: the call this person is on ends with the coming in. Refused, it
+ *  goes on as if nothing had been asked. */
+export const endAndJoinGroupCall = (id: string) =>
+  say<GroupEntry>(`${CALLS}/${id}/join`, { app: CALL_APP, leave_current: true } satisfies JoinGroupCall);
 /** `closing`: only the page closes, and it may be opening again. */
 export const leaveGroupCall = (id: string, opts: { stay?: number | null; closing?: boolean } = {}, key?: string | null) =>
   byEither<GroupStanding>(id, "leave", {

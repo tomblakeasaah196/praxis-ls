@@ -105,7 +105,7 @@ vi.mock("@/lib/smartcomm-api", async (real) => ({
 }));
 vi.mock("@/lib/group-call-api", async (real) => ({
   ...(await real<object>()),
-  ...route(["startGroupCall", "joinGroupCall", "leaveGroupCall", "groupCallAlive", "addToGroupCall", "removeFromGroupCall", "muteOnGroupCall",
+  ...route(["startGroupCall", "joinGroupCall", "endAndJoinGroupCall", "leaveGroupCall", "groupCallAlive", "addToGroupCall", "removeFromGroupCall", "muteOnGroupCall",
     "muteAllOnGroupCall", "lockGroupCall", "setGroupCallHost", "endGroupCall"]),
 }));
 vi.mock("./people-sound", () => ({ playPeopleNote: (what: string) => void W.notes.push(what) }));
@@ -124,6 +124,13 @@ vi.mock("./call-disk", async (real) => ({
 
 const locks = new Map<string, true>();
 const mics: Array<{ readyState: string }> = [];
+/** How often the device was asked for one. A copy is not asking. */
+let opened = 0;
+const microphone = (): unknown => {
+  const t = { readyState: "live", enabled: true, stop() { this.readyState = "ended"; } };
+  mics.push(t);
+  return { getAudioTracks: () => [t], getTracks: () => [t], clone: microphone };
+};
 let micAllowed = true;
 let server: FakeGroupServer;
 const pageListeners: Array<[EventTarget, string, EventListenerOrEventListenerObject]> = [];
@@ -184,6 +191,7 @@ beforeEach(() => {
   for (const list of [W.onLock, W.rooms, W.notes, W.awake, W.ringback, mics]) list.length = 0;
   StandInRoom.down = false;
   micAllowed = true;
+  opened = 0;
   disk.clear();
   locks.clear();
   W.server = server = new FakeGroupServer(W.ME, tell);
@@ -203,9 +211,8 @@ beforeEach(() => {
     value: {
       getUserMedia: async () => {
         if (!micAllowed) throw Object.assign(new Error("no"), { name: "NotAllowedError" });
-        const t = { readyState: "live", enabled: true, stop() { this.readyState = "ended"; } };
-        mics.push(t);
-        return { getAudioTracks: () => [t], getTracks: () => [t] };
+        opened += 1;
+        return microphone();
       },
     },
   });
@@ -462,7 +469,7 @@ describe("what the server says", () => {
 
   it("keeps the line of each conversation", async () => {
     const p = await page();
-    const line = { call_id: "x", group_id: "g9", live: true, status: "IN_CALL", recording_enabled: false, started_at: "", people: 4, names: ["A", "B"] };
+    const line = { call_id: "x", group_id: "g9", live: true, status: "IN_CALL", recording_enabled: false, started_at: "", people: 4, places_left: 4, names: ["A", "B"] };
     await then(() => tell("call:group_progress", line));
     expect(p.now().progress.g9).toMatchObject({ people: 4 });
     await then(() => tell("call:group_progress", { ...line, live: false }));
@@ -675,8 +682,12 @@ describe("the return", () => {
     server.has({ amadou: "JOINED", berthe: "JOINED" }, { max_people: 2 });
     await press(() => p.mod.joinGroup("gc1"));
     expect(p.now()).toMatchObject({ phase: "idle", refused: { callId: "gc1", text: "full" }, full: "gc1" });
-    // Something has changed on it: the button is back, and what was said is gone.
-    await then(() => tell("call:group_progress", { call_id: "gc1", group_id: "ops", live: true, status: "IN_CALL", people: 1, names: ["Amadou"] }));
+    const told = (people: number, places_left: number) => tell("call:group_progress", { call_id: "gc1", group_id: "ops", live: true, status: "IN_CALL", people, places_left, names: ["Amadou"] });
+    // Somebody else is being called instead of the one who left: still no place.
+    await then(() => told(1, 0));
+    expect(p.now()).toMatchObject({ full: "gc1", refused: { text: "full" } });
+    // There is one: the button is back, and what was said is gone.
+    await then(() => told(1, 1));
     expect(p.now()).toMatchObject({ full: null, refused: null });
   });
 
@@ -695,52 +706,146 @@ describe("the return", () => {
 });
 
 describe("beside another call", () => {
-  it("tells of a group that calls while I am on one, and ends mine to go there", async () => {
-    const p = await page();
+  /** On gc1, while gc2 calls me: the server holds gc2, and knows gc1 as the one I am on. */
+  async function calledAway(p: Awaited<ReturnType<typeof page>>, more: Partial<typeof server.call> = {}) {
     await onTheCall(p);
-    const other = { ...structuredClone(server.state()), call_id: "gc2", channel_name: "Customs", rev: 1 };
+    const other = { ...structuredClone(server.state()), call_id: "gc2", group_id: "customs", channel_name: "Customs", rev: 1, ...more };
     other.people.find((x) => x.user_id === W.ME)!.state = "BUSY";
-    await then(() => tell("call:group_state", other));
-    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc1" }, invite: { callId: "gc2", from: "Amadou", chat: "Customs" } });
-    server.call = { ...other, status: "IN_CALL" };
+    server.left = server.call;
+    server.call = other;
+    await then(() => tell("call:group_state", server.state()));
+    return other;
+  }
+  /** What this page is while the server answers, before anything it says of it. */
+  function whileAsked(p: Awaited<ReturnType<typeof page>>, what: (name: string, args: unknown[]) => unknown = () => undefined) {
+    const seen: Array<ReturnType<typeof p.now>> = [];
+    const answer = server.answer.bind(server);
+    server.answer = (name, args) => {
+      if (name === "endAndJoinGroupCall") seen.push(p.mod.groupCallNow());
+      return what(name, args) ?? answer(name, args);
+    };
+    return seen;
+  }
+  const live = () => mics.filter((m) => m.readyState === "live").length;
+
+  it("tells of a group that calls while I am on one, and ends mine to go there, in one request", async () => {
+    const p = await page();
+    await calledAway(p);
+    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc1" }, invite: { callId: "gc2", from: "Amadou", chat: "Customs", full: null } });
+    const before = room();
+    const seen = whileAsked(p);
     await press(() => p.mod.endAndJoin("gc2"));
-    await wait(100);
-    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc2" }, invite: null });
+    // Until the answer nothing was let go of.
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ phase: "in_call", call: { call_id: "gc1" }, target: "gc2" });
+    expect(p.now()).toMatchObject({ phase: "in_call", arrived: true, call: { call_id: "gc2" }, target: null, invite: null, elsewhere: null, refused: null });
+    expect(before.gone).toBe(true);
+    expect(room().passes).toHaveLength(1);
+    // The server ended the other one by itself, and the microphone was not opened again.
+    expect(server.asked("leaveGroupCall")).toHaveLength(0);
+    expect(opened).toBe(1);
+    expect(live()).toBe(1);
   });
 
-  it("asks for a place before it ends the call I am on, and stays on it when there is none", async () => {
+  it("stays on the call I am on when the other has no place, and says so once", async () => {
     const p = await page();
-    await onTheCall(p);
-    const mine = server.call!;
-    const other = { ...structuredClone(server.state()), call_id: "gc2", channel_name: "Customs", max_people: 2, rev: 1 };
-    other.people = other.people.filter((x) => x.user_id !== W.ME).slice(0, 2);
-    server.call = other;
-    const left = server.asked("leaveGroupCall").length;
-    // From the line in its conversation: said there, and the button goes.
-    await press(() => p.mod.endAndJoin("gc2", "customs"));
-    expect(p.now()).toMatchObject({
-      phase: "in_call", call: { call_id: "gc1" }, target: null, full: "gc2",
-      refused: { callId: "gc2", groupId: "customs", text: "This call is full (2 people)." },
-    });
-    // Called to it: its own line says so, and nothing else does.
-    p.mod.clearGroupRefused();
-    other.people.push({ ...other.people[0], user_id: W.ME, name: "Me", seat: 3, state: "BUSY", invited_by: other.people[0].user_id });
-    await then(() => tell("call:group_state", { ...structuredClone(other), rev: 2 }));
+    const other = await calledAway(p, { max_people: 2 });
     expect(p.now().invite).toMatchObject({ callId: "gc2", full: 2 });
+    // Its own line says that it is full, and nothing else does.
     await press(() => p.mod.endAndJoin("gc2"));
-    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc1" }, refused: null });
-    // Somebody has gone, and there is a place.
-    other.people[1].state = "LEFT";
-    await then(() => tell("call:group_state", { ...structuredClone(other), rev: 3 }));
-    expect(p.now().invite).toMatchObject({ callId: "gc2", full: null });
-    // Praxis cannot be asked: nobody ends a call for that either.
+    const unchanged = { phase: "in_call", call: { call_id: "gc1" }, target: null, full: "gc2" };
+    expect(p.now()).toMatchObject({ ...unchanged, refused: null, invite: { full: 2 } });
+    // The last place went while it was asked: the line that called me learns it.
+    other.max_people = 3;
+    await then(() => tell("call:group_state", { ...structuredClone(other), rev: 2 }));
+    expect(p.now().invite).toMatchObject({ full: null });
+    Object.assign(other, { max_people: 2, rev: 3 });
+    await press(() => p.mod.endAndJoin("gc2"));
+    expect(p.now()).toMatchObject({ ...unchanged, refused: null, invite: { full: 2 } });
+    // From the line in its conversation, with no such line here: said there.
+    p.mod.dismissInvite();
+    server.left!.rev += 1;
+    other.people = other.people.filter((x) => x.user_id !== W.ME);
+    await press(() => p.mod.endAndJoin("gc2", "customs"));
+    expect(p.now()).toMatchObject({ ...unchanged, refused: { callId: "gc2", groupId: "customs", text: "full" } });
+    expect(room()).toMatchObject({ gone: false });
+    expect(W.rooms).toHaveLength(1);
+    expect(live()).toBe(1);
+  });
+
+  it("stays on it when Praxis cannot be asked, or will not have me there", async () => {
+    const p = await page();
+    const other = await calledAway(p);
     server.down = true;
     await press(() => p.mod.endAndJoin("gc2"));
-    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc1" }, refused: { callId: "gc2" } });
+    expect(server.asked("endAndJoinGroupCall")).toHaveLength(2);
+    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc1" }, target: null, refused: { callId: "gc2" } });
     server.down = false;
-    server.call = mine;
-    expect(server.asked("leaveGroupCall")).toHaveLength(left);
-    expect(server.asked("joinGroupCall").every((l) => l.args[0] === "gc1")).toBe(true);
+    let gateway = true;
+    whileAsked(p, (name) => {
+      if (gateway && name === "endAndJoinGroupCall") throw new ApiError("ERROR", "Bad Gateway", 502);
+      return undefined;
+    });
+    await press(() => p.mod.endAndJoin("gc2"));
+    expect(p.now().refused).toMatchObject({ callId: "gc2", text: "Praxis is not connected. Check your connection and try again." });
+    gateway = false;
+    other.people.find((x) => x.user_id === W.ME)!.state = "REMOVED";
+    await press(() => p.mod.endAndJoin("gc2"));
+    // An answer that was meant is not asked for again.
+    expect(server.asked("endAndJoinGroupCall")).toHaveLength(3);
+    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc1" }, target: null, refused: { callId: "gc2", text: "removed" } });
+    expect(room().gone).toBe(false);
+    expect(live()).toBe(1);
+  });
+
+  it("asks again when only the answer was lost, and is on the other call", async () => {
+    const p = await page();
+    await calledAway(p);
+    let lost = false;
+    const answer = server.answer.bind(server);
+    whileAsked(p, (name, args) => {
+      if (name !== "endAndJoinGroupCall" || lost) return undefined;
+      lost = true;
+      answer(name, args);
+      throw new ApiError("NETWORK", "offline", 0);
+    });
+    await press(() => p.mod.endAndJoin("gc2"));
+    expect(p.now()).toMatchObject({ phase: "in_call", arrived: true, call: { call_id: "gc2" }, elsewhere: null, cut: null });
+    expect(server.asked("groupCallAlive").at(-1)!.args).toEqual(["gc2", server.stay, "key-gc2"]);
+    expect(live()).toBe(1);
+  });
+
+  it("asks nothing without a microphone: a call is not given up for one nobody would hear me on", async () => {
+    const p = await page();
+    await calledAway(p);
+    // Taken by something else, and it does not open again.
+    mics[0].readyState = "ended";
+    micAllowed = false;
+    await press(() => p.mod.endAndJoin("gc2"));
+    expect(server.asked("endAndJoinGroupCall")).toHaveLength(0);
+    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc1" }, target: null, refused: { text: expect.stringContaining("Microphone blocked") } });
+    // Given back: a new one is opened.
+    micAllowed = true;
+    await press(() => p.mod.endAndJoin("gc2"));
+    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc2" } });
+    expect(opened).toBe(2);
+  });
+
+  it("is one tap, however often it is pressed, and Leave on the way does not lose the way", async () => {
+    const p = await page();
+    await calledAway(p);
+    await act(async () => {
+      const go = p.mod.endAndJoin("gc2");
+      void p.mod.endAndJoin("gc2");
+      void p.mod.leaveGroup();
+      expect(p.mod.groupCallNow()).toMatchObject({ phase: "ended", target: "gc2" });
+      await go;
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(server.asked("endAndJoinGroupCall")).toHaveLength(1);
+    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc2" } });
+    await wait(5_000);
+    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc2" } });
   });
 
   it("is quiet again when that group gave up", async () => {
