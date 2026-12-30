@@ -11,13 +11,30 @@ import { blindOf, theirsOf, useShown } from "./group-show";
 import { groupShow, useGroupPart } from "./group-session";
 import { canShow } from "./screen-capture";
 
-export function TheirScreen({ from, name }: { from: string; name: string }) {
+export function TheirScreen({ from, name, lying = false, aside = false }: {
+  from: string; name: string; /** On a phone on its side; and the line over it has stepped aside. */ lying?: boolean; aside?: boolean;
+}) {
   const { picture, pace, forVoices, large } = useShown(groupShow);
   const [ratio, setRatio] = React.useState<number>();
   const [here, setHere] = React.useState(false);
   const track = picture?.from === from ? picture.track : null;
   React.useEffect(() => groupShow.looks(), []);
   React.useEffect(() => setHere(false), [track]);
+  // Whoever turns their phone wants it larger, and as it was when they turn it back.
+  React.useEffect(() => {
+    if (!lying || groupShow.now().large) return;
+    groupShow.enlarge(true);
+    return () => groupShow.enlarge(false);
+  }, [lying]);
+  React.useEffect(() => {
+    if (!large) return;
+    const key = (e: KeyboardEvent) => {
+      // A menu or a question of the call took it, or the browser's own full screen.
+      if (e.key === "Escape" && !e.defaultPrevented && !document.fullscreenElement) groupShow.enlarge(false);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [large]);
   return (
     <ShownScreen
       name={name}
@@ -25,6 +42,8 @@ export function TheirScreen({ from, name }: { from: string; name: string }) {
       ratio={ratio}
       pace={pace === "slow" && !forVoices ? "full" : pace}
       large={large}
+      alone={large && lying}
+      aside={aside}
       onLarge={(is) => groupShow.enlarge(is)}
       onAnyway={() => groupShow.showAnyway()}
     >

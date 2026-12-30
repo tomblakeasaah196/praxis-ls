@@ -32,6 +32,7 @@ import { fmtClock, noiseUnavailable } from "./call-time";
 import type { VoiceStep } from "./call-voice";
 import { GroupAddPanel, type AddToCall } from "./group-add-panel";
 import { GroupPeople, type PeopleActions } from "./group-people";
+import { ASIDE, KEYS_OVER, SPOKEN_OVER } from "./group-show-stage";
 import { endForAllWords, peopleWords, type GroupFace } from "./group-view";
 import { useCallCover } from "./use-call-cover";
 
@@ -88,7 +89,9 @@ export type GroupStageProps = {
   /** A screen that somebody shows (group-show-surfaces.tsx): the picture, where it
    *  stands, and the row above the keys that shows one or says that I do. */
   picture?: React.ReactNode;
-  pictureAt?: "in" | "beside" | "over";
+  pictureAt?: "in" | "beside" | "over" | "alone";
+  /** `alone`, on a phone on its side: the keys have stepped aside. */
+  aside?: boolean;
   share?: React.ReactNode;
   /** The host ends the picture of somebody else. */
   onStopScreen?: () => void;
@@ -125,7 +128,7 @@ export function GroupStage({
   recordingEnabled = false, recovering = false, away = false, micNeedsTap = false, quality = null, notice = null, problem = null,
   audio, noise, audioBlocked = false, beside, actions, onAdd, adding, onMute, onLeave, onMinimise, onToggleNoise,
   onAudioRoute, onAudioOutput, onTapToHear, onTakeMicrophoneBack, onMuteAll, onLock, onEndForAll,
-  picture, pictureAt = "in", share, onStopScreen,
+  picture, pictureAt = "in", aside = false, share, onStopScreen,
 }: GroupStageProps) {
   const name = title || tr("Group Call");
   const live = elapsedS !== null && !entering;
@@ -162,7 +165,9 @@ export function GroupStage({
   ) : null;
   const wide = !!picture && pictureAt === "beside";
   // On a phone it takes the place of everything but the keys.
-  const over = !!picture && pictureAt === "over";
+  const alone = !!picture && pictureAt === "alone";
+  const over = alone || (!!picture && pictureAt === "over");
+  const tiny = !!picture && (!wide || faces.length > 4);
   const count = <p className="flex-none whitespace-nowrap text-label text-muted-foreground">{people > 0 && peopleWords(people)}</p>;
 
   return (
@@ -179,12 +184,13 @@ export function GroupStage({
         callGround(design),
         wide && "md:inset-4 md:max-h-none md:w-auto",
         over && "p-3 md:inset-0 md:max-h-none md:w-auto md:rounded-none md:border-0 md:p-3",
+        alone && "overflow-hidden p-0 md:p-0",
       )}
     >
       {cover.covered && (
         <CallCover line={live ? fmtClock(elapsedS) : waiting} byKeyboard={cover.byKeyboard} onOpen={cover.uncover} />
       )}
-      <div {...(cover.covered ? { inert: "" } : {})} className={cn("flex min-h-0 flex-1 flex-col gap-3", wide && "md:w-[300px] md:self-end")}>
+      <div {...(cover.covered ? { inert: "" } : {})} className={cn("flex min-h-0 flex-1 flex-col gap-3", wide && "md:w-[300px] md:self-end", alone && "justify-end")}>
         <header className={cn("flex min-h-8 flex-none items-center justify-between gap-3", over && "hidden")}>
           <RecordingNotice recorded={recordingEnabled} />
           <span className="-mr-2 flex flex-none items-center gap-1">
@@ -222,15 +228,15 @@ export function GroupStage({
         </p>
         {!adding && picture}
 
-        <div className={cn("-mx-2 flex min-h-[8.5rem] flex-1 flex-col overflow-y-auto px-2 md:flex-auto", over && "hidden")}>
+        <div className={cn("-mx-2 flex min-h-[8.5rem] flex-1 flex-col overflow-y-auto px-2 md:flex-auto", tiny && !adding && "min-h-[4.5rem] flex-auto", over && "hidden")}>
           {adding
             ? <GroupAddPanel {...adding} />
             // On a phone the photos stand in the middle of what is left; with
             // more of them than fit, the margins are gone and they scroll.
-            : <GroupPeople design={design} faces={faces} voices={voices} onAdd={onAdd} actions={actions} className={design === "portrait" ? "my-auto pb-2" : undefined} />}
+            : <GroupPeople design={design} tiny={tiny} faces={faces} voices={voices} onAdd={onAdd} actions={actions} className={design === "portrait" ? "my-auto pb-2" : undefined} />}
         </div>
 
-        <div className="flex flex-none flex-col gap-3 empty:hidden">
+        <div className={cn("flex flex-none flex-col gap-3 empty:hidden", alone && SPOKEN_OVER)}>
           {held && <p aria-hidden className="text-center text-label text-foreground">{tr("The host has locked the microphones.")}</p>}
           {away && (
             <div className="flex flex-col items-center gap-2 text-center">
@@ -260,7 +266,7 @@ export function GroupStage({
         </div>
         {!adding && share}
 
-        <div className={cn("flex flex-none items-start", design === "route" ? "gap-2" : "justify-center gap-3")}>
+        <div className={cn("flex flex-none items-start", design === "route" ? "gap-2" : "justify-center gap-3", alone && KEYS_OVER, aside && ASIDE)}>
           <CallKey
             design={design}
             icon={muted ? <MicOffIcon width={18} height={18} /> : <MicIcon width={18} height={18} />}

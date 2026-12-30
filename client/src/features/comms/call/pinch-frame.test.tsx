@@ -77,6 +77,30 @@ describe("the fingers", () => {
     expect(moved()).toBe("");
   });
 
+  it("one press is told once no second one follows; a drag, two presses and an enlarged picture tell nothing", () => {
+    vi.useFakeTimers();
+    const press = vi.fn();
+    render(<PinchFrame onPress={press}><p>A table</p></PinchFrame>);
+    const frame = document.querySelector<HTMLElement>("[data-pinch]")!;
+    const tap = (at: number, to = 100) => { finger(frame, "pointerdown", 1, 100, 100, at); finger(frame, "pointermove", 1, to, 100, at); finger(frame, "pointerup", 1, to, 100, at); };
+    const later = () => vi.advanceTimersByTime(400);
+    tap(1_000, 180);
+    later();
+    expect(press).not.toHaveBeenCalled();
+    tap(2_000);
+    expect(press).not.toHaveBeenCalled();
+    later();
+    expect(press).toHaveBeenCalledTimes(1);
+    tap(3_000);
+    tap(3_150);
+    later();
+    expect(frame.dataset.enlarged).toBe("true");
+    tap(4_000);
+    later();
+    expect(press).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it("a button on it is pressed, twice if need be, and enlarges nothing", () => {
     const { moved } = draw();
     const key = screen.getByRole("button", { name: "Show Anyway" });

@@ -2,7 +2,8 @@
  * A picture that two fingers enlarge, inside its own frame: a table read on a
  * phone (guide, chapter G5). A double tap enlarges the place that was tapped and
  * a second one brings the whole picture back; on a computer a double click does,
- * or the two fingers of a trackpad.
+ * or the two fingers of a trackpad. One press alone is `onPress`, told as soon as
+ * it is certain that no second one follows.
  *
  * The page around it is never enlarged, and keeps its own scroll: one finger on a
  * picture that is not enlarged moves the page, as anywhere else.
@@ -15,12 +16,15 @@ const TAPPED = 2.5;
 const TAP_MS = 300;
 const TAP_PX = 24;
 
-export function PinchFrame({ children, className }: { children: React.ReactNode; className?: string }) {
+export function PinchFrame({ children, className, onPress }: { children: React.ReactNode; className?: string; onPress?: () => void }) {
   const frame = React.useRef<HTMLDivElement>(null);
   const inside = React.useRef<HTMLDivElement>(null);
   const look = React.useRef<Look>(WHOLE);
   const fingers = React.useRef(new Map<number, Point>());
   const tapped = React.useRef<{ at: number; where: Point } | null>(null);
+  const from = React.useRef<Point | null>(null);
+  const alone = React.useRef<number>();
+  React.useEffect(() => () => window.clearTimeout(alone.current), []);
 
   const show = React.useCallback((next: Look) => {
     const box = frame.current?.getBoundingClientRect();
@@ -82,10 +86,15 @@ export function PinchFrame({ children, className }: { children: React.ReactNode;
     if (!where || fingers.current.size) return void (tapped.current = null);
     const last = tapped.current;
     const near = last && Math.hypot(last.where.x - where.x, last.where.y - where.y) < TAP_PX;
+    window.clearTimeout(alone.current);
     if (last && near && e.timeStamp - last.at < TAP_MS) {
       tapped.current = null;
-      show(look.current.k > 1 ? WHOLE : around(look.current, where, TAPPED));
-    } else tapped.current = { at: e.timeStamp, where };
+      return show(look.current.k > 1 ? WHOLE : around(look.current, where, TAPPED));
+    }
+    tapped.current = { at: e.timeStamp, where };
+    // A drag is no press.
+    const still = from.current && Math.hypot(from.current.x - where.x, from.current.y - where.y) < TAP_PX;
+    if (onPress && still && look.current.k === 1) alone.current = window.setTimeout(onPress, TAP_MS);
   };
 
   return (
@@ -98,6 +107,7 @@ export function PinchFrame({ children, className }: { children: React.ReactNode;
         // A button laid over the picture is pressed, not dragged.
         if ((e.target as Element).closest("button")) return;
         fingers.current.set(e.pointerId, placeOf(e));
+        from.current = fingers.current.size === 1 ? placeOf(e) : null;
         // A second finger, or a picture already enlarged, belongs to the picture.
         if (fingers.current.size > 1 || look.current.k > 1) e.currentTarget.setPointerCapture?.(e.pointerId);
       }}

@@ -10,7 +10,7 @@ import type { ShowState } from "./group-show";
 const H = vi.hoisted(() => {
   const subs = new Set<() => void>();
   return {
-    subs, show: {} as Record<string, unknown>, call: null as unknown, did: [] as unknown[], can: true, page: true, looks: 0, small: false,
+    subs, show: {} as Record<string, unknown>, call: null as unknown, did: [] as unknown[], can: true, page: true, looks: 0, small: false, lying: false,
     set(patch: Record<string, unknown>) { this.show = { ...this.show, ...patch }; this.subs.forEach((f) => f()); },
   };
 });
@@ -25,7 +25,7 @@ vi.mock("./group-session", () => ({
 }));
 vi.mock("./call-session", () => ({ myUserId: () => "me" }));
 vi.mock("./screen-capture", async (real) => ({ ...(await real<object>()), canShow: () => H.can, canShowPage: () => H.can && H.page }));
-vi.mock("@/lib/use-media-query", async (real) => ({ ...(await real<object>()), useIsCompact: () => H.small }));
+vi.mock("@/lib/use-media-query", async (real) => ({ ...(await real<object>()), useIsCompact: () => H.small, useIsTouch: () => H.lying, useMediaQuery: () => H.lying }));
 
 import { useShownOnStage } from "./group-show-here";
 import { ShownLine, ShownOnLock } from "./group-show-surfaces";
@@ -44,7 +44,7 @@ const key = (name: string) => screen.queryByRole("button", { name });
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
-  Object.assign(H, { show: { ...NOTHING }, call: callOf(null), did: [], can: true, page: true, looks: 0, small: false });
+  Object.assign(H, { show: { ...NOTHING }, call: callOf(null), did: [], can: true, page: true, looks: 0, small: false, lying: false });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -76,6 +76,18 @@ describe("Share Screen", () => {
     H.can = true;
     rerender(<Stage ready={false} />);
     expect(key("Share Screen")).toBeNull();
+  });
+
+  it("says in the open what colleagues see of a window, whichever way leads to one", () => {
+    H.show = { ...NOTHING, choosing: true };
+    const { unmount } = render(<Stage />);
+    const said = (name: string) => document.getElementById(key(name)!.getAttribute("aria-describedby")!)!.textContent;
+    expect(said("Another Window")).toBe("Colleagues see everything in that window.");
+    unmount();
+    H.show = { ...NOTHING };
+    H.page = false;
+    render(<Stage />);
+    expect(said("Share Screen")).toBe("Colleagues see everything in the window you choose.");
   });
 
   it("while somebody else shows there is their picture instead", () => {
@@ -178,6 +190,84 @@ describe("whoever looks", () => {
     rerender(<Stage />);
     expect(at.pictureAt).toBe("over");
     expect(H.did).toEqual([["enlarge", true], ["enlarge", false]]);
+  });
+
+  it("presses the picture for a larger one, and Escape for a smaller", () => {
+    theirs();
+    const { rerender } = render(<Stage />);
+    vi.useFakeTimers();
+    const finger = (type: string) => act(() => void figure().querySelector("[data-pinch]")!.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 40, clientY: 40 })));
+    const escape = (taken = false) => act(() => {
+      const e = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      if (taken) e.preventDefault();
+      document.body.dispatchEvent(e);
+    });
+    escape();
+    finger("pointerdown");
+    finger("pointerup");
+    act(() => void vi.advanceTimersByTime(400));
+    expect(H.did).toEqual([["enlarge", true]]);
+    act(() => H.set({ large: true }));
+    rerender(<Stage />);
+    // A menu of the call that closes with it has taken it.
+    escape(true);
+    expect(H.did).toHaveLength(1);
+    escape();
+    expect(H.did.at(-1)).toEqual(["enlarge", false]);
+    vi.useRealTimers();
+  });
+
+  describe("on a phone on its side", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      H.small = true;
+    });
+    afterEach(() => void vi.useRealTimers());
+    const touch = () => act(() => void window.dispatchEvent(new Event("pointerdown")));
+    const after = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+    it("turning it makes the picture large, and turning it back what it was", () => {
+      theirs();
+      const { rerender } = render(<Stage />);
+      expect(H.did).toEqual([]);
+      H.lying = true;
+      rerender(<Stage />);
+      expect(H.did).toEqual([["enlarge", true]]);
+      H.lying = false;
+      rerender(<Stage />);
+      expect(H.did).toEqual([["enlarge", true], ["enlarge", false]]);
+    });
+
+    it("the picture is alone after a moment, and a touch brings the keys back without pressing one", () => {
+      theirs({ large: true });
+      H.lying = true;
+      const pressed = vi.fn();
+      render(<><Stage /><button type="button" onClick={pressed}>Leave</button></>);
+      const leave = screen.getByRole("button", { name: "Leave" });
+      expect([at.pictureAt, at.aside]).toEqual(["alone", false]);
+      after(3_900);
+      expect(at.aside).toBe(false);
+      touch();
+      after(3_900);
+      expect(at.aside).toBe(false);
+      after(200);
+      expect(at.aside).toBe(true);
+      touch();
+      act(() => leave.click());
+      expect([at.aside, pressed.mock.calls.length]).toEqual([false, 0]);
+      after(500);
+      touch();
+      act(() => leave.click());
+      expect(pressed).toHaveBeenCalledTimes(1);
+    });
+
+    it("made smaller there, everything of the call is back and stays", () => {
+      theirs();
+      H.lying = true;
+      render(<Stage />);
+      after(10_000);
+      expect([at.pictureAt, at.aside]).toEqual(["in", false]);
+    });
   });
 
   it("can give it the whole screen where the browser allows it, and come back", async () => {

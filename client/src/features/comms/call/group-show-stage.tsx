@@ -20,6 +20,13 @@ export type ShownWhat = "page" | "window";
 /** `slow`: one picture a second. `paused`: none, until the voices are clean. */
 export type Pace = "full" | "slow" | "paused";
 
+/** On a phone on its side the picture is alone, and these stand over it: what the
+ *  call has to say, its keys, and how they step aside. Clear of the notch. */
+const CLEAR = "pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]";
+export const SPOKEN_OVER = "relative mx-auto w-full max-w-md px-3 [&>*]:rounded-lg [&>*]:bg-card [&>p]:px-3 [&>p]:py-2";
+export const KEYS_OVER = `relative bg-card pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 transition-opacity duration-200 ${CLEAR}`;
+export const ASIDE = "pointer-events-none opacity-0 focus-within:opacity-100";
+
 /** The row all of it stands in, above the keys of the call. */
 const ROW = "flex min-h-11 w-full items-center gap-3 rounded-lg bg-accent px-3 py-1.5 text-sm text-foreground";
 
@@ -121,7 +128,7 @@ export function TheyShowLine({ name, className }: { name: string; className?: st
   return (
     <p role="status" data-show="theirs" className={cn("flex min-w-0 items-center gap-1.5 text-label text-foreground", className)}>
       <MonitorIcon width={14} height={14} aria-hidden className="flex-none" />
-      <span className="line-clamp-2 min-w-0 break-words">{tv("{{name}} is sharing a screen", { name })}</span>
+      <span className="min-w-0 break-words">{tv("{{name}} is sharing a screen", { name })}</span>
     </p>
   );
 }
@@ -146,8 +153,11 @@ function useWholeScreen<T extends HTMLElement>() {
  * The picture. `large`: it has the room, and the people stand beside it; on a
  * phone they step aside for it. A computer can give it all of its screen too: a
  * page shown from one laptop to another is not readable at half its size.
+ *
+ * Where it is not large, it is the one that gives way: the people and the keys
+ * keep their room on the smallest phone, and it is drawn smaller.
  */
-export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large, onLarge, onAnyway, className }: {
+export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large, alone = false, aside = false, onLarge, onAnyway, className }: {
   name: string;
   /** The picture itself. */
   children: React.ReactNode;
@@ -158,19 +168,36 @@ export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large
   /** `slow` only when it is for the voices: a phone that begins slowly is told nothing. */
   pace: Pace;
   large: boolean;
+  /** Large, on a phone on its side; and its line has stepped aside. */
+  alone?: boolean;
+  aside?: boolean;
   onLarge: (large: boolean) => void;
   onAnyway: () => void;
   className?: string;
 }) {
   const whole = useWholeScreen<HTMLElement>();
+  const roomy = large || whole.on;
   return (
     <figure
       ref={whole.at}
-      className={cn("m-0 flex min-h-0 flex-none flex-col gap-2", (large || whole.on) && "flex-1", large && "md:absolute md:bottom-5 md:left-5 md:right-[344px] md:top-3", whole.on && "bg-background p-3", className)}
+      className={cn(
+        "m-0 flex flex-col gap-2",
+        roomy ? "min-h-0 flex-1" : "min-h-[9rem] shrink-[9999]",
+        large && !alone && "md:absolute md:bottom-5 md:left-5 md:right-[344px] md:top-3",
+        alone && "absolute inset-0",
+        whole.on && "bg-background p-3",
+        className,
+      )}
       data-show="picture"
       data-show-pace={pace}
     >
-      <figcaption className="flex flex-none items-center justify-between gap-3">
+      <figcaption
+        className={cn(
+          "flex flex-none items-center justify-between gap-3",
+          alone && cn("absolute inset-x-0 top-0 z-10 bg-card pb-1 pt-[max(0.25rem,env(safe-area-inset-top))] transition-opacity duration-200", CLEAR),
+          aside && ASIDE,
+        )}
+      >
         <span className="flex min-w-0 flex-col">
           <TheyShowLine name={name} />
           <span role="status" className="text-label text-muted-foreground empty:hidden">
@@ -178,7 +205,7 @@ export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large
           </span>
         </span>
         <span className="-mr-2 flex flex-none">
-          {whole.can && (large || whole.on) && (
+          {whole.can && roomy && !alone && (
             <Button variant="ghost" size="sm" className="max-md:hidden" onClick={whole.change} icon={null}>
               {whole.on ? tr("Exit Full Screen") : tr("Full Screen")}
             </Button>
@@ -190,14 +217,20 @@ export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large
           )}
         </span>
       </figcaption>
-      <div className={cn("relative flex min-h-0", (large || whole.on) && "flex-1", "max-md:-mx-6", large && "max-md:-mx-3")}>
-        <PinchFrame className={cn("w-full border border-border bg-muted max-md:border-x-0 md:rounded-lg", !large && !whole.on && "max-h-[46dvh]")}>
-          <div
-            className={cn("grid h-full w-full place-items-center transition-opacity duration-200", pace === "paused" && "opacity-40")}
-            style={large || whole.on ? undefined : { aspectRatio: String(ratio) }}
-          >
-            {children}
-          </div>
+      <div
+        className={cn(
+          "relative flex min-h-0 max-md:-mx-6",
+          roomy ? "flex-1" : "max-h-[46dvh] shrink",
+          large && "max-md:-mx-3",
+          alone && "pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] max-md:mx-0",
+        )}
+        style={roomy ? undefined : { aspectRatio: String(ratio) }}
+      >
+        <PinchFrame
+          onPress={roomy ? undefined : () => onLarge(true)}
+          className={cn("w-full", !alone && "border border-border bg-muted max-md:border-x-0 md:rounded-lg", !roomy && "cursor-zoom-in")}
+        >
+          <div className={cn("absolute inset-0 transition-opacity duration-200", pace === "paused" && "opacity-40")}>{children}</div>
         </PinchFrame>
         {/* Outside the frame, so that it is never enlarged with the picture. */}
         {(!here || pace === "paused") && (

@@ -7,6 +7,9 @@
  *             or has lost the line. It is the line between two people, longer.
  *   portrait  their photos, two or three in a row.
  *
+ * Beside a shared screen both are small faces, four in a row: the picture has the
+ * room, and nobody is half behind the keys.
+ *
  * Both say the same things: the name, who leads, the microphone, the network in
  * three bars, and a ring around whoever is speaking. Each state is in words as
  * well; the drawings are hidden from a screen reader, which reads one sentence
@@ -142,10 +145,12 @@ function SoundMarks({ face, className }: { face: GroupFace; className?: string }
 const ROOMY_STOPS = 5;
 const ROOMY_FACES = 4;
 
+/** They can talk to the others: the road is solid from them. */
+const joined = (f: GroupFace) => f.state === "here" || f.state === "away";
+
 function Stop({ face, next, voice, actions, roomy }: {
   face: GroupFace; next: GroupFace | undefined; voice: VoiceStep; actions: PeopleActions; roomy: boolean;
 }) {
-  const joined = (f: GroupFace | undefined) => !!f && (f.state === "here" || f.state === "away");
   return (
     <li className={cn("relative flex items-center gap-3", roomy ? "min-h-[64px]" : "min-h-[52px]")} data-call-person={face.state}>
       {next && (
@@ -204,10 +209,54 @@ function Portrait({ face, voice, actions, small }: {
   );
 }
 
+const TINY = "w-[calc((100%-1.5rem)/4)]";
+/** The whole of the person is the place to press: the photo alone is too small. */
+const OVER_TINY = { height: "h-full", dots: "left-[calc(50%+10px)]" };
+const ON_TINY = "absolute -bottom-1 grid h-[18px] w-[18px] place-items-center rounded-full border border-border bg-card text-foreground";
+
+/** In this size a weak line is its bars, and who leads is only spoken. */
+function Tiny({ face, next, voice, actions }: {
+  face: GroupFace; /** Whom the road goes on to, in this row. */ next: GroupFace | undefined; voice: VoiceStep; actions: PeopleActions;
+}) {
+  const words = face.state === "here" ? null : stateWords(face);
+  return (
+    <li className={cn("relative flex flex-col items-center text-center", TINY)} data-call-person={face.state}>
+      {next && (
+        <span aria-hidden className={cn("absolute left-[calc(50%+23px)] top-[17px] h-[3px] w-[calc(100%-38px)] rounded-full", joined(face) && joined(next) ? "bg-ok" : "bg-border")} />
+      )}
+      <span className="relative">
+        <Photo face={face} voice={voice} className="h-9 w-9 text-label" />
+        {face.state === "here" && face.muted && (
+          <span aria-hidden className={cn(ON_TINY, "-right-1")}><MicOffIcon width={10} height={10} /></span>
+        )}
+        {face.state === "here" && face.quality === "poor" && (
+          <span aria-hidden className={cn(ON_TINY, "-left-1")}><QualityBars state="poor" className="scale-75" /></span>
+        )}
+      </span>
+      <PersonMenu face={face} actions={actions} over={OVER_TINY} />
+      <span className={cn("mt-1 w-full break-words font-medium leading-tight", words ? "line-clamp-1" : "line-clamp-2")}>{face.name}</span>
+      {words && <span aria-hidden className={cn("-mx-1 self-stretch leading-tight", face.state === "reconnecting" ? "text-warn" : "text-muted-foreground")}>{words}</span>}
+      <span className="sr-only">{spoken(face)}</span>
+    </li>
+  );
+}
+
 /** One more place, where the next person will be. */
-function AddKey({ design, small, onAdd }: { design: CallScreen; /** Many people: smaller. */ small: boolean; onAdd: () => void }) {
+function AddKey({ design, small, tiny = false, onAdd }: {
+  design: CallScreen; /** Many people: smaller. */ small: boolean; /** Beside a shared screen. */ tiny?: boolean; onAdd: () => void;
+}) {
   const ring = "grid flex-none place-items-center rounded-full border border-dashed border-muted-foreground text-muted-foreground transition-colors group-hover:border-foreground group-hover:text-foreground";
   const button = "group rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  if (tiny) {
+    return (
+      <li className={TINY}>
+        <button type="button" onClick={onAdd} className={cn(button, "flex w-full flex-col items-center text-center")} data-call-add="">
+          <span aria-hidden className={cn(ring, "h-9 w-9")}><PlusIcon width={16} height={16} /></span>
+          <span className="mt-1 text-label leading-tight">{trc("Add Someone", "call")}</span>
+        </button>
+      </li>
+    );
+  }
   if (design === "route") {
     return (
       <li>
@@ -228,8 +277,10 @@ function AddKey({ design, small, onAdd }: { design: CallScreen; /** Many people:
   );
 }
 
-export function GroupPeople({ design, faces, voices, onAdd, actions = {}, className }: {
+export function GroupPeople({ design, tiny = false, faces, voices, onAdd, actions = {}, className }: {
   design: CallScreen;
+  /** Beside a shared screen. */
+  tiny?: boolean;
   faces: GroupFace[];
   /** How loud each of them is, by id. */
   voices: Record<string, VoiceStep | undefined>;
@@ -239,6 +290,17 @@ export function GroupPeople({ design, faces, voices, onAdd, actions = {}, classN
   className?: string;
 }) {
   const label = tr("People on the Call");
+  if (tiny) {
+    const road = design === "route";
+    return (
+      <ul aria-label={label} className={cn("flex flex-wrap gap-2 px-1 pt-1.5 text-label", !road && "my-auto justify-center")} data-call-people="tiny">
+        {faces.map((f, i) => (
+          <Tiny key={f.id} face={f} next={road && i % 4 < 3 ? faces[i + 1] : undefined} voice={voices[f.id] ?? 0} actions={actions} />
+        ))}
+        {onAdd && <AddKey design={design} small tiny onAdd={onAdd} />}
+      </ul>
+    );
+  }
   if (design === "portrait") {
     const small = faces.length + (onAdd ? 1 : 0) > ROOMY_FACES;
     return (
