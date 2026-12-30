@@ -79,7 +79,7 @@ const partyNameOf = (expr) => `(
      WHERE lower(l.email) = lower(${expr}::text)
     UNION ALL
     SELECT CASE WHEN mb.kind = 'PERSONAL' THEN COALESCE(ow.full_name, mb.display_name) ELSE mb.display_name END, 8
-      FROM email_connection mb LEFT JOIN app_user ow ON ow.user_id = mb.owner_user_id
+      FROM email_connection mb LEFT JOIN person_seen ow ON ow.user_id = mb.owner_user_id
      WHERE mb.email_address = ${expr}::citext
     UNION ALL
     SELECT st.value ->> 'from_name', CASE st.section WHEN 'email' THEN 9 ELSE 10 END FROM setting st
@@ -151,10 +151,10 @@ const TRIAGE_COLUMNS = `
             lk.expires_at AS lock_expires_at`;
 
 const TRIAGE_JOINS = `
-       LEFT JOIN app_user au ON au.user_id = t.assigned_user_id
+       LEFT JOIN person_seen au ON au.user_id = t.assigned_user_id
        LEFT JOIN email_thread_lock lk
               ON lk.email_thread_id = t.email_thread_id AND lk.expires_at > now()
-       LEFT JOIN app_user lu ON lu.user_id = lk.user_id`;
+       LEFT JOIN person_seen lu ON lu.user_id = lk.user_id`;
 
 /**
  * The mailboxes this user may read, as a scalar subquery. Inlined rather than
@@ -393,7 +393,7 @@ async function listThreads(client, userId, q = {}) {
                 COALESCE(NULLIF(btrim(ml.from_name), ''), ul.full_name,
                          ${partyNameOf("ml.from_address")}) AS last_sender_name
            FROM email_message ml
-           LEFT JOIN app_user ul ON ul.user_id = ml.origin_user_id
+           LEFT JOIN person_seen ul ON ul.user_id = ml.origin_user_id
           WHERE ml.email_thread_id = t.email_thread_id
           ORDER BY ${lastWord("ml")} LIMIT 1) last ON true
        -- Who the newest message was written to, by name, only for a list
@@ -444,7 +444,7 @@ async function getThread(client, userId, threadId) {
             COALESCE(s.is_read, false) AS is_read, COALESCE(s.is_starred, false) AS is_starred
        FROM email_message m
        LEFT JOIN email_message_state s ON s.email_message_id = m.email_message_id AND s.user_id = $1
-       LEFT JOIN app_user u ON u.user_id = m.origin_user_id
+       LEFT JOIN person_seen u ON u.user_id = m.origin_user_id
       WHERE m.email_thread_id = $2
       ORDER BY m.received_at`,
     [userId, threadId],
@@ -1536,7 +1536,7 @@ const linkedThreads = (client, scope, { userId, limit = 50 }) =>
                        FROM email_message m
                       WHERE m.email_thread_id = t.email_thread_id AND ${READABLE}
                       ORDER BY m.received_at DESC LIMIT 1) last ON true
-       LEFT JOIN app_user u ON u.user_id = last.origin_user_id
+       LEFT JOIN person_seen u ON u.user_id = last.origin_user_id
       WHERE ${LINKED}
       ORDER BY last.received_at DESC LIMIT $5`,
     [...scopeParams(scope), userId, Math.min(Math.max(Number(limit) || 50, 1), 200)],
@@ -1592,7 +1592,7 @@ async function linkedThread(client, scope, threadId, { userId }) {
                         FROM email_attachment a
                        WHERE a.email_message_id = m.email_message_id AND a.disposition IS DISTINCT FROM 'inline'), '[]'::json) AS attachments
        FROM email_message m
-       LEFT JOIN app_user u ON u.user_id = m.origin_user_id
+       LEFT JOIN person_seen u ON u.user_id = m.origin_user_id
       WHERE m.email_thread_id = $1 AND ${READABLE}
       ORDER BY m.received_at`,
     [threadId],

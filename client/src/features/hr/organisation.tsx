@@ -45,6 +45,7 @@ import { EmptyState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { DropdownItem, DropdownMenu } from "@/components/ui/dropdown-menu";
 import { ScreenError } from "@/components/connection/screen-error";
 import { PlusIcon, DownloadIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/data-list";
@@ -61,6 +62,7 @@ import {
   deptMatches,
   deptSubtree,
   headToFollow,
+  managersOf,
   personMatches,
   reportingSubtree,
   standing,
@@ -116,7 +118,7 @@ export function OrganisationPage() {
   const hits = React.useMemo(() => {
     if (!term || !chart.data) return 0;
     return (
-      chart.data.people.filter(personHit).length + chart.data.departments.filter(deptHit).length
+      managersOf(chart.data).filter(personHit).length + chart.data.departments.filter(deptHit).length
     );
   }, [term, chart.data, personHit, deptHit]);
 
@@ -320,16 +322,23 @@ export function OrganisationPage() {
     setFolded(ids);
   };
 
-  async function downloadPdf() {
+  async function downloadPdf(entityId?: string) {
     setDownloading(true);
     try {
-      await api.downloadOrgChartPdf(currentLocale().startsWith("fr") ? "fr" : "en");
+      await api.downloadOrgChartPdf(currentLocale().startsWith("fr") ? "fr" : "en", entityId);
     } catch (e) {
       toast.error(errMsg(e));
     } finally {
       setDownloading(false);
     }
   }
+
+  const companies = chart.data?.companies ?? [];
+  const pdfButton = {
+    variant: "outline" as const,
+    icon: <DownloadIcon width={16} height={16} aria-hidden />,
+    loading: downloading,
+  };
 
   /* ── boxes ────────────────────────────────────────────────────────────── */
 
@@ -476,13 +485,14 @@ export function OrganisationPage() {
   };
 
   const personCard = (n: PersonNode) => {
+    const nextDoor = n.company !== undefined;
     const dept = n.scope_id ? model.deptById.get(n.scope_id) : undefined;
     return (
       // A pointer shortcut over the card's button, which opens the sheet where
       // Change Manager does the same by keyboard.
       // eslint-disable-next-line jsx-a11y/no-static-element-interactions
       <div
-        draggable={movesPeople}
+        draggable={movesPeople && !nextDoor}
         onDragStart={startDrag({ kind: "person", id: n.employee_id })}
         onDragEnd={endDrag}
         {...dropProps({ kind: "person", id: n.employee_id })}
@@ -494,16 +504,21 @@ export function OrganisationPage() {
         )}
       >
         <div className="mb-1.5 flex justify-center">{avatarOf(n)}</div>
-        <button
-          type="button"
-          onClick={() => setOpenPerson(n.employee_id)}
-          className="block w-full truncate text-sm font-semibold hover:underline"
-        >
-          {n.full_name}
-        </button>
+        {nextDoor ? (
+          <span className="block truncate text-sm font-semibold">{n.full_name}</span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpenPerson(n.employee_id)}
+            className="block w-full truncate text-sm font-semibold hover:underline"
+          >
+            {n.full_name}
+          </button>
+        )}
         <span className="block truncate text-xs text-muted-foreground">{n.job_title || " "}</span>
         <span className="mt-1.5 flex flex-wrap justify-center gap-1">
           {standing(n) && <Pill tone="warn">{tr(standing(n))}</Pill>}
+          {n.company && <Pill tone="mute">{n.company}</Pill>}
           {dept && <Pill tone="mute">{dept.name}</Pill>}
           {!n.has_account && <Pill tone="mute">{tr("No Login")}</Pill>}
         </span>
@@ -535,9 +550,20 @@ export function OrganisationPage() {
         )}
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" icon={<DownloadIcon width={16} height={16} aria-hidden />} loading={downloading} onClick={downloadPdf}>
-              {tr("Download PDF")}
-            </Button>
+            {companies.length > 1 ? (
+              // One company on a paper that may be passed on (the company wall).
+              <DropdownMenu label={tr("Company to Print")} trigger={<Button {...pdfButton}>{tr("Download PDF")}</Button>}>
+                {companies.map((c) => (
+                  <DropdownItem key={c.entity_id} onSelect={() => downloadPdf(c.entity_id)}>
+                    {c.name}
+                  </DropdownItem>
+                ))}
+              </DropdownMenu>
+            ) : (
+              <Button {...pdfButton} onClick={() => downloadPdf()}>
+                {tr("Download PDF")}
+              </Button>
+            )}
             {can("create", "MOD-67") && <Button onClick={() => setAdding({ parent: null })}>{tr("Add Department")}</Button>}
           </div>
         }
@@ -607,6 +633,7 @@ export function OrganisationPage() {
             <div className="org-tree" data-testid="org-tree">
               {view === "departments" ? (
                 <ul>
+                  {model.ceos.map(personLi)}
                   {model.departments.map(deptLi)}
                   {unplacedBox()}
                 </ul>
@@ -707,9 +734,9 @@ function DroppedPersonDialog({
   const [busy, setBusy] = React.useState(false);
   const p = chart.people.find((x) => x.employee_id === move.personId);
   if (!p) return null;
-  const boss = p.reports_to ? chart.people.find((x) => x.employee_id === p.reports_to) : undefined;
+  const boss = p.reports_to ? managersOf(chart).find((x) => x.employee_id === p.reports_to) : undefined;
   const home = p.scope_id ? chart.departments.find((d) => d.scope_id === p.scope_id) : undefined;
-  const toBoss = move.onto === "person" ? chart.people.find((x) => x.employee_id === move.to) : undefined;
+  const toBoss = move.onto === "person" ? managersOf(chart).find((x) => x.employee_id === move.to) : undefined;
   const toDept = move.onto === "dept" ? chart.departments.find((d) => d.scope_id === move.to) : undefined;
   const head = headToFollow(chart, p, toDept?.scope_id ?? null);
 
@@ -807,9 +834,9 @@ function PersonSheet({
 
   // Nobody beneath this person can become their manager: that would loop.
   const below = reportingSubtree(chart, p.employee_id);
-  const managers = chart.people.filter((x) => !below.has(x.employee_id)).sort((a, b) => a.full_name.localeCompare(b.full_name));
+  const managers = managersOf(chart).filter((x) => !below.has(x.employee_id)).sort((a, b) => a.full_name.localeCompare(b.full_name));
   const departments = [...chart.departments].sort((a, b) => a.name.localeCompare(b.name));
-  const boss = p.reports_to ? chart.people.find((x) => x.employee_id === p.reports_to) : undefined;
+  const boss = p.reports_to ? managersOf(chart).find((x) => x.employee_id === p.reports_to) : undefined;
   const home = p.scope_id ? chart.departments.find((d) => d.scope_id === p.scope_id) : undefined;
   const reports = chart.people.filter((x) => x.reports_to === p.employee_id).length;
   const head = headToFollow(chart, p, dept || null);
@@ -962,7 +989,7 @@ function DepartmentSheet({
     .filter((p) => p.scope_id === d.scope_id)
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
   // Its own people first in the head picker: a head is nearly always one of them.
-  const others = chart.people
+  const others = managersOf(chart)
     .filter((p) => p.scope_id !== d.scope_id)
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
   const inside = deptSubtree(chart, d.scope_id);
@@ -971,7 +998,7 @@ function DepartmentSheet({
     .sort((a, b) => a.name.localeCompare(b.name));
   const above = d.parent_scope_id ? chart.departments.find((x) => x.scope_id === d.parent_scope_id) : undefined;
   const empty = members.length === 0 && inside.size <= 1;
-  const headPerson = d.head_employee_id ? chart.people.find((p) => p.employee_id === d.head_employee_id) : undefined;
+  const headPerson = d.head_employee_id ? managersOf(chart).find((p) => p.employee_id === d.head_employee_id) : undefined;
 
   async function save(kind: "name" | "head" | "parent") {
     setBusy(kind);
@@ -1125,6 +1152,8 @@ function AddDepartmentDialog({
   const [code, setCode] = React.useState("");
   const [codeTouched, setCodeTouched] = React.useState(false);
   const [under, setUnder] = React.useState(parent ?? "");
+  const [company, setCompany] = React.useState("");
+  const companies = chart.companies ?? [];
   const [busy, setBusy] = React.useState(false);
   const toast = useToast();
   const taken = React.useMemo(() => chart.departments.map((d) => d.code), [chart.departments]);
@@ -1135,7 +1164,12 @@ function AddDepartmentDialog({
     e.preventDefault();
     setBusy(true);
     try {
-      await api.createDepartment({ name: label.trim(), code: shownCode.trim(), parent_scope_id: under || null });
+      await api.createDepartment({
+        name: label.trim(),
+        code: shownCode.trim(),
+        parent_scope_id: under || null,
+        ...(company ? { entity_id: company } : {}),
+      });
       onSaved(label.trim());
     } catch (err) {
       toast.error(errMsg(err));
@@ -1184,6 +1218,21 @@ function AddDepartmentDialog({
             ))}
           </Select>
         </Field>
+        {companies.length > 1 && (
+          <Field
+            label={tr("Company")}
+            about={tr("Your companies are kept apart: only the company you choose sees this department. Every Company shows it to both, until people of one company only are in it.")}
+          >
+            <Select value={company} onChange={(e) => setCompany(e.target.value)}>
+              <option value="">{tr("Every Company")}</option>
+              {companies.map((c) => (
+                <option key={c.entity_id} value={c.entity_id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </form>
     </Dialog>
   );

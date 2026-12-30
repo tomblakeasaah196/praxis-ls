@@ -9,6 +9,7 @@
  */
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { forMe } = require("../../../shared/db/wall-words");
 
 const WRITABLE = [
   // Identity + accounting
@@ -324,12 +325,41 @@ async function verifyDocument(client, documentId, verifiedBy) {
 }
 
 // ── Signatories (PR-03, Audit #3) ──
+/**
+ * The company wall: a signatory is a copy of somebody's name and contacts. For a
+ * person this reader may not see, the line stays, because the mandate is the
+ * account's, with their company in place of them and no way to reach them.
+ */
+async function signatoriesAsRead(client, rows) {
+  const { walled, words } = await forMe(client);
+  if (!walled || !rows.length) return rows;
+  const { rows: apart } = await client.query(
+    `SELECT s.signatory_id, p.full_name AS company FROM treasury_account_signatory s
+       LEFT JOIN person_seen p ON p.user_id = s.user_id
+      WHERE s.signatory_id = ANY($1::uuid[])
+        AND (p.behind_wall OR (s.person_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM entity_person x WHERE x.person_id = s.person_id)))`,
+    [rows.map((r) => r.signatory_id)],
+  );
+  const hidden = new Map(apart.map((a) => [a.signatory_id, a.company]));
+  const said = await words(rows.map((r) => ({ name: r.full_name, mail: r.email, phone: r.phone, role: r.role_title, notes: r.notes })));
+  return rows.map((r, i) => {
+    const as = said[i];
+    if (!hidden.has(r.signatory_id) && as.name === r.full_name && as.mail === r.email && as.phone === r.phone) {
+      return { ...r, role_title: as.role, notes: as.notes };
+    }
+    return {
+      ...r, full_name: as.name === r.full_name ? hidden.get(r.signatory_id) || "…" : as.name, role_title: as.role,
+      user_id: null, person_id: null, email: null, phone: null, notes: null, signature_card_doc_id: null, behind_wall: true,
+    };
+  });
+}
+
 async function listSignatories(client, accountId) {
   const { rows } = await client.query(
     "SELECT * FROM treasury_account_signatory WHERE treasury_account_id = $1 ORDER BY is_active DESC, signatory_type ASC, created_at ASC",
     [accountId],
   );
-  return rows;
+  return signatoriesAsRead(client, rows);
 }
 
 async function insertSignatory(client, data) {
@@ -341,7 +371,8 @@ async function insertSignatory(client, data) {
 }
 
 async function getSignatory(client, signatoryId) {
-  return getById(client, "treasury_account_signatory", "signatory_id", signatoryId);
+  const row = await getById(client, "treasury_account_signatory", "signatory_id", signatoryId);
+  return row ? (await signatoriesAsRead(client, [row]))[0] : row;
 }
 
 async function updateSignatory(client, signatoryId, fields) {

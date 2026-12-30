@@ -1,5 +1,7 @@
 "use strict";
 
+const { acrossTheWall } = require("../../../shared/db/viewer");
+
 const listTemplates = (client, { includeInactive = false } = {}) =>
   client.query(
     `SELECT * FROM signature_template
@@ -420,6 +422,14 @@ const usersForEntity = (client, entityId) =>
     [entityId],
   ).then((r) => r.rows.map((x) => x.user_id));
 
+/** Everybody of the company, those the reader may not see too: whoever corrects its address leaves no old one behind. */
+const deleteCachedForEntity = acrossTheWall((client, entityId) =>
+  client.query(
+    `DELETE FROM signature_render WHERE user_id IN (
+       SELECT u.user_id FROM app_user u JOIN employee e ON e.employee_id = u.employee_id WHERE e.entity_id = $1)`,
+    [entityId],
+  ).then(() => undefined));
+
 module.exports = {
   listTemplates, getTemplate, getTemplateByKey, defaultTemplate, updateTemplate,
   setCompanyDefault,
@@ -427,5 +437,5 @@ module.exports = {
   listAddresses, saveAddressMarks,
   getCached, putCached, documentKey, deleteCachedForUser, deleteCachedForIdentity,
   deleteAllIdentityCached, deleteAllCached,
-  usersForEntity,
+  usersForEntity, deleteCachedForEntity,
 };

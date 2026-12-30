@@ -38,7 +38,7 @@ const emails = (client, ids) =>
                   WHERE before.chain_hash = a.prev_hash)) END AS seal
        FROM email_message m
        LEFT JOIN email_archive a ON a.email_message_id = m.email_message_id
-       LEFT JOIN app_user u ON u.user_id = m.origin_user_id
+       LEFT JOIN person_seen u ON u.user_id = m.origin_user_id
       WHERE m.email_message_id = ANY($1::uuid[])
       ORDER BY m.received_at, m.created_at`,
     [ids],

@@ -1312,10 +1312,11 @@ async function reverseSync() {
     log("closing the main server's remaining connections", { connections: left.map((x) => `${x.datname}:${x.application_name || "?"}`) });
     await onMain("postgres", (cli) => cli.query("SELECT pg_terminate_backend(pid) FROM unnest($1::int[]) AS pid", [left.map((x) => x.pid)]));
   }
-  await syncRoles(CFG.localDb, CFG.mainDb);
-  // Before anything is set aside: a copy read from behind the rules is no copy.
+  // First of all, a copy read from behind the rules is no copy. Before the
+  // logins too: they would take the missing right away from the main server.
   const blind = await blindReplicator(dbs, [["this server", CFG.localDb]]);
   if (blind.length) throw new Error(blind[0]);
+  await syncRoles(CFG.localDb, CFG.mainDb);
   const done = [];
   for (const db of dbs.filter(plan.plainIdent)) {
     // A way back begun before (a retry, as on the first drill): its subscription

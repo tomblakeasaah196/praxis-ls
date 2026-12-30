@@ -737,7 +737,7 @@ async function rehear(tenantSlug) {
  *  a valid env. */
 function publish(tenantSlug, env, groupId, event, payload, by = null) {
   if (!io || !tenantSlug || !groupId || !ENVS.has(env)) return;
-  const deaf = [...named([payload, { by_user_id: by || undefined }])].map((id) => deafRoom(tenantSlug, id));
+  const deaf = [...named([payload, { by_user_ids: [].concat(by || []).filter(Boolean) }])].map((id) => deafRoom(tenantSlug, id));
   const to = io.to(room(tenantSlug, env, groupId));
   (deaf.length ? to.except(deaf) : to).emit(event, payload);
 }

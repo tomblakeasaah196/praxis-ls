@@ -6,6 +6,7 @@
 const service = require("./support.service");
 const surveys = require("./feature-survey.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { told } = require("../../../shared/db/wall-words");
 
 const tenantId = (req) => req.tenant.tenant_id;
 const email = (req) => (req.user ? req.user.email : null);
@@ -127,7 +128,9 @@ module.exports = {
   list: asyncHandler(async (req, res) => {
     const rows = await service.list(tenantId(req), { status: req.query.status });
     const names = await namesFor(req, rows.map((r) => r.raised_by_email));
-    res.json({ data: rows.map((r) => ({ ...r, raised_by_name: nameOf(names, r.raised_by_email) })) });
+    const data = rows.map((r) => ({ ...r, raised_by_name: nameOf(names, r.raised_by_email) }));
+    // Kept on the platform, where no rule of the company wall reaches.
+    res.json({ data: await req.tenantDb((c) => told(c, data)) });
   }),
   get: asyncHandler(async (req, res) => {
     const t = await service.get(tenantId(req), req.params.id);
@@ -135,16 +138,15 @@ module.exports = {
       t.raised_by_email,
       ...t.replies.filter((r) => r.author_side === "TENANT").map((r) => r.author_label),
     ]);
-    res.json({
-      data: {
-        ...t,
-        raised_by_name: nameOf(names, t.raised_by_email),
-        replies: t.replies.map((r) => ({
-          ...r,
-          author_name: r.author_side === "TENANT" ? nameOf(names, r.author_label) : null,
-        })),
-      },
-    });
+    const data = {
+      ...t,
+      raised_by_name: nameOf(names, t.raised_by_email),
+      replies: t.replies.map((r) => ({
+        ...r,
+        author_name: r.author_side === "TENANT" ? nameOf(names, r.author_label) : null,
+      })),
+    };
+    res.json({ data: await req.tenantDb((c) => told(c, data)) });
   }),
   reply: asyncHandler(async (req, res) =>
     res.status(201).json({

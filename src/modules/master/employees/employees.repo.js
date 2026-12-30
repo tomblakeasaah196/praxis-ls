@@ -218,6 +218,9 @@ const REFERENCING = [
 async function countReferences(client, id) {
   const breakdown = {};
   let total = 0;
+  // Somebody the reader may not see answers as somebody who does not exist.
+  const { rows: known } = await client.query("SELECT 1 FROM employee WHERE employee_id = $1", [id]);
+  if (!known.length) return { total, breakdown };
   for (const [table, col, label] of REFERENCING) {
     try {
       const { rows } = await client.query(

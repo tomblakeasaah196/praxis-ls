@@ -37,10 +37,11 @@ function shownAvatar(u = "u", e = "e") {
 /**
  * The same rule for a query that reads `app_user` only. The HR photo comes
  * from the employee the login belongs to, in the same schema as the login.
+ * `staff_seen`: a CEO's photo is seen from both sides of the company wall.
  */
 function shownAvatarOfUser(u = "u") {
   const a = alias(u);
-  return `COALESCE(${a}.avatar_ref, (SELECT ea.avatar_ref FROM employee ea WHERE ea.employee_id = ${a}.employee_id))`;
+  return `COALESCE(${a}.avatar_ref, (SELECT ea.avatar_ref FROM staff_seen ea WHERE ea.employee_id = ${a}.employee_id))`;
 }
 
 /** The photo shown OUTSIDE the company: the HR photo first. */

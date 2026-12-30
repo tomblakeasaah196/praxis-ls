@@ -34,6 +34,8 @@ const moveDepartment = vi.fn();
 const fetchOrgPresence = vi.fn();
 const fetchOrgPersonCard = vi.fn();
 const removeDepartment = vi.fn();
+const createDepartment = vi.fn();
+const downloadOrgChartPdf = vi.fn();
 vi.mock("@/lib/org-chart-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/org-chart-api")>("@/lib/org-chart-api");
   return {
@@ -45,11 +47,13 @@ vi.mock("@/lib/org-chart-api", async () => {
     fetchOrgPresence: (...a: unknown[]) => fetchOrgPresence(...a),
     fetchOrgPersonCard: (...a: unknown[]) => fetchOrgPersonCard(...a),
     removeDepartment: (...a: unknown[]) => removeDepartment(...a),
+    createDepartment: (...a: unknown[]) => createDepartment(...a),
+    downloadOrgChartPdf: (...a: unknown[]) => downloadOrgChartPdf(...a),
   };
 });
 
 import { OrganisationPage } from "./organisation";
-import { buildOrgModel, deptSubtree, reportingSubtree, suggestCode } from "./organisation-model";
+import { buildOrgModel, deptSubtree, managersOf, reportingSubtree, suggestCode } from "./organisation-model";
 import type { OrgChart } from "@/lib/org-chart-api";
 import { tokenStore } from "@/lib/token-store";
 
@@ -78,6 +82,40 @@ function boxOf(name: string): HTMLElement {
   if (!box) throw new Error(`no draggable box for ${name}`);
   return box as HTMLElement;
 }
+
+describe("the other company's CEO, where two companies are kept apart", () => {
+  const WALLED: OrgChart = {
+    ...CHART,
+    people: CHART.people.map((p) => (p.employee_id === "p-guard" ? { ...p, reports_to: "c-1" } : p)),
+    ceos: [{ employee_id: "c-1", full_name: "Awa Sarr", job_title: "Chief Executive", company: "South Freight", user_id: "u-c1", avatar_ref: null }],
+  };
+
+  it("stands above everybody, in no department, and keeps the people who report to them", () => {
+    const m = buildOrgModel(WALLED);
+    expect(m.people[0]).toMatchObject({ full_name: "Awa Sarr", company: "South Freight" });
+    expect(m.people[0].reports.map((p) => p.full_name)).toEqual(["Joseph Nkou"]);
+    expect(m.ceos.map((p) => p.full_name)).toEqual(["Awa Sarr"]);
+    expect(m.unplaced.map((p) => p.full_name)).toEqual(["Joseph Nkou"]);
+    expect(managersOf(WALLED)).toHaveLength(4);
+  });
+
+  it("is a card and nothing more: no sheet, no drag, no record, and not one of the people counted", async () => {
+    fetchOrgChart.mockResolvedValue(WALLED);
+    fetchOrgPresence.mockResolvedValue({ online: {} });
+    fetchOrgPersonCard.mockResolvedValue({ user_id: "u-c1", employee_id: null, full_name: "Awa Sarr", job_title: "Chief Executive", has_account: true });
+    renderScreen(<OrganisationPage />);
+    const avatar = await screen.findByRole("button", { name: "Awa Sarr, Chief Executive" });
+    expect(avatar.closest("[draggable]")).toHaveAttribute("draggable", "false");
+    expect(screen.getByText("South Freight")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Awa Sarr" })).toBeNull();
+    expect(screen.getByText(/^3 people/)).toBeInTheDocument();
+    await userEvent.click(avatar);
+    const card = await screen.findByRole("dialog");
+    expect(within(card).queryByText("Matricule")).toBeNull();
+    expect(within(card).queryByText("Direct Reports")).toBeNull();
+    expect(within(card).queryByRole("button", { name: "Manage" })).toBeNull();
+  });
+});
 
 describe("the tree", () => {
   it("draws everybody, people without a login and without a department included", () => {
@@ -132,6 +170,38 @@ describe("OrganisationPage", () => {
     fetchOrgPresence.mockReset().mockResolvedValue({ online: {} });
     // The card's own read stays in flight: what the chart holds is drawn at once.
     fetchOrgPersonCard.mockReset().mockReturnValue(new Promise(() => {}));
+  });
+
+  it("prints one company, and asks whose a new department is, where a CEO keeps two apart", async () => {
+    const user = userEvent.setup();
+    downloadOrgChartPdf.mockReset().mockResolvedValue(undefined);
+    createDepartment.mockReset().mockResolvedValue({ scope_id: "d-new" });
+    fetchOrgChart.mockResolvedValue({ ...CHART, companies: [{ entity_id: "c-n", name: "North Freight" }, { entity_id: "c-s", name: "South Freight" }] });
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await screen.findByRole("button", { name: /Brice Tchana/ });
+    await user.click(screen.getByRole("button", { name: "Download PDF" }));
+    expect(downloadOrgChartPdf).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("menuitem", { name: "South Freight" }));
+    expect(downloadOrgChartPdf).toHaveBeenCalledWith("en", "c-s");
+
+    await user.click(screen.getByRole("button", { name: "Add Department" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add Department" });
+    await user.type(within(dialog).getByLabelText(/^Name/), "Night Desk");
+    choose(within(dialog).getByRole("combobox", { name: /Company/ }), "South Freight");
+    await user.click(within(dialog).getByRole("button", { name: "Add Department" }));
+    await waitFor(() => expect(createDepartment).toHaveBeenCalledWith(expect.objectContaining({ name: "Night Desk", entity_id: "c-s" })));
+  });
+
+  it("prints the whole chart at once, and asks for no company, everywhere else", async () => {
+    const user = userEvent.setup();
+    downloadOrgChartPdf.mockReset().mockResolvedValue(undefined);
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await screen.findByRole("button", { name: /Brice Tchana/ });
+    await user.click(screen.getByRole("button", { name: "Download PDF" }));
+    expect(downloadOrgChartPdf).toHaveBeenCalledWith("en", undefined);
+    await user.click(screen.getByRole("button", { name: "Add Department" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add Department" });
+    expect(within(dialog).queryByText("Company")).not.toBeInTheDocument();
   });
 
   it("shows employees who have no login, and who sit in no department", async () => {

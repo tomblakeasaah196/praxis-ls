@@ -680,6 +680,7 @@ async function authorisationLetter(client, { accountId, actor = {}, signedBy = n
   if (!signatories.length) {
     throw new AppError("NO_SIGNATORIES", "Add at least one active signatory before generating the authorisation letter.", 422);
   }
+  assertInSight(...signatories);
   return companyLetter.write(client, {
     kind: "BANK_AUTHORISATION", entityId: acc.entity_id, about: { treasury_account_id: accountId }, actor,
     content: {
@@ -767,11 +768,18 @@ async function addSignatory(client, { accountId, actor = {}, ...body }) {
   return row;
 }
 
+/** Behind the company wall, somebody of the other company is a CEO's to change, or to put on a letter. */
+function assertInSight(...signatories) {
+  if (!signatories.some((s) => s.behind_wall)) return;
+  throw new AppError("CEO_ONLY", "A signatory of this account belongs to your other company. Somebody with the CEO role can do this.", 403);
+}
+
 async function updateSignatory(client, { accountId, signatoryId, patch = {}, actor = {} }) {
   const sig = await repo.getSignatory(client, signatoryId);
   if (!sig || sig.treasury_account_id !== accountId) {
     throw new AppError("NOT_FOUND", "Signatory not found", 404);
   }
+  assertInSight(sig);
   assertSignatoryDates(
     patch.effective_from !== undefined ? patch.effective_from : sig.effective_from,
     patch.effective_to !== undefined ? patch.effective_to : sig.effective_to,
@@ -789,6 +797,7 @@ async function removeSignatory(client, { accountId, signatoryId, actor = {} }) {
   if (!sig || sig.treasury_account_id !== accountId) {
     throw new AppError("NOT_FOUND", "Signatory not found", 404);
   }
+  assertInSight(sig);
   await repo.deleteSignatory(client, signatoryId);
   await audit(client, {
     actorUserId: actor.user_id || null, action: "treasury_account.signatory_removed",

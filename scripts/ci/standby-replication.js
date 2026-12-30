@@ -480,6 +480,16 @@ async function goHome() {
   const held = Object.values(before).reduce((a, b) => a + b, 0);
   if (Object.keys(before).length < 200 || !before["live.employee"]) throw new Error(`the wall is not up on the copy: ${Object.keys(before).length} tables, ${held} rows`);
   fs.writeFileSync(path.join(ROOT, "state", "role"), "active\n");
+  // A copy that lost the right refuses before it touches anything: the main server keeps its own.
+  const copyMay = (right) => superuserAt(agent.CFG.localDb, "postgres", async (c) => {
+    await c.query("SET praxis.no_capture = 'on'");
+    await c.query(`ALTER ROLE praxis_replicator ${right}`);
+  });
+  await copyMay("NOBYPASSRLS");
+  const refused = await agent.reverseSync().then(() => null, (e) => e.message);
+  if (!refused || !refused.includes("this server")) throw new Error(`a way back read from behind the rules was not refused: ${refused}`);
+  await copyMay("BYPASSRLS");
+  await rightsAsTheyMustBe("after a refused way back");
   await agent.reverseSync();
   const until = Date.now() + 15 * 60_000;
   for (;;) {
