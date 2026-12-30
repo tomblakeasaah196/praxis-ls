@@ -95,3 +95,63 @@ describe("the provider limiters", () => {
     expect(lanes).toEqual(["groq", "groq", "groq", "gemini", "gemini", null]);
   });
 });
+
+describe("calls of two go first (group calls, G4)", () => {
+  const lim = { groqRpm: 10, groqAudioPerHour: 1800, geminiRpm: 10, now: T0 };
+  const two = (seconds) => gate.route(redis, { seconds, ...lim });
+  const group = (seconds) => gate.route(redis, { seconds, group: true, ...lim });
+
+  test("groups use up to their share of the hour, and the rest is there for a call of two", async () => {
+    const asked = [];
+    for (let i = 0; i < 12; i += 1) asked.push((await gate.route(redis, { seconds: 120, group: true, ...lim, groqRpm: 1000, geminiRpm: 1000 })).provider);
+    expect(asked.filter((p) => p === "groq")).toHaveLength((1800 * gate.GROUP_SHARE) / 120);
+    expect(await two(120)).toEqual({ provider: "groq" });
+  });
+
+  test("the same for the minute, on both services", async () => {
+    const asked = [];
+    for (let i = 0; i < 20; i += 1) asked.push((await group(1)).provider);
+    expect(asked.filter((p) => p === "groq")).toHaveLength(6);
+    expect(asked.filter((p) => p === "gemini")).toHaveLength(6);
+    expect(asked[19]).toBeNull();
+    expect(await two(1)).toEqual({ provider: "groq" });
+  });
+
+  test("a call of two may use everything, groups or not", async () => {
+    const asked = [];
+    for (let i = 0; i < 11; i += 1) asked.push((await two(1)).provider);
+    expect(asked.slice(0, 10).every((p) => p === "groq")).toBe(true);
+    expect(asked[10]).toBe("gemini");
+  });
+});
+
+describe("a service that says it is full (429)", () => {
+  const lim = { groqRpm: 10, groqAudioPerHour: 7200, geminiRpm: 10 };
+
+  test("is not asked again before it said, whatever we counted; the other one is", async () => {
+    await gate.markFull(redis, "groq", 90_000, T0);
+    expect(await gate.route(redis, { seconds: 1, ...lim, now: T0 + 1000 })).toEqual({ provider: "gemini", groqFull: true });
+    expect(await gate.fullForMs(redis, "groq", T0 + 1000)).toBe(89_000);
+    expect(await gate.route(redis, { seconds: 1, ...lim, now: T0 + 91_000 })).toEqual({ provider: "groq" });
+  });
+
+  test("the same without Redis, in this process", async () => {
+    redis._state.fail = true;
+    await gate.markFull(redis, "groq", 90_000, T0);
+    expect((await gate.route(redis, { seconds: 1, ...lim, now: T0 })).provider).toBe("gemini");
+  });
+
+  test("until when: its header, else its words, else a minute, and never more than an hour", () => {
+    const of = (headers, message = "429") => gate.retryAfterMs(Object.assign(new Error(message), { headers }));
+    expect(of({ "retry-after": "95" })).toBe(95_000);
+    expect(of(new Map([["retry-after", "12"]]))).toBe(12_000);
+    expect(gate.retryAfterMs({ response: { status: 429, headers: { "retry-after": "7" } } })).toBe(7000);
+    expect(of({}, "Rate limit reached: Limit 7200, Used 7190. Please try again in 1m15.5s.")).toBe(75_500);
+    expect(of({}, "Please try again in 1h2m.")).toBe(3_600_000);
+    expect(of({}, "Please try again in 12m0.4s.")).toBe(720_400);
+    expect(of({}, "Please try again in 250ms.")).toBe(1000);
+    expect(of({ "retry-after": "86000" })).toBe(3_600_000);
+    expect(gate.retryAfterMs(new Error("429"))).toBe(60_000);
+    expect(gate.retryAfterMs(null)).toBe(60_000);
+  });
+});

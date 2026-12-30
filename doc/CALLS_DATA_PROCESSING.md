@@ -109,10 +109,12 @@ another person's device except where two of them sit in one room.
 - A call between two people that others are added to keeps the caller's choice.
 - Somebody who came in and left before the recording was turned on is not
   recorded, and the transcript says so of them.
-- The outside companies receive the same as for a call of two (the table above):
-  the sound of each person's microphone, and the transcript for the summary. The
-  transcript that goes out for the summary carries the names of the people on
-  the call.
+- The outside companies receive less than for a call of two (the table above).
+  Praxis listens to each part first and cuts the silence out: only the stretches
+  in which somebody speaks are sent for transcription, and a part in which
+  nobody does is sent to nobody. What somebody says while muted is in no
+  recording. The transcript that goes out for the summary carries the names of
+  the people on the call.
 - The transcript is read by the people who came on to the call, and by nobody who
   was only called. The summary of a call started from a conversation is posted
   there by whoever started the call. The summary of a call that grew from two

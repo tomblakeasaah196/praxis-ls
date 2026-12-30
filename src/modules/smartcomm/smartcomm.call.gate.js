@@ -9,6 +9,12 @@
  *   `route()` picks Groq while it has room and Gemini when Groq is full,
  *   which is owner decision O1: a full Groq limiter goes straight to Gemini.
  *   When both are full no provider is called and the part waits.
+ *   A provider that answers 429 says itself until when it is full, whatever
+ *   our own count was: it is not asked again before then (`markFull`).
+ *
+ *   Calls of two go first (group calls, G4). A group may fill a provider only
+ *   up to GROUP_SHARE of its minute and its hour, so whatever a group sends
+ *   there is room left for a call of two in that same hour.
  *
  *   A fair share per tenant. A GCRA bucket per tenant (`perMin`, `burst`)
  *   that RESERVES a slot for each part: a tenant with 2,000 parts queued
@@ -25,6 +31,14 @@ const { logger } = require("../../config/logger");
 const TENANT_KEY = (slug) => `praxis:calltx:tat:${slug}`;
 const RPM_KEY = (provider, minute) => `praxis:calltx:rpm:${provider}:${minute}`;
 const AUDIO_KEY = (provider, hour) => `praxis:calltx:aud:${provider}:${hour}`;
+const FULL_KEY = (provider) => `praxis:calltx:full:${provider}`;
+
+/** How much of a provider's allowance groups may use. The rest is for calls of two. */
+const GROUP_SHARE = 0.6;
+/** A provider that does not say until when it is full is asked again after this,
+ *  and one that names a longer time after an hour: its plan may have changed. */
+const FULL_MS = 60_000;
+const FULL_MAX_MS = 3_600_000;
 
 function limits(overrides = {}) {
   const { config } = require("../../config/env");
@@ -39,7 +53,7 @@ function limits(overrides = {}) {
 }
 
 /* ── In-process fallback state ─────────────────────────────────────────── */
-const local = { tat: new Map(), windows: new Map() };
+const local = { tat: new Map(), windows: new Map(), full: new Map() };
 let lastWarn = 0;
 function warnFallback(err, what) {
   const now = Date.now();
@@ -102,14 +116,55 @@ function takeLocal(key, amount, max, ttlMs, now) {
   return true;
 }
 
+/**
+ * How long a 429 says to wait, in ms: its `retry-after`, else the time in its
+ * words ("try again in 7m12.5s"), else a minute.
+ */
+function retryAfterMs(err) {
+  const from = (err && (err.headers || (err.response && err.response.headers))) || {};
+  const header = typeof from.get === "function" ? from.get("retry-after") : from["retry-after"];
+  let ms = header === null || header === undefined || header === "" ? NaN : Number(header) * 1000;
+  if (!Number.isFinite(ms)) {
+    const said = /try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)(ms|s))?/i.exec(String((err && err.message) || ""));
+    if (said && (said[1] || said[2] || said[3])) {
+      ms = Number(said[1] || 0) * 3_600_000 + Number(said[2] || 0) * 60_000 + Number(said[3] || 0) * (said[4] === "ms" ? 1 : 1000);
+    }
+  }
+  return Math.min(FULL_MAX_MS, Math.max(1000, Number.isFinite(ms) ? Math.ceil(ms) : FULL_MS));
+}
+
+/** This provider said it is full: nobody asks it again for so long. */
+async function markFull(redis, provider, ms, now = Date.now()) {
+  local.full.set(provider, now + ms);
+  try {
+    await redis.set(FULL_KEY(provider), String(now + ms), "PX", ms);
+  } catch (err) {
+    warnFallback(err, "provider limiter");
+  }
+}
+
+/** For how much longer a provider is full by its own word, in ms. */
+async function fullForMs(redis, provider, now = Date.now()) {
+  let until;
+  try {
+    until = Number(await redis.get(FULL_KEY(provider))) || 0;
+  } catch (err) {
+    warnFallback(err, "provider limiter");
+    until = local.full.get(provider) || 0;
+  }
+  return Math.max(0, until - now);
+}
+
 /** One request (and, for Groq, `seconds` of audio) against a provider's key.
- *  True if taken; false if that provider's limiter is full. */
-async function takeProvider(redis, provider, { seconds = 0, now = Date.now(), ...opts } = {}) {
+ *  True if taken; false if that provider's limiter is full. `group`: a group's. */
+async function takeProvider(redis, provider, { seconds = 0, now = Date.now(), group = false, ...opts } = {}) {
+  if (await fullForMs(redis, provider, now)) return false;
   const l = limits(opts);
+  const share = group ? GROUP_SHARE : 1;
   const minute = Math.floor(now / 60_000);
   const hour = Math.floor(now / 3_600_000);
-  const rpm = provider === "groq" ? l.groqRpm : l.geminiRpm;
-  const audioCap = provider === "groq" ? l.groqAudioPerHour : 0;
+  const rpm = Math.max(1, Math.floor((provider === "groq" ? l.groqRpm : l.geminiRpm) * share));
+  const audioCap = provider === "groq" ? l.groqAudioPerHour * share : 0;
   const secs = Math.max(0, Math.round(seconds));
   try {
     if (!(await takeWindow(redis, RPM_KEY(provider, minute), 1, rpm, 120_000))) return false;
@@ -149,6 +204,7 @@ function takeGemini(redis, { now = Date.now(), ...opts } = {}) {
 function resetLocalForTests() {
   local.tat.clear();
   local.windows.clear();
+  local.full.clear();
   lastWarn = 0;
 }
 
@@ -156,8 +212,12 @@ module.exports = {
   reserveTenantSlot,
   takeProvider,
   takeGemini,
+  markFull,
+  fullForMs,
+  retryAfterMs,
+  GROUP_SHARE,
   route,
   gcra,
   resetLocalForTests,
-  keys: { TENANT_KEY, RPM_KEY, AUDIO_KEY },
+  keys: { TENANT_KEY, RPM_KEY, AUDIO_KEY, FULL_KEY },
 };

@@ -16,13 +16,15 @@ const state = {
   pushes: [],
   /** The recordings that are stored, by key. */
   objects: new Map(),
-  /** What each speech service was asked: `{ by, seconds }`. */
+  /** What each speech service was given: `{ by, seconds, said }`. */
   heard: [],
   /** What each tone says (helpers/spoken-tones.js), and in which language. */
   words: [],
   french: () => false,
   /** The services that are down: "groq", "gemini", "writer". */
   down: new Set(),
+  /** The services whose hour is full, and for how many seconds: `["groq", 90]`. */
+  full: new Map(),
   /** What the model was asked, and what it answers. */
   asked: [],
   answer: () => ({ summary: "A short call.", key_points: [], follow_ups: [] }),
@@ -126,19 +128,41 @@ function callServer() {
   };
   return s;
 }
+/** A service that is down answers 503, one that is full 429 and until when. */
+function answersAt(by) {
+  if (state.down.has(by)) throw Object.assign(new Error(`${by}: 503`), { status: 503 });
+  if (state.full.has(by)) throw Object.assign(new Error(`${by}: 429 rate limit`), { status: 429, headers: { "retry-after": String(state.full.get(by)) } });
+}
+const languageOf = (said) => (said.segments.some((x) => state.french(x.text)) ? "french" : "english");
+
+/** Each word with its time, as the first service gives them when asked. */
+const wordsOf = (segments) => segments.flatMap(({ start, end, text }) => {
+  const words = text.split(" ");
+  const each = (end - start) / words.length;
+  return words.map((word, i) => ({ word, start: start + i * each, end: start + (i + 1) * each }));
+});
+
 /** A speech service hears what is in the sound it is given, and nothing else. */
 function speech(by) {
-  return async ({ audio }) => {
-    if (state.down.has(by)) throw Object.assign(new Error(`${by}: 503`), { status: 503 });
+  return async ({ audio, wordTimes = false }) => {
+    answersAt(by);
     const said = tones.hear(audio, state.words);
-    state.heard.push({ by, seconds: said.audio_seconds });
+    state.heard.push({ by, seconds: said.audio_seconds, said: said.segments.map((x) => x.text) });
     return {
-      text: said.text, provider: by, model: by, audio_seconds: said.audio_seconds, usage: {},
-      detected_language: said.segments.some((x) => state.french(x.text)) ? "french" : "english",
+      text: said.text, provider: by, model: by, audio_seconds: said.audio_seconds, usage: {}, detected_language: languageOf(said),
       // Only the first of the two says when each sentence was said.
-      ...(by === "groq" ? { segments: said.segments } : {}),
+      ...(by === "groq" ? { segments: said.segments, ...(wordTimes ? { words: wordsOf(said.segments) } : {}) } : {}),
     };
   };
+}
+
+/** The second service, asked for several clips at once: words, and no times. */
+async function clipByClip({ clips }) {
+  answersAt("gemini");
+  const heard = clips.map((c) => tones.hear(c, state.words));
+  const seconds = Math.round(heard.reduce((n, h) => n + h.audio_seconds, 0) * 100) / 100;
+  state.heard.push({ by: "gemini", seconds, clips: clips.length, said: heard.flatMap((h) => h.segments.map((x) => x.text)) });
+  return { clips: heard.map((h) => ({ text: h.text, detected_language: languageOf(h) })), provider: "gemini", model: "gemini", audio_seconds: seconds, usage: {} };
 }
 
 let sfu = null;
@@ -165,7 +189,7 @@ module.exports = {
       delete: async (key) => { state.objects.delete(key); },
     }),
     groq: () => ({ transcribe: speech("groq") }),
-    gemini: () => ({ transcribe: speech("gemini") }),
+    gemini: () => ({ transcribe: speech("gemini"), transcribeClips: clipByClip }),
     writer: () => ({
       chat: async ({ messages }) => {
         const said = messages.map((m) => m.content).join("\n");

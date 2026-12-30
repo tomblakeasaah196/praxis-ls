@@ -1329,6 +1329,33 @@ back in the room; one-to-one calls behave as before.
 >   still on their device is refused, and a re-run does not bring their words back.
 > - A group with nobody but one speaker, or with a third who only listened, is a call
 >   like any other: the summary's prompt says of each person what is known of them.
+>
+> **BUILT 30/12/2026, only the voice is sent.** `smartcomm.call.speech.js` (the job of a
+> person in a group), `smartcomm.call.voice.js` (where a voice is),
+> `smartcomm.call.clips.js` (what goes in one request, and every word back in its
+> place), `services/ai/speech-audio.service.js`. A part of a call of two is sent whole,
+> as before. What differs from the text below:
+>
+> - **The server listens, and not the recorder in the browser.** A browser slows the
+>   clock of a hidden tab, so a meter there would miss words, and nobody would know;
+>   a part saved after a crash would have no measure; and the server opens the part
+>   anyway to cut it. Opening two minutes takes a quarter of a second. In doubt a
+>   sound counts as a voice. Mute is silence, so what is said on mute is nowhere.
+> - **One request holds the voice of several parts of one person**, up to two minutes of
+>   it, and goes during the call as soon as there is one minute. Not more, because the
+>   service settles on one language for a whole request. What is left goes when the
+>   person's stay is declared, or a minute after the call.
+> - Groq is asked for the time of each **word**, because it may hear two stretches as one
+>   sentence. **Gemini** gives no times, so it gets the stretches one by one in a single
+>   request, none longer than 20 s, and each stands at its own start.
+> - **Under a second of voice** is not sent by itself. It is when the same person has said
+>   more: a short "yes" is then in the transcript. Somebody whose one word on a whole
+>   call lasted less than a second reads as "said nothing".
+> - **Calls of two go first.** Groups may fill 60% of a service's minute and hour and have
+>   a queue of their own. So the hourly figure in the settings must be the key's real one.
+> - **A service that is full is not a failure**: a 429 says until when, and nobody asks it
+>   before. A group's words wait, up to a day; the summary is posted when they are there.
+>   In a call of two a part still fails when both are full, as before.
 
 - `smartcomm.call.pipeline.service.js` has about 58 places that know two sides.
   Replace `SIDES` by `sidesOf(call, people)`: `["caller","callee"]` for a
@@ -1353,7 +1380,7 @@ back in the room; one-to-one calls behave as before.
 - **Send only speech.** In a group each person is silent most of the time, and
   the transcriber invents words in silence. The recorder measures its own
   microphone every 100 ms and sends, with each part, the stretches that hold a
-  voice. A part with less than 1 s of voice is stored but not sent. For the
+  voice. (Built on the server instead: see above.) A part with less than 1 s of voice is stored but not sent. For the
   others the worker cuts the stretches out with `ffmpeg` (already in the image)
   and restores the times afterwards. Eight people for 30 minutes then cost about
   $0.06 to transcribe instead of $0.45 (estimate from the price list).

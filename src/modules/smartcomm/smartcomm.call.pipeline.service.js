@@ -79,6 +79,10 @@ const RETENTION_DAYS = 30;
  *  then parts of calls that have ended (their summary is waiting), then the
  *  sweep's and an admin's re-runs (§3 PR-5 step 2). */
 const PART_PRIORITY = Object.freeze({ live: 1, finalise: 2, reprocess: 3 });
+/** A part of a group comes after every part of a call of two (group calls, G4). */
+const GROUP_PART_PRIORITY = 4;
+/** For so long after a group call its summary is still news. */
+const LATE_NEWS_MS = 24 * 3_600_000;
 /** The error stored on a part refused by the daily audio budget. */
 const OVER_BUDGET = "over_budget";
 /** The usage-ledger call type for call parts (featureKey stays `voice`). */
@@ -190,9 +194,10 @@ async function startPartJob({
   callId, side, partIndex, tenantMeta, env = "live", origin = "upload", suffix = "", live = false,
 }) {
   const jobId = `callpart-${callId}-${side}-${partIndex}${suffix}`;
-  const priority = origin === "upload"
+  const ofTwo = origin === "upload"
     ? (live ? PART_PRIORITY.live : PART_PRIORITY.finalise)
     : PART_PRIORITY.reprocess;
+  const priority = SIDES.includes(side) ? ofTwo : GROUP_PART_PRIORITY;
   const queuedAt = Date.now();
   const job = await enqueueSafely(jobId, (enqueue) => enqueue("call-transcribe-part", "part", {
     callId, side, partIndex, tenantMeta, env, origin, queuedAt,
@@ -427,10 +432,22 @@ async function completeSide(client, { callId, actor, side, parts, stay = null, t
   if (!updated) {
     throw new AppError("SIDE_ALREADY_COMPLETE", "This side already declared a different number of parts", 409);
   }
+  // Nothing more is coming that a few last words could wait for.
+  if (isGroup(call)) await sendWaiting(client, { call, side, tenantMeta, env });
   await finaliseIfReady(client, { callId, tenantMeta, env, origin: "complete" });
   const received = (await repo.listRecordingParts(client, callId))
     .filter((p) => p.side === side && (base === null || (placeOf(Number(p.part_index)) || {}).stay === stay)).length;
   return { call_id: callId, side, parts, received, ...(isGroup(call) ? { stay } : {}) };
+}
+
+/** In a group a part with little in it waits for more of the same person's voice
+ *  (smartcomm.call.speech.js). This has what waits looked at again, under a name of
+ *  its own: a part's own job may be running, and have looked a moment too early. */
+async function sendWaiting(client, { call, side, tenantMeta, env }) {
+  const parts = await repo.listRecordingParts(client, call.call_id);
+  const next = parts.find((p) => p.side === side && p.transcript_status === "PENDING" && !p.purged_at);
+  if (!next) return null;
+  return startPartJob({ callId: call.call_id, side, partIndex: next.part_index, tenantMeta, env, suffix: "-end" });
 }
 
 /* ── The part job ───────────────────────────────────────────────────────── */
@@ -484,7 +501,9 @@ async function transcribePart({ part, vendor, first = "groq", tenant = {}, diagn
         vendor,
         detectLanguage: true,
         maxRetries: 0,
-        // This pipeline asks Gemini itself, below, with the call's own gate.
+        // This pipeline asks Gemini itself, below, with the call's own gate, and
+        // waits when the hour is full: nobody's voice notes stop for that.
+        limitIsNoFault: !diagnostics,
         fallback: false,
       });
       await note("groq", null);
@@ -492,6 +511,7 @@ async function transcribePart({ part, vendor, first = "groq", tenant = {}, diagn
     } catch (err) {
       groqError = err;
       await note("groq", err);
+      if (!diagnostics && isRateLimited(err)) await gate.markFull(redisClient(), "groq", gate.retryAfterMs(err));
       if (only === "groq") return { ok: false, attempts, error: `groq: ${errText(err)}` };
       logger.warn({ err, recording_id: part.recording_id }, "call: groq failed; trying gemini once");
     }
@@ -507,6 +527,7 @@ async function transcribePart({ part, vendor, first = "groq", tenant = {}, diagn
     return { ok: true, attempts, result: out };
   } catch (err) {
     await note("gemini", err);
+    if (!diagnostics && isRateLimited(err)) await gate.markFull(redisClient(), "gemini", gate.retryAfterMs(err));
     logger.warn({ err, recording_id: part.recording_id }, "call: gemini failed; the part fails");
     const groq = groqError ? errText(groqError) : "skipped (limiter full)";
     return { ok: false, attempts, error: `groq: ${groq}; gemini: ${errText(err)}` };
@@ -558,6 +579,37 @@ async function failPart(client, part, error) {
   });
 }
 
+/** Why nothing of this call may be sent to a speech service, or null. */
+async function notToBeSent(client, call) {
+  if (chosenUnrecorded(call)) return { skipped: "recording_off", error: "this call is not recorded" };
+  if (!(await recordingEnabled(client))) return { skipped: "recording_off", error: "recording is switched off for this company" };
+  const allowed = await governance.canUseFeature(client, { userId: call.caller_id, featureKey: "calls" });
+  if (allowed.allowed) return null;
+  return { skipped: "blocked", error: `not available: ${allowed.reason || "call transcription is not available on this plan"}` };
+}
+
+/** The tenant's daily audio budget, before any provider is asked (§4 item 7):
+ *  over it, the part is settled as over budget, not as a failure. */
+async function overBudget(client, seconds) {
+  const { config } = require("../../config/env");
+  const budget = await governance.audioBudget(client, {
+    featureKey: "voice", callType: USAGE_CALL_TYPE, seconds, capMinutes: config.CALL_AUDIO_DAILY_MINUTES,
+  });
+  if (budget.allowed) return null;
+  return { skipped: "over_budget", error: `${OVER_BUDGET}: the daily call audio budget (${Math.round(budget.cap_seconds / 60)} min) is used up` };
+}
+
+async function groqVendor() {
+  try {
+    return await require("../../services/platform/ai-vendor.service").getConfig("groq");
+  } catch (err) {
+    // transcription.service falls back to the env key; a platform-DB outage
+    // must not be the reason a call has no transcript.
+    logger.warn({ err }, "call: could not resolve the platform transcription vendor");
+    return null;
+  }
+}
+
 /**
  * The `call-transcribe-part` job body. `withDb(fn)` runs `fn` on a tenant
  * connection that is released when `fn` returns; the provider calls happen
@@ -572,32 +624,14 @@ async function transcribePartJob({ withDb, callId, side, partIndex, tenantMeta =
     if (part.transcript_status !== "PENDING") return { skipped: "settled", status: part.transcript_status };
     const call = await repo.findCall(c, callId);
     if (!call) return { skipped: "missing" };
-    if (chosenUnrecorded(call) || !(await recordingEnabled(c))) {
-      await failPart(c, part, chosenUnrecorded(call)
-        ? "this call is not recorded"
-        : "recording is switched off for this company");
-      return { skipped: "recording_off", settled: true };
-    }
-    const allowed = await governance.canUseFeature(c, { userId: call.caller_id, featureKey: "calls" });
-    if (!allowed.allowed) {
-      await failPart(c, part, `not available: ${allowed.reason || "call transcription is not available on this plan"}`);
-      return { skipped: "blocked", settled: true };
-    }
-    // The tenant's daily audio budget, before any provider is asked (§4 item
-    // 7): over it, the part is settled as over budget, not as a failure.
-    const { config } = require("../../config/env");
-    const budget = await governance.audioBudget(c, {
-      featureKey: "voice",
-      callType: USAGE_CALL_TYPE,
-      seconds: Number(part.duration_seconds) || PART_NOMINAL_SECONDS,
-      capMinutes: config.CALL_AUDIO_DAILY_MINUTES,
-    });
-    if (!budget.allowed) {
-      await failPart(c, part, `${OVER_BUDGET}: the daily call audio budget (${Math.round(budget.cap_seconds / 60)} min) is used up`);
-      return { skipped: "over_budget", settled: true };
+    const seconds = Number(part.duration_seconds) || PART_NOMINAL_SECONDS;
+    const refused = (await notToBeSent(c, call)) || (await overBudget(c, seconds));
+    if (refused) {
+      await failPart(c, part, refused.error);
+      return { skipped: refused.skipped, settled: true };
     }
     // The shared provider limiters (D2): nobody is called while both are full.
-    const lane = await gate.route(redisClient(), { seconds: Number(part.duration_seconds) || PART_NOMINAL_SECONDS });
+    const lane = await gate.route(redisClient(), { seconds });
     if (!lane.provider) return { deferred: true, retryInMs: lane.retryInMs };
     const claimed = await repo.claimPart(c, {
       recordingId: part.recording_id, staleMinutes: STALE_MINUTES, maxRuns: PART_MAX_RUNS,
@@ -611,14 +645,7 @@ async function transcribePartJob({ withDb, callId, side, partIndex, tenantMeta =
   }
 
   const { part, call, first } = read;
-  let vendor = null;
-  try {
-    vendor = await require("../../services/platform/ai-vendor.service").getConfig("groq");
-  } catch (err) {
-    // transcription.service falls back to the env key; a platform-DB outage
-    // must not be the reason a call has no transcript.
-    logger.warn({ err }, "call: could not resolve the platform transcription vendor");
-  }
+  const vendor = await groqVendor();
   const outcome = await transcribePart({ part, vendor, first, tenant: { slug: tenantMeta && tenantMeta.slug, env } });
   const attempts = Number(part.attempts || 0) + outcome.attempts;
 
@@ -724,15 +751,14 @@ function assess({ call, parts, names, people = null }) {
 
 /**
  * The `call-finalise` job body. `deadline` runs finalise even when a side has
- * not declared; `origin` "sweep" never notifies anyone (audit A4).
+ * not declared; `origin` "sweep" never notifies anyone (audit A4), except of a
+ * group call of the last day.
  */
 async function finaliseCall({
   withDb, callId, tenantMeta = null, env = "live", origin = "upload", deadline = false, user = null,
 }) {
   const slug = (tenantMeta && tenantMeta.slug) || null;
   const rt = { slug, env };
-  const announce = origin !== "sweep";
-
   const read = await withDb(async (c) => {
     const call = await repo.findCall(c, callId);
     if (!call) return { skipped: "missing" };
@@ -751,7 +777,13 @@ async function finaliseCall({
     let parts = await repo.listRecordingParts(c, callId);
     const people = await peopleOn(c, call);
     if (!finaliseReady(call, parts, Date.now(), people)) {
-      if (!deadline) return { waiting: true };
+      if (!deadline) {
+        // The call is over: what waited for more of somebody's voice goes now.
+        const waited = isGroup(call)
+          ? await repo.listStalledParts(c, { staleMinutes: STALE_MINUTES, queuedMinutes: 0, maxRuns: PART_MAX_RUNS, callId, limit: 500 })
+          : [];
+        return { waiting: true, ...(waited.length ? { kick: waited } : {}) };
+      }
       // Past the deadline: parts whose job never ran get one more chance, and
       // the draft waits for them rather than naming them as missing.
       await repo.closeExhaustedParts(c, { staleMinutes: STALE_MINUTES, maxRuns: PART_MAX_RUNS, callId });
@@ -789,6 +821,9 @@ async function finaliseCall({
   if (!read.call) return read;
 
   const { call, people, parts, summary, rows, names, firstFailure } = read;
+  // The words of a group may wait an hour for a speech service that is full, and
+  // the sweep is then what finds them ready: that is no old call dug up again.
+  const announce = origin !== "sweep" || (isGroup(call) && Date.now() - Date.parse(call.ended_at) < LATE_NEWS_MS);
   const verdict = assess({ call, parts, names, people });
   const language = DRAFT_LANGUAGES.includes(call.summary_language) ? call.summary_language : "en";
   const status = summary ? summary.draft_status : null;
@@ -1867,6 +1902,17 @@ module.exports = {
   sweepStalled,
   startPartJob,
   PART_PRIORITY,
+  // what the parts of a group share with those of a call of two (call.speech.js)
+  notToBeSent,
+  overBudget,
+  groqVendor,
+  recordVoiceUsage,
+  finaliseIfReady,
+  redisClient,
+  isRateLimited,
+  errText,
+  peopleOn,
+  STALE_MINUTES,
   OVER_BUDGET,
   USAGE_CALL_TYPE,
   transcribePart,

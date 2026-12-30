@@ -543,6 +543,8 @@ async function upsertRecordingPart(client, {
        size_bytes       = EXCLUDED.size_bytes,
        duration_seconds = EXCLUDED.duration_seconds,
        started_ms       = EXCLUDED.started_ms,
+       voice            = NULL,
+       voice_ms         = NULL,
        error            = NULL
      WHERE comms_call_recording.transcript_status = 'PENDING'
      RETURNING *`,
@@ -626,6 +628,25 @@ async function claimPart(client, { recordingId, staleMinutes, maxRuns }) {
     [recordingId, staleMinutes, maxRuns],
   );
   return rows[0] || null;
+}
+
+/** Where somebody speaks in a waiting part, once it was listened to (16540). */
+async function setPartVoice(client, { recordingId, voice, voiceMs }) {
+  const { rows } = await client.query(
+    `UPDATE comms_call_recording SET voice = $2::jsonb, voice_ms = $3
+      WHERE recording_id = $1 AND transcript_status = 'PENDING' RETURNING *`,
+    [recordingId, JSON.stringify(voice), voiceMs],
+  );
+  return rows[0] || null;
+}
+
+/** Give claimed parts back: no service had room for them, so it was no run. */
+async function releaseParts(client, recordingIds) {
+  await client.query(
+    `UPDATE comms_call_recording SET transcribe_started_at = NULL, job_runs = greatest(job_runs - 1, 0)
+      WHERE recording_id = ANY($1::uuid[]) AND transcript_status = 'PENDING'`,
+    [recordingIds],
+  );
 }
 
 /**
@@ -1169,6 +1190,8 @@ module.exports = {
   listRecordingParts,
   declareSide,
   claimPart,
+  setPartVoice,
+  releaseParts,
   reopenFailedPart,
   setPartResult,
   listStalledParts,

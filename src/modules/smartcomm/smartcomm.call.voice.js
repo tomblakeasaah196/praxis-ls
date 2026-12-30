@@ -2,22 +2,111 @@
  * Where somebody speaks in a recorded part (16540;
  * doc/SMART_COMMS_GROUP_CALLS_ENGINEERING_GUIDE.md, G4).
  *
- * In a group each person is silent most of the time. The recorder measures its
- * own microphone and sends, with each part, the stretches that hold a voice:
- * `voice` is `[[from_ms, to_ms, level], ...]` in the part's own time, the level
- * in decibels below the loudest a microphone can say (0). A page that does not
- * measure sends none, and its part counts as a voice from end to end.
+ * In a group each person is silent most of the time, and a speech service
+ * invents sentences in silence. So the server listens to a part first: `voice`
+ * is `[[from_ms, to_ms, level], ...]` in the part's own time, the level in
+ * decibels below the loudest a recording can hold (0). Only that is sent, cut
+ * out and put end to end, and every word is put back where it was said.
+ *
+ * Listening is done here and not in the browser that recorded: a hidden tab's
+ * clock runs slowly, two clocks never agree, and a part that a crash left behind
+ * was measured by nobody. A part without `voice` counts as a voice from end to
+ * end.
+ *
+ * In doubt it is a voice: too much sent costs a little, too little loses words.
  */
 "use strict";
 
-/** Less voice than this in a part is a breath or a chair: the part is kept and
- *  sent to nobody, because a speech service invents sentences in silence. */
+/** Less voice than this is a breath or a chair: the part is kept and not sent
+ *  by itself. "Oui" is shorter, and goes along with what else the person said. */
 const LEAST_VOICE_MS = 1000;
 
-/** Nobody speaks in this part: its page measured it. */
+/** One look at the sound. */
+const FRAME_MS = 50;
+/** Below this pitch is the building, the table and the lorry, not a voice. */
+const RUMBLE_HZ = 150;
+/** How far above the room a voice is, and between which levels that can lie: in
+ *  a silent room a whisper counts, in a loud one everything does. */
+const ABOVE_ROOM_DB = 9;
+const QUIETEST_DB = -50;
+const LOUDEST_ROOM_DB = -32;
+/** Quieter than any room: the microphone was muted, or a noise filter took the
+ *  room away. What is heard between two such silences says nothing about a room
+ *  unless it lasts longer than people speak without a gap. */
+const MUTED_DB = -85;
+const ROOM_MS = 2000;
+/** A pause inside a sentence, and the shortest sound that can be a word. */
+const BREATH_MS = 300;
+const SHORTEST_MS = 150;
+/** A long stretch is kept in pieces of this, each with its own level. */
+const SLICE_MS = 2000;
+
+/** How loud each 50 ms of these samples is, in dB. */
+function levelsOf(samples, rate) {
+  const size = Math.round((rate * FRAME_MS) / 1000);
+  const keep = Math.exp((-2 * Math.PI * RUMBLE_HZ) / rate);
+  const levels = [];
+  let before = 0;
+  let y = 0;
+  for (let at = 0; at + size <= samples.length; at += size) {
+    let sum = 0;
+    for (let i = at; i < at + size; i += 1) {
+      const x = samples[i] / 32768;
+      y = keep * (y + x - before);
+      before = x;
+      sum += y * y;
+    }
+    levels.push(10 * Math.log10(sum / size + 1e-12));
+  }
+  return levels;
+}
+
+/** The level from which a sound in this part is a voice: so much above its room,
+ *  which is what is left when nobody speaks, between two words too. */
+function leastOf(levels) {
+  const room = [];
+  for (let from = 0, n = 0; n <= levels.length; n += 1) {
+    if (n < levels.length && levels[n] > MUTED_DB) continue;
+    // Without its edges, where the sound comes up and dies away.
+    if ((n - from) * FRAME_MS >= ROOM_MS) room.push(...levels.slice(from + 2, n - 2));
+    from = n + 1;
+  }
+  if (!room.length) return QUIETEST_DB;
+  room.sort((a, b) => a - b);
+  return Math.min(LOUDEST_ROOM_DB, Math.max(QUIETEST_DB, room[Math.floor(room.length / 50)] + ABOVE_ROOM_DB));
+}
+
+/** Where a voice is in these samples: `[[from_ms, to_ms, level], ...]`. */
+function listen(samples, rate) {
+  const levels = levelsOf(samples, rate);
+  const least = leastOf(levels);
+  const stretches = [];
+  levels.forEach((level, n) => {
+    if (level < least) return;
+    const open = stretches[stretches.length - 1];
+    if (open && (n - open.to) * FRAME_MS <= BREATH_MS) Object.assign(open, { to: n + 1, loud: open.loud + 1 });
+    else stretches.push({ from: n, to: n + 1, loud: 1 });
+  });
+  const each = SLICE_MS / FRAME_MS;
+  return stretches.filter((s) => s.loud * FRAME_MS >= SHORTEST_MS).flatMap(({ from, to }) => {
+    const slices = [];
+    for (let at = from; at < to; at += each) {
+      const end = Math.min(to, at + each);
+      const loud = levels.slice(at, end).filter((l) => l >= least).map((l) => 10 ** (l / 10));
+      const level = loud.length ? 10 * Math.log10(loud.reduce((a, b) => a + b, 0) / loud.length) : least;
+      slices.push([at * FRAME_MS, end * FRAME_MS, Math.round(level)]);
+    }
+    return slices;
+  });
+}
+
+/** How long somebody speaks in it, in ms. */
+const lengthOf = (voice) => voice.reduce((ms, [from, to]) => ms + to - from, 0);
+
+/** Nobody speaks in this part: it was listened to. */
 const isSilent = (part) => part.voice_ms !== null && part.voice_ms !== undefined && Number(part.voice_ms) < LEAST_VOICE_MS;
 
-/** The stretches of a part, or null when nobody measured it. */
+/** The stretches of a part, or null when nobody listened to it. */
 const voiceOf = (part) => (part && Array.isArray(part.voice) ? part.voice : null);
 
 /** How loud this part is between two moments of it, in ms: the mean of the
@@ -54,4 +143,4 @@ function usableSegments(row) {
     .filter((s) => Number.isFinite(s.start) && s.start >= 0 && s.text);
 }
 
-module.exports = { LEAST_VOICE_MS, isSilent, voiceOf, levelIn, usableSegments };
+module.exports = { LEAST_VOICE_MS, listen, lengthOf, isSilent, voiceOf, levelIn, usableSegments };

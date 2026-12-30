@@ -205,9 +205,10 @@ async function open() {
   /* ── Time ───────────────────────────────────────────────────────────────── */
 
   const CLOCKS = {
-    comms_call: ["started_at", "connected_at", "ended_at", "caller_away_since", "callee_away_since", "ring_push_sent_at", "ring_ack_at", "recording_on_at"],
+    comms_call: ["started_at", "connected_at", "ended_at", "caller_away_since", "callee_away_since", "ring_push_sent_at", "ring_ack_at", "recording_on_at", "finalised_at", "transcription_updated_at"],
     comms_call_participant: ["state_at", "invited_at", "joined_at"],
     comms_call_stay: ["created_at", "in_room_at", "left_at"],
+    comms_call_recording: ["created_at", "transcribe_started_at", "transcribed_at"],
   };
   const STAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
   const older = (v, ms) => {
@@ -304,6 +305,7 @@ async function open() {
     state.heard.length = 0;
     state.asked.length = 0;
     state.down.clear();
+    state.full.clear();
     forget();
     sfu().reset();
     redis._reset();
