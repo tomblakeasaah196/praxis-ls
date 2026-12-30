@@ -62,7 +62,9 @@ async function asking({ app, db, ledger, tokens, readers, found, env = "live" })
       const all = ways(who)[j.way];
       const extra = only ? { [only]: all[only] } : all;
       const url = withWords(j.url, extra);
-      const res = await app.ask({ host: db.host, path: url, token: tokens[j.reader.key], headers });
+      let res = await app.ask({ host: db.host, path: url, token: tokens[j.reader.key], headers });
+      // Two readers drawing the same picture at the same moment collide. A refusal that means something stays.
+      if (res.status === 409) res = await app.ask({ host: db.host, path: url, token: tokens[j.reader.key], headers });
       out.asked += 1;
       const { text } = await textOf({ ...res, headers: {} });
       // What stood in the address before is typed too.
