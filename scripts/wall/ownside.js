@@ -62,9 +62,9 @@ async function recordsKept({ app, off, on, tokensOff, tokensOn, readers, found, 
     if (x.status >= 400) return;
     const at = { route: j.route.path, reader: j.reader.key, record: j.side || "list" };
     const target = [...(j.at.chosen || [])].reverse().find((c) => c.table);
-    const theirs = (side) => side === (j.reader.side === "a" ? "b" : "a");
+    const theirs = (side) => side !== j.reader.side; // or neither's: such a mailbox may be a person's of the other company
     if (y.status >= 400) {
-      if (theirs(j.side) && OF_A_MAILBOX.pages.test(j.route.path)) return;
+      if (j.side && theirs(j.side) && OF_A_MAILBOX.pages.test(j.route.path)) return;
       if (!OF_A_PERSON.some((o) => o.path.test(j.route.path)) && (!target || !(isAboutPeople(target.table) || walled.has(target.table)))) out.refused.push({ ...at, was: x.status, is: y.status, said: `${j.side ? `a record of ${{ a: "A", b: "B", m: "both" }[j.side]}: ` : ""}${y.body.toString().slice(0, 160)}` });
       return;
     }
