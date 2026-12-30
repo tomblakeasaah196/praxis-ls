@@ -218,6 +218,20 @@ export type TenantLanguages = {
   papers: { family: PaperFamily; languages: PaperLanguage[]; updated_at: string | null }[];
 };
 
+/** Who would be on each side of the company wall, and what stands in its way. */
+export type WallPerson = { name: string; ceo: boolean; signs_in: boolean };
+export type CompanyWall = {
+  on: boolean;
+  /** Every table follows the switch. False when turning it was interrupted. */
+  whole: boolean;
+  companies: { name: string; people: WallPerson[] }[];
+  no_company: WallPerson[];
+  /** With no company on them, and the companies of the people in them. */
+  departments: { name: string; companies: string[] }[];
+  ceos: string[];
+  problems: { code: string; message: string }[];
+};
+
 export type DomainDnsRow = {
   host: string;
   resolved: string[];
