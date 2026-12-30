@@ -32,6 +32,12 @@ person, about 120 per schema. A query written next year is covered without knowi
   `services/tenant/company-wall.service.js` `apply` enables or disables them all to follow
   the switch. It runs when the console projects a tenant's features, which every deploy
   also does, and inside a TEST wipe. Off, no query is planned differently from before.
+- **What is hidden is worked out once for a question.** A rule reads each list (people, staff,
+  mailboxes, conversations, trainings, departments) as `(SELECT ...)`, which Postgres works out
+  once for a statement and forgets with it. Never call a list for each row, inside a function
+  least of all: with 5,000 alerts that is 13 seconds instead of a sixth of one. A record that is
+  about something is asked of `company_wall_about_ok`, which is given the lists (16521);
+  `tests/integration/company-wall-speed.test.js` counts how often each is worked out.
 - **Who is reading** is the connection setting `praxis.viewer`: a user id, or `system`.
   `registry.acquire` writes it at every checkout, before anybody holds the connection.
   `authMiddleware` names the person from the verified token; a route with no signed-in
@@ -148,7 +154,7 @@ that row follows the person its `entity_ref` names.
   the line when the paper or the address is of a hidden person.
 - **The organisation chart** is never stored: it is drawn when asked for, one company at a time.
 
-A new kind of record about a person must be added to `company_wall_ref_ok`, or its papers would
+A new kind of record about a person must be added to `company_wall_about_ok`, or its papers would
 count as business.
 
 ## What the public can read
