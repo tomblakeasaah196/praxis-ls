@@ -256,6 +256,25 @@ d("The company wall", () => {
     expect(rows.map((r) => r.col).sort()).toEqual(Object.values(COPIES).flat().sort());
   });
 
+  it("knows every name kept beside somebody else's row, and that a rule on the row does not cover it", async () => {
+    // The table has a rule, but by another person than the one named. If a new column
+    // fails here: read it through wall-words, or say why its name is the row's own business.
+    const BESIDE = {
+      "said through wall-words when read": ["candidate_activity.actor_name", "candidate_document.uploaded_by_name", "candidate_document_request.created_by_name",
+        "candidate_interview.created_by_name", "candidate_interview.panel_names", "candidate_interview_feedback.user_name", "candidate_note.author_name",
+        "candidate_view_grant.granted_by_name", "email_certified_copy.issued_by_name", "purge_log.actor_name"],
+      "signed by the person's own company or a CEO": ["hr_contract.countersigned_by_name", "hr_contract.signed_by_name"],
+      "somebody from outside": ["comms_auditor_thread.auditor_name"],
+      "the person the row is about": ["salary_advance_request.employee_name"],
+    };
+    const { rows } = await su.query(
+      `SELECT c.relname || '.' || a.attname AS col FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+         JOIN pg_type y ON y.oid = a.atttypid JOIN pg_policy p ON p.polrelid = c.oid AND p.polname = 'company_wall'
+        WHERE c.relnamespace = 'live'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition AND y.typname IN ('text', 'varchar', 'citext', '_text', '_citext')
+          AND a.attname ~ '(^|_)(by_name|author_name|actor_name|user_name|employee_name|auditor_name|names)$'`);
+    expect(rows.map((r) => r.col).sort()).toEqual(Object.values(BESIDE).flat().sort());
+  });
+
   it("hides the other company's people in the lists that name them", async () => {
     const ask = await one("INSERT INTO live.reading_request (shelf, document_id, edition_id, due_on, asked_by) VALUES ('own', gen_random_uuid(), gen_random_uuid(), CURRENT_DATE, $1) RETURNING request_id AS id", [w.ceo.user]);
     await su.query("INSERT INTO live.reading_request_person (request_id, user_id) VALUES ($1, $2), ($1, $3)", [ask.id, w.ann.user, w.sue.user]);
@@ -555,6 +574,11 @@ d("The company wall", () => {
       expect(await seenBy(w.ann)).toEqual(["business", "handedOverToAColleague", "ours"]);
       expect(await seenBy(w.sam)).toEqual(["business", "handedOver", "handedOverToAColleague", "login", "workEmail"]);
       expect(await seenBy(w.ceo)).toEqual(Object.keys(all).sort());
+      // The list of who works in one says no more: not even that a CEO does.
+      const membersOf = (p, id) => live.as(p, async () => (await require("../../src/modules/mail/mail/mailbox.repo").listMembers(su, id, { includeRevoked: true })).map((m) => m.user_id).sort());
+      expect(await membersOf(w.ann, all.handedOver)).toEqual([]);
+      expect(await membersOf(w.sam, all.handedOver)).toEqual([w.ceo.user]);
+      expect(await membersOf(w.ann, all.handedOverToAColleague)).toEqual([w.ceo.user, w.abe.user].sort());
 
       // Neither such a mailbox nor a retired one is named where a sender or a promised answer time is chosen.
       const points = require("../../src/modules/mail/mail/sendpoint.repo");
@@ -595,6 +619,67 @@ d("The company wall", () => {
       for (const said of [got, listed, saved]) expect(said).not.toContain(w.sue.name);
       expect(got).toContain(w.south.name);
       expect((await read(w.sam))[0]).toContain(w.sue.name);
+    });
+
+    it("signs as the team alone in a mailbox ordinary people of both companies work in, and as before in every other", async () => {
+      const { VIEWER } = require("../../src/shared/db/viewer");
+      const signatures = require("../../src/modules/mail/signature/signature.service");
+      const box = async (tag, kind, owner, ...members) => {
+        const c = await one("INSERT INTO live.email_connection (email_address, provider, kind, owner_user_id, display_name) VALUES ($1, 'imap_smtp', $2, $3, 'Front Desk') RETURNING email_connection_id AS id",
+          [`sign-${tag}.t1@example.test`, kind, owner && owner.user]);
+        for (const m of members) await su.query("INSERT INTO live.email_connection_member (email_connection_id, user_id) VALUES ($1, $2)", [c.id, m.user]);
+        return c.id;
+      };
+      const boxes = {
+        both: await box("both", "SHARED", null, w.ann, w.sue),
+        heldAcross: await box("held", "SHARED", w.sue, w.ann),
+        ours: await box("ours", "SHARED", null, w.ann, w.abe),
+        withCeo: await box("ceo", "SHARED", null, w.ann, w.ceo),
+        left: await box("left", "SHARED", null, w.ann, w.sue),
+      };
+      await su.query("UPDATE live.email_connection_member SET revoked_at = now() WHERE email_connection_id = $1 AND user_id = $2", [boxes.left, w.sue.user]);
+      const signed = (p, id, signAs = "TEAM_AND_ME") => live.as(p, async () => {
+        su[VIEWER] = p.user;
+        try {
+          const s = await signatures.resolveFor(su, { userId: p.user, connectionId: id, language: "en", signAs });
+          return /Sent by/.test(s.text);
+        } finally { delete su[VIEWER]; }
+      });
+      const all = async (p) => Object.fromEntries(await Object.entries(boxes).reduce(async (done, [k, id]) => [...(await done), [k, await signed(p, id)]], Promise.resolve([])));
+      const asked = { both: false, heldAcross: false, ours: true, withCeo: true, left: true };
+      expect(await all(w.ann)).toEqual(asked);
+      expect(await signed(w.sue, boxes.both)).toBe(false);
+      // A CEO's own name there would tell the other company nothing, but the mailbox signs one way for all.
+      expect(await signed(w.ceo, boxes.both)).toBe(false);
+      expect(await signed(w.ceo, boxes.withCeo)).toBe(true);
+      expect(await signed(w.ann, boxes.ours, "TEAM")).toBe(false);
+    });
+
+    it("says the company for a hidden person named in the log of emails sent, and on an interview's panel", async () => {
+      const { VIEWER } = require("../../src/shared/db/viewer");
+      const mail = require("../../src/modules/mail/mail/mail.repo");
+      const candidates = require("../../src/modules/hr/candidate/candidate.repo");
+      const id = `wall-${Date.now()}`;
+      await su.query("INSERT INTO live.email_send_log (to_address, subject, status, provider_message_id) VALUES ('ceo-copy.t1@example.test', $1, 'SENT', $2)", [`Leave request for ${w.sue.name}`, id]);
+      const a = await one("INSERT INTO live.job_applicant (full_name) VALUES ('Wall Candidate') RETURNING applicant_id AS id");
+      const i = await one(
+        `INSERT INTO live.candidate_interview (applicant_id, title, starts_at, ends_at, panel_user_ids, panel_names)
+         VALUES ($1, 'First talk', now() + interval '1 day', now() + interval '25 hours', $2, $3) RETURNING candidate_interview_id AS id`,
+        [a.id, [w.sue.user, w.ann.user], [w.sue.name, w.ann.name]]);
+      const read = (p) => live.as(p, async () => {
+        su[VIEWER] = p.user;
+        try {
+          return {
+            subject: (await mail.listSentLog(su, { limit: 500 })).find((r) => r.provider_message_id === id).subject,
+            panels: [(await candidates.listInterviews(su, a.id))[0], await candidates.getInterview(su, a.id, i.id),
+              await candidates.nextInterview(su, a.id), await candidates.updateInterview(su, i.id, { location: "Room 1" })].map((x) => x.panel_names),
+          };
+        } finally { delete su[VIEWER]; }
+      });
+      const north = [w.south.name, w.ann.name];
+      expect(await read(w.ann)).toEqual({ subject: `Leave request for ${w.south.name}`, panels: [north, north, north, north] });
+      const south = [w.sue.name, w.north.name];
+      expect(await read(w.sam)).toEqual({ subject: `Leave request for ${w.sue.name}`, panels: [south, south, south, south] });
     });
 
     it("shows the company, in the mail screens, for a colleague of the other side in a shared mailbox", async () => {
