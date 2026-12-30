@@ -70,7 +70,8 @@ function still(res, swap = [], known = null) {
     .replace(/"(request_id|reference|request)":"[^"]*"/g, '"$1":"~"')
     .replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)?/g, "~time")
     .replace(/,?"card_png_url":null/g, "")
-    .replace(/"(ms|took|elapsed|generated_at|server_time|expires_in|token|url|now|source_hash|cached|uptime|last_seen_at)":("[^"]*"|true|false|\d+(\.\d+)?)/g, '"$1":"~"')}`;
+    .replace(/:1[789]\d{11}(?=[,}\]])/g, ":~clock")
+    .replace(/"(ms|took|elapsed|elapsed_ms|generated_at|server_time|expires_in|token|url|now|source_hash|cached|uptime|last_seen_at)":("[^"]*"|true|false|\d+(\.\d+)?)/g, '"$1":"~"')}`;
 }
 
 /**
