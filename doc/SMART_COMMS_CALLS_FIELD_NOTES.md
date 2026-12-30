@@ -42,6 +42,16 @@ after the first repairs (FN-5), with real browsers in networks of their own.
   remembers its call, the next page takes it up with an open microphone and a new
   `call:rejoin`, and the other side builds a fresh connection by itself. One tab
   does this. Another device of the same person shows Continue Here.
+- **What the device remembers is on the disk at once** (`call-disk.ts`).
+  localStorage is not: Chromium writes it down five seconds later, or more. A
+  browser killed in the first seconds of a call had forgotten it, and offered
+  Continue Here instead of coming back by itself. The same memory is now kept in
+  IndexedDB as well, which the next page reads first. Found by repeating the
+  proof, one run in six; the scene `early` shows it every time. A disk that does
+  not answer within a second is not waited for.
+- **An attempt that went out into nothing is given up after 5 s.** socket.io waits
+  20 s for one, and a call has 30. While a call looks for its sound and its live
+  connection is down, a new attempt is made every 5 s.
 - **Hold** (`smartcomm.call.hold.js`): the server says who is away and since when.
   The other person reads "[Name] is busy", with how long, and hears soft chords
   (`call-chords.ts`) that their own device makes. Five minutes, then the call ends
@@ -56,17 +66,25 @@ after the first repairs (FN-5), with real browsers in networks of their own.
 `scripts/calls/prove-return.js`: the whole app and real Chromium browsers, each in
 a network namespace with a firewall that drops UDP it did not ask for. A change of
 network really removes the old address. Sound means audio packets arriving, a
-voice in them and the player playing, with the strict autoplay rule on.
+voice in them and the player playing, with the strict autoplay rule on. The live
+connection is a websocket over TLS, and the script stops where it is not.
+
+The first numbers in this note were measured without that (corrected 30/12/2026):
+the browsers were on the app's second way in, ordinary requests, because they
+asked the proxy of the test machine for the websocket. Everything below was
+measured again. The same script also lost calls of its own making, one run in two,
+when the network cards of the run before were still there with the same addresses.
 
 | What happened | Before this work | Now |
 | --- | --- | --- |
-| Without a network 2 s, either side or both, then another one | back after 3 to 20 s | back after 1.6 to 2.3 s |
-| Without a network 8 s, either side or both | the call died | back after 1.6 to 2.3 s |
-| Without a network 22 s, either side | the call died | back after 1.6 to 2.3 s |
-| The page refreshed, either side | the call ended | back after 1.2 to 1.9 s |
-| The browser killed and opened again, either side | the call died | back after 1.5 to 3.1 s |
+| Without a network 2 s, either side or both, then another one | back after 3 to 4 s | back after 1.6 to 2.4 s |
+| Without a network 8 s, either side or both | the call died | back after 1.5 to 2.3 s |
+| Without a network 22 s, either side | the call died | back after 1.5 to 2.2 s |
+| The page refreshed, either side | the call ended | back after 0.7 to 1.5 s |
+| The browser killed and opened again, either side | the call died | back after 1.0 to 1.8 s |
+| The browser killed as soon as the call was on, and opened again | the call died | back after 0.6 to 0.7 s |
 | Network gone for good | ended | ended after about 30 s without sound, said why, what was said kept |
-| Hold and Answer, switch, first call ends | not possible | 0.4 s, 0.9 to 1.5 s, 1.1 s |
+| Hold and Answer, switch, first call ends | not possible | 0.2 to 0.5 s, 0.5 to 1.2 s, 1.2 to 1.6 s |
 
 The times count from the network's return, or from the refreshed page's first
 answer from the server. They include starting the app.
@@ -78,6 +96,8 @@ answer from the server. They include starting the app.
   one tab, hold, two calls, against a server that keeps them.
 - `tests/integration/call-hold.test.js` and its neighbours: the five minutes, the
   30-minute limit during a hold, both unique rules, and a transcript still in step.
+- `comms-socket.live.test.ts`: an attempt that nobody answers, against a real
+  socket.io server behind a network that carries nothing for a moment.
 - `call-visible.test.tsx`: "Reconnecting" and the hold on every surface.
 - The proof script, run by hand: no runner of ours gives a job namespaces.
 

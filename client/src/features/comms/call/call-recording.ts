@@ -14,8 +14,9 @@ import { ApiError } from "@/lib/api-client";
 import { tokenStore } from "@/lib/token-store";
 import i18n from "@/lib/i18n";
 import { CallRecorder } from "./call-recorder";
+import { inTime } from "./call-disk";
 import { UploadOutbox, indexedDbPieces, indexedDbStore, itemId, type OutboxItem } from "./call-upload-outbox";
-import { callIsHeld, forgetCall, isTaken, oneTabAtATime, rememberedCalls, rememberPart } from "./call-memory";
+import { callIsHeld, forgetCall, isTaken, memoryIsBack, oneTabAtATime, rememberedCalls, rememberPart } from "./call-memory";
 
 /** The caller's app language, which is also the draft language. */
 const appLanguage = (): "en" | "fr" => (String(i18n.language || "en").startsWith("fr") ? "fr" : "en");
@@ -69,7 +70,7 @@ export function callUploads(): UploadOutbox {
 
 /** The highest part of this side's recording that this browser has written. */
 export const lastPartHere = (callId: string, side: CallRecordSide): Promise<number> =>
-  callUploads().lastPart(callId, side).catch(() => {
+  inTime(callUploads().lastPart(callId, side), 0).catch(() => {
     /* @silent:storage — nothing can be read: what the page remembered it is. */
     return 0;
   });
@@ -100,6 +101,7 @@ const LOOK_AGAIN_MS = 60_000;
  */
 export async function resumeCallUploads(): Promise<void> {
   try {
+    await memoryIsBack();
     await callUploads().resume();
     await oneTabAtATime("praxis.call.pieces", async () => {
       const left = await callUploads().gather(async (callId, savedAt) =>

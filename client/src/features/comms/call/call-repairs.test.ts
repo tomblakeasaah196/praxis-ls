@@ -644,6 +644,24 @@ describe("the live connection during a call", () => {
     expect(W.renewed).toBe(1);
   });
 
+  it("no sound and the line is down: an attempt that nobody answers is given up for a new one, every 5 s", async () => {
+    const s = await start();
+    await onACall(s);
+    pcs[0].setSound(false);
+    W.socket.connected = false;
+    await wait(4_000);
+    expect(s.now().recovering).toBe(true);
+    W.renewed = 0;
+    await wait(16_000);
+    expect(W.renewed).toBeGreaterThanOrEqual(3);
+    // Up again: it is left alone.
+    W.socket.connected = true;
+    await fire("call:ready", { call_id: "c1" });
+    W.renewed = 0;
+    await wait(6_000);
+    expect(W.renewed).toBe(0);
+  });
+
   it("no sound, and the other side is heard: the line is well and is left alone", async () => {
     const s = await start();
     await onACall(s);

@@ -76,11 +76,19 @@ vi.mock("./call-awake", async (real) => ({
 /* ── The browser: what survives a page, and what does not ───────────────── */
 
 /** The disk, as the upload queue uses it (jsdom has no IndexedDB). */
-const disk = { items: new Map<string, unknown>(), pieces: new Map<string, unknown>() };
+const disk = { items: new Map<string, unknown>(), pieces: new Map<string, unknown>(), notes: new Map<string, unknown>(), hangs: false };
+const never = () => new Promise<never>(() => {});
+vi.mock("./call-disk", async (real) => ({
+  ...(await real<object>()),
+  diskNote: (name: string) => ({
+    read: async () => (disk.hangs ? never() : structuredClone(disk.notes.get(name)) ?? null),
+    write: async (what: unknown) => void disk.notes.set(name, structuredClone(what)),
+  }),
+}));
 vi.mock("./call-upload-outbox", async (real) => {
   const it = await real<typeof import("./call-upload-outbox")>();
   const keep = (what: Map<string, { id: string }>) => ({
-    all: async () => [...what.values()],
+    all: async () => (disk.hangs ? never() : [...what.values()]),
     put: async (x: { id: string }) => void what.set(x.id, x),
     remove: async (id: string) => void what.delete(id),
     removeAll: async (prefix: string) => { for (const id of [...what.keys()]) if (id.startsWith(prefix)) what.delete(id); },
@@ -206,6 +214,8 @@ beforeEach(() => {
   micAllowed = true;
   disk.items.clear();
   disk.pieces.clear();
+  disk.notes.clear();
+  disk.hangs = false;
   locks.clear();
   vi.stubGlobal("RTCPeerConnection", FakePeerConnection);
   vi.stubGlobal("MediaRecorder", FakeRecorder);
@@ -282,6 +292,55 @@ describe("the page was refreshed, or crashed, during a call", () => {
     // And each says where in the call it belongs.
     expect(parts[1].started_ms! - parts[0].started_ms!).toBeGreaterThanOrEqual(13_000);
     expect(server.declared).toEqual([["c1", 2]]);
+  });
+
+  it("killed before the browser had written anything down: it comes back all the same, as muted as it was", async () => {
+    const before = await page();
+    await talking(before);
+    await act(async () => { before.mod.setMuted(true); await vi.advanceTimersByTimeAsync(100); });
+    gone();
+    // What a page puts in localStorage reaches the disk five seconds later, or
+    // more: a browser that was killed has none of it.
+    localStorage.removeItem("praxis.calls.here");
+    const p = await page();
+    await sound();
+    expect(p.now().phase).toBe("in_call");
+    expect(p.now().muted).toBe(true);
+    expect(open()[0].enabled).toBe(false);
+  });
+
+  it("a disk that never answers does not keep the call from coming back", async () => {
+    const before = await page();
+    await talking(before);
+    await wait(9_000);
+    gone();
+    disk.hangs = true;
+    const p = await page();
+    await wait(2_500);
+    await sound();
+    expect(p.now()).toMatchObject({ phase: "in_call", recovering: false });
+    expect(server.times("rejoinCall")).toHaveLength(1);
+  });
+
+  it("the page takes the call while it is asking whether another one has it: its old pieces are not left for a minute", async () => {
+    const before = await page();
+    await talking(before);
+    await wait(9_000);
+    gone();
+    // The browser answers a moment later, and by then this page has the call.
+    vi.spyOn(fakeLocks, "query").mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+      return { held: [...locks.keys()].map((name) => ({ name })) };
+    });
+    const answer = server.answer.bind(server);
+    vi.spyOn(server, "answer").mockImplementation((async (name: string, a: unknown[]) => {
+      if (name === "getCurrentCall") await new Promise((r) => setTimeout(r, 5));
+      return answer(name, a);
+    }) as typeof server.answer);
+    await page();
+    await sound();
+    await wait(3_000);
+    expect(server.parts.get("c1")?.map((x) => x.index)).toEqual([1]);
   });
 
   it("a browser that was killed forgot its last seconds: no part number is used twice", async () => {
