@@ -373,6 +373,20 @@ class Filler {
       thread.entity_ref = `lead:${leads[(i / 2) % leads.length].lead_id}`;
       await this.c.query("UPDATE email_thread SET entity_ref = $2 WHERE email_thread_id = $1", [thread.email_thread_id, thread.entity_ref]);
     }
+    // A file somebody sent in a conversation, and one that came with an email of that lead.
+    const papers = of("document_vault");
+    for (const [i, sent] of of("comms_attachment").entries()) {
+      if (!papers.length) break;
+      sent.vault_id = papers[i % papers.length].doc_id;
+      await this.c.query("UPDATE comms_attachment SET vault_id = $2, attachment_kind = 'VAULT' WHERE attachment_id = $1", [sent.attachment_id, sent.vault_id]);
+    }
+    const linked = new Set(of("email_thread").filter((x) => /^lead:/.test(x.entity_ref || "")).map((x) => x.email_thread_id));
+    const letter = of("email_message").find((m) => linked.has(m.email_thread_id));
+    const file = of("email_attachment")[0];
+    if (letter && file) {
+      file.email_message_id = letter.email_message_id;
+      await this.c.query("UPDATE email_attachment SET email_message_id = $2, email_draft_id = NULL WHERE email_attachment_id = $1", [file.email_attachment_id, letter.email_message_id]);
+    }
     const leaves = of("leave_request");
     for (const [i, task] of of("approval_task").entries()) {
       if (!leaves.length || /^leave_allowance:/.test(task.entity_ref || "")) continue;

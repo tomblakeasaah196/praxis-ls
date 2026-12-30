@@ -37,6 +37,9 @@ const QUERY_WORDS = {
 
 /** Path words whose table their name does not tell. */
 const TABLE_OF = {
+  "/api/tenant/candidates/:id/documents/:documentId/preview#id": "job_applicant", "/api/tenant/candidates/:id/documents/:documentId/file#id": "job_applicant",
+  "/api/tenant/candidates/:id/documents/:documentId/preview#documentId": "candidate_document", "/api/tenant/candidates/:id/documents/:documentId/file#documentId": "candidate_document",
+  "/api/tenant/smartcomm/files/:vaultId#vaultId": "document_vault", "/api/tenant/leads/:id/mails/attachments/:attachmentId#attachmentId": "email_attachment",
   file_id: "dossier", runItemId: "payroll_run_item", requestId: "salary_advance_request", advanceId: "salary_advance",
   "/api/tenant/intake/enquiries/:id#id": "contact_enquiry", "/api/tenant/intake/enquiries/:id/attachments/:docId#id": "contact_enquiry",
   "/api/tenant/intake/enquiries/:id/attachments/:docId#docId": "contact_enquiry_attachment",
