@@ -362,6 +362,7 @@ export class RoomEngine {
         this.takeOver = null;
         this.libraryTries = false;
         this.setRecovering(false);
+        void this.sayMuted().catch(goingAway);
       })
       .on(RoomEvent.Disconnected, (reason) => {
         if (this.room !== room) return;
@@ -455,8 +456,28 @@ export class RoomEngine {
     });
     this.publishing = going.then(goingAway, goingAway);
     await going;
-    // Pressed while it was being published.
-    if (track.isMuted !== this.muted) await (this.muted ? track.mute() : track.unmute());
+    await this.sayMuted();
+  }
+
+  /**
+   * Muted or not, on the way to the others. What we send is silent from the press
+   * on; the call server is told as soon as the library can pass it on.
+   *
+   * It cannot while the track is on its way into the room: it has no `sid` yet, the
+   * library throws the word away and does not say it again. The call server drops
+   * the sound of a track it thinks is muted, so the button said "open" and nobody
+   * heard it. So until then the library goes on believing what it has told the call
+   * server, and here the two are made equal. The same while it makes its line anew:
+   * it throws words away then, too, and has made up for it whenever it was tried.
+   */
+  private async sayMuted(): Promise<void> {
+    const { sent } = this;
+    if (!sent) return;
+    sent.mediaStreamTrack.enabled = !this.muted;
+    const room = this.room ?? this.entering;
+    const canSay = () => this.sent === sent && !!sent.sid && room?.state === library!.ConnectionState.Connected;
+    // Again when it was pressed once more meanwhile.
+    while (canSay() && sent.isMuted !== this.muted) await (this.muted ? sent.mute() : sent.unmute());
   }
 
   /** Another track is to be sent: the filter came or went, or the microphone. */
@@ -470,8 +491,9 @@ export class RoomEngine {
     copy.enabled = !this.muted;
     await sent.replaceTrack(copy, true);
     if (before !== copy) before.stop();
-    // The library had muted it because the one before had ended.
-    if (sent.isMuted !== this.muted) await (this.muted ? sent.mute() : sent.unmute());
+    // The library had muted it because the one before had ended, and it goes by its
+    // own idea of muted.
+    await this.sayMuted();
   }
 
   /** The host locked the microphones, or opened them again. */
@@ -508,8 +530,7 @@ export class RoomEngine {
     if (!muted && this.heldBack) return false;
     this.muted = muted;
     this.mic.setMuted(muted);
-    const { sent } = this;
-    if (sent && sent.isMuted !== muted) void (muted ? sent.mute() : sent.unmute()).catch(goingAway);
+    void this.sayMuted().catch(goingAway);
     return true;
   }
 
