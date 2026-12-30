@@ -497,6 +497,8 @@ module.exports = {
   }))),
   joinCall: A(async (c, req) => withAddress(req, await groups.join(c, {
     ...onCall(req), app: req.body.app, stay: req.body.stay ?? null, locked: !!req.heldCall,
+    // A locked page holds the key of one call, and may end no other with it.
+    leaveCurrent: !req.heldCall && req.body.leave_current === true,
   }))),
   leaveCall: A((c, req) => groups.leave(c, { ...onCall(req), stay: req.body.stay ?? null, closing: req.body.closing === true })),
   addToCall: A((c, req) => groups.add(c, { ...onCall(req), userIds: req.body.user_ids, app: pageApp(req) })),
