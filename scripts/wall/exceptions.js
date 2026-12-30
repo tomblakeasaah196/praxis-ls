@@ -48,14 +48,14 @@ const OF_A_MAILBOX = {
 };
 
 const TAKES_AN_ID = /^tells that the person exists \(their person in the form\)$/;
-const BY_HAND = "proposed on 30/12/2026, for the lead to confirm: no list offers a hidden person, so their id has to be known and typed by hand. The form takes it and refuses one that does not exist; the answer names nobody";
+const BY_HAND = "accepted by the lead on 30/12/2026: nobody can guess such an id, no list offers it, and the form shows no name";
 
 /**
  * What was found, looked at, and is right as it is. `route` and `kind` say
  * which finding, `why` who decided and for what reason.
  */
 const ACCEPTED = [
-  { route: /^\/api\/tenant\/clients\/:id\/discard-check$/, kind: /^changes with the people/, why: "proposed on 30/12/2026, for the lead to confirm: a draft client may be deleted only when nobody works with it, so everything counts. A number, no name" },
+  { route: /^\/api\/tenant\/clients\/:id\/discard-check$/, kind: /^changes with the people/, why: "accepted by the lead on 30/12/2026: a number without a name, and it must count everything or a client in use could be deleted" },
   // Named one by one: a new form that takes the id of a hidden person is to be looked at.
   { route: /^POST \/api\/tenant\/(workspace\/tasks|onboarding\/:id\/items|trainings|suppliers|treasury-accounts\/:id\/signatories|operations(\/drafts)?|meetings|quote-requests|equipment|entities\/:id\/establishments)$/, kind: TAKES_AN_ID, why: BY_HAND },
   { route: /^PATCH \/api\/tenant\/(dispatch|incidents|trainings|suppliers|treasury-accounts|operations|meetings|equipment|employees)\/:id$/, kind: TAKES_AN_ID, why: BY_HAND },

@@ -26,7 +26,7 @@ const ident = (s) => `"${String(s).replace(/"/g, '""')}"`;
 
 /** Refuse to touch a database this check did not make. */
 function assertOurs(dbName) {
-  if (!/^tenant_wallcheck[a-z0-9_]*$/.test(dbName)) {
+  if (!/^tenant_wallcheck[a-z0-9_-]*$/.test(dbName)) {
     throw new Error(`wall check: "${dbName}" is not one of this check's own databases`);
   }
 }
@@ -54,16 +54,19 @@ async function withAdmin(dbName, fn) {
   }
 }
 
-const dbNameOf = (slug) => `tenant_${slug.replace(/-/g, "_")}`;
+/** The name the app itself gives an organisation's database, so its own console finds the copies. */
+const dbNameOf = (slug) => require("../../src/services/platform/migrator").tenantDbName(slug);
 
-/** The old base goes. Its line in the platform stays under another name: the platform's own history points at it and is never erased. */
+/** An organisation goes. Its line in the platform stays under another name: the platform's own history points at it and is never erased. */
+async function putAway(c, slug) {
+  for (const t of ["tenant_database", "subdomain"]) await c.query(`DELETE FROM platform.${t} WHERE tenant_id = (SELECT tenant_id FROM platform.tenant WHERE slug = $1)`, [slug]);
+  await c.query("UPDATE platform.tenant SET slug = $2, status = 'ARCHIVED' WHERE slug = $1", [slug, `${slug}-${Date.now()}`]);
+}
+
 async function setAside() {
   assertOurs(dbNameOf(BASE_SLUG));
   await withAdmin("postgres", (c) => c.query(`DROP DATABASE IF EXISTS ${ident(dbNameOf(BASE_SLUG))} WITH (FORCE)`));
-  await withAdmin(config.DB_NAME, async (c) => {
-    for (const t of ["tenant_database", "subdomain"]) await c.query(`DELETE FROM platform.${t} WHERE tenant_id = (SELECT tenant_id FROM platform.tenant WHERE slug = $1)`, [BASE_SLUG]);
-    await c.query("UPDATE platform.tenant SET slug = $2, status = 'ARCHIVED' WHERE slug = $1", [BASE_SLUG, `${BASE_SLUG}-${Date.now()}`]);
-  });
+  await withAdmin(config.DB_NAME, (c) => putAway(c, BASE_SLUG));
 }
 
 /** Every migration of an organisation with a fingerprint of its text. */
@@ -169,7 +172,9 @@ async function dropCopies(list = made) {
     for (const d of list) {
       // The faults a copy reported would stay without an owner, and two copies report the same ones.
       await c.query("DELETE FROM platform.error_event WHERE tenant_id = (SELECT tenant_id FROM platform.tenant WHERE slug = $1)", [d.slug]);
-      await c.query("DELETE FROM platform.tenant WHERE slug = $1", [d.slug]);
+      const { rows } = await c.query("SELECT 1 FROM platform.platform_audit WHERE tenant_id = (SELECT tenant_id FROM platform.tenant WHERE slug = $1) LIMIT 1", [d.slug]);
+      if (rows.length) await putAway(c, d.slug); // the console was used on it
+      else await c.query("DELETE FROM platform.tenant WHERE slug = $1", [d.slug]);
     }
   });
 }

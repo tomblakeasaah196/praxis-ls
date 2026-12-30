@@ -142,6 +142,17 @@ async function cases(o) {
   };
 }
 
+/** The console's own switch, so it starts without the wall and turns it on itself. */
+async function turning(o) {
+  if (!o.wall) return { counted: {}, findings: [], notes: ["needs the wall: skipped"] };
+  const x = await open("both", "switch", { wall: false, socket: true });
+  const r = await require("./switch").turning(x);
+  return {
+    counted: { "turns of the switch": r.turned, requests: r.asked, "signatures read": r.signed, "payslips sent with the queue down": r.payslips },
+    findings: [...r.wrong.map((w) => line(w)), ...r.leaks.map((l) => line(l))], notes: [],
+  };
+}
+
 async function crowd(o) {
   const x = await open("both", "crowd", { ...o, keys: ["superA", "hrA", "ceoA", "superB", "mailB", "hrB"], pool: 2 });
   const r = await require("./breakin").crowd(x);
@@ -204,6 +215,7 @@ const PARTS = {
   newcomer: { group: "changes", run: newcomer, needsWall: true },
   before: { group: "changes", run: before, needsWall: true },
   cases: { group: "changes", run: cases },
+  switch: { group: "changes", run: turning, needsWall: true },
 
   "totals-a": { group: "same", world: "a", run: (o) => totals("a", o) },
   "totals-b": { group: "same", world: "b", run: (o) => totals("b", o) },

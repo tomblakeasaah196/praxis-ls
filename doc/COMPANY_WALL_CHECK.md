@@ -61,6 +61,7 @@ A migration that was changed after it ran makes a new base by itself.
 | changes | `become` | Can somebody give themselves the other side: company, role, CEO? |
 | changes | `newcomer` | A new person's first day in the other company, from the staff record to the first email, chat and call: does every step work, and is any trace of them found here? |
 | changes | `cases` | The cases somebody thought of: a mailbox that changed hands, an answer from a mailbox both companies work in, a contract its own person signs, a name on a candidate, an email used twice, a record only in TEST, nobody signed in, and who opens a page first |
+| changes | `switch` | The console's own switch, turned on, off and on while somebody of each company is signed in and has the app open: is it refused, with the name, while a person has no company, do both sides see and hear the change at once, what does a shared mailbox sign, and does everybody of a payroll run get their payslip when the queue is down? |
 | changes | `before` | Does a session or a cached page from before the switch still show somebody? |
 | same | `totals-a`, `totals-b` | Does any number change with the people of the other company? |
 | same | `ceos` | Do CEOs see all they saw? |
