@@ -32,6 +32,15 @@ const { report } = require("../shared/observability/error-reporter");
 const { initRedis, createConnection, closeRedis } = require("../config/redis");
 const stopping = require("./stopping");
 
+/**
+ * Pages of scans read at the same time: one (30/12/2026). A page takes a whole
+ * processor of the six we rent, and on the evening the first scans were read the time
+ * our host kept for itself went from 4 to 18%: a second page would raise that, and slow
+ * the app for everybody, before it doubled anything. To be looked at again after the
+ * launch. Two should then be two pages of ONE file: scan-page.js holds one PDF open.
+ */
+const SCAN_PAGES_AT_ONCE = 1;
+
 // name: BullMQ queue name; handler: async (job) => result; concurrency optional.
 const PROCESSORS = [
   { name: "comms-send-flush", concurrency: 1, handler: require("./handlers/comms-send-flush") },
@@ -167,9 +176,9 @@ const PROCESSORS = [
   // The Learning library: the words of a PDF, read once after its upload. One
   // at a time: a code of laws is thirty megabytes in memory while it is read.
   { name: "reference-words", concurrency: 1, handler: require("./handlers/reference-words") },
-  // The pages of a scan, read so it can be searched: a few a job, the next job after it. One at a
-  // time and at low priority: it runs in the server's spare time, for minutes.
-  { name: "reference-scan", concurrency: 1, handler: require("./handlers/reference-scan") },
+  // The pages of a scan, read so it can be searched: a few a job, the next job after it, at the
+  // lowest priority: it runs in the server's spare time, for minutes.
+  { name: "reference-scan", concurrency: SCAN_PAGES_AT_ONCE, handler: require("./handlers/reference-scan") },
   { name: "reference-tidy", concurrency: 1, handler: require("./handlers/reference-tidy") },
   { name: "reference-ask-again", concurrency: 1, handler: require("./handlers/reference-ask-again") },
   { name: "reference-learn", concurrency: 1, handler: require("./handlers/reference-learn") },

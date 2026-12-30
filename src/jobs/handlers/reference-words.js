@@ -23,14 +23,14 @@ module.exports = async function referenceWords(job) {
   if (!fileId) throw new Error("reference-words job needs fileId");
   if (scope === "included") {
     const out = await included.readWords((fn) => fn(platformDb), fileId);
-    if (out.scan) await queueScan(scope, fileId, 0);
+    if (out.scan) await queueScan(scope, fileId, { from: 0, live: out.live });
     await included.learn((fn) => fn(platformDb), { fileId });
     return out;
   }
   if (!tenantMeta) throw new Error("reference-words job needs tenantMeta for a company's own document");
   const withDb = (fn) => registry.withTenantConnection(tenantMeta, env, fn);
   const out = await own.readWords(withDb, fileId);
-  if (out.scan) await queueScan("own", fileId, 0, { tenantMeta, env });
+  if (out.scan) await queueScan("own", fileId, { from: 0, live: out.live }, { tenantMeta, env });
   await learnOwn(withDb, { fileId });
   return out;
 };

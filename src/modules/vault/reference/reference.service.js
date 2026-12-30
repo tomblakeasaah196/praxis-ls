@@ -10,7 +10,7 @@ const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const { audit } = require("../../../shared/events/emit");
 const platformDb = require("../../../services/platform/db");
-const { enqueue } = require("../../../jobs/queue-producer");
+const { enqueue, getQueue } = require("../../../jobs/queue-producer");
 const { isVectorizationOn } = require("../../../services/ai/memory-access");
 const vault = require("../document_vault/document_vault.service");
 const trash = require("../document_vault/document_vault.trash");
@@ -70,7 +70,8 @@ function placeOf(ctx) {
     folder: `tenant_${ctx.tenant.slug}/reference`,
     actorId: ctx.actor.user_id || null,
     queueReading: (fileId) => queueReading("own", fileId, { tenantMeta: ctx.tenant, env: ctx.env }),
-    queueScan: (fileId, done) => queueScan("own", fileId, done, { tenantMeta: ctx.tenant, env: ctx.env }),
+    queueScan: (fileId, at) => queueScan("own", fileId, at, { tenantMeta: ctx.tenant, env: ctx.env }),
+    hurryScan,
   };
 }
 
@@ -87,14 +88,28 @@ async function queueReading(scope, fileId, where = {}) {
   }
 }
 
-/**
- * Have the next pages of a scan read. One job for each page it starts at, so a
- * second ask for the same is the same job, and the next is never taken for this one.
- */
-async function queueScan(scope, fileId, from, where = {}) {
+/** One job for each page a scan is read from, so a second ask for the same is the same job, and the next is never taken for this one. */
+const scanJob = (fileId, from) => `reference-scan-${fileId}-${from}`;
+/** Behind every job with none: a draft is read when no published text waits. */
+const AFTER_PUBLISHED = 10;
+
+/** Have the next pages of a scan read, `from` there. `live`: people already read the file. */
+async function queueScan(scope, fileId, { from, live }, where = {}) {
   await enqueue("reference-scan", "pages", { scope, fileId, ...where }, {
-    jobId: `reference-scan-${fileId}-${from}`, attempts: 5, backoff: { type: "exponential", delay: 60000 }, removeOnComplete: true, removeOnFail: true,
+    jobId: scanJob(fileId, from), ...(live ? {} : { priority: AFTER_PUBLISHED }),
+    attempts: 5, backoff: { type: "exponential", delay: 60000 }, removeOnComplete: true, removeOnFail: true,
   });
+}
+
+/** A draft was published while its scan waits its turn: it no longer waits behind the others. */
+async function hurryScan(fileId, from) {
+  try {
+    const job = await getQueue("reference-scan").getJob(scanJob(fileId, from));
+    if (job) await job.changePriority({ priority: 0 });
+  } catch (err) {
+    // taxonomy: degraded-optional: it is read all the same, after the texts published before it.
+    logger.warn({ err, fileId }, "[reference] a published scan kept its place in the queue");
+  }
 }
 
 /** Every company looks at whom it asked to read a shared text. The nightly run does it for one this missed. */
@@ -171,7 +186,7 @@ const writes = {
   setScan: (c, ctx, id, wish) => own.setScan(c, id, wish, placeOf(ctx)),
   publish: async (c, ctx, editionId, { ask_again_by: by } = {}) => {
     if (by && by < (await localToday(c))) throw new AppError("VALIDATION_ERROR", "Choose today or a later day.", 422, { ask_again_by: ["Choose today or a later day."] });
-    const doc = await own.publish(c, editionId, ctx.actor.user_id);
+    const doc = await own.publish(c, editionId, ctx.actor.user_id, placeOf(ctx));
     await note(c, ctx, "published", doc, { edition: doc.edition.label, replaced: doc.earlier.length });
     if (doc.moved_from_doc_id) await leaveLibrary(c, ctx, doc);
     if (by) await asks.askAgain(c, doc, by);
@@ -227,7 +242,7 @@ async function tidy(c, where) {
   }
   const { uploads, unread, scans } = await own.tidy(c);
   for (const fileId of unread) await queueReading("own", fileId, where);
-  for (const f of scans) await queueScan("own", f.file_id, f.scan_done, where);
+  for (const f of scans) await queueScan("own", f.file_id, { from: f.scan_done, live: f.live }, where);
   const { again } = await followIncluded(c);
   return { reference_deleted: deleted, reference_uploads: uploads, reference_asked_again: again };
 }
@@ -286,4 +301,4 @@ async function leaveLibrary(c, ctx, doc) {
   await own.repo.setMovedFrom(c, doc.document_id, null);
 }
 
-module.exports = { MODULE, list, get, fileOf, textOf, writes, removed, remove, restore, destroy, tidy, followIncluded, fromDocument, queueReading, queueScan, queueAskAgain, learnOwn, tellScanned, included, own };
+module.exports = { MODULE, list, get, fileOf, textOf, writes, removed, remove, restore, destroy, tidy, followIncluded, fromDocument, queueReading, queueScan, hurryScan, queueAskAgain, learnOwn, tellScanned, included, own };

@@ -232,6 +232,15 @@ function repoFor(scope) {
     return rows[0];
   }
 
+  /** What a page took on the last scans read here, the latest first: `[{ ms, at }]`. */
+  async function lastScans(db, limit) {
+    const { rows } = await db.query(
+      `SELECT scan_ms AS ms, scan_page_at AS at FROM ${t("file")} WHERE scan_ms IS NOT NULL AND scan_page_at IS NOT NULL ORDER BY scan_page_at DESC LIMIT $1`,
+      [limit],
+    );
+    return rows;
+  }
+
   /** Each page's language, in order; null for one that could not be called. */
   async function pageLanguages(db, id) {
     const { rows } = await db.query(`SELECT language FROM ${t("page")} WHERE file_id = $1 AND origin <> 'picture' ORDER BY page`, [id]);
@@ -268,7 +277,7 @@ function repoFor(scope) {
   /** Scans with pages left to read: the job that read them was lost. */
   async function scansLeft(db) {
     const { rows } = await db.query(
-      `SELECT f.file_id, f.scan_done FROM ${t("file")} f
+      `SELECT f.file_id, f.scan_done, f.live FROM ${t("file")} f
          ${own ? `JOIN ${t("edition")} e USING (edition_id) JOIN ${t("document")} d ON d.document_id = e.document_id AND d.removed_at IS NULL` : ""}
         WHERE f.scan_state = 'reading' ORDER BY f.created_at LIMIT 50`,
     );
@@ -505,7 +514,7 @@ function repoFor(scope) {
 
   return {
     documents, one, createDocument, addedBy, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
-    unpublishEdition, ...(own ? {} : { setAskAgain, askAgainBy }), createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, shelfChapters, outline, saveHeadings, unlisted, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
+    unpublishEdition, ...(own ? {} : { setAskAgain, askAgainBy }), createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, shelfChapters, outline, saveHeadings, unlisted, unread, nextPicture, savePicture, lastScans, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
     holdFile, savePassages, cutBy, uncut, unlearnt, learn, having, nearest, createUpload, upload, recordPiece, takeUpload,
     staleUploads, uploadsOf, deleteDocument,
     ...(own ? { setRemoved, removedBefore, setMovedFrom, nameInFrench, madeFrom } : {}),
