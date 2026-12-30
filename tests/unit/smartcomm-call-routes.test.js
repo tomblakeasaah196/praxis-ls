@@ -329,7 +329,7 @@ describe("GET /calls/capabilities (audit F10)", () => {
     a.use(errorHandler);
     const res = await request(a).get("/calls/capabilities");
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ calls: true, can_dial: true, recording: true, settings_admin: false, call_screen: "route", can_test: false });
+    expect(res.body.data).toEqual({ calls: true, can_dial: true, recording: true, settings_admin: false, call_screen: "route", can_test: false, group: { available: false, max_people: 8 } });
     expect(rbac.readPermissions.mock.calls[0][1]).toEqual([["MOD-64V", "create"], ["MOD-70", "edit"], ["MOD-64V", "test"]]);
   });
 });

@@ -217,14 +217,19 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CALLEE_DND` | 409 | — |
 | `CALLEE_INACTIVE` | 422 | — |
 | `CALLER_BUSY` | 409 | — |
+| `CALL_CANNOT_GROW` | — | — |
 | `CALL_CANNOT_HOLD` | 409 | — |
+| `CALL_FULL` | 409 | — |
 | `CALL_IS_RECORDED` | 409 | — |
 | `CALL_KEY_REFUSED` | 401 | — |
 | `CALL_MOVED_ON` | 409 | — |
 | `CALL_NOT_RECORDED` | 409 | — |
 | `CALL_NOT_STARTED` | 409 | — |
+| `CALL_REMOVED` | 403 | — |
 | `CALL_STILL_AWAY` | 409 | — |
+| `CALL_STILL_RINGING` | 409 | — |
 | `CANCELLED` | 409 | — |
+| `CANNOT_ADD` | 422 | — |
 | `CAPABILITY_REQUIRED` | 403 | — |
 | `CASH_ADVANCE_LOCKED` | 422 | — |
 | `CASH_BOX_REQUIRED` | 422 | — |
@@ -241,6 +246,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CHANGE_ALREADY_PENDING` | 409 | — |
 | `CHARGE_NEVER_BILLED` | 422 | — |
 | `CHARGE_RETIRED` | 422 | — |
+| `CHAT_ARCHIVED` | 409 | — |
 | `CHECKLIST_CANCELLED` | — | — |
 | `CHECKLIST_CLOSED` | — | — |
 | `CHECKLIST_HAS_WORK` | — | — |
@@ -435,7 +441,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `GOOGLE_BAD_CLIENT` | 502 | — |
 | `GOOGLE_GRANT_EXPIRED` | 401 | — |
 | `GOOGLE_REDIRECT_MISMATCH` | 502 | — |
+| `GROUP_CALLS_FULL` | 409 | — |
 | `GROUP_CALLS_UNAVAILABLE` | 503 | — |
+| `GROUP_CALL_RUNNING` | 409 | — |
 | `GROUP_OWNER` | 422 | — |
 | `GUARDRAIL_BLOCKED` | 422 | — |
 | `GUARDRAIL_REASON_TOO_SHORT` | 422 | — |
@@ -642,6 +650,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_DIRECT_CHANNEL` | 422 | — |
 | `NOT_A_DOCUMENT` | 422 | — |
 | `NOT_A_DRAFT` | 422 | — |
+| `NOT_A_GROUP_CHANNEL` | 422 | — |
 | `NOT_A_MEMBER` | 403 | `PERMISSION_DENIED` |
 | `NOT_A_PASSPORT_PHOTO` | 422 | — |
 | `NOT_A_PAYMENT` | 422 | — |
@@ -667,6 +676,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_FOUND` | 404, 422 | — |
 | `NOT_GROUP_ADMIN` | 403 | — |
 | `NOT_GROUP_OWNER` | 403 | — |
+| `NOT_HOST` | 403 | — |
 | `NOT_IN_TRASH` | 409 | — |
 | `NOT_LEAF` | 422 | — |
 | `NOT_LINKED` | 422 | — |
@@ -674,6 +684,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_NUMBERED` | — | — |
 | `NOT_ON_FILE` | 422 | — |
 | `NOT_ON_ORDER` | — | — |
+| `NOT_ON_THE_CALL_NOW` | 409 | — |
+| `NOT_ON_THIS_CALL` | 409 | — |
 | `NOT_ON_THIS_FILE` | 409 | — |
 | `NOT_OPEN` | 409, 422 | — |
 | `NOT_OPERATIONAL` | 422 | — |
@@ -1167,6 +1179,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SPAM_REJECTED` | 422 | — |
 | `SPENT_ON_REQUIRED` | 422 | — |
 | `SPLIT_MISMATCH` | — | — |
+| `STAFF_CALLS_ONLY` | 403 | — |
 | `STAGES_CHANGED` | — | — |
 | `STAGE_DONE` | — | — |
 | `STAGE_HOLDS_PROMISE` | — | — |
@@ -1266,6 +1279,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNVERIFIED_PLACE` | — | — |
 | `USER_INACTIVE` | 401 | — |
 | `USER_NOT_ACTIVE` | 422 | — |
+| `USE_LEAVE` | 422 | — |
 | `USE_PAYMENT_REQUEST` | — | — |
 | `VACANCY_CLOSED` | — | — |
 | `VACANCY_HAS_APPLICANTS` | — | — |

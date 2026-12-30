@@ -4,7 +4,7 @@ const { z } = require("zod");
 // restated here: the caller's screen validates an edit with the same schema, and
 // two copies of "1200 characters" is how a draft the client accepts gets a 422.
 const { CALL_SCREENS } = require("./smartcomm.call.vocab");
-const { callSummary, chatCleanUp, systemEmail } = require("@praxis/shared");
+const { callSummary, chatCleanUp, groupCall, systemEmail } = require("@praxis/shared");
 const { AppError } = require("../../utils/errors");
 /**
  * A posted attachment descriptor.
@@ -48,6 +48,8 @@ const notCall = (a) => a.attachment_kind !== "CALL";
 const NOT_CALL = { message: "Call summaries are shared from the call, not attached", path: ["attachment_kind"] };
 const postedAttachment = attachment.refine(notCall, NOT_CALL);
 const scheduledAttachment = attachment.strip().refine(notCall, NOT_CALL);
+/** Whose voice a part is: one of the two, or a seat of a group call. */
+const callSide = z.string().regex(/^(caller|callee|p[1-9][0-9]?)$/);
 /** How new the page is; left out by a page opened before it was sent. */
 const callApp = z.number().int().min(0).max(1000).optional();
 const schemas = {
@@ -170,8 +172,15 @@ const schemas = {
   callCreate: z.object({ group_id: z.string().guid(), record: z.boolean().optional(), app: callApp }).strict(),
   // The caller turns the recording on or off (G0).
   callRecord: z.object({ on: z.boolean() }).strict(),
-  // A beat from an older page has no body at all.
-  callAlive: z.preprocess((b) => b ?? {}, z.object({ app: callApp }).strict()),
+  // A beat from an older page has no body at all. `stay`: a group call's.
+  callAlive: z.preprocess((b) => b ?? {}, z.object({ app: callApp, stay: groupCall.leave.shape.stay }).strict()),
+  // Group calls (16530): one contract with the page.
+  groupStart: groupCall.start,
+  groupJoin: groupCall.join,
+  groupLeave: z.preprocess((b) => b ?? {}, groupCall.leave),
+  groupPeople: groupCall.people,
+  groupLock: groupCall.lock,
+  groupHost: groupCall.host,
   // Clients built before PR-3 send a `reason`; it is accepted and ignored
   // (audit B9: the server decides how a call ended).
   callHangup: z.object({ reason: z.string().max(32).optional() }).strict(),
@@ -237,7 +246,7 @@ const schemas = {
    * because an unchecked string would become the language of a business record.
    */
   callRecording: z.object({
-    side: z.enum(["caller", "callee"]),
+    side: callSide,
     part_index: z.coerce.number().int().min(1).max(60),
     part_count: z.coerce.number().int().min(1).max(60),
     // A part is cut at 120 s; 125 s allows for a throttled background timer
@@ -251,7 +260,7 @@ const schemas = {
   /** A side has finished recording: how many parts it made (audit A2). Zero
    *  is a real answer (a device whose recorder could not start). */
   callRecordingComplete: z.object({
-    side: z.enum(["caller", "callee"]),
+    side: callSide,
     parts: z.number().int().min(0).max(60),
   }).strict(),
   /**
@@ -278,4 +287,4 @@ const schemas = {
   callSummaryRegenerate: z.object({ language: z.enum(["en", "fr"]) }).strict(),
 };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Some of the details are not valid.", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
-module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), cleanUp: mw("cleanUp"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callRecord: mw("callRecord"), callAlive: mw("callAlive"), callRejoin: mw("callRejoin"), callHold: mw("callHold"), callView: mw("callView"), callEraseUser: mw("callEraseUser"), callScreen: mw("callScreen"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };
+module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), cleanUp: mw("cleanUp"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callRecord: mw("callRecord"), callAlive: mw("callAlive"), callRejoin: mw("callRejoin"), groupStart: mw("groupStart"), groupJoin: mw("groupJoin"), groupLeave: mw("groupLeave"), groupPeople: mw("groupPeople"), groupLock: mw("groupLock"), groupHost: mw("groupHost"), callHold: mw("callHold"), callView: mw("callView"), callEraseUser: mw("callEraseUser"), callScreen: mw("callScreen"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };
