@@ -31,6 +31,8 @@ const isIn = (p) => p.state === "JOINED";
 const inRoom = (p) => isIn(p) && !!p.in_room_at && !p.left_at;
 /** Places taken: whoever is on it, is being rung, or is on their way in. */
 const placesTaken = (people) => inState(people, "JOINED", "RINGING", "WAITING").length;
+/** How many can still come in, of `most`. */
+const placesLeft = (people, most) => Math.max(0, most - placesTaken(people));
 const ringEndsAt = (p) => at(p.invited_at) + LIMITS.ringS * 1000;
 const endsAt = (call) => (call.connected_at ? at(call.connected_at) + LIMITS.callS * 1000 : null);
 /** Whoever has been on it longest first. */
@@ -127,4 +129,4 @@ const nameless = (state) => ({
   people: (state.people || []).map((p) => ({ user_id: p.user_id, seat: p.seat, state: p.state, in_room: p.in_room })),
 });
 
-module.exports = { nameless, LIMITS, inState, isIn, inRoom, placesTaken, ringEndsAt, endsAt, nextHost, ringsOver, verdict };
+module.exports = { nameless, LIMITS, inState, isIn, inRoom, placesTaken, placesLeft, ringEndsAt, endsAt, nextHost, ringsOver, verdict };

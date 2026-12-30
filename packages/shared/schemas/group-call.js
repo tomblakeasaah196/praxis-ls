@@ -31,8 +31,10 @@ const start = z.object({
   record: z.boolean().optional(),
 }).strict();
 
-/** Answer, join, or come back: with `stay` when it is the same page. */
-const join = z.object({ app, stay: stay.optional() }).strict();
+/** Answer, join, or come back: with `stay` when it is the same page.
+ *  `leave_current`: End and Join. The call this person is on ends with it, or, if
+ *  there is no place on this one, goes on as if nothing had been asked. */
+const join = z.object({ app, stay: stay.optional(), leave_current: z.boolean().optional() }).strict();
 
 /** `closing`: only the page closes, and it may be opening again. */
 const leave = z.object({ stay: stay.optional(), closing: z.boolean().optional() }).strict();
