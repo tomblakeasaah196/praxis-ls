@@ -171,11 +171,32 @@ describe("Settings → Calls: recording and privacy (PR-6, G1–G4)", () => {
     const box = await screen.findByRole("checkbox", { name: /record and summarise calls/i });
     expect(box).not.toBeChecked();
     await userEvent.click(box);
+    await userEvent.click(await screen.findByRole("button", { name: "Turn On Recording" }));
     await waitFor(() =>
       expect(putSetting).toHaveBeenCalledWith("comms", "call_recording", {
         enabled: true, retention_days: 14, transcript_retention_days: 90,
       }),
     );
+  });
+
+  // Nobody can refuse a recorded call, so the staff are told in writing (owner, 29/12/2026).
+  it("turning it on asks first whether the staff were told; Not Now leaves it off, and turning it off asks nothing (G0)", async () => {
+    settings.call_recording = { enabled: false, retention_days: 14 };
+    const view = renderPage();
+    await userEvent.click(await screen.findByRole("checkbox", { name: /record and summarise calls/i }));
+    expect(await screen.findByText("Tell your staff in writing that their calls are recorded before you turn this on.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Not Now" }));
+    expect(putSetting).not.toHaveBeenCalled();
+    expect(screen.getByRole("checkbox", { name: /record and summarise calls/i })).not.toBeChecked();
+    view.unmount();
+
+    settings.call_recording = { enabled: true, retention_days: 14 };
+    renderPage();
+    const on = await screen.findByRole("checkbox", { name: /record and summarise calls/i });
+    await waitFor(() => expect(on).toBeChecked());
+    await userEvent.click(on);
+    await waitFor(() => expect(putSetting).toHaveBeenCalledWith("comms", "call_recording", expect.objectContaining({ enabled: false })));
+    expect(screen.queryByText(/Tell your staff in writing/)).toBeNull();
   });
 
   it("saving the audio days alone no longer drops the opt-in", async () => {

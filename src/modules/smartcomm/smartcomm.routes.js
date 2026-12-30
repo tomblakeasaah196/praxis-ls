@@ -53,7 +53,7 @@ const aliveLimiter = makeLimiter({ name: "call-alive", max: 12, windowMs: MINUTE
 const heldCall = express.Router();
 const heldLimiter = makeLimiter({ name: "call-held", max: 60, windowMs: MINUTE, keyGenerator: byUser("held") });
 heldCall.get("/", callKeyAuth, heldLimiter, c.heldCall);
-heldCall.post("/alive", callKeyAuth, aliveLimiter, c.callAlive);
+heldCall.post("/alive", callKeyAuth, aliveLimiter, v.callAlive, c.callAlive);
 heldCall.post("/hangup", callKeyAuth, v.callHangup, c.hangupCall);
 // A locked phone loses its microphone too, and a locked page can be refreshed.
 heldCall.post("/hold", callKeyAuth, heldLimiter, v.callHold, c.holdCall);
@@ -294,6 +294,8 @@ const recordOn = requireFeature("call_recording");
  * limit, since only it knows who is being rung.
  */
 const dialLimiter = makeLimiter({ name: "call-dial", max: 8, windowMs: MINUTE, keyGenerator: byUser("dial") });
+// Each change while it rings replaces the notification on the other person's devices.
+const recordLimiter = makeLimiter({ name: "call-record", max: 20, windowMs: MINUTE, keyGenerator: byUser("record") });
 const turnLimiter = makeLimiter({ name: "call-turn", max: 30, windowMs: 10 * MINUTE, keyGenerator: byUser("turn") });
 const rerunLimiter = makeLimiter({ name: "call-part-rerun", max: 10, windowMs: 10 * MINUTE, keyGenerator: byUser("rerun") });
 // A test ring is a real, high-urgency push: a few per person are plenty.
@@ -357,13 +359,16 @@ router.put("/calls/screen", requirePermission("MOD-70", "edit"), v.callScreen, c
 // PR-6 (audit G3): a settings admin erases one person's call records.
 router.post("/calls/erase-user", requirePermission("MOD-70", "edit"), v.callEraseUser, c.eraseUserCallRecords);
 router.post("/calls/:id/accept", callView, callsOn, v.callAccept, c.acceptCall);
+// The caller, and only the caller, decides whether the call is recorded (G0). Not
+// behind the recording feature: switched off, the service answers with a sentence.
+router.post("/calls/:id/record", callView, callsOn, recordLimiter, v.callRecord, c.recordCall);
 router.post("/calls/:id/decline", callView, callsOn, c.declineCall);
 router.post("/calls/:id/hangup", callView, callsOn, v.callHangup, c.hangupCall);
 // ICE exhausted — the engine gives up before the call ever connected.
 router.post("/calls/:id/fail", callView, callsOn, v.callFailed, c.callFailed);
 // FN-2. Deliberately NOT a socket event: this is what a browser sends when
 // its socket is the thing that died.
-router.post("/calls/:id/alive", callView, callsOn, aliveLimiter, c.callAlive);
+router.post("/calls/:id/alive", callView, callsOn, aliveLimiter, v.callAlive, c.callAlive);
 // Coming back after a refresh or on another device, on hold, and going from one
 // call to the other (owner, 29/12/2026). `view`, like every transition above.
 router.post("/calls/:id/rejoin", callView, callsOn, holdLimiter, v.callRejoin, c.rejoinCall);

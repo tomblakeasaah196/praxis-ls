@@ -29,10 +29,12 @@ import type { AudioState, PhoneRoute } from "./audio-route";
 import type { Voices } from "./call-voice";
 import { callGround } from "./call-ground";
 import { CallKey, CallStage, type Person } from "./call-stage";
-import { KeepScreenOnNote, ReconnectingLine, RecordingNotice, QualityLine, PeerMutedLine, SoundControl } from "./call-parts";
+import {
+  KeepScreenOnNote, PeerMutedLine, QualityLine, ReconnectingLine, RecordingChoice, RecordingNotice, SoundControl,
+} from "./call-parts";
 import { CallCover } from "./call-cover";
 import { useCallCover } from "./use-call-cover";
-import { fmtClock, noiseUnavailable } from "./call-time";
+import { fmtClock, noiseUnavailable, showsRecordingNotice } from "./call-time";
 
 type Props = {
   design: CallScreen;
@@ -58,8 +60,15 @@ type Props = {
   audio?: AudioState;
   onAudioRoute?: (route: PhoneRoute) => void;
   onAudioOutput?: (deviceId: string) => void;
-  /** Is this call being recorded (the tenant's switch, and not declined). */
+  /** Is this call recorded: the company's switch and the caller's choice (G0). */
   recordingEnabled?: boolean;
+  /** Recording has just been turned on during the call. */
+  recordingStarted?: boolean;
+  /** The caller's own control: theirs to use, busy, and why it did not take. */
+  recordingChoice?: boolean;
+  recordingBusy?: boolean;
+  recordingProblem?: string | null;
+  onChooseRecording?: (on: boolean) => void;
   /** Parts of this side's audio that never reached the server. */
   recordingLost?: number;
   quality?: QualitySample;
@@ -80,7 +89,8 @@ type Props = {
 
 export function CallOverlay({
   design, name, photo, me, phase, elapsedS, warning, muted, peerMuted = false, hold = null, micNeedsTap = false, peerBusy = false, voices, audio,
-  recordingEnabled = false, recordingLost = 0,
+  recordingEnabled = false, recordingStarted = false, recordingChoice = false, recordingBusy = false, recordingProblem = null,
+  onChooseRecording, recordingLost = 0,
   quality, recovering = false, noise, awayLine = "", audioBlocked = false,
   onTapToHear, onHangup, onMute, onToggleNoise, onMinimise, onAudioRoute, onAudioOutput,
 }: Props) {
@@ -118,7 +128,9 @@ export function CallOverlay({
       <div {...(cover.covered ? { inert: "" } : {})} className="flex flex-1 flex-col gap-5">
         <div className="flex flex-1 flex-col md:flex-none">
           <header className="flex min-h-8 items-center justify-between gap-3">
-            {recordingEnabled ? <RecordingNotice /> : <span />}
+            {showsRecordingNotice(phase, recordingChoice)
+              ? <RecordingNotice recorded={recordingEnabled} started={recordingStarted} />
+              : <span />}
             {onMinimise && (
               <Button variant="ghost" size="icon" className="-mr-2 h-8 w-8 text-muted-foreground" onClick={onMinimise} aria-label={tr("Minimise Call")} icon={null}>
                 <MinimizeIcon width={16} height={16} />
@@ -165,6 +177,15 @@ export function CallOverlay({
           </div>
         </div>
 
+        <RecordingChoice
+          phase={phase}
+          choice={recordingChoice}
+          recorded={recordingEnabled}
+          busy={recordingBusy}
+          problem={recordingProblem}
+          onChoose={(on) => onChooseRecording?.(on)}
+          className="items-center"
+        />
         {/* Banners, in the flow: none can cover another or the timer (F3). */}
         <OtherCallLines />
         <KeepScreenOnNote />

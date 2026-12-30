@@ -1,14 +1,14 @@
 /**
  * The docked in-call bar (calls audit PR-6; O4, F4).
  *
- * What a minimised call looks like: the person, the clock, whether their
- * microphone is muted, mute, open the conversation, expand, hang up. It lives
+ * What a minimised call looks like: the person, the clock, whether the call is
+ * recorded, whether their microphone is muted, mute, open the conversation, expand, hang up. It lives
  * in the app shell (comms-live), so it survives navigation and the call keeps
  * running while the person works.
  * Solid, token-coloured, and small enough to leave the page usable: bottom
  * centre on a phone, bottom right on a desktop.
  */
-import { tr, trc, tv } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import type { CallScreen } from "@/lib/smartcomm-api";
 import type { Phase, SessionState } from "./call-session";
 import { callGround } from "./call-ground";
 import { HoldLine, OtherCallLines } from "./call-beside";
-import { KeepScreenOnNote, PeerMutedLine, ReconnectingLine } from "./call-parts";
+import { KeepScreenOnNote, PeerMutedLine, ReconnectingLine, RecordingNotice } from "./call-parts";
 import { fmtClock } from "./call-time";
 
 type Props = {
@@ -37,6 +37,7 @@ type Props = {
   /** The person called is on another call: this one waits for them. */
   peerBusy?: boolean;
   recordingEnabled?: boolean;
+  recordingStarted?: boolean;
   onMute: () => void;
   onHangup: () => void;
   onExpand: () => void;
@@ -45,7 +46,8 @@ type Props = {
 };
 
 export function ActiveCallBar({
-  design, name, photo, phase, elapsedS, muted, peerMuted = false, hold = null, recovering = false, micNeedsTap = false, peerBusy = false, recordingEnabled = false,
+  design, name, photo, phase, elapsedS, muted, peerMuted = false, hold = null, recovering = false, micNeedsTap = false, peerBusy = false,
+  recordingEnabled = false, recordingStarted = false,
   onMute, onHangup, onExpand, onOpenConversation,
 }: Props) {
   const who = name || tr("Someone");
@@ -63,11 +65,6 @@ export function ActiveCallBar({
     >
       <div className="flex items-center gap-2">
         <Avatar name={who} src={photo} className="bg-accent" />
-        {recordingEnabled && (
-          <span className="inline-block h-2 w-2 flex-none rounded-full bg-destructive" title={trc("Recorded", "call")}>
-            <span className="sr-only">{trc("Recorded", "call")}</span>
-          </span>
-        )}
         <button
           type="button"
           onClick={onExpand}
@@ -95,6 +92,9 @@ export function ActiveCallBar({
           <PhoneDownIcon width={16} height={16} />
         </Button>
       </div>
+      {/* In words, like everywhere a call shows (G0). Turning it on is on the call
+          screen, one press away. */}
+      {phase !== "dialing" && <RecordingNotice recorded={recordingEnabled} started={recordingStarted} className="mt-1" />}
       <ReconnectingLine on={phase === "in_call" && recovering && !hold} />
       <HoldLine hold={phase === "in_call" ? hold : null} name={name} needsTap={micNeedsTap} />
       <OtherCallLines />

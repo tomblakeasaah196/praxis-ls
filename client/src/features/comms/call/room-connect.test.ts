@@ -34,6 +34,16 @@ describe("which way the sound went", () => {
   ])("%s", (path, local) => {
     expect(readRoomLine(report(local))).toEqual({ path, rttMs: 120, lossPct: 2 });
   });
+  it("is the pair the transport names, also while the browser checks it again", () => {
+    const rows = [
+      { type: "transport", selectedCandidatePairId: "p2" },
+      { type: "candidate-pair", id: "p1", state: "succeeded", localCandidateId: "a", currentRoundTripTime: 0.9 },
+      { type: "candidate-pair", id: "p2", state: "in-progress", nominated: true, localCandidateId: "l", currentRoundTripTime: 0.12 },
+      { type: "local-candidate", id: "a", protocol: "tcp", candidateType: "host" },
+      { type: "local-candidate", id: "l", protocol: "udp", candidateType: "host" },
+    ];
+    expect(readRoomLine(rows)).toEqual({ path: "udp", rttMs: 120, lossPct: null });
+  });
   it("says nothing it does not know", () => {
     expect(readRoomLine([])).toEqual({ path: null, rttMs: null, lossPct: null });
   });

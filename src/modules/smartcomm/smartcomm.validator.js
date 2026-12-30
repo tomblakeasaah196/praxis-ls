@@ -48,6 +48,8 @@ const notCall = (a) => a.attachment_kind !== "CALL";
 const NOT_CALL = { message: "Call summaries are shared from the call, not attached", path: ["attachment_kind"] };
 const postedAttachment = attachment.refine(notCall, NOT_CALL);
 const scheduledAttachment = attachment.strip().refine(notCall, NOT_CALL);
+/** How new the page is; left out by a page opened before it was sent. */
+const callApp = z.number().int().min(0).max(1000).optional();
 const schemas = {
   // SEC H3 guard. Four write routes reached their handler with an unvalidated
   // body. The three toggles read `req.body.x === true`, so an absent or
@@ -162,7 +164,14 @@ const schemas = {
    * conversation the icon sits on — never a person, so the callee is resolved
    * server-side and there is no user id to spoof.
    */
-  callCreate: z.object({ group_id: z.string().guid() }).strict(),
+  // `record`: the caller's choice, on when it is left out. `app`: how new the
+  // page is (smartcomm.call.vocab APP_LEVELS); one opened before it was sent
+  // sends nothing (16520).
+  callCreate: z.object({ group_id: z.string().guid(), record: z.boolean().optional(), app: callApp }).strict(),
+  // The caller turns the recording on or off (G0).
+  callRecord: z.object({ on: z.boolean() }).strict(),
+  // A beat from an older page has no body at all.
+  callAlive: z.preprocess((b) => b ?? {}, z.object({ app: callApp }).strict()),
   // Clients built before PR-3 send a `reason`; it is accepted and ignored
   // (audit B9: the server decides how a call ended).
   callHangup: z.object({ reason: z.string().max(32).optional() }).strict(),
@@ -175,12 +184,12 @@ const schemas = {
     stage: z.enum(["start", "connect", "media"]).optional(),
     detail: z.string().max(300).optional(),
   }).strict(),
-  // PR-6 (audit G5): `record: false` answers without recording. Absent means
-  // record as the tenant has it; a client from before PR-6 sends no body.
+  // `record: false` comes only from a page opened before 16520. The field stays
+  // so that such a page reads a sentence (CALL_IS_RECORDED) and not "not valid".
   // `hold`: put the call I am on on hold first (owner, 29/12/2026).
-  callAccept: z.object({ record: z.boolean().optional(), hold: z.boolean().optional() }).strict(),
+  callAccept: z.object({ record: z.boolean().optional(), hold: z.boolean().optional(), app: callApp }).strict(),
   // The page that takes the call up, so the others of this person let go.
-  callRejoin: z.object({ device: z.string().min(1).max(64) }).strict(),
+  callRejoin: z.object({ device: z.string().min(1).max(64), app: callApp }).strict(),
   // Whose device lost its microphone: mine, or the other person's, whose page
   // left the screen and has gone silent.
   callHold: z.object({ of: z.enum(["me", "them"]).optional() }).strict(),
@@ -269,4 +278,4 @@ const schemas = {
   callSummaryRegenerate: z.object({ language: z.enum(["en", "fr"]) }).strict(),
 };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Some of the details are not valid.", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
-module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), cleanUp: mw("cleanUp"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callRejoin: mw("callRejoin"), callHold: mw("callHold"), callView: mw("callView"), callEraseUser: mw("callEraseUser"), callScreen: mw("callScreen"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };
+module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), cleanUp: mw("cleanUp"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callRecord: mw("callRecord"), callAlive: mw("callAlive"), callRejoin: mw("callRejoin"), callHold: mw("callHold"), callView: mw("callView"), callEraseUser: mw("callEraseUser"), callScreen: mw("callScreen"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };

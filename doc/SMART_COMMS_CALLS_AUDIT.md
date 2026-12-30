@@ -1727,8 +1727,10 @@ retention code, `doc/SMART_COMMS_CALLS_MANUAL_MATRIX.md`.
      the axe tests in `screens.axe.test.tsx`.
 3. **Consent and review (F6, F7, F8, G5).**
    - The ring screen states that the call will be recorded.
-   - The callee can choose "Answer without recording". The server records the
-     choice on the call, and neither side arms the recorder.
+   - The person called can refuse the recording. The server records the choice on
+     the call, and neither side arms the recorder. **Superseded 29/12/2026
+     (owner):** the caller decides, nobody refuses
+     (doc/SMART_COMMS_GROUP_CALLS_ENGINEERING_GUIDE.md, G0).
    - Key points and follow-ups can be edited and removed.
    - Discard uses `useConfirm` with `destructive`.
    - Due dates use `dateDmy`.
@@ -2014,7 +2016,7 @@ factual. The next agent relies on them.
 | PR-3 | MERGED | `claude/tender-davinci-v1eh8y` | #479 | 2026-09-24 | TURN, credentials, relay, IDOR, rate limits; migration 14060; null-payload crash in the relay |
 | PR-4 | MERGED | `claude/smart-comms-pr-4-9e8q91` | #481 | 2026-09-24 | Perfect negotiation, rings on every device (push at dial, re-alerts, cancel everywhere), ringing read, Answer/Decline, device check + Test ring, noise default off, no screen wake lock; TURN relay-to-relay and TLS on 443 (owner's Step 0/0b); migration 14070 |
 | PR-5 | MERGED | `claude/smart-comms-pr-5-jzgkt1` | #482 | 2026-09-25 | Per-call clocks, Redis presence, fair/limited transcription, fair ring queue, metrics from counters, latency alarm, bounded queries, env in every room; rate-limit memory fallback, sandbox status mirror; `scripts/load-calls.js`; migration 14080 |
-| PR-6 | MERGED | `claude/smart-comms-pr-5-jzgkt1` (restarted from `main` after #482) | #483 | 2026-09-25 | Solid ring card, call screen, docked bar and thread strip (O4); answer without recording; recording is the tenant's opt-in; processors named; DND, quiet hours, hide last seen; transcript retention and erasure; N4; F10 gating; migration 14090 |
+| PR-6 | MERGED | `claude/smart-comms-pr-5-jzgkt1` (restarted from `main` after #482) | #483 | 2026-09-25 | Solid ring card, call screen, docked bar and thread strip (O4); the person called may refuse the recording (superseded 29/12/2026); recording is the tenant's opt-in; processors named; DND, quiet hours, hide last seen; transcript retention and erasure; N4; F10 gating; migration 14090 |
 | PR-7 | MERGED | `claude/smart-comms-pr-5-jzgkt1` (restarted from `main` after #483) | #484 | 2026-09-25 | Test right (can_test); Comms → Setup → Test calls, 11 steps, 3 a day; reference clips; daily platform call check → console Health and bell; migrations 14100, 14110, platform 0108 |
 | Plan update (O1–O5, A12–A15, N1–N5, PR-7) | MERGED | `claude/integration-audit-report-u6twc5` | #475 | 2026-09-24 | Owner decisions, ringing findings, PR-1 findings, test calls |
 | Chat UI redesign (**parallel, not a plan PR**) | MERGED | `claude/message-ui-redesign-gzxylv` | #478 | 2026-09-24 | Cosmetic chat-thread restyle. Touches `team-chat.tsx` **header + sidebar + thread scroller only** — NOT the composer area (PR-2) and adds no feature gating (PR-6). See the log entry below before PR-2/PR-6. |
@@ -3052,15 +3054,17 @@ premium, WhatsApp-grade finish. Branch `claude/message-ui-redesign-gzxylv`
   - F5: `Checkbox` for every checkbox (call screen noise filter, Settings →
     Calls), `Button` with an icon for every "×"/"✕" glyph. `useConfirm` for
     Discard was already PR-2's.
-  - F6, G5: the ring states the call will be recorded and names who processes
-    it; **Answer without recording** sends `POST /calls/:id/accept`
-    `{record:false}`; the server stamps `comms_call.recording_declined_at/_by`,
+  - F6, G5 (**G5 superseded 29/12/2026**, owner: the caller decides and nobody
+    refuses, G0 of the group calls guide; the button, `{record:false}` and
+    `RECORDING_DECLINED` are gone, the columns stay for calls made before): the
+    ring states the call will be recorded and names who processes it; a second
+    answer button sends `POST /calls/:id/accept` `{record:false}`; the server
+    stamps `comms_call.recording_declined_at/_by`,
     tells both sides `recording_enabled: false`, and refuses the call's parts
     (409 `RECORDING_DECLINED`), so neither recorder arms and nothing is sent
-    to a vendor. `smartcomm-calls.test.js` ("answer without recording"),
+    to a vendor. `smartcomm-calls.test.js`,
     `smartcomm-call-records.test.js`, `call-session.test.ts`,
-    `calls-screens.test.tsx` (the call page says it was answered without
-    recording).
+    `calls-screens.test.tsx` (the call page said that it was refused).
   - F7, F8: key points and follow-ups were already editable and removable
     with `DateField` due dates (PR-2); the posted card shows due dates with
     `dateDmy`. Verified, not changed.

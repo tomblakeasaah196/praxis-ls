@@ -27,7 +27,7 @@ const express = require("express");
 const request = require("supertest");
 
 const mockHasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
-const mockState = { pool: null, objects: new Map(), jobs: [], vendorCalls: [], llmCalls: 0, failAudio: new Set() };
+const mockState = { pool: null, objects: new Map(), jobs: [], vendorCalls: [], llmCalls: 0, failAudio: new Set(), said: {} };
 
 jest.mock("../../src/middleware/auth", () => ({
   authMiddleware: (req, _res, next) => {
@@ -114,6 +114,8 @@ jest.mock("../../src/services/ai/transcription.service", () => ({
     const key = [...mockState.objects.entries()].find(([, v]) => v.equals(audio))?.[0] || "";
     if ([...mockState.failAudio].some((k) => key.endsWith(k))) throw new Error("groq: 503");
     mockAssertDecodable(audio, "groq");
+    const said = mockState.said[require("path").basename(key, ".webm")];
+    if (said) return { text: said.map((x) => x.text).join(" "), segments: said, detected_language: "english", provider: "groq", audio_seconds: 2 };
     return { text: `words of ${require("path").basename(key)}`, detected_language: "english", provider: "groq", audio_seconds: 2 };
   },
 }));
@@ -193,10 +195,9 @@ d("a recorded call, end to end on a real schema (audit H1)", () => {
 
   async function upload(userId, callId, side, index, bytes, more = {}) {
     return as(userId).post(`/calls/${callId}/recording`)
-      .field({ ...more, side })
+      .field({ duration_ms: "2000", ...more, side })
       .field("part_index", String(index))
       .field("part_count", String(index))
-      .field("duration_ms", "2000")
       .field("language", "en")
       .attach("file", bytes, { filename: `${side}-${index}.webm`, contentType: "audio/webm" });
   }
@@ -266,6 +267,7 @@ d("a recorded call, end to end on a real schema (audit H1)", () => {
     mockState.vendorCalls = [];
     mockState.llmCalls = 0;
     mockState.failAudio = new Set();
+    mockState.said = {};
   });
 
   it("the stub is a real check: it refuses a headerless part (control for A3)", () => {
@@ -484,5 +486,122 @@ d("a recorded call, end to end on a real schema (audit H1)", () => {
       [callId],
     )).rows[0];
     expect(part).toEqual({ transcript_status: "FAILED", job_runs: 1 });
+  });
+
+  it("the caller decides (G0): unticked, a part is refused and nothing is kept; turned on during the call, the transcript starts there", async () => {
+    await autoSend(false);
+    const dialled = await as(caller).post("/calls").send({ group_id: groupId, app: 1 });
+    expect(dialled.status).toBe(201);
+    const { call_id: callId, recording_enabled: ticked } = dialled.body.data;
+    expect(ticked).toBe(true);
+    const row = async () => (await q("SELECT * FROM comms_call WHERE call_id = $1", [callId])).rows[0];
+
+    // An old page's "no recording" is refused, and the call goes on ringing.
+    const old = await as(callee).post(`/calls/${callId}/accept`).send({ record: false });
+    expect([old.status, old.body.code]).toEqual([409, "CALL_IS_RECORDED"]);
+    expect((await row()).status).toBe("RINGING");
+
+    // Both ways while it rings; the caller only.
+    expect((await as(callee).post(`/calls/${callId}/record`).send({ on: false })).body.code).toBe("NOT_CALLER");
+    for (const on of [false, true, false]) {
+      expect((await as(caller).post(`/calls/${callId}/record`).send({ on })).status).toBe(200);
+      expect((await row()).recording_on).toBe(on);
+    }
+    expect((await as(callee).post(`/calls/${callId}/accept`).send({ app: 1 })).body.data.recording_enabled).toBe(false);
+
+    const refused = await upload(caller, callId, "caller", 1, recording(30));
+    expect([refused.status, refused.body.code]).toEqual([409, "CALL_NOT_RECORDED"]);
+    expect([...mockState.objects.keys()].filter((k) => k.includes(callId))).toEqual([]);
+    expect((await q("SELECT 1 FROM comms_call_recording WHERE call_id = $1", [callId])).rows).toHaveLength(0);
+
+    // Two minutes in, the caller turns it on. Then it stays on.
+    await q("UPDATE comms_call SET connected_at = now() - interval '2 minutes' WHERE call_id = $1", [callId]);
+    expect((await as(caller).post(`/calls/${callId}/record`).send({ on: true })).status).toBe(200);
+    expect((await as(caller).post(`/calls/${callId}/record`).send({ on: false })).body.code).toBe("RECORDING_STAYS_ON");
+    expect(await row()).toMatchObject({ recording_on: true, recording_on_by: caller, recording_on_at: expect.any(Date) });
+
+    expect((await upload(caller, callId, "caller", 1, recording(31))).status).toBe(201);
+    expect((await upload(callee, callId, "callee", 1, recording(32))).status).toBe(201);
+    await runJobs();
+    await as(caller).post(`/calls/${callId}/hangup`).send({});
+    await as(caller).post(`/calls/${callId}/recording/complete`).send({ side: "caller", parts: 1 });
+    await as(callee).post(`/calls/${callId}/recording/complete`).send({ side: "callee", parts: 1 });
+    await runJobs();
+
+    const { data } = (await as(caller).get(`/calls/${callId}/transcript`)).body;
+    expect(data.state).toBe("CERTIFIED");
+    expect(data.recording_started_s).toBeGreaterThanOrEqual(120);
+    expect(data.recording_started_s).toBeLessThan(125);
+    expect(data.text).toMatch(/^Recording started at 02:0\d\n/);
+    // The two minutes before are not a hole in the recording: nobody recorded.
+    expect(data.gaps).toEqual([]);
+  });
+
+  it("the times (G0): turned on at 04:12, then a hold, then a refresh and another device: every sentence stands where it was said", async () => {
+    await autoSend(false);
+    const callId = (await as(caller).post("/calls").send({ group_id: groupId, app: 1 })).body.data.call_id;
+    const ask = async (who, what, body) => {
+      const res = await as(who).post(`/calls/${callId}/${what}`).send(body);
+      expect([what, res.status]).toEqual([what, 200]);
+      return res.body.data;
+    };
+    await ask(caller, "record", { on: false });
+    await ask(callee, "accept", { app: 1 });
+    // The clock of this call: 252 seconds before the button is pressed.
+    await q("UPDATE comms_call SET connected_at = now() - interval '252 seconds' WHERE call_id = $1", [callId]);
+    await ask(caller, "record", { on: true });
+    await q("UPDATE comms_call SET connected_at = recording_on_at - interval '252 seconds' WHERE call_id = $1", [callId]);
+
+    /** A part, from and to in seconds of the call, with its sentences at theirs. */
+    const part = async (who, side, index, [from, to], said) => {
+      mockState.said[`${side}_${String(index).padStart(3, "0")}`] = said.map(([at, text]) => ({ start: at - from, end: at - from + 2, text }));
+      const res = await upload(who, callId, side, index, recording(100 + index + (side === "caller" ? 0 : 20)), {
+        started_ms: String(from * 1000), duration_ms: String((to - from) * 1000),
+      });
+      expect(res.status).toBe(201);
+    };
+
+    // To 05:00. Then the callee's phone rings and has the microphone for 30 s.
+    await part(caller, "caller", 1, [252, 300], [[253, "First question."], [280, "Second question."]]);
+    await part(callee, "callee", 1, [253, 300], [[262, "First answer."], [290, "Second answer."]]);
+    expect(await ask(callee, "hold", {})).toMatchObject({ callee_away_since: expect.any(String) });
+    expect(await ask(callee, "resume", {})).toMatchObject({ callee_away_since: null });
+    await part(caller, "caller", 2, [330, 350], [[331, "Are you there?"]]);
+    await part(callee, "callee", 2, [331, 352], [[336, "I am back."]]);
+
+    // The caller's page is refreshed, and goes on with its own next number.
+    const back = await ask(caller, "rejoin", { device: "caller-page-2", app: 1 });
+    expect(back).toMatchObject({ recording_enabled: true, recording_available: true, last_part: 2 });
+    // The callee takes the call up on another device: two numbers are left free.
+    const moved = await ask(callee, "rejoin", { device: "callee-phone", app: 1 });
+    expect(moved).toMatchObject({ recording_enabled: true, last_part: 2, next_part: 5 });
+    expect(moved.recording_available).toBeFalsy();
+    await part(caller, "caller", 3, [354, 380], [[356, "Friday, then?"], [370, "Good."]]);
+    await part(callee, "callee", 5, [353, 380], [[362, "Friday morning."]]);
+
+    await runJobs();
+    await ask(caller, "hangup", {});
+    await ask(caller, "recording/complete", { side: "caller", parts: 3 });
+    await ask(callee, "recording/complete", { side: "callee", parts: 5 });
+    await runJobs();
+
+    const { data } = (await as(callee).get(`/calls/${callId}/transcript`)).body;
+    expect(data).toMatchObject({ state: "CERTIFIED", recording_started_s: 252, timed: true, gaps: [] });
+    expect(data.text.split("\n")[0]).toBe("Recording started at 04:12");
+    const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+    expect(data.turns.map((t) => `${clock(t.at_s)} ${t.side}: ${t.text}`)).toEqual([
+      "04:13 caller: First question.",
+      "04:22 callee: First answer.",
+      "04:40 caller: Second question.",
+      "04:50 callee: Second answer.",
+      "05:31 caller: Are you there?",
+      "05:36 callee: I am back.",
+      "05:56 caller: Friday, then?",
+      "06:02 callee: Friday morning.",
+      "06:10 caller: Good.",
+    ]);
+    // The draft's reader is told the same, and of nothing missing.
+    const { data: draft } = (await as(caller).get(`/calls/${callId}/summary`)).body;
+    expect(draft.gaps || []).toEqual([]);
   });
 });

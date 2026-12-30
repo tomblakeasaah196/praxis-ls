@@ -158,6 +158,29 @@ describe("a ring push (A14, step 5)", () => {
     expect(n.options.data).toMatchObject({ kind: "call_ring", call_id: CALL });
   });
 
+  // The person can answer from the lock screen, so it says it there (G0).
+  it.each([
+    ["en-GB", true, "Incoming call. This call is recorded."],
+    ["en-GB", false, "Incoming call. This call is not recorded."],
+    ["fr-FR", true, "Appel entrant. Cet appel est enregistré."],
+    ["fr-FR", false, "Appel entrant. Cet appel n'est pas enregistré."],
+  ])("%s, recorded: %s, says so", async (language, recording, body) => {
+    const w = worker({ language });
+    await w.push(ring({ recording }));
+    expect(w.shown()[0].options.body).toBe(body);
+  });
+
+  it("the caller changes it while it rings: the same notification, other words, and the phone does not buzz again", async () => {
+    const w = worker();
+    await w.push(ring({ recording: true }));
+    await w.push({ ...ring({ recording: false }), renotify: false });
+    expect(w.shown()).toHaveLength(1);
+    const { options } = w.shown()[0];
+    expect(options).toMatchObject({ body: "Incoming call. This call is not recorded.", tag: `call:${CALL}`, renotify: false, requireInteraction: true });
+    expect(options.vibrate).toBeUndefined();
+    expect((options.actions as unknown[])).toHaveLength(2);
+  });
+
   it("with the app on screen: handed to the page, and no notification on top of the in-app ring", async () => {
     const page = client(true);
     const w = worker({ clients: [page] });

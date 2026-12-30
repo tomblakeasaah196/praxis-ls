@@ -111,6 +111,16 @@ test("a locked page hears its own call, in both directions, and nothing else", a
   expect(locked.heard).toEqual([["call:ended", { call_id: CALL, reason: "hangup" }]]);
 });
 
+test("it hears that its call is recorded from now on, and not what is chosen about another one", async () => {
+  const locked = await page(key());
+  await wait();
+  const on = { call_id: CALL, on: true, at: "2026-12-30T10:02:00.000Z", by: { user_id: THEM } };
+  realtime.publishToCommsUser("acme", ME, "call:recording", { ...on, call_id: OTHER });
+  realtime.publishToCommsUser("acme", ME, "call:recording", on);
+  await wait();
+  expect(locked.heard).toEqual([["call:recording", on]]);
+});
+
 test("it speaks for no other call, and joins no conversation", async () => {
   const locked = await page(key());
   const them = await page(session(THEM));

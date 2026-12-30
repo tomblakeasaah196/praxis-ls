@@ -18,12 +18,13 @@ const S = vi.hoisted(() => ({
   } as Record<string, unknown>,
   caps: { calls: true, can_dial: true, recording: true, settings_admin: false } as Record<string, unknown>,
   card: { user_id: "them", full_name: "Aïcha", avatar_ref: "/media/a.webp", last_seen_at: null } as Record<string, unknown>,
-  answer: vi.fn(async (_o?: unknown) => {}), decline: vi.fn(async () => {}), hangup: vi.fn(async () => {}), setMuted: vi.fn(),
+  answer: vi.fn(async (..._o: unknown[]) => {}), chooseRecording: vi.fn(async (_on: boolean) => {}), decline: vi.fn(async () => {}), hangup: vi.fn(async () => {}), setMuted: vi.fn(),
 }));
 
 vi.mock("./call-session", () => ({
   useCall: () => S.state,
-  answer: (o?: unknown) => S.answer(o),
+  answer: (...o: unknown[]) => S.answer(...o),
+  chooseRecording: (on: boolean) => S.chooseRecording(on),
   decline: () => S.decline(),
   hangup: () => S.hangup(),
   setMuted: (m: boolean) => S.setMuted(m),
@@ -60,19 +61,42 @@ import { resetCallCapabilities } from "./call-capabilities";
 beforeEach(() => {
   S.state.phase = "incoming";
   S.answer.mockClear();
+  S.chooseRecording.mockClear();
+  Object.assign(S.state, { recordingEnabled: true, recordingChoice: false, recordingStarted: false, recordingBusy: false, recordingProblem: null });
   setCallView("auto");
   resetCallCapabilities();
   delete S.caps.call_screen;
 });
 
 describe("the thread strip", () => {
-  it("rings in its own conversation, with the recording choice", async () => {
-    render(<ThreadCallStrip groupId="g1" />);
+  it("rings in its own conversation and says whether the call is recorded, with one way to answer (G0)", async () => {
+    const view = render(<ThreadCallStrip groupId="g1" />);
     expect(screen.getByText(/is calling/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Answer Without Recording" }));
-    expect(S.answer).toHaveBeenCalledWith({ record: false });
+    expect(screen.getByText("This call is recorded.")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /answer/i })).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Answer" }));
-    expect(S.answer).toHaveBeenLastCalledWith(undefined);
+    expect(S.answer).toHaveBeenCalledWith();
+    S.state.recordingEnabled = false;
+    view.rerender(<ThreadCallStrip groupId="g1" />);
+    expect(screen.getByText("This call is not recorded.")).toBeInTheDocument();
+  });
+
+  // A caller who dials from the open conversation has only this strip.
+  it("the caller has the tick while it rings, and the button during the call", async () => {
+    Object.assign(S.state, { phase: "outgoing", recordingChoice: true });
+    const view = render(<ThreadCallStrip groupId="g1" />);
+    const tick = screen.getByRole("checkbox", { name: "Record This Call" });
+    expect(tick).toBeChecked();
+    await userEvent.click(tick);
+    expect(S.chooseRecording).toHaveBeenLastCalledWith(false);
+    Object.assign(S.state, { phase: "in_call", recordingEnabled: false });
+    view.rerender(<ThreadCallStrip groupId="g1" />);
+    expect(screen.getByText("This call is not recorded.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Record This Call" }));
+    expect(S.chooseRecording).toHaveBeenLastCalledWith(true);
+    S.state.recordingEnabled = true;
+    view.rerender(<ThreadCallStrip groupId="g1" />);
+    expect(screen.queryByRole("button", { name: "Record This Call" })).toBeNull();
   });
 
   it("shows nothing in another conversation", () => {

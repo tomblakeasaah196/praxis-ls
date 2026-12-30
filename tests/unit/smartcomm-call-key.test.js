@@ -163,6 +163,19 @@ describe("what the key opens", () => {
     expect((await as(request(a).post("/held-call/switch")).send({})).status).not.toBe(200);
   });
 
+  // The caller decides (G0): a locked page that is refreshed says how new it is,
+  // and hears whether its call is recorded, since when, and whose choice it is.
+  test("the return carries the caller's choice about recording", async () => {
+    const choice = { recording_enabled: true, recording_on_at: "2026-12-30T10:04:12.000Z", recording_available: true };
+    calls.rejoin.mockResolvedValue({ call_id: CALL, ...choice });
+    const back = await as(request(app()).post("/held-call/rejoin")).send({ device: "page-2", app: 1 });
+    expect(back.body.data).toMatchObject(choice);
+    expect(calls.rejoin.mock.calls[0][1]).toMatchObject({ id: CALL, app: 1 });
+    calls.recordMediaBeat.mockResolvedValue({ recorded: true, status: "IN_CALL", ...choice });
+    const beat = await as(request(app()).post("/held-call/alive")).send({ app: 1 });
+    expect(beat.body.data).toMatchObject(choice);
+  });
+
   test("this side's recording, and the word that it is complete", async () => {
     const a = app();
     const sent = await as(request(a).post("/held-call/recording"))

@@ -430,7 +430,25 @@ const deleteCachedForEntity = acrossTheWall((client, entityId) =>
     [entityId],
   ).then(() => undefined));
 
+/**
+ * With the company wall on (ACC-09): do ordinary people of more than one company
+ * work in this mailbox? A name under an email there would reach the other side.
+ * A CEO does not count: they are seen by both. Yes or no, and never who.
+ */
+const sharedAcrossTheWall = acrossTheWall((client, connectionId) =>
+  client.query(
+    `SELECT live.company_wall_on() AND count(DISTINCT COALESCE(e.entity_id, u.user_id)) > 1 AS mixed
+       FROM app_user u
+       LEFT JOIN employee e ON e.employee_id = u.employee_id
+      WHERE u.status = 'ACTIVE' AND NOT u.user_id = ANY (live.company_wall_ceos())
+        AND (EXISTS (SELECT 1 FROM email_connection_member m
+                      WHERE m.email_connection_id = $1 AND m.user_id = u.user_id AND m.revoked_at IS NULL)
+             OR EXISTS (SELECT 1 FROM email_connection c WHERE c.email_connection_id = $1 AND c.owner_user_id = u.user_id))`,
+    [connectionId],
+  ).then((r) => Boolean(r.rows[0] && r.rows[0].mixed)));
+
 module.exports = {
+  sharedAcrossTheWall,
   listTemplates, getTemplate, getTemplateByKey, defaultTemplate, updateTemplate,
   setCompanyDefault,
   getProfile, upsertProfile, loadPerson, loadEntity, loadBranding, listSignatureStaff,

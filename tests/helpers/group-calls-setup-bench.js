@@ -60,6 +60,9 @@ esac`);
     sh(p("bin/curl"), "exit 0");
     sh(p("bin/nginx"), 'echo "nginx $*" >> "$GC/log"; if [ "$1" = "-t" ] && [ -f "$GC/nginx-refuses" ]; then exit 1; fi');
     sh(p("bin/ss"), "exit 0");
+    // The machine's sound buffer lives in a file; `sysctl -p` reads the setting in, unless it refuses.
+    sh(p("bin/sysctl"), 'if [ "$1" = "-n" ]; then cat "$GC/rmem"; else echo "sysctl $*" >> "$GC/log"; [ -f "$GC/rmem-refuses" ] || sed -n "s/^net.core.rmem_max = //p" "${@: -1}" > "$GC/rmem"; fi');
+    fs.writeFileSync(p("rmem"), "5000000\n");
     fs.writeFileSync(p("answer-check"), "yes: the call server answers\n");
   }
 
@@ -67,7 +70,8 @@ esac`);
     cwd: p("app"), encoding: "utf8",
     env: {
       ...process.env, PATH: `${p("bin")}${path.delimiter}${process.env.PATH}`, GC: dir.replace(/\\/g, "/"), GROUP_CALLS_TEST: "1", GROUP_CALLS_POLL_S: "0",
-      NGINX_SITES_DIR: p("sites").replace(/\\/g, "/"), NGINX_SNIPPET_DIR: p("snippets").replace(/\\/g, "/"), NGINX_BACKUP_DIR: p("backups").replace(/\\/g, "/"), ...extra,
+      NGINX_SITES_DIR: p("sites").replace(/\\/g, "/"), NGINX_SNIPPET_DIR: p("snippets").replace(/\\/g, "/"), NGINX_BACKUP_DIR: p("backups").replace(/\\/g, "/"),
+      SYSCTL_DIR: p("sysctl").replace(/\\/g, "/"), ...extra,
     },
   });
 

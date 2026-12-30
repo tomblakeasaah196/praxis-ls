@@ -29,6 +29,8 @@ export type CallHere = {
   part: number;
   /** Muted by its person. Coming back, nobody is heard who had muted. */
   muted: boolean;
+  /** Is it recorded, as its person last read it here (G0)? */
+  recorded?: boolean;
   /** The page that is on it. */
   page: string;
   userId: string | null;
@@ -102,6 +104,7 @@ function change(callId: string, what: Partial<CallHere>): void {
 /** There is something in part `part` of its recording. */
 export const rememberPart = (callId: string, part: number): void => change(callId, { part });
 export const rememberMuted = (callId: string, muted: boolean): void => change(callId, { muted });
+export const rememberRecorded = (callId: string, recorded: boolean): void => change(callId, { recorded });
 
 /** What this browser remembers of a call, for the person signed in. */
 export function recallCall(callId: string, userId: string | null): CallHere | null {

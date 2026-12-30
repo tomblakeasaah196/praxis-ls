@@ -35,6 +35,31 @@ const { fresh, setup, p, log, env } = bench();
     expect(log().pop()).toMatch(/js resume$/);
   });
 
+  test("--update raises a small sound buffer before the call server starts again, and only once", () => {
+    expect(setup().stderr).toBe("");
+    expect(fs.existsSync(p("sysctl"))).toBe(false); // it was right already: nothing written
+    fs.writeFileSync(p("rmem"), "212992\n");
+    fs.writeFileSync(p("log"), "");
+    expect(setup(["--check"]).stdout).toMatch(/sound buffer: would be raised to 5000000 bytes/);
+    expect(fs.existsSync(p("sysctl"))).toBe(false);
+    expect(setup(["--update"]).stdout).toMatch(/raised the sound buffer/);
+    expect(fs.readFileSync(p("sysctl/60-praxis-group-calls.conf"), "utf8")).toMatch(/^net\.core\.rmem_max = 5000000$/m);
+    const l = log();
+    expect(l.findIndex((x) => /^sysctl -q -p/.test(x))).toBeLessThan(l.findIndex((x) => / sfu$/.test(x) && /up -d/.test(x)));
+    fs.writeFileSync(p("log"), "");
+    expect(setup(["--update"]).status).toBe(0);
+    expect(log().some((x) => /^sysctl/.test(x))).toBe(false);
+  });
+
+  test("a machine that refuses the sound buffer still gets its call server, and it is said", () => {
+    fs.writeFileSync(p("rmem"), "212992\n");
+    fs.writeFileSync(p("rmem-refuses"), "");
+    const r = setup();
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/SOUND BUFFER NOT RAISED/);
+    expect(r.stdout).toMatch(/Installed\./);
+  });
+
   test("an answer it could not get is never taken for 'nobody'", () => {
     expect(setup().stderr).toBe("");
     fs.writeFileSync(p("log"), "");

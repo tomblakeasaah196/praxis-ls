@@ -120,6 +120,9 @@ const JOBS = {
   security: null, // the secret scan reads every file: always
   migrations: ["backend", "tests", "database"],
   "standby-replication": ["database"],
+  // Whether anybody sees through the wall between two companies of one
+  // organisation (doc/COMPANY_WALL_CHECK.md): any backend change can open it.
+  "company-wall": ["backend", "database"],
   "docker-build": ["backend", "database", "docker", "client", "console", "public-web", "help"],
   "client-test": ["client"],
   "frontend (client)": ["client", "client-guide"],
@@ -285,6 +288,7 @@ async function github() {
     `build_jest=${p.jest}`,
     `migrations=${p.jobs.migrations}`,
     `standby=${p.jobs["standby-replication"]}`,
+    `wall=${p.jobs["company-wall"]}`,
     `docker=${p.jobs["docker-build"]}`,
     `client_test=${p.jobs["client-test"]}`,
     `frontend_run=${JSON.stringify(p.frontendRun)}`,
@@ -315,7 +319,7 @@ if (require.main === module) {
       if (process.env.GITHUB_OUTPUT) {
         require("fs").appendFileSync(
           process.env.GITHUB_OUTPUT,
-          `build_jest=full\nmigrations=true\nstandby=true\ndocker=true\nclient_test=true\nfrontend_run=${JSON.stringify(p.frontendRun)}\nfrontend_skip=[]\n`,
+          `build_jest=full\nmigrations=true\nstandby=true\nwall=true\ndocker=true\nclient_test=true\nfrontend_run=${JSON.stringify(p.frontendRun)}\nfrontend_skip=[]\n`,
         );
       }
     });

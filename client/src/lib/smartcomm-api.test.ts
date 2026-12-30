@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   acceptCall, getCallState, hangupCall, holdCall, rejoinCall, reportCallAlive, reportCallFailure, reportCallView,
-  resumeCall, switchCall,
+  resumeCall, setCallRecording, dialCall, switchCall,
 } from "./smartcomm-api";
 
 const routes = fs.readFileSync(path.resolve(__dirname, "../../../src/modules/smartcomm/smartcomm.routes.js"), "utf8");
@@ -56,8 +56,23 @@ describe("a call's requests reach a route the server has", () => {
   it("Hold and Answer, and the switch between two calls", async () => {
     const answer = await askedFor(() => acceptCall("c1", { hold: true }));
     expect(served("POST", answer.url)).toBe(true);
-    expect(JSON.parse(String(answer.init.body))).toEqual({ hold: true });
+    expect(JSON.parse(String(answer.init.body))).toEqual({ hold: true, app: 1 });
     expect(served("POST", (await askedFor(() => switchCall("c1"))).url)).toBe(true);
+  });
+
+  it("the caller's recording choice, both ways", async () => {
+    for (const on of [true, false]) {
+      const { url, init } = await askedFor(() => setCallRecording("c1", on));
+      expect(served("POST", url)).toBe(true);
+      expect(JSON.parse(String(init.body))).toEqual({ on });
+    }
+  });
+
+  it("every way into a call says how new the page is", async () => {
+    for (const ask of [() => dialCall("g1"), () => acceptCall("c1"), () => rejoinCall("c1", "d1")]) {
+      const { url, init } = await askedFor(ask);
+      expect(JSON.parse(String(init.body)), url).toMatchObject({ app: 1 });
+    }
   });
 
   it("what a page says when it may be frozen a moment later outlives it", async () => {

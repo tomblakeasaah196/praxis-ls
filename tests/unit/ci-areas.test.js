@@ -45,6 +45,13 @@ describe("what a change runs", () => {
     expect(p.jest).toBe("full");
   });
 
+  it("looks for holes in the company wall on every backend change", () => {
+    for (const f of ["src/modules/hr/employee/employee.repo.js", "migrations/tenant/0999_x.sql", "packages/shared/src/index.ts", "scripts/wall/check.js", "src/config/index.js"]) {
+      expect(planFor(f).jobs["company-wall"]).toBe(true);
+    }
+    expect(planFor("client/src/App.tsx").jobs["company-wall"]).toBe(false);
+  });
+
   it("runs the live-copy job for a migration, and every frontend for a shared lint rule", () => {
     expect(planFor("migrations/tenant/0999_x.sql").jobs["standby-replication"]).toBe(true);
     expect(planFor("client/eslint-local-rules/no-native-dialogs.cjs").frontendRun).toEqual([
@@ -73,6 +80,7 @@ describe("what a change runs", () => {
       [
         "build-test",
         "client-test",
+        "company-wall",
         "docker-build",
         "frontend (client)",
         "frontend (platform-console)",

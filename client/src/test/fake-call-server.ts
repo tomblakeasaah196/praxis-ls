@@ -14,7 +14,7 @@ type Row = {
   call_id: string; group_id: string; caller_id: string; callee_id: string;
   caller_name: string; callee_name: string; status: string; started_at: string;
   connected_at: string | null; end_reason: string | null; waiting: boolean;
-  caller_away_since: string | null; callee_away_since: string | null; recording_enabled: boolean;
+  caller_away_since: string | null; callee_away_since: string | null; recording_enabled: boolean; recording_on_at: string | null;
 };
 
 export class FakeCallServer {
@@ -35,7 +35,7 @@ export class FakeCallServer {
     const them = `them-${id}`;
     const row: Row = {
       call_id: id, group_id: `g-${id}`, status: "RINGING", started_at: new Date().toISOString(), connected_at: null,
-      end_reason: null, waiting: false, caller_away_since: null, callee_away_since: null, recording_enabled: true,
+      end_reason: null, waiting: false, caller_away_since: null, callee_away_since: null, recording_enabled: true, recording_on_at: null,
       caller_id: mySide === "caller" ? this.me : them, callee_id: mySide === "caller" ? them : this.me,
       // @french:keep people's names, in a test
       caller_name: mySide === "caller" ? "Me" : `Peer ${id}`, callee_name: mySide === "caller" ? `Peer ${id}` : "Me",
@@ -47,7 +47,13 @@ export class FakeCallServer {
   /** They pick up. */
   accepted(id: string) {
     this.connect(this.row(id));
-    this.say("call:accepted", { call_id: id, recording_enabled: true });
+    this.say("call:accepted", { call_id: id, recording_enabled: this.row(id).recording_enabled });
+  }
+  /** The caller chose: ticked or unticked while it rings, turned on during it. */
+  recorded(id: string, on: boolean, tell = true) {
+    const row = this.row(id);
+    Object.assign(row, { recording_enabled: on, recording_on_at: on && row.status === "IN_CALL" ? new Date().toISOString() : null });
+    if (tell) this.say("call:recording", { call_id: id, on, at: row.recording_on_at, by: { user_id: row.caller_id } });
   }
   end(id: string, reason: string, tell = true) {
     const row = this.row(id);
@@ -61,9 +67,11 @@ export class FakeCallServer {
     if (tell) this.say("call:hold", this.hold(row));
   }
   /** Somebody calls while I am on a call. */
-  calls(id: string, name: string) {
-    const row = this.add(id, "callee", { waiting: true, caller_name: name });
-    this.say("call:waiting", { call_id: id, group_id: row.group_id, from: { user_id: row.caller_id, name }, waiting: true });
+  calls(id: string, name: string, recorded = true) {
+    const row = this.add(id, "callee", { waiting: true, caller_name: name, recording_enabled: recorded });
+    this.say("call:waiting", {
+      call_id: id, group_id: row.group_id, from: { user_id: row.caller_id, name }, waiting: true, recording_enabled: recorded,
+    });
   }
 
   /* ── What a page asks ──────────────────────────────────────────────────── */
@@ -104,6 +112,12 @@ export class FakeCallServer {
       last_part: last, next_part: last + 3,
     };
   }
+  setCallRecording(id: string, on: boolean) {
+    const row = this.row(id);
+    if (this.mySide(row) !== "caller") throw new ApiError("NOT_CALLER", "no", 403);
+    this.recorded(id, on);
+    return { call_id: id, recording_enabled: on, recording_on_at: row.recording_on_at };
+  }
   holdCall(id: string, of: "me" | "them") {
     const row = this.live(id);
     if (of === "them") row[`${this.theirSide(row)}_away_since`] ??= new Date().toISOString();
@@ -139,7 +153,7 @@ export class FakeCallServer {
   }
   getCurrentCall() {
     const mine = [...this.rows.values()].filter((r) => r.status === "RINGING" || r.status === "IN_CALL");
-    const shown = (r?: Row) => (r ? { ...r, ...this.hold(r), side: this.mySide(r), since: r.started_at, ring_seconds_left: 40 } : null);
+    const shown = (r?: Row) => (r ? { ...r, ...this.hold(r), ...this.choice(r), side: this.mySide(r), since: r.started_at, ring_seconds_left: 40 } : null);
     const waits = mine.find((r) => r.waiting && this.mySide(r) === "callee");
     const talking = this.talking() ?? mine.find((r) => r.status === "IN_CALL") ?? mine.find((r) => r !== waits);
     if (!talking) return null;
@@ -191,6 +205,8 @@ export class FakeCallServer {
   }
   private mySide = (row: Row): Side => (row.caller_id === this.me ? "caller" : "callee");
   private theirSide = (row: Row): Side => (row.caller_id === this.me ? "callee" : "caller");
+  /** The caller's to make, and nobody else's. */
+  private choice = (row: Row) => ({ recording_available: this.mySide(row) === "caller" });
   private setAway(row: Row, away: boolean) {
     row[`${this.mySide(row)}_away_since`] = away ? new Date().toISOString() : null;
   }
@@ -199,6 +215,6 @@ export class FakeCallServer {
     return [...this.rows.values()].find((r) => r.call_id !== id && r.status === "IN_CALL" && !r[`${this.mySide(r)}_away_since`]);
   }
   private started(row: Row) {
-    return { ...row, ...this.hold(row), ice: ICE, call_key: `key-${row.call_id}`, noise_suppression: false };
+    return { ...row, ...this.hold(row), ...this.choice(row), ice: ICE, call_key: `key-${row.call_id}`, noise_suppression: false };
   }
 }
