@@ -6,13 +6,15 @@
  */
 import { tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import { MicOffIcon } from "@/components/ui/icons";
+import { MicOffIcon, PhoneIcon } from "@/components/ui/icons";
+import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Field } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Segmented } from "@/components/ui/segmented";
 import type { QualitySample } from "./call-engine";
 import type { AudioState, PhoneRoute } from "./audio-route";
+import { useKeepScreenOnNote } from "./call-awake";
 
 /**
  * That the call is recorded, in as few words as say it (decision row 5; F6;
@@ -83,6 +85,43 @@ export function PeerMutedLine({ muted, name, className }: { muted: boolean; name
         </span>
       )}
     </p>
+  );
+}
+
+/**
+ * Somebody rang while this call was on, and was told it is busy (owner,
+ * 29/12/2026): their name, quietly, for as long as the call lasts. The call
+ * itself is in the list as a missed one, with Call Back. Like the line above,
+ * the live region is always there and only its content comes and goes.
+ */
+export function CalledMeanwhileLine({ called, className }: { called: { name: string | null } | null | undefined; className?: string }) {
+  return (
+    <p aria-live="polite" data-call-meanwhile={called ? "true" : "false"} className={cn("min-w-0 text-xs text-foreground", className)}>
+      {called && (
+        <span className="mt-1 flex items-start gap-1.5">
+          <PhoneIcon width={12} height={12} aria-hidden className="mt-0.5 flex-none" />
+          <span className="min-w-0 break-words">
+            {called.name ? tv("{{name}} called", { name: called.name }) : tr("Someone called")}
+          </span>
+        </span>
+      )}
+    </p>
+  );
+}
+
+/** Why Answer did not take, on a phone that goes on ringing: said on the ring,
+ *  beside the buttons, so Answer can be pressed again. */
+export function AnswerProblem({ text }: { text: string | null | undefined }) {
+  return text ? <Callout tone="bad">{text}</Callout> : null;
+}
+
+/** Said once per call, on a phone that will not keep its screen on (call-awake.ts). */
+export function KeepScreenOnNote({ className }: { className?: string }) {
+  if (!useKeepScreenOnNote()) return null;
+  return (
+    <Callout tone="warn" className={className}>
+      {tr("Keep the screen on during this call. When it goes dark, this phone stops the microphone.")}
+    </Callout>
   );
 }
 

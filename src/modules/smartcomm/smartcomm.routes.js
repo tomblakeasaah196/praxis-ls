@@ -23,6 +23,8 @@ const c = require("./smartcomm.controller");
 const v = require("./smartcomm.validator");
 const { singleFile } = require("../../shared/http/upload.middleware");
 const { makeLimiter } = require("../../shared/http/rate-limit");
+const { requireFeature } = require("../../middleware/feature-gate");
+const { callKeyAuth } = require("./smartcomm.call.key");
 
 const M = "MOD-64T";
 const view = requirePermission(M, "view");
@@ -31,13 +33,37 @@ const SETUP = "MOD-64S";
 const setupView = requirePermission(SETUP, "view");
 const setupCreate = requirePermission(SETUP, "create");
 const router = express.Router();
-router.use(authMiddleware);
-// A message the app wrote for its sender, and a task's own title on its card, are said in the reader's language.
-router.use(readerSteps);
 
 /** Rate limits here are per person, in their company. */
 const byUser = (name) => (req) => `${name}:${(req.tenant && req.tenant.slug) || "-"}:${(req.user && req.user.user_id) || req.ip}`;
 const MINUTE = 60 * 1000;
+// The in-call media beat (FN-2): one every 20 s per participant, so 3/min is
+// the honest rate. 12 leaves room for a retry and a second device without
+// letting a loop hammer Redis.
+const aliveLimiter = makeLimiter({ name: "call-alive", max: 12, windowMs: MINUTE, keyGenerator: byUser("alive") });
+
+// ── The call a page holds, by the call's own key (owner, 29/12/2026) ───────
+//
+// ABOVE the sign-in, on purpose: a locked page has no session, and it still
+// has to end its call, say it is alive and send its recording. Each route is
+// opened by a signed key for ONE call (smartcomm.call.key.js), which is given
+// out by dial and answer, both behind sign-in and the Calls rights. The call is
+// the key's: there is no id in these addresses. Ending a call is not behind the
+// `calls` feature: switching calls off must not take End Call away.
+const heldCall = express.Router();
+const heldLimiter = makeLimiter({ name: "call-held", max: 60, windowMs: MINUTE, keyGenerator: byUser("held") });
+heldCall.get("/", callKeyAuth, heldLimiter, c.heldCall);
+heldCall.post("/alive", callKeyAuth, aliveLimiter, c.callAlive);
+heldCall.post("/hangup", callKeyAuth, v.callHangup, c.hangupCall);
+heldCall.post("/fail", callKeyAuth, v.callFailed, c.callFailed);
+heldCall.post("/recording", callKeyAuth, requireFeature("call_recording"), singleFile("file"), v.callRecording, c.uploadCallRecording);
+heldCall.post("/recording/complete", callKeyAuth, requireFeature("call_recording"), v.callRecordingComplete, c.completeCallRecording);
+router.use("/held-call", heldCall);
+
+router.use(authMiddleware);
+// A message the app wrote for its sender, and a task's own title on its card, are said in the reader's language.
+router.use(readerSteps);
+
 const cleanUpLimiter = makeLimiter({ name: "chat-clean-up", max: 12, windowMs: MINUTE, keyGenerator: byUser("cleanup") });
 
 // outbound provider config (WhatsApp / email) — set + live test. Writes/tests
@@ -247,7 +273,6 @@ router.get("/messages/:messageId/info", view, c.messageInfo);
 // acknowledging a message — each of those is the user's own state in an
 // interaction they are part of, and the other participant only ever sees the
 // state change, never anything the actor wrote.
-const { requireFeature } = require("../../middleware/feature-gate");
 const callsOn = requireFeature("calls");
 /**
  * The RECORD flag (PR-2 decision row 2) on top of `calls`: calls can be live
@@ -266,10 +291,6 @@ const recordOn = requireFeature("call_recording");
 const dialLimiter = makeLimiter({ name: "call-dial", max: 8, windowMs: MINUTE, keyGenerator: byUser("dial") });
 const turnLimiter = makeLimiter({ name: "call-turn", max: 30, windowMs: 10 * MINUTE, keyGenerator: byUser("turn") });
 const rerunLimiter = makeLimiter({ name: "call-part-rerun", max: 10, windowMs: 10 * MINUTE, keyGenerator: byUser("rerun") });
-// The in-call media beat (FN-2): one every 20 s per participant, so 3/min is
-// the honest rate. 12 leaves room for a retry and a second device without
-// letting a loop hammer Redis.
-const aliveLimiter = makeLimiter({ name: "call-alive", max: 12, windowMs: MINUTE, keyGenerator: byUser("alive") });
 // A test ring is a real, high-urgency push: a few per person are plenty.
 const testRingLimiter = makeLimiter({ name: "call-test-ring", max: 5, windowMs: 10 * MINUTE, keyGenerator: byUser("testring") });
 const regenerateLimiter = makeLimiter({
@@ -302,9 +323,11 @@ router.get("/diagnostics/runs/:id/ice", test, callsOn, c.diagIce);
 router.put("/diagnostics/runs/:id/steps/:key", test, callsOn, v.diagStep, c.diagStep);
 router.post("/diagnostics/runs/:id/parts", test, callsOn, singleFile("file"), v.diagPart, c.diagPart);
 router.post("/diagnostics/runs/:id/finish", test, callsOn, c.diagFinish);
-// PR-4. Declared before `/calls/:id`, which would otherwise read "ringing"
-// and "test-ring" as call ids.
+// PR-4. Declared before `/calls/:id`, which would otherwise read "ringing",
+// "current" and "test-ring" as call ids.
 router.get("/calls/ringing", callView, callsOn, c.listRingingCalls);
+// The call I am on, on whichever device (owner, 29/12/2026).
+router.get("/calls/current", callView, callsOn, c.currentCall);
 router.post("/calls/test-ring", callView, callsOn, testRingLimiter, v.callTestRing, c.testRing);
 // PR-6 (audit G2): who receives this tenant's call data, from the configured
 // vendors. Read by Settings → Calls. The companies are named to a settings

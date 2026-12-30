@@ -2825,6 +2825,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/smartcomm/calls/:id/turn` | — |
 | GET | `/api/tenant/smartcomm/calls/capabilities` | — |
 | GET | `/api/tenant/smartcomm/calls/company-settings` | — |
+| GET | `/api/tenant/smartcomm/calls/current` | — |
 | POST | `/api/tenant/smartcomm/calls/erase-user` | — |
 | GET | `/api/tenant/smartcomm/calls/processing` | — |
 | GET | `/api/tenant/smartcomm/calls/ringing` | — |
@@ -2880,6 +2881,12 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/smartcomm/erp/:kind/:id` | — |
 | GET | `/api/tenant/smartcomm/erp/search` | — |
 | GET | `/api/tenant/smartcomm/files/:vaultId` | — |
+| GET | `/api/tenant/smartcomm/held-call/` | — |
+| POST | `/api/tenant/smartcomm/held-call/alive` | — |
+| POST | `/api/tenant/smartcomm/held-call/fail` | — |
+| POST | `/api/tenant/smartcomm/held-call/hangup` | — |
+| POST | `/api/tenant/smartcomm/held-call/recording` | — |
+| POST | `/api/tenant/smartcomm/held-call/recording/complete` | — |
 | GET | `/api/tenant/smartcomm/links/image` | — |
 | POST | `/api/tenant/smartcomm/links/preview` | — |
 | GET | `/api/tenant/smartcomm/media/:mediaId` | — |

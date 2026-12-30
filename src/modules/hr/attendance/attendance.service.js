@@ -901,11 +901,10 @@ module.exports = {
     let undoUntil = null;
     if (!open) {
       const last = await repo.lastForEmployee(client, empId);
-      if (last && last.clock_out_at && day.dayOf(last.clock_in_at) === day.date) {
-        done = await forClock(client, last);
-        const until = new Date(last.clock_out_at).getTime() + UNDO_MS;
-        if (until > Date.now()) undoUntil = new Date(until).toISOString();
-      }
+      const until = last && last.clock_out_at ? new Date(last.clock_out_at).getTime() + UNDO_MS : 0;
+      if (until > Date.now()) undoUntil = new Date(until).toISOString();
+      // A night shift that ended after midnight began yesterday: it is shown while it can be undone.
+      if (undoUntil || (until && day.dayOf(last.clock_in_at) === day.date)) done = await forClock(client, last);
     }
     /*
      * Is THIS browser on the caller's register yet (28 Nov 2026)? The clock

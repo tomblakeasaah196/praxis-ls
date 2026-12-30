@@ -64,9 +64,12 @@ function walk({ roots, kids, rows }, idKey, visit) {
   return [...roots, ...rows].flatMap((row) => down(row, 0));
 }
 
+/** The other company's CEO: first on the paper, beside the departments and not counted. */
+const nextDoor = (ceos) => ceos.map((x) => ({ name: x.full_name, job: [x.job_title, x.company].filter(has).join(", ") }));
+
 /** The departments, each over its own people: the head first, then everybody else by name. */
-function departmentRows(departments, people, cfg) {
-  const byPerson = new Map(people.map((x) => [x.employee_id, x]));
+function departmentRows(departments, people, ceos, cfg) {
+  const byPerson = new Map([...people, ...ceos].map((x) => [x.employee_id, x]));
   const count = (n) => `${n} ${p.pick(n === 1 ? PERSON : PEOPLE, cfg)}`;
   const person = (x, depth) => ({ name: x.full_name, job: x.job_title, indent: depth });
   const rows = walk(forest(departments, "scope_id", "parent_scope_id", "name"), "scope_id", (dept, depth) => {
@@ -81,21 +84,26 @@ function departmentRows(departments, people, cfg) {
     ];
   });
   const homeless = people.filter((x) => !x.scope_id).sort(by("full_name"));
+  const all = [...nextDoor(ceos), ...rows];
   return homeless.length
-    ? [...rows, { kind: "group", name: p.pick(L("Sans département", "No Department"), cfg), tag: count(homeless.length) }, ...homeless.map((x) => person(x, 1))]
-    : rows;
+    ? [...all, { kind: "group", name: p.pick(L("Sans département", "No Department"), cfg), tag: count(homeless.length) }, ...homeless.map((x) => person(x, 1))]
+    : all;
 }
 
 /** Everybody under the person they report to, with where they work. */
-function reportingRows(departments, people) {
+function reportingRows(departments, people, ceos) {
+  const beside = new Map(ceos.map((x, i) => [x.employee_id, nextDoor(ceos)[i]]));
   const named = new Map(departments.map((x) => [x.scope_id, x.name]));
-  return walk(forest(people, "employee_id", "reports_to", "full_name"), "employee_id",
-    (x, depth) => [{ name: x.full_name, job: x.job_title, dept: named.get(x.scope_id), indent: depth }]);
+  const tree = forest([...ceos, ...people], "employee_id", "reports_to", "full_name");
+  tree.roots.sort((a, b) => beside.has(b.employee_id) - beside.has(a.employee_id));
+  return walk(tree, "employee_id",
+    (x, depth) => [beside.get(x.employee_id) || { name: x.full_name, job: x.job_title, dept: named.get(x.scope_id), indent: depth }]);
 }
 
 const build = p.paper(TITLE, (d, cfg) => {
   const departments = d.departments || [];
   const people = d.people || [];
+  const ceos = d.ceos || [];
   const name = { key: "name", label: L("Nom", "Name"), weight: 1.6 };
   const job = { key: "job", label: L("Fonction", "Job Title"), weight: 1.2 };
   const dept = { key: "dept", label: L("Département", "Department"), weight: 1 };
@@ -105,10 +113,10 @@ const build = p.paper(TITLE, (d, cfg) => {
       [L("Effectif", "People"), people.length, { keep: true }],
       [L("Départements", "Departments"), departments.length, { keep: true }],
     ], { cols: 3 }),
-    s.table([name, job], departmentRows(departments, people, cfg), {
+    s.table([name, job], departmentRows(departments, people, ceos, cfg), {
       label: L("Départements", "Departments"), grow: false, empty: L("Aucun département enregistré", "No departments recorded"),
     }),
-    s.table([name, job, dept], reportingRows(departments, people), {
+    s.table([name, job, dept], reportingRows(departments, people, ceos), {
       label: L("Liens hiérarchiques", "Reporting Lines"), grow: false, empty: L("Aucun employé enregistré", "No employees recorded"),
     }),
   ];

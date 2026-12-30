@@ -57,7 +57,8 @@ import { standing } from "./organisation-model";
 const TIP_QUIET_MS = 400;
 
 export type OrgAvatarProps = {
-  person: OrgPerson;
+  /** With a `company`, the other company's CEO: their card says no more than who they are. */
+  person: OrgPerson & { company?: string | null };
   /** Live presence: true / false when known, undefined when it is not (no login,
    *  or the member hides it). Never guessed. */
   online?: boolean;
@@ -84,6 +85,7 @@ export function OrgAvatar({
   onManage,
   className,
 }: OrgAvatarProps) {
+  const nextDoor = person.company !== undefined;
   const mark = standing(person) ? tr(standing(person)) : "";
   const label = [person.full_name, person.job_title, mark].filter(Boolean).join(", ");
 
@@ -186,7 +188,7 @@ export function OrgAvatar({
         // The chart polls presence for everyone on it; use that, not a socket
         // this screen may not hold.
         online={() => online}
-        extraRows={[
+        extraRows={nextDoor ? [] : [
           ...(mark ? [{ label: tr("Status"), value: mark }] : []),
           { label: tr("Direct Reports"), value: directReports },
           // No staff number yet: leave the row out rather than say so (owner, 17/12).
@@ -194,7 +196,7 @@ export function OrgAvatar({
           { label: tr("Login"), value: person.has_account ? tr("Has a login") : tr("No login yet") },
         ]}
         actions={
-          onManage ? (
+          onManage && !nextDoor ? (
             <Button
               variant="outline"
               size="sm"

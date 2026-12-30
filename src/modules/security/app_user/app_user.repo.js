@@ -233,7 +233,9 @@ async function deleteRecoveryCodes(client, userId) {
 
 
 // ── User administration (safe reads exclude secrets; role assignment) ──
-const SAFE_COLS = "user_id, username, email, full_name, whatsapp_number, is_2fa_enabled, employee_id, status, failed_logins, last_login_at, created_at, updated_at, archived_at";
+// A CEO's own number is their company's (the company wall, 16503).
+const SAFE_COLS = "user_id, username, email, full_name, " +
+  "CASE WHEN user_id = ANY ((SELECT live.company_wall_side())::uuid[]) OR NOT user_id = ANY ((SELECT live.company_wall_ceos())::uuid[]) THEN whatsapp_number END AS whatsapp_number, is_2fa_enabled, employee_id, status, failed_logins, last_login_at, created_at, updated_at, archived_at";
 
 /**
  * An address a person could sign in with. The staff file's Work Email is free

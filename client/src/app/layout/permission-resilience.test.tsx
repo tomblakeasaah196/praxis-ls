@@ -37,6 +37,7 @@ import {
 } from "vitest";
 import { render, screen, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { activity } from "@/lib/activity";
 import { axe } from "jest-axe";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -338,6 +339,19 @@ describe("a revoked module takes effect immediately", () => {
     expect(
       screen.queryByText(/access permissions have been updated/i),
     ).toBeNull();
+  });
+
+  it("on a call, the module goes at once and the reload waits until the call is over", async () => {
+    const release = activity.hold("call");
+    writeCachedAccess(USER, WAREHOUSE);
+    server.current = WAREHOUSE_LESS_ONE;
+
+    renderShell(<Ribbon pathname="/wms" />);
+
+    await waitFor(() => expect(readCachedAccess(USER)).toEqual(WAREHOUSE_LESS_ONE));
+    expect(reload).not.toHaveBeenCalled();
+    release();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("does NOT reload on a first login, when there is nothing to compare against", async () => {

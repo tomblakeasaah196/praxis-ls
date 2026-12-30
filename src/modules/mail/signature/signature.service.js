@@ -1142,7 +1142,7 @@ async function invalidateForUser(client, userId) {
  */
 async function invalidateForEntity(client, entityId) {
   const users = await repo.usersForEntity(client, entityId);
-  for (const id of users) await repo.deleteCachedForUser(client, id);
+  await repo.deleteCachedForEntity(client, entityId);
   const identities = await repo.deleteAllIdentityCached(client);
   await emitEvent(client, {
     eventTypeKey: events.CACHE_INVALIDATED, moduleKey: events.MODULE,

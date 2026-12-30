@@ -23,13 +23,22 @@ const PEOPLE_THEMSELVES = [
   /^src\/modules\/platform\//, /^src\/services\/platform\//, /^src\/orchestration\//, // read as the system
   /^src\/shared\/(db|events|cache|crud)\//,
   /^src\/services\/documents\/record-number\.js$/, // the company of a record, not a name
-  /^src\/modules\/mail\//, // by who is on the mailbox; its names go blank, never wrong
 ];
+/** An outer join on the table itself, which only ever meets somebody the reader may see. */
+const ITS_OWN_PERSON = {
+  "src/modules/mail/certified_copy/certified_copy.repo.js": "whoever issues the copy, reading their own name",
+  "src/modules/mail/mail/mailbox.repo.js": "the post of a member already in the list",
+  "src/modules/mail/signature/signature.repo.js": "the reader's own signature",
+  "src/modules/mail/binding/notes.service.js": "whoever writes the note",
+};
 /** An inner join drops the line. Right for a list OF people; each is here on purpose. */
 const LISTS_OF_PEOPLE = {
   "src/modules/dashboard/workspace/tasks.repo.js": "who follows a task",
   "src/modules/documents/template/template.service.js": "the address of a payslip's or contract's own person",
   "src/modules/help/help-video-views.repo.js": "who watched",
+  "src/modules/mail/mail/mailbox.repo.js": "who works in a mailbox",
+  "src/modules/mail/signature/signature.repo.js": "whose signatures to draw again",
+  "src/modules/mail/triage/silence.service.js": "who is reminded, found by a job",
   "src/modules/master/client_application/client_application.repo.js": "read past the wall, answers an id",
   "src/modules/master/client_master/account_manager.service.js": "who is told, and the people to choose from",
   "src/modules/portal/portal_auditor_chat.repo.js": "conversations of one member of staff",
@@ -40,6 +49,7 @@ const LISTS_OF_PEOPLE = {
   "src/modules/vault/signature_request/signature_request.candidates.js": "a contract's own person",
   "src/modules/workflow/workflow.repo.js": "read past the wall, answers codes",
   "src/modules/commercial/quotation/quotation.document.js": "the signer of the paper",
+  "src/services/tenant/company-wall.service.js": "which companies the people of a group work for, asked by a CEO",
   "src/services/workflow/executor.js": "read past the wall, finds a line manager",
 };
 
@@ -52,13 +62,13 @@ const covered = FILES.filter((f) => !PEOPLE_THEMSELVES.some((re) => re.test(f.na
 
 describe("the names on business records", () => {
   it("come from the views, in every outer join", () => {
-    const wrong = covered.flatMap((f) => joins(f.text, "LEFT").filter(isTable).map((j) => `${f.name}:${j.line} joins ${j.table}: use ${j.table === "app_user" ? "person_seen" : "staff_seen"}`));
+    const wrong = covered.filter((f) => !ITS_OWN_PERSON[f.name]).flatMap((f) => joins(f.text, "LEFT").filter(isTable).map((j) => `${f.name}:${j.line} joins ${j.table}: use ${j.table === "app_user" ? "person_seen" : "staff_seen"}`));
     expect(wrong).toEqual([]);
     expect(covered.flatMap((f) => joins(f.text, "LEFT")).length).toBeGreaterThan(180);
   });
 
   it("come from the views when they are looked up in a column", () => {
-    const wrong = covered.flatMap((f) => [...f.text.matchAll(/\(SELECT\s+(?:[a-z]+\.)?full_name\s+FROM\s+(?:live\.|\$\{[^}]+\})?(app_user|employee)\b/g)]
+    const wrong = covered.filter((f) => !ITS_OWN_PERSON[f.name]).flatMap((f) => [...f.text.matchAll(/\(SELECT\s+(?:[a-z]+\.)?full_name\s+FROM\s+(?:live\.|\$\{[^}]+\})?(app_user|employee)\b/g)]
       .map((m) => `${f.name}:${f.text.slice(0, m.index).split("\n").length}`))
       // Its own reader's name, kept when they remove a text; read back through the view.
       .filter((w) => !w.startsWith("src/modules/vault/reference/reference.repo.js"));

@@ -37,14 +37,15 @@ const PARTNER_JOIN =
 
 /**
  * What counts as a MISSED call for the person it rang: the callee of a call
- * nobody picked up (NO_ANSWER) or the caller gave up on while it rang
- * (CANCELLED). The same two the Calls list labels "Missed" on the callee's
+ * nobody picked up (NO_ANSWER), the caller gave up on while it rang
+ * (CANCELLED), or that came while they were on another call (BUSY, owner
+ * 29/12/2026). The same three the Calls list labels "Missed" on the callee's
  * side (client call-labels.ts). A call they DECLINED is not missed: they saw
  * it and chose. Missed calls count toward the conversation's unread badge
  * (owner decision, 8 Dec 2026), cleared by opening the conversation like a
  * message is.
  */
-const MISSED_STATUSES = "('NO_ANSWER','CANCELLED')";
+const MISSED_STATUSES = "('NO_ANSWER','CANCELLED','BUSY')";
 const MISSED_CALLS_SQL =
   "(SELECT COUNT(*)::int FROM comms_call c WHERE c.group_id = g.group_id AND c.callee_id = $1 " +
   "   AND c.status IN " + MISSED_STATUSES + " AND (m.last_read_at IS NULL OR c.started_at > m.last_read_at))";
@@ -147,7 +148,8 @@ async function listChannelsForUser(client, userId, q = {}) {
       "    || '|' || g.group_id::text AS list_cursor, " +
       "  CASE WHEN lc.call_id IS NULL THEN NULL ELSE json_build_object(" +
       "    'call_id', lc.call_id, 'caller_id', lc.caller_id, 'callee_id', lc.callee_id, 'status', lc.status, " +
-      "    'duration_seconds', lc.duration_seconds, 'started_at', lc.started_at) END AS last_call, " +
+      "    'duration_seconds', lc.duration_seconds, 'started_at', lc.started_at, " +
+      "    'connected_at', lc.connected_at, 'end_reason', lc.end_reason) END AS last_call, " +
       // The attachment flags ride on the last-message JSON so the channel list can
       // preview a voice note, a photo or a record card. Without them the client
       // saw only `body`, which is NULL for every media-only message, and the
@@ -171,7 +173,7 @@ async function listChannelsForUser(client, userId, q = {}) {
       PARTNER_JOIN +
       "LEFT JOIN LATERAL (SELECT x.created_at FROM comms_message x WHERE x.group_id = g.group_id AND x.deleted_at IS NULL " +
       "  ORDER BY x.created_at DESC LIMIT 1) lmt ON true " +
-      "LEFT JOIN LATERAL (SELECT c.call_id, c.caller_id, c.callee_id, c.status, c.duration_seconds, c.started_at " +
+      "LEFT JOIN LATERAL (SELECT c.call_id, c.caller_id, c.callee_id, c.status, c.duration_seconds, c.started_at, c.connected_at, c.end_reason " +
       "  FROM comms_call c WHERE c.group_id = g.group_id ORDER BY c.started_at DESC LIMIT 1) lc ON true " +
       "WHERE g.status = 'ACTIVE'" + filters + " ORDER BY m.is_pinned DESC, last_activity_at DESC, g.group_id LIMIT $2 OFFSET $3",
     params,
@@ -682,7 +684,7 @@ async function listCallsForThread(client, groupId, { since = null, until = null,
   if (since) { params.push(since); where += " AND c.started_at >= $" + params.length; }
   if (until) { params.push(until); where += " AND c.started_at < $" + params.length; }
   return (await client.query(
-    "SELECT c.call_id, c.caller_id, c.callee_id, c.status, c.duration_seconds, c.started_at, c.connected_at, c.ended_at " +
+    "SELECT c.call_id, c.caller_id, c.callee_id, c.status, c.duration_seconds, c.started_at, c.connected_at, c.ended_at, c.end_reason " +
       "FROM comms_call c WHERE " + where + " ORDER BY c.started_at DESC LIMIT $2",
     params,
   )).rows.reverse();

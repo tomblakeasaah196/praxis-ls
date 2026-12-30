@@ -217,6 +217,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CALLEE_DND` | 409 | — |
 | `CALLEE_INACTIVE` | 422 | — |
 | `CALLER_BUSY` | 409 | — |
+| `CALL_KEY_REFUSED` | 401 | — |
 | `CALL_MOVED_ON` | 409 | — |
 | `CALL_NOT_STARTED` | 409 | — |
 | `CANCELLED` | 409 | — |
@@ -262,6 +263,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COLUMN_TAKEN` | 422 | — |
 | `COMMENTS_NOT_KEPT` | 422 | — |
 | `COMMS_LIVE_ONLY` | — | — |
+| `COMPANIES_APART` | — | — |
 | `COMPANY_NEEDED` | 422 | — |
 | `COMPANY_REQUIRED` | 422 | — |
 | `COMPANY_SETTLED` | 422 | — |
@@ -629,6 +631,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_APPROVED_THIS_WAY` | 422 | — |
 | `NOT_ARCHIVED` | 409 | — |
 | `NOT_AUTHOR` | 403 | — |
+| `NOT_AVAILABLE` | 409 | — |
 | `NOT_A_CASH_BOX` | 422 | — |
 | `NOT_A_CONTAINER_RETURN` | 422 | — |
 | `NOT_A_DIRECT_CHANNEL` | 422 | — |
@@ -930,6 +933,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PROVIDER_NOT_ENABLED` | — | — |
 | `PROVIDER_UNSUPPORTED` | 400 | — |
 | `PUBLIC_ADDRESS_NEEDS_LABEL` | 422 | — |
+| `PUBLIC_ROUTE_SIGNED_IN` | — | — |
 | `PUBLISHED` | 422 | — |
 | `PUBLISHED_SET` | — | — |
 | `PURGE_ACK_REQUIRED` | 409 | — |

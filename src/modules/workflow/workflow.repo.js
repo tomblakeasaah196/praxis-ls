@@ -15,6 +15,7 @@ const PENDING_QUEUE_MAX = 2000;
 
 const { insertOne, updateOne, getById, page } = require("../../shared/db/query-helpers");
 const { asSystem } = require("../../shared/db/viewer");
+const { asRead } = require("../../shared/db/wall-words");
 const { IN_APPROVALS: newVersion } = require("../costing/costing/costing.version.repo");
 
 /** The columns a step is written with; approver_kind decides who answers it. */
@@ -200,7 +201,7 @@ module.exports = {
       `SELECT * FROM workflow_version WHERE workflow_id = $1 ORDER BY version_no DESC`,
       [workflowId],
     );
-    return rows;
+    return asRead(client, rows, ["changed_by_name", "change_note"]);
   },
   async writeVersion(client, workflowId, { note = null, changedBy = null, changedByName = null } = {}) {
     const { rows } = await client.query(

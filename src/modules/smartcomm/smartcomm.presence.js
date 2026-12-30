@@ -10,19 +10,21 @@
  *     within 90 s (the old tenant-wide SET kept them forever: B3);
  *   - nothing grows without bound (D8): every key carries a TTL.
  *
- * `presence:off:…` records when a user's last socket left, for the call
- * liveness check. `presence:flush:…` caps the `last_seen_at` write at one per
- * user per 5 minutes (C9). `presence:call:…` names the user's live call, so a
- * disconnect can queue that call's liveness check without a database read.
+ * `presence:flush:…` caps the `last_seen_at` write at one per user per 5
+ * minutes (C9).
  *
- * `presence:media:…` is the one key NOT about sockets (field note FN-2). A
- * socket is not the call: the audio is peer-to-peer and this process cannot
- * see it, so a dropped WebSocket over a perfectly healthy media path used to
- * read as "this person is gone". Each browser beats over HTTP while its ICE
- * connection is up, naming the call it is in; liveness asks this key before
- * ending a call whose sockets have both gone quiet. The beat travels on a
- * different transport from the socket precisely so that losing one does not
- * silence the other.
+ * Three keys are about CALLS, not sockets (field notes FN-2, FN-5). A socket
+ * is not the call: the audio is peer-to-peer and this process cannot see it,
+ * so a dropped WebSocket says nothing about a conversation, and an open one
+ * says nothing either (a person who merely had Praxis open kept a dead call
+ * alive for 30 minutes). So:
+ *   - `presence:media:…`: each browser beats over HTTP while its sound is up,
+ *     naming the call it is in. No beat from either side is what "nobody is
+ *     on this call" means;
+ *   - `presence:silent:…`: when a check first found a call silent, so that a
+ *     second one can confirm it;
+ *   - `presence:serving`: since when at least one API process has been here to
+ *     hear a beat. Silence is counted only from then.
  *
  * Every function takes the Redis client and throws on a Redis error; callers
  * decide which way a failure falls.
@@ -34,21 +36,26 @@ const PRESENCE = Object.freeze({
   heartbeatMs: 30_000,
   lastSeenFlushS: 300,
   contactsCacheS: 300,
-  offlineMemoryS: 3600,
-  activeCallS: 1900,
   /** A media beat counts for this long. Three missed beats plus slack, so a
    *  throttled background tab or one slow request never reads as dead audio
    *  (the client beats every MEDIA_BEAT_MS = 20 s; call-engine.ts). */
   mediaBeatS: 75,
+  /** A first look at a silent call is confirmed by a second within this long.
+   *  Later than that, the checker was away in between, and the look counts as
+   *  a first one again. */
+  silentMemoryS: 90,
+  /** Every API process says it is here this often; the key outlives two. */
+  servingBeatMs: 15_000,
+  servingS: 45,
 });
 
 const keyOf = {
   sockets: (slug, env, uid) => `presence:${slug}:${env}:${uid}`,
-  offline: (slug, env, uid) => `presence:off:${slug}:${env}:${uid}`,
   flush: (slug, env, uid) => `presence:flush:${slug}:${env}:${uid}`,
   contacts: (slug, env, uid) => `presence:contacts:${slug}:${env}:${uid}`,
-  call: (slug, env, uid) => `presence:call:${slug}:${env}:${uid}`,
   media: (slug, env, uid) => `presence:media:${slug}:${env}:${uid}`,
+  silent: (slug, env, callId) => `presence:silent:${slug}:${env}:${callId}`,
+  serving: () => "presence:serving",
 };
 
 /**
@@ -62,7 +69,6 @@ async function join(redis, { slug, env, userId, socketId, now = Date.now() }) {
     .zcount(key, now, "+inf")
     .zadd(key, now + PRESENCE.ttlMs, socketId)
     .pexpire(key, PRESENCE.ttlMs)
-    .del(keyOf.offline(slug, env, userId))
     .exec();
   return Number(res[1][1]) || 0;
 }
@@ -78,7 +84,7 @@ async function beat(redis, { slug, env, userId, socketId, now = Date.now() }) {
 
 /**
  * A socket disconnects. Returns how many live sockets the user still has; at
- * 0 the user has gone offline and the time is recorded for liveness.
+ * 0 the user has gone offline.
  */
 async function leave(redis, { slug, env, userId, socketId, now = Date.now() }) {
   const key = keyOf.sockets(slug, env, userId);
@@ -87,11 +93,7 @@ async function leave(redis, { slug, env, userId, socketId, now = Date.now() }) {
     .zremrangebyscore(key, "-inf", now)
     .zcard(key)
     .exec();
-  const left = Number(res[2][1]) || 0;
-  if (left === 0) {
-    await redis.set(keyOf.offline(slug, env, userId), String(now), "EX", PRESENCE.offlineMemoryS, "NX");
-  }
-  return left;
+  return Number(res[2][1]) || 0;
 }
 
 /** `{ uid: true|false }` for each user. */
@@ -103,24 +105,6 @@ async function onlineMap(redis, { slug, env, userIds, now = Date.now() }) {
   const res = await p.exec();
   const out = {};
   ids.forEach((uid, i) => { out[uid] = Number(res[i][1]) > 0; });
-  return out;
-}
-
-/**
- * For each user: null while online, else the time (ms) they were last seen
- * leaving. A user with no record (their replica died without a disconnect)
- * is recorded as gone from now, so the liveness window starts at the first
- * check that notices, never earlier.
- */
-async function offlineSince(redis, { slug, env, userIds, now = Date.now() }) {
-  const online = await onlineMap(redis, { slug, env, userIds, now });
-  const out = {};
-  for (const uid of Object.keys(online)) {
-    if (online[uid]) { out[uid] = null; continue; }
-    const key = keyOf.offline(slug, env, uid);
-    await redis.set(key, String(now), "EX", PRESENCE.offlineMemoryS, "NX");
-    out[uid] = Number(await redis.get(key)) || now;
-  }
   return out;
 }
 
@@ -153,23 +137,6 @@ async function dropContacts(redis, { slug, env, userIds }) {
   if (ks.length) await redis.del(...ks);
 }
 
-async function setActiveCall(redis, { slug, env, userIds, callId }) {
-  const m = redis.multi();
-  for (const uid of userIds) m.set(keyOf.call(slug, env, uid), callId, "EX", PRESENCE.activeCallS);
-  await m.exec();
-}
-
-async function clearActiveCall(redis, { slug, env, userIds, callId }) {
-  for (const uid of userIds) {
-    const key = keyOf.call(slug, env, uid);
-    if ((await redis.get(key)) === callId) await redis.del(key);
-  }
-}
-
-async function activeCall(redis, { slug, env, userId }) {
-  return redis.get(keyOf.call(slug, env, userId));
-}
-
 /**
  * This user's browser says its media path for `callId` is up, right now
  * (FN-2). The value is the call id, not a flag: a beat left over from the
@@ -180,16 +147,45 @@ async function markMediaAlive(redis, { slug, env, userId, callId }) {
   await redis.set(keyOf.media(slug, env, userId), callId, "EX", PRESENCE.mediaBeatS);
 }
 
-/** `{ uid: true|false }`: whose media is beating for THIS call. */
-async function mediaAlive(redis, { slug, env, userIds, callId }) {
+/** How long (ms) the newest beat for THIS call still counts; 0 when neither
+ *  side's does. A beat for another call is not one. */
+async function mediaLeftMs(redis, { slug, env, userIds, callId }) {
   const ids = [...new Set(userIds.filter(Boolean))];
-  if (!ids.length || !callId) return {};
+  if (!ids.length || !callId) return 0;
   const p = redis.pipeline();
-  for (const uid of ids) p.get(keyOf.media(slug, env, uid));
+  for (const uid of ids) p.get(keyOf.media(slug, env, uid)).pttl(keyOf.media(slug, env, uid));
   const res = await p.exec();
-  const out = {};
-  ids.forEach((uid, i) => { out[uid] = res[i][1] === callId; });
-  return out;
+  let left = 0;
+  ids.forEach((_uid, i) => {
+    if (res[2 * i][1] !== callId) return;
+    const ttl = Number(res[2 * i + 1][1]);
+    left = Math.max(left, ttl > 0 ? ttl : PRESENCE.mediaBeatS * 1000);
+  });
+  return left;
+}
+
+/** A check found the call silent: when it was FIRST found so, this time
+ *  round. Forgotten after `silentMemoryS`, or as soon as sound is back. */
+async function silentSince(redis, { slug, env, callId, now = Date.now() }) {
+  const key = keyOf.silent(slug, env, callId);
+  await redis.set(key, String(now), "EX", PRESENCE.silentMemoryS, "NX");
+  return Number(await redis.get(key)) || now;
+}
+
+async function clearSilent(redis, { slug, env, callId }) {
+  await redis.del(keyOf.silent(slug, env, callId));
+}
+
+/** This API process is here and answering, now. */
+async function markServing(redis, { now = Date.now() } = {}) {
+  await redis.set(keyOf.serving(), String(now), "EX", PRESENCE.servingS, "NX");
+  await redis.expire(keyOf.serving(), PRESENCE.servingS);
+}
+
+/** Since when (ms) there has been an API process to hear a beat, or null
+ *  while there is none. */
+async function servingSince(redis) {
+  return Number(await redis.get(keyOf.serving())) || null;
 }
 
 /** Forget the beats of a call that has ended, so nothing survives it. */
@@ -207,14 +203,14 @@ module.exports = {
   beat,
   leave,
   onlineMap,
-  offlineSince,
   claimLastSeenFlush,
   contactsFor,
   dropContacts,
-  setActiveCall,
-  clearActiveCall,
-  activeCall,
   markMediaAlive,
-  mediaAlive,
+  mediaLeftMs,
   clearMediaAlive,
+  silentSince,
+  clearSilent,
+  markServing,
+  servingSince,
 };

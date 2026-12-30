@@ -8,7 +8,7 @@
  */
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -157,20 +157,19 @@ describe("dictating a question", () => {
 
 /* ─────────────────────────────── Listen ─────────────────────────────────── */
 
-type Said = { text: string; lang: string };
+type Said = { text: string; lang: string; voice: { lang: string; localService: boolean } | null };
 
-function stubVoices(langs: string[]) {
+/** The device's voices; one marked `*` sends the words to its maker. */
+const voicesOf = (langs: string[]) => langs.map((l) => ({ lang: l.replace("*", ""), localService: !l.endsWith("*") }));
+function stubVoices(langs: string[], voices = () => voicesOf(langs)) {
   const said: Said[] = [];
-  vi.stubGlobal("speechSynthesis", {
-    cancel: vi.fn(),
-    speak: (u: Said) => said.push(u),
-    getVoices: () => langs.map((lang) => ({ lang })),
-  });
+  vi.stubGlobal("speechSynthesis", { cancel: vi.fn(), speak: (u: Said) => u.text && said.push(u), getVoices: voices });
   vi.stubGlobal(
     "SpeechSynthesisUtterance",
     class {
       lang = "";
       rate = 1;
+      voice = null;
       onend = null;
       onerror = null;
       constructor(public text: string) {}
@@ -183,7 +182,7 @@ const failed = vi.fn();
 function Speaker({ id, text }: { id: string; text: string }) {
   const { speakingId, toggle } = useSpeech(failed);
   return (
-    <button type="button" onClick={() => toggle(id, text)}>
+    <button type="button" onClick={() => void toggle(id, text)}>
       {speakingId === id ? "Stop" : "Listen"}
     </button>
   );
@@ -214,24 +213,38 @@ describe("Listen reads an answer in the language it is written in", () => {
     expect(failed).not.toHaveBeenCalled();
   });
 
-  it("says once that the device has no French voice, and still reads", async () => {
-    const said = stubVoices(["en-US", "en-GB"]);
+  it.each([
+    ["one that sends the words away", ["en-GB", "fr-FR*"]],
+    ["none in the language at all", ["en-GB"]],
+  ])("reads nothing when the device has %s, and says why each time", async (name, voices) => {
+    const said = stubVoices(voices);
     const user = userEvent.setup();
-    render(<Speaker id="no-voice" text={FRENCH} />);
+    render(<Speaker id={name} text={FRENCH} />);
     await user.click(screen.getByRole("button", { name: "Listen" }));
-    await user.click(screen.getByRole("button", { name: "Stop" }));
-    await user.click(screen.getByRole("button", { name: "Listen" }));
-    expect(said.map((u) => u.lang)).toEqual(["fr-FR", "fr-FR"]);
-    expect(failed).toHaveBeenCalledTimes(1);
-    expect(failed.mock.calls[0][0]).toContain("No French voice was found");
+    await user.click(await screen.findByRole("button", { name: "Listen" }));
+    await waitFor(() => expect(failed).toHaveBeenCalledTimes(2));
+    expect(failed.mock.calls[0][0]).toBe("This device has no French voice of its own. Reading this answer with another one would send its words outside the company.");
+    expect(said).toEqual([]);
+    expect(screen.getByRole("button", { name: "Listen" })).toBeInTheDocument();
   });
 
-  it("still reads when the browser has not listed its voices yet", async () => {
-    const said = stubVoices([]);
-    const user = userEvent.setup();
-    render(<Speaker id="not-listed" text={FRENCH} />);
-    await user.click(screen.getByRole("button", { name: "Listen" }));
-    expect(said.map((u) => u.lang)).toEqual(["fr-FR"]);
+  it("takes the device's own voice when an outside one speaks the language too", async () => {
+    const said = stubVoices(["fr-FR*", "fr-CA"]);
+    render(<Speaker id="both" text={FRENCH} />);
+    await userEvent.click(screen.getByRole("button", { name: "Listen" }));
+    await waitFor(() => expect(said).toHaveLength(1));
+    expect(said[0].voice).toEqual({ lang: "fr-CA", localService: true });
+  });
+
+  it("waits for a browser that lists its voices late, and reads once whatever is pressed meanwhile", async () => {
+    let asked = 0;
+    const said = stubVoices([], () => ((asked += 1) > 8 ? voicesOf(["fr-FR"]) : []));
+    render(<Speaker id="late" text={FRENCH} />);
+    const press = async (name: string) => userEvent.click(screen.getByRole("button", { name }));
+    await press("Listen");
+    await press("Stop");
+    await press("Listen");
+    await waitFor(() => expect(said).toHaveLength(1), { timeout: 3000 });
     expect(failed).not.toHaveBeenCalled();
   });
 });

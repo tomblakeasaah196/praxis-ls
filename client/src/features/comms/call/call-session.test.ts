@@ -54,6 +54,7 @@ const W = vi.hoisted(() => {
 vi.mock("@/lib/comms-socket", () => ({
   getCommsSocket: () => W.socket,
   disconnectCommsSocket: () => {},
+  commsSocketReady: async () => true,
 }));
 
 vi.mock("@/lib/smartcomm-api", async (importOriginal) => ({
@@ -69,6 +70,9 @@ vi.mock("@/lib/smartcomm-api", async (importOriginal) => ({
     W.api.reportCallFailure(id)
   ),
   getCall: (id: string) => W.api.getCall(id),
+  getCallState: async (id: string) => ({ call_id: id, status: "IN_CALL" }),
+  getCurrentCall: async () => null,
+  reportCallAlive: async () => ({ recorded: true, status: "IN_CALL" }),
   getRingingCalls: () => W.api.getRingingCalls(),
   getCallTurn: (id: string) => W.api.getCallTurn(id),
   completeCallRecording: async (id: string, body: unknown) => {
@@ -266,7 +270,7 @@ describe("call session", () => {
       await mod.dial("g1", "Aïcha");
     });
     expect(result.current.phase).toBe("idle");
-    expect(result.current.lastError).toBe("That person is already on a call");
+    expect(result.current.lastError).toBe("That person is on another call");
   });
 });
 
@@ -690,7 +694,7 @@ describe("dial and answer open the mic first, and a double tap is one call (E6, 
     expect(pcs).toHaveLength(0);
   });
 
-  it("a refused microphone on answer leaves the call ringing for the person's other devices", async () => {
+  it("a refused microphone on answer leaves the call ringing, here and on the person's other devices", async () => {
     const mod = await fresh();
     (navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       Object.assign(new Error("denied"), { name: "NotAllowedError" }),
@@ -703,8 +707,8 @@ describe("dial and answer open the mic first, and a double tap is one call (E6, 
     });
     expect(W.hits.acceptCall).toBeUndefined();
     expect(W.hits.declineCall).toBeUndefined();
-    expect(result.current.phase).toBe("idle");
-    expect(result.current.lastError).toMatch(/Microphone blocked/);
+    expect(result.current.phase).toBe("incoming");
+    expect(result.current.answerError).toMatch(/Microphone blocked/);
   });
 
   it("an engine that fails after the accept reports the failure, so nobody is left IN_CALL", async () => {

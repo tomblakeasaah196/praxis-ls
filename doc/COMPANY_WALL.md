@@ -50,6 +50,17 @@ company only, or the rule could not bind the app's login. Turning it off is alwa
 and takes effect at once. It also names the departments with no company, and whose people are in
 each: that is the company it counts as. If a change stopped half way the card says so and offers Finish It.
 
+**Departments and vacancies** (16502). One with a company on it belongs to that company. One
+without counts as the company of the people in it and under it, a CEO aside; shared, both see
+it; empty, it follows the one above. A department added behind the wall takes the one above's
+company, or the adder's, and a CEO chooses. Moved under another, it takes that one's company
+with everything below it.
+
+**The organisation chart.** Each side's chart also shows the CEO of the other company, first and
+apart: a card with name, photo, post, chat and calls. Not a department, a staff number or a
+record, and not counted. Somebody who reports to that CEO keeps the line. A CEO sees both
+companies on screen and prints one at a time.
+
 ## Writing code beside it
 
 - **A new route** needs `authMiddleware`, `portalAuth` or `publicReader`
@@ -95,14 +106,79 @@ A person with no company would be seen by nobody but a CEO. So with the wall on,
 in the company of whoever adds them, a CEO is asked which, only a CEO moves somebody to the
 other company, and a login needs a staff record (`companyFor`, `assertHasCompany`).
 
+An email address, a username or a staff number that a hidden person holds is refused with
+"cannot be used here", never "already used" (`assertNotHeldBehind`).
+
 ## In a conversation of both companies
 
-The group stays. Each side sees its own members and the CEOs, and what they write. The
+Nobody can make one: a CEO who picks ordinary people of both sides is told to make two groups
+(`assertOneSide`). This is for a group from before the wall. The group stays. Each side sees its own members and the CEOs, and what they write. The
 other side's members, words, reactions, ticks and "is typing" are not shown, not sent live
 and not notified. A conversation left with only hidden people is hidden.
 
+## In a shared mailbox
+
+A mailbox follows who holds it and who works in it, and what was noted about it, or about an email in
+it, follows the mailbox. One that carries a hidden person's own address (their login or work email, or
+a personal mailbox they handed over) is hidden too, even shared and even with a CEO in it, until an
+ordinary colleague of the reader works in it. A company address such as info@ is shown. In one that both companies work in, a colleague of the other side is shown as
+their company: on an email they sent, a note, an assignment, "is sending this email now". A draft they
+have not sent yet stays theirs, and is not mentioned.
+
+## A stored paper
+
+A payslip, a contract, a letter or any file about a person is one row of `document_vault`, and
+that row follows the person its `entity_ref` names.
+
+- **The file itself** is only ever reached through its row (`document_vault.service.fetchBytes`,
+  and the bulk download): no row, "Document not found", whoever has its number. There is no
+  address that leads to the file without the row.
+- **The preview** of a Word or Excel file is kept beside it, by its content, and is reached
+  through the same row (`document_vault.preview`). Nothing about a paper is kept in Redis.
+- **What hangs from it** follows it: its versions, signature request, the people asked to sign, the
+  pages printed to be signed by hand and their scans, its history, a secure link that shares it.
+- **Sent by email**, it is in a mailbox, and follows the mailbox. The log of what Praxis sent hides
+  the line when the paper or the address is of a hidden person.
+- **The organisation chart** is never stored: it is drawn when asked for, one company at a time.
+
+A new kind of record about a person must be added to `company_wall_ref_ok`, or its papers would
+count as business.
+
+## What the public can read
+
+The website and the public links are read by people with no login, so the wall is not there. These
+name a person, and a colleague can open them like anybody else:
+
+| Page | Who it names |
+|---|---|
+| The website's team page | Leaders, as typed in Website settings |
+| An article | Its author: the byline typed, or the account that wrote it |
+| Legal notice and footer | The company's legal representatives |
+| Contact, careers, a quotation's link | The contact typed for that company |
+| The page that checks a paper | Who signed it, and in what role |
+| The page to sign a paper | The person asked to sign |
+| The link for a new hire's papers | That person, to whoever holds the link |
+| The client and auditor portals | The account manager, and whoever answered |
+
+Put somebody there only if the other company may read it.
+
+## In an emergency
+
+If the wall stops people from working and the console cannot be reached, on the server:
+
+```
+node scripts/db/company-wall-off.js --slug=<organisation>
+```
+
+The first statement opens the wall for everybody; then every rule is put to sleep, what was
+remembered is cleared, and the console's switch is set to off, so that no deploy turns it on
+again. It takes seconds, deletes nothing, and can be run twice. If it says the console still
+shows on, turn it off there too.
+
 ## What it does not cover
 
+- **A gap in the staff numbers.** Both companies share one series, so somebody who reads 14 then 16
+  can guess that a number 15 exists. Nothing says who.
 - Papers already signed or printed: the names on them stay.
 - The accounts. A journal entry of the other company's payroll carries amounts, not people,
   and is a business record.

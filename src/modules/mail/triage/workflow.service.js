@@ -62,7 +62,7 @@ async function takeLock(client, threadId, actor = {}) {
   let holder = null;
   if (!mine) {
     holder = await client.query(
-      `SELECT full_name FROM app_user WHERE user_id = $1`, [lock.user_id],
+      `SELECT full_name FROM person_seen WHERE user_id = $1`, [lock.user_id],
     ).then((r) => (r.rows[0] || {}).full_name || null).catch(() => null);
   }
   return {
@@ -91,11 +91,13 @@ const releaseLock = (client, threadId, actor = {}) =>
 
 /* ── SLA policy (§9.2) ────────────────────────────────────────────────────── */
 
+/** For every mailbox, and for each one in use that the reader may know of: never a retired one. */
 const listPolicies = (client) =>
   client.query(
     `SELECT p.*, c.email_address AS mailbox_address
        FROM mail_sla_policy p
        LEFT JOIN email_connection c ON c.email_connection_id = p.email_connection_id
+      WHERE p.email_connection_id IS NULL OR c.status <> 'ARCHIVED'
       ORDER BY p.applies_to_vip DESC, p.name`,
   ).then((r) => r.rows);
 
@@ -330,7 +332,7 @@ const listShares = async (client, threadId, actor = {}) => {
   await assertMaySteward(client, threadId, actor);
   const { rows } = await client.query(
     `SELECT s.user_id, s.granted_at, u.full_name
-       FROM email_thread_share s JOIN app_user u ON u.user_id = s.user_id
+       FROM email_thread_share s JOIN person_seen u ON u.user_id = s.user_id
       WHERE s.email_thread_id = $1 ORDER BY s.granted_at`,
     [threadId],
   );
