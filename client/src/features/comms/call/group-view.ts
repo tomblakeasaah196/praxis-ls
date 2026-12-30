@@ -146,6 +146,15 @@ export function noticeWords(n: GroupNotice, me: string | null): string | null {
   }
 }
 
+/** A call of two asked somebody in, and it stays a call of two. */
+export const nobodyAnswered = (rang: Pick<GroupPerson, "name">[]): string =>
+  rang.length === 1 ? tv("{{name}} did not answer", { name: nameOf(rang[0].name) }) : tr("Nobody answered");
+
+/** A group wants me while I am on another call. */
+export const inviteWords = (from: string | null, chat: string | null): string => (chat
+  ? tv("{{name}} is calling the group {{group}}", { name: nameOf(from), group: chat })
+  : tv("{{name}} is calling you to a group call", { name: nameOf(from) }));
+
 /** Why somebody who was asked for is not being called. */
 export function notRungWords(p: NotRung): string {
   const name = nameOf(p.name);

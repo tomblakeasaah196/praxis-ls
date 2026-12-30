@@ -14,17 +14,60 @@
  * lets go (point 15). It is also the way back when this device could not take
  * the call up by itself, and `problem` then says why.
  */
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { PhoneDownIcon, PhoneHereIcon } from "@/components/ui/icons";
 import { useCall, continueHere, endElsewhere } from "./call-session";
+import { groupIsHere } from "./group-here";
+import { joinGroup, leaveElsewhere, useGroupPart } from "./group-session";
 
 export function CallElsewhereLine({ floating = false }: { floating?: boolean }) {
   const { elsewhere, phase } = useCall();
-  const ownCall = phase === "dialing" || phase === "outgoing" || phase === "connecting" || phase === "in_call";
-  if (!elsewhere || ownCall !== floating) return null;
+  const group = useGroupPart((s) => s.elsewhere);
+  const onGroup = useGroupPart(groupIsHere);
+  const ownCall = onGroup || phase === "dialing" || phase === "outgoing" || phase === "connecting" || phase === "in_call";
+  if (ownCall !== floating) return null;
+  if (elsewhere) {
+    const { peerName: name } = elsewhere;
+    return (
+      <Line
+        floating={floating}
+        text={name ? tv("You are on a call with {{name}}, but not on this screen", { name }) : tr("You are on a call, but not on this screen")}
+        problem={elsewhere.problem}
+        here={name ? tv("Continue the call with {{name}} here", { name }) : tr("Continue Here")}
+        onHere={!ownCall && elsewhere.status === "in_call" ? () => void continueHere() : undefined}
+        end={tr("End Call")}
+        onEnd={() => void endElsewhere()}
+      />
+    );
+  }
+  if (group) {
+    const { name, callId, groupId } = group;
+    return (
+      <Line
+        floating={floating}
+        text={name ? tv("You are on the call in {{name}}, but not on this screen", { name }) : tr("You are on a group call, but not on this screen")}
+        problem={group.problem}
+        here={name ? tv("Continue the call in {{name}} here", { name }) : tr("Continue Here")}
+        onHere={!ownCall ? () => void joinGroup(callId, groupId) : undefined}
+        end={trc("Leave", "call")}
+        onEnd={() => void leaveElsewhere()}
+      />
+    );
+  }
+  return null;
+}
+
+function Line({ floating, text, problem, here, onHere, end, onEnd }: {
+  floating: boolean; text: string; problem?: string | null;
+  /** What Continue Here says to somebody who cannot see where it stands. */
+  here: string;
+  onHere?: () => void;
+  end: string;
+  onEnd: () => void;
+}) {
   return (
     <div
       role="status"
@@ -37,21 +80,19 @@ export function CallElsewhereLine({ floating = false }: { floating?: boolean }) 
       )}
     >
       <p className={cn("min-w-0 text-sm", floating && "flex-1")}>
-        {elsewhere.peerName
-          ? tv("You are on a call with {{name}}, but not on this screen", { name: elsewhere.peerName })
-          : tr("You are on a call, but not on this screen")}
-        {elsewhere.problem && <span className="block text-xs text-warn">{elsewhere.problem}</span>}
+        {text}
+        {problem && <span className="block text-xs text-warn">{problem}</span>}
       </p>
-      {!ownCall && elsewhere.status === "in_call" && (
+      {onHere && (
         <Tooltip content={tr("Continue Here")} side="bottom">
-          <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" onClick={() => void continueHere()} icon={null}
-            aria-label={elsewhere.peerName ? tv("Continue the call with {{name}} here", { name: elsewhere.peerName }) : tr("Continue Here")}>
+          {/* @access:open a call this person is on already: it only moves to this device. */}
+          <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" onClick={onHere} icon={null} aria-label={here}>
             <PhoneHereIcon width={16} height={16} />
           </Button>
         </Tooltip>
       )}
-      <Button variant="destructive" size="sm" className="shrink-0" onClick={() => void endElsewhere()} icon={<PhoneDownIcon width={14} height={14} />}>
-        {tr("End Call")}
+      <Button variant="destructive" size="sm" className="shrink-0" onClick={onEnd} icon={<PhoneDownIcon width={14} height={14} />}>
+        {end}
       </Button>
     </div>
   );

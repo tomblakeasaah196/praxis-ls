@@ -11,6 +11,7 @@
  * A group's bar is the same one (`group`), with its conversation for a name, how
  * many are on it, and Leave instead of End Call: the others go on.
  */
+import type * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
@@ -48,9 +49,9 @@ type Props = {
   onExpand: () => void;
   /** Open the call's conversation (hidden when it is already open). */
   onOpenConversation?: () => void;
-  /** A group call: how many people are on it, and what a locked microphone or
-   *  a wait says under the row. */
-  group?: { people: number; status: string; note?: string | null };
+  /** A group call: how many people are on it, whether the host holds the
+   *  microphones, and what is said under the row. */
+  group?: { people: number; status: string; held?: boolean; note?: string | null; beside?: React.ReactNode };
 };
 
 export function ActiveCallBar({
@@ -84,11 +85,11 @@ export function ActiveCallBar({
           <span className="block truncate text-sm font-semibold">{who}</span>
           <span className="block truncate text-xs text-muted-foreground">
             <span className="font-mono tabular-nums">{group ? group.status : status}</span>
-            {group && ` · ${peopleWords(group.people)}`}
+            {!!group?.people && ` · ${peopleWords(group.people)}`}
           </span>
         </button>
         {phase === "in_call" && (
-          <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onMute} aria-pressed={muted}
+          <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onMute} disabled={group?.held} aria-pressed={muted}
             aria-label={muted ? tr("Unmute") : tr("Mute")} icon={null}>
             {muted ? <MicOffIcon width={16} height={16} /> : <MicIcon width={16} height={16} />}
           </Button>
@@ -109,9 +110,17 @@ export function ActiveCallBar({
           screen, one press away. */}
       {phase !== "dialing" && <RecordingNotice recorded={recordingEnabled} started={recordingStarted} className="mt-1" />}
       <ReconnectingLine on={phase === "in_call" && recovering && !hold} />
-      {group && <GroupNote text={group.note} />}
-      <HoldLine hold={phase === "in_call" ? hold : null} name={name} needsTap={micNeedsTap} />
-      <OtherCallLines />
+      {group ? (
+        <>
+          <GroupNote text={group.note} />
+          {group.beside}
+        </>
+      ) : (
+        <>
+          <HoldLine hold={phase === "in_call" ? hold : null} name={name} needsTap={micNeedsTap} />
+          <OtherCallLines />
+        </>
+      )}
       <KeepScreenOnNote />
       {/* A row of its own under the controls, the full width of the bar: next
           to them the sentence lost its last word, and "muted" is the word. It

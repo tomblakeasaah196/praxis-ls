@@ -495,11 +495,11 @@ export type ThreadPage = {
  * thread opens a message it does not hold yet (16 Dec 2026).
  */
 export const getThread = (id: string, opts: { beforeId?: string | null; throughId?: string | null } = {}) => {
-  const p = new URLSearchParams();
+  // `app`: this page can draw a group call among the messages.
+  const p = new URLSearchParams({ app: String(CALL_APP) });
   if (opts.beforeId) p.set("before_id", opts.beforeId);
   if (opts.throughId) p.set("through_id", opts.throughId);
-  const qs = p.toString();
-  return tenant<ThreadPage>(`/smartcomm/channels/${id}/messages${qs ? `?${qs}` : ""}`);
+  return tenant<ThreadPage>(`/smartcomm/channels/${id}/messages?${p.toString()}`);
 };
 export const postMessage = (
   id: string,
@@ -1095,7 +1095,7 @@ export type CallListRow = Call & {
   notified_at?: string | null;
   summary_update_available?: boolean | null;
 };
-export const listCalls = () => tenant<CallListRow[]>(`/smartcomm/calls`);
+export const listCalls = () => tenant<(CallListRow | GroupCallView)[]>(`/smartcomm/calls?app=${CALL_APP}`);
 export const getCall = (id: string) => tenant<Call | GroupCallView>(`/smartcomm/calls/${id}?app=${CALL_APP}`);
 
 /* ── The call record half (Smart Comms PR-2) ─────────────────────────────────

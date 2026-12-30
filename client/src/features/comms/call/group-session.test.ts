@@ -58,7 +58,7 @@ class StandInRoom {
         if (!pass) return this.leave();
         this.passes.push(pass);
         if (!StandInRoom.down) break;
-      } catch { /* asked again */ }
+      } catch { /* @silent:parse — asked again below, as the real one does. */ }
       pass = null;
       if (Date.now() >= until) { this.leave(); return this.d.onCut(null); }
       await new Promise((r) => setTimeout(r, 1_000));
@@ -139,7 +139,7 @@ async function page() {
   const direct = await import("./call-session");
   const live = await import("@/lib/live-call");
   const { result } = renderHook(() => mod.useGroupCall());
-  await act(async () => { mod.wireGroupSocket(); direct.wireCallSocket(); await vi.advanceTimersByTimeAsync(20); });
+  await act(async () => { direct.wireCallSocket(); await vi.advanceTimersByTimeAsync(20); });
   return { mod, direct, live, now: () => result.current };
 }
 type Page = Awaited<ReturnType<typeof page>>;
@@ -601,7 +601,7 @@ describe("the return", () => {
     await wait(5_000);
     server.has({ amadou: "JOINED", berthe: "JOINED" }, { max_people: 2 });
     await press(() => p.mod.joinGroup("gc1"));
-    expect(p.now()).toMatchObject({ phase: "idle", refused: { callId: "gc1", text: "This call is full (8 people)." } });
+    expect(p.now()).toMatchObject({ phase: "idle", refused: { callId: "gc1", text: "full" } });
   });
 
   it("asks what happened when the room is gone, and comes back if the call is not over", async () => {
@@ -644,6 +644,19 @@ describe("beside another call", () => {
   });
 });
 
+describe("on another device of mine", () => {
+  it("is left from here, and a tab that never had it only says where it is", async () => {
+    server.has({ amadou: "JOINED", [W.ME]: "JOINED" });
+    server.stay = 1;
+    const p = await page();
+    expect(p.now()).toMatchObject({ phase: "idle", elsewhere: { callId: "gc1", name: "Operations", people: 2 } });
+    await press(p.mod.leaveElsewhere);
+    expect(server.asked("leaveGroupCall").at(-1)!.args[1]).toEqual({ stay: null });
+    expect(server.call!.people.find((x) => x.user_id === W.ME)!.state).toBe("LEFT");
+    expect(p.now().elsewhere).toBeNull();
+  });
+});
+
 describe("while Praxis is locked", () => {
   it("goes on over a line of its own, and keeps the names it knew", async () => {
     const p = await page();
@@ -659,6 +672,13 @@ describe("while Praxis is locked", () => {
     await then(() => tell("call:group_state", nameless));
     expect(p.now().call).toMatchObject({ channel_name: "Operations", rev: nameless.rev });
     expect(p.now().call!.people[0].name).toBe("Amadou");
+    // What happens on it is said without a name.
+    nameless.rev += 1;
+    nameless.people.find((x) => x.user_id === "berthe")!.state = "LEFT";
+    await then(() => { tell("call:group_state", nameless); server.says("muted", "amadou", W.ME); room().d.onMutedByHost(); });
+    expect(p.now().notice).toBeNull();
+    await wait(1_000);
+    expect(p.now().notice).toBe("The host muted you");
     await press(p.mod.leaveGroup);
     expect(W.line).toBeNull();
   });

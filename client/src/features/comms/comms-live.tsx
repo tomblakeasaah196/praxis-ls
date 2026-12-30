@@ -45,6 +45,11 @@ import { useCallVoices } from "./call/call-voice";
 import { IncomingRing } from "./call/incoming-ring";
 import { CallElsewhereLine } from "./call/call-elsewhere-line";
 import { CallRingPrompt } from "./call/call-ring-prompt";
+import { useAddSomeone } from "./call/add-someone";
+import { GroupCallSurfaces, GroupCards } from "./call/group-call-surfaces";
+import { ringTitle, useGroupNews } from "./call/group-news";
+import { leaveGroup, useGroupPart } from "./call/group-session";
+import { GroupStartDialog } from "./call/group-start";
 import { startRingingTitle, stopRingingTitle } from "./call/ring-title";
 import { setOnline, useOnline, replaceOnline, lastSeenText } from "./presence";
 import { Button } from "@/components/ui/button";
@@ -85,9 +90,11 @@ export function CommsLive() {
   // Full call screen, docked bar, or — in the call's own conversation — the
   // thread strip alone (call-view.ts). A new call starts at "auto".
   const view = useCallView();
+  const noCall = call.phase === "idle" || call.phase === "ended";
+  const noGroup = useGroupPart((s) => s.phase === "idle" || s.phase === "ended");
   React.useEffect(() => {
-    if (call.phase === "idle" || call.phase === "ended") setCallView("auto");
-  }, [call.phase]);
+    if (noCall && noGroup) setCallView("auto");
+  }, [noCall, noGroup]);
   const livePhase = call.phase === "dialing" || call.phase === "outgoing" || call.phase === "connecting" || call.phase === "in_call"
     ? call.phase : null;
   const showFull = view === "full" || (view === "auto" && !inThread);
@@ -101,6 +108,8 @@ export function CommsLive() {
     ? ""
     : lastSeenText(peer.lastSeenAt) || tr("Not online right now");
   const voices = useCallVoices(call.phase === "in_call" && showFull);
+  const { onAdd, adding } = useAddSomeone(call);
+  useGroupNews();
 
   /* ── Socket boot: connect, wire presence + calls, start the beat ─────── */
   React.useEffect(() => {
@@ -182,9 +191,17 @@ export function CommsLive() {
          ring the person only ever saw in the shade. The tone stays, because it
          is local to this tab and needs no server round trip. */
   const [ringSoundBlocked, setRingSoundBlocked] = React.useState(false);
+  const groupRing = useGroupPart((s) => (s.phase === "incoming" && s.ring ? ringTitle(s.ring.from.name, s.ring.channel_name ?? null) : null));
+  const rings = call.phase === "incoming"
+    ? call.peerName ? tv("📞 {{name}} is calling", { name: call.peerName }) : tr("📞 Incoming call")
+    : groupRing;
+  const enableSound = () => {
+    unlockAudio();
+    setRingSoundBlocked(false);
+  };
   React.useEffect(() => {
     // Not on a locked screen: the title would say who is calling.
-    if (call.phase !== "incoming" || !authed) return;
+    if (!rings || !authed) return;
     unlockAudio();
     // The telephone ring, not the notification blip (FN-2): this tab is alive
     // even when hidden, and an alive tab may play audio — that is what makes a
@@ -197,19 +214,22 @@ export function CommsLive() {
       setRingSoundBlocked(isAudioBlocked());
     }, 2500);
     // The tab title says who is calling, for a ringing tab among many.
-    startRingingTitle(call.peerName ? tv("📞 {{name}} is calling", { name: call.peerName }) : tr("📞 Incoming call"));
+    startRingingTitle(rings);
     return () => {
       clearInterval(t);
       stopRingingTitle();
     };
-  }, [call.phase, call.peerName, authed]);
+  }, [rings, authed]);
 
   /* ── The call never outlives the app (point 3 of 29/12/2026) ─────────────
          This component is in every signed-in screen, and stays while the
          screen is locked. It goes when nobody is signed in any more, here or
          in another tab, or when a page a stranger reads takes its place.
          Neither has a call screen, so the call ends, by its own key. */
-  React.useEffect(() => () => void endCallAndSettle(), []);
+  React.useEffect(() => () => {
+    void leaveGroup();
+    void endCallAndSettle();
+  }, []);
 
   /* ── Terminal toasts: the honest end-of-call line ────────────────────── */
   React.useEffect(() => {
@@ -288,10 +308,7 @@ export function CommsLive() {
           onDecline={() => void decline()}
           problem={call.answerError}
           soundBlocked={ringSoundBlocked}
-          onEnableSound={() => {
-            unlockAudio();
-            setRingSoundBlocked(false);
-          }}
+          onEnableSound={enableSound}
         />
       )}
       {livePhase && view === "bar" && !inThread && (
@@ -350,8 +367,22 @@ export function CommsLive() {
           onHangup={() => void hangup()}
           onMute={() => setMuted(!call.muted)}
           onToggleNoise={(on) => void setNoise(on)}
+          onAdd={onAdd}
+          adding={adding}
         />
       )}
+      {/* A group call: its ring, its screen or its bar. Two rings are never on
+          the screen together; the server calls nobody who is being called. */}
+      {call.phase !== "incoming" && (
+        <GroupCallSurfaces
+          design={design}
+          me={me}
+          soundBlocked={ringSoundBlocked}
+          onEnableSound={enableSound}
+          onOpenConversation={(groupId) => navigateRef.current(`/comms?channel=${groupId}`)}
+        />
+      )}
+      <GroupStartDialog />
       {/* A call of mine that this device does not hold. Its row is in the shell;
           here only while this device's own call screen covers that row. */}
       <CallElsewhereLine floating />
@@ -361,6 +392,7 @@ export function CommsLive() {
           way to call back is the honest ending. It sits above the toasts and
           below the call surfaces, and it says the call ended rather than
           showing a screen for a call that cannot happen. */}
+      {!call.redial && <GroupCards />}
       {call.redial && (
         <div
           role="status"

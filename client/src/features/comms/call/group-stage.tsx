@@ -45,6 +45,8 @@ export type GroupStageProps = {
   people: number;
   /** Null until a second person is there: a call of one has no clock. */
   elapsedS: number | null;
+  /** On the way in: nobody is heard yet, whatever the clock says. */
+  entering?: boolean;
   /** 5 or 1, for the minute each of them is announced. */
   minutesLeft?: 5 | 1 | null;
   muted: boolean;
@@ -108,19 +110,19 @@ function HostMenu({ locked, onMuteAll, onLock, onEndForAll }: {
 }
 
 export function GroupStage({
-  design, title, faces, voices, people, elapsedS, minutesLeft = null, muted, held = false, host = false, locked = false,
+  design, title, faces, voices, people, elapsedS, entering = false, minutesLeft = null, muted, held = false, host = false, locked = false,
   recordingEnabled = false, recovering = false, away = false, micNeedsTap = false, quality = null, notice = null, problem = null,
   audio, noise, audioBlocked = false, beside, actions, onAdd, adding, onMute, onLeave, onMinimise, onToggleNoise,
   onAudioRoute, onAudioOutput, onTapToHear, onTakeMicrophoneBack, onMuteAll, onLock, onEndForAll,
 }: GroupStageProps) {
   const name = title || tr("Group Call");
-  const live = elapsedS !== null;
+  const live = elapsedS !== null && !entering;
   const soundId = React.useId();
   const titleId = React.useId();
   const [soundOpen, setSoundOpen] = React.useState(false);
   const hasSound = !!audio && audio.kind !== "none";
   const soundShown = hasSound && (soundOpen || audio.failed);
-  const waiting = faces.some((f) => f.state === "ringing") ? tr("Calling…") : tr("Waiting for others to join…");
+  const waiting = entering ? tr("Connecting…") : faces.some((f) => f.state === "ringing") ? tr("Calling…") : tr("Waiting for others to join…");
   const box = React.useRef<HTMLElement>(null);
   const cover = useCallCover(box, useIsTouch() && !audioBlocked && !micNeedsTap);
   const [confirm, confirmDialog] = useConfirm();
@@ -146,7 +148,7 @@ export function GroupStage({
   ) : quality && live && !away ? (
     <QualityLine quality={quality} />
   ) : null;
-  const count = <p className="flex-none whitespace-nowrap text-label text-muted-foreground">{peopleWords(people)}</p>;
+  const count = <p className="flex-none whitespace-nowrap text-label text-muted-foreground">{people > 0 && peopleWords(people)}</p>;
 
   return (
     <section

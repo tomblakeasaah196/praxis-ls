@@ -98,7 +98,7 @@ export class FakeGroupServer {
 
   answer(name: string, args: unknown[]): unknown {
     this.log.push({ name, args });
-    if (this.down) throw new ApiError("NETWORK", "No connection", 0);
+    if (this.down) throw new ApiError("NETWORK", "offline", 0);
     const no = this.refusals[name];
     if (no) {
       this.refusals[name] = undefined;
@@ -127,9 +127,9 @@ export class FakeGroupServer {
         const c = this.live();
         const stay = args[1] as number | null | undefined;
         const was = this.mine;
-        if (was?.state === "REMOVED") throw refuse("CALL_REMOVED", 403, "You were removed from this call.");
+        if (was?.state === "REMOVED") throw refuse("CALL_REMOVED", 403, "removed");
         if (!(was && HERE.has(was.state)) && c.people.filter((p) => HERE.has(p.state)).length >= c.max_people) {
-          throw refuse("CALL_FULL", 409, "This call is full (8 people).");
+          throw refuse("CALL_FULL", 409, "full");
         }
         if (!(was?.state === "JOINED" && stay && stay === this.stay)) this.stay += 1;
         const first = c.status === "RINGING";

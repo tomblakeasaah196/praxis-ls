@@ -62,7 +62,9 @@ import { PlusIcon, PhoneIcon, ArrowLeftIcon } from "@/components/ui/icons";
 import { chatCallLabel } from "./call/call-labels";
 import { useImmersive } from "@/lib/immersive";
 import { useCommsSurface, useCommsCompact } from "./drawer/comms-surface";
-import { GroupCallJoinKey, GroupCallPreview } from "./call/group-lines";
+import { useCallInChat } from "./call/group-here";
+import { GroupCallPreview } from "./call/group-lines";
+import { GroupCallKey, RowJoinKey } from "./call/group-start";
 import { ThreadCallStrip } from "./call/thread-call-strip";
 import { useCallCapabilities } from "./call/call-capabilities";
 import { useBranding } from "@/app/branding/branding-context";
@@ -260,8 +262,6 @@ export function ChannelRow({
   senderName,
   meId,
   onClick,
-  onJoinCall,
-  joining = false,
 }: {
   c: api.Channel;
   active: boolean;
@@ -269,13 +269,10 @@ export function ChannelRow({
   /** Display name of the last message's sender, "You" when it was the viewer. */
   senderName?: string | null;
   onClick: () => void;
-  /** Join the group call going on here. Left out when it cannot be joined. */
-  onJoinCall?: () => void;
-  joining?: boolean;
 }) {
   const unread = c.unread || 0;
   // A call going on here is the news, ahead of the last message.
-  const groupCall = c.group_call ?? null;
+  const groupCall = useCallInChat(c.group_id, c.group_call);
   /* Who said it, on group channels: in a DIRECT conversation there are two
    * people and the avatar already says which half is which, but "Voice note"
    * under "Ops Task Force" is useless without a name on it. */
@@ -387,7 +384,7 @@ export function ChannelRow({
           </span>
         </span>
         {groupCall ? (
-          <GroupCallPreview people={groupCall.people} recorded={groupCall.recording_enabled}>{marks}</GroupCallPreview>
+          <GroupCallPreview people={groupCall.people} recorded={groupCall.recorded}>{marks}</GroupCallPreview>
         ) : (
         <span className="mt-0.5 flex items-center justify-between gap-1">
           <span
@@ -419,8 +416,8 @@ export function ChannelRow({
         <span className="sr-only">{channelTitle(c)}</span>
       </PersonAvatarButton>
     )}
-    {groupCall && onJoinCall && (
-      <GroupCallJoinKey name={channelTitle(c)} busy={joining} onJoin={onJoinCall} className="absolute right-2.5 top-7" />
+    {groupCall && (
+      <RowJoinKey groupId={c.group_id} name={channelTitle(c)} call={groupCall} className="absolute right-2.5 top-7" />
     )}
     </div>
   );
@@ -1589,6 +1586,7 @@ function Thread({
             <PhoneIcon width={18} height={18} />
           </button>
         )}
+        {ch.data && ch.data.kind !== "DIRECT" && <GroupCallKey channel={ch.data} running={fromList?.group_call} />}
         {/* The conversation menu (audit K4): Group Info, pin and leave. */}
         {ch.data && (
           <ConversationMenu
@@ -1619,7 +1617,7 @@ function Thread({
       )}
 
       {/* The call of this conversation: the ring banner, then the live strip (O4). */}
-      <ThreadCallStrip groupId={channelId} />
+      <ThreadCallStrip groupId={channelId} running={fromList?.group_call} />
 
       <div
         ref={scrollerRef}

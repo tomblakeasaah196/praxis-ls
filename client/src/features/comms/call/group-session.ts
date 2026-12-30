@@ -45,7 +45,7 @@ import { forgetCall, memoryIsBack, recallCall, releaseCall, rememberCall, rememb
 import { MicWatch } from "./call-mic-watch";
 import { clearCalledMeanwhile, directCall, myUserId, RING_EXPIRY_GRACE_MS, type Phase } from "./call-session";
 import { codeOf, errText, micErrText, undecided } from "./call-trouble";
-import { changeWords, groupRingWords, notRungWords, noticeWords, type RoomFact } from "./group-view";
+import { changeWords, groupRingWords, nobodyAnswered, notRungWords, noticeWords, type RoomFact } from "./group-view";
 import { HandOver } from "./hand-over";
 import { askNoiseWish, companyNoiseIs, noiseWanted, wishNoise } from "./noise-wish";
 import { directIsOn, endDirect, phaseIs, registerGroup } from "./one-call";
@@ -66,8 +66,10 @@ export type GroupSessionState = {
   ring: GroupRing | null;
   ringSecondsLeft: number;
   answerError: string | null;
-  /** The call being gone into, before there is anything known of it. */
+  /** The call being gone into, before there is anything known of it, and the
+   *  conversation it was joined from. */
   target: string | null;
+  targetGroup: string | null;
   /** What the room says of the others. */
   room: Record<string, RoomFact>;
   /** This device has been in the room. */
@@ -108,7 +110,8 @@ export type GroupSessionState = {
 };
 
 const INITIAL: GroupSessionState = {
-  phase: "idle", call: null, ring: null, ringSecondsLeft: 0, answerError: null, target: null, room: {}, arrived: false, muted: false,
+  phase: "idle", call: null, ring: null, ringSecondsLeft: 0, answerError: null, target: null, targetGroup: null, room: {}, arrived: false,
+  muted: false,
   held: false, away: false, micNeedsTap: false, recovering: false, quality: { state: "good", rttMs: null, jitterMs: null, lossPct: null },
   noise: { enabled: false, status: "off", reason: null }, audio: { kind: "none", busy: false, failed: false }, audioBlocked: false,
   elapsedS: null, minutesLeft: null, notice: null, problem: null, busy: false, invite: null, elsewhere: null, cut: null, refused: null,
@@ -220,6 +223,11 @@ const subscribe = (fn: () => void) => {
   return () => void subs.delete(fn);
 };
 export const useGroupCall = (): GroupSessionState => React.useSyncExternalStore(subscribe, () => state, () => state);
+/** One part of it, for a screen that must not be drawn again every second. */
+export function useGroupPart<T>(part: (s: GroupSessionState) => T): T {
+  const read = () => part(state);
+  return React.useSyncExternalStore(subscribe, read, read);
+}
 export const groupCallNow = (): GroupSessionState => state;
 
 /* ── Lines ───────────────────────────────────────────────────────────────── */
@@ -256,7 +264,8 @@ function heard(s: GroupCallState): void {
     if (p.user_id === me) continue;
     const was = known.get(p.user_id)?.state;
     if (was === p.state) continue;
-    say(changeWords(was ? { state: was } : undefined, p, { grew: !!s.from_call_id }));
+    // A locked screen names nobody.
+    if (!tokenStore.isLocked()) say(changeWords(was ? { state: was } : undefined, p, { grew: !!s.from_call_id }));
     if (p.state !== "JOINED" && was === "JOINED") {
       on?.engine.forget(p.user_id);
       if (state.arrived) playPeopleNote("went");
@@ -316,7 +325,8 @@ function onEnded(p: GroupEnded): void {
 }
 
 function onNotice(n: GroupNotice): void {
-  if (state.call?.call_id !== n.call_id) return;
+  // On a locked screen the room says that the host muted this person, not who.
+  if (state.call?.call_id !== n.call_id || tokenStore.isLocked()) return;
   const me = myUserId();
   if ((n.what === "muted" && n.who?.user_id === me) || n.what === "muted_all") {
     if (mutedTimer) clearTimeout(mutedTimer);
@@ -457,26 +467,27 @@ export async function answerGroup(): Promise<void> {
 
 /** Join by the line in the conversation, a link, the card after a cut, or
  *  Continue Here. Called from the tap. */
-export async function joinGroup(callId: string): Promise<void> {
+export async function joinGroup(callId: string, groupId: string | null = null): Promise<void> {
   // The move into it had failed, and the call of two goes on.
   if (state.phase === "growing" && state.call?.call_id === callId) {
     set({ cut: null });
     return moveIn();
   }
+  if (state.phase === "incoming" && state.ring?.call_id === callId) return answerGroup();
   if (!isFree()) return;
-  if (directIsOn()) return set({ refused: { callId, groupId: null, text: tr("You are already on a call"), running: null } });
-  await comeInto(callId, { muted: recallCall(callId, myUserId())?.muted });
+  if (directIsOn()) return set({ refused: { callId, groupId, text: tr("You are already on a call"), running: null } });
+  await comeInto(callId, { groupId, muted: recallCall(callId, myUserId())?.muted });
 }
 
 /** End the call I am on, and go into this one. */
-export async function endAndJoin(callId: string): Promise<void> {
+export async function endAndJoin(callId: string, groupId: string | null = null): Promise<void> {
   if (state.target) return;
   unlockAudio();
-  set({ target: callId });
+  set({ target: callId, targetGroup: groupId });
   // The rest of its recording goes up by itself; nobody waits for that here.
   await Promise.race([Promise.all([endDirect(), on ? leaveGroup() : null]), new Promise((r) => setTimeout(r, END_FIRST_MS))]);
   set({ target: null, invite: state.invite?.callId === callId ? null : state.invite });
-  await joinGroup(callId);
+  await joinGroup(callId, groupId);
 }
 
 function newTap(phase: GroupPhase): () => boolean {
@@ -485,16 +496,18 @@ function newTap(phase: GroupPhase): () => boolean {
   return () => mine === tap && state.phase === phase;
 }
 
-async function comeInto(callId: string, { ring = null, muted = false }: { ring?: GroupRing | null; muted?: boolean } = {}): Promise<void> {
+async function comeInto(callId: string, { ring = null, muted = false, groupId = ring?.group_id ?? null }: {
+  ring?: GroupRing | null; muted?: boolean; groupId?: string | null;
+} = {}): Promise<void> {
   const mine = newTap("joining");
   const seconds = state.ringSecondsLeft;
   handled.delete(callId);
-  set({ ...fresh(), phase: "joining", target: callId, ring, ringSecondsLeft: seconds, refused: null, cut: null });
+  set({ ...fresh(), phase: "joining", target: callId, targetGroup: groupId, ring, ringSecondsLeft: seconds, refused: null, cut: null });
   /** It still rings: Answer can be pressed again. */
   const again = (text: string) => {
     if (!mine()) return;
     if (ring && !handled.has(callId)) set({ phase: "incoming", target: null, answerError: text });
-    else set({ phase: "idle", target: null, ring: null, refused: { callId, groupId: null, text, running: null } });
+    else set({ phase: "idle", target: null, targetGroup: null, ring: null, refused: { callId, groupId, text, running: null } });
   };
   let ready: Ready;
   try {
@@ -731,7 +744,12 @@ function finish(callId: string, reason: string): void {
   letGo();
   clearCalledMeanwhile();
   // It never came about, and the call of two goes on.
-  if (phase === "growing" || beside) return set({ ...fresh(), phase: "idle", notice: state.notice });
+  if (phase === "growing" || beside) {
+    const rang = call.people.filter((p) => p.state === "RINGING");
+    set({ ...fresh(), phase: "idle", notice: state.notice });
+    if (reason === "no_answer" && rang.length) say(nobodyAnswered(rang));
+    return;
+  }
   set({
     ...fresh(), phase: "ended", call, ended: { callId, reason, rang: false, title: call.channel_name ?? null },
     cut: reason === "call_server" ? cutWords(callId, call.group_id) : cut,
@@ -755,6 +773,15 @@ export async function leaveGroup(): Promise<void> {
   // In the middle of a move, it is leaving both.
   if (beside && !beside.taken) await endDirect();
   await said;
+}
+
+/** Leave the group I am on on another device, or on a page that is gone. */
+export async function leaveElsewhere(): Promise<void> {
+  const { elsewhere } = state;
+  if (!elsewhere) return;
+  forgetCall(elsewhere.callId);
+  set({ elsewhere: null });
+  await endOnServer({ callId: elsewhere.callId, what: "leave", stay: null, key: null });
 }
 
 export async function endForEveryone(): Promise<void> {
@@ -794,7 +821,7 @@ function ringOver(callId: string, reason: string): void {
   if (ring?.call_id !== callId) return;
   handled.set(callId, Date.now());
   void dismissRingNotification(callId);
-  set({ ...fresh(), phase: "ended", ended: { callId, reason, rang: true, title: ring.channel_name ?? ring.from.name } });
+  set({ ...fresh(), phase: "ended", ended: { callId, reason, rang: true, title: ring.from.name } });
   endedTimer = setTimeout(() => {
     if (state.phase === "ended") set({ phase: "idle" });
   }, ENDED_MS);
@@ -1075,6 +1102,7 @@ async function intent(row: GroupCallView, action: "accept" | "decline" | null): 
 registerGroup({
   on: () => on !== null || state.phase === "starting" || state.phase === "joining",
   end: () => leaveGroup(),
+  wire: wireGroupSocket,
   current,
   ringing,
   intent,
@@ -1128,9 +1156,9 @@ function wireCall(s: Line): void {
   s.on("call:group_ended", (p: GroupEnded) => p?.call_id && onEnded(p));
 }
 
-/** Listen for group calls. Called at every sign-in and unlock, before
- *  wireCallSocket(), whose first question answers for groups as well. */
-export function wireGroupSocket(): void {
+/** Listen for group calls. Called by wireCallSocket(), at every sign-in and
+ *  unlock, before its first question, which answers for groups as well. */
+function wireGroupSocket(): void {
   const s = getCommsSocket();
   if (wired !== s) {
     wired = s;
@@ -1152,12 +1180,17 @@ export function wireGroupSocket(): void {
     });
     s.on("connect", () => {
       closeLockedLine();
+      // What was heard of the conversations may be old: their lists are read again.
+      if (Object.keys(state.progress).length) set({ progress: {} });
       void beat();
     });
   }
   if (pageWired) return;
   pageWired = true;
-  onCommsSocketClosed(openLockedLine);
+  onCommsSocketClosed(() => {
+    if (state.notice) set({ notice: null });
+    openLockedLine();
+  });
   navigator.mediaDevices?.addEventListener?.("devicechange", () => void sound.refresh());
 }
 
@@ -1180,3 +1213,5 @@ if (typeof window !== "undefined") {
 export const clearGroupEnded = (): void => set({ ended: null });
 export const clearGroupCut = (): void => set({ cut: null });
 export const clearGroupRefused = (): void => set({ refused: null });
+/** The question goes away on this screen; the way in stays in the conversation. */
+export const dismissInvite = (): void => set({ invite: null });

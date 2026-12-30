@@ -1909,6 +1909,8 @@ let pageWired = false;
 
 /** Listen for calls. Called at every sign-in and unlock. */
 export function wireCallSocket(): void {
+  // Before the first question below, whose answer may be a group.
+  theGroup()?.wire();
   const s = getCommsSocket();
   if (wiredSocket !== s) {
     wiredSocket = s;

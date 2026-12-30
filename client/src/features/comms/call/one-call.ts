@@ -24,6 +24,8 @@ type Half = {
 };
 /** What the call of two asks of the group, which it does not import. */
 export type GroupHalf = Half & {
+  /** The live connection is there, at a sign-in or an unlock: listen on it. */
+  wire: () => void;
   /** `/calls/current`: the group I am on, that calls me, or that my call of two
    *  is becoming. `first`: the first answer this page has had. */
   current: (theirs: GroupCallView | null, how: { first: boolean; growing: boolean }) => Promise<void>;
@@ -45,7 +47,8 @@ export type GroupHalf = Half & {
 };
 
 const halves: { direct?: Half; group?: GroupHalf } = {};
-const phases: Record<Kind, Phase> = { direct: "idle", group: "idle" };
+const NONE: Phase = "idle";
+const phases: Record<Kind, Phase> = { direct: NONE, group: NONE };
 /** Which of two phases the device as a whole is in. */
 const HIGHER: readonly Phase[] = ["idle", "ended", "incoming", "dialing", "outgoing", "connecting", "in_call"];
 

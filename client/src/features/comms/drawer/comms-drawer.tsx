@@ -55,6 +55,8 @@ import { fromNotice } from "@/lib/overlay";
 import { TeamChatPage } from "../team-chat";
 import { InboxPage } from "../inbox";
 import { useCall } from "../call/call-session";
+import { groupIsHere } from "../call/group-here";
+import { useGroupPart } from "../call/group-session";
 import { CommsSurfaceProvider } from "./comms-surface";
 import { IsolatedRouter } from "./isolated-router";
 import {
@@ -181,7 +183,8 @@ function OpenDrawer({ drawer }: { drawer: DrawerState }) {
   const tabs = (["chat", "mail"] as DrawerTab[]).filter((t) => (t === "chat" ? chatOn : mailOn));
   const tab: DrawerTab | null = tabs.includes(drawer.tab) ? drawer.tab : tabs[0] || null;
   const call = useCall();
-  const onCall = call.phase !== "idle" && call.phase !== "ended" && call.phase !== "incoming";
+  const onGroup = useGroupPart(groupIsHere);
+  const onCall = onGroup || (call.phase !== "idle" && call.phase !== "ended" && call.phase !== "incoming");
 
   // The full Chat or Mail page is on screen: the drawer stands aside.
   const onFullPage = tabOfEntry(pathname) !== null;

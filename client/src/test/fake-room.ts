@@ -11,11 +11,11 @@ type Fn = (...args: unknown[]) => void;
 export const DisconnectReason = {
   UNKNOWN_REASON: 0, CLIENT_INITIATED: 1, DUPLICATE_IDENTITY: 2, SERVER_SHUTDOWN: 3, PARTICIPANT_REMOVED: 4, ROOM_DELETED: 5,
 };
-const event = <K extends string>(...names: K[]) => Object.fromEntries(names.map((n) => [n, n])) as Record<K, K>;
-export const RoomEvent = event(
-  "SignalConnected", "TrackSubscribed", "TrackUnsubscribed", "ParticipantConnected", "ParticipantDisconnected", "TrackPublished",
-  "TrackUnpublished", "TrackMuted", "TrackUnmuted", "DataReceived", "ParticipantPermissionsChanged", "AudioPlaybackStatusChanged",
-  "SignalReconnecting", "Reconnecting", "Reconnected", "Disconnected",
+/** Each is its own name, as in the library. */
+export const RoomEvent = Object.fromEntries(
+  ("SignalConnected|TrackSubscribed|TrackUnsubscribed|ParticipantConnected|ParticipantDisconnected|TrackPublished|TrackUnpublished|TrackMuted|"
+    + "TrackUnmuted|DataReceived|ParticipantPermissionsChanged|AudioPlaybackStatusChanged|SignalReconnecting|Reconnecting|Reconnected|Disconnected")
+    .split("|").map((n) => [n, n]),
 );
 /** As in the library's protocol: 2 is the microphone, 3 a shared screen. */
 export const Track = {

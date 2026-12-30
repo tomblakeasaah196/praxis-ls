@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { ExpandIcon, MicIcon, MicOffIcon, PhoneDownIcon, PhoneIcon, XIcon } from "@/components/ui/icons";
 import { AnswerProblem, RecordingNotice } from "./call-parts";
 import { ringingFor, RING_WINDOW_S } from "./call-time";
-import { groupRingWords, inProgressWords, peopleWords, whoIsOn } from "./group-view";
+import { groupRingWords, inProgressWords, inviteWords, peopleWords, whoIsOn } from "./group-view";
 
 /** One line that comes and goes: always in the tree, so it is announced. */
 export function GroupNote({ text, className }: { text?: string | null; className?: string }) {
@@ -126,7 +126,7 @@ export function GroupLiveLine({ status, people, muted, canSpeak = true, canMute 
         <p className="min-w-0 flex-1 break-words text-sm">
           <span className="font-semibold">{tr("Group Call")}</span>{" "}
           <span className="whitespace-nowrap text-muted-foreground">
-            <span className="font-mono tabular-nums">{status}</span> · {peopleWords(people)}
+            <span className="font-mono tabular-nums">{status}</span>{people > 0 && ` · ${peopleWords(people)}`}
           </span>
         </p>
         {canMute && (
@@ -201,11 +201,7 @@ export function GroupInviteLine({ from, chat, recorded, busy = false, onEndAndJo
       <div className="flex min-w-0 items-center gap-2">
         <p aria-live="polite" className="flex min-w-0 flex-1 items-start gap-1.5">
           <PhoneIcon width={12} height={12} aria-hidden className="mt-1 flex-none" />
-          <span className="min-w-0 break-words">
-            {chat
-              ? tv("{{name}} is calling the group {{group}}", { name: from || tr("Someone"), group: chat })
-              : tv("{{name}} is calling you to a group call", { name: from || tr("Someone") })}
-          </span>
+          <span className="min-w-0 break-words">{inviteWords(from, chat)}</span>
         </p>
         {/* @access:open a call that reached YOU: joining it needs only the Calls view. */}
         <Button variant="confirm" size="sm" className="flex-none" loading={busy} onClick={onEndAndJoin} icon={null}>

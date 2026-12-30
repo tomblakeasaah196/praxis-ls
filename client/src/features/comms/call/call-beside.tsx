@@ -14,9 +14,13 @@ import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { PhoneIcon, PauseIcon, SwapCallsIcon } from "@/components/ui/icons";
-import { useCall, holdAndAnswer, switchCalls, takeMicrophoneBack, type SessionState } from "./call-session";
+import { useCall, holdAndAnswer, myUserId, switchCalls, takeMicrophoneBack, type SessionState } from "./call-session";
 import { CalledMeanwhileLine, RecordingNotice } from "./call-parts";
 import { fmtClock } from "./call-time";
+import { GroupInviteLine, GroupNote } from "./group-lines";
+import {
+  endAndJoin, joinGroup, removeSomeone, resumeGroupAudio, takeGroupMicrophoneBack, useGroupPart,
+} from "./group-session";
 
 /** Seconds since `at` (this device's clock), counted while it is shown. */
 function useSecondsSince(at: number): number {
@@ -67,6 +71,79 @@ export function HoldLine({ hold, name, needsTap = false, isPrivate = false, clas
           {tr("Turn the Microphone On")}
         </Button>
       )}
+    </div>
+  );
+}
+
+/** A group that wants me while I am on another call: End and Join. */
+function GroupInvite() {
+  const invite = useGroupPart((s) => s.invite);
+  const busy = useGroupPart((s) => !!s.target && s.target === s.invite?.callId);
+  return invite
+    ? <GroupInviteLine from={invite.from} chat={invite.chat} recorded={invite.recorded} busy={busy} onEndAndJoin={() => void endAndJoin(invite.callId)} />
+    : null;
+}
+
+/**
+ * On a call of two that somebody is being added to (guide §3.7): who is being
+ * called, that they did not answer, or that this device could not come into the
+ * group. The call of two goes on meanwhile, as it was.
+ */
+function GrowingLines() {
+  const call = useGroupPart((s) => (s.phase === "growing" ? s.call : null));
+  const notice = useGroupPart((s) => (s.phase === "growing" || s.phase === "idle" ? s.notice : null));
+  const cut = useGroupPart((s) => (s.phase === "growing" ? s.cut : null));
+  const busy = useGroupPart((s) => s.busy);
+  const ringing = (call?.people ?? []).filter((p) => p.state === "RINGING");
+  const mine = (invitedBy: string | null | undefined) => invitedBy === myUserId() || call?.host_id === myUserId();
+  return (
+    <>
+      <GroupNote text={notice} className={cn("text-sm", notice && "mt-1.5")} />
+      {ringing.map((p) => (
+        <OtherCall key={p.user_id} kind="adding" icon={<PhoneIcon width={12} height={12} />} text={tv("Calling {{name}}…", { name: p.name || tr("Someone") })}>
+          {mine(p.invited_by) && (
+            // @access:open taking back a ring this person sent: DELETE /calls/:id/people/:userId needs only the Calls view, and the server refuses anyone else.
+            <Button variant="outline" size="sm" className="flex-none" disabled={busy} onClick={() => void removeSomeone(p.user_id)} icon={null}>
+              {tr("Stop Ringing")}
+            </Button>
+          )}
+        </OtherCall>
+      ))}
+      <OtherCall kind="cut" icon={<PhoneIcon width={12} height={12} />} text={cut?.text ?? null}>
+        {/* @access:open back into the group this call of two has become: POST /calls/:id/join needs only the Calls view. */}
+        <Button variant="outline" size="sm" className="flex-none" onClick={() => cut && void joinGroup(cut.callId)} icon={null}>
+          {tr("Join Again")}
+        </Button>
+      </OtherCall>
+    </>
+  );
+}
+
+/**
+ * Beside a group call: the microphone that was taken away, sound the browser
+ * holds back, another group that calls, a person who called meanwhile. On the
+ * call's own screen the first two have their place already (`onItsScreen`).
+ */
+export function GroupBeside({ onItsScreen = false }: { onItsScreen?: boolean }) {
+  const away = useGroupPart((s) => s.away);
+  const needsTap = useGroupPart((s) => s.micNeedsTap);
+  const blocked = useGroupPart((s) => s.audioBlocked);
+  const { calledMeanwhile } = useCall();
+  return (
+    <div className="flex min-w-0 flex-col">
+      {!onItsScreen && (
+        <>
+          <GroupNote text={away ? tr("On hold: this device has stopped the microphone") : null} />
+          {away && needsTap && (
+            <Button size="sm" className="mt-2 self-start" onClick={() => void takeGroupMicrophoneBack()} icon={null}>{tr("Turn the Microphone On")}</Button>
+          )}
+          {blocked && (
+            <Button size="sm" className="mt-2 self-start" onClick={() => void resumeGroupAudio()} icon={null}>{tr("Tap to Hear")}</Button>
+          )}
+        </>
+      )}
+      <GroupInvite />
+      <CalledMeanwhileLine called={calledMeanwhile} />
     </div>
   );
 }
@@ -124,6 +201,8 @@ export function OtherCallLines({ className }: { className?: string }) {
         )}
       </OtherCall>
       <CalledMeanwhileLine called={calledMeanwhile} />
+      <GrowingLines />
+      <GroupInvite />
     </div>
   );
 }

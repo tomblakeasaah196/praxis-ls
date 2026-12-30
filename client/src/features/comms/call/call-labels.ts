@@ -88,6 +88,7 @@ export function callOutcome(call: HowItEnded, isCaller: boolean): string {
     default:
       if (call.end_reason === "max_duration") return tr("Ended at the time limit");
       if (leftOnHold(call)) return tr("Ended on hold");
+      if (call.end_reason === "became_group") return tr("Became a group call");
       return tr("Ended");
   }
 }
@@ -114,6 +115,8 @@ export function endReasonSentence(call: HowItEnded, isCaller: boolean): string |
       return tr("This call reached the 30-minute limit and was ended automatically.");
     case "hold_timeout":
       return tr("This call was on hold for 5 minutes, so it was ended automatically. What was said until then is kept.");
+    case "became_group":
+      return tr("Somebody was added to this call, and it went on as a group call.");
     case "ice_failed":
       return tr("The audio connection could not be established. This is usually a network that blocks direct connections; if it keeps happening, your administrator may need to configure the call relay.");
     case "no_answer":
@@ -307,6 +310,10 @@ export function groupCallLabel(
   const mine = !!me && on.some((p) => p.user_id === me);
   if (call.status === "RINGING" || call.status === "IN_CALL") return { text: tr("Group call in progress"), mine: false };
   if (!call.connected_at) return { text: tr("Group call, nobody joined"), mine };
+  if (call.end_reason === "call_server") {
+    const cut = callLengthWords(call.duration_seconds);
+    return { text: cut ? tv("Group call, {{length}}, connection lost", { length: cut }) : tr("Group call, connection lost"), mine };
+  }
   const length = callLengthWords(call.duration_seconds) || tv("{{count}} sec", { count: 0 });
   return { text: tn(on.length, "Group call, {{length}}, {{n}} person", "Group call, {{length}}, {{n}} people", { length }), mine };
 }

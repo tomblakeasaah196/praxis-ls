@@ -20,14 +20,18 @@ import { fmtClock } from "./call-time";
 import { HoldLine } from "./call-beside";
 import { KeepScreenOnNote, ReconnectingLine, RecordingNotice } from "./call-parts";
 import { GroupNote } from "./group-lines";
-import { peopleWords } from "./group-view";
+import { countOn, peopleWords } from "./group-view";
+import { groupIsHere, isEntering, noteOf, statusOf } from "./group-here";
+import { leaveGroup, setGroupMuted, takeGroupMicrophoneBack, useGroupCall, useGroupPart } from "./group-session";
 
 /** The dark ground of the lock screen, whatever the theme. */
 const CARD = "call-ground flex w-full max-w-sm flex-col rounded-2xl border border-border bg-background px-3 py-2 text-foreground shadow-[var(--shadow-l)]";
 
 export function LockCallBar() {
   const call = useCall();
-  if (call.phase === "ended") {
+  const group = useGroupPart((s) => (groupIsHere(s) ? "on" : s.phase === "ended" && !s.ended?.rang ? "ended" : null));
+  if (group === "on") return <GroupOnLock />;
+  if (call.phase === "ended" || (group === "ended" && call.phase === "idle")) {
     return <p role="status" className={CARD}>{tr("The call has ended")}</p>;
   }
   if (call.phase === "idle" || call.phase === "incoming") return null;
@@ -56,6 +60,28 @@ export function LockCallBar() {
   );
 }
 
+/** The group this device is on. What is said of it names nobody (group-session.ts). */
+function GroupOnLock() {
+  const g = useGroupCall();
+  return (
+    <LockGroupBar
+      status={statusOf(g)}
+      live={!isEntering(g) && g.elapsedS !== null}
+      people={g.call ? countOn(g.call) : 0}
+      muted={g.muted}
+      held={g.held}
+      recovering={g.recovering && g.arrived}
+      away={g.away}
+      micNeedsTap={g.micNeedsTap}
+      note={noteOf(g)}
+      recorded={g.call?.recording_enabled === true}
+      onMute={() => setGroupMuted(!g.muted)}
+      onLeave={() => void leaveGroup()}
+      onTakeMicrophoneBack={() => void takeGroupMicrophoneBack()}
+    />
+  );
+}
+
 /** A group call on the lock screen: the time, how many, Mute and Leave. No name,
  *  no face, and not the conversation it is in. */
 export function LockGroupBar({ status, live, people, muted, held = false, recovering = false, away = false, micNeedsTap = false, note, recorded, onMute, onLeave, onTakeMicrophoneBack }: {
@@ -81,7 +107,7 @@ export function LockGroupBar({ status, live, people, muted, held = false, recove
       <div className="flex items-center gap-2">
         <p className="min-w-0 flex-1 truncate text-sm">
           <span className="font-mono tabular-nums" role={live ? "timer" : "status"}>{status}</span>
-          <span className="text-muted-foreground"> · {peopleWords(people)}</span>
+          {people > 0 && <span className="text-muted-foreground"> · {peopleWords(people)}</span>}
         </p>
         <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onMute} disabled={held}
           aria-pressed={muted} aria-label={muted ? tr("Unmute") : tr("Mute")} icon={null}>
@@ -92,7 +118,7 @@ export function LockGroupBar({ status, live, people, muted, held = false, recove
         </Button>
       </div>
       <RecordingNotice recorded={recorded} />
-      <GroupNote text={held ? tr("The host has locked the microphones.") : note} className="mt-1" />
+      <GroupNote text={note ?? (held ? tr("The host has locked the microphones.") : null)} className="mt-1" />
       <ReconnectingLine on={live && recovering && !away} />
       {away && <GroupNote text={tr("On hold: this device has stopped the microphone")} className="mt-1" />}
       {away && micNeedsTap && (

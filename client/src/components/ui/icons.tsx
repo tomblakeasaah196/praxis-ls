@@ -122,6 +122,13 @@ export const PlusIcon = (p: P) => (
     <path d="M12 5v14M5 12h14" />
   </svg>
 );
+/** One more person: somebody is added to a call. */
+export const AddPersonIcon = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="9" cy="8" r="4" />
+    <path d="M2 20c0-3.6 3-6 7-6 1.6 0 3 .4 4.2 1M18 13v6M15 16h6" />
+  </svg>
+);
 export const SearchIcon = (p: P) => (
   <svg {...base(p)}>
     <circle cx="11" cy="11" r="7" />

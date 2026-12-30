@@ -14,7 +14,7 @@ import {
 const routes = fs.readFileSync(path.resolve(__dirname, "../../../src/modules/smartcomm/smartcomm.routes.js"), "utf8");
 /** The routes the key opens are a router of their own, under /held-call. */
 const served = (method: string, url: string) => {
-  const asked = url.replace("/api/tenant/smartcomm", "").replace("/c1", "/:id");
+  const asked = url.replace("/api/tenant/smartcomm", "").replace(/\?.*$/, "").replace("/c1", "/:id");
   const [router, route] = asked.startsWith("/held-call") ? ["heldCall", asked.slice("/held-call".length) || "/"] : ["router", asked];
   return routes.includes(`${router}.${method.toLowerCase()}("${route}"`);
 };
@@ -56,7 +56,7 @@ describe("a call's requests reach a route the server has", () => {
   it("Hold and Answer, and the switch between two calls", async () => {
     const answer = await askedFor(() => acceptCall("c1", { hold: true }));
     expect(served("POST", answer.url)).toBe(true);
-    expect(JSON.parse(String(answer.init.body))).toEqual({ hold: true, app: 1 });
+    expect(JSON.parse(String(answer.init.body))).toEqual({ hold: true, app: 2 });
     expect(served("POST", (await askedFor(() => switchCall("c1"))).url)).toBe(true);
   });
 
@@ -71,7 +71,7 @@ describe("a call's requests reach a route the server has", () => {
   it("every way into a call says how new the page is", async () => {
     for (const ask of [() => dialCall("g1"), () => acceptCall("c1"), () => rejoinCall("c1", "d1")]) {
       const { url, init } = await askedFor(ask);
-      expect(JSON.parse(String(init.body)), url).toMatchObject({ app: 1 });
+      expect(JSON.parse(String(init.body)), url).toMatchObject({ app: 2 });
     }
   });
 
