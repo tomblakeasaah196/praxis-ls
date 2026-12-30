@@ -28,7 +28,7 @@ export function TheirScreen({ from, name }: { from: string; name: string }) {
       onLarge={(is) => groupShow.enlarge(is)}
       onAnyway={() => groupShow.showAnyway()}
     >
-      {track && <Moving track={track} label={tv("{{name}} is showing a screen", { name })} onFrame={() => setHere(true)} onRatio={setRatio} />}
+      {track && <Moving track={track} label={tv("{{name}} is sharing a screen", { name })} onFrame={() => setHere(true)} onRatio={setRatio} />}
     </ShownScreen>
   );
 }

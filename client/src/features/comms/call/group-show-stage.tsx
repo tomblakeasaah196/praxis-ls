@@ -45,14 +45,15 @@ export function ShareKey({ page, open, busy = false, problem = null, onOpen, onS
       {open && (
         <div id={id} className="flex flex-col gap-2 rounded-lg border border-border p-3">
           <p className="flex items-center gap-1.5 text-label font-medium">
-            {tr("What do you want to show?")}
-            <InfoHint label={tr("About Showing a Screen")} panelClassName="z-[80]">
-              {tr("This Praxis Page: the others see this page and what you open on it, never the call or a message that arrives. Another Window: you choose it in your browser. A screen is never recorded.")}
+            {tr("What do you want to share?")}
+            <InfoHint label={tr("About Sharing a Screen")} panelClassName="z-[80]">
+              {tr("This Praxis Page: colleagues see this page and what you open on it, never the call or a message that arrives. Another Window: you choose it in your browser. A shared screen is never recorded.")}
             </InfoHint>
           </p>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" className="h-10 min-w-0 flex-1 px-2" onClick={() => onShow("page")} icon={null}>{tr("This Praxis Page")}</Button>
-            <Button variant="outline" size="sm" className="h-10 min-w-0 flex-1 px-2" onClick={() => onShow("window")} icon={null}>{tr("Another Window")}</Button>
+          <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
+            <Button variant="outline" size="sm" className="h-10 min-w-0 px-2" onClick={() => onShow("page")} icon={null}>{tr("This Praxis Page")}</Button>
+            <Button variant="outline" size="sm" className="h-10 min-w-0 px-2" aria-describedby={`${id}-window`} onClick={() => onShow("window")} icon={null}>{tr("Another Window")}</Button>
+            <p id={`${id}-window`} className="col-start-2 text-label text-muted-foreground">{tr("Colleagues see everything in that window.")}</p>
           </div>
         </div>
       )}
@@ -61,11 +62,12 @@ export function ShareKey({ page, open, busy = false, problem = null, onOpen, onS
         className="h-11 w-full bg-accent text-foreground"
         icon={<MonitorIcon width={18} height={18} />}
         loading={busy}
-        {...(page ? { "aria-expanded": open, "aria-controls": open ? id : undefined } : {})}
+        {...(page ? { "aria-expanded": open, "aria-controls": open ? id : undefined } : { "aria-describedby": `${id}-window` })}
         onClick={() => (page ? onOpen(!open) : onShow("window"))}
       >
         {tr("Share Screen")}
       </Button>
+      {!page && <p id={`${id}-window`} className="text-center text-label text-muted-foreground">{tr("Colleagues see everything in the window you choose.")}</p>}
     </div>
   );
 }
@@ -92,9 +94,9 @@ export function ShowingLine({ what, blind = [], onStop, className }: {
       <div className={ROW}>
         <MonitorIcon width={18} height={18} aria-hidden className="flex-none text-primary-ink" />
         <p role="status" className="min-w-0 flex-1 break-words font-medium">
-          {what === "page" ? tr("You are showing this page") : tr("You are showing a window")}
+          {what === "page" ? tr("You are sharing this page") : tr("You are sharing a window")}
         </p>
-        <Button size="sm" className="flex-none" onClick={onStop} icon={<StopIcon width={12} height={12} />}>{tr("Stop Showing")}</Button>
+        <Button size="sm" className="flex-none" onClick={onStop} icon={<StopIcon width={12} height={12} />}>{trc("Stop Sharing", "screen")}</Button>
       </div>
       {cannot && <p role="status" className="text-label text-warn">{cannot}</p>}
     </div>
@@ -105,10 +107,10 @@ export function ShowingLine({ what, blind = [], onStop, className }: {
 export function NotShownLine({ onAgain, onDismiss, className }: { onAgain: () => void; onDismiss: () => void; className?: string }) {
   return (
     <div className={cn("flex-none", ROW, "flex-wrap gap-y-1.5", className)} data-show="lost">
-      <p role="status" className="min-w-0 flex-1 basis-40 break-words">{tr("Your screen is no longer shown")}</p>
+      <p role="status" className="min-w-0 flex-1 basis-40 break-words">{tr("Your screen is no longer shared")}</p>
       <span className="ml-auto flex flex-none gap-2">
         <Button variant="ghost" size="sm" onClick={onDismiss} icon={null}>{tr("Dismiss")}</Button>
-        <Button variant="outline" size="sm" onClick={onAgain} icon={null}>{trc("Show Again", "screen")}</Button>
+        <Button variant="outline" size="sm" onClick={onAgain} icon={null}>{tr("Share Again")}</Button>
       </span>
     </div>
   );
@@ -119,7 +121,7 @@ export function TheyShowLine({ name, className }: { name: string; className?: st
   return (
     <p role="status" data-show="theirs" className={cn("flex min-w-0 items-center gap-1.5 text-label text-foreground", className)}>
       <MonitorIcon width={14} height={14} aria-hidden className="flex-none" />
-      <span className="line-clamp-2 min-w-0 break-words">{tv("{{name}} is showing a screen", { name })}</span>
+      <span className="line-clamp-2 min-w-0 break-words">{tv("{{name}} is sharing a screen", { name })}</span>
     </p>
   );
 }

@@ -110,7 +110,7 @@ describe("showing this page", () => {
     expect(show.now()).toMatchObject({ mine: null, busy: false, problem: null });
   });
 
-  it("Stop in the browser's own bar is Stop Showing", async () => {
+  it("Stop in the browser's own bar is Stop Sharing", async () => {
     const t = taken();
     H.take = () => t;
     await show.show("page");
@@ -129,13 +129,26 @@ describe("showing this page", () => {
     expect(H.asked.map((a) => (a[1] as { on: boolean }).on)).toEqual([true, false]);
   });
 
+  // The host was quicker than the answer: it names nobody, or already the next.
+  it.each([["nobody", null], ["somebody else", "ben"]])("the answer names %s: the call stays up, and nothing went wrong", async (_, next) => {
+    const t = taken();
+    H.take = () => t;
+    H.answer = () => call(next, 3);
+    await show.show("page");
+    expect(t.stopped).toBe(true);
+    expect(sent).toEqual([null]);
+    expect([H.view, H.took]).toEqual(["full", ["page"]]);
+    expect(show.now()).toMatchObject({ mine: null, busy: false, problem: null });
+    expect(H.reported).toEqual([]);
+  });
+
   it("two at once: whoever is second reads who shows, and is not captured any more", async () => {
     const t = taken();
     H.take = () => t;
     H.answer = () => { throw new ApiError("SOMEONE_IS_SHOWING", "taken", 409, { user_id: "ben" } as never); };
     await show.show("page");
     expect(t.stopped).toBe(true);
-    expect(said).toEqual(["Berthe Nana is already showing a screen."]);
+    expect(said).toEqual(["Berthe Nana is already sharing a screen."]);
     expect(show.now()).toMatchObject({ mine: null, problem: null });
     // Their picture arrives after the answer, and does not take the words away.
     hear(call("ben", 2));
@@ -146,8 +159,8 @@ describe("showing this page", () => {
   it.each([
     ["call", "This browser cannot leave the call out of the picture. Choose Another Window."],
     ["whole", "Choose a window, not the whole screen: the others would see your messages too."],
-    ["system", "This computer does not let the browser show its windows. Allow it in the settings of the computer, then try again."],
-    ["failed", "Your screen could not be shown. Try again."],
+    ["system", "This computer does not let the browser share its windows. Allow it in the settings of the computer, then try again."],
+    ["failed", "Your screen could not be shared. Try again."],
   ] as const)("what the browser would not do is said: %s", async (why, words) => {
     H.take = () => { throw new NotTaken(why); };
     await show.show("page");
@@ -162,7 +175,7 @@ describe("showing this page", () => {
   it("the call server would not take it: Praxis is told, and so are we", async () => {
     refuseRoom = new Error("not allowed to show");
     await show.show("page");
-    expect(show.now()).toMatchObject({ mine: null, problem: "Your screen could not be shown. Try again." });
+    expect(show.now()).toMatchObject({ mine: null, problem: "Your screen could not be shared. Try again." });
     expect(H.asked.map((a) => (a[1] as { on: boolean }).on)).toEqual([true, false]);
     expect(H.reported).toEqual([refuseRoom]);
     expect(H.view).toBe("full");
@@ -203,7 +216,7 @@ describe("not showing any more, without having pressed Stop", () => {
     expect(show.now()).toMatchObject({ mine: null, lost: true });
   });
 
-  it("a refreshed page says so, and Show Again opens the choice", () => {
+  it("a refreshed page says so, and Share Again opens the choice", () => {
     show.refreshed();
     expect(show.now().lost).toBe(true);
     H.view = "bar";
@@ -212,7 +225,7 @@ describe("not showing any more, without having pressed Stop", () => {
     expect(H.view).toBe("full");
   });
 
-  it("where there is one way only, Show Again is that one", () => {
+  it("where there is one way only, Share Again is that one", () => {
     H.page = false;
     show.refreshed();
     show.showAgain();
@@ -272,7 +285,7 @@ describe("back after a line that was cut", () => {
     now = call("ben", 4);
     show.back();
     expect(t.stopped).toBe(true);
-    expect(said).toEqual(["Berthe Nana is already showing a screen."]);
+    expect(said).toEqual(["Berthe Nana is already sharing a screen."]);
   });
 
   it("Praxis says no: it is no longer shown", async () => {
@@ -338,7 +351,7 @@ describe("somebody else's screen", () => {
   it("its end is said, with a name, but not over a locked Praxis", () => {
     now = call("ben");
     hear(call(null, 2));
-    expect(said).toEqual(["Berthe Nana stopped showing"]);
+    expect(said).toEqual(["Berthe Nana stopped sharing"]);
     now = call("ben", 3);
     H.locked = true;
     hear(call(null, 4));

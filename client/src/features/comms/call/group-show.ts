@@ -60,7 +60,7 @@ type Deps = {
 const personIn = (s: GroupCallState | null, id: string | null | undefined): GroupPerson | undefined =>
   (id ? s?.people.find((p) => p.user_id === id) : undefined);
 const nameIn = (s: GroupCallState | null, id: string | null | undefined): string => nameOf(personIn(s, id)?.name);
-const isShowing = (name: string) => tv("{{name}} is already showing a screen.", { name });
+const isSharing = (name: string) => tv("{{name}} is already sharing a screen.", { name });
 
 export class GroupShow {
   private s: ShowState = NOTHING;
@@ -118,6 +118,8 @@ export class GroupShow {
       this.taken = taken;
       this.set({ mine: taken.what });
       this.d.heard(now);
+      // The host was quicker than the answer: what was said took it away already.
+      if (this.taken !== taken) return;
       if (taken.what === "page") this.stepAside();
       await it.engine.picture.show(taken.track);
       if (taken.what === "page") stirThePage();
@@ -133,7 +135,7 @@ export class GroupShow {
       // Their picture takes the place of the button, and of the words above it.
       if (codeOf(err) === "SOMEONE_IS_SHOWING") {
         const { user_id: id } = ((err as ApiError).details ?? {}) as { user_id?: string };
-        return this.d.say(isShowing(nameIn(this.d.call(), id)));
+        return this.d.say(isSharing(nameIn(this.d.call(), id)));
       }
       this.set({ problem: this.wordsFor(err) });
     } finally {
@@ -145,9 +147,9 @@ export class GroupShow {
     if (err instanceof NotTaken) {
       if (err.why === "call") return tr("This browser cannot leave the call out of the picture. Choose Another Window.");
       if (err.why === "whole") return tr("Choose a window, not the whole screen: the others would see your messages too.");
-      if (err.why === "system") return tr("This computer does not let the browser show its windows. Allow it in the settings of the computer, then try again.");
+      if (err.why === "system") return tr("This computer does not let the browser share its windows. Allow it in the settings of the computer, then try again.");
     }
-    return tr("Your screen could not be shown. Try again.");
+    return tr("Your screen could not be shared. Try again.");
   }
 
   /** The page is what the others look at: the call goes down to its bar. */
@@ -156,7 +158,7 @@ export class GroupShow {
     setCallView("bar");
   }
 
-  /** Stop Showing, here or in the browser's own bar. */
+  /** Stop Sharing, here or in the browser's own bar. */
   stop(): void {
     const it = this.d.on();
     if (!this.taken) return;
@@ -224,7 +226,7 @@ export class GroupShow {
     // A locked screen names nobody.
     if (tokenStore.isLocked()) return;
     // That somebody shows is said by the picture's own line, on every surface.
-    if (!is && was !== me) this.d.say(tv("{{name}} stopped showing", { name: nameIn(before, was) }));
+    if (!is && was !== me) this.d.say(tv("{{name}} stopped sharing", { name: nameIn(before, was) }));
   }
 
   noticed(n: GroupNotice): void {
@@ -240,7 +242,7 @@ export class GroupShow {
     if (!it || !this.taken || !this.s.mine || !call || call.presenter_id === myUserId()) return;
     if (call.presenter_id) {
       this.drop();
-      return this.d.say(isShowing(nameIn(call, call.presenter_id)));
+      return this.d.say(isSharing(nameIn(call, call.presenter_id)));
     }
     const { taken } = this;
     void tell(it, true).then((now) => {

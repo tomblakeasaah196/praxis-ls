@@ -167,7 +167,7 @@ export function noticeWords(n: GroupNotice, me: string | null): string | null {
       if (forMe) return tr("You are the host now");
       return tv("{{name}} is the host now", { name: who });
     case "show_stopped":
-      // The others read that it is no longer shown.
+      // The others read that it is no longer shared.
       return forMe ? tv("{{name}} stopped your screen", { name: by }) : null;
     default:
       return null;

@@ -82,13 +82,13 @@ describe("Share Screen", () => {
     H.call = callOf("ama");
     render(<Stage />);
     expect(key("Share Screen")).toBeNull();
-    expect(screen.getByText("Amadou Diop is showing a screen")).toBeTruthy();
+    expect(screen.getByText("Amadou Diop is sharing a screen")).toBeTruthy();
   });
 
   it("says why it could not", () => {
-    H.show = { ...NOTHING, problem: "Your screen could not be shown. Try again." };
+    H.show = { ...NOTHING, problem: "Your screen could not be shared. Try again." };
     render(<Stage />);
-    expect(screen.getByText("Your screen could not be shown. Try again.")).toBeTruthy();
+    expect(screen.getByText("Your screen could not be shared. Try again.")).toBeTruthy();
     expect(key("Share Screen")).toBeTruthy();
   });
 });
@@ -98,8 +98,8 @@ describe("whoever shows", () => {
     H.call = callOf("me");
     H.show = { ...NOTHING, mine: "window" };
     render(surface);
-    expect(screen.getByText("You are showing a window")).toBeTruthy();
-    await press("Stop Showing");
+    expect(screen.getByText("You are sharing a window")).toBeTruthy();
+    await press("Stop Sharing");
     expect(H.did).toEqual([["stop"]]);
   });
 
@@ -116,8 +116,8 @@ describe("whoever shows", () => {
   it("after a refresh: it is said once, with a way back and a way on", async () => {
     H.show = { ...NOTHING, lost: true };
     render(<ShownLine />);
-    expect(screen.getByText("Your screen is no longer shown")).toBeTruthy();
-    await press("Show Again");
+    expect(screen.getByText("Your screen is no longer shared")).toBeTruthy();
+    await press("Share Again");
     await press("Dismiss");
     expect(H.did).toEqual([["showAgain"], ["dismiss"]]);
   });
@@ -138,7 +138,7 @@ describe("whoever looks", () => {
   it("reads whose it is and that it is on its way, until the first picture is there", () => {
     theirs();
     const { unmount } = render(<Stage />);
-    expect(within(figure()).getByText("Amadou Diop is showing a screen")).toBeTruthy();
+    expect(within(figure()).getByText("Amadou Diop is sharing a screen")).toBeTruthy();
     expect(screen.getByText("The picture is on its way…")).toBeTruthy();
     // It is received because it is on the screen.
     expect(H.looks).toBe(1);
@@ -208,7 +208,7 @@ describe("whoever looks", () => {
   it("the bar says that there is one", () => {
     theirs();
     render(<ShownLine />);
-    expect(screen.getByText("Amadou Diop is showing a screen")).toBeTruthy();
+    expect(screen.getByText("Amadou Diop is sharing a screen")).toBeTruthy();
     expect(H.looks).toBe(0);
   });
 });

@@ -958,7 +958,7 @@ describe("a screen that is shown", () => {
     await then(() => server.moves({ host_id: W.ME, presenter_id: "berthe" }));
     await press(p.mod.stopTheirScreen);
     expect(server.asked("showGroupCall").at(-1)!.args).toEqual(["gc1", { on: false, user_id: "berthe" }]);
-    expect(p.now().notice).toBe("Berthe stopped showing");
+    expect(p.now().notice).toBe("Berthe stopped sharing");
   });
 
   it("the host ended mine: it is said who, and it is not called lost", async () => {
