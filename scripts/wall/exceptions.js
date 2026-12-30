@@ -45,6 +45,7 @@ const OF_A_PERSON = [
  * which finding, `why` who decided and for what reason.
  */
 const ACCEPTED = [
+  { route: /^\/api\/tenant\/compliance\/board$/, kind: /business records gone from the page$/, why: "a request for papers is listed under the flag it answers, and the invented flags are about staff: those of the other company go, with what hangs on them" },
   { route: /^\/api\/tenant\/employees\/org-chart(\/pdf)?$/, kind: /^a CEO gets another answer/, why: "wanted: with the wall on a CEO chooses which company's chart to see, and the paper never holds both" },
   { route: /^\/api\/tenant\/portal\/onboarding$/, kind: /^answered 500/, why: "falls over for everybody, wall or no wall: its Warning header holds a character a header may not. Reported on 29/12/2026; take this line out with the repair" },
   { route: /^(\/api\/tenant\/insights(\/:id)?|Praxis AI: list_insight_articles)$/, kind: /^name( \(|$)/, why: "the author printed under an article of the public website: whoever opens the site reads it" },

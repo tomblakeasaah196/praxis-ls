@@ -13,10 +13,15 @@
  */
 "use strict";
 
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const crypto = require("crypto");
 const { Client } = require("pg");
 const { config } = require("../../src/config/env");
 const { BASE_SLUG } = require("./settings");
 
+const KEPT = process.env.WALL_TMP || path.join(os.tmpdir(), "praxis-wall-check");
 const ident = (s) => `"${String(s).replace(/"/g, '""')}"`;
 
 /** Refuse to touch a database this check did not make. */
@@ -51,7 +56,17 @@ async function withAdmin(dbName, fn) {
 
 const dbNameOf = (slug) => `tenant_${slug.replace(/-/g, "_")}`;
 
-/** The organisation the copies are made from. Provisioned once, reused after. */
+/** Every migration of an organisation with a fingerprint of its text. */
+function migrationsNow() {
+  const dir = path.join(__dirname, "../../migrations/tenant");
+  return Object.fromEntries(fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).map((f) => [f, crypto.createHash("sha1").update(fs.readFileSync(path.join(dir, f))).digest("hex")]));
+}
+
+/**
+ * The organisation the copies are made from. Provisioned once, reused after,
+ * and made anew when a migration it already ran was changed since: running
+ * the migrations again would skip that one and try the old rules.
+ */
 async function ensureBase() {
   const { provisionTenant, ensureTenantRole, migrateTenant } = require("../../src/services/platform/provisioning.service");
   const dbCredentials = require("../../src/services/tenant/db-credential.service");
@@ -62,8 +77,17 @@ async function ensureBase() {
     );
     return rows.length > 0;
   });
-  if (exists) await migrateTenant(BASE_SLUG);
-  else await provisionTenant({ slug: BASE_SLUG, name: "Wall Check" });
+  const kept = path.join(KEPT, `migrations-${BASE_SLUG}.json`);
+  const now = migrationsNow();
+  const ran = fs.existsSync(kept) ? JSON.parse(fs.readFileSync(kept, "utf8")) : {};
+  const same = Object.keys(ran).length > 0 && Object.entries(ran).every(([f, print]) => now[f] === print);
+  if (exists && same) await migrateTenant(BASE_SLUG);
+  else {
+    if (exists) await dropCopies([{ slug: BASE_SLUG, dbName: dbNameOf(BASE_SLUG) }]);
+    await provisionTenant({ slug: BASE_SLUG, name: "Wall Check" });
+  }
+  fs.mkdirSync(KEPT, { recursive: true });
+  fs.writeFileSync(kept, JSON.stringify(now));
   if (!(await dbCredentials.hasOwnCredential(BASE_SLUG))) {
     await ensureTenantRole(BASE_SLUG, dbNameOf(BASE_SLUG));
   }
