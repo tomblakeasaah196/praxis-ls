@@ -166,4 +166,9 @@ describe("nothing is left out in silence", () => {
     expect([...new Set(Object.values(PARTS).map((p) => p.group))].sort()).toEqual(groups.sort());
     expect(ci).toMatch(/\n {2}company-wall:\n/);
   });
+
+  it("is red on a pull request, and on main is shown without stopping a deploy", () => {
+    const { jobs } = require("js-yaml").load(fs.readFileSync(path.join(ROOT, ".github/workflows/ci.yaml"), "utf8"));
+    for (const job of ["company-wall-parts", "company-wall"]) expect(jobs[job]["continue-on-error"]).toBe("${{ github.event_name == 'push' }}");
+  });
 });

@@ -84,6 +84,11 @@ A migration that was changed after it ran makes a new base by itself.
 The report names the address, who read it, what kind of fact, and the words
 around it. The same is in `report.json` (an artifact of the CI job).
 
+On a pull request a leak makes the job red. On `main` it is shown and does not
+fail the run, because Deploy waits for that run and the job is not yet required
+before a merge. Once the ruleset requires `company-wall`, the two
+`continue-on-error` lines in `ci.yaml` go.
+
 - A new table that points at a person needs a rule of the wall: see
   `doc/COMPANY_WALL.md`. That is the usual cause.
 - `tells that the person exists`: the page names nobody, but answers differently

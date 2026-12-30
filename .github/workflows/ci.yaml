@@ -1227,6 +1227,11 @@ jobs:
   company-wall-parts:
     name: company-wall (${{ matrix.group }})
     runs-on: ubuntu-latest
+    # Until this check is required on `main`, a pull request can merge with it
+    # red, and Deploy waits for a green run on main. So there it is shown and
+    # stops nothing; on a pull request it is red as any other. Both of these
+    # lines go once the ruleset requires `company-wall`.
+    continue-on-error: ${{ github.event_name == 'push' }}
     timeout-minutes: 25
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.wall != 'false' }}
@@ -1306,6 +1311,7 @@ jobs:
   # The one name a rule on `main` can require, whether or not the parts ran.
   company-wall:
     runs-on: ubuntu-latest
+    continue-on-error: ${{ github.event_name == 'push' }} # see company-wall-parts
     needs: [changes, company-wall-parts]
     if: ${{ !cancelled() && needs.changes.outputs.wall != 'false' }}
     steps:

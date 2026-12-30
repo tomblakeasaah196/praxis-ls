@@ -1,7 +1,6 @@
 /**
- * The switch itself, turned the way the console turns it (setFeature, which is
- * all its button calls), while somebody of each company is signed in and has
- * the app open. The same sign-ins are used from beginning to end:
+ * The switch itself, turned at the console's own address, as its button does,
+ * while somebody of each company is signed in and has the app open. The same sign-ins are used from beginning to end:
  *
  *   refused while an active person has no company, and it says who
  *   on: both sides stop seeing and hearing each other at once
@@ -13,6 +12,7 @@
 const { PEOPLE, COMPANIES, byKey } = require("./people");
 const { Lookout, textOf } = require("./answers");
 const { sent } = require("./app");
+const { config } = require("../../src/config/env");
 const { withAdmin, ident } = require("./databases");
 const { listen, processors } = require("./pushed");
 const { still } = require("./reading");
@@ -31,22 +31,37 @@ const insert = async (c, table, row) => {
   return rows[0];
 };
 
+/** Somebody invented who may use the console of this throwaway platform, and their sign-in. */
+async function consoleUser() {
+  const id_ = await withAdmin(config.DB_NAME, async (c) => (await c.query(
+    `INSERT INTO platform.platform_user (email, full_name, role, password_hash) VALUES ('console@wallcheck.test', 'Wall Check', 'PLATFORM_ROOT_ADMIN', 'none')
+     ON CONFLICT (email) DO UPDATE SET is_active = true RETURNING platform_user_id`)).rows[0].platform_user_id);
+  return require("jsonwebtoken").sign({ sub: id_, typ: "platform", role: "PLATFORM_ROOT_ADMIN" }, config.JWT_ACCESS_SECRET, { expiresIn: "1h" });
+}
+
 async function turning({ app, db, ledger, tokens }) {
   const flush = processors().get("mail-send-flush");
   const out = { asked: 0, turned: 0, signed: 0, payslips: 0, leaks: [], wrong: [] };
   const wrong = (route, reader, kind, near = "") => out.wrong.push({ route, reader, kind, near: String(near).slice(0, 200) });
-  const { setFeature } = require("../../src/services/platform/tenants.service");
-  const turn = async (state) => { await setFeature(db.slug, "company_wall", state, null); out.turned += 1; await wait(500); };
+  const console_ = await consoleUser();
+  /** Presses the button. Answers what the console would show: nothing, or the refusal. */
+  const turn = async (state) => {
+    const res = await app.ask({ host: config.APP_BASE_DOMAIN, method: "PATCH", path: `/api/platform/tenants/${db.slug}/features/company_wall`, token: console_, body: { state } });
+    if (res.status !== 200) return JSON.parse(res.body).error;
+    out.turned += 1;
+    await wait(500);
+    return null;
+  };
   const ask = (key, method, path, body) => { out.asked += 1; return app.ask({ host: db.host, method, path: `/api/tenant${path}`, token: tokens[key], body }); };
   const look = Object.fromEntries(PAIR.map((k) => [k, new Lookout(byKey[k], ledger)]));
   const judge = (route, reader, text, own) => { for (const f of look[reader].findings(text, own)) if (f.kind !== "id only") out.leaks.push({ route, reader, ...f }); };
 
   await withAdmin(db.dbName, async (c) => {
+    const must = async (state) => { const no = await turn(state); if (no) wrong("the switch", "the console", `could not be turned ${state}`, no.message); };
     // Refused, with the name, while somebody would be on neither side.
     const lost = byKey.hrB;
     await c.query("UPDATE live.employee SET entity_id = NULL WHERE employee_id = $1", [lost.employee_id]);
-    let said = null;
-    try { await turn("on"); } catch (err) { said = err; }
+    const said = await turn("on");
     const after = (await c.query("SELECT live.company_wall_on() AS on")).rows[0].on;
     if (!said || said.code !== "COMPANY_WALL_NOT_READY" || after) wrong("the switch", "the console", "turned on while an active person has no company", said && said.message);
     else if (!said.message.includes(lost.full_name)) wrong("the switch", "the console", "refused, but does not say who has no company", said.message);
@@ -89,15 +104,15 @@ async function turning({ app, db, ledger, tokens }) {
     };
 
     const first = await expect("off, before", true);
-    await turn("on");
+    await must("on");
     await expect("on", false);
     await signatures({ c, ask, out, wrong, db, flush, walled: true });
     await payslips({ c, ask, out, wrong, judge });
-    await turn("off");
+    await must("off");
     const last = await expect("off again", true);
     for (const [at, res] of Object.entries(first)) if (still(res) !== still(last[at])) wrong(at.split(" ")[1], at.split(" ")[0], "another answer than before the switch was ever turned on");
     await signatures({ c, ask, out, wrong, db, flush, walled: false });
-    await turn("on");
+    await must("on");
     await expect("on, the second time", false);
     for (const k of PAIR) ears[k].socket.close();
   });
