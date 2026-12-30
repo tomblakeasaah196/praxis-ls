@@ -45,6 +45,10 @@ npm run check:wall -- --wall off          a list of what the wall hides, never a
 npm run check:wall -- --at-once 3         three parts at a time
 ```
 
+With `--reuse`, add `--rebuild` after a change of the app or of `fill.js`: the
+invented records and the addresses that open them are chosen while it is built.
+A migration that was changed after it ran makes a new base by itself.
+
 | Group | Part | Question |
 |---|---|---|
 | pages | `read-a`, `read-b`, and both on TEST | Does any page show or betray somebody of the other company? |

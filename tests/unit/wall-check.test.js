@@ -110,6 +110,14 @@ describe("what it compares", () => {
   });
 });
 
+describe("two answers of the same page", () => {
+  const answer = (o) => ({ status: 200, body: Buffer.from(JSON.stringify(o)) });
+  it("a clock is no difference, a number is one", () => {
+    expect(still(answer({ elapsed_ms: 1, at: 1798595435245, n: 3 }))).toBe(still(answer({ elapsed_ms: 32, at: 1798595435276, n: 3 })));
+    expect(still(answer({ n: 3 }))).not.toBe(still(answer({ n: 5 })));
+  });
+});
+
 describe("the list of addresses", () => {
   it("comes from the router, nested ones included", () => {
     const inner = express.Router();
