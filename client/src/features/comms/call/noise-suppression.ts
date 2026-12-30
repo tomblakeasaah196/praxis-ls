@@ -34,8 +34,18 @@
  *    destination track are owned here and torn down by `stop()` — a leaked
  *    AudioContext keeps a microphone indicator lit on a device whose call has
  *    ended, which is both a battery cost and a privacy one.
+ *
+ * ── THE STRONGER FILTER (noise-strong.ts) ───────────────────────────────────
+ *
+ * RNNoise is always the one that starts. A device that is fast enough moves to
+ * the stronger filter a moment later, inside this graph: the track the call
+ * sends stays the same one. If that filter falls behind or goes silent, RNNoise
+ * takes its place again, in the same way.
  */
 import type { NoiseFilterStatus, NoiseFilterReason } from "./call-engine";
+import {
+  STRONG_RATE, strongFilter, strongFilterFailed, watchForLag, type FilterNode, type MakeFilter,
+} from "./noise-strong";
 
 /** What the loader needs from the environment. Injected so a test can drive
  *  every branch — success, blocked worklet, failed wasm fetch — without a real
@@ -51,8 +61,10 @@ export type NoiseDeps = {
     RnnoiseWorkletNode: new (
       ctx: AudioContext,
       o: { maxChannels: number; wasmBinary: ArrayBuffer },
-    ) => AudioWorkletNode & { destroy?: () => void };
+    ) => FilterNode;
   }>;
+  /** The stronger filter, or null when this device keeps RNNoise. */
+  loadStrong?: () => Promise<MakeFilter | null>;
 };
 
 export type NoiseResult =
@@ -105,6 +117,7 @@ const defaultDeps: Required<NoiseDeps> = {
     };
   },
   loadLib: () => import("@sapphi-red/web-noise-suppressor"),
+  loadStrong: () => strongFilter(),
 };
 
 /** The pass-through result: the unfiltered track, and a stop() that is a no-op
@@ -146,7 +159,7 @@ export async function applyNoiseSuppression(
   if (!track) return passthrough(stream, "unavailable", "no_audio_track");
 
   let ctx: AudioContext | null = null;
-  let node: (AudioWorkletNode & { destroy?: () => void }) | null = null;
+  let node: FilterNode | null = null;
   let source: MediaStreamAudioSourceNode | null = null;
   try {
     ctx = d.createContext();
@@ -173,11 +186,16 @@ export async function applyNoiseSuppression(
     const wasmBinary = await lib.loadRnnoise({ url: urls.wasmUrl, simdUrl: urls.wasmSimdUrl });
     await ctx.audioWorklet.addModule(urls.workletUrl);
 
-    node = new lib.RnnoiseWorkletNode(ctx, { maxChannels: 1, wasmBinary });
+    const rnnoise = () => new lib.RnnoiseWorkletNode(ctx as AudioContext, { maxChannels: 1, wasmBinary });
+    node = rnnoise();
     source = ctx.createMediaStreamSource(stream);
     const sink = ctx.createMediaStreamDestination();
+    // One way through the graph per filter, so that one can fade into the other.
+    const fades = typeof ctx.createGain === "function";
+    const first: Lane = { node, gain: fades ? ctx.createGain() : null };
     source.connect(node);
-    node.connect(sink);
+    if (first.gain) node.connect(first.gain).connect(sink);
+    else node.connect(sink);
 
     const filtered = sink.stream.getAudioTracks()[0];
     if (!filtered) {
@@ -188,16 +206,15 @@ export async function applyNoiseSuppression(
       return passthrough(stream, "unavailable", "no_audio_track");
     }
 
-    const stopWatch = opts.onSilent ? watchGraph(ctx, source, node, opts.onSilent) : () => {};
+    const lanes = runLanes({ ctx, source, sink, first, rnnoise, onSilent: opts.onSilent });
+    if (fades && ctx.sampleRate === STRONG_RATE) void lanes.moveUp(d.loadStrong);
     return {
       status: "on",
       stream: sink.stream,
       reason: null,
       stop: () => {
-        stopWatch();
+        lanes.stop();
         try {
-          node?.disconnect();
-          node?.destroy?.();
           source?.disconnect();
         } catch {
           // @silent:teardown — disconnect on an already-torn-down graph is a no-op.
@@ -222,6 +239,142 @@ export async function applyNoiseSuppression(
       /* @silent:teardown — same: we are already on the fallback path and the original error is the one worth reporting. */
     });
     return passthrough(stream, "unavailable", reasonFor(err));
+  }
+}
+
+/** One filter and the volume of its way out. */
+type Lane = { node: FilterNode; gain: GainNode | null };
+
+/** How often a move looks whether it can go on. */
+const LOOK_MS = 250;
+/** A new filter that gives no sound in this time is not used. */
+const HEARD_WITHIN_MS = 4_000;
+/** One filter fades into the other over this long. */
+const FADE_S = 0.06;
+
+function dropLane(lane: Lane): void {
+  try {
+    lane.node.disconnect();
+    lane.gain?.disconnect();
+    lane.node.destroy?.();
+  } catch {
+    // @silent:teardown — disconnect on an already-torn-down graph is a no-op.
+  }
+}
+
+/**
+ * The filter that runs, the watches on it, and the move from one to the other.
+ * RNNoise silent is the caller's to know (`onSilent`: back to the raw track);
+ * the stronger one silent or late is settled here, by putting RNNoise back.
+ */
+function runLanes({ ctx, source, sink, first, rnnoise, onSilent }: {
+  ctx: AudioContext;
+  source: MediaStreamAudioSourceNode;
+  sink: AudioNode;
+  first: Lane;
+  rnnoise: () => FilterNode;
+  onSilent?: () => void;
+}) {
+  let now = first;
+  let coming: Lane | null = null;
+  let over = false;
+  let unwatch = onSilent ? watchGraph(ctx, source, first.node, onSilent) : () => {};
+  const pause = () => new Promise<void>((resolve) => setTimeout(resolve, LOOK_MS));
+
+  /** Run `node` beside the filter in use until it gives sound, then fade over. */
+  async function moveTo(node: FilterNode): Promise<boolean> {
+    const lane: Lane = { node, gain: ctx.createGain() };
+    const mic = ctx.createAnalyser();
+    const heard = ctx.createAnalyser();
+    const buf = new Float32Array(mic.fftSize);
+    coming = lane;
+    source.connect(mic);
+    try {
+      // A muted microphone gives zeros, and so does a filter that never started.
+      while (!over && level(mic, buf) === 0) await pause();
+      if (over || !lane.gain) return false;
+      lane.gain.gain.value = 0;
+      source.connect(node);
+      node.connect(heard);
+      node.connect(lane.gain).connect(sink);
+      for (let waited = 0; level(heard, buf) === 0; waited += LOOK_MS) {
+        if (over || waited >= HEARD_WITHIN_MS) return false;
+        await pause();
+      }
+      const t = ctx.currentTime;
+      const old = now;
+      lane.gain.gain.setValueAtTime(0, t);
+      lane.gain.gain.linearRampToValueAtTime(1, t + FADE_S);
+      old.gain?.gain.setValueAtTime(1, t);
+      old.gain?.gain.linearRampToValueAtTime(0, t + FADE_S);
+      unwatch();
+      unwatch = () => {};
+      now = lane;
+      coming = null;
+      await pause();
+      disconnectFrom(source, old.node);
+      dropLane(old);
+      return !over;
+    } finally {
+      disconnectFrom(source, mic);
+      disconnectFrom(node, heard);
+      if (coming === lane) {
+        coming = null;
+        disconnectFrom(source, node);
+        dropLane(lane);
+      }
+    }
+  }
+
+  /** The stronger filter failed in this call: RNNoise again. */
+  async function moveDown(reason: string): Promise<void> {
+    strongFilterFailed(reason);
+    if (over) return;
+    if ((await moveTo(rnnoise())) && onSilent) unwatch = watchGraph(ctx, source, now.node, onSilent);
+  }
+
+  return {
+    /** Never rejects: whatever goes wrong, the filter in use stays in use. */
+    async moveUp(loadStrong: () => Promise<MakeFilter | null>): Promise<void> {
+      try {
+        const make = await loadStrong();
+        if (!make || over) return;
+        const node = await make(ctx);
+        if (over) return node.destroy?.();
+        if (!(await moveTo(node))) return;
+        const down = (reason: string) => {
+          unwatch();
+          unwatch = () => {};
+          void moveDown(reason).catch(() => {
+            /* @silent:teardown — the call ended while its filter was changing. */
+          });
+        };
+        const quiet = watchGraph(ctx, source, node, () => down("silent_output"));
+        const late = watchForLag({
+          audioTime: () => ctx.currentTime, running: () => ctx.state === "running", onLag: () => down("fell_behind"),
+        });
+        unwatch = () => {
+          quiet();
+          late();
+        };
+      } catch (err) {
+        strongFilterFailed(err instanceof Error ? err.message : String(err));
+      }
+    },
+    stop(): void {
+      over = true;
+      unwatch();
+      dropLane(now);
+      if (coming) dropLane(coming);
+    },
+  };
+}
+
+function disconnectFrom(from: AudioNode, to: AudioNode): void {
+  try {
+    from.disconnect(to);
+  } catch {
+    // @silent:teardown — it was not connected any more.
   }
 }
 

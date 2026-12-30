@@ -241,11 +241,12 @@ describe("tenant registry — isolation (TC-C1)", () => {
     it("names the reader once, and not again for the same one (the company wall)", async () => {
       const ann = "11111111-1111-4111-8111-111111111111";
       const client = await registry.acquire(meta("alpha"), "live", { viewer: ann });
-      expect(client.queries).toEqual([expect.stringContaining("praxis.viewer")]);
+      const named = (c) => c.queries.filter((q) => String(q).includes("praxis.viewer"));
+      expect(named(client)).toHaveLength(1);
       client.release();
-      expect((await registry.acquire(meta("alpha"), "live", { viewer: ann })).queries).toHaveLength(1);
+      expect(named(await registry.acquire(meta("alpha"), "live", { viewer: ann }))).toHaveLength(1);
       client.release();
-      expect((await registry.acquire(meta("alpha"), "live", { viewer: "system" })).queries).toHaveLength(2);
+      expect(named(await registry.acquire(meta("alpha"), "live", { viewer: "system" }))).toHaveLength(2);
     });
 
     it("issues exactly one SET when the request needs sandbox", async () => {

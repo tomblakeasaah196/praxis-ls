@@ -160,6 +160,9 @@ router.post("/tenants/:slug/sandbox/seed", requireCap("tenants.write"), c.seedSa
 router.post("/tenants/:slug/migrate", requireCap("tenants.write"), c.migrate);
 
 router.get("/tenants/:slug/features", requireCap("tenants.read"), c.features);
+// Who would be on each side of the company wall, and what stands in its way (ACC-09).
+// It names people, so it is for whoever may turn the switch, not for every reader.
+router.get("/tenants/:slug/company-wall", requireCap("features.write"), c.companyWall);
 router.patch("/tenants/:slug/features/:featureKey", requireCap("features.write"), validate("feature"), c.setFeature);
 router.delete("/tenants/:slug/features/:featureKey", requireCap("features.write"), c.clearFeature);
 

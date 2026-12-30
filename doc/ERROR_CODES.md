@@ -270,6 +270,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COMPANY_REQUIRED` | 422 | — |
 | `COMPANY_SETTLED` | 422 | — |
 | `COMPANY_SIGNS_FIRST` | — | — |
+| `COMPANY_WALL_NOT_READY` | 409 | — |
 | `COMPLIANCE_BLOCKED` | 409 | — |
 | `CONFIRM_RETURN_FIRST` | 422 | — |
 | `CONFLICT` | 409 | — |
@@ -1279,6 +1280,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VERSION_STARTED` | — | — |
 | `VERSION_WAITING` | 409 | — |
 | `VOICE_TOO_LONG` | 422 | — |
+| `WALL_LOGIN` | 503 | — |
 | `WEAK_PASSWORD` | 422 | — |
 | `WEAK_PIN` | 422 | — |
 | `WEBAUTHN_UNAVAILABLE` | 500 | — |

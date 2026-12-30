@@ -26,6 +26,7 @@ import type { DiagResult, IceConfig } from "@/lib/smartcomm-api";
 import { ApiError } from "@/lib/api-client";
 import { checkDeviceRing, needsInstall, type DeviceRingStatus } from "../call/device-ring-check";
 import { applyNoiseSuppression } from "../call/noise-suppression";
+import { strongFilterTry, type StrongTry } from "../call/noise-strong";
 import { CallRecorder, type RecorderPart } from "../call/call-recorder";
 import { tryRoom, type RoomPass, type RoomPath, type RoomTrial } from "./room-connect";
 
@@ -52,7 +53,11 @@ export type DeviceDeps = {
   /** Whether this page may play sound now (the autoplay policy). */
   canPlay: () => Promise<boolean>;
   /** The noise filter over `stream`: its status, and its output's peak while speech goes in. */
-  noiseFilter: (stream: MediaStream, ms: number) => Promise<{ status: "on" | "off" | "unavailable"; reason: string | null; inPeak: number; outPeak: number }>;
+  noiseFilter: (stream: MediaStream, ms: number) => Promise<{
+    status: "on" | "off" | "unavailable"; reason: string | null; inPeak: number; outPeak: number;
+    /** Whether this device uses the stronger filter, and what its try found. */
+    strong?: StrongTry;
+  }>;
   /** A public (server-reflexive) address from the STUN servers, or null. */
   stunAddress: (ice: IceConfig) => Promise<boolean>;
   /** A call from this page to itself through the relay only. */
@@ -163,7 +168,12 @@ export async function microphoneStep(deps: DeviceDeps): Promise<{ result: DiagRe
 export async function audioStep(stream: MediaStream, deps: DeviceDeps): Promise<DiagResult> {
   const playable = await deps.canPlay();
   const filter = await deps.noiseFilter(stream, LEVEL_MS);
-  const detail = { sound: playable, filter: filter.status, filter_reason: filter.reason };
+  const detail = {
+    sound: playable, filter: filter.status, filter_reason: filter.reason,
+    ...(filter.strong && {
+      filter_strong: filter.strong.used, filter_strong_share: filter.strong.share, filter_strong_reason: filter.strong.reason,
+    }),
+  };
   if (!playable) {
     return {
       status: "warn", code: "SOUND_BLOCKED", detail,
@@ -486,7 +496,7 @@ export const browserDeps: DeviceDeps = {
     try {
       if (out.status !== "on") return { status: out.status, reason: out.reason, inPeak: 0, outPeak: 0 };
       const [inPeak, outPeak] = await Promise.all([peakOf(stream, ms), peakOf(out.stream, ms)]);
-      return { status: "on", reason: null, inPeak, outPeak };
+      return { status: "on", reason: null, inPeak, outPeak, strong: strongFilterTry() };
     } finally {
       out.stop();
     }
