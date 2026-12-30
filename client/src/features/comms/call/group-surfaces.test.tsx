@@ -14,7 +14,7 @@ import { ActiveCallBar } from "./active-call-bar";
 import { GroupCallPreview, GroupInviteLine, GroupJoinLine, GroupLiveLine } from "./group-lines";
 import { GroupStage, type GroupStageProps } from "./group-stage";
 import { GroupStartPanel } from "./group-start-panel";
-import { changeWords, facesOf, noticeWords, placesLeft, whoIsOn, type RoomFact } from "./group-view";
+import { changeWords, facesOf, noticeWords, onItWith, placesLeft, whoIsOn, type RoomFact } from "./group-view";
 import { IncomingRing } from "./incoming-ring";
 import { LockGroupBar } from "./lock-call-bar";
 
@@ -45,8 +45,8 @@ describe("who is on the stage", () => {
 
   it("says reconnecting when the sound is gone, on another call when their phone took the microphone", () => {
     // My own line is lost: what was last known of the others' lines is nothing to go by.
-    const blind = facesOf(call(3), "u0", room(3), { ...OK, lost: true });
-    expect(blind.map((f) => f.quality)).toEqual([null, null, null]);
+    const blind = facesOf(call(4, {}, { 3: "RINGING" }), "u0", room(3, { u1: { lost: true }, u2: { quality: "poor" } }), { ...OK, lost: true });
+    expect(blind.map((f) => [f.state, f.quality])).toEqual([["reconnecting", null], ["unknown", null], ["unknown", null], ["unknown", null]]);
     const faces = facesOf(call(4), "u0", room(4, { u1: { lost: true }, u2: { away: true }, u3: { quality: "poor" } }), OK);
     expect(faces.map((f) => f.state)).toEqual(["here", "reconnecting", "away", "here"]);
   });
@@ -180,9 +180,34 @@ describe("the call screen of a group", () => {
     expect(screen.getByText("Calling…")).toBeInTheDocument();
   });
 
-  it("says that my own line is lost in words", () => {
-    stage({ recovering: true });
+  it.each(DESIGNS)("%s: a line of my own that is lost is said of me alone", (design) => {
+    stage({ design, recovering: true, faces: facesOf(call(3), "u0", room(3, { u1: { lost: true } }), { ...OK, lost: true }) });
     expect(screen.getByText("Connection lost. Reconnecting…")).toBeInTheDocument();
+    expect(within(person("You")).getByText("Host, Reconnecting")).toBeInTheDocument();
+    for (const other of [NAMES[1], NAMES[2]]) expect(person(other)).toHaveTextContent(new RegExp(`^[A-Z]*${other}$`));
+  });
+
+  it("the host's menu on a photo opens from the photo as well, one button for both", async () => {
+    stage({ design: "portrait", host: true });
+    const on = within(person(NAMES[1])).getAllByRole("button");
+    expect(on).toHaveLength(1);
+    // As wide as this person's own column, and no wider: neighbours never overlap.
+    expect(on[0].className).toMatch(/absolute inset-x-0 top-0/);
+    expect(on[0].className).not.toMatch(/tap-44/);
+    expect(within(person("You")).queryByRole("button")).toBeNull();
+    await userEvent.click(on[0]);
+    expect(screen.getByRole("menuitem", { name: "Make Host" })).toBeInTheDocument();
+  });
+
+  it.each([
+    [8, "The call ends for all 8 people. To leave without ending it, press Leave: the others keep talking."],
+    [2, "The call ends for both of you. To leave without ending it, press Leave: the other person stays on it."],
+    [1, "The call ends for you and for whoever is being called."],
+  ])("before it ends for everyone, says who that is: %i", async (n, words) => {
+    stage({ host: true }, n);
+    await userEvent.click(screen.getByRole("button", { name: "Host Options" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "End for Everyone" }));
+    expect(await screen.findByText(words)).toBeInTheDocument();
   });
 });
 
@@ -208,6 +233,16 @@ describe("the start panel", () => {
     expect(h.onStart).toHaveBeenCalledWith([]);
   });
 
+  it("with nobody ticked, says what will happen instead of a number", async () => {
+    panel(1);
+    const words = "Nobody is rung. The conversation shows that a call is in progress, and anyone in it can join.";
+    expect(screen.getByText("1 person will be called")).toBeInTheDocument();
+    expect(screen.queryByText(words)).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Person 0" }));
+    expect(screen.getByText(words)).toBeInTheDocument();
+    expect(screen.queryByText(/will be called/)).toBeNull();
+  });
+
   it("lets no more be ticked than a call holds", async () => {
     panel(9);
     for (let i = 0; i < 7; i += 1) await userEvent.click(screen.getByRole("checkbox", { name: `Person ${i}` }));
@@ -221,12 +256,32 @@ describe("the start panel", () => {
     expect(screen.getByRole("button", { name: "Start Call" })).toBeDisabled();
   });
 
-  it("offers to join the one that is already on, and no tick for a recording that does not exist yet", () => {
-    panel(3, { onJoinRunning: vi.fn(), problem: "A call is already going on here." });
-    expect(screen.getByRole("button", { name: "Join" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Start Call" })).not.toBeInTheDocument();
+  it("says that it is not recorded, and has no tick for a recording that does not exist yet", () => {
+    panel(3);
     expect(screen.queryByText(/Record This Call/)).not.toBeInTheDocument();
     expect(screen.getByText("This call is not recorded.")).toBeInTheDocument();
+  });
+
+  it("is only about the call that is already on: who is on it, and Join", () => {
+    const running = { people: 4, names: ["Paul", "Aïcha", "Chi", "Njoya"], recorded: false, full: null };
+    panel(3, { onJoinRunning: vi.fn(), problem: "A call is already going on in this conversation. Join it.", running });
+    const panelNow = screen.getByRole("dialog", { name: "Group Call" });
+    expect(within(panelNow).getByText("A call is already going on in this conversation. Join it.")).toBeInTheDocument();
+    expect(within(panelNow).getByText("Paul, Aïcha and 2 others")).toBeInTheDocument();
+    expect(within(panelNow).getByText("This call is not recorded.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Join" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start Call" })).toBeNull();
+    // Nobody is called from here, so nobody is offered.
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText(/will be called/)).toBeNull();
+  });
+
+  it("offers no Join into a call that is full", () => {
+    const running = { people: 8, names: ["Paul", "Aïcha"], recorded: false, full: 8 };
+    panel(3, { onJoinRunning: vi.fn(), problem: "A call is already going on in this conversation. Join it.", running });
+    expect(screen.getByText("This call is full (8 people).")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
+    expect(screen.queryByText(/Join it/)).toBeNull();
   });
 });
 
@@ -242,6 +297,21 @@ describe("a group outside its own screen", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it("the ring of a call of two that grows says with whom", () => {
+    const grown = (also: string | null, people: number) => (
+      <IncomingRing design="route" me={{ name: "Me" }} name="Aïcha" group={{ chat: null, people, also }} onAccept={() => {}} onDecline={() => {}} />
+    );
+    const { rerender } = render(grown("Berthe Kouam", 2));
+    expect(screen.getByText("With Berthe Kouam")).toBeInTheDocument();
+    expect(screen.queryByText("2 people")).toBeNull();
+    rerender(grown(null, 3));
+    expect(screen.getByText("3 people")).toBeInTheDocument();
+    // Only of a call of two, only of somebody who is on it, and only when it is one.
+    const of = (states: Record<number, GroupPersonState>, n = 3, from: string | null = "c1") => onItWith(call(n, { from_call_id: from }, states), "u2", "u0");
+    expect([of({ 2: "RINGING" }), of({ 1: "WAITING", 2: "RINGING" })]).toEqual([NAMES[1], NAMES[1]]);
+    expect([of({ 1: "RINGING", 2: "RINGING" }), of({ 2: "RINGING" }, 4), of({ 1: "LEFT", 2: "RINGING" }), of({ 2: "RINGING" }, 3, null)]).toEqual([null, null, null, null]);
+  });
+
   it("the Join line says it is on, who is there and that it is not recorded", async () => {
     const onJoin = vi.fn();
     const { container, rerender } = render(<GroupJoinLine people={4} names={["Paul", "Aïcha"]} recorded={false} mayJoin onJoin={onJoin} />);
@@ -254,18 +324,32 @@ describe("a group outside its own screen", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("the mark in the list of chats says recorded or not", () => {
-    render(<GroupCallPreview people={1} recorded={false} />);
-    expect(screen.getByText("Call in progress, 1 person")).toBeInTheDocument();
+  it("a full call has no way in, and says why, until a place is free", () => {
+    const line = (full: number | null) => <GroupJoinLine people={8} names={["Paul"]} recorded={false} mayJoin elsewhere full={full} onJoin={() => {}} />;
+    const { rerender } = render(line(8));
+    expect(screen.getByText("This call is full (8 people).")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(line(null));
+    expect(screen.getByRole("button", { name: "End and Join" })).toBeInTheDocument();
+    expect(screen.queryByText("This call is full (8 people).")).toBeNull();
+  });
+
+  it("the mark in the list of chats is short to the eye, a sentence to the ear, and says recorded or not", () => {
+    render(<GroupCallPreview people={4} recorded={false}><i>3</i></GroupCallPreview>);
+    expect(screen.getByText("Call in progress, 4 people")).toHaveClass("sr-only");
+    expect(screen.getByText("Call in progress").closest("[aria-hidden]")).toHaveTextContent("Call in progress· 4");
     expect(screen.getByText("This call is not recorded.")).toBeInTheDocument();
   });
 
   it("a group that wants me while I talk has one action, and it says what it does", async () => {
     const onEndAndJoin = vi.fn();
-    render(<GroupInviteLine from="Aïcha" chat="Finance" recorded={false} onEndAndJoin={onEndAndJoin} />);
+    const view = render(<GroupInviteLine from="Aïcha" chat="Finance" recorded={false} onEndAndJoin={onEndAndJoin} />);
     expect(screen.getByText("Aïcha is calling the group Finance")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "End and Join" }));
     expect(onEndAndJoin).toHaveBeenCalled();
+    view.rerender(<GroupInviteLine from="Aïcha" chat="Finance" recorded={false} full={8} onEndAndJoin={onEndAndJoin} />);
+    expect(screen.getByText("This call is full (8 people).")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("the strip and the docked bar have the time, how many, Mute and Leave", () => {

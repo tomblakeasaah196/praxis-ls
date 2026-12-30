@@ -40,6 +40,7 @@ const S = vi.hoisted(() => ({
   auth: { status: "authed", user: { id: "me", user_id: "me", email: "p@x.cm", display_name: "Paul" }, lockReason: null, unlockedElsewhere: 0, abandonLock: () => {} } as Record<string, unknown>,
   caps: {} as Record<string, unknown>,
   members: [] as Array<{ user_id: string; full_name: string }>,
+  call: {} as Record<string, unknown>,
 }));
 
 vi.mock("./group-session", async () => {
@@ -70,6 +71,7 @@ vi.mock("@/lib/smartcomm-api", async (orig) => ({
   fetchPersonCard: async () => ({ user_id: "amadou", full_name: "Amadou Diop", avatar_ref: null, last_seen_at: null }),
   listMembers: async () => S.members,
   getChannel: async () => ({ group_id: "g1", name: "Operations", kind: "DEPARTMENT" }),
+  getCall: async () => S.call,
 }));
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => S.auth }));
 vi.mock("@/app/branding/branding-context", () => ({ useBranding: () => ({ branding: { name: "Acme", logoUrl: null } }) }));
@@ -90,7 +92,7 @@ import { resetCallCapabilities } from "./call-capabilities";
 import { CallElsewhereLine } from "./call-elsewhere-line";
 import { setCallView, type CallView } from "./call-view";
 import { callInChat, nextVoices } from "./group-here";
-import { GroupCallKey, RowJoinKey } from "./group-start";
+import { GroupCallKey, RowCallLine, RowJoinKey, RowMarksAbove } from "./group-start";
 import { closeGroupStart, openGroupStart } from "./group-start-open";
 import { ThreadCallStrip } from "./thread-call-strip";
 
@@ -107,7 +109,7 @@ const idle = () => ({
   phase: "idle", call: null, ring: null, ringSecondsLeft: 0, answerError: null, target: null, targetGroup: null, room: {}, arrived: false,
   muted: false, held: false, away: false, micNeedsTap: false, recovering: false, quality: { state: "good" }, audio: { kind: "none", busy: false, failed: false },
   noise: { enabled: false, status: "off", reason: null }, audioBlocked: false, elapsedS: null, minutesLeft: null, notice: null, problem: null, busy: false,
-  invite: null, elsewhere: null, cut: null, refused: null, ended: null, progress: {},
+  invite: null, elsewhere: null, cut: null, refused: null, full: null, ended: null, progress: {},
 });
 const onIt = (over: Record<string, unknown> = {}) => ({
   phase: "in_call", call: callOf({ amadou: "JOINED", me: "JOINED", berthe: "JOINED" }), target: null, arrived: true, elapsedS: 75,
@@ -160,6 +162,7 @@ beforeEach(() => {
   S.auth.status = "authed";
   S.caps = { calls: true, can_dial: true, recording: true, settings_admin: false, group: { available: true, max_people: 8 } };
   S.members = [{ user_id: "me", full_name: "Paul" }, { user_id: "amadou", full_name: "Amadou Diop" }, { user_id: "berthe", full_name: "Berthe Ewane" }];
+  S.call = { ...callOf({ amadou: "JOINED", berthe: "JOINED", chi: "RINGING" }), call_id: "gc7" };
   G.state = idle();
   D.state = direct();
   for (const n of F.names) G.fns[n].mockClear();
@@ -345,6 +348,44 @@ describe("the quiet way in", () => {
     expect(G.state.refused).toBeNull();
   });
 
+  it("ends nobody's call for one that is full: no button, on the line, on the row, at the top", async () => {
+    D.state = onTwo();
+    const full = { ...RUNNING, people: 8 };
+    const row = (
+      <>
+        <RowJoinKey groupId="g1" name="Operations" call={callInChat(undefined, full)!} />
+        <GroupCallKey channel={{ group_id: "g1", name: "Operations", kind: "DEPARTMENT" }} running={full} />
+      </>
+    );
+    show("the call's conversation", { running: full, more: row });
+    act(() => setCallView("bar"));
+    expect(await within(line()!).findByText("This call is full (8 people).")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /join/i })).toBeNull();
+    // Seven are on it and one is being called: only the server knows.
+    act(() => G.set({ progress: { g1: { ...full, group_id: "g1", live: true, people: 7 } } }));
+    expect(within(line()!).getByRole("button", { name: "End and Join" })).toBeInTheDocument();
+    act(() => G.set({ full: "gc1", refused: { callId: "gc1", groupId: "g1", text: "This call is full (8 people).", running: null } }));
+    expect(within(line()!).getAllByText("This call is full (8 people).")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /join/i })).toBeNull();
+  });
+
+  it("the unread number stands beside the time while Join has its place", () => {
+    const call = callInChat(undefined, RUNNING)!;
+    const marks = <i data-testid="unread">3</i>;
+    show("another screen", {
+      more: (
+        <>
+          <div data-testid="above"><RowMarksAbove groupId="g1" call={call}>{marks}</RowMarksAbove></div>
+          <div data-testid="below"><RowCallLine groupId="g1" call={call}>{marks}</RowCallLine></div>
+        </>
+      ),
+    });
+    const where = () => ["above", "below"].filter((id) => within(screen.getByTestId(id)).queryByTestId("unread"));
+    expect(where()).toEqual(["above"]);
+    act(() => G.set(onIt()));
+    expect(where()).toEqual(["below"]);
+  });
+
   it("is on the row of the conversation too", async () => {
     show("another screen", { more: <RowJoinKey groupId="g1" name="Operations" call={callInChat(undefined, RUNNING)!} /> });
     await press("Join the call in Operations");
@@ -379,8 +420,22 @@ describe("the phone at the top of the conversation", () => {
     const panel = await screen.findByRole("dialog");
     act(() => G.set({ refused: { callId: null, groupId: "g1", text: "A call is already going on in this conversation. Join it.", running: "gc7" } }));
     expect(within(panel).getByText("A call is already going on in this conversation. Join it.")).toBeInTheDocument();
+    expect(await within(panel).findByText("Amadou Diop and Berthe Ewane")).toBeInTheDocument();
+    expect(within(panel).queryByRole("checkbox")).toBeNull();
     await userEvent.click(within(panel).getByRole("button", { name: /^Join/ }));
     expect(G.fns.joinGroup).toHaveBeenCalledWith("gc7", "g1");
+  });
+
+  it("offers to start one again when the call that was on is over", async () => {
+    show();
+    act(() => openGroupStart("g1", "Operations"));
+    const panel = await screen.findByRole("dialog");
+    act(() => G.set({ refused: { callId: null, groupId: "g1", text: "A call is already going on in this conversation. Join it.", running: "gc7" } }));
+    await within(panel).findByText("Amadou Diop and Berthe Ewane");
+    S.call = { ...S.call, status: "ENDED" };
+    act(() => G.set({ progress: { g1: null } }));
+    expect(await within(panel).findByRole("button", { name: "Start Call" })).toBeInTheDocument();
+    expect(within(panel).getAllByRole("checkbox")).toHaveLength(2);
   });
 
   it("closing it while the call is being started is leaving", async () => {

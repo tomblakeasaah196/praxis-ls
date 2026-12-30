@@ -290,6 +290,25 @@ describe("a ring", () => {
     expect(server.asked("groupCallAlive")[0].args).toEqual(["gc1", 1, "key-gc1"]);
   });
 
+  it("says who else is on a call of two that grows, however this page learnt of it", async () => {
+    const grown = () => server.has({ amadou: "WAITING", berthe: "WAITING", [W.ME]: "RINGING" }, { status: "RINGING", from_call_id: "c1", group_id: null, channel_name: null });
+    const p = await page();
+    grown();
+    // The state comes before the ring.
+    await then(() => tell("call:group_state", server.state()));
+    await then(() => server.rings());
+    expect(p.now()).toMatchObject({ phase: "incoming", ring: { people: 2, also: "Berthe" } });
+    // One more is called to it: from three on it is a number.
+    await then(() => server.moves({}, { chi: "RINGING" }));
+    expect(p.now().ring).toMatchObject({ people: 3, also: null });
+  });
+
+  it("asks who is on it when the ring itself opened this page", async () => {
+    server.has({ amadou: "WAITING", berthe: "WAITING", [W.ME]: "RINGING" }, { status: "RINGING", from_call_id: "c1", group_id: null, channel_name: null });
+    const p = await page();
+    expect(p.now()).toMatchObject({ phase: "incoming", ring: { people: 2, also: "Berthe" } });
+  });
+
   it("goes on with the reason when the microphone is refused, and can be answered again", async () => {
     const p = await page();
     server.has({ amadou: "JOINED", [W.ME]: "RINGING" });
@@ -655,7 +674,10 @@ describe("the return", () => {
     await wait(5_000);
     server.has({ amadou: "JOINED", berthe: "JOINED" }, { max_people: 2 });
     await press(() => p.mod.joinGroup("gc1"));
-    expect(p.now()).toMatchObject({ phase: "idle", refused: { callId: "gc1", text: "full" } });
+    expect(p.now()).toMatchObject({ phase: "idle", refused: { callId: "gc1", text: "full" }, full: "gc1" });
+    // Something has changed on it: the button is back, and what was said is gone.
+    await then(() => tell("call:group_progress", { call_id: "gc1", group_id: "ops", live: true, status: "IN_CALL", people: 1, names: ["Amadou"] }));
+    expect(p.now()).toMatchObject({ full: null, refused: null });
   });
 
   it("asks what happened when the room is gone, and comes back if the call is not over", async () => {
@@ -684,6 +706,41 @@ describe("beside another call", () => {
     await press(() => p.mod.endAndJoin("gc2"));
     await wait(100);
     expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc2" }, invite: null });
+  });
+
+  it("asks for a place before it ends the call I am on, and stays on it when there is none", async () => {
+    const p = await page();
+    await onTheCall(p);
+    const mine = server.call!;
+    const other = { ...structuredClone(server.state()), call_id: "gc2", channel_name: "Customs", max_people: 2, rev: 1 };
+    other.people = other.people.filter((x) => x.user_id !== W.ME).slice(0, 2);
+    server.call = other;
+    const left = server.asked("leaveGroupCall").length;
+    // From the line in its conversation: said there, and the button goes.
+    await press(() => p.mod.endAndJoin("gc2", "customs"));
+    expect(p.now()).toMatchObject({
+      phase: "in_call", call: { call_id: "gc1" }, target: null, full: "gc2",
+      refused: { callId: "gc2", groupId: "customs", text: "This call is full (2 people)." },
+    });
+    // Called to it: its own line says so, and nothing else does.
+    p.mod.clearGroupRefused();
+    other.people.push({ ...other.people[0], user_id: W.ME, name: "Me", seat: 3, state: "BUSY", invited_by: other.people[0].user_id });
+    await then(() => tell("call:group_state", { ...structuredClone(other), rev: 2 }));
+    expect(p.now().invite).toMatchObject({ callId: "gc2", full: 2 });
+    await press(() => p.mod.endAndJoin("gc2"));
+    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc1" }, refused: null });
+    // Somebody has gone, and there is a place.
+    other.people[1].state = "LEFT";
+    await then(() => tell("call:group_state", { ...structuredClone(other), rev: 3 }));
+    expect(p.now().invite).toMatchObject({ callId: "gc2", full: null });
+    // Praxis cannot be asked: nobody ends a call for that either.
+    server.down = true;
+    await press(() => p.mod.endAndJoin("gc2"));
+    expect(p.now()).toMatchObject({ phase: "in_call", call: { call_id: "gc1" }, refused: { callId: "gc2" } });
+    server.down = false;
+    server.call = mine;
+    expect(server.asked("leaveGroupCall")).toHaveLength(left);
+    expect(server.asked("joinGroupCall").every((l) => l.args[0] === "gc1")).toBe(true);
   });
 
   it("is quiet again when that group gave up", async () => {

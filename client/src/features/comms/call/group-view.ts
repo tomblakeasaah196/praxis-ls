@@ -21,7 +21,8 @@ export type RoomFact = {
   away: boolean;
 };
 
-export type FaceState = "here" | "arriving" | "ringing" | "reconnecting" | "away";
+/** `unknown`: my own line is lost, so nothing is known of theirs. */
+export type FaceState = "here" | "arriving" | "ringing" | "reconnecting" | "away" | "unknown";
 
 export type GroupFace = {
   id: string;
@@ -67,13 +68,16 @@ export function facesOf(
       const isMe = p.user_id === me;
       const fact = isMe ? mine : room[p.user_id];
       const on = p.state === "JOINED";
-      const state: FaceState = p.state === "RINGING" ? "ringing"
-        // Somebody the room has not shown yet is on their way in. Once it has,
-        // the store keeps what it knew of them and says that they are lost.
-        : !on || !fact ? "arriving"
-          : fact.away ? "away"
-            : fact.lost ? "reconnecting"
-              : "here";
+      // Without a line of my own, whatever I last heard of the others says
+      // nothing: "Reconnecting" on their faces would blame their network.
+      const state: FaceState = !isMe && mine.lost ? "unknown"
+        : p.state === "RINGING" ? "ringing"
+          // Somebody the room has not shown yet is on their way in. Once it has,
+          // the store keeps what it knew of them and says that they are lost.
+          : !on || !fact ? "arriving"
+            : fact.away ? "away"
+              : fact.lost ? "reconnecting"
+                : "here";
       return {
         id: p.user_id,
         name: isMe ? tr("You") : nameOf(p.name),
@@ -82,7 +86,6 @@ export function facesOf(
         host: call.host_id === p.user_id,
         state,
         muted: on && fact?.muted === true,
-        // Without a line of my own, what I last heard of theirs says nothing.
         quality: on && !mine.lost ? fact?.quality ?? null : null,
         may: {
           mute: leads && !isMe && on && fact?.muted === false,
@@ -94,12 +97,32 @@ export function facesOf(
     });
 }
 
+/** The reason the server gives for the same, so both are one sentence. */
+export const fullWords = (places: number): string => tv("This call is full ({{n}} people).", { n: places });
+
+/**
+ * On the ring of a call that grew from a call of two: the name of the one other
+ * person who is on it with whoever calls me. Null when there are more of them,
+ * when they are only being called as well, or in a conversation, whose members
+ * are known.
+ */
+export function onItWith(call: Pick<GroupCallState, "people" | "from_call_id">, me: string | null, from: string): string | null {
+  const others = call.people.filter((p) => isOnStage(p) && p.user_id !== me && p.user_id !== from);
+  return call.from_call_id && others.length === 1 && others[0].state !== "RINGING" ? others[0].name || null : null;
+}
+
 /** "5 people", "1 person". */
 export const peopleWords = (n: number): string => tn(n, "{{n}} person", "{{n}} people");
 
 /** The line in the conversation and in the list of chats. */
 export const inProgressWords = (n: number): string =>
   tn(n, "Call in progress, {{n}} person", "Call in progress, {{n}} people");
+
+/** What "End for Everyone" does, before it is done. */
+export const endForAllWords = (people: number): string => (people > 2
+  ? tv("The call ends for all {{n}} people. To leave without ending it, press Leave: the others keep talking.", { n: people })
+  : people === 2 ? tr("The call ends for both of you. To leave without ending it, press Leave: the other person stays on it.")
+    : tr("The call ends for you and for whoever is being called."));
 
 /** "Amadou, Berthe and 2 others", from the two names the server gives. */
 export function whoIsOn(names: (string | null)[], people: number): string {

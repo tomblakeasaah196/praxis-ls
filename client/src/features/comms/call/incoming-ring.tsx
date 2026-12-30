@@ -16,7 +16,7 @@
  * who is calling it, and how many people are on it or being called.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { PhoneIcon, PhoneDownIcon, ExpandIcon, MinimizeIcon } from "@/components/ui/icons";
@@ -41,8 +41,9 @@ type Props = {
   /** The ring tone is silent until the page is tapped (autoplay rules). */
   soundBlocked?: boolean;
   onEnableSound?: () => void;
-  /** A group is calling. `chat` is null for one that is in no conversation. */
-  group?: { chat: string | null; people: number };
+  /** A group is calling. `chat` is null for one that is in no conversation; `also`
+   *  is the one other person on it, whose name says more than "2 people". */
+  group?: { chat: string | null; people: number; also?: string | null };
 };
 
 export function IncomingRing({
@@ -87,7 +88,7 @@ export function IncomingRing({
             <p className={design === "route" ? "text-title font-semibold" : "text-base text-muted-foreground"}>
               {group ? groupRingWords(name, !!group.chat) : tr("Incoming voice call")}
             </p>
-            {group && <p className="mt-0.5 text-sm text-muted-foreground">{peopleWords(group.people)}</p>}
+            {group && <p className="mt-0.5 text-sm text-muted-foreground">{group.also ? trc("With {{name}}", "call", { name: group.also }) : peopleWords(group.people)}</p>}
           </CallStage>
         </div>
       </div>

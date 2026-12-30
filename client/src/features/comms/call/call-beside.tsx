@@ -79,9 +79,16 @@ export function HoldLine({ hold, name, needsTap = false, isPrivate = false, clas
 function GroupInvite() {
   const invite = useGroupPart((s) => s.invite);
   const busy = useGroupPart((s) => !!s.target && s.target === s.invite?.callId);
-  return invite
-    ? <GroupInviteLine from={invite.from} chat={invite.chat} recorded={invite.recorded} busy={busy} onEndAndJoin={() => void endAndJoin(invite.callId)} />
-    : null;
+  return invite && (
+    <GroupInviteLine
+      from={invite.from}
+      chat={invite.chat}
+      recorded={invite.recorded}
+      full={invite.full}
+      busy={busy}
+      onEndAndJoin={() => void endAndJoin(invite.callId)}
+    />
+  );
 }
 
 /** True once `on` has lasted this long. */

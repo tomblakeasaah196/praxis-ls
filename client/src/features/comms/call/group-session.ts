@@ -45,7 +45,9 @@ import { forgetCall, memoryIsBack, recallCall, releaseCall, rememberCall, rememb
 import { MicWatch } from "./call-mic-watch";
 import { clearCalledMeanwhile, directCall, myUserId, RING_EXPIRY_GRACE_MS, type Phase } from "./call-session";
 import { codeOf, errText, micErrText, undecided } from "./call-trouble";
-import { changeWords, groupRingWords, nobodyAnswered, notRungWords, noticeWords, type RoomFact } from "./group-view";
+import {
+  changeWords, fullWords, groupRingWords, isOnStage, nobodyAnswered, notRungWords, noticeWords, onItWith, placesLeft, type RoomFact,
+} from "./group-view";
 import { HandOver } from "./hand-over";
 import { askNoiseWish, companyNoiseIs, noiseWanted, wishNoise } from "./noise-wish";
 import { directIsOn, endDirect, phaseIs, registerGroup } from "./one-call";
@@ -61,9 +63,10 @@ export type GroupPhase = "idle" | "starting" | "incoming" | "joining" | "growing
 export type GroupSessionState = {
   phase: GroupPhase;
   call: GroupCallState | null;
-  /** What calls me, and the seconds it still does; `answerError`: why Answer did
-   *  not take, while it goes on calling. */
-  ring: GroupRing | null;
+  /** What calls me, and the seconds it still does; `also`: the one other person on
+   *  a call of two that grows; `answerError`: why Answer did not take, while it
+   *  goes on calling. */
+  ring: (GroupRing & { also?: string | null }) | null;
   ringSecondsLeft: number;
   answerError: string | null;
   /** The call being gone into, before there is anything known of it, and the
@@ -92,17 +95,19 @@ export type GroupSessionState = {
   notice: string | null;
   /** Why the last thing this person asked for did not take. */
   problem: string | null;
-  /** Something of the host's, or adding people, is on its way. */
   /** People are being added. */
   busy: boolean;
-  /** A group that calls me while I am on another call: End and Join. */
-  invite: { callId: string; from: string | null; chat: string | null; recorded: boolean } | null;
+  /** A group that calls me while I am on another call: End and Join. `full`: how
+   *  many places it has, while none of them is free. */
+  invite: { callId: string; from: string | null; chat: string | null; recorded: boolean; full: number | null } | null;
   /** A group I am on, on another device or an earlier page of this one. */
   elsewhere: { callId: string; groupId: string | null; name: string | null; people: number; problem: string | null } | null;
   /** The call was lost, or could not be come into, and there is a way back. */
   cut: { callId: string; groupId: string | null; text: string; action: "join" | "start" | null } | null;
   /** Why Start or Join did not take, where it was pressed. */
   refused: { callId: string | null; groupId: string | null; text: string; running: string | null } | null;
+  /** The call that had no place for me, until something changes on it. */
+  full: string | null;
   /** How the last one ended, for the toast. */
   ended: { callId: string; reason: string; rang: boolean; title: string | null } | null;
   /** The calls going on in conversations, as heard since the page opened. Null:
@@ -116,7 +121,7 @@ const INITIAL: GroupSessionState = {
   held: false, away: false, micNeedsTap: false, recovering: false, quality: { state: "good", rttMs: null, jitterMs: null, lossPct: null },
   noise: { enabled: false, status: "off", reason: null }, audio: { kind: "none", busy: false, failed: false }, audioBlocked: false,
   elapsedS: null, minutesLeft: null, notice: null, problem: null, busy: false, invite: null, elsewhere: null, cut: null, refused: null,
-  ended: null, progress: {},
+  full: null, ended: null, progress: {},
 };
 
 /** How long a line about the call stays. */
@@ -169,6 +174,8 @@ const handled = new Map<string, number>();
 const isHandled = (callId: string): boolean => isEnding(callId) || Date.now() - (handled.get(callId) ?? -Infinity) < RING_GRACE_MS;
 /** A group that grows from a call of two this page is only just taking up. */
 let later: GroupCallState | null = null;
+/** The call that rings here, as it stood last. Its state comes before its ring. */
+let ringsMe: GroupCallState | null = null;
 let clock: ReturnType<typeof setInterval> | null = null;
 let beats: ReturnType<typeof setInterval> | null = null;
 let endedTimer: ReturnType<typeof setTimeout> | null = null;
@@ -217,7 +224,7 @@ function asPhase(): Phase {
 
 /** What is not about one call stays. */
 const fresh = (): GroupSessionState => ({
-  ...INITIAL, elsewhere: state.elsewhere, progress: state.progress, invite: state.invite,
+  ...INITIAL, elsewhere: state.elsewhere, progress: state.progress, invite: state.invite, full: state.full,
 });
 const subscribe = (fn: () => void) => {
   subs.add(fn);
@@ -298,9 +305,13 @@ function onState(s: GroupCallState, growing = false): void {
   if (state.call?.call_id === id && state.phase !== "ended") heard(s);
   else if (s.from_call_id && (mine === "WAITING" || (growing && mine === "JOINED"))) return grow(s);
 
+  if (mine === "RINGING") {
+    ringsMe = s;
+    if (state.phase === "incoming" && state.ring?.call_id === id) set({ ring: withPeople(state.ring) });
+  }
   if (mine === "BUSY") {
     const by = s.people.find((p) => p.user_id === s.people.find((x) => x.user_id === myUserId())?.invited_by);
-    set({ invite: { callId: id, from: by?.name ?? null, chat: s.channel_name ?? null, recorded: s.recording_enabled } });
+    set({ invite: { callId: id, from: by?.name ?? null, chat: s.channel_name ?? null, recorded: s.recording_enabled, full: placesLeft(s) ? null : s.max_people } });
   } else if (state.invite?.callId === id) set({ invite: null });
 
   // The one being started is told of here before its own answer is.
@@ -491,10 +502,38 @@ export async function endAndJoin(callId: string, groupId: string | null = null):
   if (state.target) return;
   unlockAudio();
   set({ target: callId, targetGroup: groupId });
+  const why = await noPlaceOn(callId);
+  if (why) {
+    // The line that asks me over says by itself that it is full.
+    const said = why.full && state.invite?.callId === callId;
+    return set({
+      target: null, targetGroup: null, full: why.full ? callId : state.full,
+      refused: said ? state.refused : { callId, groupId, text: why.text, running: null },
+    });
+  }
   // The rest of its recording goes up by itself; nobody waits for that here.
   await Promise.race([Promise.all([endDirect(), on ? leaveGroup() : null]), new Promise((r) => setTimeout(r, END_FIRST_MS))]);
   set({ target: null, invite: state.invite?.callId === callId ? null : state.invite });
   await joinGroup(callId, groupId);
+}
+
+/**
+ * Why that call would not take me, asked while I am still on this one: nobody
+ * ends a call for one that is full. It keeps no place: somebody can still take
+ * the last one in the moment between the two.
+ */
+async function noPlaceOn(callId: string): Promise<{ text: string; full?: boolean } | null> {
+  try {
+    const now = await getCall(callId);
+    if (now.kind !== "GROUP") return null;
+    onState(now);
+    if (!LIVE.has(now.status)) return { text: tr("This call has already ended") };
+    if (now.may_join === false) return { text: tr("You were removed from this call.") };
+    const mine = mineIn(now);
+    return placesLeft(now) || (mine && isOnStage(mine)) ? null : { text: fullWords(now.max_people), full: true };
+  } catch (err) {
+    return { text: errText(err) };
+  }
 }
 
 function newTap(phase: GroupPhase): () => boolean {
@@ -511,10 +550,15 @@ async function comeInto(callId: string, { ring = null, muted = false, groupId = 
   handled.delete(callId);
   set({ ...fresh(), phase: "joining", target: callId, targetGroup: groupId, ring, ringSecondsLeft: seconds, refused: null, cut: null });
   /** It still rings: Answer can be pressed again. */
-  const again = (text: string) => {
+  const again = (text: string, full = false) => {
     if (!mine()) return;
     if (ring && !handled.has(callId)) set({ phase: "incoming", target: null, answerError: text });
-    else set({ phase: "idle", target: null, targetGroup: null, ring: null, refused: { callId, groupId, text, running: null } });
+    else {
+      set({
+        phase: "idle", target: null, targetGroup: null, ring: null, full: full ? callId : state.full,
+        refused: { callId, groupId, text, running: null },
+      });
+    }
   };
   let ready: Ready;
   try {
@@ -529,7 +573,7 @@ async function comeInto(callId: string, { ring = null, muted = false, groupId = 
   } catch (err) {
     release(ready);
     if (!undecided(err)) handled.set(callId, Date.now());
-    again(errText(err));
+    again(errText(err), codeOf(err) === "CALL_FULL");
   }
 }
 
@@ -806,21 +850,35 @@ export async function endForEveryone(): Promise<void> {
 
 /* ── The ring ────────────────────────────────────────────────────────────── */
 
+/** The ring, with what is known since of who is on that call. */
+function withPeople(ring: NonNullable<GroupSessionState["ring"]>): NonNullable<GroupSessionState["ring"]> {
+  if (ringsMe?.call_id !== ring.call_id) return ring;
+  const me = myUserId();
+  return {
+    ...ring,
+    people: ringsMe.people.filter((p) => isOnStage(p) && p.user_id !== me).length,
+    // A locked screen names nobody.
+    also: tokenStore.isLocked() ? null : onItWith(ringsMe, me, ring.from.user_id),
+  };
+}
+
 /** `anew`: it has just begun to ring. A read may be older than what was done. */
 function present(ring: GroupRing, anew = false): boolean {
   const left = ring.ring_seconds_left ?? ring.ring_timeout_s;
   if (state.phase === "incoming" && state.ring?.call_id === ring.call_id) {
-    set({ ring });
+    set({ ring: withPeople(ring) });
     return false;
   }
   if ((!anew && isHandled(ring.call_id)) || left <= 0 || on || !["idle", "ended"].includes(state.phase) || directIsOn()) return false;
   if (endedTimer) clearTimeout(endedTimer);
   ringingSince = Date.now();
-  set({ ...fresh(), phase: "incoming", ring, ringSecondsLeft: Math.min(left, RING_TIMEOUT_S), invite: null });
+  set({ ...fresh(), phase: "incoming", ring: withPeople(ring), ringSecondsLeft: Math.min(left, RING_TIMEOUT_S), invite: null });
   // So that Answer does not wait for it.
   void loadRoomLibrary().catch(() => {
     /* @silent:teardown — asked for again by the answer. */
   });
+  // Found by a page that was opened by the ring: it says how many, and not who.
+  if (!ring.group_id && ringsMe?.call_id !== ring.call_id) void reread(ring.call_id);
   return true;
 }
 function ringTick(): void {
@@ -1197,7 +1255,13 @@ function wireGroupSocket(): void {
       if (p?.call_id && directCall()?.callId === p.from_call_id && !on) void reread(p.call_id);
     });
     s.on("call:group_progress", (p: GroupProgress) => {
-      if (p?.group_id) set({ progress: { ...state.progress, [p.group_id]: p.live ? p : null } });
+      if (!p?.group_id) return;
+      // Something has changed on it: there may be a place now.
+      const freed = state.full === p.call_id;
+      set({
+        progress: { ...state.progress, [p.group_id]: p.live ? p : null },
+        ...(freed ? { full: null, refused: state.refused?.callId === p.call_id ? null : state.refused } : {}),
+      });
     });
     s.on("connect", () => {
       closeLockedLine();

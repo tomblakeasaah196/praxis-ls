@@ -32,7 +32,7 @@ import { fmtClock, noiseUnavailable } from "./call-time";
 import type { VoiceStep } from "./call-voice";
 import { GroupAddPanel, type AddToCall } from "./group-add-panel";
 import { GroupPeople, type PeopleActions } from "./group-people";
-import { peopleWords, type GroupFace } from "./group-view";
+import { endForAllWords, peopleWords, type GroupFace } from "./group-view";
 import { useCallCover } from "./use-call-cover";
 
 export type GroupStageProps = {
@@ -87,6 +87,9 @@ export type GroupStageProps = {
   onEndForAll?: () => void;
 };
 
+/** Two of them side by side: on a phone each has 40 pixels of its own. */
+const TOP_KEY = "h-10 w-10 text-muted-foreground md:h-8 md:w-8";
+
 /** What the host can do to everybody at once. */
 function HostMenu({ locked, onMuteAll, onLock, onEndForAll }: {
   locked: boolean; onMuteAll?: () => void; onLock?: (locked: boolean) => void; onEndForAll?: () => void;
@@ -95,7 +98,7 @@ function HostMenu({ locked, onMuteAll, onLock, onEndForAll }: {
     <DropdownMenu
       className="z-[80]"
       trigger={
-        <Button variant="ghost" size="icon" className="tap-44 h-8 w-8 text-muted-foreground" aria-label={tr("Host Options")} icon={null}>
+        <Button variant="ghost" size="icon" className={TOP_KEY} aria-label={tr("Host Options")} icon={null}>
           <MoreVerticalIcon width={16} height={16} />
         </Button>
       }
@@ -129,7 +132,7 @@ export function GroupStage({
   const endForAll = async () => {
     const sure = await confirm({
       title: tr("End the call for everyone?"),
-      body: tr("Everyone on it is disconnected. To go on your own, press Leave: the others keep talking."),
+      body: endForAllWords(people),
       confirmLabel: tr("End for Everyone"),
       destructive: true,
       overCall: true,
@@ -173,7 +176,7 @@ export function GroupStage({
           <span className="-mr-2 flex flex-none items-center gap-1">
             {host && <HostMenu locked={locked} onMuteAll={onMuteAll} onLock={onLock} onEndForAll={() => void endForAll()} />}
             {onMinimise && (
-              <Button variant="ghost" size="icon" className="tap-44 h-8 w-8 text-muted-foreground" onClick={onMinimise} aria-label={tr("Minimise Call")} icon={null}>
+              <Button variant="ghost" size="icon" className={TOP_KEY} onClick={onMinimise} aria-label={tr("Minimise Call")} icon={null}>
                 <MinimizeIcon width={16} height={16} />
               </Button>
             )}

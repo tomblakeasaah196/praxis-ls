@@ -8,6 +8,7 @@ import type { ChatGroupCall, GroupProgress } from "@/lib/group-call-api";
 import type { ChannelKind } from "@/lib/smartcomm-api";
 import { tr } from "@/lib/i18n";
 import { fmtClock } from "./call-time";
+import { useCallCapabilities } from "./call-capabilities";
 import { useCall } from "./call-session";
 import { endAndJoin, joinGroup, readGroupVoices, useGroupPart, type GroupSessionState } from "./group-session";
 import { settle, voiceStep, type VoiceStep } from "./call-voice";
@@ -64,11 +65,18 @@ export function useWayIn(groupId: string, call: CallInChat | null) {
   const going = useGroupPart((s) => !!callId && s.target === callId);
   /** It rings here: Answer is on the screen already. */
   const rings = useGroupPart((s) => !!callId && s.phase === "incoming" && s.ring?.call_id === callId);
+  /** The server has said so: somebody who is being called keeps a place too, and
+   *  the line counts only those who are on it. */
+  const saidFull = useGroupPart((s) => !!callId && s.full === callId);
+  const places = useCallCapabilities()?.group?.max_people ?? null;
+  /** How many places it has, while none of them is free for me. */
+  const full = call && places && !here && (saidFull || call.people >= places) ? places : null;
   const onAnother = !here && (onGroup || phase === "dialing" || phase === "outgoing" || phase === "connecting" || phase === "in_call");
   return {
     here,
     // On it on another device: the line under the title bar has the way back.
-    may: !!call?.mayJoin && !here && !elsewhere,
+    may: !!call?.mayJoin && !here && !elsewhere && !full,
+    full: call?.mayJoin && !elsewhere && !rings ? full : null,
     onAnother,
     going,
     rings,

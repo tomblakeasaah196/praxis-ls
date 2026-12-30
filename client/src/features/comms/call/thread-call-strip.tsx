@@ -189,9 +189,11 @@ function GroupWayIn({ groupId, call }: { groupId: string; call: CallInChat }) {
       names={call.names}
       recorded={call.recorded}
       mayJoin={way.may}
+      full={way.full}
       elsewhere={way.onAnother}
       busy={way.going}
-      problem={problem}
+      // That it is full is on the line already, and it goes when a place is free.
+      problem={way.full ? null : problem}
       onJoin={way.join}
     />
   );

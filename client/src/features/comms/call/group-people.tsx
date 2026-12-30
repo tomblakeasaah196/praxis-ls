@@ -31,7 +31,7 @@ export type PeopleActions = {
   onStopRinging?: (id: string) => void;
 };
 
-/** What their state is, in the fewest words that are true. */
+/** What their state is, in the fewest words that are true; none when not known. */
 function stateWords(face: GroupFace): string | null {
   switch (face.state) {
     case "ringing": return trc("Ringing", "call");
@@ -53,8 +53,12 @@ function spoken(face: GroupFace): string {
 
 const hasMenu = (f: GroupFace) => f.may.mute || f.may.remove || f.may.lead || f.may.stopRinging;
 
-/** The host's menu on one person; and Stop Ringing, for whoever called them. */
-function PersonMenu({ face, actions, className }: { face: GroupFace; actions: PeopleActions; className?: string }) {
+/**
+ * The host's menu on one person; and Stop Ringing, for whoever called them. The
+ * place to press is 40 pixels or more and never reaches into a neighbour's.
+ * `over`: laid over a photo of this height, which opens it as the dots do.
+ */
+function PersonMenu({ face, actions, over }: { face: GroupFace; actions: PeopleActions; over?: { height: string; dots: string } }) {
   if (!hasMenu(face)) return null;
   const { may, id } = face;
   return (
@@ -66,11 +70,19 @@ function PersonMenu({ face, actions, className }: { face: GroupFace; actions: Pe
           type="button"
           aria-label={tv("Options for {{name}}", { name: face.name })}
           className={cn(
-            "tap-44 grid h-8 w-8 flex-none place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            className,
+            "group text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            over ? cn("absolute inset-x-0 top-0 rounded-lg", over.height) : "-mr-2 grid h-10 w-10 flex-none place-items-center rounded-full",
           )}
         >
-          <MoreVerticalIcon width={16} height={16} aria-hidden />
+          <span
+            aria-hidden
+            className={cn(
+              "grid h-7 w-7 place-items-center rounded-full transition-colors group-hover:bg-accent group-hover:text-foreground",
+              over && cn("absolute top-0", over.dots),
+            )}
+          >
+            <MoreVerticalIcon width={16} height={16} />
+          </span>
         </button>
       }
     >
@@ -133,7 +145,7 @@ const ROOMY_FACES = 4;
 function Stop({ face, next, voice, actions, roomy }: {
   face: GroupFace; next: GroupFace | undefined; voice: VoiceStep; actions: PeopleActions; roomy: boolean;
 }) {
-  const joined = (f: GroupFace | undefined) => !!f && f.state !== "ringing" && f.state !== "arriving" && f.state !== "reconnecting";
+  const joined = (f: GroupFace | undefined) => !!f && (f.state === "here" || f.state === "away");
   return (
     <li className={cn("relative flex items-center gap-3", roomy ? "min-h-[64px]" : "min-h-[52px]")} data-call-person={face.state}>
       {next && (
@@ -154,13 +166,16 @@ function Stop({ face, next, voice, actions, roomy }: {
         <span className="sr-only">{spoken(face)}</span>
       </span>
       <SoundMarks face={face} />
-      <PersonMenu face={face} actions={actions} className="-mr-2" />
+      <PersonMenu face={face} actions={actions} />
     </li>
   );
 }
 
 const SMALL_FACE = "h-14 w-14 text-base";
 const LARGE_FACE = "h-[92px] w-[92px] text-h2 md:h-[76px] md:w-[76px]";
+/** The dots stand just outside the photo, inside this person's own column. */
+const OVER_SMALL = { height: "h-14", dots: "left-[calc(50%+22px)]" };
+const OVER_LARGE = { height: "h-[92px] md:h-[76px]", dots: "left-[calc(50%+42px)] md:left-[calc(50%+34px)]" };
 
 function Portrait({ face, voice, actions, small }: {
   face: GroupFace; voice: VoiceStep; actions: PeopleActions; small: boolean;
@@ -177,8 +192,8 @@ function Portrait({ face, voice, actions, small }: {
             <MicOffIcon width={12} height={12} />
           </span>
         )}
-        <PersonMenu face={face} actions={actions} className="absolute -right-8 -top-1" />
       </span>
+      <PersonMenu face={face} actions={actions} over={small ? OVER_SMALL : OVER_LARGE} />
       <span className="mt-2 line-clamp-2 w-full break-words text-sm font-semibold leading-tight">{face.name}</span>
       <StateLine face={face} wrap className="mt-0.5 min-h-4 max-w-full flex-wrap justify-center gap-y-0">
         {/* Under a photo there is room for the words or for the bars. */}

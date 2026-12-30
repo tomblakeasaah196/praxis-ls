@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { ExpandIcon, MicIcon, MicOffIcon, PhoneDownIcon, PhoneIcon, XIcon } from "@/components/ui/icons";
 import { AnswerProblem, RecordingNotice } from "./call-parts";
 import { ringingFor, RING_WINDOW_S } from "./call-time";
-import { groupRingWords, inProgressWords, inviteWords, peopleWords, whoIsOn } from "./group-view";
+import { fullWords, groupRingWords, inProgressWords, inviteWords, peopleWords, whoIsOn } from "./group-view";
 
 /** One line that comes and goes: always in the tree, so it is announced. */
 export function GroupNote({ text, className }: { text?: string | null; className?: string }) {
@@ -30,33 +30,49 @@ export function GroupNote({ text, className }: { text?: string | null; className
 
 const STRIP = "flex flex-col gap-1.5 border-b border-border bg-card px-4";
 
+/** A call that this person is not on: how many are, who, and whether it is recorded. */
+export function CallGoingOn({ people, names, recorded, full = null }: {
+  people: number; names: (string | null)[]; recorded: boolean; full?: number | null;
+}) {
+  const who = whoIsOn(names, people);
+  return (
+    <>
+      <span aria-hidden className="grid h-8 w-8 flex-none place-items-center rounded-full bg-ok-fill/12 text-ok">
+        <PhoneIcon width={15} height={15} />
+      </span>
+      <div className="min-w-0 flex-1 basis-40">
+        <p role="status" className="text-sm font-semibold">{inProgressWords(people)}</p>
+        {who && <p className="break-words text-xs text-muted-foreground">{who}</p>}
+        <RecordingNotice recorded={recorded} className="mt-0.5" />
+        {/* Always there, so that it is read out when the last place is taken. */}
+        <p role="status" className="text-xs text-foreground">{full ? fullWords(full) : null}</p>
+      </div>
+    </>
+  );
+}
+
 /** The top of the conversation, for its members who are not on the call. */
-export function GroupJoinLine({ people, names, recorded, mayJoin, elsewhere = false, busy = false, problem = null, onJoin }: {
+export function GroupJoinLine({ people, names, recorded, mayJoin, full = null, elsewhere = false, busy = false, problem = null, onJoin }: {
   people: number;
   names: (string | null)[];
   recorded: boolean;
   /** Somebody the host took out sees that it is on, and no way in. */
   mayJoin: boolean;
+  /** Every place is taken, and this is how many there are: no way in until one
+   *  is free. It would end the call I am on, for nothing. */
+  full?: number | null;
   /** I am on another call: joining this one ends that one. */
   elsewhere?: boolean;
   busy?: boolean;
   problem?: string | null;
   onJoin: () => void;
 }) {
-  const who = whoIsOn(names, people);
   return (
     <section aria-label={tr("Group Call")} data-call-surface="thread-join" className={cn(STRIP, "py-2.5")}>
       {/* On a phone a long button goes under the words instead of squeezing them. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span aria-hidden className="grid h-8 w-8 flex-none place-items-center rounded-full bg-ok-fill/12 text-ok">
-          <PhoneIcon width={15} height={15} />
-        </span>
-        <div className="min-w-0 flex-1 basis-40">
-          <p role="status" className="text-sm font-semibold">{inProgressWords(people)}</p>
-          {who && <p className="break-words text-xs text-muted-foreground">{who}</p>}
-          <RecordingNotice recorded={recorded} className="mt-0.5" />
-        </div>
-        {mayJoin && (
+        <CallGoingOn people={people} names={names} recorded={recorded} full={full} />
+        {mayJoin && !full && (
           // @access:open the call is in this person's own conversation: POST /calls/:id/join needs only the Calls view, and the line is shown to its members alone.
           <Button variant="confirm" size="sm" loading={busy} onClick={onJoin} icon={null} className="ml-auto flex-none">
             {elsewhere ? tr("End and Join") : tr("Join")}
@@ -150,20 +166,24 @@ export function GroupLiveLine({ status, people, muted, canSpeak = true, canMute 
 }
 
 /**
- * In the list of chats, in place of the last message: a call is on here. With
- * `joinable`, the first line leaves room at its end for GroupCallJoinKey, which
- * is laid over it.
+ * In the list of chats, in place of the last message: a call is on here. The row
+ * is narrow and French is long, so the eye gets the short form and a screen
+ * reader the sentence. With `joinable`, the two lines leave room at their end for
+ * GroupCallJoinKey, which is laid over them; the unread marks stand beside the
+ * time then (team-chat.tsx).
  */
 export function GroupCallPreview({ people, recorded, joinable = true, children }: {
   people: number; recorded: boolean; joinable?: boolean;
-  /** The row's unread marks. */
+  /** The row's unread marks, when there is no button in their place. */
   children?: React.ReactNode;
 }) {
   return (
-    <span className="block min-w-0" data-group-call-mark="">
-      <span className={cn("flex min-w-0 items-center gap-1 text-[11.5px] font-medium leading-tight text-ok", joinable && "min-h-7 pr-20")}>
-        <PhoneIcon width={11} height={11} className="shrink-0" aria-hidden />
-        <span className="line-clamp-2 min-w-0">{inProgressWords(people)}</span>
+    <span className={cn("mt-0.5 block min-w-0", joinable && "pr-[5.5rem]")} data-group-call-mark="">
+      <span className="sr-only">{inProgressWords(people)}</span>
+      <span aria-hidden className="flex min-w-0 items-center gap-1 text-[11.5px] font-medium text-ok">
+        <PhoneIcon width={11} height={11} className="shrink-0" />
+        <span className="min-w-0 truncate">{tr("Call in progress")}</span>
+        <span className="shrink-0">· {people}</span>
       </span>
       <span className="flex min-w-0 items-center justify-between gap-1 text-[11px] text-muted-foreground">
         <span className="min-w-0 truncate">{recorded ? tr("This call is recorded.") : tr("This call is not recorded.")}</span>
@@ -194,8 +214,10 @@ export function GroupCallJoinKey({ name, elsewhere = false, busy = false, onJoin
 }
 
 /** A group wants me while I am on another call: quietly, with its one action. */
-export function GroupInviteLine({ from, chat, recorded, busy = false, onEndAndJoin, className }: {
+export function GroupInviteLine({ from, chat, recorded, full = null, busy = false, onEndAndJoin, className }: {
   from: string | null; chat: string | null; recorded: boolean; busy?: boolean; onEndAndJoin: () => void; className?: string;
+  /** Every place is taken: said in the place of the button. */
+  full?: number | null;
 }) {
   return (
     <div data-call-other="group" className={cn("mt-1.5 flex min-w-0 flex-col text-sm text-foreground", className)}>
@@ -204,19 +226,24 @@ export function GroupInviteLine({ from, chat, recorded, busy = false, onEndAndJo
           <PhoneIcon width={12} height={12} aria-hidden className="mt-1 flex-none" />
           <span className="min-w-0 break-words">{inviteWords(from, chat)}</span>
         </p>
-        {/* @access:open a call that reached YOU: joining it needs only the Calls view. */}
-        <Button variant="confirm" size="sm" className="flex-none" loading={busy} onClick={onEndAndJoin} icon={null}>
-          {tr("End and Join")}
-        </Button>
+        {!full && (
+          // @access:open a call that reached YOU: joining it needs only the Calls view.
+          <Button variant="confirm" size="sm" className="flex-none" loading={busy} onClick={onEndAndJoin} icon={null}>
+            {tr("End and Join")}
+          </Button>
+        )}
       </div>
       <RecordingNotice recorded={recorded} theirs className="pl-[18px]" />
+      <p role="status" className="pl-[18px] text-label text-foreground">{full ? fullWords(full) : null}</p>
     </div>
   );
 }
 
 /** The call is gone for this device, and the way back to it or to a new one. */
-export function GroupCutCard({ text, recorded, action, busy = false, onAction, onDismiss }: {
+export function GroupCutCard({ text, recorded, full = null, action, busy = false, onAction, onDismiss }: {
   text: string;
+  /** How many places it has, while none of them is free. */
+  full?: number | null;
   /** Said of a call that this person has not been on yet. */
   recorded?: boolean;
   action?: string | null;
@@ -233,6 +260,7 @@ export function GroupCutCard({ text, recorded, action, busy = false, onAction, o
       <div className="min-w-0 flex-1 basis-40 text-sm text-foreground">
         <p>{text}</p>
         {recorded !== undefined && <RecordingNotice recorded={recorded} />}
+        {full && <p>{fullWords(full)}</p>}
       </div>
       <span className="ml-auto flex flex-none items-center gap-1">
       {action && onAction && (

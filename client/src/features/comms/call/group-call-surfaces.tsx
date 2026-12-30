@@ -66,7 +66,7 @@ function Ring({ design, me, soundBlocked, onEnableSound }: Omit<Props, "onOpenCo
       name={ring.from.name}
       photo={from?.photo}
       me={me}
-      group={{ chat: ring.channel_name ?? null, people: ring.people }}
+      group={{ chat: ring.channel_name ?? null, people: ring.people, also: ring.also }}
       recordingEnabled={ring.recording_enabled === true}
       problem={answerError}
       soundBlocked={soundBlocked}
@@ -198,7 +198,8 @@ export function GroupCards() {
       <GroupCutCard
         text={inviteWords(invite.from, invite.chat)}
         recorded={invite.recorded}
-        action={tr("Join")}
+        full={invite.full}
+        action={invite.full ? null : tr("Join")}
         onAction={() => void joinGroup(invite.callId)}
         onDismiss={dismissInvite}
       />
