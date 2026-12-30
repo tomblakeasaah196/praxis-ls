@@ -20,7 +20,7 @@ const { logger } = require("../../config/logger");
 
 const REALERT_MS = 15_000;
 const MAX_REALERTS = 4;
-const JOB = Object.freeze({ ring: "group-ring", cancel: "group-cancel" });
+const JOB = Object.freeze({ ring: "group-ring", cancel: "group-cancel", correct: "group-recording" });
 
 const calls = () => require("./smartcomm.call.service");
 
@@ -50,6 +50,12 @@ const enqueueCancel = ({ callId, userId, invitedAt, outcome, tenantMeta, env = "
   { jobId: `groupcancel-${callId}-${userId}-${new Date(invitedAt).getTime()}` },
 );
 
+/** Whether the call is recorded has changed while it rings: `rev` is the state of
+ *  the call that says it, so each change has a job of its own. */
+const enqueueCorrection = ({ callId, userId, rev, tenantMeta, env = "live" }) => queue(
+  JOB.correct, { callId, userId, tenantMeta, env }, { jobId: `groupcorrect-${callId}-${userId}-${rev}` },
+);
+
 const said = (name, chat) => (chat ? `${name || "A colleague"} is calling ${chat}` : `${name || "A colleague"} is calling you to a group call`);
 const people = (n) => (n === 1 ? "1 person" : `${n} people`);
 
@@ -64,14 +70,35 @@ async function ringPush(client, { callId, userId, invitedAt, alert = 0, tenantMe
   if (alert < MAX_REALERTS && left * 1000 > REALERT_MS) {
     void enqueueRing({ callId, userId, invitedAt, alert: alert + 1, tenantMeta, env });
   }
+  const delivery = await sendRing(client, { now, me, left, alert });
+  logger.info({ callId, userId, alert, sent: delivery && delivery.sent }, "group call: ring pushed");
+  return { pushed: true, alert, delivery };
+}
+
+/** The push that went out says the wrong thing about the recording: this one takes
+ *  its place, and makes no sound. */
+async function ringCorrect(client, { callId, userId }) {
+  const now = await tell.readState(client, callId);
+  const me = now && now.people.find((p) => p.user_id === userId);
+  if (!me || me.state !== "RINGING") return { pushed: false, reason: "no longer ringing" };
+  if (me.ring_alerts === null) return { pushed: false, reason: "no ring was pushed" };
+  const left = Math.ceil((rules.ringEndsAt(me) - Date.now()) / 1000);
+  if (left <= 0) return { pushed: false, reason: "ring window over" };
+  return { pushed: true, delivery: await sendRing(client, { now, me, left, alert: Number(me.ring_alerts), again: false }) };
+}
+
+/** The ring as a notification, for the `left` seconds it still has. `again` false
+ *  replaces one that is there without a sound. */
+function sendRing(client, { now, me, left, alert, again = true }) {
+  const { call_id: callId } = now.call;
   const ring = tell.ringOf(now, me);
-  const delivery = await require("../../shared/push/push.service").sendToUser(client, {
-    user_id: userId,
+  return require("../../shared/push/push.service").sendToUser(client, {
+    user_id: me.user_id,
     title: said(ring.from.name, ring.channel_name),
     body: `Incoming group call, ${people(ring.people)}. ${ring.recording_enabled ? "This call is recorded." : "This call is not recorded."}`,
     url: `/comms?ring=${callId}`,
     tag: `call:${callId}`,
-    renotify: true,
+    renotify: again,
     requireInteraction: true,
     vibrate: [...calls().RING_VIBRATE],
     urgency: "high",
@@ -95,8 +122,6 @@ async function ringPush(client, { callId, userId, invitedAt, alert = 0, tenantMe
       recording: ring.recording_enabled,
     },
   });
-  logger.info({ callId, userId, alert, sent: delivery && delivery.sent }, "group call: ring pushed");
-  return { pushed: true, alert, delivery };
 }
 
 const CANCEL_TITLES = Object.freeze({
@@ -168,4 +193,4 @@ async function missedAlert(client, { callId, userId }) {
   }
 }
 
-module.exports = { JOB, REALERT_MS, MAX_REALERTS, enqueueRing, enqueueCancel, ringPush, ringCancel, missedAlert };
+module.exports = { JOB, REALERT_MS, MAX_REALERTS, enqueueRing, enqueueCancel, enqueueCorrection, ringPush, ringCorrect, ringCancel, missedAlert };

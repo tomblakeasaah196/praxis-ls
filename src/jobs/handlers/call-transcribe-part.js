@@ -20,6 +20,7 @@ const { DelayedError } = require("bullmq");
 const registry = require("../../services/tenant/registry.service");
 const { withTenantSlot } = require("../tenant-db-slots");
 const pipeline = require("../../modules/smartcomm/smartcomm.call.pipeline.service");
+const { isSide } = require("../../modules/smartcomm/smartcomm.call.vocab");
 const gate = require("../../modules/smartcomm/smartcomm.call.gate");
 const signals = require("../../modules/smartcomm/smartcomm.call.signals");
 const { logger } = require("../../config/logger");
@@ -41,7 +42,7 @@ function redisOrNull() {
 
 module.exports = async function callTranscribePart(job, token) {
   const { callId, side, partIndex, tenantMeta, env = "live", origin = "upload", slotAt = null, queuedAt = null } = job.data || {};
-  if (!callId || !tenantMeta || !pipeline.SIDES.includes(side) || !(Number(partIndex) >= 1)
+  if (!callId || !tenantMeta || !isSide(side) || !(Number(partIndex) >= 1)
       || (env !== "live" && env !== "sandbox")) {
     throw new Error("call-transcribe-part requires callId, side, partIndex + a live or sandbox tenant");
   }

@@ -6,15 +6,33 @@
  * laid on the call's own clock, what is missing is named, and the sentences
  * become one conversation. Nothing here reads a database, a store or a service:
  * it is given the call, its parts and its rows, and answers.
+ *
+ * In a group (G4) `people` are the people of the call with all their stays
+ * (smartcomm.call.pipeline.service.js peopleOn). Each stay is laid out by itself,
+ * and what lies between two of them is not missing: they were not there.
  */
 "use strict";
 
-const { SIDES, sidesOf } = require("./smartcomm.call.sides");
+const { sidesOf, runsOf, partsOfRun, personAt } = require("./smartcomm.call.sides");
+const { isGroup } = require("./smartcomm.call.vocab");
+const { isSilent, usableSegments } = require("./smartcomm.call.voice");
+const { withoutEchoes } = require("./smartcomm.call.echo");
 
 /** Finalise runs by this long after hang-up even if a side never declared. */
 const FINALISE_DEADLINE_MS = 10 * 60 * 1000;
 /** The length assumed for a part that never arrived. */
 const PART_NOMINAL_SECONDS = 120;
+
+/* In a group. */
+/** Somebody whose page never came into the room is waited for this long after the
+ *  call, and not for the whole ten minutes. */
+const NEVER_ARRIVED_MS = 60 * 1000;
+/** A stay as short as this has nothing in it that could be missing, and nothing
+ *  waits for it. */
+const SHORT_STAY_SECONDS = 5;
+/** A page that died is noticed about a minute late (smartcomm.group-call.clock.js).
+ *  An end with no recording is only said to be missing when it is longer. */
+const LATE_END_SECONDS = 60;
 
 /** ENDED, or FAILED after media connected (both have audio). */
 function isPipelineEligible(call) {
@@ -23,14 +41,34 @@ function isPipelineEligible(call) {
   return call.status === "FAILED" && !!call.connected_at;
 }
 
-/** Declared part count for a side; past the deadline an undeclared side is
- *  taken at what it uploaded. Null means "still waiting for it". */
-function declaredParts(call, side, parts, now = Date.now()) {
-  const declared = call[`${side}_parts_declared`];
-  if (declared !== null && declared !== undefined) return Number(declared);
-  const pastDeadline = call.ended_at && now - Date.parse(call.ended_at) >= FINALISE_DEADLINE_MS;
-  if (!pastDeadline) return null;
-  return parts.filter((p) => p.side === side).reduce((m, p) => Math.max(m, Number(p.part_index)), 0);
+const highestOf = (mine, base = 0) => mine.reduce((m, p) => Math.max(m, Number(p.part_index) - base), 0);
+
+/** Declared part count of one run of a side; past the deadline an undeclared one
+ *  is taken at what it uploaded. Null means "still waiting for it". `mine` are
+ *  the parts of this run. */
+function declaredParts(call, run, mine, now = Date.now()) {
+  if (run.declared !== null && run.declared !== undefined) return Number(run.declared);
+  const since = call.ended_at ? now - Date.parse(call.ended_at) : -1;
+  if (since >= FINALISE_DEADLINE_MS) return highestOf(mine, run.base);
+  if (run.from && !mine.length) {
+    const { from, to } = spanOf(call, run);
+    // Gone before the recording began, or a page that was there for a moment.
+    if (to !== null && to - from <= SHORT_STAY_SECONDS) return 0;
+    if (!run.arrived && since >= NEVER_ARRIVED_MS) return 0;
+  }
+  return null;
+}
+
+/**
+ * When one run was recorded, in seconds from the answer: from the start of the
+ * recording, or from the person's arrival when that came later, until they left.
+ * The one run of a call of two has no end of its own (`to` null).
+ */
+function spanOf(call, run) {
+  const startS = recordingStartS(call);
+  if (!run.from || !call.connected_at) return { from: startS, to: null };
+  const secondsIn = (v) => (new Date(v) - new Date(call.connected_at)) / 1000;
+  return { from: Math.max(startS, secondsIn(run.from)), to: run.to ? secondsIn(run.to) : null };
 }
 
 /** Two parts this close are one after the other: nothing is missing between
@@ -38,9 +76,10 @@ function declaredParts(call, side, parts, now = Date.now()) {
 const PART_SEAM_SECONDS = 3;
 
 /**
- * One side's part numbers from 1 to `count`, each with where it lies, in
- * seconds from the answer: `{ index, part, from, to, unused }`. `startS` is when
- * the recording started: nothing can lie before it.
+ * The part numbers from 1 to `count` of one run of a side (after `base`, where it
+ * has numbers of its own), each with where it lies, in seconds from the answer:
+ * `{ index, part, from, to, unused }`. `startS` is when the recording started:
+ * nothing can lie before it, nor what never arrived after `endS`.
  *
  * A part says where it begins (`started_ms`, 16510). One recorded before that
  * begins where the one before it ends, the rule it was recorded under, and a
@@ -52,13 +91,14 @@ const PART_SEAM_SECONDS = 3;
  * used: a call taken up on another device leaves two for the first one's last
  * pieces (smartcomm.call.service.js rejoin). Nothing is missing there.
  */
-function layOut(mine, count, startS = 0) {
+function layOut(mine, count, startS = 0, { base = 0, endS = null } = {}) {
   const slots = [];
+  const nominal = (from) => (endS === null ? PART_NOMINAL_SECONDS : Math.min(PART_NOMINAL_SECONDS, Math.max(0, endS - from)));
   for (let i = 1, end = startS; i <= count; i += 1) {
-    const part = mine.find((p) => Number(p.part_index) === i) || null;
+    const part = mine.find((p) => Number(p.part_index) === base + i) || null;
     const from = startOf(part) ?? end;
-    end = from + (part ? Number(part.duration_seconds) || 0 : PART_NOMINAL_SECONDS);
-    slots.push({ index: i, part, from, to: end, unused: false });
+    end = from + (part ? Number(part.duration_seconds) || 0 : nominal(from));
+    slots.push({ index: base + i, part, from, to: end, unused: false });
   }
   // The numbers that never arrived, between a part and one that knows its start.
   for (let i = 0; i < slots.length; i += 1) {
@@ -84,13 +124,18 @@ function startOf(part) {
 
 const isSettled = (p) => p && (p.transcript_status === "OK" || p.transcript_status === "FAILED");
 
-/** Every declared part of every side has a result, on an ended call. */
+/** Every declared part of every side has a result, on an ended call. In a group,
+ *  of every time each person came in. */
 function finaliseReady(call, parts, now = Date.now(), people = null) {
   if (!isPipelineEligible(call)) return false;
   return sidesOf(call, people).every((side) => {
-    const declared = declaredParts(call, side, parts, now);
-    if (declared === null) return false;
-    return layOut(parts.filter((p) => p.side === side), declared, recordingStartS(call)).every((slot) => slot.unused || isSettled(slot.part));
+    const mine = parts.filter((p) => p.side === side);
+    return runsOf(call, side, people).every((run) => {
+      const own = partsOfRun(mine, run);
+      const declared = declaredParts(call, run, own, now);
+      if (declared === null) return false;
+      return layOut(own, declared, spanOf(call, run).from, { base: run.base }).every((slot) => slot.unused || isSettled(slot.part));
+    });
   });
 }
 
@@ -111,30 +156,95 @@ function recordingStartS(call) {
  * answer. A part that failed, never settled or never arrived is a gap; adjacent
  * gaps merge. A hold is not one, nor is what came before the recording was
  * turned on: nothing was recorded then, on purpose.
+ *
+ * In a group a stay that recorded nothing is one, and so is the end of a stay
+ * whose page died with it. Somebody with no recording at all is not listed here
+ * but named once (`unrecordedSides`).
  */
 function transcriptGaps({ call, parts, people = null }) {
   const gaps = [];
-  const startS = recordingStartS(call);
   for (const side of sidesOf(call, people)) {
     const mine = parts.filter((p) => p.side === side);
-    const declared = call[`${side}_parts_declared`];
-    const highest = mine.reduce((m, p) => Math.max(m, Number(p.part_index)), 0);
-    const count = Math.max(Number(declared) || 0, highest);
-    let open = null;
-    for (const { index, part, from, to, unused } of layOut(mine, count, startS)) {
-      if (unused) continue;
-      if (part && part.transcript_status === "OK") {
-        open = null;
-      } else if (open && from - open.to_s <= PART_SEAM_SECONDS) {
-        open.to_s = to;
-        open.parts.push(index);
-      } else {
-        open = { side, from_s: from, to_s: to, parts: [index] };
-        gaps.push(open);
+    if (isGroup(call) && !mine.length) continue;
+    for (const run of runsOf(call, side, people)) {
+      const own = partsOfRun(mine, run);
+      const span = spanOf(call, run);
+      const count = Math.max(Number(run.declared) || 0, highestOf(own, run.base));
+      let open = null;
+      const missing = (from, to, index) => {
+        if (open && from - open.to_s <= PART_SEAM_SECONDS) {
+          open.to_s = to;
+          open.parts.push(index);
+        } else {
+          open = { side, from_s: from, to_s: to, parts: [index] };
+          gaps.push(open);
+        }
+      };
+      const slots = layOut(own, count, span.from, { base: run.base, endS: span.to });
+      for (const { index, part, from, to, unused } of slots) {
+        if (unused) continue;
+        if (part && part.transcript_status === "OK") open = null;
+        else missing(from, to, index);
       }
+      const end = unrecordedEnd(run, span, slots);
+      if (end !== null) missing(end, span.to, run.base + count + 1);
     }
   }
   return gaps;
+}
+
+/** From where a stay in a group has no recording until the person left, or null:
+ *  the whole of it, or its end when its page never said how many parts it made. */
+function unrecordedEnd(run, span, slots) {
+  if (span.to === null) return null;
+  if (!slots.length) return run.arrived && span.to - span.from > SHORT_STAY_SECONDS ? span.from : null;
+  const last = slots[slots.length - 1].to;
+  const said = run.declared !== null && run.declared !== undefined;
+  return !said && span.to - last > LATE_END_SECONDS ? last : null;
+}
+
+/**
+ * The sides nothing was recorded of. In a group only somebody who was there while
+ * it was being recorded: whoever had left by then, never arrived, or came for a
+ * moment has nothing that could be missing.
+ */
+function unrecordedSides(call, parts, people = null) {
+  const without = sidesOf(call, people).filter((side) => !parts.some((p) => p.side === side));
+  if (!isGroup(call)) return without;
+  return without.filter((side) => runsOf(call, side, people).some((run) => unrecordedEnd(run, spanOf(call, run), []) !== null));
+}
+
+const hasWords = (row) => !!String(row.text || "").trim();
+
+/**
+ * What became of each person's words in a group: the line the reader finds beside
+ * a name that says nothing in the transcript.
+ *
+ *   SPOKE              their words are in it
+ *   SAID_NOTHING       they were recorded, and did not speak
+ *   NOT_RECORDED       they were there, and their device recorded nothing
+ *   NOT_TRANSCRIBED    they were recorded, and no service could write it down
+ *   PENDING            being written down
+ *   NOTHING_TO_RECORD  they left before the recording began, or came for a moment
+ *   ERASED             their words were deleted for them
+ *   DELETED            the company's time limit for texts has passed
+ */
+function heardOf({ call, people, parts, rows, names = {}, gaps = [] }) {
+  const missing = unrecordedSides(call, parts, people);
+  return sidesOf(call, people).map((side) => {
+    const person = personAt(people, side);
+    const mine = parts.filter((p) => p.side === side);
+    const said = rows.filter((r) => r.side === side);
+    const answered = (p) => isSilent(p) || said.some((r) => Number(r.part_index) === Number(p.part_index));
+    let status = "DELETED";
+    if (person.words_erased_at) status = "ERASED";
+    else if (said.some(hasWords)) status = "SPOKE";
+    else if (!mine.length) status = missing.includes(side) ? "NOT_RECORDED" : "NOTHING_TO_RECORD";
+    else if (mine.some((p) => p.transcript_status === "PENDING")) status = "PENDING";
+    else if (gaps.some((g) => g.side === side)) status = "NOT_TRANSCRIBED";
+    else if (mine.every(answered)) status = "SAID_NOTHING";
+    return { side, user_id: person.user_id, name: names[side] || null, status };
+  });
 }
 
 /** "02:05" */
@@ -143,14 +253,17 @@ function clock(seconds) {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
+const UNNAMED = Object.freeze({
+  en: { caller: "the caller", callee: "the callee", anyone: "someone" },
+  fr: { caller: "l'appelant", callee: "l'appelé", anyone: "quelqu'un" },
+});
+
 /**
  * The sentence that labels what the draft is missing, in the draft language.
  * Empty when nothing is missing.
  */
 function gapNote({ gaps, unrecorded = [], names = {}, language = "en" }) {
-  const who = (side) => names[side] || (language === "fr"
-    ? (side === "caller" ? "l'appelant" : "l'appelé")
-    : (side === "caller" ? "the caller" : "the callee"));
+  const who = (side) => names[side] || UNNAMED[language === "fr" ? "fr" : "en"][side] || UNNAMED[language === "fr" ? "fr" : "en"].anyone;
   const lines = [];
   if (gaps.length) {
     const spans = gaps.map((g) => `${clock(g.from_s)}–${clock(g.to_s)} (${who(g.side)})`).join(", ");
@@ -168,14 +281,22 @@ function gapNote({ gaps, unrecorded = [], names = {}, language = "en" }) {
  * The attributed transcript (guide §4.2): `Caller:` then `Callee:`, each part
  * labelled with its detected language, and each gap marked where it falls. It
  * opens with when the recording started, where that was during the call.
- * `sides` are the call's (`sidesOf`), a call of two's unless they are given.
+ *
+ * A group (`call` and its `people`) is told as the conversation it was, each
+ * sentence at its moment under the name of whoever said it: blocks of one person
+ * after another would not say who answered whom. What two phones in one room both
+ * heard is there once, and `people` says what became of everybody's words.
  */
-function buildAttributedTranscript({ rows, names = {}, gaps = [], parts = [], startS = 0, sides: voices = SIDES }) {
+function buildAttributedTranscript({ rows: all, names = {}, gaps = [], parts = [], startS = 0, call = null, people = null }) {
+  const group = isGroup(call);
+  const voices = sidesOf(call, people);
+  const own = group ? withoutEchoes({ rows: all, parts, offsets: partOffsets(parts, startS, { call, people }) }) : all;
+  const rows = group ? own.filter(hasWords) : all;
   const sides = voices.map((side) => {
     const mine = rows
       .filter((r) => r.side === side)
       .sort((a, b) => Number(a.part_index) - Number(b.part_index));
-    const label = side === "caller" ? "Caller" : "Callee";
+    const label = LABELS[side] || names[side] || "Someone";
     const lines = [
       ...mine.map((r) => ({ at: Number(r.part_index), text: `[${r.language}] ${String(r.text || "").trim()}` })),
       ...gaps.filter((g) => g.side === side).map((g) => ({
@@ -201,10 +322,23 @@ function buildAttributedTranscript({ rows, names = {}, gaps = [], parts = [], st
   });
   const said = sides
     .filter((s) => s.parts.length)
-    .map((s) => `${s.label}${s.name ? ` (${s.name})` : ""}:\n${s.text}`)
+    .map((s) => `${s.label}${s.name && s.name !== s.label ? ` (${s.name})` : ""}:\n${s.text}`)
     .join("\n\n");
-  const text = said && startS ? `Recording started at ${clock(startS)}\n\n${said}` : said;
-  return { sides, text, ...buildTurns({ rows, parts, names, gaps, startS, sides: voices }) };
+  const told = buildTurns({ rows, parts, names, gaps, startS, call, people });
+  const words = group && told.timed ? conversationText(told.turns) : said;
+  const text = words && startS ? `Recording started at ${clock(startS)}\n\n${words}` : words;
+  return { sides, text, ...told, ...(group ? { people: heardOf({ call, people, parts, rows: own, names, gaps }) } : {}) };
+}
+
+const LABELS = Object.freeze({ caller: "Caller", callee: "Callee" });
+
+/** The conversation as lines of text: `[02:05] Berthe: ...`. `who` names the
+ *  person of a turn, by default with their own name. */
+function conversationText(turns, { who = (t) => t.name || "Someone", language = "en" } = {}) {
+  const missing = language === "fr" ? "non transcrit" : "not transcribed";
+  return turns.map((t) => (t.gap
+    ? `[${clock(t.at_s)}–${clock(t.to_s)}] ${who(t)}: ${missing}`
+    : `[${clock(t.at_s)}] ${who(t)}: ${t.text}`)).join("\n");
 }
 
 /** A pause this long inside one person's speech starts a new turn. */
@@ -213,35 +347,21 @@ const TURN_PAUSE_SECONDS = 6;
 /**
  * Seconds from the answer to the start of each part, keyed `side:part_index`
  * (`layOut`: a part's own start where it has one, else the lengths before it,
- * from when the recording started, `startS`).
+ * from when the recording started, `startS`). Of a group, given its `call` and
+ * `people`, stay by stay.
  */
-function partOffsets(parts = [], startS = 0, sides = SIDES) {
+function partOffsets(parts = [], startS = 0, { call = null, people = null } = {}) {
   const at = new Map();
-  for (const side of sides) {
+  for (const side of sidesOf(call, people)) {
     const mine = parts.filter((p) => p.side === side);
-    const highest = mine.reduce((m, p) => Math.max(m, Number(p.part_index)), 0);
-    for (const slot of layOut(mine, highest, startS)) at.set(`${side}:${slot.index}`, slot.from);
+    const runs = isGroup(call) ? runsOf(call, side, people) : [{ base: 0, size: Infinity }];
+    for (const run of runs) {
+      const own = partsOfRun(mine, run);
+      const from = run.from ? spanOf(call, run).from : startS;
+      for (const slot of layOut(own, highestOf(own, run.base), from, { base: run.base })) at.set(`${side}:${slot.index}`, slot.from);
+    }
   }
   return at;
-}
-
-/** The segments a transcript row holds, if they can be used. */
-function usableSegments(row) {
-  const raw = typeof row.segments === "string" ? safeParse(row.segments) : row.segments;
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .map((s) => ({ start: Number(s && s.start), end: Number(s && s.end), text: String((s && s.text) || "").trim() }))
-    .filter((s) => Number.isFinite(s.start) && s.start >= 0 && s.text);
-}
-
-function safeParse(text) {
-  try {
-    return JSON.parse(text);
-  } catch {
-    /* @silent:parse a segments value that is not JSON is a row with no times:
-       it is shown as its part's words, which is what the row always was. */
-    return null;
-  }
 }
 
 /**
@@ -269,8 +389,9 @@ function safeParse(text) {
  * A stretch with no transcript is a turn of its own (`gap: true`), where it
  * falls, so a missing answer reads as missing rather than as silence.
  */
-function buildTurns({ rows = [], parts = [], names = {}, gaps = [], startS = 0, sides = SIDES }) {
-  const offsets = partOffsets(parts, startS, sides);
+function buildTurns({ rows = [], parts = [], names = {}, gaps = [], startS = 0, call = null, people = null }) {
+  const sides = sidesOf(call, people);
+  const offsets = partOffsets(parts, startS, { call, people });
   const pieces = [];
   let timed = false;
   for (const r of rows) {
@@ -327,13 +448,16 @@ function buildTurns({ rows = [], parts = [], names = {}, gaps = [], startS = 0, 
 module.exports = {
   FINALISE_DEADLINE_MS,
   PART_NOMINAL_SECONDS,
+  NEVER_ARRIVED_MS,
   isPipelineEligible,
   finaliseReady,
   recordingStartS,
   transcriptGaps,
+  unrecordedSides,
   clock,
   gapNote,
   buildAttributedTranscript,
+  conversationText,
   partOffsets,
   buildTurns,
 };

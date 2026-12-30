@@ -1104,6 +1104,20 @@ const WORDS = {
     head: [["The summary of your call with {person} is ready", "Le résumé de votre appel avec {person} est prêt"], ["The summary of your call is ready", "Le résumé de votre appel est prêt"]],
     lead: [["You called on {at}. Check the summary, then send it.", "Appel du {at}. Vérifiez le résumé, puis envoyez-le."], ["Check it, then send it.", "Vérifiez-le, puis envoyez-le."]],
     go: ["Review the Summary", "Vérifier le résumé"],
+    variants: {
+      group: { head: [["The summary of your group call is ready", "Le résumé de votre appel de groupe est prêt"]] },
+      group_sent: {
+        head: [["The summary of your group call is sent", "Le résumé de votre appel de groupe est envoyé"]],
+        lead: [["You called on {at}. The summary is in the conversation.", "Appel du {at}. Le résumé est dans la conversation."], ["It is in the conversation.", "Il est dans la conversation."]],
+        go: ["Open the Conversation", "Ouvrir la conversation"],
+      },
+      // Whoever was on a group call and reads its summary on the record only.
+      record: {
+        head: [["The summary of your group call is ready", "Le résumé de votre appel de groupe est prêt"]],
+        lead: [["You were on this call on {at}. The summary is on its record.", "Appel du {at}. Le résumé se trouve sur sa fiche."], ["It is on the record of the call.", "Il se trouve sur la fiche de l'appel."]],
+        go: ["Open the Call", "Ouvrir l'appel"],
+      },
+    },
   },
   "support.replied": {
     head: [["Praxis replied to your ticket", "Praxis a répondu à votre ticket"]],

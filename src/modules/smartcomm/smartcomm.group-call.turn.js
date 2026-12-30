@@ -162,6 +162,16 @@ function startRing(t, userId) {
   });
 }
 
+/** What the ring says has changed (whether the call is recorded): once more on
+ *  every screen of theirs, and in silence in the place of the push that went out. */
+function ringAgain(t, person) {
+  const { client, where, call: { call_id: callId } } = t;
+  t.later(async () => {
+    await tell.ringing(client, callId, { userIds: [person.user_id], ...where });
+    await ring.enqueueCorrection({ callId, userId: person.user_id, rev: t.call.people_rev, ...where });
+  });
+}
+
 async function missed(t, userId) {
   const { client, call: { call_id: callId } } = t;
   stopRing(t, t.person(userId), "missed");
@@ -276,7 +286,7 @@ async function ended(call, where) {
   if (call.connected_at) {
     await count("answered_ended");
     await count("duration_sum", Number(call.duration_seconds) || 0);
-    await require("./smartcomm.call.pipeline.service").scheduleDeadline({ callId: call.call_id, ...where });
+    await require("./smartcomm.call.pipeline.service").scheduleDeadline({ callId: call.call_id, group: true, ...where });
   }
   try {
     const redis = require("../../config/redis").getClient();
@@ -333,4 +343,4 @@ async function busyElsewhere(client, { userId, exceptId, ...where }) {
   }
 }
 
-module.exports = { turn, gone, lead, startRing, stopRing, endDirect, applyRights, setRights, putOut, closeRoom, directEnded, busyElsewhere };
+module.exports = { turn, gone, lead, startRing, ringAgain, stopRing, endDirect, applyRights, setRights, putOut, closeRoom, directEnded, busyElsewhere };

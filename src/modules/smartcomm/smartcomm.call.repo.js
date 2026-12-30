@@ -514,6 +514,11 @@ async function lastSeen(client, userIds) {
  * (smartcomm.call.pipeline.service.js) owns the order of these writes.
  */
 
+/** The CHECK 16540 dropped, held here for the two tables that had it. */
+function assertSide(side) {
+  if (!vocab.isSide(side)) throw new Error(`invalid call side: ${side}`);
+}
+
 /**
  * One recorded part. Re-uploading a part that is still PENDING replaces its
  * bytes in place (a retry after a lost acknowledgement); a part that already
@@ -526,6 +531,7 @@ async function upsertRecordingPart(client, {
   if (!Number.isInteger(durationSeconds) || durationSeconds < 0 || durationSeconds > vocab.PART_MAX_SECONDS) {
     throw new Error(`invalid part duration: ${durationSeconds}`);
   }
+  assertSide(side);
   const { rows } = await client.query(
     `INSERT INTO comms_call_recording
        (call_id, side, part_index, part_count, vault_ref, media_type, size_bytes, duration_seconds, started_ms)
@@ -554,13 +560,15 @@ async function findRecordingPart(client, { callId, side, partIndex }) {
   return rows[0] || null;
 }
 
-/** Bytes a side has stored, not counting one part (the one being replaced). */
-async function sideUploadedBytes(client, { callId, side, exceptPartIndex = null }) {
+/** Bytes a side has stored, not counting one part (the one being replaced), and
+ *  its highest part number: of one stay's numbers, when `base` is given. */
+async function sideUploadedBytes(client, { callId, side, exceptPartIndex = null, base = null }) {
   const { rows } = await client.query(
-    `SELECT coalesce(sum(size_bytes), 0)::bigint AS bytes, coalesce(max(part_index), 0) AS max_part
+    `SELECT coalesce(sum(size_bytes), 0)::bigint AS bytes,
+            coalesce(max(part_index) FILTER (WHERE $4::int IS NULL OR part_index BETWEEN $4 + 1 AND $4 + $5), 0) AS max_part
      FROM comms_call_recording
      WHERE call_id = $1 AND side = $2 AND ($3::int IS NULL OR part_index <> $3)`,
-    [callId, side, exceptPartIndex],
+    [callId, side, exceptPartIndex, base, vocab.STAY_NUMBERS],
   );
   return { bytes: Number(rows[0].bytes), maxPart: Number(rows[0].max_part) };
 }
@@ -716,6 +724,10 @@ async function partsAwaitingPurge(client, { olderThanDays, limit = 500, skip = [
   return rows;
 }
 
+/** The summaries the time limit for texts leaves alone: one that was sent is a
+ *  message, one that is KEPT is the record of the call itself (D12). */
+const STAYS_SQL = "draft_status IN ('SENT', 'KEPT')";
+
 /** Calls whose text is past the retention window (PR-6, G3): ended long
  *  enough ago and still holding a transcript or an unsent draft. */
 async function callsWithExpiredText(client, { olderThanDays, limit = 500 }) {
@@ -724,7 +736,7 @@ async function callsWithExpiredText(client, { olderThanDays, limit = 500 }) {
       WHERE COALESCE(c.ended_at, c.started_at) <= now() - make_interval(days => $1::int)
         AND (EXISTS (SELECT 1 FROM comms_call_transcript t WHERE t.call_id = c.call_id)
              OR EXISTS (SELECT 1 FROM comms_call_summary s WHERE s.call_id = c.call_id
-                         AND s.draft_status <> 'SENT'))
+                         AND NOT s.${STAYS_SQL}))
       ORDER BY c.started_at
       LIMIT $2`,
     [olderThanDays, limit],
@@ -733,27 +745,57 @@ async function callsWithExpiredText(client, { olderThanDays, limit = 500 }) {
 }
 
 /** Delete a set of calls' transcripts and unsent drafts. A SENT summary is a
- *  message in the conversation and stays. */
+ *  message in the conversation and stays, and so does a KEPT one. */
 async function deleteCallText(client, callIds) {
   const t = await client.query("DELETE FROM comms_call_transcript WHERE call_id = ANY($1::uuid[])", [callIds]);
   // The retired browser live log (PR-1) is text about the call too.
   await client.query("DELETE FROM comms_call_live_log WHERE call_id = ANY($1::uuid[])", [callIds]);
   const s = await client.query(
-    "DELETE FROM comms_call_summary WHERE call_id = ANY($1::uuid[]) AND draft_status <> 'SENT'",
+    `DELETE FROM comms_call_summary WHERE call_id = ANY($1::uuid[]) AND NOT ${STAYS_SQL}`,
     [callIds],
   );
   return { transcripts: t.rowCount || 0, drafts: s.rowCount || 0 };
 }
 
-/** The one-to-one calls whose records are one person's to have erased. A group
- *  keeps none yet, and what others said on it is not that person's to erase:
- *  chapter G4 decides it with the recording. */
+/** The one-to-one calls of one person, whose records are erased whole. In a
+ *  group what the others said is not theirs to erase: see `eraseSide`. */
 async function callIdsForUser(client, userId) {
   const { rows } = await client.query(
     "SELECT call_id FROM comms_call WHERE (caller_id = $1 OR callee_id = $1) AND kind = 'DIRECT'",
     [userId],
   );
   return rows.map((r) => r.call_id);
+}
+
+/**
+ * One person's own words of one group call, for good: their lines, and with them
+ * the summary that was made of everybody's, unless it was sent as a message. The
+ * others' words stay. A part of theirs that nobody has transcribed yet is closed,
+ * so its words cannot come in afterwards.
+ */
+async function eraseSide(client, { callId, side }) {
+  return atomically(client, async () => {
+    await client.query(
+      "UPDATE comms_call_participant SET words_erased_at = COALESCE(words_erased_at, now()) WHERE call_id = $1 AND 'p' || seat = $2",
+      [callId, side],
+    );
+    await client.query(
+      `UPDATE comms_call_recording SET transcript_status = 'FAILED', error = 'erased', transcribed_at = now()
+        WHERE call_id = $1 AND side = $2 AND transcript_status = 'PENDING'`,
+      [callId, side],
+    );
+    const t = await client.query("DELETE FROM comms_call_transcript WHERE call_id = $1 AND side = $2", [callId, side]);
+    const s = await client.query("DELETE FROM comms_call_summary WHERE call_id = $1 AND draft_status <> 'SENT'", [callId]);
+    return { transcripts: t.rowCount || 0, drafts: s.rowCount || 0 };
+  });
+}
+
+async function unpurgedPartsForSide(client, { callId, side }) {
+  const { rows } = await client.query(
+    "SELECT recording_id, vault_ref FROM comms_call_recording WHERE call_id = $1 AND side = $2 AND purged_at IS NULL",
+    [callId, side],
+  );
+  return rows;
 }
 
 async function unpurgedPartsForCalls(client, callIds) {
@@ -860,7 +902,8 @@ async function listCurrentTranscripts(client, callId, side = null) {
  */
 async function insertTranscriptRows(client, { callId, side, rows: parts }) {
   if (!parts.length) return [];
-  // The CHECKs 14040 dropped, held here instead.
+  // The CHECKs 14040 and 16540 dropped, held here instead.
+  assertSide(side);
   const bad = parts.find((p) => !vocab.isValidTranscriptRow(p));
   if (bad) {
     throw new Error(`invalid transcript row: provider=${bad.provider} certified=${bad.certified}`);
@@ -899,17 +942,22 @@ async function insertTranscriptRows(client, { callId, side, rows: parts }) {
  * B6). The status is checked by the upsert itself, on the row as it is at that
  * moment, so a summary sent or discarded while the pipeline was working is
  * never revived. Returns null when the existing row was not a pending draft.
+ *
+ * `status` KEPT: the summary of a call that grew (D12). It is final, and only a
+ * better one takes its place: made of more words, when a late piece came in, and
+ * never the bare transcript in the place of a summary.
  */
 async function upsertSummaryDraft(client, {
-  callId, summaryText, keyPoints, followUps, language, provenance,
+  callId, summaryText, keyPoints, followUps, language, provenance, status = "PENDING_REVIEW",
 }) {
+  if (status !== "PENDING_REVIEW" && status !== "KEPT") throw new Error(`invalid draft status: ${status}`);
   if (!vocab.SUMMARY_PROVENANCES.includes(provenance)) {
     throw new Error(`invalid summary provenance: ${provenance}`);
   }
   const { rows } = await client.query(
     `INSERT INTO comms_call_summary
-       (call_id, summary_text, key_points, follow_ups, language, provenance)
-     VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, $6)
+       (call_id, summary_text, key_points, follow_ups, language, provenance, draft_status)
+     VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, $6, $7)
      ON CONFLICT (call_id) DO UPDATE SET
        summary_text = EXCLUDED.summary_text,
        key_points   = EXCLUDED.key_points,
@@ -917,8 +965,10 @@ async function upsertSummaryDraft(client, {
        language     = EXCLUDED.language,
        provenance   = EXCLUDED.provenance
      WHERE comms_call_summary.draft_status = 'PENDING_REVIEW'
+        OR (comms_call_summary.draft_status = 'KEPT'
+            AND (EXCLUDED.provenance <> 'transcript-only' OR comms_call_summary.provenance = 'transcript-only'))
      RETURNING *`,
-    [callId, summaryText, JSON.stringify(keyPoints || []), JSON.stringify(followUps || []), language, provenance],
+    [callId, summaryText, JSON.stringify(keyPoints || []), JSON.stringify(followUps || []), language, provenance, status],
   );
   return rows[0] || null;
 }
@@ -1104,6 +1154,8 @@ module.exports = {
   callsWithExpiredText,
   deleteCallText,
   callIdsForUser,
+  eraseSide,
+  unpurgedPartsForSide,
   unpurgedPartsForCalls,
   lastSeen,
   // The ring half (PR-3 ack; PR-4 pushes and the ringing read).

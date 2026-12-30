@@ -23,10 +23,14 @@ const { config } = require("../../../src/config/env");
 const requestContext = require("../../../src/config/request-context");
 const { state, redis, sfu } = require("./group-call-stand-ins");
 const { ensureRole } = require("./company-wall");
+const tones = require("../../helpers/spoken-tones");
 
 const HANDLERS = {
   "comms-call-clock": () => require("../../../src/jobs/handlers/comms-call-clock"),
   "comms-call-ring-escalate": () => require("../../../src/jobs/handlers/comms-call-ring-escalate"),
+  "call-transcribe-part": () => require("../../../src/jobs/handlers/call-transcribe-part"),
+  "call-finalise": () => require("../../../src/jobs/handlers/call-finalise"),
+  "call-summary-regenerate": () => require("../../../src/jobs/handlers/call-summary-regenerate"),
 };
 const APP = 2;
 const BEAT_MS = 20_000;
@@ -56,10 +60,17 @@ async function open() {
   const one = async (sql, params) => (await su.query(sql, params)).rows[0];
 
   await redis.set("presence:serving", String(Date.now() - 3_600_000));
-  const switched = (await su.query("SELECT feature_key, state FROM feature_state WHERE feature_key IN ('calls', 'group_calls')")).rows;
+  const switched = (await su.query("SELECT feature_key, state FROM feature_state WHERE feature_key IN ('calls', 'group_calls', 'call_recording')")).rows;
   const flip = (key, on) => su.query("UPDATE feature_state SET state = $2 WHERE feature_key = $1", [key, on ? "on" : "off"]);
   await flip("calls", true);
   await flip("group_calls", true);
+  await flip("call_recording", true);
+  const settings = (await su.query("SELECT value FROM setting WHERE section = 'comms' AND key = 'call_recording'")).rows[0];
+  const setRecords = (value) => su.query("UPDATE setting SET value = $1::jsonb WHERE section = 'comms' AND key = 'call_recording'", [JSON.stringify(value)]);
+  /** Whether this company records its calls: it does not until a test says so.
+   *  `more` are the other settings of it. */
+  const records = (on = true, more = {}) => setRecords({ enabled: on, ...more });
+  await records(false);
 
   async function role(code, rights) {
     const r = await one("INSERT INTO role (code, name) VALUES ($1, $2) RETURNING role_id", [`${code}_${tag}`, code]);
@@ -141,6 +152,24 @@ async function open() {
       },
       /** The browser is gone: out of the room, and nothing said. */
       dies() { p.beats = false; sfu().gone(p.callId, who.id); },
+      side: `p${entry.seat}`,
+      /**
+       * Piece `n` of what this page recorded, `at` seconds into the call and
+       * `seconds` long, sent as its recorder sends it. `said`: `[[tone, when, how
+       * long, how loud], ...]`, in seconds of the piece.
+       */
+      async part(n, { at = 0, seconds = 10, said = [], as = null, more = {} } = {}) {
+        const audio = tones.record({ seconds, said: said.map(([tone, when, length = 1.5, gain = 1]) => ({ tone, at: when, for: length, gain })) });
+        const fields = {
+          side: p.side, part_index: (p.stay - 1) * 100 + n, part_count: n, duration_ms: seconds * 1000, started_ms: Math.round(at * 1000), ...more,
+        };
+        let r = request(app).post(as ? "/held-call/recording" : `/calls/${p.callId}/recording`).set("Host", host).set("Authorization", `Bearer ${as || who.token}`);
+        for (const [k, v] of Object.entries(fields)) r = r.field(k, String(v));
+        const res = await r.attach("file", audio, { filename: "part.webm", contentType: "audio/webm" });
+        return { status: res.status, data: res.body.data, code: res.body.error && res.body.error.code };
+      },
+      /** The recorder has stopped, and says how many pieces it made. */
+      declare: (parts) => send(who, "post", `/calls/${p.callId}/recording/complete`, { side: p.side, stay: p.stay, parts }),
     };
     pages.push(p);
     if (enter) await p.enter();
@@ -212,8 +241,17 @@ async function open() {
     const handler = HANDLERS[job.queue];
     if (!handler) return null;
     const { tenantMeta, env = "live" } = job.data;
-    return requestContext.run({ tenant: tenantMeta && tenantMeta.slug, env, viewer: "system" },
-      () => handler()({ name: job.name, data: job.data, id: job.id }));
+    const asked = {
+      name: job.name, data: job.data, id: job.id,
+      updateData: async (data) => { job.data = data; },
+      moveToDelayed: async (due) => { job.due = due; job.done = false; },
+    };
+    try {
+      return await requestContext.run({ tenant: tenantMeta && tenantMeta.slug, env, viewer: "system" }, () => handler()(asked, "token"));
+    } catch (err) {
+      if (err.name === "DelayedError") return null;
+      throw err;
+    }
   }
 
   /** Whatever is due now: rings that go out, rooms that close, a second look. */
@@ -259,7 +297,13 @@ async function open() {
   async function clean() {
     for (const p of pages.splice(0)) p.beats = false;
     await su.query("DELETE FROM comms_call WHERE group_id = ANY($1::uuid[])", [made.chats]);
+    await su.query("DELETE FROM comms_message WHERE group_id = ANY($1::uuid[])", [made.chats]);
+    await su.query("DELETE FROM notification WHERE user_id = ANY($1::uuid[])", [made.users]);
     state.jobs.length = 0;
+    state.objects.clear();
+    state.heard.length = 0;
+    state.asked.length = 0;
+    state.down.clear();
     forget();
     sfu().reset();
     redis._reset();
@@ -269,6 +313,7 @@ async function open() {
   async function close() {
     await clean();
     for (const f of switched) await flip(f.feature_key, f.state === "on");
+    if (settings) await setRecords(settings.value);
     // The audit names these people and nobody may delete from it: without the
     // constraints, as the test of the company wall's switch does.
     await su.query("SET session_replication_role = replica");
@@ -287,7 +332,7 @@ async function open() {
   }
 
   return {
-    su, slug, one, person, hire, known, role, chat, direct, page, talking, send, ok, pass, settle, run, row, states, told, lastTo, forget, clean, close, flip, nameOf,
+    su, slug, one, records, person, hire, known, role, chat, direct, page, talking, send, ok, pass, settle, run, row, states, told, lastTo, forget, clean, close, flip, nameOf,
     people, pages, sfu: sfu(), state, redis, made,
   };
 }

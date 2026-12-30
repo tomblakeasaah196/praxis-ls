@@ -27,7 +27,7 @@ const groupClock = require("./smartcomm.group-call.clock");
 const presence = require("./smartcomm.presence");
 const calls = require("./smartcomm.call.service");
 const events = require("./smartcomm.events");
-const { turn, gone, lead, startRing, stopRing, endDirect, applyRights, putOut, closeRoom, busyElsewhere } = require("./smartcomm.group-call.turn");
+const { turn, gone, lead, startRing, ringAgain, stopRing, endDirect, applyRights, putOut, closeRoom, busyElsewhere } = require("./smartcomm.group-call.turn");
 const { isGroup, isDirectOf, isLive, APP_LEVELS, GROUP_CALL_CHATS } = require("./smartcomm.call.vocab");
 const { emitEvent } = require("../../shared/events/emit");
 const { atomically } = require("../../shared/db/tx");
@@ -50,7 +50,6 @@ const refuse = {
   // may not see (the company wall).
   cannotAdd: () => new AppError("CANNOT_ADD", "That person cannot be added to this call.", 422),
   cannotGrow: () => new AppError("CALL_CANNOT_GROW", "Finish the call on hold first, then add someone.", 409),
-  notRecorded: () => new AppError("CALL_NOT_RECORDED", "This call is not recorded.", 409),
 };
 
 const newToken = () => require("./smartcomm.turn.service").newCallToken();
@@ -174,9 +173,10 @@ const alreadyRunning = (call) => new AppError(
  *
  * Whoever starts it is on it at once, alone; it is a call (`IN_CALL`) from the
  * moment a second person comes in. Nobody ticked is allowed: the conversation
- * shows that a call is on, and people join by themselves.
+ * shows that a call is on, and people join by themselves. It is recorded where
+ * the company records, unless whoever starts it says no (`record`).
  */
-async function start(client, { groupId, ring: ticked = [], actor, app, tenantMeta = null, env = "live" }) {
+async function start(client, { groupId, ring: ticked = [], record = true, actor, app, tenantMeta = null, env = "live" }) {
   const me = actor.user_id;
   const where = { tenantMeta, env };
   await assertCallableChat(client, groupId, me);
@@ -187,6 +187,7 @@ async function start(client, { groupId, ring: ticked = [], actor, app, tenantMet
   await assertCallServer();
   const colleagues = await colleaguesOf(client, ids);
   const why = await whyNotRung(client, colleagues, env);
+  const recordingOn = record !== false && await calls.recordingEnabled(client);
 
   const callId = randomUUID();
   await makeRoom(callId);
@@ -201,7 +202,7 @@ async function start(client, { groupId, ring: ticked = [], actor, app, tenantMet
         throw new AppError("CALLER_BUSY", "You are already on a call", 409);
       }
       await assertOneCompany(client, [me, ...ids]);
-      await repo.insertGroup(client, { callId, groupId, callerId: me, callerApp: app });
+      await repo.insertGroup(client, { callId, groupId, callerId: me, callerApp: app, recordingOn });
       await repo.addPerson(client, { callId, userId: me, state: "JOINED", app, turnToken: newToken() });
       await repo.openStay(client, { callId, userId: me });
       const t = await turn(client, { callId, actor, ...where }, async (now) => {
@@ -254,6 +255,7 @@ async function entry(client, { callId, actor, ...where }) {
     relayOf(now.call, mine),
     calls.callSettings(client),
   ]);
+  const theirs = now.call.caller_id === me; // whether it is recorded is theirs to choose
   return {
     ...now.state,
     seat: mine.seat,
@@ -264,6 +266,7 @@ async function entry(client, { callId, actor, ...where }) {
     relay,
     call_key: keyOf(callId, me, where),
     noise_suppression: settings.noise_suppression,
+    recording_available: theirs && await calls.recordingEnabled(client),
   };
 }
 
@@ -408,7 +411,7 @@ async function myPlace(client, { id, actor }) {
     if (!isGroup(call)) throw refuse.notFound();
     const me = await repo.personOn(c, { callId: id, userId: actor.user_id });
     if (!me) throw refuse.notFound();
-    return { call, me };
+    return { call, me, recording: await calls.recordingForCall(c, call) };
   });
 }
 
@@ -417,7 +420,7 @@ async function myPlace(client, { id, actor }) {
  * names. It is the answer to a page that says it is there, that it goes, or that
  * holds only the call's key because Praxis is locked.
  */
-function standing({ call, me }) {
+function standing({ call, me, recording }) {
   const until = isLive(call) && rules.endsAt(call);
   return {
     call_id: call.call_id,
@@ -431,9 +434,7 @@ function standing({ call, me }) {
     ends_at: until ? new Date(until).toISOString() : null,
     ended_at: call.ended_at || null,
     duration_seconds: call.duration_seconds ?? null,
-    // Not before chapter G4, and every page says so.
-    recording_enabled: false,
-    recording_on_at: null,
+    ...calls.recordingAnswer(call, recording),
     server_now: new Date().toISOString(),
   };
 }
@@ -614,6 +615,8 @@ async function grow(client, { call: direct, actor, ids, app, where }) {
       await assertOneCompany(client, ids, two);
       await repo.insertGroup(client, {
         callId, groupId: direct.group_id, callerId: direct.caller_id, fromCallId: direct.call_id,
+        // The caller chose for the whole of it (D11).
+        recordingOn: await calls.recordingForCall(client, locked),
         callerApp: app && actor.user_id === direct.caller_id ? app : locked.caller_app,
       });
       for (const userId of two) await repo.addPerson(client, { callId, userId, state: "WAITING", turnToken: newToken() });
@@ -765,15 +768,56 @@ async function endForAll(client, { id, actor, tenantMeta = null, env = "live" })
   return answerTo(client, id);
 }
 
-/** POST /calls/:id/record on a group: only its caller, and not before chapter G4. */
-async function setRecording(client, { id, actor, on }) {
+/**
+ * POST /calls/:id/record on a group: whoever started it decides whether it is
+ * recorded, whoever leads it now. The rules are those of a call of two: both ways
+ * until it is under way, then only on.
+ *
+ * While a call of two is becoming this one, the two of them are still talking on
+ * their own, and that is the one being recorded: the choice is made there, with
+ * its rules, and this one follows (`followDirect`).
+ */
+async function setRecording(client, { id, actor, on, tenantMeta = null, env = "live" }) {
+  const where = { tenantMeta, env };
   const { call } = await reads.openTo(client, { id, actor });
   if (call.caller_id !== actor.user_id) {
     throw new AppError("NOT_CALLER", "Only the caller decides whether this call is recorded.", 403);
   }
   if (!isLive(call)) throw refuse.over();
-  if (on) throw refuse.notRecorded();
-  return { call_id: id, recording_enabled: false, recording_on_at: null };
+  if (on && !(await calls.recordingEnabled(client))) throw calls.recordingOff();
+  const direct = call.from_call_id ? await callRepo.findCall(client, call.from_call_id) : null;
+  if (isLive(direct)) await calls.setRecording(client, { id: direct.call_id, actor, on, ...where });
+  const t = await switchRecording(client, { id, actor, on, where });
+  if (!t || t.over) throw refuse.over();
+  return calls.recordingAnswer(t.call, on);
+}
+
+/** The group a call of two is becoming is recorded, or not, as that one now is. */
+async function followDirect(client, { direct, actor, on, ...where }) {
+  const group = await repo.grownFrom(client, direct.call_id);
+  if (group) await switchRecording(client, { id: group.call_id, actor, on, where });
+}
+
+function switchRecording(client, { id, actor, on, where }) {
+  return turn(client, { callId: id, actor, ...where }, async (t) => {
+    if (t.call.recording_on === on) return;
+    const during = t.call.status === "IN_CALL";
+    if (!on && during) throw calls.recordingStaysOn();
+    t.change({
+      recording_on: on,
+      recording_on_at: during ? new Date(t.now).toISOString() : null,
+      recording_on_by: during ? actor.user_id : null,
+    });
+    if (during) {
+      await emitEvent(client, {
+        eventTypeKey: events.CALL_RECORDING_ON, moduleKey: events.MODULE, entityRef: `comms_call:${id}`, actorUserId: t.actorId,
+      });
+      await t.record(events.CALL_RECORDING_ON, { after: { recording_on: true } });
+    }
+    // Whoever is being called reads the right sentence before they answer.
+    for (const p of rules.inState(t.people, "RINGING")) ringAgain(t, p);
+    logger.info({ callId: id, on, during }, "group call: the caller set the recording");
+  });
 }
 
 /** What a page may offer (GET /calls/capabilities): null when the company does
@@ -785,6 +829,6 @@ async function capability(client) {
 }
 
 module.exports = {
-  start, join, leave, decline, alive, add, remove, mute, muteAll, lock, setHost, endForAll, setRecording,
+  start, join, leave, decline, alive, add, remove, mute, muteAll, lock, setHost, endForAll, setRecording, followDirect,
   relayFor, capability, held: whereIStand,
 };

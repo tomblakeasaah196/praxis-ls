@@ -85,8 +85,8 @@ d("a locked page on a group call", () => {
     expect((await held("post", "/hold", { of: "me" })).status).toBe(404);
   });
 
-  it("has no recording to send before a group is recorded", async () => {
-    expect(await held("post", "/recording/complete", { side: "p3", parts: 1 })).toMatchObject({ status: 409 });
+  it("has no recording to send of a call that is not recorded", async () => {
+    expect(await held("post", "/recording/complete", { side: "p3", stay: 1, parts: 1 })).toMatchObject({ status: 409, code: "CALL_NOT_RECORDED" });
   });
 
   it("the key of somebody who was taken out opens nothing", async () => {

@@ -370,10 +370,10 @@ d("a group call, from the first ring to the end", () => {
       expect(await bob.ok.get("/calls/current?app=2")).toMatchObject({ call_id: id, kind: "GROUP", my_state: "JOINED" });
     });
 
-    it("it is not recorded, and says so", async () => {
+    it("where the company does not record it is not recorded, and says so", async () => {
       const { id } = await three();
       expect((await ann.ok.get(`/calls/${id}?app=2`)).recording_enabled).toBe(false);
-      expect(await ann.post(`/calls/${id}/record`, { on: true })).toMatchObject({ status: 409, code: "CALL_NOT_RECORDED" });
+      expect(await ann.post(`/calls/${id}/record`, { on: true })).toMatchObject({ status: 409, code: "RECORDING_OFF" });
       expect(await bob.post(`/calls/${id}/record`, { on: true })).toMatchObject({ status: 403, code: "NOT_CALLER" });
       expect(await ann.ok.post(`/calls/${id}/record`, { on: false })).toMatchObject({ recording_enabled: false });
     });

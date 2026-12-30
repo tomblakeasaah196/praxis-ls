@@ -93,6 +93,10 @@ const MISSED_CALLS_SQL =
  * "Timothée" on a page the reader has not loaded.
  */
 const ACTIVITY_SQL = "GREATEST(lmt.created_at, lc.started_at, g.created_at)";
+/** The company records its calls: the two switches of `recordingEnabled`. */
+const COMPANY_RECORDS_SQL =
+  "EXISTS (SELECT 1 FROM feature_state f JOIN setting s ON s.section = 'comms' AND s.key = 'call_recording' " +
+  "  WHERE f.feature_key = 'call_recording' AND f.state = 'on' AND s.value ->> 'enabled' = 'true')";
 /**
  * The group call going on in a conversation, for its "Call in progress" line and
  * its Join button: live, who is on it, and whether this reader may join (not
@@ -101,7 +105,7 @@ const ACTIVITY_SQL = "GREATEST(lmt.created_at, lc.started_at, g.created_at)";
  */
 const GROUP_CALL_SQL =
   "CASE WHEN gc.call_id IS NOT NULL THEN json_build_object(" +
-  "  'call_id', gc.call_id, 'status', gc.status, 'started_at', gc.started_at, 'recording_enabled', false, " +
+  "  'call_id', gc.call_id, 'status', gc.status, 'started_at', gc.started_at, 'recording_enabled', gc.recording_on IS TRUE AND " + COMPANY_RECORDS_SQL + ", " +
   "  'people', (SELECT COUNT(*)::int FROM comms_call_participant cp WHERE cp.call_id = gc.call_id AND cp.state = 'JOINED'), " +
   "  'names', (SELECT COALESCE(json_agg(n.full_name ORDER BY n.seat), '[]'::json) FROM (SELECT u.full_name, cp.seat " +
   "     FROM comms_call_participant cp JOIN app_user u ON u.user_id = cp.user_id " +

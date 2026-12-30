@@ -44,8 +44,21 @@ const CERTIFIED_PROVIDERS = ["groq", "gemini"];
 /** What a summary draft is worth (the UI label). */
 const SUMMARY_PROVENANCES = ["groq", "gemini", "browser-live", "transcript-only"];
 
-/** SENDING exists only inside the send transaction (audit B7). */
-const DRAFT_STATUSES = ["PENDING_REVIEW", "SENDING", "SENT", "DISCARDED"];
+/** SENDING exists only inside the send transaction (audit B7). KEPT is the
+ *  summary of a call that grew from two people's own (16540): on the call's
+ *  record and nowhere else, final, with nobody to send it. */
+const DRAFT_STATUSES = ["PENDING_REVIEW", "SENDING", "SENT", "DISCARDED", "KEPT"];
+
+/** Whose microphone a part or a line is: one of the two of a one-to-one call,
+ *  or in a group the person's seat. 16540 dropped the CHECKs behind it. */
+const SIDE_RE = /^(caller|callee|p[1-9][0-9]?)$/;
+const isSide = (side) => typeof side === "string" && SIDE_RE.test(side);
+
+/** A person's recording is at most this many parts for each time they come in. */
+const PARTS_PER_STAY = 60;
+/** The part numbers that belong to one stay in a group: part 3 of the second is
+ *  103, so a late piece of the first can never take the place of another. */
+const STAY_NUMBERS = 100;
 
 /** A recorded part's longest legal length: 120 s parts, plus slack for a tab
  *  whose timer was throttled in the background (audit B11). */
@@ -83,6 +96,9 @@ module.exports = {
   CERTIFIED_PROVIDERS,
   SUMMARY_PROVENANCES,
   DRAFT_STATUSES,
+  isSide,
+  PARTS_PER_STAY,
+  STAY_NUMBERS,
   PART_MAX_SECONDS,
   CALL_SCREENS,
   CALL_SETTING_KEYS,

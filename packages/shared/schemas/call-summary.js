@@ -83,12 +83,23 @@ const followUp = z.object({
 });
 
 /** The strict shape: what a draft must be to be storable and sendable. */
-const schema = z.object({
+const shape = (point, action) => z.object({
   /** Connective prose, in the DRAFT language (§4.10). */
   summary: z.string().trim().min(1).max(LIMITS.summaryMax),
-  key_points: z.array(keyPoint).max(LIMITS.pointsMax),
-  follow_ups: z.array(followUp).max(LIMITS.followUpsMax),
+  key_points: z.array(point).max(LIMITS.pointsMax),
+  follow_ups: z.array(action).max(LIMITS.followUpsMax),
 });
+const schema = shape(keyPoint, followUp);
+
+/**
+ * The same for a group call, whose people are `sides` ("p1", "p2", ...). A point
+ * may belong to nobody in particular (null): with many people on a call that is
+ * often the truth, and a wrong name is worse than none.
+ */
+function schemaFor(sides) {
+  const person = z.string().refine((v) => sides.includes(v), "That person was not on this call.").nullable();
+  return shape(keyPoint.extend({ raised_by: person }), followUp.extend({ owner: person }));
+}
 
 /**
  * Coerce a provider's answer into the contract, or return null.
@@ -109,8 +120,11 @@ const schema = z.object({
  * empty result stays empty. Returning null there is what makes the pipeline
  * fall back to the labelled, transcript-only draft instead of posting a
  * confident summary of nothing.
+ *
+ * `people` is a group call's: the name of each by side, `{ p1: "Awa Diallo" }`.
+ * There a speaker who cannot be read is nobody, never whoever started the call.
  */
-function sanitise(value) {
+function sanitise(value, { people = null } = {}) {
   const raw = typeof value === "string" ? extractJson(value) : value;
   if (!raw || typeof raw !== "object") return null;
 
@@ -120,7 +134,7 @@ function sanitise(value) {
   const points = asArray(raw.key_points)
     .map((p) => ({
       text: String((p && p.text) || "").trim().slice(0, LIMITS.textMax),
-      raised_by: readSpeaker(p && (p.raised_by || p.owner || p.speaker)),
+      raised_by: readSpeaker(p && (p.raised_by || p.owner || p.speaker), people),
     }))
     .filter((p) => p.text)
     .slice(0, LIMITS.pointsMax);
@@ -128,7 +142,7 @@ function sanitise(value) {
   const followUps = asArray(raw.follow_ups ?? raw.followUps)
     .map((f) => ({
       text: String((f && f.text) || "").trim().slice(0, LIMITS.textMax),
-      owner: readSpeaker(f && (f.owner || f.raised_by || f.speaker)),
+      owner: readSpeaker(f && (f.owner || f.raised_by || f.speaker), people),
       due: readDue(f && (f.due ?? f.due_date)),
     }))
     .filter((f) => f.text)
@@ -137,7 +151,8 @@ function sanitise(value) {
   // `raised_by`/`owner` default to the CALLER when the model said something we
   // cannot read — the caller is the human in the loop (decision row 3), and a
   // person who is wrong about attribution can see and fix it in the editable
-  // draft, where a dropped point is simply gone.
+  // draft, where a dropped point is simply gone. In a group nobody is named.
+  if (people) return { summary, key_points: points, follow_ups: followUps };
   return {
     summary,
     key_points: points.map((p) => ({ ...p, raised_by: p.raised_by || "caller" })),
@@ -184,9 +199,21 @@ function asArray(v) {
 }
 
 /** A speaker the model named, or null when it said something unreadable. */
-function readSpeaker(v) {
+function readSpeaker(v, people = null) {
   const s = String(v || "").trim().toLowerCase();
+  if (people) return readPerson(s, people);
   return s === "caller" || s === "callee" ? s : null;
+}
+
+/**
+ * One person of a group: "p2", "p2 Berthe" or "Berthe (p2)", else a full name that
+ * only one of them has. A code that nobody has, or two codes, is nobody.
+ */
+function readPerson(said, people) {
+  const codes = [...new Set(said.match(/\bp[1-9][0-9]?\b/g) || [])];
+  if (codes.length) return codes.length === 1 && codes[0] in people ? codes[0] : null;
+  const named = Object.keys(people).filter((side) => String(people[side] || "").trim().toLowerCase() === said);
+  return said && named.length === 1 ? named[0] : null;
 }
 
 /** An ISO date, a parseable date, or nothing. Anything else is null. */
@@ -204,4 +231,4 @@ function isLanguage(value) {
   return LANGUAGES.includes(String(value || "").toLowerCase());
 }
 
-module.exports = { schema, sanitise, extractJson, isLanguage, language, LANGUAGES, LIMITS };
+module.exports = { schema, schemaFor, sanitise, extractJson, isLanguage, language, LANGUAGES, LIMITS };

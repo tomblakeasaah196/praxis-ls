@@ -1186,6 +1186,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `STAGE_NOT_SHOWN` | — | — |
 | `START_DATE_REQUIRED` | 422 | — |
 | `STATEMENT_DOES_NOT_FOOT` | 409 | — |
+| `STAY_UNKNOWN` | 409 | — |
 | `STEPUP_REQUIRED` | 403 | — |
 | `STEP_EXISTS` | 409 | — |
 | `STILL_DRAWN` | — | — |
@@ -1197,6 +1198,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SUMMARY_DISCARDED` | 409 | — |
 | `SUMMARY_NOT_PENDING` | 409 | — |
 | `SUMMARY_NOT_PENDING_REVIEW` | 409 | — |
+| `SUMMARY_ON_RECORD` | 409 | — |
 | `SUPPLIER_BLOCKED` | 409 | — |
 | `SUPPLIER_HAS_HISTORY` | — | — |
 | `SUPPLIER_NOT_DRAFT` | 409 | — |

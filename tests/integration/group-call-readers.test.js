@@ -166,14 +166,14 @@ d("every reader of calls, with group calls in the table", () => {
     expect(await w.row(ids.on)).toEqual(before);
   });
 
-  it("the record: no recording is taken, no transcript is promised, nothing waits for one", async () => {
+  it("the record of a call that was not recorded: no recording is taken, no transcript is promised, nothing waits for one", async () => {
     await groups();
     for (const who of [ann, bob]) {
       expect(await who.ok.get(`/calls/${ids.over}/transcript`)).toMatchObject({ state: "NO_RECORDING", text: "", gaps: [] });
       expect((await who.ok.get("/calls?app=2")).find((c) => c.call_id === ids.over).transcription_state).toBe("NO_RECORDING");
     }
     expect(await cat.get(`/calls/${ids.over}/transcript`)).toMatchObject({ status: 404 });
-    expect(await ann.post(`/calls/${ids.on}/recording/complete`, { side: "p1", parts: 1 })).toMatchObject({ status: 409, code: "CALL_NOT_RECORDED" });
+    expect(await ann.post(`/calls/${ids.on}/recording/complete`, { side: "p1", stay: 1, parts: 1 })).toMatchObject({ status: 409, code: "CALL_NOT_RECORDED" });
     // What follows every call, run for a group: it is closed as a call that was
     // not recorded is, once, and nobody is told anything.
     w.forget();
@@ -232,21 +232,24 @@ d("every reader of calls, with group calls in the table", () => {
     await w.su.query("DELETE FROM comms_message WHERE group_id = $1", [chat]);
   });
 
-  it("Praxis AI reads groups with their people, and is told that they have no transcript", async () => {
+  it("Praxis AI reads groups with their people, and is told whose words a transcript holds", async () => {
     await groups();
     const { reads } = require("../../src/modules/smartcomm/smartcomm.ai");
     const list = reads.find((r) => r.key === "list_comms_calls");
     const rows = await asPerson(ann, (c) => list.service(c, {}, { user_id: ann.id }));
     expect(rows.find((r) => r.call_id === ids.over).people).toHaveLength(3);
-    expect(list.describe).toMatch(/group call is never recorded/);
+    expect(list.describe).toMatch(/group call that was recorded has a transcript .* each person under their own name/);
     const writes = require("../../src/modules/smartcomm/smartcomm.ai").writes.map((x) => x.key).join(" ");
     expect(writes).not.toMatch(/call/);
   });
 
-  it("erasing one person's records erases their own calls and nobody else's group", async () => {
+  it("erasing one person's records reaches their own calls and their part in the groups they came in to, and no other group", async () => {
     await groups();
+    const theirs = (await w.su.query("SELECT 1 FROM comms_call_participant WHERE user_id = $1 AND joined_at IS NOT NULL", [bob.id])).rowCount;
+    const all = (await w.su.query("SELECT 1 FROM comms_call WHERE kind = 'GROUP' AND group_id = ANY($1::uuid[])", [w.made.chats])).rowCount;
     const res = await asSystem((c) => pipeline.eraseUserCallRecords(c, { userId: bob.id, actor: { user_id: ann.id } }));
-    expect(res.calls).toBe(1);
+    expect(theirs).toBeLessThan(all);
+    expect(res.calls).toBe(1 + theirs);
   });
 
   it("the words of a deletion name the new tables, and nothing of a group is a file", () => {

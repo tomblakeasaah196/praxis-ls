@@ -10,8 +10,9 @@
  *   "cancel"  the ring is over (answered, declined, missed, ended): the push
  *             that replaces it on every device.
  *
- *   "group-ring", "group-cancel"  the same for one person of a group call
- *             (smartcomm.group-call.ring.js), where each is rung on their own.
+ *   "group-ring", "group-recording", "group-cancel"  the same for one person
+ *             of a group call (smartcomm.group-call.ring.js), where each is rung
+ *             on their own.
  *
  * A job rather than a timer in the API process: a deploy mid-ring must not
  * lose the ring, and several replicas must not each send one. The queue keeps
@@ -36,6 +37,7 @@ module.exports = async function commsCallRingEscalate(job) {
     if (job.name === groupRing.JOB.ring) {
       return groupRing.ringPush(c, { callId, userId, invitedAt, alert: Number(alert) || 0, tenantMeta, env });
     }
+    if (job.name === groupRing.JOB.correct) return groupRing.ringCorrect(c, { callId, userId });
     if (job.name === groupRing.JOB.cancel) return groupRing.ringCancel(c, { callId, userId, outcome });
     if (job.name === "cancel") return callService.ringCancel(c, { callId, outcome, tenantSlug: tenantMeta.slug });
     if (job.name === "recording") return callService.ringRecording(c, { callId, tenantSlug: tenantMeta.slug });

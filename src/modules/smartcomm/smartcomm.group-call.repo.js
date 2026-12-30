@@ -43,7 +43,7 @@ async function insertGroup(client, {
 }
 
 const PERSON = `
-  p.call_id, p.user_id, p.seat, p.state, p.state_at, p.invited_by, p.invited_at, p.joined_at, p.app, p.ring_alerts,
+  p.call_id, p.user_id, p.seat, p.state, p.state_at, p.invited_by, p.invited_at, p.joined_at, p.app, p.ring_alerts, p.words_erased_at,
   u.full_name AS name, ${shownAvatarOfUser("u")} AS avatar_ref,
   s.stay, s.in_room_at, s.left_at, s.created_at AS stay_at`;
 const LAST_STAY = `
@@ -113,6 +113,30 @@ async function setPerson(client, { callId, userId, state = null, at = null, aske
 
 const LAST_POSSIBLE_STAY = 99;
 
+/** Every stay of everybody on this call, in the order they came in. */
+async function staysOf(client, callId) {
+  const { rows } = await client.query(
+    `SELECT user_id, stay, created_at, in_room_at, left_at, parts_declared, completed_at
+       FROM comms_call_stay WHERE call_id = $1 ORDER BY user_id, stay`,
+    [callId],
+  );
+  return rows;
+}
+
+/**
+ * One stay's recording is in: how many parts it has. Again with the same number
+ * is the same answer; with another one nothing is written, and the first stands.
+ */
+async function declareStay(client, { callId, userId, stay, parts }) {
+  const { rows } = await client.query(
+    `UPDATE comms_call_stay SET parts_declared = $4, completed_at = COALESCE(completed_at, clock_timestamp())
+      WHERE call_id = $1 AND user_id = $2 AND stay = $3 AND (parts_declared IS NULL OR parts_declared = $4)
+      RETURNING *`,
+    [callId, userId, stay, parts],
+  );
+  return rows[0] || null;
+}
+
 /** Coming in: the stay before this one is over, and a new one begins. The 99th
  *  is used again, which only a page gone wrong could ever reach. */
 async function openStay(client, { callId, userId }) {
@@ -127,10 +151,12 @@ async function openStay(client, { callId, userId }) {
   return rows[0].stay;
 }
 
-/** The same page comes back into the stay it had: it has to arrive again. */
+/** The same page comes back into the stay it had: it has to arrive again, and its
+ *  recording goes on, so what it had said about the end of it counts no more. */
 async function reopenStay(client, { callId, userId, stay }) {
   await client.query(
-    "UPDATE comms_call_stay SET left_at = NULL, in_room_at = NULL, created_at = clock_timestamp() WHERE call_id = $1 AND user_id = $2 AND stay = $3",
+    `UPDATE comms_call_stay SET left_at = NULL, in_room_at = NULL, created_at = clock_timestamp(), parts_declared = NULL, completed_at = NULL
+      WHERE call_id = $1 AND user_id = $2 AND stay = $3`,
     [callId, userId, stay],
   );
 }
@@ -167,7 +193,9 @@ async function closePeople(client, callId) {
 }
 
 /** What changes on the call's own row, and one more on its counter. */
-const CALL_COLUMNS = new Set(["host_id", "next_host_id", "presenter_id", "mics_locked", "connected_at", "status"]);
+const CALL_COLUMNS = new Set([
+  "host_id", "next_host_id", "presenter_id", "mics_locked", "connected_at", "status", "recording_on", "recording_on_at", "recording_on_by",
+]);
 async function changeCall(client, { callId, fields = {} }) {
   const set = [];
   const params = [callId];
@@ -335,10 +363,22 @@ async function liveAmong(client, callIds) {
   return { known: rows.map((r) => r.call_id), live: rows.filter((r) => r.live).map((r) => r.call_id) };
 }
 
+/** The group calls this person came in to, and the side they have there. */
+async function sidesOfUser(client, userId) {
+  const { rows } = await client.query(
+    `SELECT p.call_id, 'p' || p.seat AS side
+       FROM comms_call_participant p
+      WHERE p.user_id = $1 AND p.joined_at IS NOT NULL`,
+    [userId],
+  );
+  return rows;
+}
+
 module.exports = {
+  sidesOfUser,
   PLACES,
   lockCall, clockMs, insertGroup, peopleOf, personOn, addPerson, setPerson,
-  openStay, reopenStay, enterStay, closeStays, closePeople, changeCall,
+  openStay, reopenStay, enterStay, closeStays, closePeople, staysOf, declareStay, changeCall,
   grownFrom, liveInChat, lockChat, chatMembers, colleagues, busyPeople, openDirect, groupsOf, onLiveGroup, listForUser, chatName,
   claimRing, liveAmong,
 };

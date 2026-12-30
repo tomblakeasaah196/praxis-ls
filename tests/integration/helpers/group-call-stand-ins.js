@@ -8,11 +8,24 @@
  * stands for.
  */
 const { createFakeRedis } = require("../../helpers/fake-redis");
+const tones = require("../../helpers/spoken-tones");
 
 const state = {
   jobs: [],
   events: [],
   pushes: [],
+  /** The recordings that are stored, by key. */
+  objects: new Map(),
+  /** What each speech service was asked: `{ by, seconds }`. */
+  heard: [],
+  /** What each tone says (helpers/spoken-tones.js), and in which language. */
+  words: [],
+  french: () => false,
+  /** The services that are down: "groq", "gemini", "writer". */
+  down: new Set(),
+  /** What the model was asked, and what it answers. */
+  asked: [],
+  answer: () => ({ summary: "A short call.", key_points: [], follow_ups: [] }),
 };
 const redis = createFakeRedis();
 
@@ -27,7 +40,8 @@ const sameJob = (j, id, due) => (SECOND.test(id)
   : j.id === id);
 async function enqueue(queue, name, data, opts = {}) {
   const due = Date.now() + (opts.delay || 0);
-  if (opts.jobId && state.jobs.some((j) => sameJob(j, opts.jobId, due))) return null;
+  // A job that is taken away once it has run leaves its id free.
+  if (opts.jobId && state.jobs.some((j) => sameJob(j, opts.jobId, due) && !(j.done && opts.removeOnComplete === true))) return null;
   const job = { id: opts.jobId || `job-${state.jobs.length}`, queue, name, data, due, done: false };
   state.jobs.push(job);
   return job;
@@ -112,6 +126,21 @@ function callServer() {
   };
   return s;
 }
+/** A speech service hears what is in the sound it is given, and nothing else. */
+function speech(by) {
+  return async ({ audio }) => {
+    if (state.down.has(by)) throw Object.assign(new Error(`${by}: 503`), { status: 503 });
+    const said = tones.hear(audio, state.words);
+    state.heard.push({ by, seconds: said.audio_seconds });
+    return {
+      text: said.text, provider: by, model: by, audio_seconds: said.audio_seconds, usage: {},
+      detected_language: said.segments.some((x) => state.french(x.text)) ? "french" : "english",
+      // Only the first of the two says when each sentence was said.
+      ...(by === "groq" ? { segments: said.segments } : {}),
+    };
+  };
+}
+
 let sfu = null;
 const theCallServer = () => { sfu = sfu || callServer(); return sfu; };
 
@@ -127,6 +156,32 @@ module.exports = {
       sendToUser: async (_client, push) => { state.pushes.push(push); return { sent: 1 }; },
     }),
     room: () => theCallServer().service,
+    storage: () => ({
+      put: async (buffer, { key }) => { state.objects.set(key, Buffer.from(buffer)); },
+      get: async (key) => {
+        if (!state.objects.has(key)) throw new Error(`no object ${key}`);
+        return state.objects.get(key);
+      },
+      delete: async (key) => { state.objects.delete(key); },
+    }),
+    groq: () => ({ transcribe: speech("groq") }),
+    gemini: () => ({ transcribe: speech("gemini") }),
+    writer: () => ({
+      chat: async ({ messages }) => {
+        const said = messages.map((m) => m.content).join("\n");
+        state.asked.push(said);
+        return state.down.has("writer") ? { provider: null, text: "" } : { provider: "gemini", model: "m", usage: {}, text: JSON.stringify(state.answer(said)) };
+      },
+    }),
+    vendors: () => ({ getConfig: async () => null }),
+    alerts: () => ({ raise: async () => {} }),
+    /** What the company's own plan allows is tested apart. */
+    allowance: () => ({
+      ...jest.requireActual("../../../src/modules/ai/governance/governance.service"),
+      canUseFeature: async () => ({ allowed: true }),
+      recordUsage: async () => {},
+      audioBudget: async () => ({ allowed: true }),
+    }),
     /** The database login a tenant has on LIVE, which row rules bind. */
     login: () => ({
       ...jest.requireActual("../../../src/services/tenant/db-credential.service"),

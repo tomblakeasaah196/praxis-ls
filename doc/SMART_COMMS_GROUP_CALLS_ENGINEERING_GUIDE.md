@@ -1294,6 +1294,42 @@ back in the room; one-to-one calls behave as before.
 
 **Auto-merge off:** it changes the pipeline one-to-one calls use.
 
+> **BUILT 30/12/2026, the server's part.** Migration `16540`. The pipeline is now
+> several files: `smartcomm.call.sides.js` (who the sides are, and their stays),
+> `smartcomm.call.transcript.js` (the words, put together), `smartcomm.call.echo.js`,
+> `smartcomm.call.voice.js` and `smartcomm.call.prompt.js`. What differs from the
+> text below:
+>
+> - **The caller's choice counts in a group from now on** (D11, §3.7): `record` when it
+>   is started, `POST /calls/:id/record` afterwards. The state of the group carries
+>   `recording_enabled`, `recording_on_at` and, for the starter, `recording_available`.
+>   There is **no separate `call:recording` event in a group**: every change of it is a
+>   `call:group_state` with the next `rev`, which a page reads already. During the ring
+>   the notification is corrected in silence, by the job `group-recording`.
+> - A part is sent with its `stay` as well as its number, and the two must agree.
+>   `PARTS_PER_STAY` 60, `STAY_NUMBERS` 100.
+> - **A stay whose page never came into the room** (`in_room_at` empty) is waited for
+>   one minute after the call and not ten: such a page recorded nothing. A stay of 5 s
+>   or less is waited for by nobody. Every group is looked at 61 s after its end, and
+>   again after ten minutes as before.
+> - A gap in a group ends where the stay ends. A page that died gives one from its last
+>   piece to the end of its stay. Somebody with no recording at all is not a list of
+>   gaps: they are named once.
+> - **What became of each person** is said by the server, `people` in the transcript:
+>   `SPOKE`, `SAID_NOTHING`, `NOT_RECORDED`, `NOT_TRANSCRIBED`, `PENDING`,
+>   `NOTHING_TO_RECORD` (gone before the recording was turned on), `ERASED`, `DELETED`.
+> - **Two phones in one room.** "The same sentence" is four words out of five in the same
+>   order, within 2 s. A sentence of one or two words ("yes") counts only when it is 10
+>   dB quieter: several people do say yes at once. It is done when the transcript is
+>   read, never in the table, so nothing anybody said is lost by it.
+> - `KEPT`: whoever was on the call finds the summary on its record, and an alert in the
+>   bell only, because it asks them for nothing. Send, rewrite and discard answer 409
+>   `SUMMARY_ON_RECORD`.
+> - **Somebody erased stays erased**: `words_erased_at` on their row. A part that was
+>   still on their device is refused, and a re-run does not bring their words back.
+> - A group with nobody but one speaker, or with a third who only listened, is a call
+>   like any other: the summary's prompt says of each person what is known of them.
+
 - `smartcomm.call.pipeline.service.js` has about 58 places that know two sides.
   Replace `SIDES` by `sidesOf(call, people)`: `["caller","callee"]` for a
   one-to-one call, `["p1","p2",...]` for a group (everyone who joined). First as a
