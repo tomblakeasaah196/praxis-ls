@@ -62,6 +62,7 @@ import { PlusIcon, PhoneIcon, ArrowLeftIcon } from "@/components/ui/icons";
 import { chatCallLabel } from "./call/call-labels";
 import { useImmersive } from "@/lib/immersive";
 import { useCommsSurface, useCommsCompact } from "./drawer/comms-surface";
+import { GroupCallJoinKey, GroupCallPreview } from "./call/group-lines";
 import { ThreadCallStrip } from "./call/thread-call-strip";
 import { useCallCapabilities } from "./call/call-capabilities";
 import { useBranding } from "@/app/branding/branding-context";
@@ -253,12 +254,14 @@ function channelPreview(c: api.Channel): string {
   return tr("No messages yet");
 }
 
-function ChannelRow({
+export function ChannelRow({
   c,
   active,
   senderName,
   meId,
   onClick,
+  onJoinCall,
+  joining = false,
 }: {
   c: api.Channel;
   active: boolean;
@@ -266,8 +269,13 @@ function ChannelRow({
   /** Display name of the last message's sender, "You" when it was the viewer. */
   senderName?: string | null;
   onClick: () => void;
+  /** Join the group call going on here. Left out when it cannot be joined. */
+  onJoinCall?: () => void;
+  joining?: boolean;
 }) {
   const unread = c.unread || 0;
+  // A call going on here is the news, ahead of the last message.
+  const groupCall = c.group_call ?? null;
   /* Who said it, on group channels: in a DIRECT conversation there are two
    * people and the avatar already says which half is which, but "Voice note"
    * under "Ops Task Force" is useless without a name on it. */
@@ -293,6 +301,30 @@ function ChannelRow({
     : showSender
       ? tv("{{label}}: {{value}}", { label: senderName, value: channelPreview(c) })
       : offlineSince || channelPreview(c);
+  /* What waits for the reader here. */
+  const marks = (
+    <>
+      {/* Somebody named the reader in what is unread here. */}
+      {unread > 0 && c.mention_unread && (
+        <span
+          role="img"
+          aria-label={tr("You were mentioned")}
+          title={tr("You were mentioned")}
+          data-mark="mentioned"
+          className="chat-unread-dot grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[10px] font-bold text-primary-foreground"
+        >
+          @
+        </span>
+      )}
+      {unread > 0 && (
+        <span
+          className="chat-unread-dot grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1 text-[9px] font-bold text-primary-foreground"
+        >
+          {unread}
+        </span>
+      )}
+    </>
+  );
   return (
     <div className="relative">
     <button
@@ -354,6 +386,9 @@ function ChannelRow({
             {fmtRelative(c.last_activity_at || c.last_message?.created_at)}
           </span>
         </span>
+        {groupCall ? (
+          <GroupCallPreview people={groupCall.people} recorded={groupCall.recording_enabled}>{marks}</GroupCallPreview>
+        ) : (
         <span className="mt-0.5 flex items-center justify-between gap-1">
           <span
             className={cn(
@@ -368,26 +403,9 @@ function ChannelRow({
             {callLabel && <PhoneIcon width={11} height={11} className="shrink-0" aria-hidden />}
             <span className="truncate">{preview}</span>
           </span>
-          {/* Somebody named the reader in what is unread here. */}
-          {unread > 0 && c.mention_unread && (
-            <span
-              role="img"
-              aria-label={tr("You were mentioned")}
-              title={tr("You were mentioned")}
-              data-mark="mentioned"
-              className="chat-unread-dot grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[10px] font-bold text-primary-foreground"
-            >
-              @
-            </span>
-          )}
-          {unread > 0 && (
-            <span
-              className="chat-unread-dot grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1 text-[9px] font-bold text-primary-foreground"
-            >
-              {unread}
-            </span>
-          )}
+          {marks}
         </span>
+        )}
       </span>
     </button>
     {/* The avatar opens the person card, WhatsApp's way. A sibling laid over
@@ -400,6 +418,9 @@ function ChannelRow({
       >
         <span className="sr-only">{channelTitle(c)}</span>
       </PersonAvatarButton>
+    )}
+    {groupCall && onJoinCall && (
+      <GroupCallJoinKey name={channelTitle(c)} busy={joining} onJoin={onJoinCall} className="absolute right-2.5 top-7" />
     )}
     </div>
   );

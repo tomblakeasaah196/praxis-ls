@@ -11,7 +11,7 @@
  * recording on needs the session, so it waits for the unlock.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { PhoneDownIcon, MicIcon, MicOffIcon } from "@/components/ui/icons";
 import { endCallInAnyTab } from "@/lib/live-call";
@@ -19,6 +19,8 @@ import { useCall, hangup, setMuted } from "./call-session";
 import { fmtClock } from "./call-time";
 import { HoldLine } from "./call-beside";
 import { KeepScreenOnNote, ReconnectingLine, RecordingNotice } from "./call-parts";
+import { GroupNote } from "./group-lines";
+import { peopleWords } from "./group-view";
 
 /** The dark ground of the lock screen, whatever the theme. */
 const CARD = "call-ground flex w-full max-w-sm flex-col rounded-2xl border border-border bg-background px-3 py-2 text-foreground shadow-[var(--shadow-l)]";
@@ -49,6 +51,53 @@ export function LockCallBar() {
       {call.phase !== "dialing" && <RecordingNotice recorded={call.recordingEnabled} started={call.recordingStarted} />}
       <ReconnectingLine on={live && call.recovering && !call.hold} />
       {live && <HoldLine hold={call.hold} needsTap={call.micNeedsTap} isPrivate />}
+      <KeepScreenOnNote className="mt-2" />
+    </section>
+  );
+}
+
+/** A group call on the lock screen: the time, how many, Mute and Leave. No name,
+ *  no face, and not the conversation it is in. */
+export function LockGroupBar({ status, live, people, muted, held = false, recovering = false, away = false, micNeedsTap = false, note, recorded, onMute, onLeave, onTakeMicrophoneBack }: {
+  /** The clock, or what it is waiting for. */
+  status: string;
+  live: boolean;
+  people: number;
+  muted: boolean;
+  /** The microphones are locked: nobody opens theirs. */
+  held?: boolean;
+  recovering?: boolean;
+  away?: boolean;
+  micNeedsTap?: boolean;
+  /** What was just done to this person, without saying who did it. */
+  note?: string | null;
+  recorded: boolean;
+  onMute: () => void;
+  onLeave: () => void;
+  onTakeMicrophoneBack?: () => void;
+}) {
+  return (
+    <section aria-label={tr("Group Call")} data-call-surface="lock" className={CARD}>
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 truncate text-sm">
+          <span className="font-mono tabular-nums" role={live ? "timer" : "status"}>{status}</span>
+          <span className="text-muted-foreground"> · {peopleWords(people)}</span>
+        </p>
+        <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onMute} disabled={held}
+          aria-pressed={muted} aria-label={muted ? tr("Unmute") : tr("Mute")} icon={null}>
+          {muted ? <MicOffIcon width={16} height={16} /> : <MicIcon width={16} height={16} />}
+        </Button>
+        <Button variant="destructive" size="sm" onClick={onLeave} icon={<PhoneDownIcon width={14} height={14} />}>
+          {trc("Leave", "call")}
+        </Button>
+      </div>
+      <RecordingNotice recorded={recorded} />
+      <GroupNote text={held ? tr("The host has locked the microphones.") : note} className="mt-1" />
+      <ReconnectingLine on={live && recovering && !away} />
+      {away && <GroupNote text={tr("On hold: this device has stopped the microphone")} className="mt-1" />}
+      {away && micNeedsTap && (
+        <Button size="sm" className="mt-2 self-start" onClick={onTakeMicrophoneBack} icon={null}>{tr("Turn the Microphone On")}</Button>
+      )}
       <KeepScreenOnNote className="mt-2" />
     </section>
   );

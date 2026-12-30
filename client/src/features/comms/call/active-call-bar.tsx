@@ -7,8 +7,11 @@
  * running while the person works.
  * Solid, token-coloured, and small enough to leave the page usable: bottom
  * centre on a phone, bottom right on a desktop.
+ *
+ * A group's bar is the same one (`group`), with its conversation for a name, how
+ * many are on it, and Leave instead of End Call: the others go on.
  */
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -19,6 +22,8 @@ import { callGround } from "./call-ground";
 import { HoldLine, OtherCallLines } from "./call-beside";
 import { KeepScreenOnNote, PeerMutedLine, ReconnectingLine, RecordingNotice } from "./call-parts";
 import { fmtClock } from "./call-time";
+import { GroupNote } from "./group-lines";
+import { peopleWords } from "./group-view";
 
 type Props = {
   /** The company's call screen, so a minimised call still looks like the call. */
@@ -43,23 +48,28 @@ type Props = {
   onExpand: () => void;
   /** Open the call's conversation (hidden when it is already open). */
   onOpenConversation?: () => void;
+  /** A group call: how many people are on it, and what a locked microphone or
+   *  a wait says under the row. */
+  group?: { people: number; status: string; note?: string | null };
 };
 
 export function ActiveCallBar({
   design, name, photo, phase, elapsedS, muted, peerMuted = false, hold = null, recovering = false, micNeedsTap = false, peerBusy = false,
   recordingEnabled = false, recordingStarted = false,
-  onMute, onHangup, onExpand, onOpenConversation,
+  onMute, onHangup, onExpand, onOpenConversation, group,
 }: Props) {
-  const who = name || tr("Someone");
+  const who = name || (group ? tr("Group Call") : tr("Someone"));
   const status = phase === "in_call"
     ? fmtClock(elapsedS)
     : phase === "connecting" ? tr("Connecting…") : peerBusy ? tr("On another call…") : tr("Calling…");
   return (
     <section
-      aria-label={tv("Voice call with {{name}}", { name: who })}
+      aria-label={group ? tv("Group call, {{name}}", { name: who }) : tv("Voice call with {{name}}", { name: who })}
       data-call-surface="bar"
       className={cn(
         "fixed inset-x-2 bottom-2 z-[66] flex flex-col rounded-2xl border border-border px-3 py-2 text-foreground shadow-[var(--shadow-l)] md:inset-x-auto md:bottom-4 md:right-4 md:w-[420px]",
+        // A conversation's name is longer than a person's.
+        group && "md:w-[480px]",
         callGround(design),
       )}
     >
@@ -72,7 +82,10 @@ export function ActiveCallBar({
           aria-label={tr("Open the Call")}
         >
           <span className="block truncate text-sm font-semibold">{who}</span>
-          <span className="block font-mono text-xs tabular-nums text-muted-foreground">{status}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            <span className="font-mono tabular-nums">{group ? group.status : status}</span>
+            {group && ` · ${peopleWords(group.people)}`}
+          </span>
         </button>
         {phase === "in_call" && (
           <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onMute} aria-pressed={muted}
@@ -88,7 +101,7 @@ export function ActiveCallBar({
         <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onExpand} aria-label={tr("Open the Call")} icon={null}>
           <ExpandIcon width={16} height={16} />
         </Button>
-        <Button variant="destructive" size="icon" className="h-9 w-9" onClick={onHangup} aria-label={tr("End Call")} icon={null}>
+        <Button variant="destructive" size="icon" className="h-9 w-9" onClick={onHangup} aria-label={group ? trc("Leave", "call") : tr("End Call")} icon={null}>
           <PhoneDownIcon width={16} height={16} />
         </Button>
       </div>
@@ -96,6 +109,7 @@ export function ActiveCallBar({
           screen, one press away. */}
       {phase !== "dialing" && <RecordingNotice recorded={recordingEnabled} started={recordingStarted} className="mt-1" />}
       <ReconnectingLine on={phase === "in_call" && recovering && !hold} />
+      {group && <GroupNote text={group.note} />}
       <HoldLine hold={phase === "in_call" ? hold : null} name={name} needsTap={micNeedsTap} />
       <OtherCallLines />
       <KeepScreenOnNote />

@@ -71,6 +71,8 @@ export type ConfirmOptions = {
    * Defaults to `!destructive` — see the header.
    */
   dismissible?: boolean;
+  /** Asked from a call's screen, which floats above every window. */
+  overCall?: boolean;
 };
 
 type State = (ConfirmOptions & { open: boolean }) | null;
@@ -120,6 +122,7 @@ export function useConfirm(): [
       cancelLabel={state.cancelLabel}
       destructive={state.destructive}
       dismissible={state.dismissible ?? !state.destructive}
+      overCall={state.overCall}
     />
   ) : null;
 

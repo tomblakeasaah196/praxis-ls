@@ -1,0 +1,248 @@
+/**
+ * A group call outside its own screen: the line in its conversation, the mark in
+ * the list of chats, the question while I am on another call, and what is said
+ * when it was cut (guide §3.12, §3.13).
+ *
+ * These take plain values and know no store: `thread-call-strip.tsx`,
+ * `team-chat.tsx`, `call-beside.tsx` and `comms-live.tsx` give them theirs.
+ *
+ * THE QUIET WAY IN. Whoever was not ticked, was busy or said no sees that a call
+ * is on, how many are on it and whether it is recorded, and one button. Nothing
+ * rings and nothing moves; it is there while the call is, and gone with it.
+ */
+import type * as React from "react";
+import { tr, trc, tv } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
+import { ExpandIcon, MicIcon, MicOffIcon, PhoneDownIcon, PhoneIcon, XIcon } from "@/components/ui/icons";
+import { AnswerProblem, RecordingNotice } from "./call-parts";
+import { ringingFor, RING_WINDOW_S } from "./call-time";
+import { groupRingWords, inProgressWords, peopleWords, whoIsOn } from "./group-view";
+
+/** One line that comes and goes: always in the tree, so it is announced. */
+export function GroupNote({ text, className }: { text?: string | null; className?: string }) {
+  return (
+    <p role="status" data-group-note={text ? "true" : "false"} className={cn("min-w-0 break-words text-label text-foreground", className)}>
+      {text || null}
+    </p>
+  );
+}
+
+const STRIP = "flex flex-col gap-1.5 border-b border-border bg-card px-4";
+
+/** The top of the conversation, for its members who are not on the call. */
+export function GroupJoinLine({ people, names, recorded, mayJoin, elsewhere = false, busy = false, problem = null, onJoin }: {
+  people: number;
+  names: (string | null)[];
+  recorded: boolean;
+  /** Somebody the host took out sees that it is on, and no way in. */
+  mayJoin: boolean;
+  /** I am on another call: joining this one ends that one. */
+  elsewhere?: boolean;
+  busy?: boolean;
+  problem?: string | null;
+  onJoin: () => void;
+}) {
+  const who = whoIsOn(names, people);
+  return (
+    <section aria-label={tr("Group Call")} data-call-surface="thread-join" className={cn(STRIP, "py-2.5")}>
+      {/* On a phone a long button goes under the words instead of squeezing them. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span aria-hidden className="grid h-8 w-8 flex-none place-items-center rounded-full bg-ok-fill/12 text-ok">
+          <PhoneIcon width={15} height={15} />
+        </span>
+        <div className="min-w-0 flex-1 basis-40">
+          <p role="status" className="text-sm font-semibold">{inProgressWords(people)}</p>
+          {who && <p className="break-words text-xs text-muted-foreground">{who}</p>}
+          <RecordingNotice recorded={recorded} className="mt-0.5" />
+        </div>
+        {mayJoin && (
+          // @access:open the call is in this person's own conversation: POST /calls/:id/join needs only the Calls view, and the line is shown to its members alone.
+          <Button variant="confirm" size="sm" loading={busy} onClick={onJoin} icon={null} className="ml-auto flex-none">
+            {elsewhere ? tr("End and Join") : tr("Join")}
+          </Button>
+        )}
+      </div>
+      <AnswerProblem text={problem} />
+    </section>
+  );
+}
+
+/** The top of the conversation while its call rings here. */
+export function GroupRingLine({ from, inAChat = true, people, recorded, secondsLeft, problem = null, onAnswer, onDecline }: {
+  from: string | null;
+  inAChat?: boolean;
+  people: number;
+  recorded: boolean;
+  secondsLeft: number;
+  problem?: string | null;
+  onAnswer: () => void;
+  onDecline: () => void;
+}) {
+  return (
+    <section aria-label={tr("Incoming group call")} data-call-surface="thread-ring" className={cn(STRIP, "py-3")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1 basis-60 text-sm">
+          <span className="font-semibold">{groupRingWords(from, inAChat)}</span>{" "}
+          <span className="text-muted-foreground">
+            {peopleWords(people)} · {tv("ringing {{time}}", { time: ringingFor(RING_WINDOW_S - secondsLeft) })}
+          </span>
+        </p>
+        {/* @access:open declining a call that is ringing YOU: it needs only the Calls view, and the ring reaches only someone who holds it. */}
+        <span className="flex flex-none gap-2">
+          <Button variant="destructive" size="sm" onClick={onDecline} icon={<PhoneDownIcon width={14} height={14} />}>
+            {tr("Decline")}
+          </Button>
+          <Button variant="confirm" size="sm" onClick={onAnswer} icon={<PhoneIcon width={14} height={14} />}>
+            {tr("Answer")}
+          </Button>
+        </span>
+      </div>
+      <AnswerProblem text={problem} />
+      <RecordingNotice recorded={recorded} />
+    </section>
+  );
+}
+
+/** The top of the conversation while I am on its call and its screen is away. */
+export function GroupLiveLine({ status, people, muted, canSpeak = true, canMute = true, recorded, note, children, onMute, onOpen, onLeave }: {
+  /** The clock, or what it is waiting for. */
+  status: string;
+  people: number;
+  muted: boolean;
+  /** False while the host holds the microphones. */
+  canSpeak?: boolean;
+  canMute?: boolean;
+  recorded: boolean;
+  note?: string | null;
+  children?: React.ReactNode;
+  onMute: () => void;
+  onOpen: () => void;
+  onLeave: () => void;
+}) {
+  return (
+    <section aria-label={tr("Group Call")} data-call-surface="thread-live" className={cn(STRIP, "gap-0 py-2")}>
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 break-words text-sm">
+          <span className="font-semibold">{tr("Group Call")}</span>{" "}
+          <span className="whitespace-nowrap text-muted-foreground">
+            <span className="font-mono tabular-nums">{status}</span> · {peopleWords(people)}
+          </span>
+        </p>
+        {canMute && (
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onMute} disabled={!canSpeak}
+            aria-pressed={muted} aria-label={muted ? tr("Unmute") : tr("Mute")} icon={null}>
+            {muted ? <MicOffIcon width={15} height={15} /> : <MicIcon width={15} height={15} />}
+          </Button>
+        )}
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onOpen} aria-label={tr("Open the Call")} icon={null}>
+          <ExpandIcon width={15} height={15} />
+        </Button>
+        <Button variant="destructive" size="sm" onClick={onLeave} icon={<PhoneDownIcon width={14} height={14} />}>
+          {trc("Leave", "call")}
+        </Button>
+      </div>
+      <RecordingNotice recorded={recorded} />
+      <GroupNote text={note} />
+      {children}
+    </section>
+  );
+}
+
+/**
+ * In the list of chats, in place of the last message: a call is on here. The
+ * first line leaves room at its end for GroupCallJoinKey, which is laid over it.
+ */
+export function GroupCallPreview({ people, recorded, children }: {
+  people: number; recorded: boolean;
+  /** The row's unread marks. */
+  children?: React.ReactNode;
+}) {
+  return (
+    <span className="block min-w-0" data-group-call-mark="">
+      <span className="flex min-h-7 min-w-0 items-center gap-1 pr-20 text-[11.5px] font-medium leading-tight text-ok">
+        <PhoneIcon width={11} height={11} className="shrink-0" aria-hidden />
+        <span className="line-clamp-2 min-w-0">{inProgressWords(people)}</span>
+      </span>
+      <span className="flex min-w-0 items-center justify-between gap-1 text-[11px] text-muted-foreground">
+        <span className="min-w-0 truncate">{recorded ? tr("This call is recorded.") : tr("This call is not recorded.")}</span>
+        {children}
+      </span>
+    </span>
+  );
+}
+
+/** Its button. A sibling laid over the row, because a row is a button itself. */
+export function GroupCallJoinKey({ name, elsewhere = false, busy = false, onJoin, className }: {
+  name: string; elsewhere?: boolean; busy?: boolean; onJoin: () => void; className?: string;
+}) {
+  return (
+    // @access:open the call is in this person's own conversation: POST /calls/:id/join needs only the Calls view.
+    <Button
+      variant="confirm"
+      size="sm"
+      loading={busy}
+      onClick={onJoin}
+      icon={null}
+      aria-label={elsewhere ? tv("End your call and join the one in {{name}}", { name }) : tv("Join the call in {{name}}", { name })}
+      className={cn("h-7 px-2.5 text-xs", className)}
+    >
+      {tr("Join")}
+    </Button>
+  );
+}
+
+/** A group wants me while I am on another call: quietly, with its one action. */
+export function GroupInviteLine({ from, chat, recorded, busy = false, onEndAndJoin, className }: {
+  from: string | null; chat: string | null; recorded: boolean; busy?: boolean; onEndAndJoin: () => void; className?: string;
+}) {
+  return (
+    <div data-call-other="group" className={cn("mt-1.5 flex min-w-0 flex-col text-sm text-foreground", className)}>
+      <div className="flex min-w-0 items-center gap-2">
+        <p aria-live="polite" className="flex min-w-0 flex-1 items-start gap-1.5">
+          <PhoneIcon width={12} height={12} aria-hidden className="mt-1 flex-none" />
+          <span className="min-w-0 break-words">
+            {chat
+              ? tv("{{name}} is calling the group {{group}}", { name: from || tr("Someone"), group: chat })
+              : tv("{{name}} is calling you to a group call", { name: from || tr("Someone") })}
+          </span>
+        </p>
+        {/* @access:open a call that reached YOU: joining it needs only the Calls view. */}
+        <Button variant="confirm" size="sm" className="flex-none" loading={busy} onClick={onEndAndJoin} icon={null}>
+          {tr("End and Join")}
+        </Button>
+      </div>
+      <RecordingNotice recorded={recorded} theirs className="pl-[18px]" />
+    </div>
+  );
+}
+
+/** The call is gone for this device, and the way back to it or to a new one. */
+export function GroupCutCard({ text, action, busy = false, onAction, onDismiss }: {
+  text: string;
+  action?: string | null;
+  busy?: boolean;
+  onAction?: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      data-call-surface="cut"
+      className="fixed bottom-4 left-1/2 z-[65] flex w-[92vw] max-w-md -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card p-3 shadow-[var(--shadow-l)] motion-safe:animate-fade-in"
+    >
+      <p className="min-w-0 flex-1 basis-40 text-sm text-foreground">{text}</p>
+      <span className="ml-auto flex flex-none items-center gap-1">
+      {action && onAction && (
+        // @access:open back into a call this person was on, or the panel that starts one, which checks for itself.
+        <Button variant="outline" size="sm" className="shrink-0" loading={busy} onClick={onAction} icon={null}>
+          {action}
+        </Button>
+      )}
+      <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={onDismiss} aria-label={tr("Dismiss")} icon={null}>
+        <XIcon width={14} height={14} />
+      </Button>
+      </span>
+    </div>
+  );
+}

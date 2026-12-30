@@ -4,6 +4,7 @@
  * messages, members, unread + pin.
  */
 import { tenant, uploadFile, tenantObjectUrl, tenantBlob, download } from "./api-client";
+import type { ChatGroupCall } from "./group-call-api";
 
 export type ChannelKind =
   "DEPARTMENT" | "PROJECT" | "DOSSIER" | "DIRECT" | "CLIENT" | "AUDITOR";
@@ -262,8 +263,13 @@ export type GroupEvent = {
 /** A call, as the chat list and the thread need it: who rang whom, and how it ended. */
 export type ChatCall = {
   call_id: string;
+  /** Absent from an older server, which knows only calls of two people. */
+  kind?: "DIRECT" | "GROUP";
+  /** A group's: everybody who was asked, and when they came in, if they did. */
+  people?: { user_id: string; name: string | null; avatar_ref?: string | null; joined_at?: string | null }[];
   caller_id: string;
-  callee_id: string;
+  /** Null for a group: it is nobody's in particular. */
+  callee_id: string | null;
   status: "RINGING" | "IN_CALL" | "ENDED" | "NO_ANSWER" | "CANCELLED" | "DECLINED" | "BUSY" | "FAILED";
   duration_seconds?: number | null;
   /** Why it ended: a lost connection reads differently from a hang-up. */
@@ -298,6 +304,8 @@ export type Channel = {
   /** The newest call in this conversation, if any: the list previews it when
    *  it is newer than the last message ("Missed voice call"). */
   last_call?: ChatCall | null;
+  /** The group call going on here now, and this reader's own place in it. */
+  group_call?: ChatGroupCall | null;
   /** The newer of the last message and the last call: what the list sorts by. */
   last_activity_at?: string | null;
   /** Calls to the reader that nobody answered since they last read; also in `unread`. */
@@ -833,7 +841,7 @@ export type CallStatus =
   | "ENDED" | "NO_ANSWER" | "CANCELLED" | "DECLINED" | "BUSY" | "FAILED";
 export type CallEndReason =
   | "hangup" | "declined" | "cancelled" | "no_answer" | "busy" | "max_duration" | "ice_failed"
-  | "disconnected" | "hold_timeout";
+  | "disconnected" | "hold_timeout" | "became_group";
 
 export type IceServer = {
   urls: string | string[];
@@ -905,6 +913,9 @@ export type CallCapabilities = {
   can_test?: boolean;
   /** The design of the call screen: one for the whole company. */
   call_screen?: CallScreen;
+  /** Group calls: null when the company has none, and nothing is said of them.
+   *  Not available while the call server is away. */
+  group?: { available: boolean; max_people: number } | null;
 };
 /** Route: both people and the line between them. Portrait: the other person, large. */
 export type CallScreen = "route" | "portrait";
@@ -949,10 +960,11 @@ export const eraseUserCallRecords = (userId: string) =>
 
 /**
  * How new this page is (smartcomm.call.vocab APP_LEVELS on the server), said at
- * the dial, at the answer, on a return and with every beat. The server does not turn the
- * recording on towards a page that would not hear of it.
+ * the dial, at the answer, on a return, with every beat and with every read of
+ * calls. The server does not turn the recording on towards a page that would not
+ * hear of it (1), and gives a group call only to one that knows what it is (2).
  */
-const CALL_APP = 1;
+export const CALL_APP = 2;
 
 /** Dial on a DIRECT channel. The partner is resolved server-side; `ice` is
  *  the dialer's config for the engine to start collecting candidates. */
@@ -988,8 +1000,8 @@ export const declineCall = (id: string) =>
  * can still end the call, say it is alive and send its recording. A device that
  * has the key uses it signed in as well: one way, always the one that works.
  */
-const HELD = "/smartcomm/held-call";
-const byKey = (key: string) => ({ auth: false, headers: { Authorization: `Bearer ${key}` } });
+export const HELD = "/smartcomm/held-call";
+export const byKey = (key: string) => ({ auth: false, headers: { Authorization: `Bearer ${key}` } });
 
 /** How the call stands now: the row, or from the key only its state. */
 export type CallState = Pick<Call, "call_id" | "status"> & Partial<Call>;
@@ -1007,7 +1019,7 @@ export type CurrentCall = Call & {
   /** Somebody who waits for me while I am on this one. */
   waiting_call?: (Call & { ring_seconds_left?: number }) | null;
 };
-export const getCurrentCall = () => tenant<CurrentCall | null>(`/smartcomm/calls/current`);
+export const getCurrentCall = () => tenant<CurrentCall | null>(`/smartcomm/calls/current?app=${CALL_APP}`);
 
 /**
  * "My audio is still up" (field notes FN-2 and FN-5). It is the only thing the

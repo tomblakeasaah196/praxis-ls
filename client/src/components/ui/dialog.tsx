@@ -61,6 +61,7 @@ export function Dialog({
   accent,
   dismissible = true,
   wrapTitle = false,
+  overCall = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -99,6 +100,11 @@ export function Dialog({
    * ConfirmDialog sets it.
    */
   wrapTitle?: boolean;
+  /**
+   * Asked FROM a call's screen (features/comms/call), which floats above every
+   * window and fills a phone: without this the dialog opened underneath it.
+   */
+  overCall?: boolean;
 }) {
   // `wide` (1152px) is for dialogs whose body is a WIDE TABLE rather than a
   // form. At `xl` (768px) a seven-column register scrolls horizontally inside a
@@ -158,7 +164,7 @@ export function Dialog({
   return (
     <RadixDialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm animate-fade-in" />
+        <RadixDialog.Overlay className={cn("fixed inset-0 z-50 bg-black/40 backdrop-blur-sm animate-fade-in", overCall && "z-[80]")} />
         <RadixDialog.Content
           // A notice floating above the window (a toast, "New version available")
           // is not the page behind it: dismissing one keeps what was typed here.
@@ -187,6 +193,7 @@ export function Dialog({
                 // reaches up under the title bar and the window's buttons.
                 "left-1/2 -translate-x-1/2 bottom-0 max-h-[calc(100dvh-var(--titlebar-h)-0.5rem)] rounded-t-2xl sm:bottom-auto sm:top-1/2 sm:max-h-[calc(100dvh-2*var(--titlebar-h)-1rem)] sm:-translate-y-1/2 sm:rounded-lg",
             placement === "center" && width,
+            overCall && "z-[80]",
           )}
         >
           {accent && (
@@ -323,6 +330,7 @@ export function ConfirmDialog({
   confirmDisabled,
   dismissible,
   size,
+  overCall,
 }: {
   open: boolean;
   onClose: () => void;
@@ -349,6 +357,8 @@ export function ConfirmDialog({
   dismissible?: boolean;
   /** For a question that comes with a list to read: see `Dialog.size`. */
   size?: "md" | "lg";
+  /** Asked from a call's screen: see `Dialog.overCall`. */
+  overCall?: boolean;
 }) {
   return (
     <Dialog
@@ -357,6 +367,7 @@ export function ConfirmDialog({
       title={title}
       dismissible={dismissible}
       size={size}
+      overCall={overCall}
       wrapTitle
       titleIcon={
         destructive ? (

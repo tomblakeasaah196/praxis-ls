@@ -29,9 +29,10 @@
  */
 import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { AccessLink } from "@/components/ui/access-link";
 import { ChevronIcon, PhoneIcon } from "@/components/ui/icons";
 import type { ChatCall, GroupEvent } from "@/lib/smartcomm-api";
-import { chatCallLabel } from "../call/call-labels";
+import { chatCallLabel, groupCallLabel } from "../call/call-labels";
 import { CallBackButton } from "../call/call-back-button";
 import { groupEventText } from "./group-event-text";
 import { dayLabel } from "./thread-days";
@@ -127,6 +128,7 @@ export function CallLine({
   time: string;
   as?: "div" | "li";
 }) {
+  if (call.kind === "GROUP") return <GroupCallLine call={call} meId={meId} time={time} as={as} />;
   const { text, missed, callBack } = chatCallLabel(call, meId);
   const Tag = as;
   return (
@@ -142,6 +144,29 @@ export function CallLine({
         <span className="text-[10px] text-muted-foreground">{time}</span>
         {callBack && peer && <CallBackButton groupId={peer.groupId} name={peer.name} photo={peer.photo} className="-my-1 -mr-2" />}
       </span>
+    </Tag>
+  );
+}
+
+/** A group's call: the way to its record for those who were on it, and only
+ *  words for the others, who may not open it. */
+function GroupCallLine({ call, meId, time, as: Tag }: { call: ChatCall; meId: string | null; time: string; as: "div" | "li" }) {
+  const { text, mine } = groupCallLabel(call, meId);
+  const inside = (
+    <>
+      <PhoneIcon width={12} height={12} aria-hidden />
+      <span>{text}</span>
+      <span className="text-[10px] text-muted-foreground">{time}</span>
+    </>
+  );
+  const pill = "inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[11.5px] text-muted-foreground shadow-sm";
+  return (
+    <Tag className="flex justify-center py-1" data-call-line={call.status}>
+      {mine ? (
+        <AccessLink to={`/comms/calls/${call.call_id}`} className={cn(pill, "tap-44 transition-colors hover:text-foreground")}>{inside}</AccessLink>
+      ) : (
+        <span className={pill}>{inside}</span>
+      )}
     </Tag>
   );
 }
