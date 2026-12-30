@@ -1,7 +1,7 @@
 # Praxis LS: Group Calls in Smart Comms, Engineering Guide
 
-**Status:** plan of record, written on 29/12/2026. G0 and G1 are built (their
-stamps in §5 say what differs) and not merged yet.
+**Status:** plan of record. Written on 29/12/2026; §5 says what is built. **Read
+§0.1 first:** it says what the merged repairs changed, and it wins over the older text.
 **Built from:** the owner's request and eight answers (29/12/2026), a full read
 of today's call code on `main` at `31198b9` and of the first repair as it stood that
 evening (pull request 1204, not merged yet), tests in real browsers against a real
@@ -33,10 +33,10 @@ the code.
    app working, and everything new stays hidden behind the `group_calls` feature,
    off by default, until the owner turns it on for one company.
 4. **G0, G4 and G6 change calls people make every day.** Leave auto-merge off on
-   those three until the owner says yes. The others follow the house rule.
+   those three until the lead chat has tested them (§0.1, rule 1).
 5. **The owner is not a developer.** Write to them in short plain sentences. For
-   every new screen, show a picture from a real browser, phone and computer,
-   before it is merged. Ask only about what they will see or pay for.
+   every new screen, take a picture in a real browser, phone and computer, before
+   it is merged.
 6. **This repository is public.** No server address, account, key, person or
    company name in code, tests, comments or this file.
 7. When a chapter is merged, stamp it `DELIVERED` here with its pull request and
@@ -55,6 +55,74 @@ What the repairs leave ready, and where this guide uses it:
 | Mute silences the recording too | §3.10: the same for every copy of the microphone |
 | Hold and its chords | Not used in a group (D9); its way of noticing a phone call is (§3.11) |
 
+### 0.1 What the merged repairs changed (30/12/2026)
+
+The two repairs are pull requests 1204 and 1223. The company wall is 1208, 1211 and
+1218. The chapters were written before 1211, 1218 and 1223 existed. **Where this
+section and an older one differ, this one is right.**
+
+1. **Who decides.** On 30/12/2026 the owner gave the lead chat of this project full
+   authority: product choices, merges, the installation on the server. Wherever this
+   guide says "until the owner says yes" or "show the owner", read "until the lead
+   has seen it in real browsers, phone and computer". What only a real phone can show
+   goes on the list of `SMART_COMMS_CALLS_MANUAL_MATRIX.md`; it holds up no merge
+   while the feature is off.
+2. **A person can now have three one-to-one calls at once:** one they talk on, one on
+   hold, one caller who waits. The two unique indexes of 14000 became the five of
+   16510. A group row has a caller, no callee, and is never on hold, so only
+   `uq_comms_call_one_live_caller` counts it by mistake. That is the one to re-create
+   with `AND kind = 'DIRECT'`: the new one first, then drop the old one.
+3. **The lock per person exists:** `lockPeople(client, ids)` in
+   `smartcomm.call.repo.js`, sorted, held until the transaction ends. Use it
+   everywhere this guide writes `pg_advisory_xact_lock`. Do not add a second key. A
+   dial and an answer of a call that does not wait take no lock today, because the
+   indexes were enough. A person's group is in another table, so both must take it
+   now, inside `atomically`, with the insert in `guarded`.
+4. **Nobody waits for a person who is in a group.** There is no hold in a group, so a
+   Hold and Answer could never be offered. `createCall` lets a caller wait when
+   `openCallCounts` says one answered call and nothing else. Count a group in there as
+   "more than that": the caller hears busy, and the person on the group reads
+   "{{name}} called" and finds the missed call.
+5. **A caller who already waits when the call grows into a group** is closed as busy in
+   the transaction of the move. And `releaseWaiting` must not ring somebody who is
+   `JOINED` in a group: teach it the participants, or the end of the one-to-one call
+   (`became_group`) rings them in the middle of the group.
+6. **Add Someone needs a plain call.** Refused with 409 `CALL_CANNOT_GROW`, "Finish the
+   call on hold first, then add someone.", while this call is on hold or either of the
+   two has another call on hold. While the new person rings, Hold and Answer and the
+   switch are refused with the existing `CALL_CANNOT_HOLD`. A phone call that takes the
+   microphone of one of the two still puts the one-to-one call on hold, as always; if
+   the new person answers meanwhile, the move starts, and whoever is away comes in by
+   §3.7 step 7.
+7. **End and Join ends all of a person's other calls,** the held one first: it is
+   `endCallAndSettle()` of `call-session.ts`, then `/join`. The server refuses a `/join`
+   with `ON_ANOTHER_CALL` while any one-to-one call of theirs is answered, except the
+   one this group grew from.
+8. **A page that was refreshed comes back by itself, in one tab only.** The one-to-one
+   calls do it with `call-memory.ts` (what the device remembers, and a lock per call).
+   Use the same file for a group: its side is `p<seat>`, and it also keeps the `stay`.
+   It forgets a call after 40 minutes and a group can last 50: raise that.
+9. **A locked page has a line of its own for its call** (`openCallLine`, `callKeyRoom`
+   in `src/realtime/index.js`). It hears only the events of `CALL_KEY_EVENTS`: add
+   `call:group_state`, `call:group_notice` and `call:group_ended`, each with a
+   `call_id`. The door of that line asks `liveCounterpart`, which knows two people only:
+   teach it, or a locked page of a group is refused with `CALL_OVER`.
+10. **The recorder moved** to `call-recording.ts`. Noticing that the phone took the
+    microphone is `MicWatch` in `call-mic-watch.ts`: in a group its `hold` and `resume`
+    send the `away` of §3.11 to the room instead of asking the server.
+11. **The recording of a side is laid out by `layOut()`** in the pipeline, from part 1 to
+    the last, each with its own start. It takes a number missing between two parts that
+    follow each other as never used. With the numbering of G4 (a hundred per stay), run
+    it once per stay, never over all of them.
+12. **The company wall has the checks a group needs.** `assertOneSide(client, adding,
+    already)` in `src/services/tenant/company-wall.service.js` refuses people of two
+    companies in one chat group and counts a CEO for both sides. Call it, under the
+    lock, for a start, an added person and a join by the line; it is one rule with one
+    sentence. Names of other people's calls are never read: count with `asSystem`, as
+    `openCallCounts` does.
+13. **Migration numbers** in use on 30/12/2026: tenant up to 16510, platform up to 0160.
+    G0 takes 16520, G2 16530, G4 16540, unless they are taken by then.
+
 ---
 
 ## 1. Decisions
@@ -70,7 +138,7 @@ What the repairs leave ready, and where this guide uses it:
 | 5 | Showing a page a colleague may not open | "What I show, no check" | As in Teams: it is up to the person showing. No rights check, no warning. |
 | 6 | A third person is added after ten minutes | Only the group part | The first part stays between the two, with its own transcript and summary. The group part has its own, for everyone on it, and a fresh 30 minutes. |
 | 7 | Refusing to be recorded | Not possible for staff; the caller decides | See the quotation below and chapter G0. |
-| 8 | Where the call server runs | On the main server | No extra cost. It can move later by changing one address. |
+| 8 | Where the call server runs | On the main server (the owner left the choice open again on 30/12/2026; measured on both, it stays there, §8.4) | No extra cost. It can move later by one command: `GROUP_CALLS_SERVER_SETUP.md` says how, for another machine, AWS and Azure. |
 
 Answer 7, in the owner's words, because it is law here:
 
@@ -292,7 +360,7 @@ function rightsOf(call, person) {
 
 ### 3.4 Data
 
-Tenant migration, next free number on the day. An existing table may only gain
+Tenant migration, next free number on the day (§0.1, 13). An existing table may only gain
 plain columns, and a CHECK or foreign key on it may only be dropped
 (`tests/unit/migration-constraint-ordering.test.js`); the rules then live in the
 repository functions, as `END_REASONS` does.
@@ -317,7 +385,7 @@ from, or the one-to-one conversation it grew from.
 
 Two indexes on it:
 
-- Re-create `uq_comms_call_one_active_caller` as the repairs leave it, plus
+- Re-create `uq_comms_call_one_live_caller` (16510; §0.1, 2) plus
   `AND kind = 'DIRECT'`. Otherwise someone who left their own group call could not
   place another call while it goes on.
 - New, unique, on `from_call_id` where it is filled and the call is `RINGING` or
@@ -377,9 +445,8 @@ CREATE TABLE IF NOT EXISTS comms_call_stay (
   the same.
 
 **One live call per person, over both kinds.** The two indexes cannot see each
-other. Before a dial, an answer or a join, take
-`pg_advisory_xact_lock(hashtextextended('comms-call:' || user_id, 0))` for each
-person concerned, **in sorted order of id**, then check both tables. One pair is
+other. Before a dial, an answer or a join, take `lockPeople` (§0.1, 3) for every
+person concerned, then check both tables. One pair is
 allowed: a group and the one-to-one call it grew from (§3.7).
 
 **Always lock in this order:** the people (sorted), the one-to-one row, the group
@@ -839,7 +906,7 @@ code with a fresh head.
 | G3 Group calls, the screens | very large | behind the switch | a little (Add Someone) |
 | G4 Transcript and summary with names | large | behind the switch | **yes** |
 | G5 Showing a screen | large | behind the switch | a little (the button) |
-| G6 A better noise filter | small | yes, everyone | **yes** |
+| G6 A better noise filter (built 30/12/2026) | small | yes, everyone | **yes** |
 
 ### G0. The caller decides if a call is recorded
 
@@ -1209,8 +1276,41 @@ better than the current filter: 1.50 / 1.88 / 1.26 / 2.01 against 1.30 / 1.59 /
 three noises and slightly worse on one.
 
 Add it in `noise-suppression.ts`, for both kinds of call, behind the same company
-setting. Try it first on three real phones, one of them cheap, with someone in a
-noisy yard. Keep the current filter if GTCRN fails to start or falls behind.
+setting. Keep the current filter if GTCRN fails to start or falls behind.
+
+> **BUILT 30/12/2026.** `noise-strong.ts` (which device gets it, and the watch on it)
+> and `noise-suppression.ts` (the move between the two filters).
+>
+> **Measured again before building,** in real Chrome, with the files the app ships:
+> three clean voices (French and English), six noises, the noise 10 dB and 3 dB below
+> the voice. "Understood" is a standard measure of how well speech can be followed
+> (ESTOI, 0 to 1).
+>
+> | Noise | Voice alone against it, 10 / 3 dB | RNNoise | GTCRN |
+> | --- | --- | --- | --- |
+> | Truck reversing, with its beeper | 0.85 / 0.71 | 0.89 / 0.77 | **0.94 / 0.87** |
+> | Metal on metal | 0.79 / 0.63 | 0.83 / 0.70 | **0.88 / 0.78** |
+> | Diesel engine | 0.89 / 0.72 | 0.92 / 0.80 | **0.94 / 0.85** |
+> | Street | 0.78 / 0.57 | 0.86 / 0.69 | **0.87 / 0.74** |
+> | Wind | 0.99 / 0.95 | 0.99 / 0.96 | 0.99 / 0.97 |
+> | People talking behind | 0.75 / 0.51 | 0.80 / 0.54 | 0.82 / 0.55 |
+>
+> What it costs: 7 % of a core on a PC against 3 %, 11 ms more delay, and the voice
+> above 8 kHz (HD calls on a phone stop there too). Neither filter takes other
+> people's voices away.
+>
+> **How a call uses it.** RNNoise is on from the first moment, as before. Beside the
+> call, on a thread of its own, the device filters 1.5 s of made-up noise with GTCRN
+> and measures it. If it takes at most a fifth of a core, the call fades over to it,
+> inside the same graph: the track the call sends does not change, so nothing is
+> negotiated again. Otherwise the device keeps RNNoise. During the call the sound
+> clock is watched: a device that falls behind, or a filter that goes silent, gets
+> RNNoise back by itself. Proven in Chrome with the sound thread overloaded on
+> purpose. Test Calls reports `filter_strong`, its share of a core and the reason, so
+> what each phone does can be read without the phone in hand.
+>
+> **For G3:** a group uses `applyNoiseSuppression` as it is, and has all of this.
+> **Left for real phones:** rows N8 and N9 of the manual matrix.
 
 ---
 
@@ -1497,6 +1597,14 @@ Invented speech with one packet in five lost: direct 6.5 %, through the server
 | 1 call of 8 with a page shown, scrolling | 8 % | 123 MB |
 | One room of 30 | 47 % | 245 MB |
 
+**Main server or ops server?** Measured on 29/12/2026 from the owner's computer,
+the same voice sent through the relay of each at the same moment: nothing lost on
+either; repaired sound 0.33 % (main) and 0.23 % (ops), which nobody hears; there and
+back 438 ms (main) and 505 ms (ops). The main server is nearer. The ops server also
+holds the standby copy, which must be free when the main one fails. So: the main
+server. The host takes processor time away from it at busy hours (13 to 23 % that
+evening) and the voice did not suffer; `cpu_shares` (§3.2) is there for that.
+
 The main server has 6 cores. The line, not the processor, is what grows with
 shared screens: 7 people watching at 0.8 Mbit/s is about 6 Mbit/s out per call.
 Memory reached 396 MB at most in all runs, so the 768 MB limit has room.
@@ -1594,8 +1702,8 @@ A starting point. The glossary (`doc/BRAND_GLOSSARY_FR_EN.md`) wins.
 | G2 | `comms_call`: 8 columns, `callee_id` may be empty, one index re-created, one new; `comms_call_participant`; `comms_call_stay`; `feature_state` and `ai_feature_flag` rows; the company wall's rules for calls (§4) | Seed: `group_calls` |
 | G4 | Drop the two `side` CHECKs; voice stretches on `comms_call_recording` | |
 
-Take the next free number on the day. Each is reversible, can run twice, and says
-its DOWN. On 29/12/2026 the last ones were tenant 16412 and platform 0156.
+Take the next free number on the day (§0.1, 13). Each is reversible, can run twice,
+and says its DOWN.
 
 ### 10.2 New error codes
 
@@ -1606,6 +1714,7 @@ its DOWN. On 29/12/2026 the last ones were tenant 16412 and platform 0156.
 | `RECORDING_STAYS_ON` | Someone tries to stop a recording that runs | Recording cannot be stopped during a call. |
 | `CALL_NOT_RECORDED` | A device sends sound of a call that is not recorded | This call is not recorded. |
 | `CALL_FULL` | A ninth person | This call is full (8 people). |
+| `CALL_CANNOT_GROW` | Add Someone while a call is on hold (§0.1, 6) | Finish the call on hold first, then add someone. |
 | `GROUP_CALLS_FULL` | All rooms are taken (§3.5) | All group calls are in use. Try again in a few minutes. |
 | `GROUP_CALLS_UNAVAILABLE` | The call server is down or not installed | Group calls are not available right now. One-to-one calls work. |
 | `NOT_HOST` | A host action by someone else | Only the host can do this. |

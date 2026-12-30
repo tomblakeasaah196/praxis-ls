@@ -1157,6 +1157,11 @@ recording retention (default 30 d, D7) and the RNNoise default (default ON).
 What shipped, and where it differs from the plan above. Nothing here is
 aspirational: if a line is in this list, there is code behind it in this PR.
 
+**Since 30/12/2026** a device that is fast enough moves from RNNoise to a stronger
+filter of the same package, GTCRN, a moment after the call starts; what follows is
+how the first one is put in. See chapter G6 of
+`SMART_COMMS_GROUP_CALLS_ENGINEERING_GUIDE.md`.
+
 **RNNoise (§4.4).** `@sapphi-red/web-noise-suppressor` — an RNNoise-derived
 AudioWorklet with the wasm shipped as its own asset — rather than the
 `webrtc-noise-suppression` class of plugin named in the plan. It is the same
