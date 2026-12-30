@@ -1,0 +1,47 @@
+# The call server for group calls on a machine of its own: any provider, AWS or
+# Azure (doc/GROUP_CALLS_SERVER_SETUP.md, "On a machine of its own"). On the
+# main server it is the `sfu` service of the root docker-compose.yml instead.
+#
+# Copy this folder and ../livekit.yaml to the machine, fill in .env, then:
+#   docker compose up -d
+name: praxis-calls
+
+services:
+  sfu:
+    # The same version, by the same fingerprint, as the root docker-compose.yml
+    # (tests/unit/group-calls-deployment.test.js holds the two together). The
+    # image is made for both x86 and ARM machines.
+    image: livekit/livekit-server:v1.14.1@sha256:d5156d09b1053fd51a11d4cb568031185813044ea6a93a19363705fa270b1b3c
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes:
+      - ${LIVEKIT_YAML:-./livekit.yaml}:/etc/livekit.yaml:ro
+    environment:
+      NODE_IP: ${SFU_NODE_IP:?the public address of this machine}
+      LIVEKIT_KEYS: "${SFU_API_KEY:?copy it from the .env of Praxis}: ${SFU_API_SECRET:?copy it from the .env of Praxis}"
+    ports:
+      - "7882:7882/udp"
+      - "7881:7881/tcp"
+    stop_grace_period: 15s
+    restart: unless-stopped
+    logging: &logs
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }
+
+  # The secure address (wss), with a certificate it fetches and renews itself.
+  web:
+    image: caddy:2.8-alpine
+    environment:
+      SFU_HOST: ${SFU_HOST:?the name of this machine, such as calls.example.com}
+      PRAXIS_SERVER_IPS: ${PRAXIS_SERVER_IPS:?the public addresses that may give orders}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on: [sfu]
+    restart: unless-stopped
+    logging: *logs
+
+volumes:
+  certificates:

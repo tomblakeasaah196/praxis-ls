@@ -2881,6 +2881,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/smartcomm/diagnostics/runs/:id/ice` | — |
 | POST | `/api/tenant/smartcomm/diagnostics/runs/:id/parts` | — |
 | POST | `/api/tenant/smartcomm/diagnostics/runs/:id/ring` | — |
+| POST | `/api/tenant/smartcomm/diagnostics/runs/:id/room` | — |
 | POST | `/api/tenant/smartcomm/diagnostics/runs/:id/signal` | — |
 | PUT | `/api/tenant/smartcomm/diagnostics/runs/:id/steps/:key` | — |
 | GET | `/api/tenant/smartcomm/erp/:kind/:id` | — |

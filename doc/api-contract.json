@@ -13805,6 +13805,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/diagnostics/runs/:id/room": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/diagnostics/runs/:id/signal": {
       "auth": true,
       "rbac": true,

@@ -13,6 +13,9 @@
  *                 a relayed call to itself connects (RTT, jitter, loss)
  *   8 recording   three short parts from the real CallRecorder, each decoded
  *                 on its own, then uploaded for the server's container check
+ *  12 group calls the call server for group calls, where there is one: enter a
+ *                 room of this run's own, send sound, then again through the
+ *                 relay alone; says which way the sound went
  *
  * Every browser API is behind `DeviceDeps`, so the order, the timeouts and
  * the verdicts are tested without a microphone; the defaults are the real
@@ -24,6 +27,7 @@ import { ApiError } from "@/lib/api-client";
 import { checkDeviceRing, needsInstall, type DeviceRingStatus } from "../call/device-ring-check";
 import { applyNoiseSuppression } from "../call/noise-suppression";
 import { CallRecorder, type RecorderPart } from "../call/call-recorder";
+import { tryRoom, type RoomPass, type RoomPath, type RoomTrial } from "./room-connect";
 
 export const RING_WAIT_MS = 10_000;
 export const LEVEL_MS = 5_000;
@@ -31,6 +35,8 @@ export const PART_MS = 3_000;
 export const PARTS = 3;
 export const RELAY_WAIT_MS = 15_000;
 export const RELAY_CALL_MS = 10_000;
+export const ROOM_ENTER_MS = 10_000;
+export const ROOM_SOUND_MS = 4_000;
 /** RMS of a speaking voice at arm's length is well above this; silence is ~0. */
 export const SPEECH_LEVEL = 0.02;
 
@@ -55,17 +61,24 @@ export type DeviceDeps = {
   record: (stream: MediaStream, n: number, ms: number) => Promise<RecorderPart[]>;
   /** Whether one part decodes on its own. */
   decodes: (blob: Blob) => Promise<boolean>;
+  /** Enter the group call test room, directly or through the relay alone. */
+  enterRoom: (room: RoomPass, throughRelay: boolean) => Promise<RoomTrial>;
   now: () => number;
 };
+
+/** The steps this device reports. */
+export type DeviceStep = "ring" | "microphone" | "audio" | "connection" | "recording" | "group_calls";
 
 export type DeviceApi = {
   ring: (endpoint: string) => Promise<{ nonce: string }>;
   ice: () => Promise<IceConfig & { turnConfigured?: boolean }>;
-  report: (key: "ring" | "microphone" | "audio" | "connection" | "recording", result: DiagResult) => Promise<unknown>;
+  report: (key: DeviceStep, result: DiagResult) => Promise<unknown>;
   upload: (index: number, file: File) => Promise<unknown>;
+  /** A room of this run's own. Absent where no call server is installed. */
+  room?: () => Promise<RoomPass>;
 };
 
-export type DevicePhase = "ring" | "microphone" | "audio" | "connection" | "recording" | "done";
+export type DevicePhase = DeviceStep | "done";
 
 const pass = (ms?: number, detail?: DiagResult["detail"]): DiagResult => ({ status: "pass", ms: ms ?? null, detail });
 
@@ -262,6 +275,59 @@ export async function recordingStep(stream: MediaStream, api: DeviceApi, deps: D
   return null;
 }
 
+const wayIn = (path: RoomPath | null) =>
+  path === "relay" ? tr("Group calls work here, through the call relay.")
+    : path === "tcp" ? tr("Group calls work here, directly to the call server (TCP).")
+      : tr("Group calls work here, directly to the call server (UDP).");
+
+/**
+ * Step 12. Directly first, as an app does; then through the relay alone, which
+ * is what an app falls back to on a network that lets nothing else out.
+ */
+export async function groupCallsStep(room: () => Promise<RoomPass>, deps: DeviceDeps): Promise<DiagResult> {
+  const t0 = deps.now();
+  const way = await room();
+  const direct = await deps.enterRoom(way, false);
+  const relay = way.relay.length ? await deps.enterRoom(way, true) : null;
+  const best = direct.entered ? direct : relay?.entered ? relay : null;
+  const detail = {
+    direct: direct.entered, relay: relay ? relay.entered : null, path: best?.path ?? null,
+    enter_ms: best?.enterMs == null ? null : Math.round(best.enterMs),
+    rtt_ms: best?.rttMs == null ? null : Math.round(best.rttMs),
+    loss_pct: best?.lossPct == null ? null : Math.round(best.lossPct * 10) / 10,
+    error: direct.error || relay?.error || null,
+  };
+  const ms = deps.now() - t0;
+  if (!best) {
+    return direct.reached || relay?.reached
+      ? {
+        status: "fail", code: "GROUP_CALLS_BLOCKED", ms, detail,
+        cause: tr("This network lets the call server answer but does not let sound through to it, directly or through the relay."),
+        fix: tr("Try another network (mobile data instead of this Wi-Fi). If it fails on every network, tell support."),
+      }
+      : {
+        // Not answering, or answering no: both are ours to repair, never this
+        // network's, and the reason is what support needs.
+        status: "fail", code: "GROUP_SERVER_REFUSED", ms, detail,
+        cause: tv("The call server for group calls did not let this device in ({{reason}}). One-to-one calls still work.", { reason: direct.error || tr("no answer") }),
+        fix: tr("Tell support the group call server is not letting anyone in; this report names the run."),
+      };
+  }
+  if (relay && !relay.entered) {
+    return {
+      status: "warn", code: "GROUP_RELAY_FAILED", ms, detail, cause: wayIn(best.path),
+      fix: tr("The way through the relay, for networks that block everything else, did not work. Tell support."),
+    };
+  }
+  if ((best.lossPct ?? 0) > 5 || (best.rttMs ?? 0) > 400) {
+    return {
+      status: "warn", code: "GROUP_LINE_WEAK", ms, detail, cause: wayIn(best.path),
+      fix: tr("The line is weak here, so voices may break up. A calmer network (Wi-Fi rather than one bar of 4G) will sound better."),
+    };
+  }
+  return { ...pass(ms, detail), cause: wayIn(best.path) };
+}
+
 /**
  * A step that threw. A refusal from OUR server is named as one, with its code
  * and request id: CALL-01 (11/12/2026) found steps 7 and 8 reported as
@@ -295,7 +361,7 @@ export async function runDeviceSteps(
   deps: DeviceDeps,
   onPhase: (p: DevicePhase) => void = () => {},
 ): Promise<void> {
-  const guard = async (key: "ring" | "microphone" | "audio" | "connection" | "recording", fn: () => Promise<DiagResult | null>) => {
+  const guard = async (key: DeviceStep, fn: () => Promise<DiagResult | null>) => {
     onPhase(key);
     let result: DiagResult | null;
     try {
@@ -326,6 +392,8 @@ export async function runDeviceSteps(
   } else {
     await guard("recording", async () => ({ status: "skipped", cause: tr("Needs the microphone (step 5).") }));
   }
+  const { room } = api;
+  if (room) await guard("group_calls", () => groupCallsStep(room, deps));
   onPhase("done");
 }
 
@@ -520,5 +588,6 @@ export const browserDeps: DeviceDeps = {
       void ctx.close();
     }
   },
+  enterRoom: (room, throughRelay) => tryRoom(room, { throughRelay, enterMs: ROOM_ENTER_MS, soundMs: ROOM_SOUND_MS }),
   now: () => Date.now(),
 };

@@ -328,6 +328,7 @@ router.get("/diagnostics/runs/:id", test, callsOn, c.diagGet);
 router.post("/diagnostics/runs/:id/signal", test, callsOn, v.diagSignal, c.diagSignal);
 router.post("/diagnostics/runs/:id/ring", test, callsOn, diagLimiter, v.diagRing, c.diagRing);
 router.get("/diagnostics/runs/:id/ice", test, callsOn, c.diagIce);
+router.post("/diagnostics/runs/:id/room", test, callsOn, diagLimiter, c.diagRoom);
 router.put("/diagnostics/runs/:id/steps/:key", test, callsOn, v.diagStep, c.diagStep);
 router.post("/diagnostics/runs/:id/parts", test, callsOn, singleFile("file"), v.diagPart, c.diagPart);
 router.post("/diagnostics/runs/:id/finish", test, callsOn, c.diagFinish);

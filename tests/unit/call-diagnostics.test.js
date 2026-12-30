@@ -194,6 +194,24 @@ describe("the pure helpers", () => {
     expect(diag.finalStatus(diag.withStep(steps, "summary", { status: "fail" }))).toBe("FAILED");
     expect(diag.finalStatus(diag.withStep(steps, "summary", { status: "running" }))).toBeNull();
   });
+  test("Group calls is a step only where a call server is installed, and a blocked network is amber", async () => {
+    expect(diag.blankSteps().map((s) => s.key)).not.toContain("group_calls");
+    expect(diag.blankSteps({ groupCalls: true }).pop()).toEqual({ key: "group_calls", n: 12, title: "Group calls", status: "pending" });
+    expect(diag.DEVICE_CAUSED.has("GROUP_CALLS_BLOCKED")).toBe(true);
+    expect(diag.DEVICE_CAUSED.has("GROUP_SERVER_REFUSED")).toBe(false);
+  });
+
+  test("the test room is this run's own, for one person, and its pass names nobody", async () => {
+    const room = {
+      makeRoom: jest.fn(), publicUrl: () => null, rightsOf: () => ({ canPublish: true, canPublishSources: [2] }), passFor: jest.fn(async () => "a-pass"),
+    };
+    const out = await diag.groupRoomForRun({ runId: "run-1", userId: "user-1", room });
+    expect(room.makeRoom).toHaveBeenCalledWith({ callId: "diag-run-1", maxPeople: 1 });
+    expect(room.passFor.mock.calls[0][0]).toMatchObject({ callId: "diag-run-1", userId: "user-1", ttlSeconds: 180 });
+    expect(out).toMatchObject({ url: null, pass: "a-pass" });
+    expect(Array.isArray(out.relay)).toBe(true);
+  });
+
   test("the steps are the plan's eleven, in order", () => {
     expect(diag.STEPS.map((s) => s.key)).toEqual([
       "worker", "schedules", "signals", "ring", "microphone", "audio", "connection",
@@ -360,7 +378,7 @@ describe("each step turns red on its own failure, and only that step", () => {
 
   test("owner, CALL-01: a device-caused failure is amber, so a server-clean run reads Passed with warnings", async () => {
     expect([...diag.DEVICE_CAUSED].sort()).toEqual([
-      "FILTER_SILENT", "MIC_BLOCKED", "MIC_SILENT", "MIC_UNAVAILABLE",
+      "FILTER_SILENT", "GROUP_CALLS_BLOCKED", "MIC_BLOCKED", "MIC_SILENT", "MIC_UNAVAILABLE",
       "PUSH_DENIED", "PUSH_NOT_SET_UP", "RELAY_BLOCKED", "RING_NOT_RECEIVED",
     ]);
     const live = db();

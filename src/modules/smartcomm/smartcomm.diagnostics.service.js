@@ -13,6 +13,9 @@
  *    5 microphone    permission, device, a voice level (device)
  *    6 audio         remote audio would play; the noise filter loads (device)
  *    7 connection    STUN, a TURN credential, a relayed loopback call (device)
+ *   12 group_calls   the call server for group calls: a room of one's own,
+ *                    sound sent, then the same through the relay (device).
+ *                    Only where a call server is installed
  *    8 recording     3 short parts, each a complete container (server check)
  *    9 transcription reference clips through Groq, then FORCED through
  *                    Gemini; the runner's parts in the production order (O1)
@@ -100,9 +103,11 @@ const STEPS = Object.freeze([
   { key: "summary", n: 10, title: "Summary", by: "server" },
   { key: "cleanup", n: 11, title: "Clean-up", by: "server" },
 ]);
+/** Only where a call server is installed: a step nobody can pass is noise. */
+const GROUP_STEP = Object.freeze({ key: "group_calls", n: 12, title: "Group calls", by: "device" });
 /** The steps the runner's device reports (recording only as a failure: its
  *  success is the server's container check on the uploaded parts). */
-const DEVICE_KEYS = new Set(["ring", "microphone", "audio", "connection", "recording"]);
+const DEVICE_KEYS = new Set(["ring", "microphone", "audio", "connection", "recording", "group_calls"]);
 const TERMINAL = new Set(["pass", "warn", "fail", "skipped"]);
 /**
  * Device-step failures caused by THIS device or network, not the server.
@@ -113,7 +118,7 @@ const TERMINAL = new Set(["pass", "warn", "fail", "skipped"]);
 const DEVICE_CAUSED = new Set([
   "PUSH_DENIED", "PUSH_NOT_SET_UP", "RING_NOT_RECEIVED",
   "MIC_BLOCKED", "MIC_UNAVAILABLE", "MIC_SILENT",
-  "FILTER_SILENT", "RELAY_BLOCKED",
+  "FILTER_SILENT", "RELAY_BLOCKED", "GROUP_CALLS_BLOCKED",
 ]);
 const PIPELINE_KEYS = ["transcription", "summary", "cleanup"];
 
@@ -133,8 +138,8 @@ function referenceSet() {
 
 // ── Pure helpers (the contract, tested directly) ─────────────────────────────
 
-function blankSteps() {
-  return STEPS.map((s) => ({ key: s.key, n: s.n, title: s.title, status: "pending" }));
+function blankSteps({ groupCalls = false } = {}) {
+  return [...STEPS, ...(groupCalls ? [GROUP_STEP] : [])].map((s) => ({ key: s.key, n: s.n, title: s.title, status: "pending" }));
 }
 
 /** Words, lower-cased, accents kept (French words differ by them), no punctuation. */
@@ -444,7 +449,7 @@ async function startRun(liveClient, envClient, { actor, env = "live", tenantMeta
       );
     }
     return repo.insertRun(liveClient, {
-      userId: actor.user_id, env, steps: blankSteps(),
+      userId: actor.user_id, env, steps: blankSteps({ groupCalls: require("./smartcomm.room.service").configured() }),
       appVersion: appVersion ? String(appVersion).slice(0, 60) : null,
       userAgent: userAgent ? String(userAgent).slice(0, 300) : null,
     });
@@ -650,6 +655,22 @@ function iceForRun() {
   return require("./smartcomm.call.service").iceForToken({
     token: `diag-${turn.newCallToken()}`, ttlSeconds: 120, relayOnly: true,
   });
+}
+
+/**
+ * Step 12: a room of this run's own on the call server for group calls, a pass
+ * into it, and a relay credential. The device enters it directly, sends sound,
+ * then enters it again through the relay alone, as an app does on a network
+ * that lets neither UDP nor TCP 7881 out.
+ */
+async function groupRoomForRun({ runId, userId, room = require("./smartcomm.room.service") }) {
+  const callId = `diag-${runId}`;
+  await room.makeRoom({ callId, maxPeople: 1 });
+  return {
+    url: room.publicUrl(),
+    pass: await room.passFor({ callId, userId, rights: room.rightsOf({}, { user_id: userId }), ttlSeconds: 180 }),
+    relay: (await iceForRun()).iceServers.filter((s) => [s.urls].flat().some((u) => /^turns?:/.test(String(u)))),
+  };
 }
 
 /** Steps 9–11: hand the run to the worker. Without one, they are skipped
@@ -924,6 +945,7 @@ module.exports = {
   reportStep,
   uploadPart,
   iceForRun,
+  groupRoomForRun,
   finishRun,
   // jobs
   roundtripJob,

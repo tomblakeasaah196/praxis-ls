@@ -431,6 +431,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `GOOGLE_BAD_CLIENT` | 502 | — |
 | `GOOGLE_GRANT_EXPIRED` | 401 | — |
 | `GOOGLE_REDIRECT_MISMATCH` | 502 | — |
+| `GROUP_CALLS_UNAVAILABLE` | 503 | — |
 | `GROUP_OWNER` | 422 | — |
 | `GUARDRAIL_BLOCKED` | 422 | — |
 | `GUARDRAIL_REASON_TOO_SHORT` | 422 | — |

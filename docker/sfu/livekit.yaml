@@ -1,0 +1,36 @@
+# The call server for group calls (LiveKit, one process, one file).
+# doc/GROUP_CALLS_SERVER_SETUP.md installs it and moves it to another server.
+#
+# It holds no address and no key, so the same file works on any machine: the
+# public address (NODE_IP) and the key pair (LIVEKIT_KEYS) come from the
+# environment.
+port: 7880
+rtc:
+  # One port for every voice and picture, so a firewall has two lines, not a
+  # range: UDP first, TCP for a network that blocks UDP.
+  udp_port: 7882
+  tcp_port: 7881
+  # Never asks an outside service for our own address: NODE_IP says it.
+  use_external_ip: false
+  congestion_control:
+    enabled: true
+    allow_pause: true
+  # Lost picture packets sent again may use a fifth of the line, no more: on a
+  # weak line, voices must keep their place.
+  rtx_budget:
+    video:
+      max_ratio: 0.2
+      burst_bytes: 64000
+room:
+  # A room exists only because Praxis made it. A pass for a call that has
+  # ended opens nothing.
+  auto_create: false
+  # Follows GROUP_CALL_MAX_PEOPLE; the number sent with each room wins.
+  max_participants: 8
+# Lets Praxis cancel a pass already given (someone taken out of a call).
+token_revocation:
+  enabled: true
+  ttl: 3h
+logging:
+  # Never debug: at info the log holds call and person ids, no address of a page.
+  level: info
