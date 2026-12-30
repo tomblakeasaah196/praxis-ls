@@ -73,8 +73,12 @@ export function RecordingChoice({
   if (!tick && !button && !problem) return null;
   return (
     <div className={cn("flex flex-col items-start gap-2", className)} data-call-record-choice={tick ? "tick" : button ? "button" : "none"}>
-      {tick && <Checkbox checked={recorded} onCheckedChange={onChoose} label={tr("Record This Call")} className="[&_label]:py-1" />}
+      {tick && <Checkbox checked={recorded} onCheckedChange={onChoose} label={tr("Record This Call")}
+        /* One line, so the box sits on it; a finger's height on a phone; an
+           outline that is seen on the call's dark ground when it is not ticked. */
+        className="items-center [&_button]:mt-0 [&_button]:border-muted-foreground [&_label]:py-3 sm:[&_label]:py-1" />}
       {button && (
+        // @access:open the caller's own call: turning its recording on needs only the Calls view that placed it, and the server refuses anyone but the caller.
         <Button variant="outline" size="sm" loading={busy} onClick={() => onChoose(true)} icon={<RecordingDot on />}>
           {tr("Record This Call")}
         </Button>
