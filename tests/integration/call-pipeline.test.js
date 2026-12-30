@@ -473,4 +473,53 @@ d("a recorded call, end to end on a real schema (audit H1)", () => {
     )).rows[0];
     expect(part).toEqual({ transcript_status: "FAILED", job_runs: 1 });
   });
+
+  it("the caller decides (G0): unticked, a part is refused and nothing is kept; turned on during the call, the transcript starts there", async () => {
+    await autoSend(false);
+    const dialled = await as(caller).post("/calls").send({ group_id: groupId, app: 1 });
+    expect(dialled.status).toBe(201);
+    const { call_id: callId, recording_enabled: ticked } = dialled.body.data;
+    expect(ticked).toBe(true);
+    const row = async () => (await q("SELECT * FROM comms_call WHERE call_id = $1", [callId])).rows[0];
+
+    // An old page's "no recording" is refused, and the call goes on ringing.
+    const old = await as(callee).post(`/calls/${callId}/accept`).send({ record: false });
+    expect([old.status, old.body.code]).toEqual([409, "CALL_IS_RECORDED"]);
+    expect((await row()).status).toBe("RINGING");
+
+    // Both ways while it rings; the caller only.
+    expect((await as(callee).post(`/calls/${callId}/record`).send({ on: false })).body.code).toBe("NOT_CALLER");
+    for (const on of [false, true, false]) {
+      expect((await as(caller).post(`/calls/${callId}/record`).send({ on })).status).toBe(200);
+      expect((await row()).recording_on).toBe(on);
+    }
+    expect((await as(callee).post(`/calls/${callId}/accept`).send({ app: 1 })).body.data.recording_enabled).toBe(false);
+
+    const refused = await upload(caller, callId, "caller", 1, recording(30));
+    expect([refused.status, refused.body.code]).toEqual([409, "CALL_NOT_RECORDED"]);
+    expect([...mockState.objects.keys()].filter((k) => k.includes(callId))).toEqual([]);
+    expect((await q("SELECT 1 FROM comms_call_recording WHERE call_id = $1", [callId])).rows).toHaveLength(0);
+
+    // Two minutes in, the caller turns it on. Then it stays on.
+    await q("UPDATE comms_call SET connected_at = now() - interval '2 minutes' WHERE call_id = $1", [callId]);
+    expect((await as(caller).post(`/calls/${callId}/record`).send({ on: true })).status).toBe(200);
+    expect((await as(caller).post(`/calls/${callId}/record`).send({ on: false })).body.code).toBe("RECORDING_STAYS_ON");
+    expect(await row()).toMatchObject({ recording_on: true, recording_on_by: caller, recording_on_at: expect.any(Date) });
+
+    expect((await upload(caller, callId, "caller", 1, recording(31))).status).toBe(201);
+    expect((await upload(callee, callId, "callee", 1, recording(32))).status).toBe(201);
+    await runJobs();
+    await as(caller).post(`/calls/${callId}/hangup`).send({});
+    await as(caller).post(`/calls/${callId}/recording/complete`).send({ side: "caller", parts: 1 });
+    await as(callee).post(`/calls/${callId}/recording/complete`).send({ side: "callee", parts: 1 });
+    await runJobs();
+
+    const { data } = (await as(caller).get(`/calls/${callId}/transcript`)).body;
+    expect(data.state).toBe("CERTIFIED");
+    expect(data.recording_started_s).toBeGreaterThanOrEqual(120);
+    expect(data.recording_started_s).toBeLessThan(125);
+    expect(data.text).toMatch(/^Recording started at 02:0\d\n/);
+    // The two minutes before are not a hole in the recording: nobody recorded.
+    expect(data.gaps).toEqual([]);
+  });
 });
