@@ -57,7 +57,7 @@ async function namesOf(client, ids) {
   const wanted = [...new Set(ids.filter(Boolean))];
   if (!wanted.length) return new Map();
   const id = await identityPrefix(client);
-  const { rows } = await client.query(`SELECT user_id, COALESCE(NULLIF(full_name, ''), email) AS name, status FROM ${id}app_user WHERE user_id = ANY($1::uuid[])`, [wanted]);
+  const { rows } = await client.query(`SELECT user_id, COALESCE(NULLIF(full_name, ''), email) AS name, status, behind_wall FROM ${id}person_seen WHERE user_id = ANY($1::uuid[])`, [wanted]);
   return new Map(rows.map((r) => [r.user_id, r]));
 }
 
@@ -149,7 +149,18 @@ async function replaceAll(client, table, id, rows) {
 const setFees = (client, id, rows, from = Date.now()) => replaceAll(client, "debt_fee", id, rows.map((r, k) => ({ ...r, created_at: new Date(from + k).toISOString() })));
 const setFiles = (client, id, rows) => replaceAll(client, "debt_file_share", id, rows);
 const setReminders = (client, id, rows) => replaceAll(client, "debt_reminder", id, rows);
-const setPeople = (client, id, userIds) => replaceAll(client, "debt_reminder_person", id, userIds.map((user_id) => ({ user_id })));
+/** Somebody the reader is not shown (the company wall) was not taken off by them: they stay. */
+async function setPeople(client, id, userIds) {
+  const logins = `${await identityPrefix(client)}app_user`;
+  await client.query(
+    `DELETE FROM debt_reminder_person p WHERE p.debt_engagement_id = $1 AND NOT (p.user_id = ANY($2::uuid[]))
+        AND EXISTS (SELECT 1 FROM ${logins} u WHERE u.user_id = p.user_id)`, [id, userIds]);
+  for (const userId of userIds) {
+    await client.query(
+      `INSERT INTO debt_reminder_person (debt_engagement_id, user_id) SELECT $1, $2
+        WHERE NOT EXISTS (SELECT 1 FROM debt_reminder_person WHERE debt_engagement_id = $1 AND user_id = $2)`, [id, userId]);
+  }
+}
 const setLines = (client, id, rows) => replaceAll(client, "debt_schedule_line", id, rows);
 
 /** The lines still to come, replaced; those kept stay as they are. */
@@ -210,7 +221,7 @@ async function reminders(client, id) {
 async function people(client, id) {
   const { rows } = await client.query("SELECT user_id FROM debt_reminder_person WHERE debt_engagement_id = $1 ORDER BY added_at", [id]);
   const names = await namesOf(client, rows.map((r) => r.user_id));
-  return rows.map((r) => ({ user_id: r.user_id, name: (names.get(r.user_id) || {}).name || null, active: (names.get(r.user_id) || {}).status === "ACTIVE" }));
+  return rows.filter((r) => names.has(r.user_id) && !names.get(r.user_id).behind_wall).map((r) => ({ user_id: r.user_id, name: names.get(r.user_id).name || null, active: names.get(r.user_id).status === "ACTIVE" }));
 }
 
 async function charges(client, id) {
@@ -241,7 +252,7 @@ async function repayments(client, id) {
     `SELECT r.*, to_char(r.paid_on, 'YYYY-MM-DD') AS paid_on, ta.label AS treasury_account_label, cr.doc_number AS request_number, l.line_no,
             by_user.full_name AS created_by_name
        FROM debt_repayment r
-       LEFT JOIN app_user by_user ON by_user.user_id = r.created_by
+       LEFT JOIN person_seen by_user ON by_user.user_id = r.created_by
        LEFT JOIN treasury_account ta ON ta.treasury_account_id = r.treasury_account_id
        LEFT JOIN cash_request cr ON cr.cash_request_id = r.cash_request_id
        LEFT JOIN debt_schedule_line l ON l.debt_schedule_line_id = r.debt_schedule_line_id
@@ -334,7 +345,7 @@ async function changeForUpdate(client, id) {
 }
 async function changes(client, id) {
   const { rows } = await client.query(
-    `SELECT ${CHANGE}, u.full_name AS created_by_name FROM debt_change c LEFT JOIN app_user u ON u.user_id = c.created_by
+    `SELECT ${CHANGE}, u.full_name AS created_by_name FROM debt_change c LEFT JOIN person_seen u ON u.user_id = c.created_by
       WHERE c.debt_engagement_id = $1 ORDER BY c.created_at`, [id]);
   return rows;
 }
@@ -558,7 +569,7 @@ async function history(client, id) {
   const { rows } = await client.query(
     `SELECT h.action, h.created_at AS at, COALESCE(h.actor_name_snapshot, u.full_name) AS by,
             NULLIF(h.after_json->>'decision_note', '') AS note
-       FROM immutable_ledger h LEFT JOIN ${identity}app_user u ON u.user_id = h.actor_user_id
+       FROM ledger_seen h LEFT JOIN ${identity}person_seen u ON u.user_id = h.actor_user_id
       WHERE h.entity_ref = $1 AND split_part(h.action, '.', 1) = 'debt'
       ORDER BY h.created_at DESC, h.ledger_id DESC LIMIT 200`,
     [`debt_engagement:${id}`],

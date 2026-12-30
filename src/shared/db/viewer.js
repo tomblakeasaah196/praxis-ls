@@ -20,6 +20,7 @@
  */
 "use strict";
 
+const { AsyncLocalStorage } = require("node:async_hooks");
 const requestContext = require("../../config/request-context");
 
 const VIEWER = Symbol.for("praxis.conn.viewer");
@@ -64,6 +65,10 @@ function forget(client) {
 const viewerOf = (client) => (client && client[VIEWER] !== undefined ? client[VIEWER] : null);
 const statusOf = (client) => (typeof client.getTransactionStatus === "function" ? client.getTransactionStatus() : null);
 
+/** The turn as the system the work now running belongs to; `client[BUSY]` is the one its connection is in. */
+const running = new AsyncLocalStorage();
+const BUSY = Symbol("praxis.viewer.busy");
+
 const ASK_SYSTEM = `SELECT CASE WHEN EXISTS (
     SELECT 1 FROM live.feature_state WHERE feature_key = 'company_wall' AND state = 'on')
   THEN set_config('praxis.viewer', $1, false) END AS viewer`;
@@ -81,22 +86,48 @@ const ASK_SYSTEM = `SELECT CASE WHEN EXISTS (
  * connection nobody was named on (a script, a test's own client), and a job,
  * which is already `system`, run `fn` as they are.
  *
- * Not for two pieces of work sharing a connection at the same time: everything
- * sent on it while `fn` runs is read as the system.
+ * Two pieces of work may share the connection at the same time (a Promise.all).
+ * Whatever `fn` did not send itself waits until the reader is back, so nothing
+ * else is ever read as the system by accident.
  */
 async function asSystem(client, fn) {
-  const before = viewerOf(client);
-  if (before === null || before === SYSTEM) return fn(client);
-  const wasIdle = statusOf(client) === "I";
-  const { rows } = await client.query(ASK_SYSTEM, [SYSTEM]);
-  if (!rows || !rows[0] || rows[0].viewer !== SYSTEM) return fn(client);
-  client[VIEWER] = SYSTEM;
+  const mine = () => Boolean(client[BUSY]) && running.getStore() === client[BUSY];
+  if (viewerOf(client) === null || mine()) return fn(client);
+  while (client[BUSY]) await client[BUSY].over;
+  const reader = viewerOf(client);
+  if (reader === SYSTEM) return fn(client);
+
+  const turn = {};
+  turn.over = new Promise((resolve) => { turn.end = resolve; });
+  client[BUSY] = turn;
+  const own = Object.prototype.hasOwnProperty.call(client, "query");
+  const send = client.query;
+  client.query = function mineOnly(...args) {
+    if (!client[BUSY] || mine()) return send.apply(client, args);
+    return client[BUSY].over.then(() => client.query(...args));
+  };
   try {
-    return await fn(client);
+    return await running.run(turn, async () => {
+      const wasIdle = statusOf(client) === "I";
+      const { rows } = await client.query(ASK_SYSTEM, [SYSTEM]);
+      if (!rows || !rows[0] || rows[0].viewer !== SYSTEM) return fn(client);
+      client[VIEWER] = SYSTEM;
+      try {
+        return await fn(client);
+      } finally {
+        await putBack(client, reader, wasIdle);
+      }
+    });
   } finally {
-    await putBack(client, before, wasIdle);
+    if (own) client.query = send;
+    else delete client.query;
+    client[BUSY] = null;
+    turn.end();
   }
 }
+
+/** `fn(client, ...)` as the system: for a lookup whose answer is only who to tell. */
+const acrossTheWall = (fn) => (client, ...args) => asSystem(client, () => fn(client, ...args));
 
 async function putBack(client, before, wasIdle) {
   // A transaction `fn` opened and left broken: end it, or the write below is
@@ -139,4 +170,4 @@ function release(client) {
   return unsafe ? client.release(true) : client.release();
 }
 
-module.exports = { VIEWER, SYSTEM, NOBODY, normalise, ambientViewer, setViewer, asSystem, viewerOf, forget, release };
+module.exports = { VIEWER, SYSTEM, NOBODY, normalise, ambientViewer, setViewer, asSystem, acrossTheWall, viewerOf, forget, release };

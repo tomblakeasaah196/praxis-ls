@@ -43,7 +43,7 @@ const APPROVAL_SELECT = `
     LEFT JOIN party_change_request pcr ON at.entity_ref = 'party_change:' || pcr.change_request_id::text
     ${newVersion.join}
     LEFT JOIN leave_request lr ON at.entity_ref = 'leave_allowance:' || lr.leave_request_id::text
-    LEFT JOIN employee      e  ON e.employee_id = lr.employee_id`;
+    LEFT JOIN staff_seen      e  ON e.employee_id = lr.employee_id`;
 
 /**
  * Approvals awaiting THIS user.

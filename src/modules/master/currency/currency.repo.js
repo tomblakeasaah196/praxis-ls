@@ -351,7 +351,7 @@ async function listRates(client, q = {}) {
   const { rows } = await client.query(
     `SELECT f.*, u.full_name AS set_by_name, ${TOTAL_COL}
        FROM fx_rate_daily f
-       LEFT JOIN app_user u ON u.user_id = f.set_by_user_id
+       LEFT JOIN person_seen u ON u.user_id = f.set_by_user_id
        ${where}
       ORDER BY f.as_of_date DESC, f.fetched_at DESC, f.fx_rate_id DESC
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -376,7 +376,7 @@ async function rateHistory(client, { base, quote, limit = 50, offset = 0 }) {
     `SELECT f.rate, f.as_of_date::text AS as_of_date, f.source, f.is_override,
             f.fetched_at, f.set_by_user_id, u.full_name AS set_by_name, f.released_at, ${TOTAL_COL}
        FROM fx_rate_daily f
-       LEFT JOIN app_user u ON u.user_id = f.set_by_user_id
+       LEFT JOIN person_seen u ON u.user_id = f.set_by_user_id
       WHERE f.base_code = $1 AND f.quote_code = $2
       ORDER BY f.as_of_date DESC, f.fetched_at DESC, f.fx_rate_id DESC
       LIMIT $3 OFFSET $4`,
@@ -392,7 +392,7 @@ async function overrideLog(client, { base, quote, limit = 25 }) {
     `SELECT f.rate, f.as_of_date::text AS as_of_date, f.source, f.fetched_at,
             f.set_by_user_id, u.full_name AS set_by_name, f.released_at
        FROM fx_rate_daily f
-       LEFT JOIN app_user u ON u.user_id = f.set_by_user_id
+       LEFT JOIN person_seen u ON u.user_id = f.set_by_user_id
       WHERE f.base_code = $1 AND f.quote_code = $2 AND f.is_override = true
       ORDER BY f.as_of_date DESC, f.fetched_at DESC, f.fx_rate_id DESC
       LIMIT $3`,

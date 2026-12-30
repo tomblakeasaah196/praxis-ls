@@ -207,7 +207,7 @@ const INTERNAL_SQL = `
          e.job_title,
          u.email
     FROM app_user u
-    LEFT JOIN employee e ON e.employee_id = u.employee_id
+    LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
    WHERE u.status = 'ACTIVE' AND u.archived_at IS NULL AND u.email IS NOT NULL
    ORDER BY 2`;
 

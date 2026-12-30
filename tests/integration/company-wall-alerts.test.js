@@ -112,6 +112,47 @@ d("The company wall, in what is written to a person", () => {
     });
   });
 
+  it("finds who must be told on both sides, whoever set it off, and leaves that person their own eyes", async () => {
+    const repo = require("../../src/modules/notification/notification.repo");
+    await as(w.ann.user, async () => {
+      const told = (await repo.roleCodeRecipients(su, ["HR"])).map((r) => r.user_id || r);
+      expect(told).toEqual(expect.arrayContaining([w.abe.user, w.sue.user]));
+      const { rows } = await su.query("SELECT user_id FROM app_user WHERE user_id = ANY($1::uuid[])", [[w.abe.user, w.sue.user]]);
+      expect(rows.map((r) => r.user_id)).toEqual([w.abe.user]);
+    });
+  });
+
+  it("reads what was written before the wall as this reader may have it now", async () => {
+    const inbox = require("../../src/modules/notification/notification.repo");
+    const ai = require("../../src/modules/ai/assistant/assistant.repo");
+    const { rows: [thread] } = await su.query("INSERT INTO live.ai_conversation (user_id, title) VALUES ($1, $2) RETURNING conversation_id", [w.ann.user, `Pay of ${w.sue.name}`]);
+    const id = thread.conversation_id;
+    const say = (role, content, visuals = null) => su.query(
+      "INSERT INTO live.ai_message (conversation_id, role, content, visuals, created_at) VALUES ($1, $2, $3, $4, clock_timestamp())", [id, role, content, visuals && JSON.stringify(visuals)]);
+    await say("user", `What does ${w.sue.name} earn?`);
+    await say("assistant", "Here it is.", { tables: [{ n: 1, rows: [[w.sue.name, 987654]] }] });
+    await say("user", `And ${w.abe.name}?`);
+    await say("assistant", `${w.abe.name} earns 123456.`);
+    await su.query("ALTER TABLE live.notification DISABLE TRIGGER trg_notification_company_wall");
+    await su.query("INSERT INTO live.notification (user_id, channel, title, body) VALUES ($1, 'IN_APP', 'Old one', $2)", [w.ann.user, `${w.sue.name} was here`]);
+    await su.query("ALTER TABLE live.notification ENABLE TRIGGER trg_notification_company_wall");
+
+    await as(w.ann.user, async () => {
+      const said = await ai.listMessages(su, id);
+      expect(said.map((m) => m.content)).toEqual([
+        `What does ${w.south.name} earn?`, expect.stringContaining("named a person of another company"), `And ${w.abe.name}?`, `${w.abe.name} earns 123456.`,
+      ]);
+      expect(JSON.stringify([said, await ai.recentMessages(su, id), await ai.listConversations(su, w.ann.user)])).not.toMatch(new RegExp(`${w.sue.name}|987654`));
+      const old = (await inbox.mine(su, w.ann.user)).find((n) => n.title === "Old one");
+      expect(old.body).toBe(`${w.south.name} was here`);
+    });
+    await turn(su, false, { inTransaction: true });
+    await as(w.ann.user, async () => {
+      expect(JSON.stringify(await ai.listMessages(su, id))).toContain("987654");
+      expect((await inbox.mine(su, w.ann.user)).find((n) => n.title === "Old one").body).toBe(`${w.sue.name} was here`);
+    });
+  });
+
   it("sends the email and the push with the same words as the bell", async () => {
     await as("system", () => notifications.notify(su, {
       userId: w.ann.user, title: about(), body: about(), category: "tasks", force: true,

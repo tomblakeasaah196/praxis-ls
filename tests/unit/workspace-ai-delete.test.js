@@ -57,8 +57,8 @@ function eventClient() {
     query: async (sql, params = []) => {
       statements.push({ sql, params });
       if (/SELECT value FROM setting/.test(sql)) return { rows: [], rowCount: 0 };
-      if (/FROM calendar_event e\s+LEFT JOIN app_user c/.test(sql)) return { rows: [EVENT] };
-      if (/FROM calendar_participant p\s+LEFT JOIN app_user u/.test(sql)) return { rows: PARTICIPANTS };
+      if (/FROM calendar_event e\s+LEFT JOIN person_seen c/.test(sql)) return { rows: [EVENT] };
+      if (/FROM calendar_participant p\s+LEFT JOIN person_seen u/.test(sql)) return { rows: PARTICIPANTS };
       return { rows: [], rowCount: 1 };
     },
   };

@@ -114,7 +114,7 @@ describe("T-01: an entity's or employee's paper in the Trash says where it came 
     await repo.libraryRows(c, ["v-1"]).catch(() => {});
     const sql = c.calls.map((x) => x.sql).find((s) => /FROM document_vault dv/.test(s));
     expect(sql).toContain("WHEN 'entity' THEN (SELECT x.legal_name FROM corporate_entity x");
-    expect(sql).toContain("WHEN 'employee' THEN (SELECT x.full_name FROM employee x");
+    expect(sql).toContain("WHEN 'employee' THEN (SELECT x.full_name FROM staff_seen x");
     // A paper with no number keeps its title, as on its record.
     expect(sql).toContain("dv.trash_payload->'row'->>'title'");
   });

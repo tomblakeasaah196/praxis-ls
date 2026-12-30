@@ -414,8 +414,8 @@ async function gateForDossier(client, dossierId) {
             (SELECT count(*) FROM costing_nudge n
               WHERE n.costing_id = c.costing_id AND n.sent_on = current_date) AS nudges_today
        FROM costing c
-       LEFT JOIN app_user v ON v.user_id = c.validator_id
-       LEFT JOIN employee e_v ON e_v.employee_id = v.employee_id
+       LEFT JOIN person_seen v ON v.user_id = c.validator_id
+       LEFT JOIN staff_seen e_v ON e_v.employee_id = v.employee_id
        -- The oldest PENDING step is the one actually blocking; a chain with two
        -- open steps is waiting on the first of them.
        LEFT JOIN LATERAL (
@@ -424,8 +424,8 @@ async function gateForDossier(client, dossierId) {
           WHERE entity_ref = 'costing:' || c.costing_id AND status = 'PENDING'
           ORDER BY created_at LIMIT 1
        ) t ON true
-       LEFT JOIN app_user a ON a.user_id = t.assigned_user_id
-       LEFT JOIN employee e_a ON e_a.employee_id = a.employee_id
+       LEFT JOIN person_seen a ON a.user_id = t.assigned_user_id
+       LEFT JOIN staff_seen e_a ON e_a.employee_id = a.employee_id
        LEFT JOIN role r ON r.role_id = t.assigned_role_id
       WHERE c.dossier_id = $1 AND c.status <> 'REJECTED'
       ORDER BY (c.status = 'APPROVED_LOCKED') DESC, c.created_at DESC
@@ -446,8 +446,8 @@ async function pendingApproval(client, costingId) {
             COALESCE(e.signatory_name, u.full_name) AS assigned_user_name,
             r.name AS assigned_role_name
        FROM approval_task t
-       LEFT JOIN app_user u ON u.user_id = t.assigned_user_id
-       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN person_seen u ON u.user_id = t.assigned_user_id
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
        LEFT JOIN role r ON r.role_id = t.assigned_role_id
       WHERE t.entity_ref = $1 AND t.status = 'PENDING'
       ORDER BY t.created_at
@@ -478,8 +478,8 @@ async function approvalTrail(client, costingId) {
        FROM approval_task t
        LEFT JOIN workflow_step ws ON ws.workflow_step_id = t.workflow_step_id
        LEFT JOIN ${id}role r ON r.role_id = t.assigned_role_id
-       LEFT JOIN ${id}app_user u ON u.user_id = t.acted_by
-       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN ${id}person_seen u ON u.user_id = t.acted_by
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
       WHERE t.entity_ref = $1
       ORDER BY t.created_at, ws.step_seq`,
     ["costing:" + costingId, costingId],
@@ -511,7 +511,7 @@ async function preparedBy(client, costingId) {
   const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT COALESCE(NULLIF(btrim(e.signatory_name), ''), u.full_name) AS name
-       FROM ${id}app_user u LEFT JOIN employee e ON e.employee_id = u.employee_id
+       FROM ${id}app_user u LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
       WHERE u.user_id = $1`,
     [userId],
   );

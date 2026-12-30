@@ -229,6 +229,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CATEGORY_INACTIVE` | 422 | — |
 | `CATEGORY_KIND_MISMATCH` | 422 | — |
 | `CATEGORY_LOCKED` | — | — |
+| `CEO_ONLY` | 403 | — |
 | `CEO_OVERRIDE_CONFIRM` | 409 | — |
 | `CEO_ROLE_FIXED` | 409 | — |
 | `CERTIFICATE_CHANGED` | 409 | — |
@@ -262,6 +263,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COLUMN_TAKEN` | 422 | — |
 | `COMMENTS_NOT_KEPT` | 422 | — |
 | `COMMS_LIVE_ONLY` | — | — |
+| `COMPANY_NEEDED` | 422 | — |
 | `COMPANY_REQUIRED` | 422 | — |
 | `COMPANY_SETTLED` | 422 | — |
 | `COMPANY_SIGNS_FIRST` | — | — |

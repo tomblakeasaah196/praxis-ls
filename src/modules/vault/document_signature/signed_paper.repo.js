@@ -157,7 +157,7 @@ async function endedSince(client, entityRef, at) {
 async function earlier(client, entityRef) {
   const { rows } = await client.query(
     `SELECT v.version_no, v.replaced_at, v.reason, v.doc_id, v.entity_ref,
-            (SELECT u.full_name FROM app_user u WHERE u.user_id = v.replaced_by) AS replaced_by_name
+            (SELECT u.full_name FROM person_seen u WHERE u.user_id = v.replaced_by) AS replaced_by_name
        FROM paper_version v
       WHERE v.entity_ref = $1 OR v.next_ref = $1
       ORDER BY v.version_no DESC LIMIT 50`,

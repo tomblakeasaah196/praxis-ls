@@ -53,8 +53,8 @@ const FROM = `
     LEFT JOIN client_master   c ON c.client_id  = d.client_id
     LEFT JOIN corporate_entity e ON e.entity_id = t.entity_id
     LEFT JOIN dictionary_ref  g ON g.kind = 'CUSTOMS_REGIME' AND g.code = t.customs_regime
-    LEFT JOIN app_user        s ON s.user_id    = t.sent_by
-    LEFT JOIN app_user        u ON u.user_id    = t.unlocked_by${answer.refusalJoin({ prefix: "transit_order", alias: "t" })}`;
+    LEFT JOIN person_seen        s ON s.user_id    = t.sent_by
+    LEFT JOIN person_seen        u ON u.user_id    = t.unlocked_by${answer.refusalJoin({ prefix: "transit_order", alias: "t" })}`;
 
 async function getFull(client, id) {
   const { rows } = await client.query(`SELECT ${COLUMNS} ${FROM} WHERE t.transit_order_id = $1`, [id]);
