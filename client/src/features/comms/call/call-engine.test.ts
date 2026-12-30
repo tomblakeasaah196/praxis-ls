@@ -10,6 +10,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   CallEngine, openMic, MAX_CALL_S, MAX_CALL_WARN_S, ICE_RECOVERY_MS,
   qualityFor, playoutDelayForSample, readStats, rtcConfiguration, primeRemoteAudio,
+  ICE_GRACE_MS, QUALITY_WINDOW_MS, StatsWindow, STATS_INTERVAL_MS, type QualitySample,
 } from "./call-engine";
 import { FakePeerConnection, settle } from "@/test/fake-peer-connection";
 
@@ -577,6 +578,136 @@ describe("readStats", () => {
       expect(() => readStats(r)).not.toThrow();
     }
     expect(readStats(null).state).toBe("good");
+  });
+});
+
+/*
+ * The dot answered with the average of the whole call (owner, 29/12/2026): the
+ * browser's packet counters only ever grow, so a very bad minute after ten good
+ * ones was still "fair".
+ */
+describe("the quality dot is about the last ten seconds", () => {
+  const counters = (packetsLost: number, packetsReceived: number, over: object = {}) =>
+    [{ type: "inbound-rtp", kind: "audio", jitter: 0.01, packetsLost, packetsReceived, ...over }];
+  /** Ten good minutes at 50 packets a second, read every two seconds. */
+  function afterTenGoodMinutes() {
+    const w = new StatsWindow();
+    let at = 0;
+    let received = 0;
+    for (; at < 600_000; at += STATS_INTERVAL_MS) {
+      received += 100;
+      w.read(counters(0, received), at);
+    }
+    return { w, at, received };
+  }
+
+  it("a very bad stretch after ten good minutes is poor, and it is good again ten seconds after it ends", () => {
+    const { w, ...from } = afterTenGoodMinutes();
+    let { at, received } = from;
+    let lost = 0;
+    let last: QualitySample | null = null;
+    for (let i = 0; i < 5; i += 1, at += STATS_INTERVAL_MS) {
+      lost += 40;
+      received += 60;
+      last = w.read(counters(lost, received), at);
+    }
+    expect(last).toMatchObject({ state: "poor", lossPct: 40 });
+    for (let i = 0; i < 6; i += 1, at += STATS_INTERVAL_MS) {
+      received += 100;
+      last = w.read(counters(lost, received), at);
+    }
+    expect(last).toMatchObject({ state: "good", lossPct: 0 });
+  });
+
+  it("nothing arriving at all for ten seconds is poor, not a clean sheet", () => {
+    const { w, received, ...from } = afterTenGoodMinutes();
+    let { at } = from;
+    let last: QualitySample | null = null;
+    for (let i = 0; i < 6; i += 1, at += STATS_INTERVAL_MS) last = w.read(counters(0, received), at);
+    expect(last).toMatchObject({ state: "poor", lossPct: 100 });
+  });
+
+  it("counters that start again (a new stream) are not a negative loss", () => {
+    const { w, at } = afterTenGoodMinutes();
+    expect(w.read(counters(1, 99), at)).toMatchObject({ lossPct: 1, state: "good" });
+    expect(w.read(counters(1, 199), at + STATS_INTERVAL_MS)).toMatchObject({ lossPct: 0 });
+  });
+
+  it("the engine's own sampler reads through that window", async () => {
+    vi.useFakeTimers();
+    fakeMic();
+    const samples: QualitySample[] = [];
+    const engine = new CallEngine({ onQuality: (q) => samples.push(q) }, true);
+    const pc = new FakePeerConnection();
+    let received = 60_000;
+    let lost = 0;
+    (pc as unknown as { getStats: () => Promise<unknown> }).getStats = async () => counters(lost, received);
+    engine.connectionFactory = () => pc as never;
+    await engine.start(ICE);
+    pc.setIceState("connected");
+    for (let i = 0; i < 6; i += 1) {
+      await vi.advanceTimersByTimeAsync(STATS_INTERVAL_MS);
+      lost += 40;
+      received += 60;
+    }
+    expect(QUALITY_WINDOW_MS).toBe(10_000);
+    expect(samples.at(-1)).toMatchObject({ state: "poor", lossPct: 40 });
+    engine.stop();
+    vi.useRealTimers();
+  });
+});
+
+/*
+ * "Connecting" could last for ever (owner, 29/12/2026): the setup limit started
+ * only when a description from the other side had arrived. After a dial on a
+ * dead live connection none ever does.
+ */
+describe("an answered call has thirty seconds to get sound", () => {
+  afterEach(() => vi.useRealTimers());
+  async function answered(isCaller: boolean) {
+    vi.useFakeTimers();
+    fakeMic();
+    const onFailed = vi.fn();
+    const engine = new CallEngine({ onFailed }, isCaller);
+    const pc = new FakePeerConnection();
+    engine.connectionFactory = () => pc as never;
+    await engine.start(ICE);
+    return { engine, pc, onFailed };
+  }
+
+  it.each([["the caller", true], ["the person who answered", false]])("%s: nothing at all arrives", async (_who, isCaller) => {
+    const { engine, onFailed } = await answered(isCaller);
+    await vi.advanceTimersByTimeAsync(120_000);
+    // Still ringing, as far as the engine knows: no limit runs.
+    expect(onFailed).not.toHaveBeenCalled();
+    engine.expectMedia();
+    await vi.advanceTimersByTimeAsync(ICE_GRACE_MS - 1);
+    expect(onFailed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(engine.hadSound).toBe(false);
+    engine.stop();
+  });
+
+  it("a description that arrives late does not start the thirty seconds again", async () => {
+    const { engine, onFailed } = await answered(false);
+    engine.expectMedia();
+    await vi.advanceTimersByTimeAsync(ICE_GRACE_MS - 5_000);
+    await engine.applyRemoteDescription({ type: "offer", sdp: "late" });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    engine.stop();
+  });
+
+  it("sound in time lifts it, and asking again later does nothing", async () => {
+    const { engine, pc, onFailed } = await answered(true);
+    engine.expectMedia();
+    pc.setIceState("connected");
+    engine.expectMedia();
+    expect(engine.hadSound).toBe(true);
+    await vi.advanceTimersByTimeAsync(ICE_GRACE_MS * 2);
+    expect(onFailed).not.toHaveBeenCalled();
+    engine.stop();
   });
 });
 

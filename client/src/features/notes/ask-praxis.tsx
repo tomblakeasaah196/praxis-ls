@@ -78,7 +78,11 @@ function Ask({ question }: { question: string }) {
                   {best.chapter ? tv("Found on {{place}}, {{chapter}}", { place: placeOf(best, inside(best)), chapter: best.chapter }) : tv("Found on {{place}}", { place: placeOf(best, inside(best)) })}
                 </p>
                 <p className="mt-1" lang={best.language === "both" ? undefined : best.language ?? undefined}>
-                  {best.sentence ? quoted(best.sentence) : tr("This page is hard to read, so it is not quoted. Open it to read it yourself.")}
+                  {best.sentence
+                    ? quoted(best.sentence)
+                    : best.check_figures
+                      ? tr("This page is a scan, so its figures are not repeated here. Open it and check them on the page.")
+                      : tr("This page is hard to read, so it is not quoted. Open it to read it yourself.")}
                 </p>
               </>
             )}

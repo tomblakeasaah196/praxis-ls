@@ -63,7 +63,7 @@ test("the list is ordered by last activity, a message or a call, pinned first", 
 test("a missed call counts toward the unread badge until the conversation is read", async () => {
   let sql = "";
   await repo.listChannelsForUser({ query: async (s) => { sql = s; return { rows: [] }; } }, "u1", {});
-  const missed = /c\.callee_id = \$1\s+AND c\.status IN \('NO_ANSWER','CANCELLED'\) AND \(m\.last_read_at IS NULL OR c\.started_at > m\.last_read_at\)/;
+  const missed = /c\.callee_id = \$1\s+AND c\.status IN \('NO_ANSWER','CANCELLED','BUSY'\) AND \(m\.last_read_at IS NULL OR c\.started_at > m\.last_read_at\)/;
   expect(sql).toMatch(missed);
   expect(sql).toMatch(/AS missed_calls/);
   // Declined is a choice, not a missed call.

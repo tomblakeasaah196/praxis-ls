@@ -177,6 +177,8 @@ async function setHolders(client, { entityId, userIds, actorUserId }) {
     const { rows: removed } = await client.query(
       `UPDATE company_seal_holder SET revoked_at = now(), revoked_by = $3
         WHERE entity_id = $1 AND revoked_at IS NULL AND NOT (user_id = ANY($2::uuid[]))
+          -- a holder the reader is not shown (the company wall) was not taken off by them
+          AND EXISTS (SELECT 1 FROM app_user u WHERE u.user_id = company_seal_holder.user_id)
         RETURNING user_id`,
       [entityId, wanted, actorUserId || null],
     );

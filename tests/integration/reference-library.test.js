@@ -777,6 +777,20 @@ d("the Learning library", () => {
       await api().delete(`/reference/own/${id}`).expect(200);
     });
 
+    it("finds what a law writes in full for the four letters people ask in, in the chapter called by that name", async () => {
+      files.companiesFr = await pdf([
+        "TITRE I\nDES LIENS ENTRE LES SOCIÉTÉS\nArticle 177. Une société à responsabilité limitée ne peut posséder plus de dix pour cent (10 %) du capital d'une autre.",
+        "TITRE II\nSOCIÉTÉ À RESPONSABILITÉ LIMITÉE\nArticle 311. Le capital social doit être d'un million (1.000.000) de francs au moins.",
+        "TITRE III\nDISPOSITIONS FINALES\nArticle 900. Le présent acte entre en vigueur le jour de sa publication.",
+      ], { listed: false });
+      const { document_id: id } = await published(api(), "Companies Act", ["companiesFr"]);
+      const who = as(null, { userId: "00000000-0000-4000-8000-0000000000bb" });
+      for (const q of ["Capital minimum d'une SARL", "capital minimum de la société à responsabilité limitée ?"]) {
+        expect((await ask(q, { who }))[0]).toMatchObject({ document_id: id, page: 2, chapter: "TITRE II. SOCIÉTÉ À RESPONSABILITÉ LIMITÉE", sentence: "Article 311. Le capital social doit être d'un million (1.000.000) de francs au moins." });
+      }
+      await api().delete(`/reference/own/${id}`).expect(200);
+    });
+
     it("answers from a text that exists in one language only, whatever the question is written in", async () => {
       await published(api(), "Trial Decree", ["labourFr"]);
       await api().post(`/reference/own/${doc.document_id}/unpublish`).expect(200);
@@ -926,6 +940,7 @@ d("the Learning library", () => {
     });
 
     it("opens a page of a scan and quotes only what was read for sure", async () => {
+      const who = as(null, { userId: "00000000-0000-4000-8000-0000000000bb" });
       const scanned = async (title, page) => {
         let paper = (await api().post("/reference/own").send({ title_en: title, topic: "customs", region: "CEMAC" }).expect(201)).body.data;
         paper = (await upload(api(), paper.draft.edition_id, files.scan)).body.data;
@@ -935,13 +950,16 @@ d("the Learning library", () => {
         await own.readScan((fn) => fn(companyA), id, { ask: async () => null, done: async () => {}, stopping: () => false });
         await api().patch(`/reference/own/files/${id}`).send({ ...SOURCE, language: "fr" }).expect(200);
         await api().post(`/reference/own/editions/${paper.draft.edition_id}/publish`).expect(200);
-        return (await ask("congé de maternité", { within: id }))[0];
+        return (await ask("congé de maternité", { who, within: id }))[0];
       };
-      expect((await scanned("Clean Scan", seen(LEAVE))).sentence).toBe(LEAVE);
+      const RIGHT = "Toute femme enceinte a droit à un congé de maternité, et les droits de la salariée sont ceux de la loi.";
+      expect(await scanned("Clean Scan", seen(`Article 84. ${RIGHT}`))).toMatchObject({ sentence: RIGHT, check_figures: false });
+      // A figure read on a scan may be wrong and look right: the page is opened, and the person checks it there.
+      expect(await scanned("A Figure", seen(LEAVE))).toMatchObject({ page: 1, sentence: null, check_figures: true });
       const one = seen(LEAVE);
       one.words.find((w) => w.text === "quatorze").sure = 20;
       expect(await scanned("One Doubt", one)).toMatchObject({ page: 1, sentence: null });
-      expect(await scanned("Hard To Read", seen(LEAVE, { bad: true }))).toMatchObject({ page: 1, sentence: null });
+      expect(await scanned("Hard To Read", seen(LEAVE, { bad: true }))).toMatchObject({ page: 1, sentence: null, check_figures: false });
     });
 
     it("says when Praxis AI is off or its budget is used up", async () => {

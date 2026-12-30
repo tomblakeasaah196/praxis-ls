@@ -52,6 +52,26 @@ async function forReader(client, userId, entityRef = null) {
   };
 }
 
+/** The same, for whoever is reading on this connection: a job reads everything. */
+async function forMe(client) {
+  const me = viewers.viewerOf(client);
+  return !me || me === viewers.SYSTEM ? { ok: true, words: same } : forReader(client, me);
+}
+
+/**
+ * Rows with words written before the wall, as this reader may have them now:
+ * `fields` say a company in place of each person they may not see. The array
+ * keeps what hangs on it (`_total`, `_page`).
+ */
+async function asRead(client, rows, fields) {
+  if (!rows || !rows.length) return rows;
+  const { words } = await forMe(client);
+  if (words === same) return rows;
+  const said = await words(rows.map((r) => fields.map((f) => r[f])));
+  rows.forEach((r, i) => fields.forEach((f, k) => { if (r[f] !== undefined) r[f] = said[i][k]; }));
+  return rows;
+}
+
 /**
  * The readers of one alert, grouped so that each group may be told the same:
  * by company, with every CEO and everybody alone in their case apart. One group
@@ -73,4 +93,4 @@ async function bySide(client, userIds) {
   return [...groups.values()];
 }
 
-module.exports = { forReader, bySide, strings, refill };
+module.exports = { forReader, forMe, asRead, bySide, strings, refill };

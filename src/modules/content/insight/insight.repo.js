@@ -80,8 +80,8 @@ const SELECT_LIST = `
          e.job_title  AS author_title,
          ${officialAvatar("u", "e")} AS author_avatar_ref
     FROM insight_article a
-    LEFT JOIN app_user u ON u.user_id = a.author_user_id
-    LEFT JOIN employee e ON e.employee_id = u.employee_id
+    LEFT JOIN person_seen u ON u.user_id = a.author_user_id
+    LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
 `;
 
 async function list(client, { publishedOnly = false, tag = null, kind = null, year = null, limit = null, offset = 0 } = {}) {

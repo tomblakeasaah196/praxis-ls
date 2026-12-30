@@ -9,6 +9,7 @@
 "use strict";
 
 const { identityPrefix } = require("../../shared/db/identity-schema");
+const { acrossTheWall } = require("../../shared/db/viewer");
 
 /** The thread key the cursors and the API speak: 'general' or the dossier id. */
 const threadKey = (dossierId) => (dossierId ? String(dossierId) : "general");
@@ -165,7 +166,7 @@ async function messages(client, { clientId, dossierId, milestoneId = null, befor
                   FROM client_message_attachment a WHERE a.message_id = m.message_id
               ), '[]'::json) AS attachments
          FROM client_message m
-         LEFT JOIN app_user u ON u.user_id = m.author_user_id
+         LEFT JOIN person_seen u ON u.user_id = m.author_user_id
          LEFT JOIN dossier_visible d ON d.dossier_id = m.dossier_id
          LEFT JOIN milestone_instance mi
                 ON mi.milestone_instance_id = m.milestone_instance_id
@@ -311,7 +312,7 @@ async function attachment(client, { attachmentId, clientId = null }) {
  * and counting them would stop the fallback to the inbox (which the service
  * applies when `manager` and `owners` are both empty).
  */
-async function staffAudience(client, { clientId, dossier }) {
+const staffAudience = acrossTheWall(async (client, { clientId, dossier }) => {
   const owners = dossier ? [dossier.owner_ops_id, dossier.owner_sales_id].filter(Boolean) : [];
   // Who holds a login or a role is identity data, in the live schema in TEST too.
   const id = await identityPrefix(client);
@@ -334,7 +335,7 @@ async function staffAudience(client, { clientId, dossier }) {
   );
   const of = (why) => [...new Set(rows.filter((r) => r.why === why).map((r) => r.user_id))];
   return { manager: of("manager"), owners: of("owner"), md: of("md") };
-}
+});
 
 /**
  * The Client inbox (PR 3): one row per client and thread, those waiting for
@@ -397,8 +398,8 @@ async function inbox(client, { limit = 300 } = {}) {
               ON w.client_id = l.client_id
              AND COALESCE(w.dossier_id::text, 'general') = COALESCE(l.dossier_id::text, 'general')
        LEFT JOIN dossier_visible d ON d.dossier_id = l.dossier_id
-       LEFT JOIN app_user mu ON mu.user_id = cm.relationship_manager_user_id
-       LEFT JOIN employee me ON me.employee_id = mu.employee_id
+       LEFT JOIN person_seen mu ON mu.user_id = cm.relationship_manager_user_id
+       LEFT JOIN staff_seen me ON me.employee_id = mu.employee_id
       ORDER BY (COALESCE(w.waiting, 0) > 0) DESC, (COALESCE(w.unread, 0) > 0) DESC, l.created_at DESC
       LIMIT $1`,
     [limit],

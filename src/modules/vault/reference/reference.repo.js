@@ -10,7 +10,9 @@
 "use strict";
 
 const DOC_COLS = "document_id, title_en, title_fr, topic, region, created_by, created_at, updated_at";
-const OWN_COLS = "removed_at, removed_by_name, moved_from_doc_id";
+// The name kept when it was removed, unless its owner is behind the company wall for this reader.
+const OWN_COLS = `removed_at, moved_from_doc_id,
+  COALESCE((SELECT p.full_name FROM person_seen p WHERE p.user_id = removed_by AND p.behind_wall), removed_by_name) AS removed_by_name`;
 const FILE_COLS = `file_id, edition_id, live, file_name, bytes, pages, language, language_found, source_name, source_url,
   right_to_share, permission_note, words_state, storage_key, created_by, created_at,
   scan_state, scan_total, scan_done, scan_hard, scan_ms, scan_page_at, scan_for`;
@@ -377,9 +379,19 @@ function repoFor(scope) {
     );
 
   /** What everyone in the company may be shown: the published text, never a draft, a replaced edition or the Trash. */
-  const readable = `${t("passage")} p JOIN ${t("file")} f USING (file_id) JOIN ${t("edition")} e USING (edition_id) JOIN ${t("document")} d USING (document_id)
-        WHERE f.live AND e.state = 'published' ${own ? "AND d.removed_at IS NULL" : ""}
+  const published = `f.live AND e.state = 'published' ${own ? "AND d.removed_at IS NULL" : ""}
           AND ($1::uuid IS NULL OR d.document_id = (SELECT document_id FROM ${t("file")} JOIN ${t("edition")} USING (edition_id) WHERE file_id = $1))`;
+  const readable = `${t("passage")} p JOIN ${t("file")} f USING (file_id) JOIN ${t("edition")} e USING (edition_id) JOIN ${t("document")} d USING (document_id)
+        WHERE ${published}`;
+
+  /** The chapters of every text that can be read. */
+  async function shelfChapters(db, within) {
+    const { rows } = await db.query(
+      `SELECT f.file_id, f.pages, ${CHAPTERS} FROM ${t("file")} f JOIN ${t("edition")} e USING (edition_id) JOIN ${t("document")} d USING (document_id) WHERE ${published}`,
+      [within],
+    );
+    return rows;
+  }
 
   /** How many passages can be read, and how many of them have each of `queries`. `within`: only the document of this file. */
   async function having(db, queries, within) {
@@ -392,11 +404,12 @@ function repoFor(scope) {
 
   /**
    * The passages nearest a question. `weights` say what each of `queries` is
-   * worth, together 1; `articles` the article it names; `vector` its meaning.
+   * worth, together 1; `articles` the article it names; `vector` its meaning;
+   * `inside` the only pages to look at, as `{ file_id, first, last }`.
    * Every passage is compared (no index to miss one): a few thousand rows.
    */
-  async function nearest(db, { queries, weights, articles, vector, model, within, limit }) {
-    const params = [within, articles, vector, model, limit];
+  async function nearest(db, { queries, weights, articles, vector, model, within, inside = null, limit }) {
+    const params = [within, articles, vector, model, limit, inside && JSON.stringify(inside)];
     const words = queries.map((q, i) => `(p.terms @@ $${params.push(q)}::tsquery)::int * $${params.push(weights[i])}::float8`).join(" + ") || "0";
     const { rows } = await db.query(
       `SELECT x.*, tsvector_to_array(p.terms) AS terms, w.words, w.unsure, w.places, f.language, d.document_id, d.title_en, d.title_fr, e.label
@@ -405,6 +418,7 @@ function repoFor(scope) {
              SELECT p.file_id, p.page, p.part, p.start_at, p.end_at, COALESCE(p.terms @@ $2::tsquery, false) AS head,
                     CASE WHEN p.model = $4 THEN 1 - (p.embedding <=> $3::vector) END AS similarity, ${words} AS said
                FROM ${readable}
+                AND ($6::jsonb IS NULL OR EXISTS (SELECT 1 FROM jsonb_to_recordset($6::jsonb) AS r(file_id uuid, first int, last int) WHERE r.file_id = p.file_id AND p.page BETWEEN r.first AND r.last))
            ) c ORDER BY said + head::int + 1.5 * COALESCE(similarity, 0) DESC, file_id, page, part LIMIT $5
          ) x JOIN ${t("passage")} p USING (file_id, page, part) JOIN ${t("page")} w USING (file_id, page) JOIN ${t("file")} f USING (file_id)
          JOIN ${t("edition")} e USING (edition_id) JOIN ${t("document")} d USING (document_id)`,
@@ -491,7 +505,7 @@ function repoFor(scope) {
 
   return {
     documents, one, createDocument, addedBy, changeDocument, lock, createEdition, edition, changeEdition, deleteEdition, replaceOthers, publishEdition,
-    unpublishEdition, ...(own ? {} : { setAskAgain, askAgainBy }), createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, outline, saveHeadings, unlisted, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
+    unpublishEdition, ...(own ? {} : { setAskAgain, askAgainBy }), createFile, file, changeFile, deleteFiles, goLive, saveWords, pages, pageMap, chapters, shelfChapters, outline, saveHeadings, unlisted, unread, nextPicture, savePicture, pageLanguages, languageSeen, finishScan, setScan, scansLeft, places,
     holdFile, savePassages, cutBy, uncut, unlearnt, learn, having, nearest, createUpload, upload, recordPiece, takeUpload,
     staleUploads, uploadsOf, deleteDocument,
     ...(own ? { setRemoved, removedBefore, setMovedFrom, nameInFrench, madeFrom } : {}),

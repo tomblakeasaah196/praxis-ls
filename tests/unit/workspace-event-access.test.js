@@ -54,8 +54,8 @@ function mockClient({ event = EVENT, participants = PARTICIPANTS, clashes = [] }
       statements.push({ sql, params });
       if (/SELECT value FROM setting/.test(sql)) return { rows: [], rowCount: 0 };
       if (/e\.location IS NOT NULL/.test(sql) && /e\.start_at < \$3/.test(sql)) return { rows: clashes };
-      if (/FROM calendar_event e\s+LEFT JOIN app_user c/.test(sql)) return { rows: event ? [event] : [] };
-      if (/FROM calendar_participant p\s+LEFT JOIN app_user u/.test(sql)) return { rows: participants };
+      if (/FROM calendar_event e\s+LEFT JOIN person_seen c/.test(sql)) return { rows: event ? [event] : [] };
+      if (/FROM calendar_participant p\s+LEFT JOIN person_seen u/.test(sql)) return { rows: participants };
       if (/DELETE FROM calendar_participant/.test(sql)) return { rows: [], rowCount: 1 };
       return { rows: [], rowCount: 1 };
     },

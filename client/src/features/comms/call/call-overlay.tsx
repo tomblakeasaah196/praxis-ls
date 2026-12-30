@@ -22,12 +22,15 @@ import { Callout } from "@/components/ui/callout";
 import { PhoneDownIcon, MicIcon, MicOffIcon, MinimizeIcon, NoiseFilterIcon, SpeakerIcon } from "@/components/ui/icons";
 import type { CallScreen } from "@/lib/smartcomm-api";
 import type { QualitySample } from "./call-engine";
-import type { Phase } from "./call-session";
+import type { Phase, SessionState } from "./call-session";
+import { useIsTouch } from "@/lib/use-media-query";
 import type { AudioState, PhoneRoute } from "./audio-route";
 import type { Voices } from "./call-voice";
 import { callGround } from "./call-ground";
 import { CallKey, CallStage, type Person } from "./call-stage";
-import { RecordingNotice, QualityLine, PeerMutedLine, SoundControl } from "./call-parts";
+import { CalledMeanwhileLine, KeepScreenOnNote, RecordingNotice, QualityLine, PeerMutedLine, SoundControl } from "./call-parts";
+import { CallCover } from "./call-cover";
+import { useCallCover } from "./use-call-cover";
 import { fmtClock, noiseUnavailable } from "./call-time";
 
 type Props = {
@@ -42,6 +45,8 @@ type Props = {
   muted: boolean;
   /** The other side's microphone is muted (`call:mute`). */
   peerMuted?: boolean;
+  /** Somebody rang meanwhile and was told this person is on a call. */
+  calledMeanwhile?: SessionState["calledMeanwhile"];
   /** Who is speaking, for the movement around their photo. */
   voices?: Voices;
   /** The sound control this device can offer, if any (audio-route.ts). */
@@ -69,7 +74,7 @@ type Props = {
 };
 
 export function CallOverlay({
-  design, name, photo, me, phase, elapsedS, warning, muted, peerMuted = false, voices, audio,
+  design, name, photo, me, phase, elapsedS, warning, muted, peerMuted = false, calledMeanwhile = null, voices, audio,
   recordingEnabled = false, recordingLost = 0,
   quality, recovering = false, noise, awayLine = "", audioBlocked = false,
   onTapToHear, onHangup, onMute, onToggleNoise, onMinimise, onAudioRoute, onAudioOutput,
@@ -81,125 +86,140 @@ export function CallOverlay({
   const hasSound = live && !!audio && audio.kind !== "none";
   // A change that did not take is said even if the panel was closed meanwhile.
   const soundShown = hasSound && (soundOpen || audio.failed);
+  const calling = phase === "connecting" ? tr("Connecting…") : tr("Calling…");
+  // On a phone the screen covers itself when nobody touches it (call-cover.tsx).
+  // Not while the browser waits for a tap to play the other person's voice.
+  const box = React.useRef<HTMLElement>(null);
+  const cover = useCallCover(box, useIsTouch() && !audioBlocked);
 
   return (
     <section
+      ref={box}
       role="dialog"
       aria-modal="false"
       aria-label={tv("Voice call with {{name}}", { name: who })}
       data-call-surface="screen"
       className={cn(
-        "fixed inset-0 z-[70] flex flex-col gap-5 overflow-y-auto p-6 text-foreground md:inset-auto md:bottom-4 md:right-4 md:max-h-[calc(100vh-2rem)] md:w-[380px] md:rounded-2xl md:border md:border-border md:px-5 md:pb-5 md:pt-3 md:shadow-[var(--shadow-l)]",
+        "fixed inset-0 z-[70] flex flex-col p-6 text-foreground md:inset-auto md:bottom-4 md:right-4 md:max-h-[calc(100vh-2rem)] md:w-[380px] md:rounded-2xl md:border md:border-border md:px-5 md:pb-5 md:pt-3 md:shadow-[var(--shadow-l)]",
+        cover.covered ? "overflow-hidden" : "overflow-y-auto",
         callGround(design),
       )}
     >
-      <div className="flex flex-1 flex-col md:flex-none">
-        <header className="flex min-h-8 items-center justify-between gap-3">
-          {recordingEnabled ? <RecordingNotice /> : <span />}
-          {onMinimise && (
-            <Button variant="ghost" size="icon" className="-mr-2 h-8 w-8 text-muted-foreground" onClick={onMinimise} aria-label={tr("Minimise Call")} icon={null}>
-              <MinimizeIcon width={16} height={16} />
-            </Button>
-          )}
-        </header>
-        <div className="my-auto md:my-0">
-          <CallStage
-            design={design}
-            me={me}
-            peer={{ name: who, photo }}
-            state={!live ? "ringing" : recovering ? "broken" : "live"}
-            voices={voices}
-          >
-            {live ? (
-              <p className="text-title font-semibold tabular-nums" role="timer" aria-label={tr("Call duration")}>
-                {fmtClock(elapsedS)}
-              </p>
-            ) : (
-              <p className={design === "route" ? "text-title font-semibold" : "text-base text-muted-foreground"} aria-live="polite">
-                {phase === "connecting" ? tr("Connecting…") : tr("Calling…")}
-              </p>
+      {cover.covered && (
+        <CallCover line={live ? fmtClock(elapsedS) : calling} byKeyboard={cover.byKeyboard} onOpen={cover.uncover} />
+      )}
+      {/* `inert` as the browser reads it: React 18 passes only a string through. */}
+      <div {...(cover.covered ? { inert: "" } : {})} className="flex flex-1 flex-col gap-5">
+        <div className="flex flex-1 flex-col md:flex-none">
+          <header className="flex min-h-8 items-center justify-between gap-3">
+            {recordingEnabled ? <RecordingNotice /> : <span />}
+            {onMinimise && (
+              <Button variant="ghost" size="icon" className="-mr-2 h-8 w-8 text-muted-foreground" onClick={onMinimise} aria-label={tr("Minimise Call")} icon={null}>
+                <MinimizeIcon width={16} height={16} />
+              </Button>
             )}
-            {!live && awayLine && (
-              <p className="mt-0.5 text-sm text-muted-foreground" aria-live="polite">{awayLine}</p>
-            )}
-            {recovering ? (
-              <p role="status" aria-live="polite" className="mt-0.5 text-label text-warn">{tr("Reconnecting…")}</p>
-            ) : (
-              live && quality && <QualityLine quality={quality} />
-            )}
-            {live && (
-              // Both microphones, one under the other: mine, then theirs when
-              // it is muted. Mine is in view only when it is muted; that it is
-              // on is what the button says, and what a screen reader is told.
-              <div className="flex flex-col items-center">
-                <p className={muted ? "mt-1 text-label text-foreground" : "sr-only"} aria-live="polite">
-                  {muted ? tr("Your microphone is muted") : tr("Your microphone is on")}
+          </header>
+          <div className="my-auto md:my-0">
+            <CallStage
+              design={design}
+              me={me}
+              peer={{ name: who, photo }}
+              state={!live ? "ringing" : recovering ? "broken" : "live"}
+              voices={voices}
+            >
+              {live ? (
+                <p className="text-title font-semibold tabular-nums" role="timer" aria-label={tr("Call duration")}>
+                  {fmtClock(elapsedS)}
                 </p>
-                <PeerMutedLine muted={peerMuted} name={name} />
-              </div>
-            )}
-          </CallStage>
+              ) : (
+                <p className={design === "route" ? "text-title font-semibold" : "text-base text-muted-foreground"} aria-live="polite">
+                  {calling}
+                </p>
+              )}
+              {!live && awayLine && (
+                <p className="mt-0.5 text-sm text-muted-foreground" aria-live="polite">{awayLine}</p>
+              )}
+              {recovering ? (
+                <p role="status" aria-live="polite" className="mt-0.5 text-label text-warn">{tr("Reconnecting…")}</p>
+              ) : (
+                live && quality && <QualityLine quality={quality} />
+              )}
+              {live && (
+                // Both microphones, one under the other: mine, then theirs when
+                // it is muted. Mine is in view only when it is muted; that it is
+                // on is what the button says, and what a screen reader is told.
+                <div className="flex flex-col items-center">
+                  <p className={muted ? "mt-1 text-label text-foreground" : "sr-only"} aria-live="polite">
+                    {muted ? tr("Your microphone is muted") : tr("Your microphone is on")}
+                  </p>
+                  <PeerMutedLine muted={peerMuted} name={name} />
+                </div>
+              )}
+              <CalledMeanwhileLine called={calledMeanwhile} className="flex justify-center" />
+            </CallStage>
+          </div>
         </div>
-      </div>
 
-      {/* Banners, in the flow: none can cover another or the timer (F3). */}
-      {recordingLost > 0 && (
-        <Callout tone="warn">
-          {tr("Part of this call's audio could not be uploaded: the transcript may be incomplete.")}
-        </Callout>
-      )}
-      {warning && live && <Callout tone="warn">{tr("1 minute left")}</Callout>}
-      {audioBlocked && (
-        <Button size="sm" onClick={onTapToHear} icon={null} className="self-center">
-          {tr("Tap to Hear")}
-        </Button>
-      )}
-      {live && noise?.enabled && noise.status === "unavailable" && (
-        <p role="status" className="text-center text-label text-warn">{noiseUnavailable(noise.reason)}</p>
-      )}
-      {hasSound && (
-        <div id={soundId} hidden={!soundShown}>
-          {soundShown && <SoundControl audio={audio} onRoute={onAudioRoute} onOutput={onAudioOutput} />}
-        </div>
-      )}
-
-      <div className={cn("flex items-start", design === "route" ? "gap-2" : "justify-center gap-3")}>
-        {live && (
-          <CallKey
-            design={design}
-            icon={muted ? <MicOffIcon width={18} height={18} /> : <MicIcon width={18} height={18} />}
-            label={muted ? trc("Unmute", "call") : trc("Mute", "call")}
-            pressed={muted}
-            onClick={onMute}
-          />
+        {/* Banners, in the flow: none can cover another or the timer (F3). */}
+        <KeepScreenOnNote />
+        {recordingLost > 0 && (
+          <Callout tone="warn">
+            {tr("Part of this call's audio could not be uploaded: the transcript may be incomplete.")}
+          </Callout>
         )}
-        {live && noise && (
-          <CallKey
-            design={design}
-            icon={<NoiseFilterIcon width={18} height={18} />}
-            label={tr("Noise Filter")}
-            pressed={noise.enabled}
-            onClick={() => onToggleNoise?.(!noise.enabled)}
-          />
+        {warning && live && <Callout tone="warn">{tr("1 minute left")}</Callout>}
+        {audioBlocked && (
+          <Button size="sm" onClick={onTapToHear} icon={null} className="self-center">
+            {tr("Tap to Hear")}
+          </Button>
+        )}
+        {live && noise?.enabled && noise.status === "unavailable" && (
+          <p role="status" className="text-center text-label text-warn">{noiseUnavailable(noise.reason)}</p>
         )}
         {hasSound && (
+          <div id={soundId} hidden={!soundShown}>
+            {soundShown && <SoundControl audio={audio} onRoute={onAudioRoute} onOutput={onAudioOutput} />}
+          </div>
+        )}
+
+        <div className={cn("flex items-start", design === "route" ? "gap-2" : "justify-center gap-3")}>
+          {live && (
+            <CallKey
+              design={design}
+              icon={muted ? <MicOffIcon width={18} height={18} /> : <MicIcon width={18} height={18} />}
+              label={muted ? trc("Unmute", "call") : trc("Mute", "call")}
+              pressed={muted}
+              onClick={onMute}
+            />
+          )}
+          {live && noise && (
+            <CallKey
+              design={design}
+              icon={<NoiseFilterIcon width={18} height={18} />}
+              label={tr("Noise Filter")}
+              pressed={noise.enabled}
+              onClick={() => onToggleNoise?.(!noise.enabled)}
+            />
+          )}
+          {hasSound && (
+            <CallKey
+              design={design}
+              icon={<SpeakerIcon width={18} height={18} />}
+              label={tr("Sound")}
+              aria-expanded={soundShown}
+              aria-controls={soundId}
+              onClick={() => setSoundOpen((v) => !v)}
+            />
+          )}
           <CallKey
             design={design}
-            icon={<SpeakerIcon width={18} height={18} />}
-            label={tr("Sound")}
-            aria-expanded={soundShown}
-            aria-controls={soundId}
-            onClick={() => setSoundOpen((v) => !v)}
+            tone="end"
+            wide={!live}
+            icon={<PhoneDownIcon width={18} height={18} />}
+            label={tr("End Call")}
+            onClick={onHangup}
           />
-        )}
-        <CallKey
-          design={design}
-          tone="end"
-          wide={!live}
-          icon={<PhoneDownIcon width={18} height={18} />}
-          label={tr("End Call")}
-          onClick={onHangup}
-        />
+        </div>
       </div>
     </section>
   );

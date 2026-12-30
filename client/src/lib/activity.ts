@@ -43,6 +43,11 @@ let writtenAt = 0;
 let holds = 0;
 let beat: ReturnType<typeof setInterval> | undefined;
 let guard: (() => boolean) | null = null;
+/** Calls among the holds: one, or none. */
+let calls = 0;
+/** What waits for the end of the call (`afterCall`). */
+const waiting: Array<() => void> = [];
+const callSubs = new Set<() => void>();
 
 function readShared(): number {
   try {
@@ -102,9 +107,16 @@ export const activity = {
   /**
    * "The person is busy until I say otherwise": an upload, a call, a video.
    * Returns the release; calling it twice is harmless.
+   *
+   * `"call"` says it is a call, which the page must also stay loaded for: an
+   * upload starts again after a reload, a conversation does not.
    */
-  hold(): () => void {
+  hold(what?: "call"): () => void {
     holds += 1;
+    if (what === "call") {
+      calls += 1;
+      callSubs.forEach((fn) => fn());
+    }
     activity.reset();
     if (!beat) beat = setInterval(() => writeShared(Date.now()), HOLD_BEAT_MS);
     let released = false;
@@ -118,12 +130,35 @@ export const activity = {
         clearInterval(beat);
         beat = undefined;
       }
+      if (what === "call") {
+        calls -= 1;
+        callSubs.forEach((fn) => fn());
+        if (calls === 0) waiting.splice(0).forEach((fn) => fn());
+      }
     };
   },
 
   /** True while something is held. */
   busy(): boolean {
     return holds > 0;
+  },
+
+  /** True while this tab is on a call, or rings. */
+  onCall(): boolean {
+    return calls > 0;
+  },
+
+  /** Run it now, or as soon as the call this tab is on is over. For a reload
+   *  that nobody asked for: it would hang up on two people. */
+  afterCall(fn: () => void): void {
+    if (calls > 0) waiting.push(fn);
+    else fn();
+  },
+
+  /** Told when a call starts or ends in this tab (`useOnCall`). */
+  subscribeCall(fn: () => void): () => void {
+    callSubs.add(fn);
+    return () => void callSubs.delete(fn);
   },
 
   /** The lock timer's "should this session already have locked?" (see the

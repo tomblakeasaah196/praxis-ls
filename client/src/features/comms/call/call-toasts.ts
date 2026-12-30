@@ -6,8 +6,15 @@ import { tr, tv } from "@/lib/i18n";
 
 export type CallToast = { tone: "info" | "error"; text: string };
 
-/** The honest end-of-call line, from this person's side. */
-export function endedToast(reason: string | null | undefined, iWasCaller: boolean, name: string): CallToast {
+/** The honest end-of-call line, from this person's side. `lost`: the call's row
+ *  says it took place and its connection went (call-labels `callWasLost`). */
+export function endedToast(
+  reason: string | null | undefined,
+  iWasCaller: boolean,
+  name: string,
+  { lost = false }: { lost?: boolean } = {},
+): CallToast {
+  if (lost || reason === "disconnected") return { tone: "info", text: tr("Call ended: the connection was lost") };
   switch (reason) {
     case "answered_elsewhere": return { tone: "info", text: tr("Answered on another device") };
     case "no_answer":
@@ -17,9 +24,8 @@ export function endedToast(reason: string | null | undefined, iWasCaller: boolea
     case "cancelled": return { tone: "info", text: tr("Call cancelled") };
     case "declined": return { tone: "info", text: tr("Call declined") };
     // Busy is not a fault: the line was taken (audit C7).
-    case "busy": return { tone: "info", text: tr("That person is already on a call") };
+    case "busy": return { tone: "info", text: tr("That person is on another call") };
     case "ice_failed": return { tone: "error", text: tr("Could not connect the call") };
-    case "disconnected": return { tone: "info", text: tr("The call was lost: the connection ended") };
     default: return { tone: "info", text: tr("Call ended") };
   }
 }

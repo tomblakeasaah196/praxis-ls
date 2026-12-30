@@ -108,7 +108,7 @@ async function getNamed(client, id) {
 async function replies(client, ticketId) {
   const { rows } = await client.query(
     "SELECT r.*, u.full_name AS author_name FROM q_ticket_reply r " +
-      "  LEFT JOIN app_user u ON u.user_id = r.author_user_id " +
+      "  LEFT JOIN person_seen u ON u.user_id = r.author_user_id " +
       " WHERE r.q_ticket_id = $1 ORDER BY r.created_at ASC",
     [ticketId],
   );

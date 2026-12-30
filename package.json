@@ -144,6 +144,7 @@
     "nodemon": "^3.1.7",
     "pino-pretty": "^13.0.0",
     "prettier": "^3.4.1",
+    "socket.io-client": "^4.8.1",
     "supertest": "^7.0.0"
   },
   "//workbook-vendor": "html2canvas and jspdf are NOT imported by the API. They are devDependencies so Dependabot and `npm audit` can see them: doc/workbook/tools/make-vendor.mjs inlines them into the offline workbook HTML and reads the pinned versions from devDependencies. Exact pins, no caret — the inlined copy in doc/workbook/src/vendor.mjs is a build output, so a floating range would let the committed artefact and the declared version drift apart silently. `npm run check:workbook` fails if they do.",

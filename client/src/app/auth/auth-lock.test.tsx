@@ -38,6 +38,7 @@ import { tokenStore } from "@/lib/token-store";
 import { sessionClock } from "@/lib/session-clock";
 import { activity } from "@/lib/activity";
 import { lastSessionStore } from "@/lib/last-session";
+import { registerLiveCall } from "@/lib/live-call";
 import { passkeyDeviceStore } from "@/lib/passkey-devices";
 
 const AMA = { user_id: "u-ama", email: "ama@acme.cm", display_name: "Ama Nkeng" };
@@ -84,6 +85,43 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe("a call this person is on (owner, 29/12/2026)", () => {
+  let on = true;
+  const said: string[] = [];
+  beforeEach(() => {
+    on = true;
+    said.length = 0;
+    registerLiveCall({
+      on: () => on,
+      end: async () => {
+        on = false;
+        said.push("hung up");
+        await Promise.resolve();
+        said.push(tokenStore.getAccess() ? "recording up, still signed in" : "recording up, too late");
+      },
+    });
+    tenant.mockImplementation(async (path: string) => {
+      if (path === "/auth/logout") said.push("signed out");
+      return path === "/auth/me" ? AMA : {};
+    });
+  });
+  afterEach(() => { on = false; });
+
+  it("signing out ends it and lets its recording go up, before the session goes", async () => {
+    await bootSignedIn();
+    await act(async () => { await api?.logout(); });
+    expect(said).toEqual(["hung up", "recording up, still signed in", "signed out"]);
+    expect(status()).toBe("anon");
+  });
+
+  it("locking does not end it", async () => {
+    await bootSignedIn();
+    await act(async () => { await api?.lockNow(); });
+    expect(status()).toBe("locked");
+    expect(on).toBe(true);
+  });
 });
 
 describe("the lock", () => {

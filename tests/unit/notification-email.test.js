@@ -141,6 +141,6 @@ describe("the work address, not the one somebody signs in with (EML-05)", () => 
     expect((await real.activeEmailsFor(c, ["u"])).get("u").email).toBe("ada@new.example");
     const sql = c.query.mock.calls[0][0];
     expect(sql).toMatch(/COALESCE\(NULLIF\(btrim\(e\.email::text\), ''\), u\.email::text\) AS email/);
-    expect(sql).toMatch(/LEFT JOIN employee e ON e\.employee_id = u\.employee_id AND e\.is_active/);
+    expect(sql).toMatch(/LEFT JOIN staff_seen e ON e\.employee_id = u\.employee_id AND e\.is_active/);
   });
 });

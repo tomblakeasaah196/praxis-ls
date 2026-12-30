@@ -251,7 +251,8 @@ describe("the words a call reads in", () => {
     const { notConnectedSentence } = await import("./call-labels");
     expect(notConnectedSentence({ status: "NO_ANSWER", connected_at: null }, true)).toBe("Nobody answered, so nothing was recorded.");
     expect(notConnectedSentence({ status: "CANCELLED", connected_at: null }, false)).toBe("You missed this call, so nothing was recorded.");
-    expect(notConnectedSentence({ status: "BUSY", connected_at: null }, true)).toBe("The line was busy, so nothing was recorded.");
+    expect(notConnectedSentence({ status: "BUSY", connected_at: null }, true)).toBe("They were on another call, so nothing was recorded.");
+    expect(notConnectedSentence({ status: "BUSY", connected_at: null }, false)).toBe("You were on another call, so nothing was recorded.");
     expect(notConnectedSentence({ status: "FAILED", connected_at: null }, true)).toBe("The call could not connect, so nothing was recorded.");
     // Connected, or still going: nothing to say.
     expect(notConnectedSentence({ status: "FAILED", connected_at: "2026-09-24T13:00:10Z" }, true)).toBeNull();

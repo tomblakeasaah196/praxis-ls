@@ -1,0 +1,81 @@
+/**
+ * The call, on the lock screen (owner, 29/12/2026).
+ *
+ * Locking Praxis does not end a call: the two people go on talking. The page
+ * behind the lock is sealed and the session is over, so the call has a small bar
+ * of its own here, with the time, Mute and End Call. It works by the key to this
+ * one call (call-session.ts `held`), never by the session that was just ended.
+ *
+ * NO NAME. Whoever stands at a locked screen is told that a call is on, and
+ * nothing about whom it is with.
+ */
+import * as React from "react";
+import { tr } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
+import { PhoneDownIcon, MicIcon, MicOffIcon } from "@/components/ui/icons";
+import { endCallInAnyTab } from "@/lib/live-call";
+import { useCall, hangup, setMuted } from "./call-session";
+import { fmtClock } from "./call-time";
+import { KeepScreenOnNote } from "./call-parts";
+
+/** The dark ground of the lock screen, whatever the theme. */
+const CARD = "call-ground flex w-full max-w-sm flex-col rounded-2xl border border-border bg-background px-3 py-2 text-foreground shadow-[var(--shadow-l)]";
+
+export function LockCallBar() {
+  const call = useCall();
+  if (call.phase === "ended") {
+    return <p role="status" className={CARD}>{tr("The call has ended")}</p>;
+  }
+  if (call.phase === "idle" || call.phase === "incoming") return null;
+  const live = call.phase === "in_call";
+  return (
+    <section aria-label={tr("Voice Call")} data-call-surface="lock" className={CARD}>
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 font-mono text-sm tabular-nums" role={live ? "timer" : "status"}>
+          {live ? fmtClock(call.elapsedS) : call.phase === "connecting" ? tr("Connecting…") : tr("Calling…")}
+        </p>
+        {live && (
+          <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => setMuted(!call.muted)}
+            aria-pressed={call.muted} aria-label={call.muted ? tr("Unmute") : tr("Mute")} icon={null}>
+            {call.muted ? <MicOffIcon width={16} height={16} /> : <MicIcon width={16} height={16} />}
+          </Button>
+        )}
+        <Button variant="destructive" size="sm" onClick={() => void hangup()} icon={<PhoneDownIcon width={14} height={14} />}>
+          {tr("End Call")}
+        </Button>
+      </div>
+      <KeepScreenOnNote className="mt-2" />
+    </section>
+  );
+}
+
+/**
+ * "Not you?" on the lock screen, while the person who locked it is on a call:
+ * signing in as somebody else ends it, so it is asked. Here, and not in a
+ * dialog: everything outside the lock screen is sealed, a dialog included.
+ */
+export function LeaveCallQuestion({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+  const [busy, setBusy] = React.useState(false);
+  return (
+    <section role="alertdialog" aria-label={tr("End the call?")} className={`${CARD} gap-3 py-3`}>
+      <p className="text-sm">{tr("A call is still on. Signing in as someone else ends it.")}</p>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" disabled={busy} onClick={onStay} icon={null}>
+          {tr("Keep Talking")}
+        </Button>
+        <Button
+          variant="destructive"
+          size="sm"
+          disabled={busy}
+          icon={null}
+          onClick={() => {
+            setBusy(true);
+            void endCallInAnyTab().finally(onLeave);
+          }}
+        >
+          {tr("End Call")}
+        </Button>
+      </div>
+    </section>
+  );
+}

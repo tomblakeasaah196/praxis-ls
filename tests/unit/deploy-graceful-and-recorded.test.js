@@ -58,21 +58,18 @@ describe("Infra 1: a stopping api drains instead of dropping requests", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(drain.running()).toBe(1);
 
-    const io = { disconnectSockets: jest.fn() };
     const flush = jest.fn(() => Promise.resolve());
-    const stopped = drain.drainAndClose({ server, io, flush, drainMaxMs: 5000, pollMs: 10 });
+    const stopped = drain.drainAndClose({ server, flush, drainMaxMs: 5000, pollMs: 10 });
 
     const late = await call(port, "POST", "/fast");
     expect(late.status).toBe(503);
     expect(late.headers.connection).toBe("close");
     expect(late.body.error.code).toBe("RESTARTING");
-    // Sockets stay until the running work is done: they would reconnect here.
-    expect(io.disconnectSockets).not.toHaveBeenCalled();
+    expect(server.listening).toBe(true);
 
     release();
     expect((await running).body).toEqual({ done: true });
     await stopped;
-    expect(io.disconnectSockets).toHaveBeenCalledWith(true);
     expect(flush).toHaveBeenCalled();
     expect(server.listening).toBe(false);
   });
@@ -116,6 +113,72 @@ describe("Infra 1: a stopping api drains instead of dropping requests", () => {
     const deploy = read("scripts/deploy.sh");
     expect(deploy.indexOf('echo "── nginx retry policy"')).toBeLessThan(deploy.indexOf('echo "── rolling api-standby"'));
     expect(deploy).toMatch(/nginx -t[^\n]*\n\s*nginx -s reload/);
+  });
+});
+
+/**
+ * An update restarts the standby, then the primary. Until 29/12/2026 each stop
+ * cut every page in the company for good: `io.disconnectSockets(true)` goes
+ * through the adapter to the OTHER server too, and tells its pages "io server
+ * disconnect", after which socket.io never tries again. No rings, no live chat,
+ * no `call:ended`, until somebody reloaded. The check here was a mocked `io`,
+ * which agreed with the code; these are real servers and a real client.
+ */
+describe("an update does not cut the live connections for good (29/12/2026)", () => {
+  const { io: connect } = require("socket.io-client");
+  const drain = require("../../src/shared/http/drain");
+  const { memoryBus, startNode, startFront } = require("../helpers/socket-cluster");
+
+  const until = async (ok, ms) => {
+    const end = Date.now() + ms;
+    while (!ok() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+    return ok();
+  };
+  const stop = (node) => drain.drainAndClose({ server: node.server, io: node.io, pollMs: 10 });
+
+  test("one server stops, then the other: the page stays on, or is back in about a second", async () => {
+    const adapter = memoryBus();
+    const joinAll = (s) => s.join("person");
+    const primary = await startNode(adapter, joinAll);
+    let standby = await startNode(adapter, joinAll);
+    const front = await startFront(() => [primary.port, standby.port]);
+    // Exactly the page's own transport (client/src/lib/comms-socket.ts), with
+    // nothing in it that reconnects: a tab still running yesterday's app.
+    const page = connect(`http://127.0.0.1:${front.port}`, { transports: ["websocket"], forceNew: true });
+    const drops = [];
+    const heard = [];
+    page.on("disconnect", (reason) => drops.push(reason));
+    page.on("ring", (n) => heard.push(n));
+    try {
+      expect(await until(() => page.connected, 3000)).toBe(true);
+      expect(primary.io.of("/").sockets.size).toBe(1);
+
+      // The standby is restarted first. Nobody is on it: nothing happens here.
+      await stop(standby);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(drops).toEqual([]);
+      expect(page.connected).toBe(true);
+
+      drain.__reset();
+      standby = await startNode(adapter, joinAll);
+
+      // Then the primary, which the page is on.
+      const t = Date.now();
+      await stop(primary);
+      expect(await until(() => drops.length > 0, 1000)).toBe(true);
+      expect(drops).toEqual(["transport close"]);
+      expect(await until(() => page.connected, 4000)).toBe(true);
+      expect(Date.now() - t).toBeLessThan(4000);
+
+      // And it hears again, whichever server speaks.
+      standby.io.to("person").emit("ring", 1);
+      expect(await until(() => heard.length === 1, 1000)).toBe(true);
+    } finally {
+      page.disconnect();
+      await stop(standby);
+      await front.close();
+      drain.__reset();
+    }
   });
 });
 

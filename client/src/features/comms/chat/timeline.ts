@@ -27,6 +27,8 @@ export const CALL_EVENTS = [
   "call:no_answer",
   "call:cancelled",
   "call:declined",
+  // A call that came while the person was on another one: it never rings.
+  "call:busy",
 ] as const;
 
 const at = (iso?: string | null): number => {

@@ -114,7 +114,7 @@ async function clientFacts(client, clientId) {
             cm.niu, cm.rccm, cm.entity_id, cm.payment_terms_days,
             CASE WHEN u.status = 'ACTIVE' THEN cm.relationship_manager_user_id END AS account_manager_user_id
        FROM client_master cm
-       LEFT JOIN app_user u ON u.user_id = cm.relationship_manager_user_id
+       LEFT JOIN person_seen u ON u.user_id = cm.relationship_manager_user_id
       WHERE cm.client_id = $1`,
     [clientId],
   );
@@ -265,7 +265,7 @@ function orderOf(q = {}) {
 
 const LIST_FROM = `lead l
   LEFT JOIN client_master cm ON cm.client_id = l.client_id
-  LEFT JOIN app_user u ON u.user_id = l.owner_user_id
+  LEFT JOIN person_seen u ON u.user_id = l.owner_user_id
   ${NEXT_STEP_JOIN}
   ${OPEN_VALUE_JOIN}`;
 

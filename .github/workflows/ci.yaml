@@ -1165,6 +1165,8 @@ jobs:
       COPY_DB_PORT: "5433"
       MAIN_DB_HOST_FROM_COPY: main-db
       MAIN_DB_PORT_FROM_COPY: "5432"
+      LOCAL_DB_HOST_FROM_MAIN: copy-db
+      LOCAL_DB_PORT_FROM_MAIN: "5432"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

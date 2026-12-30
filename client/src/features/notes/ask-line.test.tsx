@@ -89,6 +89,9 @@ it("opens a page it cannot quote, and says when nothing answers or it may not as
   await press();
   expect(await screen.findByText(/hard to read, so it is not quoted/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Open Page 7" })).toBeInTheDocument();
+  ask.mockResolvedValueOnce([page(8, { sentence: null, check_figures: true })]);
+  await press();
+  expect(await screen.findByText(/a scan, so its figures are not repeated here/)).toBeInTheDocument();
   ask.mockResolvedValueOnce([]);
   await press();
   expect(await screen.findByText(/No text in Learning answers this/)).toBeInTheDocument();

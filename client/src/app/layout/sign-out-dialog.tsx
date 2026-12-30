@@ -15,6 +15,7 @@
  * passkey is in My security, where it is a deliberate, audited act.
  */
 import { useTranslation } from "react-i18next";
+import { tr } from "@/lib/i18n";
 import { Callout } from "@/components/ui/callout";
 import { Dialog } from "@/components/ui/dialog";
 
@@ -27,6 +28,8 @@ export function SignOutDialog({
   email,
   /** What is lost by signing out now. Shown once it is known; the button then goes through. */
   warning,
+  /** On a call, in this tab or another: signing out ends it (owner, 29/12/2026). */
+  onCall = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -34,6 +37,7 @@ export function SignOutDialog({
   busy?: boolean;
   email?: string | null;
   warning?: string | null;
+  onCall?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -65,6 +69,11 @@ export function SignOutDialog({
         </>
       }
     >
+      {onCall && (
+        <Callout tone="warn" className="mb-3">
+          {tr("You are on a call. Signing out ends it.")}
+        </Callout>
+      )}
       {warning && (
         <Callout tone="warn" className="mb-3">
           {warning}
