@@ -84,9 +84,41 @@ is on screen.
 | Anthropic (Claude) | United States | The call's transcript | Only when Gemini is unavailable (last resort) |
 | Google (STUN) | United States | The two devices' network addresses — no audio | Connection set-up, only when the company has no call relay (TURN) of its own |
 
-The live audio of the call itself goes device to device, or through the
+The live audio of a call of two people goes device to device, or through the
 company's own relay when "Relay-only calls" is on. It is not sent to any of the
 companies above while the call is in progress.
+
+## Group calls (chapter G2, switched off for every company until it is announced)
+
+**The live sound of a group call passes through our own server.** Each person
+sends their voice once, to the call server on the machine that runs Praxis, and
+it hands it to the others on that call. It is encrypted between each device and
+the server. The server holds a voice only for the moment it takes to pass it on:
+it writes none of it down, and it is sent to no outside company. This is so even
+where "Relay-only calls" is on: with a group, no device ever learns the network
+address of another one.
+
+**A group call is not recorded**, and both the ring and the call say so. There is
+no transcript and no summary of it. (Chapter G4 changes this, and this annex with
+it.)
+
+What a group call keeps, in the company's own database:
+
+| Data | What it is |
+| --- | --- |
+| The call | Who started it, who hosts it, the conversation, when it began and ended, and why it ended |
+| Each person on it | Who called them, whether they came, declined or missed it, when, and whether they were muted by the host |
+| Each time they came in | When their device came into the room and when it left |
+
+It is read by the people who were on the call or were called to it, and by the
+members of the conversation it was started from. A call that began between two
+people and grew is read by its own people only. A company kept apart from another
+in the same Praxis (the company wall) reads nothing of the other's group calls.
+Every start, every end and every person added, removed or made host is in the
+audit log.
+
+The server knows a call by a random number and a person by their account number.
+No name, no conversation and no company is ever sent to it.
 
 ## How long it is kept
 
@@ -100,7 +132,8 @@ companies above while the call is in progress.
 
 A settings administrator (MOD-70 edit) can erase one person's call records from
 Settings → Calls (`POST /smartcomm/calls/erase-user`). It deletes the audio,
-transcripts, live notes and unsent drafts of every call the person was on, for
-both sides, in the environment it is run in, and writes a
-`CALL_RECORDS_ERASED` audit event. Summaries already sent to a conversation are
+transcripts, live notes and unsent drafts of every call of two people the person
+was on, for both sides, in the environment it is run in, and writes a
+`CALL_RECORDS_ERASED` audit event. Nothing of a group call is erased by it,
+because nothing said on one is kept (until chapter G4). Summaries already sent to a conversation are
 messages and stay; delete them as messages if the request covers them.

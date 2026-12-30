@@ -179,10 +179,13 @@ function composeChat({ messages, files, states, quoted = [], group, members, sta
   const people = roster();
   const known = new Map(staff.map((p) => [p.user_id, p]));
   const inIt = new Map(members.map((m) => [m.user_id, m]));
-  const user = (id) => {
+  const user = (id, more = {}) => {
     const p = known.get(id) || {};
-    return people.add(`u:${id}`, { user_id: id, name: clean(p.full_name) || null, email: p.email || null, role: p.job_title || null, gone: !inIt.has(id) });
+    return people.add(`u:${id}`, { user_id: id, name: clean(p.full_name) || null, email: p.email || null, role: p.job_title || null, gone: !inIt.has(id), ...more });
   };
+  /** On a group call and not in the conversation: called into it from outside,
+   *  or gone since. Only the first is known, so only that is said. */
+  const onCall = (id) => user(id, inIt.has(id) ? {} : { gone: false, called: true });
   const auditor = () => people.add("auditor", { name: clean(group.auditor_name) || null, side: "AUDITOR" });
   const system = () => people.add("system", { side: "SYSTEM" });
   const author = (m) => (m.sender_user_id ? user(m.sender_user_id) : m.sender_portal_access_id ? auditor() : system());
@@ -227,7 +230,9 @@ function composeChat({ messages, files, states, quoted = [], group, members, sta
   const kept = attach(items, files, states);
   for (const c of calls) {
     items.push({
-      type: "call", id: c.call_id, at: c.started_at, caller: user(c.caller_id), callee: user(c.callee_id),
+      type: "call", id: c.call_id, at: c.started_at, caller: user(c.caller_id),
+      // Two people, or everybody who came into a group call.
+      ...(c.people ? { on: c.people.filter((p) => p.joined_at).map((p) => onCall(p.user_id)) } : { callee: user(c.callee_id) }),
       status: c.status, connected_at: c.connected_at, ended_at: c.ended_at, seconds: c.duration_seconds,
     });
   }

@@ -49,6 +49,7 @@ const WORDS = {
   team: L("Our team", "Notre équipe"),
   system: L("System", "Système"),
   left: L("left the conversation", "a quitté la conversation"),
+  called: L("on a group call", "à un appel de groupe"),
   unnamed: L("Name not recorded", "Nom non enregistré"),
 };
 
@@ -190,7 +191,19 @@ const CALLS = {
   IN_CALL: L("in progress when this was certified", "en cours au moment de la certification"),
 };
 
+/** A group call: who started it, how it went, and everybody who came in. */
+function groupCallLine(x, d, s) {
+  const who = (i) => personName(d.people[i], s);
+  const head = s.w(L(`Group call: started by ${who(x.caller)} at ${s.time(x.at)}`, `Appel de groupe : lancé par ${who(x.caller)} à ${s.time(x.at)}`));
+  const went = x.status === "ENDED" || (x.status === "FAILED" && x.connected_at)
+    ? s.w(L(`lasted ${s.lasted(Number(x.seconds) * 1000)}`, `durée ${s.lasted(Number(x.seconds) * 1000)}`))
+    : s.w(CALLS[x.status] || CALLS.FAILED);
+  const on = x.on.length > 1 ? `, ${s.w(L("with", "avec"))} ${x.on.map(who).join(", ")}` : "";
+  return `${head}, ${went}${on}`;
+}
+
 function callLine(x, d, s) {
+  if (x.on) return groupCallLine(x, d, s);
   const who = (i) => personName(d.people[i], s);
   const head = s.w(L(`Voice call: ${who(x.caller)} called ${who(x.callee)} at ${s.time(x.at)}`, `Appel vocal : ${who(x.caller)} a appelé ${who(x.callee)} à ${s.time(x.at)}`));
   // A call whose connection was lost took place: until 29/12/2026 it was stored
@@ -368,7 +381,7 @@ function certificate(d, entity, s, verify, c) {
 
 function peopleTable(d, s) {
   const rows = d.people.filter((p) => p.side !== "SYSTEM" || p.wrote).map((p) => {
-    const role = [personRole(p, s), p.gone ? s.w(WORDS.left) : ""].filter(Boolean).join(", ");
+    const role = [personRole(p, s), p.gone ? s.w(WORDS.left) : "", p.called ? s.w(WORDS.called) : ""].filter(Boolean).join(", ");
     return `<tr><td>${k.esc(personName(p, s))}</td><td class="dim">${k.esc(role)}</td><td class="n">${p.wrote}</td></tr>`;
   }).join("");
   return `<div class="lbl">${s.w(WORDS.people)}</div><table><thead><tr><th>${s.w(WORDS.name)}</th><th>${s.w(WORDS.role)}</th><th style="text-align:right">${s.w(WORDS.wrote)}</th></tr></thead><tbody>${rows}</tbody></table>`;

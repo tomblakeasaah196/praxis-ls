@@ -34,6 +34,7 @@ const crypto = require("crypto");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
 const { SYSTEM } = require("../../shared/db/viewer");
+const { RINGS_TOO_LONG_SQL } = require("../../modules/smartcomm/smartcomm.call.vocab");
 
 const EVENT = "comms.call_canary";
 const QUEUE_MAX_MS = 60_000;
@@ -191,7 +192,7 @@ async function providerChecks() {
 async function tenantCheck(client) {
   const problems = [];
   const { rows } = await client.query(
-    `SELECT count(*) FILTER (WHERE status = 'RINGING' AND started_at < now() - interval '90 seconds')::int AS ringing,
+    `SELECT count(*) FILTER (WHERE ${RINGS_TOO_LONG_SQL})::int AS ringing,
             count(*) FILTER (WHERE status = 'IN_CALL' AND connected_at < now() - interval '32 minutes')::int AS live,
             count(*) FILTER (WHERE transcription_state = 'PROCESSING'
                               AND transcription_updated_at < now() - interval '${STUCK_PROCESSING}')::int AS processing

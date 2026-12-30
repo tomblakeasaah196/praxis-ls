@@ -1095,6 +1095,11 @@ const WORDS = {
     lead: [["In Smart Comms.", "Dans Communications."]],
     go: ["Read and Answer", "Lire et répondre"],
   },
+  "comms.group_call_missed": {
+    head: [["Missed group call: {person}", "Appel de groupe manqué\u00a0: {person}"], ["You missed a group call", "Vous avez manqué un appel de groupe"]],
+    lead: [["It came from {group}, on {at}.", "Appel dans {group}, le {at}."], ["Open the call to see who was on it.", "Ouvrez l'appel pour voir qui y était."]],
+    go: ["Open the Call", "Ouvrir l'appel"],
+  },
   "comms.call_summary_ready": {
     head: [["The summary of your call with {person} is ready", "Le résumé de votre appel avec {person} est prêt"], ["The summary of your call is ready", "Le résumé de votre appel est prêt"]],
     lead: [["You called on {at}. Check the summary, then send it.", "Appel du {at}. Vérifiez le résumé, puis envoyez-le."], ["Check it, then send it.", "Vérifiez-le, puis envoyez-le."]],

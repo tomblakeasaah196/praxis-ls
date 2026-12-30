@@ -57,6 +57,7 @@ const pipeline = require("./smartcomm.call.pipeline.service");
 const storage = require("../../services/storage.service");
 const governance = require("../ai/governance/governance.service");
 const realtime = require("../../realtime");
+const { RINGS_TOO_LONG_SQL } = require("./smartcomm.call.vocab");
 const { atomically } = require("../../shared/db/tx");
 const { AppError } = require("../../utils/errors");
 const { logger } = require("../../config/logger");
@@ -389,14 +390,14 @@ async function checkSchedules({ envClient, timeZone, slug, queues = null }) {
   }
   try {
     const { rows } = await envClient.query(
-      `SELECT count(*) FILTER (WHERE status = 'RINGING' AND started_at < now() - interval '90 seconds')::int AS ring,
+      `SELECT count(*) FILTER (WHERE ${RINGS_TOO_LONG_SQL})::int AS ring,
               count(*) FILTER (WHERE status = 'IN_CALL' AND connected_at < now() - interval '32 minutes')::int AS cap
          FROM comms_call
         WHERE status IN ('RINGING', 'IN_CALL')`,
     );
     detail.overdue_ring = rows[0].ring;
     detail.overdue_cap = rows[0].cap;
-    if (rows[0].ring) problems.push(`${rows[0].ring} call(s) still ringing past the 60-second ring window`);
+    if (rows[0].ring) problems.push(`${rows[0].ring} call(s) still ringing past the time a ring may last`);
     if (rows[0].cap) problems.push(`${rows[0].cap} call(s) still live past the 30-minute cap`);
   } catch (err) {
     problems.push(`the call deadlines could not be read (${clean(err.message, 120)})`);

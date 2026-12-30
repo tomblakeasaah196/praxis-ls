@@ -18,6 +18,7 @@ const entityCommon = require("./schemas/entity-common");
 const siteSettings = require("./schemas/site-settings");
 const siteBrand = require("./schemas/site-brand");
 const callSummary = require("./schemas/call-summary");
+const groupCall = require("./schemas/group-call");
 const chatCleanUp = require("./schemas/chat-clean-up");
 const dictionaryPosting = require("./schemas/dictionary-posting");
 const expenseRate = require("./schemas/expense-rate");
@@ -130,6 +131,8 @@ exports.siteBrand = siteBrand;
 // Shared because the draft is EDITED before it is sent — a shape the client
 // believes legal and the API refuses is a draft nobody can send.
 exports.callSummary = callSummary;
+// What a page sends about a group call: start, join, leave, add, lock, host.
+exports.groupCall = groupCall;
 // "Clean Up and Send" in a chat: which messages it is offered on, and what the
 // API accepts. Shared so the button never appears on a message it would refuse.
 exports.chatCleanUp = chatCleanUp;

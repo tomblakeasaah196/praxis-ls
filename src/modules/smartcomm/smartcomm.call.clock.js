@@ -9,7 +9,8 @@
  *   hold      five minutes after a hold began → ENDED(hold_timeout) if the
  *             call is still on it;
  *   view      four seconds after a phone's page left the screen → on hold, if
- *             it has not said that its microphone works.
+ *             it has not said that its microphone works;
+ *   group…    a group call's own (smartcomm.group-call.clock.js).
  * JobIds are per call, so a retried dial or a second look queues nothing
  * twice. The queue carries only these, so a transcription backlog
  * cannot delay a ring timeout.
@@ -121,6 +122,7 @@ function scheduleViewCheck({ callId, tenantMeta, env, userId, atMs }) {
 
 module.exports = {
   QUEUE,
+  schedule,
   ACTIVE_TENANTS_KEY,
   GRACE_MS,
   IDLE_RELEASE_MS,

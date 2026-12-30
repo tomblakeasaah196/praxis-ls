@@ -69,7 +69,14 @@ const CALL_KEY_EVENTS = new Set([
   "call:offer", "call:answer", "call:ice", "call:ready", "call:rejoin", "call:mute",
   "call:accepted", "call:ended", "call:declined", "call:cancelled", "call:no_answer",
   "call:hold", "call:view", "call:moved", "call:recording",
+  "call:group_state", "call:group_notice", "call:group_ended",
 ]);
+/** Of a group call it hears who is there by number: a locked screen shows no
+ *  name and no face, so none is sent to it. */
+const FOR_A_LOCKED_PAGE = {
+  "call:group_state": (p) => require("../modules/smartcomm/smartcomm.group-call.rules").nameless(p),
+  "call:group_notice": ({ call_id: callId, what, at }) => ({ call_id: callId, what, at }),
+};
 
 /** Chat and Calls live here, whatever the socket's own env (see above). */
 const COMMS_ENV = "live";
@@ -162,9 +169,11 @@ async function authenticate(socket, next) {
     if (callKey) {
       if (callKey.slug !== tenant.slug) return next(new Error("INVALID_TOKEN"));
       const callRepo = require("../modules/smartcomm/smartcomm.call.repo");
-      const other = await registry.withTenantConnection(tenant, COMMS_ENV, (c) =>
-        callRepo.liveCounterpart(c, { callId: callKey.call, userId: user.user_id }), { viewer: user.user_id });
-      if (!other) return next(new Error("CALL_OVER"));
+      const groupRepo = require("../modules/smartcomm/smartcomm.group-call.repo");
+      const mine = { callId: callKey.call, userId: user.user_id };
+      const live = await registry.withTenantConnection(tenant, COMMS_ENV, async (c) =>
+        (await callRepo.liveCounterpart(c, mine)) || groupRepo.onLiveGroup(c, mine), { viewer: user.user_id });
+      if (!live) return next(new Error("CALL_OVER"));
       socket.data = { tenant, tenantSlug: tenant.slug, env: COMMS_ENV, userId: user.user_id, onlyCall: callKey.call };
       return next();
     }
@@ -795,10 +804,13 @@ function publishToUser(tenantSlug, env, userId, event, payload) {
 function publishToCommsUser(tenantSlug, userId, event, payload) {
   if (!tenantSlug || !userId) return;
   const target = [commsUserRoom(tenantSlug, userId)];
-  if (CALL_KEY_EVENTS.has(event) && payload && payload.call_id) target.push(callKeyRoom(tenantSlug, payload.call_id, userId));
+  const locked = CALL_KEY_EVENTS.has(event) && payload && payload.call_id && callKeyRoom(tenantSlug, payload.call_id, userId);
+  const without = FOR_A_LOCKED_PAGE[event];
+  if (locked && !without) target.push(locked);
   try {
-    if (io) io.to(target).emit(event, payload);
-    else getEmitter().to(target).emit(event, payload);
+    const out = io || getEmitter();
+    out.to(target).emit(event, payload);
+    if (locked && without) out.to(locked).emit(event, without(payload));
   } catch (err) {
     logger.warn({ err, event }, "realtime: publish to comms user failed");
   }
