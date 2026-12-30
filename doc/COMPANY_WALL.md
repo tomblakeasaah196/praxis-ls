@@ -37,7 +37,18 @@ person, about 120 per schema. A query written next year is covered without knowi
   `authMiddleware` names the person from the verified token; a route with no signed-in
   reader says so with `publicReader`; the job runner names `system`; sockets name their
   user. Anything that forgot finds nobody, which is the safe side.
-- **A superuser session is never behind the wall**: migrations, restores, the console.
+- **A superuser session is never behind the wall**: migrations, restores, the console. So
+  where the app itself falls back to a shared login no rule binds, it answers nobody but its
+  own jobs while the wall is on (`registry.refuseUnbound`), and looks for the right login again.
+
+## Turning it on and off
+
+Platform console, the organisation, Features, **Keep Companies Apart**. The card lists who is
+on each side before anything changes (`company-wall-switch.service.preview`). It cannot be
+turned on while an active person has no company, nobody who signs in is a CEO, there is one
+company only, or the rule could not bind the app's login. Turning it off is always allowed
+and takes effect at once. It also names the departments with no company, and whose people are in
+each: that is the company it counts as. If a change stopped half way the card says so and offers Finish It.
 
 **Departments and vacancies** (16502). One with a company on it belongs to that company. One
 without counts as the company of the people in it and under it, a CEO aside; shared, both see

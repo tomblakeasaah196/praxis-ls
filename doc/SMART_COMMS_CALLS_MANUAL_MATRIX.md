@@ -42,6 +42,8 @@ can say what they heard or saw.
 | N5 | Set **Settings → Calls → My preference = Always off**, then dial. The overlay switch starts OFF; the company default does not override it. | PENDING | PENDING | PENDING | PENDING |
 | N6 | Set **My preference = Follow the company**, have an administrator set the company default OFF, then dial. The call starts unfiltered; the default is being followed, not cached. | PENDING | PENDING | PENDING | PENDING |
 | N7 | On a browser without AudioWorklet (or with the worklet blocked), dial. The call connects, the overlay says the filter is unavailable, and it says it in the user's language. | PENDING | PENDING | PENDING | PENDING |
+| N8 | Run **Test Calls** and speak at the Sound step. Read `filter_strong`, `filter_strong_share` and `filter_strong_reason` of the result: does this phone use the stronger filter, and what does it cost it? Do it on the cheapest phone in use too. | PENDING | PENDING | PENDING | PENDING |
+| N9 | Filter on, 5 minutes of talking beside a reversing truck or metal being struck. **The voice never crackles and has no gaps**, on the good phone and on the cheapest one. | PENDING | PENDING | PENDING | PENDING |
 
 **The clip, so the listening check is reproducible:** export the same 30 seconds
 from **Chat → the call's record** on the *other* device (`Call → transcript →

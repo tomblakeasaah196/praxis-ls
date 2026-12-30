@@ -18,6 +18,7 @@ const { guardPool, kindOf } = require("../../shared/db/db-outage");
 const { runAfterCommit, dropAfterCommit } = require("../../shared/db/tx");
 const dbCredentials = require("./db-credential.service");
 const viewers = require("../../shared/db/viewer");
+const { AppError } = require("../../utils/errors");
 
 const HOST_TTL_MS = 60_000;
 const hostCache = new Map(); // host -> { meta, expires }  (insertion-ordered => LRU)
@@ -364,6 +365,32 @@ async function poolFor(meta) {
   return creation;
 }
 
+/**
+ * A login no row rule binds (a superuser, or the tables' owner) shows everything,
+ * company wall or not. The console refuses to turn the wall on over one, but a
+ * process whose lookup of the tenant's own password failed falls back to the
+ * shared login on its own. So a connection on the shared login finds out once
+ * whether the rules bind it, and `refuseUnbound` asks at each checkout.
+ */
+const UNBOUND = Symbol("praxis.conn.unbound");
+async function noteUnbound(c, cred) {
+  if (cred.source !== "shared") return;
+  const { rows } = await c.query(
+    `SELECT r.rolsuper OR r.rolbypassrls OR COALESCE(pg_has_role(current_user,
+              (SELECT relowner FROM pg_class WHERE oid = to_regclass('live.employee')), 'USAGE'), false) AS unbound
+       FROM pg_roles r WHERE r.rolname = current_user`);
+  c[UNBOUND] = !rows[0] || rows[0].unbound === true;
+}
+async function refuseUnbound(client, meta, viewer) {
+  if (!client[UNBOUND] || viewer === viewers.SYSTEM) return;
+  const { rows } = await client.query("SELECT 1 FROM live.feature_state WHERE feature_key = 'company_wall' AND state = 'on'");
+  if (!rows.length) return;
+  // The next request builds a new pool, and looks the tenant's password up again.
+  if (pools.has(meta.db_name)) void invalidatePool(meta.db_name);
+  logger.error({ db: meta.db_name, slug: meta.slug }, "the company wall is on and this login is not bound by it: refused");
+  throw new AppError("WALL_LOGIN", "We cannot open your organisation safely right now. Please try again in a moment.", 503);
+}
+
 /** Build a tenant pool. Only ever called through `poolFor`'s in-flight guard. */
 async function createPool(meta) {
   const schema = liveSchemaOf(meta);
@@ -455,6 +482,7 @@ async function createPool(meta) {
       // ALTER ROLE would then silently run on `public`. `acquire()` verifies once
       // per connection instead.
       c[SCHEMA] = POOLED ? null : schema;
+      await noteUnbound(c, cred);
       try {
         await registerType(c);
       } catch {
@@ -714,6 +742,13 @@ async function acquire(meta, env, { viewer = viewers.ambientViewer() } = {}) {
   // has to remember to pass.
   client[TENANT_ID] = meta.tenant_id || null;
   client[ENV] = env;
+
+  try {
+    await refuseUnbound(client, meta, viewer);
+  } catch (err) {
+    client.release(true);
+    throw err;
+  }
 
   if (POOLED) {
     // THE WALL IS NOT HELD OVER A TRANSACTION POOLER. A setting made outside a

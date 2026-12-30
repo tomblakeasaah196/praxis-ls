@@ -66,6 +66,28 @@ d("The company wall over shared connections", () => {
     await registry.closeAll();
   }, 60_000);
 
+  it("refuses a login no rule binds while the wall is on, except for the system, and serves it with the wall off", async () => {
+    const was = { ...mockLogin };
+    const url = new URL(process.env.DATABASE_URL);
+    Object.assign(mockLogin, { user: decodeURIComponent(url.username), password: decodeURIComponent(url.password), source: "shared" });
+    const read = (viewer) => registry.withTenantConnection(meta, "live", seenBy, { viewer });
+    await registry.invalidatePool(meta.db_name);
+    try {
+      await expect(read(w.ann.user)).rejects.toMatchObject({ code: "WALL_LOGIN", status: 503 });
+      expect(await read("system")).toEqual(names(...all));
+      await turn(su, false);
+      expect(await read(w.ann.user)).toEqual(names(...all));
+      await turn(su, true);
+      await expect(read(w.ann.user)).rejects.toMatchObject({ code: "WALL_LOGIN" });
+    } finally {
+      Object.assign(mockLogin, was);
+      await turn(su, true);
+      await registry.invalidatePool(meta.db_name);
+    }
+    // The tenant's own login found again: served, behind the wall.
+    expect(await read(w.ann.user)).toEqual(names(w.ann, w.abe, w.ceo));
+  });
+
   /** One request, from the tenant context to the end of its response. */
   function request(person, handler) {
     const req = Object.assign(new EventEmitter(), { tenant: meta, headers: {}, query: {}, method: "GET", path: "/x", originalUrl: "/x", get: () => undefined });
