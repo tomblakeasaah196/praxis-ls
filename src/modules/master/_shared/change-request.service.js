@@ -504,7 +504,8 @@ async function applyApproved(c, { changeRequestId, actor = {} }) {
     );
     await audit(c, {
       actorUserId: actor.user_id || null, action: `${request.party_kind}.change_approved`, moduleKey: k.moduleKey,
-      entityRef: `party_change:${changeRequestId}`, isSensitive: true, after: { change_type: request.change_type, applied_ref: appliedRef },
+      entityRef: `party_change:${changeRequestId}`, partOf: `${request.party_kind.toLowerCase()}:${request.party_id}`,
+      isSensitive: true, after: { change_type: request.change_type, applied_ref: appliedRef },
     });
     return { approved: true, change_request_id: changeRequestId, change_type: request.change_type, applied };
   });

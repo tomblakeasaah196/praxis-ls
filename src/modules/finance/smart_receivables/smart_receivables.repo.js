@@ -99,12 +99,13 @@ async function filesPaidBy(client, receiptId) {
   return rows;
 }
 
-/** Hold a receipt and the invoices it pays, in the order everything that moves its money does, so nobody uses it while it is taken back. */
+/** Hold a receipt and the invoices it pays, in the order everything that moves its money does, so nobody uses it while it is taken back. Those invoices. */
 async function holdReceipt(client, receiptId) {
-  await client.query(
-    `SELECT 1 FROM invoice i WHERE i.invoice_id IN (SELECT invoice_id FROM payment_allocation WHERE receipt_id = $1)
+  const { rows } = await client.query(
+    `SELECT i.invoice_id FROM invoice i WHERE i.invoice_id IN (SELECT invoice_id FROM payment_allocation WHERE receipt_id = $1)
       ORDER BY i.payment_due_on ASC NULLS LAST, i.created_at ASC FOR NO KEY UPDATE`, [receiptId]);
   await client.query("SELECT 1 FROM payment_receipt WHERE receipt_id = $1 FOR UPDATE", [receiptId]);
+  return rows.map((r) => r.invoice_id);
 }
 
 /** The client accounts an entry credited: where the money of a receipt landed. Never the exchange gain it may also have credited. */

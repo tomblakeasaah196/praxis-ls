@@ -912,7 +912,7 @@ async function receiveUpload(client, { token, itemId, dataUrl, filename, slug, n
     actor: { display_name: request.full_name },
   });
   await audit(client, {
-    actorUserId: null, action: EVENTS.DOCUMENT_RECEIVED, moduleKey: MODULE, entityRef: ref(request.applicant_id),
+    actorUserId: null, outsider: true, action: EVENTS.DOCUMENT_RECEIVED, moduleKey: MODULE, entityRef: ref(request.applicant_id),
     after: { request_id: request.candidate_document_request_id, item: item.label },
   });
   const after = await repo.requestItems(client, request.candidate_document_request_id);

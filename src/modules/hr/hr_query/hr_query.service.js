@@ -121,7 +121,7 @@ async function respond(client, { id, employeeId, response }) {
     const row = await repo.respond(client, id, employeeId, response);
     if (!row) throw new AppError("NOT_FOUND", "Query not found, not yours, or already answered", 404);
     await emitEvent(client, { eventTypeKey: events.RESPONDED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: null });
-    await audit(client, { actorUserId: null, action: events.RESPONDED, moduleKey: events.MODULE, entityRef: ref(id), after: row });
+    await audit(client, { actorUserId: null, outsider: true, action: events.RESPONDED, moduleKey: events.MODULE, entityRef: ref(id), after: row });
     await prepared.refreshFor(client, row.employee_id);
     return row;
   });

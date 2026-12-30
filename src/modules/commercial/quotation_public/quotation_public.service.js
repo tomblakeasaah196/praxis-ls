@@ -327,7 +327,8 @@ async function shipment(c, { token, answers }) {
     quoteRequestId: row.quote_request_id, answers,
   });
   await audit(c, {
-    actorUserId: null, action: "quotation.shipment_answers", moduleKey: events.MODULE, entityRef: entityRef(row.quotation_id),
+    actorUserId: null, outsider: out.saved, action: "quotation.shipment_answers", moduleKey: events.MODULE, entityRef: entityRef(row.quotation_id),
+    partOf: `quote_request:${row.quote_request_id}`,
     after: { saved: out.saved, on_file: out.on_file },
   });
   return { saved: out.saved };

@@ -768,7 +768,7 @@ async function afterSigned(client, { applicationId, verifyCode = null }) {
     const ref = rules.entityRef(applicationId);
     await emitEvent(client, { eventTypeKey: events.SUBMITTED, moduleKey: events.MODULE, entityRef: ref, actorUserId: null, payload: { client_id: clientId } });
     await audit(client, {
-      actorUserId: null, action: events.SUBMITTED, moduleKey: events.MODULE, entityRef: ref,
+      actorUserId: null, outsider: true, action: events.SUBMITTED, moduleKey: events.MODULE, entityRef: ref,
       after: { ref: app.ref, client_id: clientId, revision: app.revision, verify_code: verifyCode, possible_matches: matches.length },
     });
     await startDecision(client, updated);
