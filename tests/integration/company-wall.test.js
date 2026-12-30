@@ -167,7 +167,7 @@ d("The company wall", () => {
   it("can look up every kind of record it knows, and answers no when it is nowhere", async () => {
     // Postgres does not check these lookups when the migration runs: a wrong
     // column name would only show as an error on the page that asks.
-    const { rows: [{ src }] } = await su.query("SELECT pg_get_functiondef('live.company_wall_ref_ok'::regproc) AS src");
+    const { rows: [{ src }] } = await su.query("SELECT pg_get_functiondef('live.company_wall_about_ok'::regproc) AS src");
     const kinds = [...new Set([...src.split("NOT IN (")[1].split(")")[0].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]))];
     expect(kinds.length).toBeGreaterThan(35);
     for (const schema of ["live", "sandbox"]) {
