@@ -114,7 +114,7 @@ async function advanceLegs(client, q = {}) {
        JOIN journal_line jl ON jl.entry_id = rr.entry_id AND jl.debit > 0
        JOIN chart_of_accounts coa ON coa.code = jl.account_code AND coa.class <> 5
        JOIN regie_advance ra ON ra.regie_advance_id = rr.regie_advance_id
-       LEFT JOIN app_user u ON u.user_id = ra.holder_user_id
+       LEFT JOIN person_seen u ON u.user_id = ra.holder_user_id
        LEFT JOIN cash_request_payment p ON p.regie_advance_id = rr.regie_advance_id
        LEFT JOIN cash_request c ON c.cash_request_id = p.cash_request_id
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = jl.dictionary_item_id
@@ -196,7 +196,7 @@ async function waitingToBePaid(client) {
 async function overrides(client) {
   const { rows } = await client.query(
     `SELECT o.line_key, o.family, o.sub_family, o.reason, o.set_by, o.set_at, u.full_name AS set_by_name
-       FROM outflow_override o LEFT JOIN app_user u ON u.user_id = o.set_by`,
+       FROM outflow_override o LEFT JOIN person_seen u ON u.user_id = o.set_by`,
   );
   return new Map(rows.map((r) => [r.line_key, r]));
 }

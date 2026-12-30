@@ -60,7 +60,7 @@ function mockClient({ clashes = [], event = ORG_EVENT } = {}) {
       if (/e\.location IS NOT NULL/.test(sql) && /e\.start_at < \$3/.test(sql)) {
         return { rows: clashes };
       }
-      if (/FROM calendar_event e\s+LEFT JOIN app_user c/.test(sql)) return { rows: [event] };
+      if (/FROM calendar_event e\s+LEFT JOIN person_seen c/.test(sql)) return { rows: [event] };
       return { rows: [], rowCount: 0 };
     },
   };

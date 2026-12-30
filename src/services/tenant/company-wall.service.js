@@ -17,6 +17,8 @@
 "use strict";
 
 const { logger } = require("../../config/logger");
+const { afterCommit } = require("../../shared/db/tx");
+const { AppError } = require("../../utils/errors");
 
 const FEATURE_KEY = "company_wall";
 const POLICY = "company_wall";
@@ -86,4 +88,57 @@ async function apply(cli, { inTransaction = false } = {}) {
   return { on, changed: wrong.length, installed: true };
 }
 
-module.exports = { FEATURE_KEY, POLICY, installed, tables, apply };
+/**
+ * Forget what was remembered about who is who, for one tenant: the switch, a
+ * role or somebody's company changed. The database already answers by the new
+ * rule; these are the copies kept beside it (who a person chats with, who the
+ * CEO is, who hears whom in an open conversation).
+ */
+async function forget(slug) {
+  try {
+    const redis = require("../../config/redis").getClient();
+    const { scanDelete } = require("../../shared/cache/identity-cache");
+    await scanDelete(redis, `identity:${slug}:auth:*`);
+    await scanDelete(redis, `presence:contacts:${slug}:*`);
+    await require("../../realtime/mail-bus").publishWallChanged(slug);
+  } catch (err) {
+    logger.warn({ err, slug }, "[company-wall] remembered contacts could not be cleared; they expire within five minutes");
+  }
+}
+
+/**
+ * The company a new staff record goes in, behind a wall. A person with none
+ * would be seen by nobody but a CEO, so the reader's own stands in for one left
+ * empty, and a CEO, who sees both, is asked. With the wall off: as it was sent.
+ */
+async function companyFor(client, wanted) {
+  const { rows } = await client.query("SELECT live.company_wall_on() AS walled, live.company_wall_open() AS both, live.company_wall_company() AS mine");
+  const now = rows && rows[0];
+  if (!now || !now.walled) return wanted;
+  if (wanted && (now.both || wanted === now.mine)) return wanted;
+  if (wanted) throw new AppError("CEO_ONLY", CEO_MOVES, 403);
+  if (!now.both && now.mine) return now.mine;
+  throw new AppError("COMPANY_NEEDED", "Choose the company this person works for: your companies are kept apart.", 422, { entity_id: ["Choose a company"] });
+}
+const CEO_MOVES = "Only somebody with the CEO role can put a person in another company while your companies are kept apart.";
+
+/** Behind a wall a login belongs to a staff record, which says its company. */
+async function assertHasCompany(client, employeeId) {
+  if (employeeId) return;
+  const { rows } = await client.query("SELECT live.company_wall_on() AS walled");
+  if (rows && rows[0] && rows[0].walled) {
+    throw new AppError("COMPANY_NEEDED", "Link this login to an employee record first: it says which company the person works for, and your companies are kept apart.", 422, { employee_id: ["Choose an employee"] });
+  }
+}
+
+/** Events after which somebody can have changed side. */
+const MOVES = /^(app_user\.|employee\.(created|updated|deactivated|reactivated|left|archived)$)/;
+
+/** After one of them, and only behind a wall: forget, once the change is saved. */
+async function afterEvent(client, eventTypeKey, slug) {
+  if (!slug || !MOVES.test(eventTypeKey)) return;
+  const { rows } = await client.query("SELECT 1 AS walled FROM live.feature_state WHERE feature_key = $1 AND state = 'on'", [FEATURE_KEY]);
+  if (rows && rows[0] && rows[0].walled) await afterCommit(client, () => forget(slug));
+}
+
+module.exports = { FEATURE_KEY, POLICY, installed, tables, apply, forget, afterEvent, companyFor, assertHasCompany };

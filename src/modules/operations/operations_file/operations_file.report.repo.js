@@ -10,7 +10,7 @@ const head = async (client, dossierId) => (await read(client,
     "  FROM dossier d " +
     "  LEFT JOIN client_master c ON c.client_id = d.client_id " +
     "  LEFT JOIN service_type s ON s.service_type_id = d.service_type_id " +
-    "  LEFT JOIN app_user u ON u.user_id = d.owner_ops_id " +
+    "  LEFT JOIN person_seen u ON u.user_id = d.owner_ops_id " +
     " WHERE d.dossier_id = $1 AND d.status <> 'DRAFT'", [dossierId]))[0] || null;
 
 /** The logged queries of the file, the oldest first, each with everything said on it. */
@@ -22,7 +22,7 @@ async function queries(client, dossierId) {
   if (!asked.length) return [];
   const said = await read(client,
     "SELECT r.q_ticket_id, r.body, r.created_at, r.is_from_client, r.is_internal, r.author_label, u.full_name AS author_name " +
-      "  FROM q_ticket_reply r LEFT JOIN app_user u ON u.user_id = r.author_user_id " +
+      "  FROM q_ticket_reply r LEFT JOIN person_seen u ON u.user_id = r.author_user_id " +
       " WHERE r.q_ticket_id = ANY($1::uuid[]) ORDER BY r.created_at", [asked.map((t) => t.q_ticket_id)]);
   return asked.map((t) => ({ ...t, replies: said.filter((r) => r.q_ticket_id === t.q_ticket_id) }));
 }
@@ -38,7 +38,7 @@ async function messages(client, { dossierId, clientId, whole }) {
       "       u.full_name AS author_name, COALESCE(p.full_name, m.author_email::text) AS client_author, " +
       "       COALESCE(mi.label, o.label) AS stage_fr, COALESCE(mi.label_en, o.label_en) AS stage_en, mi.is_client_visible AS stage_shown " +
       "  FROM client_message m " +
-      "  LEFT JOIN app_user u ON u.user_id = m.author_user_id " +
+      "  LEFT JOIN person_seen u ON u.user_id = m.author_user_id " +
       "  LEFT JOIN portal_user p ON p.portal_user_id = m.portal_user_id " +
       "  LEFT JOIN milestone_instance mi ON mi.milestone_instance_id = m.milestone_instance_id " +
       "  LEFT JOIN milestone_taken_off o ON o.milestone_instance_id = m.milestone_instance_id " +

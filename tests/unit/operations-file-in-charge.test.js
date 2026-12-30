@@ -84,7 +84,7 @@ describe("who can be chosen", () => {
     mockPrefix.mockResolvedValue("live.");
     const c = connection();
     await inCharge.candidates(c);
-    for (const table of ["app_user", "employee", "user_role", "role", "permission"])
+    for (const table of ["app_user", "staff_seen", "user_role", "role", "permission"])
       expect(c.asked[0].sql).toContain(`live.${table} `);
   });
 

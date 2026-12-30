@@ -52,7 +52,7 @@ async function withNames(client, rows) {
   if (!ids.size) return rows;
   const id = await identityPrefix(client);
   const { rows: users } = await client.query(
-    `SELECT user_id, full_name, email FROM ${id}app_user WHERE user_id = ANY($1::uuid[])`,
+    `SELECT user_id, full_name, email FROM ${id}person_seen WHERE user_id = ANY($1::uuid[])`,
     [[...ids]],
   );
   const name = new Map(users.map((u) => [u.user_id, u.full_name || u.email || null]));
@@ -237,8 +237,8 @@ async function noticesFor(client, ids) {
     `SELECT n.costing_request_id, n.kind, n.user_id, n.sent_by, n.bell, n.chat, n.created_at,
             COALESCE(u.full_name, u.email) AS user_name, COALESCE(s.full_name, s.email) AS sent_by_name
        FROM costing_request_notice n
-       LEFT JOIN ${id}app_user u ON u.user_id = n.user_id
-       LEFT JOIN ${id}app_user s ON s.user_id = n.sent_by
+       LEFT JOIN ${id}person_seen u ON u.user_id = n.user_id
+       LEFT JOIN ${id}person_seen s ON s.user_id = n.sent_by
       WHERE n.costing_request_id = ANY($1::uuid[])
       ORDER BY n.created_at, COALESCE(u.full_name, u.email)`,
     [ids],

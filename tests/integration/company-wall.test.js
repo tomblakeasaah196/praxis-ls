@@ -207,6 +207,21 @@ d("The company wall", () => {
         .toEqual([`from ${w.ann.name}`, `from ${w.ceo.name}`]);
     });
 
+    it("tells of a message only the members who may see its author, a scheduled one sent by a job included", async () => {
+      const repo = require("../../src/modules/smartcomm/smartcomm.repo");
+      const mixed = await group("GROUP", w.ann, w.abe, w.sue, w.sam, w.ceo);
+      for (const viewer of [w.sue, "system"]) {
+        const told = await live.as(viewer, () => repo.memberUserIds(su, mixed, w.sue.user));
+        expect(told.sort()).toEqual(ids(w.sam, w.ceo));
+      }
+      expect((await live.as(w.ceo, () => repo.memberUserIds(su, mixed, w.ceo.user))).sort()).toEqual(ids(w.ann, w.abe, w.sue, w.sam));
+      const strangers = async (p) => (await live.list("system", "SELECT unnest(live.company_wall_strangers($1))", [p && p.user])).filter((id) => ids(...everyone).includes(id)).sort();
+      expect(await strangers(w.ann)).toEqual(ids(w.sue, w.sam));
+      expect(await strangers(w.sam)).toEqual(ids(w.ann, w.abe));
+      expect(await strangers(w.ceo)).toEqual([]);
+      expect(await strangers(null)).toEqual([]);
+    });
+
     it("lets the CEO write to either side, and neither side write to the other", async () => {
       const g = await group("DIRECT", w.ceo, w.ann);
       const msg = "INSERT INTO comms_message (group_id, sender_user_id, body) VALUES ($1, $2, 'hello') RETURNING message_id";
@@ -284,6 +299,28 @@ d("The company wall", () => {
     });
   });
 
+  describe("everybody added has a company", () => {
+    const wall = require("../../src/services/tenant/company-wall.service");
+    const put = (who, wanted) => live.as(who, () => wall.companyFor(su, wanted)).catch((e) => e.code);
+    const login = (who, record) => live.as(who, () => wall.assertHasCompany(su, record)).then(() => "fine", (e) => e.code);
+
+    it("puts new staff in the reader's own company, asks a CEO which, and lets only a CEO choose the other", async () => {
+      expect(await put(w.abe, undefined)).toBe(w.north.id);
+      expect(await put(w.abe, w.north.id)).toBe(w.north.id);
+      expect(await put(w.abe, w.south.id)).toBe("CEO_ONLY");
+      expect(await put(w.ceo, w.north.id)).toBe(w.north.id);
+      expect(await put(w.ceo, undefined)).toBe("COMPANY_NEEDED");
+      expect([await login(w.ceo, null), await login(w.abe, null), await login(w.abe, w.ann.staff)]).toEqual(["COMPANY_NEEDED", "COMPANY_NEEDED", "fine"]);
+    });
+
+    it("asks nothing with the wall off", async () => {
+      await turn(su, false, { inTransaction: true });
+      expect(await put(w.abe, undefined)).toBeUndefined();
+      expect(await put(w.abe, w.south.id)).toBe(w.south.id);
+      expect(await login(w.abe, null)).toBe("fine");
+    });
+  });
+
   describe("nobody opens the gate for themselves", () => {
     const give = "INSERT INTO user_role (user_id, role_id) SELECT $1, role_id FROM role WHERE code = 'CEO'";
 
@@ -338,6 +375,23 @@ d("The company wall", () => {
     it("shows nobody by name to a connection nobody was named on", async () => {
       const names = await live.list(null, "SELECT full_name FROM person_seen WHERE user_id = ANY($1::uuid[])", [ids(...everyone)]);
       expect(new Set(names)).toEqual(new Set([w.north.name, w.south.name]));
+    });
+
+    it("keeps a record's history whole: a hidden author's line stays, with their company and nothing of what they wrote about people", async () => {
+      const ref = `lead:${w.ann.user}`;
+      const line = "INSERT INTO live.immutable_ledger (actor_user_id, actor_name_snapshot, action, entity_ref, after_json) VALUES ($1, $2, $3, $4, $5)";
+      await su.query(line, [w.sue.user, w.sue.name, "wall_saved", ref, JSON.stringify({ stage: "WON" })]);
+      await su.query(line, [w.ann.user, w.ann.name, "wall_opened", ref, "{}"]);
+      await su.query(line, [w.sue.user, w.sue.name, "wall_about_staff", `employee:${w.sam.staff}`, "{}"]);
+      await su.query("INSERT INTO live.event_log (event_type_key, entity_ref, actor_user_id) VALUES ('wall.saved', $1, $2)", [ref, w.sue.user]);
+      const q = "SELECT l.action, l.actor_name_snapshot AS name, l.behind_wall, p.full_name FROM ledger_seen l LEFT JOIN person_seen p ON p.user_id = l.actor_user_id WHERE l.action LIKE 'wall_%' ORDER BY 1";
+      const seen = await live.rows(w.ann, q);
+      expect(seen.map((r) => [r.action, r.behind_wall])).toEqual([["wall_opened", false], ["wall_saved", true]]);
+      expect(seen[1].name).toBe(w.south.name);
+      expect(JSON.stringify(seen)).not.toContain(w.sue.name);
+      expect(await live.list(w.sam, "SELECT action FROM ledger_seen WHERE action LIKE 'wall_%' ORDER BY 1")).toEqual(["wall_about_staff", "wall_opened", "wall_saved"]);
+      expect(await live.list(w.ann, "SELECT count(*)::int FROM event_seen WHERE event_type_key = 'wall.saved'")).toEqual([1]);
+      expect(await live.list(w.ann, "SELECT count(*)::int FROM event_log WHERE event_type_key = 'wall.saved'")).toEqual([0]);
     });
 
     it("cannot be written through", async () => {

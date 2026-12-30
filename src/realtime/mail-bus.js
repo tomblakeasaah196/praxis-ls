@@ -21,4 +21,9 @@ function publishMailEvent(slug, payload, env = "live") {
   }
 }
 
-module.exports = { publishMailEvent, CHANNEL };
+/** Who may see whom changed in this tenant (the company wall): every web process asks again. */
+async function publishWallChanged(slug) {
+  if (slug) await getPublisher().publish(CHANNEL, JSON.stringify({ slug, wall: true }));
+}
+
+module.exports = { publishMailEvent, publishWallChanged, CHANNEL };

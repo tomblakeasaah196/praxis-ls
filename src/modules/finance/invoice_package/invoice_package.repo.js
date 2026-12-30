@@ -58,7 +58,7 @@ async function sheetDocuments(client, dossierId) {
        JOIN document_vault v ON v.doc_id = rd.doc_id
        LEFT JOIN costing_line cl ON cl.costing_line_id = rl.costing_line_id
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = cl.dictionary_item_id
-       LEFT JOIN app_user u ON u.user_id = rd.uploaded_by
+       LEFT JOIN person_seen u ON u.user_id = rd.uploaded_by
       WHERE r.dossier_id = $1
       ORDER BY cl.line_no NULLS LAST, rd.uploaded_at, rd.recon_document_id`,
     [dossierId],
@@ -89,7 +89,7 @@ async function stored(client, invoiceId) {
        FROM invoice_bill b
        JOIN document_vault v ON v.doc_id = b.doc_id
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = b.dictionary_item_id
-       LEFT JOIN app_user u ON u.user_id = b.added_by
+       LEFT JOIN person_seen u ON u.user_id = b.added_by
       WHERE b.invoice_id = $1 ORDER BY b.added_at, b.invoice_bill_id`,
     [invoiceId],
   );
@@ -99,7 +99,7 @@ async function stored(client, invoiceId) {
 async function reasons(client, invoiceId) {
   const { rows } = await client.query(
     `SELECT r.dictionary_item_id, r.reason, r.given_at, u.full_name AS given_by_name
-       FROM invoice_bill_reason r LEFT JOIN app_user u ON u.user_id = r.given_by WHERE r.invoice_id = $1`,
+       FROM invoice_bill_reason r LEFT JOIN person_seen u ON u.user_id = r.given_by WHERE r.invoice_id = $1`,
     [invoiceId],
   );
   return rows;
@@ -136,7 +136,7 @@ async function documentsOfFile(client, { invoiceId, dossierId, clientId }) {
     `SELECT ${DOC}, v.created_at AS uploaded_at, COALESCE(NULLIF(v.title, ''), v.original_name) AS name, u.full_name AS uploaded_by_name,
             kind.name_en AS kind_en, kind.name_fr AS kind_fr
        FROM document_vault v
-       LEFT JOIN app_user u ON u.user_id = v.uploaded_by
+       LEFT JOIN person_seen u ON u.user_id = v.uploaded_by
        LEFT JOIN dictionary_ref kind ON kind.ref_id = v.doc_type_ref_id
       WHERE ${THEIRS} AND v.status <> 'ARCHIVED' AND v.trashed_at IS NULL AND v.replaced_at IS NULL
       ORDER BY v.created_at DESC, v.doc_id LIMIT 200`,
@@ -204,7 +204,7 @@ const recordSend = (client, row) => insertOne(client, "invoice_package_send", { 
 
 async function sends(client, invoiceId) {
   const { rows } = await client.query(
-    `SELECT s.*, u.full_name AS sent_by_name FROM invoice_package_send s LEFT JOIN app_user u ON u.user_id = s.sent_by
+    `SELECT s.*, u.full_name AS sent_by_name FROM invoice_package_send s LEFT JOIN person_seen u ON u.user_id = s.sent_by
       WHERE s.invoice_id = $1 ORDER BY s.sent_at DESC, s.invoice_package_send_id LIMIT 100`,
     [invoiceId],
   );

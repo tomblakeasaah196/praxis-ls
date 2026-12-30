@@ -18,6 +18,7 @@
 const { logger } = require("../../config/logger");
 const recordLabel = require("../../shared/notifications/record-label");
 const { moneyText } = require("../../shared/text/figures");
+const { acrossTheWall } = require("../../shared/db/viewer");
 
 /** "invoice:9f8c…" → "invoice 9f8c" (type + short id). */
 function shortEntity(entityRef) {
@@ -80,7 +81,7 @@ async function describeEntity(client, entityRef) {
     const { rows } = await client.query(
       `SELECT lr.kind, lr.days, lr.starts_on, lr.ends_on, e.full_name, lt.name AS type_name
          FROM leave_request lr
-         LEFT JOIN employee e ON e.employee_id = lr.employee_id
+         LEFT JOIN staff_seen e ON e.employee_id = lr.employee_id
          LEFT JOIN leave_type lt ON lt.leave_type_id = lr.leave_type_id
         WHERE lr.leave_request_id = $1`,
       [id],
@@ -343,4 +344,8 @@ async function subjectUsers(client, entityRef) {
   }
 }
 
-module.exports = { onTaskOpened, onStep, onOutcome, onOverdue, onBunch, delivery };
+module.exports = {
+  // Who decides and who asked can be of either company, whoever pressed the button.
+  onTaskOpened: acrossTheWall(onTaskOpened), onStep: acrossTheWall(onStep), onOutcome: acrossTheWall(onOutcome),
+  onOverdue: acrossTheWall(onOverdue), onBunch: acrossTheWall(onBunch), delivery,
+};
