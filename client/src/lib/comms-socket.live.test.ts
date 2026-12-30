@@ -8,7 +8,7 @@
  * ringing. So these run socket.io's own client against socket.io's own server.
  */
 import { createServer, type Server as HttpServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { connect, createServer as createTcpServer, type AddressInfo, type Socket as TcpSocket } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Server } from "socket.io";
 
@@ -147,6 +147,38 @@ describe("the live connection comes back", () => {
     expect(rings).toEqual(["after"]);
     // Nothing said while it was closed is replayed on the new connection.
     expect(heardByServer).toEqual([]);
+  });
+
+  it("an attempt that went out into nothing: socket.io waits 20 s for it, a call opens the line again at once", async () => {
+    const n = await start();
+    // A network that takes a connection and, for a moment, carries nothing.
+    let carries = true;
+    const lines = new Set<TcpSocket>();
+    const network = createTcpServer((line) => {
+      lines.add(line);
+      line.on("error", () => {});
+      if (!carries) return;
+      const on = connect(n.port, "127.0.0.1");
+      on.on("error", () => {});
+      line.pipe(on).pipe(line);
+      line.on("close", () => on.destroy());
+    });
+    await new Promise<void>((r) => network.listen(0, "127.0.0.1", r));
+    const { s } = page({ ...n, port: (network.address() as AddressInfo).port });
+    expect(await until(() => s.connected, 3000)).toBe(true);
+
+    carries = false;
+    lines.forEach((line) => line.destroy());
+    expect(await until(() => !s.connected, 1000)).toBe(true);
+    window.dispatchEvent(new Event("online"));
+    await new Promise((r) => setTimeout(r, 300));
+    carries = true;
+    // The network is well again, and nobody notices.
+    expect(await until(() => s.connected, 2500)).toBe(false);
+    lib.renewCommsSocket();
+    expect(await until(() => s.connected, 1000)).toBe(true);
+    lines.forEach((line) => line.destroy());
+    network.close();
   });
 
   it("answers whether it is up, for a call about to depend on it", async () => {

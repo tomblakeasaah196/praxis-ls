@@ -16,6 +16,7 @@
  * the same answer, and the item is dropped and reported. When the retries for
  * this session run out, the item stays stored for the next load.
  */
+import { openDb, quietDb, run } from "./call-disk";
 
 export type PartItem = {
   id: string;
@@ -115,28 +116,6 @@ const DB_NAME = "praxis-call-uploads";
 /** A database of their own: a new store in the other one would have to wait
  *  until every tab that still runs yesterday's app has been closed. */
 const PIECES_DB = "praxis-call-pieces";
-const STORE = "items";
-
-function openDb(name = DB_NAME): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(name, 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: "id" });
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-function run<T>(db: IDBDatabase, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, mode);
-    const req = fn(tx.objectStore(STORE));
-    tx.oncomplete = () => resolve(req.result);
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
-  });
-}
 
 /**
  * IndexedDB, with memory as the floor: a private window or a browser that
@@ -149,7 +128,7 @@ export function indexedDbStore(): OutboxStore {
     if (!db) {
       db = typeof indexedDB === "undefined"
         ? Promise.resolve(null)
-        : openDb().catch(() => {
+        : openDb(DB_NAME).catch(() => {
           /* @silent:storage — IndexedDB refused (private window); memory is the floor. */
           return null;
         });
@@ -195,23 +174,7 @@ export function indexedDbStore(): OutboxStore {
 /** The pieces, on the disk only: in memory the recorder has them already, and a
  *  piece that could not be kept costs something only if the page is lost. */
 export function indexedDbPieces(): PieceStore {
-  let db: Promise<IDBDatabase | null> | null = null;
-  const handle = () => (db ??= typeof indexedDB === "undefined"
-    ? Promise.resolve(null)
-    : openDb(PIECES_DB).catch(() => {
-      /* @silent:storage — IndexedDB refused (private window): nothing is kept. */
-      return null;
-    }));
-  const quietly = async <T,>(fn: (d: IDBDatabase) => Promise<T>, none: T): Promise<T> => {
-    const d = await handle();
-    if (!d) return none;
-    try {
-      return await fn(d);
-    } catch {
-      /* @silent:storage — the disk is full or was taken away; see above. */
-      return none;
-    }
-  };
+  const quietly = quietDb(PIECES_DB);
   return {
     all: () => quietly((d) => run(d, "readonly", (s) => s.getAll()) as Promise<PieceItem[]>, []),
     put: (piece) => quietly(async (d) => void (await run(d, "readwrite", (s) => s.put(piece))), undefined),

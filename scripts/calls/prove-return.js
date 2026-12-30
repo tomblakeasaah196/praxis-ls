@@ -13,6 +13,10 @@
  *     card with another one. Where the old address stays reachable, designs that
  *     fail in the field pass.
  *
+ * The live connection is the one people have, a websocket over TLS, and the
+ * script stops where it is not: on http the app's own headers ask for wss, and
+ * everything here would be measured on the app's second way in.
+ *
  * What counts as sound: audio packets arriving on the newest connection AND the
  * element that plays them playing, with the browser's strict autoplay rule on.
  *
@@ -31,10 +35,13 @@
 /* global window, document, localStorage, HTMLMediaElement, AudioBufferSourceNode -- in the page, not here */
 "use strict";
 
+const crypto = require("crypto");
 const fs = require("fs");
 const http = require("http");
+const netSockets = require("net");
 const os = require("os");
 const path = require("path");
+const tls = require("tls");
 const { execFileSync, spawn } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -43,9 +50,10 @@ const SLUG = process.env.PROOF_TENANT || "citenant";
 const BASE_DOMAIN = "praxisls.com";
 const PORT = Number(process.env.PROOF_PORT || 8093);
 const REDIS_PORT = PORT + 100;
+const TLS_PORT = PORT + 200;
 /** The server's own address, on this machine alone. */
 const SERVER_IP = "10.76.0.1";
-const ORIGIN = `http://${SLUG}.${BASE_DOMAIN}:${PORT}`;
+const ORIGIN = `https://${SLUG}.${BASE_DOMAIN}:${TLS_PORT}`;
 const PASSWORD = "Proof-pass-1234";
 /** Scenes at the same time: a browser is two or three busy processes. */
 const AT_ONCE = Number(process.env.PROOF_AT_ONCE || Math.max(1, Math.floor(os.cpus().length * 0.75)));
@@ -79,6 +87,9 @@ class Net {
     this.moves = 0;
     sh("ip", "netns", "add", this.ns);
     undo.push(() => sh("ip", "netns", "del", this.ns));
+    // By name: the kernel keeps a network for minutes after its namespace was
+    // deleted, and the next run would have two cards with one address.
+    undo.push(() => this.down());
     this.in("ip", "link", "set", "lo", "up");
     this.in("iptables", "-A", "INPUT", "-p", "udp", "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED", "-j", "ACCEPT");
     this.in("iptables", "-A", "INPUT", "-p", "udp", "-j", "DROP");
@@ -160,16 +171,20 @@ class Person {
       locale: "en-GB",
       viewport: { width: 1280, height: 800 },
       args: [
-        "--no-sandbox",
+        // Nor by way of the proxy of the machine this runs on: a websocket would
+        // be asked of it.
+        "--no-sandbox", "--no-proxy-server",
         "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
         // A page may only start sound after a tap, or with an open microphone.
         "--autoplay-policy=document-user-activation-required",
         `--host-resolver-rules=MAP ${SLUG}.${BASE_DOMAIN} ${SERVER_IP}`,
-        `--unsafely-treat-insecure-origin-as-secure=${ORIGIN}`,
+        // This run's own certificate, and no other.
+        `--ignore-certificate-errors-spki-list=${door.fingerprint}`,
       ],
     });
     await this.context.addInitScript(watchSound);
     this.page = this.context.pages()[0] || (await this.context.newPage());
+    this.page.on("websocket", (line) => { this.line = line; });
     await this.page.goto(`${ORIGIN}${where}`, { waitUntil: "domcontentloaded" });
   }
   async signIn() {
@@ -249,6 +264,7 @@ async function within(what, test, ms = 15_000) {
 
 const DB = { host: process.env.TENANT_DB_HOST_DEFAULT || "localhost", port: Number(process.env.TENANT_DB_PORT_DEFAULT || 5432) };
 let db;
+const door = { fingerprint: "" };
 const rowOf = async (id) => (await db.query("SELECT * FROM live.comms_call WHERE call_id = $1", [id])).rows[0];
 
 function run(name, cmd, args, env) {
@@ -294,17 +310,41 @@ async function server(people) {
       resolve(res.statusCode === 200);
     }).on("error", () => resolve(false));
   }), 60_000);
+  await openDoor();
+}
+
+/** TLS in front of the API, as nginx is. */
+async function openDoor() {
+  const [key, cert] = ["key.pem", "cert.pem"].map((f) => path.join(work, f));
+  sh("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2",
+    "-keyout", key, "-out", cert, "-subj", `/CN=${SLUG}.${BASE_DOMAIN}`, "-addext", `subjectAltName=DNS:${SLUG}.${BASE_DOMAIN}`);
+  const pem = fs.readFileSync(cert);
+  const spki = new crypto.X509Certificate(pem).publicKey.export({ type: "spki", format: "der" });
+  door.fingerprint = crypto.createHash("sha256").update(spki).digest("base64");
+  const nginx = tls.createServer({ key: fs.readFileSync(key), cert: pem }, (outside) => {
+    const inside = netSockets.connect(PORT, SERVER_IP);
+    for (const [one, other] of [[outside, inside], [inside, outside]]) {
+      one.on("error", () => other.destroy());
+      one.on("close", () => other.destroy());
+      one.pipe(other);
+    }
+  });
+  await new Promise((resolve) => nginx.listen(TLS_PORT, SERVER_IP, resolve));
+  undo.push(() => nginx.close());
 }
 
 /* ── The scenes ──────────────────────────────────────────────────────────── */
 
-/** `a` rings `b`, who answers, and both hear the other. */
-async function talk(a, b) {
+/** `a` rings `b`, who answers, and both hear the other. `settleMs`: how long
+ *  both have had the app open before. */
+async function talk(a, b, settleMs = 0) {
   const { group_id: group } = await a.post("/api/tenant/smartcomm/channels", { name: `${a.name} and ${b.name}`, kind: "DIRECT", member_ids: [b.id] });
   await Promise.all([a.go(`/comms?channel=${group}`), b.go("/comms")]);
+  await pause(settleMs);
   await a.press("Start a voice call");
   await b.press("Answer");
   await Promise.all([a.hears(25_000), b.hears(25_000)]);
+  for (const p of [a, b]) if (!p.line || p.line.isClosed()) throw new Error(`${p.name}'s live connection is no websocket`);
   const { rows } = await db.query("SELECT call_id FROM live.comms_call WHERE group_id = $1 ORDER BY started_at DESC LIMIT 1", [group]);
   return rows[0].call_id;
 }
@@ -365,9 +405,11 @@ const SCENES = {
     // What was recorded, by whom and from when: no number twice, nothing lost
     // but the last two seconds.
     await ann.press("End Call");
+    let seen = "";
     await within("the recording is in", async () => {
       const { rows } = await db.query("SELECT side, part_index, started_ms, duration_seconds * 1000 AS duration_ms FROM live.comms_call_recording WHERE call_id = $1 ORDER BY side, started_ms", [id]);
       const of = (side) => rows.filter((r) => r.side === side);
+      seen = JSON.stringify(rows.map((r) => `${r.side} ${r.part_index} ${r.started_ms}+${r.duration_ms}`));
       if (of("caller").length < 2 || of("callee").length < 2) return false;
       for (const side of ["caller", "callee"]) {
         const mine = of(side);
@@ -377,7 +419,19 @@ const SCENES = {
       }
       say(`the recording: ${["caller", "callee"].map((side) => `${side} ${of(side).map((r) => `${(r.started_ms / 1000).toFixed(1)} s +${(r.duration_ms / 1000).toFixed(1)}`).join(", ")}`).join("; ")}`);
       return true;
-    }, 20_000);
+    }, 20_000).catch((err) => { throw new Error(`${err.message}; there is ${seen}`); });
+  } },
+
+  // Killed before the browser has written its localStorage down: the sign-in is
+  // on the disk by then, and the call is not.
+  early: { people: ["Ann", "Bob"], async run([ann, bob], say) {
+    const id = await talk(ann, bob, 12_000);
+    bob.net.kill();
+    await ann.until("reads Reconnecting", /Reconnecting/, 8_000);
+    await bob.open();
+    const at = Date.now();
+    say(`Bob's browser killed as soon as they talked, and opened again: sound after ${await both(at, bob, ann)}`);
+    await still(id);
   } },
 
   network: { people: ["Ann", "Bob"], async run([ann, bob], say) {
@@ -461,7 +515,7 @@ async function main() {
   const unknown = wanted.filter((n) => !SCENES[n]);
   if (unknown.length) throw new Error(`no scene ${unknown.join(", ")}; there are ${Object.keys(SCENES).join(", ")}`);
   // The longest first, so that nothing long is left for the end.
-  const names = ["long", "gone", "network", "kill", "two", "short", "refresh"].filter((n) => !wanted.length || wanted.includes(n));
+  const names = ["long", "gone", "network", "kill", "two", "short", "refresh", "early"].filter((n) => !wanted.length || wanted.includes(n));
   const cast = Object.fromEntries(names.map((n) => [n, SCENES[n].people.map((who) => new Person(who, n))]));
   await server(Object.values(cast).flat());
 

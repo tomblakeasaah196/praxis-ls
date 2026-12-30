@@ -37,7 +37,7 @@ import {
   startRecording, stopRecording,
 } from "./call-recording";
 import {
-  forgetCall, recallCall, releaseCall, rememberCall, rememberMuted, takeCall, THIS_PAGE,
+  forgetCall, memoryIsBack, recallCall, releaseCall, rememberCall, rememberMuted, takeCall, THIS_PAGE,
 } from "./call-memory";
 import { MicWatch } from "./call-mic-watch";
 import { syncChords } from "./call-chords";
@@ -183,8 +183,8 @@ export const LIVE_WAIT_MS = 5_000;
 /** While the sound is away, how often the call's own state is read: the other
  *  side may have hung up, and the event for that needs the same network. */
 export const RECOVERING_CHECK_MS = 5_000;
-/** Without sound for this long and not a word from the other side either: the
- *  live connection may be a dead one that has not noticed. Opened again. */
+/** Without sound for this long and not a word from the other side either: a live
+ *  connection that is up may be a dead one that has not noticed. Opened again. */
 const QUIET_LINE_MS = 6_000;
 /** The server has this long to say that they are away and not lost. */
 const THEY_ARE_AWAY_MS = 1_500;
@@ -572,6 +572,9 @@ let lockedLine: { callId: string; socket: ReturnType<typeof getCommsSocket> } | 
 let heardAt = 0;
 let quietLineTimer: ReturnType<typeof setTimeout> | null = null;
 
+/** The line this call's signals go over. */
+const theLine = () => lockedLine?.socket ?? getCommsSocket();
+
 /**
  * Send one of the call's signals, over a line that is up or not at all.
  *
@@ -581,8 +584,7 @@ let quietLineTimer: ReturnType<typeof setTimeout> | null = null;
  * here is made up for: on every return of the line both sides say it anew.
  */
 function say(event: string, payload: Record<string, unknown>): void {
-  const line = lockedLine?.socket ?? getCommsSocket();
-  if (line.connected) line.emit(event, payload);
+  if (theLine().connected) theLine().emit(event, payload);
 }
 
 /** Praxis was locked during a call: its signals get a line of their own. */
@@ -1334,6 +1336,7 @@ function talking(callId: string, e: CallEngine): void {
  */
 async function wasHere(theirs: CurrentCall): Promise<boolean> {
   const id = theirs.call_id;
+  await memoryIsBack();
   const here = recallCall(id, currentUserId());
   const free = () => state.phase === "idle" || state.phase === "ended";
   if (!here || !free() || !(await takeCall(id))) return false;
@@ -1341,6 +1344,9 @@ async function wasHere(theirs: CurrentCall): Promise<boolean> {
     releaseCall(id);
     return false;
   }
+  // What the page before this one was still recording. At start it may have been
+  // left alone, as another page's: nobody could tell yet that this one has it.
+  void resumeCallUploads();
   keys.set(id, here.key);
   const peerName = (theirs.side === "caller" ? theirs.callee_name : theirs.caller_name) ?? here.peerName;
   const to: Resting = { row: theirs, side: theirs.side, peerName, peerPhoto: null, muted: here.muted };
@@ -1619,10 +1625,15 @@ function makeEngine(
         } else set({ recovering });
         if (recovering) {
           void checkCall(callId);
-          recoveryCheckTimer = setInterval(() => void checkCall(callId), RECOVERING_CHECK_MS);
+          recoveryCheckTimer = setInterval(() => {
+            // An attempt that went out into nothing, as the network came back,
+            // is waited for for 20 s: longer than the call has.
+            if (!theLine().connected) renewCommsSocket();
+            void checkCall(callId);
+          }, RECOVERING_CHECK_MS);
           const since = Date.now();
           quietLineTimer = setTimeout(() => {
-            if (heardAt < since) renewCommsSocket();
+            if (heardAt < since && theLine().connected) renewCommsSocket();
           }, QUIET_LINE_MS);
         }
         // Back after a drop: whatever was said about a microphone meanwhile
