@@ -60,9 +60,9 @@ async function queueMail(req, row) {
     await enqueue("site-enquiry-mail", "deliver", data, { jobId: `site-enquiry-mail:${req.tenant.slug}:${row.contact_enquiry_id}` });
   } catch (err) {
     logger.warn({ err: { message: err && err.message } }, "[public_intake] could not queue the website message emails; sending in-process");
-    const handler = require("../../../jobs/handlers/site-enquiry-mail");
+    const { runHere } = require("../../../jobs/run-here");
     setImmediate(() => {
-      handler({ data }).catch((e) =>
+      runHere(require("../../../jobs/handlers/site-enquiry-mail"), data).catch((e) =>
         logger.error({ err: { message: e && e.message } }, "[public_intake] website message emails failed in-process"));
     });
   }

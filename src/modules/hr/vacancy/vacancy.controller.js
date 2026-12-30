@@ -42,9 +42,9 @@ async function queueScoreRun(req, run) {
     await enqueue("vacancy-score-all", "score", data, { jobId: `vacancy-score-all-${run.vacancy_score_run_id}`, attempts: 3 });
   } catch (err) {
     logger.warn({ err }, "[vacancy] could not queue the re-scoring; running it in-process");
-    const handler = require("../../../jobs/handlers/vacancy-score-all");
+    const { runHere } = require("../../../jobs/run-here");
     setImmediate(() => {
-      handler({ data }).catch((e) => logger.error({ err: e }, "[vacancy] in-process re-scoring failed"));
+      runHere(require("../../../jobs/handlers/vacancy-score-all"), data).catch((e) => logger.error({ err: e }, "[vacancy] in-process re-scoring failed"));
     });
   }
 }

@@ -65,6 +65,10 @@ function bestSentence(p, asked, weights, more) {
   return best;
 }
 
+/** The best first. Six pages of a tax code say "rate" and "VAT" as well: then the one that says it in the fewest words. */
+const lengthOf = (p) => (p.sentence ? p.sentence.end - p.sentence.start : Infinity);
+const better = (a, b) => Math.round(b.score * 1000) - Math.round(a.score * 1000) || (lengthOf(a) < lengthOf(b) ? -1 : lengthOf(a) > lengthOf(b) ? 1 : a.page - b.page);
+
 /**
  * The passages that answer, best first, each with `score`, `sentence` and how
  * sure the sentence is (`said`: the share of the question it holds).
@@ -88,7 +92,7 @@ function rank(list, asked, weights) {
       return { ...p, score, answers, sentence: s, said: s ? s.share : 0 };
     })
     .filter((p) => p.answers)
-    .sort((a, b) => b.score - a.score || a.page - b.page);
+    .sort(better);
 }
 
-module.exports = { rank, rarity, ENOUGH_WORDS, ENOUGH_MEANING };
+module.exports = { better, rank, rarity, ENOUGH_WORDS, ENOUGH_MEANING };

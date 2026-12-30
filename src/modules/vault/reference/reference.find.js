@@ -12,6 +12,10 @@
  * whose words are in the other language. The company's own are found by meaning
  * only while its AI memory is on.
  *
+ * HALF OF THE LAWS EXIST IN FRENCH ONLY, the ones that apply here among them. The
+ * assistant gives the question in both languages (`other`), and a law with no edition
+ * in the reader's is asked in its own: it then answers as well as any other.
+ *
  * A PAGE THAT WAS HARD TO READ (a scan) is opened and never quoted, and so is a
  * sentence holding a word we were not sure of, or on any scan a figure or a date:
  * a 6 read for an 8 looks as sure as the right one, so people check it on the page.
@@ -25,14 +29,14 @@ const embeddings = require("../../../services/ai/embeddings.service");
 const { isVectorizationOn } = require("../../../services/ai/memory-access");
 const { ARTICLE, sentences, termsOf, askedOf } = require("./reference.passages");
 const { says } = require("./reference.abbreviations");
-const { rank, rarity } = require("./reference.ranking");
+const { better, rank, rarity } = require("./reference.ranking");
 const { unzip } = require("./reference.scan");
 const { included, own } = require("./reference.service");
 
 /** Pages offered: the best, and others nearly as good. */
 const MOST = 3;
 const NEARLY = 0.7;
-/** What an answer in the other language is worth beside one in the reader's. */
+/** What a page in the other language is worth when its document can be read in the reader's too. A law with no such edition loses nothing. */
 const OTHER_LANGUAGE = 0.8;
 /** And a page that cannot be quoted, beside one that can: a doubtful copy never hides a clean one of the same sentence. */
 const HARD_TO_READ = 0.9;
@@ -68,17 +72,29 @@ function named({ file_id, pages, chapters }, names) {
   });
 }
 
-/** The best passages of one shelf. */
-async function onShelf(engine, db, scope, { asked, vector, model, within }) {
+/** The best passages of one shelf. A question that came in both languages is asked of each document in the reader's when it has that edition, else in the other. */
+async function onShelf(engine, db, scope, { asks, wanted, model, within, byMeaning }) {
+  const list = await engine.repo.shelfChapters(db, within);
+  const theirs = new Set(list.filter((f) => f.answers && f.language !== OTHER[wanted]).map((f) => f.document_id));
+  const chapters = new Map(list.map((f) => [f.file_id, { ...f, theirs: theirs.has(f.document_id) }]));
+  const found = [];
+  for (const { asked, vector, of } of asks) {
+    const files = of && list.filter((f) => (f.language === OTHER[wanted] ? of === "other" && !theirs.has(f.document_id) : of === "own")).map((f) => f.file_id);
+    found.push(...(await inWords(engine, db, scope, { asked, files, vector: byMeaning ? vector : null, model, within, chapters })));
+  }
+  return found;
+}
+
+/** The best passages for the question in one language, of `files` or of every text. */
+async function inWords(engine, db, scope, { asked, files, vector, model, within, chapters }) {
   const queries = asked.words.map(query);
-  const { total, counts } = await engine.repo.having(db, queries, within);
+  const { total, counts } = await engine.repo.having(db, queries, within, files);
   if (!total) return [];
   const weights = rarity(total, counts);
   const sum = weights.reduce((a, b) => a + b, 0) || 1;
-  const chapters = new Map((await engine.repo.shelfChapters(db, within)).map((f) => [f.file_id, f]));
   const about = {
     queries, weights: weights.map((w) => w / sum), articles: asked.articles.length ? query(asked.articles) : null,
-    vector: vector ? `[${vector.join(",")}]` : null, model: vector ? model : null, within, limit: LOOKED_AT,
+    vector: vector ? `[${vector.join(",")}]` : null, model: vector ? model : null, within, files, limit: LOOKED_AT,
   };
   const rows = await engine.repo.nearest(db, about);
   const inside = asked.names.length ? [...chapters.values()].flatMap((f) => named(f, asked.names)) : [];
@@ -87,20 +103,23 @@ async function onShelf(engine, db, scope, { asked, vector, model, within }) {
     rows.push(...(await engine.repo.nearest(db, { ...about, inside })).filter((r) => !had.has(keyOf(r))));
   }
   const list = rows.map((r) => ({
-    ...r, scope, chapters: chapters.get(r.file_id).chapters, under: termsOf(chaptersAt(chapters.get(r.file_id).chapters, r.page, r.start_at).join(" "), null), text: r.words.slice(r.start_at, r.end_at), terms: new Set(r.terms), title: termsOf(`${r.title_en || ""} ${r.title_fr || ""}`, null),
+    ...r, scope, asked: vector, theirs: chapters.get(r.file_id).theirs, chapters: chapters.get(r.file_id).chapters, under: termsOf(chaptersAt(chapters.get(r.file_id).chapters, r.page, r.start_at).join(" "), null), text: r.words.slice(r.start_at, r.end_at), terms: new Set(r.terms), title: termsOf(`${r.title_en || ""} ${r.title_fr || ""}`, null),
   }));
   return rank(list, asked, weights);
 }
 
-/** The same document in the language of the question where it has one, and texts in that language before others as good. */
+/** The same document in the language of the question where it answers in it, and before a page of its other edition. */
 function inLanguage(list, wanted) {
   const theirs = (p) => p.language === wanted || p.language === "both";
   const has = new Set(list.filter(theirs).map((p) => p.document_id));
+  const worth = (p) => (!theirs(p) && p.theirs ? OTHER_LANGUAGE : 1);
   return list
     .filter((p) => theirs(p) || !has.has(p.document_id))
-    .map((p) => ({ ...p, score: p.score * (theirs(p) ? 1 : OTHER_LANGUAGE) * (quoted(p) === null ? HARD_TO_READ : 1) }))
-    .sort((a, b) => b.score - a.score || a.page - b.page);
+    .map((p) => ({ ...p, score: p.score * worth(p) * (quoted(p) === null ? HARD_TO_READ : 1) }))
+    .sort(better);
 }
+
+const OTHER = { fr: "en", en: "fr" };
 
 /** The language of a question. It is a few words, so the first one that tells is enough. */
 function languageOf(question) {
@@ -132,14 +151,14 @@ const similar = (a, b) => {
 };
 
 /** The sentence of a passage found by its meaning: its words are not the question's, so each is compared. */
-async function sentencesByMeaning(list, vector) {
+async function sentencesByMeaning(list) {
   const cuts = list.map((p) => sentences(p.text));
   const texts = list.flatMap((p, i) => cuts[i].map((s) => p.text.slice(s.start, s.end).slice(0, 1000)));
   const vectors = await embeddings.embedBatch(null, texts, { timeoutMs: VECTOR_MS });
   if (vectors.length !== texts.length) return;
   let at = 0;
   list.forEach((p, i) => {
-    const of = cuts[i].map((s) => ({ ...s, near: similar(vector, vectors[at++]) }));
+    const of = cuts[i].map((s) => ({ ...s, near: similar(p.asked, vectors[at++]) }));
     p.sentence = of.reduce((best, s) => (!best || s.near > best.near ? s : best), null);
   });
 }
@@ -182,11 +201,22 @@ function quoted(p) {
   return words.length <= LONGEST ? words : `${words.slice(0, LONGEST).replace(/\s+\S*$/, "")}…`;
 }
 
-/** The question's meaning, or null: the words then answer alone. */
-async function meaningOf(question) {
+/** The meaning of each of these words, or none: they then answer alone. */
+async function meaningOf(texts) {
   const model = await embeddings.currentModel(null);
-  const vector = model ? await embeddings.embedOne(null, question, { timeoutMs: VECTOR_MS }) : null;
-  return Array.isArray(vector) && vector.length === embeddings.dim ? { model, vector } : {};
+  const vectors = model ? await embeddings.embedBatch(null, texts, { timeoutMs: VECTOR_MS }) : [];
+  const good = vectors.length === texts.length && vectors.every((v) => Array.isArray(v) && v.length === embeddings.dim);
+  return good ? { model, vectors } : { vectors: [] };
+}
+
+/** The question in the reader's language and in the other. Alone, or said twice in one language, it is asked of every text. */
+function bothWays(question, other, lang) {
+  const second = other && languageOf(other);
+  const wanted = languageOf(question) || (second && OTHER[second]) || lang;
+  const asks = other && second !== wanted
+    ? [{ text: question, of: "own" }, { text: other, of: "other" }]
+    : [{ text: question, of: null }];
+  return { wanted, asks: asks.map((a) => ({ ...a, asked: askedOf(a.text) })).filter((a) => a.asked.words.length || a.asked.articles.length) };
 }
 
 /**
@@ -194,32 +224,34 @@ async function meaningOf(question) {
  *
  * `within`: a file being read. Its document answers first, and the others only
  * when it does not. `lang`: the language to answer in when the question's own
- * cannot be told. `withDb(fn)` lends the company's connection for a moment: none
+ * cannot be told. `other`: the same question in the other language, when whoever
+ * asks can say it. `withDb(fn)` lends the company's connection for a moment: none
  * is held while the embeddings vendor answers.
  */
-async function findPages(withDb, { question, lang = "en", within = null }) {
-  const asked = askedOf(question);
-  if (!asked.words.length && !asked.articles.length) return [];
-  const { model, vector } = await meaningOf(question);
-  const memory = vector ? await withDb((c) => isVectorizationOn(c)) : false;
+async function findPages(withDb, { question, other = null, lang = "en", within = null }) {
+  const { wanted, asks } = bothWays(question, other, lang);
+  if (!asks.length) return [];
+  const { model, vectors } = await meaningOf(asks.map((a) => a.text));
+  asks.forEach((a, i) => { a.vector = vectors[i] || null; });
+  const memory = model ? await withDb((c) => isVectorizationOn(c)) : false;
   const search = async (inside) => {
-    const about = { asked, model, within: inside };
-    const ours = onShelf(included, platformDb, "included", { ...about, vector }).catch((err) => {
+    const about = { asks, wanted, model, within: inside };
+    const ours = onShelf(included, platformDb, "included", { ...about, byMeaning: true }).catch((err) => {
       // taxonomy: degraded-optional: the company's own texts still answer.
       logger.warn({ err: { message: err.message, code: err.code } }, "[reference] the shared texts were not searched for a question");
       return [];
     });
-    const mine = withDb((c) => onShelf(own, c, "own", { ...about, vector: memory ? vector : null }));
+    const mine = withDb((c) => onShelf(own, c, "own", { ...about, byMeaning: memory }));
     const both = [...(await ours), ...(await mine)];
     const pages = new Map();
-    for (const p of inLanguage(both, languageOf(question) || lang)) if (!pages.has(`${p.file_id}:${p.page}`)) pages.set(`${p.file_id}:${p.page}`, p);
+    for (const p of inLanguage(both, wanted)) if (!pages.has(`${p.file_id}:${p.page}`)) pages.set(`${p.file_id}:${p.page}`, p);
     return choose([...pages.values()]);
   };
   let found = within ? await search(within) : [];
   if (!found.length) found = await search(null);
 
-  const byMeaning = found.filter((p) => p.said < SAID && !p.head && !p.unsure);
-  if (vector && byMeaning.length) await sentencesByMeaning(byMeaning, vector);
+  const byMeaning = found.filter((p) => p.asked && p.said < SAID && !p.head && !p.unsure);
+  if (byMeaning.length) await sentencesByMeaning(byMeaning);
   return found.map((p) => {
     const sentence = quoted(p);
     const at = { document_id: p.document_id, file_id: p.file_id, page: p.page };
