@@ -141,7 +141,7 @@ describe("a service that says it is full (429)", () => {
     expect((await gate.route(redis, { seconds: 1, ...lim, now: T0 })).provider).toBe("gemini");
   });
 
-  test("until when: its header, else its words, else a minute, and never more than an hour", () => {
+  test("until when: its header, else its words, and never more than an hour", () => {
     const of = (headers, message = "429") => gate.retryAfterMs(Object.assign(new Error(message), { headers }));
     expect(of({ "retry-after": "95" })).toBe(95_000);
     expect(of(new Map([["retry-after", "12"]]))).toBe(12_000);
@@ -151,7 +151,35 @@ describe("a service that says it is full (429)", () => {
     expect(of({}, "Please try again in 12m0.4s.")).toBe(720_400);
     expect(of({}, "Please try again in 250ms.")).toBe(1000);
     expect(of({ "retry-after": "86000" })).toBe(3_600_000);
-    expect(gate.retryAfterMs(new Error("429"))).toBe(60_000);
-    expect(gate.retryAfterMs(null)).toBe(60_000);
+    expect([gate.retryAfterMs(new Error("429")), gate.retryAfterMs(null)]).toEqual([null, null]);
+  });
+
+  describe.each([["with Redis", false], ["without Redis, in this process", true]])("one that does not say until when, %s", (_name, fail) => {
+    const no = (headers = {}) => Object.assign(new Error("429"), { status: 429, headers });
+    beforeEach(() => { redis._state.fail = fail; });
+    /** Refused at every moment it is asked again: how long it is left alone each time. */
+    const waits = async (from, times) => {
+      const out = [];
+      for (let at = from, i = 0; i < times; i += 1) {
+        await gate.refused(redis, "groq", no(), at);
+        out.push(await gate.fullForMs(redis, "groq", at));
+        at += out[i] + 1;
+      }
+      return out;
+    };
+
+    test("a minute, then twice as long each time, to an hour; and from the start once it has answered", async () => {
+      expect(await waits(T0, 9)).toEqual([1, 2, 4, 8, 16, 32, 60, 60, 60].map((m) => m * 60_000));
+      await gate.answered(redis, "groq");
+      expect(await waits(T0 + 24 * 3_600_000, 2)).toEqual([60_000, 120_000]);
+    });
+
+    test("four requests that were on their way together are one refusal; a time it names itself wins", async () => {
+      for (let i = 0; i < 4; i += 1) await gate.refused(redis, "groq", no(), T0 + i);
+      expect(await gate.fullForMs(redis, "groq", T0)).toBe(60_000);
+      await gate.refused(redis, "groq", no({ "retry-after": "600" }), T0 + 5);
+      expect(await gate.fullForMs(redis, "groq", T0 + 5)).toBe(600_000);
+      expect(await gate.fullForMs(redis, "gemini", T0 + 5)).toBe(0);
+    });
   });
 });

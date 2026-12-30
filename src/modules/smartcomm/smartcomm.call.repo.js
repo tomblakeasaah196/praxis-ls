@@ -792,7 +792,7 @@ async function callIdsForUser(client, userId) {
  * One person's own words of one group call, for good: their lines, and with them
  * the summary that was made of everybody's, unless it was sent as a message. The
  * others' words stay. A part of theirs that nobody has transcribed yet is closed,
- * so its words cannot come in afterwards.
+ * so its words cannot come in afterwards. When they spoke goes too.
  */
 async function eraseSide(client, { callId, side }) {
   return atomically(client, async () => {
@@ -805,6 +805,7 @@ async function eraseSide(client, { callId, side }) {
         WHERE call_id = $1 AND side = $2 AND transcript_status = 'PENDING'`,
       [callId, side],
     );
+    await client.query("UPDATE comms_call_recording SET voice = NULL, voice_ms = NULL WHERE call_id = $1 AND side = $2", [callId, side]);
     const t = await client.query("DELETE FROM comms_call_transcript WHERE call_id = $1 AND side = $2", [callId, side]);
     const s = await client.query("DELETE FROM comms_call_summary WHERE call_id = $1 AND draft_status <> 'SENT'", [callId]);
     return { transcripts: t.rowCount || 0, drafts: s.rowCount || 0 };
@@ -867,10 +868,12 @@ async function bumpTranscriptionAttempts(client, callId) {
   return rows[0] || null;
 }
 
-async function markFinalised(client, callId) {
+/** `upTo`: how far the words went that this was made of. What came in after them,
+ *  while the summary was being written, is not in it. */
+async function markFinalised(client, callId, upTo) {
   const { rows } = await client.query(
-    `UPDATE comms_call SET finalised_at = now() WHERE call_id = $1 RETURNING *`,
-    [callId],
+    `UPDATE comms_call SET finalised_at = $2 WHERE call_id = $1 RETURNING *`,
+    [callId, upTo],
   );
   return rows[0] || null;
 }
@@ -1135,6 +1138,8 @@ async function pendingDraftsInChannel(client, { groupId, userId, limit = 5 }) {
      FROM comms_call_summary s
      JOIN comms_call c ON c.call_id = s.call_id
      WHERE c.group_id = $1 AND c.caller_id = $2 AND s.draft_status = 'PENDING_REVIEW'
+       AND NOT EXISTS (SELECT 1 FROM comms_call_participant p
+                       WHERE p.call_id = c.call_id AND p.user_id = $2 AND p.removed_at IS NOT NULL)
        AND EXISTS (SELECT 1 FROM feature_state f
                    WHERE f.feature_key = 'call_recording' AND f.state = 'on')
      ORDER BY s.put_away_at NULLS FIRST, c.started_at DESC

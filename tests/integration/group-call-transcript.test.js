@@ -244,14 +244,132 @@ d("the words of a group call", () => {
     expect(await send(ann, words(null))).toMatchObject({ status: 200, data: { draft_status: "SENT", is_update: false } });
   });
 
-  it("who may read it: the people who were on it, whoever was removed too, and nobody who was only called or only reads the conversation", async () => {
+  it("a line that was cut: the page goes on with its stay, and a first piece that never arrived is named and waited for", async () => {
+    const { id, a, b, c } = await three();
+    await w.pass(300);
+    // Bob's page comes back into the stay it had, and arrives a second time.
+    const again = await bob.join(id, { stay: b.stay });
+    expect(again.stay).toBe(b.stay);
+    await w.pass(60);
+    for (const page of [a, c]) for (const n of [1, 2, 3]) await page.part(n, { at: (n - 1) * 120, seconds: 118, said: page === a && n === 1 ? [[MORNING, 2]] : [] });
+    // His first two minutes stay on his phone.
+    await again.part(2, { at: 120, seconds: 118, said: [[CAMION, 10]] });
+    await again.part(3, { at: 240, seconds: 118, said: [[OUI, 100]] });
+    await end(a);
+    for (const page of [a, again, c]) expect((await page.declare(3)).status).toBe(200);
+    await w.pass(120);
+    // The call is not finished without it.
+    expect(await stored(id)).toBeNull();
+    const t = await transcript(bob, id);
+    expect(t.gaps).toMatchObject([{ side: "p2", from_s: expect.closeTo(0, 0), to_s: 120, parts: [1] }]);
+    expect(t.state).not.toBe("CERTIFIED");
+    // It arrives after all.
+    expect((await again.part(1, { at: 0, seconds: 118, said: [[PRICE, 30]] })).status).toBe(201);
+    await w.settle();
+    expect(said(await transcript(cat, id)).map((x) => x[1])).toEqual(["good morning everybody", "the price is two million", "le camion est au portail", "oui d'accord"]);
+    expect(await transcript(cat, id)).toMatchObject({ gaps: [], certified: true });
+    expect((await stored(id)).draft_status).toBe("SENT");
+  });
+
+  it("whoever the host took out reads neither the words nor the summary, unless they came back; whoever left by themselves reads all", async () => {
+    const { id, a, b, c } = await three();
+    await ann.ok.post(`/calls/${id}/people`, { user_ids: [dan.id] });
+    const dn = await dan.join(id);
+    await w.pass(20);
+    await a.part(1, { seconds: 18, said: [[MORNING, 2]] });
+    for (const p of [b, c, dn]) await p.part(1, { seconds: 18, said: [[[OUI, 5], [FRIDAY, 8], [PRICE, 11]][[b, c, dn].indexOf(p)]] });
+    // Bob, Cat and Dan are taken out. Cat is added again and comes back, Bob is
+    // added again and does not answer, and Ann goes on.
+    for (const [who, p] of [[bob, b], [cat, c], [dan, dn]]) { await ann.ok.del(`/calls/${id}/people/${who.id}`); p.dies(); }
+    await ann.ok.post(`/calls/${id}/people`, { user_ids: [bob.id, cat.id] });
+    const c2 = await cat.join(id);
+    await w.pass(75);
+    expect(await w.states(id)).toMatchObject({ "Bob Talla": "MISSED", "Cat Ewane": "JOINED", "Dan Njoya": "REMOVED" });
+    await c2.part(1, { at: 20, seconds: 75 });
+    await c2.leave();
+    await w.pass(20);
+    await a.part(2, { at: 18, seconds: 95, said: [[PAPERS, 70]] });
+    w.forget();
+    await end(a);
+    for (const [p, n] of [[a, 2], [b, 1], [c, 1], [dn, 1], [c2, 1]]) expect((await p.declare(n)).status).toBe(200);
+    await w.settle();
+
+    const closed = { status: 403, code: "CALL_RECORD_CLOSED", error: { message: "You were taken out of this call, so its transcript and summary are not open to you." } };
+    for (const who of [bob, dan]) {
+      for (const what of ["transcript", "summary"]) expect(await who.get(`/calls/${id}/${what}`)).toMatchObject(closed);
+      // The assistant asks the same function.
+      for (const ask of [pipeline.getTranscript, pipeline.getSummary]) {
+        await asSystem((x) => expect(ask(x, { callId: id, actor: { user_id: who.id } })).rejects.toMatchObject({ code: "CALL_RECORD_CLOSED", status: 403 }));
+      }
+      expect((await who.ok.get("/calls?app=2")).filter((x) => x.call_id === id).map((x) => x.may_read)).toEqual([false]);
+    }
+    expect([(await ann.ok.get(`/calls/${id}?app=2`)).may_read, (await cat.ok.get(`/calls/${id}?app=2`)).may_read]).toEqual([true, true]);
+    for (const who of [ann, cat]) expect(said(await transcript(who, id)).map((x) => x[1])).toEqual(expect.arrayContaining(["I will send the papers tonight", "oui d'accord", "the price is two million"]));
+    // Dan is not in the conversation the summary was posted in. Whoever is not is
+    // told where to read it, and he may not read it.
+    expect((await stored(id)).draft_status).toBe("SENT");
+    expect(await bell(dan)).toEqual([]);
+    expect(w.told("call:summary_ready")).toEqual(["Ann Mbarga"]);
+    // What was posted is a message of the conversation, and Bob is in it.
+    const thread = await bob.ok.get(`/channels/${chat}/messages`);
+    expect(JSON.stringify(thread)).toContain("A short call.");
+  });
+
+  it("words that come in while the summary is being written are in the next one", async () => {
+    const { id, a, b, c } = await three();
+    await w.records(true, { summary_send: "review" });
+    await w.pass(20);
+    await a.part(1, { seconds: 18, said: [[MORNING, 2]] });
+    await c.part(1, { seconds: 18 });
+    await end(a);
+    for (const p of [a, c]) await p.declare(1);
+    await w.settle();
+    // Bob's phone comes back just as the ten minutes are over.
+    let sentIt = null;
+    w.state.answer = (q) => ({ summary: /camion/.test(q) ? "The truck is there." : "Nothing about the truck.", key_points: [], follow_ups: [] });
+    w.state.meanwhile = async (by) => {
+      if (by !== "writer" || sentIt) return;
+      sentIt = await b.part(1, { seconds: 18, said: [[CAMION, 4]] });
+      await b.declare(1);
+      // Its own job runs beside this one, to the end.
+      for (const job of w.state.jobs.filter((j) => !j.done && j.queue === "call-transcribe-part")) await w.run(job);
+      for (const job of w.state.jobs.filter((j) => !j.done && j.queue === "call-finalise" && j.due <= Date.now())) await w.run(job);
+    };
+    await w.pass(610);
+    expect(sentIt.status).toBe(201);
+    await w.pass(5);
+    expect(w.state.asked).toHaveLength(2);
+    expect((await stored(id)).summary_text).toBe("The truck is there.");
+    // And once is enough.
+    await w.pass(60);
+    expect(w.state.asked).toHaveLength(2);
+  });
+
+  it("a call too long for one summary says so to whoever reads it", async () => {
+    w.state.words = SAYS.map((x, i) => (i === FRIDAY ? "we load on Friday and again ".repeat(4800).trim() : x));
+    try {
+      const { id, a, b, c } = await three();
+      await w.pass(20);
+      await a.part(1, { seconds: 18, said: [[FRIDAY, 2], [BYE, 12]] });
+      for (const p of [b, c]) await p.part(1, { seconds: 18 });
+      await end(a);
+      for (const p of [a, b, c]) await p.declare(1);
+      await w.settle();
+      expect((await stored(id)).summary_text).toBe("A short call.\n\nThe call was too long to be summarised whole: the end of it is not in this summary. The transcript has everything.");
+      expect(w.state.asked[0]).toContain("characters omitted]");
+      expect(w.state.asked[0].length).toBeGreaterThan(120_000);
+    } finally {
+      w.state.words = SAYS;
+    }
+  });
+
+  it("who may read it: the people who were on it, and nobody who was only called or only reads the conversation", async () => {
     const a = await ann.start(chat, [bob, cat]);
     const b = await bob.join(a.callId);
     await w.pass(20);
     await a.part(1, { seconds: 18, said: [[MORNING, 2]] });
     await b.part(1, { seconds: 18, said: [[OUI, 5]] });
-    await ann.ok.del(`/calls/${a.callId}/people/${bob.id}`);
-    b.dies();
+    await b.leave();
     await end(a);
     for (const p of [a, b]) expect((await p.declare(1)).status).toBe(200);
     await w.settle();

@@ -50,7 +50,7 @@ const requestContext = require("../../config/request-context");
 const { logger } = require("../../config/logger");
 const gate = require("./smartcomm.call.gate");
 const signals = require("./smartcomm.call.signals");
-const { SIDES, sidesOf, usersOf, seatSide, personAt, baseOf, placeOf } = require("./smartcomm.call.sides");
+const { SIDES, sidesOf, usersOf, readersOf, mayRead, seatSide, personAt, baseOf, placeOf } = require("./smartcomm.call.sides");
 const {
   FINALISE_DEADLINE_MS, PART_NOMINAL_SECONDS, NEVER_ARRIVED_MS, isPipelineEligible, finaliseReady, recordingStartS, transcriptGaps,
   unrecordedSides, clock, gapNote, buildAttributedTranscript, conversationText, partOffsets, buildTurns,
@@ -266,6 +266,15 @@ async function participantCall(client, callId, userId) {
   const side = me ? me.joined_at && seatSide(me.seat) : sideOf(call, userId);
   if (!side) throw new AppError("NOT_FOUND", "Call not found", 404);
   return { call, side, me };
+}
+
+/** The same, to read what was said. */
+async function readerCall(client, callId, userId) {
+  const found = await participantCall(client, callId, userId);
+  if (found.me && !mayRead(found.me)) {
+    throw new AppError("CALL_RECORD_CLOSED", "You were taken out of this call, so its transcript and summary are not open to you.", 403);
+  }
+  return found;
 }
 
 /** Were somebody's words erased while the summary was being written? It was made
@@ -507,11 +516,12 @@ async function transcribePart({ part, vendor, first = "groq", tenant = {}, diagn
         fallback: false,
       });
       await note("groq", null);
+      if (!diagnostics) await gate.answered(redisClient(), "groq");
       return { ok: true, attempts, result: { ...out, provider: "groq" } };
     } catch (err) {
       groqError = err;
       await note("groq", err);
-      if (!diagnostics && isRateLimited(err)) await gate.markFull(redisClient(), "groq", gate.retryAfterMs(err));
+      if (!diagnostics && isRateLimited(err)) await gate.refused(redisClient(), "groq", err);
       if (only === "groq") return { ok: false, attempts, error: `groq: ${errText(err)}` };
       logger.warn({ err, recording_id: part.recording_id }, "call: groq failed; trying gemini once");
     }
@@ -524,10 +534,11 @@ async function transcribePart({ part, vendor, first = "groq", tenant = {}, diagn
   try {
     const out = await geminiTranscription.transcribe({ audio, mimeType: part.media_type });
     await note("gemini", null);
+    if (!diagnostics) await gate.answered(redisClient(), "gemini");
     return { ok: true, attempts, result: out };
   } catch (err) {
     await note("gemini", err);
-    if (!diagnostics && isRateLimited(err)) await gate.markFull(redisClient(), "gemini", gate.retryAfterMs(err));
+    if (!diagnostics && isRateLimited(err)) await gate.refused(redisClient(), "gemini", err);
     logger.warn({ err, recording_id: part.recording_id }, "call: gemini failed; the part fails");
     const groq = groqError ? errText(groqError) : "skipped (limiter full)";
     return { ok: false, attempts, error: `groq: ${groq}; gemini: ${errText(err)}` };
@@ -718,17 +729,19 @@ async function markNoRecording(client, callId, reason) {
   return { skipped: "no_recording", reason };
 }
 
-/** Has anything the draft is built from changed since `at`? To the millisecond:
- *  `Date.parse` of a date drops them, and a part that settled in the second of
- *  the last draft was never put into the next one. */
-function changedSince(call, parts, at, people = null) {
-  const t = new Date(at).getTime();
-  const later = (v) => !!v && new Date(v).getTime() > t;
+/** How far the words of a call go, in ms: the last time a part was settled, or
+ *  somebody's device said that it is done. To the millisecond: `Date.parse` of a
+ *  date drops them, and a part that settled in the second of the last draft was
+ *  never put into the next one. */
+function wordsUpTo(call, parts, people = null) {
   const said = isGroup(call)
     ? people.flatMap((p) => p.stays.map((x) => x.completed_at))
     : [call.caller_completed_at, call.callee_completed_at];
-  return said.some(later) || parts.some((p) => later(p.transcribed_at));
+  return Math.max(0, ...[...said, ...parts.map((p) => p.transcribed_at)].filter(Boolean).map((v) => new Date(v).getTime()));
 }
+
+/** Has anything the draft is built from changed since `at`? */
+const changedSince = (call, parts, at, people = null) => wordsUpTo(call, parts, people) > new Date(at).getTime();
 
 /** What finalise concludes from the parts: the state, the gaps, the reasons. */
 function assess({ call, parts, names, people = null }) {
@@ -824,6 +837,7 @@ async function finaliseCall({
   // The words of a group may wait an hour for a speech service that is full, and
   // the sweep is then what finds them ready: that is no old call dug up again.
   const announce = origin !== "sweep" || (isGroup(call) && Date.now() - Date.parse(call.ended_at) < LATE_NEWS_MS);
+  const upTo = wordsUpTo(call, parts, people);
   const verdict = assess({ call, parts, names, people });
   const language = DRAFT_LANGUAGES.includes(call.summary_language) ? call.summary_language : "en";
   const status = summary ? summary.draft_status : null;
@@ -848,7 +862,7 @@ async function finaliseCall({
       .catch((err) => logger.warn({ err, callId }, "call: summary redo not booked"));
   }
 
-  return withDb(async (c) => {
+  const written = await withDb(async (c) => {
     if (await erasedSince(c, call, people)) {
       await repo.setTranscriptionState(c, { callId, state: "PENDING" });
       await enqueueFinalise({ callId, tenantMeta, env, origin, deadline: true, delayMs: 1000, jobId: `callfinalerased-${callId}` });
@@ -872,7 +886,7 @@ async function finaliseCall({
     if (!verdict.certified) {
       if (announce) {
         const payload = { call_id: callId, reason: transcriptionReason({ ...call, transcription_state: verdict.state }, parts, people) };
-        for (const u of usersOf(call, people)) rtToUser(u.user_id, "call:transcription_failed", payload, rt);
+        for (const u of readersOf(call, people)) rtToUser(u.user_id, "call:transcription_failed", payload, rt);
       }
       // Ops hears about a call's first failure only (audit A4), and not about
       // a call refused only by its tenant's own budget.
@@ -885,7 +899,7 @@ async function finaliseCall({
         await signals.count({ slug, env, field: `reason:${reason}`, startedAt: call.started_at });
       }
     }
-    await repo.markFinalised(c, callId);
+    await repo.markFinalised(c, callId, new Date(upTo));
     const base = { call_id: callId, state: verdict.state, gaps: verdict.gaps.length };
 
     if (status === "DISCARDED") return { ...base, summary: "discarded" };
@@ -927,8 +941,8 @@ async function finaliseCall({
     // Notify once per call (audit A4); a sweep run never claims. A redraft
     // (late parts) only refreshes an open conversation.
     if (announce && await repo.claimSummaryNotification(c, callId)) {
-      if (onRecord) await tellOnRecord(c, { call, userIds: usersOf(call, people).map((u) => u.user_id), summary: stored, rt });
-      else await notifySummaryReady(c, { call, summary: posted ? { ...stored, draft_status: "SENT" } : stored, names, rt });
+      if (onRecord) await tellOnRecord(c, { call, userIds: readersOf(call, people).map((u) => u.user_id), summary: stored, rt });
+      else if (posted || readersOf(call, people).some((u) => u.user_id === call.caller_id)) await notifySummaryReady(c, { call, summary: posted ? { ...stored, draft_status: "SENT" } : stored, names, rt });
       // The §4 target: 95% of summaries within 2 minutes of hang-up.
       if (call.ended_at) {
         await signals.summaryLatency({
@@ -936,7 +950,7 @@ async function finaliseCall({
         });
       }
     } else if (announce) {
-      for (const userId of onRecord ? usersOf(call, people).map((u) => u.user_id) : [call.caller_id]) {
+      for (const userId of onRecord ? readersOf(call, people).map((u) => u.user_id) : [call.caller_id]) {
         rtToUser(userId, "call:summary_ready", {
           call_id: callId, status: stored.draft_status, provenance: stored.provenance, redraft: true,
         }, rt);
@@ -950,6 +964,19 @@ async function finaliseCall({
       },
     };
   });
+  if (!written.skipped && await withDb((c) => cameLate(c, callId, upTo))) {
+    await enqueueFinalise({
+      callId, tenantMeta, env, origin, deadline, delayMs: 1000, jobId: `callfinallate-${callId}-${Math.floor(Date.now() / 1000)}`,
+    });
+  }
+  return written;
+}
+
+/** Did words come in while the summary was being written? Their own finalise was
+ *  turned away meanwhile, because this one was at work. */
+async function cameLate(client, callId, upTo) {
+  const call = await repo.findCall(client, callId);
+  return changedSince(call, await repo.listRecordingParts(client, callId), upTo, await peopleOn(client, call));
 }
 
 /** The summary of a call that grew from two people's own stays on the record of
@@ -1085,7 +1112,7 @@ async function draftSummary({ call, people = null, names, rows, parts, language,
     return {
       provenance: provenanceOf({ llmOk: true, rows }),
       language,
-      summary_text: withNote(parsed.summary, note),
+      summary_text: withNote(parsed.summary, [note, prompt.cut].filter(Boolean).join(" ")),
       // Minutes in the draft language (CALL-06, owner 17/12/2026); the exact
       // words stay in the transcript behind Show Transcript.
       key_points: parsed.key_points,
@@ -1233,11 +1260,12 @@ async function tellOnRecord(client, { call, userIds, summary, rt = {} }) {
   }
 }
 
-/** Whoever was on this group and is not in the conversation it was started from. */
+/** Whoever was on this group, may read it, and is not in the conversation it was
+ *  started from. */
 async function outsideTheChat(client, call) {
   const { rows } = await client.query(
     `SELECT p.user_id FROM comms_call_participant p
-      WHERE p.call_id = $1 AND p.joined_at IS NOT NULL
+      WHERE p.call_id = $1 AND p.joined_at IS NOT NULL AND p.removed_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM comms_member m WHERE m.group_id = $2 AND m.user_id = p.user_id)`,
     [call.call_id, call.group_id],
   );
@@ -1355,7 +1383,7 @@ const stateOf = (call) => call.transcription_state || (isGroup(call) && chosenUn
 
 /** The attributed transcript, for a participant. */
 async function getTranscript(client, { callId, actor }) {
-  const { call } = await participantCall(client, callId, actor.user_id);
+  const { call } = await readerCall(client, callId, actor.user_id);
   const rows = await repo.listCurrentTranscripts(client, callId);
   const parts = await repo.listRecordingParts(client, callId);
   const people = await peopleOn(client, call);
@@ -1400,7 +1428,7 @@ const namedSides = (call, people) => usersOf(call, people).map((u) => ({
 /** The current draft, for a participant. The callee can read it; only the
  *  caller can send or regenerate it. */
 async function getSummary(client, { callId, actor }) {
-  const { call } = await participantCall(client, callId, actor.user_id);
+  const { call } = await readerCall(client, callId, actor.user_id);
   const summary = await repo.getSummary(client, callId);
   const recording = await recordingForCall(client, call);
   const parts = await repo.listRecordingParts(client, callId);
@@ -1495,9 +1523,10 @@ async function pendingDrafts(client, { groupId, actor }) {
 
 /* ── The caller's actions (and the only writer of a chat message) ────────── */
 
-/** The caller's own side, or a 403 — the callee reads, the caller acts. */
-async function callerCall(client, callId, userId) {
-  const { call } = await participantCall(client, callId, userId);
+/** The caller's own side, or a 403 — the callee reads, the caller acts. What posts
+ *  itself in their name (`automatic`) goes also when they were taken out. */
+async function callerCall(client, callId, userId, { automatic = false } = {}) {
+  const { call } = await (automatic ? participantCall : readerCall)(client, callId, userId);
   if (call.caller_id !== userId) {
     throw new AppError("NOT_CALLER", "Only the caller can send this summary", 403);
   }
@@ -1522,7 +1551,7 @@ async function callerCall(client, callId, userId) {
 async function sendSummary(client, {
   callId, actor, summaryText, keyPoints, followUps, tenantMeta = null, env = "live", automatic = false,
 }) {
-  const call = await callerCall(client, callId, actor.user_id);
+  const call = await callerCall(client, callId, actor.user_id, { automatic });
   const summary = await repo.getSummary(client, callId);
   if (!summary) throw new AppError("NO_SUMMARY", "There is no summary for this call yet", 404);
   if (summary.draft_status === "DISCARDED") {
@@ -1728,7 +1757,7 @@ async function regenerateSummaryJob({ withDb, callId, language, userId, tenantMe
     return row;
   });
   if (!stored) return { skipped: "not_pending" };
-  for (const to of staysOnRecord(call) ? usersOf(call, people).map((u) => u.user_id) : [call.caller_id]) {
+  for (const to of staysOnRecord(call) ? readersOf(call, people).map((u) => u.user_id) : [call.caller_id]) {
     rtToUser(to, "call:summary_ready", {
       call_id: callId, status: stored.draft_status, provenance: drafted.provenance, language: drafted.language, redraft: true,
     }, { slug: (tenantMeta && tenantMeta.slug) || null, env });
@@ -1745,7 +1774,7 @@ async function rerunPart(client, { callId, actor, side, partIndex, tenantMeta = 
   if (!isSide(side) || !Number.isInteger(partIndex) || partIndex < 1) {
     throw new AppError("PART_NOT_FOUND", "That part of the recording does not exist", 404);
   }
-  const { call } = await participantCall(client, callId, actor.user_id);
+  const { call } = await readerCall(client, callId, actor.user_id);
   const part = await repo.findRecordingPart(client, { callId, side, partIndex });
   if (!part) throw new AppError("PART_NOT_FOUND", "That part of the recording does not exist", 404);
   const speaker = isGroup(call) && personAt(await peopleOn(client, call), side);

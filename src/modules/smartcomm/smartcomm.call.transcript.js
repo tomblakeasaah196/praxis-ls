@@ -89,9 +89,13 @@ const PART_SEAM_SECONDS = 3;
  *
  * A number that is missing between two parts that follow each other was never
  * used: a call taken up on another device leaves two for the first one's last
- * pieces (smartcomm.call.service.js rejoin). Nothing is missing there.
+ * pieces (smartcomm.call.service.js rejoin). Nothing is missing there, and the
+ * two devices may even lie over each other. A stay in a group (`stay`) is one page
+ * recording one part after another: there a part that begins well BEFORE what is
+ * in front of it says that a clock is wrong, and not that a number was unused. It
+ * is missing, and before the first part it is given its two minutes.
  */
-function layOut(mine, count, startS = 0, { base = 0, endS = null } = {}) {
+function layOut(mine, count, startS = 0, { base = 0, endS = null, stay = false } = {}) {
   const slots = [];
   const nominal = (from) => (endS === null ? PART_NOMINAL_SECONDS : Math.min(PART_NOMINAL_SECONDS, Math.max(0, endS - from)));
   for (let i = 1, end = startS; i <= count; i += 1) {
@@ -108,8 +112,14 @@ function layOut(mine, count, startS = 0, { base = 0, endS = null } = {}) {
     while (next < slots.length && !slots[next].part) next += 1;
     const to = next < slots.length ? startOf(slots[next].part) : null;
     if (to !== null) {
-      const unused = to - from <= PART_SEAM_SECONDS;
-      slots.slice(i, next).forEach((slot, n) => Object.assign(slot, { from: n ? to : from, to: Math.max(from, to), unused }));
+      const missing = slots.slice(i, next);
+      if (stay && from - to > PART_SEAM_SECONDS) {
+        const [begins, ends] = i ? [to, from] : [Math.max(0, to - missing.length * PART_NOMINAL_SECONDS), to];
+        missing.forEach((slot, n) => Object.assign(slot, { from: n ? ends : begins, to: ends }));
+      } else {
+        const unused = to - from <= PART_SEAM_SECONDS;
+        missing.forEach((slot, n) => Object.assign(slot, { from: n ? to : from, to: Math.max(from, to), unused }));
+      }
     }
     i = next;
   }
@@ -122,21 +132,25 @@ function startOf(part) {
   return ms === null || ms === undefined ? null : Number(ms) / 1000;
 }
 
-const isSettled = (p) => p && (p.transcript_status === "OK" || p.transcript_status === "FAILED");
+const isSettled = (p) => !!p && (p.transcript_status === "OK" || p.transcript_status === "FAILED");
 
-/** Every declared part of every side has a result, on an ended call. In a group,
- *  of every time each person came in. */
+/** Has everything one side recorded come in, and is `done` true of each part? In
+ *  a group, of every time this person came in. */
+function sideIsIn(call, side, parts, done, now = Date.now(), people = null) {
+  if (!isPipelineEligible(call)) return false;
+  const mine = parts.filter((p) => p.side === side);
+  return runsOf(call, side, people).every((run) => {
+    const own = partsOfRun(mine, run);
+    const declared = declaredParts(call, run, own, now);
+    if (declared === null) return false;
+    return layOut(own, declared, spanOf(call, run).from, { base: run.base, stay: isGroup(call) }).every((slot) => slot.unused || (slot.part && done(slot.part)));
+  });
+}
+
+/** Every declared part of every side has a result, on an ended call. */
 function finaliseReady(call, parts, now = Date.now(), people = null) {
   if (!isPipelineEligible(call)) return false;
-  return sidesOf(call, people).every((side) => {
-    const mine = parts.filter((p) => p.side === side);
-    return runsOf(call, side, people).every((run) => {
-      const own = partsOfRun(mine, run);
-      const declared = declaredParts(call, run, own, now);
-      if (declared === null) return false;
-      return layOut(own, declared, spanOf(call, run).from, { base: run.base }).every((slot) => slot.unused || isSettled(slot.part));
-    });
-  });
+  return sidesOf(call, people).every((side) => sideIsIn(call, side, parts, isSettled, now, people));
 }
 
 /**
@@ -180,7 +194,7 @@ function transcriptGaps({ call, parts, people = null }) {
           gaps.push(open);
         }
       };
-      const slots = layOut(own, count, span.from, { base: run.base, endS: span.to });
+      const slots = layOut(own, count, span.from, { base: run.base, endS: span.to, stay: isGroup(call) });
       for (const { index, part, from, to, unused } of slots) {
         if (unused) continue;
         if (part && part.transcript_status === "OK") open = null;
@@ -358,7 +372,7 @@ function partOffsets(parts = [], startS = 0, { call = null, people = null } = {}
     for (const run of runs) {
       const own = partsOfRun(mine, run);
       const from = run.from ? spanOf(call, run).from : startS;
-      for (const slot of layOut(own, highestOf(own, run.base), from, { base: run.base })) at.set(`${side}:${slot.index}`, slot.from);
+      for (const slot of layOut(own, highestOf(own, run.base), from, { base: run.base, stay: isGroup(call) })) at.set(`${side}:${slot.index}`, slot.from);
     }
   }
   return at;
@@ -451,6 +465,7 @@ module.exports = {
   NEVER_ARRIVED_MS,
   isPipelineEligible,
   finaliseReady,
+  sideIsIn,
   recordingStartS,
   transcriptGaps,
   unrecordedSides,

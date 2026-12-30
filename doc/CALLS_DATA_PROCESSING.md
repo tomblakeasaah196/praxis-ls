@@ -116,7 +116,9 @@ another person's device except where two of them sit in one room.
   recording. The transcript that goes out for the summary carries the names of
   the people on the call.
 - The transcript is read by the people who came on to the call, and by nobody who
-  was only called. The summary of a call started from a conversation is posted
+  was only called. Somebody the host took out of the call reads neither the
+  transcript nor the summary on its record, unless they were added again and came
+  back; somebody who left by themselves reads both. The summary of a call started from a conversation is posted
   there by whoever started the call. The summary of a call that grew from two
   people's own stays on the record of that call and is never posted.
 
@@ -156,8 +158,8 @@ transcripts, live notes and unsent drafts of every call of two people the person
 was on, for both sides, in the environment it is run in, and writes a
 `CALL_RECORDS_ERASED` audit event.
 
-Of a group call it deletes **that person's** audio and words, and the summary and
-drafts of the call, which may repeat them. What the others said is theirs and
+Of a group call it deletes **that person's** audio and words, the times at which
+they spoke, and the summary and drafts of the call, which may repeat them. What the others said is theirs and
 stays. The transcript then says that this person's words were erased, and nothing
 they recorded can come up again afterwards: a part that was still on their device
 is refused.

@@ -15,6 +15,7 @@ jest.mock("../../src/shared/http/rate-limit", () => mockStand().limits());
 jest.mock("../../src/services/storage.service", () => mockStand().storage());
 jest.mock("../../src/services/ai/transcription.service", () => mockStand().groq());
 jest.mock("../../src/services/ai/gemini-transcription.service", () => mockStand().gemini());
+jest.mock("../../src/services/ai/speech-audio.service", () => mockStand().sound());
 jest.mock("../../src/services/ai/llm.service", () => mockStand().writer());
 jest.mock("../../src/services/platform/ai-vendor.service", () => mockStand().vendors());
 jest.mock("../../src/services/platform/alert-routing.service", () => mockStand().alerts());
@@ -234,7 +235,7 @@ d("the sound of a group call", () => {
     expect(said(await transcript(cat, id))).toEqual([["Ann", "good morning everybody", 3], ["Bob", "le camion est au portail", 20]]);
   });
 
-  it("a part that cannot be read costs nobody their other words; a worker that died costs none", async () => {
+  it("a part that is no sound at all costs nobody their other words; a worker that died costs none", async () => {
     const { id, a, b, c } = await three();
     await w.pass(200);
     await a.part(1, { at: 0, seconds: 60, said: [[MORNING, 3]] });
@@ -256,7 +257,8 @@ d("the sound of a group call", () => {
     expect(said(t).filter((x) => x[1] !== "(gap)")).toEqual([["Ann", "good morning everybody", 3], ["Bob", "le camion est au portail", 20], ["Ann", "goodbye", 170]]);
     expect(t.gaps).toHaveLength(1);
     expect(t.gaps[0]).toMatchObject({ side: "p1" });
-    expect((await parts(id))[1]).toMatchObject({ transcript_status: "FAILED", error: "recording unreadable", attempts: 0 });
+    // Both services were asked for it, as for a part of a call of two.
+    expect((await parts(id))[1]).toMatchObject({ transcript_status: "FAILED", error: expect.stringMatching(/^groq: [^]*; gemini: /), attempts: 2 });
   });
 
   it("a short yes comes with the rest of what somebody said; a cough and nothing else is no sentence", async () => {
@@ -275,5 +277,178 @@ d("the sound of a group call", () => {
     expect(said(t)).toEqual([["Ann", "good morning everybody", 3], ["Bob", "oui d'accord", 10], ["Bob", "le camion est au portail", 30]]);
     expect(became(t).Cat).toBe("SAID_NOTHING");
     expect(w.state.heard).toHaveLength(2);
+  });
+
+  it("a short last word is never dropped: alone in its part, at the end of a stay, before a return and after it", async () => {
+    const { id, a, b, c } = await three();
+    // Bob says yes and goes: nobody knows yet whether that is all he will say.
+    await b.part(1, { at: 0, seconds: 20, said: [[OUI, 10, 0.5]] });
+    await w.pass(20);
+    await b.leave();
+    expect((await b.declare(1)).status).toBe(200);
+    // Cat talks for more than a minute and then goes with one word more.
+    await c.part(1, { at: 0, seconds: 100, said: [[FRIDAY, 5, 70]] });
+    await w.settle();
+    expect(sent()).toEqual([["groq", "we load on Friday"]]);
+    await w.pass(110);
+    await c.part(2, { at: 100, seconds: 20, said: [[BYE, 12, 0.5]] });
+    await c.leave();
+    expect((await c.declare(2)).status).toBe(200);
+    await w.settle();
+    expect(sent()).toEqual([["groq", "we load on Friday"], ["groq", "goodbye"]]);
+    expect((await parts(id)).filter((p) => p.side === "p2")).toMatchObject([{ transcript_status: "PENDING", voice_ms: expect.any(Number) }]);
+
+    const b2 = await bob.join(id);
+    await w.pass(60);
+    await a.part(1, { at: 0, seconds: 100, said: [[MORNING, 3, 65]] });
+    await a.part(2, { at: 100, seconds: 80 });
+    await w.settle();
+    await b2.part(1, { at: 135, seconds: 40, said: [[CAMION, 5]] });
+    // Ann's last word is in a piece of its own, after everything else of hers went.
+    await a.part(3, { at: 180, seconds: 10, said: [[OUI, 4, 0.5]] });
+    await end(a);
+    for (const [page, n] of [[a, 3], [b2, 1]]) await page.declare(n);
+    await w.settle();
+    expect(said(await transcript(ann, id))).toEqual([
+      ["Ann", "good morning everybody", 3], ["Cat", "we load on Friday", 5], ["Bob", "oui d'accord", 10], ["Cat", "goodbye", 112],
+      ["Bob", "le camion est au portail", 140], ["Ann", "oui d'accord", 184],
+    ]);
+  });
+
+  it("under a second on the whole call is a breath: sent to nobody, and it holds the summary up for a minute at most", async () => {
+    const { id, a, b, c } = await three();
+    await b.part(1, { at: 0, seconds: 20, said: [[OUI, 10, 0.4]] });
+    await w.pass(60);
+    await b.leave();
+    await b.declare(1);
+    await w.settle();
+    await a.part(1, { at: 0, seconds: 50, said: [[MORNING, 3]] });
+    await c.part(1, { at: 0, seconds: 50 });
+    await end(a);
+    for (const page of [a, c]) await page.declare(1);
+    await w.settle();
+    expect(w.state.asked).toHaveLength(0);
+    await w.pass(62);
+    expect(sent()).toEqual([["groq", "good morning everybody"]]);
+    expect(became(await transcript(ann, id))).toEqual({ Ann: "SPOKE", Bob: "SAID_NOTHING", Cat: "SAID_NOTHING" });
+    expect(w.state.asked).toHaveLength(1);
+  });
+
+  it("a part this server cannot open is no silence: it goes whole, and its words are in their place", async () => {
+    const { id, a, b, c } = await three();
+    await w.pass(120);
+    await a.part(1, { at: 0, seconds: 50, said: [[MORNING, 3]] });
+    await b.part(1, { at: 0, seconds: 50, said: [[CAMION, 20], [OUI, 30, 0.5]] });
+    await b.part(2, { at: 50, seconds: 50, said: [[PRICE, 5]] });
+    await c.part(1, { at: 0, seconds: 50 });
+    const his = w.state.objects.get((await parts(id)).find((p) => p.side === "p2").vault_ref);
+    w.state.unopened = (audio) => audio.equals(his);
+    await end(a);
+    for (const [page, n] of [[a, 1], [b, 2], [c, 1]]) await page.declare(n);
+    await w.settle();
+    expect(w.state.heard.map((h) => [h.said.join(" / "), Math.round(h.seconds)]).sort()).toEqual([
+      ["good morning everybody", 2], ["le camion est au portail / oui d'accord", 50], ["the price is two million", 2],
+    ]);
+    const t = await transcript(ann, id);
+    expect(said(t)).toEqual([["Ann", "good morning everybody", 3], ["Bob", "le camion est au portail", 20], ["Bob", "oui d'accord", 30], ["Bob", "the price is two million", 55]]);
+    expect(t).toMatchObject({ gaps: [], timed: true });
+  });
+
+  it("opened once and not a second time: the parts of that request go whole, each on its own", async () => {
+    const { id, a, b, c } = await three();
+    await w.pass(120);
+    await a.part(1, { at: 0, seconds: 50, said: [[MORNING, 3]] });
+    await a.part(2, { at: 50, seconds: 50, said: [[BYE, 40]] });
+    for (const page of [b, c]) await page.part(1, { at: 0, seconds: 50 });
+    const hers = (await parts(id)).filter((p) => p.side === "p1").map((p) => w.state.objects.get(p.vault_ref));
+    const opened = new Set();
+    w.state.unopened = (audio) => {
+      const n = hers.findIndex((x) => x.equals(audio));
+      if (n < 0 || !opened.has(n)) { opened.add(n); return false; }
+      return true;
+    };
+    await end(a);
+    for (const [page, n] of [[a, 2], [b, 1], [c, 1]]) await page.declare(n);
+    await w.settle();
+    expect(sent()).toEqual([["groq", "good morning everybody"], ["groq", "goodbye"]]);
+    expect(said(await transcript(ann, id))).toEqual([["Ann", "good morning everybody", 3], ["Ann", "goodbye", 90]]);
+    expect((await parts(id)).map((p) => [p.transcript_status, p.job_runs])).toEqual([["OK", 1], ["OK", 1], ["OK", 0], ["OK", 0]]);
+  });
+
+  /** Ann with three parts that go in one request, and two who only listen. */
+  async function annInThree() {
+    const all = await three();
+    await w.pass(200);
+    await all.a.part(1, { at: 0, seconds: 60, said: [[MORNING, 3]] });
+    await all.a.part(2, { at: 60, seconds: 60, said: [[PRICE, 10]] });
+    await all.a.part(3, { at: 120, seconds: 60, said: [[BYE, 50]] });
+    for (const page of [all.b, all.c]) await page.part(1, { at: 0, seconds: 60 });
+    await end(all.a);
+    for (const [page, n] of [[all.a, 3], [all.b, 1], [all.c, 1]]) await page.declare(n);
+    return all;
+  }
+
+  it("a joint request that fails takes nobody's words with it: each part goes to the second service on its own", async () => {
+    w.state.down.add("groq");
+    w.state.refuses = (by, sentences) => by === "gemini" && sentences.includes("the price is two million");
+    const { id } = await annInThree();
+    await w.settle();
+    expect(sent()).toEqual([["gemini", "good morning everybody"], ["gemini", "goodbye"]]);
+    const t = await transcript(ann, id);
+    expect(said(t)).toEqual([["Ann", "good morning everybody", 3], ["Ann", "(gap)", null], ["Ann", "goodbye", 170]]);
+    expect(t.gaps).toMatchObject([{ side: "p1", from_s: 60, to_s: 120 }]);
+    expect((await parts(id)).slice(0, 3).map((p) => [p.transcript_status, p.attempts, p.error])).toEqual([
+      ["OK", 2, null], ["FAILED", 2, "groq: groq: 503; gemini: gemini: 500"], ["OK", 2, null],
+    ]);
+  });
+
+  it("the same while the first has no room: together to the second, and then each on its own", async () => {
+    await gate.takeProvider(redis, "groq", { seconds: Math.floor(config.GROQ_TRANSCRIBE_AUDIO_SECONDS_PER_HOUR * gate.GROUP_SHARE), group: true });
+    w.state.refuses = (by, sentences) => sentences.length > 1;
+    const { id } = await annInThree();
+    await w.settle();
+    expect(sent()).toEqual([["gemini", "good morning everybody"], ["gemini", "the price is two million"], ["gemini", "goodbye"]]);
+    expect(said(await transcript(ann, id)).map((x) => x[1])).toEqual(["good morning everybody", "the price is two million", "goodbye"]);
+  });
+
+  it("the second has room for one of them only: that one is there, and the others wait for their turn", async () => {
+    w.state.down.add("groq");
+    const share = Math.floor(config.GEMINI_TRANSCRIBE_RPM * gate.GROUP_SHARE);
+    // Not at the end of a minute: the count would start again under the test.
+    const { id } = await annInThree();
+    const into = Date.now() % 60_000;
+    if (into > 45_000) await new Promise((r) => { setTimeout(r, 60_100 - into); });
+    for (let i = 1; i < share; i += 1) await gate.takeProvider(redis, "gemini", { group: true });
+    await w.settle();
+    expect(sent()).toEqual([["gemini", "good morning everybody"]]);
+    expect((await parts(id)).slice(0, 3).map((p) => [p.transcript_status, p.job_runs])).toEqual([["OK", 1], ["PENDING", 0], ["PENDING", 0]]);
+    await redis.del(gate.keys.RPM_KEY("gemini", Math.floor(Date.now() / 60_000)));
+    w.state.down.clear();
+    await w.pass(70);
+    expect(said(await transcript(ann, id)).map((x) => x[1])).toEqual(["good morning everybody", "the price is two million", "goodbye"]);
+  });
+
+  it("erased while their words are on the way: nothing of what comes back is written, and the others' is", async () => {
+    let done = null;
+    w.state.meanwhile = async (by, sentences) => {
+      if (done || !sentences.includes("goodbye")) return;
+      done = await requestContext.run({ tenant: w.slug, env: "live", viewer: "system" }, () => registry.withTenantConnection(meta, "live", (c) => pipeline.eraseUserCallRecords(c, { userId: ann.id, actor: { user_id: bob.id } })));
+    };
+    const { id, a, b, c } = await three();
+    await w.pass(130);
+    await a.part(1, { at: 0, seconds: 60, said: [[MORNING, 3]] });
+    await a.part(2, { at: 60, seconds: 60, said: [[BYE, 50]] });
+    await b.part(1, { at: 0, seconds: 60, said: [[CAMION, 20]] });
+    await c.part(1, { at: 0, seconds: 60 });
+    await end(a);
+    for (const [page, n] of [[a, 2], [b, 1], [c, 1]]) await page.declare(n);
+    await w.settle();
+    expect(done).toMatchObject({ audio_parts: 2 });
+    const t = await transcript(bob, id);
+    expect(said(t)).toEqual([["Bob", "le camion est au portail", 20]]);
+    expect(became(t)).toEqual({ Ann: "ERASED", Bob: "SPOKE", Cat: "SAID_NOTHING" });
+    const hers = async (table) => (await w.su.query(`SELECT 1 FROM ${table} WHERE call_id = $1 AND side = 'p1' ${table === "comms_call_recording" ? "AND (voice IS NOT NULL OR transcript_status <> 'FAILED')" : ""}`, [id])).rows;
+    expect([await hers("comms_call_transcript"), await hers("comms_call_recording")]).toEqual([[], []]);
+    expect(w.state.asked.join()).not.toMatch(/goodbye|good morning/);
   });
 });

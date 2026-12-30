@@ -43,7 +43,7 @@ async function insertGroup(client, {
 }
 
 const PERSON = `
-  p.call_id, p.user_id, p.seat, p.state, p.state_at, p.invited_by, p.invited_at, p.joined_at, p.app, p.ring_alerts, p.words_erased_at,
+  p.call_id, p.user_id, p.seat, p.state, p.state_at, p.invited_by, p.invited_at, p.joined_at, p.app, p.ring_alerts, p.words_erased_at, p.removed_at,
   u.full_name AS name, ${shownAvatarOfUser("u")} AS avatar_ref,
   s.stay, s.in_room_at, s.left_at, s.created_at AS stay_at`;
 const LAST_STAY = `
@@ -94,6 +94,8 @@ async function addPerson(client, { callId, userId, state, invitedBy = null, app 
  * A person's row changes. `state` starts its own clock (`state_at`); `at` is for
  * somebody who left before anybody noticed. `asked` is being called again: the
  * same row, asked by somebody else, with its alerts counted from the start.
+ * Whoever was taken out stays marked as that until they come in again: being
+ * called once more and not answering opens nothing to them.
  */
 async function setPerson(client, { callId, userId, state = null, at = null, asked = null, app = null, turnToken = null }) {
   await client.query(
@@ -101,6 +103,7 @@ async function setPerson(client, { callId, userId, state = null, at = null, aske
        state       = COALESCE($3, state),
        state_at    = CASE WHEN $3::text IS NULL OR $3 = state THEN state_at ELSE COALESCE($4::timestamptz, clock_timestamp()) END,
        joined_at   = CASE WHEN $3 = 'JOINED' THEN COALESCE(joined_at, clock_timestamp()) ELSE joined_at END,
+       removed_at  = CASE $3 WHEN 'REMOVED' THEN COALESCE(removed_at, clock_timestamp()) WHEN 'JOINED' THEN NULL ELSE removed_at END,
        invited_by  = CASE WHEN $5::uuid IS NULL THEN invited_by ELSE $5::uuid END,
        invited_at  = CASE WHEN $5::uuid IS NULL THEN invited_at ELSE clock_timestamp() END,
        ring_alerts = CASE WHEN $5::uuid IS NULL THEN ring_alerts END,
@@ -116,7 +119,7 @@ const LAST_POSSIBLE_STAY = 99;
 /** Every stay of everybody on this call, in the order they came in. */
 async function staysOf(client, callId) {
   const { rows } = await client.query(
-    `SELECT user_id, stay, created_at, in_room_at, left_at, parts_declared, completed_at
+    `SELECT user_id, stay, created_at, first_in_room_at, in_room_at, left_at, parts_declared, completed_at
        FROM comms_call_stay WHERE call_id = $1 ORDER BY user_id, stay`,
     [callId],
   );
@@ -152,7 +155,8 @@ async function openStay(client, { callId, userId }) {
 }
 
 /** The same page comes back into the stay it had: it has to arrive again, and its
- *  recording goes on, so what it had said about the end of it counts no more. */
+ *  recording goes on, so what it had said about the end of it counts no more. When
+ *  it first came in stays (`first_in_room_at`): its recording began then. */
 async function reopenStay(client, { callId, userId, stay }) {
   await client.query(
     `UPDATE comms_call_stay SET left_at = NULL, in_room_at = NULL, created_at = clock_timestamp(), parts_declared = NULL, completed_at = NULL
@@ -164,7 +168,7 @@ async function reopenStay(client, { callId, userId, stay }) {
 /** Their page said, from inside the room, that it is there. */
 async function enterStay(client, { callId, userId, stay }) {
   const { rowCount } = await client.query(
-    `UPDATE comms_call_stay SET in_room_at = clock_timestamp(), left_at = NULL
+    `UPDATE comms_call_stay SET in_room_at = clock_timestamp(), left_at = NULL, first_in_room_at = COALESCE(first_in_room_at, clock_timestamp())
       WHERE call_id = $1 AND user_id = $2 AND stay = $3 AND in_room_at IS NULL`,
     [callId, userId, stay],
   );

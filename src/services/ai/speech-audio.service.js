@@ -16,6 +16,28 @@ const { spawn } = require("child_process");
 const RATE = 16_000;
 const DECODE_TIMEOUT_MS = 60_000;
 
+/**
+ * No more than this many recordings are opened at a time in one process. The
+ * worker has eight of these jobs side by side, and each ffmpeg wants a processor
+ * for itself: the calls that are going on need them more. A recording that waits
+ * for its turn is not running out of time.
+ */
+const AT_ONCE = 2;
+let open = 0;
+const queue = [];
+async function inTurn(fn) {
+  if (open < AT_ONCE) open += 1;
+  else await new Promise((resolve) => { queue.push(resolve); });
+  try {
+    return await fn();
+  } finally {
+    // The place goes to the next one as it is, or is free again.
+    const next = queue.shift();
+    if (next) next();
+    else open -= 1;
+  }
+}
+
 /** Run ffmpeg. Resolves with what it wrote to its output, when `read`. */
 function runFfmpeg(args, { timeoutMs, read = false }) {
   return new Promise((resolve, reject) => {
@@ -45,7 +67,9 @@ function runFfmpeg(args, { timeoutMs, read = false }) {
  * @param {Buffer} audio
  * @returns {Promise<Int16Array>} 16 kHz, mono
  */
-async function samplesOf(audio, { timeoutMs = DECODE_TIMEOUT_MS } = {}) {
+const samplesOf = (audio, { timeoutMs = DECODE_TIMEOUT_MS } = {}) => inTurn(() => decode(audio, timeoutMs));
+
+async function decode(audio, timeoutMs) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "praxis-voice-"));
   try {
     const input = path.join(dir, "part.bin");
@@ -84,4 +108,4 @@ function wavOf(stretches) {
   return out;
 }
 
-module.exports = { RATE, runFfmpeg, samplesOf, wavOf };
+module.exports = { RATE, AT_ONCE, runFfmpeg, samplesOf, wavOf };

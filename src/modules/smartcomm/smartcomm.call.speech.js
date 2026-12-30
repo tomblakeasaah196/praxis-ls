@@ -13,13 +13,17 @@
  *                  time of each word; else to Gemini, clip by clip
  *   4. put back    every sentence in its own part, at its own second
  *
- * One Groq attempt, then one Gemini attempt, then the parts have failed (O1), as
- * for a call of two. The one difference: a service that is FULL is no failure.
- * The parts are given back and the job waits until there is room, because a
- * group's words come a little later and a call of two goes first. While Groq is
- * full and Gemini does not work, the parts keep their claim and are tried again
- * when it has run out, as after a worker that died: three times, and then they
- * have failed.
+ * A part that cannot be listened to is not lost for that: it goes as it is, whole
+ * and alone, the way a part of a call of two does.
+ *
+ * Two attempts for each part, and then it has failed (O1), as for a call of two:
+ * Groq once and Gemini once, or, while Groq is full, Gemini twice. A request that
+ * fails takes none of its parts with it: the second attempt is for each part on
+ * its own. And a service that is FULL is no failure. The parts are given back and
+ * the job waits until there is room, because a group's words come a little later
+ * and a call of two goes first. While Groq is full and Gemini does not work, the
+ * parts keep their claim and are tried again when it has run out, as after a
+ * worker that died: three times, and then they have failed.
  */
 "use strict";
 
@@ -33,8 +37,9 @@ const repo = require("./smartcomm.call.repo");
 const gate = require("./smartcomm.call.gate");
 const signals = require("./smartcomm.call.signals");
 const { personAt } = require("./smartcomm.call.sides");
-const { listen, lengthOf } = require("./smartcomm.call.voice");
-const { BETWEEN_MS, nextRequest, lay, place, piecesOf } = require("./smartcomm.call.clips");
+const { FINALISE_DEADLINE_MS, PART_NOMINAL_SECONDS, sideIsIn } = require("./smartcomm.call.transcript");
+const { LEAST_VOICE_MS, listen, lengthOf } = require("./smartcomm.call.voice");
+const { BETWEEN_MS, nextRequest, secondsOf, lay, place, piecesOf } = require("./smartcomm.call.clips");
 
 const pipeline = () => require("./smartcomm.call.pipeline.service");
 
@@ -55,14 +60,14 @@ async function soundOf(part) {
 
 /* ── Listen ──────────────────────────────────────────────────────────────── */
 
-/** One waiting part, listened to: `{ part, voice }`, or `{ part, error }`. */
-async function heard(part) {
+/** Where in a waiting part is a voice, or null when it could not be listened to.
+ *  That says nothing about what is in it. */
+async function voiceIn(part) {
   try {
-    return { part, voice: listen(await soundOf(part), RATE) };
+    return listen(await soundOf(part), RATE);
   } catch (err) {
-    // The bytes are gone or are no sound: no service can help either.
-    logger.warn({ err, recording_id: part.recording_id }, "call: a part of a group could not be listened to");
-    return { part, error: "recording unreadable" };
+    logger.warn({ err, recording_id: part.recording_id }, "call: a part of a group could not be listened to; it goes whole");
+    return null;
   }
 }
 
@@ -77,6 +82,20 @@ const silent = (client, part) => settle(client, part, { status: "OK" });
 function moreIsComing(call, person) {
   const last = person && person.stays[person.stays.length - 1];
   return call.status === "IN_CALL" && !!last && !last.left_at && (last.parts_declared === null || last.parts_declared === undefined);
+}
+
+/**
+ * How long this person speaks on the whole call, as far as it was listened to,
+ * and whether nothing can be added to that any more: every part of theirs is
+ * here, or is not waited for any longer. A part that went whole may be full of
+ * words, so it counts as somebody who spoke.
+ */
+function saidBy(call, people, side, parts) {
+  const known = (p) => p.voice !== null || p.transcript_status !== "PENDING";
+  const ms = parts.filter((p) => p.side === side)
+    .reduce((n, p) => n + (p.voice === null ? (p.transcript_status === "OK" ? LEAST_VOICE_MS : 0) : Number(p.voice_ms)), 0);
+  const over = !!call.ended_at && Date.now() - Date.parse(call.ended_at) >= FINALISE_DEADLINE_MS;
+  return { ms, all: over || sideIsIn(call, side, parts, known, Date.now(), people) };
 }
 
 /* ── Send ────────────────────────────────────────────────────────────────── */
@@ -121,8 +140,9 @@ async function byGroq({ sound, vendor }) {
   return { ...out, provider: "groq", byPart: place(sound.laid, out), languages: new Map() };
 }
 
-async function byGemini({ sound, request }) {
-  const pieces = piecesOf(sound.laid, request.parts).filter((p) => p.to > p.from);
+async function byGemini({ sound, parts }) {
+  const theirs = new Set(parts.map((p) => Number(p.part_index)));
+  const pieces = piecesOf(sound.laid.filter((c) => theirs.has(c.index)), parts).filter((p) => p.to > p.from);
   const out = await geminiTranscription.transcribeClips({
     clips: pieces.map((p) => wavOf([sound.samples(p.index, p.from, p.to)])), mimeType: "audio/wav",
   });
@@ -141,49 +161,86 @@ async function byGemini({ sound, request }) {
   return { ...out, byPart, languages };
 }
 
+/** One part as it was recorded. A service that gives no times gives its words the
+ *  time of the part. */
+async function wholePart(part) {
+  const audio = await storage.get(part.vault_ref);
+  if (!audio) throw new Error("no audio");
+  const mimeType = part.media_type;
+  const placed = (out, provider) => {
+    const text = String(out.text || "").trim();
+    const all = text ? [{ start: 0, end: Number(part.duration_seconds) || 0, text }] : [];
+    const segments = Array.isArray(out.segments) && out.segments.length ? out.segments : all;
+    return { ...out, provider, byPart: new Map([[Number(part.part_index), segments]]), languages: new Map() };
+  };
+  return {
+    groq: async (vendor) => placed(await transcription.transcribe({
+      audio, mimeType, language: null, vendor, detectLanguage: true, maxRetries: 0, fallback: false, limitIsNoFault: true,
+    }), "groq"),
+    gemini: async () => placed(await geminiTranscription.transcribe({ audio, mimeType }), "gemini"),
+  };
+}
+
+/** What each service is asked with, once the sound of a request is there. */
+async function soundFor(request) {
+  if (request.whole) return wholePart(request.parts[0]);
+  const sound = await cut(request);
+  return { groq: (vendor) => byGroq({ sound, vendor }), gemini: (parts) => byGemini({ sound, parts }) };
+}
+
+/** How many seconds of a request are of these parts. */
+const secondsIn = (request, parts) => (request.whole
+  ? request.seconds
+  : secondsOf(request.clips.filter((c) => parts.some((p) => Number(p.part_index) === c.index))));
+
 /**
- * One request: Groq once, then Gemini once. `{ ok, result }`, or `{ ok: false,
- * error }`: with `full` when neither had room, and `groqFull` when Groq had none
- * and Gemini failed.
+ * One request, and what became of each part of it:
+ *
+ *   done      `[{ parts, result, attempts }]`, one for each answer
+ *   left      no service had room: `[{ part, error, attempts }]`
+ *   failed    the same, for those that were tried twice
+ *   groqFull  Groq was not tried, or said that it is full
  */
-async function send({ request, first, tenant }) {
+async function send({ sound, parts, first, tenant }) {
   const { errText, isRateLimited, groqVendor, redisClient } = pipeline();
   const redis = redisClient();
-  let sound;
-  try {
-    sound = await cut(request);
-  } catch (err) {
-    logger.warn({ err }, "call: the parts of a group could not be cut");
-    return { ok: false, attempts: 0, error: "recording unreadable" };
-  }
+  const out = { done: [], left: [], failed: [], groqFull: first !== "groq" };
   const ask = async (provider, fn) => {
     try {
       const result = await fn();
       await signals.providerResult({ slug: tenant.slug, env: tenant.env, provider });
+      await gate.answered(redis, provider);
       return { result };
     } catch (err) {
       const full = isRateLimited(err);
       await signals.providerResult({ slug: tenant.slug, env: tenant.env, provider, rateLimited: full });
-      if (full) await gate.markFull(redis, provider, gate.retryAfterMs(err));
+      if (full) await gate.refused(redis, provider, err);
       logger.warn({ err, provider, full }, "call: a speech service did not take a group's words");
       return { err, full };
     }
   };
-  let attempts = 0;
+  let attempts = 1;
   let groq = "skipped (limiter full)";
-  let groqFull = first !== "groq";
+  /** False when these were several and it did not work: each is then asked for alone. */
+  const askGemini = async (some) => {
+    const { result, err, full } = await ask("gemini", () => sound.gemini(some));
+    if (result) out.done.push({ parts: some, result, attempts });
+    else if (some.length > 1 && !full) return false;
+    else out[full ? "left" : "failed"].push(...some.map((part) => ({ part, attempts, error: `groq: ${groq}; gemini: ${errText(err)}` })));
+    return true;
+  };
   if (first === "groq") {
-    attempts += 1;
-    const out = await ask("groq", async () => byGroq({ sound, vendor: await groqVendor() }));
-    if (out.result) return { ok: true, attempts, result: out.result };
-    groq = errText(out.err);
-    groqFull = out.full;
-    if (!(await gate.takeGemini(redis, { group: true }))) return { ok: false, full: true, attempts, error: `groq: ${groq}; gemini: rate limited (limiter full)` };
+    const { result, err, full } = await ask("groq", async () => sound.groq(await groqVendor()));
+    if (result) return { ...out, done: [{ parts, result, attempts }] };
+    groq = errText(err);
+    out.groqFull = full;
+  } else if (await askGemini(parts)) return out;
+  attempts = 2;
+  for (const part of parts) {
+    if (await gate.takeGemini(redis, { group: true })) await askGemini([part]);
+    else out.left.push({ part, attempts: 1, error: `groq: ${groq}; gemini: rate limited (limiter full)` });
   }
-  attempts += 1;
-  const out = await ask("gemini", () => byGemini({ sound, request }));
-  if (out.result) return { ok: true, attempts, result: out.result };
-  return { ok: false, full: out.full, groqFull, attempts, error: `groq: ${groq}; gemini: ${errText(out.err)}` };
+  return out;
 }
 
 /* ── The job ─────────────────────────────────────────────────────────────── */
@@ -205,9 +262,10 @@ function waitingOf(all, side) {
 
 /**
  * The next request of one person: `{ sent }`, or why there is none. `turn`: this
- * job has its company's turn already.
+ * job has its company's turn already. `whole`: the parts that cannot be listened
+ * to, which this job found out.
  */
-async function oneRequest({ withDb, callId, side, tenantMeta, env, turn }) {
+async function oneRequest({ withDb, callId, side, tenantMeta, env, turn, whole }) {
   const p = pipeline();
   const redis = p.redisClient();
   const slug = tenantMeta && tenantMeta.slug;
@@ -218,27 +276,35 @@ async function oneRequest({ withDb, callId, side, tenantMeta, env, turn }) {
     const waiting = waitingOf(await repo.listRecordingParts(c, callId), side);
     if (!waiting.length) return { skipped: "settled" };
     const refused = await p.notToBeSent(c, call);
-    if (!refused) return { unheard: waiting.filter((x) => x.voice === null) };
+    if (!refused) return { unheard: waiting.filter((x) => x.voice === null && !whole.has(x.recording_id)) };
     for (const part of waiting) await settle(c, part, { status: "FAILED", error: refused.error });
     return { skipped: refused.skipped };
   });
   if (read.skipped) return read;
 
   const listened = [];
-  for (const part of read.unheard) listened.push(await heard(part));
+  for (const part of read.unheard) {
+    const voice = await voiceIn(part);
+    if (voice) listened.push({ part, voice });
+    else whole.add(part.recording_id);
+  }
 
   const chosen = await withDb(async (c) => {
-    for (const { part, voice, error } of listened) {
-      if (error) await settle(c, part, { status: "FAILED", error });
-      else {
-        const row = await repo.setPartVoice(c, { recordingId: part.recording_id, voice, voiceMs: lengthOf(voice) });
-        if (row && !voice.length) await silent(c, row);
-      }
+    for (const { part, voice } of listened) {
+      await repo.setPartVoice(c, { recordingId: part.recording_id, voice, voiceMs: lengthOf(voice) });
     }
     const call = await repo.findCall(c, callId);
-    const person = personAt(await p.peopleOn(c, call), side);
-    const mine = waitingOf(await repo.listRecordingParts(c, callId), side).filter((x) => x.voice !== null);
-    const request = nextRequest(mine, { more: moreIsComing(call, person) });
+    const people = await p.peopleOn(c, call);
+    const all = await repo.listRecordingParts(c, callId);
+    const mine = [];
+    for (const part of waitingOf(all, side)) {
+      if (part.voice && !part.voice.length) await silent(c, part);
+      else if (part.voice || whole.has(part.recording_id)) mine.push(part);
+    }
+    const alone = mine.find((x) => whole.has(x.recording_id));
+    const request = alone
+      ? { whole: true, parts: [alone], clips: [], seconds: Number(alone.duration_seconds) || PART_NOMINAL_SECONDS }
+      : nextRequest(mine, { more: moreIsComing(call, personAt(people, side)), said: saidBy(call, people, side, all) });
     if (!request) return { skipped: mine.length ? "waiting_for_more" : "nothing_said" };
     if (request.silent) {
       for (const part of request.parts) await silent(c, part);
@@ -268,30 +334,45 @@ async function oneRequest({ withDb, callId, side, tenantMeta, env, turn }) {
   if (!chosen.request) return chosen;
 
   const { call, first, request } = chosen;
-  const outcome = await send({ request, first, tenant: { slug, env } });
-  if (outcome.full && !tooLate(request.parts)) {
+  const sound = await soundFor(request).catch((err) => {
+    logger.warn({ err, callId, side, whole: !!request.whole }, "call: the sound of a group's parts could not be read");
+    return null;
+  });
+  if (!sound && !request.whole) {
+    // They were listened to, and cannot be opened now: each goes as it is.
+    request.parts.forEach((x) => whole.add(x.recording_id));
     await withDb((c) => repo.releaseParts(c, request.parts.map((x) => x.recording_id)));
-    return { deferred: true, retryInMs: await roomInMs(redis), slotAt: Date.now() };
+    return { again: true };
   }
-  if (outcome.groqFull && request.parts.every((x) => Number(x.job_runs) < p.PART_MAX_RUNS)) {
-    return { deferred: true, retryInMs: p.STALE_MINUTES * 60_000 + 1000, slotAt: Date.now() };
-  }
+  const outcome = sound
+    ? await send({ sound, parts: request.parts, first, tenant: { slug, env } })
+    // The bytes are gone: no service can help either.
+    : { done: [], left: [], failed: [{ part: request.parts[0], attempts: 0, error: "recording unreadable" }], groqFull: false };
+
+  const late = tooLate(request.parts);
+  const kept = outcome.failed.filter((x) => outcome.groqFull && Number(x.part.job_runs) < p.PART_MAX_RUNS);
+  const back = late ? [] : outcome.left;
+  const lost = [...outcome.failed.filter((x) => !kept.includes(x)), ...(late ? outcome.left : [])];
   await withDb(async (c) => {
-    if (outcome.ok) {
-      await atomically(c, () => store(c, { callId, side, call, request, outcome }));
-      await p.recordVoiceUsage(c, { userId: call.caller_id, result: outcome.result, fallbackSeconds: Math.round(request.seconds) });
-      return;
+    for (const { parts, result, attempts } of outcome.done) {
+      await atomically(c, () => store(c, { callId, side, call, parts, result, attempts }));
+      await p.recordVoiceUsage(c, { userId: call.caller_id, result, fallbackSeconds: Math.round(secondsIn(request, parts)) });
     }
-    for (const part of request.parts) {
-      await settle(c, part, { status: "FAILED", error: outcome.error, attempts: Number(part.attempts || 0) + outcome.attempts });
+    if (back.length) await repo.releaseParts(c, back.map((x) => x.part.recording_id));
+    for (const { part, attempts, error } of lost) {
+      await settle(c, part, { status: "FAILED", error, attempts: Number(part.attempts || 0) + attempts });
     }
   });
-  return {
-    sent: {
-      status: outcome.ok ? "OK" : "FAILED", parts: request.parts.map((x) => Number(x.part_index)), seconds: Math.round(request.seconds),
-      ...(outcome.ok ? { provider: outcome.result.provider } : { error: outcome.error }), attempts: outcome.attempts,
-    },
+  const numbers = (list) => list.map((x) => Number((x.part || x).part_index));
+  const sent = {
+    seconds: Math.round(request.seconds),
+    ...(request.whole ? { whole: true } : {}),
+    done: outcome.done.map((x) => ({ parts: numbers(x.parts), provider: x.result.provider, attempts: x.attempts })),
+    ...(lost.length ? { failed: numbers(lost), error: lost[0].error } : {}),
   };
+  if (back.length) return { sent, deferred: true, retryInMs: await roomInMs(redis), slotAt: Date.now() };
+  if (kept.length) return { sent, deferred: true, retryInMs: p.STALE_MINUTES * 60_000 + 1000, slotAt: Date.now() };
+  return { sent };
 }
 
 /**
@@ -302,25 +383,25 @@ async function oneRequest({ withDb, callId, side, tenantMeta, env, turn }) {
  */
 async function groupPartJob({ withDb, callId, side, tenantMeta = null, env = "live", origin = "upload", slotAt = null }) {
   const requests = [];
+  const whole = new Set();
   let turn = !!slotAt;
   let out;
-  for (;;) {
-    out = await oneRequest({ withDb, callId, side, tenantMeta, env, turn });
-    if (!out.sent) break;
-    requests.push(out.sent);
+  do {
+    out = await oneRequest({ withDb, callId, side, tenantMeta, env, turn, whole });
+    if (out.sent) requests.push(out.sent);
     turn = false;
-  }
+  } while ((out.sent || out.again) && !out.deferred);
   await withDb((c) => pipeline().finaliseIfReady(c, { callId, tenantMeta, env, origin }));
+  delete out.sent;
   return { ...out, ...(requests.length ? { requests } : {}) };
 }
 
 /** The words of each part, under its own number and in its own seconds. */
-async function store(client, { callId, side, call, request, outcome }) {
-  const { result, attempts } = outcome;
+async function store(client, { callId, side, call, parts, result, attempts }) {
   const { toEnFr } = pipeline();
   const whole = toEnFr(result.detected_language, call.summary_language || "en");
   const rows = [];
-  for (const part of request.parts) {
+  for (const part of parts) {
     const index = Number(part.part_index);
     const said = result.languages.get(index);
     const language = said ? (said.fr > said.en ? "fr" : "en") : whole;

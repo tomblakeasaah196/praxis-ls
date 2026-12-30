@@ -7,9 +7,11 @@
  *
  * A sentence goes only when nearly all of ITS words are being said at that moment
  * by one other person, louder. So a line in which somebody was overheard and then
- * said something of their own stays. And a short answer is not an echo of the
- * same answer: when everybody says "yes" at once, every "yes" stays, unless it is
- * so much quieter that it is the other person's.
+ * said something of their own stays. And something short is not an echo of the
+ * same words: two people say "yes" or "I agree with that" at once, and each did.
+ * Under seven words only a sentence that is far quieter goes, and none where
+ * nobody knows how loud the two were. The same sentence under two names can be
+ * seen; an agreement that is gone cannot.
  *
  * Only what is shown changes. What was transcribed stays as it is in the table.
  */
@@ -22,7 +24,7 @@ const WITHIN_S = 2;
 /** So much of a sentence has to be in the other one, word after word. */
 const SAME = 0.8;
 /** With fewer words than this, two people may well have said the same. */
-const FEW_WORDS = 3;
+const FEW_WORDS = 7;
 const MUCH_QUIETER_DB = 10;
 
 const wordsOf = (text) => String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
@@ -45,8 +47,7 @@ function isEcho(q, others) {
     if (q.words.length < FEW_WORDS && !(q.level !== null && s.level !== null && s.level - q.level >= MUCH_QUIETER_DB)) continue;
     near.set(s.side, [...(near.get(s.side) || []), s]);
   }
-  const enough = q.words.length < FEW_WORDS ? 1 : SAME;
-  return [...near.values()].some((said) => inOrder(q.words, said.sort((a, b) => a.at - b.at).flatMap((s) => s.words)) >= enough * q.words.length);
+  return [...near.values()].some((said) => inOrder(q.words, said.sort((a, b) => a.at - b.at).flatMap((s) => s.words)) >= SAME * q.words.length);
 }
 
 /**

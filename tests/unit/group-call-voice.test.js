@@ -61,6 +61,28 @@ describe("where a voice is", () => {
     expect(heard(20, [[1, 1.5, -15], [2.8, 1.5, -15], [10, 1, -40]])).toEqual([[1000, 4300], [10_000, 11_000]]);
   });
 
+  test("typing is no voice, however long; a word said while typing is, and so is a whisper", () => {
+    // A key that goes down: noise that dies away within a few hundredths of a second.
+    const typed = (samples, { level = -8, to = 28 } = {}) => {
+      let seed = 3;
+      const any = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      for (let t = 1; t < to; t += 0.1 + 0.2 * any()) {
+        for (let i = 0, at = Math.round(t * RATE); i < 0.08 * RATE; i += 1) {
+          const x = samples[at + i] + db(level) * 32767 * (2 * any() - 1) * Math.exp(-i / (0.012 * RATE));
+          samples[at + i] = Math.max(-32768, Math.min(32767, Math.round(x)));
+        }
+      }
+      return samples;
+    };
+    expect(listen(typed(sound(30, [])), RATE)).toEqual([]);
+    expect(listen(typed(sound(30, [], { room: -60 }), { level: -20 }), RATE)).toEqual([]);
+    const both = spans(listen(typed(sound(30, [[12, 0.4, -20]], { room: -60, hz: 180 })), RATE));
+    expect(both.some(([from, to]) => from <= 12_000 && to >= 12_400)).toBe(true);
+    // Whispered: noise in syllables, with no pitch anywhere.
+    const whisper = sound(10, [], { room: -25 }).map((x, i) => (i > 2 * RATE && i < 4 * RATE ? x * Math.max(0.02, Math.sin((i / RATE) * Math.PI * 4) ** 2) : 0));
+    expect(spans(listen(whisper, RATE)).map((x) => x.map((ms) => Math.round(ms / 500) * 500))).toEqual([[2000, 4000]]);
+  });
+
   test("a room too loud to tell counts as a voice: too much is sent, and never too little", () => {
     expect(heard(10, [], { room: -20 })).toEqual([[0, 10_000]]);
   });
@@ -78,7 +100,7 @@ const part = (index, voice, more = {}) => ({ part_index: index, voice: voice.map
 describe("what goes in one request", () => {
   test("a voice with a little around it; two sentences close together are one", () => {
     expect(clipsOf(part(3, [[1000, 2000], [2700, 3000], [9000, 9500]]))).toEqual([
-      { index: 3, from: 800, to: 3300 }, { index: 3, from: 8800, to: 9800 },
+      { index: 3, from: 700, to: 3300 }, { index: 3, from: 8700, to: 9800 },
     ]);
     expect(clipsOf(part(1, [[0, 1000]]))).toEqual([{ index: 1, from: 0, to: 1300 }]);
   });
@@ -88,7 +110,7 @@ describe("what goes in one request", () => {
     expect(nextRequest(parts, { more: true })).toBeNull();
     const all = nextRequest(parts, { more: false });
     expect(all.parts.map((p) => p.part_index)).toEqual([1, 2]);
-    expect(all).toMatchObject({ seconds: 8, silent: false });
+    expect(all).toMatchObject({ seconds: 8.2, silent: false });
     expect(nextRequest([], { more: false })).toBeNull();
   });
 
@@ -114,8 +136,17 @@ describe("what goes in one request", () => {
   });
 
   test("a yes goes along with the rest of what somebody said; breaths alone go nowhere", () => {
-    expect(nextRequest([part(1, [[5000, 5400]]), part(2, [[0, 3000]])], { more: false })).toMatchObject({ silent: false, clips: [{ index: 1 }, { index: 2 }] });
-    expect(nextRequest([part(1, [[5000, 5400]]), part(2, [[0, 300]])], { more: false })).toMatchObject({ silent: true });
+    const next = (parts, ms, all = true) => nextRequest(parts, { more: false, said: { ms, all } });
+    expect(next([part(1, [[5000, 5400]]), part(2, [[0, 3000]])], 3400)).toMatchObject({ silent: false, clips: [{ index: 1 }, { index: 2 }] });
+    expect(next([part(1, [[5000, 5400]]), part(2, [[0, 300]])], 700)).toMatchObject({ silent: true });
+  });
+
+  test("a last yes alone in its part is sent when its person has spoken before; what is not known yet waits", () => {
+    const yes = [part(5, [[60_000, 60_800]])];
+    expect(nextRequest(yes, { more: false, said: { ms: 90_800, all: true } })).toMatchObject({ silent: false, clips: [{ index: 5 }] });
+    // Their other parts are still on the way: it may be all they said, or not.
+    expect(nextRequest(yes, { more: false, said: { ms: 800, all: false } })).toBeNull();
+    expect(nextRequest(yes, { more: false, said: { ms: 800, all: true } })).toMatchObject({ silent: true });
   });
 });
 
@@ -195,7 +226,7 @@ describe("for a service that gives no times", () => {
     const clips = clipsOf(p);
     expect(clips).toHaveLength(1);
     const pieces = piecesOf(clips, [p]);
-    expect(pieces.map((x) => [x.from, x.to])).toEqual([[800, 13_200], [13_200, 26_175], [26_175, 45_300]]);
+    expect(pieces.map((x) => [x.from, x.to])).toEqual([[700, 13_200], [13_200, 26_175], [26_175, 45_300]]);
   });
 
   test("somebody who does not pause is cut all the same", () => {

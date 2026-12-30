@@ -225,6 +225,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CALL_MOVED_ON` | 409 | — |
 | `CALL_NOT_RECORDED` | 409 | — |
 | `CALL_NOT_STARTED` | 409 | — |
+| `CALL_RECORD_CLOSED` | — | — |
 | `CALL_REMOVED` | 403 | — |
 | `CALL_STILL_AWAY` | 409 | — |
 | `CALL_STILL_RINGING` | 409 | — |

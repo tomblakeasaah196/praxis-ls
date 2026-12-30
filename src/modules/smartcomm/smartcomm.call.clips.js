@@ -11,10 +11,10 @@
  */
 "use strict";
 
-const { voiceOf, lengthOf, LEAST_VOICE_MS } = require("./smartcomm.call.voice");
+const { voiceOf, LEAST_VOICE_MS } = require("./smartcomm.call.voice");
 
 /** Kept around a stretch, so that no first or last sound is cut off. */
-const BEFORE_MS = 200;
+const BEFORE_MS = 300;
 const AFTER_MS = 300;
 /** Two stretches this close are one: a pause is part of how a sentence is heard. */
 const PAUSE_MS = 500;
@@ -54,11 +54,16 @@ const secondsOf = (clips) => clips.reduce((ms, c) => ms + c.to - c.from, 0) / 10
  * as many as fit. Null when it is better to wait for more of what they say, which
  * is only while they are still on the call (`more`).
  *
+ * `said`: how long this person speaks on the whole call as far as it is known,
+ * and whether that is all of it (`{ ms, all }`). Under a second altogether is a
+ * breath or a chair, and is sent to nobody (`silent`). But somebody's short last
+ * "yes" is a sentence like any other, however little there is of it here: only
+ * the whole call tells the two apart, so until it is known, it waits.
+ *
  * @returns {{ parts: object[], clips: object[], seconds: number, silent: boolean }|null}
  */
-function nextRequest(waiting, { more }) {
+function nextRequest(waiting, { more, said = null }) {
   const out = { parts: [], clips: [], seconds: 0, silent: false };
-  let voiceMs = 0;
   let full = false;
   for (const part of [...waiting].sort((a, b) => Number(a.part_index) - Number(b.part_index))) {
     const clips = clipsOf(part);
@@ -70,12 +75,11 @@ function nextRequest(waiting, { more }) {
     out.parts.push(part);
     out.clips.push(...clips);
     out.seconds += seconds;
-    voiceMs += lengthOf(voiceOf(part) || []);
   }
   if (!out.parts.length) return null;
   if (more && !full && out.seconds * 1000 < ENOUGH_MS) return null;
-  // Breaths and chairs, all of it: they said nothing.
-  out.silent = voiceMs < LEAST_VOICE_MS;
+  out.silent = !!said && said.ms < LEAST_VOICE_MS;
+  if (out.silent && !said.all) return null;
   return out;
 }
 

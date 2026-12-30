@@ -16,6 +16,7 @@ const callRepo = require("./smartcomm.call.repo");
 const repo = require("./smartcomm.group-call.repo");
 const tell = require("./smartcomm.group-call.tell");
 const { isGroup, isLive, APP_LEVELS } = require("./smartcomm.call.vocab");
+const { mayRead } = require("./smartcomm.call.sides");
 const { AppError } = require("../../utils/errors");
 
 const calls = () => require("./smartcomm.call.service");
@@ -49,6 +50,8 @@ function mine(call, people, userId, { chatName, recording }) {
     transcription_state: call.recording_on ? call.transcription_state || null : "NO_RECORDING",
     my_state: me ? me.state : null,
     may_join: isLive(call) && (!me || me.state !== "REMOVED"),
+    // Its transcript and its summary: not for who never came in, or was taken out.
+    may_read: mayRead(me),
   };
 }
 

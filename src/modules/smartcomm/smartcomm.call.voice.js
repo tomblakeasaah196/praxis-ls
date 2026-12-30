@@ -41,9 +41,20 @@ const SHORTEST_MS = 150;
 /** A long stretch is kept in pieces of this, each with its own level. */
 const SLICE_MS = 2000;
 
-/** How loud each 50 ms of these samples is, in dB. */
-function levelsOf(samples, rate) {
-  const size = Math.round((rate * FRAME_MS) / 1000);
+/** Typing, a pen on the table: a sound of short knocks and of nothing else. The
+ *  loudest fifth of it holds this much of the whole (a voice and a whisper stay
+ *  under 0.75, typing is above 0.85), and nowhere in it is there a pitch (0.9
+ *  and more in every spoken word, 1 is a pure tone). */
+const KNOCKS = 0.8;
+const PITCH = 0.9;
+const LOOK_MS = 10;
+/** The highest and the lowest voice, and the samples a second to look at them. */
+const VOICE_HZ = [400, 75];
+const PITCH_RATE = 4000;
+
+/** How loud each 50 ms (or `every`) of these samples is, in dB. */
+function levelsOf(samples, rate, every = FRAME_MS) {
+  const size = Math.round((rate * every) / 1000);
   const keep = Math.exp((-2 * Math.PI * RUMBLE_HZ) / rate);
   const levels = [];
   let before = 0;
@@ -76,6 +87,53 @@ function leastOf(levels) {
   return Math.min(LOUDEST_ROOM_DB, Math.max(QUIETEST_DB, room[Math.floor(room.length / 50)] + ABOVE_ROOM_DB));
 }
 
+/** How clear a pitch is in the 40 ms from sample `at`, 0 to 1: how much the sound
+ *  is like itself a moment later. */
+function pitchAt(samples, rate, at) {
+  const step = Math.round(rate / PITCH_RATE);
+  const [first, last] = VOICE_HZ.map((hz) => Math.round(PITCH_RATE / hz));
+  const size = PITCH_RATE / 25;
+  const x = Array.from({ length: size + last }, (_, i) => {
+    let sum = 0;
+    for (let k = 0; k < step; k += 1) sum += samples[at + i * step + k] || 0;
+    return sum / step;
+  });
+  const mean = x.reduce((a, b) => a + b, 0) / x.length;
+  const like = (lag) => {
+    let both = 0;
+    let here = 1;
+    let there = 1;
+    for (let i = 0; i < size; i += 1) {
+      const a = x[i] - mean;
+      const b = x[i + lag] - mean;
+      both += a * b;
+      here += a * a;
+      there += b * b;
+    }
+    return both / Math.sqrt(here * there);
+  };
+  let best = 0;
+  // Every sound is like itself at once: a pitch is what comes back after that.
+  let away = false;
+  for (let lag = 1; lag <= last; lag += 1) {
+    const now = like(lag);
+    away = away || now < 0.5;
+    if (away && lag >= first) best = Math.max(best, now);
+  }
+  return best;
+}
+
+/** Is this stretch knocks and nothing else? A whisper has no pitch and is no
+ *  knocks; a word said while typing has a pitch. */
+function isKnocks(samples, rate, fromMs, toMs) {
+  const at = (ms) => Math.round((ms * rate) / 1000);
+  const looks = levelsOf(samples.subarray(at(fromMs), at(toMs)), rate, LOOK_MS).map((l) => 10 ** (l / 10)).sort((a, b) => b - a);
+  const sum = (list) => list.reduce((a, b) => a + b, 0);
+  if (sum(looks.slice(0, Math.round(looks.length / 5))) < KNOCKS * sum(looks)) return false;
+  for (let ms = fromMs; ms < toMs; ms += 2 * LOOK_MS) if (pitchAt(samples, rate, at(ms)) >= PITCH) return false;
+  return true;
+}
+
 /** Where a voice is in these samples: `[[from_ms, to_ms, level], ...]`. */
 function listen(samples, rate) {
   const levels = levelsOf(samples, rate);
@@ -88,7 +146,8 @@ function listen(samples, rate) {
     else stretches.push({ from: n, to: n + 1, loud: 1 });
   });
   const each = SLICE_MS / FRAME_MS;
-  return stretches.filter((s) => s.loud * FRAME_MS >= SHORTEST_MS).flatMap(({ from, to }) => {
+  const voices = stretches.filter((s) => s.loud * FRAME_MS >= SHORTEST_MS && !isKnocks(samples, rate, s.from * FRAME_MS, s.to * FRAME_MS));
+  return voices.flatMap(({ from, to }) => {
     const slices = [];
     for (let at = from; at < to; at += each) {
       const end = Math.min(to, at + each);

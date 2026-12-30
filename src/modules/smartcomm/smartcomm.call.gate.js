@@ -10,7 +10,9 @@
  *   which is owner decision O1: a full Groq limiter goes straight to Gemini.
  *   When both are full no provider is called and the part waits.
  *   A provider that answers 429 says itself until when it is full, whatever
- *   our own count was: it is not asked again before then (`markFull`).
+ *   our own count was: it is not asked again before then. One that does not say
+ *   is asked again after a minute, then after two, four, ... up to an hour,
+ *   until it answers (`refused`, `answered`).
  *
  *   Calls of two go first (group calls, G4). A group may fill a provider only
  *   up to GROUP_SHARE of its minute and its hour, so whatever a group sends
@@ -32,11 +34,13 @@ const TENANT_KEY = (slug) => `praxis:calltx:tat:${slug}`;
 const RPM_KEY = (provider, minute) => `praxis:calltx:rpm:${provider}:${minute}`;
 const AUDIO_KEY = (provider, hour) => `praxis:calltx:aud:${provider}:${hour}`;
 const FULL_KEY = (provider) => `praxis:calltx:full:${provider}`;
+const AGAIN_KEY = (provider) => `praxis:calltx:again:${provider}`;
 
 /** How much of a provider's allowance groups may use. The rest is for calls of two. */
 const GROUP_SHARE = 0.6;
 /** A provider that does not say until when it is full is asked again after this,
- *  and one that names a longer time after an hour: its plan may have changed. */
+ *  and then after twice as long each time. Never later than an hour, whatever it
+ *  says: its plan may have changed. */
 const FULL_MS = 60_000;
 const FULL_MAX_MS = 3_600_000;
 
@@ -53,7 +57,7 @@ function limits(overrides = {}) {
 }
 
 /* ── In-process fallback state ─────────────────────────────────────────── */
-const local = { tat: new Map(), windows: new Map(), full: new Map() };
+const local = { tat: new Map(), windows: new Map(), full: new Map(), again: new Map() };
 let lastWarn = 0;
 function warnFallback(err, what) {
   const now = Date.now();
@@ -118,7 +122,7 @@ function takeLocal(key, amount, max, ttlMs, now) {
 
 /**
  * How long a 429 says to wait, in ms: its `retry-after`, else the time in its
- * words ("try again in 7m12.5s"), else a minute.
+ * words ("try again in 7m12.5s"), else null.
  */
 function retryAfterMs(err) {
   const from = (err && (err.headers || (err.response && err.response.headers))) || {};
@@ -130,7 +134,7 @@ function retryAfterMs(err) {
       ms = Number(said[1] || 0) * 3_600_000 + Number(said[2] || 0) * 60_000 + Number(said[3] || 0) * (said[4] === "ms" ? 1 : 1000);
     }
   }
-  return Math.min(FULL_MAX_MS, Math.max(1000, Number.isFinite(ms) ? Math.ceil(ms) : FULL_MS));
+  return Number.isFinite(ms) ? Math.min(FULL_MAX_MS, Math.max(1000, Math.ceil(ms))) : null;
 }
 
 /** This provider said it is full: nobody asks it again for so long. */
@@ -138,6 +142,37 @@ async function markFull(redis, provider, ms, now = Date.now()) {
   local.full.set(provider, now + ms);
   try {
     await redis.set(FULL_KEY(provider), String(now + ms), "PX", ms);
+  } catch (err) {
+    warnFallback(err, "provider limiter");
+  }
+}
+
+/**
+ * This provider answered 429 (`err`). Without a time of its own, each refusal
+ * after an earlier one doubles the wait. Several requests that were on their way
+ * together are refused together, and that counts as one.
+ */
+async function refused(redis, provider, err, now = Date.now()) {
+  const said = retryAfterMs(err);
+  if (said !== null) return markFull(redis, provider, said, now);
+  if (await fullForMs(redis, provider, now)) return null;
+  let times;
+  try {
+    const res = await redis.multi().incrby(AGAIN_KEY(provider), 1).pexpire(AGAIN_KEY(provider), 2 * FULL_MAX_MS).exec();
+    times = Number(res[0][1]);
+  } catch (e) {
+    warnFallback(e, "provider limiter");
+    times = (local.again.get(provider) || 0) + 1;
+    local.again.set(provider, times);
+  }
+  return markFull(redis, provider, Math.min(FULL_MAX_MS, FULL_MS * 2 ** (times - 1)), now);
+}
+
+/** It works: the next refusal without a time is a first one again. */
+async function answered(redis, provider) {
+  local.again.delete(provider);
+  try {
+    await redis.del(AGAIN_KEY(provider));
   } catch (err) {
     warnFallback(err, "provider limiter");
   }
@@ -205,6 +240,7 @@ function resetLocalForTests() {
   local.tat.clear();
   local.windows.clear();
   local.full.clear();
+  local.again.clear();
   lastWarn = 0;
 }
 
@@ -213,11 +249,13 @@ module.exports = {
   takeProvider,
   takeGemini,
   markFull,
+  refused,
+  answered,
   fullForMs,
   retryAfterMs,
   GROUP_SHARE,
   route,
   gcra,
   resetLocalForTests,
-  keys: { TENANT_KEY, RPM_KEY, AUDIO_KEY, FULL_KEY },
+  keys: { TENANT_KEY, RPM_KEY, AUDIO_KEY, FULL_KEY, AGAIN_KEY },
 };

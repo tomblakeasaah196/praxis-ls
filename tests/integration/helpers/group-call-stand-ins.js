@@ -25,6 +25,12 @@ const state = {
   down: new Set(),
   /** The services whose hour is full, and for how many seconds: `["groq", 90]`. */
   full: new Map(),
+  /** What happens in the world while one of them ("groq", "gemini", "writer") is at work. */
+  meanwhile: async () => {},
+  /** What one of them cannot do, given the sentences in it. */
+  refuses: () => false,
+  /** The recordings this server cannot open itself. */
+  unopened: () => false,
   /** What the model was asked, and what it answers. */
   asked: [],
   answer: () => ({ summary: "A short call.", key_points: [], follow_ups: [] }),
@@ -133,6 +139,10 @@ function answersAt(by) {
   if (state.down.has(by)) throw Object.assign(new Error(`${by}: 503`), { status: 503 });
   if (state.full.has(by)) throw Object.assign(new Error(`${by}: 429 rate limit`), { status: 429, headers: { "retry-after": String(state.full.get(by)) } });
 }
+async function onItsWay(by, sentences) {
+  await state.meanwhile(by, sentences);
+  if (state.refuses(by, sentences)) throw Object.assign(new Error(`${by}: 500`), { status: 500 });
+}
 const languageOf = (said) => (said.segments.some((x) => state.french(x.text)) ? "french" : "english");
 
 /** Each word with its time, as the first service gives them when asked. */
@@ -147,6 +157,7 @@ function speech(by) {
   return async ({ audio, wordTimes = false }) => {
     answersAt(by);
     const said = tones.hear(audio, state.words);
+    await onItsWay(by, said.segments.map((x) => x.text));
     state.heard.push({ by, seconds: said.audio_seconds, said: said.segments.map((x) => x.text) });
     return {
       text: said.text, provider: by, model: by, audio_seconds: said.audio_seconds, usage: {}, detected_language: languageOf(said),
@@ -160,6 +171,7 @@ function speech(by) {
 async function clipByClip({ clips }) {
   answersAt("gemini");
   const heard = clips.map((c) => tones.hear(c, state.words));
+  await onItsWay("gemini", heard.flatMap((h) => h.segments.map((x) => x.text)));
   const seconds = Math.round(heard.reduce((n, h) => n + h.audio_seconds, 0) * 100) / 100;
   state.heard.push({ by: "gemini", seconds, clips: clips.length, said: heard.flatMap((h) => h.segments.map((x) => x.text)) });
   return { clips: heard.map((h) => ({ text: h.text, detected_language: languageOf(h) })), provider: "gemini", model: "gemini", audio_seconds: seconds, usage: {} };
@@ -194,10 +206,15 @@ module.exports = {
       chat: async ({ messages }) => {
         const said = messages.map((m) => m.content).join("\n");
         state.asked.push(said);
+        await state.meanwhile("writer", said);
         return state.down.has("writer") ? { provider: null, text: "" } : { provider: "gemini", model: "m", usage: {}, text: JSON.stringify(state.answer(said)) };
       },
     }),
     vendors: () => ({ getConfig: async () => null }),
+    sound: () => {
+      const actual = jest.requireActual("../../../src/services/ai/speech-audio.service");
+      return { ...actual, samplesOf: async (audio, o) => { if (state.unopened(audio)) throw new Error("ffmpeg exited SIGKILL"); return actual.samplesOf(audio, o); } };
+    },
     alerts: () => ({ raise: async () => {} }),
     /** What the company's own plan allows is tested apart. */
     allowance: () => ({

@@ -1319,14 +1319,34 @@ back in the room; one-to-one calls behave as before.
 >   `SPOKE`, `SAID_NOTHING`, `NOT_RECORDED`, `NOT_TRANSCRIBED`, `PENDING`,
 >   `NOTHING_TO_RECORD` (gone before the recording was turned on), `ERASED`, `DELETED`.
 > - **Two phones in one room.** "The same sentence" is four words out of five in the same
->   order, within 2 s. A sentence of one or two words ("yes") counts only when it is 10
->   dB quieter: several people do say yes at once. It is done when the transcript is
->   read, never in the table, so nothing anybody said is lost by it.
+>   order, within 2 s. Under seven words ("yes", "je suis d'accord avec ça") it counts
+>   only when it is 10 dB quieter, and never when the levels are not known: several people
+>   do agree at once, and the same sentence under two names can be seen, while an
+>   agreement that is gone cannot. It is done when the transcript is read, never in the
+>   table, so nothing anybody said is lost by it.
+> - **Whoever the host took out reads nothing of the record** until they come in again:
+>   they would read what was said after they were gone. `removed_at` on their row, because
+>   `state` does not keep it (called again without answering, they are `MISSED`). The
+>   answer is 403 `CALL_RECORD_CLOSED` with a sentence, for the transcript, the summary, a
+>   re-run and the assistant, which asks the same functions. They get no alert, and the
+>   call stays in their list with `may_read: false`. A summary posted in the conversation
+>   is a message there and is not affected. Whoever left by themselves reads everything.
+> - **A line that was cut** goes on with the same stay and arrives a second time.
+>   `first_in_room_at` keeps when it first came in: the recording began then, and a lost
+>   first piece is named from there. In a stay a part that begins before what is in front
+>   of it is a clock that is wrong, never a number that was not used.
+> - **A long call.** A group's transcript goes to the model up to 120,000 characters
+>   (60,000 for a call of two). When the end does not fit, the summary itself says so to
+>   whoever reads it, in both kinds of call.
+> - **Words that come in while the summary is being written** are in the next one:
+>   `finalised_at` says how far the words go that are in it, and the job looks once more
+>   when it has written. For both kinds of call; before, such a part was in no summary.
 > - `KEPT`: whoever was on the call finds the summary on its record, and an alert in the
 >   bell only, because it asks them for nothing. Send, rewrite and discard answer 409
 >   `SUMMARY_ON_RECORD`.
 > - **Somebody erased stays erased**: `words_erased_at` on their row. A part that was
->   still on their device is refused, and a re-run does not bring their words back.
+>   still on their device is refused, a re-run does not bring their words back, and what
+>   a speech service was still writing down is thrown away. When they spoke goes too.
 > - A group with nobody but one speaker, or with a third who only listened, is a call
 >   like any other: the summary's prompt says of each person what is known of them.
 >
@@ -1341,6 +1361,12 @@ back in the room; one-to-one calls behave as before.
 >   a part saved after a crash would have no measure; and the server opens the part
 >   anyway to cut it. Opening two minutes takes a quarter of a second. In doubt a
 >   sound counts as a voice. Mute is silence, so what is said on mute is nowhere.
+>   Measured 30/12/2026 on three spoken voices, French and English, after the browser's own
+>   compression: quiet (25 dB below a normal voice), whispered, in an office, beside a road,
+>   while typing, and one "oui" of half a second in two minutes: 99.7% of the speech kept
+>   or more. Nobody speaking: steady noise sends nothing, and two minutes of (made) typing
+>   under a second. **Typing** is told from a voice by two signs together, short knocks and
+>   no pitch anywhere; one of them alone would lose a whisper.
 > - **One request holds the voice of several parts of one person**, up to two minutes of
 >   it, and goes during the call as soon as there is one minute. Not more, because the
 >   service settles on one language for a whole request. What is left goes when the
@@ -1348,14 +1374,40 @@ back in the room; one-to-one calls behave as before.
 > - Groq is asked for the time of each **word**, because it may hear two stretches as one
 >   sentence. **Gemini** gives no times, so it gets the stretches one by one in a single
 >   request, none longer than 20 s, and each stands at its own start.
-> - **Under a second of voice** is not sent by itself. It is when the same person has said
->   more: a short "yes" is then in the transcript. Somebody whose one word on a whole
->   call lasted less than a second reads as "said nothing".
+> - **Two attempts for each part, and no part is lost with the others of its request.**
+>   Groq failed: each part goes to Gemini on its own. Groq had no room: together to
+>   Gemini, and if that fails, each on its own.
+> - **Under a second of voice on the whole call** is a breath or a chair, and is sent to
+>   nobody. Any other word is sent, however short and wherever it is, a last "yes" alone
+>   in its part too. While it is not known what else a person will say, such a word waits:
+>   until their recordings are all here, at the latest a minute after the call, or ten
+>   when a device never says that it is done.
+> - **A part the server cannot open** says nothing about what is in it. It goes whole, as a
+>   part of a call of two does, and has failed only when no service can read it either.
+> - Two recordings are opened at a time in one worker process, whatever
+>   `CALL_TRANSCRIBE_CONCURRENCY` is (8), each for a minute at most.
 > - **Calls of two go first.** Groups may fill 60% of a service's minute and hour and have
 >   a queue of their own. So the hourly figure in the settings must be the key's real one.
 > - **A service that is full is not a failure**: a 429 says until when, and nobody asks it
->   before. A group's words wait, up to a day; the summary is posted when they are there.
->   In a call of two a part still fails when both are full, as before.
+>   before. One that does not say is asked again after a minute, then after two, four, up
+>   to an hour, until it answers. A group's words wait, up to a day; **the first summary
+>   waits for all of them**, and is posted when they are there. In a call of two a part
+>   still fails when both are full, as before.
+> - **The three settings, and what happens when they are wrong.** They are the limits of
+>   the keys, for all companies together. Free Groq key (30/12/2026: 10 requests a minute
+>   and 100 a day, 1,800 s of sound an hour and 7,200 a day):
+>
+>   | Setting | Default | Free key | Paid key |
+>   | --- | --- | --- | --- |
+>   | `GROQ_TRANSCRIBE_RPM` | 20 | 10 | the figure of the plan |
+>   | `GROQ_TRANSCRIBE_AUDIO_SECONDS_PER_HOUR` | 7200 | 1800 | the figure of the plan |
+>   | `GEMINI_TRANSCRIBE_RPM` | 60 | the figure of the plan | the figure of the plan |
+>
+>   Too high, and the service says 429 itself: it is left alone until it has room, a
+>   group's words go to the other one or wait, and nothing is lost. Too low, and Gemini is
+>   asked sooner than needed and a group's words come later. The limits of a day are not
+>   counted here: Groq's own 429 says when its day is over. A wrong figure costs time in a
+>   group; in a call of two it can cost a part when both services are full, as before.
 
 - `smartcomm.call.pipeline.service.js` has about 58 places that know two sides.
   Replace `SIDES` by `sidesOf(call, people)`: `["caller","callee"]` for a

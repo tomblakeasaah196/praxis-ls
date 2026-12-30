@@ -10,21 +10,26 @@ const { clock } = require("./smartcomm.call.transcript");
 
 /** D6: two languages, no free-text field. */
 const DRAFT_LANGUAGES = ["en", "fr"];
-/** A 30-minute call of two people talking non-stop is ~55k characters. */
+/** A 30-minute call of two people talking non-stop is ~55k characters. In a group
+ *  every line has its time, a code and a name as well. */
 const MAX_PROMPT_TRANSCRIPT_CHARS = 60_000;
+const MAX_GROUP_TRANSCRIPT_CHARS = 120_000;
 
 /**
  * The transcript as prompt input (audit C7): capped, and unable to close the
  * delimiter it is wrapped in.
  */
-function untrustedTranscript(text) {
-  let body = String(text || "").replace(/<\/?\s*transcript\s*>/gi, "");
-  if (body.length > MAX_PROMPT_TRANSCRIPT_CHARS) {
-    const omitted = body.length - MAX_PROMPT_TRANSCRIPT_CHARS;
-    body = `${body.slice(0, MAX_PROMPT_TRANSCRIPT_CHARS)}\n[transcript truncated: ${omitted} characters omitted]`;
-  }
-  return body;
+function untrustedTranscript(text, most) {
+  const body = String(text || "").replace(/<\/?\s*transcript\s*>/gi, "");
+  if (body.length <= most) return { body, fits: true };
+  return { body: `${body.slice(0, most)}\n[transcript truncated: ${body.length - most} characters omitted]`, fits: false };
 }
+
+/** What whoever reads the summary is told when the end of the call did not fit. */
+const TOO_LONG = Object.freeze({
+  en: "The call was too long to be summarised whole: the end of it is not in this summary. The transcript has everything.",
+  fr: "L'appel était trop long pour être résumé en entier : la fin n'est pas dans ce résumé. La transcription contient tout.",
+});
 
 /**
  * What the prompt says of a call of two, and of a group (`meta.people`, everybody
@@ -73,7 +78,9 @@ function personLine(p, meta) {
   return `${p.side} ${p.name || "(name not known)"}${said.length ? ` (${said.join(", ")})` : ""}`;
 }
 
-/** The prompt (§4.10). Exported so the language rules are testable as text. */
+/** The prompt (§4.10). Exported so the language rules are testable as text.
+ *  `cut` in the answer: what its reader has to be told when part of the
+ *  transcript was left out of the question, else empty. */
 function summaryPrompt({ transcript, meta }) {
   const words = wordsFor(meta);
   const language = DRAFT_LANGUAGES.includes(meta.language) ? meta.language : "en";
@@ -102,16 +109,17 @@ function summaryPrompt({ transcript, meta }) {
     meta.missing ? `Missing from the transcript: ${meta.missing}` : null,
   ].filter(Boolean);
 
+  const said = untrustedTranscript(transcript, meta.people ? MAX_GROUP_TRANSCRIPT_CHARS : MAX_PROMPT_TRANSCRIPT_CHARS);
   const user = [
     metaLines.join("\n"),
     "",
     words.labelled,
     "<transcript>",
-    untrustedTranscript(transcript) || "(no words were captured for this call)",
+    said.body || "(no words were captured for this call)",
     "</transcript>",
   ].join("\n");
 
-  return { system, user, language };
+  return { system, user, language, cut: said.fits ? "" : TOO_LONG[language] };
 }
 
-module.exports = { summaryPrompt, DRAFT_LANGUAGES, MAX_PROMPT_TRANSCRIPT_CHARS };
+module.exports = { summaryPrompt, DRAFT_LANGUAGES, MAX_PROMPT_TRANSCRIPT_CHARS, MAX_GROUP_TRANSCRIPT_CHARS };

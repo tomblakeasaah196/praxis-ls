@@ -66,6 +66,36 @@ describe("a person's recording, one run for each time they came in", () => {
     expect(words.unrecordedSides(call(90, on), [part("p1", 1, 41, 49)], left)).toEqual([]);
   });
 
+  describe("a line that was cut: the page goes on with its stay, and comes into the room a second time", () => {
+    // In at 0, out for a moment at 300 s: five parts of two minutes.
+    const back = (more = {}) => {
+      const p = person(1, [[0, null, 5]]);
+      Object.assign(p.stays[0], { created_at: iso(300), first_in_room_at: iso(0), in_room_at: iso(302), ...more });
+      return [p];
+    };
+    const five = [1, 2, 3, 4, 5].map((n) => part("p1", n, (n - 1) * 120, 120));
+    const without = (...lost) => five.filter((p) => !lost.includes(p.part_index));
+    const gaps = (parts, people = back()) => words.transcriptGaps({ call: call(600), parts, people }).map((g) => [g.from_s, g.to_s, g.parts]);
+    const ready = (parts, people = back()) => words.finaliseReady(call(600), parts, during(601), people);
+
+    it("nothing is missing when nothing is", () => {
+      expect([gaps(five), ready(five)]).toEqual([[], true]);
+    });
+
+    it.each([["first", [1], [[0, 120, [1]]]], ["second", [2], [[120, 240, [2]]]], ["one the line was cut in", [3], [[240, 360, [3]]]], ["last", [5], [[480, 600, [5]]]], ["first two", [1, 2], [[0, 240, [1, 2]]]]])("its %s piece never arrived: named, and waited for", (_which, lost, expected) => {
+      expect([gaps(without(...lost)), ready(without(...lost))]).toEqual([expected, false]);
+    });
+
+    it("a clock that is wrong hides nothing either: a part that begins before what is in front of it", () => {
+      // Nobody noted the first arrival: the first piece is given its two minutes.
+      const late = back({ first_in_room_at: null });
+      expect([gaps(without(1), late), ready(without(1), late)]).toEqual([[[0, 120, [1]]], false]);
+      const early = five.map((p) => (p.part_index === 3 ? { ...p, started_ms: 60_000 } : p)).filter((p) => p.part_index !== 2);
+      expect(gaps(early)).toEqual([[60, 120, [2]]]);
+      expect(ready(early)).toBe(false);
+    });
+  });
+
   it("a page that never came into the room is waited for one minute, one that did for ten", () => {
     const parts = [part("p1", 1, 0, 60)];
     const ready = (arrived, at) => words.finaliseReady(call(60), parts, during(at), [person(1, [[0, null, 1]]), person(2, [[0, null, null, arrived]])]);
@@ -139,6 +169,15 @@ describe("two phones in one room", () => {
     expect(left(rows, [loud("p1", -10), loud("p2", -30)])).toEqual({ p1: SAID, p2: `the gate is closed on sunday and the driver sleeps ${SAID}` });
   });
 
+  it("two people agree in the same words at once: both did, unless one is far quieter; and nobody knows how loud: both stay", () => {
+    const AGREED = "je suis d'accord avec ça";
+    const rows = [row("p1", 1, [10, 12, AGREED]), row("p2", 1, [10.6, 12.4, "Je suis d'accord avec ça."])];
+    expect(left(rows, [loud("p1", -14), loud("p2", -20)])).toEqual({ p1: AGREED, p2: "Je suis d'accord avec ça." });
+    expect(left(rows, [part("p1", 1, 0, 60), part("p2", 1, 0, 60)])).toEqual({ p1: AGREED, p2: "Je suis d'accord avec ça." });
+    expect(left(rows, [loud("p1", -14), part("p2", 1, 0, 60)])).toEqual({ p1: AGREED, p2: "Je suis d'accord avec ça." });
+    expect(left(rows, [loud("p1", -14), loud("p2", -25)])).toEqual({ p1: AGREED, p2: "" });
+  });
+
   it("everybody says yes at once: every yes stays, unless it is far quieter than the other", () => {
     const rows = [row("p1", 1, [10, 10.5, "Yes."]), row("p2", 1, [10.2, 10.6, "Yes"])];
     expect(left(rows, [loud("p1", -14), loud("p2", -19)])).toEqual({ p1: "Yes.", p2: "Yes" });
@@ -173,7 +212,8 @@ describe("the conversation of a group", () => {
   });
 
   it("whose phone only overheard somebody else said nothing", () => {
-    const t = built([row("p1", 1, [2, 4, "The truck is at the gate"]), row("p2", 1, [2.3, 4.2, "the truck is at the gate"])]);
+    const across = [-12, -30].map((level, i) => ({ ...parts[i], voice: [[2000, 4500, level]], voice_ms: 2500 }));
+    const t = built([row("p1", 1, [2, 4, "The truck is at the gate"]), row("p2", 1, [2.3, 4.2, "the truck is at the gate"])], { parts: [...across, parts[2]] });
     expect(t.turns.map((x) => x.name)).toEqual(["Ann"]);
     expect(status(t)).toEqual(["SPOKE", "SAID_NOTHING", "DELETED"]);
   });
@@ -182,6 +222,19 @@ describe("the conversation of a group", () => {
     const silent = [parts[0], { ...parts[1], voice: [], voice_ms: 0 }, { ...parts[2], transcript_status: "PENDING" }];
     expect(status(built([row("p1", 1, [2, 4, "Hello"])], { parts: silent }))).toEqual(["SPOKE", "SAID_NOTHING", "PENDING"]);
     expect(status(built([], { parts: [{ ...parts[0], transcript_status: "FAILED" }], gaps: [{ side: "p1", from_s: 0, to_s: 60, parts: [1] }] })).slice(0, 1)).toEqual(["NOT_TRANSCRIBED"]);
+  });
+});
+
+describe("a long call", () => {
+  const people = [{ side: "p1", name: "Ann", status: "SPOKE" }];
+  const line = "[00:02] p1 Ann: we load on Friday and the papers are ready\n";
+  const ask = (chars, meta) => summaryPrompt({ transcript: line.repeat(Math.ceil(chars / line.length)).slice(0, chars), meta: { language: "en", ...meta } });
+
+  it("a group's transcript goes whole to twice the length of a call of two, and what does not fit is said", () => {
+    expect([60_000, 60_001, 120_000, 120_001].map((n) => [ask(n, {}).cut, ask(n, { people }).cut].map(Boolean))).toEqual([[false, false], [true, false], [true, false], [true, true]]);
+    expect(ask(130_000, { people }).cut).toBe("The call was too long to be summarised whole: the end of it is not in this summary. The transcript has everything.");
+    expect(ask(130_000, { people, language: "fr" }).cut).toMatch(/^L'appel était trop long .* La transcription contient tout\.$/);
+    expect(ask(130_000, { people }).user).toContain("[transcript truncated: 10000 characters omitted]");
   });
 });
 
