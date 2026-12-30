@@ -3,7 +3,7 @@
  * outstanding/ageing reads. All SQL for this module lives here.
  */
 "use strict";
-const { insertOne, updateOne, getById, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { insertOne, updateOne, getById, page, TOTAL_COL, splitTotal, focusFirst } = require("../../../shared/db/query-helpers");
 const { POSTED_SQL, invoiceDateSql, settledSql, owedSql } = require("../../../shared/finance/invoice-owed.sql");
 const { requestPaidSql, requestAskedSql } = require("../../../shared/finance/entry-stands.sql");
 const { receivedMoneySql, receiptStatusSql, restSql } = require("../../../shared/finance/receipts.sql");
@@ -320,18 +320,19 @@ async function receiptInFull(client, id) {
  *
  * @returns {Promise<{rows: Array<object>, total: number}>}
  */
-async function listReceipts(client, { clientId = null, limit, offset, q: text = null, month = null } = {}) {
+async function listReceipts(client, { clientId = null, limit, offset, q: text = null, month = null, focus = null } = {}) {
   const { limit: lim, offset: off } = page({ limit, offset });
   const params = [lim, off];
   const wh = ["1=1"];
   if (clientId) { params.push(clientId); wh.push("r.client_id = $" + params.length); }
   if (text) { params.push("%" + text + "%"); wh.push("c.name ILIKE $" + params.length); }
   if (month === "current") wh.push(receivedMoneySql("r") + " AND r.received_on >= date_trunc('month', CURRENT_DATE)::date");
+  const first = focusFirst({ focus }, params, "r.receipt_id");
   const { rows } = await client.query(
     `SELECT r.*, ${receiptStatusSql("r")} AS status, c.name AS client_name, ${RECEIVED_ON_COLUMNS}, ${TOTAL_COL} FROM payment_receipt r ${RECEIVED_ON_JOIN} ` +
       "LEFT JOIN client_master c ON c.client_id = r.client_id " +
       "WHERE " + wh.join(" AND ") +
-      " ORDER BY r.received_on DESC, r.created_at DESC LIMIT $1 OFFSET $2",
+      ` ORDER BY ${first}r.received_on DESC, r.created_at DESC, r.receipt_id LIMIT $1 OFFSET $2`,
     params,
   );
   const found = splitTotal(rows);

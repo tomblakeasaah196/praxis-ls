@@ -96,7 +96,7 @@ function AssignDialog({
     user_id: string;
     full_name?: string | null;
     email?: string | null;
-  }>("/users");
+  }>("/users?limit=200");
   // The route is MOD-01 `edit` (corporate_entity.routes.js). The dialog only
   // opens for an editor; asked again here so the button says so itself.
   const can = useCan("MOD-01");

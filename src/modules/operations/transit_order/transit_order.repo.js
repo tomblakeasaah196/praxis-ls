@@ -94,7 +94,7 @@ async function listPaged(client, q = {}) {
   }
 
   const { rows } = await client.query(
-    `SELECT ${COLUMNS}, ${TOTAL_COL} ${FROM} WHERE ${wh.join(" AND ")} ORDER BY t.created_at DESC LIMIT $1 OFFSET $2`,
+    `SELECT ${COLUMNS}, ${TOTAL_COL} ${FROM} WHERE ${wh.join(" AND ")} ORDER BY t.created_at DESC, t.transit_order_id LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows);

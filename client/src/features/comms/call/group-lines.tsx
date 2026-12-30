@@ -10,9 +10,10 @@
  * is on, how many are on it and whether it is recorded, and one button. Nothing
  * rings and nothing moves; it is there while the call is, and gone with it.
  */
-import type * as React from "react";
+import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { useToastFloor } from "@/lib/toast-floor";
 import { Button } from "@/components/ui/button";
 import { ExpandIcon, MicIcon, MicOffIcon, PhoneDownIcon, PhoneIcon, XIcon } from "@/components/ui/icons";
 import { AnswerProblem, RecordingNotice } from "./call-parts";
@@ -240,7 +241,11 @@ export function GroupInviteLine({ from, chat, recorded, full = null, busy = fals
   );
 }
 
-/** The call is gone for this device, and the way back to it or to a new one. */
+/**
+ * The call is gone for this device, and the way back to it or to a new one. It
+ * stays until it is answered, so it covers neither the message box nor, on a
+ * phone, the bar of the app.
+ */
 export function GroupCutCard({ text, recorded, full = null, action, busy = false, onAction, onDismiss }: {
   text: string;
   /** How many places it has, while none of them is free. */
@@ -252,11 +257,14 @@ export function GroupCutCard({ text, recorded, full = null, action, busy = false
   onAction?: () => void;
   onDismiss: () => void;
 }) {
+  const card = React.useRef<HTMLDivElement>(null);
+  useToastFloor(card);
   return (
     <div
+      ref={card}
       role="status"
       data-call-surface="cut"
-      className="fixed bottom-4 left-1/2 z-[65] flex w-[92vw] max-w-md -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card p-3 shadow-[var(--shadow-l)] motion-safe:animate-fade-in"
+      className="fixed bottom-[max(calc(5rem+env(safe-area-inset-bottom)),var(--fab-floor,0px))] left-1/2 z-[65] md:bottom-[max(1rem,var(--fab-floor,0px))] flex w-[92vw] max-w-md -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card p-3 shadow-[var(--shadow-l)] motion-safe:animate-fade-in"
     >
       <div className="min-w-0 flex-1 basis-40 text-sm text-foreground">
         <p>{text}</p>

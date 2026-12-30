@@ -15,6 +15,7 @@ import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { useCan } from "@/lib/route-access";
@@ -144,30 +145,12 @@ export function FuelLogPage() {
   const can = useCan("MOD-43");
   const vehicles = useResource(() => api.listVehicles(), []);
   const [veh, setVeh] = React.useState("");
-  const fills = useResource(() => api.listFuel(veh || undefined), [veh]);
+  const fills = useRegister<api.FuelLog>("/fuel", { vehicle_id: veh || undefined });
   const [logging, setLogging] = React.useState(false);
-  const vehMap = React.useMemo(() => {
-    const m: Record<string, string> = {};
-    (vehicles.data || []).forEach((v) => {
-      m[v.vehicle_id] = v.registration || v.vehicle_id.slice(0, 8);
-    });
-    return m;
-  }, [vehicles.data]);
 
-  // Per-vehicle efficiency, computed from that vehicle's fills.
-  const eff = React.useMemo(() => {
-    if (!veh) return null;
-    const rows = fills.data || [];
-    const litres = rows.reduce((s, r) => s + Number(r.litres || 0), 0);
-    const cost = rows.reduce((s, r) => s + Number(r.cost || 0), 0);
-    const odos = rows
-      .map((r) => Number(r.odometer))
-      .filter((n) => Number.isFinite(n));
-    const distance =
-      odos.length >= 2 ? Math.max(...odos) - Math.min(...odos) : 0;
-    const l100 = distance > 0 ? (litres / distance) * 100 : null;
-    return { fills: rows.length, litres, cost, distance, l100 };
-  }, [veh, fills.data]);
+  // One vehicle's efficiency, counted by the server over every fill it has had.
+  const litres = fills.figure("litres");
+  const distance = fills.figure("last_km") - fills.figure("first_km");
 
   const cols: Column<api.FuelLog>[] = [
     {
@@ -186,7 +169,7 @@ export function FuelLogPage() {
             label: "Vehicle",
             render: (r: api.FuelLog) => (
               <span className="num font-medium text-foreground">
-                {vehMap[r.vehicle_id || ""] || "—"}
+                {r.registration || "—"}
               </span>
             ),
           } as Column<api.FuelLog>,
@@ -237,27 +220,25 @@ export function FuelLogPage() {
         </Select>
       </div>
 
-      {eff && (
+      {veh && fills.rows && (
         <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
-          <Stat label="Fills" value={num(eff.fills)} />
-          <Stat label={tr("Litres")} value={num(Math.round(eff.litres))} />
-          <Stat label="Fuel cost" value={money(eff.cost)} />
+          <Stat label="Fills" value={num(fills.total)} />
+          <Stat label={tr("Litres")} value={num(Math.round(litres))} />
+          <Stat label="Fuel cost" value={money(fills.figure("cost"))} />
           <Stat
             label={tr("Distance")}
-            value={eff.distance ? `${num(eff.distance)} km` : "—"}
+            value={distance ? `${num(distance)} km` : "—"}
           />
           <Stat
             label="L / 100km"
-            value={eff.l100 != null ? eff.l100.toFixed(1) : "—"}
+            value={distance > 0 ? ((litres / distance) * 100).toFixed(1) : "—"}
           />
         </div>
       )}
 
       <DataList
+        {...fills.table}
         columns={cols}
-        rows={fills.data}
-        error={fills.error}
-        loading={fills.loading}
         rowKey={(r) => r.fuel_log_id}
         empty={{
           title: "No fills",

@@ -141,7 +141,7 @@ beforeEach(() => {
       };
     }
     if (path.startsWith("/inventory")) {
-      const rows = INVENTORY.filter((i) => i.location_id === loc);
+      const rows = INVENTORY.filter((i) => !loc || i.location_id === loc);
       const sorted =
         q.get("sort") === "-qty_on_hand"
           ? [...rows].sort((a, b) => b.qty_on_hand - a.qty_on_hand)
@@ -267,6 +267,8 @@ describe("the landing pages honour ?focus=", () => {
     expect(
       within(dialog).getAllByText(/Pallets|SKU-BIG/).length,
     ).toBeGreaterThan(0);
+    // Asked for by name, so an item older than the first page is there to open.
+    expect(paged).toContain("/inventory?limit=50&offset=0&focus=it2");
   });
 
   it("Equipment rings the focused card", async () => {

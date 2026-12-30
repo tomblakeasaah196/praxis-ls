@@ -3,7 +3,7 @@
  * type='CREDIT_NOTE'; all SQL for this module lives here.
  */
 "use strict";
-const { insertOne, getById, page, updateOne, splitTotal } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, figureCols, listed, sameList, focusFirst } = require("../../../shared/db/query-helpers");
 const { POSTED_SQL, invoiceDateSql, creditedSql, settledSql } = require("../../../shared/finance/invoice-owed.sql");
 const { requestAskedSql } = require("../../../shared/finance/entry-stands.sql");
 const { restSql } = require("../../../shared/finance/receipts.sql");
@@ -38,11 +38,14 @@ async function creditedOf(client, invoiceId, { lock = false } = {}) {
   return rows[0] || null;
 }
 
-/** A credit note with what a person calls its client, its file and the invoice it credits: the row holds their ids. */
-const NAMED =
+/**
+ * A credit note with what a person calls its client, its file and the invoice it
+ * credits: the row holds their ids. `more` is what a list counts beside them.
+ */
+const named = (more = "") =>
   "SELECT i.*, CASE WHEN i.doc_number IS NULL THEN (SELECT sum(il.line_ht) FROM invoice_line il WHERE il.invoice_id = i.invoice_id) END AS lines_ht, " +
   `${invoiceDateSql("i")} AS invoice_date, c.name AS client_name, d.ref AS dossier_ref, orig.doc_number AS original_number, ` +
-  `orig.total_ttc AS original_total, ${creditedSql("orig")} AS original_credited ` +
+  `orig.total_ttc AS original_total, ${creditedSql("orig")} AS original_credited${more} ` +
   "FROM invoice i LEFT JOIN client_master c ON c.client_id = i.client_id " +
   "LEFT JOIN dossier_visible d ON d.dossier_id = i.dossier_id " +
   "LEFT JOIN invoice orig ON orig.invoice_id = i.reverses_invoice_id WHERE i.type = 'CREDIT_NOTE'";
@@ -99,6 +102,12 @@ async function withRefundable(client, rows) {
   return rows.map((r) => ({ ...r, refundable: (of.get(r.invoice_id) || { left: 0 }).left }));
 }
 
+/** What Billing › Credit Notes counts above its list. */
+const FIGURES = {
+  drafts: "COUNT(*) FILTER (WHERE i.status = 'DRAFT')",
+  waiting: "COUNT(*) FILTER (WHERE i.status = 'SUBMITTED_FOR_APPROVAL')",
+};
+
 async function listCreditNotes(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -106,14 +115,18 @@ async function listCreditNotes(client, q = {}) {
   if (q.status) { params.push(q.status); wh.push("i.status = $" + params.length); }
   if (q.client_id) { params.push(q.client_id); wh.push("i.client_id = $" + params.length); }
   if (q.reverses_invoice_id) { params.push(q.reverses_invoice_id); wh.push("i.reverses_invoice_id = $" + params.length); }
+  const first = focusFirst(q, params, "i.invoice_id");
   const { rows } = await client.query(
-    NAMED + wh.map((w) => " AND " + w).join("") + " ORDER BY i.created_at DESC LIMIT $1 OFFSET $2", params);
-  return withRefundable(client, splitTotal(rows).rows);
+    named(`, ${TOTAL_COL}${figureCols(FIGURES)}`) + wh.map((w) => " AND " + w).join("") +
+      // By the date the row shows, newest first; the day it was saved only settles a tie.
+      ` ORDER BY ${first}invoice_date DESC, i.created_at DESC, i.invoice_id LIMIT $1 OFFSET $2`, params);
+  const notes = listed(rows, { limit, offset }, FIGURES);
+  return sameList(notes, await withRefundable(client, notes));
 }
 
 /** One credit note, named the same way. */
 async function getCreditNote(client, id) {
-  const { rows } = await client.query(NAMED + " AND i.invoice_id = $1", [id]);
+  const { rows } = await client.query(named() + " AND i.invoice_id = $1", [id]);
   return (await withRefundable(client, rows))[0] || null;
 }
 

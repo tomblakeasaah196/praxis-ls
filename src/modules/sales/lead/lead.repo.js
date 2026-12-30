@@ -256,11 +256,11 @@ function buildWhere(q = {}, { userId = null, todayEnd = null, includeDue = true 
 
 /** Soonest next step first while working; newest archive first in Archived. */
 function orderOf(q = {}) {
-  if (q.view === "archived") return "ORDER BY l.archived_at DESC NULLS LAST, l.updated_at DESC";
+  if (q.view === "archived") return "ORDER BY l.archived_at DESC NULLS LAST, l.updated_at DESC, l.lead_id";
   if (q.view === "mine" || q.view === "open" || q.view === "prospects" || q.view === "clients" || q.due) {
-    return "ORDER BY t.due_at ASC NULLS LAST, l.created_at DESC";
+    return "ORDER BY t.due_at ASC NULLS LAST, l.created_at DESC, l.lead_id";
   }
-  return "ORDER BY l.created_at DESC";
+  return "ORDER BY l.created_at DESC, l.lead_id";
 }
 
 const LIST_FROM = `lead l

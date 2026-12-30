@@ -29,8 +29,6 @@ import {
 } from "@/test/screen-harness";
 
 const posts: { path: string; init?: { method?: string; body?: unknown } }[] = [];
-/** What GET /users?archived=1 answers (the harness matches paths without their query). */
-const archivedRows: unknown[] = [];
 
 vi.mock("@/lib/api-client", async () => {
   const base = await apiClientMock();
@@ -38,7 +36,6 @@ vi.mock("@/lib/api-client", async () => {
     ...base,
     tenant: (path: string, init?: { method?: string; body?: unknown }) => {
       if (init?.method) posts.push({ path, init });
-      if (!init?.method && path.includes("archived=1")) return Promise.resolve(archivedRows);
       return base.tenant(path);
     },
   };
@@ -270,10 +267,11 @@ describe("Edit User carries the roles", () => {
  */
 describe("Remove a user", () => {
   const SIGNED_IN = { user_id: "u-marie", email: "marie@tenant.cm", full_name: "Marie NGO", status: "ACTIVE", last_login_at: "2026-12-01T09:00:00Z" };
+  const GONE = { ...SIGNED_IN, user_id: "u-gone", full_name: "Paul Parti", status: "SUSPENDED", archived_at: "2026-12-10T09:00:00Z" };
   const renderList = () =>
     renderScreen(<UsersPage />, {
       routes: {
-        "/users": [SIGNED_IN],
+        "/users": (path: string) => [path.includes("archived=1") ? GONE : SIGNED_IN],
         "/roles": [],
         "/users/employees": STAFF,
       },
@@ -292,7 +290,6 @@ describe("Remove a user", () => {
   });
 
   it("lists removed people under Archived, with Restore", async () => {
-    archivedRows.splice(0, archivedRows.length, { ...SIGNED_IN, user_id: "u-gone", full_name: "Paul Parti", status: "SUSPENDED", archived_at: "2026-12-10T09:00:00Z" });
     const u = setup();
     renderList();
     await screen.findAllByText("Marie NGO");

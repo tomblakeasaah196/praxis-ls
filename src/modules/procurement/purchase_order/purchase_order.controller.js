@@ -2,6 +2,7 @@
 const service = require("./purchase_order.service");
 const purchaseRequests = require("../purchase_request/purchase_request.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { sendList } = require("../../../shared/http/paged");
 const { enqueueDocument } = require("../../../services/documents/generate");
 const signingProof = require("../../vault/document_signature/signing-proof.service");
 const actor = (req) => req.user || { user_id: null };
@@ -18,7 +19,7 @@ const headerOf = (b) => {
 const originOf = (b) => ({ pr_id: b.pr_id, no_request_reason: b.no_request_reason, no_request_note: b.no_request_note });
 
 module.exports = {
-  list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
+  list: asyncHandler(async (req, res) => sendList(res, await req.tenantDb((c) => service.list(c, req.query)))),
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "Purchase order not found", 404);

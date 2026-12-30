@@ -4,7 +4,7 @@ const { standardRateJoin, STANDARD_RATE_COLUMNS } = require("../../master/expens
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
 const { COSTING_LINE: LINE_AMOUNTS, currencyJoin } = require("../../../shared/finance/line-money.sql");
-const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal, focusFirst } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { sentBackAtSql, ofRejectedVersionSql } = require("./sent-back.sql");
 const { kgPerUnit } = require("../../operations/_shared/standard-fields");
@@ -272,6 +272,7 @@ async function list(client, q = {}) {
   if (q.from) { params.push(q.from); wh.push("c.created_at >= $" + params.length); }
   if (q.to) { params.push(q.to); wh.push("c.created_at < ($" + params.length + "::date + 1)"); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const first = focusFirst(q, params, "c.costing_id");
   const { rows } = await client.query(
     "SELECT c.*, d.ref AS dossier_ref, COALESCE(cm.name, rl.company_name) AS client_name, rq.public_ref AS request_ref, " +
       "st.key AS service_type_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr, " +
@@ -284,7 +285,7 @@ async function list(client, q = {}) {
       "LEFT JOIN quote_request rq ON rq.quote_request_id = c.quote_request_id AND c.dossier_id IS NULL " +
       "LEFT JOIN lead rl ON rl.lead_id = rq.lead_id " +
       "LEFT JOIN service_type st ON st.service_type_id = COALESCE(d.service_type_id, rq.service_type_id) " +
-      where + " ORDER BY c.created_at DESC LIMIT $1 OFFSET $2",
+      where + ` ORDER BY ${first}c.created_at DESC, c.costing_id LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows);

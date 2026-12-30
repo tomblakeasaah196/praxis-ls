@@ -11,6 +11,7 @@ const events = require("./driver.events");
 const { alertLevel } = require("./driver.rules");
 const employeeService = require("../../master/employees/employees.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { sameList } = require("../../../shared/db/query-helpers");
 
 const ref = (id) => "driver_license:" + id;
 
@@ -19,7 +20,7 @@ module.exports = {
 
   async list(client, q) {
     const rows = await repo.list(client, q);
-    return rows.map((r) => ({ ...r, alert_level: alertLevel(r.days_left ?? null) }));
+    return sameList(rows, rows.map((r) => ({ ...r, alert_level: alertLevel(r.days_left ?? null) })));
   },
   get: (client, id) => repo.findById(client, id),
 

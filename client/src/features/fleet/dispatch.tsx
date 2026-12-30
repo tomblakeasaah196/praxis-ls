@@ -17,6 +17,7 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { reportActionError } from "@/lib/action-error";
@@ -214,7 +215,7 @@ export function DispatchPage() {
   // A status move asks for a different grant per target state. The map is the
   // one the route mounts, so only the moves this role may make are offered.
   const mayMove = useCanMove("MOD-42", transitionActions.dispatchStatus);
-  const disp = useResource(() => api.listDispatch(), []);
+  const disp = useRegister<api.Dispatch>("/dispatch");
   const [creating, setCreating] = React.useState(false);
   const [odo, setOdo] = React.useState<{
     dispatch: api.Dispatch;
@@ -335,10 +336,8 @@ export function DispatchPage() {
       />
       <HubTabs />
       <DataList
+        {...disp.table}
         columns={cols}
-        rows={disp.data}
-        error={disp.error}
-        loading={disp.loading}
         rowKey={(d) => d.fleet_dispatch_id}
         empty={{
           title: "No dispatches",

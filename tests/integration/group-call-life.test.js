@@ -264,6 +264,19 @@ d("a group call, from the first ring to the end", () => {
       expect((await cat.join(id)).entry).toMatchObject({ seat: 3, stay: 2 });
     });
 
+    it("a host who takes somebody out does not wait for the call server, which may need seconds", async () => {
+      const { id } = await three();
+      const slow = jest.spyOn(w.sfu.service, "remove").mockReturnValue(new Promise(() => {}));
+      try {
+        await ann.ok.del(`/calls/${id}/people/${cat.id}`);
+        expect(slow).toHaveBeenCalledWith({ callId: id, userId: cat.id });
+        expect((await w.states(id)).Cat).toBe("REMOVED");
+        expect(w.lastTo(cat, "call:group_notice")).toMatchObject({ what: "removed", by: { name: "Ann" } });
+      } finally {
+        slow.mockRestore();
+      }
+    });
+
     it("whoever called somebody may take that back while it rings, and nobody else but the host", async () => {
       const { id } = await three();
       await bob.ok.post(`/calls/${id}/people`, { user_ids: [zoe.id], app: 2 });
