@@ -20,6 +20,7 @@ const certificate = require("./smartcomm.certificate.service");
 // below; the pipeline requires THIS file lazily inside sendSummary, which is
 // what keeps the pair from being a load-time cycle.
 const pipeline = require("./smartcomm.call.pipeline.service");
+const groupCalls = require("./smartcomm.group-call.reads");
 const links = require("./smartcomm.links.service");
 const receipts = require("./smartcomm.receipts");
 const events = require("./smartcomm.events");
@@ -826,7 +827,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const THROUGH_CONTEXT = 10;
 const THROUGH_MAX = 2000;
 
-async function thread(client, { groupId, actor, limit, before, beforeId, throughId, erpAllow = new Set(), tenantMeta = null, env = "live", erpDb = null, taskReach = {} }) {
+async function thread(client, { groupId, actor, limit, before, beforeId, throughId, erpAllow = new Set(), tenantMeta = null, env = "live", erpDb = null, taskReach = {}, app = 0 }) {
   await assertMember(client, groupId, actor.user_id);
   await repo.touchPresence(client, groupId, actor.user_id);
   // `before` is a query-string value and can arrive as an array (`?before=x&
@@ -959,7 +960,9 @@ async function thread(client, { groupId, actor, limit, before, beforeId, through
   const windowOf = { since: page.hasMore && messages[0] ? messages[0].created_at : null, until: cursorAt || null };
   const [members, calls, groupEvents, quoted] = await Promise.all([
     repo.receiptMembers(client, groupId),
-    repo.listCallsForThread(client, groupId, windowOf),
+    // The group calls among them only for a page that can draw one (`app`).
+    repo.listCallsForThread(client, groupId, { ...windowOf, groups: groupCalls.knowsGroups(app) })
+      .then((rows) => groupCalls.withPeople(client, rows)),
     repo.listGroupEventsForThread(client, groupId, windowOf),
     // What each reply quotes, so the quote is drawn and opens its message even
     // when that message is older than every page the reader holds.

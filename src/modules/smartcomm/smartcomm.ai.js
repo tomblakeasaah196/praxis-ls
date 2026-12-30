@@ -11,6 +11,7 @@ const { AppError } = require("../../utils/errors");
 // its own work and back (smartcomm.env.js). Without this, a person in TEST asked
 // the assistant about "my unread messages" and was answered from an empty schema.
 const { onLive } = require("./smartcomm.env");
+const { APP_LEVELS } = require("./smartcomm.call.vocab");
 
 /**
  * The HTTP routes for calls sit behind the `calls` feature and the records
@@ -36,7 +37,7 @@ module.exports = {
     // a call it is a participant of — the same rule the screen enforces — and it
     // carries its PROVENANCE and its missing minutes with it, because "the
     // transcript says" means less when part of the call was not transcribed.
-    { key: "list_comms_calls", service: (c, p, caller) => onLive(c, async (lc) => { await requireFeature(lc, "calls"); return calls.listCalls(lc, caller); }), permission: { module: "MOD-64V", action: "view" }, describe: "The user's own 1:1 calls, newest first, with the other person, duration, outcome, transcription state and summary status (call ids for the two reads below)." },
+    { key: "list_comms_calls", service: (c, p, caller) => onLive(c, async (lc) => { await requireFeature(lc, "calls"); return calls.listCalls(lc, caller, { app: APP_LEVELS.groupCalls }); }), permission: { module: "MOD-64V", action: "view" }, describe: "The user's own calls, newest first: one-to-one calls (kind DIRECT) with the other person, and group calls (kind GROUP) with everybody on them in `people`; duration, outcome, transcription state and summary status (call ids for the two reads below). A group call is never recorded, so it has no transcript." },
     { key: "comms_call_transcript", service: (c, p, caller) => onLive(c, async (lc) => { await requireFeature(lc, "call_recording"); return pipeline.getTranscript(lc, { callId: p.call_id, actor: caller }); }), permission: { module: "MOD-64V", action: "view" }, describe: "The attributed transcript of one of the user's own calls, with its state, provenance, each recorded part's status and the minutes that could not be transcribed (participants only)." },
     // Not tools: the ringing read (GET /calls/ringing) and the test ring are
     // this device's plumbing (PR-4), with nothing for an assistant to act on.

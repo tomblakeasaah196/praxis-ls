@@ -53,11 +53,15 @@ const END_REASON_LABEL: Record<string, string> = {
   ice_failed: "Sound never connected",
   max_duration: "Hit the 30-minute cap",
   hold_timeout: "Left on hold for 5 minutes",
+  became_group: "Went on as a group call",
+  ended_by_host: "The host ended a group call",
+  everyone_left: "Everyone left a group call",
+  call_server: "The group call server was lost",
   "reason not recorded": "Reason not recorded",
 };
 
 /** The endings nobody chose: what an operator is actually looking for. */
-const UNCHOSEN = new Set(["disconnected", "ice_failed"]);
+const UNCHOSEN = new Set(["disconnected", "ice_failed", "call_server"]);
 
 function dur(seconds: number | null | undefined): string {
   if (seconds == null) return "—";

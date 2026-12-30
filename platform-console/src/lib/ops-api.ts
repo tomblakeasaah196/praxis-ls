@@ -438,6 +438,8 @@ export type CommsDaySeries = {
 export type CommsFleet = {
   days: number;
   started: number;
+  /** Of those, the calls of more than two people. */
+  groups: number;
   answered: number;
   failed: number;
   transcription_failed: number;
