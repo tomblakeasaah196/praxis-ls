@@ -17,6 +17,16 @@ server, or to a cloud such as AWS or Azure.
 Every one of them is safe to run again. None of them deletes anything. Before
 changing a file, the script keeps a copy beside it and says where.
 
+## Where it is today
+
+On the **main server**, beside the app, since 30 December 2026. The address people
+reach it by is the address of the app itself, so there is no name and no
+certificate of its own to look after. Group calls are not offered to anybody until
+the feature is switched on.
+
+If the main server is replaced one day, nothing is copied: install it on the new one
+([Moving it](#moving-it)).
+
 ## What it is
 
 A call between two people goes from one phone to the other. With three or more

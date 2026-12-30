@@ -45,7 +45,11 @@ export function roomRtcConfig(relay: RTCIceServer[] | null): RTCConfiguration {
 /** What a sending track's own statistics say about the line under it. */
 export function readRoomLine(report: Iterable<Record<string, unknown>>): Pick<RoomTrial, "path" | "rttMs" | "lossPct"> {
   const all = [...report];
-  const pair = all.find((s) => s.type === "candidate-pair" && s.state === "succeeded" && s.nominated !== false);
+  // The way in use is the one the transport names. Its state is no sign: a
+  // browser that is just checking it again calls it "in-progress".
+  const inUse = all.find((s) => s.type === "transport" && s.selectedCandidatePairId)?.selectedCandidatePairId;
+  const pair = all.find((s) => s.type === "candidate-pair" && inUse && s.id === inUse)
+    ?? all.find((s) => s.type === "candidate-pair" && s.state === "succeeded" && s.nominated !== false);
   const local = pair && all.find((s) => s.type === "local-candidate" && s.id === pair.localCandidateId);
   const heard = all.find((s) => s.type === "remote-inbound-rtp");
   const path: RoomPath | null = !local ? null
