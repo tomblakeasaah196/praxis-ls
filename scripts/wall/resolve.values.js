@@ -10,6 +10,8 @@ const PATH_WORDS = {
   "/api/tenant/contracts/templates/:kind/:language#kind": "EMPLOYMENT",
   "/api/tenant/reports/run/:key#key": "receivables_ageing", "/api/tenant/reports/run/:key/export#key": "receivables_ageing",
   "/api/tenant/compliance/parties/:kind/:partyId/request-options#kind": "client",
+  // A person's own record: the one a reader behind the wall must not be told of.
+  "/api/tenant/record-details/:kind/:id#kind": "employee",
   "/api/tenant/reference/:scope/:documentId#scope": "own", "/api/tenant/reference/:scope/files/:fileId#scope": "own",
   "/api/tenant/reference/:scope/files/:fileId/map#scope": "own", "/api/tenant/reference/:scope/files/:fileId/find#scope": "own",
   "/api/tenant/reference/:scope/files/:fileId/pages/:page/words#scope": "own",
@@ -40,6 +42,7 @@ const TABLE_OF = {
   "/api/tenant/candidates/:id/documents/:documentId/preview#id": "job_applicant", "/api/tenant/candidates/:id/documents/:documentId/file#id": "job_applicant",
   "/api/tenant/candidates/:id/documents/:documentId/preview#documentId": "candidate_document", "/api/tenant/candidates/:id/documents/:documentId/file#documentId": "candidate_document",
   "/api/tenant/smartcomm/files/:vaultId#vaultId": "document_vault", "/api/tenant/leads/:id/mails/attachments/:attachmentId#attachmentId": "email_attachment",
+  "/api/tenant/record-details/:kind/:id#id": "employee",
   file_id: "dossier", runItemId: "payroll_run_item", requestId: "salary_advance_request", advanceId: "salary_advance",
   "/api/tenant/intake/enquiries/:id#id": "contact_enquiry", "/api/tenant/intake/enquiries/:id/attachments/:docId#id": "contact_enquiry",
   "/api/tenant/intake/enquiries/:id/attachments/:docId#docId": "contact_enquiry_attachment",

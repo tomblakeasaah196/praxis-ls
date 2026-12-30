@@ -1,11 +1,12 @@
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
 const { insertOne, page, TOTAL_COL, listed, sameList } = require("../../../shared/db/query-helpers");
-const { AppError } = require("../../../utils/errors");
+const { sortable } = require("../../../shared/records/changed-at");
 
 // inventory_item is the stock ledger head; stock_movement is its append-only
 // movement journal. All SQL lives here (CONVENTIONS: repo is the only data layer).
 const base = makeRepo({
+  kind: "inventory",
   table: "inventory_item",
   pk: "inventory_item_id",
   activeColumn: null,
@@ -19,23 +20,8 @@ const base = makeRepo({
   filterable: ["location_id"],
 });
 
-/** `?sort=` for the location branch, from the same allow-list as the base. */
-function locationSort(sort) {
-  const raw = sort === undefined || sort === "" ? "-created_at" : String(sort);
-  const desc = raw.startsWith("-");
-  const col = desc ? raw.slice(1) : raw;
-  if (!base.cfg.sortable.includes(col)) {
-    throw new AppError(
-      "INVALID_SORT",
-      `Cannot sort by "${col}". Sortable fields: ${base.cfg.sortable.join(", ")}.`,
-      422,
-      { sort: [`unsupported sort field "${col}"`] },
-    );
-  }
-  // The id is the tie-break a stable page needs: two items with the same
-  // quantity must not trade places between page 1 and page 2.
-  return `${col} ${desc ? "DESC" : "ASC"}, inventory_item_id`;
-}
+/** `?sort=` for the location branch: what the shared list sorts by. */
+const ORDER = sortable("inventory", "inventory_item", Object.fromEntries(base.cfg.sortable.map((col) => [col, col])));
 
 /**
  * Each stock line with the slot it lies in, for this page's lines only. The
@@ -66,7 +52,8 @@ module.exports = {
   async list(client, q = {}, scopeIds = null) {
     if (!q.location_id) return withPlace(client, await base.list(client, q, scopeIds));
     const { limit, offset } = page(q);
-    const order = locationSort(q.sort);
+    // Read before the query: a sort outside the list is refused, never run.
+    const order = ORDER.by(q, base.cfg.orderBy);
     const params = [limit, offset, q.location_id];
     const wh = ["location_id = $3"];
     if (q.q) {
@@ -74,8 +61,10 @@ module.exports = {
       wh.push(`sku ILIKE $${params.length}`);
     }
     const { rows } = await client.query(
-      `SELECT *, ${TOTAL_COL} FROM inventory_item WHERE ${wh.join(" AND ")}
-        ORDER BY ${order} LIMIT $1 OFFSET $2`,
+      // The id last: two items with the same quantity must not trade places
+      // between page 1 and page 2.
+      `SELECT *, ${ORDER.changed}, ${TOTAL_COL} FROM inventory_item WHERE ${wh.join(" AND ")}
+        ORDER BY ${order}, inventory_item_id LIMIT $1 OFFSET $2`,
       params,
     );
     return withPlace(client, listed(rows, { limit, offset }));

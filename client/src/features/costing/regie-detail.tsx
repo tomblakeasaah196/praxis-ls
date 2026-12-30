@@ -48,6 +48,7 @@ import { tn, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";
 import { regieStateLabel, regieTone } from "./regie-model";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import { RecordDetails } from "@/components/record-details";
 
 /** What a cost proof may be (Q8) — whatever the supplier actually sent. The
  *  server sniffs the bytes; this is the courtesy that stops a slow upload of
@@ -1202,6 +1203,8 @@ export function RegieDetail({
           </div>
         )}
       </Panel>
+
+      <RecordDetails kind="regie_advance" id={a.regie_advance_id} readWith={a} />
 
       {dialog === "retire" && (
         <RetireForm

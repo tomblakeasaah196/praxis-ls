@@ -549,7 +549,7 @@ async function complete(client, opts) {
       },
     });
     await audit(client, {
-      actorUserId: null, action: events.SIGNED, moduleKey: events.MODULE, entityRef: request.entity_ref,
+      actorUserId: null, outsider: true, action: events.SIGNED, moduleKey: events.MODULE, entityRef: request.entity_ref,
       after: {
         signature_id: signature.signature_id, request_id: request.request_id, party_id: party.party_id,
         content_hash: hash, assurance_level: "AES_OTP", otp_id: challenge.otp_id,

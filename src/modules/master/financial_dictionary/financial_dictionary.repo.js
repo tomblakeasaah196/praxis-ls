@@ -11,6 +11,7 @@ const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("./client-heading.
 const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
 const { ruleAccountSql } = require("../chart_of_accounts/rule-accounts.sql");
 const { billedSql } = require("../../../shared/finance/line-money.sql");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /* ── item + posting rules ──────────────────────────────────────────────────── */
 const createItem = (c, d) => insertOne(c, "dictionary_item", d);
@@ -332,6 +333,8 @@ async function listItems(c, q = {}) {
   return (await listItemsPaged(c, q, { whole: true })).rows;
 }
 
+const ORDER = sortable("dict", "di", { code: "di.code" });
+
 /**
  * One page of the dictionary and the true number of matches (audit X-01). The
  * rails on Financial Dictionary and Expense Rates read 50 lines by code and no
@@ -365,9 +368,9 @@ async function listItemsPaged(c, q = {}, { whole = false } = {}) {
   }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await c.query(
-    `SELECT di.*, ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}, ${SALE_VAT_COLUMNS}, COUNT(*) OVER () AS full_count
+    `SELECT di.*, ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}, ${SALE_VAT_COLUMNS}, ${ORDER.changed}, COUNT(*) OVER () AS full_count
        FROM dictionary_item di ${join} ${standardRateJoin("di")} ${clientHeadingJoin("di")} ${saleVatJoin("di")}
-       ${where} ORDER BY di.code LIMIT $1 OFFSET $2`,
+       ${where} ORDER BY ${ORDER.by(q, "di.code")} LIMIT $1 OFFSET $2`,
     params,
   );
   const total = rows.length ? Number(rows[0].full_count) : 0;

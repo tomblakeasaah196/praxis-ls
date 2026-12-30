@@ -80,7 +80,10 @@ const IS_AUTH = (n) => /^authMiddleware$|^platformAuth$|^portalAuthCheck$/.test(
 // grants together. The second asks for the grant on Appraisals, or that the
 // caller is the line manager on record of the very person the review is about;
 // anybody else is refused (tests/unit/payslip-hidden and appraisal-line-manager).
-const IS_RBAC = (n) => /rbacCheck|anyPermissionCheck|mediaSlotCheck|payListCheck|reviewerCheck|capabilityCheck|ceoCheck|requireCap|transitionRbac|portalAuthCheck|platformRoleCheck|platformCapCheck/i.test(n);
+// `recordApproverCheck` (record_details.routes.js) is requirePermission's own
+// `approve` check, of the module the record in the address belongs to
+// (tests/unit/record-details.test.js).
+const IS_RBAC = (n) => /rbacCheck|anyPermissionCheck|mediaSlotCheck|payListCheck|reviewerCheck|recordApproverCheck|capabilityCheck|ceoCheck|requireCap|transitionRbac|portalAuthCheck|platformRoleCheck|platformCapCheck/i.test(n);
 const IS_VALID = (n) => /^mw$|validat|^zValidate$|deprecationHeaders/i.test(n);
 // `pickListCheck` is middleware/pick-list.js: the list read a form picks from.
 // A holder of the managing module gets the rows whole; anyone else signed in

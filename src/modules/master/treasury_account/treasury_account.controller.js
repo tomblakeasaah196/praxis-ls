@@ -46,10 +46,12 @@ function pick(src, keys) {
 
 module.exports = {
   list: asyncHandler(async (req, res) => {
-    let rows = await req.tenantDb((c) => service.list(c, req.query));
     // D4: a reader who may not open the Treasury page (Operations, Sales)
-    // gets what a picker needs, never numbers or an opening balance.
-    if (!(await access.mayReadTreasury(req))) {
+    // gets what a picker needs, never numbers, an opening balance or the day
+    // an account was last changed, so not an order by that day either.
+    const reads = await access.mayReadTreasury(req);
+    let rows = await req.tenantDb((c) => service.list(c, reads ? req.query : { ...req.query, sort: undefined }));
+    if (!reads) {
       const cut = rows.map(access.forPicker);
       for (const k of ["total", "limit", "offset"]) if (rows[k] !== undefined) cut[k] = rows[k];
       rows = cut;

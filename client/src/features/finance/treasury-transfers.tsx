@@ -42,6 +42,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import { RecordDetails } from "@/components/record-details";
 import { useUpload } from "@/lib/use-upload";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useResource, errMsg } from "@/lib/use-resource";
@@ -591,6 +592,8 @@ function TransferDetail({
 
         <Slips t={t} canAttach={can("edit")} onChanged={done(tr("Slip attached."))} />
 
+        <RecordDetails kind="treasury_transfer" id={t.treasury_transfer_id} readWith={t} />
+
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
           {t.status === "DRAFT" && can("edit") && (
             <>
@@ -745,7 +748,7 @@ export function TreasuryTransfersPage() {
   const focus = params.get("focus");
   const [creating, setCreating] = React.useState(false);
   // `?focus=` is the transfer open over the list, so it stays where it is in it.
-  const list = useRegister<api.TreasuryTransfer>("/treasury-transfers", { view }, { bringForward: false });
+  const list = useRegister<api.TreasuryTransfer>("/treasury-transfers", { view }, { opensBy: "-date", bringForward: false });
   const tiles = useResource(() => api.transferTiles(), []);
   const accounts = useResource(() => api.transferAccounts(), []);
   const k = tiles.data;
@@ -783,6 +786,7 @@ export function TreasuryTransfersPage() {
     {
       key: "when",
       label: tr("Date"),
+      sort: "date",
       render: (r) => dateFmt(r.received_on || r.sent_on || r.planned_on || r.created_at),
     },
     {

@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne, listComplete } = require("../../../shared/db/query-helpers");
 const { ruleAccountSql, headingAccountSql } = require("./rule-accounts.sql");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insert = (client, data) => insertOne(client, "chart_of_accounts", data);
 const get = (client, code) => getById(client, "chart_of_accounts", "code", code);
@@ -31,6 +32,8 @@ async function referencedBy(client, code) {
 
 async function remove(client, code) { await client.query("DELETE FROM chart_of_accounts WHERE code = $1", [code]); }
 
+const ORDER = sortable("account", "chart_of_accounts", { code: "code" });
+
 /**
  * The chart, filtered. With no `limit` or `offset` asked for it is the WHOLE
  * chart: every screen that reads it (the Chart of Accounts page, the
@@ -59,11 +62,12 @@ async function list(client, q = {}) {
   if (q.purpose === "heading") wh.push(headingAccountSql("chart_of_accounts") + " AND is_active IS DISTINCT FROM false");
   if (q.starts) { params.push(String(q.starts).split(",").filter((s) => /^[0-9]{1,8}$/.test(s)).map((s) => s + "%")); wh.push("code LIKE ANY($" + params.length + "::text[])"); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const sql = `SELECT *, ${ORDER.changed} FROM chart_of_accounts ${where} ORDER BY ${ORDER.by(q, "code")}`;
   if (!paged) {
-    const { rows } = await listComplete(client, "SELECT * FROM chart_of_accounts " + where + " ORDER BY code", params, { label: "The chart of accounts" });
+    const { rows } = await listComplete(client, sql, params, { label: "The chart of accounts" });
     return rows;
   }
-  const { rows } = await client.query("SELECT * FROM chart_of_accounts " + where + " ORDER BY code LIMIT $1 OFFSET $2", params);
+  const { rows } = await client.query(sql + " LIMIT $1 OFFSET $2", params);
   return rows;
 }
 

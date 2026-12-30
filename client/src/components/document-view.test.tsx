@@ -13,6 +13,8 @@ import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiClientMock, authContextMock, renderScreen, fixtures } from "@/test/screen-harness";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import i18n from "@/lib/i18n";
 import type { DocHistoryItem, DocView } from "@/lib/document-api";
 
@@ -121,6 +123,66 @@ beforeEach(() => {
   HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 });
 afterEach(async () => { await i18n.changeLanguage("en"); });
+
+// Created, changed and approved: for those who approve in the paper's module (owner, 30/12/2026).
+describe("the record's own details, beside its paper", () => {
+  const asked: string[] = [];
+  const openAs = (rights: Record<string, string[]>, docType: string) =>
+    renderScreen(
+      <ShellContext.Provider
+        value={{
+          access: { modules: Object.keys(rights), groups: [], byGroup: {}, isCeo: false, version: "v", actions: rights } as never,
+          ready: true,
+          resolved: true,
+          prefs: EMPTY_SHELL_PREFS,
+          setPrefs: () => {},
+          grantNotice: null,
+          dismissGrantNotice: () => {},
+        }}
+      >
+        <DocumentPage />
+      </ShellContext.Provider>,
+      {
+        path: `/documents/${docType}/abc`,
+        pattern: "/documents/:docType/:id",
+        routes: {
+          "/record-details": (path: string) => {
+            asked.push(path);
+            return { created: { at: "2026-12-15T09:00:00Z", by: "JBS Praxis" }, changed: null, decided: { says: "POSTED", at: "2026-12-16T08:00:00Z", by: "Awa Nkemelu" } };
+          },
+        },
+      },
+    );
+  beforeEach(() => {
+    asked.length = 0;
+    pdfOf(1);
+  });
+
+  it("an approver reads who created it and who posted it", async () => {
+    getView.mockResolvedValue({ ...INVOICE, record: { kind: "invoice", id: "abc" } });
+    openAs({ "MOD-51": ["view", "approve"] }, "FINAL_INVOICE");
+    const card = await screen.findByTestId("record-details");
+    await waitFor(() => expect(card).toHaveTextContent(/Created15 Dec 2026 by JBS Praxis/));
+    expect(card).toHaveTextContent(/Posted16 Dec 2026 by Awa Nkemelu/);
+    expect(asked).toEqual(["/record-details/invoice/abc"]);
+  });
+
+  it("whoever only opens invoices sees none of it, and nothing is asked", async () => {
+    getView.mockResolvedValue({ ...INVOICE, record: { kind: "invoice", id: "abc" } });
+    openAs({ "MOD-51": ["view", "create", "edit"] }, "FINAL_INVOICE");
+    expect(await screen.findByText("Emailed to ap@example.com")).toBeInTheDocument();
+    expect(screen.queryByTestId("record-details")).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
+  it("a paper drawn from a file says nothing of the file", async () => {
+    getView.mockResolvedValue({ ...INVOICE, doc_type: "DELIVERY_SUMMARY", record: null });
+    openAs({ "MOD-51": ["view", "approve"], "MOD-29": ["view", "approve"] }, "DELIVERY_SUMMARY");
+    expect(await screen.findByText("Emailed to ap@example.com")).toBeInTheDocument();
+    expect(screen.queryByTestId("record-details")).toBeNull();
+    expect(asked).toEqual([]);
+  });
+});
 
 // Send here opened the ordinary mail window, which never marked the order as sent (TRO-03).
 describe("a paper with a send of its own", () => {

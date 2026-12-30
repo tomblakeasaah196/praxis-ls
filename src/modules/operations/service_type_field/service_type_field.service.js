@@ -232,6 +232,7 @@ async function addField(client, { serviceTypeId, fieldSetId, data, actor = {} })
     action: events.FIELD_ADDED,
     moduleKey: events.MODULE,
     entityRef: "service_type_field_set:" + set.service_type_field_set_id,
+    partOf: "service_type:" + serviceTypeId,
     after: row,
   });
   return row;
@@ -263,6 +264,7 @@ async function updateField(client, { serviceTypeId, fieldSetId, fieldId, patch, 
     action: events.FIELD_UPDATED,
     moduleKey: events.MODULE,
     entityRef: "service_type_field_set:" + fieldSetId,
+    partOf: "service_type:" + serviceTypeId,
     before,
     after: row,
   });
@@ -293,6 +295,7 @@ async function removeField(client, { serviceTypeId, fieldSetId, fieldId, actor =
     action: events.FIELD_REMOVED,
     moduleKey: events.MODULE,
     entityRef: "service_type_field_set:" + fieldSetId,
+    partOf: "service_type:" + serviceTypeId,
     before,
     after: before.is_system ? row : null,
   });

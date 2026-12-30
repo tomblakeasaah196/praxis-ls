@@ -20,6 +20,7 @@ import {
   type Transition,
 } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
 import { money, num, dateFmt, enumLabel } from "@/lib/format";
@@ -216,6 +217,8 @@ function WorkOrderDetail({
             </Button>
           </form>
         )}
+
+        <RecordDetails kind="work_order" id={order.work_order_id} readWith={[order, parts.data]} />
       </div>
     </Modal>
   );
@@ -310,7 +313,7 @@ function NewWorkOrderForm({
 
 export function WorkOrdersPage() {
   const can = useCan("MOD-41");
-  const orders = useRegister<api.WorkOrder>("/work-orders");
+  const orders = useRegister<api.WorkOrder>("/work-orders", {}, { opensBy: "-opened_on" });
   const [view, setView] = React.useState<api.WorkOrder | null>(null);
   const [creating, setCreating] = React.useState(false);
 
@@ -360,7 +363,8 @@ export function WorkOrdersPage() {
     },
     {
       key: "opened",
-      label: "Opened",
+      label: tr("Opened"),
+      sort: "opened_on",
       render: (o) => (
         <span className="num text-muted-foreground">
           {dateFmt(o.opened_on)}

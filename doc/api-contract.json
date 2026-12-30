@@ -6157,6 +6157,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/record-details/:kind/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/reference/": {
       "auth": true,
       "rbac": false,

@@ -19,6 +19,7 @@ const { makeRepo } = require("../../../shared/crud/resource");
 // Actual spend is NET of reconciliation reversals — see shared/finance/cost-entry-sql.
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
 const { COSTING_LINE, currencyJoin } = require("../../../shared/finance/line-money.sql");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const base = makeRepo({
   table: "service_type",
@@ -33,6 +34,11 @@ const base = makeRepo({
   filterable: [],
 });
 
+/** The name the list SHOWS (English, else French): ordering by name_fr put
+ *  "Fret aérien" before "Customs" under English names (ST-18). */
+const SHOWN_NAME = "lower(COALESCE(NULLIF(st.name_en, ''), st.name_fr))";
+const ORDER = sortable("service_type", "st", { name: SHOWN_NAME });
+
 async function list(client, q = {}) {
   const params = [];
   const wh = [];
@@ -44,14 +50,12 @@ async function list(client, q = {}) {
     wh.push(`(st.name_fr ILIKE $${params.length} OR st.name_en ILIKE $${params.length} OR st.key ILIKE $${params.length})`);
   }
   const { rows } = await client.query(
-    "SELECT st.*, " +
+    "SELECT st.*, " + ORDER.changed + ", " +
       "(SELECT COUNT(*)::int FROM milestone_template mt WHERE mt.service_type_id = st.service_type_id) AS template_versions, " +
       "(SELECT COUNT(*)::int FROM milestone_template mt WHERE mt.service_type_id = st.service_type_id AND mt.is_active) > 0 AS has_active_template " +
       "FROM service_type st" +
       (wh.length ? " WHERE " + wh.join(" AND ") : "") +
-      // By the name the list SHOWS (English, else French): ordering by name_fr
-      // put "Fret aérien" before "Customs" under English names (ST-18).
-      " ORDER BY st.is_active DESC, lower(COALESCE(NULLIF(st.name_en, ''), st.name_fr)) ASC",
+      ` ORDER BY ${ORDER.by(q, `st.is_active DESC, ${SHOWN_NAME} ASC`)}`,
     params,
   );
   return rows;

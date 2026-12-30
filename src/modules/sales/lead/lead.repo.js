@@ -1,6 +1,7 @@
 /** Lead repository (MOD-20) — the company row. All SQL lives here. */
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /** Columns a write may set. Everything else is the service's or a migration's. */
 const WRITABLE = [
@@ -254,13 +255,15 @@ function buildWhere(q = {}, { userId = null, todayEnd = null, includeDue = true 
   return { where: "WHERE " + wh.join(" AND "), params };
 }
 
-/** Soonest next step first while working; newest archive first in Archived. */
-function orderOf(q = {}) {
-  if (q.view === "archived") return "ORDER BY l.archived_at DESC NULLS LAST, l.updated_at DESC, l.lead_id";
+const ORDER = sortable("lead", "l", { created_at: "l.created_at", next_step_due_at: "t.due_at", name: "lower(l.company_name)" });
+
+/** Soonest next step first while working; newest archive first in Archived; or as the reader asked. */
+function opensBy(q = {}) {
+  if (q.view === "archived") return "l.archived_at DESC NULLS LAST, l.updated_at DESC";
   if (q.view === "mine" || q.view === "open" || q.view === "prospects" || q.view === "clients" || q.due) {
-    return "ORDER BY t.due_at ASC NULLS LAST, l.created_at DESC, l.lead_id";
+    return "t.due_at ASC NULLS LAST, l.created_at DESC";
   }
-  return "ORDER BY l.created_at DESC, l.lead_id";
+  return "l.created_at DESC";
 }
 
 const LIST_FROM = `lead l
@@ -279,7 +282,7 @@ async function list(client, q = {}, { userId = null, todayEnd = null } = {}) {
   const { limit, offset } = page(q);
   const { where, params } = buildWhere(q, { userId, todayEnd });
   const { rows } = await client.query(
-    `SELECT ${LIST_COLUMNS} FROM ${LIST_FROM} ${where} ${orderOf(q)}
+    `SELECT ${LIST_COLUMNS}, ${ORDER.changed} FROM ${LIST_FROM} ${where} ORDER BY ${ORDER.by(q, opensBy(q))}, l.lead_id
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     params.concat([limit, offset]),
   );

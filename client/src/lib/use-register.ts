@@ -14,7 +14,7 @@
  * ── WHAT IT GIVES BACK ─────────────────────────────────────────────────────
  *
  *   table       the props `<DataList>` and `<ListPage>` take: rows, error,
- *               loading, the pager and the highlighted row. Spread it.
+ *               loading, the pager, the highlighted row and the order. Spread it.
  *   total       every record the filters match, on all the pages.
  *   figure(x)   what the server counted above the list, by name; 0 until it answers.
  *   figures     the same, whole, for the one that is not a number.
@@ -26,14 +26,20 @@
  * would otherwise move it to the top of the list, and scroll to it, under the
  * reader.
  *
+ * `opensBy` is the order the server gives when it is asked for none, as `?sort=`
+ * would say it: `-invoice_date` for the newest invoice first. The table then says
+ * when each record was last changed and sorts by it, or by any column with a
+ * `sort` (lib/list-order.ts).
+ *
  * @example
- * const invoices = useRegister<Invoice>("/final-invoices", { status });
+ * const invoices = useRegister<Invoice>("/final-invoices", { status }, { opensBy: "-invoice_date" });
  * <KpiTile label={tr("Invoices")} value={num(invoices.total)} />
  * <KpiTile label={tr("Drafts")} value={num(invoices.figure("drafts"))} />
  * <DataList {...invoices.table} columns={columns} rowKey={(r) => r.invoice_id} />
  */
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
+import { useListOrder, type ListOrder } from "@/lib/list-order";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { useListPaged, useRefreshList } from "@/lib/use-resource";
 
@@ -43,7 +49,18 @@ export const REGISTER_PAGE = 50;
 export function useRegister<T = Record<string, unknown>>(
   path: string | null,
   filters: Record<string, string | number | undefined> = {},
-  { pageSize = REGISTER_PAGE, bringForward = true }: { pageSize?: number; bringForward?: boolean } = {},
+  {
+    opensBy,
+    pageSize = REGISTER_PAGE,
+    bringForward = true,
+    keptAs = path ?? "",
+    ...named
+  }: Pick<ListOrder, "opensBy" | "opensAs" | "also"> & {
+    pageSize?: number;
+    bringForward?: boolean;
+    /** What its order is kept under, for a second list at the same address: the Library's Trash. */
+    keptAs?: string;
+  },
 ) {
   const [params] = useSearchParams();
   const asked = (bringForward && params.get("focus")) || undefined;
@@ -53,14 +70,21 @@ export function useRegister<T = Record<string, unknown>>(
   const [focus, setFocus] = React.useState(asked);
   if (asked && asked !== focus) setFocus(asked);
 
-  // The page belongs to ONE question. Another filter, or another record to
-  // bring forward, starts on its first page without a request for the old one.
-  const question = JSON.stringify([path, filters, asked ?? focus]);
+  // A reader who sorts the list has asked for that order, whole: the record the
+  // link brought forward goes back to its own place in it.
+  const [passed, setPassed] = React.useState<string>();
+  const forward = focus === passed ? undefined : focus;
+  const { sort, ...order } = useListOrder(keptAs, opensBy, { ...named, restart: () => setPassed(focus) });
+
+  // The page belongs to ONE question. Another filter, another order, or another
+  // record to bring forward, starts on its first page without a request for the
+  // old one.
+  const question = JSON.stringify([path, filters, forward, sort]);
   const [at, setAt] = React.useState({ question, page: 0 });
   const page = at.question === question ? at.page : 0;
   const goTo = React.useCallback((to: number) => setAt({ question, page: to }), [question]);
 
-  const list = useListPaged<T>(path, { ...filters, focus: asked ?? focus, page, pageSize });
+  const list = useListPaged<T>(path, { ...filters, focus: forward, sort, page, pageSize });
   const linked = useFocusRow(bringForward ? list.rows : null).focusId;
   const focusId = bringForward ? linked : null;
   const reload = useRefreshList(path ?? "");
@@ -90,6 +114,8 @@ export function useRegister<T = Record<string, unknown>>(
     /** The record a link points at, while the address does. */
     focusId,
     pagination,
-    table: { rows: list.rows, error: list.error, loading: list.loading, pagination, highlightRowKey: focusId },
+    /** The order it is in, for a screen that draws its own table (`<SortControl>`). */
+    order,
+    table: { rows: list.rows, error: list.error, loading: list.loading, pagination, highlightRowKey: focusId, order },
   };
 }

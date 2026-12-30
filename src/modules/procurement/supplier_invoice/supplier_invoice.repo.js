@@ -3,6 +3,7 @@
 const { insertOne, getById, page, updateOne, TOTAL_COL, figureCols, listed, focusFirst } = require("../../../shared/db/query-helpers");
 const { supplierOwedSql, billFrancsSql } = require("../../../shared/finance/invoice-owed.sql");
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertSI = (client, data) => insertOne(client, "supplier_invoice", data);
 const getSI = (client, id) => getById(client, "supplier_invoice", "supplier_invoice_id", id);
@@ -257,6 +258,8 @@ const FIGURES = {
   owed: `SUM(${billFrancsSql(supplierOwedSql("si"))}) FILTER (WHERE si.status = 'POSTED_LOCKED')`,
 };
 
+const ORDER = sortable("supplier_invoice", "si", { invoice_date: "si.invoice_date", due_on: "si.due_on" });
+
 /**
  * `owed` is what a POSTED bill still owes the supplier, and null before that:
  * its totals are written at posting. It is in the bill's own currency, and
@@ -281,9 +284,9 @@ async function listSI(client, q = {}) {
             CASE WHEN si.status IN ('DRAFT','MATCHED') THEN COALESCE(si.vat_total, 0) + COALESCE((
               SELECT SUM(ROUND(l.qty * l.unit_price, cur.decimals)) FROM supplier_invoice_line l JOIN currency cur ON cur.code = si.currency
                WHERE l.supplier_invoice_id = si.supplier_invoice_id), 0) END AS draft_ttc,
-            ${TOTAL_COL}${figureCols(FIGURES)}
+            ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)}
        FROM supplier_invoice si WHERE ${wh.join(" AND ")}
-      ORDER BY ${first}COALESCE(si.invoice_date, si.created_at::date) DESC, si.created_at DESC, si.supplier_invoice_id LIMIT $1 OFFSET $2`,
+      ORDER BY ${first}${ORDER.by(q, "COALESCE(si.invoice_date, si.created_at::date) DESC, si.created_at DESC")}, si.supplier_invoice_id LIMIT $1 OFFSET $2`,
     params,
   );
   return listed(rows, { limit, offset }, FIGURES);

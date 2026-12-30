@@ -8,6 +8,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl } from "@/components/list-order";
 import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { Link } from "react-router-dom";
@@ -21,6 +22,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { useListOrder } from "@/lib/list-order";
 import { useListPaged, useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
@@ -31,6 +33,7 @@ import {
   KPI_PAGE_SIZE,
   type KpiDetailRow,
 } from "@/components/kpi-details-modal";
+import { RecordDetails } from "@/components/record-details";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 
 const shell = pageShell.wide;
@@ -570,6 +573,9 @@ function LocationDetail({ location }: { location: api.WarehouseLocation }) {
             />
           </>
         ))}
+
+      {/* No Overview here: with what the slot opens on, or alone where none of its tabs is the reader's. */}
+      {(!tab || tab === tabs[0]) && <RecordDetails kind="warehouse_location" id={lid} readWith={location} />}
     </div>
   );
 }
@@ -592,10 +598,15 @@ export function LocationsPage() {
   const [page, setPage] = React.useState(0);
   // A new search starts from its first page, not from wherever the last one was.
   React.useEffect(() => setPage(0), [search]);
+  const { sort, ...order } = useListOrder(api.LOCATIONS_PATH, "", {
+    opensAs: tr("By Zone"),
+    restart: () => setPage(0),
+  });
   const locs = useListPaged<api.WarehouseLocation>(api.LOCATIONS_PATH, {
     page,
     pageSize: RAIL_PAGE,
     q: search || undefined,
+    sort,
   });
   const [creating, setCreating] = React.useState(false);
 
@@ -636,7 +647,9 @@ export function LocationsPage() {
   // Names this step for the arrow tooltips and the hold-menu.
   useTrailTitle(current ? api.locationLabel(current) : null);
 
-  const groups = React.useMemo(() => {
+  const groups = React.useMemo((): [string | null, api.WarehouseLocation[]][] => {
+    // Sorted by a day, the slots run across the zones: no heading says which.
+    if (sort) return rows.length ? [[null, rows]] : [];
     const m: Record<string, api.WarehouseLocation[]> = {};
     rows.forEach((l) => {
       const k = l.zone || (l.yard ? "Yard" : "Unzoned");
@@ -645,7 +658,7 @@ export function LocationsPage() {
     return Object.entries(m).sort(([a], [b]) =>
       a === "Yard" ? 1 : b === "Yard" ? -1 : a.localeCompare(b),
     );
-  }, [rows]);
+  }, [rows, sort]);
 
   return (
     <section className={shell}>
@@ -685,6 +698,7 @@ export function LocationsPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <SortControl order={order} />
             <IndexList className="space-y-2">
               {locs.loading ? (
                 <div className="px-3 py-4 micro">{tr("Loading…")}</div>
@@ -694,14 +708,14 @@ export function LocationsPage() {
                 </div>
               ) : (
                 groups.map(([zone, items]) => (
-                  <div key={zone}>
-                    <div className="px-2 py-1 micro">Zone {zone}</div>
+                  <div key={zone ?? ""}>
+                    {zone !== null && <div className="px-2 py-1 micro">Zone {zone}</div>}
                     {items.map((l) => (
                       <IndexRow
                         key={l.location_id}
                         selected={l.location_id === selId}
                         onClick={() => select(l)}
-                        className="py-1.5"
+                        changedAt={l.changed_at}
                       >
                         <span className="num min-w-0 truncate font-medium">
                           {api.locationLabel(l)}
@@ -717,7 +731,6 @@ export function LocationsPage() {
               pageSize={locs.pageSize}
               total={locs.total}
               onPageChange={setPage}
-              className="mt-2 flex-wrap gap-2"
             />
           </IndexPane>
           {current ? (

@@ -650,7 +650,7 @@ async function signedOnline(client, { id, requestId, signedByName = null, signed
       payload: { signature_request_id: requestId, online: true },
     });
     await audit(client, {
-      actorUserId: null, action: events.SIGNED, moduleKey: events.MODULE, entityRef: ref(id), before, after,
+      actorUserId: null, outsider: true, action: events.SIGNED, moduleKey: events.MODULE, entityRef: ref(id), before, after,
     });
     return after;
   });

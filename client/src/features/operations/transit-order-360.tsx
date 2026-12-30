@@ -29,6 +29,7 @@ import { SectionTabs } from "@/components/ui/section-tabs";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { RecordDetails } from "@/components/record-details";
 import { dateFmt, money, num } from "@/lib/format";
 import { currentLocale, localName, tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
@@ -129,6 +130,8 @@ function DetailsTab({ order, onJump }: { order: api.TransitOrder; onJump: (tab: 
           <Record360Card label={tr("Declaration")} value={order.declaration_ref || tr("Lodged")} hint={dateFmt(order.lodged_at)} />
         )}
       </Record360Rail>
+
+      <RecordDetails kind="transit_order" id={order.transit_order_id} readWith={order} />
     </div>
   );
 }

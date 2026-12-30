@@ -404,6 +404,41 @@ export function fmtRelative(iso?: string | null): string {
   return dateTimeFmt(iso);
 }
 
+/** The calendar day a date falls on, as a number to subtract. */
+const dayNumber = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
+
+/**
+ * How long ago, in whole words: "just now", "25 minutes ago", "3 hours ago",
+ * "yesterday", "3 days ago", "2 months ago", "1 year ago". It stands beside a
+ * date, never instead of one (`fmtRelative` is the short form that does).
+ *
+ * From the day before on, it counts the calendar, as the reader does with the
+ * date it stands beside: what was done on Monday evening is "yesterday" on
+ * Tuesday morning, not "14 hours ago". A day alone (`YYYY-MM-DD`) has no hour:
+ * it is "today" until midnight.
+ *
+ * "" for what is not a date, or is still to come.
+ */
+export function agoFmt(d: string | Date | null | undefined, now: Date = new Date()): string {
+  const at = typeof d === "string" ? parseLoose(d) : d;
+  if (!at || Number.isNaN(at.getTime())) return "";
+  const days = dayNumber(now) - dayNumber(at);
+  if (!(typeof d === "string" && CALENDAR_DATE_RE.test(d))) {
+    // A server a few seconds ahead of this device: what was just saved is not to come.
+    const minutes = Math.floor((now.getTime() - at.getTime()) / 60_000);
+    if (minutes < 1) return minutes > -60 ? tr("just now") : "";
+    if (minutes < 60) return tn(minutes, "{{n}} minute ago", "{{n}} minutes ago");
+    if (days === 0) return tn(Math.floor(minutes / 60), "{{n}} hour ago", "{{n}} hours ago");
+  }
+  if (days < 0) return "";
+  if (days === 0) return tr("today");
+  if (days === 1) return tr("yesterday");
+  const months = (now.getFullYear() - at.getFullYear()) * 12 + now.getMonth() - at.getMonth() - (now.getDate() < at.getDate() ? 1 : 0);
+  if (months < 1) return tn(days, "{{n}} day ago", "{{n}} days ago");
+  if (months < 12) return tn(months, "{{n}} month ago", "{{n}} months ago");
+  return tn(Math.floor(months / 12), "{{n}} year ago", "{{n}} years ago");
+}
+
 /**
  * "MOD-69" → "Governance". Turns the MOD-xx codes the ledger stores into a
  * human word for the "Area" line on the Recent activity card and detail

@@ -12,18 +12,20 @@
 
 const { insertOne, updateOne, page, splitTotal } = require("../../../shared/db/query-helpers");
 const { asRead } = require("../../../shared/db/wall-words");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /** An interview keeps the names of its panel: a company, for each person the reader may not see (ACC-09). */
 const interviews = (client, rows) => asRead(client, rows, ["panel_names", "created_by_name"]);
 const interview = async (client, row) => (row ? (await interviews(client, [row]))[0] : null);
 
 /** The orders the list can be read in. The id breaks every tie, so a page is stable. */
-const SORTS = {
-  recent: "x.applied_at DESC NULLS LAST, x.created_at DESC",
-  score: "x.ai_score DESC NULLS LAST, x.applied_at DESC NULLS LAST",
-  rating: "x.rating DESC NULLS LAST, x.applied_at DESC NULLS LAST",
-  name: "x.full_name ASC",
-};
+const ORDER = sortable("applicant", "a", {
+  applied_at: "x.applied_at",
+  next_interview_at: "x.next_interview_at",
+  ai_score: "x.ai_score",
+  rating: "x.rating",
+  name: "lower(x.full_name)",
+});
 
 /**
  * The columns a list row carries, joined to its role.
@@ -37,7 +39,7 @@ const LIST_SELECT = `
   SELECT a.applicant_id, a.vacancy_id, a.full_name, a.email, a.phone, a.status,
          a.address, a.skills, a.experience_years, a.expected_salary, a.source,
          a.applied_at, a.created_at, a.ai_score, a.ai_provisional, a.rating,
-         a.cv_vault_id, a.portfolio_url,
+         a.cv_vault_id, a.portfolio_url, ${ORDER.changed},
          (SELECT e.employee_id FROM employee e WHERE e.employee_id = a.employee_id) AS employee_id,
          v.title AS vacancy_title, v.status AS vacancy_status,
          v.salary_currency AS vacancy_currency, v.department AS vacancy_department,
@@ -93,9 +95,9 @@ module.exports = {
   /**
    * One page of the same list, in the order the screen chose, with the true
    * count of matches. The search, role and stage are the server's, so a name on
-   * page four is found; `sort` is one of {@link SORTS}.
+   * page four is found; `sort` is one of {@link ORDER}.
    */
-  async listPage(client, { vacancyId = null, status = null, q = null, scopeIds = null, sort = "recent", ...paging } = {}) {
+  async listPage(client, { vacancyId = null, status = null, q = null, scopeIds = null, sort, ...paging } = {}) {
     const { limit, offset } = page(paging);
     const where = [];
     const p = [limit, offset];
@@ -111,12 +113,11 @@ module.exports = {
     if (Array.isArray(scopeIds) && scopeIds.length) {
       where.push(`(a.vacancy_id IS NULL OR v.scope_id IS NULL OR v.scope_id = ANY(${add(scopeIds)}::uuid[]))`);
     }
-    const order = SORTS[sort] || SORTS.recent;
     const { rows } = await client.query(
       `SELECT x.*, COUNT(*) OVER() AS _total
          FROM (${LIST_SELECT}
                ${where.length ? `WHERE ${where.join(" AND ")}` : ""}) x
-        ORDER BY ${order}, x.applicant_id
+        ORDER BY ${ORDER.by({ sort }, "x.applied_at DESC NULLS LAST, x.created_at DESC")}, x.applicant_id
         LIMIT $1 OFFSET $2`,
       p,
     );

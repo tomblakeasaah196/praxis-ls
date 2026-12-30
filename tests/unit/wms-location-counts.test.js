@@ -127,7 +127,7 @@ describe("GET /inventory?location_id= — one slot's stock, with the true total"
   test("sorts by quantity for On hand, with a stable tie-break", async () => {
     const { app: a, seen } = app(() => ({ rows: rows(2, 2) }));
     await request(a).get(`/?location_id=${LOC}&sort=-qty_on_hand`);
-    expect(seen[0].sql).toMatch(/ORDER BY qty_on_hand DESC, inventory_item_id/);
+    expect(seen[0].sql).toMatch(/ORDER BY qty_on_hand DESC NULLS LAST, created_at DESC, inventory_item_id/);
   });
 
   test("a sort outside the allow-list is refused, never interpolated", async () => {

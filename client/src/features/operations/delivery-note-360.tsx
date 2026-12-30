@@ -32,6 +32,7 @@ import { SectionTabs } from "@/components/ui/section-tabs";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { RecordDetails } from "@/components/record-details";
 import { dateFmt, num } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
@@ -119,6 +120,8 @@ function DetailsTab({ note, countable, onJump }: { note: api.DeliveryNote; count
           <Record360Card label={tr("Delivery Progress")} value={tr("All the notes of this file")} onClick={() => onJump("progress")} />
         )}
       </Record360Rail>
+
+      <RecordDetails kind="delivery_note" id={note.delivery_note_id} readWith={note} />
     </div>
   );
 }

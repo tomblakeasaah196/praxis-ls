@@ -171,7 +171,7 @@ export function IncidentsPage() {
   // A status move asks for a different grant per target state. The map is the
   // one the route mounts, so only the moves this role may make are offered.
   const mayMove = useCanMove("MOD-45", transitionActions.incidentStatus);
-  const inc = useRegister<api.Incident>("/incidents");
+  const inc = useRegister<api.Incident>("/incidents", {}, { opensBy: "-occurred_at" });
   const [creating, setCreating] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
 
@@ -190,7 +190,8 @@ export function IncidentsPage() {
   const cols: Column<api.Incident>[] = [
     {
       key: "when",
-      label: "Occurred",
+      label: tr("Occurred"),
+      sort: "occurred_at",
       render: (i) => (
         <span className="num text-muted-foreground">
           {i.occurred_at ? dateTimeFmt(i.occurred_at) : "—"}

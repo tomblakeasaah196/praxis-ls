@@ -4,6 +4,7 @@ const { paperOf } = require("@praxis/shared/rules/same-paper");
 const { insertOne, updateOne, jsonbFields } = require("../../../shared/db/query-helpers");
 const { isSamePaper } = require("../party_document_type/party_document_type.twins");
 const { acrossTheWall } = require("../../../shared/db/viewer");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const FORM_JSON = ["declaration_eu", "declaration_other", "payment_note", "layout"];
 const APP_JSON = ["answers", "possible_matches", "form_snapshot"];
@@ -91,11 +92,15 @@ async function byFollowHash(client, hash) {
   return rows[0] || null;
 }
 
+/** The day an application came: signed and sent, or begun while it waits for its signature. */
+const SENT_ON = "COALESCE(a.submitted_at, a.created_at)";
+const ORDER = sortable("client_application", "a", { submitted_at: SENT_ON });
+
 /**
  * The list. `OPEN` is what still needs somebody: waiting for its signature,
  * waiting for the chain, or back with the applicant.
  */
-async function list(client, { status = null, entityId = null } = {}) {
+async function list(client, { status = null, entityId = null, sort } = {}) {
   const where = [];
   const params = [];
   if (status === "OPEN") where.push("a.status IN ('SUBMITTED', 'RETURNED', 'AWAITING_SIGNATURE')");
@@ -111,11 +116,11 @@ async function list(client, { status = null, entityId = null } = {}) {
     `SELECT a.client_application_id, a.ref, a.status, a.language, a.company_name, a.country_code,
             a.signatory_name, a.signatory_email, a.entity_id, e.legal_name AS entity_name,
             a.client_id, a.revision, a.possible_matches, a.signed_at, a.submitted_at, a.returned_at,
-            a.decided_at, a.created_at, a.updated_at
+            a.decided_at, a.created_at, a.updated_at, ${ORDER.changed}
        FROM client_application a
        JOIN corporate_entity e ON e.entity_id = a.entity_id
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-      ORDER BY COALESCE(a.submitted_at, a.created_at) DESC
+      ORDER BY ${ORDER.by({ sort }, `${SENT_ON} DESC`)}, a.client_application_id
       LIMIT 500`,
     params,
   );

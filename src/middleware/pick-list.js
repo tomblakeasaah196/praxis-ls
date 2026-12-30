@@ -263,8 +263,11 @@ function pickList(name) {
     // A holder of the managing module: the list exactly as before.
     if (grants.some((g) => g[VIEW_COLUMN] === true)) return next();
 
-    // Everyone else signed in: the picker's fields, and only those.
+    // Everyone else signed in: the picker's fields, and only those. In the
+    // list's own order: "the last changed first" would tell the day the fields
+    // leave out.
     req.pick_list = name;
+    if (req.query) delete req.query.sort;
     if (spec.query && req.query) spec.query(req.query);
     metrics.inc("praxis_pick_list_reads_total", { list: name }, 1,
       "List reads answered with the picker fields, by list.");

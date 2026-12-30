@@ -306,6 +306,43 @@ function focusFirst(q, params, column) {
 }
 
 /**
+ * `?sort=due_on`, or `?sort=-due_on` for the latest first (the JSON:API way of
+ * saying it), as the ORDER BY it stands for (API F-29).
+ *
+ * Sorting was not exposed anywhere: order was fixed at config time, so every
+ * consumer wanting a different order had to fetch and sort client-side, and by
+ * F-26/F-27 that meant sorting a truncated 50-row window, i.e. sorting the
+ * wrong rows.
+ *
+ * `sortable` is the allow-list, code-provided: column names, or a name for the
+ * request and the SQL it stands for. Anything else is refused, not ignored: an
+ * ORDER BY built from what a request says is precisely the injection this
+ * codebase spent SEC H3 closing. A record without the date goes last, whichever
+ * way the reader sorts.
+ *
+ * @param {string[]|Record<string, string>} sortable
+ * @param {string} fallback the order when the request asks for none
+ */
+function resolveSort(sortable, q, fallback) {
+  if (!q || q.sort === undefined || q.sort === "") return fallback;
+  const raw = String(q.sort);
+  const name = raw.replace(/^-/, "");
+  const allowed = Array.isArray(sortable) ? Object.fromEntries(sortable.map((col) => [col, ident(col)])) : sortable || {};
+  if (!Object.prototype.hasOwnProperty.call(allowed, name)) {
+    const names = Object.keys(allowed);
+    throw new AppError(
+      "INVALID_SORT",
+      names.length
+        ? `Cannot sort by "${name}". Sortable fields: ${names.join(", ")}.`
+        : `Sorting is not available on this resource.`,
+      422,
+      { sort: [`unsupported sort field "${name}"`] },
+    );
+  }
+  return `${allowed[name]} ${raw === name ? "ASC" : "DESC"} NULLS LAST`;
+}
+
+/**
  * Run a list query that must return EVERY matching row, with a ceiling that
  * fails loudly instead of truncating quietly.
  *
@@ -369,6 +406,6 @@ async function appendLine(client, table, parent, data) {
 module.exports = {
   jsonbFields,
   insertOne, appendLine, updateOne, getById, page, listComplete,
-  TOTAL_COL, figureCols, splitTotal, listed, sameList, focusFirst,
+  TOTAL_COL, figureCols, splitTotal, listed, sameList, focusFirst, resolveSort,
   ident, assertWritable, IDENT_RE,
 };

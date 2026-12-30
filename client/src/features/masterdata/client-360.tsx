@@ -7,6 +7,7 @@
  */
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl } from "@/components/list-order";
 import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useRecordParam, useTrailTitle } from "@/app/layout/nav-trail-context";
@@ -178,6 +179,7 @@ export function ClientsPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <SortControl order={clients.order} />
             <IndexList>
               {clients.loading ? (
                 <LoadingRow label={tr("Loading clients…")} />
@@ -209,6 +211,7 @@ export function ClientsPage() {
                       key={c.client_id}
                       selected={c.client_id === selId}
                       onClick={() => select(c)}
+                      changedAt={c.changed_at}
                       className="items-center justify-between gap-2"
                     >
                       <span className="truncate font-medium">{c.name}</span>

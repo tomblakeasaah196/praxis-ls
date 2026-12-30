@@ -43,6 +43,7 @@ import { tenant } from "@/lib/api-client";
 import { downloadVaultDoc } from "@/lib/vault-file";
 import * as api from "@/lib/document-api";
 import { PaperApproval } from "@/components/paper-approval";
+import { RecordDetails } from "@/components/record-details";
 import { SendContractDialog } from "@/components/send-contract-dialog";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -622,6 +623,8 @@ export function DocumentPage() {
               </dl>
             </section>
           )}
+
+          <RecordDetails kind={info?.record?.kind} id={info?.record?.id} readWith={info} look="aside" titleAs="h2" />
 
           {info && (
             <section className="rounded-xl border border-line p-4">

@@ -28,6 +28,7 @@ import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { RecordDetails } from "@/components/record-details";
 import { groupTypes, searchWords, typeLabel } from "@/lib/container-types";
 import {
   NOTHING_TRIED, aboutFreeDays, boxProblem, createSimulation, daysIn, extraChargeRates, fileExtraCharges, numberIn, previewExtraCharges, triesOf, triesWrong, updateSimulation, usualDays,
@@ -54,7 +55,7 @@ type SimRow = SavedSimulation & Record<string, unknown>;
 export function ExtraChargeSimulationsPage() {
   const [tab, setTab] = useUrlTab(EXTRA_CHARGE_TABS, "simulations");
   const refresh = useRefresh();
-  const saved = useRegister<SimRow>("/extra-charge-simulations");
+  const saved = useRegister<SimRow>("/extra-charge-simulations", {}, { opensBy: "-created_at" });
   const rates = useResource(() => extraChargeRates(), []);
   const can = useCan("MOD-28");
   /** "new", or the saved one being looked at. */
@@ -76,8 +77,8 @@ export function ExtraChargeSimulationsPage() {
       className: "text-right",
       render: (r) => <span className="num">{r.result ? num(r.result.box_count) : ""}</span>,
     },
-    { key: "leave", label: tr("Leave the Port On"), className: "hidden md:table-cell", render: (r) => <span className="num">{dateFmt(r.gate_out)}</span> },
-    { key: "saved", label: tr("Saved On"), className: "hidden lg:table-cell", render: (r) => <span className="num">{dateFmt(r.created_at)}</span> },
+    { key: "leave", label: tr("Leave the Port On"), sort: "gate_out", className: "hidden md:table-cell", render: (r) => <span className="num">{dateFmt(r.gate_out)}</span> },
+    { key: "saved", label: tr("Saved On"), sort: "created_at", className: "hidden lg:table-cell", render: (r) => <span className="num">{dateFmt(r.created_at)}</span> },
     {
       key: "total",
       label: tr("Total Before VAT"),
@@ -472,6 +473,8 @@ function SimulationWindow({
               />
             )
           )}
+          {/* Of the one that was saved: what is typed over it is another. */}
+          {saved && !touched && <RecordDetails kind="extra_charge_simulation" id={saved.extra_charge_simulation_id} readWith={saved} />}
         </div>
       </div>
     </Dialog>

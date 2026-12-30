@@ -695,7 +695,7 @@ async function addDocument(client, { instanceId, evidenceVaultId, showToClient, 
     });
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.DOCUMENT_ADDED, moduleKey: events.MODULE,
-      entityRef: "milestone_instance:" + instanceId,
+      entityRef: "milestone_instance:" + instanceId, partOf: "dossier:" + before.dossier_id,
       before: { evidence_vault_id: before.evidence_vault_id || null, evidence_missing_reason: before.evidence_missing_reason || null },
       after: { evidence_vault_id: doc.doc_id, document: doc.name || doc.type_code || null, shown_to_client: row.document_shown_to_client },
     });
@@ -713,7 +713,7 @@ async function showDocument(client, { instanceId, showToClient, actor = {} }) {
     const row = await repo.updateInstance(client, instanceId, { document_shown_to_client: shownToClient(before, showToClient) });
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.DOCUMENT_SHOWN, moduleKey: events.MODULE,
-      entityRef: "milestone_instance:" + instanceId,
+      entityRef: "milestone_instance:" + instanceId, partOf: "dossier:" + before.dossier_id,
       before: { shown_to_client: !!before.document_shown_to_client }, after: { shown_to_client: row.document_shown_to_client },
     });
     return row;
@@ -877,7 +877,7 @@ async function editStage(client, { instanceId, changes, actor = {} }) {
     const only = (r) => Object.fromEntries(Object.keys(changes).map((k) => [k, r[k]]));
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.STAGE_EDITED, moduleKey: events.MODULE,
-      entityRef: "milestone_instance:" + instanceId, before: only(inst), after: only(row),
+      entityRef: "milestone_instance:" + instanceId, partOf: "dossier:" + inst.dossier_id, before: only(inst), after: only(row),
     });
     return repo.getInstance(client, instanceId);
   });
@@ -1055,6 +1055,7 @@ async function updatePublicDetails(client, { instanceId, details, actor = {} }) 
       action: "milestone.public_details_updated",
       moduleKey: events.MODULE,
       entityRef: "milestone:" + instanceId,
+      partOf: "dossier:" + before.dossier_id,
       before: {
         public_location: before.public_location || null,
         public_stage_reference: before.public_stage_reference || null,
@@ -1088,7 +1089,7 @@ async function saveNote(client, { instanceId, note, showToClient = false, actor 
     const said = (r) => ({ note: r.public_progress_note || r.team_note || null, shown_to_client: !!r.public_progress_note });
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.NOTE_SAVED, moduleKey: events.MODULE,
-      entityRef: "milestone_instance:" + instanceId, before: said(before), after: said(row),
+      entityRef: "milestone_instance:" + instanceId, partOf: "dossier:" + before.dossier_id, before: said(before), after: said(row),
     });
     return row;
   });

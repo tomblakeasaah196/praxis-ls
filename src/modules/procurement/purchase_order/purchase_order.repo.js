@@ -6,6 +6,7 @@ const {
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
 const { eachInFrancs, ordersInFrancs } = require("../../../shared/finance/orders-in-francs");
 const { OPEN } = require("./purchase_order.rules");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertPO = (client, data) => insertOne(client, "purchase_order", data);
 /** With the number of the purchase request it comes from. */
@@ -39,6 +40,8 @@ const FIGURES = {
   unlock_requested: "COUNT(*) FILTER (WHERE status = 'UNLOCK_REQUESTED')",
 };
 
+const ORDER = sortable("purchase_order", "purchase_order", { created_at: "created_at", due_on: "due_on" });
+
 /**
  * The orders, the newest first: an order has no date but the day it was raised.
  *
@@ -61,9 +64,9 @@ async function listPO(client, q = {}) {
     `SELECT *, doc_number AS ref, created_at::date::text AS day,
             COALESCE((SELECT s.name FROM supplier_master s WHERE s.supplier_id = purchase_order.supplier_id), supplier_name) AS supplier_name,
             (SELECT pr.doc_number FROM purchase_request pr WHERE pr.pr_id = purchase_order.pr_id) AS request_ref,
-            ${TOTAL_COL}${figureCols(FIGURES)}
+            ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)}
        FROM purchase_order WHERE ${where}
-      ORDER BY ${first}created_at DESC, po_id LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      ORDER BY ${first}${ORDER.by(q, "created_at DESC")}, po_id LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
   const orders = listed(rows, { limit, offset }, FIGURES);

@@ -47,6 +47,7 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { DraftBanner } from "@/components/ui/draft-banner";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
+import { RecordDetails } from "@/components/record-details";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { dateFmt, money } from "@/lib/format";
 import { useFormDraft } from "@/lib/form-draft";
@@ -737,6 +738,8 @@ function QuotationEditor({ id }: { id: string }) {
           },
         ]}
       />
+
+      <RecordDetails kind="quotation" id={id} readWith={q} className="mt-6" />
 
       <SendDialog open={dialog === "send"} onClose={() => setDialog(null)} q={q} language={language} onSent={(r) => adopt(r.quotation)} />
       <SignDocumentModal

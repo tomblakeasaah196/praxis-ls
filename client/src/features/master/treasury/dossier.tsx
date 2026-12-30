@@ -42,6 +42,7 @@ import { useToast } from "@/components/ui/toast";
 import { AccountModal } from "./account-modal";
 import { DocumentModal, TREASURY_VAULT_TYPE, DOCUMENT_TYPES } from "./document-modal";
 import { ScanAttachment } from "@/components/scan-attachment";
+import { RecordDetails } from "@/components/record-details";
 import { openVaultDoc } from "@/lib/vault-file";
 import { useCan } from "@/lib/route-access";
 import { SignatoryModal } from "./signatory-modal";
@@ -782,6 +783,7 @@ export function TreasuryDossier({
               <Detail label={tr("Opening Date")}>{a.opening_date ? dateFmt(a.opening_date) : null}</Detail>
             </dl>
           </Section>
+          <RecordDetails kind="treasury_account" id={a.treasury_account_id} readWith={data} />
         </div>
       )}
 

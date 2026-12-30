@@ -19,6 +19,7 @@ import { pageShell } from "@/lib/layout";
 import i18n, { tr, trc, tv } from "@/lib/i18n";
 import { dateFmt, dateTimeFmt, num } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
+import { useListOrder } from "@/lib/list-order";
 import { errMsg, useListPaged, useRefresh, useResource } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { useCan } from "@/lib/route-access";
@@ -53,6 +54,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl } from "@/components/list-order";
 import { StatusPill, statusTone } from "@/components/ui/pill";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
@@ -162,7 +164,7 @@ function DocumentIndexRow({
   // (matched on the sender's company domain when it arrived), then the email.
   const sub = mail ? [r.party, r.mail_subject, dateFmt(r.created_at)] : [typeName(r), areaOf(r), dateFmt(r.created_at)];
   const row = (
-    <IndexRow selected={selected} onClick={onOpen} className="items-center gap-2">
+    <IndexRow selected={selected} onClick={onOpen} changedAt={r.changed_at} className="items-center gap-2">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">{rowName(r, tr("Document"))}</span>
         <span className="truncate text-xs text-muted-foreground">{sub.filter(Boolean).join(" · ")}</span>
@@ -378,6 +380,11 @@ export function DocumentsPage() {
   React.useEffect(() => setPage(0), [view, area, filters, search, action]);
   React.useEffect(() => setTicked(new Map()), [view, area, filters, search, page]);
 
+  // Recent is in the order this reader opened them, and stays in it.
+  const { sort, ...order } = useListOrder("/documents", "-created_at", {
+    also: [{ by: "created_at", label: tr("Added") }],
+    restart: () => setPage(0),
+  });
   const list = useListPaged<LibraryRow>(activity ? null : "/documents", {
     page,
     pageSize: PAGE_SIZE,
@@ -395,6 +402,7 @@ export function DocumentsPage() {
     format: filters.format || undefined,
     signed: filters.signed ? "1" : undefined,
     expiry: filters.expiry || undefined,
+    sort: view === "recent" ? undefined : sort,
   });
   // What was just deleted leaves the list at once: the rows are the ones read
   // before, until the list has been read again (PPL-09).
@@ -664,6 +672,7 @@ export function DocumentsPage() {
               </IndexPane>
             ) : (
               <IndexPane>
+                {view !== "recent" && <SortControl order={order} />}
                 {tickable && pageRows.length > 0 ? (
                   <div className="flex min-h-9 items-center justify-between gap-2 px-1">
                     <Checkbox

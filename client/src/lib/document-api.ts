@@ -7,6 +7,7 @@
  *   pdf   the document as it prints, the same render as Download, kept
  *         nowhere on the server.
  */
+import { type RecordKind } from "@shared";
 import { tenant, tenantBlob } from "@/lib/api-client";
 
 export type DocLang = "fr" | "en";
@@ -72,6 +73,8 @@ export type DocView = {
   doc_type: string;
   record_id: string;
   ref: string;
+  /** The record it is the page of, for `<RecordDetails>`. Null when it has none of its own, a statement or a delivery summary. */
+  record?: { kind: RecordKind; id: string } | null;
   title: { fr?: string; en?: string };
   number: string | null;
   status: string | null;

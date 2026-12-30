@@ -13,6 +13,7 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
 import { num, dateFmt } from "@/lib/format";
@@ -238,6 +239,8 @@ function ItemDetail({
             }}
           />
         </div>
+
+        <RecordDetails kind="inventory" id={item.inventory_item_id} readWith={[item, moves.data]} />
       </div>
     </Modal>
   );
@@ -362,7 +365,7 @@ function NewItemForm({
 
 export function InventoryPage() {
   const can = useCan("MOD-35");
-  const items = useRegister<api.InventoryItem>(api.INVENTORY_PATH);
+  const items = useRegister<api.InventoryItem>(api.INVENTORY_PATH, {}, { opensBy: "-created_at" });
   const locs = useResource(() => api.listLocations(), []);
   const [view, setView] = React.useState<api.InventoryItem | null>(null);
   const [creating, setCreating] = React.useState(false);
@@ -379,7 +382,9 @@ export function InventoryPage() {
   const cols: Column<api.InventoryItem>[] = [
     {
       key: "sku",
-      label: "SKU",
+      label: tr("SKU"),
+      sort: "sku",
+      sortAs: "name",
       render: (i) => (
         <span className="num text-muted-foreground">{i.sku || "—"}</span>
       ),
@@ -402,7 +407,9 @@ export function InventoryPage() {
     },
     {
       key: "qty",
-      label: "On Hand",
+      label: tr("On Hand"),
+      sort: "qty_on_hand",
+      sortAs: "figure",
       className: "num text-right",
       render: (i) => `${num(i.qty_on_hand)} ${i.uom || ""}`,
     },

@@ -118,6 +118,8 @@ export type TreasuryAccountRich = {
 
   created_at?: string;
   updated_at?: string;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 export const listAccounts = (

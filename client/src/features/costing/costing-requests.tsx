@@ -23,11 +23,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Select } from "@/components/ui/modal";
 import { RowActions } from "@/components/ui/row-actions";
+import { useListOrder } from "@/lib/list-order";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
+import { RecordDetails } from "@/components/record-details";
 import { COSTING_BASE } from "./costing-model";
 import { askedShipment } from "./asked-facts";
 import { DueCell, RequestDocuments } from "./asked-shipment";
@@ -51,6 +53,7 @@ import {
 type Can = ReturnType<typeof useCan>;
 
 const VIEWS: CostingRequestView[] = ["open", "mine", "priced", "all"];
+const PAGE = 50;
 
 /** "SQ-2026-0012 · Example Trading": what the ask is about, as a person names it. */
 const requestName = (r: Pick<CostingRequest, "public_ref" | "company_name" | "request_title">) =>
@@ -70,7 +73,17 @@ export function CostingRequestsPage() {
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const lang = currentLocale().startsWith("fr") ? "fr" : "en";
 
-  const list = useResource(() => listCostingRequests({ view, q: debouncedQ }), [view, debouncedQ]);
+  const [page, setPage] = React.useState(0);
+  React.useEffect(() => setPage(0), [view, debouncedQ]);
+  // What waits is read by the day it is due; what is answered, by its last change.
+  const waiting = view === "open" || view === "mine";
+  const { sort, ...order } = useListOrder("/costing-requests", waiting ? "due_at" : "-changed_at", {
+    restart: () => setPage(0),
+  });
+  const list = useResource(
+    () => listCostingRequests({ view, q: debouncedQ, sort, limit: PAGE, offset: page * PAGE }),
+    [view, debouncedQ, sort, page],
+  );
   const rows = list.data?.rows ?? null;
   const tiles = list.data?.tiles ?? null;
 
@@ -119,7 +132,7 @@ export function CostingRequestsPage() {
       ),
     },
     { key: "service", label: tr("Service"), render: (r) => serviceOf(r, lang) },
-    { key: "due", label: tr("Due"), render: (r) => <DueCell r={r} /> },
+    { key: "due", label: tr("Due"), sort: "due_at", sortAs: "due", render: (r) => <DueCell r={r} /> },
     {
       key: "assigned",
       label: tr("Assigned To"),
@@ -178,6 +191,8 @@ export function CostingRequestsPage() {
         rowKey={(r) => r.costing_request_id}
         onRowClick={openRow}
         highlightRowKey={focusId || undefined}
+        order={order}
+        pagination={{ page, pageSize: PAGE, total: list.data?.total ?? 0, onPageChange: setPage }}
         empty={{
           title: view === "open" ? tr("Nothing to price") : tr("No costing requests"),
           hint: tr("Sales ask from a lead's request with Request Costing."),
@@ -374,6 +389,7 @@ function CostingRequestSheet({
           </Field>
         </div>
       )}
+      <RecordDetails kind="costing_request" id={r.costing_request_id} readWith={r} className="mt-4" />
     </Dialog>
   );
 }

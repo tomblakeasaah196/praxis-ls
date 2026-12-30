@@ -48,6 +48,7 @@ import { usePrompt } from "@/components/ui/use-prompt";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
+import { RecordDetails } from "@/components/record-details";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { amount, money, num, dateFmt, todayISO } from "@/lib/format";
@@ -995,6 +996,8 @@ export function CashRequest360({
               )}
             </div>
           </Panel>
+
+          <RecordDetails kind="cash_request" id={id} readWith={cr} />
         </div>
       </div>
 

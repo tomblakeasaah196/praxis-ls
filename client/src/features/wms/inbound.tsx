@@ -255,7 +255,7 @@ function NewGrnForm({
 
 export function InboundPage() {
   const can = useCan("MOD-33");
-  const grns = useRegister<api.GrnInbound>(api.INBOUND_PATH);
+  const grns = useRegister<api.GrnInbound>(api.INBOUND_PATH, {}, { opensBy: "-created_at" });
   const locs = useResource(() => api.listLocations(), []);
   const [creating, setCreating] = React.useState(false);
   const [passing, setPassing] = React.useState<api.GrnInbound | null>(null);
@@ -303,7 +303,8 @@ export function InboundPage() {
     },
     {
       key: "created",
-      label: "Received",
+      label: tr("Received"),
+      sort: "created_at",
       render: (g) => (
         <span className="num text-muted-foreground">
           {dateFmt(g.created_at)}

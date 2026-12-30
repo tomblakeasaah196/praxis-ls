@@ -1412,7 +1412,7 @@ async function listUsers(client, q = {}) {
   const yes = (v) => v === true || v === "1" || v === "true";
   return repo.listUsersSafe(client, {
     limit: q.limit, offset: q.offset, status: q.status, q: q.q,
-    archived: yes(q.archived), new_email: yes(q.new_email), register: yes(q.register),
+    archived: yes(q.archived), new_email: yes(q.new_email), register: yes(q.register), sort: q.sort,
   });
 }
 async function getUser(client, id) {

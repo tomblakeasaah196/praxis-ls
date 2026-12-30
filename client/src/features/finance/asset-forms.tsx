@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { SearchSelect } from "@/components/ui/search-select";
+import { RecordDetails } from "@/components/record-details";
 import * as fin from "@/lib/finance-api";
 import { useBaseCurrency } from "@/lib/use-base-currency";
 import type { Asset, AssetDetail, AssetScheduleRow } from "@/lib/finance-api";
@@ -566,6 +567,7 @@ export function AssetDetailModal({
               </Table>
             </div>
           )}
+          <RecordDetails kind="asset" id={assetId} readWith={detail} />
         </div>
       )}
     </Modal>

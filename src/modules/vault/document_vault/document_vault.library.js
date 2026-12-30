@@ -255,6 +255,15 @@ const titledSql = (expr) => SMALL_WORDS.reduce((acc, w) => {
   return `replace(${acc}, ' ${up} ', ' ${w} ')`;
 }, `initcap(${expr})`);
 
+/**
+ * What a file sits on, for `audit({ partOf })`: putting it there or taking it
+ * away is a change of that record. The record it was put on and the operations
+ * file it is for, else the client or the supplier it is filed under.
+ */
+const sitsOn = (doc) => (doc.entity_ref || doc.dossier_id
+  ? [doc.entity_ref, doc.dossier_id && `dossier:${doc.dossier_id}`]
+  : [doc.client_id && `client:${doc.client_id}`, doc.supplier_id && `supplier:${doc.supplier_id}`]);
+
 /** The record each prefix resolves to, with `same:` followed. */
 function recordOf(prefix) {
   let spec = RECORDS[prefix];
@@ -669,5 +678,5 @@ module.exports = {
   recordUrl,
   REF_JOIN, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
   columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, titledSql, recordOf,
-  FORMATS, SIGNED, CURRENT, removableFor, legalRecord, isPrivate,
+  FORMATS, SIGNED, CURRENT, removableFor, legalRecord, isPrivate, sitsOn,
 };

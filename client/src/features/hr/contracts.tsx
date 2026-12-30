@@ -16,10 +16,10 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useToast } from "@/components/ui/toast";
-import { useResource, useListPaged } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { useResource } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Input } from "@/components/ui/input";
-import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
@@ -143,10 +143,8 @@ export function ContractsPage() {
    * brings every term of each, so a renewal never leaves the term it replaced.
    */
   const [term, setTerm] = React.useState("");
-  const [page, setPage] = React.useState(0);
   const q = useDebounced(term.trim(), 300);
-  React.useEffect(() => setPage(0), [q]);
-  const rows = useListPaged<api.Contract>("/contracts", { page, pageSize: PAGE_SIZE, q });
+  const rows = useRegister<api.Contract>("/contracts", { q }, { opensBy: "-effective_on", pageSize: PAGE_SIZE, bringForward: false });
   // The two dates nothing has ever read (0700). Asked for once, above the
   // table, because "six contracts lapse this month" is the thing somebody
   // opening this screen most needs to know and it was previously unanswerable.
@@ -264,6 +262,7 @@ export function ContractsPage() {
     {
       key: "eff",
       label: tr("Effective"),
+      sort: "effective_on",
       render: (c) => (
         <span className="num text-muted-foreground">
           {dateFmt(c.effective_on)}
@@ -273,6 +272,8 @@ export function ContractsPage() {
     {
       key: "end",
       label: tr("Ends"),
+      sort: "ends_on",
+      sortAs: "due",
       render: (c) => (
         <span className="num text-muted-foreground">{endsOn(c) ? dateFmt(endsOn(c)) : ""}</span>
       ),
@@ -405,10 +406,9 @@ export function ContractsPage() {
         </div>
       )}
       <DataList
+        {...rows.table}
         columns={cols}
         rows={rows.rows === null ? null : visible}
-        error={rows.error}
-        loading={rows.loading}
         rowKey={(c) => c.hr_contract_id}
         empty={
           q
@@ -419,7 +419,6 @@ export function ContractsPage() {
               }
         }
       />
-      <Pagination page={rows.page} pageSize={rows.pageSize} total={rows.total} onPageChange={setPage} />
       {creating && (
         <NewContractForm
           onClose={() => setCreating(false)}

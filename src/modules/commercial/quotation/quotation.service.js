@@ -633,7 +633,7 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
       actorUserId: actor.user_id || null,
       payload: { client_id: before.client_id || null, lead_id: linked.lead_id || null, quote_request_id: linked.quote_request_id || null, doc_number: before.doc_number || null, total_ttc: Number(before.total_ttc) || 0, currency: before.currency, via: viaOf(via), ...(by ? { by } : {}) },
     });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.ACCEPTED, moduleKey: events.MODULE, entityRef: ref(id), after: { via, by, ...(proof ? { how: proof.how, document_id: proof.documentId, order_number: proof.orderNumber || null } : {}) } });
+    await audit(client, { actorUserId: actor.user_id || null, outsider: Boolean(by), action: events.ACCEPTED, moduleKey: events.MODULE, entityRef: ref(id), after: { via, by, ...(proof ? { how: proof.how, document_id: proof.documentId, order_number: proof.orderNumber || null } : {}) } });
     return { quotation: await get(client, id), invoice_id: null };
   });
   if (!convertNow) return accepted;
@@ -784,7 +784,7 @@ async function decline(client, { id, reasonCode, reason, by = null, via = "PORTA
       eventTypeKey: events.DECLINED_BY_CLIENT, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null,
       payload: { client_id: before.client_id || null, lead_id: before.lead_id || null, doc_number: before.doc_number || null, reason_code: reasonCode || null, reason: reason || null, via: viaOf(via), ...(by ? { by } : {}) },
     });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.DECLINED_BY_CLIENT, moduleKey: events.MODULE, entityRef: ref(id), after: { reason_code: reasonCode, reason, by, via: viaOf(via) } });
+    await audit(client, { actorUserId: actor.user_id || null, outsider: Boolean(by), action: events.DECLINED_BY_CLIENT, moduleKey: events.MODULE, entityRef: ref(id), after: { reason_code: reasonCode, reason, by, via: viaOf(via) } });
     const request = before.quote_request_id ? await repo.quoteRequestHead(client, before.quote_request_id) : null;
     const leadId = before.lead_id || (request && request.lead_id) || null;
     if (leadId && !(request && ["WON", "LOST"].includes(request.stage))) {

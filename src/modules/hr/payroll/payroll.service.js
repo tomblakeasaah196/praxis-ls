@@ -450,7 +450,8 @@ function monthAfter(periodCode) {
 async function withdrawArrears(client, { runItemId, actor = {} }) {
   const row = await earningRepo.withdrawPending(client, `payslip_arrears:${runItemId}`);
   if (!row) throw new AppError("NOT_FOUND", "There are no arrears waiting for this payslip", 404);
-  await audit(client, { actorUserId: actor.user_id || null, action: events.ARREARS_WITHDRAWN, moduleKey: events.MODULE, entityRef: `payslip:${runItemId}`, before: row });
+  const { payroll_run_id: runId } = (await repo.paidItem(client, runItemId)) || {};
+  await audit(client, { actorUserId: actor.user_id || null, action: events.ARREARS_WITHDRAWN, moduleKey: events.MODULE, entityRef: `payslip:${runItemId}`, partOf: runId && ref(runId), before: row });
   return row;
 }
 

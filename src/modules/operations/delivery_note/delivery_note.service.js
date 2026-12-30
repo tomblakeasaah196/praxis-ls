@@ -674,7 +674,7 @@ async function deliveredOnline(client, { id, requestId, signedByName = null, sig
       payload: { signature_request_id: requestId, online: true },
     });
     await audit(client, {
-      actorUserId: null, action: events.DELIVERED, moduleKey: events.MODULE, entityRef: ref(id), before, after,
+      actorUserId: null, outsider: true, action: events.DELIVERED, moduleKey: events.MODULE, entityRef: ref(id), before, after,
     });
     return after;
   });

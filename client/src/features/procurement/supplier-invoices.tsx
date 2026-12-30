@@ -220,7 +220,7 @@ const isPayable = (i: api.SupplierInvoice) => i.status === "POSTED_LOCKED";
 export function SupplierInvoicesPage() {
   const can = useCan("MOD-61");
   // `?focus=<supplier_invoice_id>` from the supplier 360's payables drill-ins comes first.
-  const bills = useRegister<api.SupplierInvoice>("/supplier-invoices");
+  const bills = useRegister<api.SupplierInvoice>("/supplier-invoices", {}, { opensBy: "-invoice_date" });
   const reload = bills.reload;
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<api.SupplierInvoice | null>(null);
@@ -252,7 +252,7 @@ export function SupplierInvoicesPage() {
         );
       },
     },
-    { key: "invoice_date", label: tr("Date"), render: (r) => dateFmt(r.invoice_date) },
+    { key: "invoice_date", label: tr("Date"), sort: "invoice_date", render: (r) => dateFmt(r.invoice_date) },
     {
       key: "amount_ttc",
       label: tr("Total TTC"),
@@ -274,7 +274,7 @@ export function SupplierInvoicesPage() {
       className: "num text-right",
       render: (r) => (isPayable(r) ? money(r.owed, r.currency || "XAF") : "—"),
     },
-    { key: "due_on", label: tr("Due"), render: (r) => dateFmt(r.due_on) },
+    { key: "due_on", label: tr("Due"), sort: "due_on", sortAs: "due", render: (r) => dateFmt(r.due_on) },
     {
       key: "status",
       label: tr("Status"),

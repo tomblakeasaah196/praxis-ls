@@ -8,6 +8,7 @@ const { insertOne, getById, page, TOTAL_COL, splitTotal } = require("../../../sh
 const library = require("./document_vault.library");
 const trash = require("./document_vault.trash");
 const { atomically } = require("../../../shared/db/tx");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /**
  * Run a library read with PostgreSQL's JIT off for its transaction.
@@ -141,6 +142,8 @@ async function libraryRows(client, ids) {
   return withoutJit(client, () => namedRows(client, ids));
 }
 
+const ORDER = sortable("document_vault", "dv", { created_at: "dv.created_at", trashed_at: "dv.trashed_at" });
+
 async function namedRows(client, ids) {
   const c = library.columns();
   const { rows } = await client.query(
@@ -160,7 +163,7 @@ async function namedRows(client, ids) {
             ${c.category} AS category, ${c.file_name} AS file_name, ${c.mail_subject} AS mail_subject,
             ${c.corporate_entity} AS corporate_entity_id,
             r.p AS ref_prefix, r.rid AS ref_id, ${c.client_ref} AS client_ref, ${c.supplier_ref} AS supplier_ref,
-            ${c.subject_employee} AS subject_employee, ${c.expires} AS expires,
+            ${c.subject_employee} AS subject_employee, ${c.expires} AS expires, ${ORDER.changed},
             (SELECT u.full_name FROM person_seen u WHERE u.user_id = dv.uploaded_by) AS uploaded_by_name
        FROM document_vault dv ${library.REF_JOIN}
       WHERE dv.doc_id = ANY($1::uuid[])`,
@@ -268,11 +271,12 @@ async function pageOf(client, reach, q) {
     params.push(words[0]);
     exact = `(search_fold(coalesce(${c.number}, '')) = search_fold($${params.length}::text)) DESC,`;
   }
+  const opensBy = `${recent ? "seen.at DESC, " : ""}${truthy(q.trash) ? "dv.trashed_at DESC, " : ""}dv.created_at DESC`;
   const { rows } = await client.query(
-    `SELECT dv.doc_id, ${TOTAL_COL}
+    `SELECT dv.doc_id, ${ORDER.changed}, ${TOTAL_COL}
        FROM document_vault dv ${library.REF_JOIN} ${hayOf(c, words)} ${seen}
       WHERE ${wh.join(" AND ")}
-      ORDER BY ${exact} ${recent ? "seen.at DESC," : ""} ${truthy(q.trash) ? "dv.trashed_at DESC," : ""} dv.created_at DESC, dv.doc_id DESC
+      ORDER BY ${exact} ${ORDER.by(q, opensBy)}, dv.doc_id DESC
       LIMIT $1 OFFSET $2`,
     params,
   );

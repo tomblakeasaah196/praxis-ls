@@ -20,7 +20,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
-import { DataList, type Column } from "@/components/data-list";
+import { DataList, sortsOf, type Column } from "@/components/data-list";
+import { SortControl, UpdatedOn } from "@/components/list-order";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
 import { BulkBar, ColumnsMenu } from "@/components/ui/table-controls";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
@@ -28,6 +29,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useRowSelection } from "@/lib/use-row-selection";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
+import { useListOrder } from "@/lib/list-order";
 import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
@@ -39,14 +41,6 @@ import type { Vacancy } from "@/lib/hr-api";
 import { STAGE_LABEL, STAGE_TONE, salaryText, sourceLabel, yearsText } from "./candidate/stages";
 
 type Row = api.CandidateRow;
-type Sort = "recent" | "score" | "rating" | "name";
-
-const SORTS: { value: Sort; label: string }[] = [
-  { value: "recent", label: "Newest First" },
-  { value: "score", label: "AI Match" },
-  { value: "rating", label: "Scorecard" },
-  { value: "name", label: "Name" },
-];
 
 function Score({ row }: { row: Row }) {
   if (typeof row.ai_score !== "number") return <span className="text-muted-foreground">{tr("Not scored")}</span>;
@@ -82,11 +76,11 @@ export function CandidatesList({
    */
   const [stage, setStage] = React.useState<string>("");
   const [term, setTerm] = React.useState("");
-  const [sort, setSort] = React.useState<Sort>("recent");
   const [page, setPage] = React.useState(0);
+  const { sort, ...order } = useListOrder("/candidates", "-applied_at", { restart: () => setPage(0) });
   const [busy, setBusy] = React.useState(false);
   const q = useDebounced(term.trim(), 300);
-  React.useEffect(() => setPage(0), [q, stage, sort, roleFilter]);
+  React.useEffect(() => setPage(0), [q, stage, roleFilter]);
   const data = useListPaged<Row>("/candidates", {
     page,
     pageSize: PAGE_SIZE,
@@ -106,6 +100,8 @@ export function CandidatesList({
     {
       key: "full_name",
       label: tr("Candidate"),
+      sort: "name",
+      sortAs: "name",
       render: (r) => (
         <span className="block min-w-0">
           <span className="block truncate font-medium text-foreground">{r.full_name}</span>
@@ -117,9 +113,9 @@ export function CandidatesList({
     },
     { key: "vacancy_title", label: tr("Role"), render: (r) => r.vacancy_title || <span className="text-muted-foreground">{tr("Open application")}</span> },
     { key: "status", label: tr("Stage"), render: (r) => <Pill tone={STAGE_TONE[r.status]}>{tr(STAGE_LABEL[r.status])}</Pill> },
-    { key: "ai_score", label: tr("AI Match"), className: "num", render: (r) => <Score row={r} /> },
-    { key: "rating", label: tr("Scorecard"), className: "num", render: (r) => (r.rating != null ? `${Number(r.rating).toFixed(1)}/5` : "") },
-    { key: "applied_at", label: tr("Applied"), className: "num", render: (r) => (r.applied_at ? dateFmt(r.applied_at) : "") },
+    { key: "ai_score", label: tr("AI Match"), sort: "ai_score", sortAs: "figure", className: "num", render: (r) => <Score row={r} /> },
+    { key: "rating", label: tr("Scorecard"), sort: "rating", sortAs: "figure", className: "num", render: (r) => (r.rating != null ? `${Number(r.rating).toFixed(1)}/5` : "") },
+    { key: "applied_at", label: tr("Applied"), sort: "applied_at", className: "num", render: (r) => (r.applied_at ? dateFmt(r.applied_at) : "") },
     { key: "source", label: tr("Source"), render: (r) => (r.source ? tr(sourceLabel(r.source)) : "") },
     { key: "email", label: tr("Email"), render: (r) => r.email || "" },
     { key: "phone", label: tr("Phone"), className: "num whitespace-nowrap", render: (r) => r.phone || "" },
@@ -130,7 +126,7 @@ export function CandidatesList({
       render: (r) => (yearsText(r.experience_years) ? tv("{{n}} yrs", { n: yearsText(r.experience_years) as string }) : ""),
     },
     { key: "expected_salary", label: tr("Expected Salary"), className: "num text-right", render: (r) => salaryText(r.expected_salary, r.vacancy_currency) || "" },
-    { key: "next_interview_at", label: tr("Next Interview"), className: "num", render: (r) => (r.next_interview_at ? dateFmt(r.next_interview_at) : "") },
+    { key: "next_interview_at", label: tr("Next Interview"), sort: "next_interview_at", sortAs: "due", className: "num", render: (r) => (r.next_interview_at ? dateFmt(r.next_interview_at) : "") },
     { key: "document_count", label: tr("Documents"), className: "num", render: (r) => (r.cv_vault_id ? 1 : 0) + (r.document_count || 0) || "" },
   ];
   const cols = useColumnVisibility<Row>("hr.candidates.list", columns);
@@ -207,13 +203,8 @@ export function CandidatesList({
           aria-label={tr("Search candidates")}
           className="w-full sm:w-72"
         />
-        <Select aria-label={tr("Sort")} value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="w-full sm:w-44">
-          {SORTS.map((s) => (
-            <option key={s.value} value={s.value}>
-              {tr(s.label)}
-            </option>
-          ))}
-        </Select>
+        {/* Every column that sorts, hidden ones too: the menu is how a phone sorts. */}
+        <SortControl order={order} columns={sortsOf(columns)} className="w-full sm:w-auto" />
         <ColumnsMenu state={cols} className="ml-auto" />
       </div>
 
@@ -247,7 +238,12 @@ export function CandidatesList({
             <button type="button" className="block w-full text-left" onClick={() => open(r)}>
               <RecordCard
                 title={r.full_name}
-                subtitle={r.vacancy_title || tr("Open application")}
+                subtitle={
+                  <>
+                    {r.vacancy_title || tr("Open application")}
+                    <UpdatedOn at={r.changed_at} />
+                  </>
+                }
                 pills={
                   <>
                     <Pill tone={STAGE_TONE[r.status]}>{tr(STAGE_LABEL[r.status])}</Pill>
@@ -273,6 +269,8 @@ export function CandidatesList({
             onRowClick={open}
             selection={can("edit") ? selection : undefined}
             selectionLabel={(r) => r.full_name}
+            order={order}
+            orderMenu={false}
             sticky
             freezeFirstColumn
             empty={{

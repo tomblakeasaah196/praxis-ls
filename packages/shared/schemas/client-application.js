@@ -29,6 +29,7 @@
  */
 
 const { z } = require("zod");
+const { sort } = require("./common");
 const countries = require("../data/countries");
 const formRules = require("../rules/account-opening-form");
 
@@ -598,6 +599,7 @@ const returnForCorrections = z.object({
 const listQuery = z.object({
   status: z.enum([...STATUSES, "OPEN"]).optional(),
   entity_id: z.string().guid().optional(),
+  sort,
 }).strict();
 
 // Named `exports.x =` assignments, NOT `module.exports = { x }` — see index.js.

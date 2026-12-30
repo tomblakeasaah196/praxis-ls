@@ -33,7 +33,8 @@ import { currentLocale, localName, screenLang, tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/masterdata-api";
 import { useCan } from "@/lib/route-access";
 import { useIsDesktop } from "@/lib/use-media-query";
-import { errMsg, useResource } from "@/lib/use-resource";
+import { useListOrder } from "@/lib/list-order";
+import { errMsg, useList, useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { PROVIDER_KINDS, STANDARD_GROUPS, STANDARD_LISTS, providerKindLabel, type StandardList, type StandardTab } from "./operating-standards-lists";
 import { RateProviderDialog } from "./rate-provider-dialog";
@@ -292,11 +293,12 @@ function CarrierList({ list }: { list: StandardList }) {
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
   const can = useCan("MOD-84");
-  const res = useResource(() => api.listRateProviders(), []);
+  const { sort, ...order } = useListOrder("/rate-providers", "", { opensAs: tr("By Kind") });
+  const res = useList<api.RateProvider>("/rate-providers", { sort });
   const [q, setQ] = React.useState("");
   const [kind, setKind] = React.useState<api.RateProviderKind | "">("");
   const [editing, setEditing] = React.useState<api.RateProvider | "new" | null>(null);
-  const rows = (res.data || []).filter((r) => (!kind || r.kind === kind) && matches(q, r.code, r.name, r.carrier_code, r.country_code, tr(providerKindLabel(r.kind))));
+  const rows = (res.rows || []).filter((r) => (!kind || r.kind === kind) && matches(q, r.code, r.name, r.carrier_code, r.country_code, tr(providerKindLabel(r.kind))));
 
   async function toggle(r: api.RateProvider) {
     const on = r.is_active !== false;
@@ -315,7 +317,7 @@ function CarrierList({ list }: { list: StandardList }) {
   }
 
   const columns: Column<api.RateProvider>[] = [
-    { key: "name", label: tr("Name"), className: "font-medium", render: (r) => r.name },
+    { key: "name", label: tr("Name"), sort: "name", sortAs: "name", className: "font-medium", render: (r) => r.name },
     { key: "kind", label: tr("Kind"), render: (r) => tr(providerKindLabel(r.kind)) },
     { key: "code", label: tr("Code"), className: "num", render: (r) => r.code },
     { key: "carrier_code", label: tr("Carrier Code"), className: "num", render: (r) => r.carrier_code || "—" },
@@ -345,7 +347,7 @@ function CarrierList({ list }: { list: StandardList }) {
       {confirmDialog}
       <ListHead
         list={list}
-        count={res.data ? rows.length : null}
+        count={res.rows ? rows.length : null}
         q={q}
         onSearch={setQ}
         onAdd={can("create") ? () => setEditing("new") : undefined}
@@ -364,9 +366,10 @@ function CarrierList({ list }: { list: StandardList }) {
       />
       <DataList
         columns={columns}
-        rows={res.data ? rows : null}
-        loading={res.loading && !res.data}
+        rows={res.rows ? rows : null}
+        loading={res.loading}
         error={res.error}
+        order={order}
         rowKey={(r) => r.rate_provider_id}
         empty={nothing(q, can("create"))}
       />

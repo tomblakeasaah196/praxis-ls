@@ -5,6 +5,7 @@
  */
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, figureCols, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insert = (client, data) => insertOne(client, "fuel_log", data);
 const findById = (client, id) => getById(client, "fuel_log", "fuel_log_id", id);
@@ -24,6 +25,8 @@ const FIGURES = {
   last_km: "MAX(f.odometer)",
 };
 
+const ORDER = sortable("fuel_log", "f", { created_at: "f.created_at" });
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -33,11 +36,11 @@ async function list(client, q = {}) {
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const first = focusFirst(q, params, "f.fuel_log_id");
   const { rows } = await client.query(
-    `SELECT f.*, v.registration, ${TOTAL_COL}${figureCols(FIGURES)}
+    `SELECT f.*, v.registration, ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)}
        FROM fuel_log f
        LEFT JOIN vehicle v ON v.vehicle_id = f.vehicle_id
        ${where}
-      ORDER BY ${first}f.created_at DESC, f.fuel_log_id
+      ORDER BY ${first}${ORDER.by(q, "f.created_at DESC")}, f.fuel_log_id
       LIMIT $1 OFFSET $2`,
     params,
   );

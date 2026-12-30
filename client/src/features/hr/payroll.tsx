@@ -37,10 +37,10 @@ import { ErrorState } from "@/components/ui/states";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, useList, useListPaged } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { useResource, useList } from "@/lib/use-resource";
 import { addMonths } from "@/lib/months";
 import { useDebounced } from "@/lib/use-debounced";
-import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { num } from "@/lib/format";
@@ -227,10 +227,8 @@ function RunHistory() {
      are the server's. */
   const [term, setTerm] = React.useState("");
   const [status, setStatus] = React.useState("");
-  const [page, setPage] = React.useState(0);
   const q = useDebounced(term.trim(), 300);
-  React.useEffect(() => setPage(0), [q, status]);
-  const runs = useListPaged<api.PayrollRun>("/payroll", { page, pageSize: PAGE_SIZE, q, status });
+  const runs = useRegister<api.PayrollRun>("/payroll", { q, status }, { opensBy: "-period_code", pageSize: PAGE_SIZE, bringForward: false });
   const { rows: entities } = useList<Entity>("/entities");
   const multiEntity = (entities || []).length > 1;
 
@@ -238,6 +236,7 @@ function RunHistory() {
     {
       key: "period",
       label: tr("Month"),
+      sort: "period_code",
       render: (r) => <span className="font-medium text-foreground">{periodLabel(r.period_code)}</span>,
     },
     ...(multiEntity
@@ -291,15 +290,12 @@ function RunHistory() {
         </Select>
       </div>
       <DataList
+        {...runs.table}
         columns={cols}
-        rows={runs.rows}
-        error={runs.error}
-        loading={runs.loading}
         rowKey={(r) => r.payroll_run_id}
         onRowClick={(r) => navigate(`/hr/payroll/runs/${r.payroll_run_id}`)}
         empty={{ title: q || status ? tr("No run matches that") : tr("No payroll runs yet") }}
       />
-      <Pagination page={runs.page} pageSize={runs.pageSize} total={runs.total} onPageChange={setPage} />
     </div>
   );
 }

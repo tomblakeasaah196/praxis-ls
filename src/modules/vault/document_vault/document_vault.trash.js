@@ -110,7 +110,8 @@ const KEPT_IN_USE = "(dv.trash_payload->>'deleted_for_good_at') IS NOT NULL";
 /** One document in the Trash, or a 404 that says it is not there. */
 async function trashed(c, id) {
   const { rows } = await c.query(
-    "SELECT doc_id, storage_path, entity_ref, trashed_at, trashed_by, trash_payload FROM document_vault WHERE doc_id = $1",
+    `SELECT doc_id, storage_path, entity_ref, dossier_id, client_id, supplier_id, trashed_at, trashed_by, trash_payload
+       FROM document_vault WHERE doc_id = $1`,
     [id],
   );
   const doc = rows[0];
@@ -146,7 +147,7 @@ async function removeFromLibrary(c, { ids, actor = {}, allowed }) {
   const out = { removed: [], refused: [] };
   for (const id of unique) {
     try {
-      const { rows } = await c.query("SELECT doc_id, status, trashed_at, entity_ref FROM document_vault WHERE doc_id = $1", [id]);
+      const { rows } = await c.query("SELECT doc_id, status, trashed_at, entity_ref, dossier_id, client_id, supplier_id FROM document_vault WHERE doc_id = $1", [id]);
       const doc = rows[0];
       if (!doc) throw new AppError("NOT_FOUND", "That document was not found.", 404);
       // The copy a reprint and the public check are compared with.
@@ -176,7 +177,7 @@ async function removeFromLibrary(c, { ids, actor = {}, allowed }) {
           );
           await audit(c, {
             actorUserId: actor.user_id || null, action: "document_vault.trashed", moduleKey: "MOD-64",
-            entityRef: `document_vault:${id}`, before: { doc_id: id, status: doc.status },
+            entityRef: `document_vault:${id}`, partOf: library.sitsOn(doc), before: { doc_id: id, status: doc.status },
           });
         }
         await c.query("COMMIT");
@@ -211,7 +212,7 @@ async function leaveRecord(c, spec, documentId) {
 async function restore(c, { id, actor = {}, mayRemove }) {
   const doc = await trashed(c, id);
   const payload = doc.trash_payload || {};
-  if (payload.kind === "library") return restoreToLibrary(c, { id, actor, mayRemove });
+  if (payload.kind === "library") return restoreToLibrary(c, { doc, actor, mayRemove });
   const spec = KINDS[payload.kind];
   if (!spec || !payload.row) {
     throw new AppError("RESTORE_NOT_SUPPORTED", "This document was not removed from a client, a supplier, a corporate entity or an employee, so there is no record to put it back on.", 422);
@@ -260,7 +261,8 @@ async function restore(c, { id, actor = {}, mayRemove }) {
  * A file removed from the Library alone (no client or supplier record went
  * with it) comes back as it was: out of the Trash, its status untouched.
  */
-async function restoreToLibrary(c, { id, actor = {}, mayRemove }) {
+async function restoreToLibrary(c, { doc, actor = {}, mayRemove }) {
+  const id = doc.doc_id;
   if (!(await mayRemove("library", id))) {
     throw new AppError("FORBIDDEN", "Only someone who may remove this document can restore it.", 403);
   }
@@ -272,7 +274,7 @@ async function restoreToLibrary(c, { id, actor = {}, mayRemove }) {
     );
     await audit(c, {
       actorUserId: actor.user_id || null, action: "document_vault.restored", moduleKey: "MOD-64",
-      entityRef: `document_vault:${id}`,
+      entityRef: `document_vault:${id}`, partOf: library.sitsOn(doc),
     });
     await c.query("COMMIT");
   } catch (e) {

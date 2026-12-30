@@ -37,6 +37,7 @@ import { DepartmentSelect, type DepartmentValue } from "@/components/department-
 import { JobTitleSelect } from "@/components/job-title-select";
 import { Markdown } from "@/components/markdown";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateTimeFmt, dateFmt, enumLabel, labelOf } from "@/lib/format";
 import { normTitle } from "@/lib/job-titles";
@@ -722,6 +723,7 @@ export function TrainingSessionPage() {
         <div className="min-w-0 space-y-4">
           <SessionDetails t={t} />
           <NotesAndMinutes t={t} canEdit={canEdit} onChanged={session.reload} />
+          <RecordDetails kind="training" id={t.training_id} readWith={t} />
         </div>
       </div>
       {editing && (

@@ -13,6 +13,7 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { useRegister } from "@/lib/use-register";
 import { useResource, errMsg } from "@/lib/use-resource";
 import {
   dateFmt,
@@ -205,7 +206,7 @@ function RenewModal({
 
 export function VehicleCompliancePage() {
   const can = useCan("MOD-40");
-  const rows = useResource(() => api.listVehicleCompliance(), []);
+  const papers = useRegister<api.VehicleCompliance>("/vehicle-compliance", {}, { opensBy: "expires_on" });
   const [creating, setCreating] = React.useState(false);
   const [renewing, setRenewing] = React.useState<api.VehicleCompliance | null>(
     null,
@@ -232,7 +233,9 @@ export function VehicleCompliancePage() {
     },
     {
       key: "exp",
-      label: "Expires",
+      label: tr("Expires"),
+      sort: "expires_on",
+      sortAs: "due",
       render: (r) => (
         <span className="num text-muted-foreground">
           {dateFmt(r.expires_on)}
@@ -267,10 +270,8 @@ export function VehicleCompliancePage() {
       />
       <HubTabs />
       <DataList
+        {...papers.table}
         columns={cols}
-        rows={rows.data}
-        error={rows.error}
-        loading={rows.loading}
         rowKey={(r) => r.compliance_id}
         empty={{
           title: "No compliance records",
@@ -280,14 +281,14 @@ export function VehicleCompliancePage() {
       {creating && (
         <NewComplianceForm
           onClose={() => setCreating(false)}
-          onSaved={rows.reload}
+          onSaved={papers.reload}
         />
       )}
       {renewing && (
         <RenewModal
           row={renewing}
           onClose={() => setRenewing(null)}
-          onSaved={rows.reload}
+          onSaved={papers.reload}
         />
       )}
     </section>
