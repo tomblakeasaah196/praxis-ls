@@ -31,7 +31,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
-import { useFocusRow } from "@/lib/use-focus-row";
+import { useRegister } from "@/lib/use-register";
 import { money, dateDmy, dateFmt, todayISO, labelOf } from "@/lib/format";
 import { ApiError } from "@/lib/api-client";
 import { booksDayOf, type BooksDay } from "@/lib/books-day";
@@ -57,13 +57,6 @@ const METHOD_NAME: Record<string, string> = {
   CHEQUE: "Cheque",
 };
 const methodName = (m?: string | null) => labelOf(METHOD_NAME, String(m || "").toUpperCase());
-const nameMap = (rows: Client[] | null) => {
-  const m: Record<string, string> = {};
-  (rows || []).forEach((c) => {
-    m[String(c.client_id)] = c.name;
-  });
-  return m;
-};
 
 /* ── create receipt ── */
 const KIND_FOR_METHOD: Record<string, string> = {
@@ -595,16 +588,15 @@ function ReceiptDrawer({
 
 export function ReceivablesPage() {
   const can = useCan("MOD-52");
-  const { rows, error, loading, reload } = useList<api.Receipt>("/receivables");
-  const { rows: clients } = useList<Client>("/clients");
+  const receipts = useRegister<api.Receipt>("/receivables");
+  const { rows, reload, focusId } = receipts;
   const ageing = useResource(() => api.getAgeing(), []);
   const dunning = useResource(() => api.getReminders(), []);
   const [creating, setCreating] = React.useState(false);
   const [posting, setPosting] = React.useState<api.Receipt | null>(null);
   const [using, setUsing] = React.useState<api.Receipt | null>(null);
   const [view, setView] = React.useState<api.Receipt | null>(null);
-  const clientName = nameMap(clients);
-  const payer = (r: api.Receipt) => r.client_name || (r.client_id && clientName[r.client_id]) || "";
+  const payer = (r: api.Receipt) => r.client_name || "";
   const changed = () => {
     reload();
     ageing.reload();
@@ -615,11 +607,14 @@ export function ReceivablesPage() {
   // highlights the matching row, scrolls it into view and pops the detail
   // drawer, so landing here reads as "opened that receipt", not "moved to a
   // list where the record you were looking at is somewhere below the fold".
-  const { focusId } = useFocusRow(rows);
+  // Once: another page, or a list read again, must not open it a second time.
+  const opened = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (!focusId || !rows) return;
-    const hit = rows.find((r) => r.receipt_id === focusId);
-    if (hit) setView(hit);
+    if (!focusId || opened.current === focusId) return;
+    const hit = rows?.find((r) => r.receipt_id === focusId);
+    if (!hit) return;
+    opened.current = focusId;
+    setView(hit);
   }, [focusId, rows]);
 
   const columns: Column<api.Receipt>[] = [
@@ -716,13 +711,10 @@ export function ReceivablesPage() {
       <PaymentReminders plan={dunning.data} onChanged={dunning.reload} />
 
       <DataList
+        {...receipts.table}
         columns={columns}
-        rows={rows}
-        error={error}
-        loading={loading}
         rowKey={(r) => r.receipt_id}
         onRowClick={(r) => setView(r)}
-        highlightRowKey={focusId}
         empty={{
           title: tr("No receipts yet"),
           hint: tr("Record what a client paid to settle their invoices."),

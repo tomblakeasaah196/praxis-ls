@@ -2,11 +2,12 @@
 "use strict";
 const service = require("./goods_received.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { sendList } = require("../../../shared/http/paged");
 const { enqueueDocument } = require("../../../services/documents/generate");
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const actor = (req) => req.user || { user_id: null };
 module.exports = {
-  list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
+  list: asyncHandler(async (req, res) => sendList(res, await req.tenantDb((c) => service.list(c, req.query)))),
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "GRN not found", 404);

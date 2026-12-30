@@ -16,6 +16,7 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { LineTable } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/wms-api";
 import { useCan } from "@/lib/route-access";
@@ -200,16 +201,9 @@ function CountSheet({
 
 export function CycleCountsPage() {
   const can = useCan("MOD-38");
-  const counts = useResource(() => api.listCycleCounts(), []);
+  const counts = useRegister<api.CycleCount>(api.CYCLE_COUNTS_PATH);
   const locs = useResource(() => api.listLocations(), []);
   const [open, setOpen] = React.useState(false);
-  const locMap = React.useMemo(() => {
-    const m: Record<string, string> = {};
-    (locs.data || []).forEach((l) => {
-      m[l.location_id] = api.locationLabel(l);
-    });
-    return m;
-  }, [locs.data]);
 
   const cols: Column<api.CycleCount>[] = [
     {
@@ -222,7 +216,7 @@ export function CycleCountsPage() {
       label: "Location",
       render: (c) => (
         <span className="font-medium text-foreground">
-          {locMap[c.location_id || ""] || "—"}
+          {api.slotLabel(c) || "—"}
         </span>
       ),
     },
@@ -276,10 +270,8 @@ export function CycleCountsPage() {
       />
       <HubTabs />
       <DataList
+        {...counts.table}
         columns={cols}
-        rows={counts.data}
-        error={counts.error}
-        loading={counts.loading}
         rowKey={(c) => c.cycle_count_id}
         empty={{
           title: "No counts yet",

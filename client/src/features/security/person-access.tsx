@@ -33,7 +33,7 @@ import { Pill } from "@/components/ui/pill";
 import { RowActions } from "@/components/ui/row-actions";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
-import { useList, errMsg } from "@/lib/use-resource";
+import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { dateTimeFmt, enumLabel } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
@@ -98,13 +98,11 @@ function Heading({ children, action }: { children: React.ReactNode; action?: Rea
 export function PersonPage({
   userId,
   roles,
-  people,
   onBack,
   onChanged,
 }: {
   userId: string;
   roles: Role[];
-  people: User[];
   onBack: () => void;
   /** Their login changed here: the list of users is read again. */
   onChanged: () => void;
@@ -126,6 +124,9 @@ export function PersonPage({
   const [savingRoles, setSavingRoles] = React.useState(false);
   const [copyFrom, setCopyFrom] = React.useState("");
   const caps = useList<Capability>("/capabilities");
+  // Their login, for the work email HR changed; and who there is to copy from.
+  const login = useResource(() => tenant<User>(`/users/${userId}`), [userId]);
+  const people = useList<User>("/users?limit=200").rows ?? [];
   const [scopes, setScopes] = React.useState<ScopeNode[]>([]);
   const sessions = useSessionHistory(seesSessions ? `/sessions/users/${userId}` : null);
 
@@ -285,10 +286,11 @@ export function PersonPage({
       <LiveUsersNotice className="mb-4" />
       <div className="space-y-8">
         <WorkEmailNotice
-          user={people.find((p) => p.user_id === userId)}
+          user={login.data ?? undefined}
           canAnswer={can("edit") && (!data.is_ceo || access.isCeo)}
           onChanged={() => {
             onChanged();
+            login.reload();
             load();
           }}
         />

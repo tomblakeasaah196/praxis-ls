@@ -198,7 +198,7 @@ export function EquipmentPage() {
   // scrolled into view (`[data-row-key]`) and ringed. The board has no detail
   // view to open; the card, with its actions, is the record.
   const { focusId } = useFocusRow(equipment.data);
-  const { rows: users } = useList<Usr>("/users");
+  const { rows: users } = useList<Usr>("/users?limit=200");
   const [checkout, setCheckout] = React.useState<api.Equipment | null>(null);
   const [creating, setCreating] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);

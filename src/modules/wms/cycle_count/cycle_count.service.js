@@ -10,6 +10,7 @@ const events = require("./cycle_count.events");
 const { summariseDiscrepancy } = require("./cycle_count.rules");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
+const { sameList } = require("../../../shared/db/query-helpers");
 const recordNumber = require("../../../services/documents/record-number");
 const factPapers = require("../../vault/document_signature/fact-papers");
 
@@ -53,11 +54,7 @@ module.exports = {
 
   async list(client, q) {
     const rows = await repo.list(client, q);
-    const out = rows.map((r) => ({ ...r, discrepancy_summary: summariseDiscrepancy(r.discrepancy) }));
-    // `map` drops the repo's non-enumerable total; carry it across.
-    Object.defineProperty(out, "_total", { value: rows._total, enumerable: false });
-    Object.defineProperty(out, "_page", { value: rows._page, enumerable: false });
-    return out;
+    return sameList(rows, rows.map((r) => ({ ...r, discrepancy_summary: summariseDiscrepancy(r.discrepancy) })));
   },
   async get(client, id) {
     const row = await repo.findById(client, id);

@@ -2,6 +2,7 @@
 "use strict";
 const service = require("./purchase_request.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { sendList } = require("../../../shared/http/paged");
 const { withDepartment } = require("../../../shared/rbac/department-scope");
 const { enqueueDocument } = require("../../../services/documents/generate");
 const signingProof = require("../../vault/document_signature/signing-proof.service");
@@ -21,7 +22,7 @@ module.exports = {
     if (data) enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "PURCHASE_REQUEST", recordId: req.params.id });
     res.json({ data });
   }),
-  list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query, req.scope_ids ?? null)) })),
+  list: asyncHandler(async (req, res) => sendList(res, await req.tenantDb((c) => service.list(c, req.query, req.scope_ids ?? null)))),
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "Purchase request not found", 404);

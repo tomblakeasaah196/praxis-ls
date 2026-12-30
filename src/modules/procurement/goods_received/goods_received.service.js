@@ -23,6 +23,7 @@ const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const factPapers = require("../../vault/document_signature/fact-papers");
 const { atomically } = require("../../../shared/db/tx");
+const { sameList } = require("../../../shared/db/query-helpers");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { deliveryProof } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
@@ -159,7 +160,10 @@ async function get(client, id) {
   grn.delivery_note = grn.delivery_note_id ? shownNote(await repo.deliveryNote(client, grn.delivery_note_id)) : null;
   return grn;
 }
-const list = async (client, q) => (await repo.listGRN(client, q)).map((r) => ({ ...r, delivery_note: shownNote(r.delivery_note) }));
+async function list(client, q) {
+  const receipts = await repo.listGRN(client, q);
+  return sameList(receipts, receipts.map((r) => ({ ...r, delivery_note: shownNote(r.delivery_note) })));
+}
 
 /**
  * The delivery note, given after the receipt was recorded: the signed copy often

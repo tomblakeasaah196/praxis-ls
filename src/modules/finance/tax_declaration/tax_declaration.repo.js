@@ -1,5 +1,6 @@
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
+const { page, TOTAL_COL, listed } = require("../../../shared/db/query-helpers");
 
 const crud = makeRepo({ table: "tax_declaration", pk: "tax_declaration_id", activeColumn: null, searchColumn: null, orderBy: "created_at DESC",
   // API F-29: explicit allow-list; anything else is refused, not interpolated.
@@ -25,17 +26,20 @@ async function getDeclaration(client, id) {
   const { rows } = await client.query("SELECT * FROM tax_declaration WHERE tax_declaration_id = $1", [id]);
   return rows[0] || null;
 }
+/** The returns by the period they are for, the latest first. */
 async function listDeclarations(client, q = {}) {
-  const limit = Math.min(Math.max(parseInt(q.limit, 10) || 50, 1), 200);
-  const offset = Math.max(parseInt(q.offset, 10) || 0, 0);
+  const { limit, offset } = page(q);
   const params = [limit, offset]; const wh = [];
   if (q.entity_id) { params.push(q.entity_id); wh.push("entity_id = $" + params.length); }
   if (q.kind) { params.push(q.kind); wh.push("kind = $" + params.length); }
   if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
   if (q.period_code) { params.push(q.period_code); wh.push("period_code = $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
-  const { rows } = await client.query("SELECT * FROM tax_declaration " + where + " ORDER BY created_at DESC LIMIT $1 OFFSET $2", params);
-  return rows;
+  const { rows } = await client.query(
+    `SELECT *, ${TOTAL_COL} FROM tax_declaration ${where} ORDER BY period_code DESC, created_at DESC, tax_declaration_id LIMIT $1 OFFSET $2`,
+    params,
+  );
+  return listed(rows, { limit, offset });
 }
 async function setStatus(client, id, patch) {
   const params = [id, patch.status]; const sets = ["status = $2"];

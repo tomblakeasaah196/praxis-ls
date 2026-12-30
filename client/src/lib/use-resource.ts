@@ -371,6 +371,8 @@ export type PagedList<T> = {
   reload: () => void;
   /** Rows matching the filter across ALL pages, not just the loaded one. */
   total: number;
+  /** What the server counted over all of them for the tiles above the list, when it did. */
+  figures: Record<string, unknown> | null;
   /** ZERO-based, echoing the `page` param. */
   page: number;
   pageSize: number;
@@ -451,6 +453,7 @@ export function useListPaged<T = Record<string, unknown>>(
     loading: query.data === undefined && !error,
     reload,
     total,
+    figures: (query.data?.meta?.figures as Record<string, unknown> | undefined) ?? null,
     page: safePage,
     pageSize,
     pageCount: Math.max(1, Math.ceil(total / pageSize)),

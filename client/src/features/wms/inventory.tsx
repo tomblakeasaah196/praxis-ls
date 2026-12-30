@@ -14,6 +14,7 @@ import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/wms-api";
 import { useFocusOpen } from "@/lib/use-focus-row";
@@ -147,7 +148,7 @@ function ItemDetail({
       onClose={onClose}
       size="xl"
       title={item.sku ? `${item.sku} · ${item.description}` : item.description}
-      description={`On hand ${num(item.qty_on_hand)} ${item.uom || "unit"} · ${locMap[item.location_id || ""] || "no location"}`}
+      description={`On hand ${num(item.qty_on_hand)} ${item.uom || "unit"} · ${api.slotLabel(item) || locMap[item.location_id || ""] || "no location"}`}
     >
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -361,12 +362,12 @@ function NewItemForm({
 
 export function InventoryPage() {
   const can = useCan("MOD-35");
-  const items = useResource(() => api.listInventory(), []);
+  const items = useRegister<api.InventoryItem>(api.INVENTORY_PATH);
   const locs = useResource(() => api.listLocations(), []);
   const [view, setView] = React.useState<api.InventoryItem | null>(null);
   const [creating, setCreating] = React.useState(false);
   // `?focus=<inventory_item_id>` — a location 360's drill-in opens the item.
-  useFocusOpen(items.data, (i) => i.inventory_item_id, setView);
+  useFocusOpen(items.rows, (i) => i.inventory_item_id, setView);
   const locMap = React.useMemo(() => {
     const m: Record<string, string> = {};
     (locs.data || []).forEach((l) => {
@@ -395,7 +396,7 @@ export function InventoryPage() {
       label: "Location",
       render: (i) => (
         <span className="text-muted-foreground">
-          {locMap[i.location_id || ""] || "—"}
+          {api.slotLabel(i) || "—"}
         </span>
       ),
     },
@@ -435,10 +436,8 @@ export function InventoryPage() {
       />
       <HubTabs />
       <DataList
+        {...items.table}
         columns={cols}
-        rows={items.data}
-        error={items.error}
-        loading={items.loading}
         rowKey={(i) => i.inventory_item_id}
         empty={{ title: "No stock", hint: "Add a stock item to get started." }}
       />

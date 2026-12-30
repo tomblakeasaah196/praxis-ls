@@ -197,7 +197,13 @@ async function sync(client, { kind, partyId }) {
   // /unblock), NOT by compliance_state — so an unblock that clears the timestamp
   // lets this recompute the real state on the next sync.
   const state = evalResult.party.hard_blocked_at ? "HARD_BLOCK" : evalResult.compliance_state;
-  await client.query(`UPDATE ${c.table} SET compliance_state = $1, updated_at = now() WHERE ${c.pk} = $2`, [state, partyId]);
+  // Written only when it came out different. This runs every time a 360 is
+  // opened and once a morning over everybody, and reading a record, or finding
+  // nothing new about it, is not a change to it (owner, 30/12/2026).
+  await client.query(
+    `UPDATE ${c.table} SET compliance_state = $1, updated_at = now() WHERE ${c.pk} = $2 AND compliance_state IS DISTINCT FROM $1`,
+    [state, partyId],
+  );
 
   // Carry the pure engine's `onboarding` marker onto the persisted flags (which
   // have flag_id + created_at) so the 360 can split "Required to activate" from

@@ -15,7 +15,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose, untilOffered } from "@/test/choose";
-import { apiError, fixtures, renderScreen, type RouteFixture } from "@/test/screen-harness";
+import { apiError, fixtures, pageOf, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { ApiError } from "@/lib/api-client";
 import { todayISO } from "@/lib/format";
 import { ShellContext } from "@/app/layout/shell-context";
@@ -92,11 +92,12 @@ const ROUTES: Record<string, RouteFixture> = {
     const typed = new URLSearchParams(path.split("?")[1]).get("q") || "";
     return ACCOUNTS.filter((a) => `${a.code} ${a.label_en}`.toLowerCase().includes(typed.toLowerCase()));
   },
-  "/supplier-invoices": [
-    { supplier_invoice_id: "aaaaaaaa-1", ref: null, supplier_ref: "FT-9", supplier_id: "sup-1", status: "DRAFT", invoice_date: "2026-12-10", order_ref: "DEMO-PO-2026-0009", amount_ttc: 0, draft_ttc: 357750, owed: null, approval: { waiting: false, by_chain: false, refused_because: null } },
-    { supplier_invoice_id: "bbbbbbbb-2", ref: "DEMO-SIN-2026-0002", supplier_id: "sup-1", status: "POSTED_LOCKED", no_po_reason: "RENT", due_on: "2027-01-05", amount_ttc: 119250, owed: 113750, owed_xaf: 113750 },
-    { supplier_invoice_id: "cccccccc-3", ref: "DEMO-SIN-2026-0001", supplier_id: "sup-1", status: "PAID", amount_ttc: 50000, amount_paid: 50000, owed: 0, owed_xaf: 0 },
-  ],
+  // What is posted and still to pay is added up by the server, over every page (register-pages.test.js).
+  "/supplier-invoices": pageOf([
+    { supplier_invoice_id: "aaaaaaaa-1", ref: null, supplier_ref: "FT-9", supplier_id: "sup-1", supplier_name: "Example Haulage", status: "DRAFT", invoice_date: "2026-12-10", order_ref: "DEMO-PO-2026-0009", amount_ttc: 0, draft_ttc: 357750, owed: null, approval: { waiting: false, by_chain: false, refused_because: null } },
+    { supplier_invoice_id: "bbbbbbbb-2", ref: "DEMO-SIN-2026-0002", supplier_id: "sup-1", supplier_name: "Example Haulage", status: "POSTED_LOCKED", no_po_reason: "RENT", due_on: "2027-01-05", amount_ttc: 119250, owed: 113750, owed_xaf: 113750 },
+    { supplier_invoice_id: "cccccccc-3", ref: "DEMO-SIN-2026-0001", supplier_id: "sup-1", supplier_name: "Example Haulage", status: "PAID", amount_ttc: 50000, amount_paid: 50000, owed: 0, owed_xaf: 0 },
+  ], { posted: 1, owed: 113750 }),
 };
 
 const show = (actions = ["view", "create", "edit", "approve"], routes: Record<string, RouteFixture> = {}) =>
@@ -133,7 +134,7 @@ describe("the list", () => {
     expect(rent).toHaveTextContent("05 Jan 2027");
   });
 
-  it("counts as still to pay only what is posted and not paid, less the tax withheld", async () => {
+  it("says what is still to pay, on all the pages", async () => {
     show();
     const tile = (await screen.findAllByText("Still to Pay"))[0].closest("div") as HTMLElement;
     await waitFor(() => expect(tile.parentElement).toHaveTextContent(/113,750 XAF/));
@@ -190,7 +191,7 @@ describe("reversing a bill", () => {
 
 /** INV-04: Post put a bill straight in the books, whatever approval chain the company had on them. */
 describe("a bill and its approval", () => {
-  const BILL = { supplier_invoice_id: "dddddddd-4", ref: null, supplier_ref: "FT-10", supplier_id: "sup-1", status: "DRAFT", invoice_date: "2026-12-10", entry_on: null, draft_ttc: 178875, vat_total: "28875.00", wht_total: "3300.00", currency: "XAF" };
+  const BILL = { supplier_invoice_id: "dddddddd-4", ref: null, supplier_ref: "FT-10", supplier_id: "sup-1", supplier_name: "Example Haulage", status: "DRAFT", invoice_date: "2026-12-10", entry_on: null, draft_ttc: 178875, vat_total: "28875.00", wht_total: "3300.00", currency: "XAF" };
   type Approval = { waiting: boolean; by_chain: boolean; refused_because: string | null };
   const list = (approval: Approval, more = {}) => ({ "/supplier-invoices": [{ ...BILL, ...more, approval }] });
   const buttons = async () => {
@@ -206,7 +207,7 @@ describe("a bill and its approval", () => {
     const dialog = await screen.findByRole("dialog");
     const form = within(dialog);
     // Which bill it is, and what the supplier will be paid.
-    expect(dialog).toHaveTextContent(/ · FT-10Before VAT150,000VAT28,875Tax Withheld-3,300To Pay the Supplier175,575/);
+    expect(dialog).toHaveTextContent(/Example Haulage · FT-10Before VAT150,000VAT28,875Tax Withheld-3,300To Pay the Supplier175,575/);
     await user.click(form.getByRole("button", { name: "Submit for Approval" }));
     await waitFor(() => expect(h.submit).toHaveBeenCalledWith("dddddddd-4", { entry_date: "2026-12-10" }));
     expect(await screen.findByText("Sent for approval.")).toBeInTheDocument();

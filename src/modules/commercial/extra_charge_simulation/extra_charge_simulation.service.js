@@ -27,6 +27,7 @@ const rules = require("./extra_charge_simulation.rules");
 const { getRule } = require("../../../shared/config/settings");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
+const { sameList } = require("../../../shared/db/query-helpers");
 const { AppError } = require("../../../utils/errors");
 const currencySvc = require("../../master/currency/currency.service");
 const { todayOf } = require("../../dashboard/workspace/workspace.time");
@@ -445,7 +446,10 @@ async function update(client, id, body, actor = {}) {
 }
 
 const get = async (client, id) => read(await repo.getSim(client, id));
-const list = async (client, q) => (await repo.listSims(client, q)).map(read);
+async function list(client, q) {
+  const saved = await repo.listSims(client, q);
+  return sameList(saved, saved.map(read));
+}
 
 /* ── The rates window ─────────────────────────────────────────────────────── */
 

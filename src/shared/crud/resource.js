@@ -6,7 +6,8 @@
  */
 "use strict";
 
-const { insertOne, updateOne, getById, page, TOTAL_COL, splitTotal, ident } = require("../db/query-helpers");
+const { insertOne, updateOne, getById, page, TOTAL_COL, figureCols, listed, focusFirst, ident } = require("../db/query-helpers");
+const { sendList } = require("../http/paged");
 const { atomically } = require("../db/tx");
 const { emitEvent, audit } = require("../events/emit");
 const { asyncHandler, AppError } = require("../../utils/errors");
@@ -14,7 +15,9 @@ const express = require("express");
 const { authMiddleware } = require("../../middleware/auth");
 const { requirePermission } = require("../../middleware/rbac");
 
-/** cfg: { table, pk, activeColumn?, searchColumn?, orderBy?, scopeColumn? }
+/** cfg: { table, pk, activeColumn?, searchColumn?, orderBy?, figures?, scopeColumn? }
+ *  figures: what the screen counts above its list, name to SQL aggregate
+ *  (`figureCols` in shared/db/query-helpers).
  *  scopeColumn is the record-level-scope opt-in (see doc/WORK_DONE.md /
  *  middleware/rbac.js): if set, list() filters by it whenever the caller
  *  passes a non-null scopeIds array (req.scope_ids from requirePermission).
@@ -63,10 +66,10 @@ function resolveSort(cfg, q, fallback) {
  * the caller meant to exclude.
  *
  * Only enforced when `cfg.filterable` is declared, so a module that has not
- * been through this yet behaves exactly as before. `limit`, `offset`, `q` and
- * `sort` are always accepted — they are the shared list vocabulary.
+ * been through this yet behaves exactly as before. `limit`, `offset`, `q`,
+ * `sort` and `focus` are always accepted — they are the shared list vocabulary.
  */
-const LIST_PARAMS = new Set(["limit", "offset", "q", "sort"]);
+const LIST_PARAMS = new Set(["limit", "offset", "q", "sort", "focus"]);
 
 function assertKnownFilters(cfg, q) {
   if (!cfg.filterable || !q) return;
@@ -114,6 +117,9 @@ function makeRepo(cfg) {
         wh.push(`(${cfg.scopeColumn} IS NULL OR ${cfg.scopeColumn} = ANY($${params.length}::uuid[]))`);
       }
       const where = wh.length ? `WHERE ${wh.join(" AND ")}` : "";
+      // The key last: two rows saved at the same moment keep one order, or a
+      // record could show on two pages and its neighbour on none.
+      const first = focusFirst(q, params, ident(cfg.pk));
       // API F-26. `page()` clamps every list to 50 rows and NOTHING told the
       // caller there were more — 202 collection GETs returned a bare array with
       // no count, cursor or has_more. So every list screen in the product showed
@@ -124,21 +130,15 @@ function makeRepo(cfg) {
       // trip, one WHERE clause. A separate SELECT COUNT(*) would duplicate the
       // filter and the two copies would drift.
       const { rows } = await client.query(
-        `SELECT *, ${TOTAL_COL} FROM ${cfg.table} ${where} ORDER BY ${order} LIMIT $1 OFFSET $2`,
+        `SELECT *, ${TOTAL_COL}${figureCols(cfg.figures)} FROM ${cfg.table} ${where} ORDER BY ${first}${order}, ${ident(cfg.pk)} LIMIT $1 OFFSET $2`,
         params,
       );
-      const split = splitTotal(rows);
-      // The total rides on a NON-ENUMERABLE property rather than changing the
-      // return type. `repo.list` is called from 90 modules and by services that
-      // treat the result as an array; returning `{ rows, total }` instead would
-      // be a breaking change in 90 places at once. Non-enumerable means
-      // JSON.stringify, Object.keys and spread all still see a plain array —
-      // only makeController, which knows to look, reads it.
-      Object.defineProperty(split.rows, "_total", { value: split.total, enumerable: false });
-      Object.defineProperty(split.rows, "_page", {
-        value: { limit, offset }, enumerable: false,
-      });
-      return split.rows;
+      // The total rides on a NON-ENUMERABLE property (`listed`) rather than
+      // changing the return type. `repo.list` is called from 90 modules and by
+      // services that treat the result as an array; returning `{ rows, total }`
+      // instead would be a breaking change in 90 places at once. Only
+      // `listBody`, which knows to look, reads it.
+      return listed(rows, { limit, offset }, cfg.figures);
     },
     findById: (client, id) => getById(client, cfg.table, cfg.pk, id),
     // SEC H3: `cfg.writable`, when declared, is the ONLY set of columns a
@@ -298,26 +298,13 @@ function makeController(service, label = "Record", opts = {}) {
   const db = (req) => (opts.identity && req.identityDb ? req.identityDb : req.tenantDb);
   return {
     /**
-     * API F-26. `data` stays a bare array — changing it to an object would
-     * break every consumer, and `api-client.ts` returns `json.data` directly.
-     * `meta` is a NEW TOP-LEVEL KEY, which the existing client ignores, so this
-     * is additive: old callers are unaffected and new ones can finally page.
-     *
-     * `meta` is omitted when the service does not report a total (a module with
-     * a hand-rolled `list` that does not go through the shared repo). Emitting
-     * `total: 0` there would be a lie, and a client that trusted it would show
-     * an empty pager over a full list.
+     * API F-26. `data` stays a bare array: changing it to an object would break
+     * every consumer, and `api-client.ts` returns `json.data` directly. The
+     * total, the page and the figures go in `meta` (`listBody`), a second
+     * top-level key those readers ignore.
      */
-    list: asyncHandler(async (req, res) => {
-      const rows = await db(req)((c) => service.list(c, req.query, req.scope_ids ?? null));
-      const total = rows && rows._total;
-      if (typeof total !== "number") return res.json({ data: rows });
-      const { limit, offset } = rows._page || {};
-      return res.json({
-        data: rows,
-        meta: { total, limit, offset, has_more: offset + rows.length < total },
-      });
-    }),
+    list: asyncHandler(async (req, res) =>
+      sendList(res, await db(req)((c) => service.list(c, req.query, req.scope_ids ?? null)))),
     get: asyncHandler(async (req, res) => {
       const row = await db(req)((c) => service.get(c, req.params.id));
       if (!row) throw new AppError("NOT_FOUND", `${label} not found`, 404);

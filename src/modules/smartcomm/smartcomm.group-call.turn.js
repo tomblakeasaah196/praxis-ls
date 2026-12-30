@@ -222,7 +222,11 @@ async function setRights(call, person) {
   }
 }
 
-/** Out of the room, for a person the call has let go. */
+/**
+ * Out of the room, for a person the call has let go. For a request: start it and
+ * do not wait (`letOut`). Their page leaves at the word of the call, and the call
+ * server may then need its three seconds to notice that nobody is there.
+ */
 async function putOut(callId, userId) {
   try {
     await room.remove({ callId, userId });
@@ -230,6 +234,9 @@ async function putOut(callId, userId) {
     logger.warn({ err, callId }, "group call: somebody was not taken out of the room now, the clock's next look does it");
   }
 }
+
+/** The same without holding up whoever pressed the button. It never rejects. */
+const letOut = (callId, userId) => { void putOut(callId, userId); };
 
 /* ── The end ────────────────────────────────────────────────────────────── */
 
@@ -321,7 +328,7 @@ async function directEnded(client, call, { reason, actorUserId = null, ...where 
     const left = actorUserId && t.person(actorUserId);
     if (t.call.status === "IN_CALL" && left && (left.state === "WAITING" || left.state === "JOINED")) {
       await gone(t, actorUserId, { state: "LEFT" });
-      t.later(() => putOut(t.call.call_id, actorUserId));
+      t.later(() => letOut(t.call.call_id, actorUserId));
     }
   });
 }
@@ -343,4 +350,4 @@ async function busyElsewhere(client, { userId, exceptId, ...where }) {
   }
 }
 
-module.exports = { turn, gone, lead, startRing, ringAgain, stopRing, endDirect, applyRights, setRights, putOut, closeRoom, directEnded, busyElsewhere };
+module.exports = { turn, gone, lead, startRing, ringAgain, stopRing, endDirect, applyRights, setRights, putOut, letOut, closeRoom, directEnded, busyElsewhere };

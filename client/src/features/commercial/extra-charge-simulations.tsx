@@ -40,7 +40,8 @@ import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
 import { TENANT_KEY } from "@/lib/query-client";
 import { useCan } from "@/lib/route-access";
 import { useDebounced } from "@/lib/use-debounced";
-import { errMsg, useList, useRefresh, useResource } from "@/lib/use-resource";
+import { errMsg, useRefresh, useResource } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { EstimateFlag, ExtraChargeEstimate } from "./extra-charge-estimate";
 import { UseTheCharges } from "./extra-charge-papers";
@@ -53,7 +54,7 @@ type SimRow = SavedSimulation & Record<string, unknown>;
 export function ExtraChargeSimulationsPage() {
   const [tab, setTab] = useUrlTab(EXTRA_CHARGE_TABS, "simulations");
   const refresh = useRefresh();
-  const saved = useList<SimRow>("/extra-charge-simulations");
+  const saved = useRegister<SimRow>("/extra-charge-simulations");
   const rates = useResource(() => extraChargeRates(), []);
   const can = useCan("MOD-28");
   /** "new", or the saved one being looked at. */
@@ -110,10 +111,8 @@ export function ExtraChargeSimulationsPage() {
           <ExtraChargeRates rates={rates.data} error={rates.error} onSaved={rates.reload} />
         ) : (
           <DataList
+            {...saved.table}
             columns={columns}
-            rows={saved.rows}
-            error={saved.error}
-            loading={saved.rows === null}
             rowKey={(r) => r.extra_charge_simulation_id}
             onRowClick={(r) => setOpen(r)}
             empty={{

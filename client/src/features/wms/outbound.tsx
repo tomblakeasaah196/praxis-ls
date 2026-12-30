@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/wms-api";
 import { reportActionError } from "@/lib/action-error";
@@ -278,7 +279,7 @@ function OrderDetail({
 
 export function OutboundPage() {
   const can = useCan("MOD-36");
-  const orders = useResource(() => api.listOutbound(), []);
+  const orders = useRegister<api.OutboundOrder>(api.OUTBOUND_PATH);
   const inv = useResource(() => api.listInventory(), []);
   const [view, setView] = React.useState<api.OutboundOrder | null>(null);
   const [creating, setCreating] = React.useState(false);
@@ -364,10 +365,8 @@ export function OutboundPage() {
       />
       <HubTabs />
       <DataList
+        {...orders.table}
         columns={cols}
-        rows={orders.data}
-        error={orders.error}
-        loading={orders.loading}
         rowKey={(o) => o.outbound_order_id}
         empty={{
           title: "No outbound orders",

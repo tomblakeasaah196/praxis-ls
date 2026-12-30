@@ -1,6 +1,6 @@
 /** Purchase-request repository (MOD-62). All SQL lives here. */
 "use strict";
-const { insertOne, appendLine, getById, page } = require("../../../shared/db/query-helpers");
+const { insertOne, appendLine, getById, page, TOTAL_COL, figureCols, listed, focusFirst } = require("../../../shared/db/query-helpers");
 const { acrossTheWall } = require("../../../shared/db/viewer");
 
 const insertPR = (client, data) => insertOne(client, "purchase_request", data);
@@ -29,6 +29,11 @@ const companyOf = acrossTheWall(async (client, id) => {
   );
   return (rows[0] && rows[0].entity_id) || require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
 });
+/** What Procurement › Purchase Requests counts above its list. */
+const FIGURES = {
+  approved: "COUNT(*) FILTER (WHERE status = 'APPROVED')",
+  submitted: "COUNT(*) FILTER (WHERE status = 'SUBMITTED')",
+};
 /**
  * `scopeIds` is the caller's scope closure (their organigramme nodes plus
  * everything beneath), or null when they have no assignment at all — in which
@@ -48,10 +53,13 @@ async function listPR(client, q = {}, scopeIds = null) {
     params.push(scopeIds);
     wh.push(`(scope_id IS NULL OR scope_id = ANY($${params.length}::uuid[]))`);
   }
+  const first = focusFirst(q, params, "pr_id");
   const { rows } = await client.query(
-    "SELECT *, doc_number AS ref FROM purchase_request WHERE " + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2", params,
+    `SELECT *, doc_number AS ref, ${TOTAL_COL}${figureCols(FIGURES)} FROM purchase_request WHERE ${wh.join(" AND ")}
+      ORDER BY ${first}created_at DESC, pr_id LIMIT $1 OFFSET $2`,
+    params,
   );
-  return rows;
+  return listed(rows, { limit, offset }, FIGURES);
 }
 /** The approved ones, the latest first: `id` for one of them, `q` reads the number, the reason, the department and the items. */
 async function listToOrder(client, { id = null, q = null, limit = null } = {}, scopeIds = null) {

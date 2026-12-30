@@ -612,6 +612,10 @@ describe("cut, over, or on another device", () => {
   it("cut: the way back in; the call is gone: a new one from the same panel", async () => {
     G.state = { ...idle(), cut: { callId: "gc1", groupId: "g1", text: "You lost the connection to the group call", action: "join" } };
     show();
+    // Above the message box, which says how high it reaches; on a phone, above the app's bar.
+    const card = document.querySelector("[data-call-surface=cut]")!;
+    expect(card.className).toContain("md:bottom-[max(1rem,var(--fab-floor,0px))]");
+    expect(card.className).toContain("bottom-[max(calc(5rem+env(safe-area-inset-bottom)),var(--fab-floor,0px))]");
     await press("Join Again");
     expect(G.fns.joinGroup).toHaveBeenCalledWith("gc1", "g1");
     act(() => G.set({ cut: { callId: "gc1", groupId: "g1", text: "The group call was cut. Start it again.", action: "start" } }));

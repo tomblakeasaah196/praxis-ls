@@ -1409,9 +1409,11 @@ async function changeOwnPassword(client, { userId, currentPassword, newPassword,
 const ARGON = { type: argon2.argon2id };
 
 async function listUsers(client, q = {}) {
-  const archived = q.archived === true || q.archived === "1" || q.archived === "true";
-  const rows = await repo.listUsersSafe(client, { limit: q.limit, offset: q.offset, status: q.status, q: q.q, archived });
-  return rows;
+  const yes = (v) => v === true || v === "1" || v === "true";
+  return repo.listUsersSafe(client, {
+    limit: q.limit, offset: q.offset, status: q.status, q: q.q,
+    archived: yes(q.archived), new_email: yes(q.new_email), register: yes(q.register),
+  });
 }
 async function getUser(client, id) {
   const u = await repo.getUserSafe(client, id);

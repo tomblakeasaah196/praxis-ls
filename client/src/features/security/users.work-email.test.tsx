@@ -8,10 +8,10 @@
  *     carries the address they read, so the server can refuse a later one.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { apiClientMock, authContextMock, pageOf, renderScreen } from "@/test/screen-harness";
 
 const posts: { path: string; init?: { method?: string; body?: unknown } }[] = [];
 let refusal: Error | null = null;
@@ -48,7 +48,9 @@ const STAFF = [{ employee_id: "e-ada", full_name: "Ada Second", staff_no: "EMP-0
 const render = () =>
   renderScreen(<UsersPage />, {
     routes: {
-      "/users": [LINKED, DESK],
+      // The server filters the list, and counts who is waiting whatever the filter.
+      "/users": (path: string) =>
+        pageOf(path.includes("new_email=1") ? [LINKED] : [LINKED, DESK], { people: 2, active: 2, with_2fa: 0, new_email: 1 }),
       "/users/employees": STAFF,
       "/roles": [],
       "/capabilities": [],
@@ -122,8 +124,8 @@ describe("a work email HR changed (PPL-02)", () => {
     render();
     await rowOf("Operations Desk");
     await u.click(screen.getByRole("button", { name: /Work Email Changed 1/ }));
+    await waitFor(() => expect(screen.queryByText("Operations Desk")).toBeNull());
     expect(await rowOf("Ada Second")).toBeTruthy();
-    expect(screen.queryByText("Operations Desk")).toBeNull();
   });
 });
 

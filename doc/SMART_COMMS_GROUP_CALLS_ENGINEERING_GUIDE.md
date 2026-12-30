@@ -1263,6 +1263,98 @@ the integration tests, with the call server replaced by a small stand-in.
 
 `feat(comms): group calls: start, join, add someone, host powers`
 
+> **BUILT 30/12/2026.** Everything is in `client/src/features/comms/call/`:
+>
+> - `group-session.ts` is the state of the group on this device; `one-call.ts` holds one
+>   call at a time, whichever kind.
+> - `room-engine.ts`, `room-line.ts` and `room-mic.ts` are the room. LiveKit's library is
+>   loaded by `room-connect.ts`, on the first group call and not before.
+> - `hand-over.ts` goes from the call of two into the room. `sound-control.ts`,
+>   `noise-wish.ts` and `call-trouble.ts` came out of `call-session.ts` and are shared.
+> - The screens are `group-stage`, `group-people`, `group-lines`, `group-start`,
+>   `group-add-panel` and `group-record`; their words are in `group-view.ts` and
+>   `group-labels.ts`; who is where is in `group-here.ts`.
+>
+> What differs from the text above and below:
+>
+> **The way into a call, and out of it**
+>
+> - After Start, Join or Answer a group opens its full screen, in its own conversation too;
+>   Minimise gives the strip.
+> - While a call is on, the phone at the top of its conversation is the way in, or back.
+>   Pressed by somebody about to start one, it opens a small panel: who is on it, recorded
+>   or not, Cancel and Join.
+> - While it rings, Answer is the only way in: no Join beside it.
+> - **Only a button that says so ends the call I am on.** On another call, the chat list and
+>   the phone at the top offer no Join; End and Join in the conversation does. It looks for a
+>   place before it ends anything, then waits at most 3 s for the first call's goodbye.
+> - A full call says "This call is full (8 people)." and has no button, wherever it shows.
+> - "Only REMOVED is final" is finer: a place lost while this page was still heard in the
+>   last 28 s means the person left on another device, and is respected. Lost after a
+>   silence, the page comes back by itself.
+> - What a device remembers of a group is kept 55 minutes; a call of two keeps 40.
+> - No "Start a Group Call" in the search: calls of two have no such action.
+>
+> **A call that grows**
+>
+> - Two players, not an AudioContext, for the hand-over (§7.2): the new voice's player opens
+>   muted, and when its first sound has arrived the old one is muted. Both play for about
+>   25 ms, never neither.
+> - Add Someone is a panel inside the call's screen, by an icon beside Minimise. It counts
+>   the places that are left while somebody else is adding people too. In the call's own
+>   conversation the strip has Open the Call first.
+> - Somebody who declines reads "did not answer" to the others: nobody is told who pressed
+>   Decline.
+>
+> **On the call**
+>
+> - Beside LiveKit's events, which take 15 s or more, we watch the line ourselves (§3.11):
+>   no answer for 1.5 s while the others' sound stops reads Reconnecting; after 12 s the way
+>   is made anew.
+> - My own line lost: only "You" reads Reconnecting. The others are grey without a word,
+>   because nothing is known about them.
+> - My own quality comes from the best voice that arrives, so one person's bad line is not
+>   shown as mine.
+> - The answer to one action of the host never holds up the next.
+> - The design `route` shows people as stops, one under the other.
+> - On a locked screen nothing names anybody: "Priya joined" is not said there.
+> - The card that stays when a call was cut stands on the message box and above the bar of a
+>   phone, and the toasts stack on it (`lib/toast-floor.ts`).
+>
+> **On the server, done with this chapter:** taking somebody out while their page is leaving
+> gets no answer for 3 s, **and the pass in their hands still works afterwards**. So no
+> answer is never "done": `room.remove()` asks once more, which answers in 5 ms and cancels
+> the pass, and the host does not wait for either. Tried 120 times on a real LiveKit with
+> the two crossing on purpose: 22 of them crossed, and the old pass was refused every time.
+>
+> **Still open on the server:** `join` answers `ON_ANOTHER_CALL` before it looks whether the
+> call is full, so End and Join looks for a place first and ends the other call after. In 1 of
+> 8 tries made on purpose somebody took the last place in between, and the person was on
+> neither call. An option of `join` that looks, ends the other call and joins in one
+> transaction closes it; `noPlaceOn` in `group-session.ts` then goes. And
+> `call:group_progress` counts who is on the call, not the places kept by whoever is being
+> called: a call can be full while the line says six.
+>
+> **Measured** in real Chrome, one browser per person, on one laptop, with the real server
+> and a real LiveKit 1.14.1:
+>
+> | What | Result |
+> | --- | --- |
+> | A fourth joins three by the line in the conversation | 1.0 s until everybody hears everybody |
+> | Eight people, two of them on 375 x 667 | each hears seven; every person and all four buttons can be reached |
+> | A call of two becomes a group | the third rings after 0.22 s; the first two are never without sound |
+> | End and Join | three hear each other after 1.1 s |
+> | The call server restarts / is dead for 8 s | sound back 2 s after it is up / 11.9 s after it died; the call goes on |
+> | A line is cut for 3, 8 and 14 s | Reconnecting after 1.6 to 2.0 s, sound back 0.1 to 3.0 s after the line |
+> | A line is gone for 38 s | Join Again, back in 1.0 s |
+> | A refresh, by a guest and by the host | 1.1 to 2.5 s, still host |
+> | Continue Here on a second device | 2.5 s |
+> | The host mutes, locks, removes, ends | the others read it in about 0.1 s |
+>
+> **Not tested:** real phones, Bluetooth, the earpiece, an iPhone's lock screen, a push that
+> wakes a closed phone, the way through the relay, a mobile network. "Tap to Hear" is the real
+> button, but Chrome was made to refuse the sound as an iPhone may.
+
 The largest chapter. Show the owner pictures of the start panel, the ring and the
 call with 3 and 8 people **before** wiring them.
 
@@ -1711,6 +1803,10 @@ await rooms.removeParticipant(callId, userId, {
 Then the old pass is refused ("invalid token: revoked") and a new one works.
 Measured: muted by the host in less than 0.1 s, removed in 86 ms, everyone out in
 76 ms.
+
+**No answer to this is not "done".** When the person's page leaves in the same moment,
+LiveKit gives up after 3 s (408 or 503) and the pass still works. Ask once more: it answers
+at once, and the pass is dead (G3).
 
 ### 7.4 Show this page without the call on it
 

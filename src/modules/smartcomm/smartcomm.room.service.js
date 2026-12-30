@@ -10,13 +10,15 @@
  * server or to a cloud changes no code (doc/GROUP_CALLS_SERVER_SETUP.md):
  * SFU_INTERNAL_URL for this file, SFU_PUBLIC_URL for browsers.
  *
- * THREE TRAPS, all found by testing and all closed here so no caller meets them:
+ * FOUR TRAPS, all found by testing and all closed here so no caller meets them:
  *   - An empty list of allowed sources means "everything" to LiveKit. Closing
  *     everything is `canPublish: false` (`rightsOf`).
  *   - The people of a room that does not exist are an empty list, not an error.
  *     `people()` answers null for "no such room", and [] for "nobody in it".
  *   - Rights cannot be changed for someone who is not in the room yet. `setRights`
  *     answers false, and the caller applies them again when they arrive.
+ *   - Taking out somebody whose page is leaving in the same moment gets no answer,
+ *     and their pass STILL WORKS. Asked again, it is cancelled (`remove`).
  *
  * EVERY REQUEST GIVES UP AFTER 3 SECONDS. A call server that hangs must not
  * hold a request of ours, or a database transaction, open behind it.
@@ -76,6 +78,9 @@ function server() {
  * and reading it as "already closed" would leave people in an open room.
  */
 const isMissing = (err) => Boolean(err) && err.code === "not_found";
+
+/** Nobody answered in time: LiveKit's own 408 or 503, or our limit was first. */
+const isNoAnswer = (err) => Boolean(err) && (err.status === 408 || err.status === 503 || err.name === "TimeoutError");
 
 /**
  * One request. "Missing" passes through as itself for the caller to read;
@@ -254,12 +259,26 @@ async function mute({ callId, userId }) {
  * Take someone out, and stop the pass already in their hands from working. A
  * new pass, if they are asked back, works. Also for someone still on their way
  * in: LiveKit cancels the pass of a person it has not met.
+ *
+ * NO ANSWER IS NOT "DONE", it is asked once more. Told that they are out, a page
+ * leaves by itself; when that crosses this request, LiveKit waits its three
+ * seconds for somebody who has gone, gives up (408 or 503) and leaves the pass as
+ * good as it was. By then they are gone for certain, and the second time it
+ * answers at once.
  */
 async function remove({ callId, userId, now = Date.now() }) {
   try {
-    await ask("remove", (r) => r.removeParticipant(String(callId), String(userId), {
-      revokeTokenTs: BigInt(Math.floor(now / 1000) + 1),
-    }));
+    await ask("remove", async (r) => {
+      const out = () => r.removeParticipant(String(callId), String(userId), {
+        revokeTokenTs: BigInt(Math.floor(now / 1000) + 1),
+      });
+      try {
+        return await out();
+      } catch (err) {
+        if (!isNoAnswer(err)) throw err;
+        return out();
+      }
+    });
     return true;
   } catch (err) {
     if (isMissing(err)) return false;
