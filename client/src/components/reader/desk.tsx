@@ -166,8 +166,9 @@ export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc,
   React.useImperativeHandle(ref, () => ({ goTo: (n, share) => goTo(n, share), focus: () => desk.current?.focus({ preventScroll: true }) }), [goTo]);
 
   // The match being looked at comes to the reading line once, when its page has words to point at.
+  // Said before the pages answer (their effects run first), or a page already open would be asked for its place too late.
   const sought = React.useRef<Match | null>(null);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     sought.current = match;
     if (match) goTo(match.page);
     // Only when the match changes: `goTo` follows every change of the pages' sizes.

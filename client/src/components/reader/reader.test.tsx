@@ -145,6 +145,33 @@ describe("search", () => {
     await onPage(1);
   });
 
+  it("goes down to the next word when it is on the page already open", async () => {
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ measureText: (t: string) => ({ width: t.length * 50 }), drawImage: vi.fn() })) as never;
+    openPdf.mockResolvedValue({ doc: pdfOf([""], true), close: vi.fn() });
+    const duty = (line: number, y: number) => ({ text: "duty", x: 1000, y, w: 900, h: 200, line });
+    // jsdom lays nothing out: the page is 1000 by 1000, and a word stands where its line was read.
+    const box = (top: number, width: number, height: number) => ({ left: 0, top, width, height }) as DOMRect;
+    const page = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(box(0, 1000, 1000));
+    const ofRange = Range.prototype.getBoundingClientRect;
+    Range.prototype.getBoundingClientRect = function at(this: Range) {
+      return box(parseFloat(this.startContainer.parentElement!.style.top) * 10, 80, 20);
+    };
+    try {
+      show(props({ scanWords: async () => [duty(0, 1000), duty(1, 8000)], search: async () => [{ page: 1, count: 2 }] }));
+      const desk = await screen.findByRole("region", { name: "Customs Code" });
+      await look("duty");
+      expect(await screen.findByText("1 of 2")).toBeInTheDocument();
+      await waitFor(() => expect(desk.querySelectorAll("[data-found]")).toHaveLength(2));
+      const first = desk.scrollTop;
+      await userEvent.click(screen.getByRole("button", { name: "Next Match" }));
+      expect(screen.getByText("2 of 2")).toBeInTheDocument();
+      expect(desk.scrollTop).toBeGreaterThan(first + 500);
+    } finally {
+      page.mockRestore();
+      Range.prototype.getBoundingClientRect = ofRange;
+    }
+  });
+
   it("asks the server where it holds the words, and starts from the page being read", async () => {
     const search = vi.fn().mockResolvedValue([{ page: 1, count: 4 }, { page: 3, count: 1 }]);
     show(props({ search }), kept(2));
