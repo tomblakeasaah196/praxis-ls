@@ -45,6 +45,7 @@ function start(more: Partial<RoomEvents> = {}): RoomEngine {
     onAudioBlocked: (b) => { if (b) log.push("blocked"); },
     onQuality: () => {},
     onNoise: (status) => log.push(`noise:${status}`),
+    onStream: () => {},
     onMutedByHost: () => log.push("muted by host"),
     onHeldBack: (held) => log.push(held ? "held" : "free"),
     ...more,
@@ -217,6 +218,21 @@ describe("the microphone", () => {
     expect(await engine.switchMicrophone("gone")).toBe(false);
     expect(mics[1].readyState).toBe("live");
     expect(engine.micDeviceId).toBe("headset");
+  });
+
+  it("says which microphone it is whenever it is another one, and never the filtered one", async () => {
+    const said: MediaStream[] = [];
+    engine = start({ onStream: (stream) => said.push(stream) });
+    await enter();
+    expect(said).toEqual([engine.mic.stream]);
+    await engine.mic.setNoise(true);
+    expect(said).toHaveLength(1);
+    await engine.switchMicrophone("headset");
+    expect(said).toHaveLength(2);
+    expect(said[1].getAudioTracks()[0]).toBe(mics[1]);
+    micWorks = false;
+    await engine.switchMicrophone("gone");
+    expect(said).toHaveLength(2);
   });
 
   it("sends what the filter gives, and the raw one again without it", async () => {

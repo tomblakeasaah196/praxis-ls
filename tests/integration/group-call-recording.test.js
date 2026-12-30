@@ -52,7 +52,7 @@ d("the recording of a group call", () => {
 
   const asSystem = (fn) => requestContext.run({ tenant: w.slug, env: "live", viewer: "system" }, () => registry.withTenantConnection(meta, "live", fn));
   const record = (who, id, on) => who.post(`/calls/${id}/record`, { on });
-  const recorded = async (who, id) => { const c = await who.ok.get(`/calls/${id}?app=2`); return [c.recording_enabled, c.recording_on_at]; };
+  const recorded = async (who, id) => { const c = await who.ok.get(`/calls/${id}?app=3`); return [c.recording_enabled, c.recording_on_at]; };
   const transcript = (who, id) => who.ok.get(`/calls/${id}/transcript`);
   const said = (t) => t.turns.map((x) => `${x.name.split(" ")[0]}: ${x.gap ? "(gap)" : x.text}`);
   const became = (t) => Object.fromEntries(t.people.map((p) => [p.name.split(" ")[0], p.status]));
@@ -66,7 +66,7 @@ d("the recording of a group call", () => {
     expect(a.entry).toMatchObject({ recording_enabled: true, recording_on_at: null, recording_available: true });
     expect(w.lastTo(bob, "call:group_ringing").recording_enabled).toBe(true);
     expect(pushed(bob)[0]).toMatchObject({ body: "Incoming group call, 1 person. This call is recorded.", data: { recording: true } });
-    expect((await bob.ok.get("/calls/ringing?app=2")).find((r) => r.call_id === a.callId).recording_enabled).toBe(true);
+    expect((await bob.ok.get("/calls/ringing?app=3")).find((r) => r.call_id === a.callId).recording_enabled).toBe(true);
     expect((await cat.ok.get("/channels")).find((c) => c.group_id === chat).group_call.recording_enabled).toBe(true);
     const b = await bob.join(a.callId);
     // The choice is the caller's alone, also for a page that comes back.
@@ -152,14 +152,14 @@ d("the recording of a group call", () => {
 
   it("a call of two becomes a group: the caller's choice goes with it, and turned on during the ring it changes in both", async () => {
     const plain = await w.talking(ann, bob);
-    const grown = await bob.ok.post(`/calls/${plain}/people`, { app: 2, user_ids: [cat.id] });
+    const grown = await bob.ok.post(`/calls/${plain}/people`, { app: 3, user_ids: [cat.id] });
     expect(grown.recording_enabled).toBe(true);
     await w.clean();
 
     // Not recorded; Bob adds Cat, and while she is rung Ann turns it on.
-    const d1 = await ann.ok.post("/calls", { group_id: await w.direct(ann, bob), app: 2, record: false });
-    await bob.ok.post(`/calls/${d1.call_id}/accept`, { app: 2 });
-    const g = await bob.ok.post(`/calls/${d1.call_id}/people`, { app: 2, user_ids: [cat.id] });
+    const d1 = await ann.ok.post("/calls", { group_id: await w.direct(ann, bob), app: 3, record: false });
+    await bob.ok.post(`/calls/${d1.call_id}/accept`, { app: 3 });
+    const g = await bob.ok.post(`/calls/${d1.call_id}/people`, { app: 3, user_ids: [cat.id] });
     await w.settle();
     expect(g.recording_enabled).toBe(false);
     w.forget();
@@ -175,9 +175,9 @@ d("the recording of a group call", () => {
     expect(await record(ann, g.call_id, false)).toMatchObject({ status: 409, code: "RECORDING_STAYS_ON" });
     await w.clean();
 
-    const d2 = await ann.ok.post("/calls", { group_id: await w.direct(ann, bob), app: 2, record: false });
-    await bob.ok.post(`/calls/${d2.call_id}/accept`, { app: 2 });
-    const g2 = await ann.ok.post(`/calls/${d2.call_id}/people`, { app: 2, user_ids: [cat.id] });
+    const d2 = await ann.ok.post("/calls", { group_id: await w.direct(ann, bob), app: 3, record: false });
+    await bob.ok.post(`/calls/${d2.call_id}/accept`, { app: 3 });
+    const g2 = await ann.ok.post(`/calls/${d2.call_id}/people`, { app: 3, user_ids: [cat.id] });
     expect(await record(ann, g2.call_id, true)).toMatchObject({ status: 200, data: { call_id: g2.call_id, recording_enabled: true } });
     expect((await w.row(d2.call_id)).recording_on).toBe(true);
     expect(w.told("call:recording", (p) => p.call_id === d2.call_id)).toEqual(["Ann Mbarga", "Bob Talla"]);
@@ -185,7 +185,7 @@ d("the recording of a group call", () => {
 
   it("the summary of a call that grew stays on its record: everybody on it is told, nobody sends it, and words that come late make a better one", async () => {
     const plain = await w.talking(ann, bob);
-    const { call_id: id } = await ann.ok.post(`/calls/${plain}/people`, { app: 2, user_ids: [cat.id] });
+    const { call_id: id } = await ann.ok.post(`/calls/${plain}/people`, { app: 3, user_ids: [cat.id] });
     const c = await cat.join(id);
     const a = await ann.join(id);
     const b = await bob.join(id);

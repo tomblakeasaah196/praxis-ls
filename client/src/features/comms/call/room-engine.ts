@@ -88,6 +88,8 @@ export type RoomEvents = {
   onAudioBlocked: (blocked: boolean) => void;
   onQuality: (sample: QualitySample) => void;
   onNoise: (status: NoiseFilterStatus, reason: NoiseFilterReason | null) => void;
+  /** The raw microphone of this call is another one now. */
+  onStream: (stream: MediaStream) => void;
   /** Somebody else muted this microphone. */
   onMutedByHost: () => void;
   /** The right to speak was taken, or is back; the microphone stays muted. */
@@ -165,7 +167,7 @@ export class RoomEngine {
   private shown = "";
 
   constructor(private readonly me: string, private readonly d: RoomEvents) {
-    this.mic = new RoomMic({ send: (track) => this.send(track), onNoise: d.onNoise });
+    this.mic = new RoomMic({ send: (track) => this.send(track), onNoise: d.onNoise, onStream: d.onStream });
     this.beat = setInterval(() => void this.look(), SOUND_CHECK_MS);
   }
 

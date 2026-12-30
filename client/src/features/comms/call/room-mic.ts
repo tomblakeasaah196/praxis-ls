@@ -15,6 +15,8 @@ import { openMic, type NoiseFilterReason, type NoiseFilterStatus } from "./call-
 type Deps = {
   /** Something else is to be sent from now on. Rejects when the room refuses it. */
   send: (track: MediaStreamTrack) => Promise<void>;
+  /** This is the raw microphone from now on: a recorder follows it. */
+  onStream: (stream: MediaStream) => void;
   onNoise: (status: NoiseFilterStatus, reason: NoiseFilterReason | null) => void;
 };
 
@@ -55,6 +57,7 @@ export class RoomMic {
     this.device = device;
     this.context = context;
     this.applyMute();
+    this.d.onStream(stream);
     if (this.lent) {
       this.lent = null;
       await this.d.send(this.track!).catch(notSent);
@@ -131,6 +134,7 @@ export class RoomMic {
     if (deviceId) this.device = deviceId;
     // Muted or unmuted during the swap.
     this.applyMute();
+    this.d.onStream(fresh);
     old.getTracks().forEach((t) => t.stop());
     if (this.context !== context) close(this.context);
     this.context = context;

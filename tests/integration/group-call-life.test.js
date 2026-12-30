@@ -88,7 +88,7 @@ d("a group call, from the first ring to the end", () => {
 
     it("is one per conversation: a second start is told to join the one that is on", async () => {
       const a = await ann.start(chat, [bob]);
-      const second = await cat.post("/calls/group", { app: 2, group_id: chat, ring: [dan.id] });
+      const second = await cat.post("/calls/group", { app: 3, group_id: chat, ring: [dan.id] });
       expect(second).toMatchObject({ status: 409, code: "GROUP_CALL_RUNNING" });
       expect(second.error.details).toMatchObject({ call_id: a.callId });
       expect(w.told("call:group_ringing")).toEqual(["Bob"]);
@@ -96,28 +96,28 @@ d("a group call, from the first ring to the end", () => {
 
     it("rings nobody when the call server is away, or full", async () => {
       w.sfu.up = false;
-      expect(await ann.post("/calls/group", { app: 2, group_id: chat, ring: [bob.id] })).toMatchObject({ status: 503, code: "GROUP_CALLS_UNAVAILABLE" });
+      expect(await ann.post("/calls/group", { app: 3, group_id: chat, ring: [bob.id] })).toMatchObject({ status: 503, code: "GROUP_CALLS_UNAVAILABLE" });
       w.sfu.up = true;
       for (let i = 0; i < 20; i += 1) await w.sfu.service.makeRoom({ callId: `other-${i}`, maxPeople: 8 });
-      expect(await ann.post("/calls/group", { app: 2, group_id: chat, ring: [bob.id] })).toMatchObject({ status: 409, code: "GROUP_CALLS_FULL" });
+      expect(await ann.post("/calls/group", { app: 3, group_id: chat, ring: [bob.id] })).toMatchObject({ status: 409, code: "GROUP_CALLS_FULL" });
       expect(w.told("call:group_ringing")).toEqual([]);
       expect(w.state.pushes).toEqual([]);
     });
 
     it("is for colleagues, from a conversation of a department, a project or a file", async () => {
-      const code = async (kind) => (await ann.post("/calls/group", { app: 2, group_id: await w.chat(`A ${kind}`, [ann, bob], kind), ring: [] })).code || "started";
+      const code = async (kind) => (await ann.post("/calls/group", { app: 3, group_id: await w.chat(`A ${kind}`, [ann, bob], kind), ring: [] })).code || "started";
       expect(await code("CLIENT")).toBe("STAFF_CALLS_ONLY");
       expect(await code("AUDITOR")).toBe("STAFF_CALLS_ONLY");
       expect(await code("DIRECT")).toBe("NOT_A_GROUP_CHANNEL");
-      expect((await ann.post("/calls/group", { app: 2, group_id: chat, ring: [zoe.id] })).code).toBe("CANNOT_ADD");
-      expect((await zoe.post("/calls/group", { app: 2, group_id: chat, ring: [] })).status).toBe(403);
+      expect((await ann.post("/calls/group", { app: 3, group_id: chat, ring: [zoe.id] })).code).toBe("CANNOT_ADD");
+      expect((await zoe.post("/calls/group", { app: 3, group_id: chat, ring: [] })).status).toBe(403);
     });
 
     it("does not start with the switch off, and whoever is on one can still leave", async () => {
       const a = await ann.start(chat, [bob]);
       await w.flip("group_calls", false);
       try {
-        const refused = await cat.post("/calls/group", { app: 2, group_id: chat, ring: [] });
+        const refused = await cat.post("/calls/group", { app: 3, group_id: chat, ring: [] });
         expect(refused).toMatchObject({ status: 403, code: "FEATURE_DISABLED" });
         expect(refused.error.message).toBe("Group calls are switched off for your company.");
         expect((await ann.ok.get("/calls/capabilities")).group).toBeNull();
@@ -140,7 +140,7 @@ d("a group call, from the first ring to the end", () => {
       expect(w.lastTo(bob, "call:group_state").people.find((p) => p.user_id === bob.id).state).toBe("DECLINED");
       expect(w.state.pushes.filter((p) => p.user_id === bob.id)).toMatchObject([{ title: "Call ended", data: { kind: "group_cancel" } }]);
       expect(await w.states(a.callId)).toEqual({ Ann: "JOINED", Bob: "DECLINED", Cat: "RINGING" });
-      expect(await bob.ok.get("/calls/ringing?app=2")).toEqual([]);
+      expect(await bob.ok.get("/calls/ringing?app=3")).toEqual([]);
       // They may change their mind.
       expect((await bob.join(a.callId)).entry.status).toBe("IN_CALL");
     });
@@ -160,7 +160,7 @@ d("a group call, from the first ring to the end", () => {
       const a = await ann.start(chat, [bob, cat]);
       await w.pass(59);
       expect((await w.states(a.callId)).Bob).toBe("RINGING");
-      expect((await bob.ok.get("/calls/ringing?app=2"))[0]).toMatchObject({ kind: "GROUP", call_id: a.callId });
+      expect((await bob.ok.get("/calls/ringing?app=3"))[0]).toMatchObject({ kind: "GROUP", call_id: a.callId });
       expect(w.state.pushes.filter((p) => p.user_id === bob.id && p.data.kind === "group_ring").map((p) => p.data.alert)).toEqual([0, 1, 2, 3]);
       await w.pass(3);
       expect(await w.states(a.callId)).toEqual({ Ann: "JOINED", Bob: "MISSED", Cat: "MISSED" });
@@ -183,7 +183,7 @@ d("a group call, from the first ring to the end", () => {
       expect(a.entry.not_rung).toEqual([{ user_id: bob.id, name: "Bob", why: "dnd" }]);
       expect(await w.states(a.callId)).toEqual({ Ann: "JOINED", Bob: "DND", Cat: "RINGING" });
       expect(w.told("call:group_ringing")).toEqual(["Cat"]);
-      expect((await bob.ok.get("/calls?app=2")).filter((c) => c.call_id === a.callId)).toEqual([]);
+      expect((await bob.ok.get("/calls?app=3")).filter((c) => c.call_id === a.callId)).toEqual([]);
       expect((await bob.join(a.callId)).entry.status).toBe("IN_CALL");
       await w.su.query("DELETE FROM user_preference WHERE user_id = $1", [bob.id]);
     });
@@ -195,18 +195,18 @@ d("a group call, from the first ring to the end", () => {
       expect((await w.states(a.callId)).Bob).toBe("BUSY");
       expect(w.told("call:group_ringing")).toEqual(["Cat"]);
       expect(w.told("call:group_state")).toEqual(["Ann", "Bob", "Cat"]);
-      expect(await bob.post(`/calls/${a.callId}/join`, { app: 2 })).toMatchObject({ status: 409, code: "ON_ANOTHER_CALL" });
+      expect(await bob.post(`/calls/${a.callId}/join`, { app: 3 })).toMatchObject({ status: 409, code: "ON_ANOTHER_CALL" });
       await bob.ok.post(`/calls/${other}/hangup`);
       expect((await bob.join(a.callId)).entry.status).toBe("IN_CALL");
     });
 
     it("whoever rings or waits for me when I join a group is told I am on a call", async () => {
       const a = await ann.start(chat, [bob]);
-      const theirs = await zoe.ok.post("/calls", { group_id: await w.direct(zoe, bob), app: 2 }).catch((e) => e);
+      const theirs = await zoe.ok.post("/calls", { group_id: await w.direct(zoe, bob), app: 3 }).catch((e) => e);
       // Bob is being rung by the group, so Zoe hears busy at once.
       expect(String(theirs)).toMatch(/409/);
       await bob.ok.post(`/calls/${a.callId}/decline`);
-      const ring = await zoe.ok.post("/calls", { group_id: await w.direct(zoe, bob), app: 2 });
+      const ring = await zoe.ok.post("/calls", { group_id: await w.direct(zoe, bob), app: 3 });
       await bob.join(a.callId);
       expect(await w.row(ring.call_id)).toMatchObject({ status: "BUSY" });
       expect(w.lastTo(zoe, "call:busy") || w.lastTo(zoe, "call:ended") || w.lastTo(zoe, "call:declined")).toBeTruthy();
@@ -234,8 +234,8 @@ d("a group call, from the first ring to the end", () => {
   describe("on it", () => {
     it("somebody from outside the conversation is added, and reads who was on the call they missed", async () => {
       const { id } = await three();
-      expect(await zoe.get(`/calls/${id}?app=2`)).toMatchObject({ status: 404 });
-      const answer = await bob.ok.post(`/calls/${id}/people`, { user_ids: [zoe.id], app: 2 });
+      expect(await zoe.get(`/calls/${id}?app=3`)).toMatchObject({ status: 404 });
+      const answer = await bob.ok.post(`/calls/${id}/people`, { user_ids: [zoe.id], app: 3 });
       expect(answer.people.find((p) => p.user_id === zoe.id)).toMatchObject({ state: "RINGING", invited_by: bob.id, seat: 4 });
       expect(w.lastTo(zoe, "call:group_ringing")).toMatchObject({ from: { name: "Bob" }, people: 3, channel_name: "Operations" });
       expect(w.lastTo(cat, "call:group_notice")).toMatchObject({ what: "added", by: { name: "Bob" }, who: { name: "Zoe" } });
@@ -243,7 +243,7 @@ d("a group call, from the first ring to the end", () => {
       expect((await w.states(id)).Zoe).toBe("MISSED");
       const bell = (await w.su.query("SELECT title, body, link_url AS url FROM notification WHERE user_id = $1", [zoe.id])).rows;
       expect(bell).toEqual([{ title: "Missed group call: Bob", body: "It came from Operations. Open the call to see who was on it.", url: `/comms/calls/${id}` }]);
-      expect((await zoe.ok.get(`/calls/${id}?app=2`)).people.map((p) => p.name)).toEqual(["Ann", "Bob", "Cat", "Zoe"]);
+      expect((await zoe.ok.get(`/calls/${id}?app=3`)).people.map((p) => p.name)).toEqual(["Ann", "Bob", "Cat", "Zoe"]);
       expect((await zoe.join(id)).entry.status).toBe("IN_CALL");
       await w.su.query("DELETE FROM notification WHERE user_id = $1", [zoe.id]);
     });
@@ -255,18 +255,18 @@ d("a group call, from the first ring to the end", () => {
       expect(w.sfu.inside(id)).not.toContain(cat.id);
       expect(w.lastTo(cat, "call:group_notice")).toMatchObject({ what: "removed", by: { name: "Ann" } });
       expect(w.lastTo(cat, "call:group_state").people.find((p) => p.user_id === cat.id).state).toBe("REMOVED");
-      expect(await cat.post(`/calls/${id}/join`, { app: 2 })).toMatchObject({ status: 403, code: "CALL_REMOVED" });
+      expect(await cat.post(`/calls/${id}/join`, { app: 3 })).toMatchObject({ status: 403, code: "CALL_REMOVED" });
       // The pass in her hand opens nothing.
       expect(() => w.sfu.enter(c.entry.pass)).toThrow(/cancelled/);
       expect((await c.alive()).here).toBe(false);
-      await bob.ok.post(`/calls/${id}/people`, { user_ids: [cat.id], app: 2 });
+      await bob.ok.post(`/calls/${id}/people`, { user_ids: [cat.id], app: 3 });
       expect((await w.states(id)).Cat).toBe("RINGING");
       expect((await cat.join(id)).entry).toMatchObject({ seat: 3, stay: 2 });
     });
 
     it("whoever called somebody may take that back while it rings, and nobody else but the host", async () => {
       const { id } = await three();
-      await bob.ok.post(`/calls/${id}/people`, { user_ids: [zoe.id], app: 2 });
+      await bob.ok.post(`/calls/${id}/people`, { user_ids: [zoe.id], app: 3 });
       expect(await cat.del(`/calls/${id}/people/${zoe.id}`)).toMatchObject({ code: "NOT_HOST" });
       await bob.ok.del(`/calls/${id}/people/${zoe.id}`);
       expect((await w.states(id)).Zoe).toBe("REMOVED");
@@ -325,13 +325,13 @@ d("a group call, from the first ring to the end", () => {
     it("the ninth person is refused, and reads why", async () => {
       const more = await w.hire("Fay", "Gus", "Hal");
       const { id } = await three();
-      await ann.ok.post(`/calls/${id}/people`, { user_ids: [dan, eve, zoe, more[0]].map((p) => p.id), app: 2 });
-      const two = await ann.post(`/calls/${id}/people`, { user_ids: [more[1].id, more[2].id], app: 2 });
+      await ann.ok.post(`/calls/${id}/people`, { user_ids: [dan, eve, zoe, more[0]].map((p) => p.id), app: 3 });
+      const two = await ann.post(`/calls/${id}/people`, { user_ids: [more[1].id, more[2].id], app: 3 });
       expect(two).toMatchObject({ status: 409, code: "CALL_FULL" });
       expect(two.error.message).toBe("This call is full (8 people).");
       // All of them or none: the eighth place is still free.
-      await ann.ok.post(`/calls/${id}/people`, { user_ids: [more[1].id], app: 2 });
-      expect(await bob.post(`/calls/${id}/people`, { user_ids: [more[2].id], app: 2 })).toMatchObject({ code: "CALL_FULL" });
+      await ann.ok.post(`/calls/${id}/people`, { user_ids: [more[1].id], app: 3 });
+      expect(await bob.post(`/calls/${id}/people`, { user_ids: [more[2].id], app: 3 })).toMatchObject({ code: "CALL_FULL" });
       expect(Object.values(await w.states(id)).filter((s) => s === "JOINED" || s === "RINGING")).toHaveLength(8);
     });
   });
@@ -341,13 +341,13 @@ d("a group call, from the first ring to the end", () => {
       const { id } = await three();
       const nowhere = "00000000-0000-4000-8000-000000000000";
       const tries = [
-        ["get", ""], ["post", "/join", { app: 2 }], ["post", "/leave", {}], ["post", "/alive", { app: 2, stay: 1 }], ["post", "/decline", {}],
-        ["post", "/people", { user_ids: [bob.id], app: 2 }], ["post", `/people/${bob.id}/mute`, {}], ["post", "/mute-all", {}],
+        ["get", ""], ["post", "/join", { app: 3 }], ["post", "/leave", {}], ["post", "/alive", { app: 3, stay: 1 }], ["post", "/decline", {}],
+        ["post", "/people", { user_ids: [bob.id], app: 3 }], ["post", `/people/${bob.id}/mute`, {}], ["post", "/mute-all", {}],
         ["post", "/lock", { locked: true }], ["post", "/host", { user_id: bob.id }], ["post", "/end", {}], ["post", "/hangup", {}],
         ["post", "/record", { on: true }], ["get", "/turn"], ["get", "/transcript"], ["get", "/summary"],
       ];
       for (const [method, tail, body] of tries) {
-        const at = (call) => zoe[method](`/calls/${call}${tail}${method === "get" ? "?app=2" : ""}`, body);
+        const at = (call) => zoe[method](`/calls/${call}${tail}${method === "get" ? "?app=3" : ""}`, body);
         const here = await at(id);
         expect([tail, here.status, here.code]).toEqual([tail, 404, "NOT_FOUND"]);
         expect((await at(nowhere)).error.message).toBe(here.error.message);
@@ -363,16 +363,16 @@ d("a group call, from the first ring to the end", () => {
       expect(await bob.ok.get("/calls/ringing")).toEqual([]);
       expect(await bob.get(`/calls/${id}`)).toMatchObject({ status: 404 });
       expect(await bob.post("/calls/group", { group_id: chat, ring: [] })).toMatchObject({ status: 422 });
-      expect(await bob.post("/calls/group", { app: 1, group_id: chat, ring: [] })).toMatchObject({ status: 422 });
+      expect(await bob.post("/calls/group", { app: 2, group_id: chat, ring: [] })).toMatchObject({ status: 422 });
       expect(await bob.post(`/calls/${id}/join`, {})).toMatchObject({ status: 422 });
       // The same reads, from a page that does.
-      expect((await bob.ok.get("/calls?app=2")).map((c) => c.call_id)).toEqual([id]);
-      expect(await bob.ok.get("/calls/current?app=2")).toMatchObject({ call_id: id, kind: "GROUP", my_state: "JOINED" });
+      expect((await bob.ok.get("/calls?app=3")).map((c) => c.call_id)).toEqual([id]);
+      expect(await bob.ok.get("/calls/current?app=3")).toMatchObject({ call_id: id, kind: "GROUP", my_state: "JOINED" });
     });
 
     it("where the company does not record it is not recorded, and says so", async () => {
       const { id } = await three();
-      expect((await ann.ok.get(`/calls/${id}?app=2`)).recording_enabled).toBe(false);
+      expect((await ann.ok.get(`/calls/${id}?app=3`)).recording_enabled).toBe(false);
       expect(await ann.post(`/calls/${id}/record`, { on: true })).toMatchObject({ status: 409, code: "RECORDING_OFF" });
       expect(await bob.post(`/calls/${id}/record`, { on: true })).toMatchObject({ status: 403, code: "NOT_CALLER" });
       expect(await ann.ok.post(`/calls/${id}/record`, { on: false })).toMatchObject({ recording_enabled: false });
@@ -391,7 +391,7 @@ d("a group call, from the first ring to the end", () => {
       expect(w.told("call:group_ended")).toEqual(["Ann", "Bob", "Cat"]);
       expect(w.lastTo(dan, "call:group_progress")).toMatchObject({ live: false });
       expect(await w.states(id)).toEqual({ Ann: "LEFT", Bob: "LEFT", Cat: "LEFT" });
-      expect(await bob.post(`/calls/${id}/join`, { app: 2 })).toMatchObject({ status: 409, code: "CALL_MOVED_ON" });
+      expect(await bob.post(`/calls/${id}/join`, { app: 3 })).toMatchObject({ status: 409, code: "CALL_MOVED_ON" });
     });
 
     it("whoever started it goes before anybody came: it is cancelled, and nobody rings any more", async () => {
@@ -434,7 +434,7 @@ d("a group call, from the first ring to the end", () => {
     it("a ring that is never answered keeps a call waiting ten minutes at most", async () => {
       const a = await ann.start(chat, [bob]);
       for (let i = 0; i < 11 && (await live(a.callId)) === "RINGING"; i += 1) {
-        await ann.post(`/calls/${a.callId}/people`, { user_ids: [bob.id], app: 2 });
+        await ann.post(`/calls/${a.callId}/people`, { user_ids: [bob.id], app: 3 });
         await w.pass(62);
       }
       expect(await w.row(a.callId)).toMatchObject({ status: "NO_ANSWER" });

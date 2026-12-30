@@ -129,7 +129,7 @@ d("the words of a group call", () => {
     const c = await cat.join(id);
     await ann.ok.post(`/calls/${id}/people`, { user_ids: [dan.id] });
     // Dan pressed Join and his page never came into the room.
-    await w.page(dan, await dan.ok.post(`/calls/${id}/join`, { app: 2 }), { enter: false });
+    await w.page(dan, await dan.ok.post(`/calls/${id}/join`, { app: 3 }), { enter: false });
     await w.pass(20);
     await b.part(1, { at: 0, seconds: 18, said: [[CAMION, 6]] });
     b.dies();
@@ -162,7 +162,7 @@ d("the words of a group call", () => {
   it("somebody who never arrived holds nothing up for more than a minute", async () => {
     const a = await ann.start(chat, [bob, cat]);
     const b = await bob.join(a.callId);
-    await w.page(cat, await cat.ok.post(`/calls/${a.callId}/join`, { app: 2 }), { enter: false });
+    await w.page(cat, await cat.ok.post(`/calls/${a.callId}/join`, { app: 3 }), { enter: false });
     await w.pass(20);
     await a.part(1, { seconds: 18, said: [[MORNING, 2]] });
     await b.part(1, { seconds: 18, said: [[OUI, 5]] });
@@ -301,9 +301,9 @@ d("the words of a group call", () => {
       for (const ask of [pipeline.getTranscript, pipeline.getSummary]) {
         await asSystem((x) => expect(ask(x, { callId: id, actor: { user_id: who.id } })).rejects.toMatchObject({ code: "CALL_RECORD_CLOSED", status: 403 }));
       }
-      expect((await who.ok.get("/calls?app=2")).filter((x) => x.call_id === id).map((x) => x.may_read)).toEqual([false]);
+      expect((await who.ok.get("/calls?app=3")).filter((x) => x.call_id === id).map((x) => x.may_read)).toEqual([false]);
     }
-    expect([(await ann.ok.get(`/calls/${id}?app=2`)).may_read, (await cat.ok.get(`/calls/${id}?app=2`)).may_read]).toEqual([true, true]);
+    expect([(await ann.ok.get(`/calls/${id}?app=3`)).may_read, (await cat.ok.get(`/calls/${id}?app=3`)).may_read]).toEqual([true, true]);
     for (const who of [ann, cat]) expect(said(await transcript(who, id)).map((x) => x[1])).toEqual(expect.arrayContaining(["I will send the papers tonight", "oui d'accord", "the price is two million"]));
     // Dan is not in the conversation the summary was posted in. Whoever is not is
     // told where to read it, and he may not read it.

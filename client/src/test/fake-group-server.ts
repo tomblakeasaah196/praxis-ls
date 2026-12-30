@@ -19,6 +19,8 @@ export class FakeGroupServer {
   /** No answer to anything; or this refusal to the next one of that name. */
   down = false;
   refusals: Record<string, ApiError | undefined> = {};
+  /** The company records its calls. */
+  records = false;
 
   constructor(private readonly me: string, private readonly tell: (event: string, payload: unknown) => void) {}
 
@@ -93,6 +95,7 @@ export class FakeGroupServer {
     return {
       ...this.state(), seat: this.mine!.seat, stay: this.stay, pass: `pass-${this.stay}`, url: "wss://calls.test",
       relay: { iceServers: [], turnConfigured: false }, call_key: `key-${this.call!.call_id}`, noise_suppression: false,
+      recording_available: this.records && this.call!.caller_id === this.me,
     };
   }
 
@@ -115,10 +118,15 @@ export class FakeGroupServer {
       case "getCall":
         if (!this.call) throw refuse("NOT_FOUND", 404);
         return { ...this.state(), my_state: this.mine?.state ?? null, may_join: true };
+      // With the call's own key: how it stands, and I on it.
+      case "getCallState":
+        if (!this.call) throw refuse("NOT_FOUND", 404);
+        return this.standing();
       case "startGroupCall": {
         const ring = args[1] as string[];
         this.has({ [this.me]: "JOINED", ...Object.fromEntries(ring.map((id) => [id, "RINGING"])) }, {
           group_id: args[0] as string, status: "RINGING", connected_at: null, ends_at: null,
+          recording_enabled: this.records && args[2] !== false,
         });
         this.stay += 1;
         return this.entry();
@@ -167,6 +175,17 @@ export class FakeGroupServer {
       case "endGroupCall":
         this.ends("ended_by_host");
         return this.state();
+      case "setCallRecording": {
+        const on = args[1] as boolean;
+        const c = this.live();
+        if (c.caller_id !== this.me) throw refuse("NOT_CALLER", 403);
+        if (!on && c.status === "IN_CALL") throw refuse("RECORDING_STAYS_ON");
+        this.moves({ recording_enabled: on, recording_on_at: on && c.status === "IN_CALL" ? new Date().toISOString() : null });
+        return { call_id: c.call_id, recording_enabled: on, recording_on_at: c.recording_on_at };
+      }
+      case "uploadCallPart":
+      case "completeCallRecording":
+        return {};
       case "muteOnGroupCall":
       case "muteAllOnGroupCall":
         return { call_id: this.call!.call_id, muted: [] };

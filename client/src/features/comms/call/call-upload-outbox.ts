@@ -16,13 +16,16 @@
  * the same answer, and the item is dropped and reported. When the retries for
  * this session run out, the item stays stored for the next load.
  */
+import type { CallSpeaker } from "@/lib/smartcomm-api";
 import { openDb, quietDb, run } from "./call-disk";
 
 export type PartItem = {
   id: string;
   kind: "part";
   callId: string;
-  side: "caller" | "callee";
+  side: CallSpeaker;
+  /** In a group: which time this person came in. Each has numbers of its own. */
+  stay?: number;
   index: number;
   blob: Blob;
   durationMs: number;
@@ -40,7 +43,8 @@ export type CompleteItem = {
   id: string;
   kind: "complete";
   callId: string;
-  side: "caller" | "callee";
+  side: CallSpeaker;
+  stay?: number;
   parts: number;
   key?: string | null;
   createdAt: number;
@@ -50,7 +54,7 @@ export type CompleteItem = {
 export type OutboxItem = PartItem | CompleteItem;
 
 /** Two seconds of a part that is still being recorded. */
-export type PieceItem = Pick<PartItem, "callId" | "side" | "index" | "blob" | "mimeType" | "language" | "key"> & {
+export type PieceItem = Pick<PartItem, "callId" | "side" | "stay" | "index" | "blob" | "mimeType" | "language" | "key"> & {
   id: string;
   n: number;
   startedMs: number;
@@ -76,8 +80,10 @@ export const BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
 /** The server refuses recordings 15 minutes after a call; a day is generous. */
 export const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-export const itemId = (item: Pick<OutboxItem, "kind" | "callId" | "side"> & { index?: number }) =>
-  item.kind === "part" ? `${item.callId}:${item.side}:part:${item.index}` : `${item.callId}:${item.side}:complete`;
+/** Whose recording it is: a side of a call of two, or one stay of a seat. */
+const ofWhom = ({ callId, side, stay }: Pick<OutboxItem, "callId" | "side" | "stay">) => `${callId}:${side}${stay ? `.${stay}` : ""}`;
+export const itemId = (item: Pick<OutboxItem, "kind" | "callId" | "side" | "stay"> & { index?: number }) =>
+  item.kind === "part" ? `${ofWhom(item)}:part:${item.index}` : `${ofWhom(item)}:complete`;
 
 /** Not worth retrying: the server has decided. 401 is a session to renew, and
  *  408/429/5xx and network errors (status 0) are worth another try. */
@@ -183,7 +189,7 @@ export function indexedDbPieces(): PieceStore {
   };
 }
 
-const partOf = (p: Pick<PieceItem, "callId" | "side" | "index">) => `${p.callId}:${p.side}:${p.index}:`;
+const partOf = (p: Pick<PieceItem, "callId" | "side" | "stay" | "index">) => `${ofWhom(p)}:${p.index}:`;
 
 export class UploadOutbox {
   private store: OutboxStore;
@@ -264,10 +270,11 @@ export class UploadOutbox {
         continue;
       }
       await this.add({
-        id: itemId({ kind: "part", callId: last.callId, side: last.side, index: last.index }),
+        id: itemId({ ...last, kind: "part" }),
         kind: "part",
         callId: last.callId,
         side: last.side,
+        ...(last.stay ? { stay: last.stay } : {}),
         index: last.index,
         blob: new Blob(pieces.map((p) => p.blob), { type: last.mimeType }),
         durationMs: last.atMs,
@@ -285,9 +292,9 @@ export class UploadOutbox {
   /** The highest part of this side that this browser has anything of; 0 for
    *  none. What a page remembers in localStorage reaches the disk seconds later,
    *  so a browser that was killed may know less there than it does here. */
-  async lastPart(callId: string, side: "caller" | "callee"): Promise<number> {
+  async lastPart(callId: string, side: CallSpeaker, stay?: number): Promise<number> {
     const [pieces, items] = await Promise.all([this.pieces.all(), this.store.all()]);
-    const mine = [...pieces, ...items, ...this.queue].filter((x) => x.callId === callId && x.side === side);
+    const mine = [...pieces, ...items, ...this.queue].filter((x) => x.callId === callId && x.side === side && x.stay === stay);
     return Math.max(0, ...mine.map((x) => ("index" in x ? x.index : 0)));
   }
 

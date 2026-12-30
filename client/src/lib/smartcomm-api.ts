@@ -964,9 +964,10 @@ export const eraseUserCallRecords = (userId: string) =>
  * How new this page is (smartcomm.call.vocab APP_LEVELS on the server), said at
  * the dial, at the answer, on a return, with every beat and with every read of
  * calls. The server does not turn the recording on towards a page that would not
- * hear of it (1), and gives a group call only to one that knows what it is (2).
+ * hear of it (1), and gives a group call only to one that knows what it is, and
+ * records its own person's voice there (3).
  */
-export const CALL_APP = 2;
+export const CALL_APP = 3;
 
 /** Dial on a DIRECT channel. The partner is resolved server-side; `ice` is
  *  the dialer's config for the engine to start collecting candidates. */
@@ -1106,6 +1107,10 @@ export const getCall = (id: string) => tenant<Call | GroupCallView>(`/smartcomm/
  * false there is no recorder, no consent banner, and these routes 403.
  */
 export type CallRecordSide = "caller" | "callee";
+/** Whose voice it is, in any call: one of those two, or a person's seat in a group. */
+export type CallSpeaker = CallRecordSide | `p${number}`;
+/** One of the two of a call of two, and not a seat in a group. */
+export const isOneOfTwo = (side: CallSpeaker): side is CallRecordSide => side === "caller" || side === "callee";
 /** NO_RECORDING: nothing was recorded (recording off, no audio uploaded, or
  *  the call never connected). Terminal; shown as "Not recorded". */
 export type CallTranscriptState =
@@ -1315,12 +1320,13 @@ export const uploadCallPart = (
   callId: string,
   file: File,
   fields: {
-    side: CallRecordSide;
+    side: CallSpeaker;
     part_index: number;
     part_count: number;
     duration_ms?: number;
-    /** When it began, in ms from the answer: a hold or a return leaves time
-     *  that nobody recorded, and adding up lengths forgets it. */
+    /** When it began, in ms from the answer (in a group, from when the second
+     *  person came in): a hold or a return leaves time that nobody recorded, and
+     *  adding up lengths forgets it. */
     started_ms?: number;
     language?: "en" | "fr";
   },
@@ -1332,9 +1338,10 @@ export const uploadCallPart = (
     ...(key ? byKey(key) : {}),
   });
 
-/** This side has finished recording and made `parts` parts (0 is allowed). */
-export const completeCallRecording = (callId: string, body: { side: CallRecordSide; parts: number }, key?: string | null) =>
-  tenant<{ call_id: string; side: CallRecordSide; parts: number; received: number }>(
+/** This side has finished recording and made `parts` parts (0 is allowed). In a
+ *  group it is said of each time the person came in (`stay`). */
+export const completeCallRecording = (callId: string, body: { side: CallSpeaker; parts: number; stay?: number }, key?: string | null) =>
+  tenant<{ call_id: string; side: CallSpeaker; parts: number; received: number }>(
     key ? `${HELD}/recording/complete` : `/smartcomm/calls/${callId}/recording/complete`,
     { method: "POST", body, ...(key ? byKey(key) : {}) },
   );

@@ -32,7 +32,7 @@ const HANDLERS = {
   "call-finalise": () => require("../../../src/jobs/handlers/call-finalise"),
   "call-summary-regenerate": () => require("../../../src/jobs/handlers/call-summary-regenerate"),
 };
-const APP = 2;
+const APP = require("../../../src/modules/smartcomm/smartcomm.call.vocab").APP_LEVELS.groupCalls;
 const BEAT_MS = 20_000;
 
 /** The router a workspace has, without the rest of the product. */

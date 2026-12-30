@@ -110,15 +110,15 @@ d("every reader of calls, with group calls in the table", () => {
 
   it("the list, the call and the ring, for an app that knows groups", async () => {
     await groups();
-    const list = await ann.ok.get("/calls?app=2");
+    const list = await ann.ok.get("/calls?app=3");
     expect(list.map((c) => c.call_id)).toEqual([ids.on, ids.over, ids.grown, ids.talk]);
     expect(list[1]).toMatchObject({ kind: "GROUP", channel_name: "Operations", status: "ENDED", end_reason: "ended_by_host", duration_seconds: 590, my_state: "LEFT", recording_enabled: false });
     expect(list[1].people.map((p) => [p.name, p.state])).toEqual([["Ann", "LEFT"], ["Bob", "LEFT"], ["Cat", "MISSED"]]);
     // The conversation of two people is not named to the third.
-    expect((await cat.ok.get(`/calls/${ids.grown}?app=2`))).toMatchObject({ group_id: null, channel_name: null, from_call_id: ids.talk });
-    expect(await dan.get(`/calls/${ids.grown}?app=2`)).toMatchObject({ status: 404 });
-    expect(await ann.ok.get("/calls/current?app=2")).toMatchObject({ call_id: ids.on, kind: "GROUP" });
-    expect((await bob.ok.get("/calls/ringing?app=2")).map((c) => [c.call_id, c.kind])).toEqual([[ids.on, "GROUP"]]);
+    expect((await cat.ok.get(`/calls/${ids.grown}?app=3`))).toMatchObject({ group_id: null, channel_name: null, from_call_id: ids.talk });
+    expect(await dan.get(`/calls/${ids.grown}?app=3`)).toMatchObject({ status: 404 });
+    expect(await ann.ok.get("/calls/current?app=3")).toMatchObject({ call_id: ids.on, kind: "GROUP" });
+    expect((await bob.ok.get("/calls/ringing?app=3")).map((c) => [c.call_id, c.kind])).toEqual([[ids.on, "GROUP"]]);
   });
 
   it("the conversations: the call that is on, the missed one, the line in the thread, and nothing in the two's own chat", async () => {
@@ -130,14 +130,14 @@ d("every reader of calls, with group calls in the table", () => {
     expect((await of(ann, direct))).toMatchObject({ group_call: null, last_call: { call_id: ids.talk } });
     expect((await cat.ok.get("/unread")).find((u) => u.group_id === chat).unread).toBe(1);
 
-    const thread = await cat.ok.get(`/channels/${chat}/messages?app=2`);
+    const thread = await cat.ok.get(`/channels/${chat}/messages?app=3`);
     expect(thread.calls.map((c) => [c.call_id, c.kind, c.people.length])).toEqual([[ids.failed, "GROUP", 2], [ids.over, "GROUP", 3], [ids.on, "GROUP", 3]]);
-    expect((await ann.ok.get(`/channels/${direct}/messages?app=2`)).calls.map((c) => c.call_id)).toEqual([ids.talk]);
+    expect((await ann.ok.get(`/channels/${direct}/messages?app=3`)).calls.map((c) => c.call_id)).toEqual([ids.talk]);
   });
 
   it("whoever is on a group is busy for a one-to-one call, whoever only missed it is not", async () => {
     await groups();
-    const dial = async (from, to) => { const r = await from.post("/calls", { group_id: await w.direct(from, to), app: 2 }); return [r.status, r.code || "rings"]; };
+    const dial = async (from, to) => { const r = await from.post("/calls", { group_id: await w.direct(from, to), app: 3 }); return [r.status, r.code || "rings"]; };
     expect(await dial(dan, ann)).toEqual([409, "CALLEE_BUSY"]);
     expect(await dial(ann, dan)).toEqual([409, "CALLER_BUSY"]);
     expect(await dial(dan, bob)).toEqual([409, "CALLEE_BUSY"]);
@@ -159,7 +159,7 @@ d("every reader of calls, with group calls in the table", () => {
     expect(await w.row(ids.on)).toEqual(before);
     expect((await w.row(ids.rings)).status).toBe("RINGING");
     // Hold, switch and a microphone lost are of two people.
-    for (const [path, body] of [["hold", { of: "me" }], ["resume", {}], ["switch", {}], ["view", { out: true }], ["rejoin", { device: "d", app: 2 }], ["accept", { app: 2 }], ["fail", {}]]) {
+    for (const [path, body] of [["hold", { of: "me" }], ["resume", {}], ["switch", {}], ["view", { out: true }], ["rejoin", { device: "d", app: 3 }], ["accept", { app: 3 }], ["fail", {}]]) {
       const res = await ann.post(`/calls/${ids.on}/${path}`, body);
       expect([path, res.status]).toEqual([path, 404]);
     }
@@ -170,7 +170,7 @@ d("every reader of calls, with group calls in the table", () => {
     await groups();
     for (const who of [ann, bob]) {
       expect(await who.ok.get(`/calls/${ids.over}/transcript`)).toMatchObject({ state: "NO_RECORDING", text: "", gaps: [] });
-      expect((await who.ok.get("/calls?app=2")).find((c) => c.call_id === ids.over).transcription_state).toBe("NO_RECORDING");
+      expect((await who.ok.get("/calls?app=3")).find((c) => c.call_id === ids.over).transcription_state).toBe("NO_RECORDING");
     }
     expect(await cat.get(`/calls/${ids.over}/transcript`)).toMatchObject({ status: 404 });
     expect(await ann.post(`/calls/${ids.on}/recording/complete`, { side: "p1", stay: 1, parts: 1 })).toMatchObject({ status: 409, code: "CALL_NOT_RECORDED" });

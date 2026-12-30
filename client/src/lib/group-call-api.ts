@@ -87,6 +87,9 @@ export type GroupEntry = GroupCallAnswer & {
   relay: IceConfig;
   call_key?: string | null;
   noise_suppression?: boolean;
+  /** Whether it is recorded is this person's to choose: they started it, and the
+   *  company records. */
+  recording_available?: boolean;
 };
 
 /** How the call and my place on it stand: numbers and states, no names. */
@@ -169,8 +172,11 @@ const byEither = <T,>(id: string, what: string, body: unknown, key?: string | nu
     method: "POST", body, ...more, ...(key ? byKey(key) : {}),
   });
 
-export const startGroupCall = (groupId: string, ring: string[]) =>
-  say<GroupEntry>(`${CALLS}/group`, { app: CALL_APP, group_id: groupId, ring } satisfies StartGroupCall);
+/** `record`: what whoever starts it chose; the server's own rule when not said. */
+export const startGroupCall = (groupId: string, ring: string[], record?: boolean) =>
+  say<GroupEntry>(`${CALLS}/group`, {
+    app: CALL_APP, group_id: groupId, ring, ...(record === undefined ? {} : { record }),
+  } satisfies StartGroupCall);
 /** Answer, join by the line, or come back: with `stay` when it is the same page. */
 export const joinGroupCall = (id: string, stay?: number | null, key?: string | null) =>
   byEither<GroupEntry>(id, "join", { app: CALL_APP, ...(stay ? { stay } : {}) } satisfies JoinGroupCall, key);

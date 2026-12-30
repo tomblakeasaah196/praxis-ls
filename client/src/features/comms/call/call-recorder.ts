@@ -15,14 +15,16 @@
  * instead of up to two minutes: joined in their order they are the part, because
  * the recorder that wrote them was never stopped in between.
  *
- * WHEN each part began is kept with it, counted from the answer. A hold or a
- * return leaves time that nobody recorded, and the two sides of the call are
- * only in step if that time is counted.
+ * WHEN each part began is kept with it, counted from the answer, and in a group
+ * from the moment the second person came in. A hold or a return leaves time that
+ * nobody recorded, and the voices of a call are only in step if that is counted.
  *
  * Nothing here touches the network. A closed part is handed to `onPart` (the
  * durable upload outbox, call-upload-outbox.ts), so hanging up never waits on
  * an upload and a part survives a closed tab.
  */
+
+import type { CallSpeaker } from "@/lib/smartcomm-api";
 
 /** A part's length: the 120 s the server expects, cut by the recorder itself. */
 export const PART_TARGET_MS = 120_000;
@@ -39,7 +41,8 @@ export const MAX_PART_BYTES = 12 * 1024 * 1024;
  * Past it the recorder stays on the microphone it has.
  */
 export const MAX_RETARGETS = 40;
-/** The server's ceiling for one side, across every page and device of the call. */
+/** The server's ceiling for one side, across every page and device of the call;
+ *  in a group, for each time its person comes in. */
 export const MAX_PARTS = 60;
 
 export type RecorderPart = {
@@ -129,7 +132,7 @@ async function recordingStream(stream: MediaStream): Promise<{ stream: MediaStre
  */
 export class CallRecorder {
   readonly callId: string;
-  readonly side: "caller" | "callee";
+  readonly side: CallSpeaker;
   readonly language: "en" | "fr";
   private deps: RecorderDeps;
   private stream: MediaStream | null = null;
@@ -150,7 +153,7 @@ export class CallRecorder {
 
   constructor(opts: {
     callId: string;
-    side: "caller" | "callee";
+    side: CallSpeaker;
     language: "en" | "fr";
     deps: RecorderDeps;
     /** The first number that is free: not 1 when this call was recorded before

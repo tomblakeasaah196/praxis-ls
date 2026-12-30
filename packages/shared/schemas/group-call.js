@@ -12,9 +12,11 @@
 
 const { z } = require("zod");
 
-/** The first page that knows a call can hold more than two people. A page says
- *  how new it is with every one of these; one that cannot is given no group. */
-const APP_LEVEL = 2;
+/** The first page that knows a call can hold more than two people, and records its
+ *  own person's voice there. A page says how new it is with every one of these;
+ *  one that cannot is given no group: it would be the voice that is missing from
+ *  the transcript. */
+const APP_LEVEL = 3;
 
 const app = z.number().int().min(APP_LEVEL).max(1000);
 const person = z.string().guid();

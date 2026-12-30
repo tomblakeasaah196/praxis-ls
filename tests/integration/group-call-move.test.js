@@ -32,7 +32,7 @@ d("a call of two people becomes a group", () => {
   afterEach(() => w.clean());
   afterAll(() => w && w.close());
 
-  const add = (who, id, whom) => who.post(`/calls/${id}/people`, { user_ids: whom.map((p) => p.id), app: 2 });
+  const add = (who, id, whom) => who.post(`/calls/${id}/people`, { user_ids: whom.map((p) => p.id), app: 3 });
   /** Ann and Bob are talking, and Ann has called Cat into it. */
   async function growing(whom = [cat]) {
     const two = await w.talking(ann, bob);
@@ -55,9 +55,9 @@ d("a call of two people becomes a group", () => {
     expect(await cat.get(`/calls/${two}`)).toMatchObject({ status: 404 });
     // The two read, on their own call, that somebody is being called into it.
     expect(w.told("call:group_state")).toEqual(["Ann", "Bob", "Cat"]);
-    expect((await bob.ok.get("/calls/current?app=2"))).toMatchObject({ call_id: two, group_call: { call_id: id, status: "RINGING", my_state: "WAITING" } });
+    expect((await bob.ok.get("/calls/current?app=3"))).toMatchObject({ call_id: two, group_call: { call_id: id, status: "RINGING", my_state: "WAITING" } });
     // There is nothing to come into yet.
-    expect(await bob.post(`/calls/${id}/join`, { app: 2 })).toMatchObject({ status: 409, code: "CALL_STILL_RINGING" });
+    expect(await bob.post(`/calls/${id}/join`, { app: 3 })).toMatchObject({ status: 409, code: "CALL_STILL_RINGING" });
 
     await w.pass(8);
     w.forget();
@@ -73,7 +73,7 @@ d("a call of two people becomes a group", () => {
     expect(await w.states(id)).toEqual({ Ann: "JOINED", Bob: "JOINED", Cat: "JOINED" });
     expect(w.lastTo(ann, "call:ended")).toMatchObject({ call_id: two, reason: "became_group" });
     // Each of them now has two calls in the list: theirs, and the group.
-    expect((await ann.ok.get("/calls?app=2")).map((c) => [c.call_id, c.kind || "DIRECT"])).toEqual([[id, "GROUP"], [two, "DIRECT"]]);
+    expect((await ann.ok.get("/calls?app=3")).map((c) => [c.call_id, c.kind || "DIRECT"])).toEqual([[id, "GROUP"], [two, "DIRECT"]]);
     // A fourth, by whoever is on it.
     expect((await add(cat, id, [dan])).data.people.find((p) => p.user_id === dan.id)).toMatchObject({ state: "RINGING", seat: 4 });
   });
@@ -163,7 +163,7 @@ d("a call of two people becomes a group", () => {
     const { two, id } = await growing();
     await cat.join(id);
     await ann.join(id);
-    const pass = await bob.ok.post(`/calls/${id}/join`, { app: 2 });
+    const pass = await bob.ok.post(`/calls/${id}/join`, { app: 3 });
     expect((await w.states(id)).Bob).toBe("JOINED");
     expect(await status(two)).toEqual(["IN_CALL", null]);
     await (await w.page(bob, pass, { enter: false })).enter();
@@ -201,8 +201,8 @@ d("a call of two people becomes a group", () => {
   it("a call on hold: finish it first; and while a person is being called in, no Hold and Answer", async () => {
     const two = await w.talking(ann, bob);
     // Zoe rings Ann, who puts Bob on hold for her.
-    const third = await zoe.ok.post("/calls", { group_id: await w.direct(zoe, ann), app: 2 });
-    await ann.ok.post(`/calls/${third.call_id}/accept`, { app: 2, hold: true });
+    const third = await zoe.ok.post("/calls", { group_id: await w.direct(zoe, ann), app: 3 });
+    await ann.ok.post(`/calls/${third.call_id}/accept`, { app: 3, hold: true });
     for (const id of [two, third.call_id]) {
       const res = await add(ann, id, [cat]);
       expect(res).toMatchObject({ status: 409, code: "CALL_CANNOT_GROW" });
@@ -213,8 +213,8 @@ d("a call of two people becomes a group", () => {
 
     const res = await add(ann, two, [cat]);
     expect(res.status).toBe(200);
-    const again = await zoe.ok.post("/calls", { group_id: await w.direct(zoe, ann), app: 2 });
-    expect(await ann.post(`/calls/${again.call_id}/accept`, { app: 2, hold: true })).toMatchObject({ status: 409, code: "CALL_CANNOT_HOLD" });
+    const again = await zoe.ok.post("/calls", { group_id: await w.direct(zoe, ann), app: 3 });
+    expect(await ann.post(`/calls/${again.call_id}/accept`, { app: 3, hold: true })).toMatchObject({ status: 409, code: "CALL_CANNOT_HOLD" });
     // A phone call that takes the microphone still puts them on hold.
     expect((await ann.post(`/calls/${two}/hold`, { of: "me" })).status).toBe(200);
     await ann.ok.post(`/calls/${two}/resume`);
@@ -239,7 +239,7 @@ d("a call of two people becomes a group", () => {
   it("the call server goes away before the move: their call was never at risk", async () => {
     const { two, id } = await growing();
     w.sfu.up = false;
-    expect(await cat.post(`/calls/${id}/join`, { app: 2 })).toMatchObject({ status: 503, code: "GROUP_CALLS_UNAVAILABLE" });
+    expect(await cat.post(`/calls/${id}/join`, { app: 3 })).toMatchObject({ status: 503, code: "GROUP_CALLS_UNAVAILABLE" });
     await w.pass(65);
     expect(await status(two)).toEqual(["IN_CALL", null]);
     expect((await status(id))[0]).toBe("NO_ANSWER");

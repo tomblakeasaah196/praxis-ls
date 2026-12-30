@@ -39,7 +39,7 @@ d("at the same moment", () => {
   const times = async (n, fn) => { for (let i = 0; i < n; i += 1) { await fn(i); await w.clean(); } };
   /** Every answer is one the API means to give: never a 500. */
   const calm = (...answers) => { for (const a of answers) expect([a.status, a.code]).not.toEqual([500, expect.anything()]); };
-  const join = (who, id) => who.post(`/calls/${id}/join`, { app: 2 });
+  const join = (who, id) => who.post(`/calls/${id}/join`, { app: 3 });
   /** Nobody may be on, or be rung by, two calls that are not one becoming the other. */
   async function callsOf(who) {
     const { rows } = await w.su.query(
@@ -60,7 +60,7 @@ d("at the same moment", () => {
 
   it("two people start a call in one conversation: one call, and the other is told which", () => times(15, async () => {
     // Nobody is in both lists: only the conversation itself keeps the two apart.
-    const [x, y] = await Promise.all([[ann, cat], [bob, dan]].map(([p, q]) => p.post("/calls/group", { app: 2, group_id: chat, ring: [q.id] })));
+    const [x, y] = await Promise.all([[ann, cat], [bob, dan]].map(([p, q]) => p.post("/calls/group", { app: 3, group_id: chat, ring: [q.id] })));
     expect([x, y].map((r) => r.status).sort()).toEqual([201, 409]);
     const [won, lost] = x.status === 201 ? [x, y] : [y, x];
     expect(lost).toMatchObject({ code: "GROUP_CALL_RUNNING", error: { details: { call_id: won.data.call_id } } });
@@ -84,7 +84,7 @@ d("at the same moment", () => {
     await bob.join(a.callId);
     const theirs = await w.direct(dan, cat);
     const [dial, added] = await Promise.all([
-      dan.post("/calls", { group_id: theirs, app: 2 }), ann.post(`/calls/${a.callId}/people`, { user_ids: [cat.id], app: 2 }),
+      dan.post("/calls", { group_id: theirs, app: 3 }), ann.post(`/calls/${a.callId}/people`, { user_ids: [cat.id], app: 3 }),
     ]);
     calm(dial, added);
     expect(await callsOf(cat)).toHaveLength(1);
@@ -95,8 +95,8 @@ d("at the same moment", () => {
 
   it("somebody answers a colleague and joins a group with two devices: they are on one of them", () => times(20, async () => {
     const a = await ann.start(chat, []);
-    const ring = await dan.ok.post("/calls", { group_id: await w.direct(dan, cat), app: 2 });
-    const [one, two] = await Promise.all([cat.post(`/calls/${ring.call_id}/accept`, { app: 2 }), join(cat, a.callId)]);
+    const ring = await dan.ok.post("/calls", { group_id: await w.direct(dan, cat), app: 3 });
+    const [one, two] = await Promise.all([cat.post(`/calls/${ring.call_id}/accept`, { app: 3 }), join(cat, a.callId)]);
     calm(one, two);
     const on = await callsOf(cat);
     expect(on).toHaveLength(1);
@@ -115,7 +115,7 @@ d("at the same moment", () => {
     const theirs = await w.direct(dan, cat);
     await times(20, async () => {
       const a = await ann.start(chat, []);
-      const [dial, came] = await Promise.all([dan.post("/calls", { group_id: theirs, app: 2 }), join(cat, a.callId)]);
+      const [dial, came] = await Promise.all([dan.post("/calls", { group_id: theirs, app: 3 }), join(cat, a.callId)]);
       calm(dial, came);
       expect(came.status).toBe(200);
       expect(await callsOf(cat)).toEqual(["GROUP JOINED"]);
@@ -126,16 +126,16 @@ d("at the same moment", () => {
   // somebody else holds the person, and every door has to wait for them.
   describe("one thing at a time for one person: each of these waits while something else is changing what they are on", () => {
     const doors = {
-      "dialling them": async () => { const g = await w.direct(dan, cat); return () => dan.post("/calls", { group_id: g, app: 2 }); },
+      "dialling them": async () => { const g = await w.direct(dan, cat); return () => dan.post("/calls", { group_id: g, app: 3 }); },
       "their answer to a colleague": async () => {
-        const ring = await dan.ok.post("/calls", { group_id: await w.direct(dan, cat), app: 2 });
-        return () => cat.post(`/calls/${ring.call_id}/accept`, { app: 2 });
+        const ring = await dan.ok.post("/calls", { group_id: await w.direct(dan, cat), app: 3 });
+        return () => cat.post(`/calls/${ring.call_id}/accept`, { app: 3 });
       },
       "their joining a group": async () => { const a = await ann.start(chat, []); return () => join(cat, a.callId); },
-      "a group that starts by calling them": async () => () => ann.post("/calls/group", { app: 2, group_id: chat, ring: [cat.id] }),
-      "a group that calls them in": async () => { const a = await ann.start(chat, []); return () => ann.post(`/calls/${a.callId}/people`, { user_ids: [cat.id], app: 2 }); },
-      "a call of two that calls them in": async () => { const two = await w.talking(ann, bob); return () => ann.post(`/calls/${two}/people`, { user_ids: [cat.id], app: 2 }); },
-      "a call of two that they are on, and that becomes a group": async () => { const two = await w.talking(ann, cat); return () => ann.post(`/calls/${two}/people`, { user_ids: [bob.id], app: 2 }); },
+      "a group that starts by calling them": async () => () => ann.post("/calls/group", { app: 3, group_id: chat, ring: [cat.id] }),
+      "a group that calls them in": async () => { const a = await ann.start(chat, []); return () => ann.post(`/calls/${a.callId}/people`, { user_ids: [cat.id], app: 3 }); },
+      "a call of two that calls them in": async () => { const two = await w.talking(ann, bob); return () => ann.post(`/calls/${two}/people`, { user_ids: [cat.id], app: 3 }); },
+      "a call of two that they are on, and that becomes a group": async () => { const two = await w.talking(ann, cat); return () => ann.post(`/calls/${two}/people`, { user_ids: [bob.id], app: 3 }); },
     };
     for (const [door, prepare] of Object.entries(doors)) {
       it(door, async () => {
@@ -159,7 +159,7 @@ d("at the same moment", () => {
   it("both press Add Someone: one group, with everybody either of them named", () => times(20, async () => {
     const two = await w.talking(ann, bob);
     const [x, y] = await Promise.all([
-      ann.post(`/calls/${two}/people`, { user_ids: [cat.id], app: 2 }), bob.post(`/calls/${two}/people`, { user_ids: [dan.id], app: 2 }),
+      ann.post(`/calls/${two}/people`, { user_ids: [cat.id], app: 3 }), bob.post(`/calls/${two}/people`, { user_ids: [dan.id], app: 3 }),
     ]);
     expect([x.status, y.status]).toEqual([200, 200]);
     expect(x.data.call_id).toBe(y.data.call_id);
@@ -170,7 +170,7 @@ d("at the same moment", () => {
 
   it("one of the two hangs up in the middle of the move, a hundred times: nothing waits for ever, and nobody is on two calls", () => times(100, async (i) => {
     const two = await w.talking(ann, bob);
-    const id = (await ann.ok.post(`/calls/${two}/people`, { user_ids: [cat.id], app: 2 })).call_id;
+    const id = (await ann.ok.post(`/calls/${two}/people`, { user_ids: [cat.id], app: 3 })).call_id;
     // Before the answer, at the answer, and while they arrive, in turn.
     if (i % 3) await cat.join(id);
     if (i % 3 === 2) await ann.join(id);
@@ -194,7 +194,7 @@ d("at the same moment", () => {
     const a = await ann.start(chat, [bob]);
     await bob.join(a.callId);
     const answers = await Promise.all([
-      ann.post(`/calls/${a.callId}/end`), join(cat, a.callId), bob.post(`/calls/${a.callId}/people`, { user_ids: [dan.id], app: 2 }),
+      ann.post(`/calls/${a.callId}/end`), join(cat, a.callId), bob.post(`/calls/${a.callId}/people`, { user_ids: [dan.id], app: 3 }),
     ]);
     calm(...answers);
     expect((await w.row(a.callId))).toMatchObject({ status: "ENDED", end_reason: "ended_by_host" });

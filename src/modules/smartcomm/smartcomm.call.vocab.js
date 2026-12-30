@@ -74,9 +74,9 @@ const CALL_SETTING_KEYS = ["call_recording", "call_noise_suppression", "call_pri
 /** How new an open page is, as each app says it with its dial, its answer and
  *  its beats (`app`); a page that says nothing is 0. `recordingChoice` is the
  *  first that shows and obeys recording turned on during a call (16520),
- *  `groupCalls` the first that knows a call can have more than two people: an
- *  older page is never given one, because it would ring for it and could not
- *  answer (16530). */
+ *  `groupCalls` the first that knows a call can have more than two people and
+ *  records its own person there: an older page is never given one, because it
+ *  could not answer (16530), or its person's words would be missing (16540). */
 const APP_LEVELS = Object.freeze({ recordingChoice: 1, groupCalls: groupCall.APP_LEVEL });
 
 /** Certified rows come from a provider that heard the stored audio, and only those. */

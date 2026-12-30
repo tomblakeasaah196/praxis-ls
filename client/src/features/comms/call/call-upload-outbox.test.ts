@@ -194,6 +194,23 @@ describe("the part a page did not live to close", () => {
     expect(await pieces.all()).toHaveLength(1);
   });
 
+  it("a person of a group: each time they come in has its own parts, and its own last number", async () => {
+    const { sent, pieces, crashed, next } = pages();
+    const of = (stay: number, index: number, n: number, text: string) => ({ ...piece(index, n, text), side: "p3" as const, stay });
+    await crashed.keepPiece(of(1, 1, 0, "a"));
+    await crashed.keepPiece(of(2, 1, 0, "b"));
+    await crashed.keepPiece(of(2, 2, 0, "c"));
+    expect([await crashed.lastPart("c1", "p3", 1), await crashed.lastPart("c1", "p3", 2), await crashed.lastPart("c1", "p3", 3)]).toEqual([1, 2, 0]);
+    await next.gather(async () => false);
+    await next.idle();
+    expect(sent.map((i) => i.id).sort()).toEqual(["c1:p3.1:part:1", "c1:p3.2:part:1", "c1:p3.2:part:2"]);
+    expect(sent.map((i) => [i.side, i.stay]).sort()).toEqual([["p3", 1], ["p3", 2], ["p3", 2]]);
+    expect(await pieces.all()).toEqual([]);
+    // A call of two has the ids it always had: what an older page left is still found.
+    expect(itemId({ kind: "part", callId: "c1", side: "caller", index: 4 })).toBe("c1:caller:part:4");
+    expect(itemId({ kind: "complete", callId: "c1", side: "callee" })).toBe("c1:callee:complete");
+  });
+
   it("a part that was closed leaves no pieces behind", async () => {
     const { sent, pieces, crashed } = pages();
     await crashed.keepPiece(piece(1, 0, "a"));

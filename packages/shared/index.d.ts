@@ -1467,8 +1467,8 @@ export declare namespace chatCleanUp {
 
 /** What a page sends about a group call (SMART_COMMS_GROUP_CALLS_ENGINEERING_GUIDE §3.8). */
 export declare namespace groupCall {
-  /** The first page that knows a call can hold more than two people. */
-  const APP_LEVEL: 2;
+  /** The first page that knows a call can hold more than two people, and records there. */
+  const APP_LEVEL: 3;
   const start: z.ZodObject<{
     app: z.ZodNumber;
     group_id: z.ZodString;

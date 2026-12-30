@@ -32,7 +32,7 @@ import {
 import { closeCallLine, getCommsSocket, onCommsSocketClosed, openCallLine } from "@/lib/comms-socket";
 import { tr } from "@/lib/i18n";
 import { unlockAudio } from "@/lib/notif-sound";
-import { getCall, getRingingCalls, type RingingGroup } from "@/lib/smartcomm-api";
+import { getCall, getRingingCalls, type CallRecordingState, type RingingGroup } from "@/lib/smartcomm-api";
 import { tokenStore } from "@/lib/token-store";
 import type { AudioState, PhoneRoute } from "./audio-route";
 import { callAudioContext, isHandheld } from "./call-awake";
@@ -41,10 +41,15 @@ import {
   MEDIA_BEAT_MS, openMic, primeNoiseContext, RING_TIMEOUT_S, type CallEngine, type NoiseFilterReason, type NoiseFilterStatus,
   type QualitySample,
 } from "./call-engine";
-import { forgetCall, memoryIsBack, recallCall, releaseCall, rememberCall, rememberMuted, takeCall } from "./call-memory";
+import {
+  callIsHeld, forgetCall, memoryIsBack, recallCall, releaseCall, rememberCall, rememberMuted, rememberRecorded, takeCall, THIS_PAGE,
+  type CallHere,
+} from "./call-memory";
 import { MicWatch } from "./call-mic-watch";
+import { holdRecording, muteRecording, recordingOn, recordingQueued, resumeCallUploads } from "./call-recording";
 import { clearCalledMeanwhile, directCall, myUserId, RING_EXPIRY_GRACE_MS, type Phase } from "./call-session";
 import { codeOf, errText, micErrText, undecided } from "./call-trouble";
+import { GroupRecording, NO_RECORDING, recordingKept, recordingSent, type GroupRecordingState } from "./group-recording";
 import {
   changeWords, fullWords, groupRingWords, isOnStage, nobodyAnswered, notRungWords, noticeWords, onItWith, placesLeft, type RoomFact,
 } from "./group-view";
@@ -91,6 +96,8 @@ export type GroupSessionState = {
   /** Since the second person came; null before. */
   elapsedS: number | null;
   minutesLeft: 5 | 1 | null;
+  /** What `call.recording_enabled` does not say: the choice, and how it goes. */
+  recording: GroupRecordingState;
   /** The last thing that happened on the call, for a few seconds. */
   notice: string | null;
   /** Why the last thing this person asked for did not take. */
@@ -120,7 +127,7 @@ const INITIAL: GroupSessionState = {
   muted: false,
   held: false, away: false, micNeedsTap: false, recovering: false, quality: { state: "good", rttMs: null, jitterMs: null, lossPct: null },
   noise: { enabled: false, status: "off", reason: null }, audio: { kind: "none", busy: false, failed: false }, audioBlocked: false,
-  elapsedS: null, minutesLeft: null, notice: null, problem: null, busy: false, invite: null, elsewhere: null, cut: null, refused: null,
+  elapsedS: null, minutesLeft: null, recording: NO_RECORDING, notice: null, problem: null, busy: false, invite: null, elsewhere: null, cut: null, refused: null,
   full: null, ended: null, progress: {},
 };
 
@@ -159,6 +166,13 @@ type On = {
   beside: Beside | null;
   /** When the server last said that this page is on the call. */
   heardAt: number;
+  /** The highest piece of this stay that was recorded before this page. */
+  part: number;
+  /** The recording was turned on while this page was away, and is news here. */
+  unheard: boolean;
+  /** The server's clock less this device's, as the fastest word of it had it: a
+   *  slow one only ever says too little. The recording is laid by it. */
+  ahead: number;
 };
 
 let state: GroupSessionState = INITIAL;
@@ -192,7 +206,8 @@ function set(patch: Partial<GroupSessionState>): void {
   // A person on a call is working, hands off the keyboard or not.
   if (ALIVE.has(state.phase) && !hold) hold = activity.hold("call");
   else if (!ALIVE.has(state.phase) && hold) {
-    hold();
+    // Once the last piece of the recording is in the queue, which is kept.
+    void recordingKept().finally(hold);
     hold = null;
   }
   const ticking = state.phase === "in_call" || state.phase === "growing" || state.phase === "incoming";
@@ -259,13 +274,15 @@ function heard(s: GroupCallState): void {
   const before = state.call;
   if (!before || before.call_id !== s.call_id || s.rev < before.rev) return;
   offset = Date.parse(s.server_now) - Date.now();
+  if (on?.callId === s.call_id) on.ahead = Math.max(on.ahead, offset);
   // A locked page is told no names: those it knew are still true.
   const known = new Map(before.people.map((p) => [p.user_id, p]));
   const people = s.people.map((p) => ({
     ...p, name: p.name ?? known.get(p.user_id)?.name, avatar_ref: p.avatar_ref ?? known.get(p.user_id)?.avatar_ref,
   }));
-  set({ call: { ...s, channel_name: s.channel_name ?? before.channel_name, people } });
+  set({ call: { ...s, ...recordingIn(before, s), channel_name: s.channel_name ?? before.channel_name, people } });
   if (!LIVE.has(s.status)) return void finish(s.call_id, s.end_reason ?? "ended");
+  recordingIs(before.recording_enabled);
 
   const me = myUserId();
   for (const p of people) {
@@ -282,6 +299,43 @@ function heard(s: GroupCallState): void {
   tick();
   if (state.phase === "growing") return moveIn();
   if (on && state.arrived) whereAmI(mineIn(s)?.state);
+}
+
+/** Once a call under way is recorded it stays so: a word that says otherwise is
+ *  older than the one that said it. */
+function recordingIn(before: GroupCallState, now: CallRecordingState): Pick<GroupCallState, "recording_enabled" | "recording_on_at"> {
+  const stays = before.recording_enabled && before.status === "IN_CALL" && !now.recording_enabled;
+  const { recording_enabled, recording_on_at } = stays ? before : now;
+  return { recording_enabled: recording_enabled === true, recording_on_at: recording_on_at ?? null };
+}
+
+/** Whether the call is recorded may have changed; `was`: before that. */
+function recordingIs(was: boolean): void {
+  const { call } = state;
+  if (!call) return;
+  if (was !== call.recording_enabled) {
+    rememberRecorded(call.call_id, call.recording_enabled);
+    // While a call of two is still on the screen, it says so itself.
+    if (!was && call.recording_on_at && state.arrived && !isBeside()) recording.sayStarted();
+  }
+  record();
+}
+
+/** The call of two is still the one that is heard and recorded. */
+const isBeside = (): boolean => !!on?.beside && !on.beside.taken;
+
+/**
+ * Record my own voice: once I am in the room, the second person has come and the
+ * call is recorded. Asked as often as one of them may have changed.
+ */
+function record(): void {
+  const { call } = state;
+  const it = on;
+  if (!it?.stay || !call?.recording_enabled || !call.connected_at || !state.arrived || state.recovering || isBeside()) return;
+  // For the seconds after a move the microphone is still the first call's.
+  const stream = it.engine.mic.stream ?? it.beside?.engine.stream;
+  const since = Date.parse(call.connected_at);
+  if (stream) recording.record(it, { stream, muted: state.muted, away: state.away, callMs: () => Date.now() + it.ahead - since });
 }
 
 /** My own place, from a state or a standing. */
@@ -447,8 +501,9 @@ async function openHere(mine: () => boolean): Promise<Ready> {
 }
 const isFree = (): boolean => !on && (state.phase === "idle" || state.phase === "ended" || state.phase === "incoming");
 
-/** Start a call in a conversation and ring these people. Called from the tap. */
-export async function startGroup(groupId: string, ring: string[]): Promise<void> {
+/** Start a call in a conversation and ring these people; `recorded`: what its
+ *  starter chose. Called from the tap. */
+export async function startGroup(groupId: string, ring: string[], recorded?: boolean): Promise<void> {
   if (!isFree()) return;
   const refuse = (text: string, running: string | null = null) =>
     set({ phase: "idle", refused: { callId: null, groupId, text, running } });
@@ -463,7 +518,7 @@ export async function startGroup(groupId: string, ring: string[]): Promise<void>
     return;
   }
   try {
-    const entry = await startGroupCall(groupId, ring);
+    const entry = await startGroupCall(groupId, ring, recorded);
     if (!mine()) return changedTheirMind(entry, ready);
     goOn({ entry, ready });
     if (entry.not_rung?.length) say(entry.not_rung.map(notRungWords).join(". "), 2 * NOTICE_MS);
@@ -567,7 +622,9 @@ async function comeInto(callId: string, { ring = null, muted = false, groupId = 
     return again(micErrText(err));
   }
   try {
+    const left = await neverEnded(callId);
     const entry = await joinGroupCall(callId);
+    if (left?.stay && left.stay < entry.stay) void GroupRecording.leftOpen(left);
     if (!mine()) return changedTheirMind(entry, ready);
     goOn({ entry, ready, muted });
   } catch (err) {
@@ -575,6 +632,13 @@ async function comeInto(callId: string, { ring = null, muted = false, groupId = 
     if (!undecided(err)) handled.set(callId, Date.now());
     again(errText(err), codeOf(err) === "CALL_FULL");
   }
+}
+
+/** A recording of mine on this call that a page of this browser did not live to
+ *  end: nobody else would ever say how much it was. */
+async function neverEnded(callId: string): Promise<CallHere | null> {
+  const kept = recallCall(callId, myUserId());
+  return kept?.recorded && kept.page !== THIS_PAGE && (await callIsHeld(callId)) === false ? kept : null;
 }
 
 /** Pressed Leave while the server was still answering. */
@@ -590,7 +654,7 @@ function changedTheirMind(entry: GroupEntry, ready: Ready): void {
  */
 function goOn({ entry = null, kept, call, ready = null, muted = false, beside = null, audio }: {
   entry?: GroupEntry | null;
-  kept?: Pick<On, "seat" | "stay" | "key">;
+  kept?: Pick<On, "seat" | "stay" | "key" | "part" | "unheard">;
   call?: GroupCallState;
   ready?: Ready | null;
   muted?: boolean;
@@ -599,16 +663,16 @@ function goOn({ entry = null, kept, call, ready = null, muted = false, beside = 
 }): void {
   const now = entry ?? call!;
   const { call_id: callId } = now;
-  const place = entry ? { seat: entry.seat, stay: entry.stay, key: entry.call_key ?? null } : kept ?? { seat: 0, stay: 0, key: null };
+  const place = kept ?? { seat: entry?.seat ?? 0, stay: entry?.stay ?? 0, key: entry?.call_key ?? null, part: 0, unheard: false };
   handled.set(callId, Date.now());
   if (entry) companyNoiseIs(entry.noise_suppression);
   const engine = new RoomEngine(myUserId() ?? "", eventsOf(callId));
-  on = { callId, ...place, engine, watch: null, beside, heardAt: Date.now() };
+  on = { callId, ...place, engine, watch: null, beside, heardAt: Date.now(), ahead: Date.parse(now.server_now) - Date.now() };
   engine.mic.noiseWanted = noiseWanted();
   if (beside?.engine.outgoing) engine.mic.borrow(beside.engine.outgoing);
   if (ready) void engine.mic.take(ready.mic, { context: ready.context });
   engine.setMuted(muted);
-  remember(muted);
+  remember(muted, now.recording_enabled);
   void takeCall(callId, LOCK_PATIENCE_MS);
   void dismissRingNotification(callId);
   set({
@@ -617,6 +681,7 @@ function goOn({ entry = null, kept, call, ready = null, muted = false, beside = 
     call: state.call?.call_id === callId ? state.call : now,
     muted,
     notice: state.notice,
+    recording: { ...NO_RECORDING, choice: entry?.recording_available === true },
     noise: { enabled: noiseWanted(), status: "off", reason: null },
     // Its key keeps its place, and waits until the sound is this call's to move.
     ...(audio ? { audio: { ...audio, busy: true, failed: false } } : {}),
@@ -630,10 +695,15 @@ function goOn({ entry = null, kept, call, ready = null, muted = false, beside = 
   // Its key is there from the start, and moves nothing when the room answers.
   void sound.refresh();
 }
-function remember(muted: boolean): void {
+function remember(muted: boolean, recorded: boolean): void {
   if (!on) return;
-  const { callId, seat, stay, key } = on;
-  rememberCall({ callId, side: `p${seat}`, stay, key, peerName: null, part: 0, muted, userId: myUserId() });
+  const { callId, seat, stay, key, part } = on;
+  const known = recallCall(callId, null);
+  rememberCall({
+    callId, side: `p${seat}`, stay, key, peerName: null, muted, recorded, userId: myUserId(),
+    // This page may have recorded more of the same stay since.
+    part: known?.stay === stay ? Math.max(known.part, part) : part,
+  });
 }
 
 /* ── What the room says ──────────────────────────────────────────────────── */
@@ -653,10 +723,21 @@ function eventsOf(callId: string): ConstructorParameters<typeof RoomEngine>[1] {
       beats = setInterval(() => void beat(), MEDIA_BEAT_MS);
       if (it.beside) it.beside.over ??= new HandOver(it.beside.engine, it.engine, theOther());
       else watchMicrophone(it);
+      if (it.unheard) recording.sayStarted();
+      record();
       void sound.refresh();
     },
     onPeople: (room) => here() && set({ room }),
-    onRecovering: (recovering) => here() && set({ recovering }),
+    onRecovering: (recovering) => {
+      if (!here()) return;
+      set({ recovering });
+      record();
+    },
+    onStream: (stream) => {
+      if (!here()) return;
+      recording.follow(callId, stream);
+      record();
+    },
     onOut: (why) => letGoBy(callId, why),
     onCut: (err) => here() && cutOff(callId, err),
     onAudioBlocked: (audioBlocked) => here() && set({ audioBlocked }),
@@ -687,8 +768,15 @@ async function newPass(callId: string): Promise<RoomPass | null> {
     if (on?.callId !== callId) return null;
     // An answer that took its time may be older than the last one.
     if (entry.stay >= on.stay) {
+      const recorded = state.call?.recording_enabled === true;
+      // The server had taken me out meanwhile: that time is over, and a new one begins.
+      if (entry.stay !== on.stay) {
+        recording.stop(on, recorded);
+        on.part = 0;
+      }
       Object.assign(on, { seat: entry.seat, stay: entry.stay, key: entry.call_key ?? on.key });
-      remember(state.muted);
+      remember(state.muted, recorded);
+      set({ recording: { ...state.recording, choice: entry.recording_available === true } });
     }
     companyNoiseIs(entry.noise_suppression);
     heard(entry);
@@ -781,6 +869,7 @@ function letGo(): void {
   mutedTimer = null;
   closeLockedLine();
   if (!it) return;
+  recording.stop(it, state.call?.recording_enabled === true);
   it.watch?.stop();
   if (it.beside) {
     if (it.beside.closing) clearTimeout(it.beside.closing);
@@ -788,8 +877,13 @@ function letGo(): void {
     if (it.beside.taken) it.beside.engine.stop();
   }
   it.engine.leave();
-  forgetCall(it.callId);
-  releaseCall(it.callId);
+  // What this browser keeps of it goes once its last piece is in the queue. By
+  // then this person may be on the same call again.
+  void recordingQueued().finally(() => {
+    if (on?.callId === it.callId) return;
+    forgetCall(it.callId);
+    releaseCall(it.callId);
+  });
 }
 
 /** The call is over for this person, whoever ended it. */
@@ -913,6 +1007,7 @@ function isMuted(muted: boolean): void {
   set({ muted });
   if (!on) return;
   rememberMuted(on.callId, muted);
+  muteRecording(muted);
   // While the call of two is still sent, it sends the same.
   const direct = on.beside && !on.beside.taken ? on.beside.engine : null;
   if (direct && direct.localMuted !== muted) direct.setMuted(muted);
@@ -928,7 +1023,11 @@ function watchMicrophone(it: On): void {
   const away = (is: boolean) => {
     it.engine.setAway(is);
     it.watch?.setAway(is);
-    if (on === it) set({ away: is });
+    if (on !== it) return;
+    set({ away: is });
+    // A microphone that another app has gives nothing: the piece ends here, and
+    // the next one says when it began.
+    if (recordingOn() === it.callId) holdRecording(is);
   };
   // Nobody holds a group: the others read "On another call" and go on.
   it.watch = new MicWatch({
@@ -965,6 +1064,23 @@ export async function setGroupNoise(enabled: boolean): Promise<void> {
   wishNoise(enabled);
   await on?.engine.mic.setNoise(enabled, context);
 }
+
+/* ── Is the call recorded? ───────────────────────────────────────────────── */
+
+const recording = new GroupRecording({
+  get: () => state,
+  set: (now) => set({ recording: now }),
+  heard: (callId, now) => {
+    const before = state.call;
+    if (before?.call_id !== callId) return;
+    set({ call: { ...before, ...recordingIn(before, now) } });
+    recordingIs(before.recording_enabled);
+  },
+  ask: (callId) => void reread(callId),
+});
+/** Whoever started the call decides: the tick until somebody has come, and the
+ *  button during the call. */
+export const chooseGroupRecording = (on: boolean): Promise<void> => recording.choose(on);
 
 /** How loud everybody is right now, by person (call-voice.ts). */
 export const readGroupVoices = async (): Promise<Record<string, number>> => (on ? on.engine.levels() : {});
@@ -1061,6 +1177,8 @@ function takes(callId: string, engine: CallEngine): boolean {
   if (on && beside?.callId === callId && beside.engine === engine) {
     beside.taken = true;
     if (state.phase === "growing") set({ phase: "in_call" });
+    // Its own recording ends once this has returned, and mine here begins there.
+    queueMicrotask(record);
     beside.closing = setTimeout(() => void closeDirect(), CLOSE_DIRECT_MS);
     return true;
   }
@@ -1130,11 +1248,20 @@ async function wasHere(theirs: GroupCallView): Promise<boolean> {
     releaseCall(id);
     return false;
   }
+  // What the page before this one was still recording: at the start of the app it
+  // may have been left alone, as another page's.
+  void resumeCallUploads();
   const mine = newTap("joining");
   set({ ...fresh(), phase: "joining", target: id, call: theirs, muted: kept.muted, recovering: true, elsewhere: null });
   try {
-    const ready = await openHere(mine);
-    goOn({ kept: { seat: Number(kept.side.slice(1)) || 0, stay: kept.stay ?? 0, key: kept.key }, call: theirs, ready, muted: kept.muted });
+    const [ready, part] = await Promise.all([openHere(mine), GroupRecording.partOf(kept)]);
+    goOn({
+      kept: {
+        seat: Number(kept.side.slice(1)) || 0, stay: kept.stay ?? 0, key: kept.key, part,
+        unheard: kept.recorded === false && !!theirs.recording_on_at,
+      },
+      call: theirs, ready, muted: kept.muted,
+    });
   } catch (err) {
     if (!mine()) return true;
     // Not ended for that: one tap takes it up, here or on another device.
@@ -1180,7 +1307,11 @@ async function intent(row: GroupCallView, action: "accept" | "decline" | null): 
 
 registerGroup({
   on: () => on !== null || state.phase === "starting" || state.phase === "joining",
-  end: () => leaveGroup(),
+  end: async () => {
+    const was = on !== null;
+    await leaveGroup();
+    if (was) await recordingSent();
+  },
   wire: wireGroupSocket,
   current,
   ringing,
