@@ -14,6 +14,7 @@
 const { clientPapers } = require("./helpers/client-papers");
 const chains = require("./helpers/approval-chain");
 const lastApprover = require("./helpers/last-approver");
+const numbering = require("../../src/services/documents/numbering.service");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -56,7 +57,8 @@ d("a company's letters are approved before they count (real Postgres)", () => {
   async function late() {
     const { clientId, dossierId } = await bench.newFile("SEA_FREIGHT_IMPORT", {});
     const id = await bench.invoiced({ clientId, dossierId });
-    await c.query("UPDATE invoice SET payment_due_on = current_date - 42 WHERE invoice_id = $1", [id]);
+    // Counted from the company's own day, as the reminder is: the database is on UTC, a day behind it for an hour each night.
+    await c.query("UPDATE invoice SET payment_due_on = $2::date - 42 WHERE invoice_id = $1", [id, await numbering.companyToday(c)]);
     return { invoiceId: id, clientId };
   }
   const write = (clientId, more = {}) => receivables.writeReminder(c, { clientId, entityId: ENTITY, actor: ops, ...more });

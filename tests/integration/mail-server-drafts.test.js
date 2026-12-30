@@ -824,9 +824,9 @@ d("drafts, the answer clock and second copies", () => {
     };
 
     test.each([
-      ["whole", true],
-      ["broken before, as on LIVE,", false],
-    ])("an archive chain that is %s is the same after the correction, with every seal and certified copy", async (_state, ok) => {
+      ["one after the other", 0],
+      ["one after the other, save two side by side as on LIVE,", 1],
+    ])("an archive with its seals %s is the same after the correction, with every seal and certified copy", async (_state, beside) => {
       await syncedForMonths();
       await c.query("INSERT INTO feature_state (feature_key, state) VALUES ('signatures.portal', 'on') ON CONFLICT (feature_key) DO UPDATE SET state = 'on'");
       const text = "Please find our quotation attached.";
@@ -839,7 +839,7 @@ d("drafts, the answer clock and second copies", () => {
       const draft = await sealed(await oldDraft(a, "<o1@example.org>", { subject: "RE: Your quotation", inReplyTo: "<reply@example.com>" }));
       // A thrown-away draft that was read as received, and certified as such.
       const alone = await insertThread("Thrown away");
-      const thrown = await (ok ? sealed : sealedBesideTheLast)(await insertMessage(alone, { id: "<o5@example.org>", direction: "IN", folder: "TRASH", path: "Trash", subject: "Thrown away", text: "Half an email" }));
+      const thrown = await (beside ? sealedBesideTheLast : sealed)(await insertMessage(alone, { id: "<o5@example.org>", direction: "IN", folder: "TRASH", path: "Trash", subject: "Thrown away", text: "Half an email" }));
       mockBox.put("Trash", { messageIdHeader: "<o5@example.org>", subject: "Thrown away", isDraft: true, headers: { "x-mailer": "Microsoft Outlook 16.0" } });
       const every = [first, answer, second, draft, thrown];
 
@@ -862,8 +862,8 @@ d("drafts, the answer clock and second copies", () => {
       const states = async () => (await certifiedRepo.emails(c, every)).map((m) => [m.email_message_id, seal.check(m, m.seal).state]).sort();
       const frozen = () => all("SELECT email_certified_copy_id, verify_code, message_ids, facts, artifact_hash, document_vault_id, status FROM email_certified_copy WHERE email_certified_copy_id = ANY($1::uuid[]) ORDER BY 1", [issued.map((i) => i.email_certified_copy_id)]);
       const was = { archive: await archive(), states: await states(), frozen: await frozen(), verify: await verifyArchive() };
-      expect(chain.verify(was.archive).ok).toBe(ok);
-      expect(was.verify).toMatchObject(ok ? { ok: true } : { ok: false, seq: was.archive.at(-1).seq });
+      expect(chain.verify(was.archive)).toEqual({ ok: true, count: was.archive.length, side_by_side: beside });
+      expect(was.verify).toMatchObject({ ok: true, side_by_side: beside });
       expect(was.states.map(([, s]) => s)).toEqual(every.map(() => "UNCHANGED"));
 
       await sync();

@@ -78,6 +78,8 @@ function lacksVoice(lang: SpeechLang): boolean {
 type Listener = (id: string | null) => void;
 const listeners = new Set<Listener>();
 let speaking: string | null = null;
+/** Moves at each press: a voice still being looked for when another press comes is not used. */
+let turn = 0;
 /** Languages this page has already said it has no voice for: once is enough. */
 const toldNoVoice = new Set<SpeechLang>();
 
@@ -143,6 +145,7 @@ export function listVoices(): void {
 /** Nothing is said any more, an answer being read included. */
 export function hush(): void {
   if (!speaks()) return;
+  turn += 1;
   window.speechSynthesis.cancel();
   setSpeaking(null);
 }
@@ -169,6 +172,12 @@ export async function hasOwnVoice(language: "fr" | "en"): Promise<boolean> {
   for (let i = 0; i < LISTED_TRIES && !(window.speechSynthesis.getVoices?.() ?? []).length; i += 1) await new Promise((r) => setTimeout(r, LISTED_MS));
   return voiceFor(speechLang(language), false) !== null;
 }
+
+/** Said instead of reading an answer: it holds the company's figures. */
+const answerStays = (lang: SpeechLang): string =>
+  lang === "fr-FR"
+    ? tr("This device has no French voice of its own. Reading this answer with another one would send its words outside the company.")
+    : tr("This device has no English voice of its own. Reading this answer with another one would send its words outside the company.");
 
 /** Said instead of reading words that must stay in the company. */
 export const noOwnVoice = (language: "fr" | "en"): string =>
@@ -208,6 +217,7 @@ export function useSpeech(onError?: (message: string) => void) {
   const [current, setCurrent] = React.useState<string | null>(speaking);
 
   React.useEffect(() => {
+    listVoices();
     listeners.add(setCurrent);
     return () => {
       listeners.delete(setCurrent);
@@ -223,27 +233,37 @@ export function useSpeech(onError?: (message: string) => void) {
     [supported],
   );
 
+  // Only with a voice installed on the device: an answer holds the company's figures,
+  // and the browser's own pick may be one that sends the words to its maker.
   const toggle = React.useCallback(
-    (id: string, text: string) => {
+    async (id: string, text: string) => {
       if (!supported) return;
-      window.speechSynthesis.cancel();
-      if (speaking === id) {
+      const stopping = speaking === id;
+      hush();
+      if (stopping) return;
+      const mine = turn;
+      setSpeaking(id);
+      const lang = answerLang(text);
+      if (!(window.speechSynthesis.getVoices?.() ?? []).length) wakeVoice();
+      const own = await hasOwnVoice(lang === "fr-FR" ? "fr" : "en");
+      if (turn !== mine) return;
+      if (!own) {
         setSpeaking(null);
+        fail.current?.(answerStays(lang));
         return;
       }
-      const lang = answerLang(text);
-      tellNoVoice(lang, (why) => fail.current?.(why));
       const u = new SpeechSynthesisUtterance(speakable(text, lang));
       u.lang = lang;
+      u.voice = voiceFor(lang, false);
       u.rate = 1.05; // Default reads slightly ponderously for operational prose.
-      u.onend = () => setSpeaking(null);
+      u.onend = () => turn === mine && setSpeaking(null);
       u.onerror = (e) => {
-        setSpeaking(null);
+        if (turn === mine) setSpeaking(null);
         const why = speechFailure((e as { error?: string }).error);
         if (why) fail.current?.(why);
       };
-      setSpeaking(id);
-      window.speechSynthesis.speak(u);
+      saying = u;
+      window.speechSynthesis.speak(saying);
     },
     [supported],
   );
