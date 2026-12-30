@@ -310,16 +310,27 @@ d("End and Join", () => {
       expect(await on(dan)).toEqual([grown]);
     }));
 
-    it("ten people between three calls, all at once: every answer is meant, and everybody is on exactly one", () => times(12, async (i) => {
+    // Of the two who talk with each other, one can be left on none: the other went, and
+    // the call this one wanted was over by then. That is somebody hanging up on them.
+    it("ten people between three calls, all at once: every answer is meant, and nobody loses a call by their own press", () => times(12, async (i) => {
       const third = await w.chat("Third", [ann, bob, cat, dan, eve, ...crowd]);
       const ids = [await busy([bob, cat, dan]), (await eve.start(other, [])).callId, (await crowd[5].start(third, [])).callId];
       for (const p of crowd.slice(0, 2)) await p.join(ids[1]);
       const pair = await w.talking(crowd[2], crowd[3]);
       const movers = [bob, cat, dan, eve, crowd[0], crowd[1], crowd[2], crowd[3], crowd[5]];
-      const answers = await Promise.all(movers.map((p, n) => go(p, ids[(n + i) % 3])));
+      const wanted = (n) => ids[(n + i) % 3];
+      const before = [];
+      for (const p of movers) before.push(await on(p));
+      const answers = await Promise.all(movers.map((p, n) => go(p, wanted(n))));
       calm(...answers);
-      for (const p of movers) expect(await on(p)).toHaveLength(1);
-      expect((await w.row(pair)).status).toBe("ENDED");
+      const came = (n) => answers[n].status === 200;
+      const two = [6, 7];
+      for (const [n, p] of movers.entries()) {
+        const left = two.includes(n) && came(two.find((x) => x !== n));
+        expect([p.name, await on(p)]).toEqual([p.name, came(n) ? [wanted(n)] : left ? [] : before[n]]);
+        if (!came(n)) expect(answers[n].code).toBe("CALL_MOVED_ON");
+      }
+      expect((await w.row(pair)).status).toBe(two.some(came) ? "ENDED" : "IN_CALL");
     }));
   });
 
