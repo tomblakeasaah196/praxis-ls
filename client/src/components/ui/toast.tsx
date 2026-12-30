@@ -130,7 +130,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         // never catches it (scripts/guide/shoot.js hides every one).
         data-transient=""
         // Both sides are held on a phone: `w-full` with a right margin alone ran off the left edge.
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex flex-col gap-2 sm:left-auto sm:w-full sm:max-w-sm"
+        // A card at the foot of the screen lifts them above itself (`lib/toast-floor.ts`).
+        className="pointer-events-none fixed inset-x-4 bottom-[var(--toast-floor,1rem)] z-[60] flex flex-col gap-2 sm:left-auto sm:w-full sm:max-w-sm"
       >
         {toasts.map((t) => (
           <div
