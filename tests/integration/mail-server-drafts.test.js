@@ -824,9 +824,9 @@ d("drafts, the answer clock and second copies", () => {
     };
 
     test.each([
-      ["whole", true],
-      ["broken before, as on LIVE,", false],
-    ])("an archive chain that is %s is the same after the correction, with every seal and certified copy", async (_state, ok) => {
+      ["one after the other", 0],
+      ["one after the other, save two side by side as on LIVE,", 1],
+    ])("an archive with its seals %s is the same after the correction, with every seal and certified copy", async (_state, beside) => {
       await syncedForMonths();
       await c.query("INSERT INTO feature_state (feature_key, state) VALUES ('signatures.portal', 'on') ON CONFLICT (feature_key) DO UPDATE SET state = 'on'");
       const text = "Please find our quotation attached.";
@@ -839,7 +839,7 @@ d("drafts, the answer clock and second copies", () => {
       const draft = await sealed(await oldDraft(a, "<o1@example.org>", { subject: "RE: Your quotation", inReplyTo: "<reply@example.com>" }));
       // A thrown-away draft that was read as received, and certified as such.
       const alone = await insertThread("Thrown away");
-      const thrown = await (ok ? sealed : sealedBesideTheLast)(await insertMessage(alone, { id: "<o5@example.org>", direction: "IN", folder: "TRASH", path: "Trash", subject: "Thrown away", text: "Half an email" }));
+      const thrown = await (beside ? sealedBesideTheLast : sealed)(await insertMessage(alone, { id: "<o5@example.org>", direction: "IN", folder: "TRASH", path: "Trash", subject: "Thrown away", text: "Half an email" }));
       mockBox.put("Trash", { messageIdHeader: "<o5@example.org>", subject: "Thrown away", isDraft: true, headers: { "x-mailer": "Microsoft Outlook 16.0" } });
       const every = [first, answer, second, draft, thrown];
 
@@ -862,8 +862,8 @@ d("drafts, the answer clock and second copies", () => {
       const states = async () => (await certifiedRepo.emails(c, every)).map((m) => [m.email_message_id, seal.check(m, m.seal).state]).sort();
       const frozen = () => all("SELECT email_certified_copy_id, verify_code, message_ids, facts, artifact_hash, document_vault_id, status FROM email_certified_copy WHERE email_certified_copy_id = ANY($1::uuid[]) ORDER BY 1", [issued.map((i) => i.email_certified_copy_id)]);
       const was = { archive: await archive(), states: await states(), frozen: await frozen(), verify: await verifyArchive() };
-      expect(chain.verify(was.archive).ok).toBe(ok);
-      expect(was.verify).toMatchObject(ok ? { ok: true } : { ok: false, seq: was.archive.at(-1).seq });
+      expect(chain.verify(was.archive)).toEqual({ ok: true, count: was.archive.length, side_by_side: beside });
+      expect(was.verify).toMatchObject({ ok: true, side_by_side: beside });
       expect(was.states.map(([, s]) => s)).toEqual(every.map(() => "UNCHANGED"));
 
       await sync();
@@ -973,7 +973,7 @@ d("drafts, the answer clock and second copies", () => {
         try { return await live.as(p, fn); } finally { delete c[VIEWER]; }
       };
 
-      test("a colleague of the other company is refused a second send and a retry, without being told a name", async () => {
+      test("a colleague of the other company is refused a second send and a retry, and is told the company, never the name", async () => {
         await clientWrites();
         await sync();
         const open = (p) => as(p, async () => {
@@ -989,14 +989,14 @@ d("drafts, the answer clock and second copies", () => {
 
         const queued = await as(w.ann, () => press(hers, w.ann.user));
         const refusal = (fn) => as(w.sue, () => fn().then(() => null, (e) => ({ code: e.code, message: e.message })));
-        expect(await refusal(() => press(his, w.sue.user))).toEqual({ code: "SERVER_DRAFT_SENT", message: "This email is being sent now." });
+        expect(await refusal(() => press(his, w.sue.user))).toEqual({ code: "SERVER_DRAFT_SENT", message: `${w.north.name} is sending this email now.` });
         await as(w.ann, () => flush(queued.email_send_queue_id));
         const row = await queueRow(queued.email_send_queue_id);
         expect(row).toMatchObject({ status: "SENT", server_draft_outcome: "TRASHED" });
         // Praxis kept its copy, for the readers on both sides.
         const readers = await all("SELECT user_id FROM email_message_state WHERE email_message_id = $1", [row.sent_message_id]);
         expect(readers.map((r) => r.user_id)).toEqual(expect.arrayContaining([w.ann.user, w.sue.user]));
-        const sent = { code: "SERVER_DRAFT_SENT", message: "This email was already sent from Praxis." };
+        const sent = { code: "SERVER_DRAFT_SENT", message: `${w.north.name} already sent this email from Praxis.` };
         expect(await refusal(() => press(his, w.sue.user))).toEqual(sent);
         expect(await refusal(() => outbox.retry(c, { user_id: w.sue.user }, failed.email_send_queue_id))).toEqual(sent);
         expect(mockBox.sent).toHaveLength(1);

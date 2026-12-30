@@ -13589,6 +13589,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/calls/:id/hold": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/calls/:id/live-log": {
       "auth": true,
       "rbac": true,
@@ -13613,6 +13619,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/calls/:id/rejoin": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/resume": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/calls/:id/summary/discard": {
       "auth": true,
       "rbac": true,
@@ -13632,6 +13650,18 @@
       "tier": "gated"
     },
     "POST /api/tenant/smartcomm/calls/:id/summary/send": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/switch": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/view": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13805,6 +13835,12 @@
       "validated": false,
       "tier": "public"
     },
+    "POST /api/tenant/smartcomm/held-call/hold": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
     "POST /api/tenant/smartcomm/held-call/recording": {
       "auth": false,
       "rbac": false,
@@ -13812,6 +13848,24 @@
       "tier": "public"
     },
     "POST /api/tenant/smartcomm/held-call/recording/complete": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/rejoin": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/resume": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/view": {
       "auth": false,
       "rbac": false,
       "validated": false,

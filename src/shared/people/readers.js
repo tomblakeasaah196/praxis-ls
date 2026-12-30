@@ -37,7 +37,7 @@ async function readersOf(client, moduleKey, { ids = null } = {}) {
   const { rows } = await client.query(
     `SELECT u.user_id, COALESCE(NULLIF(u.full_name, ''), NULLIF(e.full_name, '')) AS name, ${shownAvatar("u", "e")} AS avatar_ref
        FROM ${id}app_user u
-       LEFT JOIN ${id}employee e ON e.employee_id = u.employee_id
+       LEFT JOIN ${id}staff_seen e ON e.employee_id = u.employee_id
       WHERE u.status = 'ACTIVE'
         AND ($2::uuid[] IS NULL OR u.user_id = ANY($2::uuid[]))
         AND (EXISTS (SELECT 1 FROM ${id}user_role ur JOIN ${id}role r ON r.role_id = ur.role_id

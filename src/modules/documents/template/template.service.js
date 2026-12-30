@@ -721,7 +721,7 @@ async function records(client, docType) {
     if (docType === "PAYSLIP") {
       const { rows } = await client.query(
         "SELECT i.payroll_run_item_id AS id, COALESCE(e.full_name, LEFT(i.payroll_run_item_id::text, 8)) || ' · ' || r.period_code AS label " +
-          "FROM payroll_run_item i JOIN payroll_run r ON r.payroll_run_id = i.payroll_run_id LEFT JOIN employee e ON e.employee_id = i.employee_id " +
+          "FROM payroll_run_item i JOIN payroll_run r ON r.payroll_run_id = i.payroll_run_id LEFT JOIN staff_seen e ON e.employee_id = i.employee_id " +
           "ORDER BY r.period_code DESC LIMIT 25",
       );
       return rows;
@@ -1081,8 +1081,8 @@ async function readRecord(client, docType, recordId, opts) {
          LEFT JOIN supplier_master sm ON sm.supplier_id = si.supplier_id
          LEFT JOIN purchase_order po ON po.po_id = si.po_id
          LEFT JOIN journal_entry je ON je.entry_id = si.entry_id
-         LEFT JOIN app_user au_p ON au_p.user_id = je.created_by
-         LEFT JOIN employee e_p ON e_p.employee_id = au_p.employee_id
+         LEFT JOIN person_seen au_p ON au_p.user_id = je.created_by
+         LEFT JOIN staff_seen e_p ON e_p.employee_id = au_p.employee_id
          LEFT JOIN currency c ON c.code = si.currency
         WHERE si.supplier_invoice_id = $1`,
       [recordId],
@@ -1137,10 +1137,10 @@ async function readRecord(client, docType, recordId, opts) {
               c.decimals AS currency_decimals
          FROM purchase_order po
          LEFT JOIN supplier_master sm ON sm.supplier_id = po.supplier_id
-         LEFT JOIN app_user au_i ON au_i.user_id = po.issuer_id
-         LEFT JOIN employee e_i ON e_i.employee_id = au_i.employee_id
-         LEFT JOIN app_user au_a ON au_a.user_id = po.approver_id
-         LEFT JOIN employee e_a ON e_a.employee_id = au_a.employee_id
+         LEFT JOIN person_seen au_i ON au_i.user_id = po.issuer_id
+         LEFT JOIN staff_seen e_i ON e_i.employee_id = au_i.employee_id
+         LEFT JOIN person_seen au_a ON au_a.user_id = po.approver_id
+         LEFT JOIN staff_seen e_a ON e_a.employee_id = au_a.employee_id
          LEFT JOIN currency c ON c.code = po.currency
         WHERE po.po_id = $1`,
       [recordId],
@@ -1191,16 +1191,16 @@ async function readRecord(client, docType, recordId, opts) {
               e.job_title AS requester_title, e.entity_id AS doc_entity_id,
               COALESCE(ea.signatory_name, ua.full_name) AS approver_name, ea.job_title AS approver_title
          FROM purchase_request pr
-         LEFT JOIN app_user u ON u.user_id = pr.requested_by
-         LEFT JOIN employee e ON e.employee_id = u.employee_id
+         LEFT JOIN person_seen u ON u.user_id = pr.requested_by
+         LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
          -- Whoever answered last on an approved one: the request keeps no approver of its own.
          LEFT JOIN LATERAL (
            SELECT t.acted_by FROM approval_task t
             WHERE t.entity_ref = 'purchase_request:' || pr.pr_id AND t.status = 'APPROVED' AND pr.status IN ('APPROVED', 'ORDERED')
             ORDER BY t.acted_at DESC NULLS LAST LIMIT 1
          ) done ON true
-         LEFT JOIN app_user ua ON ua.user_id = done.acted_by
-         LEFT JOIN employee ea ON ea.employee_id = ua.employee_id
+         LEFT JOIN person_seen ua ON ua.user_id = done.acted_by
+         LEFT JOIN staff_seen ea ON ea.employee_id = ua.employee_id
         WHERE pr.pr_id = $1`,
       [recordId],
     );
@@ -1270,14 +1270,14 @@ async function readRecord(client, docType, recordId, opts) {
               COALESCE(e_a.signatory_name, au_a.full_name) AS approved_by_name,
               e_a.job_title AS approved_by_title
          FROM cash_request cr
-         LEFT JOIN app_user u ON u.user_id = cr.requested_by
-         LEFT JOIN employee e_r ON e_r.employee_id = u.employee_id
+         LEFT JOIN person_seen u ON u.user_id = cr.requested_by
+         LEFT JOIN staff_seen e_r ON e_r.employee_id = u.employee_id
          LEFT JOIN dossier d ON d.dossier_id = cr.dossier_id
          LEFT JOIN costing co ON co.costing_id = cr.costing_id
-         LEFT JOIN app_user au_v ON au_v.user_id = cr.validated_by
-         LEFT JOIN employee e_v ON e_v.employee_id = au_v.employee_id
-         LEFT JOIN app_user au_a ON au_a.user_id = cr.approver_id
-         LEFT JOIN employee e_a ON e_a.employee_id = au_a.employee_id
+         LEFT JOIN person_seen au_v ON au_v.user_id = cr.validated_by
+         LEFT JOIN staff_seen e_v ON e_v.employee_id = au_v.employee_id
+         LEFT JOIN person_seen au_a ON au_a.user_id = cr.approver_id
+         LEFT JOIN staff_seen e_a ON e_a.employee_id = au_a.employee_id
         WHERE cr.cash_request_id = $1`,
       [recordId],
     );
@@ -1470,12 +1470,12 @@ async function readRecord(client, docType, recordId, opts) {
          FROM cash_request_payment p
          JOIN cash_request cr ON cr.cash_request_id = p.cash_request_id
          LEFT JOIN dossier d ON d.dossier_id = cr.dossier_id
-         LEFT JOIN app_user u_h ON u_h.user_id = COALESCE(p.received_by, cr.requested_by)
-         LEFT JOIN employee e_h ON e_h.employee_id = u_h.employee_id
-         LEFT JOIN app_user u_p ON u_p.user_id = p.created_by
-         LEFT JOIN employee e_p ON e_p.employee_id = u_p.employee_id
-         LEFT JOIN app_user u_a ON u_a.user_id = cr.approver_id
-         LEFT JOIN employee e_a ON e_a.employee_id = u_a.employee_id
+         LEFT JOIN person_seen u_h ON u_h.user_id = COALESCE(p.received_by, cr.requested_by)
+         LEFT JOIN staff_seen e_h ON e_h.employee_id = u_h.employee_id
+         LEFT JOIN person_seen u_p ON u_p.user_id = p.created_by
+         LEFT JOIN staff_seen e_p ON e_p.employee_id = u_p.employee_id
+         LEFT JOIN person_seen u_a ON u_a.user_id = cr.approver_id
+         LEFT JOIN staff_seen e_a ON e_a.employee_id = u_a.employee_id
          LEFT JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id
         WHERE p.cash_request_payment_id = $1`,
       [recordId],
@@ -1619,16 +1619,16 @@ async function readRecord(client, docType, recordId, opts) {
          ) cc ON true
          LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
          LEFT JOIN rate_provider rp ON rp.rate_provider_id = d.rate_provider_id
-         LEFT JOIN app_user v  ON v.user_id  = c.validator_id
-         LEFT JOIN app_user vb ON vb.user_id = c.validated_by
-         LEFT JOIN app_user ap ON ap.user_id = c.approver_id
+         LEFT JOIN person_seen v  ON v.user_id  = c.validator_id
+         LEFT JOIN person_seen vb ON vb.user_id = c.validated_by
+         LEFT JOIN person_seen ap ON ap.user_id = c.approver_id
          -- The title is on employee, not on app_user — the join every other
          -- projection in this file makes (CASH_REQUEST, PURCHASE_REQUEST, the
          -- invoice pair). signatory_name is the name a person wants ON PAPER,
          -- which is not always the one they log in under.
-         LEFT JOIN employee e_v  ON e_v.employee_id  = v.employee_id
-         LEFT JOIN employee e_vb ON e_vb.employee_id = vb.employee_id
-         LEFT JOIN employee e_a  ON e_a.employee_id  = ap.employee_id
+         LEFT JOIN staff_seen e_v  ON e_v.employee_id  = v.employee_id
+         LEFT JOIN staff_seen e_vb ON e_vb.employee_id = vb.employee_id
+         LEFT JOIN staff_seen e_a  ON e_a.employee_id  = ap.employee_id
         WHERE c.costing_id = $1`,
       [recordId],
     );
@@ -1816,8 +1816,8 @@ async function readRecord(client, docType, recordId, opts) {
               cr.doc_number AS request_number, p.memo, d.ref AS dossier_ref, d.entity_id AS file_entity_id,
               ta.label AS treasury_account_name
          FROM regie_advance ra
-         LEFT JOIN app_user u ON u.user_id = ra.holder_user_id
-         LEFT JOIN employee e ON e.employee_id = u.employee_id
+         LEFT JOIN person_seen u ON u.user_id = ra.holder_user_id
+         LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
          LEFT JOIN cash_request_payment p ON p.regie_advance_id = ra.regie_advance_id
          LEFT JOIN cash_request cr ON cr.cash_request_id = p.cash_request_id
          LEFT JOIN dossier_visible d ON d.dossier_id = cr.dossier_id
@@ -1961,8 +1961,8 @@ async function readRecord(client, docType, recordId, opts) {
          FROM goods_received_note grn
          LEFT JOIN purchase_order po ON po.po_id = grn.po_id
          LEFT JOIN supplier_master sm ON sm.supplier_id = po.supplier_id
-         LEFT JOIN app_user au_r ON au_r.user_id = grn.received_by
-         LEFT JOIN employee e_r ON e_r.employee_id = au_r.employee_id
+         LEFT JOIN person_seen au_r ON au_r.user_id = grn.received_by
+         LEFT JOIN staff_seen e_r ON e_r.employee_id = au_r.employee_id
         WHERE grn.grn_id = $1`,
       [recordId],
     );
@@ -1991,8 +1991,8 @@ async function readRecord(client, docType, recordId, opts) {
     const { rows } = await client.query(
       `SELECT cc.*, e.entity_id AS doc_entity_id, COALESCE(e.signatory_name, u.full_name) AS counted_by_name, ${SLOT("wl")} AS location
          FROM cycle_count cc
-         LEFT JOIN app_user u ON u.user_id = cc.counted_by
-         LEFT JOIN employee e ON e.employee_id = u.employee_id
+         LEFT JOIN person_seen u ON u.user_id = cc.counted_by
+         LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
          LEFT JOIN warehouse_location wl ON wl.location_id = cc.location_id
         WHERE cc.cycle_count_id = $1`,
       [recordId],
@@ -2022,7 +2022,7 @@ async function readRecord(client, docType, recordId, opts) {
               f.ref AS file_ref, c.name AS client_name, ${routeFrom("f")} AS route_from, ${routeTo("f")} AS route_to
          FROM fleet_dispatch d
          LEFT JOIN vehicle v ON v.vehicle_id = d.vehicle_id
-         LEFT JOIN employee e ON e.employee_id = d.driver_employee_id
+         LEFT JOIN staff_seen e ON e.employee_id = d.driver_employee_id
          LEFT JOIN dossier dos ON dos.dossier_id = d.dossier_id
          LEFT JOIN dossier_visible f ON f.dossier_id = d.dossier_id
          LEFT JOIN client_master c ON c.client_id = f.client_id

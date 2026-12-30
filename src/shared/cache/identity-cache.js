@@ -683,5 +683,6 @@ module.exports = {
   getMaskedFieldKeys,
   invalidateUser,
   invalidateGrants,
+  scanDelete,
   bumpScopeVersion,
 };

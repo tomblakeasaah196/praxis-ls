@@ -25,6 +25,7 @@ const receipts = require("./smartcomm.receipts");
 const events = require("./smartcomm.events");
 const { emitEvent, audit, resolveActorId } = require("../../shared/events/emit");
 const { AppError } = require("../../utils/errors");
+const companyWall = require("../../services/tenant/company-wall.service");
 const realtime = require("../../realtime");
 const requestContext = require("../../config/request-context");
 const { COMMS_ENV, assertNotSandbox, isSandboxClient } = require("./smartcomm.env");
@@ -34,12 +35,13 @@ const { guarded } = require("../../shared/notifications/record-label");
 const gref = (id) => "comms_group:" + id;
 
 /** Push a live event to a channel's subscribers (best-effort; no-op if the
- *  socket server isn't running). Scoped to the ambient request's tenant. */
-function rtPublish(groupId, event, payload) {
+ *  socket server isn't running). Scoped to the ambient request's tenant. It is
+ *  kept from members who may not see somebody the payload names, or `by` (one id, or several). */
+function rtPublish(groupId, event, payload, by = null) {
   const slug = requestContext.getTenant();
   // Always the live room: a channel is the same channel in both modes, and the
   // sockets of people in TEST join it there too (realtime/index.js).
-  if (slug) realtime.publish(slug, COMMS_ENV, groupId, event, payload);
+  if (slug) realtime.publish(slug, COMMS_ENV, groupId, event, payload, ...(by ? [by] : []));
 }
 
 async function assertMember(client, groupId, userId) {
@@ -71,6 +73,7 @@ async function getChannel(client, { id, actor }) {
 }
 async function createChannel(client, { data, actor = {} }) {
   assertNotSandbox(client);
+  if (data.kind !== "DIRECT" && data.kind) await companyWall.assertOneSide(client, [actor.user_id, ...(data.member_ids || [])].filter(Boolean));
   await client.query("BEGIN");
   try {
     // Direct-channel dedupe: reuse an existing DM instead of making duplicates.
@@ -137,7 +140,7 @@ async function assertManager(client, groupId, actor) {
  */
 async function groupEvent(client, { groupId, kind, actor = {}, subjectUserId = null, detail = null }) {
   const row = await repo.insertGroupEvent(client, { groupId, kind, actorUserId: actor.user_id || null, subjectUserId, detail });
-  rtPublish(groupId, "comms:channel_updated", { group_id: groupId, event_id: (row && row.event_id) || null });
+  rtPublish(groupId, "comms:channel_updated", { group_id: groupId, event_id: (row && row.event_id) || null }, [actor.user_id, subjectUserId]);
   return row;
 }
 async function membershipAudit(client, { groupId, actor, action, after }) {
@@ -223,6 +226,7 @@ async function addMember(client, { groupId, userId, memberRole, actor }) {
   // through `setMemberRole`, which holds the owner-only rule.
   const already = await repo.findMember(client, groupId, userId);
   if (already) return already;
+  await companyWall.assertOneSide(client, [userId], (await repo.listMembers(client, groupId)).map((m) => m.user_id));
   // Joining as an admin is making an admin, which only the owner does. No one
   // joins as OWNER: a group has one, and it changes hands only when they leave.
   const role = memberRole === "ADMIN" && repo.isOwner(group, me) ? "ADMIN" : "MEMBER";
@@ -693,7 +697,7 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
     // The people this message names are told that, once, in place of the
     // plain "new message" (one logical event, one notification).
     const mentioned = notifyMembers && body && String(body).includes("@")
-      ? await repo.listMentions(client, m.message_id)
+      ? (await repo.listMentions(client, m.message_id)).filter((r) => others.includes(r.user_id))
       : [];
     const told = await notifyMentioned(client, { groupId, rows: mentioned, m, body, attachments, actor });
     const plain = others.filter((u) => !told.has(u));
@@ -801,7 +805,7 @@ async function deleteMessage(client, { messageId, actor }) {
     await client.query("ROLLBACK");
     throw err;
   }
-  if (deleted) rtPublish(m.group_id, "comms:message_deleted", { group_id: m.group_id, message_id: messageId });
+  if (deleted) rtPublish(m.group_id, "comms:message_deleted", { group_id: m.group_id, message_id: messageId }, m.sender_user_id);
   return { deleted };
 }
 /**
@@ -1159,7 +1163,7 @@ async function transcribeVoiceNote(client, { mediaId, language, actor }) {
       media_id: mediaId,
       transcript: row.transcript,
       transcript_status: row.transcript_status,
-    });
+    }, row.uploaded_by);
   }
   return {
     media_id: mediaId,

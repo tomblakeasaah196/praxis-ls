@@ -75,7 +75,7 @@ async function timeline(c, entityRef, limit = TIMELINE_LIMIT) {
             actor_name_snapshot AS actor_name, is_sensitive,
             before_json AS before_snapshot, after_json AS after_snapshot,
             created_at AS occurred_at
-       FROM immutable_ledger
+       FROM ledger_seen
       WHERE entity_ref = $1
       ORDER BY created_at DESC
       LIMIT $2`,
@@ -101,7 +101,7 @@ async function leadMeetings(c, leadId) {
     `SELECT m.meeting_id, m.subject, m.location, m.scheduled_at, m.created_at,
             u.full_name AS organiser_name
        FROM meeting m
-       LEFT JOIN app_user u ON u.user_id = m.organiser_id
+       LEFT JOIN person_seen u ON u.user_id = m.organiser_id
       WHERE m.lead_id = $1
       ORDER BY COALESCE(m.scheduled_at, m.created_at) DESC
       LIMIT $2`,
@@ -224,7 +224,7 @@ async function leadActivity(c, lead, { user = null, quotations = [] } = {}) {
     `SELECT a.lead_activity_id, a.kind, a.body, a.occurred_at, a.created_at, a.quote_request_id,
             u.full_name AS author_name
        FROM lead_activity a
-       LEFT JOIN app_user u ON u.user_id = a.author_user_id
+       LEFT JOIN person_seen u ON u.user_id = a.author_user_id
       WHERE a.lead_id = $1
       ORDER BY a.occurred_at DESC
       LIMIT $2`,
@@ -285,7 +285,7 @@ async function leadActivity(c, lead, { user = null, quotations = [] } = {}) {
   const moves = await rowsOf(
     c,
     `SELECT l.ledger_id, l.action, l.entity_ref, l.after_json, l.created_at, l.actor_name_snapshot
-       FROM immutable_ledger l
+       FROM ledger_seen l
       WHERE l.entity_ref IN (SELECT 'quote_request:' || q.quote_request_id FROM quote_request q WHERE q.lead_id = $1)
         AND l.action IN ('quote_request.stage_moved', 'quote_request.won', 'quote_request.lost', 'quote_request.created')
       ORDER BY l.created_at DESC
@@ -310,8 +310,8 @@ async function leadActivity(c, lead, { user = null, quotations = [] } = {}) {
        FROM costing_request cr
        JOIN quote_request q ON q.quote_request_id = cr.quote_request_id
        LEFT JOIN costing k ON k.costing_id = cr.costing_id
-       LEFT JOIN app_user ask ON ask.user_id = cr.requested_by
-       LEFT JOIN app_user pr ON pr.user_id = cr.priced_by
+       LEFT JOIN person_seen ask ON ask.user_id = cr.requested_by
+       LEFT JOIN person_seen pr ON pr.user_id = cr.priced_by
       WHERE COALESCE(cr.lead_id, q.lead_id) = $1
       ORDER BY cr.created_at DESC
       LIMIT $2`,
@@ -365,7 +365,7 @@ async function leadDossier(c, { leadId, canSeeFinancials = false, user = null })
       `SELECT l.*, u.full_name AS owner_name, e.legal_name AS entity_name,
               cm.name AS client_name, cm.public_reference_consent
          FROM lead l
-         LEFT JOIN app_user u ON u.user_id = l.owner_user_id
+         LEFT JOIN person_seen u ON u.user_id = l.owner_user_id
          LEFT JOIN corporate_entity e ON e.entity_id = l.entity_id
          LEFT JOIN client_master cm ON cm.client_id = l.client_id
         WHERE l.lead_id = $1`,
@@ -460,7 +460,7 @@ async function intakeAttachments(c, quoteRequestId) {
             u.full_name AS uploaded_by_name
        FROM quote_request_attachment a
        LEFT JOIN document_vault v ON v.doc_id = a.vault_id
-       LEFT JOIN app_user u ON u.user_id = a.uploaded_by_user_id
+       LEFT JOIN person_seen u ON u.user_id = a.uploaded_by_user_id
       WHERE a.quote_request_id = $1
       ORDER BY (a.kind = 'PRIMARY') DESC, a.created_at`,
     [quoteRequestId],
@@ -480,8 +480,8 @@ async function intakeDossier(c, { quoteRequestId, canSeeFinancials = false }) {
               st.transport_mode AS service_mode, st.territory AS service_territory,
               cm.name AS client_name
          FROM quote_request q
-         LEFT JOIN app_user u ON u.user_id = q.owner_user_id
-         LEFT JOIN app_user cu ON cu.user_id = q.created_by_user_id
+         LEFT JOIN person_seen u ON u.user_id = q.owner_user_id
+         LEFT JOIN person_seen cu ON cu.user_id = q.created_by_user_id
          LEFT JOIN corporate_entity e ON e.entity_id = q.entity_id
          LEFT JOIN lead l ON l.lead_id = q.lead_id
          LEFT JOIN service_type st ON st.service_type_id = q.service_type_id

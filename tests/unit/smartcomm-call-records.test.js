@@ -578,6 +578,21 @@ describe("helpers", () => {
       expect(pipeline.assess({ call: late(), parts: holed, names }).note("en")).toBe("Not transcribed: 06:10–07:10 (Awa Diallo).");
     });
 
+    test("the call had moved to another device before: the numbers left for the first one are no gap, and nothing waits for them", () => {
+      const moved = parts.map((p) => (p.side === "callee"
+        ? { ...p, part_index: p.part_index + 2, started_ms: p.part_index === 1 ? 251_500 : 371_500 } : p));
+      const call = late({ callee_parts_declared: 4 });
+      expect(pipeline.transcriptGaps({ call, parts: moved })).toEqual([]);
+      expect(pipeline.finaliseReady(call, moved)).toBe(true);
+    });
+
+    test("somebody came back to the call later: their words are where they were said", () => {
+      const rows = [{ side: "callee", part_index: 1, text: "yes", language: "en", provider: "groq", certified: true, segments: [{ start: 2, end: 4, text: "yes" }] }];
+      const back = parts.map((p) => (p.side === "callee" ? { ...p, started_ms: p.part_index === 1 ? 300_000 : 420_000 } : p));
+      expect(pipeline.buildAttributedTranscript({ rows, names, gaps: [], parts: back, startS: 250 }).turns.map((t) => t.at_s)).toEqual([302]);
+      expect(pipeline.transcriptGaps({ call: late(), parts: back })).toEqual([]);
+    });
+
     test("the transcript opens with when it started, and each turn carries the call's own time", () => {
       const rows = [
         { side: "caller", part_index: 1, text: "we agree", language: "en", provider: "groq", certified: true, segments: [{ start: 2, end: 4, text: "we agree" }] },
@@ -1858,8 +1873,8 @@ describe("a call its caller does not record, and the tenant's switch (G0, audit 
     file: { buffer: WEBM, mimetype: "audio/webm" }, slug: "acme", tenantMeta, env: "live", ...over,
   });
 
-  // Not recorded by the caller's choice, or (before 16510) by the person called.
-  const UNRECORDED = [["not ticked", { recording_on: false }], ["refused before 16510", { recording_declined_at: new Date().toISOString() }]];
+  // Not recorded by the caller's choice, or (before 16520) by the person called.
+  const UNRECORDED = [["not ticked", { recording_on: false }], ["refused before 16520", { recording_declined_at: new Date().toISOString() }]];
 
   test.each(UNRECORDED)("a part is refused, and nothing is stored: %s", async (_why, over) => {
     mockStore.current.calls.set(CALL, endedCall({ status: "IN_CALL", ended_at: null, ...over }));

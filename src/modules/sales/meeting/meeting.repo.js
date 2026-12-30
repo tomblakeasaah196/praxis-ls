@@ -17,7 +17,7 @@ async function update(client, id, fields = {}) {
 
 async function listNotes(client, id) {
   return (await client.query(
-    "SELECT n.*, u.full_name AS author_name FROM meeting_note n LEFT JOIN app_user u ON u.user_id = n.author_id " +
+    "SELECT n.*, u.full_name AS author_name FROM meeting_note n LEFT JOIN person_seen u ON u.user_id = n.author_id " +
       "WHERE n.meeting_id = $1 ORDER BY n.created_at",
     [id],
   )).rows;

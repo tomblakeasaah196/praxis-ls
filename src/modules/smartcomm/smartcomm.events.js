@@ -14,7 +14,7 @@ module.exports = {
   CALL_STARTED: "comms.call_started",
   CALL_ENDED: "comms.call_ended",
   CALL_CLOSED: "comms.call_closed",
-  // The caller turned recording on during the call (G0, 16510). The choice made
+  // The caller turned recording on during the call (G0, 16520). The choice made
   // while it rings is on the row the two events above carry.
   CALL_RECORDING_ON: "comms.call_recording_on",
   // PR-2 — the record half. Three things happen to a call after it ends, and

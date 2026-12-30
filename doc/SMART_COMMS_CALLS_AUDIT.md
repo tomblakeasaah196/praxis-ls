@@ -829,7 +829,9 @@ ring while the app is open on both laptop and phone.*
 - **Since 29/12/2026 it is the second:** without the lock a phone lets its screen
   go dark and stops the microphone with it, so the other person hears nothing.
   On phones and tablets a call holds the lock again, and the controls lock
-  themselves after 8 seconds without a touch (field note FN-6).
+  themselves after 8 seconds without a touch (field note FN-6). Where the phone
+  stops the microphone all the same (the power button, another app, a phone call),
+  the call goes on hold and the other person is told (field note FN-7).
 
 **E14 · LOW · Dead code, and no call history**
 - `getCallTurn` and `listCalls` are never used, so there is no call history or

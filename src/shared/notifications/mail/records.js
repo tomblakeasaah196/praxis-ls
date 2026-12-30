@@ -152,7 +152,7 @@ const REGISTRY = {
   },
   lead: {
     a: ["a lead", "un prospect", "le prospect"],
-    from: "lead t LEFT JOIN app_user u ON u.user_id = t.owner_user_id",
+    from: "lead t LEFT JOIN person_seen u ON u.user_id = t.owner_user_id",
     pk: "t.lead_id",
     cols: {
       ref: "t.public_ref", company: "NULLIF(t.company_name, '')", person: "NULLIF(t.contact_name, '')", phone: "NULLIF(t.phone, '')",
@@ -269,7 +269,7 @@ const REGISTRY = {
     a: ["an operations file", "un dossier d'opérations", "le dossier d'opérations"],
     from:
       "dossier_visible t LEFT JOIN client_master c ON c.client_id = t.client_id LEFT JOIN service_type st ON st.service_type_id = t.service_type_id " +
-      "LEFT JOIN app_user u ON u.user_id = t.owner_ops_id",
+      "LEFT JOIN person_seen u ON u.user_id = t.owner_ops_id",
     pk: "t.dossier_id",
     cols: {
       ref: "t.ref", client: "c.name", title: "NULLIF(t.title, '')", pol: "COALESCE(NULLIF(t.pol, ''), NULLIF(t.place_receipt, ''))",
@@ -350,7 +350,7 @@ const REGISTRY = {
     a: ["a costing request", "une demande de coûts", "la demande de coûts"], f: true,
     from:
       "costing_request t LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id LEFT JOIN client_master c ON c.client_id = q.client_id " +
-      "LEFT JOIN service_type st ON st.service_type_id = q.service_type_id LEFT JOIN app_user u ON u.user_id = t.requested_by",
+      "LEFT JOIN service_type st ON st.service_type_id = q.service_type_id LEFT JOIN person_seen u ON u.user_id = t.requested_by",
     pk: "t.costing_request_id",
     cols: {
       ref: "q.public_ref", client: "COALESCE(c.name, NULLIF(q.requester_company, ''), q.requester_name)", by: "u.full_name",
@@ -374,7 +374,7 @@ const REGISTRY = {
   },
   dossier_reconciliation: {
     a: ["a file reconciliation", "un rapprochement de dossier", "le rapprochement de dossier"],
-    from: `dossier_reconciliation t ${FILE} LEFT JOIN app_user u ON u.user_id = t.submitted_by`, pk: "t.reconciliation_id",
+    from: `dossier_reconciliation t ${FILE} LEFT JOIN person_seen u ON u.user_id = t.submitted_by`, pk: "t.reconciliation_id",
     cols: { ...FILE_COLS, by: "u.full_name", reason: short("NULLIF(t.reject_reason, '')", 500), reopened: short("NULLIF(t.reopened_reason, '')", 500) },
     card: (r) => ({
       reference: r.file, client: r.client, by: r.by, reason: r.reason, reopened: r.reopened,
@@ -493,7 +493,7 @@ const REGISTRY = {
   },
   cash_request: {
     a: ["a cash request", "une demande de décaissement", "la demande de décaissement"], f: true,
-    from: `cash_request t ${FILE} LEFT JOIN app_user u ON u.user_id = t.requested_by`, pk: "t.cash_request_id",
+    from: `cash_request t ${FILE} LEFT JOIN person_seen u ON u.user_id = t.requested_by`, pk: "t.cash_request_id",
     cols: {
       ref: "t.doc_number", ...FILE_COLS, amount: "t.amount", paid: "t.disbursed_amount", currency: "t.currency", payee: "NULLIF(t.beneficiary, '')",
       purpose: short("COALESCE(NULLIF(t.remarks, ''), NULLIF(t.overhead_justification, ''))"), by: "u.full_name", over: short("NULLIF(t.over_budget_reason, '')"),
@@ -515,7 +515,7 @@ const REGISTRY = {
   },
   regie_advance: {
     a: ["a régie d'avance", "une régie d'avance", "la régie d'avance"], f: true,
-    from: "regie_advance t LEFT JOIN app_user u ON u.user_id = t.holder_user_id", pk: "t.regie_advance_id",
+    from: "regie_advance t LEFT JOIN person_seen u ON u.user_id = t.holder_user_id", pk: "t.regie_advance_id",
     cols: { ref: "t.doc_number", amount: "t.amount", currency: "t.currency", holder: "u.full_name" },
     card: (r, k) => ({
       reference: r.ref, amount: k.money(r.amount, r.currency), who: r.holder,
@@ -527,7 +527,7 @@ const REGISTRY = {
     a: ["a treasury transfer", "un virement interne", "le virement interne"],
     from:
       "treasury_transfer t LEFT JOIN treasury_account s ON s.treasury_account_id = t.source_account_id " +
-      "LEFT JOIN treasury_account g ON g.treasury_account_id = t.target_account_id LEFT JOIN app_user u ON u.user_id = t.submitted_by",
+      "LEFT JOIN treasury_account g ON g.treasury_account_id = t.target_account_id LEFT JOIN person_seen u ON u.user_id = t.submitted_by",
     pk: "t.treasury_transfer_id",
     cols: { ref: "t.doc_number", amount: "t.amount", currency: "t.currency", source: "s.label", target: "g.label", purpose: short("NULLIF(t.purpose, '')"), on: isoDay("t.planned_on"), by: "u.full_name" },
     card: (r, k) => ({
@@ -540,7 +540,7 @@ const REGISTRY = {
     a: ["a loan or bank credit", "un prêt ou crédit bancaire", "le prêt ou crédit bancaire"],
     from:
       "debt_engagement t LEFT JOIN debt_party p ON p.debt_party_id = t.party_id " +
-      "LEFT JOIN corporate_entity ce ON ce.entity_id = t.entity_id LEFT JOIN app_user u ON u.user_id = t.created_by",
+      "LEFT JOIN corporate_entity ce ON ce.entity_id = t.entity_id LEFT JOIN person_seen u ON u.user_id = t.created_by",
     pk: "t.debt_engagement_id",
     cols: {
       ref: "t.doc_number", amount: "t.principal", currency: "t.currency", facility: "t.facility", direction: "t.direction",
@@ -571,7 +571,7 @@ const REGISTRY = {
     a: ["a loan repayment", "un remboursement de prêt", "le remboursement de prêt"],
     from:
       "debt_repayment t JOIN debt_engagement l ON l.debt_engagement_id = t.debt_engagement_id LEFT JOIN debt_party p ON p.debt_party_id = l.party_id " +
-      "LEFT JOIN treasury_account ta ON ta.treasury_account_id = t.treasury_account_id LEFT JOIN app_user u ON u.user_id = t.created_by",
+      "LEFT JOIN treasury_account ta ON ta.treasury_account_id = t.treasury_account_id LEFT JOIN person_seen u ON u.user_id = t.created_by",
     pk: "t.debt_repayment_id",
     cols: {
       ref: "l.doc_number", amount: "t.amount", currency: "l.currency", party: "COALESCE(p.name, l.lender_name)", on: isoDay("t.paid_on"),
@@ -590,7 +590,7 @@ const REGISTRY = {
     a: ["a penalty or a new rate on a loan", "une pénalité ou un nouveau taux sur un prêt", "la pénalité ou le nouveau taux d'un prêt"],
     from:
       "debt_change t JOIN debt_engagement l ON l.debt_engagement_id = t.debt_engagement_id LEFT JOIN debt_party p ON p.debt_party_id = l.party_id " +
-      "LEFT JOIN app_user u ON u.user_id = t.created_by",
+      "LEFT JOIN person_seen u ON u.user_id = t.created_by",
     pk: "t.debt_change_id", f: true,
     cols: {
       ref: "l.doc_number", kind: "t.kind", amount: "t.amount", rate: "t.rate", per: "l.rate_period", currency: "l.currency",
@@ -612,7 +612,7 @@ const REGISTRY = {
   },
   cash_count: {
     a: ["a cash count", "un comptage de caisse", "le comptage de caisse"],
-    from: "cash_count t LEFT JOIN treasury_account s ON s.treasury_account_id = t.treasury_account_id LEFT JOIN app_user u ON u.user_id = t.counted_by",
+    from: "cash_count t LEFT JOIN treasury_account s ON s.treasury_account_id = t.treasury_account_id LEFT JOIN person_seen u ON u.user_id = t.counted_by",
     pk: "t.cash_count_id",
     cols: { ref: "t.doc_number", counted: "t.counted_total", ledger: "t.ledger_balance", gap: "t.difference", currency: "t.currency", account: "s.label", on: isoDay("t.counted_on"), by: "u.full_name", reason: short("NULLIF(t.variance_reason, '')") },
     card: (r, k) => ({
@@ -630,7 +630,7 @@ const REGISTRY = {
   },
   reconciliation: {
     a: ["a bank reconciliation", "un rapprochement bancaire", "le rapprochement bancaire"],
-    from: "reconciliation t LEFT JOIN treasury_account s ON s.treasury_account_id = t.treasury_account_id LEFT JOIN app_user u ON u.user_id = t.prepared_by",
+    from: "reconciliation t LEFT JOIN treasury_account s ON s.treasury_account_id = t.treasury_account_id LEFT JOIN person_seen u ON u.user_id = t.prepared_by",
     pk: "t.reconciliation_id",
     cols: { ref: "t.doc_number", account: "s.label", from_day: isoDay("t.period_start"), to_day: isoDay("t.period_end"), balance: "t.statement_balance", gap: "t.unexplained_difference", currency: "t.currency", by: "u.full_name" },
     card: (r, k) => ({
@@ -658,13 +658,13 @@ const REGISTRY = {
   /* ── procurement ────────────────────────────────────────────────────────── */
   purchase_request: {
     a: ["a purchase request", "une demande d'achat", "la demande d'achat"], f: true,
-    from: "purchase_request t LEFT JOIN app_user u ON u.user_id = t.requested_by", pk: "t.pr_id",
+    from: "purchase_request t LEFT JOIN person_seen u ON u.user_id = t.requested_by", pk: "t.pr_id",
     cols: { ref: "t.doc_number", by: "u.full_name", department: "NULLIF(t.department, '')", purpose: short("NULLIF(t.justification, '')") },
     card: (r) => ({ reference: r.ref, by: r.by, facts: [[["For", "Pour"], r.purpose], [["Department", "Service"], r.department], [["Asked by", "Demandé par"], r.by]] }),
   },
   purchase_order: {
     a: ["a purchase order", "un bon de commande", "le bon de commande"],
-    from: `purchase_order t ${FILE} LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id LEFT JOIN app_user u ON u.user_id = t.issuer_id`, pk: "t.po_id",
+    from: `purchase_order t ${FILE} LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id LEFT JOIN person_seen u ON u.user_id = t.issuer_id`, pk: "t.po_id",
     cols: { ref: "t.doc_number", ...FILE_COLS, supplier: "COALESCE(s.name, t.supplier_name)", total: "t.total_ttc", currency: "t.currency", due: isoDay("t.due_on"), by: "u.full_name", unlock: short("NULLIF(t.unlock_reason, '')") },
     card: (r, k, about) => ({
       reference: r.ref, client: r.supplier, by: r.by, amount: k.money(r.total, r.currency),
@@ -697,7 +697,7 @@ const REGISTRY = {
     a: ["a goods received note", "un bon de réception", "le bon de réception"],
     from:
       "goods_received_note t LEFT JOIN purchase_order p ON p.po_id = t.po_id LEFT JOIN supplier_master s ON s.supplier_id = p.supplier_id " +
-      "LEFT JOIN app_user u ON u.user_id = t.received_by",
+      "LEFT JOIN person_seen u ON u.user_id = t.received_by",
     pk: "t.grn_id",
     cols: { ref: "t.doc_number", supplier: "COALESCE(s.name, p.supplier_name)", order_no: "p.doc_number", on: isoDay("t.received_on"), by: "u.full_name", note: short("NULLIF(t.note, '')") },
     card: (r, k) => ({
@@ -725,7 +725,7 @@ const REGISTRY = {
   },
   cycle_count_sheet: {
     a: ["a stock count", "un comptage de stock", "le comptage de stock"],
-    from: "cycle_count t LEFT JOIN warehouse_location w ON w.location_id = t.location_id LEFT JOIN app_user u ON u.user_id = t.counted_by",
+    from: "cycle_count t LEFT JOIN warehouse_location w ON w.location_id = t.location_id LEFT JOIN person_seen u ON u.user_id = t.counted_by",
     pk: "t.cycle_count_id",
     cols: { ref: "t.doc_number", place: SLOT, by: "u.full_name", on: isoDay("t.created_at::date") },
     card: (r, k) => ({
@@ -735,7 +735,7 @@ const REGISTRY = {
   },
   trip_sheet: {
     a: ["a trip sheet", "une feuille de route", "la feuille de route"], f: true,
-    from: `fleet_dispatch t ${FILE} LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id LEFT JOIN employee e ON e.employee_id = t.driver_employee_id`,
+    from: `fleet_dispatch t ${FILE} LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id LEFT JOIN staff_seen e ON e.employee_id = t.driver_employee_id`,
     pk: "t.fleet_dispatch_id",
     cols: {
       ref: "t.doc_number", ...FILE_COLS, vehicle: "v.registration", driver: "e.full_name", out: instant("t.check_out_at"), back: instant("t.check_in_at"),
@@ -767,7 +767,7 @@ const REGISTRY = {
   /* ── master data ────────────────────────────────────────────────────────── */
   party_change: {
     a: ["a record change", "une modification de fiche", "la modification de fiche"], f: true,
-    from: "party_change_request t LEFT JOIN app_user u ON u.user_id = t.requested_by", pk: "t.change_request_id",
+    from: "party_change_request t LEFT JOIN person_seen u ON u.user_id = t.requested_by", pk: "t.change_request_id",
     cols: { kind: "t.party_kind", change: "t.summary", change_fr: "t.summary_fr", by: "u.full_name", reason: short("NULLIF(t.reason, '')"), at: instant("t.requested_at") },
     card: (r, k) => ({
       by: r.by, at: r.at,
@@ -778,7 +778,7 @@ const REGISTRY = {
   },
   client: {
     a: ["a client", "un client", "le client"],
-    from: "client_master t LEFT JOIN app_user u ON u.user_id = t.relationship_manager_user_id", pk: "t.client_id",
+    from: "client_master t LEFT JOIN person_seen u ON u.user_id = t.relationship_manager_user_id", pk: "t.client_id",
     cols: { ref: "t.ref", client: "t.name", city: "NULLIF(t.city, '')", manager: "u.full_name", phone: "NULLIF(t.phone, '')", email: "NULLIF(t.email, '')" },
     card: (r) => ({
       reference: r.ref, client: r.client,
@@ -801,7 +801,7 @@ const REGISTRY = {
   /* ── people ─────────────────────────────────────────────────────────────── */
   leave_allowance: {
     a: ["a leave request", "une demande de congé", "la demande de congé"], f: true,
-    from: "leave_request t LEFT JOIN employee e ON e.employee_id = t.employee_id LEFT JOIN leave_type lt ON lt.leave_type_id = t.leave_type_id",
+    from: "leave_request t LEFT JOIN staff_seen e ON e.employee_id = t.employee_id LEFT JOIN leave_type lt ON lt.leave_type_id = t.leave_type_id",
     pk: "t.leave_request_id",
     cols: {
       kind: "t.kind", status: "t.status", person: "e.full_name", type: "lt.name", from_day: isoDay("t.starts_on"), to_day: isoDay("t.ends_on"),
@@ -816,7 +816,7 @@ const REGISTRY = {
   },
   hr_contract: {
     a: ["an employment contract", "un contrat de travail", "le contrat de travail"],
-    from: "hr_contract t LEFT JOIN employee e ON e.employee_id = t.employee_id", pk: "t.hr_contract_id",
+    from: "hr_contract t LEFT JOIN staff_seen e ON e.employee_id = t.employee_id", pk: "t.hr_contract_id",
     // Never the salary, which the contract also carries.
     cols: { ref: "t.doc_number", person: "e.full_name", job: "NULLIF(t.job_title, '')", from_day: isoDay("t.effective_on"), to_day: isoDay("t.end_on"), trial: isoDay("t.probation_ends_on"), status: "t.status" },
     card: (r, k) => ({
@@ -826,13 +826,13 @@ const REGISTRY = {
   },
   hr_query: {
     a: ["a query", "une demande d'explication", "la demande d'explication"], f: true, private: true,
-    from: "hr_query t LEFT JOIN employee e ON e.employee_id = t.employee_id", pk: "t.hr_query_id",
+    from: "hr_query t LEFT JOIN staff_seen e ON e.employee_id = t.employee_id", pk: "t.hr_query_id",
     cols: { person: "e.full_name", due: instant("t.due_at") },
     card: (r, k) => ({ who: r.person, due: r.due, facts: [[["Employee", "Employé"], r.person], [["Answer by", "Répondre avant"], k.moment(r.due)]] }),
   },
   hr_sanction: {
     a: ["a disciplinary decision", "une décision disciplinaire", "la décision disciplinaire"], f: true, private: true,
-    from: "hr_sanction t LEFT JOIN employee e ON e.employee_id = t.employee_id", pk: "t.hr_sanction_id",
+    from: "hr_sanction t LEFT JOIN staff_seen e ON e.employee_id = t.employee_id", pk: "t.hr_sanction_id",
     cols: { person: "e.full_name" },
     card: (r) => ({ who: r.person, facts: [[["Employee", "Employé"], r.person]] }),
   },
@@ -877,7 +877,7 @@ const REGISTRY = {
 
   attendance: {
     a: ["a clock-in", "un pointage", "le pointage"],
-    from: "attendance_log t LEFT JOIN employee e ON e.employee_id = t.employee_id", pk: "t.attendance_id",
+    from: "attendance_log t LEFT JOIN staff_seen e ON e.employee_id = t.employee_id", pk: "t.attendance_id",
     cols: { person: "e.full_name", at: instant("t.clock_in_at"), out: instant("t.clock_out_at"), metres: "t.distance_m" },
     card: (r, k) => ({
       who: r.person, at: r.at,
@@ -893,7 +893,7 @@ const REGISTRY = {
     a: ["a task", "une tâche", "la tâche"], f: true,
     from:
       "task t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN client_master c ON c.client_id = d.client_id " +
-      "LEFT JOIN app_user a ON a.user_id = t.assigned_to LEFT JOIN app_user u ON u.user_id = t.created_by",
+      "LEFT JOIN person_seen a ON a.user_id = t.assigned_to LEFT JOIN person_seen u ON u.user_id = t.created_by",
     pk: "t.task_id",
     cols: { title: "t.title", note: short("NULLIF(t.description, '')"), due: instant("t.due_at"), priority: "t.priority", file: "d.ref", client: "c.name", assignee: "a.full_name", author: "u.full_name" },
     card: (r, k) => ({
@@ -908,7 +908,7 @@ const REGISTRY = {
     a: ["a meeting", "une réunion", "la réunion"], f: true,
     from:
       "meeting t LEFT JOIN lead l ON l.lead_id = t.lead_id LEFT JOIN client_master c ON c.client_id = t.client_id " +
-      "LEFT JOIN app_user u ON u.user_id = t.organiser_id",
+      "LEFT JOIN person_seen u ON u.user_id = t.organiser_id",
     pk: "t.meeting_id",
     cols: { title: "t.subject", start: instant("t.scheduled_at"), place: "NULLIF(t.location, '')", company: "COALESCE(c.name, NULLIF(l.company_name, ''), l.contact_name)", organiser: "u.full_name" },
     card: (r, k) => ({
@@ -919,7 +919,7 @@ const REGISTRY = {
   },
   calendar_event: {
     a: ["an event", "un événement", "l'événement"],
-    from: "calendar_event t LEFT JOIN app_user u ON u.user_id = t.created_by", pk: "t.calendar_event_id",
+    from: "calendar_event t LEFT JOIN person_seen u ON u.user_id = t.created_by", pk: "t.calendar_event_id",
     cols: { title: "t.title", start: instant("t.start_at"), finish: instant("t.end_at"), all_day: "t.all_day", place: "NULLIF(t.location, '')", note: short("NULLIF(t.description, '')"), author: "u.full_name" },
     card: (r, k) => ({
       title: r.title, start: r.start,
@@ -957,7 +957,7 @@ const REGISTRY = {
   },
   incident: {
     a: ["an incident", "un incident", "l'incident"],
-    from: "fleet_incident t LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id LEFT JOIN employee e ON e.employee_id = t.driver_employee_id", pk: "t.fleet_incident_id",
+    from: "fleet_incident t LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id LEFT JOIN staff_seen e ON e.employee_id = t.driver_employee_id", pk: "t.fleet_incident_id",
     cols: { plate: "v.registration", driver: "e.full_name", at: instant("t.occurred_at"), what: short("NULLIF(t.description, '')") },
     card: (r, k) => ({ reference: r.plate, title: r.plate, facts: [[["Vehicle", "Véhicule"], r.plate], [["Driver", "Chauffeur"], r.driver], [["Happened on", "Survenu le"], k.moment(r.at)], [["What happened", "Ce qui s'est passé"], r.what]] }),
   },

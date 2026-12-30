@@ -160,6 +160,25 @@ d("The company wall over shared connections", () => {
     expect(await registry.withTenantConnection(meta, "live", seenBy, { viewer: w.sue.user })).toEqual(names(w.sue, w.sam, w.ceo));
   });
 
+  it("never lets a query running beside that work read as the system", async () => {
+    await registry.withTenantConnection(meta, "live", async (c) => {
+      const mine = names(w.ann, w.abe, w.ceo);
+      for (let i = 0; i < 20; i += 1) {
+        const [before, system, beside, nested, after] = await Promise.all([
+          seenBy(c),
+          viewers.asSystem(c, async () => { const a = await seenBy(c); await pause(2); return [a, await seenBy(c)]; }),
+          seenBy(c),
+          viewers.asSystem(c, () => viewers.asSystem(c, seenBy)),
+          pause(1).then(() => seenBy(c)),
+        ]);
+        expect([before, beside, after]).toEqual([mine, mine, mine]);
+        expect([...system, nested]).toEqual([names(...all), names(...all), names(...all)]);
+      }
+      // The connection is given back as it came: its own query again, nothing held.
+      expect(Object.prototype.hasOwnProperty.call(c, "query")).toBe(false);
+    }, { viewer: w.ann.user });
+  });
+
   it("shows nobody to work that never said who it is for, and everybody to a job", async () => {
     expect(await registry.withTenantConnection(meta, "live", seenBy)).toEqual([]);
     expect(await requestContext.run({ viewer: viewers.SYSTEM }, () => registry.withTenantConnection(meta, "live", seenBy))).toEqual(names(...all));

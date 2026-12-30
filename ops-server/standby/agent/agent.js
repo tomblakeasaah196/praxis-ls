@@ -99,6 +99,8 @@ const CFG = {
     port: Number(process.env.MAIN_DB_PORT_FROM_COPY || process.env.MAIN_DB_PORT || 5432),
   },
   localDb: { host: process.env.LOCAL_DB_HOST || "postgres", port: Number(process.env.LOCAL_DB_PORT || 5432) },
+  // Where the main server's Postgres reaches this one, on the way back.
+  localDbFromMain: { host: process.env.LOCAL_DB_HOST_FROM_MAIN || "standby-link", port: Number(process.env.LOCAL_DB_PORT_FROM_MAIN || 5433) },
   apiUrl: process.env.STANDBY_API_URL || "http://api:8080",
   loopSeconds: Number(process.env.LOOP_SECONDS || 10),
   maxLagSeconds: Number(process.env.MAX_LAG_SECONDS || 60),
@@ -381,13 +383,18 @@ const ROLE_FLAGS = [
   ["rolcreatedb", "CREATEDB", "NOCREATEDB"],
   ["rolcreaterole", "CREATEROLE", "NOCREATEROLE"],
   ["rolinherit", "INHERIT", "NOINHERIT"],
+  // Past the company wall's row rules (migration 16500). The replicator has it:
+  // it reads each table's first copy, on the way back as well as on the way
+  // here, and without it a walled table would arrive empty. The app's own
+  // logins must never have it, on either server.
+  ["rolbypassrls", "BYPASSRLS", "NOBYPASSRLS"],
 ];
 
 /** Copy every role from `fromDb`'s server to `toDb`'s, passwords included. */
 async function syncRoles(from = CFG.mainDb, to = CFG.localDb) {
   const c = creds();
   const roles = await withDb(from, "postgres", async (cli) => (await cli.query(
-    `SELECT rolname, rolpassword, rolcanlogin, rolreplication, rolcreatedb, rolcreaterole, rolinherit, rolsuper, rolconnlimit
+    `SELECT rolname, rolpassword, rolcanlogin, rolreplication, rolcreatedb, rolcreaterole, rolinherit, rolbypassrls, rolsuper, rolconnlimit
        FROM pg_authid WHERE rolname NOT LIKE 'pg\\_%' ORDER BY rolname`,
   )).rows);
   const members = await withDb(from, "postgres", async (cli) => (await cli.query(
@@ -414,6 +421,27 @@ async function syncRoles(from = CFG.mainDb, to = CFG.localDb) {
     }
   });
   return roles.length;
+}
+
+/**
+ * Where the replicator would read a walled table as if it held nobody: it is
+ * not past the row rules on that server, and one of these databases has rules
+ * awake. One sentence for each server; none when all is well.
+ */
+async function blindReplicator(dbs, servers = [["the main server", CFG.mainDb], ["this server", CFG.localDb]]) {
+  const out = [];
+  for (const [name, where] of servers) {
+    const { rows } = await withDb(where, "postgres", (cli) => cli.query("SELECT rolbypassrls OR rolsuper AS ok FROM pg_roles WHERE rolname = $1", [objects.REPLICATOR]));
+    if (rows[0] && rows[0].ok) continue;
+    const present = (await withDb(where, "postgres", (cli) => cli.query("SELECT datname FROM pg_database WHERE datname = ANY($1) ORDER BY 1", [dbs]))).rows.map((r) => r.datname);
+    const walled = [];
+    for (const db of present) {
+      const awake = await withDb(where, db, (cli) => cli.query("SELECT EXISTS (SELECT 1 FROM pg_class WHERE relrowsecurity) AS on"));
+      if (awake.rows[0].on) walled.push(db);
+    }
+    if (walled.length) out.push(`${objects.REPLICATOR} on ${name} is behind the row rules of ${walled.join(", ")}: a new copy read from there would arrive without its rows. Do not switch back until this is gone.`);
+  }
+  return out;
 }
 
 /* ── one copy ────────────────────────────────────────────────────────────── */
@@ -975,6 +1003,11 @@ async function cycle(state) {
       status.problems.push(`roles: ${err.message}`);
     }
   }
+  try {
+    status.problems.push(...(await blindReplicator(dbs)));
+  } catch (err) {
+    status.problems.push(`row rules: ${err.message}`);
+  }
 
   state.copies = state.copies || {};
   for (const db of dbs) {
@@ -1279,6 +1312,10 @@ async function reverseSync() {
     log("closing the main server's remaining connections", { connections: left.map((x) => `${x.datname}:${x.application_name || "?"}`) });
     await onMain("postgres", (cli) => cli.query("SELECT pg_terminate_backend(pid) FROM unnest($1::int[]) AS pid", [left.map((x) => x.pid)]));
   }
+  // First of all, a copy read from behind the rules is no copy. Before the
+  // logins too: they would take the missing right away from the main server.
+  const blind = await blindReplicator(dbs, [["this server", CFG.localDb]]);
+  if (blind.length) throw new Error(blind[0]);
   await syncRoles(CFG.localDb, CFG.mainDb);
   const done = [];
   for (const db of dbs.filter(plan.plainIdent)) {
@@ -1319,7 +1356,7 @@ async function reverseSync() {
       source: CFG.localDb,
       target: CFG.mainDb,
       subName: plan.backName(db),
-      conn: `host=standby-link port=5433 dbname=${db} user=${objects.REPLICATOR} password=${c.replPassword} sslmode=disable`,
+      conn: `host=${CFG.localDbFromMain.host} port=${CFG.localDbFromMain.port} dbname=${db} user=${objects.REPLICATOR} password=${c.replPassword} sslmode=disable`,
     });
     done.push(db);
   }
@@ -1525,4 +1562,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { CFG, alerts, branded, agentToken, addGuards, buildCopy, measure, pickUpNewTables, applyDeferred, setSequences, syncRoles, countRows, promote, promoteDatabases, reverseSync, returnReadiness, giveBack, verify, inCharge, setInCharge };
+module.exports = { CFG, alerts, branded, agentToken, addGuards, buildCopy, measure, pickUpNewTables, applyDeferred, setSequences, syncRoles, blindReplicator, countRows, promote, promoteDatabases, reverseSync, returnReadiness, giveBack, verify, inCharge, setInCharge };

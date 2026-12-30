@@ -68,7 +68,7 @@ describe("which photo a person is shown with", () => {
 
   test("a login-only query reaches the HR photo through the login's employee", () => {
     expect(shown.shownAvatarOfUser("u")).toBe(
-      "COALESCE(u.avatar_ref, (SELECT ea.avatar_ref FROM employee ea WHERE ea.employee_id = u.employee_id))",
+      "COALESCE(u.avatar_ref, (SELECT ea.avatar_ref FROM staff_seen ea WHERE ea.employee_id = u.employee_id))",
     );
   });
 

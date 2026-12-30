@@ -41,7 +41,11 @@ jest.mock("../../src/shared/cache/identity-cache", () => ({
   getUserScopeClosure: jest.fn(async () => []),
   getMaskedFieldKeys: jest.fn(async () => []),
 }));
-jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: jest.fn(async (name, _job, data) => void mockQueued.push({ name, data })) }));
+const mockHurried = [];
+jest.mock("../../src/jobs/queue-producer", () => ({
+  enqueue: jest.fn(async (name, _job, data, options) => void mockQueued.push({ name, data, options })),
+  getQueue: () => ({ getJob: async (id) => ({ changePriority: async ({ priority }) => void mockHurried.push([id, priority]) }) }),
+}));
 
 // Reading a picture is tests/unit/scan-words and the measures in the doc; here, what is done with it.
 const mockPage = jest.fn();
@@ -598,6 +602,35 @@ d("the Learning library", () => {
       expect(refused.body.error.code).toBe("REFERENCE_FILE_LOCKED");
     });
 
+    it("reads the scans people already read before the drafts, and says how long from the last ones", async () => {
+      const api = as("uploader");
+      for (const [db, name] of [[companyA, "reference_file"], [platformClient, "platform.reference_file"]]) await db.query(`UPDATE ${name} SET scan_ms = NULL`);
+      let doc = (await api.post("/reference/own").send({ title_en: "Waiting Gazette", topic: "customs", region: "CM" }).expect(201)).body.data;
+      doc = (await upload(api, doc.draft.edition_id, files.scan)).body.data;
+      await readQueued(own, companyA);
+      const { file_id: id } = doc.draft.files[0];
+      const left = async () => (await api.get(`/reference/own/${doc.document_id}`)).body.data[doc.edition ? "edition" : "draft"].files[0].scan.left_ms;
+      expect(await left()).toBeNull(); // nothing was ever measured here
+      const measured = (ms) => companyA.query("UPDATE reference_file SET scan_ms = $2, scan_page_at = now() WHERE file_id = (SELECT file_id FROM reference_file WHERE file_id <> $1 LIMIT 1)", [id, ms]);
+      await measured(30000);
+      expect(await left()).toBe(60000);
+
+      const queued = async () => {
+        mockQueued.length = 0;
+        await api.post(`/reference/own/files/${id}/scan`).send({ on: false }).expect(200);
+        await api.post(`/reference/own/files/${id}/scan`).send({ on: true }).expect(200);
+        return mockQueued.map((q) => [q.name, q.options.jobId, q.options.priority]);
+      };
+      const job = `reference-scan-${id}-0`;
+      expect(await queued()).toEqual([["reference-scan", job, 10]]);
+      await api.patch(`/reference/own/files/${id}`).send({ language: "fr", ...SOURCE }).expect(200);
+      doc = (await api.post(`/reference/own/editions/${doc.draft.edition_id}/publish`).expect(200)).body.data;
+      expect(mockHurried).toEqual([[job, 0]]); // it was waiting as a draft
+      expect(await queued()).toEqual([["reference-scan", job, undefined]]);
+      expect(await own.readScan((fn) => fn(companyA), id, { ask: async () => null, done: async () => {}, stopping: () => true })).toMatchObject({ more: true, live: true });
+      mockQueued.length = 0;
+    });
+
     it("reads a scan page by page: it opens at once, and is searched when it is done", async () => {
       const api = as("uploader");
       let doc = (await api.post("/reference/own").send({ title_en: "Old Gazette", topic: "customs", region: "CM" }).expect(201)).body.data;
@@ -605,7 +638,7 @@ d("the Learning library", () => {
       await readQueued(own, companyA);
       const id = doc.draft.files[0].file_id;
       const file = async () => (await api.get(`/reference/own/${doc.document_id}`)).body.data.draft.files[0];
-      expect(await file()).toMatchObject({ words_state: "scan", scan: { state: "reading", total: 2, done: 0, left_ms: null } });
+      expect(await file()).toMatchObject({ words_state: "scan", scan: { state: "reading", total: 2, done: 0 } });
       const told = jest.spyOn(require("../../src/modules/notification/notification.service"), "notify").mockResolvedValue(undefined);
       const read = (stopping) => own.readScan((fn) => fn(companyA), id, { ask: async () => null, done: service.tellScanned, stopping });
 
@@ -777,6 +810,20 @@ d("the Learning library", () => {
       await api().delete(`/reference/own/${id}`).expect(200);
     });
 
+    it("finds what a law writes in full for the four letters people ask in, in the chapter called by that name", async () => {
+      files.companiesFr = await pdf([
+        "TITRE I\nDES LIENS ENTRE LES SOCIÉTÉS\nArticle 177. Une société à responsabilité limitée ne peut posséder plus de dix pour cent (10 %) du capital d'une autre.",
+        "TITRE II\nSOCIÉTÉ À RESPONSABILITÉ LIMITÉE\nArticle 311. Le capital social doit être d'un million (1.000.000) de francs au moins.",
+        "TITRE III\nDISPOSITIONS FINALES\nArticle 900. Le présent acte entre en vigueur le jour de sa publication.",
+      ], { listed: false });
+      const { document_id: id } = await published(api(), "Companies Act", ["companiesFr"]);
+      const who = as(null, { userId: "00000000-0000-4000-8000-0000000000bb" });
+      for (const q of ["Capital minimum d'une SARL", "capital minimum de la société à responsabilité limitée ?"]) {
+        expect((await ask(q, { who }))[0]).toMatchObject({ document_id: id, page: 2, chapter: "TITRE II. SOCIÉTÉ À RESPONSABILITÉ LIMITÉE", sentence: "Article 311. Le capital social doit être d'un million (1.000.000) de francs au moins." });
+      }
+      await api().delete(`/reference/own/${id}`).expect(200);
+    });
+
     it("answers from a text that exists in one language only, whatever the question is written in", async () => {
       await published(api(), "Trial Decree", ["labourFr"]);
       await api().post(`/reference/own/${doc.document_id}/unpublish`).expect(200);
@@ -926,6 +973,7 @@ d("the Learning library", () => {
     });
 
     it("opens a page of a scan and quotes only what was read for sure", async () => {
+      const who = as(null, { userId: "00000000-0000-4000-8000-0000000000bb" });
       const scanned = async (title, page) => {
         let paper = (await api().post("/reference/own").send({ title_en: title, topic: "customs", region: "CEMAC" }).expect(201)).body.data;
         paper = (await upload(api(), paper.draft.edition_id, files.scan)).body.data;
@@ -935,13 +983,16 @@ d("the Learning library", () => {
         await own.readScan((fn) => fn(companyA), id, { ask: async () => null, done: async () => {}, stopping: () => false });
         await api().patch(`/reference/own/files/${id}`).send({ ...SOURCE, language: "fr" }).expect(200);
         await api().post(`/reference/own/editions/${paper.draft.edition_id}/publish`).expect(200);
-        return (await ask("congé de maternité", { within: id }))[0];
+        return (await ask("congé de maternité", { who, within: id }))[0];
       };
-      expect((await scanned("Clean Scan", seen(LEAVE))).sentence).toBe(LEAVE);
+      const RIGHT = "Toute femme enceinte a droit à un congé de maternité, et les droits de la salariée sont ceux de la loi.";
+      expect(await scanned("Clean Scan", seen(`Article 84. ${RIGHT}`))).toMatchObject({ sentence: RIGHT, check_figures: false });
+      // A figure read on a scan may be wrong and look right: the page is opened, and the person checks it there.
+      expect(await scanned("A Figure", seen(LEAVE))).toMatchObject({ page: 1, sentence: null, check_figures: true });
       const one = seen(LEAVE);
       one.words.find((w) => w.text === "quatorze").sure = 20;
       expect(await scanned("One Doubt", one)).toMatchObject({ page: 1, sentence: null });
-      expect(await scanned("Hard To Read", seen(LEAVE, { bad: true }))).toMatchObject({ page: 1, sentence: null });
+      expect(await scanned("Hard To Read", seen(LEAVE, { bad: true }))).toMatchObject({ page: 1, sentence: null, check_figures: false });
     });
 
     it("says when Praxis AI is off or its budget is used up", async () => {

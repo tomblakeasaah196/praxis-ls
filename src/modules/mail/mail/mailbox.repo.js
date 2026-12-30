@@ -56,7 +56,7 @@ async function listAll(client, { kind = null, includeArchived = false } = {}) {
             (SELECT count(*) FROM email_connection_member m
               WHERE m.email_connection_id = c.email_connection_id AND m.revoked_at IS NULL) AS member_count
        FROM email_connection c
-       LEFT JOIN app_user u ON u.user_id = c.owner_user_id
+       LEFT JOIN person_seen u ON u.user_id = c.owner_user_id
        LEFT JOIN mail_shared_catalogue cat ON cat.catalogue_key = c.catalogue_key
       WHERE ($1::text IS NULL OR c.kind = $1)
         AND ($2::boolean IS TRUE OR c.status <> 'ARCHIVED')
@@ -180,8 +180,8 @@ async function listAccessAudit(client, { connectionId = null, limit = 100 } = {}
   const { rows } = await client.query(
     `SELECT a.*, u.full_name AS actor_name, s.full_name AS subject_name
        FROM email_access_audit a
-       LEFT JOIN app_user u ON u.user_id = a.actor_user_id
-       LEFT JOIN app_user s ON s.user_id = a.subject_user_id
+       LEFT JOIN person_seen u ON u.user_id = a.actor_user_id
+       LEFT JOIN person_seen s ON s.user_id = a.subject_user_id
       WHERE ($1::uuid IS NULL OR a.email_connection_id = $1)
       ORDER BY a.created_at DESC
       LIMIT $2`,

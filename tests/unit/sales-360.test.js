@@ -185,7 +185,7 @@ describe("leadDossier", () => {
     // The History tab's read: this lead's own ref. (The Activity timeline also
     // reads the ledger, for its requests' stage moves; that query is keyed on
     // the requests, below.)
-    const ledger = c.calls.find((x) => /immutable_ledger/.test(x.sql) && /entity_ref = \$1/.test(x.sql));
+    const ledger = c.calls.find((x) => /ledger_seen/.test(x.sql) && /entity_ref = \$1/.test(x.sql));
     expect(ledger).toBeTruthy();
     expect(ledger.params[0]).toBe("lead:L1");
   });

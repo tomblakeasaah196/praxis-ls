@@ -17,9 +17,20 @@ const identityCache = require("../../../shared/cache/identity-cache");
 const { AppError } = require("../../../utils/errors");
 const repo = require("./scope.repo");
 const events = require("./scope.events");
+const companyWall = require("../../../services/tenant/company-wall.service");
 const members = require("./scope.members");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "scope", events, deleteMode: "hard"});
+
+/** A department and everything beneath it, in this company. */
+async function takeCompany(client, scopeId, entityId) {
+  await client.query(
+    `WITH RECURSIVE down AS (
+       SELECT scope_id FROM scope WHERE scope_id = $1
+       UNION SELECT s.scope_id FROM scope s JOIN down d ON s.parent_scope_id = d.scope_id)
+     UPDATE scope SET entity_id = $2 WHERE scope_id IN (SELECT scope_id FROM down) AND entity_id IS DISTINCT FROM $2`,
+    [scopeId, entityId]);
+}
 
 /**
  * Reject a parent that would put `scopeId` inside its own ancestry.
@@ -150,8 +161,10 @@ module.exports = {
   setHead,
   assertHeadOnStaff,
   async create(client, args) {
-    await assertEntityResolvable(client, args && args.data ? args.data.entity_id : null);
-    const r = await base.create(client, args);
+    const data = (args && args.data) || {};
+    await assertEntityResolvable(client, data.entity_id);
+    const company = await companyWall.companyForDepartment(client, data.entity_id, data.parent_scope_id);
+    const r = await base.create(client, { ...args, data: { ...data, entity_id: company } });
     await identityCache.invalidateGrants();
     // PERF S4: the closure cache is keyed on a tree version; any scope or
     // user_scope write retires every cached closure for this tenant.
@@ -162,8 +175,14 @@ module.exports = {
     // args is { id, patch, actor } — see shared/crud/resource.js makeService.
     const parent = args && args.patch ? args.patch.parent_scope_id : null;
     if (parent) await assertNoCycle(client, args.id, parent);
-    await assertEntityResolvable(client, args && args.patch ? args.patch.entity_id : null);
-    const r = await base.update(client, args);
+    const company = args && args.patch ? args.patch.entity_id : undefined;
+    await assertEntityResolvable(client, company);
+    if (company) await companyWall.companyForDepartment(client, company, null);
+    // Behind the company wall a department follows the one it is moved under,
+    // and what is beneath it comes along.
+    const above = parent && company === undefined ? await companyWall.companyAbove(client, parent) : null;
+    const r = await base.update(client, above ? { ...args, patch: { ...args.patch, entity_id: above } } : args);
+    if (above) await takeCompany(client, args.id, above);
     await identityCache.invalidateGrants();
     // PERF S4: the closure cache is keyed on a tree version; any scope or
     // user_scope write retires every cached closure for this tenant.

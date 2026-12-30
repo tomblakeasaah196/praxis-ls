@@ -17,12 +17,15 @@ const S = vi.hoisted(() => ({
   state: {} as Record<string, unknown>,
   auth: { status: "authed", user: { id: "me", user_id: "me", email: "p@x.cm", display_name: "Paul" }, lockReason: null, unlockedElsewhere: 0, abandonLock: vi.fn() } as Record<string, unknown>,
   hangup: vi.fn(async () => {}), setMuted: vi.fn(), endElsewhere: vi.fn(async () => {}), endCallAndSettle: vi.fn(async () => {}),
+  holdAndAnswer: vi.fn(async () => {}), switchCalls: vi.fn(async () => {}), continueHere: vi.fn(async () => {}), takeMicrophoneBack: vi.fn(async () => {}),
 }));
 
 vi.mock("./call-session", () => ({
   useCall: () => S.state,
   answer: async () => {}, decline: async () => {}, hangup: () => S.hangup(), setMuted: (m: boolean) => S.setMuted(m),
   endElsewhere: () => S.endElsewhere(), endCallAndSettle: () => S.endCallAndSettle(),
+  holdAndAnswer: () => S.holdAndAnswer(), switchCalls: () => S.switchCalls(), continueHere: () => S.continueHere(),
+  takeMicrophoneBack: () => S.takeMicrophoneBack(), clearNotice: () => { S.state.notice = null; }, clearOtherEnded: () => { S.state.otherEnded = null; },
   wireCallSocket: () => {}, myUserId: () => "me", clearSummaryNotice: () => {}, clearTranscriptionIssue: () => {}, initCallDeepLink: () => {},
   redial: async () => {}, dismissRedial: () => {}, resumeAudio: async () => {}, setNoise: async () => {},
   setAudioRoute: async () => {}, setAudioOutput: async () => {}, readCallVoice: async () => ({ me: 0, peer: 0 }),
@@ -49,6 +52,7 @@ import { CallElsewhereLine } from "./call-elsewhere-line";
 import { CommsLive } from "../comms-live";
 import { LockLayer } from "@/features/auth/lock-screen";
 import { ToastProvider } from "@/components/ui/toast";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { setCallView, type CallView } from "./call-view";
 import { registerLiveCall } from "@/lib/live-call";
 
@@ -71,13 +75,15 @@ const usable = () => [...document.querySelectorAll<HTMLElement>(SURFACES)].filte
 
 const show = (place: keyof typeof PLACES) => render(
   <ToastProvider>
-    <MemoryRouter initialEntries={[PLACES[place].path]}>
-      {/* The shell's own row (app-shell.tsx). */}
-      <CallElsewhereLine />
-      {PLACES[place].strips.map((g) => <ThreadCallStrip key={g} groupId={g} />)}
-      <CommsLive />
-      <LockLayer />
-    </MemoryRouter>
+    <TooltipProvider>
+      <MemoryRouter initialEntries={[PLACES[place].path]}>
+        {/* The shell's own row (app-shell.tsx). */}
+        <CallElsewhereLine />
+        {PLACES[place].strips.map((g) => <ThreadCallStrip key={g} groupId={g} />)}
+        <CommsLive />
+        <LockLayer />
+      </MemoryRouter>
+    </TooltipProvider>
   </ToastProvider>,
 );
 
@@ -90,9 +96,10 @@ beforeEach(() => {
     recordingLost: 0, endedReason: null, lastError: null, answerError: null, calledMeanwhile: null,
     summaryNotice: null, transcriptionIssue: null, noise: { enabled: false, status: "off", reason: null }, quality: { state: "good" },
     recovering: false, audioBlocked: false, audio: { kind: "none" }, redial: null, elsewhere: null, callsAvailable: true,
+    waitingCaller: null, peerBusy: false, hold: null, micNeedsTap: false, parked: null, switching: false, otherEnded: null, notice: null,
   };
   setCallView("auto");
-  [S.hangup, S.setMuted, S.endElsewhere, S.endCallAndSettle].forEach((f) => f.mockClear());
+  [S.hangup, S.setMuted, S.endElsewhere, S.endCallAndSettle, S.holdAndAnswer, S.switchCalls, S.continueHere, S.takeMicrophoneBack].forEach((f) => f.mockClear());
   (S.auth.abandonLock as ReturnType<typeof vi.fn>).mockClear();
 });
 
@@ -194,8 +201,129 @@ describe("a call I am on that this device does not hold", () => {
     // screen covers the page: it lay on the message box and on Save.
     expect(line.classList.contains("fixed")).toBe((PHASES as readonly string[]).includes(phase));
     expect(line.textContent).toContain("You are on a call with Bruno, but not on this screen");
-    await userEvent.click(line.querySelector("button")!);
+    await userEvent.click(line.querySelector("button[class*='destructive']")!);
     expect(S.endElsewhere).toHaveBeenCalledTimes(1);
+  });
+
+  it("Continue Here is an icon with a spoken label and a tooltip, one tap", async () => {
+    S.state.phase = "idle";
+    S.state.elsewhere = { callId: "c9", peerName: "Bruno", status: "in_call", problem: "Microphone blocked" };
+    show("another screen");
+    const button = screen.getByRole("button", { name: "Continue the call with Bruno here" });
+    expect(button.textContent).toBe("");
+    await userEvent.hover(button);
+    expect((await screen.findAllByText("Continue Here")).length).toBeGreaterThan(0);
+    await userEvent.click(button);
+    expect(S.continueHere).toHaveBeenCalledTimes(1);
+    // Why this device could not take it up by itself.
+    expect(screen.getByText("Microphone blocked")).toBeInTheDocument();
+  });
+
+  it("a call that is only ringing there has nothing to continue", () => {
+    S.state.phase = "idle";
+    S.state.elsewhere = { callId: "c9", peerName: "Bruno", status: "ringing" };
+    show("another screen");
+    expect(screen.queryByRole("button", { name: /Continue/ })).toBeNull();
+  });
+});
+
+const ON_EVERY_SURFACE = [
+  ["the call screen", "auto", "another screen"],
+  ["the docked bar", "bar", "another screen"],
+  ["the strip", "auto", "the call's conversation"],
+] as const;
+const on = (view: CallView, place: keyof typeof PLACES) => {
+  show(place);
+  act(() => setCallView(view));
+  return usable()[0];
+};
+
+describe("a call that lost its connection says so", () => {
+  it.each(ON_EVERY_SURFACE)("on %s", (_where, view, place) => {
+    S.state.recovering = true;
+    expect(on(view, place).textContent).toContain("Reconnecting…");
+  });
+  it("on the lock screen", () => {
+    S.auth.status = "locked";
+    S.state.recovering = true;
+    show("another screen");
+    expect(document.getElementById("praxis-lock-root")!.textContent).toContain("Reconnecting…");
+  });
+});
+
+describe("a call on hold", () => {
+  const since = () => Date.now() - 65_000;
+
+  it.each(ON_EVERY_SURFACE)("they are away: who, how long, and End Call: on %s", (_where, view, place) => {
+    S.state.hold = { me: false, them: true, since: since() };
+    S.state.recovering = true;
+    const surface = on(view, place);
+    expect(surface.textContent).toContain("Aïcha Ndongo is busy");
+    expect(screen.getByRole("timer", { name: "Time on hold" }).textContent).toBe("1:05");
+    expect(surface.querySelector("button[class*='destructive']")).not.toBeNull();
+    // A hold is not a lost connection, and has no quality to show.
+    expect(surface.textContent).not.toMatch(/Reconnecting|connection/);
+  });
+
+  it.each(ON_EVERY_SURFACE)("this device lost its microphone: said, with a button only when a tap is needed: on %s", async (_where, view, place) => {
+    S.state.hold = { me: true, them: false, since: since() };
+    const { unmount } = (() => { const v = show(place); act(() => setCallView(view)); return v; })();
+    expect(usable()[0].textContent).toContain("On hold: this device has stopped the microphone");
+    expect(screen.queryByRole("button", { name: "Turn the Microphone On" })).toBeNull();
+    unmount();
+    S.state.micNeedsTap = true;
+    on(view, place);
+    await userEvent.click(screen.getByRole("button", { name: "Turn the Microphone On" }));
+    expect(S.takeMicrophoneBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("on the lock screen: the hold and its time, and no name", () => {
+    S.auth.status = "locked";
+    S.state.hold = { me: false, them: true, since: since() };
+    S.state.parked = { callId: "c2", groupId: "g2", name: "Bruno" };
+    show("another screen");
+    const lock = document.getElementById("praxis-lock-root")!.textContent;
+    expect(lock).toContain("On hold1:05");
+    expect(lock).not.toMatch(/Aïcha|Bruno/);
+  });
+});
+
+describe("two calls", () => {
+  it.each(ON_EVERY_SURFACE)("somebody waits: their name, with Hold and Answer: on %s", async (_where, view, place) => {
+    S.state.waitingCaller = { callId: "c2", groupId: "g2", name: "Bruno", recorded: true };
+    expect(on(view, place).textContent).toContain("Bruno is calling");
+    await userEvent.click(screen.getByRole("button", { name: "Hold and Answer" }));
+    expect(S.holdAndAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(ON_EVERY_SURFACE)("whether the call of the one who waits is recorded, apart from the words about mine: on %s", (_where, view, place) => {
+    S.state.recordingEnabled = true;
+    S.state.waitingCaller = { callId: "c2", groupId: "g2", name: "Bruno", recorded: false };
+    const { textContent } = on(view, place);
+    expect(textContent).toContain("Their call is not recorded.");
+    expect(textContent).toContain("This call is recorded.");
+  });
+
+  it.each(ON_EVERY_SURFACE)("one is on hold: the switch is an icon with a spoken label: on %s", async (_where, view, place) => {
+    S.state.parked = { callId: "c2", groupId: "g2", name: "Bruno" };
+    expect(on(view, place).textContent).toContain("Bruno is on hold");
+    await userEvent.click(screen.getByRole("button", { name: "Switch to Bruno" }));
+    expect(S.switchCalls).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(ON_EVERY_SURFACE)("the one who waits reads it: on %s", (_where, view, place) => {
+    S.state.phase = "outgoing";
+    S.state.peerBusy = true;
+    expect(on(view, place).textContent).toMatch(/On another call/);
+  });
+
+  it("the end of the other one is said with its name, and so is what did not work", async () => {
+    S.state.otherEnded = { call: { call_id: "c2" }, reason: "hold_timeout", name: "Bruno" };
+    S.state.notice = "This call cannot go on hold";
+    show("another screen");
+    expect(await screen.findByText("Your call with Bruno ended after 5 minutes on hold")).toBeInTheDocument();
+    expect(await screen.findByText("This call cannot go on hold")).toBeInTheDocument();
+    expect(S.state).toMatchObject({ otherEnded: null, notice: null });
   });
 });
 

@@ -117,7 +117,7 @@ describe("the one list (D7)", () => {
 });
 
 describe("Also notify", () => {
-  const read = [/FROM client_master cm\s+LEFT JOIN app_user u ON u.user_id = cm.relationship_manager_user_id/, { rows: [{ client_id: CLIENT, client_name: "GOUM International" }] }];
+  const read = [/FROM client_master cm\s+LEFT JOIN person_seen u ON u.user_id = cm.relationship_manager_user_id/, { rows: [{ client_id: CLIENT, client_name: "GOUM International" }] }];
 
   test("takes active logins only", async () => {
     const c = conn([read, [/FROM app_user WHERE user_id = ANY/, { rows: [{ user_id: "u-1" }] }]]);

@@ -26,7 +26,7 @@ async function list(client, q = {}) {
   const { rows } = await client.query(
     `SELECT dl.*, e.full_name AS driver_name
        FROM driver_license dl
-       LEFT JOIN employee e ON e.employee_id = dl.employee_id
+       LEFT JOIN staff_seen e ON e.employee_id = dl.employee_id
        ${where}
       ORDER BY dl.expires_on ASC NULLS LAST
       LIMIT $1 OFFSET $2`,
@@ -41,7 +41,7 @@ async function expiringWithin(client, days = 30) {
     `SELECT dl.*, e.full_name AS driver_name,
             (dl.expires_on - CURRENT_DATE) AS days_left
        FROM driver_license dl
-       LEFT JOIN employee e ON e.employee_id = dl.employee_id
+       LEFT JOIN staff_seen e ON e.employee_id = dl.employee_id
       WHERE dl.expires_on IS NOT NULL
         AND dl.expires_on <= CURRENT_DATE + ($1 || ' days')::interval
       ORDER BY dl.expires_on ASC`,

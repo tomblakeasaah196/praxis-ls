@@ -17,7 +17,7 @@ const page = (text, over = {}) => ({ words: wordsOf(text), bad: false, cleanFirs
 
 /** The two tables, as the repo keeps them. */
 function shelf(total) {
-  const file = { file_id: "f", scan_state: "reading", scan_done: 0, scan_total: total, removed_at: null };
+  const file = { file_id: "f", live: true, scan_state: "reading", scan_done: 0, scan_total: total, removed_at: null };
   const pages = Array.from({ length: total }, (_, i) => ({ page: i + 1, words: "", language: null, read: false }));
   return {
     file,
@@ -57,7 +57,7 @@ describe("reading a scan", () => {
   it("reads a few pages a job, says once that it is ready, and finds the language on the way", async () => {
     const s = shelf(PAGES_A_JOB + 1);
     const done = jest.fn();
-    expect(await run(s, { done })).toMatchObject({ more: true, from: PAGES_A_JOB, read: PAGES_A_JOB });
+    expect(await run(s, { done })).toMatchObject({ more: true, from: PAGES_A_JOB, read: PAGES_A_JOB, live: true });
     expect(s.repo.languageSeen).toHaveBeenCalledWith(expect.anything(), "f", "fr");
     expect(done).not.toHaveBeenCalled();
     expect(await run(s, { done })).toMatchObject({ more: false });

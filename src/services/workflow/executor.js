@@ -15,6 +15,7 @@ const { insertOne } = require("../../shared/db/query-helpers");
 const { AppError } = require("../../utils/errors");
 const { codeWords } = require("../../utils/code-words");
 const { logger } = require("../../config/logger");
+const { acrossTheWall } = require("../../shared/db/viewer");
 
 const num = (v) => (v === null || v === undefined ? null : Number(v));
 
@@ -187,7 +188,8 @@ async function ceoRoleId(client) {
  * line manager step that had to be skipped on the way. Null when the chain has
  * no further step.
  */
-async function openNext(client, wf, steps, afterSeq, { entityRef, amountXaf, excludeUserId = null, requestedBy = null }) {
+// Who decides next is the same whoever decided last, so it is worked out past the company wall.
+const openNext = acrossTheWall(async (client, wf, steps, afterSeq, { entityRef, amountXaf, excludeUserId = null, requestedBy = null }) => {
   const applicable = applicableSteps(steps, amountXaf);
   let cursor = afterSeq;
   for (;;) {
@@ -217,7 +219,7 @@ async function openNext(client, wf, steps, afterSeq, { entityRef, amountXaf, exc
     });
     return { task, step };
   }
-}
+});
 
 /**
  * `autoApproved: true` is a CONTRACT, not an outcome: it means "no chain applies,

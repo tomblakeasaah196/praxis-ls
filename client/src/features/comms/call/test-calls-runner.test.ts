@@ -26,7 +26,7 @@ function deps(over: Partial<DeviceDeps> = {}): DeviceDeps {
     noiseFilter: async () => ({ status: "on", reason: null, inPeak: 0.2, outPeak: 0.15 }),
     stunAddress: async () => true,
     relayCall: async () => ({ connected: true, stats: { rttMs: 80, jitterMs: 5, lossPct: 0 } }),
-    record: async () => [1, 2, 3].map((index) => ({ index, blob: new Blob(["x"]), durationMs: 3000, mimeType: "audio/webm" })),
+    record: async () => [1, 2, 3].map((index) => ({ index, blob: new Blob(["x"]), startedMs: 0, durationMs: 3000, mimeType: "audio/webm" })),
     decodes: async () => true,
     enterRoom: async () => IN,
     now: () => (t += 50),
@@ -130,9 +130,9 @@ describe("the device steps", () => {
   it("a part that does not decode alone: step 8, and nothing is uploaded", async () => {
     const { a, reports, uploads } = api();
     await runDeviceSteps(a, deps({ decodes: vi.fn(async (b: Blob) => b.size !== 2) as DeviceDeps["decodes"], record: async () => [
-      { index: 1, blob: new Blob(["x"]), durationMs: 3000, mimeType: "audio/webm" },
-      { index: 2, blob: new Blob(["xy"]), durationMs: 3000, mimeType: "audio/webm" },
-      { index: 3, blob: new Blob(["x"]), durationMs: 3000, mimeType: "audio/webm" },
+      { index: 1, blob: new Blob(["x"]), startedMs: 0, durationMs: 3000, mimeType: "audio/webm" },
+      { index: 2, blob: new Blob(["xy"]), startedMs: 0, durationMs: 3000, mimeType: "audio/webm" },
+      { index: 3, blob: new Blob(["x"]), startedMs: 0, durationMs: 3000, mimeType: "audio/webm" },
     ] }));
     expect(red(reports)).toEqual(["recording"]);
     expect(reports.recording.code).toBe("PART_UNDECODABLE");

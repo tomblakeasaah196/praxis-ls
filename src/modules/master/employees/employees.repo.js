@@ -6,6 +6,7 @@
  */
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { asSystem } = require("../../../shared/db/viewer");
 const { shownAvatar } = require("../../../shared/people/shown-avatar");
 const { NEW_WORK_EMAIL } = require("../../security/app_user/app_user.repo");
 
@@ -217,6 +218,9 @@ const REFERENCING = [
 async function countReferences(client, id) {
   const breakdown = {};
   let total = 0;
+  // Somebody the reader may not see answers as somebody who does not exist.
+  const { rows: known } = await client.query("SELECT 1 FROM employee WHERE employee_id = $1", [id]);
+  if (!known.length) return { total, breakdown };
   for (const [table, col, label] of REFERENCING) {
     try {
       const { rows } = await client.query(
@@ -383,10 +387,11 @@ async function allocateStaffNo(client, { entity_id = null } = {}) {
     );
     const n = rows[0].next_no - 1;
     const candidate = `${rows[0].prefix}-${String(n).padStart(3, "0")}${suffix}`;
-    const { rows: clash } = await client.query(
+    // Taken by anybody, seen by the reader or not: only the number is skipped.
+    const { rows: clash } = await asSystem(client, () => client.query(
       "SELECT 1 FROM employee WHERE staff_no = $1 LIMIT 1",
       [candidate],
-    );
+    ));
     if (!clash.length) return candidate;
   }
   // 25 consecutive numbers already taken by hand is not a race, it is a data

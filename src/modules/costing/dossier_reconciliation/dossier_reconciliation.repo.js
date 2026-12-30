@@ -545,7 +545,7 @@ async function documentsFor(client, reconciliationId) {
        FROM dossier_reconciliation_document d
        JOIN dossier_reconciliation_line rl ON rl.line_id = d.line_id
        JOIN document_vault v ON v.doc_id = d.doc_id
-       LEFT JOIN app_user u ON u.user_id = d.uploaded_by
+       LEFT JOIN person_seen u ON u.user_id = d.uploaded_by
       WHERE rl.reconciliation_id = $1
       ORDER BY d.uploaded_at`,
     [reconciliationId],
@@ -622,7 +622,7 @@ async function receiptsOwed(client, { userId = null } = {}) {
        -- receipt on (0671). Backtick-free on purpose: this is inside a JS
        -- template literal.
        JOIN dossier_visible d      ON d.dossier_id = c.dossier_id
-       LEFT JOIN app_user u        ON u.user_id = p.received_by
+       LEFT JOIN person_seen u        ON u.user_id = p.received_by
        LEFT JOIN dossier_reconciliation r ON r.dossier_id = c.dossier_id
        LEFT JOIN dossier_reconciliation_line rl
               ON rl.reconciliation_id = r.reconciliation_id
@@ -668,7 +668,7 @@ async function userNames(client, ids = []) {
   const wanted = [...new Set(ids.filter(Boolean))];
   if (!wanted.length) return new Map();
   const { rows } = await client.query(
-    `SELECT user_id, full_name FROM app_user WHERE user_id = ANY($1::uuid[])`,
+    `SELECT user_id, full_name FROM person_seen WHERE user_id = ANY($1::uuid[])`,
     [wanted],
   );
   return new Map(rows.map((r) => [r.user_id, r.full_name]));

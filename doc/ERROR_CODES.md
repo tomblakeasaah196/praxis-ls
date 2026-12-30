@@ -217,11 +217,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CALLEE_DND` | 409 | — |
 | `CALLEE_INACTIVE` | 422 | — |
 | `CALLER_BUSY` | 409 | — |
+| `CALL_CANNOT_HOLD` | 409 | — |
 | `CALL_IS_RECORDED` | 409 | — |
 | `CALL_KEY_REFUSED` | 401 | — |
 | `CALL_MOVED_ON` | 409 | — |
 | `CALL_NOT_RECORDED` | 409 | — |
 | `CALL_NOT_STARTED` | 409 | — |
+| `CALL_STILL_AWAY` | 409 | — |
 | `CANCELLED` | 409 | — |
 | `CAPABILITY_REQUIRED` | 403 | — |
 | `CASH_ADVANCE_LOCKED` | 422 | — |
@@ -231,6 +233,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CATEGORY_INACTIVE` | 422 | — |
 | `CATEGORY_KIND_MISMATCH` | 422 | — |
 | `CATEGORY_LOCKED` | — | — |
+| `CEO_ONLY` | 403 | — |
 | `CEO_OVERRIDE_CONFIRM` | 409 | — |
 | `CEO_ROLE_FIXED` | 409 | — |
 | `CERTIFICATE_CHANGED` | 409 | — |
@@ -264,6 +267,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COLUMN_TAKEN` | 422 | — |
 | `COMMENTS_NOT_KEPT` | 422 | — |
 | `COMMS_LIVE_ONLY` | — | — |
+| `COMPANIES_APART` | — | — |
+| `COMPANY_NEEDED` | 422 | — |
 | `COMPANY_REQUIRED` | 422 | — |
 | `COMPANY_SETTLED` | 422 | — |
 | `COMPANY_SIGNS_FIRST` | — | — |
@@ -630,6 +635,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_APPROVED_THIS_WAY` | 422 | — |
 | `NOT_ARCHIVED` | 409 | — |
 | `NOT_AUTHOR` | 403 | — |
+| `NOT_AVAILABLE` | 409 | — |
 | `NOT_A_CASH_BOX` | 422 | — |
 | `NOT_A_CONTAINER_RETURN` | 422 | — |
 | `NOT_A_DIRECT_CHANNEL` | 422 | — |
@@ -794,6 +800,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OFFICE_NOT_OFFERED` | — | — |
 | `OLD_SIMULATION` | 409, 422 | — |
 | `ONE_COMPANY` | 422 | — |
+| `ON_ANOTHER_CALL` | 409 | — |
 | `OPENING_BALANCE_REASON_REQUIRED` | — | — |
 | `OPS_CODE_TAKEN` | 422 | — |
 | `OPS_CONTEXT_REQUIRED` | 422 | — |
@@ -932,6 +939,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PROVIDER_NOT_ENABLED` | — | — |
 | `PROVIDER_UNSUPPORTED` | 400 | — |
 | `PUBLIC_ADDRESS_NEEDS_LABEL` | 422 | — |
+| `PUBLIC_ROUTE_SIGNED_IN` | — | — |
 | `PUBLISHED` | 422 | — |
 | `PUBLISHED_SET` | — | — |
 | `PURGE_ACK_REQUIRED` | 409 | — |

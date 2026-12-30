@@ -75,7 +75,7 @@ Derived decisions (consequences, not choices):
 | D5  | **Transcripts are vaulted, certified, and SHA-256-registered** like every other certified record in this codebase. The summary is the only thing posted to chat. |
 | D6  | **En/fr only.** Same two languages as the rest of the workspace (transcription service, i18n). No free-text language field. |
 | D7  | **Recording retention: 30 days** (tenant-overridable). Transcripts and summaries are permanent. Audio is the raw material; the text is the record. |
-| D8  | **One active call per user.** A ringing/IN_CALL user who is invited again gets `call:busy`, and the inviter sees the plain sentence. Since 29/12/2026 that second call is kept (status `BUSY`, reason `busy`): no ring and no push, a quiet "<name> called" on the call that is on, and a missed call with Call Back in the list, the badge and the conversation. |
+| D8  | **One active call per user.** A ringing/IN_CALL user who is invited again gets `call:busy`, and the inviter sees the plain sentence. Since 29/12/2026 that second call is kept (status `BUSY`, reason `busy`): no ring and no push, a quiet "<name> called" on the call that is on, and a missed call with Call Back in the list, the badge and the conversation. **And one on hold:** the second caller waits up to the normal ring time, and the person on the call can hold, answer and switch (§4.12). One live call, one held call and one waiting caller per person, no more. |
 | D9  | **Gating:** invite requires the governance `calls` feature key (default ON). Transcription usage is billed against the existing `voice` feature line — voice-to-text is voice-to-text. |
 
 ---
@@ -266,8 +266,9 @@ Call-specific strategy per chapter; the standing matrix:
             │        │   already in call   60 s ring timeout
             ▼        ▼                ▼        ▼
         IN_CALL   DECLINED        CANCELLED  NO_ANSWER
+        (on hold and back, §4.12)
             │
-            │  hangup (either end) / 30:00 cap / network-fail notice
+            │  hangup (either end) / 30:00 cap / 5 min on hold / no sound for 30 s
             ▼
           ENDED  ──▶ (PR-2) transcription pipeline runs regardless of reason
 ```
@@ -282,15 +283,15 @@ Call-specific strategy per chapter; the standing matrix:
   online is not asked: a person with Praxis open is not therefore on the call.
   The second check keeps a server that was itself away from ending a healthy
   call. If Redis cannot be read, nothing is ended, and the 30-minute cap remains
-  the backstop.
+  the backstop. A call on hold is not judged by its silence.
 - **The clocks (calls audit D1, PR-5):** each call's deadlines are delayed jobs
   of its own on `comms-call-clock` — ring at dial + 60 s, cap at answer +
-  30 min, and a liveness check first due 75 s after the answer, which then books
-  the next one for when the latest beat runs out. Each re-reads the row when it
+  30 min, a hold at its start + 5 min, and a liveness check first due 75 s after
+  the answer, which then books the next one for when the latest beat runs out. Each re-reads the row when it
   fires. A 5-minute safety sweep visits
   only the tenants with recent calls (Redis set `praxis:comms:call-tenants`).
-  The client's half of the same rule: a page closing mid-call sends a
-  keep-alive hang-up, so a deliberate close ends the call at once.
+  A page that closes mid-call does not hang up: a browser cannot tell a refresh
+  from somebody closing the tab, so the call waits 30 s for it to come back.
 - **The client's ring countdown (field note FN-3, 17 Nov 2026):** each tab
   counts the ring down locally and re-reads the row at zero. That countdown
   stops when the call is answered (`call:accepted`, or media connecting,
@@ -344,6 +345,15 @@ Call-specific strategy per chapter; the standing matrix:
   out by dial and answer. It opens this call's own routes (`/held-call`) until its
   recording is in, at most 10 minutes after the end, and nothing for an account
   that is switched off. Signing out, from any tab, asks first and ends the call.
+- **A page that goes away does not end its call (FN-7).** The device keeps the
+  call's id, key, side and last recording number (`call-memory.ts`). The page that
+  starts next asks `/calls/current`; if the call is still on and was here, ONE tab
+  (`navigator.locks`) opens the microphone, starts an engine and sends
+  `call:rejoin`, with "Reconnecting" on screen and no tap. The microphone opens
+  before the sound plays, because a page with an open microphone may play without
+  a tap. A locked page does the same with the call's key. On another device of the
+  same person the line of `GET /calls/current` offers Continue Here: the call moves
+  (`call:moved`) and the first device lets go.
 - **Nothing reloads the page during a call.** Automatic reloads wait until it is
   over (`activity.afterCall`); the ones a person presses ask first
   (`useLeaveCall`).
@@ -365,10 +375,19 @@ comms_call (
   connected_at    timestamptz,            -- IN_CALL
   ended_at        timestamptz,
   duration_seconds int,
-  end_reason          text,                   -- hangup|declined|cancelled|no_answer|busy|max_duration|ice_failed|disconnected
+  end_reason          text,                   -- hangup|declined|cancelled|no_answer|busy|max_duration|ice_failed|disconnected|hold_timeout
+  caller_away_since timestamptz,          -- 16510: on hold while either is set (§4.12)
+  callee_away_since timestamptz,
+  waiting         boolean NOT NULL,       -- 16510: this ring waits, the person called is on another call
+  recording_on    boolean,                -- 16520: the caller's choice (G0); null on a call from before it
+  recording_on_at timestamptz,            -- 16520: when, if it was turned on during the call
+  recording_on_by uuid,
+  caller_app      int NOT NULL,           -- 16520: how new each side's page is (0: from before the choice)
+  callee_app      int NOT NULL,
   UNIQUE (group_id, caller_id, callee_id, started_at)
 )
--- partial index: one RINGING/IN_CALL call per user (D8)
+-- partial unique indexes (16510, D8), per side: one live call, one held call,
+-- and one waiting caller for the person called
 
 comms_user_presence (
   user_id         uuid PK,
@@ -385,7 +404,8 @@ comms_call_recording (
   vault_ref       text NOT NULL,          -- vaulted audio
   media_type      text NOT NULL,          -- audio/webm;codecs=opus | audio/mp4 (Safari)
   size_bytes      bigint NOT NULL,
-  duration_seconds int NOT NULL
+  duration_seconds int NOT NULL,
+  started_ms      int                     -- 16510: when the part began, from the answer; null before that
 )
 
 comms_call_transcript (
@@ -431,12 +451,18 @@ echoed back as errors — silence for lies).
 | `call:ring_ack` (callee → server) | `{ callId, channel }`           | records the ring-channel metric only; stops nothing (PR-4) |
 | `call:accepted` (callee → server) | `{ callId }`                    | status IN_CALL; notifies caller                 |
 | `call:declined` / `call:busy` (callee → server) | `{ callId, reason? }` | terminal status; notifies caller |
-| `call:offer` / `call:answer` (participant → server) | `{ callId, sdp }` | relay to the other participant; **never stored** |
+| `call:offer` / `call:answer` (participant → server) | `{ callId, sdp, round? }` | relay to the other participant; **never stored**. Only the caller offers. `round` is an integer; an answer repeats its offer's. A message without one is an older tab's and is accepted |
+| `call:ready` (callee → server) | `{ callId }` | relay: "make me an offer" |
+| `call:rejoin` (participant → server) | `{ callId }` | relay: this side is back with a new page or on another device, so the other side builds a fresh connection |
 | `call:ice` (participant → server) | `{ callId, candidate }`        | relay; never stored                             |
 | `call:mute` (participant → server) | `{ callId, muted, sync? }`    | relay to the other participant as `{ call_id, muted, sync? }`; never stored. `muted` must be a boolean or the event is dropped. Display only: mute itself stays local (the track is disabled), this is so the other screen can say why it is silent. `sync: true` asks the receiver to answer with its own state |
 | `call:recording` (server → both people) | `{ call_id, on, at, by }` | the caller chose again while it rang (`at` empty), or turned the recording on during the call (`at` is when). A page that missed it reads the same from its next `/alive` (G0) |
 | `call:hangup` (either → server) | `{ callId, reason }`             | status ENDED (or terminal if earlier); both notified |
 | `call:busy` (server → callee) | the refused call's row, with its caller's name | somebody rang a person who is on a call (D8): their page says it quietly, nothing rings |
+| `call:hold` (server → both) | `{ call_id, caller_away_since, callee_away_since, at }` | who is away and since when (§4.12). `at` is the server's time, by which a device puts two of these in order |
+| `call:view` (server → the other participant) | `{ call_id, user_id, out, mic }` | a phone's page left the screen, or is back; not a hold by itself |
+| `call:moved` (server → that person's devices) | `{ call_id, device }` | the call goes on on another device of theirs: this one lets go |
+| `call:waiting` (server → callee) | the waiting call | somebody rings a person who is on a call: a quiet line with Hold and Answer |
 | `call:ended` (server → both)  | `{ callId, durationSeconds, reason }` | UI closes; (PR-2) pipeline starts            |
 | `call:summary_ready` (server → caller) | `{ callId, status }`       | a toast pointing at Comms › Calls; the draft is on `/comms/calls/:id` |
 | `comms:presence_snapshot` (server → the connecting socket) | `{ users: { <userId>: bool } }` | the DIRECT contacts' dots on (re)connect (PR-5, E12) |
@@ -444,6 +470,14 @@ echoed back as errors — silence for lies).
 
 SDP/candidate relay is the only path — the two clients never learn each
 other's endpoint address from the server.
+
+**Nothing is queued while the live connection is down.** A client sends a call
+event only when connected. socket.io otherwise replays what it kept in one burst
+after the return, and old descriptions arriving together break the repair.
+
+**A locked page** opens this connection with the key of its one call
+(`smartcomm.call.key.js`). It gets that call's events and can send only those: no
+chat, no bell, no ring, no presence.
 
 ### 4.4 Media flow (PR-1 engine, PR-3 RNNoise)
 
@@ -455,9 +489,30 @@ remote track ─▶ <audio autoplay playsinline> (keep-alive, §4.8)
 
 - **Codec:** Opus first via `setCodecPreferences`; adaptive bitrate
   (DTX/STAPB on); target ~32 kbps mono.
-- **Resilience:** ICE restart on `disconnected` (not `failed`); TURN as the
-  last ICE tier; `playoutDelayHint` set from measured RTT; jitter buffer left
-  adaptive.
+- **Coming back after a lost network** (`call-negotiation.ts`, `call-engine.ts`;
+  field note FN-7). Every rule is there because a simpler design failed a
+  realistic test:
+  - Only the caller makes offers. The callee asks for one with `call:ready`.
+  - Every offer has a round one higher than the last, and its answer repeats it. An
+    offer older than the newest seen is skipped, and so is an answer to an older
+    round.
+  - Descriptions, candidates and own offers are applied one at a time, in the
+    order they came.
+  - **Judged by sound, not by the connection's state.** Inbound `packetsReceived`
+    is read every 500 ms. None for 3 s means "Reconnecting"; packets again mean
+    recovered. `connected` alone is not recovery and `failed` is not the end. A
+    timer that ran late (the page was asleep) reads again before it judges.
+  - While reconnecting, the caller rolls back an unanswered offer, adds 1 to the
+    round and restarts ICE; the callee sends `call:ready`. At once, then every 5 s.
+    An attempt less than 800 ms after the last one is delayed, not dropped. After
+    30 s the call ends: network.
+  - When the live connection comes back during a call the same happens at once. A
+    repair on a healthy call does no harm.
+  - A description says which connection made it (its `o=` line). One from a new
+    connection of the other side makes this side build a new one too, also when
+    `call:rejoin` was lost.
+- TURN is the last ICE tier; `playoutDelayHint` is set from the measured RTT; the
+  jitter buffer is left adaptive.
 - **Quality dot:** sampled from `getStats()` — inbound jitter, RTT,
   packets-lost fraction, over the last 10 s and not the whole call. Three
   states: good / fair / poor.
@@ -505,11 +560,16 @@ about a minute after hang-up whatever the call's length. Code:
 
 ```
 1. Record. Each side records 120 s parts. Every part is its own MediaRecorder,
-   started with no timeslice, so every part is a complete file with its own
-   header (a timesliced stream only has a header in its first chunk). The next
-   recorder starts before the previous one stops. Mono Opus, 32 kbps. Parts go
-   through an IndexedDB outbox that retries with backoff and resumes on the
-   next app load, so the last part survives a tab closed at hang-up.
+   so every part is a complete file with its own header (a timesliced stream
+   only has a header in its first chunk). The next recorder starts before the
+   previous one stops. Mono Opus, 32 kbps. Within a part the recorder hands out
+   a slice every 2 s, kept in the outbox's own IndexedDB store as it comes: a
+   page that crashes or is refreshed loses 2 s and not up to 2 minutes, and the
+   next page joins the slices and sends them as the part they are. Every part
+   says when it began, counted from the answer (`started_ms`), and part numbers
+   go on after a return. Nothing is recorded during a hold. Parts go through
+   an IndexedDB outbox that retries with backoff and resumes on the next app
+   load, so the last part survives a tab closed at hang-up.
 2. Upload (POST /calls/:id/recording). The server checks the container
    signature (WebM EBML, MP4 ftyp, Ogg OggS), accepts only calls that connected
    and are IN_CALL or ended less than 15 minutes ago, caps a part at 125 s and
@@ -628,7 +688,11 @@ parallel, not sequence:
 | 30:00 cap | "Time's up — 30-minute limit. The summary is being prepared." (the pipeline runs) |
 | Transcription failed | the draft names the minutes that could not be transcribed; the call record shows "Transcript failed" and lists them. Nothing retries a part that failed on both providers; an administrator can re-run it from the call record. |
 | Summary LLM down | draft labelled "summary unavailable — provider down" + raw attributed transcript, still sendable |
+| No sound from the other side for 3 s | "Reconnecting…", on every surface of the call, until it is back. |
 | Call lost after it connected | That the connection was lost, with Call Back for both people; the row is `ENDED(disconnected)` with its length. |
+| The other person's phone took their microphone, or they are on another call | "[Name] is busy", for how long, soft chords, and End Call (§4.12). |
+| Five minutes on hold | That the call ended on hold, with Call Back for both people; the row is `ENDED(hold_timeout)`. |
+| The phone wants a tap before it gives the microphone back | One button that opens it again. |
 
 ### 4.8 iOS PWA hardening (the two known quirks)
 
@@ -724,6 +788,51 @@ generalised to the whole chat surface:
   per-user opt-out.
 - **Cost:** one small socket event per navigation/minute, one upsert per beat.
   Nothing new in the transport, the auth, or the rooms.
+
+### 4.12 Hold, and a second call (owner, 29/12/2026)
+
+Code: `smartcomm.call.hold.js` (server), `call-mic-watch.ts` (when it starts and
+ends), `call-session.ts` (two calls), `call-chords.ts` (what is heard).
+
+**What it is.** The row says who is away and since when (`caller_away_since`,
+`callee_away_since`). Both people are told with `call:hold`. Neither side is heard
+and nothing is recorded. The person who waits reads "[Name] is busy", how long, and
+has End Call; their microphone stays open but disabled, because a page without an
+open microphone may not be allowed to start a sound. The 30-minute limit goes on
+counting. The 30 seconds without sound and the liveness beat do not apply, because
+the phone may have frozen the other page. After 5 minutes a clock job ends the call
+with `hold_timeout`.
+
+**When it starts.** When the device itself has taken the microphone away for 3 s:
+the raw track fires `mute` or `ended`, `navigator.audioSession` says
+"interrupted", or, on a phone or tablet whose page is out of view, the raw
+microphone gives exact silence (Android sends no event). In view, exact silence
+alone is nothing: a headset's mute button looks the same. A person's own Mute is
+never a hold, and nor is a computer's window behind another one. The sign is
+always "the microphone stopped", never "the page is hidden".
+
+A phone's page that leaves the screen says so at once with a keepalive request
+(`/view`), because it may be frozen right after. It has 4 s to add that its
+microphone still works; without that word the server puts the call on hold for it.
+
+**When it ends.** As soon as the raw microphone gives sound again. Back in view, a
+track that is still muted, ended or silent after 1 s is opened again and swapped in
+with `replaceTrack`. One button appears only if the phone insists on a tap.
+
+**A second call.** It rings nowhere. The person on a call sees a quiet line with the
+caller's name and Hold and Answer; the caller reads that they are on another call
+and waits up to the normal ring time. Hold and Answer puts the first call on hold
+and answers the second in one transaction; the switch icon changes the two places;
+when one call ends the person is back on the other. Unanswered, it is the missed
+call of D8. A person on hold counts as busy. Refused, with a sentence: a second
+hold (`CALL_CANNOT_HOLD`), a switch to somebody who is themselves on another call
+(`CALL_STILL_AWAY`), coming back to a held call while talking on another
+(`ON_ANOTHER_CALL`).
+
+**The chords** are made in the app like `ringback.ts`: a 20 s loop of four chords,
+built once, with no audio file. They are played on the waiting person's device only
+and are never sent or recorded. The recipe is the owner's and is written out at the
+top of `call-chords.ts`; `call-chords.test.ts` holds it.
 
 ---
 
@@ -1262,7 +1371,9 @@ Nothing of it is shown in a tenant app.
 
 `14000_comms_calls.sql` (PR-1) · `14010_comms_call_records.sql` (PR-2) ·
 `14020_comms_call_settings.sql` (PR-3) · calls audit: `14040_comms_call_vocab_and_notified.sql`,
-`14050_comms_call_part_pipeline.sql`
+`14050_comms_call_part_pipeline.sql` · `16510_call_hold_and_return.sql` (hold,
+a waiting caller, when a recorded part began) ·
+`16520_comms_call_recording_choice.sql` (the caller's choice, how new each page is)
 
 ### 8.2 Endpoints (all under `/api/tenant/smartcomm`, membership-checked)
 
@@ -1290,9 +1401,17 @@ Calls repairs (29/12/2026): `GET /calls/current` · by the call's own key
 `POST /held-call/fail` · `POST /held-call/recording` ·
 `POST /held-call/recording/complete`. Dial and accept also answer `call_key`.
 
-The caller decides (G0, 30/12/2026): `POST /calls/:id/record`. Dial, accept and
-`/alive` take `app`, how new the page is; `/alive` and `GET /held-call` also answer
-`recording_enabled` and `recording_on_at`.
+Coming back and hold (29/12/2026): `POST /calls/:id/rejoin` ·
+`POST /calls/:id/hold` · `POST /calls/:id/resume` · `POST /calls/:id/switch` ·
+`POST /calls/:id/view`; by the call's own key `POST /held-call/rejoin` ·
+`/held-call/hold` · `/held-call/resume` · `/held-call/view`. Accept takes
+`hold: true` to hold the call that is on and answer the one that waits.
+
+The caller decides (G0, 30/12/2026): `POST /calls/:id/record`. Dial, accept,
+`/rejoin` and `/alive` take `app`, how new the page is; `/rejoin`, `/alive`,
+`GET /calls/current` and `GET /held-call` also answer `recording_enabled` and
+`recording_on_at`, and the first and the third whether the choice is this side's
+(`recording_available`).
 
 Calls audit PR-7 (Test right, MOD-64 `test`): `GET|POST /diagnostics/runs` ·
 `GET /diagnostics/runs/:id` · `POST /diagnostics/runs/:id/signal` ·
@@ -1305,7 +1424,8 @@ Calls audit PR-7 (Test right, MOD-64 `test`): `GET|POST /diagnostics/runs` ·
 
 `call:invite` `call:ringing` `call:ring_ack` `call:accepted` `call:declined`
 `call:busy` `call:offer` `call:answer` `call:ice` `call:hangup` `call:ended`
-`call:summary_ready` `comms:presence` `comms:seen`; since PR-7
+`call:ready` `call:rejoin` `call:mute` `call:hold` `call:view` `call:moved`
+`call:waiting` `call:summary_ready` `comms:presence` `comms:seen`; since PR-7
 `comms:diagnostics` (a Test calls run's progress and step-3 signal, to the
 runner's own room)
 

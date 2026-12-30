@@ -847,7 +847,7 @@ code with a fresh head.
 
 One-to-one calls, today's screens. No group code. **Auto-merge off.**
 
-> **BUILT 30/12/2026.** Migration `16510`. What differs from the text below:
+> **BUILT 30/12/2026.** Migration `16520`. What differs from the text below:
 >
 > - **"This call is not recorded." shows always**, also where the company has
 >   recording off: everyone sees whether a call is recorded, and no line at all is
@@ -858,9 +858,21 @@ One-to-one calls, today's screens. No group code. **Auto-merge off.**
 >   from an open conversation sees nothing else.
 > - **A device that missed `call:recording` learns it from its next beat** (20 s), and
 >   from the call's own state: `/alive` and `/held-call` answer `recording_enabled`
->   and `recording_on_at`. The event alone was not enough: a locked page has no live
->   connection, and would have gone on without recording its side. Such a side starts
->   up to 20 s after the other; its times in the transcript are early by as much.
+>   and `recording_on_at`. The event alone was not enough: a connection that is down at
+>   that moment would have gone on without recording its side. Such a side starts up to
+>   20 s after the other. Its times are right: each part carries its own start.
+> - **With the second repair** (a return, a hold, a second caller):
+>   - The words about the call of **somebody who waits** are "Their call is recorded." and
+>     "Their call is not recorded.", next to Hold and Answer: "this call" is the other one
+>     there. `call:waiting` and `/current` carry it, and it follows the caller's tick.
+>   - `/rejoin` and `/current` answer the state and whether the choice is this side's
+>     (`recording_available`), so a caller who refreshes keeps the tick or the button.
+>     `/rejoin` takes `app`: the page that has the call now may be older than the first.
+>   - Turned on during a hold, nothing is recorded until the hold is over. Turned on while
+>     one of them is on another call, they hear the two notes and read "Recording started"
+>     when they come back.
+>   - A page behind the lock screen has a line of its own now (`CALL_KEY_EVENTS`), and
+>     `call:recording` is one of the events it hears.
 > - **An answer and the tick cannot cross.** An old page's answer goes through only
 >   if the call is still not recorded at the moment it is written; ticked in that
 >   instant, it is refused with the sentence.

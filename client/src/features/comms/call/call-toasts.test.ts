@@ -3,7 +3,7 @@
  * same dial failure twice is toasted twice, once per attempt.
  */
 import { describe, it, expect } from "vitest";
-import { dialErrorToast, endedToast } from "./call-toasts";
+import { dialErrorToast, endedToast, otherEndedToast } from "./call-toasts";
 
 describe("the end-of-call line", () => {
   it("a busy line says the person is on a call, and is not an error", () => {
@@ -19,6 +19,13 @@ describe("the end-of-call line", () => {
     expect(endedToast("disconnected", true, "Bruno")).toEqual(lost);
     // The row says it took place, whatever the reason beside it says.
     expect(endedToast("ice_failed", true, "Bruno", { lost: true })).toEqual(lost);
+  });
+
+  it("a hold that ran out says so, and with two calls it says whose", () => {
+    expect(endedToast("hold_timeout", true, "Bruno")).toEqual({ tone: "info", text: "Call ended after 5 minutes on hold" });
+    expect(otherEndedToast("hold_timeout", "Bruno").text).toBe("Your call with Bruno ended after 5 minutes on hold");
+    expect(otherEndedToast("hangup", "Bruno").text).toBe("Your call with Bruno has ended");
+    expect(otherEndedToast("disconnected", null).text).toBe("Your call with Someone lost its connection");
   });
 
   it("a missed call names the caller with a colon", () => {

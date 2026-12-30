@@ -38,9 +38,11 @@ const { AppError } = require("../../../utils/errors");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { mirrorUserBestEffort } = require("../../../shared/db/sandbox-user-mirror");
 const { atomically } = require("../../../shared/db/tx");
+const { asSystem } = require("../../../shared/db/viewer");
 const identityCache = require("../../../shared/cache/identity-cache");
 const sessionStore = require("../../../shared/cache/session-store");
 const encryption = require("../../../services/encryption.service");
+const companyWall = require("../../../services/tenant/company-wall.service");
 const emailService = require("../../../services/email.service");
 const { firstNameOf } = require("../../../shared/text/greeting");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
@@ -1488,7 +1490,8 @@ async function createUser(client, { data, actor = {}, tenantId = null, origin = 
   //   Note it only ever reaches the throw for a tenant whose plan actually
   //   carries a seat limit; an unconfigured plan is unlimited and returns early.
   if (tenantId) {
-    const seats = await client.query("SELECT count(*)::int AS n FROM app_user WHERE status = 'ACTIVE'");
+    // Every login of the workspace, the ones the reader may not see included.
+    const seats = await asSystem(client, () => client.query("SELECT count(*)::int AS n FROM app_user WHERE status = 'ACTIVE'"));
     await entitlement.guard(tenantId, "seats", {
       additional: 1,
       liveUsed: seats.rows[0].n,
@@ -1507,6 +1510,9 @@ async function createUser(client, { data, actor = {}, tenantId = null, origin = 
    * app_user lives in the live schema, where that row does not exist. The
    * message says which of the two mistakes it was.
    */
+  await companyWall.assertHasCompany(client, data.employee_id);
+  await companyWall.assertNotHeldBehind(client, "app_user.email", data.email);
+  await companyWall.assertNotHeldBehind(client, "app_user.username", data.username);
   if (data.employee_id && !(await repo.employeeExists(client, data.employee_id))) {
     throw new AppError(
       "EMPLOYEE_NOT_FOUND",
@@ -1805,6 +1811,7 @@ async function decideWorkEmail(client, { id, email, use, actor = {} }) {
   const current = String(before.email || "").toLowerCase();
   if (use && workEmail === current) return getUser(client, id);
   await assertMayTouchCeo(client, { id, actor, what: "change the email, username or employee of" });
+  if (use) await companyWall.assertNotHeldBehind(client, "app_user.email", workEmail);
   if (use && (await repo.emailTaken(client, workEmail, id))) {
     throw new AppError("EMAIL_TAKEN", `Another login already uses ${workEmail}. Change that one first.`, 409);
   }
@@ -1835,6 +1842,7 @@ async function updateUser(client, { id, patch = {}, actor = {} }) {
     // and make the user impossible to edit). When it does change to a real value,
     // validate the target exists and return a clear message instead of a 23503.
     if (patch.employee_id !== undefined && (patch.employee_id || null) !== (before.employee_id || null)) {
+      await companyWall.assertHasCompany(client, patch.employee_id);
       if (patch.employee_id && !(await repo.employeeExists(client, patch.employee_id))) {
         throw new AppError("EMPLOYEE_NOT_FOUND", "That employee record no longer exists. Pick another or clear the link.", 422);
       }
@@ -1845,6 +1853,7 @@ async function updateUser(client, { id, patch = {}, actor = {} }) {
       (k) => fields[k] !== undefined && String(fields[k] ?? "") !== String(before[k] ?? ""),
     );
     if (identityChanged) await assertMayTouchCeo(client, { id, actor, what: "change the email, username or employee of" });
+    for (const k of ["email", "username"]) if (fields[k] !== before[k]) await companyWall.assertNotHeldBehind(client, `app_user.${k}`, fields[k]);
     if (Object.keys(fields).length) await repo.updateUserFields(client, id, fields);
     if (Array.isArray(patch.role_ids)) {
       // SEC H4: before the last-owner guard, which only ever looked at REMOVAL.

@@ -8,7 +8,7 @@
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
-  CallEngine, openMic, MAX_CALL_S, MAX_CALL_WARN_S, ICE_RECOVERY_MS,
+  CallEngine, openMic, MAX_CALL_S, MAX_CALL_WARN_S, GIVE_UP_MS, NO_SOUND_MS,
   qualityFor, playoutDelayForSample, readStats, rtcConfiguration, primeRemoteAudio,
   ICE_GRACE_MS, QUALITY_WINDOW_MS, StatsWindow, STATS_INTERVAL_MS, type QualitySample,
 } from "./call-engine";
@@ -207,31 +207,26 @@ describe("CallEngine", () => {
     p.callee.stop();
   });
 
-  it("glare: both sides restart at once; the polite callee rolls back, one negotiation wins (E1)", async () => {
+  it("both networks change at once: the caller offers, the callee asks, one negotiation wins (E1)", async () => {
     const p = pair();
     await p.caller.start(ICE, fakeStream);
     await p.callee.start(ICE, fakeStream);
     await settle();
-    p.pcs.caller.setIceState("connected");
-    p.pcs.callee.setIceState("connected");
-
-    // Both networks change at once: both restart before either offer lands.
     p.pause();
-    p.pcs.caller.setIceState("disconnected");
-    p.pcs.callee.setIceState("disconnected");
+    p.caller.liveConnectionBack();
+    p.callee.liveConnectionBack();
     await settle();
     expect(p.pcs.caller.signalingState).toBe("have-local-offer");
-    expect(p.pcs.callee.signalingState).toBe("have-local-offer");
+    expect(p.pcs.callee.signalingState).toBe("stable");
     const callerRestart = p.pcs.caller.offers.at(-1)!;
     p.release();
     await settle(40);
 
     expect(p.pcs.caller.signalingState).toBe("stable");
     expect(p.pcs.callee.signalingState).toBe("stable");
-    // The caller's restart was taken; every remote offer the callee holds is
-    // one the caller sent.
     expect(callerRestart).toContain("ice-restart");
-    expect(p.pcs.caller.offers).toContain(p.pcs.callee.remoteDescription!.sdp);
+    expect(p.pcs.callee.remoteDescription!.sdp).toBe(callerRestart);
+    expect(offersIn(p.toCaller)).toEqual([]);
     p.caller.stop();
     p.callee.stop();
   });
@@ -286,60 +281,60 @@ describe("CallEngine", () => {
       original(sdp, kind);
     };
     p.caller.peerReady();
+    await settle();
     expect(resent).toEqual([`offer:${first}`]);
 
     await p.callee.start(ICE, fakeStream);
     p.release();
     await settle(40);
     expect(p.pcs.caller.signalingState).toBe("stable");
-    // Answered now: ready again is a no-op.
+    // Answered a moment ago: "I am listening" is an old tab's, and too late.
     p.caller.peerReady();
+    await settle();
     expect(resent).toHaveLength(1);
     p.caller.stop();
     p.callee.stop();
   });
 
   it("a stale answer is ignored without failing the call", async () => {
-    const onFailed = vi.fn();
     const p = pair();
     await p.caller.start(ICE, fakeStream);
     await p.callee.start(ICE, fakeStream);
     await settle();
-    await expect(
-      p.caller.applyRemoteDescription({ type: "answer", sdp: "answer-late" }),
-    ).rejects.toThrow();
-    expect(onFailed).not.toHaveBeenCalled();
+    const agreed = p.pcs.caller.remoteDescription!.sdp;
+    await p.caller.applyRemoteDescription({ type: "answer", sdp: "answer-late" });
     expect(p.pcs.caller.signalingState).toBe("stable");
+    expect(p.pcs.caller.remoteDescription!.sdp).toBe(agreed);
     p.caller.stop();
     p.callee.stop();
   });
 
-  it("a mid-call disconnect sends an ICE-restart offer and says it is recovering (E1)", async () => {
+  it("sound gone mid-call: an offer with new addresses, and it says it is recovering (E1)", async () => {
+    vi.useFakeTimers();
     const recovering: boolean[] = [];
-    const p = pair();
-    (p.callee as unknown as { events: { onRecovering: (r: boolean) => void } }).events.onRecovering = (r) =>
-      recovering.push(r);
-    await p.caller.start(ICE, fakeStream);
-    await p.callee.start(ICE, fakeStream);
-    await settle();
-    p.pcs.caller.setIceState("connected");
-    p.pcs.callee.setIceState("connected");
-
-    // Only the callee's network changed: the callee restarts.
-    p.pcs.callee.setIceState("disconnected");
-    await settle(40);
+    const pc = new FakePeerConnection();
+    const e = new CallEngine({ onSignal: () => {}, onRecovering: (on) => recovering.push(on) }, true);
+    e.connectionFactory = () => pc as never;
+    await e.start(ICE, fakeStream);
+    await vi.advanceTimersByTimeAsync(0);
+    await e.applyRemoteDescription({ type: "answer", sdp: "answer-1", round: 1 });
+    pc.setIceState("connected");
+    await vi.advanceTimersByTimeAsync(1_000);
+    pc.setIceState("disconnected");
+    // The browser's word alone changes nothing: three seconds without sound do.
+    await vi.advanceTimersByTimeAsync(NO_SOUND_MS - 500);
+    expect(recovering).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(recovering).toEqual([true]);
-    expect(offersIn(p.toCaller).some((sdp) => sdp.includes("ice-restart"))).toBe(true);
-    expect(p.pcs.caller.signalingState).toBe("stable");
-    expect(p.pcs.callee.signalingState).toBe("stable");
-
-    p.pcs.callee.setIceState("connected");
+    expect(pc.offers.at(-1)).toContain("ice-restart");
+    pc.setIceState("connected");
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(recovering).toEqual([true, false]);
-    p.caller.stop();
-    p.callee.stop();
+    e.stop();
   });
 
-  it("the restart refreshes TURN credentials when they are close to expiry, and only then", async () => {
+  it("a repair refreshes TURN credentials when they are close to expiry, and only then", async () => {
+    vi.useFakeTimers();
     const soon = { ...ICE, turnConfigured: true, expiresAt: new Date(Date.now() + 60_000).toISOString() };
     const fresh = {
       iceServers: [{ urls: ["turn:turn.example.com:3478?transport=udp"], username: "new", credential: "x" }],
@@ -351,24 +346,38 @@ describe("CallEngine", () => {
     p.caller.refreshIce = refresh;
     await p.caller.start(soon, fakeStream);
     await p.callee.start(ICE, fakeStream);
-    await settle();
-    p.pcs.caller.setIceState("connected");
-    p.pcs.caller.setIceState("disconnected");
-    await settle(40);
+    await vi.advanceTimersByTimeAsync(0);
+    p.caller.liveConnectionBack();
+    await vi.advanceTimersByTimeAsync(10);
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(p.pcs.caller.configHistory.at(-1)!.iceServers).toEqual(fresh.iceServers);
     expect(p.pcs.caller.offers.at(-1)).toContain("ice-restart");
 
-    // The fresh credential is far from expiry: the next restart does not ask.
-    p.pcs.caller.setIceState("connected");
-    p.pcs.caller.setIceState("disconnected");
-    await settle(40);
+    // The fresh credential is far from expiry: the next repair does not ask.
+    await vi.advanceTimersByTimeAsync(1_000);
+    p.caller.liveConnectionBack();
+    await vi.advanceTimersByTimeAsync(10);
     expect(refresh).toHaveBeenCalledTimes(1);
     p.caller.stop();
     p.callee.stop();
   });
 
-  it("a restart that does not recover fails honestly after the window", async () => {
+  it("a credential that does not come does not hold the repair up", async () => {
+    vi.useFakeTimers();
+    const soon = { ...ICE, turnConfigured: true, expiresAt: new Date(Date.now() + 60_000).toISOString() };
+    const pc = new FakePeerConnection();
+    const e = new CallEngine({ onSignal: () => {} }, true);
+    e.connectionFactory = () => pc as never;
+    e.refreshIce = () => new Promise(() => {}); // the network that is gone
+    await e.start(soon, fakeStream);
+    await vi.advanceTimersByTimeAsync(0);
+    e.liveConnectionBack();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(pc.offers).toHaveLength(2);
+    e.stop();
+  });
+
+  it("sound that does not come back ends it after thirty seconds of trying: the network", async () => {
     vi.useFakeTimers();
     const onFailed = vi.fn();
     const pc = new FakePeerConnection();
@@ -376,26 +385,16 @@ describe("CallEngine", () => {
     e.connectionFactory = () => pc as never;
     await e.start(ICE, fakeStream);
     pc.setIceState("connected");
+    await vi.advanceTimersByTimeAsync(1_000);
     pc.setIceState("disconnected");
-    vi.advanceTimersByTime(ICE_RECOVERY_MS - 1);
+    await vi.advanceTimersByTimeAsync(NO_SOUND_MS + GIVE_UP_MS - 1_000);
     expect(onFailed).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(onFailed).toHaveBeenCalledWith("ice_failed");
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(onFailed).toHaveBeenCalledWith("network");
     e.stop();
   });
 
-  it("a hard ICE failure before connecting reports exactly once", async () => {
-    const pc = new FakePeerConnection();
-    const onFailed = vi.fn();
-    const e = new CallEngine({ onFailed }, true);
-    e.connectionFactory = () => pc as never;
-    await e.start(ICE, fakeStream);
-    pc.setIceState("failed");
-    pc.setIceState("failed");
-    expect(onFailed).toHaveBeenCalledTimes(1);
-    expect(onFailed).toHaveBeenCalledWith("ice_failed");
-    e.stop();
-  });
 
   it("the 30-minute clock warns at 29:00 and hangs up at 30:00", async () => {
     vi.useFakeTimers();

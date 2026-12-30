@@ -13,7 +13,8 @@
  *                  numbers than we did), and each doubtful word by itself
  *
  * Each page is saved as it is read, so a restart goes on from the next one. A job
- * takes a few pages and asks for the next job: two scans at once take turns.
+ * takes a few pages and asks for the next job: two scans at once take turns, and
+ * one people already read goes before a draft.
  */
 "use strict";
 const zlib = require("zlib");
@@ -80,7 +81,7 @@ function remember(fileId, clean) {
  * `done(db, file)` is told once, when the last page is read; `stopping()` ends the
  * job early when the worker is asked to stop.
  *
- * @returns {Promise<{ more: boolean, read: number, from?: number }>} `more`: pages are left, so ask for the next job, `from` there.
+ * @returns {Promise<{ more: boolean, read: number, from?: number, live?: boolean }>} `more`: pages are left, so ask for the next job, `from` there.
  */
 async function readPages({ repo, tx, withDb, fileId, fetchPdf, ask, done, stopping = () => false }) {
   let from = 0;
@@ -106,7 +107,7 @@ async function readPages({ repo, tx, withDb, fileId, fetchPdf, ask, done, stoppi
       await withDb((db) => repo.setScan(db, fileId, "failed"));
       return { more: false, read };
     }
-    if (read >= PAGES_A_JOB || stopping()) return { more: true, from, read };
+    if (read >= PAGES_A_JOB || stopping()) return { more: true, from, read, live: file.live };
 
     const began = Date.now();
     let away = null; // storage that does not answer is tried again later; a page that cannot be read is marked

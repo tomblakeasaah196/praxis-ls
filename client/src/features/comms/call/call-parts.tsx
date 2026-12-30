@@ -30,16 +30,20 @@ function RecordingDot({ on }: { on: boolean }) {
  * said both ways, so that no line at all never has to be read as an answer. The
  * line is announced, and again when it changes. What is done with the recording
  * is behind the ⓘ; which companies do it is on Settings → Calls. `started` is
- * the moment after it was turned on during the call.
+ * the moment after it was turned on during the call. `theirs`: about the call of
+ * somebody who waits, beside the words about the one that is on.
  */
-export function RecordingNotice({ recorded, started = false, className }: { recorded: boolean; started?: boolean; className?: string }) {
+export function RecordingNotice({ recorded, started = false, theirs = false, className }: {
+  recorded: boolean; started?: boolean; theirs?: boolean; className?: string;
+}) {
+  const words = theirs
+    ? (recorded ? tr("Their call is recorded.") : tr("Their call is not recorded."))
+    : !recorded ? tr("This call is not recorded.") : started ? tr("Recording started") : tr("This call is recorded.");
   return (
     <div className={cn("flex min-w-0 items-center gap-1.5 text-label text-muted-foreground", className)} data-call-recorded={recorded ? "true" : "false"}>
       <p role="status" className="flex min-w-0 items-center gap-1.5">
         <RecordingDot on={recorded} />
-        <span className="min-w-0">
-          {!recorded ? tr("This call is not recorded.") : started ? tr("Recording started") : tr("This call is recorded.")}
-        </span>
+        <span className="min-w-0">{words}</span>
       </p>
       {recorded && (
         <InfoHint label={tr("About Recording")} panelClassName="z-[80]">
@@ -93,6 +97,16 @@ const QUALITY: Record<QualitySample["state"], { bars: number; ink: string; words
   fair: { bars: 2, ink: "bg-warn", words: "Fair connection" },
   poor: { bars: 1, ink: "bg-bad", words: "Poor connection" },
 };
+/** There is no sound and it is being brought back (point 14), on every surface
+ *  of the call. The live region stays; only the word comes and goes. */
+export function ReconnectingLine({ on, className }: { on: boolean; className?: string }) {
+  return (
+    <p role="status" data-call-reconnecting={on ? "true" : "false"} className={cn("text-label text-warn", className)}>
+      {on ? tr("Reconnecting…") : null}
+    </p>
+  );
+}
+
 const BAR_HEIGHT = ["h-[5px]", "h-2", "h-[11px]"];
 
 /** The link quality from getStats (§3.4): bars, colour AND words, never colour alone. */

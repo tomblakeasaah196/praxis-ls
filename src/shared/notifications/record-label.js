@@ -59,7 +59,7 @@ const QUOTED_TO = "COALESCE(NULLIF(c.name, ''), NULLIF(q.requester_company, ''),
 const COSTED_FOR = `COALESCE(NULLIF(dc.name, ''), ${QUOTED_TO})`;
 
 /** A role and, where it is one person's own access (`personal_user_id`), that person. */
-const ROLE = "role t LEFT JOIN app_user u ON u.user_id = t.personal_user_id";
+const ROLE = "role t LEFT JOIN person_seen u ON u.user_id = t.personal_user_id";
 const ROLE_NAME = "COALESCE(NULLIF(u.full_name, ''), t.name)";
 
 const GOODS_RECEIVED = {
@@ -331,7 +331,7 @@ const REGISTRY = {
   leave_allowance: {
     noun: "Leave request",
     from:
-      "leave_request t LEFT JOIN employee e ON e.employee_id = t.employee_id " +
+      "leave_request t LEFT JOIN staff_seen e ON e.employee_id = t.employee_id " +
       "LEFT JOIN leave_type lt ON lt.leave_type_id = t.leave_type_id",
     pk: "t.leave_request_id",
     label: "e.full_name",
@@ -340,7 +340,7 @@ const REGISTRY = {
   },
   hr_contract: {
     noun: "Contract",
-    from: "hr_contract t LEFT JOIN employee e ON e.employee_id = t.employee_id",
+    from: "hr_contract t LEFT JOIN staff_seen e ON e.employee_id = t.employee_id",
     pk: "t.hr_contract_id",
     label: "e.full_name",
     party: "CASE WHEN t.doc_number IS NULL THEN lower(t.status) ELSE t.doc_number || ', ' || lower(t.status) END",
@@ -349,7 +349,7 @@ const REGISTRY = {
   // The same row, as the vault and the signature chain write it.
   employment_contract: {
     noun: "Contract",
-    from: "hr_contract t LEFT JOIN employee e ON e.employee_id = t.employee_id",
+    from: "hr_contract t LEFT JOIN staff_seen e ON e.employee_id = t.employee_id",
     pk: "t.hr_contract_id",
     label: "e.full_name",
     party: "t.doc_number",
@@ -357,14 +357,14 @@ const REGISTRY = {
   },
   hr_query: {
     noun: "Query",
-    from: "hr_query t LEFT JOIN employee e ON e.employee_id = t.employee_id",
+    from: "hr_query t LEFT JOIN staff_seen e ON e.employee_id = t.employee_id",
     pk: "t.hr_query_id",
     label: "t.subject",
     who: "e.full_name",
   },
   hr_sanction: {
     noun: "Sanction",
-    from: "hr_sanction t LEFT JOIN employee e ON e.employee_id = t.employee_id",
+    from: "hr_sanction t LEFT JOIN staff_seen e ON e.employee_id = t.employee_id",
     pk: "t.hr_sanction_id",
     label: "e.full_name",
     party: "lower(t.type)",

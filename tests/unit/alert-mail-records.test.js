@@ -15,7 +15,8 @@ const { kit } = require("../../src/shared/notifications/mail/format");
 const { buildCatalogue, checkSql, checkTables } = require("../../scripts/db/check-query-columns");
 
 const NOW = new Date("2026-12-23T09:00:00Z");
-const viewless = (sql) => sql.replace(/\bdossier_visible\b/g, "dossier");
+// The company wall's views carry the columns of the table each stands for (16500).
+const viewless = (sql) => sql.replace(/\bdossier_visible\b/g, "dossier").replace(/\bperson_seen\b/g, "app_user").replace(/\bstaff_seen\b/g, "employee");
 const everyWord = (card) => JSON.stringify(card);
 
 describe("the facts registry matches the schema", () => {

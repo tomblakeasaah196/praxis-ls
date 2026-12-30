@@ -35,10 +35,11 @@ const W = vi.hoisted(() => {
 
 vi.mock("@/lib/comms-socket", () => ({
   getCommsSocket: () => W.socket, disconnectCommsSocket: () => {}, commsSocketReady: async () => true,
+  onCommsSocketClosed: () => {}, openCallLine: () => W.socket, closeCallLine: () => {}, renewCommsSocket: () => {},
 }));
 vi.mock("@/lib/smartcomm-api", async (real) => {
   const names = ["dialCall", "acceptCall", "declineCall", "hangupCall", "reportCallFailure", "getCall", "getCallState",
-    "reportCallAlive", "getCurrentCall", "getRingingCalls", "getCallTurn", "completeCallRecording", "setCallRecording"];
+    "reportCallAlive", "rejoinCall", "holdCall", "resumeCall", "switchCall", "reportCallView", "getCurrentCall", "getRingingCalls", "getCallTurn", "completeCallRecording", "setCallRecording"];
   return {
     ...(await real<typeof import("@/lib/smartcomm-api")>()),
     ...Object.fromEntries(names.map((n) => [n, (...a: unknown[]) => (W.asked.push([n, ...a]), W.api[n](...a))])),
@@ -49,6 +50,7 @@ vi.mock("./call-recorder", () => ({
   CallRecorder: class {
     constructor(o: { callId: string; side: string }) { W.armed.push({ callId: o.callId, side: o.side }); }
     setMuted() {}
+    hold() {}
     async arm() {}
     async retarget() {}
     async finish() { return { parts: 1, lost: 0 }; }

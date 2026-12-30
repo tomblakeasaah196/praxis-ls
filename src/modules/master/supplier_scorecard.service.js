@@ -74,7 +74,7 @@ async function evaluate(client, { supplierId }) {
     "SELECT count(*)::int AS n FROM compliance_flag WHERE entity_ref = $1 AND resolved_at IS NULL AND severity = ANY($2)",
     [`supplier:${supplierId}`, ["ESCALATED", "RED", "SOFT_BLOCK_RECOMMENDATION", "HARD_BLOCK"]],
   );
-  const activity = await count(client, "SELECT count(*)::int AS n FROM event_log WHERE entity_ref = $1", [`supplier:${supplierId}`]);
+  const activity = await count(client, "SELECT count(*)::int AS n FROM event_seen WHERE entity_ref = $1", [`supplier:${supplierId}`]);
 
   const scores = computeScores({ poClosed, poCancelled, poTotal, openFlags, escalatedFlags, activity });
   await client.query(

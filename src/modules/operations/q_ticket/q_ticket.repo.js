@@ -1,6 +1,7 @@
 /** Q-ticket repository (table `q_ticket`, migration 0310). */
 "use strict";
 const { insertOne, getById, page } = require("../../../shared/db/query-helpers");
+const { asRead } = require("../../../shared/db/wall-words");
 
 const insert = (client, data) => insertOne(client, "q_ticket", data);
 const get = (client, id) => getById(client, "q_ticket", "q_ticket_id", id);
@@ -108,11 +109,11 @@ async function getNamed(client, id) {
 async function replies(client, ticketId) {
   const { rows } = await client.query(
     "SELECT r.*, u.full_name AS author_name FROM q_ticket_reply r " +
-      "  LEFT JOIN app_user u ON u.user_id = r.author_user_id " +
+      "  LEFT JOIN person_seen u ON u.user_id = r.author_user_id " +
       " WHERE r.q_ticket_id = $1 ORDER BY r.created_at ASC",
     [ticketId],
   );
-  return rows;
+  return asRead(client, rows, ["author_label"]);
 }
 
 /** Our people on a query: whoever is in charge of its file, whoever it is given to, and whoever answered on it. */

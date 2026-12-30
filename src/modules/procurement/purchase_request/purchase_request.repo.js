@@ -1,6 +1,7 @@
 /** Purchase-request repository (MOD-62). All SQL lives here. */
 "use strict";
 const { insertOne, appendLine, getById, page } = require("../../../shared/db/query-helpers");
+const { acrossTheWall } = require("../../../shared/db/viewer");
 
 const insertPR = (client, data) => insertOne(client, "purchase_request", data);
 const getPR = (client, id) => getById(client, "purchase_request", "pr_id", id);
@@ -18,7 +19,7 @@ async function setDocNumber(client, id, docNumber) {
   return rows[0] || null;
 }
 /** The company a request is for: its requester's, else the main one. */
-async function companyOf(client, id) {
+const companyOf = acrossTheWall(async (client, id) => {
   const { rows } = await client.query(
     `SELECT e.entity_id FROM purchase_request pr
        JOIN app_user u ON u.user_id = pr.requested_by
@@ -27,7 +28,7 @@ async function companyOf(client, id) {
     [id],
   );
   return (rows[0] && rows[0].entity_id) || require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
-}
+});
 /**
  * `scopeIds` is the caller's scope closure (their organigramme nodes plus
  * everything beneath), or null when they have no assignment at all — in which
@@ -56,7 +57,7 @@ async function listPR(client, q = {}, scopeIds = null) {
 async function listToOrder(client, { id = null, q = null, limit = null } = {}, scopeIds = null) {
   const { rows } = await client.query(
     `SELECT pr.pr_id, pr.doc_number AS ref, pr.department, pr.justification, pr.created_at::date::text AS asked_on, u.full_name AS asked_by
-       FROM purchase_request pr LEFT JOIN app_user u ON u.user_id = pr.requested_by
+       FROM purchase_request pr LEFT JOIN person_seen u ON u.user_id = pr.requested_by
       WHERE pr.status = 'APPROVED' AND ($1::uuid IS NULL OR pr.pr_id = $1)
         AND ($2::uuid[] IS NULL OR pr.scope_id IS NULL OR pr.scope_id = ANY($2))
         AND ($3::text IS NULL OR strpos(search_fold(concat_ws(' ', pr.doc_number, pr.justification, pr.department, u.full_name,

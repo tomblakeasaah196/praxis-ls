@@ -27,6 +27,27 @@
  */
 "use strict";
 const { atomically } = require("../../../shared/db/tx");
+const { forMe, asRead } = require("../../../shared/db/wall-words");
+
+/**
+ * A conversation kept from before the company wall may name somebody now behind
+ * it. The question comes back with their company in that place. An answer is
+ * set aside whole, its tables too: beside the name it may hold a salary.
+ */
+const SET_ASIDE = {
+  en: "This answer named a person of another company, so it is no longer shown. Ask again to get an answer from what you can see today.",
+  fr: "Cette réponse nommait une personne d'une autre société, elle n'est donc plus affichée. Posez à nouveau la question pour obtenir une réponse à partir de ce que vous pouvez voir aujourd'hui.",
+};
+async function kept(client, rows) {
+  const wall = await forMe(client);
+  const told = rows.length ? await wall.words(rows) : rows;
+  return rows.map((row, i) => {
+    if (told === rows || JSON.stringify(told[i]) === JSON.stringify(row)) return row;
+    if (row.role !== "assistant") return { ...row, content: told[i].content };
+    const fr = /[àâçéèêëîïôûùœ]/i.test(String(row.content || ""));
+    return { ...row, content: fr ? SET_ASIDE.fr : SET_ASIDE.en, sources: null, trace: null, visuals: null };
+  });
+}
 
 /**
  * The user's current thread, created on first use.
@@ -72,7 +93,7 @@ async function recentMessages(client, conversationId, limit = 20) {
       "ORDER BY created_at DESC, ai_message_id DESC LIMIT $2",
     [conversationId, limit],
   );
-  return rows.reverse();
+  return kept(client, rows.reverse());
 }
 
 /**
@@ -92,7 +113,7 @@ async function listMessages(client, conversationId, limit = 200) {
       "ORDER BY created_at DESC, ai_message_id DESC LIMIT $2",
     [conversationId, limit],
   );
-  return rows.reverse();
+  return kept(client, rows.reverse());
 }
 
 /**
@@ -111,7 +132,10 @@ async function listPendingActions(client, conversationId, userId) {
       "ORDER BY created_at ASC, action_run_id ASC",
     [conversationId, userId],
   );
-  return rows;
+  // One prepared about somebody now behind the company wall could not run.
+  const { words } = await forMe(client);
+  const told = await words(rows.map((r) => r.proposed_payload));
+  return rows.filter((r, i) => JSON.stringify(told[i]) === JSON.stringify(r.proposed_payload));
 }
 
 /**
@@ -181,7 +205,7 @@ async function listConversations(client, userId, { limit = 50, includeArchived =
       LIMIT $2`,
     [userId, limit, includeArchived === true],
   );
-  return rows;
+  return asRead(client, rows, ["title"]);
 }
 
 /**
@@ -198,7 +222,7 @@ async function conversationMeta(client, conversationId, userId) {
       ${CONVERSATION_GROUP}`,
     [conversationId, userId],
   );
-  return rows[0] || null;
+  return (await asRead(client, rows, ["title"]))[0] || null;
 }
 
 /**
@@ -264,13 +288,13 @@ async function followUpAnswers(client, conversationId) {
  */
 async function answerForUser(client, messageId, userId) {
   const { rows } = await client.query(
-    `SELECT m.ai_message_id, m.content, m.visuals, m.created_at, c.conversation_id
+    `SELECT m.ai_message_id, m.role, m.content, m.visuals, m.created_at, c.conversation_id
        FROM ai_message m
        JOIN ai_conversation c ON c.conversation_id = m.conversation_id
       WHERE m.ai_message_id = $1 AND m.role = 'assistant' AND c.user_id = $2 AND c.deleted_at IS NULL`,
     [messageId, userId],
   );
-  return rows[0] || null;
+  return (await kept(client, rows))[0] || null;
 }
 
 /** The question that produced an answer: the user turn just before it. */
@@ -281,6 +305,7 @@ async function questionBefore(client, conversationId, createdAt) {
       ORDER BY created_at DESC, ai_message_id DESC LIMIT 1`,
     [conversationId, createdAt],
   );
+  await asRead(client, rows, ["content"]);
   return rows[0] ? rows[0].content : null;
 }
 
@@ -451,6 +476,7 @@ async function conversationSummary(client, conversationId) {
     "SELECT summary, summary_through, summary_at FROM ai_conversation WHERE conversation_id = $1",
     [conversationId],
   );
+  await asRead(client, rows, ["summary"]);
   return rows[0] || { summary: null, summary_through: null, summary_at: null };
 }
 
@@ -488,7 +514,7 @@ async function messagesAwaitingSummary(client, conversationId, { keepRecent = 20
       ORDER BY r.created_at ASC, r.ai_message_id ASC`,
     [conversationId, keepRecent, sinceMessageId],
   );
-  return rows;
+  return kept(client, rows);
 }
 
 /**

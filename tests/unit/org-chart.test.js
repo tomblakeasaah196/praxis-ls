@@ -100,14 +100,14 @@ describe("GET /employees/org-chart", () => {
       }),
       tenantDb: jest.fn(async (fn) => {
         order.push("tenant");
-        return fn({ query: async (sql) => ({ rows: /FROM scope/.test(sql) ? DEPTS : PEOPLE }) });
+        return fn({ query: async (sql) => ({ rows: /company_wall/.test(sql) ? [] : /FROM scope/.test(sql) ? DEPTS : PEOPLE }) });
       }),
       query: {},
     };
     const res = { json: jest.fn() };
     await controller.orgChart(req, res, (e) => { throw e; });
-    // The chart, then the person-card fields: two reads, none nested.
-    expect(order).toEqual(["tenant", "tenant"]);
+    // The chart and the person-card fields, on one connection.
+    expect(order).toEqual(["tenant"]);
     expect(req.identityDb).not.toHaveBeenCalled();
     const { data } = res.json.mock.calls[0][0];
     expect(data.people).toHaveLength(3);
@@ -214,7 +214,7 @@ describe("the person card: photo, work contacts, login and presence", () => {
     const req = {
       tenant: { slug: "smart" },
       env: "live",
-      tenantDb: jest.fn(async (fn) => fn({ query: async () => ({ rows: CARDS }) })),
+      tenantDb: jest.fn(async (fn) => fn({ query: async (sql) => ({ rows: /company_wall/.test(sql) ? [] : CARDS }) })),
     };
     const res = { json: jest.fn() };
     await controller.orgChartPresence(req, res, (e) => { throw e; });
@@ -283,6 +283,32 @@ describe("a department's head", () => {
   });
 });
 
+describe("one company's part of the chart, on a paper that may be passed on", () => {
+  const depts = [
+    { scope_id: "top", name: "Head Office", parent_scope_id: null },
+    { scope_id: "ops", name: "South Operations", parent_scope_id: "top" },
+    { scope_id: "fin", name: "Finance", parent_scope_id: "top", entity_id: "north" },
+    { scope_id: "new", name: "Nobody Yet", parent_scope_id: "top" },
+  ];
+  const people = [{ employee_id: "a", scope_id: "fin", entity_id: "north" }, { employee_id: "s", scope_id: "ops", entity_id: "south" }];
+  const names = (id) => orgchart.ofCompany({ departments: depts, people }, id).departments.map((d) => d.scope_id);
+
+  test("keeps its people, their departments and what those hang from", () => {
+    expect(names("north")).toEqual(["top", "fin"]);
+    expect(names("south")).toEqual(["top", "ops"]);
+    expect(orgchart.ofCompany({ departments: depts, people }, "north").people.map((p) => p.employee_id)).toEqual(["a"]);
+  });
+
+  test("a reader of both companies must say which one", async () => {
+    const both = [{ entity_id: "north", name: "North" }, { entity_id: "south", name: "South" }];
+    const rows = (sql) => (/company_wall/.test(sql) ? both : /FROM scope/.test(sql) ? depts : people);
+    const req = { tenantDb: (fn) => fn({ query: async (sql) => ({ rows: rows(sql) }) }), query: { entity_id: "elsewhere" } };
+    await new Promise((done) => {
+      controller.orgChartPdf(req, {}, (e) => { expect(e).toMatchObject({ code: "COMPANY_NEEDED", status: 422 }); done(); });
+    });
+  });
+});
+
 describe("the PDF", () => {
   const tpl = registry.get("ORG_CHART");
   const chart = { ...orgchart.assemble({ departments: DEPTS, people: PEOPLE }), generated_on: "2026-12-04" };
@@ -325,6 +351,17 @@ describe("the PDF", () => {
     const html = print({ departments: DEPTS, people, totals: { people: 2, departments: 2 } });
     const [, lines] = tables(html);
     expect(lines.slice(1).sort()).toEqual(["Abel Biya Agent Operations", "Zoe Ewane Agent Operations"]);
+  });
+
+  test("the other company's CEO comes first in both tables, is not counted, and keeps who reports to them", () => {
+    const people = staff([{ employee_id: "p-1", full_name: "Abel Biya", reports_to: "c-1" }]);
+    const ceos = [{ employee_id: "c-1", full_name: "Zara Sarr", job_title: "Chief Executive", company: "South Freight", user_id: "u" }];
+    const data = orgchart.assemble({ departments: DEPTS, people, ceos });
+    expect(data.totals.people).toBe(1);
+    expect(data.ceos).toEqual([{ employee_id: "c-1", full_name: "Zara Sarr", job_title: "Chief Executive", company: "South Freight" }]);
+    const [places, lines] = tables(print(data));
+    expect(places[1]).toBe("Zara Sarr Chief Executive, South Freight");
+    expect(lines.slice(1)).toEqual(["Zara Sarr Chief Executive, South Freight", "Abel Biya Agent Operations"]);
   });
 
   test("a small company fits one page; a large one repeats its headings and numbers its pages", () => {

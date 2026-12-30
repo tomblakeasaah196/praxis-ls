@@ -115,7 +115,7 @@ async function fallbackOn(client, { scope, country, on, today }) {
 async function cardsOn(client, on) {
   const { rows } = await client.query(
     `SELECT DISTINCT ON (t.scope, t.country, t.rate_provider_id, t.port_place_id) ${CARD_COLS}, u.full_name AS saved_by
-       FROM extra_charge_tariff t LEFT JOIN app_user u ON u.user_id = t.created_by
+       FROM extra_charge_tariff t LEFT JOIN person_seen u ON u.user_id = t.created_by
       WHERE t.effective_from <= $1::date
       ORDER BY t.scope, t.country, t.rate_provider_id, t.port_place_id, ${inForce("$1::date")}`,
     [on],
@@ -310,8 +310,8 @@ async function openFiles(client) {
        FROM dossier_visible d
        JOIN service_type st ON st.service_type_id = d.service_type_id AND st.captures_containers
        LEFT JOIN client_master c ON c.client_id = d.client_id
-       LEFT JOIN app_user u ON u.user_id = d.owner_ops_id
-       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN person_seen u ON u.user_id = d.owner_ops_id
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
        LEFT JOIN dossier_extra_charge x ON x.dossier_id = d.dossier_id
       WHERE d.status NOT IN ('COMPLETED', 'CANCELLED')
         AND EXISTS (SELECT 1 FROM dossier_container_line l WHERE l.dossier_id = d.dossier_id)

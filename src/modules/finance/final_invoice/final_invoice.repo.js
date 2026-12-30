@@ -314,7 +314,7 @@ async function otherInvoices(client, { dossierId = null, quotationId = null, inv
  */
 async function explainedByEditor(client, invoiceId) {
   const { rows } = await client.query(
-    `SELECT after_json ->> 'approver' = 'false' AS by_editor FROM immutable_ledger
+    `SELECT after_json ->> 'approver' = 'false' AS by_editor FROM ledger_seen
       WHERE entity_ref = 'invoice:' || $1 AND action = 'final_invoice.pricing_override'
       ORDER BY ledger_id DESC LIMIT 1`,
     [invoiceId],

@@ -14,6 +14,8 @@
 const PENDING_QUEUE_MAX = 2000;
 
 const { insertOne, updateOne, getById, page } = require("../../shared/db/query-helpers");
+const { asSystem } = require("../../shared/db/viewer");
+const { asRead } = require("../../shared/db/wall-words");
 const { IN_APPROVALS: newVersion } = require("../costing/costing/costing.version.repo");
 
 /** The columns a step is written with; approver_kind decides who answers it. */
@@ -165,14 +167,14 @@ module.exports = {
 
   /** The authorities (VALIDATOR, APPROVER) at least one active person holds. */
   async capabilitiesHeld(client) {
-    const { rows } = await client.query(
+    const { rows } = await asSystem(client, () => client.query(
       `SELECT DISTINCT c.code
          FROM live.user_capability uc
          JOIN live.capability c ON c.capability_id = uc.capability_id
          JOIN live.app_user u ON u.user_id = uc.user_id
         WHERE u.status = 'ACTIVE'
         ORDER BY c.code`,
-    );
+    ));
     return rows.map((r) => r.code);
   },
 
@@ -199,7 +201,7 @@ module.exports = {
       `SELECT * FROM workflow_version WHERE workflow_id = $1 ORDER BY version_no DESC`,
       [workflowId],
     );
-    return rows;
+    return asRead(client, rows, ["changed_by_name", "change_note"]);
   },
   async writeVersion(client, workflowId, { note = null, changedBy = null, changedByName = null } = {}) {
     const { rows } = await client.query(
@@ -446,7 +448,7 @@ module.exports = {
          ${newVersion.join}
          LEFT JOIN leave_request lr ON at.entity_ref = 'leave_allowance:' || lr.leave_request_id::text
          LEFT JOIN leave_type    lvt ON lvt.leave_type_id = lr.leave_type_id
-         LEFT JOIN employee      e  ON e.employee_id = lr.employee_id
+         LEFT JOIN staff_seen      e  ON e.employee_id = lr.employee_id
          LEFT JOIN LATERAL (
               -- Who asked: the approval says (15190); older ones fall back to
               -- the earliest attributed actor, as requesterFor does.
@@ -454,8 +456,8 @@ module.exports = {
                 SELECT el.actor_user_id FROM event_log el
                  WHERE el.entity_ref = at.entity_ref AND el.actor_user_id IS NOT NULL
                  ORDER BY el.created_at ASC LIMIT 1)) AS actor_user_id) rq ON true
-         LEFT JOIN ${idp}app_user ru ON ru.user_id = rq.actor_user_id
-         LEFT JOIN ${idp}app_user au ON au.user_id = at.assigned_user_id
+         LEFT JOIN ${idp}person_seen ru ON ru.user_id = rq.actor_user_id
+         LEFT JOIN ${idp}person_seen au ON au.user_id = at.assigned_user_id
          ${where}
         ORDER BY at.created_at DESC LIMIT $1 OFFSET $2`,
       params,

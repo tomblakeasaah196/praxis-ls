@@ -367,7 +367,7 @@ async function signInternal(client, opts) {
             e.job_title,
             u.email
        FROM app_user u
-       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
       WHERE u.user_id = $1`,
     [actor.user_id],
   );

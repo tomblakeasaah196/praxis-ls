@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
+const { asRead } = require("../../../shared/db/wall-words");
 const returns = require("./milestone.returns");
 
 function insertTemplate(client, data) { return insertOne(client, "milestone_template", data); }
@@ -469,7 +470,7 @@ async function takenOff(client, dossierId) {
       "  FROM milestone_taken_off WHERE dossier_id = $1 ORDER BY taken_off_at DESC, milestone_instance_id",
     [dossierId],
   );
-  return rows;
+  return asRead(client, rows, ["taken_off_by_name", "reason"]);
 }
 const getTakenOff = (client, id) => getById(client, "milestone_taken_off", "milestone_instance_id", id);
 
@@ -570,7 +571,7 @@ async function commitmentHistory(client, dossierId, limit = 50) {
       " ORDER BY occurred_at DESC LIMIT $2",
     [dossierId, limit],
   );
-  return rows;
+  return asRead(client, rows, ["changed_by_name", "reason"]);
 }
 
 /**
@@ -601,7 +602,7 @@ async function rolesWithPeople(client) {
     `SELECT r.code::text AS code, r.name, COUNT(u.user_id)::int AS people
        FROM ${id}role r
        LEFT JOIN ${id}user_role ur ON ur.role_id = r.role_id
-       LEFT JOIN ${id}app_user u ON u.user_id = ur.user_id AND u.status = 'ACTIVE'
+       LEFT JOIN ${id}person_seen u ON u.user_id = ur.user_id AND u.status = 'ACTIVE'
       WHERE r.personal_user_id IS NULL
       GROUP BY r.role_id, r.code, r.name
       ORDER BY r.name, r.code`,
@@ -622,8 +623,8 @@ async function lateStages(client) {
       "  FROM milestone_instance mi " +
       "  JOIN dossier_visible d ON d.dossier_id = mi.dossier_id AND d.status NOT IN ('COMPLETED', 'CANCELLED') " +
       "  LEFT JOIN client_master c ON c.client_id = d.client_id " +
-      "  LEFT JOIN app_user u ON u.user_id = d.owner_ops_id " +
-      "  LEFT JOIN employee e ON e.employee_id = u.employee_id " +
+      "  LEFT JOIN person_seen u ON u.user_id = d.owner_ops_id " +
+      "  LEFT JOIN staff_seen e ON e.employee_id = u.employee_id " +
       " WHERE mi.status <> 'DONE' AND mi.health IN ('DELAYED', 'BREACH_FORECAST') " +
       " ORDER BY mi.planned_due NULLS LAST, d.ref, mi.stage_seq",
   );
@@ -638,8 +639,8 @@ async function untoldReleases(client) {
       "  FROM milestone_rebaseline_log l " +
       "  JOIN dossier_visible d ON d.dossier_id = l.dossier_id AND d.status NOT IN ('COMPLETED', 'CANCELLED') " +
       "  LEFT JOIN client_master c ON c.client_id = d.client_id " +
-      "  LEFT JOIN app_user u ON u.user_id = d.owner_ops_id " +
-      "  LEFT JOIN employee e ON e.employee_id = u.employee_id " +
+      "  LEFT JOIN person_seen u ON u.user_id = d.owner_ops_id " +
+      "  LEFT JOIN staff_seen e ON e.employee_id = u.employee_id " +
       " WHERE l.outcome = 'LOCK_RELEASED' AND l.told_at IS NULL " +
       " ORDER BY l.occurred_at, l.milestone_rebaseline_log_id",
   );
@@ -657,7 +658,7 @@ async function returnsDue(client, { today, before }) {
       "  FROM milestone_instance mi " +
       "  JOIN dossier_visible d ON d.dossier_id = mi.dossier_id AND d.status NOT IN ('COMPLETED', 'CANCELLED') " +
       "  LEFT JOIN client_master c ON c.client_id = d.client_id " +
-      "  LEFT JOIN app_user u ON u.user_id = d.owner_ops_id " +
+      "  LEFT JOIN person_seen u ON u.user_id = d.owner_ops_id " +
       "  LEFT JOIN LATERAL (SELECT count(*) AS boxes, count(*) FILTER (WHERE x.returned_on IS NULL) AS still_out, " +
       "                            bool_or(x.returned_on IS NULL AND x.out_of_port_on IS NOT NULL) AS dated " +
       "                       FROM dossier_container_unit x WHERE x.dossier_id = mi.dossier_id) box ON true " +

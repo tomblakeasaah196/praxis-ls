@@ -191,9 +191,9 @@ d("a recorded call, end to end on a real schema (audit H1)", () => {
     return rows[0].call_id;
   }
 
-  async function upload(userId, callId, side, index, bytes) {
+  async function upload(userId, callId, side, index, bytes, more = {}) {
     return as(userId).post(`/calls/${callId}/recording`)
-      .field("side", side)
+      .field({ ...more, side })
       .field("part_index", String(index))
       .field("part_count", String(index))
       .field("duration_ms", "2000")
@@ -271,6 +271,18 @@ d("a recorded call, end to end on a real schema (audit H1)", () => {
   it("the stub is a real check: it refuses a headerless part (control for A3)", () => {
     expect(() => mockAssertDecodable(HEADERLESS, "stub")).toThrow(/no container header|could not decode/);
     expect(() => mockAssertDecodable(recording(0), "stub")).not.toThrow();
+  });
+
+  it("a part keeps where it began, and one from an older page has none (16510)", async () => {
+    const callId = await newCall();
+    expect((await upload(caller, callId, "caller", 1, recording(41), { started_ms: "0" })).status).toBe(201);
+    expect((await upload(caller, callId, "caller", 2, recording(42), { started_ms: "190250" })).status).toBe(201);
+    expect((await upload(callee, callId, "callee", 1, recording(43))).status).toBe(201);
+    const { rows } = await q("SELECT side, part_index, started_ms FROM comms_call_recording WHERE call_id = $1 ORDER BY side DESC, part_index", [callId]);
+    expect(rows.map((r) => [r.side, r.part_index, r.started_ms])).toEqual([["caller", 1, 0], ["caller", 2, 190250], ["callee", 1, null]]);
+    await q("DELETE FROM comms_call WHERE call_id = $1", [callId]);
+    mockState.jobs.length = 0;
+    mockState.objects.clear();
   });
 
   /** Settings, Calls: "Send each summary by itself". On for a company that never chose. */

@@ -120,7 +120,7 @@ device where the quirks live.
 | P5 | Open the app **mid-ring** (because the phone buzzed): the ring shows in the app. | PENDING | PENDING | PENDING | PENDING |
 | P6 | Let a ring go unanswered with the app closed: the notification becomes *"Missed call — <name>"* (it does not stay pinned). Tap it: the conversation opens. | PENDING | PENDING | PENDING | PENDING |
 | P7 | **Settings → Calls → This device**: every line is green on a set-up device, and **Send a test ring** rings it (on iPhone: the installed app only). | PENDING | PENDING | PENDING | PENDING |
-| P8 | Mid-call, switch **Wi-Fi → 4G** (walk out of range, or turn Wi-Fi off). *"Reconnecting…"* may show; the call recovers within ~20 s, not ends. | PENDING | PENDING | — | — |
+| P8 | Mid-call, switch **Wi-Fi → 4G** (walk out of range, or turn Wi-Fi off). *"Reconnecting…"* may show; the call recovers within a few seconds of the new network, not ends (V6 has it in detail). | PENDING | PENDING | — | — |
 | P9 | **Both** phones on **mobile data** (both relayed through TURN): the call connects and both hear each other. Then turn on **Relay-only calls** and repeat. | PENDING | PENDING | — | — |
 | P10 | From a network that allows **only TCP 443** (a locked-down office or hotel Wi-Fi, or a laptop firewall that blocks everything else), place a call: it connects through `turns:` on 443. | — | — | PENDING | PENDING |
 | P11 | Double-tap the dial icon quickly: one call rings, not two. | PENDING | PENDING | PENDING | PENDING |
@@ -197,25 +197,32 @@ only proof that a phone actually moves the sound.
 
 ---
 
-## 5f. The repairs of 29/12/2026 (field notes FN-5 and FN-6)
+## 5f. The repairs, the return and the hold of 29/12/2026 (field notes FN-5 to FN-7)
 
 What only a real phone can show. Everything around these rows is tested with a
-real socket server, a real database or a real browser; how a phone treats its
-microphone, its screen and its networks is not something a test runner can see.
-The owner runs these. V3, V4, V6 and V7 describe what happens after PR 1 of this
-work; PR 2 (automatic return and hold) changes them, and they are run again then.
+real socket server, a real database or real browsers in networks of their own
+(`scripts/calls/prove-return.js`); how a phone treats its microphone, its screen
+and its networks is not something a test runner can see. The owner runs these.
+
+"On hold" means: the other person reads *"<your name> is busy"* with how long, and
+hears soft chords. "Back by itself" means: no tap, and the sound is there again.
 
 | # | Script | A | B |
 | --- | --- | --- | --- |
 | V1 | On a call, **leave the screen alone for 2 minutes** while the other person talks and listens. The screen stays on, black with the time and a slider after 8 s. Both sides hear each other all the way, and the slider brings the controls back. | PENDING | PENDING |
 | V2 | On a call, hold the phone **against the cheek** for a minute, moving it about. No mute, no hang-up. | PENDING | PENDING |
-| V3 | On a call, go to **another app for 30 s**, talking all the time, and come back. The call is still on. Write down whether the other person heard you meanwhile (the phone decides), and that they hear you again once you are back. | PENDING | PENDING |
-| V4 | On a call, **answer a phone call** (or a WhatsApp call), talk for 20 s, end it, and come back to Praxis. Write down what each side heard, and whether your microphone came back by itself. | PENDING | PENDING |
+| V3 | On a call, go to **another app for 30 s**, talking all the time, and come back. If the phone stops the microphone, the other person sees the hold within about 5 s and hears the chords, never silence and never "Reconnecting". If the phone lets it run, they go on hearing you. Back in Praxis, the call is back by itself within about 3 s. Write down which of the two happened. | PENDING | PENDING |
+| V4 | On a call, **answer a phone call** (or a WhatsApp call), talk for 20 s, end it, and come back to Praxis. The other person sees the hold and hears the chords, and nothing of your other call. Afterwards the call is back by itself. Write down whether a button had to be pressed to give the microphone back. | PENDING | PENDING |
 | V5 | On a call, **lock Praxis** (your menu → Lock screen). You both keep talking. The lock screen shows the time, Mute and End Call, and **no name**. Mute works. End Call ends it for both. | PENDING | PENDING |
-| V6 | On a call, go **from Wi-Fi to mobile data** (turn Wi-Fi off). Write down how long the sound was gone, and whether the call came back or ended. Do it once from the side that called and once from the side that was called. | PENDING | PENDING |
-| V7 | On a call, **refresh the page** (B: pull down or the browser menu; A: close the app and open it again). After PR 1 the call ends for both people, neither is left "already on a call", and both have Call Back. | PENDING | PENDING |
+| V6 | On a call, go **from Wi-Fi to mobile data** (turn Wi-Fi off), and back again. Both sides read "Reconnecting" for a moment and the sound is back by itself, within a few seconds of the new network. Do it once from the side that called and once from the side that was called. Write down how long the sound was gone. | PENDING | PENDING |
+| V7 | On a call, **refresh the page** (B: pull down or the browser menu; A: close the app and open it again within 30 s). The call is back by itself, on both sides. On an iPhone Home Screen app one Allow for the microphone is the phone's own and is expected; nothing else is asked. | PENDING | PENDING |
 | V8 | Refuse the microphone when Answer asks for it. **The ring stays**, with the reason. Allow it in the settings and press Answer again: the call connects. | PENDING | PENDING |
-| V9 | While on a call, have a third person ring you. Nothing rings, your call shows *"<name> called"*, they read that you are on another call, and afterwards it is a missed call with Call Back. | PENDING | PENDING |
+| V9 | While on a call, have a third person ring you. Nothing rings, your call shows *"<name> is calling"* with **Hold and Answer**, and they read that you are on another call. Do nothing: when they give up it reads *"<name> called"* and is a missed call with Call Back. | PENDING | PENDING |
+| V10 | The same, and press **Hold and Answer**. The first person is on hold with the chords, and you hear the second. The switch icon moves you between the two. End one: you are back on the other. | PENDING | PENDING |
+| V11 | On hold, listen to **the chords** for a full minute on this device, on the loudspeaker and with a headset. Soft, no crackle, no gap and no jump, and they stop as soon as the other person is back. | PENDING | PENDING |
+| V12 | On a call, **turn the screen off with the power button** for a minute, then on again. The other person sees the hold, and the call is back by itself. Do it again for more than 5 minutes: the call ends, and both people have Call Back. | PENDING | PENDING |
+| V13 | On a call on the phone, open Praxis on a computer. A line says you are on a call, with a **Continue Here** icon. One tap: the call goes on there and the phone lets go. | PENDING | PENDING |
+| V14 | Recording on. Do V4 and V7 in one call, talking before, between and after. The transcript has all of it but the last two seconds before the refresh, nothing from the hold, and the two people's sentences in the right order. | PENDING | PENDING |
 
 ---
 

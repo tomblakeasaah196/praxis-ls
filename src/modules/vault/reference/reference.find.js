@@ -13,7 +13,8 @@
  * only while its AI memory is on.
  *
  * A PAGE THAT WAS HARD TO READ (a scan) is opened and never quoted, and so is a
- * sentence holding a word we were not sure of.
+ * sentence holding a word we were not sure of, or on any scan a figure or a date:
+ * a 6 read for an 8 looks as sure as the right one, so people check it on the page.
  */
 "use strict";
 const { reference: shared } = require("@praxis/shared");
@@ -22,7 +23,8 @@ const { logger } = require("../../../config/logger");
 const platformDb = require("../../../services/platform/db");
 const embeddings = require("../../../services/ai/embeddings.service");
 const { isVectorizationOn } = require("../../../services/ai/memory-access");
-const { sentences, termsOf, askedOf } = require("./reference.passages");
+const { ARTICLE, sentences, termsOf, askedOf } = require("./reference.passages");
+const { says } = require("./reference.abbreviations");
 const { rank, rarity } = require("./reference.ranking");
 const { unzip } = require("./reference.scan");
 const { included, own } = require("./reference.service");
@@ -42,7 +44,29 @@ const LONGEST = 500;
 /** Under this share of the question, a sentence was not found by its words. */
 const SAID = 0.34;
 
-const query = (forms) => forms.map((f) => `'${f}'`).join(" | ");
+const query = (forms) => forms.map((f) => `(${f.split("&").map((t) => `'${t}'`).join(" & ")})`).join(" | ");
+
+/** The chapters a place on a page is in, the widest first. A heading printed further down the page (`at`) is not one yet. */
+function chaptersAt(chapters, page, at) {
+  const open = [];
+  for (const c of chapters) {
+    if (c.page > page || (c.page === page && (c.at ?? 0) > at)) break;
+    open.splice(c.depth || 0, open.length, c.title);
+  }
+  return open.filter(Boolean);
+}
+
+const keyOf = (r) => `${r.file_id}:${r.page}:${r.part}`;
+
+/** The pages of the chapters called by one of `names`: under "Société à responsabilité limitée" the articles say "la société". */
+function named({ file_id, pages, chapters }, names) {
+  return chapters.flatMap((c, i) => {
+    const terms = termsOf(c.title, null);
+    if (!names.some((forms) => says(forms, (t) => terms.has(t)))) return [];
+    const next = chapters.slice(i + 1).find((o) => (o.depth || 0) <= (c.depth || 0));
+    return [{ file_id, first: c.page, last: next ? next.page : pages }];
+  });
+}
 
 /** The best passages of one shelf. */
 async function onShelf(engine, db, scope, { asked, vector, model, within }) {
@@ -51,12 +75,19 @@ async function onShelf(engine, db, scope, { asked, vector, model, within }) {
   if (!total) return [];
   const weights = rarity(total, counts);
   const sum = weights.reduce((a, b) => a + b, 0) || 1;
-  const rows = await engine.repo.nearest(db, {
+  const chapters = new Map((await engine.repo.shelfChapters(db, within)).map((f) => [f.file_id, f]));
+  const about = {
     queries, weights: weights.map((w) => w / sum), articles: asked.articles.length ? query(asked.articles) : null,
     vector: vector ? `[${vector.join(",")}]` : null, model: vector ? model : null, within, limit: LOOKED_AT,
-  });
+  };
+  const rows = await engine.repo.nearest(db, about);
+  const inside = asked.names.length ? [...chapters.values()].flatMap((f) => named(f, asked.names)) : [];
+  if (inside.length) {
+    const had = new Set(rows.map(keyOf));
+    rows.push(...(await engine.repo.nearest(db, { ...about, inside })).filter((r) => !had.has(keyOf(r))));
+  }
   const list = rows.map((r) => ({
-    ...r, scope, text: r.words.slice(r.start_at, r.end_at), terms: new Set(r.terms), title: termsOf(`${r.title_en || ""} ${r.title_fr || ""}`, null),
+    ...r, scope, chapters: chapters.get(r.file_id).chapters, under: termsOf(chaptersAt(chapters.get(r.file_id).chapters, r.page, r.start_at).join(" "), null), text: r.words.slice(r.start_at, r.end_at), terms: new Set(r.terms), title: termsOf(`${r.title_en || ""} ${r.title_fr || ""}`, null),
   }));
   return rank(list, asked, weights);
 }
@@ -127,17 +158,29 @@ function doubted(page, from, to) {
   return false;
 }
 
-/** The sentence as it is on the page, on one line, or null when it cannot be given as the text's own. */
-function quoted(p) {
-  if (!p.sentence || p.unsure) return null;
-  const from = p.start_at + p.sentence.start;
-  if (doubted(p, from, p.start_at + p.sentence.end)) return null;
+/** The number of the article a sentence begins, or of its paragraph: it says where the sentence stands, not what the law says. */
+const LABEL = new RegExp(`^(?:${ARTICLE.source}[\\s.:–—-]*)?(?:\\(?\\d{1,2}[.)°]\\s*)?`, "u");
+
+/** The words of its sentence on one line; of a scan, without the number it begins with. */
+function saidBy(p) {
   const words = p.text.slice(p.sentence.start, p.sentence.end).replace(/\s+/g, " ").trim();
-  return words.length <= LONGEST ? words : `${words.slice(0, LONGEST).replace(/\s+\S*$/, "")}…`;
+  return p.places ? words.replace(LABEL, "") : words;
 }
 
-/** The chapter a place on a page is in. A heading printed further down the page (`at`) is not it yet. */
-const chapterAt = (chapters, page, at) => (chapters || []).filter((c) => c.page < page || (c.page === page && (c.at ?? 0) <= at)).pop()?.title || null;
+/** Why its sentence is not given as the text's own: `hard` to read, `figures` read on a scan; null when it is given. */
+function unquoted(p) {
+  if (!p.sentence || p.unsure) return "hard";
+  const from = p.start_at + p.sentence.start;
+  if (doubted(p, from, p.start_at + p.sentence.end) || !saidBy(p)) return "hard";
+  return p.places && /\d/.test(saidBy(p)) ? "figures" : null;
+}
+
+/** The sentence as it is on the page, on one line, or null. */
+function quoted(p) {
+  if (unquoted(p)) return null;
+  const words = saidBy(p);
+  return words.length <= LONGEST ? words : `${words.slice(0, LONGEST).replace(/\s+\S*$/, "")}…`;
+}
 
 /** The question's meaning, or null: the words then answer alone. */
 async function meaningOf(question) {
@@ -177,15 +220,12 @@ async function findPages(withDb, { question, lang = "en", within = null }) {
 
   const byMeaning = found.filter((p) => p.said < SAID && !p.head && !p.unsure);
   if (vector && byMeaning.length) await sentencesByMeaning(byMeaning, vector);
-  // Of the pages offered alone: the list of a tax code is long, and a question looks at many pages.
-  const chaptersOf = (p) => (p.scope === "own" ? withDb((c) => own.repo.chapters(c, p.file_id)) : included.repo.chapters(platformDb, p.file_id));
-  const chapters = new Map(await Promise.all(found.map(async (p) => [p, await chaptersOf(p)])));
   return found.map((p) => {
     const sentence = quoted(p);
     const at = { document_id: p.document_id, file_id: p.file_id, page: p.page };
     return {
       ...at, scope: p.scope, title_en: p.title_en, title_fr: p.title_fr, edition: p.label, language: p.language,
-      chapter: chapterAt(chapters.get(p), p.page, p.start_at + (p.sentence ? p.sentence.start : 0)), sentence, link: shared.pageLink(at), shown: shared.pageLink({ ...at, words: sentence }),
+      chapter: chaptersAt(p.chapters, p.page, p.start_at + (p.sentence ? p.sentence.start : 0)).pop() || null, sentence, check_figures: unquoted(p) === "figures", link: shared.pageLink(at), shown: shared.pageLink({ ...at, words: sentence }),
     };
   });
 }

@@ -5,6 +5,8 @@ const { page, TOTAL_COL, splitTotal } = require("../../shared/db/query-helpers")
 const { predicate } = require("./notification.access");
 const { isSandboxClient, LIVE_SCHEMA } = require("../smartcomm/smartcomm.env");
 const { LIVE_IN_BOTH_MODES } = require("../../shared/notifications/categories");
+const { acrossTheWall } = require("../../shared/db/viewer");
+const { asRead } = require("../../shared/db/wall-words");
 
 /** The rows a person in TEST reads and marks in LIVE. Our own keys, never a caller's words. */
 const REAL_IN_TEST = `category IN (${LIVE_IN_BOTH_MODES.map((c) => `'${c}'`).join(", ")})`;
@@ -70,6 +72,8 @@ async function mine(client, userId, q = {}, gate = null) {
     params,
   );
   const split = splitTotal(rows);
+  // An alert older than the company wall may name somebody now behind it.
+  await asRead(client, split.rows, ["title", "body", "title_fr", "body_fr"]);
   Object.defineProperty(split.rows, "_total", { value: split.total, enumerable: false });
   Object.defineProperty(split.rows, "_page", { value: { limit, offset }, enumerable: false });
   return split.rows;
@@ -609,7 +613,7 @@ async function activeEmailsFor(client, userIds) {
     `SELECT u.user_id, COALESCE(NULLIF(btrim(e.email::text), ''), u.email::text) AS email,
             u.email::text AS sign_in_email, u.full_name, p.value #>> '{}' AS language
        FROM app_user u
-       LEFT JOIN employee e ON e.employee_id = u.employee_id AND e.is_active
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id AND e.is_active
        LEFT JOIN user_preference p
          ON p.user_id = u.user_id AND p.section = 'language' AND p.key = 'code'
       WHERE u.user_id = ANY($1::uuid[]) AND u.status = 'ACTIVE'`,
@@ -636,5 +640,10 @@ module.exports = {
   savePushSubscription, deletePushSubscription,
   setRotationToken, rotatePushSubscription, countPushSubscriptions, listPushSubscriptions,
   claimDeviceLapseNotice, clearDeviceLapse,
-  roleRecipients, roleCodeRecipients, namesOf, requesterFor, recipientsWithPermission, answeredBy,
+  // Who to tell is the same list whoever set the alert off, so these read past
+  // the company wall; what each of them is told is decided one by one
+  // (shared/db/wall-words.js). `namesOf` answers a reader, and does not.
+  roleRecipients: acrossTheWall(roleRecipients), roleCodeRecipients: acrossTheWall(roleCodeRecipients),
+  requesterFor: acrossTheWall(requesterFor), recipientsWithPermission: acrossTheWall(recipientsWithPermission),
+  namesOf, answeredBy,
 };

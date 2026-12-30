@@ -42,10 +42,18 @@
 const { shownAvatar } = require("../../../shared/people/shown-avatar");
 const { localToday } = require("./employees.lifecycle");
 
+/** Did this login choose to hide when they were last here? */
+const HIDES_PRESENCE = `(au.user_id IS NOT NULL AND EXISTS (
+               SELECT 1 FROM live.user_preference hp
+                WHERE hp.user_id = au.user_id AND hp.section = 'calls'
+                  AND hp.key = 'hide_last_seen' AND hp.value = 'true'::jsonb))`;
+
+const lastSeen = (c) => (c.presence_hidden || !c.last_seen_at ? null : new Date(c.last_seen_at).toISOString());
+
 /** Departments as the chart draws them. Run on the env-selected connection (15460). */
 async function departmentRows(client) {
   const { rows } = await client.query(
-    `SELECT scope_id, code, name, parent_scope_id, head_employee_id
+    `SELECT scope_id, code, name, parent_scope_id, head_employee_id, entity_id
        FROM scope
       ORDER BY name ASC`,
   );
@@ -56,7 +64,7 @@ async function departmentRows(client) {
 async function peopleRows(client) {
   const { rows } = await client.query(
     `SELECT e.employee_id, e.full_name, e.job_title, e.staff_no,
-            e.scope_id, e.department, e.reports_to, e.status,
+            e.scope_id, e.department, e.reports_to, e.status, e.entity_id,
             -- Made Active by hand before the first day: on the chart, not at work yet.
             coalesce(e.status = 'ACTIVE' AND e.hired_on > $1::date, false) AS not_started,
             EXISTS (SELECT 1 FROM app_user au WHERE au.employee_id = e.employee_id) AS has_account
@@ -66,6 +74,64 @@ async function peopleRows(client) {
     [await localToday(client)],
   );
   return rows;
+}
+
+/**
+ * The companies a reader must keep apart: both, for a CEO while the company wall
+ * is on (doc/COMPANY_WALL.md). Empty for everybody else, who sees one company,
+ * and with the wall off, when the chart is one picture as it always was.
+ */
+async function companiesApart(client) {
+  const { rows } = await client.query(
+    `SELECT c.entity_id, COALESCE(NULLIF(btrim(c.trading_name), ''), NULLIF(btrim(c.legal_name), ''), c.code::text) AS name
+       FROM corporate_entity c
+      WHERE (SELECT live.company_wall_on() AND live.company_wall_open())
+        AND (c.is_active OR EXISTS (SELECT 1 FROM employee e WHERE e.entity_id = c.entity_id AND e.status <> 'TERMINATED'))
+      ORDER BY 2`,
+  );
+  return rows && rows.length > 1 ? rows : [];
+}
+
+/**
+ * The CEO of the other company, who stands on each chart while the companies are
+ * kept apart (owner, 29/12/2026): name, photo, post, chat and calls, never the
+ * staff record. For a reader who sees one side, or for the paper of `entityId`.
+ * Nobody with the wall off, nor on the screen of a CEO, who has both companies.
+ */
+async function ceosNextDoor(client, entityId = null) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT ON (s.employee_id) s.employee_id, s.full_name, s.job_title, live.company_wall_name(s.entity_id) AS company,
+            COALESCE(au.avatar_ref, s.avatar_ref) AS avatar_ref, au.user_id, ${HIDES_PRESENCE} AS presence_hidden, p.last_seen_at
+       FROM staff_seen s
+       LEFT JOIN employee e ON e.employee_id = s.employee_id
+       JOIN app_user au ON au.employee_id = s.employee_id AND au.status = 'ACTIVE'
+       LEFT JOIN live.comms_user_presence p ON p.user_id = au.user_id
+      WHERE (SELECT live.company_wall_on())
+        AND s.employee_id = ANY ((SELECT company_wall_ceo_staff())::uuid[])
+        AND (e.employee_id IS NULL OR ($1::uuid IS NOT NULL AND e.entity_id IS DISTINCT FROM $1::uuid))
+      ORDER BY s.employee_id, au.user_id`,
+    [entityId],
+  );
+  return rows || [];
+}
+
+/**
+ * One company's part of what `departmentRows` and `peopleRows` read, for a paper
+ * that may be passed on. Pure. A department without a company stays when somebody
+ * of this one is in it or under it: an empty one has nothing saying whose it is.
+ */
+function ofCompany({ departments = [], people = [] }, entityId) {
+  const staff = people.filter((p) => p.entity_id === entityId);
+  const byId = new Map(departments.map((d) => [d.scope_id, d]));
+  const used = new Set();
+  const starts = [...staff.map((p) => p.scope_id), ...departments.filter((d) => d.entity_id === entityId).map((d) => d.scope_id)];
+  for (const start of starts) {
+    for (let d = byId.get(start); d && !used.has(d.scope_id); d = byId.get(d.parent_scope_id)) used.add(d.scope_id);
+  }
+  return {
+    departments: departments.filter((d) => used.has(d.scope_id) && (!d.entity_id || d.entity_id === entityId)),
+    people: staff,
+  };
 }
 
 /**
@@ -82,10 +148,7 @@ async function cardRows(client) {
     `SELECT DISTINCT ON (e.employee_id)
             e.employee_id, ${shownAvatar("au", "e")} AS avatar_ref, e.email, e.phone_mobile, e.phone_desk,
             au.user_id,
-            (au.user_id IS NOT NULL AND EXISTS (
-               SELECT 1 FROM live.user_preference hp
-                WHERE hp.user_id = au.user_id AND hp.section = 'calls'
-                  AND hp.key = 'hide_last_seen' AND hp.value = 'true'::jsonb)) AS presence_hidden,
+            ${HIDES_PRESENCE} AS presence_hidden,
             p.last_seen_at
        FROM employee e
        LEFT JOIN app_user au ON au.employee_id = e.employee_id AND au.status = 'ACTIVE'
@@ -101,10 +164,15 @@ async function cardRows(client) {
  * The chart with each person's card fields added. Pure. A person who hides their
  * presence has no `last_seen_at`, and is flagged so the live read leaves them out.
  */
-function withCards(chart, cards = []) {
+function withCards(chart, cards = [], ceos = []) {
   const byId = new Map(cards.map((c) => [c.employee_id, c]));
+  const next = new Map(ceos.map((c) => [c.employee_id, c]));
   return {
     ...chart,
+    ceos: (chart.ceos || []).map((p) => {
+      const c = next.get(p.employee_id) || {};
+      return { ...p, avatar_ref: c.avatar_ref || null, user_id: c.user_id || null, presence_hidden: Boolean(c.presence_hidden), last_seen_at: lastSeen(c) };
+    }),
     people: chart.people.map((p) => {
       const c = byId.get(p.employee_id);
       if (!c) return p;
@@ -116,7 +184,7 @@ function withCards(chart, cards = []) {
         phone_desk: c.phone_desk || null,
         user_id: c.user_id || null,
         presence_hidden: Boolean(c.presence_hidden),
-        last_seen_at: c.presence_hidden || !c.last_seen_at ? null : new Date(c.last_seen_at).toISOString(),
+        last_seen_at: lastSeen(c),
       };
     }),
   };
@@ -149,10 +217,13 @@ async function onlineNow({ slug, env, userIds, redis }) {
  * chart (a deleted scope, a terminated manager, an id picked in the other
  * environment) is shown at the top of the right list rather than dropped, and
  * a department head who is not among the people reads as no head.
+ *
+ * `ceos` are `ceosNextDoor`: beside the company, not in it. They are in no
+ * department and no total, but somebody whose manager is one keeps that line.
  */
-function assemble({ departments = [], people = [] } = {}) {
+function assemble({ departments = [], people = [], ceos = [] } = {}) {
   const deptIds = new Set(departments.map((d) => d.scope_id));
-  const personIds = new Set(people.map((p) => p.employee_id));
+  const personIds = new Set([...people, ...ceos].map((p) => p.employee_id));
 
   const shaped = people.map((p) => ({
     employee_id: p.employee_id,
@@ -181,6 +252,7 @@ function assemble({ departments = [], people = [] } = {}) {
   return {
     departments: shapedDepts,
     people: shaped,
+    ceos: ceos.map((c) => ({ employee_id: c.employee_id, full_name: c.full_name, job_title: c.job_title || null, company: c.company || null })),
     totals: {
       departments: shapedDepts.length,
       people: shaped.length,
@@ -198,8 +270,8 @@ function assemble({ departments = [], people = [] } = {}) {
  * whole, and the assistant says what it read.
  */
 async function orgChart(client) {
-  const [departments, people] = [await departmentRows(client), await peopleRows(client)];
-  return assemble({ departments, people });
+  const [departments, people, ceos] = [await departmentRows(client), await peopleRows(client), await ceosNextDoor(client)];
+  return assemble({ departments, people, ceos });
 }
 
 /**
@@ -208,14 +280,14 @@ async function orgChart(client) {
  * vaulted: a chart is a picture of today, not a record anybody signs, and a
  * vault row per download would fill the vault with copies of the same page.
  */
-async function renderPdf(client, chart, { language = null, today = new Date() } = {}) {
+async function renderPdf(client, chart, { language = null, entityId = null, today = new Date() } = {}) {
   const templates = require("../../documents/template/template.service");
   const registry = require("../../../services/documents/templates/registry");
   const kit = require("../../../services/documents/templates/kit");
   const pdf = require("../../../services/pdf.service");
   const branding = require("../../branding/branding.service");
   const lang = language === "fr" || language === "en" ? language : null;
-  const { cfg, entity } = await templates.resolveCfg(client, "ORG_CHART", null, null, { language: lang });
+  const { cfg, entity } = await templates.resolveCfg(client, "ORG_CHART", entityId, null, { language: lang });
   // The tenant's brand colour when the entity has not set one of its own: the
   // same fallback the company profile uses, so the chart is the tenant's green
   // and not the kit's default. A tenant with no branding row prints on the
@@ -231,4 +303,4 @@ async function renderPdf(client, chart, { language = null, today = new Date() } 
   return { buffer, filename: cfg.language === "fr" ? "organigramme.pdf" : "organisation-chart.pdf" };
 }
 
-module.exports = { departmentRows, peopleRows, cardRows, withCards, onlineNow, assemble, orgChart, renderPdf };
+module.exports = { companiesApart, ofCompany, ceosNextDoor, departmentRows, peopleRows, cardRows, withCards, onlineNow, assemble, orgChart, renderPdf };

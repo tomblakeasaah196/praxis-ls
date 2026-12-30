@@ -33,6 +33,8 @@ export type FoundPage = {
   language: "fr" | "en" | "both" | null;
   chapter: string | null;
   sentence: string | null;
+  /** No sentence, because it holds figures read on a scan: they are checked on the page. */
+  check_figures?: boolean;
   link: string;
   /** The same page, with the sentence looked for on it. */
   shown: string;

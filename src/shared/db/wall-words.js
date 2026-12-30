@@ -42,6 +42,7 @@ async function forReader(client, userId, entityRef = null) {
   const answer = rows && rows[0];
   if (!answer || !answer.walled) return { ok: true, words: same };
   return {
+    walled: true,
     ok: answer.ok === true,
     words: async (x) => {
       const said = strings(x);
@@ -50,6 +51,31 @@ async function forReader(client, userId, entityRef = null) {
       return refill(x, [...back.rows[0].words]);
     },
   };
+}
+
+/** The same, for whoever is reading on this connection: a job reads everything. */
+async function forMe(client) {
+  const me = viewers.viewerOf(client);
+  return !me || me === viewers.SYSTEM ? { ok: true, words: same } : forReader(client, me);
+}
+
+/**
+ * Rows with words written before the wall, as this reader may have them now:
+ * `fields` say a company in place of each person they may not see. The array
+ * keeps what hangs on it (`_total`, `_page`).
+ */
+async function asRead(client, rows, fields) {
+  if (!rows || !rows.length) return rows;
+  const { words } = await forMe(client);
+  if (words === same) return rows;
+  const said = await words(rows.map((r) => fields.map((f) => r[f])));
+  rows.forEach((r, i) => fields.forEach((f, k) => { if (r[f] !== undefined) r[f] = said[i][k]; }));
+  return rows;
+}
+
+/** One answer, however deep, as this reader may have it: a copied name says the company. */
+async function told(client, value) {
+  return (await forMe(client)).words(value);
 }
 
 /**
@@ -73,4 +99,4 @@ async function bySide(client, userIds) {
   return [...groups.values()];
 }
 
-module.exports = { forReader, bySide, strings, refill };
+module.exports = { forReader, forMe, asRead, told, bySide, strings, refill };
