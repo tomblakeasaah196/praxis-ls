@@ -63,8 +63,8 @@ const CALL_SETTING_KEYS = ["call_recording", "call_noise_suppression", "call_pri
  *  first that shows and obeys recording turned on during a call (16520),
  *  `groupCalls` the first that knows a call can have more than two people: an
  *  older page is never given one, because it would ring for it and could not
- *  answer (16530). */
-const APP_LEVELS = Object.freeze({ recordingChoice: 1, groupCalls: groupCall.APP_LEVEL });
+ *  answer (16530). `screen` is the first that draws a screen shown to it (G5). */
+const APP_LEVELS = Object.freeze({ recordingChoice: 1, groupCalls: groupCall.APP_LEVEL, screen: 3 });
 
 /** Certified rows come from a provider that heard the stored audio, and only those. */
 function isValidTranscriptRow({ provider, certified }) {

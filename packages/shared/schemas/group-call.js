@@ -31,8 +31,9 @@ const start = z.object({
   record: z.boolean().optional(),
 }).strict();
 
-/** Answer, join, or come back: with `stay` when it is the same page. */
-const join = z.object({ app, stay: stay.optional() }).strict();
+/** Answer, join, or come back: with `stay` when it is the same page. `showing`:
+ *  it lost the line only, and still has the picture it was showing (G5). */
+const join = z.object({ app, stay: stay.optional(), showing: z.boolean().optional() }).strict();
 
 /** `closing`: only the page closes, and it may be opening again. */
 const leave = z.object({ stay: stay.optional(), closing: z.boolean().optional() }).strict();
@@ -47,4 +48,9 @@ const lock = z.object({ locked: z.boolean() }).strict();
 const host = z.object({ user_id: person.optional(), next: person.nullable().optional() }).strict()
   .refine((b) => (b.user_id === undefined) !== (b.next === undefined), { message: "Name one person", path: ["user_id"] });
 
-module.exports = { APP_LEVEL, start, join, leave, people, lock, host };
+/** Show a screen, or stop (G5). `user_id`: whose picture the host stops; left
+ *  out, it is one's own. */
+const show = z.object({ on: z.boolean(), stay: stay.optional(), user_id: person.optional() }).strict()
+  .refine((b) => !(b.on && b.user_id), { message: "Only your own screen", path: ["user_id"] });
+
+module.exports = { APP_LEVEL, start, join, leave, people, lock, host, show };

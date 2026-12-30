@@ -13709,6 +13709,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/calls/:id/show": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/calls/:id/summary/discard": {
       "auth": true,
       "rbac": true,
@@ -13956,6 +13962,12 @@
       "tier": "public"
     },
     "POST /api/tenant/smartcomm/held-call/resume": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/show": {
       "auth": false,
       "rbac": false,
       "validated": false,

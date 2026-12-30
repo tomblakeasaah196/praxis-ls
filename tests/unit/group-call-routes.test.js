@@ -36,6 +36,7 @@ describe("each door of a group call", () => {
     ["post", "/calls/:id/mute-all", "MOD-64V view", "call-host 60"],
     ["post", "/calls/:id/lock", "MOD-64V view", "call-host 60"],
     ["post", "/calls/:id/host", "MOD-64V view", "call-host 60"],
+    ["post", "/calls/:id/show", "MOD-64V view", "call-show 30"],
   ])("%s %s asks for the two switches, %s and %s", (method, path, right, limit) => {
     expect(doors(method, path)).toEqual({ features: ["calls", "group_calls"], right: [right], limit: [limit] });
   });
@@ -75,5 +76,13 @@ describe("what a page may send", () => {
     expect(ok("people", { user_ids: [ID] })).toBe(true);
     expect(ok("people", { user_ids: [] })).toBe(false);
     expect(ok("lock", { locked: true, forever: true })).toBe(false);
+  });
+
+  test("a screen is shown for oneself only; stopping may name whose", () => {
+    expect(ok("show", { on: true, stay: 1 })).toBe(true);
+    expect(ok("show", { on: false })).toBe(true);
+    expect(ok("show", { on: false, user_id: ID })).toBe(true);
+    expect(ok("show", { on: true, user_id: ID })).toBe(false);
+    expect(ok("show", {})).toBe(false);
   });
 });

@@ -1125,6 +1125,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SCOPE_CYCLE` | 422 | — |
 | `SCOPE_FORBIDDEN` | 403 | — |
 | `SCORING_UNAVAILABLE` | 502 | — |
+| `SCREEN_NOT_SHOWN` | 503 | — |
 | `SECTION_AUTOMATIC` | 422 | — |
 | `SELF_ACCESS_CHANGE` | 403 | — |
 | `SELF_APPROVAL` | — | — |
@@ -1173,6 +1174,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SMTP_AUTH_FAILED` | 502 | — |
 | `SMTP_SEND_FAILED` | 200, 502 | — |
 | `SMTP_SEND_REJECTED` | 502 | — |
+| `SOMEONE_IS_SHOWING` | 409 | — |
 | `SOP_HAS_NO_TEXT` | — | — |
 | `SOURCE_DOC_REQUIRED` | 422 | — |
 | `SOURCE_REQUIRED` | 422 | — |

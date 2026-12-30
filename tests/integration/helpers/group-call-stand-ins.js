@@ -56,9 +56,18 @@ function callServer() {
       if ((s.cancelled.get(`${p.callId}:${p.userId}`) || 0) >= p.n) throw new Error("this pass was cancelled");
       if (!room.people.has(p.userId) && room.people.size >= room.max) throw new Error("the room is full");
       const may = p.rights.canPublish ? p.rights.canPublishSources : [];
-      room.people.set(p.userId, { may, mic: may.includes(TrackSource.MICROPHONE) ? "open" : null, by: p.n });
+      room.people.set(p.userId, { may, mic: may.includes(TrackSource.MICROPHONE) ? "open" : null, picture: false, by: p.n });
       return p;
     },
+    /** Their page sends a picture. False: the call server does not take it. */
+    show(callId, userId) {
+      const p = s.open.has(callId) && s.open.get(callId).people.get(userId);
+      if (!p || !p.may.includes(TrackSource.SCREEN_SHARE)) return false;
+      p.picture = true;
+      return true;
+    },
+    /** Whose picture is in the room. */
+    pictures(callId) { const r = s.open.get(callId); return r ? [...r.people].filter(([, p]) => p.picture).map(([id]) => id) : []; },
     gone(callId, userId) { const r = s.open.get(callId); if (r) r.people.delete(userId); },
     inside(callId) { const r = s.open.get(callId); return r ? [...r.people.keys()] : null; },
     mic(callId, userId) { const r = s.open.get(callId); return r && r.people.has(userId) ? r.people.get(userId).mic : null; },
@@ -85,7 +94,9 @@ function callServer() {
     people: async (callId) => {
       ask("people", { callId });
       const room = s.open.get(callId);
-      return room ? [...room.people].map(([userId, p]) => ({ userId, since: new Date(), tracks: [], may: p.may })) : null;
+      return room ? [...room.people].map(([userId, p]) => ({
+        userId, since: new Date(), tracks: p.picture ? [{ sid: "TR_1", source: TrackSource.SCREEN_SHARE, muted: false }] : [], may: p.may,
+      })) : null;
     },
     setRights: async ({ callId, userId, rights }) => {
       ask("setRights", { callId, userId });
@@ -93,6 +104,7 @@ function callServer() {
       if (!p) return false;
       p.may = rights.canPublish ? rights.canPublishSources : [];
       if (!p.may.includes(TrackSource.MICROPHONE)) p.mic = null;
+      if (!p.may.includes(TrackSource.SCREEN_SHARE)) p.picture = false;
       return true;
     },
     mute: async ({ callId, userId }) => {

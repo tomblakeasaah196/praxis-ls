@@ -62,6 +62,8 @@ heldCall.post("/hangup", callKeyAuth, v.callHangup, c.hangupCall);
 // `join` only to somebody who is still on the call.
 heldCall.post("/leave", callKeyAuth, v.groupLeave, c.leaveCall);
 heldCall.post("/join", callKeyAuth, heldLimiter, v.groupJoin, c.joinCall);
+// A window goes on being shown while Praxis is locked, and is stopped from there.
+heldCall.post("/show", callKeyAuth, heldLimiter, v.groupShow, c.showOnCall);
 // A locked phone loses its microphone too, and a locked page can be refreshed.
 heldCall.post("/hold", callKeyAuth, heldLimiter, v.callHold, c.holdCall);
 heldCall.post("/resume", callKeyAuth, heldLimiter, c.resumeCall);
@@ -344,6 +346,9 @@ router.post("/calls/:id/people/:userId/mute", callView, callsOn, groupCallsOn, h
 router.post("/calls/:id/mute-all", callView, callsOn, groupCallsOn, hostLimiter, c.muteAllOnCall);
 router.post("/calls/:id/lock", callView, callsOn, groupCallsOn, hostLimiter, v.groupLock, c.lockCall);
 router.post("/calls/:id/host", callView, callsOn, groupCallsOn, hostLimiter, v.groupHost, c.setCallHost);
+// Counted per person: two people who press at once are two people.
+const showLimiter = makeLimiter({ name: "call-show", max: 30, windowMs: MINUTE, keyGenerator: byUser("show") });
+router.post("/calls/:id/show", callView, callsOn, groupCallsOn, showLimiter, v.groupShow, c.showOnCall);
 router.post("/calls/:id/end", callView, hostLimiter, c.endCallForAll);
 
 // ── Test calls (PR-7, owner decision O5) ───────────────────────────────────
