@@ -346,7 +346,9 @@ Call-specific strategy per chapter; the standing matrix:
   recording is in, at most 10 minutes after the end, and nothing for an account
   that is switched off. Signing out, from any tab, asks first and ends the call.
 - **A page that goes away does not end its call (FN-7).** The device keeps the
-  call's id, key, side and last recording number (`call-memory.ts`). The page that
+  call's id, key, side and last recording number (`call-memory.ts`), in
+  localStorage and in IndexedDB: the first reaches the disk seconds later, and a
+  browser that is killed in between has only the second. The page that
   starts next asks `/calls/current`; if the call is still on and was here, ONE tab
   (`navigator.locks`) opens the microphone, starts an engine and sends
   `call:rejoin`, with "Reconnecting" on screen and no tap. The microphone opens

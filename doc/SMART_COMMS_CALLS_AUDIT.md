@@ -2815,7 +2815,7 @@ premium, WhatsApp-grade finish. Branch `claude/message-ui-redesign-gzxylv`
     per-call deadline jobs (D1) need no change to keep missed-call cancels.
   - The client calls `GET /calls/ringing` at wiring, on every socket connect,
     `focus`, `online` and return to the foreground (throttled to one per 2 s
-    per tab); it is an indexed read (`uq_comms_call_one_active_callee`).
+    per tab); it is an indexed read (`uq_comms_call_one_live_callee`).
   - `call:ring_ack` is no longer broadcast; the ring-channel metric still
     reads `ring_ack_channel`.
   - Presence (E12) is untouched.
