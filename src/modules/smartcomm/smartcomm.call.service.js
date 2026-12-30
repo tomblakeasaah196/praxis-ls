@@ -571,7 +571,7 @@ async function setRecording(client, { id, actor, on, tenantMeta = null, env = "l
   if (on && during && Number(call.callee_app || 0) < APP_LEVELS.recordingChoice) {
     // Their page would show nothing and record nothing.
     const name = (await fullName(client, call.callee_id)) || "The other person";
-    throw new AppError("OTHER_APP_OLD", `${name} has an old version open. Ask them to press Reload, then try again.`, 409);
+    throw new AppError("OTHER_APP_OLD", `${name} has an old version open, so this call cannot be recorded. After the call, ask them to press Reload.`, 409);
   }
 
   const at = during ? new Date().toISOString() : null;

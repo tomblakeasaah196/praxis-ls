@@ -1466,7 +1466,7 @@ describe("the caller decides if a call is recorded (G0)", () => {
       const call = await inCall(store, { record: false }, { app: 0 });
       await expect(record(store, call, true)).rejects.toMatchObject({
         code: "OTHER_APP_OLD", status: 409,
-        message: "Bruno has an old version open. Ask them to press Reload, then try again.",
+        message: "Bruno has an old version open, so this call cannot be recorded. After the call, ask them to press Reload.",
       });
       expect(rowOf(store, call).recording_on).toBe(false);
       expect(publishSpy).not.toHaveBeenCalled();

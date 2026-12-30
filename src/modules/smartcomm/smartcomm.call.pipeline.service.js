@@ -215,7 +215,7 @@ function finaliseReady(call, parts, now = Date.now()) {
  */
 function recordingStartS(call) {
   if (!call || !call.recording_on_at || !call.connected_at) return 0;
-  const s = (Date.parse(call.recording_on_at) - Date.parse(call.connected_at)) / 1000;
+  const s = (new Date(call.recording_on_at) - new Date(call.connected_at)) / 1000;
   return Number.isFinite(s) && s > 0 ? Math.round(s) : 0;
 }
 

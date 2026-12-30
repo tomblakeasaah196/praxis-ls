@@ -37,7 +37,7 @@ import {
   startRecording, stopRecording,
 } from "./call-recording";
 import {
-  forgetCall, recallCall, releaseCall, rememberCall, rememberMuted, takeCall, THIS_PAGE,
+  forgetCall, recallCall, releaseCall, rememberCall, rememberMuted, rememberRecorded, takeCall, THIS_PAGE, type CallHere,
 } from "./call-memory";
 import { MicWatch } from "./call-mic-watch";
 import { syncChords } from "./call-chords";
@@ -240,6 +240,8 @@ type Resting = {
   row: Call; side: CallRecordSide; peerName: string | null; peerPhoto: string | null; muted: boolean;
   /** Its recording was turned on while I was away from it (G0): said when I come back. */
   recordedSince?: boolean;
+  /** The page before this one went away while it was not recorded, and it is now. */
+  unheard?: boolean;
 };
 let parked: Resting | null = null;
 /** The call this tab is coming back to, until it has an engine again. */
@@ -697,14 +699,25 @@ function recordingIs(callId: string, recorded: boolean | undefined, at: string |
     // Once on it stays on, so an answer that says off is older than the call.
     if (!recorded && was && state.phase === "in_call") return;
     set({ call: { ...call, recording_enabled: recorded, recording_on_at: at }, recordingEnabled: recorded, recordingProblem: null });
-    if (recorded && !was && at) {
-      playRecordingStarted();
-      set({ recordingStarted: true });
-      if (recordingStartedTimer) clearTimeout(recordingStartedTimer);
-      recordingStartedTimer = setTimeout(() => set({ recordingStarted: false }), RECORDING_STARTED_MS);
-    }
+    rememberRecorded(callId, recorded);
+    if (recorded && !was && at) sayStarted();
   }
   if (recorded && state.phase === "in_call" && engine) recordHere(callId, engine);
+}
+
+/** Two notes, and "Recording started" for as long as it takes to read it. */
+function sayStarted(): void {
+  playRecordingStarted();
+  set({ recordingStarted: true });
+  if (recordingStartedTimer) clearTimeout(recordingStartedTimer);
+  recordingStartedTimer = setTimeout(() => set({ recordingStarted: false }), RECORDING_STARTED_MS);
+}
+
+/** The answer to an accept or a return may have left the server before the
+ *  recording was turned on, and arrive after the event that said so. */
+function asHeard<R extends Call>(row: R): R {
+  const at = state.call?.call_id === row.call_id ? state.call.recording_on_at : null;
+  return at && row.recording_enabled === false ? { ...row, recording_enabled: true, recording_on_at: at } : row;
 }
 
 /**
@@ -1139,7 +1152,8 @@ function beOn(row: Call, side: CallRecordSide, more: Partial<OnCall> = {}): void
   const callId = row.call_id;
   on = { callId, side, answeredAt: null, first: 1, known: 0, ...more };
   rememberCall({
-    callId, side, key: keyOf(callId), peerName: state.peerName, part: on.known, muted: state.muted, userId: currentUserId(),
+    callId, side, key: keyOf(callId), peerName: state.peerName, part: on.known, muted: state.muted,
+    recorded: state.recordingEnabled, userId: currentUserId(),
   });
   void takeCall(callId, LOCK_PATIENCE_MS);
 }
@@ -1211,7 +1225,8 @@ export async function answer(): Promise<void> {
 }
 
 /** The server has the answer: the engine starts. `phase` is `connecting`. */
-async function beginAnswered(row: StartedCall, mic: MediaStream, primed: Primed): Promise<void> {
+async function beginAnswered(accepted: StartedCall, mic: MediaStream, primed: Primed): Promise<void> {
+  const row = asHeard(accepted);
   const id = row.call_id;
   applyRow(row);
   set({ call: row });
@@ -1308,18 +1323,20 @@ async function comeBack(to: Resting, how: {
     audio: handed?.audio ?? primeRemoteAudio(), noiseCtx: wantNoise ? primeNoiseContext() : null, handed,
   };
   const part = remembered === null ? null : Math.max(remembered, await written);
-  const row = still() ? await takenUp(id, fromHold, still) : null;
-  if (!row || !still()) {
+  const taken = still() ? await takenUp(id, fromHold, still) : null;
+  if (!taken || !still()) {
     mic.getTracks().forEach((t) => t.stop());
     releasePrimed(primed.audio, primed.noiseCtx);
     return;
   }
 
   const at = Date.now();
+  const row = asHeard(taken);
   keys.set(id, row.call_key ?? keyOf(id));
   // Turned on while I was away from it: said now, as it would have been then. A
   // page that did not know how the call stood has nothing new to say.
   if (to.row.recording_enabled === false) recordingIs(id, row.recording_enabled, row.recording_on_at);
+  else if (to.unheard) sayStarted();
   applyRow(row);
   // Another device may have recorded since: then the server knows better.
   const here = part !== null && part >= row.last_part;
@@ -1427,6 +1444,9 @@ function recordHere(callId: string, e: CallEngine): void {
   });
 }
 
+/** Was its recording turned on after its person last read here that there was none? */
+const isNews = (row: Call, here: CallHere | null): boolean => here?.recorded === false && !!row.recording_on_at;
+
 /**
  * This page may be one that was on a call and was refreshed, or crashed. The
  * browser remembers, and one tab of it takes the call up again.
@@ -1442,7 +1462,7 @@ async function wasHere(theirs: CurrentCall): Promise<boolean> {
   }
   keys.set(id, here.key);
   const peerName = (theirs.side === "caller" ? theirs.callee_name : theirs.caller_name) ?? here.peerName;
-  const to: Resting = { row: theirs, side: theirs.side, peerName, peerPhoto: null, muted: here.muted };
+  const to: Resting = { row: theirs, side: theirs.side, peerName, peerPhoto: null, muted: here.muted, unheard: isNews(theirs, here) };
   if (theirs.status === "IN_CALL") {
     void comeBack(to, { part: here.part });
     return true;
@@ -1912,7 +1932,7 @@ function besideIt(theirs: CurrentCall): void {
     const here = recallCall(rest.call_id, currentUserId());
     if (here) keys.set(rest.call_id, here.key);
     const peerName = (rest.side === "caller" ? rest.callee_name : rest.caller_name) ?? here?.peerName ?? null;
-    parked = { row: rest, side: rest.side, peerName, peerPhoto: null, muted: here?.muted ?? false };
+    parked = { row: rest, side: rest.side, peerName, peerPhoto: null, muted: here?.muted ?? false, unheard: isNews(rest, here) };
     set({ parked: { callId: rest.call_id, groupId: rest.group_id, name: peerName } });
   }
   const waits = theirs.waiting_call;

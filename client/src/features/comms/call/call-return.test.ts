@@ -809,12 +809,79 @@ describe("the caller's recording choice goes with the call", () => {
     expect(one.duration_ms).toBeLessThan(10_000);
   });
 
-  /** I answered c1, which was not recorded, and am on c2 now. */
-  const awayFrom = async (p: Page) => {
+  /** On c1, which somebody else dialled and does not record. */
+  const calledBy = async (p: Page) => {
     server.add("c1", "callee", { status: "IN_CALL", connected_at: new Date().toISOString(), recording_enabled: false });
     await act(async () => { await p.mod.askCurrent(true); });
     await act(async () => { await p.mod.continueHere(); await vi.advanceTimersByTimeAsync(0); });
     await sound();
+  };
+
+  it("turned on while my page is being refreshed: I hear it and read it when I am back, and my side is recorded from there", async () => {
+    const before = await page();
+    await calledBy(before);
+    await wait(5_000);
+    gone();
+    await wait(2_000);
+    server.recorded("c1", true, false);
+    await wait(1_000);
+    const p = await page();
+    expect(p.now()).toMatchObject({ phase: "in_call", recordingEnabled: true, recordingStarted: true, recordingChoice: false });
+    expect(W.notes).toBe(1);
+    await sound();
+    await wait(6_000);
+    expect(p.now()).toMatchObject({ recordingEnabled: true, recordingStarted: false });
+    await over(p);
+    const parts = server.parts.get("c1")!;
+    expect(parts).toHaveLength(1);
+    expect(parts[0].started_ms).toBeGreaterThanOrEqual(8_000);
+    expect(server.declared).toEqual([["c1", parts[0].index]]);
+  });
+
+  it("turned on in the moment the server answers my new page: the answer is the older word", async () => {
+    const before = await page();
+    await calledBy(before);
+    gone();
+    const answer = server.rejoinCall.bind(server);
+    server.rejoinCall = (...a) => {
+      const older = answer(...a);
+      server.recorded("c1", true);
+      return older;
+    };
+    const p = await page();
+    expect(p.now()).toMatchObject({ phase: "in_call", recordingEnabled: true });
+    await sound();
+    await wait(6_000);
+    expect(p.now().recordingEnabled).toBe(true);
+    expect(W.notes).toBe(1);
+    await over(p);
+    expect(server.parts.get("c1")).toHaveLength(1);
+  });
+
+  it("turned on while my own microphone is away: I read it at once, and my side starts when it is back", async () => {
+    const p = await page();
+    await calledBy(p);
+    open()[0].muted = true;
+    navigator.mediaDevices.getUserMedia = vi.fn(async () => { throw Object.assign(new Error("busy"), { name: "NotReadableError" }); });
+    await wait(3_600);
+    expect(p.now().hold).toMatchObject({ me: true });
+    await act(async () => { server.recorded("c1", true); await vi.advanceTimersByTimeAsync(0); });
+    expect(p.now()).toMatchObject({ recordingEnabled: true, recordingStarted: true });
+    await wait(20_000);
+    expect(server.parts.get("c1")).toBeUndefined();
+    mics[0].muted = false;
+    await wait(600);
+    expect(p.now().hold).toBeNull();
+    await wait(5_000);
+    await over(p);
+    const [one] = server.parts.get("c1")!;
+    expect(one.started_ms).toBeGreaterThanOrEqual(23_000);
+    expect(one.duration_ms).toBeLessThan(10_000);
+  });
+
+  /** I answered c1, which was not recorded, and am on c2 now. */
+  const awayFrom = async (p: Page) => {
+    await calledBy(p);
     await act(async () => { server.calls("c2", "Moussa"); });
     await act(async () => { await p.mod.holdAndAnswer(); await vi.advanceTimersByTimeAsync(0); });
     await sound();
@@ -835,6 +902,21 @@ describe("the caller's recording choice goes with the call", () => {
     await over(p);
     await wait(100);
     expect(server.parts.get("c1")).toHaveLength(1);
+  });
+
+  it("turned on while I am on my other call, and my page is refreshed before I come back: said when I do", async () => {
+    const before = await page();
+    await awayFrom(before);
+    await act(async () => { server.recorded("c1", true); await vi.advanceTimersByTimeAsync(0); });
+    gone();
+    const p = await page();
+    await sound();
+    expect(p.now()).toMatchObject({ call: { call_id: "c2" }, parked: { callId: "c1" }, recordingStarted: false });
+    expect(W.notes).toBe(0);
+    await act(async () => { await p.mod.switchCalls(); await vi.advanceTimersByTimeAsync(0); });
+    await sound();
+    expect(p.now()).toMatchObject({ call: { call_id: "c1" }, recordingEnabled: true, recordingStarted: true });
+    expect(W.notes).toBe(1);
   });
 
   it("turned on and ended while I was away: my side says that it has nothing to send", async () => {

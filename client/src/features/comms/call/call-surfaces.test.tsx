@@ -197,7 +197,7 @@ describe("the call screen", () => {
     });
 
     it("says why it did not take, beside the button", () => {
-      const words = "Aïcha has an old version open. Ask them to press Reload, then try again.";
+      const words = "Aïcha has an old version open, so this call cannot be recorded. After the call, ask them to press Reload.";
       screenFor({ recordingEnabled: false, recordingChoice: true, recordingProblem: words });
       expect(screen.getByText(words)).toBeInTheDocument();
       expect(button()).toBeEnabled();

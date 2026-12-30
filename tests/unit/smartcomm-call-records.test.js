@@ -566,6 +566,9 @@ describe("helpers", () => {
     test("no gap before it, and nothing is missing", () => {
       expect(pipeline.recordingStartS(late())).toBe(250);
       expect(pipeline.recordingStartS(endedCall())).toBe(0);
+      // As the database gives them: a Date, whose text has lost its milliseconds.
+      const from = new Date("2026-12-29T10:00:00.100Z"), to = new Date("2026-12-29T10:00:11.800Z");
+      expect(pipeline.recordingStartS(late({ connected_at: from, recording_on_at: to }))).toBe(12);
       expect(pipeline.transcriptGaps({ call: late(), parts })).toEqual([]);
       const verdict = pipeline.assess({ call: late(), parts, names });
       expect(verdict).toMatchObject({ certified: true, state: "CERTIFIED", gaps: [], failures: [] });

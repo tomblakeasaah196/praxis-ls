@@ -336,7 +336,7 @@ describe("turned on during the call", () => {
   it("the other person's page is too old: the sentence is shown, nothing is recorded, and it can be tried again", async () => {
     const s = await start();
     await callerInCall(s, false);
-    const words = "Aïcha has an old version open. Ask them to press Reload, then try again.";
+    const words = "Aïcha has an old version open, so this call cannot be recorded. After the call, ask them to press Reload.";
     W.api.setCallRecording = refuse("OTHER_APP_OLD", words);
     await choose(s, true);
     expect(s.now()).toMatchObject({ recordingEnabled: false, recordingProblem: words, recordingBusy: false });
@@ -358,6 +358,20 @@ describe("turned on during the call", () => {
     expect(W.sounds).toBe(1);
     await sound();
     expect(W.armed).toEqual([{ callId: "c1", side: "callee" }]);
+  });
+
+  it("one that comes before the answer to Answer: that answer is the older word, and does not undo it", async () => {
+    const s = await start();
+    await ring(false);
+    W.api.acceptCall = async () => {
+      for (const fn of W.socket.handlers["call:recording"]) fn({ call_id: "c1", on: true, at: AT, by: { user_id: W.THEM } });
+      return accepted(false)();
+    };
+    await act(async () => { await s.mod.answer(); await vi.advanceTimersByTimeAsync(0); });
+    expect(s.now()).toMatchObject({ recordingEnabled: true, recordingStarted: true });
+    await sound();
+    expect(W.armed).toEqual([{ callId: "c1", side: "callee" }]);
+    expect(W.sounds).toBe(1);
   });
 
   it("an event for another call changes nothing here", async () => {
