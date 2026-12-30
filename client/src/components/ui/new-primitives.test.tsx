@@ -56,6 +56,53 @@ describe("Textarea (F6 — no primitive existed; 18 raw elements, 3 class consta
     expect(ref.current).toHaveValue("hello");
   });
 
+  describe("grow: one paragraph, as tall as its words", () => {
+    // jsdom lays nothing out: a line of 20 px for every 30 letters, in borders of 2.
+    beforeEach(() => {
+      vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLTextAreaElement) {
+        return 18 + 20 * Math.max(1, Math.ceil(this.value.length / 30));
+      });
+      vi.spyOn(HTMLTextAreaElement.prototype, "offsetHeight", "get").mockReturnValue(42);
+      vi.spyOn(HTMLTextAreaElement.prototype, "clientHeight", "get").mockReturnValue(40);
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    function Point({ start }: { start: string }) {
+      const [text, setText] = React.useState(start);
+      return <Textarea grow aria-label="Point" value={text} onChange={(e) => setText(e.target.value)} />;
+    }
+    const field = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Point" });
+
+    it("is as tall as what it holds, taller with more words and small again with fewer", () => {
+      render(<Point start={"x".repeat(80)} />);
+      expect(field().style.height).toBe("80px");
+      fireEvent.change(field(), { target: { value: "x".repeat(140) } });
+      expect(field().style.height).toBe("120px");
+      fireEvent.change(field(), { target: { value: "short" } });
+      expect(field().style.height).toBe("40px");
+      expect(field()).toHaveAttribute("rows", "1");
+    });
+
+    it("holds no line break: Enter makes none, and one that is pasted becomes a space", async () => {
+      const user = userEvent.setup();
+      render(<Point start="" />);
+      await user.type(field(), "Call the port{Enter} tomorrow");
+      expect(field()).toHaveValue("Call the port tomorrow");
+      fireEvent.change(field(), { target: { value: "Call the port \r\n\n tomorrow" } });
+      expect(field()).toHaveValue("Call the port tomorrow");
+    });
+
+    it("leaves an ordinary one alone: its height is the reader's, and Enter is a new line", async () => {
+      const user = userEvent.setup();
+      render(<Textarea aria-label="Notes" />);
+      const notes = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Notes" });
+      await user.type(notes, "one{Enter}two");
+      expect(notes).toHaveValue("one\ntwo");
+      expect(notes.style.height).toBe("");
+      expect(notes).toHaveAttribute("rows", "3");
+    });
+  });
+
   it("has no axe violations", async () => {
     const { container } = render(
       <Field label="Narration">

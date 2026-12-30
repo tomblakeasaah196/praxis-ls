@@ -19,7 +19,6 @@ import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/modal";
-import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { TrashIcon } from "@/components/ui/icons";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,12 +33,12 @@ import type { CallSpeaker, CallVoice } from "@/lib/smartcomm-api";
 import { gapsSentence, speakerName, transcriptionReasonSentence } from "./call-labels";
 
 /** Which of a group's people a point or a task is of, or nobody in particular. */
-function WhoSelect({ label, people, value, onChange }: {
-  label: string; people: CallVoice[]; value: CallSpeaker | null; onChange: (side: CallSpeaker | null) => void;
+function WhoSelect({ label, people, value, onChange, className }: {
+  label: string; people: CallVoice[]; value: CallSpeaker | null; onChange: (side: CallSpeaker | null) => void; className?: string;
 }) {
   return (
     <Select
-      className="w-auto max-w-[12rem]"
+      className={cn("w-auto max-w-[calc(100%-3rem)] sm:max-w-[12rem]", className)}
       aria-label={label}
       value={value ?? ""}
       onChange={(e) => onChange(people.find((p) => p.side === e.target.value)?.side ?? null)}
@@ -287,7 +286,8 @@ export function CallSummaryEditor({
               <div className="clear-left space-y-2 pt-2">
                 {state.points.map((p, i) => (
                   <div key={i} className={cn("flex flex-wrap items-center gap-x-2 sm:flex-nowrap", people && "gap-y-2")}>
-                    <Input
+                    <Textarea
+                      grow
                       // Among several people the name is a list to choose from: on a phone it
                       // goes under the words, which would keep room for one of them beside it.
                       className={cn("min-w-0 flex-1", people && "basis-full sm:basis-0")}
@@ -339,8 +339,11 @@ export function CallSummaryEditor({
                 });
                 return (
                   <div key={i} className="flex flex-wrap items-center gap-2">
-                    <Input
-                      className="min-w-[12rem] flex-1"
+                    <Textarea
+                      grow
+                      // On a phone the words have the whole width. Who does it stands under
+                      // them, and the date beside the name where the whole name leaves room.
+                      className="min-w-[12rem] flex-1 basis-full sm:basis-0"
                       aria-label={tv("Follow-up {{n}}", { n: i + 1 })}
                       value={f.text}
                       maxLength={callSummary.LIMITS.textMax}
@@ -352,6 +355,7 @@ export function CallSummaryEditor({
                         people={people}
                         value={f.owner}
                         onChange={(owner) => update({ owner })}
+                        className="flex-auto sm:flex-none"
                       />
                     ) : (
                       <Select
@@ -364,21 +368,23 @@ export function CallSummaryEditor({
                         <option value="callee">{tr("Them")}</option>
                       </Select>
                     )}
-                    <DateField
-                      className="w-[9.5rem]"
-                      aria-label={tv("Due date of follow-up {{n}}", { n: i + 1 })}
-                      value={f.due || ""}
-                      onChange={(iso) => update({ due: iso || null })}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      icon={null}
-                      aria-label={tv("Remove follow-up {{n}}", { n: i + 1 })}
-                      onClick={() => dispatch({ type: "edit", followUps: state.followUps.filter((_, j) => j !== i) })}
-                    >
-                      <TrashIcon width={16} height={16} />
-                    </Button>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <DateField
+                        className="w-[8.5rem] sm:w-[9.5rem]"
+                        aria-label={tv("Due date of follow-up {{n}}", { n: i + 1 })}
+                        value={f.due || ""}
+                        onChange={(iso) => update({ due: iso || null })}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        icon={null}
+                        aria-label={tv("Remove follow-up {{n}}", { n: i + 1 })}
+                        onClick={() => dispatch({ type: "edit", followUps: state.followUps.filter((_, j) => j !== i) })}
+                      >
+                        <TrashIcon width={16} height={16} />
+                      </Button>
+                    </div>
                   </div>
                 );
               })}

@@ -1442,6 +1442,13 @@ back in the room; one-to-one calls behave as before.
 >   a speech service was still writing down is thrown away. When they spoke goes too.
 > - A group with nobody but one speaker, or with a third who only listened, is a call
 >   like any other: the summary's prompt says of each person what is known of them.
+> - **The company switches recording off after a call.** For a call that is over, what counts
+>   is whether that call was recorded (`recording_on`), and the switch counts only while a
+>   call goes on. One that has a summary, words or a state keeps them, whatever runs over it
+>   afterwards; only a call of which nothing was ever written down becomes `NO_RECORDING`.
+>   Switched off before the summary was written: nothing more is asked or sent, and it is
+>   finished by the sweep once the company records again, however late that is. For both kinds
+>   of call; before, a call of two that was certified and sent became "not recorded".
 >
 > **BUILT 30/12/2026, only the voice is sent.** `smartcomm.call.speech.js` (the job of a
 > person in a group), `smartcomm.call.voice.js` (where a voice is),
@@ -1460,6 +1467,9 @@ back in the room; one-to-one calls behave as before.
 >   or more. Nobody speaking: steady noise sends nothing, and two minutes of (made) typing
 >   under a second. **Typing** is told from a voice by two signs together, short knocks and
 >   no pitch anywhere; one of them alone would lose a whisper.
+>   **The shortest sound that can be a word is 150 ms.** Of 48 short words in six kinds of
+>   room one is missed ("it", said alone). With 100 ms none is, and three times as much
+>   typing counts as a voice: 2.7 s instead of 0.8 s in 72 recordings of two minutes.
 > - **One request holds the voice of several parts of one person**, up to two minutes of
 >   it, and goes during the call as soon as there is one minute. Not more, because the
 >   service settles on one language for a whole request. What is left goes when the
@@ -1468,8 +1478,8 @@ back in the room; one-to-one calls behave as before.
 >   sentence. **Gemini** gives no times, so it gets the stretches one by one in a single
 >   request, none longer than 20 s, and each stands at its own start.
 > - **Two attempts for each part, and no part is lost with the others of its request.**
->   Groq failed: each part goes to Gemini on its own. Groq had no room: together to
->   Gemini, and if that fails, each on its own.
+>   Groq failed: each part goes to Gemini on its own. Groq had no room, known before or said
+>   by a 429 just then: together to Gemini, and if that fails, each on its own.
 > - **Under a second of voice on the whole call** is a breath or a chair, and is sent to
 >   nobody. Any other word is sent, however short and wherever it is, a last "yes" alone
 >   in its part too. While it is not known what else a person will say, such a word waits:
@@ -1529,10 +1539,17 @@ back in the room; one-to-one calls behave as before.
 >   than on two, and a wrong name must be put right without rewriting the sentence.
 > - Whoever is not in the transcript stands once under it, "Not in the Transcript", with the
 >   reason: did not speak, not recorded, could not be transcribed, left before it started.
+>   Somebody named with the minutes that are missing is not named there again.
+> - The words of a key point or a follow-up are in a field that grows with them
+>   (`<Textarea grow>`). On a phone they have the whole width, the person stands under them
+>   with the whole name, and the date beside it where there is room. A call of two uses the
+>   same fields.
 > - "Transcript Incomplete" stands beside the summary's badge when somebody's words are
 >   missing: a group's summary can be sent all the same, and its reader must know.
 > - The card in the conversation names everybody who was on the call, and offers the
->   transcript only to them. The others in the chat read the summary.
+>   transcript only to whoever may open it: the server says so for each reader (`may_read`,
+>   where the messages are read). Somebody the host took out is named and is not offered it.
+>   The event and the notification of a message are the same for everybody, and carry no card.
 > - The starter of a call that grew has nothing to check or to send: no badge and no card ask
 >   them to.
 > - The notification of a phone says "Your group call".
