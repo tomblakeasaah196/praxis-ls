@@ -316,6 +316,12 @@ export class CallEngine {
     return this.localStream;
   }
 
+  /** What the other side is sent, after the filter. The group this call becomes
+   *  sends the same until this one is over (hand-over.ts). */
+  get outgoing(): MediaStreamTrack | null {
+    return this.outTrack;
+  }
+
   /** The person's own Mute, which a hold neither uses nor changes. */
   get localMuted(): boolean {
     return this.localStream?.getAudioTracks()[0] ? this.muted : true;

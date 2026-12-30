@@ -19,7 +19,8 @@ import { tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { PhoneDownIcon, MicIcon, MicOffIcon, MinimizeIcon, NoiseFilterIcon, SpeakerIcon } from "@/components/ui/icons";
+import { AddPersonIcon, PhoneDownIcon, MicIcon, MicOffIcon, MinimizeIcon, NoiseFilterIcon, SpeakerIcon } from "@/components/ui/icons";
+import { Tooltip } from "@/components/ui/tooltip";
 import type { CallScreen } from "@/lib/smartcomm-api";
 import type { QualitySample } from "./call-engine";
 import type { Phase, SessionState } from "./call-session";
@@ -35,6 +36,7 @@ import {
 import { CallCover } from "./call-cover";
 import { useCallCover } from "./use-call-cover";
 import { fmtClock, noiseUnavailable, showsRecordingNotice } from "./call-time";
+import { GroupAddPanel, type AddToCall } from "./group-add-panel";
 
 type Props = {
   design: CallScreen;
@@ -85,6 +87,10 @@ type Props = {
   onMute: () => void;
   onToggleNoise?: (on: boolean) => void;
   onMinimise?: () => void;
+  /** Add Someone, where the company has group calls; `adding` while it is open,
+   *  in the place of the two people. */
+  onAdd?: () => void;
+  adding?: AddToCall | null;
 };
 
 export function CallOverlay({
@@ -92,7 +98,7 @@ export function CallOverlay({
   recordingEnabled = false, recordingStarted = false, recordingChoice = false, recordingBusy = false, recordingProblem = null,
   onChooseRecording, recordingLost = 0,
   quality, recovering = false, noise, awayLine = "", audioBlocked = false,
-  onTapToHear, onHangup, onMute, onToggleNoise, onMinimise, onAudioRoute, onAudioOutput,
+  onTapToHear, onHangup, onMute, onToggleNoise, onMinimise, onAudioRoute, onAudioOutput, onAdd, adding = null,
 }: Props) {
   const who = name || tr("Someone");
   const live = phase === "in_call";
@@ -131,13 +137,23 @@ export function CallOverlay({
             {showsRecordingNotice(phase, recordingChoice)
               ? <RecordingNotice recorded={recordingEnabled} started={recordingStarted} />
               : <span />}
-            {onMinimise && (
-              <Button variant="ghost" size="icon" className="-mr-2 h-8 w-8 text-muted-foreground" onClick={onMinimise} aria-label={tr("Minimise Call")} icon={null}>
-                <MinimizeIcon width={16} height={16} />
-              </Button>
-            )}
+            <span className="-mr-2 flex flex-none items-center gap-1">
+              {onAdd && !adding && (
+                <Tooltip content={trc("Add Someone", "call")} side="bottom">
+                  <Button variant="ghost" size="icon" className="tap-44 h-8 w-8 text-muted-foreground" onClick={onAdd} aria-label={trc("Add Someone", "call")} icon={null}>
+                    <AddPersonIcon width={16} height={16} />
+                  </Button>
+                </Tooltip>
+              )}
+              {onMinimise && (
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={onMinimise} aria-label={tr("Minimise Call")} icon={null}>
+                  <MinimizeIcon width={16} height={16} />
+                </Button>
+              )}
+            </span>
           </header>
-          <div className="my-auto md:my-0">
+          {adding && <GroupAddPanel {...adding} className="mt-2" />}
+          <div className={cn("my-auto md:my-0", adding && "hidden")}>
             <CallStage
               design={design}
               me={me}

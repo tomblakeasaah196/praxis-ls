@@ -2,10 +2,10 @@
  * How a call reads in the Calls list and on its page. Pure, so the list, the
  * record and their tests share one vocabulary.
  */
-import { tr, trc, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { dateDmy, timeFmt } from "@/lib/format";
 import type { Tone } from "@/components/ui/pill";
-import type { Call, CallListRow, CallTranscriptGap, CallTranscriptState } from "@/lib/smartcomm-api";
+import type { Call, CallListRow, CallTranscriptGap, CallTranscriptState, ChatCall } from "@/lib/smartcomm-api";
 
 /** The other person's name, from this user's side of the call. */
 export function peerOf(call: Pick<Call, "caller_id" | "caller_name" | "callee_name">, me: string | null): string | null {
@@ -88,6 +88,7 @@ export function callOutcome(call: HowItEnded, isCaller: boolean): string {
     default:
       if (call.end_reason === "max_duration") return tr("Ended at the time limit");
       if (leftOnHold(call)) return tr("Ended on hold");
+      if (call.end_reason === "became_group") return tr("Became a group call");
       return tr("Ended");
   }
 }
@@ -114,6 +115,8 @@ export function endReasonSentence(call: HowItEnded, isCaller: boolean): string |
       return tr("This call reached the 30-minute limit and was ended automatically.");
     case "hold_timeout":
       return tr("This call was on hold for 5 minutes, so it was ended automatically. What was said until then is kept.");
+    case "became_group":
+      return tr("Somebody was added to this call, and it went on as a group call.");
     case "ice_failed":
       return tr("The audio connection could not be established. This is usually a network that blocks direct connections; if it keeps happening, your administrator may need to configure the call relay.");
     case "no_answer":
@@ -245,7 +248,7 @@ export function callLengthWords(seconds?: number | null): string | null {
  * `missed` is what the Calls list calls "Missed" (MISSED above).
  */
 export function chatCallLabel(
-  call: HowItEnded & { caller_id: string; callee_id: string },
+  call: HowItEnded & { caller_id: string; callee_id: string | null },
   me: string | null,
 ): { text: string; missed: boolean; outgoing: boolean; callBack: boolean } {
   const outgoing = !!me && call.caller_id === me;
@@ -288,4 +291,29 @@ export function chatCallLabel(
       if (length) text = `${text}, ${length}`;
   }
   return { text, missed, outgoing, callBack };
+}
+
+/** Everybody who was on it, the ones who came for a minute included. */
+export const wereOnIt = <P extends { joined_at?: string | null }>(people: P[] | undefined): P[] =>
+  (people || []).filter((p) => !!p.joined_at);
+
+/**
+ * A group call inside its conversation: "Group call, 12 min, 5 people". Never
+ * missed and never "yours": the conversation had a call. It is the way to the
+ * record only for those who were on it (`mine`), as the server has it.
+ */
+export function groupCallLabel(
+  call: HowItEnded & Pick<ChatCall, "people">,
+  me: string | null,
+): { text: string; mine: boolean } {
+  const on = wereOnIt(call.people);
+  const mine = !!me && on.some((p) => p.user_id === me);
+  if (call.status === "RINGING" || call.status === "IN_CALL") return { text: tr("Group call in progress"), mine: false };
+  if (!call.connected_at) return { text: tr("Group call, nobody joined"), mine };
+  if (call.end_reason === "call_server") {
+    const cut = callLengthWords(call.duration_seconds);
+    return { text: cut ? tv("Group call, {{length}}, connection lost", { length: cut }) : tr("Group call, connection lost"), mine };
+  }
+  const length = callLengthWords(call.duration_seconds) || tv("{{count}} sec", { count: 0 });
+  return { text: tn(on.length, "Group call, {{length}}, {{n}} person", "Group call, {{length}}, {{n}} people", { length }), mine };
 }

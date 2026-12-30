@@ -19,9 +19,14 @@
 import type { CallRecordSide } from "@/lib/smartcomm-api";
 import { diskNote, inTime } from "./call-disk";
 
+/** Which of them this device is: one of two, or a seat in a group. */
+export type HereSide = CallRecordSide | `p${number}`;
+
 export type CallHere = {
   callId: string;
-  side: CallRecordSide;
+  side: HereSide;
+  /** In a group: this coming in, which the server gave a number. */
+  stay?: number;
   /** The call's own key: it works on a locked page. */
   key: string | null;
   peerName: string | null;
@@ -43,8 +48,11 @@ type LetGo = { callId: string; page: null; at: number };
 
 const KEY = "praxis.calls.here";
 const onDisk = diskNote<Record<string, CallHere | LetGo>>(KEY);
-/** Longer than any call: the server's own limit has ended it by then. */
-const KEEP_MS = 40 * 60_000;
+/** Longer than any call: the server's own limit has ended it by then. A group
+ *  may ring for ten minutes and then lasts thirty, and its last word may wait. */
+export const KEEP_MS = 40 * 60_000;
+export const KEEP_GROUP_MS = 55 * 60_000;
+const keptFor = (side: HereSide): number => (side.startsWith("p") ? KEEP_GROUP_MS : KEEP_MS);
 /** How long to wait for a page that is just going away to give the call up. */
 const LOCK_WAIT_MS = 1_500;
 
@@ -109,7 +117,7 @@ export const rememberRecorded = (callId: string, recorded: boolean): void => cha
 /** What this browser remembers of a call, for the person signed in. */
 export function recallCall(callId: string, userId: string | null): CallHere | null {
   const kept = read()[callId];
-  if (!kept || Date.now() - kept.at > KEEP_MS || (userId && kept.userId && kept.userId !== userId)) return null;
+  if (!kept || Date.now() - kept.at > keptFor(kept.side) || (userId && kept.userId && kept.userId !== userId)) return null;
   return kept;
 }
 

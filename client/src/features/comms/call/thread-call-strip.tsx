@@ -10,27 +10,40 @@
  * call screen (quality, noise filter, the sound); while it is open
  * the strip steps aside in turn, so End call is never on screen twice
  * (call-view.ts). It sits in the thread's layout flow.
+ *
+ * In a group's conversation it is the group call's place as well: its ring, my
+ * own line while I am on it, and for everybody else the quiet way in (guide
+ * §3.12). `running` is the call the list of chats was read with.
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { PhoneIcon, PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/icons";
+import type { ChatGroupCall } from "@/lib/group-call-api";
 import { useCall, answer, chooseRecording, decline, hangup, setMuted } from "./call-session";
-import { HoldLine, OtherCallLines } from "./call-beside";
+import { GroupBeside, HoldLine, OtherCallLines } from "./call-beside";
 import {
   AnswerProblem, KeepScreenOnNote, PeerMutedLine, ReconnectingLine, RecordingChoice, RecordingNotice,
 } from "./call-parts";
 import { fmtClock, ringingFor, RING_WINDOW_S, showsRecordingNotice } from "./call-time";
 import { useCallView, setCallView, stripOnScreen } from "./call-view";
+import { groupIsHere, groupOf, noteOf, statusOf, useCallInChat, useWayIn, type CallInChat } from "./group-here";
+import { GroupJoinLine, GroupLiveLine, GroupRingLine } from "./group-lines";
+import {
+  answerGroup, clearGroupRefused, declineGroup, groupCallNow, leaveGroup, setGroupMuted, useGroupCall, useGroupPart,
+} from "./group-session";
+import { countOn } from "./group-view";
 
 /** The strip for `groupId`'s call, or nothing when no call is on it. */
-export function ThreadCallStrip({ groupId }: { groupId: string | null | undefined }) {
+export function ThreadCallStrip({ groupId, running = null }: { groupId: string | null | undefined; running?: ChatGroupCall | null }) {
   const call = useCall();
-  const live = !!groupId && call.call?.group_id === groupId
+  // In a group already: the call of two it grew from only closes.
+  const grouped = useGroupPart(groupIsHere);
+  const live = !!groupId && call.call?.group_id === groupId && !grouped
     && call.phase !== "idle" && call.phase !== "ended";
   const view = useCallView();
   React.useLayoutEffect(() => (groupId ? stripOnScreen(groupId) : undefined), [groupId]);
-  if (!live) return null;
+  if (!live) return groupId ? <GroupStrip groupId={groupId} running={running} /> : null;
   const who = call.peerName || tr("Someone");
 
   if (call.phase === "incoming") {
@@ -111,5 +124,77 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
       <OtherCallLines />
       <KeepScreenOnNote />
     </section>
+  );
+}
+
+function GroupStrip({ groupId, running }: { groupId: string; running: ChatGroupCall | null }) {
+  const phase = useGroupPart((s) => s.phase);
+  const mine = useGroupPart(groupOf) === groupId;
+  const inChat = useCallInChat(groupId, running);
+  const view = useCallView();
+  if (mine && phase === "incoming") return <GroupRings />;
+  if (mine && groupIsHere({ phase })) return view === "full" ? null : <GroupLive />;
+  return inChat && phase !== "starting" ? <GroupWayIn key={inChat.callId} groupId={groupId} call={inChat} /> : null;
+}
+
+function GroupRings() {
+  const { ring, ringSecondsLeft, answerError } = useGroupCall();
+  return ring && (
+    <GroupRingLine
+      from={ring.from.name}
+      people={ring.people}
+      recorded={ring.recording_enabled === true}
+      secondsLeft={ringSecondsLeft}
+      problem={answerError}
+      onAnswer={() => void answerGroup()}
+      onDecline={() => void declineGroup()}
+    />
+  );
+}
+
+function GroupLive() {
+  const g = useGroupCall();
+  return (
+    <GroupLiveLine
+      status={statusOf(g)}
+      people={g.call ? countOn(g.call) : 0}
+      muted={g.muted}
+      canMute={g.phase === "in_call"}
+      canSpeak={!g.held}
+      recorded={g.call?.recording_enabled === true}
+      note={noteOf(g)}
+      onMute={() => setGroupMuted(!g.muted)}
+      onOpen={() => setCallView("full")}
+      onLeave={() => void leaveGroup()}
+    >
+      <ReconnectingLine on={g.recovering && g.arrived && !g.away} />
+      <GroupBeside />
+      <KeepScreenOnNote />
+    </GroupLiveLine>
+  );
+}
+
+/** For the members who are not on it. */
+function GroupWayIn({ groupId, call }: { groupId: string; call: CallInChat }) {
+  const { callId } = call;
+  const way = useWayIn(groupId, call);
+  const problem = useGroupPart((s) => (s.refused?.callId === callId ? s.refused.text : null));
+  // Why it did not take is said here, and goes when this conversation does.
+  React.useEffect(() => () => {
+    if (groupCallNow().refused?.callId === callId) clearGroupRefused();
+  }, [callId]);
+  return (
+    <GroupJoinLine
+      people={call.people}
+      names={call.names}
+      recorded={call.recorded}
+      mayJoin={way.may}
+      full={way.full}
+      elsewhere={way.onAnother}
+      busy={way.going}
+      // That it is full is on the line already, and it goes when a place is free.
+      problem={way.full ? null : problem}
+      onJoin={way.join}
+    />
   );
 }

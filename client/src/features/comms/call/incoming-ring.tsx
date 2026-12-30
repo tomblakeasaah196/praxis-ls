@@ -11,9 +11,12 @@
  * The 60-second window is the server's (the ring's own clock job ends the
  * row). In the caller's own conversation the thread's banner replaces this
  * card (comms-live), so there is only ever one Answer button.
+ *
+ * A group's ring is the same card (`group`): the conversation it comes from,
+ * who is calling it, and how many people are on it or being called.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { PhoneIcon, PhoneDownIcon, ExpandIcon, MinimizeIcon } from "@/components/ui/icons";
@@ -21,6 +24,7 @@ import type { CallScreen } from "@/lib/smartcomm-api";
 import { callGround } from "./call-ground";
 import { CallKey, CallStage, type Person } from "./call-stage";
 import { AnswerProblem, RecordingNotice } from "./call-parts";
+import { groupRingWords, peopleWords } from "./group-view";
 
 type Props = {
   design: CallScreen;
@@ -37,11 +41,14 @@ type Props = {
   /** The ring tone is silent until the page is tapped (autoplay rules). */
   soundBlocked?: boolean;
   onEnableSound?: () => void;
+  /** A group is calling. `chat` is null for one that is in no conversation; `also`
+   *  is the one other person on it, whose name says more than "2 people". */
+  group?: { chat: string | null; people: number; also?: string | null };
 };
 
 export function IncomingRing({
   design, name, photo, me, recordingEnabled = false,
-  onAccept, onDecline, problem = null, soundBlocked = false, onEnableSound,
+  onAccept, onDecline, problem = null, soundBlocked = false, onEnableSound, group,
 }: Props) {
   const [full, setFull] = React.useState(false);
   const who = name || tr("Someone");
@@ -77,10 +84,11 @@ export function IncomingRing({
           </Button>
         </div>
         <div className={cn(full && "my-auto md:my-0")}>
-          <CallStage design={design} me={me} peer={{ name: who, photo }} state="ringing" incoming titleId={titleId}>
+          <CallStage design={design} me={me} peer={{ name: who, photo }} chat={group?.chat} state="ringing" incoming titleId={titleId}>
             <p className={design === "route" ? "text-title font-semibold" : "text-base text-muted-foreground"}>
-              {tr("Incoming voice call")}
+              {group ? groupRingWords(name, !!group.chat) : tr("Incoming voice call")}
             </p>
+            {group && <p className="mt-0.5 text-sm text-muted-foreground">{group.also ? trc("With {{name}}", "call", { name: group.also }) : peopleWords(group.people)}</p>}
           </CallStage>
         </div>
       </div>
