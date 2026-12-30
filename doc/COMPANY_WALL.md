@@ -108,7 +108,9 @@ and not notified. A conversation left with only hidden people is hidden.
 ## In a shared mailbox
 
 A mailbox follows who holds it and who works in it, and what was noted about it, or about an email in
-it, follows the mailbox. In one that both companies work in, a colleague of the other side is shown as
+it, follows the mailbox. One that carries a hidden person's own address (their login or work email, or
+a personal mailbox they handed over) is hidden too, even shared and even with a CEO in it, until an
+ordinary colleague of the reader works in it. A company address such as info@ is shown. In one that both companies work in, a colleague of the other side is shown as
 their company: on an email they sent, a note, an assignment, "is sending this email now". A draft they
 have not sent yet stays theirs, and is not mentioned.
 

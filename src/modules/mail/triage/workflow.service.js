@@ -91,11 +91,13 @@ const releaseLock = (client, threadId, actor = {}) =>
 
 /* ── SLA policy (§9.2) ────────────────────────────────────────────────────── */
 
+/** For every mailbox, and for each one in use that the reader may know of: never a retired one. */
 const listPolicies = (client) =>
   client.query(
     `SELECT p.*, c.email_address AS mailbox_address
        FROM mail_sla_policy p
        LEFT JOIN email_connection c ON c.email_connection_id = p.email_connection_id
+      WHERE p.email_connection_id IS NULL OR c.status <> 'ARCHIVED'
       ORDER BY p.applies_to_vip DESC, p.name`,
   ).then((r) => r.rows);
 

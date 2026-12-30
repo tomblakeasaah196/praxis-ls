@@ -527,6 +527,76 @@ d("The company wall", () => {
       expect(noted.sort()).toEqual([...got, ...got].sort());
     });
 
+    it("hides a shared mailbox that carries a hidden person's own address, unless an ordinary colleague works in it", async () => {
+      const mail = async (p) => (await one("SELECT email::text AS email FROM live.app_user WHERE user_id = $1", [p.user])).email;
+      const box = async (address, owner, ...members) => {
+        const c = await one("INSERT INTO live.email_connection (email_address, provider, kind, owner_user_id) VALUES ($1, 'imap_smtp', 'SHARED', $2) RETURNING email_connection_id AS id", [address, owner && owner.user]);
+        for (const m of members) await su.query("INSERT INTO live.email_connection_member (email_connection_id, user_id) VALUES ($1, $2)", [c.id, m.user]);
+        return c.id;
+      };
+      const handed = async (tag, from, ...members) => {
+        const id = await box(`${tag}.t1@example.test`, null, ...members);
+        await su.query("INSERT INTO live.email_access_audit (email_connection_id, action, subject_user_id) VALUES ($1, 'MAILBOX_HANDOVER', $2)", [id, from.user]);
+        return id;
+      };
+      await su.query("UPDATE live.employee SET email = 'sam.work.t1@example.test' WHERE employee_id = $1", [w.sam.staff]);
+      const all = {
+        login: await box((await mail(w.sue)).toUpperCase(), null, w.ceo),
+        workEmail: await box("sam.work.t1@example.test", null, w.ceo),
+        handedOver: await handed("left", w.sam, w.ceo),
+        handedOverToAColleague: await handed("moved", w.sam, w.ceo, w.abe),
+        ours: await handed("ours", w.ann, w.ceo),
+        business: await box("info.t1@example.test", null, w.ceo),
+      };
+      const seenBy = async (p) => {
+        const got = await live.list(p, "SELECT email_connection_id FROM email_connection WHERE email_connection_id = ANY($1::uuid[])", [Object.values(all)]);
+        return Object.keys(all).filter((k) => got.includes(all[k])).sort();
+      };
+      expect(await seenBy(w.ann)).toEqual(["business", "handedOverToAColleague", "ours"]);
+      expect(await seenBy(w.sam)).toEqual(["business", "handedOver", "handedOverToAColleague", "login", "workEmail"]);
+      expect(await seenBy(w.ceo)).toEqual(Object.keys(all).sort());
+
+      // Neither such a mailbox nor a retired one is named where a sender or a promised answer time is chosen.
+      const points = require("../../src/modules/mail/mail/sendpoint.repo");
+      const workflow = require("../../src/modules/mail/triage/workflow.service");
+      const { send_point_key: key } = await one("SELECT send_point_key FROM live.mail_send_point ORDER BY 1 LIMIT 1");
+      await su.query("DELETE FROM live.mail_send_point_binding WHERE send_point_key = $1", [key]);
+      for (const id of [all.login, all.business]) {
+        await su.query("INSERT INTO live.mail_sla_policy (name, email_connection_id, first_response_minutes, resolution_minutes) VALUES ($2, $1, 60, 120)", [id, `wall ${id}`]);
+      }
+      const offered = (p) => live.as(p, async () => ({
+        points: (await points.listWithBindings(su)).find((x) => x.send_point_key === key).bindings.map((b) => b.email_connection_id),
+        bound: ((await points.bindingFor(su, key)) || {}).email_connection_id || null,
+        policies: (await workflow.listPolicies(su)).filter((x) => x.name.startsWith("wall ")).map((x) => x.email_connection_id).sort(),
+      }));
+      await su.query("INSERT INTO live.mail_send_point_binding (send_point_key, email_connection_id) VALUES ($1, $2)", [key, all.login]);
+      expect(await offered(w.ann)).toEqual({ points: [], bound: null, policies: [all.business] });
+      expect(await offered(w.sue)).toEqual({ points: [all.login], bound: all.login, policies: [all.login, all.business].sort() });
+      await su.query("UPDATE live.email_connection SET status = 'ARCHIVED' WHERE email_connection_id = ANY($1::uuid[])", [[all.login, all.business]]);
+      expect(await offered(w.sue)).toEqual({ points: [], bound: null, policies: [] });
+    });
+
+    it("says the company, everywhere on a file, for somebody hidden who closed it", async () => {
+      const files = require("../../src/modules/operations/operations_file/operations_file.repo");
+      const f = await one("INSERT INTO live.dossier (ref, status, closed_at, closed_by, closed_by_name, title) VALUES ($1, 'COMPLETED', now(), $2, $3, 'Wall file') RETURNING dossier_id AS id", [`WALL${Date.now()}`, w.sue.user, w.sue.name]);
+      const { VIEWER } = require("../../src/shared/db/viewer");
+      // The whole row goes out with the file, beside the closing block made from it.
+      const read = (p) => live.as(p, async () => {
+        su[VIEWER] = p.user;
+        try {
+          return [
+            JSON.stringify(await files.get(su, f.id)),
+            JSON.stringify((await files.list(su, { limit: 200 })).find((x) => x.dossier_id === f.id)),
+            JSON.stringify(await files.update(su, f.id, { title: "Wall file" })),
+          ];
+        } finally { delete su[VIEWER]; }
+      });
+      const [got, listed, saved] = await read(w.ann);
+      for (const said of [got, listed, saved]) expect(said).not.toContain(w.sue.name);
+      expect(got).toContain(w.south.name);
+      expect((await read(w.sam))[0]).toContain(w.sue.name);
+    });
+
     it("shows the company, in the mail screens, for a colleague of the other side in a shared mailbox", async () => {
       const drafts = require("../../src/modules/mail/mail/server-draft.repo");
       const notes = require("../../src/modules/mail/binding/notes.service");

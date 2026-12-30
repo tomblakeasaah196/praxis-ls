@@ -8,7 +8,8 @@
 -- number and their personal mailbox. Those now stay with the CEO's own company.
 --
 -- Gaps besides:
---   a shared mailbox held by somebody hidden, with nobody working in it, was shown;
+--   a shared mailbox held by somebody hidden, with nobody working in it, was shown,
+--   and so was one that carries a hidden person's own address;
 --   the people asked to sign a paper, a link that shares one, the certified copy of
 --   a talk or of emails, the marking of a role's candidates and somebody's own
 --   reminders were readable without the thing they belong to;
@@ -73,19 +74,28 @@ BEGIN
     seen uuid[] := live.company_wall_users();
     side uuid[] := live.company_wall_side();
     me   uuid := live.company_wall_viewer();
+    ceos uuid[] := live.company_wall_ceos();
+    away text[] := live.company_wall_hidden_addresses();
   BEGIN
     IF live.company_wall_open() THEN RETURN '{}'; END IF;
     RETURN ARRAY(
       SELECT c.email_connection_id
         FROM email_connection c
         LEFT JOIN LATERAL (
-          SELECT count(*) AS n, COALESCE(bool_or(m.user_id = ANY (seen)), false) AS known, COALESCE(bool_or(m.user_id = me), false) AS mine
+          SELECT count(*) AS n, COALESCE(bool_or(m.user_id = ANY (seen)), false) AS known, COALESCE(bool_or(m.user_id = me), false) AS mine,
+                 COALESCE(bool_or(m.user_id = ANY (side) AND NOT m.user_id = ANY (ceos)), false) AS ours
             FROM email_connection_member m
            WHERE m.email_connection_id = c.email_connection_id AND m.revoked_at IS NULL) w ON true
        WHERE CASE
          WHEN w.mine THEN false
          -- Somebody's own: a CEO's is their company's to see.
          WHEN c.kind = 'PERSONAL' THEN c.owner_user_id IS NOT NULL AND NOT c.owner_user_id = ANY (side)
+         -- A hidden person's own address says who they are, shared or handed over, a CEO in it or not.
+         -- It is the reader's business once an ordinary colleague of theirs holds it or works in it.
+         WHEN NOT w.ours AND NOT COALESCE(c.owner_user_id = ANY (side) AND NOT c.owner_user_id = ANY (ceos), false)
+              AND (lower(c.email_address::text) = ANY (away) OR EXISTS (
+                SELECT 1 FROM email_access_audit h WHERE h.email_connection_id = c.email_connection_id
+                   AND h.action = 'MAILBOX_HANDOVER' AND NOT h.subject_user_id = ANY (seen))) THEN true
          -- Held by somebody known, or worked in by one: business, and shown.
          WHEN c.owner_user_id = ANY (seen) OR w.known THEN false
          -- Held or worked in by hidden people only. By nobody at all: shown.

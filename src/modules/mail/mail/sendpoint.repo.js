@@ -6,6 +6,9 @@
 
 const { insertOne } = require("../../../shared/db/query-helpers");
 
+/** A retired mailbox sends nothing, and one the reader may not know of is not named: neither is offered. */
+const USABLE = "(b.email_connection_id IS NULL OR c.status <> 'ARCHIVED')";
+
 /** The zero uuid stands in for "no entity" so the unique index has one slot for it. */
 const NO_ENTITY = "00000000-0000-0000-0000-000000000000";
 
@@ -32,7 +35,7 @@ async function listWithBindings(client) {
                   'connection_address', c.email_address,
                   'connection_status', c.status
                 ) ORDER BY (b.entity_id IS NOT NULL), ce.legal_name
-              ) FILTER (WHERE b.mail_send_point_binding_id IS NOT NULL),
+              ) FILTER (WHERE b.mail_send_point_binding_id IS NOT NULL AND ${USABLE}),
               '[]'::json
             ) AS bindings
        FROM mail_send_point sp
@@ -65,6 +68,7 @@ const bindingFor = (client, sendPointKey, entityId = null) =>
        LEFT JOIN corporate_entity ce ON ce.entity_id = b.entity_id
       WHERE b.send_point_key = $1
         AND (b.entity_id IS NULL OR b.entity_id = $2)
+        AND ${USABLE}
       ORDER BY (b.entity_id IS NOT NULL) DESC
       LIMIT 1`,
     [sendPointKey, entityId],

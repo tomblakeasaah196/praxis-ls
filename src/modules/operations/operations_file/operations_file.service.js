@@ -10,7 +10,6 @@ const events = require("./operations_file.events");
 const { canTransition, isTerminal, closedFile } = require("./operations_file.rules");
 const numbering = require("../../../services/documents/numbering.service");
 const closing = require("./operations_file.closing");
-const { told } = require("../../../shared/db/wall-words");
 const inCharge = require("./operations_file.in_charge");
 const toComplete = require("./operations_file.to_complete");
 const milestones = require("../milestone/milestone.service");
@@ -788,7 +787,7 @@ async function overview(client, id) {
     readiness,
     // When, by whom and why the file was closed, and what was still open (15758).
     closing: dossier.closed_at
-      ? { closed_at: dossier.closed_at, closed_by_name: await told(client, dossier.closed_by_name || null), reason: dossier.closing_reason || null, with: dossier.closed_with || null }
+      ? { closed_at: dossier.closed_at, closed_by_name: dossier.closed_by_name || null, reason: dossier.closing_reason || null, with: dossier.closed_with || null }
       : null,
     // 12766: the live sheet's identity and money, so the 360 can render a real
     // Costing card and link to it. `planned_cost` is XAF-normalised at each
