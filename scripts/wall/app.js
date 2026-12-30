@@ -76,6 +76,12 @@ function catchWhatLeaves() {
   const producer = require("../../src/jobs/queue-producer");
   producer.enqueue = async (queue, name, data, opts) => { sent.jobs.add({ queue, name, data, opts }); return { id: "wall" }; };
 
+  // A nightly job goes through every organisation of the server. Here it stays on the
+  // copies this process made: another part of the check may be at work on the others.
+  const registry = require("../../src/services/tenant/registry.service");
+  const every = registry.listActiveTenants;
+  registry.listActiveTenants = async (...a) => { const { isMine } = require("./databases"); return (await every(...a)).filter((t) => isMine(t.slug)); };
+
   // Praxis AI: what the model would be told is kept, and a stand-in answers.
   const llm = require("../../src/services/ai/llm.service");
   const answer = (o) => {

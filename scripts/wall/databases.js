@@ -108,6 +108,7 @@ async function ensureBase() {
 
 /** The copies this process made. */
 const made = [];
+const isMine = (slug) => made.some((d) => d.slug === slug);
 
 /**
  * A copy of `from`, as an organisation of its own: its own address, the same
@@ -211,4 +212,4 @@ function refuseStrongRole(f, env) {
   }
 }
 
-module.exports = { admin, withAdmin, ensureBase, copyOf, dropCopies, assertLimitedRole, refuseStrongRole, assertOurs, dbNameOf, ident };
+module.exports = { isMine, admin, withAdmin, ensureBase, copyOf, dropCopies, assertLimitedRole, refuseStrongRole, assertOurs, dbNameOf, ident };
