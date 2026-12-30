@@ -945,7 +945,7 @@ const onCall = async (name: string, what: (id: string) => Promise<unknown>): Pro
 export const muteSomeone = (userId: string) => onCall(`mute ${userId}`, (id) => muteOnGroupCall(id, userId));
 export const removeSomeone = (userId: string) => onCall(`remove ${userId}`, (id) => removeFromGroupCall(id, userId));
 export const makeHost = (userId: string) => onCall(`host ${userId}`, (id) => setGroupCallHost(id, userId));
-export const muteEveryone = () => onCall("mute all", muteAllOnGroupCall);
+export const muteEveryone = () => onCall("mute-all", muteAllOnGroupCall);
 export const lockMicrophones = (locked: boolean) => onCall(`lock ${locked}`, (id) => lockGroupCall(id, locked));
 export const clearGroupProblem = (): void => set({ problem: null });
 
