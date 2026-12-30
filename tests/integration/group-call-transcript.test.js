@@ -317,9 +317,108 @@ d("the words of a group call", () => {
     expect((await stored(id)).draft_status).toBe("SENT");
     expect(await bell(dan)).toEqual([]);
     expect(w.told("call:summary_ready")).toEqual(["Ann Mbarga"]);
-    // What was posted is a message of the conversation, and Bob is in it.
-    const thread = await bob.ok.get(`/channels/${chat}/messages`);
-    expect(JSON.stringify(thread)).toContain("A short call.");
+    // What was posted is a message of the conversation, and Bob is in it. His card
+    // says that the transcript is not his to open; everybody else reads their own answer.
+    const cardOf = async (who) => {
+      const thread = await who.ok.get(`/channels/${chat}/messages`);
+      return (thread.messages || thread).flatMap((m) => m.attachments || []).find((x) => x.call_id === id).call_card;
+    };
+    expect(await cardOf(bob)).toMatchObject({ summary_text: "A short call.", may_read: false });
+    expect((await cardOf(bob)).people.map((p) => p.name)).toContain("Bob Talla");
+    for (const who of [ann, cat]) expect(await cardOf(who)).toMatchObject({ may_read: true });
+  });
+
+  it("the posted summary goes out to everybody alike: neither the event nor the push holds a card, or what one person may open", async () => {
+    const publish = jest.spyOn(require("../../src/realtime"), "publish");
+    const { id, a, b, c } = await three();
+    await w.pass(20);
+    for (const p of [a, b, c]) await p.part(1, { seconds: 18, said: [[MORNING, 2]] });
+    w.forget();
+    await end(a);
+    for (const p of [a, b, c]) await p.declare(1);
+    await w.settle();
+    expect((await stored(id)).draft_status).toBe("SENT");
+    const said_ = publish.mock.calls.filter(([, , , event]) => event === "comms:message").map((x) => x[4]);
+    expect(said_).toHaveLength(1);
+    for (const out of [said_, w.state.pushes, w.state.events]) expect(JSON.stringify(out)).not.toMatch(/call_card|may_read/);
+    publish.mockRestore();
+  });
+
+  describe("the company switches recording off after the call", () => {
+    const ways = (id) => [
+      (c) => pipeline.finaliseCall({ withDb: (fn) => fn(c), callId: id, tenantMeta: meta, env: "live", deadline: true }),
+      (c) => pipeline.finaliseCall({ withDb: (fn) => fn(c), callId: id, tenantMeta: meta, env: "live", deadline: true, origin: "sweep" }),
+    ];
+    const reads = async (who, id) => {
+      const [listed, page] = [(await who.ok.get("/calls?app=3")).find((x) => x.call_id === id), await who.ok.get(`/calls/${id}?app=3`)];
+      for (const x of [listed, page]) expect([x.recording_enabled, x.transcription_state, x.may_read, x.draft_status]).toEqual([page.recording_enabled, page.transcription_state, page.may_read, page.draft_status]);
+      return [page.my_state, page.recording_enabled, page.transcription_state, page.may_read, page.draft_status];
+    };
+
+    it("a finished one keeps its state, its words and its summary, whatever runs over it, and nobody reads that it was not recorded", async () => {
+      const { id, a, b, c } = await three();
+      await ann.ok.post(`/calls/${id}/people`, { user_ids: [dan.id] });
+      expect((await dan.post(`/calls/${id}/decline`, {})).status).toBe(200);
+      await w.pass(20);
+      for (const [p, words] of [[a, MORNING], [b, OUI], [c, PRICE]]) await p.part(1, { seconds: 18, said: [[words, 2]] });
+      await ann.ok.del(`/calls/${id}/people/${cat.id}`);
+      c.dies();
+      await end(a);
+      for (const p of [a, b, c]) await p.declare(1);
+      await w.settle();
+      const before = [await w.row(id), await stored(id), await transcript(ann, id)];
+      expect([before[0].transcription_state, before[1].draft_status]).toEqual(["CERTIFIED", "SENT"]);
+
+      await w.records(false);
+      w.forget();
+      for (const again of ways(id)) await asSystem(async (x) => expect(await again(x)).toEqual({ skipped: "recording_off" }));
+      await w.pass(700);
+      const after = [await w.row(id), await stored(id), await transcript(ann, id)];
+      // `pass` moves every time in the table with it.
+      const still = ([row, s, t]) => [row.transcription_state, row.transcription_attempts, !!row.finalised_at, s.draft_status, s.summary_text, s.update_available, said(t), t.state, t.certified];
+      expect(still(after)).toEqual(still(before));
+      expect(w.state.events).toEqual([]);
+
+      expect(await reads(ann, id)).toEqual(["LEFT", true, "CERTIFIED", true, "SENT"]);
+      expect(await reads(cat, id)).toEqual(["REMOVED", true, "CERTIFIED", false, undefined]);
+      expect(await reads(dan, id)).toEqual(["DECLINED", true, "CERTIFIED", false, undefined]);
+      expect((await summaryOf(bob, id)).recording_enabled).toBe(true);
+    });
+
+    it("switched off before the summary was written: the words stay, nothing more goes out, and it is finished once the company records again", async () => {
+      const { id, a, b, c } = await three();
+      await w.pass(110);
+      await b.part(1, { seconds: 100, said: [[FRIDAY, 5, 70]] });
+      for (const p of [a, c]) await p.part(1, { seconds: 100 });
+      await w.settle();
+      expect(said(await transcript(ann, id))).toEqual([["Bob Talla", "we load on Friday"]]);
+      await w.records(false);
+      // While it goes on, it is the switch that counts.
+      expect((await bob.ok.get(`/calls/${id}?app=3`)).recording_enabled).toBe(false);
+      await end(a);
+      for (const p of [a, b, c]) await p.declare(1);
+      await w.pass(960);
+      expect(w.state.asked).toEqual([]);
+      expect(said(await transcript(ann, id))).toEqual([["Bob Talla", "we load on Friday"]]);
+      // Nobody has a draft yet, and nobody reads that there will never be one.
+      for (const who of [ann, bob]) expect(await reads(who, id)).toEqual(["LEFT", true, "PENDING", true, undefined]);
+
+      await w.records(true);
+      await asSystem((x) => pipeline.sweepStalled(x, { tenantMeta: meta }));
+      await w.settle();
+      expect(await reads(bob, id)).toEqual(["LEFT", true, "CERTIFIED", true, "SENT"]);
+      expect(w.state.asked).toHaveLength(1);
+    });
+
+    it("one of which nothing was ever written down is one without a recording, as before", async () => {
+      const { id, a, b, c } = await three();
+      await w.pass(20);
+      await w.records(false);
+      await end(a);
+      for (const p of [a, b, c]) await p.declare(0);
+      await w.pass(60);
+      expect(await reads(bob, id)).toEqual(["LEFT", true, "NO_RECORDING", true, undefined]);
+    });
   });
 
   it("words that come in while the summary is being written are in the next one", async () => {

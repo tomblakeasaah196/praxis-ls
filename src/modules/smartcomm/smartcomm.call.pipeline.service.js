@@ -723,6 +723,15 @@ async function participantNames(client, call, people = null) {
 /** Statuses a call cannot leave. RINGING and IN_CALL are the only live ones. */
 const TERMINAL_STATUSES = new Set(["ENDED", "FAILED", "NO_ANSWER", "CANCELLED", "DECLINED", "BUSY"]);
 
+/** Does the record of this call hold anything yet: words, a summary, or the end of
+ *  a finalise? The company's switch is about what is recorded from now on, so it
+ *  never makes a call that was recorded one that was not. */
+async function hasRecord(client, call) {
+  return !!call.finalised_at || ["CERTIFIED", "TRANSCRIPTION_FAILED"].includes(call.transcription_state)
+    || !!(await repo.getSummary(client, call.call_id))
+    || (await repo.listCurrentTranscripts(client, call.call_id)).length > 0;
+}
+
 /** Terminal: nothing to transcribe (audit A5). No LLM, no alert, no push. */
 async function markNoRecording(client, callId, reason) {
   await repo.setTranscriptionState(client, { callId, state: "NO_RECORDING", error: null });
@@ -786,7 +795,9 @@ async function finaliseCall({
       return { skipped: "in_flight" };
     }
     if (chosenUnrecorded(call)) return markNoRecording(c, callId, "not_recorded");
-    if (!(await recordingEnabled(c))) return markNoRecording(c, callId, "recording_off");
+    if (!(await recordingEnabled(c))) {
+      return await hasRecord(c, call) ? { skipped: "recording_off" } : markNoRecording(c, callId, "recording_off");
+    }
     let parts = await repo.listRecordingParts(c, callId);
     const people = await peopleOn(c, call);
     if (!finaliseReady(call, parts, Date.now(), people)) {
@@ -1467,9 +1478,13 @@ async function getSummary(client, { callId, actor }) {
  * SENT and the attachment's message must be its `sent_message_id` or
  * `update_message_id` (audit C4). Any other message naming the call id gets
  * nothing. Keyed `<message_id>:<call_id>`.
+ *
+ * `may_read`, of a group: may THIS reader (`userId`) open its transcript. It is one
+ * person's answer, so it is given only here, where one person reads the thread:
+ * the message that goes out by event or by push carries no card at all.
  */
 const cardKey = (messageId, callId) => `${messageId}:${callId}`;
-async function cardsForCallIds(client, refs) {
+async function cardsForCallIds(client, refs, { userId = null } = {}) {
   const wanted = (refs || []).filter((r) => r && r.call_id && r.message_id);
   if (!wanted.length) return new Map();
   const { rows } = await client.query(
@@ -1500,8 +1515,11 @@ async function cardsForCallIds(client, refs) {
     delete card.sent_message_id;
     delete card.update_message_id;
     delete card.transcription_error;
-    if (isGroup(row)) card.people = namedSides(row, onGroups.filter((p) => p.call_id === callId));
-    else delete card.kind;
+    if (isGroup(row)) {
+      const people = onGroups.filter((p) => p.call_id === callId);
+      card.people = namedSides(row, people);
+      card.may_read = mayRead(people.find((p) => p.user_id === userId));
+    } else delete card.kind;
     cards.set(cardKey(messageId, callId), card);
   }
   return cards;

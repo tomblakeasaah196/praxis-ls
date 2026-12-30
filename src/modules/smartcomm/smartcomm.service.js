@@ -909,7 +909,7 @@ async function thread(client, { groupId, actor, limit, before, beforeId, through
   const callRefs = attachments
     .filter((a) => a.attachment_kind === "CALL" && a.call_id)
     .map((a) => ({ call_id: a.call_id, message_id: a.message_id }));
-  const callCards = await pipeline.cardsForCallIds(client, callRefs);
+  const callCards = await pipeline.cardsForCallIds(client, callRefs, { userId: actor.user_id });
 
   // Tasks (LED-09), on the same terms: one read per page, for this reader.
   const taskRefs = attachments.filter((a) => a.attachment_kind === "TASK" && a.task_id).map((a) => ({ task_id: a.task_id, label: a.erp_label }));

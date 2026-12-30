@@ -146,7 +146,7 @@ export function TranscriptSection({ callId, onCall, photos }: {
           </div>
         )
       )}
-      {open && view?.people && <div className="mt-4 empty:hidden"><NotInTranscript people={view.people} /></div>}
+      {open && view?.people && <div className="mt-4 empty:hidden"><NotInTranscript people={view.people} gaps={view.gaps} /></div>}
     </Panel>
   );
 }

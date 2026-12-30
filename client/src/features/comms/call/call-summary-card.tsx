@@ -36,7 +36,6 @@ import type { CallCard, CallSpeaker, CallTranscriptView } from "@/lib/smartcomm-
 import { provenanceLabel } from "./call-provenance";
 import { NotInTranscript, RecordingStartedAt, TranscriptConversation } from "./transcript-conversation";
 import { callDuration, callStartedAt, isConversation, speakerName } from "./call-labels";
-import { myUserId } from "./call-session";
 import { SummaryWords } from "./summary-words";
 
 /** The attributed transcript, opened on demand. */
@@ -95,7 +94,7 @@ function TranscriptPanel({ callId, onClose }: { callId: string; onClose: () => v
                 </div>
               ))
           )}
-          <NotInTranscript people={view.people} compact />
+          <NotInTranscript people={view.people} gaps={isConversation(view) ? view.gaps : undefined} compact />
           {view.state === "TRANSCRIPTION_FAILED" && !view.people && (
             <p className="text-micro text-muted-foreground">
               {tr("The certified transcript could not be produced: this is the in-call capture.")}
@@ -135,12 +134,12 @@ export function CallSummaryCardView({
   // CALL-05: the start time and a labelled length. A bare "17:33" beside the
   // date read as the hour the call happened.
   const dur = callDuration(card.duration_seconds);
-  // A group's points stand under names, and its transcript is for those who were on it.
+  // A group's points stand under names, and its transcript is for whoever the server says.
   const { people } = card;
   const who = (side: CallSpeaker | null) => (people
     ? people.find((p) => p.side === side)?.name || null
     : side === "callee" ? speakerName("callee", card.callee_name) : speakerName("caller", card.caller_name));
-  const mayOpen = !people || people.some((p) => p.user_id === myUserId());
+  const mayOpen = !people || card.may_read === true;
   const when = callStartedAt(card.started_at) || (card.ended_at ? dateDmy(card.ended_at) : null);
 
   return (

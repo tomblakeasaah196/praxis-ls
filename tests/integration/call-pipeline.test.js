@@ -443,6 +443,36 @@ d("a recorded call, end to end on a real schema (audit H1)", () => {
     expect((await as(caller).post(`/calls/${callId}/summary/send`).send({})).status).toBe(409);
   });
 
+  it("the company switches recording off later: the call stays recorded, certified and sent", async () => {
+    await autoSend(true);
+    const callId = await newCall();
+    await q("UPDATE comms_call SET recording_on = true WHERE call_id = $1", [callId]);
+    await upload(caller, callId, "caller", 1, recording(44));
+    await upload(callee, callId, "callee", 1, recording(45));
+    await as(caller).post(`/calls/${callId}/hangup`).send({});
+    const deadline = mockState.jobs.find((j) => j.opts.jobId === `callfinaldl-${callId}`);
+    await runJobs();
+    for (const [who, side] of [[caller, "caller"], [callee, "callee"]]) await as(who).post(`/calls/${callId}/recording/complete`).send({ side, parts: 1 });
+    await runJobs();
+    const stands = async () => [
+      (await q("SELECT * FROM comms_call WHERE call_id = $1", [callId])).rows, (await q("SELECT * FROM comms_call_summary WHERE call_id = $1", [callId])).rows,
+      (await q("SELECT * FROM comms_call_transcript WHERE call_id = $1 ORDER BY transcript_id", [callId])).rows,
+    ];
+    const before = await stands();
+    expect([before[0][0].transcription_state, before[1][0].draft_status, before[2].length]).toEqual(["CERTIFIED", "SENT", 2]);
+    const enabled = (on) => q("UPDATE setting SET value = value || $1::jsonb WHERE section = 'comms' AND key = 'call_recording'", [JSON.stringify({ enabled: on })]);
+    await enabled(false);
+    try {
+      expect(await handlers["call-finalise"]({ data: { ...deadline.data } })).toEqual({ skipped: "recording_off" });
+      expect(await stands()).toEqual(before);
+      for (const who of [caller, callee]) {
+        expect((await as(who).get(`/calls/${callId}`)).body.data).toMatchObject({ recording_enabled: true, transcription_state: "CERTIFIED", draft_status: "SENT" });
+      }
+    } finally {
+      await enabled(true);
+    }
+  });
+
   it("O1: a part both providers fail is named in the draft and never retried automatically", async () => {
     const callId = await newCall();
     for (const i of [1, 2]) await upload(caller, callId, "caller", i, recording(20 + i));

@@ -65,8 +65,8 @@ describe("in the Calls list", () => {
 });
 
 describe("its summary, in a conversation", () => {
-  const card = (people: CallCard["people"]): CallCard => ({
-    call_id: "g1", kind: "GROUP", people, summary_text: "We load on Friday.", language: "en", provenance: "groq", draft_status: "SENT", update_available: false,
+  const card = (people: CallCard["people"], mayRead?: boolean): CallCard => ({
+    call_id: "g1", kind: "GROUP", people, may_read: mayRead, summary_text: "We load on Friday.", language: "en", provenance: "groq", draft_status: "SENT", update_available: false,
     key_points: [{ text: "The seals are missing", raised_by: "p2" }, { text: "Friday is a holiday", raised_by: null }],
     follow_ups: [{ text: "Send the seal numbers", owner: "p4", due: "2027-01-04" }],
     duration_seconds: 900, ended_at: "2026-12-30T09:15:00Z", call_status: "ENDED", transcription_state: "CERTIFIED", caller_name: "Awa Diallo", callee_name: null,
@@ -74,7 +74,7 @@ describe("its summary, in a conversation", () => {
   const awa = { side: "p1" as const, user_id: "awa", name: "Awa Diallo" }, chi = { side: "p4" as const, user_id: "chi", name: "Chi Fon" };
 
   it("says who was on the call, and each point stands under its own person", () => {
-    render(<CallSummaryCardView card={card([awa, { side: "p2", user_id: ME, name: "Me" }, chi])} />);
+    render(<CallSummaryCardView card={card([awa, { side: "p2", user_id: ME, name: "Me" }, chi], true)} />);
     expect(screen.getByText("On the call: Awa Diallo, Me, Chi Fon")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "• The seals are missing (Me)", "• Friday is a holiday ", "• Send the seal numbers · Chi Fon · 04/01/2027",
@@ -83,10 +83,18 @@ describe("its summary, in a conversation", () => {
   });
 
   it("whoever is in the conversation and was not on the call reads the summary and is offered no transcript", () => {
-    render(<CallSummaryCardView card={card([awa, { side: "p2", user_id: "bob", name: "Bob Talla" }, chi])} />);
+    render(<CallSummaryCardView card={card([awa, { side: "p2", user_id: "bob", name: "Bob Talla" }, chi], false)} />);
     expect(screen.getByText("We load on Friday.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Show Transcript" })).toBeNull();
   });
+
+  it.each([["the server says no", false], ["nobody has asked it for this reader", undefined]])(
+    "somebody the host took out is named among those on the call, and is offered no transcript: %s", (_why, mayRead) => {
+      render(<CallSummaryCardView card={card([awa, { side: "p2", user_id: ME, name: "Me" }, chi], mayRead)} />);
+      expect(screen.getByText("On the call: Awa Diallo, Me, Chi Fon")).toBeInTheDocument();
+      expect(screen.getByText("We load on Friday.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Show Transcript" })).toBeNull();
+    });
 });
 
 describe("its own page", () => {
@@ -167,11 +175,34 @@ describe("its own page", () => {
       expect(await axe(container)).toHaveNoViolations();
     });
 
+    it("whose words could not be transcribed is named with the missing minutes, and not a second time at the end", async () => {
+      const { container } = open(recorded({ draft_status: "SENT" }), summaryView("SENT"), {
+        ...transcript,
+        people: [
+          { ...VOICES[0], status: "NOT_TRANSCRIBED" }, { ...VOICES[1], status: "SPOKE" }, { ...VOICES[2], status: "NOT_RECORDED" },
+          { side: "p5", user_id: "d", name: "David", status: "SAID_NOTHING" },
+        ],
+      });
+      await userEvent.click(await screen.findByRole("button", { name: "Show Transcript" }));
+      const last = (await screen.findByText("Not in the Transcript")).parentElement as HTMLElement;
+      expect(within(last).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+        "Chi Fon · Not recorded: nothing came from their device", "David · Did not speak",
+      ]);
+      expect(screen.getByText("Awa Diallo · 01:00–02:00")).toBeInTheDocument();
+      expect(container.querySelector('[data-transcript="conversation"]')!.textContent).toContain("Not transcribed until 02:00");
+    });
+
     it("the person who started it checks the draft: names instead of you and them, and nobody named", async () => {
       open(recorded({ caller_id: ME, draft_status: "PENDING_REVIEW" }), { ...summaryView("PENDING_REVIEW"), is_caller: true });
       expect(await screen.findByRole("combobox", { name: "Who raised key point 1" })).toHaveTextContent("Me");
       expect(screen.getByRole("combobox", { name: "Who raised key point 2" })).toHaveTextContent("Nobody Named");
       expect(screen.getByRole("combobox", { name: "Who does follow-up 1" })).toHaveTextContent("Awa Diallo");
+      // A point is read whole, on a phone too: its field wraps, and the name goes under it.
+      for (const name of ["Key point 1", "Follow-up 1"]) {
+        const words = screen.getByRole("textbox", { name });
+        expect(words.tagName).toBe("TEXTAREA");
+        expect(words.className).toContain("basis-full");
+      }
       expect(screen.getByRole("button", { name: "Send to Conversation" })).toBeEnabled();
     });
 
@@ -201,6 +232,8 @@ describe("its own page", () => {
       ["still going on", { status: "IN_CALL", ended_at: null }, "none", "The summary is written once the call is over.", false],
       ["nobody came", { connected_at: null, status: "NO_ANSWER" }, "none", "Nobody came to this call, so nothing was recorded.", false],
       ["somebody who missed it", { my_state: "MISSED", may_read: false }, "none", "Its summary and transcript are for the people who were on this call.", false],
+      ["somebody who declined", { my_state: "DECLINED", may_read: false }, "none", "Its summary and transcript are for the people who were on this call.", false],
+      ["somebody who was taken out", { my_state: "REMOVED", may_read: false }, "none", "You were taken out of this call, so its transcript and summary are not open to you.", false],
     ])("where the summary is: %s", (_, over, at, words, withTranscript) => {
       const now = new Date("2026-12-30T09:20:00Z").getTime();
       expect(summaryIsWhere(recorded(over), ME, now)).toEqual({ at, words, transcript: withTranscript });

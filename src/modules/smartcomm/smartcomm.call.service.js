@@ -34,7 +34,7 @@ const { logger } = require("../../config/logger");
 const clock = require("./smartcomm.call.clock");
 const presence = require("./smartcomm.presence");
 const signals = require("./smartcomm.call.signals");
-const { CALL_SCREENS, APP_LEVELS, isGroup, isDirectOf } = require("./smartcomm.call.vocab");
+const { CALL_SCREENS, APP_LEVELS, isGroup, isLive, isDirectOf } = require("./smartcomm.call.vocab");
 const holds = require("./smartcomm.call.hold");
 const groupRepo = require("./smartcomm.group-call.repo");
 const viewers = require("../../shared/db/viewer");
@@ -120,9 +120,13 @@ async function recordingEnabled(client) {
  * Is THIS call being recorded: the tenant's switches, and the caller's choice
  * (G0; owner, 29/12/2026). A call dialled before 16520 has no choice on it and
  * follows the old rule: recorded, unless the person called refused then.
+ *
+ * Of a call that is over the question is whether it WAS: a company that switches
+ * recording off today did not un-record yesterday's calls.
  */
 async function recordingForCall(client, call) {
   if (call && (call.recording_declined_at || call.recording_on === false)) return false;
+  if (call && call.recording_on === true && call.status && !isLive(call)) return true;
   return recordingEnabled(client);
 }
 

@@ -411,6 +411,46 @@ d("the sound of a group call", () => {
     expect(said(await transcript(ann, id)).map((x) => x[1])).toEqual(["good morning everybody", "the price is two million", "goodbye"]);
   });
 
+  it("the first says only now that it is full: that says nothing about their sound, so they stay together", async () => {
+    w.state.full.set("groq", 90);
+    const { id } = await annInThree();
+    await w.settle();
+    expect(w.state.heard.map((h) => [h.by, h.clips])).toEqual([["gemini", 3]]);
+    expect(said(await transcript(ann, id)).map((x) => x[1])).toEqual(["good morning everybody", "the price is two million", "goodbye"]);
+    expect((await parts(id)).slice(0, 3).map((p) => [p.transcript_status, p.provider, p.job_runs])).toEqual(Array(3).fill(["OK", "gemini", 1]));
+    // It was asked once, and is left alone for as long as it said.
+    expect(await gate.fullForMs(redis, "groq")).toBeGreaterThan(60_000);
+  });
+
+  it("it is full, and the second does not take them together: then each goes on its own, and only the bad one is missing", async () => {
+    w.state.full.set("groq", 90);
+    w.state.refuses = (by, sentences) => sentences.includes("the price is two million");
+    const { id } = await annInThree();
+    await w.settle();
+    expect(sent()).toEqual([["gemini", "good morning everybody"], ["gemini", "goodbye"]]);
+    // The first may take it once it has room again: it has not failed yet.
+    expect((await parts(id)).slice(0, 3).map((p) => p.transcript_status)).toEqual(["OK", "PENDING", "OK"]);
+    w.state.full.clear();
+    w.state.refuses = () => false;
+    await w.pass(1300);
+    expect(said(await transcript(ann, id))).toEqual([["Ann", "good morning everybody", 3], ["Ann", "the price is two million", 70], ["Ann", "goodbye", 170]]);
+  });
+
+  it("the first says it is full and the second has no room either: nothing has failed, and they go together later", async () => {
+    w.state.full.set("groq", 90);
+    const share = Math.floor(config.GEMINI_TRANSCRIBE_RPM * gate.GROUP_SHARE);
+    const { id } = await annInThree();
+    const into = Date.now() % 60_000;
+    if (into > 45_000) await new Promise((r) => { setTimeout(r, 60_100 - into); });
+    for (let i = 0; i < share; i += 1) await gate.takeGemini(redis, { group: true });
+    await w.settle();
+    expect(w.state.heard).toEqual([]);
+    expect((await parts(id)).slice(0, 3).map((p) => [p.transcript_status, p.error, p.attempts])).toEqual(Array(3).fill(["PENDING", null, 0]));
+    w.state.full.clear();
+    await w.pass(120);
+    expect(w.state.heard.map((h) => h.said.length)).toEqual([3]);
+  });
+
   it("the second has room for one of them only: that one is there, and the others wait for their turn", async () => {
     w.state.down.add("groq");
     const share = Math.floor(config.GEMINI_TRANSCRIBE_RPM * gate.GROUP_SHARE);

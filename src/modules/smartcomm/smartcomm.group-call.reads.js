@@ -75,9 +75,10 @@ async function view(client, { id, actor, app }) {
 async function listFor(client, userId, options) {
   const rows = await repo.listForUser(client, userId, options);
   const people = byCall(await repo.peopleOf(client, rows.map((r) => r.call_id)));
-  const records = rows.some((r) => r.recording_on) && await calls().recordingEnabled(client);
+  // One that goes on is recorded while the company records; one that is over was, or was not.
+  const records = rows.some((r) => isLive(r) && r.recording_on) && await calls().recordingEnabled(client);
   return rows.map((r) => mine(r, people.get(r.call_id) || [], userId, {
-    chatName: r.from_call_id ? null : r.channel_name, recording: records && r.recording_on === true,
+    chatName: r.from_call_id ? null : r.channel_name, recording: r.recording_on === true && (records || !isLive(r)),
   }));
 }
 

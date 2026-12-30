@@ -1268,8 +1268,11 @@ export type CallCard = {
   caller_name: string | null;
   callee_name: string | null;
   kind?: "GROUP";
-  /** A group's people: only they can open its transcript. */
+  /** The people who were on a group. */
   people?: CallVoice[];
+  /** May this reader open a group's transcript: the server's answer, for them alone.
+   *  Somebody the host took out was on it, and may not. */
+  may_read?: boolean;
 };
 
 // ── Test calls (calls audit PR-7, O5) ─────────────────────────────────────

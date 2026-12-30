@@ -14,7 +14,7 @@
 import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
-import { isOneOfTwo, type CallTranscriptTurn, type CallTranscriptView, type CallVoiceHeard } from "@/lib/smartcomm-api";
+import { isOneOfTwo, type CallTranscriptGap, type CallTranscriptTurn, type CallTranscriptView, type CallVoiceHeard } from "@/lib/smartcomm-api";
 import { clockOf, heardWords, speakerName } from "./call-labels";
 
 /** The first line of a transcript whose recording was turned on during the call
@@ -31,13 +31,17 @@ export function RecordingStartedAt({ view, className }: { view: Pick<CallTranscr
 /**
  * Who was on a group and is not in its transcript, and why: a name that is
  * nowhere in it would read as somebody who was not there, or was forgotten.
+ * `gaps`: the missing minutes the page shows above. Whoever has some is named
+ * with them, and is not named again here.
  */
-export function NotInTranscript({ people = [], compact = false }: { people?: CallVoiceHeard[]; compact?: boolean }) {
-  const without = people.filter((p) => heardWords(p.status));
-  if (!without.length) return null;
-  if (without.length === people.length && people.every((p) => p.status === "DELETED")) {
+export function NotInTranscript({ people = [], gaps = [], compact = false }: {
+  people?: CallVoiceHeard[]; gaps?: CallTranscriptGap[]; compact?: boolean;
+}) {
+  if (people.length && people.every((p) => p.status === "DELETED")) {
     return <p className="text-sm text-muted-foreground">{tr("The words of this call were deleted: the time your company keeps them has passed.")}</p>;
   }
+  const without = people.filter((p) => heardWords(p.status) && !gaps.some((g) => g.side === p.side));
+  if (!without.length) return null;
   return (
     <section className={compact ? "text-xs" : "text-sm"} data-transcript="not-in-it">
       <p className="font-semibold text-foreground">{tr("Not in the Transcript")}</p>

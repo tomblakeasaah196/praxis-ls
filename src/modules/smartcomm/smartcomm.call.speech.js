@@ -19,7 +19,8 @@
  * Two attempts for each part, and then it has failed (O1), as for a call of two:
  * Groq once and Gemini once, or, while Groq is full, Gemini twice. A request that
  * fails takes none of its parts with it: the second attempt is for each part on
- * its own. And a service that is FULL is no failure. The parts are given back and
+ * its own. And a service that is FULL is no failure: it listened to nothing, so
+ * the parts go to the other one together. When both are, they are given back and
  * the job waits until there is room, because a group's words come a little later
  * and a call of two goes first. While Groq is full and Gemini does not work, the
  * parts keep their claim and are tried again when it has run out, as after a
@@ -234,11 +235,21 @@ async function send({ sound, parts, first, tenant }) {
     if (result) return { ...out, done: [{ parts, result, attempts }] };
     groq = errText(err);
     out.groqFull = full;
-  } else if (await askGemini(parts)) return out;
+  }
+  const hasRoom = () => gate.takeGemini(redis, { group: true });
+  const wait = (some) => out.left.push(...some.map((part) => ({ part, attempts: 1, error: `groq: ${groq}; gemini: rate limited (limiter full)` })));
+  if (out.groqFull) {
+    // Known to be full (`route` took Gemini's turn), or found out just now.
+    if (first === "groq" && !(await hasRoom())) {
+      wait(parts);
+      return out;
+    }
+    if (await askGemini(parts)) return out;
+  }
   attempts = 2;
   for (const part of parts) {
-    if (await gate.takeGemini(redis, { group: true })) await askGemini([part]);
-    else out.left.push({ part, attempts: 1, error: `groq: ${groq}; gemini: rate limited (limiter full)` });
+    if (await hasRoom()) await askGemini([part]);
+    else wait([part]);
   }
   return out;
 }
