@@ -61,17 +61,6 @@ apart: a card with name, photo, post, chat and calls. Not a department, a staff 
 record, and not counted. Somebody who reports to that CEO keeps the line. A CEO sees both
 companies on screen and prints one at a time.
 
-**Departments and vacancies** (16502). One with a company on it belongs to that company. One
-without counts as the company of the people in it and under it, a CEO aside; shared, both see
-it; empty, it follows the one above. A department added behind the wall takes the one above's
-company, or the adder's, and a CEO chooses. Moved under another, it takes that one's company
-with everything below it.
-
-**The organisation chart.** Each side's chart also shows the CEO of the other company, first and
-apart: a card with name, photo, post, chat and calls. Not a department, a staff number or a
-record, and not counted. Somebody who reports to that CEO keeps the line. A CEO sees both
-companies on screen and prints one at a time.
-
 ## Writing code beside it
 
 - **A new route** needs `authMiddleware`, `portalAuth` or `publicReader`
