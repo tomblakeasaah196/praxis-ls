@@ -53,14 +53,14 @@ describe("the button opens the record, not the list", () => {
   });
 
   it("gives every list it promises a row on a page that reads ?focus=", () => {
-    // The promise is only true where the screen honours the parameter.
+    // The promise is only true where the screen honours the parameter: itself, or through useRegister.
     const client = path.join(__dirname, "../../client/src/features");
     const reads = [];
     (function walk(dir) {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, e.name);
         if (e.isDirectory()) walk(full);
-        else if (/\.tsx$/.test(e.name) && !/\.test\./.test(e.name) && /use(FocusRow|RecordParam|FocusOpen)\(/.test(fs.readFileSync(full, "utf8"))) reads.push(e.name);
+        else if (/\.tsx$/.test(e.name) && !/\.test\./.test(e.name) && /use(FocusRow|RecordParam|FocusOpen)\(|useRegister[<(]/.test(fs.readFileSync(full, "utf8"))) reads.push(e.name);
       }
     })(client);
     expect(reads).toEqual(expect.arrayContaining([

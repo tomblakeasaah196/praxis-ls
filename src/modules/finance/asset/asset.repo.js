@@ -2,7 +2,7 @@
  * Asset repository (MOD-54). Fixed assets + their depreciation schedule rows.
  */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, figureCols, listed, focusFirst } = require("../../../shared/db/query-helpers");
 
 const insert = (client, data) => insertOne(client, "asset", data);
 const findById = (client, id) => getById(client, "asset", "asset_id", id);
@@ -20,6 +20,12 @@ async function update(client, id, fields) {
   return updateOne(client, "asset", "asset_id", id, fields, "*", null);
 }
 
+/** What Accounting › Assets counts above its list. */
+const FIGURES = {
+  active: "COUNT(*) FILTER (WHERE status = 'ACTIVE')",
+  cost: "SUM(acquisition_cost)",
+};
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -27,11 +33,13 @@ async function list(client, q = {}) {
   if (q.entity_id) { params.push(q.entity_id); wh.push("entity_id = $" + params.length); }
   if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const first = focusFirst(q, params, "asset_id");
   const { rows } = await client.query(
-    `SELECT * FROM asset ${where} ORDER BY acquired_on DESC LIMIT $1 OFFSET $2`,
+    `SELECT *, ${TOTAL_COL}${figureCols(FIGURES)} FROM asset ${where}
+      ORDER BY ${first}acquired_on DESC, created_at DESC, asset_id LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  return listed(rows, { limit, offset }, FIGURES);
 }
 
 const insertScheduleRow = (client, row) => insertOne(client, "depreciation_schedule", row);

@@ -16,23 +16,22 @@ import { DocButton } from "@/components/doc-button";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
-import { useList } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { reportActionError } from "@/lib/action-error";
 import { num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/procurement-api";
 import { AccessLink } from "@/components/ui/access-link";
 import { GoodsReceiptForm } from "./goods-receipt-form";
 import { ReceiptDeliveryNoteDialog } from "./receipt-delivery-note";
-import { map, shell } from "./shared";
+import { shell } from "./shared";
 import { useCan } from "@/lib/route-access";
 
 export function GoodsReceivedPage() {
   const can = useCan("MOD-61");
-  const { rows, error, loading, reload } = useList<api.Grn>("/goods-received");
-  const { rows: pos } = useList<api.PurchaseOrder>("/purchase-orders");
+  const receipts = useRegister<api.Grn>("/goods-received");
+  const reload = receipts.reload;
   const [open, setOpen] = React.useState(false);
   const [linking, setLinking] = React.useState<api.Grn | null>(null);
-  const poref = map(pos, "po_id", "ref");
   const columns: Column<api.Grn>[] = [
     {
       key: "ref",
@@ -46,7 +45,7 @@ export function GoodsReceivedPage() {
     {
       key: "po_id",
       label: "Purchase Order",
-      render: (r) => (r.po_id ? poref[r.po_id] || r.po_id.slice(0, 8) : "—"),
+      render: (r) => r.order_ref || r.po_id?.slice(0, 8) || "—",
     },
     { key: "supplier_invoice_ref", label: "Supplier Inv. Ref" },
     {
@@ -139,13 +138,11 @@ export function GoodsReceivedPage() {
       />
       <HubTabs />
       <KpiRow>
-        <KpiTile label="Receipts" value={num((rows || []).length)} />
+        <KpiTile label="Receipts" value={num(receipts.total)} />
       </KpiRow>
       <DataList
+        {...receipts.table}
         columns={columns}
-        rows={rows}
-        error={error}
-        loading={loading}
         rowKey={(r) => r.grn_id}
         empty={{
           title: "No goods received",

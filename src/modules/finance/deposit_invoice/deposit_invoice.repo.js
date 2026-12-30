@@ -112,14 +112,15 @@ async function list(client, q = {}) {
   const where = filters(q, params);
   let first = "";
   if (q.focus) {
-    params.push(q.focus);
-    first = `(r.id = $${params.length} OR $${params.length} = ANY(r.advance_ids)) DESC, `;
+    // As text, like focusFirst: an address holding no uuid finds nothing instead of failing.
+    params.push(String(q.focus));
+    first = `(r.id::text = $${params.length} OR $${params.length} = ANY(r.advance_ids::text[])) DESC, `;
   }
   const { rows } = await client.query(
     `SELECT r.kind, r.id, r.doc_number, r.client_id, r.dossier_id, r.quotation_id, r.amount::float AS amount, r.issued_on, r.created_at,
             r.received::float AS received, r.applied::float AS applied, r.refunded::float AS refunded, r.left_to_deduct::float AS left_to_deduct, r.kept_for_refund::float AS kept_for_refund, r.vat_amount::float AS vat_amount, r.received_on, r.advance_ids, r.refundable,
             r.status, r.cancel_reason, c.name AS client_name, d.ref AS dossier_ref, ${TOTAL_COL}
-       FROM ${REGISTER} ${where} ORDER BY ${first}r.created_at DESC, r.doc_number DESC LIMIT $1 OFFSET $2`, params);
+       FROM ${REGISTER} ${where} ORDER BY ${first}r.issued_on DESC, r.created_at DESC, r.doc_number DESC, r.id LIMIT $1 OFFSET $2`, params);
   return splitTotal(rows);
 }
 

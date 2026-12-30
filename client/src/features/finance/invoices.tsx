@@ -7,9 +7,8 @@ import { pageShell } from "@/lib/layout";
 import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { tenant, ApiError } from "@/lib/api-client";
-import { useFocusRow } from "@/lib/use-focus-row";
-import { dateFmt, money as moneyFmt, smartCell } from "@/lib/format";
+import { useRegister } from "@/lib/use-register";
+import { dateFmt, money as moneyFmt, num, smartCell } from "@/lib/format";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { InvoiceViews } from "./invoice-view-switch";
@@ -18,7 +17,6 @@ import { supportingBillsPath } from "./supporting-bills-words";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
-import * as fin from "@/lib/finance-api";
 import {
   InvoiceDraftForm,
   InvoiceSubmitForm,
@@ -33,64 +31,25 @@ function invField(r: Record<string, unknown>, keys: string[]): unknown {
 
 export function InvoicesPage() {
   const can = useCan("MOD-51");
-  const [rows, setRows] = React.useState<Record<string, unknown>[] | null>(
-    null,
-  );
-  const [error, setError] = React.useState<string | null>(null);
-  const [nonce, setNonce] = React.useState(0);
+  // Every invoice, a page at a time, by the date it shows. `?focus=<invoice_id>`
+  // from the client 360's KPI drill-in comes first, ringed, so the user can act
+  // on it from the list.
+  const invoices = useRegister("/final-invoices");
+  const reload = invoices.reload;
   const [draftOpen, setDraftOpen] = React.useState(false);
   const [submitTarget, setSubmitTarget] = React.useState<Record<
     string,
     unknown
   > | null>(null);
   const [editId, setEditId] = React.useState<string | null>(null);
-  const [clientName, setClientName] = React.useState<Record<string, string>>(
-    {},
-  );
   const navigate = useNavigate();
-  const reload = () => setNonce((n) => n + 1);
-  // `?focus=<invoice_id>` from the client 360's KPI drill-in — surface the row
-  // (ring + scroll) so the user can act on it from the list.
-  const { focusId } = useFocusRow(rows);
-
-  React.useEffect(() => {
-    fin
-      .loadClients()
-      .then((opts) =>
-        setClientName(Object.fromEntries(opts.map((o) => [o.id, o.label]))),
-      )
-      .catch(() => {}); // name resolution is best-effort — the table still renders
-  }, []);
-
-  React.useEffect(() => {
-    let live = true;
-    setRows(null);
-    setError(null);
-    tenant<Record<string, unknown>[]>("/final-invoices")
-      .then((d) => live && setRows(Array.isArray(d) ? d : []))
-      .catch((e) => {
-        if (!live) return;
-        if (e instanceof ApiError && e.status === 403)
-          setError(tr("You don't have permission to view this."));
-        else setError(e instanceof ApiError ? e.message : tr("Failed to load."));
-      });
-    return () => {
-      live = false;
-    };
-  }, [nonce]);
 
   const isDraft = (r: Record<string, unknown>) => {
     const s = String(invField(r, ["status", "state"]) ?? "").toUpperCase();
     return s === "" || s === "DRAFT";
   };
 
-  const list = rows ?? [];
   const money0 = (v: unknown) => moneyFmt(v as number | string | null);
-  const totalTtc = list.reduce(
-    (s, r) =>
-      s + (Number(invField(r, ["total_ttc", "total", "amount_ttc"]) ?? 0) || 0),
-    0,
-  );
   const columns: Column<Record<string, unknown>>[] = [
     {
       key: "ref",
@@ -104,8 +63,7 @@ export function InvoicesPage() {
     {
       key: "client",
       label: tr("Client"),
-      render: (r) =>
-        clientName[String(invField(r, ["client_id"]) ?? "")] || "",
+      render: (r) => String(r.client_name ?? ""),
     },
     {
       key: "status",
@@ -231,17 +189,14 @@ export function InvoicesPage() {
       <HubTabs />
       <InvoiceViews />
       <KpiRow>
-        <KpiTile label={tr("Invoices")} value={String(list.length)} />
-        <KpiTile label={tr("Drafts")} value={String(list.filter(isDraft).length)} />
-        <KpiTile label={tr("Billed (TTC)")} value={money0(totalTtc)} />
+        <KpiTile label={tr("Invoices")} value={num(invoices.total)} />
+        <KpiTile label={tr("Drafts")} value={num(invoices.figure("drafts"))} />
+        <KpiTile label={tr("Billed (TTC)")} value={money0(invoices.figure("billed"))} />
       </KpiRow>
       <DataList
+        {...invoices.table}
         columns={columns}
-        rows={list}
-        loading={rows === null}
-        error={error}
         rowKey={(r, i) => String(invField(r, ["invoice_id", "id"]) ?? i)}
-        highlightRowKey={focusId}
         empty={{
           title: tr("No invoices yet"),
           hint: tr("Create a draft to get started."),

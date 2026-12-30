@@ -188,7 +188,7 @@ function buildWhere(q = {}, { includeStage = true } = {}) {
 
 const SORTABLE = ["created_at", "public_ref", "stage", "requester_name", "settled_at"];
 const orderBy = (q = {}) =>
-  `ORDER BY q.${SORTABLE.includes(q.sort) ? q.sort : "created_at"} ${q.dir === "asc" ? "ASC" : "DESC"}`;
+  `ORDER BY q.${SORTABLE.includes(q.sort) ? q.sort : "created_at"} ${q.dir === "asc" ? "ASC" : "DESC"}, q.quote_request_id`;
 
 /**
  * The row as every list reads it: the request, plus the words a person needs

@@ -603,7 +603,8 @@ async function dossierForPrefill(client, dossierId) {
   };
 }
 
-/** One page of the list, newest first, with how many match in all: past the
+/** One page of the list, the latest planned delivery first (a note with none yet
+ *  sits at the day it was started), with how many match in all: past the
  *  fiftieth note a bare list ends without saying so. */
 async function listPaged(client, q = {}) {
   const { limit, offset } = page(q);
@@ -625,7 +626,8 @@ async function listPaged(client, q = {}) {
   }
 
   const { rows } = await client.query(
-    `SELECT ${COLUMNS}, ${TOTAL_COL} ${FROM} WHERE ${wh.join(" AND ")} ORDER BY dn.created_at DESC LIMIT $1 OFFSET $2`,
+    `SELECT ${COLUMNS}, ${TOTAL_COL} ${FROM} WHERE ${wh.join(" AND ")}
+      ORDER BY COALESCE(dn.delivery_date, dn.created_at::date) DESC, dn.created_at DESC, dn.delivery_note_id LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows);

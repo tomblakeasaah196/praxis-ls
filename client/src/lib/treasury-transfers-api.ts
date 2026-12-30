@@ -4,7 +4,7 @@
  * `/treasury-transfers`; the states and views are the shared ones, so the
  * screen and the API cannot disagree on what a stage holds.
  */
-import { tenant, tenantPaged } from "./api-client";
+import { tenant } from "./api-client";
 import type { TreasuryTransferDraft, TreasuryTransferStatus, TreasuryTransferView } from "@praxis/shared";
 
 export type TransferStatus = TreasuryTransferStatus;
@@ -97,12 +97,6 @@ export type TransferDraft = TreasuryTransferDraft;
 
 const base = "/treasury-transfers";
 
-export const listTransfers = (q: { view?: TransferView; account_id?: string; q?: string; limit?: number; offset?: number } = {}) => {
-  const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
-  const s = qs.toString();
-  return tenantPaged<TreasuryTransfer[]>(`${base}${s ? `?${s}` : ""}`);
-};
 export const transferTiles = () => tenant<TransferTiles>(`${base}/kpis`);
 export const transferAccounts = () => tenant<TransferAccount[]>(`${base}/accounts`);
 export const getTransfer = (id: string) => tenant<TreasuryTransfer>(`${base}/${id}`);

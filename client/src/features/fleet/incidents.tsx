@@ -16,6 +16,7 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { dateTimeFmt, enumLabel } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { reportActionError } from "@/lib/action-error";
@@ -170,7 +171,7 @@ export function IncidentsPage() {
   // A status move asks for a different grant per target state. The map is the
   // one the route mounts, so only the moves this role may make are offered.
   const mayMove = useCanMove("MOD-45", transitionActions.incidentStatus);
-  const inc = useResource(() => api.listIncidents(), []);
+  const inc = useRegister<api.Incident>("/incidents");
   const [creating, setCreating] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
 
@@ -259,10 +260,8 @@ export function IncidentsPage() {
       />
       <HubTabs />
       <DataList
+        {...inc.table}
         columns={cols}
-        rows={inc.data}
-        error={inc.error}
-        loading={inc.loading}
         rowKey={(i) => i.fleet_incident_id}
         empty={{
           title: "No incidents",

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { money, num, dateFmt, enumLabel } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { useCan } from "@/lib/route-access";
@@ -309,7 +310,7 @@ function NewWorkOrderForm({
 
 export function WorkOrdersPage() {
   const can = useCan("MOD-41");
-  const orders = useResource(() => api.listWorkOrders(), []);
+  const orders = useRegister<api.WorkOrder>("/work-orders");
   const [view, setView] = React.useState<api.WorkOrder | null>(null);
   const [creating, setCreating] = React.useState(false);
 
@@ -391,10 +392,8 @@ export function WorkOrdersPage() {
       />
       <HubTabs />
       <DataList
+        {...orders.table}
         columns={cols}
-        rows={orders.data}
-        error={orders.error}
-        loading={orders.loading}
         rowKey={(o) => o.work_order_id}
         empty={{
           title: "No work orders",

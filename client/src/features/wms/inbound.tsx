@@ -18,6 +18,7 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/wms-api";
 import { reportActionError } from "@/lib/action-error";
@@ -254,18 +255,11 @@ function NewGrnForm({
 
 export function InboundPage() {
   const can = useCan("MOD-33");
-  const grns = useResource(() => api.listInbound(), []);
+  const grns = useRegister<api.GrnInbound>(api.INBOUND_PATH);
   const locs = useResource(() => api.listLocations(), []);
   const [creating, setCreating] = React.useState(false);
   const [passing, setPassing] = React.useState<api.GrnInbound | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
-  const locMap = React.useMemo(() => {
-    const m: Record<string, string> = {};
-    (locs.data || []).forEach((l) => {
-      m[l.location_id] = api.locationLabel(l);
-    });
-    return m;
-  }, [locs.data]);
 
   async function reject(g: api.GrnInbound) {
     setBusy(g.grn_inbound_id);
@@ -303,7 +297,7 @@ export function InboundPage() {
       label: "Putaway",
       render: (g) => (
         <span className="text-muted-foreground">
-          {g.putaway_location ? locMap[g.putaway_location] || "—" : "—"}
+          {api.slotLabel(g) || "—"}
         </span>
       ),
     },
@@ -363,10 +357,8 @@ export function InboundPage() {
       />
       <HubTabs />
       <DataList
+        {...grns.table}
         columns={cols}
-        rows={grns.data}
-        error={grns.error}
-        loading={grns.loading}
         rowKey={(g) => g.grn_inbound_id}
         empty={{
           title: "Nothing received",

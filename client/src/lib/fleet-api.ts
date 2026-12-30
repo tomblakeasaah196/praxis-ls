@@ -195,7 +195,6 @@ export type DriverLicense = {
   expires_on?: string | null;
   certification?: string | null;
 };
-export const listLicenses = () => tenant<DriverLicense[]>("/drivers");
 export const createLicense = (body: {
   employee_id: string;
   license_class: string;

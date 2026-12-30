@@ -15,6 +15,8 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { useList, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { useDebounced } from "@/lib/use-debounced";
 import { useSearchParams } from "react-router-dom";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -542,16 +544,24 @@ function PasswordForm({ user, onClose }: { user: User; onClose: () => void }) {
 
 export function UsersPage() {
   const can = useCan("MOD-67");
-  const { rows, error, loading, reload } = useList<User>("/users");
   const [confirmReset, resetDialog] = useConfirm();
   const { access: shellAccess } = useShell();
   const { user: me } = useAuth();
   const rolesQ = useList<Role>("/roles");
   const [q, setQ] = React.useState("");
+  const search = useDebounced(q.trim(), 300);
   const [filter, setFilter] = React.useState<string>("ALL");
   // D6: people removed after signing in are archived, and listed only here.
   const archivedView = filter === "ARCHIVED";
-  const archivedQ = useList<User>(archivedView ? "/users?archived=1" : null);
+  // The server searches and filters: this screen holds one page of the people.
+  const users = useRegister<User>("/users", {
+    register: 1,
+    q: search || undefined,
+    archived: archivedView ? 1 : undefined,
+    new_email: filter === "NEW_EMAIL" ? 1 : undefined,
+    status: ["ACTIVE", "SUSPENDED", "LOCKED"].includes(filter) ? filter : undefined,
+  });
+  const { reload } = users;
   const [form, setForm] = React.useState<{
     user: User | null;
     seed?: ProvisionSeed | null;
@@ -685,14 +695,12 @@ export function UsersPage() {
     try {
       await tenant(`/users/${u.user_id}/restore`, { method: "POST", body: {} });
       setNotice(tv("{{name}} is back, with the roles they had.", { name: u.full_name || u.email }));
-      archivedQ.reload();
       reload();
     } catch (err) {
       setNotice(errMsg(err));
     }
   }
 
-  const all = React.useMemo(() => rows || [], [rows]);
   // One person's page (4 Dec 2026): `?user=<id>`, so it can be linked to
   // and Back returns to the list.
   const openUserId = params.get("user");
@@ -703,13 +711,6 @@ export function UsersPage() {
       else p.delete("user");
       return p;
     });
-  const list = (archivedView ? archivedQ.rows || [] : all).filter((u) => {
-    if (filter === "NEW_EMAIL") {
-      if (!u.new_work_email) return false;
-    } else if (!archivedView && filter !== "ALL" && String(u.status || "").toUpperCase() !== filter) return false;
-    const hay = `${u.full_name} ${u.email} ${u.username || ""}`.toLowerCase();
-    return !q.trim() || hay.includes(q.trim().toLowerCase());
-  });
 
   const columns: Column<User>[] = [
     {
@@ -815,12 +816,12 @@ export function UsersPage() {
     },
   ];
 
-  const active = all.filter(
-    (u) => String(u.status || "").toUpperCase() === "ACTIVE",
-  ).length;
-  const twofa = all.filter((u) => u.is_2fa_enabled).length;
+  // Everybody not removed, whatever the filter or the search below.
+  const people = users.figure("people");
+  const active = users.figure("active");
+  const twofa = users.figure("with_2fa");
   // Offered while somebody is waiting for an answer, and until it is left.
-  const newEmails = all.filter((u) => u.new_work_email).length;
+  const newEmails = users.figure("new_email");
 
   if (openUserId) {
     return (
@@ -828,7 +829,6 @@ export function UsersPage() {
         key={openUserId}
         userId={openUserId}
         roles={rolesQ.rows || []}
-        people={all}
         onBack={() => openUser(null)}
         onChanged={reload}
       />
@@ -861,15 +861,15 @@ export function UsersPage() {
         </Callout>
       )}
       <KpiRow>
-        <KpiTile label={tr("Users")} value={num(all.length)} />
+        <KpiTile label={tr("Users")} value={num(people)} />
         <KpiTile label={trc("Active", "count")} value={num(active)} />
-        <KpiTile label={tr("Suspended / Locked")} value={num(all.length - active)} />
+        <KpiTile label={tr("Suspended / Locked")} value={num(people - active)} />
         <KpiTile
           label={tr("2FA Enrolled")}
           value={
-            all.length ? percentFmt(Math.round((twofa / all.length) * 100)) : "—"
+            people ? percentFmt(Math.round((twofa / people) * 100)) : "—"
           }
-          hint={tv("{{n}} of {{total}}", { n: num(twofa), total: num(all.length) })}
+          hint={tv("{{n}} of {{total}}", { n: num(twofa), total: num(people) })}
         />
       </KpiRow>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -908,10 +908,8 @@ export function UsersPage() {
         />
       </div>
       <DataList
+        {...users.table}
         columns={columns}
-        rows={(archivedView ? archivedQ.loading : loading) ? null : list}
-        error={archivedView ? archivedQ.error : error}
-        loading={archivedView ? archivedQ.loading : loading}
         rowKey={(r) => r.user_id}
         onRowClick={(r) => openUser(r.user_id)}
         empty={
@@ -932,7 +930,7 @@ export function UsersPage() {
       {mailTarget && (
         <WorkEmailDialog
           // As the list has it now: HR may have written another one meanwhile.
-          user={all.find((u) => u.user_id === mailTarget.user_id && u.new_work_email) || mailTarget}
+          user={users.rows?.find((u) => u.user_id === mailTarget.user_id && u.new_work_email) || mailTarget}
           onClose={() => setMailTarget(null)}
           onSaved={reload}
         />

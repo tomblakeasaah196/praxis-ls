@@ -79,8 +79,9 @@ const insert = (client, data) => insertOne(client, TABLE, data, "*", WRITABLE);
 const update = (client, id, patch) => updateOne(client, TABLE, PK, id, patch, "*", WRITABLE);
 
 /**
- * The list, newest first. `statuses` is the stage tab; `accountId` either
- * end; `q` the number, the purpose or either account's label.
+ * The list, newest first by the date its row shows: the day it arrived, else
+ * was sent, else is planned for, else was drafted. `statuses` is the stage tab;
+ * `accountId` either end; `q` the number, the purpose or either account's label.
  */
 async function list(client, { statuses = null, accountId = null, q = null, limit = 50, offset = 0 } = {}) {
   const where = [];
@@ -96,7 +97,9 @@ async function list(client, { statuses = null, accountId = null, q = null, limit
   const { rows: [{ total }] } = await client.query(`SELECT count(*)::int AS total FROM ${FROM} ${w}`, params);
   params.push(limit, offset);
   const { rows } = await client.query(
-    `SELECT ${COLUMNS} FROM ${FROM} ${w} ORDER BY t.created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    `SELECT ${COLUMNS} FROM ${FROM} ${w}
+      ORDER BY COALESCE(t.received_on, t.sent_on, t.planned_on, t.created_at::date) DESC, t.created_at DESC, t.treasury_transfer_id
+      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
   return { rows: await withNames(client, rows), total, limit, offset };

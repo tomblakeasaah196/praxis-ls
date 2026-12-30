@@ -20,15 +20,14 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
-import { useList, errMsg } from "@/lib/use-resource";
-import { useFocusRow } from "@/lib/use-focus-row";
+import { errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { RowActions } from "@/components/ui/row-actions";
 import { ApiError } from "@/lib/api-client";
 import { booksDayOf, type BooksDay } from "@/lib/books-day";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
-import type { Supplier } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
-import { map, shell, tone } from "./shared";
+import { shell, tone } from "./shared";
 import { BillFigures } from "./bill-figures";
 import { noOrderReason } from "./bill-order-reason";
 import { EditSupplierInvoice, SupplierInvoiceForm } from "./supplier-invoice-form";
@@ -220,17 +219,13 @@ const isPayable = (i: api.SupplierInvoice) => i.status === "POSTED_LOCKED";
 
 export function SupplierInvoicesPage() {
   const can = useCan("MOD-61");
-  const { rows, error, loading, reload } =
-    useList<api.SupplierInvoice>("/supplier-invoices");
-  const { rows: suppliers } = useList<Supplier>("/suppliers");
+  // `?focus=<supplier_invoice_id>` from the supplier 360's payables drill-ins comes first.
+  const bills = useRegister<api.SupplierInvoice>("/supplier-invoices");
+  const reload = bills.reload;
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<api.SupplierInvoice | null>(null);
   const [sending, setSending] = React.useState<{ invoice: api.SupplierInvoice; forApproval: boolean } | null>(null);
   const [reversing, setReversing] = React.useState<api.SupplierInvoice | null>(null);
-  const sname = map(suppliers, "supplier_id", "name");
-  const list = rows || [];
-  // `?focus=<supplier_invoice_id>` from the supplier 360's payables drill-ins.
-  const { focusId } = useFocusRow(rows);
 
   const columns: Column<api.SupplierInvoice>[] = [
     {
@@ -251,7 +246,7 @@ export function SupplierInvoicesPage() {
         const on = r.order_ref || noOrderReason(r.no_po_reason, r.no_po_note);
         return (
           <>
-            {r.supplier_id ? sname[r.supplier_id] || "—" : "—"}
+            {r.supplier_name || "—"}
             {on && <span className="micro block">{on}</span>}
           </>
         );
@@ -356,27 +351,14 @@ export function SupplierInvoicesPage() {
       />
       <HubTabs />
       <KpiRow>
-        <KpiTile label={tr("Invoices")} value={num(list.length)} />
-        <KpiTile
-          label={tr("Posted")}
-          value={num(
-            list.filter((i) => String(i.status).includes("POSTED")).length,
-          )}
-        />
-        <KpiTile
-          label={tr("Still to Pay")}
-          value={money(
-            list.filter(isPayable).reduce((s, r) => s + (Number(r.owed_xaf) || 0), 0),
-          )}
-        />
+        <KpiTile label={tr("Invoices")} value={num(bills.total)} />
+        <KpiTile label={tr("Posted")} value={num(bills.figure("posted"))} />
+        <KpiTile label={tr("Still to Pay")} value={money(bills.figure("owed"))} />
       </KpiRow>
       <DataList
+        {...bills.table}
         columns={columns}
-        rows={rows}
-        error={error}
-        loading={loading}
         rowKey={(r) => r.supplier_invoice_id}
-        highlightRowKey={focusId}
         empty={{
           title: tr("No supplier invoices"),
           hint: tr("Enter one as soon as a supplier bills you."),
@@ -391,7 +373,7 @@ export function SupplierInvoicesPage() {
       {sending && (
         <EntryDayForm
           {...sending}
-          supplier={sname[sending.invoice.supplier_id ?? ""]}
+          supplier={sending.invoice.supplier_name ?? undefined}
           onClose={() => setSending(null)}
           onSaved={reload}
         />

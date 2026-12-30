@@ -7,7 +7,7 @@
  * the real operational data we have — purchase-order fulfilment, open compliance
  * flags, and interaction activity — with documented fallbacks for the signals a
  * dedicated source does not exist for yet (claims / HSE), and stamps
- * last_evaluated_at.
+ * last_evaluated_at when a score came out different.
  *
  * `computeScores` is PURE (unit-tested directly); `evaluate` gathers the inputs
  * on the tenant connection and persists the result. Run on 360 load; a nightly
@@ -77,11 +77,15 @@ async function evaluate(client, { supplierId }) {
   const activity = await count(client, "SELECT count(*)::int AS n FROM event_seen WHERE entity_ref = $1", [`supplier:${supplierId}`]);
 
   const scores = computeScores({ poClosed, poCancelled, poTotal, openFlags, escalatedFlags, activity });
+  // Written only when one of them moved: this runs each time the 360 is opened,
+  // and opening a supplier is not a change to it (owner, 30/12/2026).
   await client.query(
     `UPDATE supplier_master
         SET score_on_time = $2, score_claims = $3, score_disputes = $4, score_responsiveness = $5,
             score_safety = $6, score_compliance = $7, score_overall = $8, last_evaluated_at = now()
-      WHERE supplier_id = $1`,
+      WHERE supplier_id = $1
+        AND (score_on_time, score_claims, score_disputes, score_responsiveness, score_safety, score_compliance, score_overall)
+            IS DISTINCT FROM ($2, $3, $4, $5, $6, $7, $8)`,
     [supplierId, scores.score_on_time, scores.score_claims, scores.score_disputes, scores.score_responsiveness, scores.score_safety, scores.score_compliance, scores.score_overall],
   );
   return { ...scores, last_evaluated_at: new Date().toISOString() };

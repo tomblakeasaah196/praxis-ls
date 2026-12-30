@@ -24,10 +24,10 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { useList, errMsg } from "@/lib/use-resource";
-import { useFocusRow } from "@/lib/use-focus-row";
+import { useRegister } from "@/lib/use-register";
 import { RowActions } from "@/components/ui/row-actions";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
-import type { Entity, Supplier } from "@/lib/masterdata-api";
+import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
 import { requestPayment } from "@/lib/costing-api";
 import { sendSigning } from "@/lib/signing-proof";
@@ -37,7 +37,7 @@ import { usePrompt } from "@/components/ui/use-prompt";
 import { GoodsReceiptForm } from "./goods-receipt-form";
 import { isAwaited, noRequestReason, orderStanding } from "./order-words";
 import { PurchaseOrderForm } from "./purchase-order-form";
-import { map, shell } from "./shared";
+import { shell } from "./shared";
 import { useCan } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 
@@ -196,9 +196,9 @@ export function PurchaseOrdersPage() {
     can(transitionActions.actionFor(transitionActions.purchaseOrderTransition, to));
   const mayUnlock = (action: string) =>
     can(transitionActions.actionFor(transitionActions.purchaseOrderUnlock, action));
-  const { rows, error, loading, reload } =
-    useList<api.PurchaseOrder>("/purchase-orders");
-  const { rows: suppliers } = useList<Supplier>("/suppliers");
+  // `?focus=<po_id>` from the supplier 360's "Open POs" drill-in comes first.
+  const orders = useRegister<api.PurchaseOrder>("/purchase-orders");
+  const reload = orders.reload;
   const { rows: entities } = useList<Entity>("/entities");
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<api.PurchaseOrder | null>(null);
@@ -210,11 +210,7 @@ export function PurchaseOrdersPage() {
   const [actionError, setActionError] = React.useState<string | null>(null);
   // Approving an order signs it for the company (SIG-08).
   const [confirmSign, signUi] = useSigningProof();
-  const sname = map(suppliers, "supplier_id", "name");
-  const list = rows || [];
-  const unpriced = list.filter((r) => r.total_ttc_xaf === null);
-  // `?focus=<po_id>` from the supplier 360's "Open POs" drill-in.
-  const { focusId } = useFocusRow(rows);
+  const unpriced = orders.figure("unpriced");
 
   /** Nothing more will come on it: it ends with what arrived, and says why. */
   async function close(p: api.PurchaseOrder) {
@@ -286,7 +282,7 @@ export function PurchaseOrdersPage() {
     {
       key: "supplier_id",
       label: "Supplier",
-      render: (r) => (r.supplier_id ? sname[r.supplier_id] || "—" : "—"),
+      render: (r) => r.supplier_name || "—",
     },
     {
       key: "expense_category",
@@ -427,28 +423,18 @@ export function PurchaseOrdersPage() {
       />
       <HubTabs />
       <KpiRow>
-        <KpiTile label="POs" value={num(list.length)} />
-        <KpiTile
-          label={tr("Approved")}
-          value={num(
-            list.filter((p) => String(p.status).includes("APPROVED")).length,
-          )}
-        />
+        <KpiTile label="POs" value={num(orders.total)} />
+        <KpiTile label={tr("Approved")} value={num(orders.figure("approved"))} />
         <KpiTile
           label="Spend"
-          value={money(
-            list.reduce((s, r) => s + (Number(r.total_ttc_xaf) || 0), 0),
-          )}
-          hint={unpriced.length ? tv("{{n}} document(s) in {{currencies}} have no exchange rate to {{base}} for their date.", {
-            n: unpriced.length,
-            currencies: [...new Set(unpriced.map((r) => r.currency))].join(", "),
+          value={money(orders.figure("spend"))}
+          hint={unpriced ? tv("{{n}} document(s) in {{currencies}} have no exchange rate to {{base}} for their date.", {
+            n: unpriced,
+            currencies: ((orders.figures?.unpriced_in as string[] | undefined) ?? []).join(", "),
             base: "XAF",
           }) : undefined}
         />
-        <KpiTile
-          label="Unlock requests"
-          value={num(list.filter((p) => p.status === "UNLOCK_REQUESTED").length)}
-        />
+        <KpiTile label="Unlock requests" value={num(orders.figure("unlock_requested"))} />
       </KpiRow>
       {actionError && (
         <div className="mb-4">
@@ -456,12 +442,9 @@ export function PurchaseOrdersPage() {
         </div>
       )}
       <DataList
+        {...orders.table}
         columns={columns}
-        rows={rows}
-        error={error}
-        loading={loading}
         rowKey={(r) => r.po_id}
-        highlightRowKey={focusId}
         empty={{
           title: "No purchase orders",
           hint: "Raise a PO to a supplier.",
@@ -481,7 +464,7 @@ export function PurchaseOrdersPage() {
       {paying && (
         <RequestPaymentForm
           po={paying}
-          supplier={(paying.supplier_id && sname[paying.supplier_id]) || ""}
+          supplier={paying.supplier_name || ""}
           onClose={() => setPaying(null)}
           onSaved={reload}
         />
