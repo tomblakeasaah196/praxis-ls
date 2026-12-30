@@ -12,6 +12,7 @@
  *   cpu.high     its processor over its warn target (85%) for 15 minutes
  *                (the ops server sends the same three about itself, from the
  *                outside watcher, with the same words: host-perf.js)
+ *   calls.group_server  the group call server silent for 3 minutes
  *   fault.fatal  a fatal fault seen for the first time
  * The others decision 8 names are raised elsewhere: a backup failed or late
  * and a restore test failed by PR 1, and a server down by the outside watcher
@@ -57,6 +58,8 @@ const write = (t, p) => (_db.opsQuery || _db.query)(t, p);
  * started a few seconds early.
  */
 const REPEAT_MS = 24 * 60 * 60_000 - 5 * 60_000;
+/** The group call server silent this long before anyone is told. */
+const GROUP_SERVER_HOLD_MS = 3 * 60_000;
 /** The host collector silent this long: monitoring is blind. */
 const BLIND_AFTER_S = 10 * 60;
 /** Urgent fault alerts in a rolling hour, the "more" alert included. */
@@ -487,6 +490,25 @@ async function tenantPoolAlerts() {
  * The urgent alerts. Called by the minute sample with what it just measured.
  * Never throws.
  */
+/**
+ * The call server for group calls, where one is installed. A signed question,
+ * so a wrong key pair counts as down too. Held for three minutes: it answers
+ * again half a second after a crash, and the people on a call are brought back
+ * by their own app.
+ */
+async function groupServerAlert(room = require("../../modules/smartcomm/smartcomm.room.service")) {
+  if (!room.configured()) return null;
+  return track({
+    key: "calls.group_server",
+    kind: "calls.group_server",
+    active: !(await room.answering()),
+    holdMs: GROUP_SERVER_HOLD_MS,
+    title: "The group call server is not answering",
+    cleared: "The group call server is answering again",
+    detail: "Nobody can start or join a group call. One-to-one calls still work. What to do: doc/GROUP_CALLS_SERVER_SETUP.md, 'When it is down'.",
+  });
+}
+
 async function evaluate({ sample } = {}) {
   const sent = [];
   const performance = require("./monitoring-performance.service");
@@ -581,6 +603,14 @@ async function evaluate({ sample } = {}) {
     sent.push(...(await tenantPoolAlerts()));
   } catch (err) {
     logger.warn({ err: err.message }, "organisation connection checks not evaluated");
+  }
+
+  // The call server for group calls, where one is installed.
+  try {
+    const step = await groupServerAlert();
+    if (step) sent.push(["calls.group_server", step]);
+  } catch (err) {
+    logger.warn({ err: err.message }, "group call server check not evaluated");
   }
 
   // A new serious (fatal) fault from the server: once per SIGNATURE, naming
@@ -1010,4 +1040,4 @@ async function purge({ days = 90 } = {}) {
   return { alerts: a.rowCount || 0, digests: d.rowCount || 0 };
 }
 
-module.exports = { tenantPoolExhausted, tenantPoolAlerts, POOL_HOLD_MIN, BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, summaryMail, driveSection, decide, track, once, note, fixedThemselves, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS, lagosTime, lasted, forHowLong, bellTitle };
+module.exports = { tenantPoolExhausted, tenantPoolAlerts, groupServerAlert, POOL_HOLD_MIN, BLIND_AFTER_S, FAULT_ALERTS_PER_HOUR, evaluate, digest, brief, render, summaryMail, driveSection, decide, track, once, note, fixedThemselves, deliver, lagosDay, gather, summaryRecipients, purge, REPEAT_MS, lagosTime, lasted, forHowLong, bellTitle };

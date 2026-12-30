@@ -31,6 +31,14 @@ function parseEnv(text) {
 }
 
 /**
+ * Does the call server for group calls run on the main server itself, as its
+ * own container (doc/GROUP_CALLS_SERVER_SETUP.md)? Then it is lost with it.
+ */
+function ownCallServer(main) {
+  return !main.SFU_INTERNAL_URL || /^https?:\/\/(sfu|localhost|127\.0\.0\.1)([:/]|$)/i.test(main.SFU_INTERNAL_URL);
+}
+
+/**
  * The settings the copy's app runs with: the main server's `.env`, with the
  * handful of values that must differ on this server put last (a later line
  * wins in an env file). `local` is this server's own file (its address, its
@@ -74,6 +82,10 @@ function buildAppEnv(mainEnvText, local = {}, { active = false } = {}) {
     // rule on this server's cloud network.
     TURN_MIN_PORT: local.STANDBY_TURN_MIN_PORT || "49152",
     TURN_MAX_PORT: local.STANDBY_TURN_MAX_PORT || "50151",
+    // Group calls. The main server's own call server is lost with it, and none
+    // runs here, so a stand-in offers one-to-one calls only. One that runs on
+    // a machine of its own answers from here too, and keeps its keys.
+    ...(ownCallServer(main) ? { SFU_API_KEY: "", SFU_API_SECRET: "" } : {}),
     // The probes and collectors of the main server have no twin here.
     UPTIME_PROBE_IN_PROCESS: "false",
     MONITOR_EXPECT_COLLECTOR: "false",

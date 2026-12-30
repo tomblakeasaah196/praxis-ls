@@ -217,9 +217,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CALLEE_DND` | 409 | — |
 | `CALLEE_INACTIVE` | 422 | — |
 | `CALLER_BUSY` | 409 | — |
+| `CALL_CANNOT_HOLD` | 409 | — |
 | `CALL_KEY_REFUSED` | 401 | — |
 | `CALL_MOVED_ON` | 409 | — |
 | `CALL_NOT_STARTED` | 409 | — |
+| `CALL_STILL_AWAY` | 409 | — |
 | `CANCELLED` | 409 | — |
 | `CAPABILITY_REQUIRED` | 403 | — |
 | `CASH_ADVANCE_LOCKED` | 422 | — |
@@ -431,6 +433,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `GOOGLE_BAD_CLIENT` | 502 | — |
 | `GOOGLE_GRANT_EXPIRED` | 401 | — |
 | `GOOGLE_REDIRECT_MISMATCH` | 502 | — |
+| `GROUP_CALLS_UNAVAILABLE` | 503 | — |
 | `GROUP_OWNER` | 422 | — |
 | `GUARDRAIL_BLOCKED` | 422 | — |
 | `GUARDRAIL_REASON_TOO_SHORT` | 422 | — |
@@ -796,6 +799,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OFFICE_NOT_OFFERED` | — | — |
 | `OLD_SIMULATION` | 409, 422 | — |
 | `ONE_COMPANY` | 422 | — |
+| `ON_ANOTHER_CALL` | 409 | — |
 | `OPENING_BALANCE_REASON_REQUIRED` | — | — |
 | `OPS_CODE_TAKEN` | 422 | — |
 | `OPS_CONTEXT_REQUIRED` | 422 | — |

@@ -16,7 +16,8 @@ import { PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/
 import type { CallScreen } from "@/lib/smartcomm-api";
 import type { Phase, SessionState } from "./call-session";
 import { callGround } from "./call-ground";
-import { CalledMeanwhileLine, KeepScreenOnNote, PeerMutedLine } from "./call-parts";
+import { HoldLine, OtherCallLines } from "./call-beside";
+import { KeepScreenOnNote, PeerMutedLine, ReconnectingLine } from "./call-parts";
 import { fmtClock } from "./call-time";
 
 type Props = {
@@ -29,8 +30,12 @@ type Props = {
   muted: boolean;
   /** The other side's microphone is muted (`call:mute`). */
   peerMuted?: boolean;
-  /** Somebody rang meanwhile and was told this person is on a call. */
-  calledMeanwhile?: SessionState["calledMeanwhile"];
+  hold?: SessionState["hold"];
+  /** Media dropped and is being recovered. */
+  recovering?: boolean;
+  micNeedsTap?: boolean;
+  /** The person called is on another call: this one waits for them. */
+  peerBusy?: boolean;
   recordingEnabled?: boolean;
   onMute: () => void;
   onHangup: () => void;
@@ -40,13 +45,13 @@ type Props = {
 };
 
 export function ActiveCallBar({
-  design, name, photo, phase, elapsedS, muted, peerMuted = false, calledMeanwhile = null, recordingEnabled = false,
+  design, name, photo, phase, elapsedS, muted, peerMuted = false, hold = null, recovering = false, micNeedsTap = false, peerBusy = false, recordingEnabled = false,
   onMute, onHangup, onExpand, onOpenConversation,
 }: Props) {
   const who = name || tr("Someone");
   const status = phase === "in_call"
     ? fmtClock(elapsedS)
-    : phase === "connecting" ? tr("Connecting…") : tr("Calling…");
+    : phase === "connecting" ? tr("Connecting…") : peerBusy ? tr("On another call…") : tr("Calling…");
   return (
     <section
       aria-label={tv("Voice call with {{name}}", { name: who })}
@@ -90,7 +95,9 @@ export function ActiveCallBar({
           <PhoneDownIcon width={16} height={16} />
         </Button>
       </div>
-      <CalledMeanwhileLine called={calledMeanwhile} />
+      <ReconnectingLine on={phase === "in_call" && recovering && !hold} />
+      <HoldLine hold={phase === "in_call" ? hold : null} name={name} needsTap={micNeedsTap} />
+      <OtherCallLines />
       <KeepScreenOnNote />
       {/* A row of its own under the controls, the full width of the bar: next
           to them the sentence lost its last word, and "muted" is the word. It

@@ -1,7 +1,8 @@
 /**
  * A scan on its way to being searchable (doc/DOCUMENT_LIBRARY.md §12): what
  * whoever added it is told, with the time left counting down and a Skip. Its pages are read on the server, so the person
- * may leave; the time comes from the pages left and what one takes now.
+ * may leave; the time comes from the pages left and what one takes now, or took on
+ * the last scans before the first page is done.
  */
 import { tn, tr, tv } from "@/lib/i18n";
 import type { ReferenceFile } from "@/lib/reference-api";

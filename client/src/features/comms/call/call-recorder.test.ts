@@ -1,10 +1,9 @@
 /**
  * The call recorder (calls audit A3): every part is a complete file.
  *
- * The fake MediaRecorder behaves like the real one where it matters: started
- * without a timeslice it delivers ONE blob when stopped, and that blob begins
- * with the container header. Started with a timeslice it delivers the header
- * in its first chunk only, which is how the old recorder's parts 2..N ended up
+ * The fake MediaRecorder behaves like the real one where it matters: it
+ * delivers a slice every `timeslice`, and only the first begins with the
+ * container header, which is how the first recorder's parts 2..N ended up
  * undecodable. The browser-level proof (each part decoded on its own) is in
  * client/e2e/call.spec.ts.
  */
@@ -16,7 +15,10 @@ import {
   RECORDER_BITS_PER_SECOND,
   MAX_PART_BYTES,
   MAX_RETARGETS,
+  MAX_PARTS,
+  PIECE_MS,
   type RecorderPart,
+  type RecorderPiece,
 } from "./call-recorder";
 
 const HEADER = [0x1a, 0x45, 0xdf, 0xa3];
@@ -36,20 +38,30 @@ class FakeMediaRecorder {
     FakeMediaRecorder.made.push(this);
     this.n = FakeMediaRecorder.made.length;
   }
+  private slices = 0;
+  private timer: ReturnType<typeof setInterval> | undefined;
   start(timeslice?: number) {
     this.timeslice = timeslice;
     this.state = "recording";
     log.push(`start ${this.n}`);
+    if (timeslice) this.timer = setInterval(() => this.slice(4), timeslice);
+  }
+  /** The header is in the first slice, and nowhere else. */
+  private slice(size: number) {
+    const header = this.slices === 0 ? HEADER : [];
+    this.slices += 1;
+    const bytes = new Uint8Array(header.length + size);
+    bytes.fill(this.n);
+    bytes.set(header, 0);
+    this.ondataavailable?.({ data: new Blob([bytes], { type: "audio/webm;codecs=opus" }) });
   }
   stop() {
     this.state = "inactive";
+    clearInterval(this.timer);
     log.push(`stop ${this.n}`);
     // Asynchronously, like a browser: the data, then the stop event.
     queueMicrotask(() => {
-      const bytes = new Uint8Array(HEADER.length + FakeMediaRecorder.payload);
-      bytes.fill(this.n);
-      bytes.set(HEADER, 0);
-      this.ondataavailable?.({ data: new Blob([bytes], { type: "audio/webm;codecs=opus" }) });
+      this.slice(FakeMediaRecorder.payload);
       this.onstop?.();
     });
   }
@@ -72,7 +84,8 @@ const micTrack = new FakeTrack();
 const micStream = { getAudioTracks: () => [micTrack] } as unknown as MediaStream;
 
 let clock = 0;
-function makeRecorder(over: { onPart?: (p: RecorderPart) => Promise<void> | void } = {}) {
+function makeRecorder(over: { onPart?: (p: RecorderPart) => Promise<void> | void; firstPart?: number } = {}) {
+  const pieces: RecorderPiece[] = [];
   const parts: RecorderPart[] = [];
   const lost: number[] = [];
   const onPart = vi.fn(over.onPart ?? (async (p: RecorderPart) => { parts.push(p); }));
@@ -80,19 +93,26 @@ function makeRecorder(over: { onPart?: (p: RecorderPart) => Promise<void> | void
     callId: "c1",
     side: "caller",
     language: "fr",
-    deps: { onPart, onLost: (i) => lost.push(i), now: () => clock },
+    firstPart: over.firstPart,
+    deps: {
+      onPart, onLost: (i) => lost.push(i), now: () => clock, callMs: () => clock,
+      onPiece: (p) => pieces.push(p),
+    },
   });
-  return { rec, parts, lost, onPart };
+  /** The numbers that were taken, in their order. */
+  const begun = () => [...new Set(pieces.map((p) => p.index))];
+  return { rec, parts, lost, onPart, pieces, begun };
 }
 
-function firstBytes(blob: Blob): Promise<number[]> {
+function bytesOf(blob: Blob): Promise<number[]> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve([...new Uint8Array(reader.result as ArrayBuffer)].slice(0, 4));
+    reader.onload = () => resolve([...new Uint8Array(reader.result as ArrayBuffer)]);
     reader.onerror = () => reject(reader.error);
-    reader.readAsArrayBuffer(blob.slice(0, 4));
+    reader.readAsArrayBuffer(blob);
   });
 }
+const firstBytes = async (blob: Blob) => (await bytesOf(blob)).slice(0, 4);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -116,7 +136,7 @@ afterEach(() => {
 });
 
 describe("every part is a complete file (A3)", () => {
-  it("one MediaRecorder per part, started with no timeslice, so each part carries its own header", async () => {
+  it("one MediaRecorder per part, so each part carries its own header", async () => {
     const { rec, parts } = makeRecorder();
     await rec.arm(micStream);
     clock = PART_TARGET_MS;
@@ -127,13 +147,12 @@ describe("every part is a complete file (A3)", () => {
     const out = await rec.finish();
 
     expect(FakeMediaRecorder.made).toHaveLength(3);
-    expect(FakeMediaRecorder.made.every((m) => m.timeslice === undefined)).toBe(true);
     expect(out).toEqual({ parts: 3, lost: 0 });
     expect(parts.map((p) => p.index)).toEqual([1, 2, 3]);
     vi.useRealTimers(); // jsdom's FileReader runs on timers
     for (const p of parts) expect(await firstBytes(p.blob)).toEqual(HEADER);
     // Each part is exactly one recorder's output, never a slice of another's.
-    expect(parts.map((p) => p.blob.size)).toEqual([68, 68, 68]);
+    for (const p of parts) expect(new Set((await bytesOf(p.blob)).slice(4))).toEqual(new Set([p.index]));
   });
 
   it("the next recorder starts before the previous one stops, so no audio falls between parts", async () => {
@@ -394,5 +413,89 @@ describe("the recorder follows the call to another microphone", () => {
     // that is 56, under the server's 60.
     expect(out.parts).toBe(MAX_RETARGETS + 1);
     expect(MAX_RETARGETS + 1 + 15).toBeLessThanOrEqual(60);
+  });
+});
+
+/*
+ * A crash or a refresh cost up to two minutes of what was said (owner,
+ * 29/12/2026, point 16): a part existed only once it was closed.
+ */
+describe("kept as it is recorded, so a crash costs two seconds", () => {
+  it("a piece every two seconds, which joined are the part to the last byte", async () => {
+    const { rec, parts, pieces } = makeRecorder();
+    await rec.arm(micStream);
+    for (let i = 0; i < 5; i += 1) {
+      clock += PIECE_MS;
+      await vi.advanceTimersByTimeAsync(PIECE_MS);
+    }
+    expect(pieces.map((p) => [p.index, p.n, p.atMs])).toEqual([[1, 0, 2_000], [1, 1, 4_000], [1, 2, 6_000], [1, 3, 8_000], [1, 4, 10_000]]);
+    expect(parts).toEqual([]);
+    await rec.finish();
+    vi.useRealTimers();
+    expect(await bytesOf(new Blob(pieces.map((p) => p.blob)))).toEqual(await bytesOf(parts[0].blob));
+  });
+
+  it("goes on with the numbers after those of the page before it", async () => {
+    const { rec, parts, begun } = makeRecorder({ firstPart: 5 });
+    await rec.arm(micStream);
+    await vi.advanceTimersByTimeAsync(PIECE_MS);
+    expect(begun()).toEqual([5]);
+    await vi.advanceTimersByTimeAsync(PART_TARGET_MS);
+    expect(begun()).toEqual([5, 6]);
+    expect(await rec.finish()).toEqual({ parts: 6, lost: 0 });
+    expect(parts.map((p) => p.index)).toEqual([5, 6]);
+  });
+
+  it("back on a call that is over before anything was said: the count is what it was", async () => {
+    const { rec } = makeRecorder({ firstPart: 5 });
+    expect(await rec.finish()).toEqual({ parts: 4, lost: 0 });
+  });
+});
+
+describe("on hold nothing is recorded (point 17)", () => {
+  it("the part closes, and the next one says when it began", async () => {
+    const { rec, parts, pieces } = makeRecorder();
+    clock = 1_500;
+    await rec.arm(micStream);
+    clock = 41_500;
+    rec.hold(true);
+    expect(rec.isRecording).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    const before = pieces.length;
+    await vi.advanceTimersByTimeAsync(PART_TARGET_MS * 2);
+    expect(pieces).toHaveLength(before);
+    clock = 191_500;
+    rec.hold(false);
+    expect(rec.isRecording).toBe(true);
+    clock = 201_500;
+    expect(await rec.finish()).toEqual({ parts: 2, lost: 0 });
+    expect(parts.map((p) => [p.index, p.startedMs, p.durationMs])).toEqual([[1, 1_500, 40_000], [2, 191_500, 10_000]]);
+  });
+
+  it("the microphone was opened again meanwhile: what follows is on the new one", async () => {
+    const { rec } = makeRecorder();
+    await rec.arm(micStream);
+    rec.hold(true);
+    const other = new FakeTrack();
+    expect(await rec.retarget({ getAudioTracks: () => [other] } as unknown as MediaStream)).toBe(true);
+    expect(FakeMediaRecorder.made).toHaveLength(1);
+    rec.hold(false);
+    const tracks = (FakeMediaRecorder.made[1].stream as unknown as { tracks: unknown[] }).tracks;
+    expect(tracks).toEqual([FakeTrack.clones[FakeTrack.clones.length - 1]]);
+    await rec.finish();
+  });
+
+  it("the numbers the server has are never passed, however often the call goes on hold", async () => {
+    const { rec, begun, lost } = makeRecorder({ firstPart: MAX_PARTS });
+    await rec.arm(micStream);
+    // The last number: its part goes on instead of closing for nothing.
+    await vi.advanceTimersByTimeAsync(PART_TARGET_MS * 3);
+    expect(rec.isRecording).toBe(true);
+    rec.hold(true);
+    await vi.advanceTimersByTimeAsync(0);
+    rec.hold(false);
+    expect(begun()).toEqual([MAX_PARTS]);
+    expect(lost).toEqual([MAX_PARTS + 1]);
+    expect(await rec.finish()).toMatchObject({ parts: MAX_PARTS });
   });
 });

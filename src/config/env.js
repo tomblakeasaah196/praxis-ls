@@ -420,6 +420,24 @@ const Schema = z.object({
   TURN_TOTAL_QUOTA: int(400),
   TURN_MAX_BPS: int(64000),
 
+  /**
+   * The call server for group calls (LiveKit; doc/GROUP_CALLS_SERVER_SETUP.md).
+   * Nothing is offered until the key pair is set, so an installation without
+   * one behaves as before. These two addresses are all that says WHERE it runs:
+   *   SFU_INTERNAL_URL  how the API and the worker reach it
+   *   SFU_PUBLIC_URL    how a browser does (wss://...). Empty: the address the
+   *                     page is on, through nginx's /sfu/rtc.
+   */
+  SFU_INTERNAL_URL: z.string().default("http://sfu:7880"),
+  SFU_PUBLIC_URL: z.string().default(""),
+  SFU_API_KEY: z.string().default(""),
+  SFU_API_SECRET: z.string().default(""),
+  /** The public address of the machine it runs on, given to browsers. */
+  SFU_NODE_IP: z.string().default(""),
+  /** People in one group call, and group calls at once on this platform. */
+  GROUP_CALL_MAX_PEOPLE: int(8),
+  GROUP_CALL_MAX_LIVE: int(20),
+
   JWT_ACCESS_SECRET: z.string().default("__dev_access__"),
   JWT_REFRESH_SECRET: z.string().default("__dev_refresh__"),
   JWT_ACCESS_TTL: z.string().default("15m"),

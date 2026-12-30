@@ -89,6 +89,7 @@
     "clsx": "^2.1.1",
     "i18next": "^26.3.6",
     "leaflet": "^1.9.4",
+    "livekit-client": "^2.26.3",
     "pdfjs-dist": "^4.10.38",
     "praxis-ls": "file:..",
     "react": "^18.3.1",

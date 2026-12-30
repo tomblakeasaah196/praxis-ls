@@ -35,6 +35,17 @@ and neither side records.
 the recording holds silence (since 29/12/2026; recordings made before that are
 left as they are).
 
+**Nothing is recorded while a call is on hold**, on either side: when a person's
+phone has taken their microphone, or they are on another call. The soft chords that
+the waiting person hears are made on their own device and are never sent or recorded.
+
+**What is being recorded is kept on the device as it is said**, in pieces of about
+two seconds in the browser's own storage, until it has come up to the server. A
+refresh or a crash therefore loses two seconds and not the whole part. The pieces
+are deleted on the device once the part is in, and after 24 hours at the latest. A
+call that comes back by itself after a refresh goes on being recorded if it was
+before, and says so on screen as it did.
+
 **A call goes on when Praxis is locked, and so does its recording.** The session
 ends with the lock. Until the recording has come up the page holds a signed key
 for this one call, which opens nothing else and stops working when the recording

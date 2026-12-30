@@ -43,6 +43,16 @@ const QUALITY: Record<QualitySample["state"], { bars: number; ink: string; words
   fair: { bars: 2, ink: "bg-warn", words: "Fair connection" },
   poor: { bars: 1, ink: "bg-bad", words: "Poor connection" },
 };
+/** There is no sound and it is being brought back (point 14), on every surface
+ *  of the call. The live region stays; only the word comes and goes. */
+export function ReconnectingLine({ on, className }: { on: boolean; className?: string }) {
+  return (
+    <p role="status" data-call-reconnecting={on ? "true" : "false"} className={cn("text-label text-warn", className)}>
+      {on ? tr("Reconnecting…") : null}
+    </p>
+  );
+}
+
 const BAR_HEIGHT = ["h-[5px]", "h-2", "h-[11px]"];
 
 /** The link quality from getStats (§3.4): bars, colour AND words, never colour alone. */

@@ -394,17 +394,26 @@ A scan becomes searchable by itself, on our own server, for free. Nobody is aske
   page's own words are always better, so in a mixed file only those pages are read. An empty page is left
   alone. What a release learns to read is looked for as it starts, then every six hours.
 - **How** (`src/services/scan-page.js`). The page is drawn as a picture and read by `tesseract`, in French
-  and English, which comes with the worker's image. One page at a time, one thread, lowest priority. A
-  job reads five pages and asks for the next, so two scans take turns.
+  and English, which comes with the worker's image. One page at a time, one thread, lowest priority:
+  the limit is the processor time our host gives us, so a second page at once would slow the app before it
+  doubled anything (`SCAN_PAGES_AT_ONCE` in `src/jobs/workers.js` says what was measured). A job reads five
+  pages and asks for the next, so two scans take turns.
+- **What people already read goes first.** A published text's scan is read before the drafts, chosen again
+  after each five pages. A draft published while it waits goes with them.
 - **Each page is saved as it is read**, so a release or a restart goes on from the next one.
-- **The time left** is the pages left at the pace of the last ones, waits included. It is never a fixed
-  number: nothing is promised before the first page is done.
+- **The time left** is the pages left at the pace of the last ones, waits included. Before the
+  first page is done it is what a page took on the last five scans this server read, the shared texts
+  included. It is never a fixed number: a server that never read one says the time shows after the first page.
 - **Skip** stops it. The file still opens and is read as before, and Make It Searchable goes on from
   where it stopped.
 - **A page is judged by what was missed.** How sure the program says it is means nothing under a stamp:
   whole words are missing and the rest are "89% sure". So a page is judged by its share of doubtful words
-  and by the ink of its lines that no word covers. When either is high, the picture is cleaned and read
-  again, and the better of the two readings is kept word by word.
+  and by the ink of its lines that no word covers. When words are missing, or more
+  than 6% are doubtful, the picture is cleaned and read again, and the better of the two readings is kept
+  word by word. A few doubtful words are not worth a second reading: each keeps its mark.
+- **Under a watermark or a stamp the cleaned picture is read first.** They are on every page, so after a page
+  that needed cleaning the next one is read cleaned, most often once. One still over 8% doubtful, or with
+  words missing, gets the plain reading too.
 - **Praxis AI reads a page only when both tries failed.** It writes a mark where it cannot read a word,
   never a guess, and its answer is refused when it is not about the page we saw. An Included text is read
   once, on our account. A company's own counts in its AI budget (`learning.scan`); at the limit the page
@@ -417,8 +426,9 @@ A scan becomes searchable by itself, on our own server, for free. Nobody is aske
   with their places (`reference_page.places`), and the reader lays them unseen over the picture, to
   select, to copy, and to light up when found.
 
-Measured on 29/12/2026 on official scans, on a busy laptop: 9 to 24 seconds a page, 1 to 9% of words
-doubtful, no page bad enough for Praxis AI. No screen says OCR: it says searchable.
+Measured on 29/12/2026 on six official scans, on a busy laptop: 11 to 13 seconds a page, one or two
+readings, 1 to 9% of words doubtful. On 48 pages in a row a second reading of every page would find 1% more
+words, for two thirds more readings. A server whose host gives it less processor time takes two to three times as long. No screen says OCR: it says searchable.
 
 Rules: `packages/shared/rules/reference.js`. Server: `src/modules/vault/reference/`. Tests:
 `tests/integration/reference-library.test.js`.

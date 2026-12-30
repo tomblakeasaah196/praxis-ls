@@ -34,6 +34,11 @@ const W = vi.hoisted(() => {
     ME, THEM, ICE, row, makeSocket,
     socket: makeSocket(),
     ready: async () => true as boolean,
+    /** A lock closes the page's own line; the call opens one of its own. */
+    locked: () => {},
+    line: null as ReturnType<typeof makeSocket> | null,
+    lineKey: "",
+    renewed: 0,
     api: {} as Record<string, (...a: unknown[]) => Promise<unknown>>,
     asked: [] as unknown[][],
     errors: [] as Array<{ name: string; message: string }>,
@@ -44,6 +49,10 @@ vi.mock("@/lib/comms-socket", () => ({
   getCommsSocket: () => W.socket,
   disconnectCommsSocket: () => {},
   commsSocketReady: () => W.ready(),
+  onCommsSocketClosed: (fn: () => void) => { W.locked = fn; },
+  openCallLine: (key: string) => { W.lineKey = key; return (W.line = W.makeSocket()); },
+  closeCallLine: () => { W.line = null; },
+  renewCommsSocket: () => { W.renewed += 1; },
 }));
 vi.mock("@/lib/error-reporting", async (real) => ({
   ...(await real<typeof import("@/lib/error-reporting")>()),
@@ -108,6 +117,8 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("praxis.user", JSON.stringify({ user_id: W.ME }));
   W.socket = W.makeSocket();
+  W.line = null;
+  W.renewed = 0;
   W.ready = async () => true;
   W.asked.length = 0;
   W.errors.length = 0;
@@ -184,7 +195,7 @@ describe("a call of mine that this device does not hold is said, with End Call",
     if (!atStart) last = await start();
     W.api.getCurrentCall = async () => there();
     await moment();
-    expect(last!.now().elsewhere).toEqual({ callId: "c9", peerName: "Aïcha", status: "in_call" });
+    expect(last!.now().elsewhere).toMatchObject({ callId: "c9", peerName: "Aïcha", status: "in_call" });
     W.api.getCurrentCall = async () => null;
     await fire("connect");
     expect(last!.now().elsewhere).toBeNull();
@@ -229,7 +240,7 @@ describe("a call of mine that this device does not hold is said, with End Call",
     await ring();
     await fire("call:accepted", { call_id: "c1" });
     expect(s.now().phase).toBe("ended");
-    expect(s.now().elsewhere).toEqual({ callId: "c1", peerName: "Aïcha", status: "in_call" });
+    expect(s.now().elsewhere).toMatchObject({ callId: "c1", peerName: "Aïcha", status: "in_call" });
     await fire("call:ended", { call_id: "c1", status: "ENDED" });
     expect(s.now().elsewhere).toBeNull();
   });
@@ -261,7 +272,8 @@ describe("a call that is over there is over here", () => {
     const s = await start();
     await onACall(s);
     W.api.getCallState = over;
-    await act(async () => { pcs[0].setIceState("disconnected"); await vi.advanceTimersByTimeAsync(0); });
+    pcs[0].setSound(false);
+    await wait(3_500);
     expect(s.now().phase).toBe("ended");
   });
 
@@ -289,20 +301,6 @@ describe("End Call reaches the server in the end", () => {
     await act(async () => { await s.mod.dial("g2", "Bruno"); });
     expect(W.asked.map((c) => c[0]).filter((n) => n === "hangupCall" || n === "dialCall")).toEqual(["hangupCall", "dialCall"]);
     expect(asked("hangupCall")[0]).toEqual(["c1", "key-1"]);
-  });
-
-  it("a page that closes leaves its word, by the call's key, and the next page says it", async () => {
-    const s = await start();
-    await onACall(s);
-    const sent: Array<[string, Headers]> = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init: { headers: Headers }) => { sent.push([url, init.headers]); throw new Error("dying"); }));
-    window.dispatchEvent(new Event("pagehide"));
-    expect(sent).toHaveLength(1);
-    expect(sent[0][0]).toBe("/api/tenant/smartcomm/held-call/hangup");
-    expect(sent[0][1].get("Authorization")).toBe("Bearer key-1");
-    W.asked.length = 0;
-    await start();
-    expect(asked("hangupCall")).toEqual([["c1", "key-1"]]);
   });
 });
 
@@ -434,10 +432,10 @@ describe("a call that took place is lost, not failed", () => {
     const s = await start();
     await onACall(s);
     W.api.reportCallFailure = refuse(0, "NETWORK_DOWN");
-    await act(async () => { pcs[0].setIceState("disconnected"); await vi.advanceTimersByTimeAsync(0); });
-    await wait(21_000);
+    pcs[0].setSound(false);
+    await wait(34_000);
     expect(s.now()).toMatchObject({ phase: "ended", endedReason: "disconnected" });
-    expect(asked("reportCallFailure")[0][1]).toEqual({ reason: "ice_failed", stage: "media" });
+    expect(asked("reportCallFailure")[0][1]).toEqual({ reason: "network", stage: "media" });
     expect(W.errors.map((e) => e.name)).toEqual(["CallConnectionLost"]);
     expect(W.errors[0].message).not.toMatch(/never connected/);
   });
@@ -457,7 +455,8 @@ describe("the call's own key", () => {
   it("is what the call is ended, kept alive and asked after with", async () => {
     const s = await start();
     await onACall(s);
-    await act(async () => { pcs[0].setIceState("disconnected"); await vi.advanceTimersByTimeAsync(0); });
+    pcs[0].setSound(false);
+    await wait(3_500);
     await act(async () => { await s.mod.hangup(); });
     expect(asked("reportCallAlive")[0]).toEqual(["c1", "key-1"]);
     expect(asked("getCallState")[0]).toEqual(["c1", "key-1"]);
@@ -559,7 +558,7 @@ describe("a device with an engine is in a phase that shows a call", () => {
   it.each([
     ["End Call", async (s: Started) => void (await act(async () => { await s.mod.hangup(); }))],
     ["the other side ends it", async () => fire("call:ended", { call_id: "c1", status: "ENDED" })],
-    ["the network is lost for good", async () => { await act(async () => { pcs[0].setIceState("disconnected"); }); await wait(21_000); }],
+    ["the network is lost for good", async () => { pcs[0].setSound(false); await wait(34_000); }],
     ["the server refuses the key", async () => { W.api.reportCallAlive = refuse(401); W.api.getCallState = refuse(401); await wait(20_000); }],
   ])("ended by: %s", async (_how, end) => {
     const s = await start();
@@ -571,5 +570,134 @@ describe("a device with an engine is in a phase that shows a call", () => {
     await wait(0);
     expect(LIVE).not.toContain(s.now().phase);
     expect(open()).toBe(0);
+  });
+});
+
+/* ── 14 ────────────────────────────────────────────────────────────────────── */
+
+describe("the live connection during a call", () => {
+  const said = (sent: Array<[string, unknown]> = W.socket.sent) => sent.map(([event]) => event);
+  const rounds = () => W.socket.sent.filter(([e]) => e === "call:offer").map(([, p]) => (p as { round: number }).round);
+
+  it("nothing of a call is sent, or kept to be sent, while it is down (14d)", async () => {
+    const s = await start();
+    await onACall(s);
+    W.socket.connected = false;
+    W.socket.sent.length = 0;
+    pcs[0].setSound(false);
+    await wait(12_000); // three attempts, a mute, their addresses
+    await act(async () => { s.mod.setMuted(true); });
+    pcs[0].onicecandidate?.({ candidate: { candidate: "x" } });
+    expect(s.now().recovering).toBe(true);
+    expect(said()).toEqual([]);
+  });
+
+  it("back: the caller makes a new offer at once, and says where its microphone stands (14g)", async () => {
+    const s = await start();
+    await onACall(s);
+    W.socket.connected = false;
+    await wait(2_000);
+    W.socket.sent.length = 0;
+    W.socket.connected = true;
+    await fire("connect");
+    expect(rounds()).toEqual([2]);
+    expect(said()).toContain("call:mute");
+    expect(s.now().phase).toBe("in_call");
+  });
+
+  it("back, on the side that was called: it asks for an offer (14a, 14g)", async () => {
+    const s = await start();
+    W.api.acceptCall = async () => W.row({ caller_id: W.THEM, callee_id: W.ME, status: "IN_CALL", ice: W.ICE, call_key: "key-1" });
+    await ring();
+    await fire("call:offer", { call_id: "c1", sdp: "offer-1", round: 1 });
+    await act(async () => { await s.mod.answer(); await vi.advanceTimersByTimeAsync(0); });
+    expect(said()).toContain("call:answer");
+    // It had the offer already: nothing to ask for.
+    expect(said()).not.toContain("call:ready");
+    W.socket.sent.length = 0;
+    await fire("connect");
+    expect(said()).toContain("call:ready");
+    expect(said()).not.toContain("call:offer");
+  });
+
+  it("of the offers that came while it rang, the newest is answered, with its own addresses", async () => {
+    const s = await start();
+    W.api.acceptCall = async () => W.row({ caller_id: W.THEM, callee_id: W.ME, status: "IN_CALL", ice: W.ICE, call_key: "key-1" });
+    await ring();
+    for (const round of [1, 2]) {
+      await fire("call:offer", { call_id: "c1", sdp: `offer-${round}`, round });
+      await fire("call:ice", { call_id: "c1", candidate: { candidate: `c${round}` } });
+    }
+    await act(async () => { await s.mod.answer(); await vi.advanceTimersByTimeAsync(0); });
+    expect(pcs[0].remoteDescription!.sdp).toBe("offer-2");
+    expect(pcs[0].candidates).toEqual([{ candidate: "c2" }]);
+    expect(W.socket.sent.find(([e]) => e === "call:answer")![1]).toMatchObject({ callId: "c1", round: 2 });
+  });
+
+  it("no sound and not a word from the other side: a line that only looks alive is opened again, once", async () => {
+    const s = await start();
+    await onACall(s);
+    pcs[0].setSound(false);
+    await wait(4_000);
+    expect(W.renewed).toBe(0);
+    await wait(20_000);
+    expect(W.renewed).toBe(1);
+  });
+
+  it("no sound, and the other side is heard: the line is well and is left alone", async () => {
+    const s = await start();
+    await onACall(s);
+    pcs[0].setSound(false);
+    await wait(5_000);
+    await fire("call:ready", { call_id: "c1" });
+    await wait(20_000);
+    expect(W.renewed).toBe(0);
+  });
+
+  it("locked: the call's key opens a line for its signals, and the unlock closes it (14h)", async () => {
+    const s = await start();
+    await onACall(s);
+    W.socket.connected = false;
+    await act(async () => { W.locked(); });
+    expect(W.lineKey).toBe("key-1");
+    const line = W.line!;
+    W.socket.sent.length = 0;
+    // The network changes behind the lock.
+    const hear = (ev: string, p: unknown = {}) => act(async () => {
+      for (const fn of line.handlers[ev] || []) fn(p);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await hear("connect");
+    expect(said(line.sent)).toContain("call:offer");
+    expect(said()).toEqual([]);
+    const offer = line.sent.filter(([e]) => e === "call:offer").at(-1)![1] as { round: number };
+    await hear("call:answer", { call_id: "c1", sdp: "answer-2", round: offer.round });
+    expect(pcs[0].remoteDescription!.sdp).toBe("answer-2");
+    // Nothing of the page's own is heard on it.
+    expect(line.handlers["call:ringing"]).toBeUndefined();
+    expect(line.handlers["comms:message"]).toBeUndefined();
+
+    await wait(1_000);
+    W.socket.connected = true;
+    await fire("connect");
+    expect(W.line).toBeNull();
+    expect(said()).toContain("call:offer");
+    expect(s.now().phase).toBe("in_call");
+  });
+
+  it("locked, and the other side hangs up: it is heard there and then, and the line is closed", async () => {
+    const s = await start();
+    await onACall(s);
+    await act(async () => { W.locked(); });
+    const line = W.line!;
+    await act(async () => { for (const fn of line.handlers["call:ended"]) fn({ call_id: "c1", status: "ENDED", reason: "hangup" }); });
+    expect(s.now().phase).toBe("ended");
+    expect(W.line).toBeNull();
+  });
+
+  it("a lock without a call opens nothing", async () => {
+    await start();
+    await act(async () => { W.locked(); });
+    expect(W.line).toBeNull();
   });
 });

@@ -44,12 +44,15 @@ const WINDOWS = [7, 30, 90];
  *   ice_failed    answered, and no sound ever came; often a missing TURN
  *                 relay. Before 29/12/2026 a lost call was stored as this too
  *   max_duration  the 30-minute cap, which is a product question, not a fault
+ *   hold_timeout  one person stayed away for five minutes: a phone call, or
+ *                 another call here. Not a fault either
  */
 const END_REASON_LABEL: Record<string, string> = {
   hangup: "Somebody hung up",
   disconnected: "Connection lost during the call",
   ice_failed: "Sound never connected",
   max_duration: "Hit the 30-minute cap",
+  hold_timeout: "Left on hold for 5 minutes",
   "reason not recorded": "Reason not recorded",
 };
 

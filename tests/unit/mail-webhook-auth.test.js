@@ -4,8 +4,11 @@
  * G-6 — webhook authenticity hardening on the pre-auth Microsoft / Google routes.
  *  • Microsoft Graph: a notification's `clientState` must resolve to a real,
  *    CONNECTED mailbox in the tenant — a forged/stale id is skipped, not synced.
- *  • Gmail Pub/Sub: a push whose `subscription` does not match the configured
- *    GOOGLE_PUBSUB_TOPIC is ignored before any decode/lookup.
+ *  • Gmail Pub/Sub: a push whose `subscription` is not of the same Google
+ *    project as GOOGLE_PUBSUB_TOPIC is ignored before any decode/lookup. The
+ *    names below are the ones Google sends: until 30/12/2026 this file used
+ *    `projects/…/topics/…/subscriptions/…`, which does not exist, and every
+ *    real notice was dropped while it passed.
  */
 
 const mockFetchSince = jest.fn();
@@ -177,11 +180,12 @@ describe("Google Gmail Pub/Sub webhook (G-6)", () => {
     subscription,
   });
 
-  it("ignores a push whose subscription does not match the configured topic", async () => {
-    const res = await service.handleGmailNotification(
-      {},
-      pushBody({ emailAddress: "me@co.cm" }, "projects/other/topics/x"),
-    );
+  it.each([
+    "projects/other/subscriptions/mail-push",
+    "projects/praxis-copy/subscriptions/mail-push",
+    "praxis",
+  ])("ignores a push from another project (%s)", async (subscription) => {
+    const res = await service.handleGmailNotification({}, pushBody({ emailAddress: "me@co.cm" }, subscription));
     expect(res.ignored).toBe(true);
     expect(repo.findByAddress).not.toHaveBeenCalled();
   });
@@ -192,7 +196,7 @@ describe("Google Gmail Pub/Sub webhook (G-6)", () => {
       {},
       pushBody(
         { emailAddress: "ghost@co.cm" },
-        "projects/praxis/topics/mail/subscriptions/s",
+        "projects/praxis/subscriptions/mail-push",
       ),
     );
     expect(res.ignored).toBe(true);
@@ -204,7 +208,7 @@ describe("Google Gmail Pub/Sub webhook (G-6)", () => {
       {},
       pushBody(
         { emailAddress: "me@co.cm" },
-        "projects/praxis/topics/mail/subscriptions/s",
+        "projects/praxis/subscriptions/mail-push",
       ),
     );
     expect(res).not.toBeUndefined();

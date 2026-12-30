@@ -16,6 +16,13 @@ const { commsDb, COMMS_ENV } = require("./smartcomm.env");
 const { certificateHandlers } = require("./smartcomm.certificate.controller");
 const actor = (req) => req.user || { user_id: null };
 const diagnostics = require("./smartcomm.diagnostics.service");
+/** Only for a test run of the caller's that is still open. */
+const ownOpenRun = (req) => req.identityDb(async (c) => {
+  const run = await require("./smartcomm.diagnostics.repo").getRun(c, req.params.id);
+  if (!run || run.user_id !== actor(req).user_id || run.status !== "RUNNING") {
+    throw new AppError("NOT_FOUND", "Test run not found", 404);
+  }
+});
 /** Where a Test calls run's progress is emitted: the runner's own room. */
 const diagMeta = (req) => ({ slug: req.tenant && req.tenant.slug, env: req.env || "live" });
 
@@ -269,6 +276,7 @@ module.exports = {
       partIndex: body.part_index,
       partCount: body.part_count,
       durationMs: body.duration_ms,
+      startedMs: body.started_ms ?? null,
       language: body.language || null,
       file,
       slug: req.tenant.slug,
@@ -419,7 +427,20 @@ module.exports = {
   })),
   acceptCall: A((c, req) => calls.acceptCall(c, {
     id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
-    record: !(req.body && req.body.record === false),
+    record: !(req.body && req.body.record === false), holdFirst: !!(req.body && req.body.hold === true),
+  })),
+  // Coming back, on hold, and going from one call to the other (owner,
+  // 29/12/2026; smartcomm.call.hold.js).
+  rejoinCall: A((c, req) => calls.rejoin(c, {
+    id: req.params.id, actor: actor(req), device: req.body.device, tenantMeta: req.tenant, env: COMMS_ENV,
+  })),
+  holdCall: A((c, req) => calls.hold(c, {
+    id: req.params.id, actor: actor(req), of: (req.body && req.body.of) || "me", tenantMeta: req.tenant, env: COMMS_ENV,
+  })),
+  resumeCall: A((c, req) => calls.resume(c, { id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV })),
+  switchCall: A((c, req) => calls.switchTo(c, { id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV })),
+  callView: A((c, req) => calls.view(c, {
+    id: req.params.id, actor: actor(req), out: req.body.out, mic: req.body.mic === true, tenantMeta: req.tenant, env: COMMS_ENV,
   })),
   declineCall: A((c, req) => calls.declineCall(c, {
     id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
@@ -521,14 +542,12 @@ module.exports = {
     res.json({ data });
   }),
   diagIce: asyncHandler(async (req, res) => {
-    // Only for a run of the caller's that is still open.
-    await req.identityDb(async (c) => {
-      const run = await require("./smartcomm.diagnostics.repo").getRun(c, req.params.id);
-      if (!run || run.user_id !== actor(req).user_id || run.status !== "RUNNING") {
-        throw new AppError("NOT_FOUND", "Test run not found", 404);
-      }
-    });
+    await ownOpenRun(req);
     res.json({ data: await diagnostics.iceForRun() });
+  }),
+  diagRoom: asyncHandler(async (req, res) => {
+    await ownOpenRun(req);
+    res.json({ data: await diagnostics.groupRoomForRun({ runId: req.params.id, userId: actor(req).user_id }) });
   }),
   diagStep: asyncHandler(async (req, res) => {
     const data = await req.identityDb((c) => diagnostics.reportStep(c, {

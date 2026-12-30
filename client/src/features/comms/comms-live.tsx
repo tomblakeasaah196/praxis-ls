@@ -32,10 +32,10 @@ import { unlockAudio, playNotifSound, isAudioBlocked } from "@/lib/notif-sound";
 import {
   useCall, answer, decline, hangup, setMuted, setNoise, wireCallSocket, myUserId,
   clearSummaryNotice, initCallDeepLink, redial, dismissRedial, resumeAudio, endCallAndSettle,
-  clearTranscriptionIssue, setAudioRoute, setAudioOutput,
+  clearTranscriptionIssue, setAudioRoute, setAudioOutput, clearNotice, clearOtherEnded,
 } from "./call/call-session";
 import { transcriptionReasonSentence, callWasLost } from "./call/call-labels";
-import { dialErrorToast, endedToast } from "./call/call-toasts";
+import { dialErrorToast, endedToast, otherEndedToast } from "./call/call-toasts";
 import { parseSummaryLink } from "./call/ring-surface";
 import { CallOverlay } from "./call/call-overlay";
 import { ActiveCallBar } from "./call/active-call-bar";
@@ -223,6 +223,21 @@ export function CommsLive() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [call.phase, call.call?.call_id]);
 
+  /* ── Two calls: the end of the one that is not on screen any more, and
+         what a hold or a switch could not do (point 19) ─────────────────── */
+  React.useEffect(() => {
+    if (!call.otherEnded) return;
+    toast.info(otherEndedToast(call.otherEnded.reason, call.otherEnded.name).text);
+    clearOtherEnded();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [call.otherEnded]);
+  React.useEffect(() => {
+    if (!call.notice) return;
+    toast.error(call.notice);
+    clearNotice();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [call.notice]);
+
   /* ── A summary gained an update: say where it is ──────────────────────
          Only the update: a first draft also arrives as a notification, whose
          toast already honours the user's interrupt preference, and a second
@@ -289,7 +304,10 @@ export function CommsLive() {
           elapsedS={call.elapsedS}
           muted={call.muted}
           peerMuted={call.peerMuted}
-          calledMeanwhile={call.calledMeanwhile}
+          hold={call.hold}
+          micNeedsTap={call.micNeedsTap}
+          peerBusy={call.peerBusy}
+          recovering={call.recovering}
           recordingEnabled={call.recordingEnabled}
           onMute={() => setMuted(!call.muted)}
           onHangup={() => void hangup()}
@@ -312,7 +330,9 @@ export function CommsLive() {
           warning={call.warning}
           muted={call.muted}
           peerMuted={call.peerMuted}
-          calledMeanwhile={call.calledMeanwhile}
+          hold={call.hold}
+          micNeedsTap={call.micNeedsTap}
+          peerBusy={call.peerBusy}
           audio={call.audio}
           onAudioRoute={(route) => void setAudioRoute(route)}
           onAudioOutput={(deviceId) => void setAudioOutput(deviceId)}

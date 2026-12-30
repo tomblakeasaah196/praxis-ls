@@ -103,3 +103,16 @@ describe("the call noise filter's WebAssembly (calls audit E5)", () => {
     expect(src).not.toContain("'unsafe-eval'");
   });
 });
+
+describe("the call server for group calls, when it has an address of its own", () => {
+  const connect = (address) => buildCspDirectives(helmet.contentSecurityPolicy.getDefaultDirectives(), ["'self'"], address)["connect-src"];
+  it("behind our own address, nothing is added: 'self' covers it", () => {
+    expect(connect("")).toBeUndefined();
+  });
+  it("elsewhere, exactly that host is allowed and nothing wider", () => {
+    expect(connect("wss://calls.example.com")).toEqual(["'self'", "wss://calls.example.com", "https://calls.example.com"]);
+  });
+  it.each([["*"], ["http://calls.example.com"], ["not an address"]])("an address that is not a secure one (%s) opens nothing", (address) => {
+    expect(connect(address)).toBeUndefined();
+  });
+});

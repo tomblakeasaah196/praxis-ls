@@ -14,7 +14,8 @@ const c = require("./signature.controller");
 const v = require("./signature.validator");
 
 const router = express.Router();
-router.use(authMiddleware);
+// Its own paths only, like every file mounted at /mail beside mail/mail.routes.js.
+router.use("/signature", authMiddleware);
 
 // Route-scoped feature gates — never router-level. This router shares the
 // /mail base path with every mail module, so an unscoped router.use gate here
