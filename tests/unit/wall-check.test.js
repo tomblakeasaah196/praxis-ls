@@ -17,6 +17,7 @@ const { still } = require("../../scripts/wall/reading");
 const { pieces } = require("../../scripts/wall/compare");
 const { gather, refuseARealServer } = require("../../scripts/wall/check");
 const { PARTS } = require("../../scripts/wall/parts");
+const { TELLS } = require("../../scripts/wall/cases");
 const exceptions = require("../../scripts/wall/exceptions");
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -123,7 +124,21 @@ describe("the list of addresses", () => {
   });
 });
 
+describe("a refusal that says somebody is there", () => {
+  it.each(["Another login already uses this address", "This staff number is taken", "A person with this email exists", "duplicate key"])("notices: %s", (said) => {
+    expect(TELLS.test(said)).toBe(true);
+  });
+  it("lets the neutral sentence through", () => {
+    expect(TELLS.test("This email address cannot be used here. Choose another one, or ask somebody with the CEO role.")).toBe(false);
+  });
+});
+
 describe("nothing is left out in silence", () => {
+  it("every part in the code is explained in the doc", () => {
+    const doc = fs.readFileSync(path.join(ROOT, "doc/COMPANY_WALL_CHECK.md"), "utf8");
+    for (const name of Object.keys(PARTS).filter((n) => !/-test$/.test(n))) expect(`${name}: ${doc.includes(`\`${name}\``)}`).toBe(`${name}: true`);
+  });
+
   it("every exception says why", () => {
     for (const [name, list] of Object.entries(exceptions)) {
       for (const x of list) expect(`${name}: ${(x.why || "").length > 20}`).toBe(`${name}: true`);
