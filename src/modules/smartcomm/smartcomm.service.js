@@ -34,12 +34,13 @@ const { guarded } = require("../../shared/notifications/record-label");
 const gref = (id) => "comms_group:" + id;
 
 /** Push a live event to a channel's subscribers (best-effort; no-op if the
- *  socket server isn't running). Scoped to the ambient request's tenant. */
-function rtPublish(groupId, event, payload) {
+ *  socket server isn't running). Scoped to the ambient request's tenant. It is
+ *  kept from members who may not see somebody the payload names, or `by`. */
+function rtPublish(groupId, event, payload, by = null) {
   const slug = requestContext.getTenant();
   // Always the live room: a channel is the same channel in both modes, and the
   // sockets of people in TEST join it there too (realtime/index.js).
-  if (slug) realtime.publish(slug, COMMS_ENV, groupId, event, payload);
+  if (slug) realtime.publish(slug, COMMS_ENV, groupId, event, payload, ...(by ? [by] : []));
 }
 
 async function assertMember(client, groupId, userId) {
@@ -693,7 +694,7 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
     // The people this message names are told that, once, in place of the
     // plain "new message" (one logical event, one notification).
     const mentioned = notifyMembers && body && String(body).includes("@")
-      ? await repo.listMentions(client, m.message_id)
+      ? (await repo.listMentions(client, m.message_id)).filter((r) => others.includes(r.user_id))
       : [];
     const told = await notifyMentioned(client, { groupId, rows: mentioned, m, body, attachments, actor });
     const plain = others.filter((u) => !told.has(u));
@@ -1159,7 +1160,7 @@ async function transcribeVoiceNote(client, { mediaId, language, actor }) {
       media_id: mediaId,
       transcript: row.transcript,
       transcript_status: row.transcript_status,
-    });
+    }, row.uploaded_by);
   }
   return {
     media_id: mediaId,

@@ -222,7 +222,7 @@ async function unreadReplies(client, { clientId, thread, portalUserId, since, id
               WHERE a.message_id = m.message_id ORDER BY a.position LIMIT 1) AS attachment_kind,
             d.ref AS dossier_ref
        FROM client_message m
-       LEFT JOIN app_user u ON u.user_id = m.author_user_id
+       LEFT JOIN person_seen u ON u.user_id = m.author_user_id
        LEFT JOIN dossier_visible d ON d.dossier_id = m.dossier_id
        LEFT JOIN client_message_cursor cur
               ON cur.client_id = m.client_id AND cur.portal_user_id = $3 AND cur.thread_key = $2
@@ -390,8 +390,8 @@ async function threadEmails(client, { clientId, thread, since }) {
     `SELECT s.sent_id, s.subject_email::text AS email, s.dedupe_key, s.sent_at, s.message_id, s.sent_by,
             COALESCE(e.full_name, u.full_name) AS sent_by_name
        FROM portal_notify_sent s
-       LEFT JOIN app_user u ON u.user_id = s.sent_by
-       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN person_seen u ON u.user_id = s.sent_by
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
       WHERE s.client_id = $1 AND s.channel = 'EMAIL' AND s.topic = 'MESSAGES'
         AND s.sent_at >= $3::timestamptz
         AND (s.message_id IS NOT NULL OR s.dedupe_key LIKE 'email:MESSAGES:' || $2 || ':%')`,
@@ -428,8 +428,8 @@ async function teamMessage(client, { messageId }) {
        FROM client_message m
        JOIN client_master cm ON cm.client_id = m.client_id
        LEFT JOIN dossier_visible d ON d.dossier_id = m.dossier_id
-       LEFT JOIN app_user u ON u.user_id = m.author_user_id
-       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN person_seen u ON u.user_id = m.author_user_id
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
       WHERE m.message_id = $1`,
     [messageId],
   );

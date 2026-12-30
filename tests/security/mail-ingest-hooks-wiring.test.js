@@ -83,10 +83,14 @@ describe("archive — every message joins the chain", () => {
     expect(prevHash).toBe("deadbeef");
   });
 
-  test("the tail row is locked, so two concurrent archives cannot claim one predecessor", async () => {
+  test("the last seal is read once the archive is locked, so two emails cannot follow the same one", async () => {
+    // Against a real database: tests/integration/mail-archive-one-after-another.test.js.
     const c = fakeClient();
     await hooks.onMessageIngested(c, INBOUND, { raw: {} });
-    expect(c.written(/FROM email_archive ORDER BY seq DESC/)[0].text).toMatch(/FOR UPDATE/);
+    const order = [/pg_advisory_xact_lock\(hashtext\('email_archive'\)\)/, /FROM email_archive ORDER BY seq DESC/, /INSERT INTO email_archive/]
+      .map((re) => c.calls.findIndex((q) => re.test(q.text)));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order).not.toContain(-1);
   });
 
   test("outbound is archived too", async () => {

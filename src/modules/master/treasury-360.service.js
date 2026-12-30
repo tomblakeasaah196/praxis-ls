@@ -256,11 +256,11 @@ async function _leaf(client, code) {
 async function _timeline(client, id, limit = 25) {
   const { rows } = await client.query(
     "SELECT il.ledger_id AS audit_id, il.action, il.actor_user_id, " +
-    "       COALESCE(u.full_name, u.email, 'System') AS actor_name, u.email AS actor_email, " +
+    "       COALESCE(u.full_name, u.email, CASE WHEN il.behind_wall THEN il.actor_name_snapshot END, 'System') AS actor_name, u.email AS actor_email, " +
     "       il.before_json AS before_snapshot, il.after_json AS after_snapshot, " +
     "       il.created_at AS occurred_at " +
-    "  FROM immutable_ledger il " +
-    "  LEFT JOIN app_user u ON u.user_id = il.actor_user_id " +
+    "  FROM ledger_seen il " +
+    "  LEFT JOIN person_seen u ON u.user_id = il.actor_user_id " +
     " WHERE il.entity_ref = $1 " +
     " ORDER BY il.created_at DESC LIMIT $2",
     ["treasury_account:" + id, Math.min(Math.max(parseInt(limit, 10) || 25, 1), 200)],

@@ -50,8 +50,10 @@ describe("the registry matches the schema", () => {
   // `dossier_visible` is `SELECT * FROM dossier WHERE status <> 'DRAFT'` (migration
   // 0671): the catalogue knows tables, not views, so it is checked as its base.
   // dossier-draft-isolation.test.js pins that the view is exactly that.
-  const asTable = (name) => (name === "dossier_visible" ? "dossier" : name);
-  const viewless = (sql) => sql.replace(/\bdossier_visible\b/g, "dossier");
+  // So are the company wall's views (16500), which carry their table's columns.
+  const BASE = { dossier_visible: "dossier", person_seen: "app_user", staff_seen: "employee" };
+  const asTable = (name) => BASE[name] || name;
+  const viewless = (sql) => sql.replace(/\b(dossier_visible|person_seen|staff_seen)\b/g, (name) => BASE[name]);
 
   it.each(Object.entries(rl.REGISTRY))("%s reads only tables and columns that exist", (type, entry) => {
     // The checker skips a table it does not know, so existence is asserted first.

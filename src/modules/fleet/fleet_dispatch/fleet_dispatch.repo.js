@@ -25,7 +25,7 @@ module.exports = {
       `SELECT fd.*, v.registration, e.full_name AS driver_name
          FROM fleet_dispatch fd
          LEFT JOIN vehicle v ON v.vehicle_id = fd.vehicle_id
-         LEFT JOIN employee e ON e.employee_id = fd.driver_employee_id
+         LEFT JOIN staff_seen e ON e.employee_id = fd.driver_employee_id
          ${where}
         ORDER BY fd.created_at DESC
         LIMIT $1 OFFSET $2`,

@@ -35,6 +35,7 @@ vi.mock("@/lib/ai-api", async (original) => ({
 class FakeUtterance {
   text: string;
   rate = 1;
+  voice: unknown = null;
   onend: (() => void) | null = null;
   onerror: (() => void) | null = null;
   constructor(text: string) {
@@ -47,6 +48,7 @@ function stubSpeech() {
   const synth = {
     cancel: vi.fn(),
     speak: vi.fn((u: FakeUtterance) => spoken.push(u)),
+    getVoices: () => [{ lang: "en-GB", localService: true }],
   };
   vi.stubGlobal("speechSynthesis", synth);
   vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
@@ -65,7 +67,7 @@ function Speaker({ id, text }: { id: string; text: string }) {
   const { supported, speakingId, toggle } = useSpeech();
   if (!supported) return <p>unsupported</p>;
   return (
-    <button type="button" onClick={() => toggle(id, text)}>
+    <button type="button" onClick={() => void toggle(id, text)}>
       {speakingId === id ? "Stop" : "Listen"}
     </button>
   );

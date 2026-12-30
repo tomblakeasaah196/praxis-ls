@@ -74,7 +74,7 @@ const period = (col) =>
 
 const CLIENT = (col) => `LEFT JOIN client_master c ON c.client_id = ${col}`;
 const SUPPLIER = (col) => `LEFT JOIN supplier_master s ON s.supplier_id = ${col}`;
-const EMPLOYEE = (col) => `LEFT JOIN employee e ON e.employee_id = ${col}`;
+const EMPLOYEE = (col) => `LEFT JOIN staff_seen e ON e.employee_id = ${col}`;
 const VIA_DOSSIER = (col) => `LEFT JOIN dossier d ON d.dossier_id = ${col} LEFT JOIN client_master c ON c.client_id = d.client_id`;
 
 /**
@@ -95,19 +95,19 @@ const RECORDS = {
   quotation:         { from: `quotation x ${CLIENT("x.client_id")}`, pk: "x.quotation_id", number: "x.doc_number", party: "c.name", entity: "x.entity_id", owners: ["MOD-27"] },
   pro_forma:         { same: "quotation" },
   purchase_order:    { from: `purchase_order x ${SUPPLIER("x.supplier_id")}`, pk: "x.po_id", number: "x.doc_number", party: "COALESCE(s.name, x.supplier_name)", entity: "x.entity_id", owners: ["MOD-60"] },
-  purchase_request:  { from: "purchase_request x LEFT JOIN app_user u ON u.user_id = x.requested_by", pk: "x.pr_id", number: "x.doc_number", party: "u.full_name", owners: ["MOD-62"] },
+  purchase_request:  { from: "purchase_request x LEFT JOIN person_seen u ON u.user_id = x.requested_by", pk: "x.pr_id", number: "x.doc_number", party: "u.full_name", owners: ["MOD-62"] },
   supplier_invoice:  { from: `supplier_invoice x ${SUPPLIER("x.supplier_id")}`, pk: "x.supplier_invoice_id", number: "x.doc_number", party: "s.name", entity: "x.entity_id", owners: ["MOD-61"] },
   goods_received_note: {
     from: `goods_received_note x LEFT JOIN purchase_order po ON po.po_id = x.po_id ${SUPPLIER("po.supplier_id")}`,
     pk: "x.grn_id", number: "x.doc_number", party: "COALESCE(s.name, po.supplier_name)", entity: "x.entity_id", owners: ["MOD-61"],
   },
   goods_received:    { same: "goods_received_note" },
-  cash_request:      { from: "cash_request x LEFT JOIN app_user u ON u.user_id = x.requested_by", pk: "x.cash_request_id", number: "x.doc_number", party: "COALESCE(NULLIF(x.beneficiary, ''), u.full_name)", owners: ["MOD-49"] },
+  cash_request:      { from: "cash_request x LEFT JOIN person_seen u ON u.user_id = x.requested_by", pk: "x.cash_request_id", number: "x.doc_number", party: "COALESCE(NULLIF(x.beneficiary, ''), u.full_name)", owners: ["MOD-49"] },
   cash_payment_receipt: {
-    from: "cash_request_payment x JOIN cash_request cr ON cr.cash_request_id = x.cash_request_id LEFT JOIN app_user u ON u.user_id = cr.requested_by",
+    from: "cash_request_payment x JOIN cash_request cr ON cr.cash_request_id = x.cash_request_id LEFT JOIN person_seen u ON u.user_id = cr.requested_by",
     pk: "x.cash_request_payment_id", number: "cr.doc_number", party: "COALESCE(NULLIF(cr.beneficiary, ''), u.full_name)", owners: ["MOD-49"],
   },
-  regie_advance:     { from: "regie_advance x LEFT JOIN app_user u ON u.user_id = x.holder_user_id", pk: "x.regie_advance_id", number: "x.doc_number", party: "u.full_name", entity: "x.entity_id", owners: ["MOD-49"] },
+  regie_advance:     { from: "regie_advance x LEFT JOIN person_seen u ON u.user_id = x.holder_user_id", pk: "x.regie_advance_id", number: "x.doc_number", party: "u.full_name", entity: "x.entity_id", owners: ["MOD-49"] },
   costing:           { from: `costing x ${VIA_DOSSIER("x.dossier_id")}`, pk: "x.costing_id", number: "x.doc_number", party: "c.name", owners: ["MOD-46"] },
   delivery_note:     { from: `delivery_note x ${VIA_DOSSIER("x.dossier_id")}`, pk: "x.delivery_note_id", number: "x.doc_number", party: "COALESCE(c.name, x.consignee)", entity: "x.entity_id", owners: ["MOD-32"] },
   delivery_summary:  { from: "dossier x LEFT JOIN client_master c ON c.client_id = x.client_id", pk: "x.dossier_id", number: "x.ref", party: "c.name", entity: "x.entity_id", owners: ["MOD-32"] },

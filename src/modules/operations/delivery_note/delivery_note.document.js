@@ -69,7 +69,7 @@ async function data(client, id) {
        FROM delivery_note dn
        LEFT JOIN dossier d ON d.dossier_id = dn.dossier_id
        LEFT JOIN client_master cm ON cm.client_id = d.client_id
-       LEFT JOIN app_user au ON au.user_id = dn.issued_by
+       LEFT JOIN person_seen au ON au.user_id = dn.issued_by
       WHERE dn.delivery_note_id = $1`,
     [id],
   );

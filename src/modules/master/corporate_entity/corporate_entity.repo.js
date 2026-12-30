@@ -4,6 +4,7 @@ const {
   insertOne, getById, page, updateOne, splitTotal,
 } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
+const { acrossTheWall } = require("../../../shared/db/viewer");
 
 /**
  * Columns a caller may write. Declared explicitly rather than inferred from the
@@ -233,7 +234,7 @@ async function collections(client, id) {
        -- The names behind the "Is also an employee / client / supplier" links
        -- (audit E-07): the edit form's searched pickers show who is linked
        -- without loading three whole registers to find one name.
-       LEFT JOIN employee em ON em.employee_id = p.employee_id
+       LEFT JOIN staff_seen em ON em.employee_id = p.employee_id
        LEFT JOIN client_master cm ON cm.client_id = p.client_id
        LEFT JOIN supplier_master sm ON sm.supplier_id = p.supplier_id
       WHERE p.entity_id = $1
@@ -249,7 +250,7 @@ async function collections(client, id) {
   const establishments = await client.query(
     `SELECT s.*, m.full_name AS manager_name
        FROM entity_establishment s
-       LEFT JOIN employee m ON m.employee_id = s.manager_employee_id
+       LEFT JOIN staff_seen m ON m.employee_id = s.manager_employee_id
       WHERE s.entity_id = $1
       ORDER BY s.is_active DESC, s.name`,
     [id],
@@ -307,7 +308,7 @@ async function documentsAndTax(client, id) {
             u.full_name AS responsible_name
        FROM entity_tax_registration tr
        LEFT JOIN tax_jurisdiction j ON j.jurisdiction_id = tr.jurisdiction_id
-       LEFT JOIN app_user u         ON u.user_id = tr.responsible_user_id
+       LEFT JOIN person_seen u         ON u.user_id = tr.responsible_user_id
       WHERE tr.entity_id = $1
       ORDER BY tr.is_primary DESC, tr.country_code, tr.tax_kind`,
     [id],
@@ -331,7 +332,7 @@ async function taxObligations(client, id, { limit = 24 } = {}) {
        FROM tax_calendar c
        LEFT JOIN entity_tax_registration tr ON tr.tax_registration_id = c.tax_registration_id
        -- Who files it (audit E-06): the Filing Calendar's Assign shows the name.
-       LEFT JOIN ${idp}app_user u ON u.user_id = c.responsible_user_id
+       LEFT JOIN ${idp}person_seen u ON u.user_id = c.responsible_user_id
       WHERE c.entity_id = $1
       ORDER BY c.status = 'PENDING' DESC, c.due_on
       LIMIT $2`,
@@ -395,7 +396,7 @@ async function obligations(client, id, query = {}) {
        FROM tax_calendar c
        LEFT JOIN entity_tax_registration tr ON tr.tax_registration_id = c.tax_registration_id
        LEFT JOIN tax_jurisdiction j         ON j.jurisdiction_id = tr.jurisdiction_id
-       LEFT JOIN app_user u                 ON u.user_id = c.responsible_user_id
+       LEFT JOIN person_seen u                 ON u.user_id = c.responsible_user_id
       WHERE ${predicate}
       ORDER BY c.due_on, c.obligation
       LIMIT ${limit} OFFSET ${offset}`,
@@ -643,7 +644,7 @@ async function obligationsDueWithin(client, { today, days }) {
        FROM tax_calendar c
        JOIN corporate_entity e              ON e.entity_id = c.entity_id
        LEFT JOIN entity_tax_registration tr ON tr.tax_registration_id = c.tax_registration_id
-       LEFT JOIN app_user u                 ON u.user_id = c.responsible_user_id
+       LEFT JOIN person_seen u                 ON u.user_id = c.responsible_user_id
       WHERE c.status = 'PENDING'
         AND c.due_on >= $1
         AND c.due_on <= $2
@@ -829,7 +830,8 @@ module.exports = {
   parentMap, children, ancestors, collections, usage, treasuryAccounts,
   documentsAndTax, taxObligations, obligations, obligationsDueWithin,
   // Tax obligation generator (PR-05)
-  taxRegistrationsForGeneration, insertObligation, supersedeOpenForRegistration,
+  // Answers with an id only: a filing keeps whoever answers for it, seen by the person who asked for the calendar or not.
+  taxRegistrationsForGeneration, insertObligation: acrossTheWall(insertObligation), supersedeOpenForRegistration,
   supersedeUnexpectedForRegistration, markOverdue, obligationById,
   setObligationStatus, setObligationResponsible, markReminded, entitiesWithRegistrations,
   getLetterhead, upsertLetterhead,

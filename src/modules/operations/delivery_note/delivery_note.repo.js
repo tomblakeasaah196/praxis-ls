@@ -23,8 +23,8 @@ const FROM = `
     FROM delivery_note dn
     LEFT JOIN dossier_visible d ON d.dossier_id = dn.dossier_id
     LEFT JOIN client_master c ON c.client_id = d.client_id
-    LEFT JOIN app_user s ON s.user_id = dn.sent_by
-    LEFT JOIN app_user u ON u.user_id = dn.unlocked_by${answer.refusalJoin({
+    LEFT JOIN person_seen s ON s.user_id = dn.sent_by
+    LEFT JOIN person_seen u ON u.user_id = dn.unlocked_by${answer.refusalJoin({
     // A note keeps the day it was first issued, so one that was opened again since
     // has a later start: the No they gave before is answered.
     prefix: "delivery_note", alias: "dn", since: "GREATEST(dn.issued_at, dn.unlocked_at)",

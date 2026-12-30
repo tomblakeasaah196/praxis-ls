@@ -165,3 +165,83 @@ describe("a worker-side publish reaches the right sockets (A6 + A9)", () => {
     expect(delivered).toEqual([]);
   });
 });
+
+/** The company wall (ACC-09): one room, and members who may not see each other. */
+describe("a conversation both companies are in", () => {
+  const G = "22222222-2222-4222-8222-222222222222";
+  const SUE = "33333333-3333-4333-8333-333333333333";
+  const SAM = "44444444-4444-4444-8444-444444444444";
+  let httpServer; let io;
+  /** A socket as the adapter knows it, and what reached it. */
+  async function open(id, userId, strangers) {
+    const heard = [];
+    const rooms = new Set([id]);
+    const ns = io.of("/");
+    const socket = {
+      id, rooms, data: { tenantSlug: "acme", env: "live", userId, tenant: { slug: "acme" } },
+      join: (r) => [].concat(r).forEach((x) => { rooms.add(x); ns.adapter.addAll(id, new Set([x])); }),
+      leave: (r) => { rooms.delete(r); ns.adapter.del(id, r); },
+      disconnect: jest.fn(),
+      client: { writeToEngine: (packets) => heard.push(...packets.map((p) => JSON.parse(p.slice(p.indexOf("[")))[0])) },
+    };
+    ns.sockets.set(id, socket);
+    ns.adapter.addAll(id, new Set([id]));
+    realtime.joinPersonalRooms(socket);
+    await realtime.hearOnly(socket, { query: async () => ({ rows: [{ ids: strangers }] }) });
+    socket.join(`t:acme:live:c:${G}`);
+    return { socket, heard };
+  }
+  beforeEach(() => {
+    httpServer = require("http").createServer();
+    io = realtime.initSocket(httpServer);
+    io.adapter(require("socket.io-adapter").Adapter);
+  });
+  afterEach(() => io.close());
+
+  test("what a hidden member sends reaches their own side only, and so does anything that names them", async () => {
+    const ann = await open("s-ann", U1, [SUE, SAM]);
+    const sam = await open("s-sam", SAM, [U1]);
+    const say = (event, payload, by) => realtime.publish("acme", "live", G, event, payload, by);
+    say("comms:message", { group_id: G, message: { sender_user_id: SUE, body: "x" } });
+    say("comms:reaction", { group_id: G, reactions: [{ emoji: "+", users: [SAM, SUE] }] });
+    say("comms:read", { group_id: G, user_id: SUE });
+    say("comms:transcript", { group_id: G, transcript: "x" }, SUE);
+    expect(ann.heard).toEqual([]);
+    expect(sam.heard).toEqual(["comms:message", "comms:reaction", "comms:read", "comms:transcript"]);
+    // Naming nobody, or somebody everybody sees: both hear it.
+    say("comms:channel_updated", { group_id: G });
+    expect(ann.heard).toEqual(["comms:channel_updated"]);
+  });
+
+  test("when the switch or a company changes, who hears whom is asked again, and a hidden conversation is left", async () => {
+    const registry = require("../../src/services/tenant/registry.service");
+    const member = { rows: [{ user_id: U1 }] };
+    let strangers = [];
+    let inIt = member;
+    const spy = jest.spyOn(registry, "withTenantConnection").mockImplementation(async (_t, _e, fn, opts) => {
+      expect(opts.viewer).toBe(U1);
+      return fn({ query: async (sql) => (/company_wall_strangers/.test(sql) ? { rows: [{ ids: strangers }] } : inIt) });
+    });
+    const ann = await open("s-ann", U1, []);
+    const hers = () => realtime.publish("acme", "live", G, "comms:message", { message: { sender_user_id: SUE } });
+    hers();
+    expect(ann.heard).toHaveLength(1);
+    strangers = [SUE];
+    await realtime.rehear("acme");
+    hers();
+    expect(ann.heard).toHaveLength(1);
+    strangers = [];
+    await realtime.rehear("acme");
+    hers();
+    expect(ann.heard).toHaveLength(2);
+    inIt = { rows: [] };
+    await realtime.rehear("acme");
+    expect([...ann.socket.rooms]).not.toContain(`t:acme:live:c:${G}`);
+    // Not knowing is not hearing.
+    ann.socket.join(`t:acme:live:c:${G}`);
+    spy.mockRejectedValue(new Error("database away"));
+    await realtime.rehear("acme");
+    expect(ann.socket.disconnect).toHaveBeenCalledWith(true);
+    spy.mockRestore();
+  });
+});

@@ -612,19 +612,24 @@ export const checkAddresses = (addresses: string[]) =>
 /* ═══ PR-5 · The archive ═══════════════════════════════════════════════════ */
 
 /**
- * Walks the hash chain and reports the first break, if any.
+ * Walks the seals of the archive and reports the first one that does not hold.
  *
- * `ok: false` names the message where the chain diverges. It does NOT mean
- * someone tampered with the mailbox — the likeliest cause is a message archived
- * concurrently — but it does mean the archive can no longer be relied on as
- * evidence from that row forward, which is a thing a compliance officer needs
- * said plainly rather than implied by a red dot.
+ * `ok: false` means a seal was changed, taken out or moved: from `seq` forward
+ * the archive can no longer be relied on as evidence, which is a thing a
+ * compliance officer needs said plainly rather than implied by a red dot. Two
+ * emails filed at the same instant are not that: `side_by_side` counts them.
  */
 export type ArchiveVerdict = {
   ok: boolean;
-  checked: number;
-  broken_at?: string | null;
-  message?: string | null;
+  /** SOUND, CHAIN_BROKEN, or INCOMPLETE when an email has no seal. */
+  verdict: "SOUND" | "CHAIN_BROKEN" | "INCOMPLETE";
+  /** When it holds: how many seals, and how many share the seal before them. */
+  count?: number;
+  side_by_side?: number;
+  /** When it does not: the first seal that fails, by place and by number. */
+  broken_at?: number;
+  seq?: string;
+  coverage: { messages: number; archived: number; unarchived: number; detached: number; complete: boolean };
 };
 export const verifyArchive = () => tenant<ArchiveVerdict>("/mail/archive/verify");
 

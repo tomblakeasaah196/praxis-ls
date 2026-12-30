@@ -2,6 +2,7 @@
  *  and vendor credentials lives here (tenant-scoped ai_* tables, 0400_ai.sql). */
 "use strict";
 const { insertOne, page, updateOne } = require("../../../shared/db/query-helpers");
+const { asRead } = require("../../../shared/db/wall-words");
 
 // ── Feature flags ──
 async function listFlags(client) {
@@ -129,12 +130,12 @@ async function questionsBetween(client, from, to, { limit = 20 } = {}) {
   const { rows } = await client.query(
     `SELECT t.*, u.full_name, u.email
        FROM (${TURNS_SQL}) t
-       LEFT JOIN app_user u ON u.user_id = t.user_id
+       LEFT JOIN person_seen u ON u.user_id = t.user_id
       ORDER BY t.asked_at DESC
       LIMIT $3`,
     [from, to, n],
   );
-  return rows;
+  return asRead(client, rows, ["question"]);
 }
 
 /**
@@ -165,7 +166,7 @@ async function spendByPerson(client, from, to) {
             count(*)::int                     AS questions,
             COALESCE(sum(t.cost_xaf), 0)      AS spent_xaf
        FROM (${TURNS_SQL}) t
-       LEFT JOIN app_user u ON u.user_id = t.user_id
+       LEFT JOIN person_seen u ON u.user_id = t.user_id
       GROUP BY t.user_id, u.full_name, u.email
       ORDER BY spent_xaf DESC`,
     [from, to],

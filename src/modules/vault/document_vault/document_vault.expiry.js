@@ -91,7 +91,7 @@ const REGISTERS = [
   },
   {
     table: "employee_document", party: "employee_id", module: "MOD-12",
-    join: "LEFT JOIN employee p ON p.employee_id = x.employee_id", partyName: "p.full_name",
+    join: "LEFT JOIN staff_seen p ON p.employee_id = x.employee_id", partyName: "p.full_name",
     active: "x.is_active", url: (r) => `/hr/employees?focus=${encodeURIComponent(r.party_id)}`,
   },
 ];

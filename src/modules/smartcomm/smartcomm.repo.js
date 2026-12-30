@@ -463,7 +463,8 @@ async function memberUserIds(client, groupId, excludeUserId) {
   // "it is very important that everyone gets the notifications"). The
   // `comms_member.is_muted` column is left in place and read by nothing.
   const { rows } = await client.query(
-    "SELECT user_id FROM comms_member WHERE group_id = $1 AND user_id <> $2",
+    // Nor, behind a company wall, anybody who may not see whoever wrote it.
+    "SELECT user_id FROM comms_member WHERE group_id = $1 AND user_id <> $2 AND NOT user_id = ANY (live.company_wall_strangers($2))",
     [groupId, excludeUserId],
   );
   return rows.map((r) => r.user_id);

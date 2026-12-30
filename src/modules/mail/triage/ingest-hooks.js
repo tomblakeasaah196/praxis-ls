@@ -33,6 +33,7 @@ const antispoof = require("./antispoof");
 const archive = require("./archive-chain");
 const bounce = require("./bounce-parse");
 const { logger } = require("../../../config/logger");
+const { atomically } = require("../../../shared/db/tx");
 
 /**
  * Is a flag on for this tenant, memoised for the run.
@@ -155,40 +156,43 @@ async function stampVerdict(client, { messageId, threadId, message, ctx = {} }) 
 /* ── Immutable archive (§9.6) ─────────────────────────────────────────────── */
 
 /**
- * Append one message to the hash chain.
+ * Append one message to the hash chain, one at a time.
  *
- * Serialised on the tail row with `FOR UPDATE`: two messages archived
- * concurrently that both read the same `prev_hash` produce two rows claiming
- * the same predecessor, and `verify()` walks straight into the second one and
- * reports a break in a chain that was never actually tampered with. A lock on
- * the tail is cheap — archiving happens once per message, on ingest or send,
- * never in a loop over history.
+ * Two messages that read the same last seal are both sealed after it, and the
+ * chain forks. Locking that last row did not prevent it: the mailbox sync has
+ * no transaction of its own, so the lock was gone before the new seal was
+ * written, and whoever waits for a row lock is handed the row it waited for,
+ * not the one written meanwhile (MAI-36). So: one transaction, one lock for the
+ * whole archive, and the last seal read once the lock is held.
  */
-async function appendToArchive(client, { messageId, message }) {
-  const { rows: prev } = await client.query(
-    `SELECT chain_hash FROM email_archive ORDER BY seq DESC LIMIT 1 FOR UPDATE`,
-  );
-  const entry = archive.append(prev[0] || null, {
-    headers: {
-      message_id: message.message_id_header || null,
-      from: message.from_address || null,
-      to: message.to_address || [],
-      subject: message.subject || null,
-      date: message.received_at || null,
-    },
-    // What ARRIVED, when we have it: the sender's original HTML rather than our
-    // cleaned copy of it. The chain is evidence of what the other party sent,
-    // and the cleaned copy is a rendering decision that can change (14410).
-    body: `${message.body_html_original || message.body_html || ""}\n${message.body_text || ""}`,
-    attachments: message.attachment_hashes || [],
+function appendToArchive(client, { messageId, message }) {
+  return atomically(client, async () => {
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('email_archive'))");
+    const { rows: prev } = await client.query(
+      `SELECT chain_hash FROM email_archive ORDER BY seq DESC LIMIT 1`,
+    );
+    const entry = archive.append(prev[0] || null, {
+      headers: {
+        message_id: message.message_id_header || null,
+        from: message.from_address || null,
+        to: message.to_address || [],
+        subject: message.subject || null,
+        date: message.received_at || null,
+      },
+      // What ARRIVED, when we have it: the sender's original HTML rather than our
+      // cleaned copy of it. The chain is evidence of what the other party sent,
+      // and the cleaned copy is a rendering decision that can change (14410).
+      body: `${message.body_html_original || message.body_html || ""}\n${message.body_text || ""}`,
+      attachments: message.attachment_hashes || [],
+    });
+    await client.query(
+      `INSERT INTO email_archive (email_message_id, content_hash, prev_hash, chain_hash, attachment_hashes)
+       VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (email_message_id) DO NOTHING`,
+      [messageId, entry.content_hash, entry.prev_hash, entry.chain_hash, entry.attachment_hashes],
+    );
+    return entry;
   });
-  await client.query(
-    `INSERT INTO email_archive (email_message_id, content_hash, prev_hash, chain_hash, attachment_hashes)
-     VALUES ($1,$2,$3,$4,$5)
-     ON CONFLICT (email_message_id) DO NOTHING`,
-    [messageId, entry.content_hash, entry.prev_hash, entry.chain_hash, entry.attachment_hashes],
-  );
-  return entry;
 }
 
 /* ── Bounce / DSN (§9.8) ──────────────────────────────────────────────────── */

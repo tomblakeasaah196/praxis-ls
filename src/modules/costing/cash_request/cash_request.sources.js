@@ -241,7 +241,7 @@ const PAYROLL = {
     // other beneficiary (PAY-10): the same figures the posting credited.
     const posting = require("../../hr/payroll/payroll.posting");
     const { rows: items } = await client.query(
-      "SELECT i.*, e.full_name AS employee_name FROM payroll_run_item i LEFT JOIN employee e ON e.employee_id = i.employee_id WHERE i.payroll_run_id = $1", [id]);
+      "SELECT i.*, e.full_name AS employee_name FROM payroll_run_item i LEFT JOIN staff_seen e ON e.employee_id = i.employee_id WHERE i.payroll_run_id = $1", [id]);
     const month = posting.monthLabel(run.period_code);
     const parts = posting.payables(items);
     const payable = round2(parts.reduce((s, l) => s + l.amount, 0));
@@ -271,7 +271,7 @@ const SALARY_ADVANCE = {
   beforeBooks: true,
   async describe(client, id) {
     const a = await one(client,
-      `SELECT a.*, e.full_name, e.entity_id AS employer_id FROM salary_advance a LEFT JOIN employee e ON e.employee_id = a.employee_id
+      `SELECT a.*, e.full_name, e.entity_id AS employer_id FROM salary_advance a LEFT JOIN staff_seen e ON e.employee_id = a.employee_id
         WHERE a.salary_advance_id = $1`, [id]);
     if (!a) throw new AppError("NOT_FOUND", "Salary advance not found", 404);
     // Only the kinds that hand money over. Damage, overpayment and "other" are

@@ -25,6 +25,7 @@ const { categoryFor } = require("../notifications/categories");
 const { criticalFrench } = require("../notifications/critical-words");
 const { resolve, describe } = require("../notifications/record-label");
 const requestContext = require("../../config/request-context");
+const { asSystem } = require("../db/viewer");
 
 // Roles that receive Watch-the-Watcher alerts (role.code, seeded in
 // 9020_seed_rbac_events.sql). CEO already sees everything by design; MANAGEMENT
@@ -157,7 +158,14 @@ function clearEventTypeCache() {
   eventTypeCache.clear();
 }
 
-async function emitEvent(client, e) {
+/**
+ * Who has to be told, and who has to decide, does not depend on who is acting:
+ * the whole of it runs as the system (the company wall, ACC-09). What each
+ * person is told is cut to what they may know where it is written.
+ */
+const emitEvent = (client, e) => asSystem(client, () => emit(client, e));
+
+async function emit(client, e) {
   const key = e.eventTypeKey;
 
   /**
@@ -284,6 +292,9 @@ async function emitEvent(client, e) {
     actorUserId: e.actorUserId || null,
     payload: e.payload || {},
   });
+
+  // Somebody joined, left or changed company: who may see whom is asked again.
+  await require("../../services/tenant/company-wall.service").afterEvent(client, key, requestContext.getTenant());
 
   // The CLIENT side of the same idea (14180): the few events that mean
   // "something is waiting for a client in their portal" become an outbox row

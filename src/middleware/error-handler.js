@@ -170,6 +170,20 @@ function answerDatabaseAway(err, req, res) {
   });
 }
 
+/**
+ * A write the company wall stopped (migration 16500), which is a rule and not a
+ * fault. One about somebody the reader may not see is answered exactly as one
+ * about somebody who does not exist: which of the two it was is not said.
+ */
+function companyWallRefusal(err) {
+  if (!err || err.code !== "42501") return null;
+  if (err.hint === "COMPANY_WALL") {
+    return { status: 403, code: "CEO_ONLY", message: "Only somebody with the CEO role can do this while your companies are kept apart." };
+  }
+  if (!/row-level security/.test(err.message || "")) return null;
+  return { status: 404, code: "NOT_FOUND", message: "We could not find the person or the record this is about." };
+}
+
 function errorHandler(err, req, res, _next) {
   const request_id = req.request_id;
 
@@ -233,6 +247,12 @@ function errorHandler(err, req, res, _next) {
       error: { code: "VALIDATION_ERROR", message: "Invalid input", fields, details: fields },
       request_id,
     });
+  }
+
+  const wall = companyWallRefusal(err);
+  if (wall) {
+    logger.warn({ request_id, pg_code: err.code, table: err.table }, "company wall: write refused");
+    return res.status(wall.status).json({ error: { code: wall.code, message: wall.message }, request_id });
   }
 
   const mapped = err && err.code && PG[err.code];

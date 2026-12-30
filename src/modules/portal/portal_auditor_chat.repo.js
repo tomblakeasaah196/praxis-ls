@@ -120,7 +120,7 @@ async function messagesPage(client, groupId, { before = null, limit = 50 } = {})
   const { rows } = await client.query(
     `SELECT x.message_id, x.body, x.created_at, x.sender_user_id, x.sender_portal_access_id,
             u.full_name AS sender_name
-       FROM comms_message x LEFT JOIN app_user u ON u.user_id = x.sender_user_id
+       FROM comms_message x LEFT JOIN person_seen u ON u.user_id = x.sender_user_id
       WHERE x.group_id = $1 AND x.deleted_at IS NULL${cursor}
       ORDER BY x.created_at DESC, x.message_id DESC LIMIT $2`,
     params,
