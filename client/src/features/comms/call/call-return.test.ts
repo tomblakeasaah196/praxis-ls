@@ -761,6 +761,15 @@ describe("the caller's recording choice goes with the call", () => {
     expect(server.declared).toEqual([["c1", parts[0].index]]);
   });
 
+  it("the network is gone when the page comes back: the choice is there meanwhile, not only once it is reached", async () => {
+    const before = await page();
+    await unrecorded(before);
+    gone();
+    server.rejoinCall = () => { throw new ApiError("NETWORK", "offline", 0); };
+    const p = await page();
+    expect(p.now()).toMatchObject({ phase: "in_call", recovering: true, recordingEnabled: false, recordingChoice: true });
+  });
+
   it("refreshed after it was turned on: it goes on being recorded, and nothing starts a second time", async () => {
     const before = await page();
     await unrecorded(before);

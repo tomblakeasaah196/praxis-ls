@@ -370,7 +370,7 @@ describe("turned on during the call", () => {
 });
 
 describe("what the page tells the server about itself", () => {
-  it("how new it is, with the dial, the answer and every beat", async () => {
+  it("how new it is, with the dial, the answer, a return and every beat", async () => {
     const sent: Array<{ url: string; body: unknown }> = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: { body?: string }) => {
       sent.push({ url: String(url), body: init?.body ? JSON.parse(init.body) : undefined });
@@ -382,7 +382,9 @@ describe("what the page tells the server about itself", () => {
     await api.reportCallAlive("c1");
     await api.reportCallAlive("c1", "key");
     expect(sent.map((r) => r.body)).toEqual([{ group_id: "g1", app: 1 }, { app: 1 }, { app: 1 }, { app: 1 }]);
+    await api.rejoinCall("c1", "page-2");
+    expect(sent[4].body).toEqual({ device: "page-2", app: 1 });
     await api.setCallRecording("c1", true);
-    expect(sent[4]).toMatchObject({ url: expect.stringContaining("/smartcomm/calls/c1/record"), body: { on: true } });
+    expect(sent[5]).toMatchObject({ url: expect.stringContaining("/smartcomm/calls/c1/record"), body: { on: true } });
   });
 });
