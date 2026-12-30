@@ -186,7 +186,8 @@ export function GroupCallPreview({ people, recorded, joinable = true, children }
         <span className="shrink-0">· {people}</span>
       </span>
       <span className="flex min-w-0 items-center justify-between gap-1 text-[11px] text-muted-foreground">
-        <span className="min-w-0 truncate">{recorded ? tr("This call is recorded.") : tr("This call is not recorded.")}</span>
+        <span className="sr-only">{recorded ? tr("This call is recorded.") : tr("This call is not recorded.")}</span>
+        <span aria-hidden className="min-w-0 truncate">{recorded ? trc("Recorded", "call") : trc("Not recorded", "call")}</span>
         {children}
       </span>
     </span>
@@ -194,8 +195,8 @@ export function GroupCallPreview({ people, recorded, joinable = true, children }
 }
 
 /** Its button. A sibling laid over the row, because a row is a button itself. */
-export function GroupCallJoinKey({ name, elsewhere = false, busy = false, onJoin, className }: {
-  name: string; elsewhere?: boolean; busy?: boolean; onJoin: () => void; className?: string;
+export function GroupCallJoinKey({ name, busy = false, onJoin, className }: {
+  name: string; busy?: boolean; onJoin: () => void; className?: string;
 }) {
   return (
     // @access:open the call is in this person's own conversation: POST /calls/:id/join needs only the Calls view.
@@ -205,7 +206,7 @@ export function GroupCallJoinKey({ name, elsewhere = false, busy = false, onJoin
       loading={busy}
       onClick={onJoin}
       icon={null}
-      aria-label={elsewhere ? tv("End your call and join the one in {{name}}", { name }) : tv("Join the call in {{name}}", { name })}
+      aria-label={tv("Join the call in {{name}}", { name })}
       className={cn("h-7 px-2.5 text-xs", className)}
     >
       {tr("Join")}

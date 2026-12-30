@@ -417,7 +417,7 @@ export function ChannelRow({
       </PersonAvatarButton>
     )}
     {groupCall && (
-      <RowJoinKey groupId={c.group_id} name={channelTitle(c)} call={groupCall} className="absolute right-2.5 top-7" />
+      <RowJoinKey groupId={c.group_id} name={channelTitle(c)} call={groupCall} className="absolute right-2.5 top-[34px]" />
     )}
     </div>
   );

@@ -127,8 +127,8 @@ export function GroupCallKey({ channel, running }: {
   const caps = useCallCapabilities();
   const live = useCallInChat(groupId, running);
   const way = useWayIn(groupId, live);
-  if (!caps?.group || !holdsGroupCalls(channel) || (live ? !way.may && !way.here : !caps.can_dial)) return null;
-  const label = !live ? tr("Start a group call") : way.here ? tr("Open the Call") : way.onAnother ? tr("End your call and join this one") : tr("Join the group call");
+  if (!caps?.group || !holdsGroupCalls(channel) || (live ? !way.plainly && !way.here : !caps.can_dial)) return null;
+  const label = !live ? tr("Start a group call") : way.here ? tr("Open the Call") : tr("Join the group call");
   const press = () => {
     if (!live) openGroupStart(groupId, channelTitle(channel));
     else if (way.here) setCallView("full");
@@ -144,19 +144,17 @@ export function GroupCallKey({ channel, running }: {
 /** The row's words, and next to it (`RowJoinKey`) its Join: a call is on in this
  *  conversation. The children are the unread marks, when no Join has their place. */
 export function RowCallLine({ groupId, call, children }: { groupId: string; call: NonNullable<CallInChat>; children?: React.ReactNode }) {
-  const { may, rings } = useWayIn(groupId, call);
-  const joinable = may && !rings;
+  const joinable = useWayIn(groupId, call).plainly;
   return <GroupCallPreview people={call.people} recorded={call.recorded} joinable={joinable}>{!joinable && children}</GroupCallPreview>;
 }
 
 /** The unread marks beside the row's time, when a Join has their place below. */
 export function RowMarksAbove({ groupId, call, children }: { groupId: string; call: CallInChat; children: React.ReactNode }) {
-  const { may, rings } = useWayIn(groupId, call);
-  return may && !rings ? <span className="flex shrink-0 items-center gap-1">{children}</span> : null;
+  return useWayIn(groupId, call).plainly ? <span className="flex shrink-0 items-center gap-1">{children}</span> : null;
 }
 
 /** Join, on the row of a conversation where a call is on. */
 export function RowJoinKey({ groupId, name, call, className }: { groupId: string; name: string; call: CallInChat; className?: string }) {
   const way = useWayIn(groupId, call);
-  return way.may && !way.rings ? <GroupCallJoinKey name={name} elsewhere={way.onAnother} busy={way.going} onJoin={way.join} className={className} /> : null;
+  return way.plainly ? <GroupCallJoinKey name={name} busy={way.going} onJoin={way.join} className={className} /> : null;
 }

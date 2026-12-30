@@ -71,11 +71,15 @@ export function useWayIn(groupId: string, call: CallInChat | null) {
   const places = useCallCapabilities()?.group?.max_people ?? null;
   /** How many places it has, while none of them is free for me. */
   const full = call && places && !here && (saidFull || call.people >= places) ? places : null;
+  const may = !!call?.mayJoin && !here && !elsewhere && !full;
   const onAnother = !here && (onGroup || phase === "dialing" || phase === "outgoing" || phase === "connecting" || phase === "in_call");
   return {
     here,
     // On it on another device: the line under the title bar has the way back.
-    may: !!call?.mayJoin && !here && !elsewhere && !full,
+    may,
+    /** For a button that says no more than "Join", or is a picture of a phone.
+     *  It ends no call: only "End and Join", in the conversation, does. */
+    plainly: may && !rings && !onAnother,
     full: call?.mayJoin && !elsewhere && !rings ? full : null,
     onAnother,
     going,

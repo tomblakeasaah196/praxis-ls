@@ -10,6 +10,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
 const F = vi.hoisted(() => ({
@@ -72,6 +73,7 @@ vi.mock("@/lib/smartcomm-api", async (orig) => ({
   listMembers: async () => S.members,
   getChannel: async () => ({ group_id: "g1", name: "Operations", kind: "DEPARTMENT" }),
   getCall: async () => S.call,
+  listColleagues: async () => ["Berthe Ewane", "Chi Fon", "Daniel Etoga"].map((full_name, i) => ({ user_id: ["berthe", "chi", "daniel"][i], full_name, email: null, avatar_ref: null })),
 }));
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => S.auth }));
 vi.mock("@/app/branding/branding-context", () => ({ useBranding: () => ({ branding: { name: "Acme", logoUrl: null } }) }));
@@ -142,17 +144,19 @@ const RUNNING = {
   names: ["Amadou Diop", "Berthe Ewane"], my_state: null, may_join: true,
 };
 const show = (place: keyof typeof PLACES = "another screen", { running = null as typeof RUNNING | null, more = null as React.ReactNode } = {}) => render(
-  <ToastProvider>
-    <TooltipProvider>
-      <MemoryRouter initialEntries={[PLACES[place].path]}>
-        <CallElsewhereLine />
-        {PLACES[place].strips.map((g) => <ThreadCallStrip key={g} groupId={g} running={running} />)}
-        {more}
-        <CommsLive />
-        <LockLayer />
-      </MemoryRouter>
-    </TooltipProvider>
-  </ToastProvider>,
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <ToastProvider>
+      <TooltipProvider>
+        <MemoryRouter initialEntries={[PLACES[place].path]}>
+          <CallElsewhereLine />
+          {PLACES[place].strips.map((g) => <ThreadCallStrip key={g} groupId={g} running={running} />)}
+          {more}
+          <CommsLive />
+          <LockLayer />
+        </MemoryRouter>
+      </TooltipProvider>
+    </ToastProvider>
+  </QueryClientProvider>,
 );
 const SURFACES = "[data-call-surface='screen'], [data-call-surface='bar'], [data-call-surface='thread-live'], [data-call-surface='lock']";
 const usable = (what = SURFACES) => [...document.querySelectorAll<HTMLElement>(what)].filter((el) => !el.closest(".praxis-locked"));
@@ -395,6 +399,21 @@ describe("the quiet way in", () => {
     expect(screen.queryByRole("button", { name: "Join the call in Operations" })).toBeNull();
     expect(screen.getAllByRole("button", { name: "Answer" })).toHaveLength(1);
   });
+
+  it("on another call, only the button that says so ends it", async () => {
+    G.set(onIt());
+    show("another conversation", { more: (
+      <>
+        <GroupCallKey channel={{ group_id: "g9", name: "Finance", kind: "DEPARTMENT" }} running={{ ...RUNNING, call_id: "gc9" }} />
+        <RowJoinKey groupId="g9" name="Finance" call={callInChat(undefined, { ...RUNNING, call_id: "gc9" })!} />
+        <ThreadCallStrip groupId="g9" running={{ ...RUNNING, call_id: "gc9" }} />
+      </>
+    ) });
+    await screen.findByRole("button", { name: "End and Join" });
+    expect(screen.queryByRole("button", { name: /^Join/ })).toBeNull();
+    await press("End and Join");
+    expect(G.fns.endAndJoin).toHaveBeenCalledWith("gc9", "g9");
+  });
 });
 
 describe("the phone at the top of the conversation", () => {
@@ -497,11 +516,34 @@ describe("Add Someone on a call of two", () => {
       call: callOf({ me: "WAITING", amadou: "WAITING", berthe: "RINGING" }, { status: "RINGING", from_call_id: "c1", group_id: null, host_id: "me" }),
     }));
     expect(usable().map((el) => el.dataset.callSurface)).toEqual(["screen"]);
-    expect(screen.getByText("Calling Berthe Ewane…")).toBeInTheDocument();
+    expect(screen.getByText("Ringing Berthe Ewane…")).toBeInTheDocument();
     await press("Stop Ringing");
     expect(G.fns.removeSomeone).toHaveBeenCalledWith("berthe");
     act(() => G.set({ ...idle(), notice: "Berthe Ewane did not answer" }));
     expect(screen.getByText("Berthe Ewane did not answer")).toBeInTheDocument();
+  });
+
+  it("the other of the two adds people while I choose: what still fits is said, and then that it is full", async () => {
+    Object.assign(S.caps, { group: { available: true, max_people: 5 } });
+    D.state = onTwo();
+    show();
+    await userEvent.click(await add());
+    for (const name of ["Berthe Ewane", "Chi Fon", "Daniel Etoga"]) await userEvent.click(await screen.findByText(name));
+    expect(screen.getByText("0 places left")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Call 3 People" })).toBeEnabled();
+    const by = (states: Record<string, GroupPersonState>) => act(() => G.set({
+      phase: "growing", problem: "This call is full (5 people).",
+      call: callOf({ me: "WAITING", amadou: "WAITING", ...states }, { status: "RINGING", from_call_id: "c1", group_id: null, host_id: "amadou", max_people: 5 }),
+    }));
+    by({ x1: "RINGING", x2: "RINGING" });
+    expect(screen.getByText("Only one place is left now. Choose one person.")).toBeInTheDocument();
+    expect(screen.queryByText("This call is full (5 people).")).toBeNull();
+    expect(screen.getByText("1 place left")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Call 3 People" })).toBeDisabled();
+    // One of the three is called by the other: not called once more by me.
+    by({ berthe: "RINGING", x2: "RINGING", x3: "RINGING" });
+    expect(screen.getByText("This call is full (5 people).")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Call 2 People" })).toBeDisabled();
   });
 
   it("says that this device is still on its way in, when that takes longer than usual", () => {

@@ -121,7 +121,7 @@ function GrowingLines() {
     <>
       <GroupNote text={late ? tr("Connecting to the group call…") : notice} className={cn("text-sm", (late || notice) && "mt-1.5")} />
       {ringing.map((p) => (
-        <OtherCall key={p.user_id} kind="adding" icon={<PhoneIcon width={12} height={12} />} text={tv("Calling {{name}}…", { name: p.name || tr("Someone") })}>
+        <OtherCall key={p.user_id} kind="adding" icon={<PhoneIcon width={12} height={12} />} text={tv("Ringing {{name}}…", { name: p.name || tr("Someone") })}>
           {mine(p.invited_by) && (
             // @access:open taking back a ring this person sent: DELETE /calls/:id/people/:userId needs only the Calls view, and the server refuses anyone else.
             <Button variant="outline" size="sm" className="flex-none" disabled={busy} onClick={() => void removeSomeone(p.user_id)} icon={null}>

@@ -124,6 +124,7 @@ function Stage({ design }: { design: CallScreen }) {
       adding={adding && call ? {
         exclude: call.people.filter(isOnStage).map((p) => p.user_id),
         places,
+        most: call.max_people,
         busy: g.busy,
         problem: g.problem,
         onAdd: (people) => void addPeople(people.map((p) => p.user_id)).then((done) => done && setAdding(false)),

@@ -11,6 +11,7 @@
  * that one call (`/held-call`), as with two people.
  */
 import { tenant } from "./api-client";
+import type { AddToGroupCall, GroupCallHost, JoinGroupCall, LeaveGroupCall, LockGroupCall, StartGroupCall } from "./group-call-contract";
 import { CALL_APP, HELD, byKey, type CallStatus, type IceConfig } from "./smartcomm-api";
 
 /** What became of one person on a call (guide §3.5). */
@@ -169,27 +170,27 @@ const byEither = <T,>(id: string, what: string, body: unknown, key?: string | nu
   });
 
 export const startGroupCall = (groupId: string, ring: string[]) =>
-  say<GroupEntry>(`${CALLS}/group`, { app: CALL_APP, group_id: groupId, ring });
+  say<GroupEntry>(`${CALLS}/group`, { app: CALL_APP, group_id: groupId, ring } satisfies StartGroupCall);
 /** Answer, join by the line, or come back: with `stay` when it is the same page. */
 export const joinGroupCall = (id: string, stay?: number | null, key?: string | null) =>
-  byEither<GroupEntry>(id, "join", { app: CALL_APP, ...(stay ? { stay } : {}) }, key);
+  byEither<GroupEntry>(id, "join", { app: CALL_APP, ...(stay ? { stay } : {}) } satisfies JoinGroupCall, key);
 /** `closing`: only the page closes, and it may be opening again. */
 export const leaveGroupCall = (id: string, opts: { stay?: number | null; closing?: boolean } = {}, key?: string | null) =>
   byEither<GroupStanding>(id, "leave", {
     ...(opts.stay ? { stay: opts.stay } : {}), ...(opts.closing ? { closing: true } : {}),
-  }, key, { keepalive: true });
+  } satisfies LeaveGroupCall, key, { keepalive: true });
 export const groupCallAlive = (id: string, stay: number | null, key?: string | null) =>
   byEither<GroupStanding>(id, "alive", { app: CALL_APP, ...(stay ? { stay } : {}) }, key);
 /* No to a ring is the same word as for a call of two (call-end-outbox.ts). */
 
 /** On a call of two people this makes a group of it (§3.7). */
 export const addToGroupCall = (id: string, userIds: string[]) =>
-  say<GroupCallAnswer>(`${CALLS}/${id}/people`, { app: CALL_APP, user_ids: userIds });
+  say<GroupCallAnswer>(`${CALLS}/${id}/people`, { app: CALL_APP, user_ids: userIds } satisfies AddToGroupCall);
 export const removeFromGroupCall = (id: string, userId: string) =>
   tenant<GroupCallAnswer>(`${CALLS}/${id}/people/${userId}`, { method: "DELETE" });
 export const muteOnGroupCall = (id: string, userId: string) =>
   say<{ call_id: string; muted: string[] }>(`${CALLS}/${id}/people/${userId}/mute`);
 export const muteAllOnGroupCall = (id: string) => say<{ call_id: string; muted: string[] }>(`${CALLS}/${id}/mute-all`);
-export const lockGroupCall = (id: string, locked: boolean) => say<GroupCallAnswer>(`${CALLS}/${id}/lock`, { locked });
-export const setGroupCallHost = (id: string, userId: string) => say<GroupCallAnswer>(`${CALLS}/${id}/host`, { user_id: userId });
+export const lockGroupCall = (id: string, locked: boolean) => say<GroupCallAnswer>(`${CALLS}/${id}/lock`, { locked } satisfies LockGroupCall);
+export const setGroupCallHost = (id: string, userId: string) => say<GroupCallAnswer>(`${CALLS}/${id}/host`, { user_id: userId } satisfies GroupCallHost);
 export const endGroupCall = (id: string) => say<GroupCallAnswer>(`${CALLS}/${id}/end`);

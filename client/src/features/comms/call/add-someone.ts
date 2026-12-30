@@ -23,15 +23,17 @@ export function useAddSomeone(direct: SessionState): { onAdd?: () => void; addin
     setOpen(false);
   }, [id, phase]);
 
-  const places = growing ? placesLeft(growing) : (group?.max_people ?? 0) - 2;
-  const may = !!group?.available && !!call && phase === "in_call" && !hold && !parked && places > 0;
-  if (!may) return { adding: null };
+  const most = growing?.max_people ?? group?.max_people ?? 0;
+  const places = growing ? placesLeft(growing) : most - 2;
+  // Open while the other of the two fills the last place: the panel says so.
+  if (!group?.available || !call || phase !== "in_call" || hold || parked || (places < 1 && !open)) return { adding: null };
   const two = [call.caller_id, call.callee_id, myUserId()].filter((x): x is string => !!x);
   return {
-    onAdd: () => setOpen(true),
+    onAdd: places > 0 ? () => setOpen(true) : undefined,
     adding: open ? {
       exclude: [...new Set([...two, ...(growing?.people ?? []).filter(isOnStage).map((p) => p.user_id)])],
       places,
+      most,
       busy,
       problem,
       onAdd: (people) => void addPeople(people.map((p) => p.user_id)).then((done) => done && setOpen(false)),
