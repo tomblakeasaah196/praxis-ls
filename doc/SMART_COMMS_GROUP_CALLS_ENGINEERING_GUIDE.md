@@ -959,7 +959,7 @@ One-to-one calls, today's screens. No group code. **Auto-merge off.**
 >   (`comms.call_recording_on`).
 >
 > **Not changed: the Help Center** (paused until 4 January 2027). To correct, each in
-> both languages: `smart-comms` (Calls: who decides, Answer Without Recording, why a
+> both languages: `smart-comms` (Calls: who decides, the second answer button, why a
 > call has no summary, and its call pictures) and `settings-admin` (Calls: the
 > question asked before recording is turned on).
 
