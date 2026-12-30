@@ -63,8 +63,7 @@ import { chatCallLabel } from "./call/call-labels";
 import { useImmersive } from "@/lib/immersive";
 import { useCommsSurface, useCommsCompact } from "./drawer/comms-surface";
 import { useCallInChat } from "./call/group-here";
-import { GroupCallPreview } from "./call/group-lines";
-import { GroupCallKey, RowJoinKey } from "./call/group-start";
+import { GroupCallKey, RowCallLine, RowJoinKey } from "./call/group-start";
 import { ThreadCallStrip } from "./call/thread-call-strip";
 import { useCallCapabilities } from "./call/call-capabilities";
 import { useBranding } from "@/app/branding/branding-context";
@@ -384,7 +383,7 @@ export function ChannelRow({
           </span>
         </span>
         {groupCall ? (
-          <GroupCallPreview people={groupCall.people} recorded={groupCall.recorded}>{marks}</GroupCallPreview>
+          <RowCallLine groupId={c.group_id} call={groupCall}>{marks}</RowCallLine>
         ) : (
         <span className="mt-0.5 flex items-center justify-between gap-1">
           <span

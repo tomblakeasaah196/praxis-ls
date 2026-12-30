@@ -44,6 +44,9 @@ describe("who is on the stage", () => {
   });
 
   it("says reconnecting when the sound is gone, on another call when their phone took the microphone", () => {
+    // My own line is lost: what was last known of the others' lines is nothing to go by.
+    const blind = facesOf(call(3), "u0", room(3), { ...OK, lost: true });
+    expect(blind.map((f) => f.quality)).toEqual([null, null, null]);
     const faces = facesOf(call(4), "u0", room(4, { u1: { lost: true }, u2: { away: true }, u3: { quality: "poor" } }), OK);
     expect(faces.map((f) => f.state)).toEqual(["here", "reconnecting", "away", "here"]);
   });
@@ -77,7 +80,8 @@ describe("the sentences", () => {
     expect(notice("added", "u2")).toBe("Paul added Aïcha");
     expect(notice("added", "u0")).toBeNull();
     expect(notice("host", "u1")).toBe("You are the host now");
-    expect(notice("locked", "u2")).toBe("The host has locked the microphones.");
+    expect(notice("locked", "u0")).toBe("You locked the microphones");
+    expect(notice("locked", "u2")).toBeNull();
   });
 
   it("says who came and who went, and nothing about the two who were already talking", () => {
@@ -164,7 +168,9 @@ describe("the call screen of a group", () => {
 
   it("with the microphones locked, says so and keeps mine shut", () => {
     stage({ held: true, muted: true });
-    expect(screen.getByText("The host has locked the microphones.")).toBeInTheDocument();
+    // Once to be seen, and once to be heard by a screen reader.
+    const said = screen.getAllByText("The host has locked the microphones.");
+    expect(said.map((el) => [el.getAttribute("role"), el.getAttribute("aria-hidden")])).toEqual([["status", null], [null, "true"]]);
     expect(screen.getByRole("button", { name: "Unmute" })).toBeDisabled();
   });
 

@@ -302,7 +302,8 @@ function onState(s: GroupCallState, growing = false): void {
     set({ invite: { callId: id, from: by?.name ?? null, chat: s.channel_name ?? null, recorded: s.recording_enabled } });
   } else if (state.invite?.callId === id) set({ invite: null });
 
-  const goingIn = state.phase === "joining" && state.target === id;
+  // The one being started is told of here before its own answer is.
+  const goingIn = (state.phase === "joining" && state.target === id) || (state.phase === "starting" && s.caller_id === myUserId());
   if (mine === "JOINED" && on?.callId !== id && !goingIn && !isEnding(id) && LIVE.has(s.status)) isElsewhere(s);
   else if (state.elsewhere?.callId === id && mine !== "JOINED") set({ elsewhere: null });
 }
@@ -320,6 +321,11 @@ function onEnded(p: GroupEnded): void {
   if (later?.call_id === p.call_id) later = null;
   if (state.invite?.callId === p.call_id) set({ invite: null });
   if (state.elsewhere?.callId === p.call_id) set({ elsewhere: null });
+  // This device was cut off from it, and now there is nothing left to join again.
+  if (state.phase === "idle" && state.cut?.callId === p.call_id) set({ cut: cutWords(p.call_id, state.cut.groupId) });
+  // Its conversation offers no Join from here on; the word for its members may come later.
+  const known = p.group_id ? state.progress[p.group_id] : null;
+  if (p.group_id && (!known || known.call_id === p.call_id)) set({ progress: { ...state.progress, [p.group_id]: null } });
   if (state.phase === "incoming" && state.ring?.call_id === p.call_id) return ringOver(p.call_id, p.reason ?? "ended");
   if (state.call?.call_id === p.call_id && state.phase !== "ended") finish(p.call_id, p.reason ?? "ended");
 }
@@ -537,13 +543,14 @@ function changedTheirMind(entry: GroupEntry, ready: Ready): void {
  * and the room is entered. Without an `entry` the room asks for one itself, for
  * as long as it takes to come back.
  */
-function goOn({ entry = null, kept, call, ready = null, muted = false, beside = null }: {
+function goOn({ entry = null, kept, call, ready = null, muted = false, beside = null, audio }: {
   entry?: GroupEntry | null;
   kept?: Pick<On, "seat" | "stay" | "key">;
   call?: GroupCallState;
   ready?: Ready | null;
   muted?: boolean;
   beside?: Beside | null;
+  audio?: AudioState;
 }): void {
   const now = entry ?? call!;
   const { call_id: callId } = now;
@@ -566,6 +573,8 @@ function goOn({ entry = null, kept, call, ready = null, muted = false, beside = 
     muted,
     notice: state.notice,
     noise: { enabled: noiseWanted(), status: "off", reason: null },
+    // Its key keeps its place, and waits until the sound is this call's to move.
+    ...(audio ? { audio: { ...audio, busy: true, failed: false } } : {}),
     elsewhere: state.elsewhere?.callId === callId ? null : state.elsewhere,
     invite: state.invite?.callId === callId ? null : state.invite,
   });
@@ -573,6 +582,8 @@ function goOn({ entry = null, kept, call, ready = null, muted = false, beside = 
   if (tokenStore.isLocked()) openLockedLine();
   if (entry) engine.enter(entry);
   else engine.comeBack();
+  // Its key is there from the start, and moves nothing when the room answers.
+  void sound.refresh();
 }
 function remember(muted: boolean): void {
   if (!on) return;
@@ -973,7 +984,7 @@ function moveIn(): void {
   const direct = directCall();
   if (on || cut || !direct || state.phase !== "growing" || call?.status !== "IN_CALL" || direct.callId !== call.from_call_id) return;
   goOn({
-    call, muted: direct.muted, beside: { callId: direct.callId, engine: direct.engine, over: null, taken: false, closing: null },
+    call, muted: direct.muted, beside: { callId: direct.callId, engine: direct.engine, over: null, taken: false, closing: null }, audio: direct.audio,
   });
 }
 
@@ -1017,6 +1028,7 @@ async function closeDirect(): Promise<void> {
   }
   if (on !== it) return;
   watchMicrophone(it);
+  set({ audio: { ...state.audio, busy: false } });
   void sound.refresh();
 }
 

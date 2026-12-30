@@ -199,6 +199,7 @@ export function GroupStage({
 
         {/* What just happened. The line keeps its place when it is empty, so
             nothing under it moves each time somebody comes or goes. */}
+        <p role="status" className="sr-only">{held ? tr("The host has locked the microphones.") : null}</p>
         <p role="status" data-group-notice="" className={cn("-my-1 min-h-5 flex-none break-words text-label text-foreground", design === "portrait" && "text-center")}>
           {notice}
         </p>
@@ -212,7 +213,7 @@ export function GroupStage({
         </div>
 
         <div className="flex flex-none flex-col gap-3 empty:hidden">
-          {held && <p role="status" className="text-center text-label text-foreground">{tr("The host has locked the microphones.")}</p>}
+          {held && <p aria-hidden className="text-center text-label text-foreground">{tr("The host has locked the microphones.")}</p>}
           {away && (
             <div className="flex flex-col items-center gap-2 text-center">
               <p role="status" className="text-label text-foreground">{tr("This device has stopped the microphone. The others read that you are on another call.")}</p>

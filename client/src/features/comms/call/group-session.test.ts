@@ -230,6 +230,23 @@ describe("starting a call", () => {
     expect(p.now().elapsedS).toBe(3);
   });
 
+  it("is not on another device when the word of it comes before the answer", async () => {
+    const p = await page();
+    const answer = server.answer.bind(server);
+    let between: unknown = null;
+    server.answer = (name, args) => {
+      const said = answer(name, args);
+      if (name === "startGroupCall") {
+        server.moves();
+        between = p.mod.groupCallNow();
+      }
+      return said;
+    };
+    await press(() => p.mod.startGroup("ops", ["amadou"]));
+    expect(between).toMatchObject({ phase: "starting", elsewhere: null });
+    expect(p.now()).toMatchObject({ phase: "in_call", elsewhere: null });
+  });
+
   it("tells nobody when the microphone is refused", async () => {
     const p = await page();
     micAllowed = false;
@@ -431,6 +448,12 @@ describe("what the server says", () => {
     expect(p.now().progress.g9).toMatchObject({ people: 4 });
     await then(() => tell("call:group_progress", { ...line, live: false }));
     expect(p.now().progress.g9).toBeNull();
+    // The word that it is over may come first. That of an older call says nothing of this one.
+    await then(() => tell("call:group_progress", line));
+    await then(() => tell("call:group_ended", { call_id: "older", rev: 9, group_id: "g9", status: "ENDED", reason: "everyone_left" }));
+    expect(p.now().progress.g9).toMatchObject({ people: 4 });
+    await then(() => tell("call:group_ended", { call_id: line.call_id, rev: 9, group_id: "g9", status: "ENDED", reason: "everyone_left" }));
+    expect(p.now().progress.g9).toBeNull();
   });
 });
 
@@ -577,6 +600,17 @@ describe("the return", () => {
     StandInRoom.down = false;
     await press(() => p.mod.joinGroup("gc1"));
     expect(p.now()).toMatchObject({ phase: "in_call", cut: null });
+  });
+
+  it("offers a new call instead, once the others gave up as well", async () => {
+    const p = await page();
+    await onTheCall(p);
+    StandInRoom.down = true;
+    await then(() => { room().d.onRecovering(true); room().comeBack(); });
+    await wait(35_000);
+    expect(p.now().cut).toMatchObject({ action: "join" });
+    await then(() => server.ends("everyone_left"));
+    expect(p.now()).toMatchObject({ phase: "idle", cut: { groupId: "ops", text: "The group call was cut. Start it again.", action: "start" } });
   });
 
   it("offers a new call when the old one ended meanwhile", async () => {

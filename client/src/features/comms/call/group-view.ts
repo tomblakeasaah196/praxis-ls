@@ -82,7 +82,8 @@ export function facesOf(
         host: call.host_id === p.user_id,
         state,
         muted: on && fact?.muted === true,
-        quality: on ? fact?.quality ?? null : null,
+        // Without a line of my own, what I last heard of theirs says nothing.
+        quality: on && !mine.lost ? fact?.quality ?? null : null,
         may: {
           mute: leads && !isMe && on && fact?.muted === false,
           remove: leads && !isMe && on,
@@ -135,7 +136,8 @@ export function noticeWords(n: GroupNotice, me: string | null): string | null {
     case "muted_all":
       return byMe ? tr("You muted everyone") : tv("{{name}} muted everyone", { name: by });
     case "locked":
-      return byMe ? tr("You locked the microphones") : tr("The host has locked the microphones.");
+      // The others read it beside their own microphone, for as long as it lasts.
+      return byMe ? tr("You locked the microphones") : null;
     case "unlocked":
       return byMe ? tr("You unlocked the microphones") : tr("The microphones are unlocked. Yours stays muted until you open it.");
     case "host":

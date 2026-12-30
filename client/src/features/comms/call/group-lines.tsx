@@ -150,17 +150,18 @@ export function GroupLiveLine({ status, people, muted, canSpeak = true, canMute 
 }
 
 /**
- * In the list of chats, in place of the last message: a call is on here. The
- * first line leaves room at its end for GroupCallJoinKey, which is laid over it.
+ * In the list of chats, in place of the last message: a call is on here. With
+ * `joinable`, the first line leaves room at its end for GroupCallJoinKey, which
+ * is laid over it.
  */
-export function GroupCallPreview({ people, recorded, children }: {
-  people: number; recorded: boolean;
+export function GroupCallPreview({ people, recorded, joinable = true, children }: {
+  people: number; recorded: boolean; joinable?: boolean;
   /** The row's unread marks. */
   children?: React.ReactNode;
 }) {
   return (
     <span className="block min-w-0" data-group-call-mark="">
-      <span className="flex min-h-7 min-w-0 items-center gap-1 pr-20 text-[11.5px] font-medium leading-tight text-ok">
+      <span className={cn("flex min-w-0 items-center gap-1 text-[11.5px] font-medium leading-tight text-ok", joinable && "min-h-7 pr-20")}>
         <PhoneIcon width={11} height={11} className="shrink-0" aria-hidden />
         <span className="line-clamp-2 min-w-0">{inProgressWords(people)}</span>
       </span>
@@ -214,8 +215,10 @@ export function GroupInviteLine({ from, chat, recorded, busy = false, onEndAndJo
 }
 
 /** The call is gone for this device, and the way back to it or to a new one. */
-export function GroupCutCard({ text, action, busy = false, onAction, onDismiss }: {
+export function GroupCutCard({ text, recorded, action, busy = false, onAction, onDismiss }: {
   text: string;
+  /** Said of a call that this person has not been on yet. */
+  recorded?: boolean;
   action?: string | null;
   busy?: boolean;
   onAction?: () => void;
@@ -227,7 +230,10 @@ export function GroupCutCard({ text, action, busy = false, onAction, onDismiss }
       data-call-surface="cut"
       className="fixed bottom-4 left-1/2 z-[65] flex w-[92vw] max-w-md -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card p-3 shadow-[var(--shadow-l)] motion-safe:animate-fade-in"
     >
-      <p className="min-w-0 flex-1 basis-40 text-sm text-foreground">{text}</p>
+      <div className="min-w-0 flex-1 basis-40 text-sm text-foreground">
+        <p>{text}</p>
+        {recorded !== undefined && <RecordingNotice recorded={recorded} />}
+      </div>
       <span className="ml-auto flex flex-none items-center gap-1">
       {action && onAction && (
         // @access:open back into a call this person was on, or the panel that starts one, which checks for itself.

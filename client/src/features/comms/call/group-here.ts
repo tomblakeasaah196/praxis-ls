@@ -62,6 +62,8 @@ export function useWayIn(groupId: string, call: CallInChat | null) {
   const here = useGroupPart((s) => !!callId && groupIsHere(s) && (s.call?.call_id ?? s.target) === callId);
   const elsewhere = useGroupPart((s) => !!callId && s.elsewhere?.callId === callId);
   const going = useGroupPart((s) => !!callId && s.target === callId);
+  /** It rings here: Answer is on the screen already. */
+  const rings = useGroupPart((s) => !!callId && s.phase === "incoming" && s.ring?.call_id === callId);
   const onAnother = !here && (onGroup || phase === "dialing" || phase === "outgoing" || phase === "connecting" || phase === "in_call");
   return {
     here,
@@ -69,6 +71,7 @@ export function useWayIn(groupId: string, call: CallInChat | null) {
     may: !!call?.mayJoin && !here && !elsewhere,
     onAnother,
     going,
+    rings,
     join: () => {
       if (callId) void (onAnother ? endAndJoin(callId, groupId) : joinGroup(callId, groupId));
     },

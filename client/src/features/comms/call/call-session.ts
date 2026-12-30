@@ -2291,9 +2291,9 @@ export function clearCalledMeanwhile(): void {
 
 /** The call of two this device is on and talks on, for the group that grows
  *  from it (guide §3.7). */
-export function directCall(): { callId: string; engine: CallEngine; muted: boolean } | null {
+export function directCall(): { callId: string; engine: CallEngine; muted: boolean; audio: AudioState } | null {
   return engine && state.call && state.phase === "in_call"
-    ? { callId: state.call.call_id, engine, muted: state.muted } : null;
+    ? { callId: state.call.call_id, engine, muted: state.muted, audio: state.audio } : null;
 }
 
 /** The end of my other call, or what did not work, has been said. */

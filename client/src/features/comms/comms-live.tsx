@@ -47,8 +47,9 @@ import { CallElsewhereLine } from "./call/call-elsewhere-line";
 import { CallRingPrompt } from "./call/call-ring-prompt";
 import { useAddSomeone } from "./call/add-someone";
 import { GroupCallSurfaces, GroupCards } from "./call/group-call-surfaces";
+import { groupIsHere } from "./call/group-here";
 import { ringTitle, useGroupNews } from "./call/group-news";
-import { leaveGroup, useGroupPart } from "./call/group-session";
+import { groupCallNow, leaveGroup, useGroupPart } from "./call/group-session";
 import { GroupStartDialog } from "./call/group-start";
 import { startRingingTitle, stopRingingTitle } from "./call/ring-title";
 import { setOnline, useOnline, replaceOnline, lastSeenText } from "./presence";
@@ -95,7 +96,10 @@ export function CommsLive() {
   React.useEffect(() => {
     if (noCall && noGroup) setCallView("auto");
   }, [noCall, noGroup]);
-  const livePhase = call.phase === "dialing" || call.phase === "outgoing" || call.phase === "connecting" || call.phase === "in_call"
+  // Once this device is in a group, the call of two it grew from (or that it is
+  // leaving) shows nothing more: it only closes.
+  const grouped = useGroupPart(groupIsHere);
+  const livePhase = !grouped && (call.phase === "dialing" || call.phase === "outgoing" || call.phase === "connecting" || call.phase === "in_call")
     ? call.phase : null;
   const showFull = view === "full" || (view === "auto" && !inThread);
   const design = useCallScreen();
@@ -107,7 +111,7 @@ export function CommsLive() {
   const awayLine = peerOnline || !peer || peer.presenceHidden
     ? ""
     : lastSeenText(peer.lastSeenAt) || tr("Not online right now");
-  const voices = useCallVoices(call.phase === "in_call" && showFull);
+  const voices = useCallVoices(livePhase === "in_call" && showFull);
   const { onAdd, adding } = useAddSomeone(call);
   useGroupNews();
 
@@ -236,6 +240,8 @@ export function CommsLive() {
     if (call.phase !== "ended" || !call.call) return;
     if (toastedCall.current === call.call.call_id) return;
     toastedCall.current = call.call.call_id;
+    // It goes on as a group without this device: the card with Join Again says so.
+    if (call.endedReason === "became_group" && groupCallNow().cut) return;
     const iWasCaller = myUserId() === call.call.caller_id;
     const line = endedToast(call.endedReason, iWasCaller, call.peerName || "", { lost: callWasLost(call.call) });
     if (line.tone === "error") toast.error(line.text);

@@ -349,6 +349,10 @@ describe("the quiet way in", () => {
     show("another screen", { more: <RowJoinKey groupId="g1" name="Operations" call={callInChat(undefined, RUNNING)!} /> });
     await press("Join the call in Operations");
     expect(G.fns.joinGroup).toHaveBeenCalledWith("gc1", "g1");
+    // While it rings here there is one way in, and that is Answer.
+    act(() => G.set({ phase: "incoming", ring: RING, ringSecondsLeft: 50 }));
+    expect(screen.queryByRole("button", { name: "Join the call in Operations" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Answer" })).toHaveLength(1);
   });
 });
 
@@ -445,6 +449,30 @@ describe("Add Someone on a call of two", () => {
     expect(screen.getByText("Berthe Ewane did not answer")).toBeInTheDocument();
   });
 
+  it("says that this device is still on its way in, when that takes longer than usual", () => {
+    vi.useFakeTimers();
+    try {
+      D.state = onTwo();
+      G.state = { ...idle(), phase: "growing", call: callOf({ me: "WAITING", amadou: "JOINED", berthe: "JOINED" }, { from_call_id: "c1", group_id: null }) };
+      show();
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(screen.queryByText("Connecting to the group call…")).toBeNull();
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(screen.getByText("Connecting to the group call…")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("in the group already, the call of two that is closing shows nothing more", () => {
+    D.state = onTwo();
+    G.state = { ...idle(), ...onIt({ call: callOf({ me: "JOINED", amadou: "WAITING", berthe: "JOINED" }, { from_call_id: "c1", group_id: null }) }) };
+    show("another conversation");
+    expect(usable().map((el) => el.dataset.callSurface)).toEqual(["screen"]);
+    expect(screen.getByRole("button", { name: "Leave" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "End Call" })).toBeNull();
+  });
+
   it("this device could not come along: the call of two stays, with Join Again", async () => {
     D.state = onTwo();
     G.state = {
@@ -472,6 +500,8 @@ describe("a group that calls while I am on another call", () => {
   it("and once I am free, a card with Join", async () => {
     G.state = { ...idle(), invite };
     show();
+    // Before anybody joins, whether it is recorded is said.
+    expect(screen.getByText("This call is not recorded.")).toBeInTheDocument();
     await press("Join");
     expect(G.fns.joinGroup).toHaveBeenCalledWith("gc1");
   });
@@ -501,6 +531,18 @@ describe("cut, over, or on another device", () => {
     expect(screen.queryByText("The group call has ended")).toBeNull();
   });
 
+  it.each([[false, 1], [true, 0]])("the call of two that became a group (cut off from it: %s)", async (cutOff, said) => {
+    D.state = onTwo();
+    show();
+    act(() => {
+      D.state = onTwo({ phase: "ended", endedReason: "became_group" });
+      G.set({ phase: "idle", ...(cutOff ? { cut: { callId: "gc1", groupId: null, text: "You could not join the group call", action: "join" } } : {}) });
+    });
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryAllByText("The call goes on as a group call")).toHaveLength(said);
+    expect(screen.queryAllByText("You could not join the group call")).toHaveLength(1 - said);
+  });
+
   it("on another device: a line in the shell, with Continue Here and Leave", async () => {
     G.state = { ...idle(), elsewhere: { callId: "gc1", groupId: "g1", name: "Operations", people: 3, problem: null } };
     show();
@@ -509,6 +551,9 @@ describe("cut, over, or on another device", () => {
     expect(G.fns.joinGroup).toHaveBeenCalledWith("gc1", "g1");
     await press("Leave");
     expect(G.fns.leaveElsewhere).toHaveBeenCalled();
+    // Cut off from that very call: the card has the way back, and one is enough.
+    act(() => G.set({ cut: { callId: "gc1", groupId: "g1", text: "You could not join the group call", action: "join" } }));
+    expect(screen.queryByText(/not on this screen/)).toBeNull();
   });
 });
 

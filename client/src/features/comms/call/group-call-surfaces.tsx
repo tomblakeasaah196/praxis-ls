@@ -197,6 +197,7 @@ export function GroupCards() {
     return (
       <GroupCutCard
         text={inviteWords(invite.from, invite.chat)}
+        recorded={invite.recorded}
         action={tr("Join")}
         onAction={() => void joinGroup(invite.callId)}
         onDismiss={dismissInvite}

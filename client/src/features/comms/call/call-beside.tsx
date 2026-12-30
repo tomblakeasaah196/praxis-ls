@@ -84,6 +84,18 @@ function GroupInvite() {
     : null;
 }
 
+/** True once `on` has lasted this long. */
+const LATE_MS = 1_500;
+function useLate(on: boolean, ms: number): boolean {
+  const [late, setLate] = React.useState(false);
+  React.useEffect(() => {
+    if (!on) return setLate(false);
+    const timer = setTimeout(() => setLate(true), ms);
+    return () => clearTimeout(timer);
+  }, [on, ms]);
+  return on && late;
+}
+
 /**
  * On a call of two that somebody is being added to (guide §3.7): who is being
  * called, that they did not answer, or that this device could not come into the
@@ -95,10 +107,12 @@ function GrowingLines() {
   const cut = useGroupPart((s) => (s.phase === "growing" ? s.cut : null));
   const busy = useGroupPart((s) => s.busy);
   const ringing = (call?.people ?? []).filter((p) => p.state === "RINGING");
+  // The new person is there and I am not. It takes half a second, and is said when it takes longer.
+  const late = useLate(call?.status === "IN_CALL" && !cut, LATE_MS);
   const mine = (invitedBy: string | null | undefined) => invitedBy === myUserId() || call?.host_id === myUserId();
   return (
     <>
-      <GroupNote text={notice} className={cn("text-sm", notice && "mt-1.5")} />
+      <GroupNote text={late ? tr("Connecting to the group call…") : notice} className={cn("text-sm", (late || notice) && "mt-1.5")} />
       {ringing.map((p) => (
         <OtherCall key={p.user_id} kind="adding" icon={<PhoneIcon width={12} height={12} />} text={tv("Calling {{name}}…", { name: p.name || tr("Someone") })}>
           {mine(p.invited_by) && (

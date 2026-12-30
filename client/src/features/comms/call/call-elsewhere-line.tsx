@@ -25,7 +25,8 @@ import { joinGroup, leaveElsewhere, useGroupPart } from "./group-session";
 
 export function CallElsewhereLine({ floating = false }: { floating?: boolean }) {
   const { elsewhere, phase } = useCall();
-  const group = useGroupPart((s) => s.elsewhere);
+  // Not while its card says that this device was cut off from it, with the same way back.
+  const group = useGroupPart((s) => (s.elsewhere?.callId === s.cut?.callId ? null : s.elsewhere));
   const onGroup = useGroupPart(groupIsHere);
   const ownCall = onGroup || phase === "dialing" || phase === "outgoing" || phase === "connecting" || phase === "in_call";
   if (ownCall !== floating) return null;

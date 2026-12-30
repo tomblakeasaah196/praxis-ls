@@ -37,7 +37,9 @@ import { countOn } from "./group-view";
 /** The strip for `groupId`'s call, or nothing when no call is on it. */
 export function ThreadCallStrip({ groupId, running = null }: { groupId: string | null | undefined; running?: ChatGroupCall | null }) {
   const call = useCall();
-  const live = !!groupId && call.call?.group_id === groupId
+  // In a group already: the call of two it grew from only closes.
+  const grouped = useGroupPart(groupIsHere);
+  const live = !!groupId && call.call?.group_id === groupId && !grouped
     && call.phase !== "idle" && call.phase !== "ended";
   const view = useCallView();
   React.useLayoutEffect(() => (groupId ? stripOnScreen(groupId) : undefined), [groupId]);

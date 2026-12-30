@@ -117,6 +117,7 @@ export function GroupStartPanel({
                 return (
                   <div key={m.user_id} className="rounded-md px-2 py-1.5 transition-colors hover:bg-accent">
                     <Checkbox
+                      className="items-center [&>button]:mt-0"
                       checked={on}
                       disabled={!on && full}
                       onCheckedChange={() => toggle(m.user_id)}

@@ -17,7 +17,7 @@ import { refreshCallCapabilities, useCallCapabilities } from "./call-capabilitie
 import { myUserId } from "./call-session";
 import { setCallView } from "./call-view";
 import { holdsGroupCalls, useCallInChat, useWayIn, type CallInChat } from "./group-here";
-import { GroupCallJoinKey } from "./group-lines";
+import { GroupCallJoinKey, GroupCallPreview } from "./group-lines";
 import { clearGroupRefused, joinGroup, leaveGroup, startGroup, useGroupPart } from "./group-session";
 import { closeGroupStart, openGroupStart, useGroupStart, type Asked } from "./group-start-open";
 import { GroupStartPanel } from "./group-start-panel";
@@ -110,8 +110,14 @@ export function GroupCallKey({ channel, running }: {
   );
 }
 
+/** The row's words, and next to it (`RowJoinKey`) its Join: a call is on in this conversation. */
+export function RowCallLine({ groupId, call, children }: { groupId: string; call: NonNullable<CallInChat>; children?: React.ReactNode }) {
+  const { may, rings } = useWayIn(groupId, call);
+  return <GroupCallPreview people={call.people} recorded={call.recorded} joinable={may && !rings}>{children}</GroupCallPreview>;
+}
+
 /** Join, on the row of a conversation where a call is on. */
 export function RowJoinKey({ groupId, name, call, className }: { groupId: string; name: string; call: CallInChat; className?: string }) {
   const way = useWayIn(groupId, call);
-  return way.may ? <GroupCallJoinKey name={name} elsewhere={way.onAnother} busy={way.going} onJoin={way.join} className={className} /> : null;
+  return way.may && !way.rings ? <GroupCallJoinKey name={name} elsewhere={way.onAnother} busy={way.going} onJoin={way.join} className={className} /> : null;
 }
