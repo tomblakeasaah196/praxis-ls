@@ -48,6 +48,11 @@ describe("the chapters printed in a text", () => {
     ]);
   });
 
+  it("reads a kind printed in one word with its number", () => {
+    expect(listed([page("PART I", "TAX PROCEDURES SPECIFIC TO LOCAL TAXES", "CHAPTERI", "GENERAL PROVISIONS"), page("CHAPTER II", "ASSESSMENT", "PARTI", "SECTIONS")])).toEqual([
+      "PART I. TAX PROCEDURES SPECIFIC TO LOCAL TAXES (1)", "  CHAPTER I. GENERAL PROVISIONS (1)", "  CHAPTER II. ASSESSMENT PARTI SECTIONS (2)",
+    ]);
+  });
   it("gives a scanned heading without a name read through a stamp, and no list when a title was lost under one", () => {
     const scanned = (pages) => contentsOf({ pages, scan: true }).map((h) => `${"  ".repeat(h.depth)}${h.title} (${h.page})`);
     const law = [
