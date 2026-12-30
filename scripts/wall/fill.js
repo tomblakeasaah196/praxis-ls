@@ -387,6 +387,16 @@ class Filler {
       file.email_message_id = letter.email_message_id;
       await this.c.query("UPDATE email_attachment SET email_message_id = $2, email_draft_id = NULL WHERE email_attachment_id = $1", [file.email_attachment_id, letter.email_message_id]);
     }
+    // A client asked about a stage of their file, and somebody of ours answered.
+    const files = new Map(of("dossier").map((d) => [d.dossier_id, d]));
+    const answer = of("client_message").find((m) => m.direction === "STAFF" && m.author_user_id);
+    for (const stage of answer ? of("milestone_instance") : []) {
+      if (!(files.get(stage.dossier_id) || {}).client_id) continue;
+      const about = [files.get(stage.dossier_id).client_id, stage.dossier_id, stage.milestone_instance_id];
+      const says = "INSERT INTO client_message (client_id, dossier_id, milestone_instance_id, direction, body, author_user_id, author_email, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, now() - $8::interval)";
+      await this.c.query(says, [...about, "CLIENT", "When does this stage end?", null, "someone@elsewhere.test", "2 hours"]);
+      await this.c.query(says, [...about, "STAFF", answer.body, answer.author_user_id, answer.author_email, "1 hour"]);
+    }
     const leaves = of("leave_request");
     for (const [i, task] of of("approval_task").entries()) {
       if (!leaves.length || /^leave_allowance:/.test(task.entity_ref || "")) continue;

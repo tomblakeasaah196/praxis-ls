@@ -135,9 +135,7 @@ class Resolver {
       let rows = this.samples(side, t);
       // A record of the one already chosen comes first: /files/:id/lines/:lineId.
       for (const c of chosen) {
-        if (!this.ledger.tables.has(c.table)) continue;
-        const fk = [...this.ledger.tables.get(t).fks].find(([, f]) => f.table === c.table);
-        if (fk) rows = [...rows].sort((x, y) => (String(y[fk[0]]) === String(c.value)) - (String(x[fk[0]]) === String(c.value)));
+        if (this.ledger.tables.has(c.table)) rows = [...rows].sort((x, y) => this.belongs({ table: t, row: y }, c) - this.belongs({ table: t, row: x }, c));
       }
       const states = new Set();
       let turn = 0;
@@ -152,6 +150,29 @@ class Resolver {
     // One record of every table before a second of any: which table it is, only the answer tells.
     out.push(...turns.flat());
     return out;
+  }
+
+  /** Pairs a third record ties together: a request and the papers put on it. */
+  joined() {
+    if (this.tied) return this.tied;
+    this.tied = new Set();
+    for (const tables of Object.values(this.ledger.sample)) {
+      for (const [name, rows] of Object.entries(tables)) {
+        const fks = [...(this.ledger.tables.get(name) || { fks: [] }).fks];
+        for (const r of rows) {
+          const ends = fks.filter(([col]) => r[col]).map(([col, f]) => `${f.table}:${r[col]}`);
+          for (const x of ends) for (const y of ends) if (x !== y) this.tied.add(`${x} ${y}`);
+        }
+      }
+    }
+    return this.tied;
+  }
+
+  /** Whether one chosen record names the other as the one it hangs on, by a key or in words ("lead:<id>"). */
+  belongs(v, c) {
+    if (Object.values(v.row).some((x) => typeof x === "string" && x.length < 80 && x.endsWith(`:${c.value}`))) return true;
+    if (this.joined().has(`${c.table}:${c.value} ${v.table}:${v.row[this.pk.get(v.table)]}`)) return true;
+    return [...(this.ledger.tables.get(v.table) || { fks: [] }).fks].some(([col, f]) => f.table === c.table && String(v.row[col]) === String(c.value));
   }
 
   fill(route, chosen) {
@@ -215,9 +236,9 @@ class Resolver {
       for (const [who, token] of tokens) if (keep({ ...(await this.tryOne(route, side, [], token)), who })) break;
       return best;
     }
-    const sets = [];
+    let sets = [];
     const spread = (i, chosen) => {
-      if (sets.length >= most) return;
+      if (sets.length >= 400) return;
       if (i === route.params.length) { sets.push(chosen); return; }
       let values = this.valuesFor(route, route.params[i], side, chosen);
       // What opened it for one company opens it for the other: the same table, or the same word.
@@ -226,6 +247,9 @@ class Resolver {
       for (const v of values) spread(i + 1, [...chosen, v]);
     };
     spread(0, []);
+    // Then lines of this very file, which the first of every table may have missed.
+    const together = (set) => set.some((v, i) => v.row && v.table && set.slice(0, i).some((c) => this.belongs(v, c)));
+    sets = [...sets.slice(0, most), ...sets.slice(most).filter(together).slice(0, most / 2)];
     // One record of each table for every asker before a second record of any.
     for (const [n, [who, token]] of tokens.entries()) {
       const p = byKey[who];
