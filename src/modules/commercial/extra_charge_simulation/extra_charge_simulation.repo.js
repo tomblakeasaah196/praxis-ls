@@ -1,6 +1,6 @@
 /** Extra charges (MOD-28): the saved simulations, the rate cards and what a file knows. All SQL lives here. */
 "use strict";
-const { insertOne, page, jsonbFields } = require("../../../shared/db/query-helpers");
+const { insertOne, page, jsonbFields, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
 
 /* ── Saved simulations ────────────────────────────────────────────────────── */
 
@@ -30,12 +30,13 @@ async function listSims(client, q = {}) {
     params.push(q.dossier_id);
     wh.push("s.dossier_id = $" + params.length);
   }
+  const first = focusFirst(q, params, "s.extra_charge_simulation_id");
   const { rows } = await client.query(
-    `SELECT ${SIM_COLS} FROM extra_charge_simulation s LEFT JOIN dossier d ON d.dossier_id = s.dossier_id
-      WHERE ${wh.join(" AND ")} ORDER BY s.created_at DESC LIMIT $1 OFFSET $2`,
+    `SELECT ${SIM_COLS}, ${TOTAL_COL} FROM extra_charge_simulation s LEFT JOIN dossier d ON d.dossier_id = s.dossier_id
+      WHERE ${wh.join(" AND ")} ORDER BY ${first}s.created_at DESC, s.extra_charge_simulation_id LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  return listed(rows, { limit, offset });
 }
 
 /** `created_by` is not writable here: an edit does not change who made the row. */

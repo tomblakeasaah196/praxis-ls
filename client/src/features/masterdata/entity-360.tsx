@@ -1441,7 +1441,7 @@ function useChildFields(
 ) {
   const needs = (...segs: api.EntityCollection[]) => segs.includes(seg);
   const users = useList<Lookups["users"][number]>(
-    needs("tax-registrations") ? "/users" : null,
+    needs("tax-registrations") ? "/users?limit=200" : null,
   );
   const jurisdictions = useList<api.TaxJurisdiction>(
     needs("tax-registrations") ? "/tax-jurisdictions" : null,

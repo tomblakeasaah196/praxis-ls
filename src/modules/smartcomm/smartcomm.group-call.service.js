@@ -27,7 +27,7 @@ const groupClock = require("./smartcomm.group-call.clock");
 const presence = require("./smartcomm.presence");
 const calls = require("./smartcomm.call.service");
 const events = require("./smartcomm.events");
-const { turn, gone, lead, startRing, stopRing, endDirect, applyRights, putOut, closeRoom, busyElsewhere } = require("./smartcomm.group-call.turn");
+const { turn, gone, lead, startRing, stopRing, endDirect, applyRights, letOut, closeRoom, busyElsewhere } = require("./smartcomm.group-call.turn");
 const { isGroup, isDirectOf, isLive, APP_LEVELS, GROUP_CALL_CHATS } = require("./smartcomm.call.vocab");
 const { emitEvent } = require("../../shared/events/emit");
 const { atomically } = require("../../shared/db/tx");
@@ -697,7 +697,7 @@ async function remove(client, { id, userId, actor, tenantMeta = null, env = "liv
     if (one) await endDirect(now);
     await gone(now, userId, { state: "REMOVED" });
     await now.record(events.CALL_PERSON_REMOVED, { before: { user_id: userId, state: p.state }, after: { user_id: userId, state: "REMOVED" } });
-    now.later(() => putOut(id, userId));
+    now.later(() => letOut(id, userId));
     if (!rung) now.notice("removed", { by: me, who: userId });
     // Taken back before anybody answered: nobody else is being asked, and this
     // was not "no answer".

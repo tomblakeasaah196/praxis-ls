@@ -45,6 +45,7 @@ import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vaul
 import { useUpload } from "@/lib/use-upload";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { useCan } from "@/lib/route-access";
 import { useAuth } from "@/app/auth/auth-context";
 import { uploadVaultFile } from "@/lib/masterdata-api";
@@ -743,10 +744,10 @@ export function TreasuryTransfersPage() {
   const [params, setParams] = useSearchParams();
   const focus = params.get("focus");
   const [creating, setCreating] = React.useState(false);
-  const list = useResource(() => api.listTransfers({ view }), [view]);
+  // `?focus=` is the transfer open over the list, so it stays where it is in it.
+  const list = useRegister<api.TreasuryTransfer>("/treasury-transfers", { view }, { bringForward: false });
   const tiles = useResource(() => api.transferTiles(), []);
   const accounts = useResource(() => api.transferAccounts(), []);
-  const rows = list.data?.data ?? null;
   const k = tiles.data;
 
   const open = (id: string | null) => {
@@ -820,10 +821,8 @@ export function TreasuryTransfersPage() {
         options={VIEW_TABS.map((v) => ({ value: v, label: tr(VIEW_WORDS[v]) }))}
       />
       <DataList
+        {...list.table}
         columns={columns}
-        rows={rows}
-        error={list.error ? errMsg(list.error) : null}
-        loading={list.loading}
         rowKey={(r) => r.treasury_transfer_id}
         onRowClick={(r) => open(r.treasury_transfer_id)}
         empty={{

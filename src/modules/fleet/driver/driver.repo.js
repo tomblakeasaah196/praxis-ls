@@ -4,7 +4,7 @@
  * alerts (mirrors vehicle_compliance).
  */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
 
 const insert = (client, data) => insertOne(client, "driver_license", data);
 const findById = (client, id) => getById(client, "driver_license", "driver_license_id", id);
@@ -23,16 +23,17 @@ async function list(client, q = {}) {
   if (q.employee_id) { params.push(q.employee_id); wh.push("dl.employee_id = $" + params.length); }
   if (q.license_class) { params.push(q.license_class); wh.push("dl.license_class = $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const first = focusFirst(q, params, "dl.driver_license_id");
   const { rows } = await client.query(
-    `SELECT dl.*, e.full_name AS driver_name
+    `SELECT dl.*, e.full_name AS driver_name, ${TOTAL_COL}
        FROM driver_license dl
        LEFT JOIN staff_seen e ON e.employee_id = dl.employee_id
        ${where}
-      ORDER BY dl.expires_on ASC NULLS LAST
+      ORDER BY ${first}dl.expires_on ASC NULLS LAST, dl.driver_license_id
       LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  return listed(rows, { limit, offset });
 }
 
 /** Licences expiring within `days` (or already lapsed), soonest first. */

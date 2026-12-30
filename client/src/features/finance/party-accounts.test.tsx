@@ -88,12 +88,12 @@ const ROUTES = {
   },
 };
 
-const show = (ui: React.ReactElement, routes: Record<string, RouteFixture> = ROUTES) =>
+const show = (ui: React.ReactElement, routes: Record<string, RouteFixture> = ROUTES, path = "/") =>
   renderScreen(
     <ShellContext.Provider value={{ access, ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {} }}>
       {ui}
     </ShellContext.Provider>,
-    { routes },
+    { routes, path },
   );
 
 beforeEach(() => {
@@ -488,6 +488,27 @@ describe("money received", () => {
     expect(post.queryByRole("combobox", { name: /entity/i })).not.toBeInTheDocument();
     await user.click(post.getByRole("button", { name: "Post Receipt" }));
     await waitFor(() => expect(h.postReceipt).toHaveBeenCalledWith(NOTE, { entity_id: undefined, entry_date: "2026-12-15", source_doc_ref: undefined }));
+  });
+
+  it("a link to a receipt opens it once: what is recorded while its window is closed does not bring it back", async () => {
+    const { ReceivablesPage } = await import("./receivables");
+    let status = "DRAFT";
+    h.postReceipt.mockImplementation(async () => { status = "POSTED"; });
+    show(<ReceivablesPage />, {
+      ...ROUTES,
+      "/receivables": () => [{ ...RECEIPT, status }],
+      [`/receivables/${NOTE}`]: { ...RECEIPT, allocations: [] },
+    }, `/payments/receivables?focus=${NOTE}`);
+    const user = userEvent.setup();
+    const drawer = within(await screen.findByRole("dialog", { name: /Receipt · 50,000/ }));
+    expect(drawer.getByText(/Example Trading/)).toBeInTheDocument();
+    await user.click(drawer.getByRole("button", { name: "Close" }));
+
+    await user.click((await screen.findAllByRole("button", { name: "Post" }))[0]);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Post Receipt" }));
+    // Read again, and posted: its row has nothing left to post.
+    await waitFor(() => expect(screen.queryAllByRole("button", { name: "Post" })).toEqual([]));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   describe("money that reaches an account kept in dollars (E2E-95)", () => {

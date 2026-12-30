@@ -4,6 +4,7 @@ const service = require("./extra_charge_simulation.service");
 const papers = require("./extra_charge_simulation.papers");
 const { readPermissions } = require("../../../middleware/rbac");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { sendList } = require("../../../shared/http/paged");
 const actor = (req) => req.user || { user_id: null };
 
 /** A new quotation asks for create on quotations, an existing one for edit. */
@@ -14,7 +15,7 @@ async function assertMayQuote(req) {
 }
 
 module.exports = {
-  list: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
+  list: asyncHandler(async (req, res) => sendList(res, await req.tenantDb((c) => service.list(c, req.query)))),
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "Simulation not found", 404);

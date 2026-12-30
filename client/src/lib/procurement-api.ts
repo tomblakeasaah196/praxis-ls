@@ -35,8 +35,6 @@ export type PurchaseRequestInput = {
     unit_price?: number;
   }[];
 };
-export const listPurchaseRequests = () =>
-  tenant<PurchaseRequest[]>("/purchase-requests");
 export const createPurchaseRequest = (body: PurchaseRequestInput) =>
   tenant<PurchaseRequest>("/purchase-requests", { method: "POST", body });
 export const transitionPR = (
@@ -100,6 +98,8 @@ export type PurchaseOrder = {
   po_id: string;
   ref?: string | null;
   supplier_id?: string | null;
+  /** On the list: the supplier as they are called now. */
+  supplier_name?: string | null;
   dossier_id?: string | null;
   entity_id?: string | null;
   expense_category?: string | null;
@@ -176,8 +176,6 @@ export type PurchaseOrderInput = {
   remarks?: string;
   items?: PoItem[];
 };
-export const listPurchaseOrders = () =>
-  tenant<PurchaseOrder[]>("/purchase-orders");
 export const getPurchaseOrder = (id: string) =>
   tenant<PurchaseOrder & { items?: PoItem[] }>(`/purchase-orders/${id}`);
 export const createPurchaseOrder = (body: PurchaseOrderInput) =>
@@ -230,6 +228,8 @@ export type Grn = {
   grn_id: string;
   ref?: string | null;
   po_id?: string | null;
+  /** The number of its purchase order. */
+  order_ref?: string | null;
   supplier_invoice_ref?: string | null;
   doc_number?: string | null;
   received_on?: string | null;
@@ -259,7 +259,6 @@ export type GrnInput = {
   note?: string;
   lines?: GrnLine[];
 };
-export const listGrn = () => tenant<Grn[]>("/goods-received");
 export const createGrn = (body: GrnInput) =>
   tenant<Grn>("/goods-received", { method: "POST", body });
 /** The delivery notes of an order's operations file, for a receipt to point to. */
@@ -353,6 +352,8 @@ export type SupplierInvoice = {
   no_po_reason?: string | null;
   no_po_note?: string | null;
   supplier_id?: string | null;
+  /** On the list: the supplier as they are called now. */
+  supplier_name?: string | null;
   dossier_id?: string | null;
   /** The supplier's own number for it. */
   supplier_ref?: string | null;
@@ -420,8 +421,6 @@ export type SupplierInvoiceInput = {
 };
 /** What `BILL_NUMBER_ALIKE` says of the invoice this one looks like. */
 export type AlikeNumber = { entered: string; invoice_date: string | null; other_year: boolean; doc_number: string | null; supplier_invoice_id: string };
-export const listSupplierInvoices = () =>
-  tenant<SupplierInvoice[]>("/supplier-invoices");
 export const createSupplierInvoice = (body: SupplierInvoiceInput) =>
   tenant<SupplierInvoice>("/supplier-invoices", { method: "POST", body });
 export const getSupplierInvoice = (id: string) =>

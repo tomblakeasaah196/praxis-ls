@@ -1,6 +1,6 @@
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
-const { insertOne, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { insertOne, page, TOTAL_COL, listed, sameList } = require("../../../shared/db/query-helpers");
 const { AppError } = require("../../../utils/errors");
 
 // inventory_item is the stock ledger head; stock_movement is its append-only
@@ -37,6 +37,21 @@ function locationSort(sort) {
   return `${col} ${desc ? "DESC" : "ASC"}, inventory_item_id`;
 }
 
+/**
+ * Each stock line with the slot it lies in, for this page's lines only. The
+ * screen looked the slot up in its own list of locations, which holds 50 of
+ * them: a line in the 51st showed none.
+ */
+async function withPlace(client, items) {
+  const ids = [...new Set(items.map((i) => i.location_id).filter(Boolean))];
+  if (!ids.length) return items;
+  const { rows } = await client.query(
+    "SELECT location_id, zone, aisle, rack, bin, yard FROM warehouse_location WHERE location_id = ANY($1::uuid[])", [ids],
+  );
+  const by = new Map(rows.map((l) => [l.location_id, l]));
+  return sameList(items, items.map((i) => ({ ...i, ...by.get(i.location_id) })));
+}
+
 module.exports = {
   ...base,
 
@@ -49,7 +64,7 @@ module.exports = {
    * a time with the true total, sortable by quantity for "On hand".
    */
   async list(client, q = {}, scopeIds = null) {
-    if (!q.location_id) return base.list(client, q, scopeIds);
+    if (!q.location_id) return withPlace(client, await base.list(client, q, scopeIds));
     const { limit, offset } = page(q);
     const order = locationSort(q.sort);
     const params = [limit, offset, q.location_id];
@@ -63,10 +78,7 @@ module.exports = {
         ORDER BY ${order} LIMIT $1 OFFSET $2`,
       params,
     );
-    const split = splitTotal(rows);
-    Object.defineProperty(split.rows, "_total", { value: split.total, enumerable: false });
-    Object.defineProperty(split.rows, "_page", { value: { limit, offset }, enumerable: false });
-    return split.rows;
+    return withPlace(client, listed(rows, { limit, offset }));
   },
 
   /**

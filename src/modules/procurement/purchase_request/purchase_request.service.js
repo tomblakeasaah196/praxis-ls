@@ -17,6 +17,7 @@ const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
+const { sameList } = require("../../../shared/db/query-helpers");
 const { ordersOf } = require("../order-goods");
 const { AppError } = require("../../../utils/errors");
 
@@ -144,7 +145,10 @@ async function get(client, id) {
 // scopeIds threads the caller's organigramme closure through to the repo, which
 // narrows the list to their part of the company (audit finding A2). Null =
 // unrestricted, which is every caller with no scope assignment.
-const list = async (client, q, scopeIds = null) => withOrders(client, await repo.listPR(client, q, scopeIds));
+async function list(client, q, scopeIds = null) {
+  const requests = await repo.listPR(client, q, scopeIds);
+  return sameList(requests, await withOrders(client, requests));
+}
 
 // A cleared approval chain approves the request (BUILD_CONVENTIONS §2/§5), and a
 // rejected one rejects it — so the central Approvals inbox and the procurement

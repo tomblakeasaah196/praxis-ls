@@ -2,10 +2,11 @@
 /**
  * Send one page of a list plus the true match count.
  *
- * The response BODY is unchanged — still `{ data: [...] }`, a bare array of
- * rows — so every existing consumer keeps working. The count rides along as the
- * `X-Total-Count` header, which is what lets a client render real pagination
- * instead of silently displaying the first 50 rows and filtering those.
+ * `data` is unchanged — still a bare array of rows — so every existing consumer
+ * keeps working. The count rides along as the `X-Total-Count` header, which is
+ * what lets a client render real pagination instead of silently displaying the
+ * first 50 rows and filtering those. The figures a screen shows above its list
+ * (`figureCols`), when the query counted some, go in `meta`.
  *
  * That silent truncation was a live data-visibility bug: `page()` clamps every
  * list to 50, and the Finance hub filtered the truncated set in the browser, so
@@ -20,10 +21,31 @@
  * list: asyncHandler(async (req, res) =>
  *   sendPaged(res, await req.tenantDb((c) => service.listPaged(c, req.query)))),
  */
-function sendPaged(res, { rows, total }) {
+function sendPaged(res, { rows, total, figures }) {
   res.set("X-Total-Count", String(total));
-  return res.json({ data: rows });
+  return res.json(figures ? { data: rows, meta: { total, figures } } : { data: rows });
 }
+
+/**
+ * The body of a list answer: the rows, and in `meta`, a second top-level key
+ * that readers of `data` ignore, what `listed` (shared/db/query-helpers) knows
+ * beyond them.
+ *
+ * `meta` is left out when the list reports no total (a hand-written `list` that
+ * does not go through `listed`). Emitting `total: 0` there would be a lie, and a
+ * client that trusted it would show an empty pager over a full list.
+ */
+function listBody(rows) {
+  const total = rows && rows._total;
+  if (typeof total !== "number") return { data: rows };
+  const { limit, offset } = rows._page || {};
+  const meta = { total, limit, offset, has_more: offset + rows.length < total };
+  if (rows._figures) meta.figures = rows._figures;
+  return { data: rows, meta };
+}
+
+/** Send a list with its true total: see {@link listBody}. */
+const sendList = (res, rows) => res.json(listBody(rows));
 
 /**
  * A list route that serves a page when the caller asks for one and the whole
@@ -43,4 +65,4 @@ async function sendListOrPage(req, res, { whole, page }) {
   return sendPaged(res, await page());
 }
 
-module.exports = { sendPaged, sendListOrPage };
+module.exports = { sendPaged, sendList, listBody, sendListOrPage };

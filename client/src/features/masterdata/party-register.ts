@@ -1,5 +1,6 @@
 /**
- * The Clients and Suppliers registers, paged from the server (audit X-01).
+ * The Clients, Suppliers and Vehicles registers, paged from the server (audit
+ * X-01; vehicles, which searched their first 50, on 30 December 2026).
  *
  * The lists used to load the 50 newest records and search them in the browser
  * by name. Client 51 could not be found, and a ⌘K result, notification or
@@ -17,7 +18,7 @@ import { tenant } from "@/lib/api-client";
 export const REGISTER_PAGE_SIZE = 50;
 
 export function usePartyRegister<T>(
-  path: "/clients" | "/suppliers",
+  path: "/clients" | "/suppliers" | "/vehicles",
   idOf: (row: T) => string,
 ) {
   const [page, setPage] = React.useState(0);

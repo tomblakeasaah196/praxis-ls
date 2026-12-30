@@ -13,7 +13,8 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { useList, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { dateFmt, expiryStatus, type ExpiryLevel } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { useCan } from "@/lib/route-access";
@@ -228,7 +229,7 @@ function RenewModal({
 
 export function DriversPage() {
   const can = useCan("MOD-44");
-  const rows = useResource(() => api.listLicenses(), []);
+  const licences = useRegister<api.DriverLicense>("/drivers");
   const [creating, setCreating] = React.useState(false);
   const [renewing, setRenewing] = React.useState<api.DriverLicense | null>(
     null,
@@ -304,10 +305,8 @@ export function DriversPage() {
       />
       <HubTabs />
       <DataList
+        {...licences.table}
         columns={cols}
-        rows={rows.data}
-        error={rows.error}
-        loading={rows.loading}
         rowKey={(r) => r.driver_license_id}
         empty={{
           title: "No licences",
@@ -317,14 +316,14 @@ export function DriversPage() {
       {creating && (
         <NewLicenceForm
           onClose={() => setCreating(false)}
-          onSaved={rows.reload}
+          onSaved={licences.reload}
         />
       )}
       {renewing && (
         <RenewModal
           row={renewing}
           onClose={() => setRenewing(null)}
-          onSaved={rows.reload}
+          onSaved={licences.reload}
         />
       )}
     </section>

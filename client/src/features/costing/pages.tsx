@@ -46,7 +46,8 @@ import {
 import { budgetWord, signed, varianceRule } from "./budget-words";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { useDossierRef, useDossierRefs, refOf } from "@/lib/use-dossier-refs";
-import { useList, useResource, errMsg } from "@/lib/use-resource";
+import { useResource, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { dateFmt, money, money0, num, percentFmt, todayISO } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
@@ -288,9 +289,10 @@ export function CostingPage() {
   );
   const qs = React.useMemo(() => JSON.stringify(query), [query]);
 
-  const list = useResource(() => api.listCostings(query), [qs]);
+  // `?focus=` is the record open over the list, so it stays where it is in it.
+  const list = useRegister<api.Costing>("/costings", query, { bringForward: false });
   const kpis = useResource(() => api.costingKpis(query), [qs]);
-  const rows = list.data;
+  const rows = list.rows;
   const navigate = useNavigate();
   // E2E-23: the requests Sales is waiting on, counted here so they are seen
   // from the Costing tab too; the tile opens Costing Requests.
@@ -438,10 +440,8 @@ export function CostingPage() {
       </div>
 
       <DataList
+        {...list.table}
         columns={columns}
-        rows={rows}
-        error={list.error}
-        loading={list.loading}
         rowKey={(r) => r.costing_id}
         onRowClick={openRecord}
         empty={{
@@ -1294,9 +1294,12 @@ export function CashRequestsPage() {
     const asked = params.get("stage") as api.CashRequestStage | null;
     return asked && api.CASH_REQUEST_STAGES.includes(asked) ? asked : "all";
   });
-  const { rows, error, loading, reload } = useList<api.CashRequest>(
-    stage === "all" ? "/cash-requests" : `/cash-requests?stage=${stage}`,
+  const list = useRegister<api.CashRequest>(
+    "/cash-requests",
+    { stage: stage === "all" ? undefined : stage },
+    { bringForward: false },
   );
+  const { rows, reload } = list;
   // 12771 — the strip counted statuses in the browser, over whichever page it
   // had loaded, so "Approved: 3" meant three ON THIS PAGE and was simply wrong
   // past the first fifty rows. Its own endpoint now, over the same filter.
@@ -1514,10 +1517,8 @@ export function CashRequestsPage() {
         ]}
       />
       <DataList
+        {...list.table}
         columns={columns}
-        rows={rows}
-        error={error}
-        loading={loading}
         rowKey={(r) => r.cash_request_id}
         // The whole row opens the worksheet, exactly as the costing register
         // above does. The reference cell has been a link since 12771, but a
@@ -1600,7 +1601,7 @@ export function CashRequestsPage() {
  */
 export function RegiePage() {
   const can = useCan("MOD-49");
-  const { rows, error, loading, reload } = useList<api.Regie>("/regie");
+  const list = useRegister<api.Regie>("/regie");
   // `error` and `loading` are destructured because DataList REQUIRES them —
   // they are not optional props. Passing the real ones (rather than nulls to
   // satisfy the compiler) means a failed watchlist fetch shows as an error
@@ -1618,7 +1619,7 @@ export function RegiePage() {
   const watchRows = watch || [];
 
   const refreshAll = () => {
-    reload();
+    list.reload();
     reloadWatch();
     advKpis.reload();
   };
@@ -1786,13 +1787,11 @@ export function RegiePage() {
       )}
 
       <DataList
+        {...list.table}
         columns={columns}
-        rows={rows}
-        error={error}
-        loading={loading}
         rowKey={(r) => r.regie_advance_id}
         onRowClick={(r) => setSelected(r.regie_advance_id)}
-        highlightRowKey={selected || undefined}
+        highlightRowKey={selected || list.focusId}
         empty={{
           title: tr("No advances"),
           hint: tr("A cash advance is paid out by disbursing a payment request marked as one."),

@@ -289,8 +289,6 @@ const qs = (query: Record<string, unknown> = {}) => {
   const s = p.toString();
   return s ? `?${s}` : "";
 };
-export const listCostings = (query: CostingListQuery = {}) =>
-  tenant<Costing[]>(`/costings${qs(query as Record<string, unknown>)}`);
 
 /** Counts by status and total TTC in XAF, over the SAME filter the page used —
  *  so "Approved: 3" means three matching sheets, not three on this page. */
@@ -1395,7 +1393,6 @@ export type CashRequestInput = {
   is_cash_advance?: boolean;
   lines?: CashLine[];
 };
-export const listCashRequests = () => tenant<CashRequest[]>("/cash-requests");
 export const createCashRequest = (body: CashRequestInput) =>
   tenant<CashRequest>("/cash-requests", { method: "POST", body });
 /** Import the budget lines from the linked APPROVED_LOCKED costing (10720). */

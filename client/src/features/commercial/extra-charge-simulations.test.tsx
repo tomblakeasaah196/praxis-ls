@@ -37,7 +37,7 @@ vi.mock("@/lib/api-client", async () => {
     if (path.startsWith("/extra-charge-simulations/preview")) return net.answer!(body);
     if (path.startsWith("/extra-charge-simulations/file/")) return net.file!(path.split("/").at(-1)!);
     if (path.startsWith("/operations")) return structuredClone(net.files);
-    if (path === "/extra-charge-simulations") return o.method === "POST" ? {} : structuredClone(net.saved);
+    if (path.split("?")[0] === "/extra-charge-simulations") return o.method === "POST" ? {} : structuredClone(net.saved);
     if (path.includes("CONTAINER_TYPE")) return containerTypes;
     if (path.startsWith("/currencies") || path.includes("currenc")) return [{ code: "XAF", name: "CFA franc", is_active: true }];
     return [];

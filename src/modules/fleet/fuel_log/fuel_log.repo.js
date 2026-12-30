@@ -4,7 +4,7 @@
  * odometer reading (monotonic guard) and a consumption summary.
  */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, figureCols, listed, focusFirst } = require("../../../shared/db/query-helpers");
 
 const insert = (client, data) => insertOne(client, "fuel_log", data);
 const findById = (client, id) => getById(client, "fuel_log", "fuel_log_id", id);
@@ -16,6 +16,14 @@ async function update(client, id, fields) {
   return updateOne(client, "fuel_log", "fuel_log_id", id, fields, "*", null);
 }
 
+/** What the screen adds up above one vehicle's fills: the distance is from its first reading to its last. */
+const FIGURES = {
+  litres: "SUM(f.litres)",
+  cost: "SUM(f.cost)",
+  first_km: "MIN(f.odometer)",
+  last_km: "MAX(f.odometer)",
+};
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -23,16 +31,17 @@ async function list(client, q = {}) {
   if (q.vehicle_id) { params.push(q.vehicle_id); wh.push("f.vehicle_id = $" + params.length); }
   if (q.dossier_id) { params.push(q.dossier_id); wh.push("f.dossier_id = $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const first = focusFirst(q, params, "f.fuel_log_id");
   const { rows } = await client.query(
-    `SELECT f.*, v.registration
+    `SELECT f.*, v.registration, ${TOTAL_COL}${figureCols(FIGURES)}
        FROM fuel_log f
        LEFT JOIN vehicle v ON v.vehicle_id = f.vehicle_id
        ${where}
-      ORDER BY f.created_at DESC
+      ORDER BY ${first}f.created_at DESC, f.fuel_log_id
       LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  return listed(rows, { limit, offset }, FIGURES);
 }
 
 /** Highest odometer recorded for a vehicle (monotonic guard). */

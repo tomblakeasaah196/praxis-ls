@@ -17,7 +17,12 @@ export type WarehouseLocation = {
   capacity_units?: number | string | null;
 };
 
-export type InventoryItem = {
+/** Where a list's row lies, sent with the row itself: a screen's own list of
+ *  locations is one page of them, and named no other. */
+export type OnSlot = Pick<WarehouseLocation, "zone" | "aisle" | "rack" | "bin" | "yard">;
+export const slotLabel = (r: OnSlot) => [r.zone, r.aisle, r.rack, r.bin, r.yard].filter(Boolean).join(" · ");
+
+export type InventoryItem = OnSlot & {
   inventory_item_id: string;
   sku?: string | null;
   description: string;
@@ -39,6 +44,7 @@ export type StockMovement = {
   moved_by?: string | null;
 };
 
+/** For a picker. A screen that lists stock reads INVENTORY_PATH a page at a time. */
 export const listInventory = () => tenant<InventoryItem[]>("/inventory");
 export const createInventory = (body: {
   description: string;
@@ -73,7 +79,7 @@ export type DiscrepancySummary = {
   absolute_variance: number;
   has_discrepancy: boolean;
 };
-export type CycleCount = {
+export type CycleCount = OnSlot & {
   cycle_count_id: string;
   /** Null on the ones made before they were numbered (SIG-08). */
   doc_number?: string | null;
@@ -82,7 +88,6 @@ export type CycleCount = {
   created_at?: string | null;
   discrepancy_summary?: DiscrepancySummary;
 };
-export const listCycleCounts = () => tenant<CycleCount[]>("/cycle-counts");
 export const createCycleCount = (body: {
   location_id: string;
   discrepancy: {
@@ -93,7 +98,7 @@ export const createCycleCount = (body: {
 }) => tenant<CycleCount>("/cycle-counts", { method: "POST", body });
 
 /* ── Inbound / GRN (receiving + QA) ── */
-export type GrnInbound = {
+export type GrnInbound = OnSlot & {
   grn_inbound_id: string;
   /** Null on the ones made before they were numbered (SIG-08). */
   doc_number?: string | null;
@@ -102,7 +107,7 @@ export type GrnInbound = {
   putaway_location?: string | null;
   created_at?: string | null;
 };
-export const listInbound = () => tenant<GrnInbound[]>("/inbound");
+export const INBOUND_PATH = "/inbound";
 export const createInbound = (body?: {
   dossier_id?: string;
   lines?: {
@@ -135,7 +140,8 @@ export type Equipment = {
   rack?: string | null;
   bin?: string | null;
 };
-export const listEquipment = () => tenant<Equipment[]>("/equipment");
+/** The allocation board shows every piece at once: as many as the API sends in one answer. */
+export const listEquipment = () => tenant<Equipment[]>("/equipment?limit=200");
 export const createEquipment = (body: {
   label: string;
   location_id?: string;
@@ -188,7 +194,7 @@ export const locationLabel = (l?: WarehouseLocation) =>
     ? l.code ||
       l.label ||
       l.name ||
-      [l.zone, l.aisle, l.rack, l.bin, l.yard].filter(Boolean).join(" · ") ||
+      slotLabel(l) ||
       l.location_id.slice(0, 8)
     : "—";
 
@@ -209,7 +215,7 @@ export type OutboundLine = {
   picked: boolean;
   packed: boolean;
 };
-export const listOutbound = () => tenant<OutboundOrder[]>("/outbound");
+export const OUTBOUND_PATH = "/outbound";
 export const createOutbound = (body?: {
   dossier_id?: string;
   client_id?: string;

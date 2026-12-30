@@ -4,7 +4,7 @@
  */
 "use strict";
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
-const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, TOTAL_COL, figureCols, splitTotal, focusFirst, updateOne } = require("../../../shared/db/query-helpers");
 const { POSTED_SQL, owedSql, creditedSql, invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
 const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
 const { refundAskedSql, leftSql } = require("../../../shared/finance/deposits.sql");
@@ -46,6 +46,12 @@ async function listLines(client, invoiceId) {
   return rows;
 }
 
+/** What Billing › Invoices counts above its list. A draft has no total yet: it is billed when it is posted. */
+const INVOICE_FIGURES = {
+  drafts: "COUNT(*) FILTER (WHERE i.status = 'DRAFT')",
+  billed: "SUM(i.total_ttc)",
+};
+
 /**
  * One page of final invoices, plus how many match the filter in total.
  *
@@ -74,6 +80,7 @@ async function listInvoices(client, q = {}) {
     const p = "$" + params.length;
     wh.push(`(i.doc_number ILIKE ${p} OR c.name ILIKE ${p} OR d.ref ILIKE ${p})`);
   }
+  const first = focusFirst(q, params, "i.invoice_id");
   const { rows } = await client.query(
     // An invoice gets its totals when it is posted: until then the list shows what its lines add up to, before VAT.
     "SELECT i.*, CASE WHEN i.doc_number IS NULL THEN " +
@@ -81,14 +88,15 @@ async function listInvoices(client, q = {}) {
       `${invoiceDateSql("i")} AS invoice_date, CASE WHEN i.status IN ${POSTED_SQL} THEN ${owedSql("i")} END AS owed, ` +
       `CASE WHEN i.status IN ${POSTED_SQL} THEN ${creditedSql("i")} END AS credited, ` +
       "c.name AS client_name, d.ref AS dossier_ref, " +
-      `${TOTAL_COL} FROM invoice i ` +
+      `${TOTAL_COL}${figureCols(INVOICE_FIGURES)} FROM invoice i ` +
       "LEFT JOIN client_master c ON c.client_id = i.client_id " +
       "LEFT JOIN dossier d ON d.dossier_id = i.dossier_id " +
       "WHERE " + wh.join(" AND ") +
-      " ORDER BY i.created_at DESC LIMIT $1 OFFSET $2",
+      // By the date the row shows, newest first; the day it was saved only settles a tie.
+      ` ORDER BY ${first}invoice_date DESC, i.created_at DESC, i.invoice_id LIMIT $1 OFFSET $2`,
     params,
   );
-  return splitTotal(rows);
+  return splitTotal(rows, INVOICE_FIGURES);
 }
 
 /**
