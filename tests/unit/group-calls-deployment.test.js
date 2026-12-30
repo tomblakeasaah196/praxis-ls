@@ -53,6 +53,14 @@ describe("the container", () => {
     expect(s.logging.level).toBe("info");
   });
 
+  // Otherwise a page nobody touches for two seconds is sent in its large size,
+  // over a line that was given the small one because it is weak.
+  test("the small size of a shown page is not taken for gone because it is still", () => {
+    const { video } = yaml.load(read("docker/sfu/livekit.yaml"));
+    expect(video.stream_tracker_manager.screenshare.packet_tracker).toEqual({ 0: { samples_required: 1, cycles_required: 1, cycle_duration: "60s" } });
+    expect(video.dynacast_pause_delay).toBe("30s");
+  });
+
   test("the host watch counts it among Calls", () => {
     expect(read("scripts/ops/host-collector.js")).toContain('{ key: "calls", services: ["turn", "sfu"] }');
   });
