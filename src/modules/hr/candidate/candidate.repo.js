@@ -13,6 +13,10 @@
 const { insertOne, updateOne, page, splitTotal } = require("../../../shared/db/query-helpers");
 const { asRead } = require("../../../shared/db/wall-words");
 
+/** An interview keeps the names of its panel: a company, for each person the reader may not see (ACC-09). */
+const interviews = (client, rows) => asRead(client, rows, ["panel_names", "created_by_name"]);
+const interview = async (client, row) => (row ? (await interviews(client, [row]))[0] : null);
+
 /** The orders the list can be read in. The id breaks every tie, so a page is stable. */
 const SORTS = {
   recent: "x.applied_at DESC NULLS LAST, x.created_at DESC",
@@ -259,12 +263,12 @@ module.exports = {
   listInterviews(client, applicantId) {
     return client
       .query("SELECT * FROM candidate_interview WHERE applicant_id = $1 ORDER BY starts_at DESC", [applicantId])
-      .then((r) => r.rows);
+      .then((r) => interviews(client, r.rows));
   },
   getInterview(client, applicantId, interviewId) {
     return client
       .query("SELECT * FROM candidate_interview WHERE candidate_interview_id = $1 AND applicant_id = $2", [interviewId, applicantId])
-      .then((r) => r.rows[0] || null);
+      .then((r) => interview(client, r.rows[0]));
   },
   /** The candidate's next booked interview, for an invitation opened without
    *  naming one (the Mail tab's Write Email). Served by
@@ -277,10 +281,10 @@ module.exports = {
           ORDER BY starts_at ASC LIMIT 1`,
         [applicantId],
       )
-      .then((r) => r.rows[0] || null);
+      .then((r) => interview(client, r.rows[0]));
   },
   insertInterview: (client, row) => insertOne(client, "candidate_interview", row),
-  updateInterview: (client, id, patch) => updateOne(client, "candidate_interview", "candidate_interview_id", id, { ...patch, updated_at: new Date() }),
+  updateInterview: (client, id, patch) => updateOne(client, "candidate_interview", "candidate_interview_id", id, { ...patch, updated_at: new Date() }).then((row) => interview(client, row)),
   listFeedback(client, applicantId) {
     return client
       .query("SELECT * FROM candidate_interview_feedback WHERE applicant_id = $1 ORDER BY updated_at DESC", [applicantId])

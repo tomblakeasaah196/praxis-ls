@@ -191,9 +191,9 @@ async function queueRun({ tenantMeta, env = "live", runId, origin = null }) {
     await enqueue("payslip-mail", "deliver", data, { jobId: `payslip-mail-${tenantMeta && tenantMeta.slug}-${runId}-${Date.now()}` });
   } catch (err) {
     logger.warn({ err: { message: err && err.message } }, "[payroll] could not queue the payslip emails; sending in-process");
-    const handler = require("../../../jobs/handlers/payslip-mail");
+    const { runHere } = require("../../../jobs/run-here");
     setImmediate(() => {
-      handler({ data }).catch((e) =>
+      runHere(require("../../../jobs/handlers/payslip-mail"), data).catch((e) =>
         logger.error({ err: { message: e && e.message } }, "[payroll] payslip emails failed in-process"));
     });
   }

@@ -7,6 +7,7 @@ const { insertOne, updateOne, getById, page } = require("../../../shared/db/quer
 // second copy of either predicate is the leak this module has already paid for
 // once. `thread.repo` requires only query-helpers and `triage/visibility`, so
 // there is no cycle back to this file.
+const { asRead } = require("../../../shared/db/wall-words");
 const threadRepo = require("./thread.repo");
 const visibility = require("../triage/visibility");
 
@@ -46,7 +47,8 @@ async function listSentLog(client, { limit = 100, offset = 0, identityId = null 
       where + " ORDER BY l.queued_at DESC LIMIT $1 OFFSET $2",
     params,
   );
-  return rows;
+  // An email to a CEO of both companies may be about somebody this reader may not see (ACC-09).
+  return asRead(client, rows, ["subject"]);
 }
 
 /**
