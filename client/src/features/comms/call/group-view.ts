@@ -157,6 +157,22 @@ export function notRungWords(p: NotRung): string {
   }
 }
 
+/** How the call ended, for whoever was on it or was being called. Null when
+ *  there is nothing to say: this person ended it, and saw it go. */
+export function endedWords(reason: string | null, { rang = false, title = null }: { rang?: boolean; title?: string | null } = {}): string | null {
+  switch (reason) {
+    case "left": return null;
+    case "removed": return tr("The host removed you from the call");
+    case "answered_elsewhere": return tr("Answered on another device");
+    case "max_duration": return tr("The call has reached its 30 minutes");
+    case "ended_by_host": return tr("The host ended the call for everyone");
+    case "no_answer": return rang ? tv("Missed group call: {{name}}", { name: title || tr("Group Call") }) : tr("Nobody answered");
+    case "cancelled": return rang ? tv("Missed group call: {{name}}", { name: title || tr("Group Call") }) : tr("Call cancelled");
+    case "declined": return tr("Call declined");
+    default: return tr("The group call has ended");
+  }
+}
+
 /** Somebody came, went or did not answer, from two states of the same call. */
 export function changeWords(
   before: Pick<GroupPerson, "state"> | undefined, after: GroupPerson, { grew }: { grew: boolean },

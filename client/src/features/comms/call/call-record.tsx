@@ -173,7 +173,7 @@ export function CallRecord({ callId, variant }: { callId: string; variant: "page
   const load = React.useCallback(() => {
     setError(null);
     api.getCall(callId)
-      .then(setCall)
+      .then((said) => setCall(said as Call))
       .catch((e: unknown) => setError(e instanceof Error ? e.message : tr("This call could not be loaded.")));
   }, [callId]);
 

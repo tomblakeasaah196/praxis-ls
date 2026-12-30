@@ -9,24 +9,30 @@
  * What was not heard is kept, across a reload, and said again until the server
  * answers. Any answer will do: a 404 or a 409 says the call is already over. A
  * closing page leaves its word here too, in case its last request is lost.
+ *
+ * A GROUP GOES ON without the person who leaves it, so its word is `leave`, with
+ * the number of the coming in it is about: said late, after they came back, it
+ * must not take them out again.
  */
 import {
   declineCall, hangupCall, reportCallFailure, type Call, type CallFailure,
 } from "@/lib/smartcomm-api";
+import { leaveGroupCall, type GroupStanding } from "@/lib/group-call-api";
 import { reportFailure } from "@/lib/fault-capture";
+import { KEEP_GROUP_MS, KEEP_MS } from "./call-memory";
 
 export type CallEnd = {
   callId: string;
-  what: "hangup" | "decline" | "fail";
+  what: "hangup" | "decline" | "fail" | "leave";
   failure?: CallFailure;
+  /** Leaving a group: which coming in it is about. */
+  stay?: number | null;
   /** The call's own key: it works on a locked page. Null before the answer. */
   key: string | null;
 };
 type Kept = CallEnd & { at: number; userId: string | null; told?: boolean };
 
 const KEY = "praxis.calls.ending";
-/** Longer than any call: the server's own limit has ended it by then. */
-const KEEP_MS = 40 * 60_000;
 const RETRY_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000];
 
 const me = (): string | null => {
@@ -75,15 +81,17 @@ function answered(err: unknown, end: CallEnd): boolean {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 
-const say = (end: CallEnd): Promise<Call> => {
+/** A "no" is the same for a call of two and for a group. */
+const say = (end: CallEnd): Promise<Call | GroupStanding> => {
+  if (end.what === "leave") return leaveGroupCall(end.callId, { stay: end.stay }, end.key);
   if (end.what === "decline") return declineCall(end.callId);
   if (end.what === "fail") return reportCallFailure(end.callId, end.failure, end.key);
   return hangupCall(end.callId, end.key);
 };
 
 /** One attempt. The row when the server gave one; null when it did not. */
-async function attempt(end: Kept): Promise<Call | null> {
-  if (Date.now() - end.at > KEEP_MS) {
+async function attempt(end: Kept): Promise<Call | GroupStanding | null> {
+  if (Date.now() - end.at > (end.what === "leave" ? KEEP_GROUP_MS : KEEP_MS)) {
     drop(end.callId);
     return null;
   }
@@ -141,7 +149,8 @@ export async function endOnServer(end: CallEnd): Promise<Call | null> {
   keepCallEnd(end);
   const row = await attempt(list().get(end.callId)!);
   again();
-  return row;
+  // How a group stands is no row of a call of two, and nobody asks for it here.
+  return end.what === "leave" ? null : (row as Call | null);
 }
 
 /** Is this call's end still on its way? The server may still call it live. */

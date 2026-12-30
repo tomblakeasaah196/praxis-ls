@@ -109,7 +109,10 @@ export async function resumeCallUploads(): Promise<void> {
       if (left.length) setTimeout(() => void resumeCallUploads(), LOOK_AGAIN_MS);
       for (const call of rememberedCalls()) {
         if ((await callIsHeld(call.callId)) || isTaken(call.callId) || !(await isOver(call.callId, call.key))) continue;
-        if (call.part) await declareRecording(call, call.part);
+        // A group is not recorded yet (chapter G4), so it has no part.
+        if (call.part && (call.side === "caller" || call.side === "callee")) {
+          await declareRecording({ ...call, side: call.side }, call.part);
+        }
         forgetCall(call.callId, call.page);
       }
     });

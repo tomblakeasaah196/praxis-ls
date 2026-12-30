@@ -180,7 +180,7 @@ export const leaveGroupCall = (id: string, opts: { stay?: number | null; closing
   }, key, { keepalive: true });
 export const groupCallAlive = (id: string, stay: number | null, key?: string | null) =>
   byEither<GroupStanding>(id, "alive", { app: CALL_APP, ...(stay ? { stay } : {}) }, key);
-export const declineGroupCall = (id: string) => say<GroupStanding>(`${CALLS}/${id}/decline`);
+/* No to a ring is the same word as for a call of two (call-end-outbox.ts). */
 
 /** On a call of two people this makes a group of it (§3.7). */
 export const addToGroupCall = (id: string, userIds: string[]) =>

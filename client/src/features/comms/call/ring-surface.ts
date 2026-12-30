@@ -25,6 +25,8 @@ export type RingChannel = "socket" | "notification" | "push";
 type RingPresentation = {
   callId: string;
   peerName: string | null;
+  /** A group says who calls in its own words ("Amadou is calling the group"). */
+  heading?: string;
   /** When the 60-second window closes. Rendered into the notification so the
    *  shade does not promise a call that has already expired. */
   expiresAt?: string;
@@ -47,6 +49,7 @@ export function ringUrl(callId: string, action?: "accept" | "decline"): string {
 }
 
 function title(p: RingPresentation): string {
+  if (p.heading) return p.heading;
   return p.peerName
     ? tv("Incoming call from {{name}}", { name: p.peerName })
     : tr("Voice call");

@@ -4,7 +4,7 @@
  * messages, members, unread + pin.
  */
 import { tenant, uploadFile, tenantObjectUrl, tenantBlob, download } from "./api-client";
-import type { ChatGroupCall } from "./group-call-api";
+import type { ChatGroupCall, GroupCallView, GroupRing } from "./group-call-api";
 
 export type ChannelKind =
   "DEPARTMENT" | "PROJECT" | "DOSSIER" | "DIRECT" | "CLIENT" | "AUDITOR";
@@ -868,6 +868,8 @@ export type CallHoldState = {
 
 export type Call = CallHoldState & {
   call_id: string;
+  /** A group is another shape: GroupCallView. */
+  kind?: "DIRECT";
   /** The person called is on another call: this one waits (not a ring yet). */
   waiting?: boolean;
   group_id: string;
@@ -1006,7 +1008,7 @@ export const byKey = (key: string) => ({ auth: false, headers: { Authorization: 
 /** How the call stands now: the row, or from the key only its state. */
 export type CallState = Pick<Call, "call_id" | "status"> & Partial<Call>;
 export const getCallState = (id: string, key?: string | null): Promise<CallState> =>
-  key ? tenant<CallState>(HELD, byKey(key)) : getCall(id);
+  key ? tenant<CallState>(HELD, byKey(key)) : (getCall(id) as Promise<Call>);
 
 /** The call I am on or that is ringing, from either end, on whichever device. */
 export type CurrentCall = Call & {
@@ -1018,8 +1020,10 @@ export type CurrentCall = Call & {
   held_call?: (Call & { side: CallRecordSide }) | null;
   /** Somebody who waits for me while I am on this one. */
   waiting_call?: (Call & { ring_seconds_left?: number }) | null;
+  /** The group this call is becoming (guide §3.7). */
+  group_call?: GroupCallView | null;
 };
-export const getCurrentCall = () => tenant<CurrentCall | null>(`/smartcomm/calls/current?app=${CALL_APP}`);
+export const getCurrentCall = () => tenant<CurrentCall | GroupCallView | null>(`/smartcomm/calls/current?app=${CALL_APP}`);
 
 /**
  * "My audio is still up" (field notes FN-2 and FN-5). It is the only thing the
@@ -1092,7 +1096,7 @@ export type CallListRow = Call & {
   summary_update_available?: boolean | null;
 };
 export const listCalls = () => tenant<CallListRow[]>(`/smartcomm/calls`);
-export const getCall = (id: string) => tenant<Call>(`/smartcomm/calls/${id}`);
+export const getCall = (id: string) => tenant<Call | GroupCallView>(`/smartcomm/calls/${id}?app=${CALL_APP}`);
 
 /* ── The call record half (Smart Comms PR-2) ─────────────────────────────────
  * Recorded audio goes up in PARTS as they are cut (every 120 s, each a
@@ -1380,9 +1384,11 @@ export type RingingCall = Call & {
   recording_enabled: boolean;
   noise_suppression: boolean;
 };
+/** A group that rings for me (lib/group-call-api.ts). */
+export type RingingGroup = GroupRing & { kind: "GROUP"; status: CallStatus; ring_seconds_left: number };
 /** Calls ringing for me now: read on connect, reconnect and return to the
  *  foreground, so an app opened mid-ring shows the ring. */
-export const getRingingCalls = () => tenant<RingingCall[]>(`/smartcomm/calls/ringing`);
+export const getRingingCalls = () => tenant<(RingingCall | RingingGroup)[]>(`/smartcomm/calls/ringing?app=${CALL_APP}`);
 
 /** What a test ring did (the push service's answer for this device). */
 export type TestRingResult = { sent: number; failed: number; total: number; pruned?: number; reason?: string };
