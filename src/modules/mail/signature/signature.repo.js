@@ -1,6 +1,7 @@
 "use strict";
 
 const { acrossTheWall } = require("../../../shared/db/viewer");
+const statutory = require("./signature.statutory");
 
 const listTemplates = (client, { includeInactive = false } = {}) =>
   client.query(
@@ -225,8 +226,47 @@ async function loadEntity(client, entityId) {
     entity.offices = (await listAddresses(client, entity.entity_id))
       .filter((a) => a.on_signature)
       .map((a) => ({ ...a, country: a.country_code }));
+    // Only a company the law asks it of costs the two reads.
+    if (statutory.formOf(entity)) entity.statutory = await loadStatutory(client, entity);
   }
   return entity;
+}
+
+/** The roles the website's legal notice publishes too (site_brand.repo legalEntities). */
+const DIRECTORS = `FROM entity_person p
+      WHERE p.entity_id = $1 AND p.is_active AND p.holder_type = 'PERSON'
+        AND (p.effective_from IS NULL OR p.effective_from <= CURRENT_DATE)
+        AND (p.effective_to IS NULL OR p.effective_to >= CURRENT_DATE)
+        AND (p.role IN ('DIRECTOR', 'LEGAL_REPRESENTATIVE')
+             OR p.role_tags && ARRAY['DIRECTOR', 'LEGAL_REPRESENTATIVE']::text[])`;
+
+/**
+ * Every current managing director of a company, by name, whoever is reading.
+ *
+ * ACROSS THE WALL ON PURPOSE, AND THE NAME ONLY (doc/COMPANY_WALL.md). The law
+ * has the company print all of them on every letter it sends, so the name is a
+ * public fact of that company. One who works for the other company would
+ * otherwise be left off by whoever may not see them. Nothing else about the
+ * person is read here: not their id, their post, nor their staff record.
+ */
+const directorNames = acrossTheWall((client, entityId) =>
+  client.query(`SELECT p.full_name ${DIRECTORS} ORDER BY p.full_name`, [entityId]).then((r) => r.rows.map((x) => x.full_name)));
+
+/** What a German company prints on every letter (signature.statutory). */
+async function loadStatutory(client, entity) {
+  // The SEAT is the registered office's town. Any other address, however
+  // primary, is not it: better a gap somebody fills than a wrong legal fact.
+  const offices = (await require("../../master/entity-facts").addressesFor(client, [entity.entity_id]))
+    .filter((a) => a.type === "REGISTERED" && (!a.country_code || a.country_code === "DE"));
+  const office = require("../../master/entity-letterhead.service").registeredAddressRow(offices);
+  const names = await directorNames(client, entity.entity_id);
+  // Read again as the reader: the row a missing first name links to, if they may see it.
+  const seen = (await client.query(`SELECT p.person_id, p.full_name ${DIRECTORS}`, [entity.entity_id])).rows;
+  return statutory.particulars(entity, {
+    seat: office && office.city,
+    seat_id: office && office.address_id,
+    directors: names.map((name) => ({ name, person_id: (seen.find((s) => s.full_name === name) || {}).person_id || null })),
+  });
 }
 
 /**
@@ -451,7 +491,7 @@ module.exports = {
   sharedAcrossTheWall,
   listTemplates, getTemplate, getTemplateByKey, defaultTemplate, updateTemplate,
   setCompanyDefault,
-  getProfile, upsertProfile, loadPerson, loadEntity, loadBranding, listSignatureStaff,
+  getProfile, upsertProfile, loadPerson, loadEntity, loadStatutory, loadBranding, listSignatureStaff,
   listAddresses, saveAddressMarks,
   getCached, putCached, documentKey, deleteCachedForUser, deleteCachedForIdentity,
   deleteAllIdentityCached, deleteAllCached,

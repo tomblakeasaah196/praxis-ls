@@ -383,7 +383,9 @@ async function send(client, { to, cc = null, bcc = null, subject, html, text, fr
   // Signatures are a BODY concern. They must not touch resolveMail: when the
   // tenant has no SMTP of their own, the Praxis fallback sender is used and
   // the From falls back with the transport (G-4).
-  if (client && signature !== "none") {
+  // A mail that signs itself in its own words (`none`) still carries what the law
+  // makes its company print, when the caller says which company that is.
+  if (client && (signature !== "none" || entityId)) {
     try {
       const baked = await attachSystemSignature(client, {
         html, text, purpose, actorUserId, signature, language, partyLanguage, entityId,
@@ -571,6 +573,11 @@ async function attachSystemSignature(client, { html, text, purpose, actorUserId,
     ? signature
     : (actorUserId && ["DOCUMENTS", "BILLING"].includes(String(purpose || "").toUpperCase()) ? actorUserId : null);
   const signatures = require("../modules/mail/signature/signature.service");
+  if (signature === "none") {
+    return signatures.bake(html, text, await signatures.resolveFor(client, {
+      system: true, legalOnly: true, identity: { purpose, entity_id: entityId }, language, partyLanguage, writtenText: text,
+    }));
+  }
   const resolved = await signatures.resolveFor(client, {
     userId: named,
     system: !named,
@@ -579,6 +586,7 @@ async function attachSystemSignature(client, { html, text, purpose, actorUserId,
     identity: { purpose, entity_id: entityId, document: Boolean(named && entityId && isDocumentPurpose(purpose)) },
     language,
     partyLanguage,
+    writtenText: text,
   });
   return signatures.bake(html, text, resolved);
 }

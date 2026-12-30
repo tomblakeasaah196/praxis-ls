@@ -45,6 +45,7 @@ const schedule = require("./schedule");
 const presend = require("./presend");
 const outgoingFiles = require("./outgoing-files");
 const serverDrafts = require("./server-draft.service");
+const statutory = require("../signature/signature.statutory");
 const events = require("./mail.events");
 const { AppError } = require("../../../utils/errors");
 const { emitEvent } = require("../../../shared/events/emit");
@@ -416,8 +417,13 @@ async function send(client, actor, input = {}) {
   try {
     // `no_signature`: set only by server code that sends somebody ELSE's
     // signature (signature.sendSignatureTo). Never on the wire.
-    // Nor under a text that ends with the signature Outlook put there.
-    const sig = input.no_signature || (continued && continued.hasOwnSignature) ? null : await resolveSignature(client, actor, input);
+    // Nor under a text that ends with the signature Outlook put there. What the
+    // law makes the company print goes on both, unless the text has it already;
+    // a paper that signs itself says whose it is in `letter_entity_id`.
+    const ownSignature = Boolean(continued && continued.hasOwnSignature);
+    let sig = input.no_signature && !input.letter_entity_id ? null
+      : await resolveSignature(client, actor, input, { legalOnly: Boolean(input.no_signature) || ownSignature, writtenText: text || stripTags(html || "") });
+    if (sig && ownSignature && statutory.isIn(sig.legal_facts, text || stripTags(html || ""))) sig = null;
     if (sig && input.body_json) {
       const signatures = require("../signature/signature.html");
       const out = compose.serialize(input.body_json, {
@@ -429,7 +435,11 @@ async function send(client, actor, input = {}) {
       const baked = require("../signature/signature.service").bake(html, text, sig);
       html = baked.html; text = baked.text;
     }
-  } catch { /* @silent:storage the message without a signature is still the message */ }
+  } catch (err) {
+    // The message without a signature is still the message, but it is said: a
+    // German company's email must carry its particulars (signature.statutory).
+    logger.error({ err, connection_id: conn.email_connection_id, user_id: actor.user_id }, "[mail] the signature could not be made; the email goes without one");
+  }
 
   const draftId = input.email_draft_id || null;
   const attachments = draftId ? await repo.listDraftAttachments(client, draftId) : [];
@@ -965,11 +975,12 @@ async function flush(client, deps = {}, { limit = 20 } = {}) {
 }
 
 /** The signature to put on this message, or null when there is none to add. */
-async function resolveSignature(client, actor, input) {
+async function resolveSignature(client, actor, input, { legalOnly = false, writtenText = null } = {}) {
   const { rows } = await client.query(
     `SELECT state FROM feature_state WHERE feature_key = 'mail.signatures'`,
   );
-  if (!rows[0] || rows[0].state !== "on") return null;
+  // Signatures switched off are the workspace's choice. The company's line is not.
+  const off = !rows[0] || rows[0].state !== "on";
   const signatures = require("../signature/signature.service");
   const resolved = await signatures.resolveFor(client, {
     userId: actor.user_id || null,
@@ -981,6 +992,9 @@ async function resolveSignature(client, actor, input) {
     // Only read when the connection is a SHARED mailbox; see signature.teamOf.
     // Team and person unless the sender chose the team alone (owner, 22/12/2026).
     signAs: input.sign_as || (actor.user_id ? "TEAM_AND_ME" : "TEAM"),
+    writtenText,
+    ...(legalOnly || off ? { legalOnly: true } : {}),
+    ...(input.no_signature && input.letter_entity_id ? { identity: { document: true, entity_id: input.letter_entity_id } } : {}),
   });
   if (!resolved || resolved.disabled || !resolved.html) return null;
   return resolved;

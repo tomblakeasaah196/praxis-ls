@@ -15,12 +15,16 @@
  */
 "use strict";
 
-const SUPPORTED = new Set(["en", "fr"]);
+const { whichLanguage, scoreLanguage, MIN_SIGNAL, MARGIN } = require("@praxis/shared/text/which-language");
 
-function asLang(v) {
+const SUPPORTED = new Set(["en", "fr"]);
+/** What the law makes a German company print is also written in German (signature.statutory). */
+const WITH_GERMAN = new Set(["en", "fr", "de"]);
+
+function asLang(v, supported = SUPPORTED) {
   if (v === null || v === undefined) return null;
   const s = String(v).trim().toLowerCase().slice(0, 2);
-  return SUPPORTED.has(s) ? s : null;
+  return supported.has(s) ? s : null;
 }
 
 /**
@@ -40,15 +44,38 @@ function asLang(v) {
  * @param {string} [ctx.tenantDefault]
  * @returns {'en'|'fr'}
  */
-function resolveLanguage(ctx = {}) {
+function resolveLanguage(ctx = {}, supported = SUPPORTED) {
   return (
-    asLang(ctx.explicit)
-    || asLang(ctx.partyLanguage)
-    || asLang(ctx.repliedMessageLanguage)
-    || asLang(ctx.senderUiLanguage)
-    || asLang(ctx.tenantDefault)
+    asLang(ctx.explicit, supported)
+    || asLang(ctx.partyLanguage, supported)
+    || asLang(ctx.repliedMessageLanguage, supported)
+    || asLang(ctx.senderUiLanguage, supported)
+    || asLang(ctx.tenantDefault, supported)
     || "en"
   );
 }
 
-module.exports = { resolveLanguage, asLang, SUPPORTED };
+/** German function words that are not also English or French ones ("die", "den", "des", "war"). */
+const DE = new Set([
+  "und", "der", "das", "dem", "ein", "eine", "einen", "einer", "ist", "sind", "nicht", "mit", "für", "von", "auf", "zu", "zum", "zur",
+  "wir", "ich", "sie", "ihr", "ihre", "ihren", "ihrer", "ihnen", "uns", "unser", "unsere", "unseren", "bitte", "danke", "vielen", "dank",
+  "sehr", "geehrte", "geehrter", "geehrten", "herr", "herren", "damen", "hallo", "guten", "anbei", "im", "haben", "hat", "werden", "wird",
+  "können", "auch", "oder", "aber", "wenn", "dass", "noch", "bei", "nach", "über", "freundlichen", "grüßen", "grüssen", "gruß",
+]);
+
+/**
+ * The language a text is written in, German included, or null when it is too
+ * short or too mixed to tell. Beside whichLanguage, which knows the two
+ * languages the product is written in and would take German for neither.
+ */
+function writtenLanguage(value) {
+  const words = String(value || "").toLowerCase()
+    .replace(/\b(?:https?:\/\/|www\.)\S+|\S+@\S+/g, " ")
+    .match(/\p{L}+/gu) || [];
+  const de = words.filter((w) => DE.has(w)).length;
+  const { fr, en } = scoreLanguage(value);
+  if (de >= MIN_SIGNAL && de >= MARGIN * Math.max(fr, en)) return "de";
+  return de > Math.max(fr, en) ? null : whichLanguage(value);
+}
+
+module.exports = { resolveLanguage, writtenLanguage, asLang, SUPPORTED, WITH_GERMAN };

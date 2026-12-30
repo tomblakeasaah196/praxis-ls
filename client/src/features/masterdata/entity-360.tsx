@@ -1842,34 +1842,54 @@ export function EntityDossier({
    * dossier has loaded, and a hook after an early return is a hook that
    * sometimes does not run. React counts them, and it is right to.
    */
-  const deepEdit = useDeepLinkEdit("addresses");
-  const loadedAddresses = d.data ? d.data.addresses : null;
-  const loadedCapabilities = d.data ? d.data.capabilities : null;
+  const deepAddress = useDeepLinkEdit("addresses");
+  // The commercial register and the managing directors: what a German company
+  // must print on every email, linked from the signature's missing details.
+  const deepRegistration = useDeepLinkEdit("registrations");
+  const deepPerson = useDeepLinkEdit("people");
+  const deepEdit = deepRegistration.open ? deepRegistration : deepPerson.open ? deepPerson : deepAddress;
+  const loaded = d.data;
   React.useEffect(() => {
     // Not loaded yet — the arrival params stay in the URL and this runs again
     // when they are, which is the whole reason `clear()` is called on success
     // rather than on mount. A caller without MOD-01 edit should not be handed
     // the address form at all (PR-01): it cannot save it, so the deep link
     // lands on the section instead of opening a dialog that 403s.
-    if (!deepEdit.open || !loadedAddresses) return;
-    if (!(loadedCapabilities && loadedCapabilities.edit)) {
+    if (!deepEdit.open || !loaded) return;
+    if (!(loaded.capabilities && loaded.capabilities.edit)) {
       deepEdit.clear();
       return;
     }
     const id = deepEdit.row;
-    const found = id && id !== "new"
-      ? loadedAddresses.find((a) => a.address_id === id)
-      : null;
-    setEditing({
-      seg: "addresses",
-      title: found ? tr("Edit Address") : tr("Add Address"),
-      editTitle: tr("Edit Address"),
-      row: found
-        ? (found as unknown as Record<string, unknown>)
-        : { type: "REGISTERED", is_active: true },
-    });
+    const row = (found: unknown, blank: Record<string, unknown>) =>
+      found ? (found as Record<string, unknown>) : blank;
+    if (deepRegistration.open) {
+      const found = loaded.registrations.find((r) => r.registration_id === id);
+      setEditing({
+        seg: "registrations",
+        title: found ? tr("Edit Registration") : tr("Add Registration"),
+        editTitle: tr("Edit Registration"),
+        row: row(found, { country_code: loaded.entity.country_code, kind: "HRB" }),
+      });
+    } else if (deepPerson.open) {
+      const found = loaded.people.find((p) => p.person_id === id);
+      setEditing({
+        seg: "people",
+        title: found ? tr("Edit Person") : tr("Add Person"),
+        editTitle: tr("Edit Person"),
+        row: row(found, { role: "DIRECTOR", is_active: true }),
+      });
+    } else {
+      const found = loaded.addresses.find((a) => a.address_id === id);
+      setEditing({
+        seg: "addresses",
+        title: found ? tr("Edit Address") : tr("Add Address"),
+        editTitle: tr("Edit Address"),
+        row: row(found, { type: "REGISTERED", is_active: true }),
+      });
+    }
     deepEdit.clear();
-  }, [deepEdit, loadedAddresses, loadedCapabilities]);
+  }, [deepEdit, deepRegistration.open, deepPerson.open, loaded]);
 
   if (d.loading) return <LoadingRow label={tr("Loading entity…")} />;
   if (d.error || !d.data || !d.data.entity) {

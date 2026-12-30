@@ -76,6 +76,20 @@ async function copiedHtml() {
   });
 }
 
+describe("the line the law asks of the company", () => {
+  it("is shown under the card, in its own language, and nothing is shown without one", async () => {
+    const line = "Muster UG (haftungsbeschränkt) · Sitz: Musterstadt";
+    api.getSignatureCard.mockResolvedValue({ kind: "card", document: "<p>card</p>", width: 650, height: 325, gaps: [], legal_line: line, legal_language: "de" });
+    const { unmount } = renderScreen(<DesignerTab />);
+    expect(await screen.findByText(line)).toHaveAttribute("lang", "de");
+    unmount();
+    api.getSignatureCard.mockResolvedValue({ kind: "card", document: "<p>card</p>", width: 650, height: 325, gaps: [] });
+    renderScreen(<DesignerTab />);
+    await screen.findByRole("button", { name: /Copy Signature/ });
+    expect(screen.queryByText(line)).toBeNull();
+  });
+});
+
 describe("Copy Signature, beside the downloads", () => {
   it("COPIES THE CARD AND BOTH NOTICES AS HTML, not the picture alone", async () => {
     renderScreen(<DesignerTab />);

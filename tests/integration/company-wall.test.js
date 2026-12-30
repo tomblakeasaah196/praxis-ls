@@ -167,7 +167,7 @@ d("The company wall", () => {
   it("can look up every kind of record it knows, and answers no when it is nowhere", async () => {
     // Postgres does not check these lookups when the migration runs: a wrong
     // column name would only show as an error on the page that asks.
-    const { rows: [{ src }] } = await su.query("SELECT pg_get_functiondef('live.company_wall_ref_ok'::regproc) AS src");
+    const { rows: [{ src }] } = await su.query("SELECT pg_get_functiondef('live.company_wall_about_ok'::regproc) AS src");
     const kinds = [...new Set([...src.split("NOT IN (")[1].split(")")[0].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]))];
     expect(kinds.length).toBeGreaterThan(35);
     for (const schema of ["live", "sandbox"]) {
@@ -653,6 +653,30 @@ d("The company wall", () => {
       expect(await signed(w.ceo, boxes.both)).toBe(false);
       expect(await signed(w.ceo, boxes.withCeo)).toBe(true);
       expect(await signed(w.ann, boxes.ours, "TEAM")).toBe(false);
+    });
+
+    it("prints every managing director the law asks for, one of the other company too, by name and nothing else", async () => {
+      const { VIEWER } = require("../../src/shared/db/viewer");
+      const signatures = require("../../src/modules/mail/signature/signature.repo");
+      const { line } = require("../../src/modules/mail/signature/signature.statutory");
+      const co = await one("INSERT INTO live.corporate_entity (code, legal_name, country_code, legal_form) VALUES ($1, 'Wall Muster UG (haftungsbeschränkt)', 'DE', 'UG') RETURNING entity_id AS id", [`DE${Date.now()}`]);
+      await su.query("INSERT INTO live.entity_registration (entity_id, country_code, kind, number, issuing_authority) VALUES ($1, 'DE', 'HRB', '123456', 'Musterstadt')", [co.id]);
+      await su.query("INSERT INTO live.entity_address (entity_id, type, city, country_code) VALUES ($1, 'REGISTERED', 'Musterstadt', 'DE')", [co.id]);
+      const direct = (name, p, extra = "") => one(`INSERT INTO live.entity_person (entity_id, role, role_tags, full_name, employee_id, title${extra ? ", effective_to" : ""}) VALUES ($1, 'SHAREHOLDER', '{DIRECTOR}', $2, $3, 'Secret Post'${extra ? `, ${extra}` : ""}) RETURNING person_id AS id`, [co.id, name, p && p.staff]);
+      const own = await direct("Anna Muster", w.ann);
+      await direct("Sina Beispiel", w.sue);
+      await direct("Otto Vorher", null, "CURRENT_DATE - 1");
+      const [facts, after] = await live.as(w.ann, async () => {
+        su[VIEWER] = w.ann.user;
+        try {
+          const e = await signatures.loadEntity(su, co.id);
+          return [e.statutory, (await su.query("SELECT full_name FROM entity_person WHERE entity_id = $1 AND effective_to IS NULL", [co.id])).rows];
+        } finally { delete su[VIEWER]; }
+      });
+      expect(line(facts, "de")).toBe("Wall Muster UG (haftungsbeschränkt) · Sitz: Musterstadt · Registergericht: Amtsgericht Musterstadt · Handelsregister: HRB 123456 · Geschäftsführer: Anna Muster, Sina Beispiel");
+      expect(facts.directors).toEqual([{ name: "Anna Muster", person_id: own.id }, { name: "Sina Beispiel", person_id: null }]);
+      // And the reader is back behind the wall.
+      expect(after).toEqual([{ full_name: "Anna Muster" }]);
     });
 
     it("says the company for a hidden person named in the log of emails sent, and on an interview's panel", async () => {

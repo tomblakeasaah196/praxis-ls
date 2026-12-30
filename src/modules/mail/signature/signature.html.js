@@ -289,6 +289,16 @@ function joinPhoneWeb(co) {
  * Append a signature fragment below a serialized message without re-parsing it.
  * The serializer already produced a full HTML document; we inject before </body>.
  */
+/**
+ * The line the law asks of the company, under the signature or on its own: text
+ * in the email, never only in the picture. `lang` is the language of the line,
+ * which may be German under an English signature.
+ */
+function legalHtml(text, lang = "en", width = 650) {
+  if (!text) return "";
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="width:100%;max-width:${width}px;border-collapse:collapse"><tr><td lang="${esc(lang)}" style="padding:10px 0 0 0;font-family:${FONT};font-size:11px;line-height:16px;color:#64748b">${esc(text)}</td></tr></table>`;
+}
+
 /** The signature fragment in the rule-topped block every message carries it in. */
 function blockHtml(signatureHtml) {
   return signatureHtml
@@ -329,4 +339,4 @@ function appendToText(text, signatureText) {
   return body ? `${body}\n\n${blockText(signatureText)}` : blockText(signatureText);
 }
 
-module.exports = { render, appendToHtml, appendToText, blockHtml, blockText, textContent, esc };
+module.exports = { render, legalHtml, appendToHtml, appendToText, blockHtml, blockText, textContent, esc };

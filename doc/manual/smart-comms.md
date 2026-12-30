@@ -742,7 +742,10 @@ large mailbox is collected in batches: the rest keeps arriving by itself, every 
    your staff record.
 4. **Some details are missing** lists what your signature lacks, each with a link to where it is filled
    in.
-5. **Live Preview** shows the signature in **English** or **French**.
+5. **Live Preview** shows the signature in **English** or **French**. For a company registered in Germany,
+   a small line under it gives the details German law asks for on every email: legal form, registered
+   office, register court and number, and managing directors. Praxis adds it by itself, in the language of
+   your email, even when your signature is switched off.
 6. Mail sent from Praxis carries it already. To use it in Outlook or Gmail, press **Copy Signature** and
    paste it in their signature settings, or download a PNG picture of the card in one of three sizes.
 
