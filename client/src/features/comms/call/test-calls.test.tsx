@@ -66,7 +66,7 @@ const quick: DeviceDeps = {
   noiseFilter: async () => ({ status: "on", reason: null, inPeak: 0.3, outPeak: 0.2 }),
   stunAddress: async () => true,
   relayCall: async () => ({ connected: true, stats: { rttMs: 50, jitterMs: 2, lossPct: 0 } }),
-  record: async () => [1, 2, 3].map((index) => ({ index, blob: new Blob(["x"]), durationMs: 3000, mimeType: "audio/webm" })),
+  record: async () => [1, 2, 3].map((index) => ({ index, blob: new Blob(["x"]), startedMs: 0, durationMs: 3000, mimeType: "audio/webm" })),
   decodes: async () => true,
   now: () => Date.now(),
 };

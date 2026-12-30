@@ -44,7 +44,7 @@ function makeStore() {
            c.caller_id === calleeId || c.callee_id === calleeId),
       );
       if (busy) {
-        const err = new Error('duplicate key value violates unique constraint "uq_comms_call_one_active_caller"');
+        const err = new Error('duplicate key value violates unique constraint "uq_comms_call_one_live_caller"');
         err.code = "23505";
         throw err;
       }
@@ -119,6 +119,14 @@ function makeClient({ store, members = [], groupKind = "DIRECT" } = {}) {
         );
         return { rows: row ? [row] : [] };
       }
+      if (/count\(\*\) FILTER \(WHERE status = 'IN_CALL'\)/.test(sql)) {
+        // What the person called is on, in numbers.
+        counters.activeCall += 1;
+        const blind = counters.activeCall <= (thisSkipActiveLookup || 0);
+        const theirs = blind ? [] : [...store.calls.values()].filter((c) => c.caller_id === params[0] || c.callee_id === params[0]);
+        const count = (status) => theirs.filter((c) => c.status === status).length;
+        return { rows: [{ in_call: count("IN_CALL"), ringing: count("RINGING"), waiting: 0 }] };
+      }
       if (/INSERT INTO comms_call[\s\S]*'BUSY'/.test(sql)) {
         // Outside the partial unique indexes: they cover RINGING and IN_CALL.
         const [groupId, callerId, calleeId] = params;
@@ -178,7 +186,7 @@ function makeClient({ store, members = [], groupKind = "DIRECT" } = {}) {
         if (!row || (row.caller_id !== userId && row.callee_id !== userId)) return { rows: [] };
         return { rows: [{ user_id: row.caller_id === userId ? row.callee_id : row.caller_id }] };
       }
-      if (/SELECT call_id, caller_id, callee_id, status, connected_at FROM comms_call WHERE status IN \('RINGING','IN_CALL'\)/.test(sql)) {
+      if (/SELECT \* FROM comms_call WHERE status IN \('RINGING','IN_CALL'\)$/.test(sql)) {
         // The safety sweep's live-row scan: liveness for IN_CALL, and the
         // count that lets the scheduler drop an idle tenant.
         return {
@@ -285,12 +293,15 @@ describe("dial (createCall)", () => {
    * A second call while on a call left nothing: the caller read "already on a
    * call", and the person on the call never knew (owner, 29/12/2026). It is a
    * missed call now, told quietly.
+   *
+   * One caller can wait for somebody who is talking (point 19, proved against
+   * the real tables in integration/call-hold.test.js). This is everybody else:
+   * here, a person whose phone is still ringing for another call.
    */
-  describe("a call to somebody who is on a call is kept as a missed call", () => {
+  describe("a call to somebody who cannot take one is kept as a missed call", () => {
     async function dialBusy(over = {}) {
       const store = makeStore();
       const theirs = store.insert({ groupId: G1, callerId: U2, calleeId: U3 });
-      theirs.status = "IN_CALL";
       publishSpy.mockClear();
       const err = await inTenant(() => service.createCall(makeClient({ store, members: [MEMBER1], ...over }), {
         groupId: G1, actor: { user_id: U1 }, tenantMeta: TENANT,
@@ -304,7 +315,7 @@ describe("dial (createCall)", () => {
       expect(err).toMatchObject({ code: "CALLEE_BUSY", status: 409 });
       expect(err.message).toMatch(/on another call/i);
       expect(busy).toMatchObject({ caller_id: U1, callee_id: U2, status: "BUSY", end_reason: "busy", connected_at: null });
-      expect(theirs.status).toBe("IN_CALL");
+      expect(theirs.status).toBe("RINGING");
     });
 
     test("both people's screens hear of it quietly: no ring, no push", async () => {
@@ -622,6 +633,11 @@ describe("my current call (GET /calls/current)", () => {
     const mine = await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 }));
     expect(mine).toMatchObject({ call_id: call.call_id, status: "IN_CALL", side: "caller", since: call.connected_at });
     expect(mine).not.toHaveProperty("turn_token");
+    expect(mine).not.toHaveProperty("ring_seconds_left");
+    // Its hold too, with the time it was read: a page that starts knows no other.
+    call.callee_away_since = new Date().toISOString();
+    expect(await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 })))
+      .toMatchObject({ caller_away_since: null, callee_away_since: call.callee_away_since, at: expect.any(Number) });
     const theirs = await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U2 }));
     expect(theirs).toMatchObject({ call_id: call.call_id, side: "callee" });
   });
@@ -631,6 +647,11 @@ describe("my current call (GET /calls/current)", () => {
     const call = store.insert({ groupId: G1, callerId: U1, calleeId: U2 });
     expect(await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 })))
       .toMatchObject({ status: "RINGING", side: "caller", since: call.started_at });
+    // A page that was refreshed while it rang goes on counting, not from 60.
+    call.started_at = new Date(Date.now() - 25_000).toISOString();
+    const { ring_seconds_left: left } = await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 }));
+    expect(left).toBeGreaterThanOrEqual(34);
+    expect(left).toBeLessThanOrEqual(35);
     call.status = "CANCELLED";
     expect(await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U1 }))).toBeNull();
     expect(await inTenant(() => service.currentCall(makeClient({ store }), { user_id: U3 }))).toBeNull();

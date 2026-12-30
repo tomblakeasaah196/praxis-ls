@@ -86,6 +86,51 @@ describe("the two sides on one clock", () => {
   });
 });
 
+/*
+ * A part that knows when it began (owner, 29/12/2026). Added up, the lengths
+ * before it forget the time nothing was recorded, and everything one person
+ * says after a hold or a return lands minutes too early against the other.
+ */
+describe("a hold or a return in the middle of a recording", () => {
+  const at = (side, index, startedS, seconds, more = {}) => ({ ...part(side, index, seconds), started_ms: startedS * 1000, ...more });
+  const said = (parts, rows) => pipeline.buildTurns({ names: NAMES, parts, rows }).turns.map((t) => [t.at_s, t.side, t.text]);
+  const ended = (more = {}) => ({ status: "ENDED", ended_at: new Date().toISOString(), caller_parts_declared: 2, callee_parts_declared: 2, ...more });
+
+  test("after a hold the two sides are still in step", () => {
+    // Both stop at 0:40 and start again at 3:10; the callee's phone needed
+    // three seconds more, and their first piece is shorter for it.
+    const parts = [at("caller", 1, 0, 40), at("caller", 2, 190, 60), at("callee", 1, 0, 37), at("callee", 2, 193, 57)];
+    expect(said(parts, [
+      row("caller", 1, "One moment.", [seg(35, 36, "One moment.")]),
+      row("caller", 2, "Are you back?", [seg(6, 7, "Are you back?")]),
+      row("callee", 1, "Hold on.", [seg(33, 34, "Hold on.")]),
+      row("callee", 2, "Yes, I am.", [seg(5, 6, "Yes, I am.")]),
+    ])).toEqual([[33, "callee", "Hold on."], [35, "caller", "One moment."], [196, "caller", "Are you back?"], [198, "callee", "Yes, I am."]]);
+    // Nobody spoke on hold: that is not a missing stretch.
+    expect(pipeline.transcriptGaps({ call: ended(), parts })).toEqual([]);
+    expect(pipeline.finaliseReady(ended(), parts)).toBe(true);
+  });
+
+  test("a call taken up on another device skips two numbers, and nothing is missing or waited for", () => {
+    const parts = [at("caller", 1, 0, 50), at("caller", 4, 51.2, 30), at("callee", 1, 0, 81)];
+    const call = ended({ caller_parts_declared: 4, callee_parts_declared: 1 });
+    expect(pipeline.partOffsets(parts).get("caller:4")).toBe(51.2);
+    expect(pipeline.transcriptGaps({ call, parts })).toEqual([]);
+    expect(pipeline.finaliseReady(call, parts)).toBe(true);
+    // The first device's last piece has not come up yet: that one is waited for.
+    const waiting = [at("caller", 1, 0, 50), at("caller", 5, 90, 30), at("callee", 1, 0, 120)];
+    expect(pipeline.finaliseReady({ ...call, caller_parts_declared: 5 }, waiting)).toBe(false);
+    expect(pipeline.transcriptGaps({ call: { ...call, caller_parts_declared: 5 }, parts: waiting }))
+      .toEqual([{ side: "caller", from_s: 50, to_s: 90, parts: [2, 3, 4] }]);
+  });
+
+  test("a part that failed after a hold is a gap where it was said, not where the lengths add up to", () => {
+    const parts = [at("caller", 1, 0, 40), at("caller", 2, 190, 60, { transcript_status: "FAILED" }), at("callee", 1, 0, 250)];
+    expect(pipeline.transcriptGaps({ call: ended({ callee_parts_declared: 1 }), parts }))
+      .toEqual([{ side: "caller", from_s: 190, to_s: 250, parts: [2] }]);
+  });
+});
+
 describe("who said what, in order", () => {
   test("sentences from both sides become alternating turns, each with when it began", () => {
     const { timed, turns } = pipeline.buildTurns({

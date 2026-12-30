@@ -54,6 +54,7 @@ const keyOf = {
   flush: (slug, env, uid) => `presence:flush:${slug}:${env}:${uid}`,
   contacts: (slug, env, uid) => `presence:contacts:${slug}:${env}:${uid}`,
   media: (slug, env, uid) => `presence:media:${slug}:${env}:${uid}`,
+  view: (slug, env, callId, uid) => `presence:view:${slug}:${env}:${callId}:${uid}`,
   silent: (slug, env, callId) => `presence:silent:${slug}:${env}:${callId}`,
   serving: () => "presence:serving",
 };
@@ -196,6 +197,29 @@ async function clearMediaAlive(redis, { slug, env, userIds, callId }) {
   }
 }
 
+/**
+ * This person's page left the screen during the call, and whether its
+ * microphone went on working there (smartcomm.call.hold.js). The whole call's
+ * length at most; the page clears it when it is back.
+ */
+async function markOutOfView(redis, { slug, env, callId, userId, at, mic }) {
+  await redis.set(keyOf.view(slug, env, callId, userId), JSON.stringify({ at, mic: !!mic }), "EX", 1_800);
+}
+
+async function clearOutOfView(redis, { slug, env, callId, userId }) {
+  await redis.del(keyOf.view(slug, env, callId, userId));
+}
+
+/** `{ at, mic }`, or null while the page is in view as far as anybody knows. */
+async function viewOf(redis, { slug, env, callId, userId }) {
+  try {
+    return JSON.parse(await redis.get(keyOf.view(slug, env, callId, userId)));
+  } catch (err) {
+    if (err instanceof SyntaxError) return null; // @silent:parse not one of ours.
+    throw err;
+  }
+}
+
 module.exports = {
   PRESENCE,
   keyOf,
@@ -209,6 +233,9 @@ module.exports = {
   markMediaAlive,
   mediaLeftMs,
   clearMediaAlive,
+  markOutOfView,
+  clearOutOfView,
+  viewOf,
   silentSince,
   clearSilent,
   markServing,

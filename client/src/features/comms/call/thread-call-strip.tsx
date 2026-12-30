@@ -15,7 +15,8 @@ import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { PhoneIcon, PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/icons";
 import { useCall, answer, decline, hangup, setMuted } from "./call-session";
-import { AnswerProblem, CalledMeanwhileLine, KeepScreenOnNote, PeerMutedLine, RecordingNotice } from "./call-parts";
+import { HoldLine, OtherCallLines } from "./call-beside";
+import { AnswerProblem, KeepScreenOnNote, PeerMutedLine, ReconnectingLine, RecordingNotice } from "./call-parts";
 import { fmtClock, ringingFor, RING_WINDOW_S } from "./call-time";
 import { useCallView, setCallView, stripOnScreen } from "./call-view";
 
@@ -66,7 +67,7 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
   if (view === "full") return null;
   const status = call.phase === "in_call"
     ? fmtClock(call.elapsedS)
-    : call.phase === "connecting" ? tr("Connecting…") : tr("Calling…");
+    : call.phase === "connecting" ? tr("Connecting…") : call.peerBusy ? tr("On another call…") : tr("Calling…");
   return (
     <section
       aria-label={tv("Voice call with {{name}}", { name: who })}
@@ -100,7 +101,9 @@ export function ThreadCallStrip({ groupId }: { groupId: string | null | undefine
       {/* Under the row, in the flow: the other side's microphone. The name is
           on the row above, so the short form is enough. */}
       <PeerMutedLine muted={call.peerMuted === true && call.phase === "in_call"} />
-      <CalledMeanwhileLine called={call.calledMeanwhile} />
+      <ReconnectingLine on={call.phase === "in_call" && call.recovering && !call.hold} />
+      <HoldLine hold={call.phase === "in_call" ? call.hold : null} name={call.peerName} needsTap={call.micNeedsTap} />
+      <OtherCallLines />
       <KeepScreenOnNote />
     </section>
   );

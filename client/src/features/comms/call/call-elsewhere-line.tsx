@@ -9,12 +9,17 @@
  * the page moves down for it. Floating at the foot of the screen, it lay on the
  * message box and on every form's Save. `floating` is for the one moment that
  * row cannot be seen: while this device's own call screen covers the page.
+ *
+ * Continue Here brings the call to this device with one tap, and the other one
+ * lets go (point 15). It is also the way back when this device could not take
+ * the call up by itself, and `problem` then says why.
  */
 import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
-import { PhoneDownIcon } from "@/components/ui/icons";
-import { useCall, endElsewhere } from "./call-session";
+import { Tooltip } from "@/components/ui/tooltip";
+import { PhoneDownIcon, PhoneHereIcon } from "@/components/ui/icons";
+import { useCall, continueHere, endElsewhere } from "./call-session";
 
 export function CallElsewhereLine({ floating = false }: { floating?: boolean }) {
   const { elsewhere, phase } = useCall();
@@ -35,7 +40,16 @@ export function CallElsewhereLine({ floating = false }: { floating?: boolean }) 
         {elsewhere.peerName
           ? tv("You are on a call with {{name}}, but not on this screen", { name: elsewhere.peerName })
           : tr("You are on a call, but not on this screen")}
+        {elsewhere.problem && <span className="block text-xs text-warn">{elsewhere.problem}</span>}
       </p>
+      {!ownCall && elsewhere.status === "in_call" && (
+        <Tooltip content={tr("Continue Here")} side="bottom">
+          <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" onClick={() => void continueHere()} icon={null}
+            aria-label={elsewhere.peerName ? tv("Continue the call with {{name}} here", { name: elsewhere.peerName }) : tr("Continue Here")}>
+            <PhoneHereIcon width={16} height={16} />
+          </Button>
+        </Tooltip>
+      )}
       <Button variant="destructive" size="sm" className="shrink-0" onClick={() => void endElsewhere()} icon={<PhoneDownIcon width={14} height={14} />}>
         {tr("End Call")}
       </Button>

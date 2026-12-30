@@ -54,7 +54,9 @@ module.exports = {
     // The media beat (POST /calls/:id/alive, FN-2) is not a tool for the
     // plainest reason of all: it is one browser reporting on its own
     // RTCPeerConnection, and the assistant does not have one. A beat it could
-    // send would be a claim about media nobody is carrying.
+    // send would be a claim about media nobody is carrying. For the same reason
+    // hold, resume, switch, view and rejoin (29/12/2026) are not tools: each is
+    // a device saying what its own microphone does, or taking a call up.
     { key: "comms_call_summary", service: (c, p, caller) => onLive(c, async (lc) => { await requireFeature(lc, "call_recording"); return pipeline.getSummary(lc, { callId: p.call_id, actor: caller }); }), permission: { module: "MOD-64V", action: "view" }, describe: "The summary draft or posted summary of one of the user's own calls, with its language, provenance and the minutes missing from its transcript (participants only)." },
   ],
   writes: [

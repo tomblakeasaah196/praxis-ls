@@ -160,6 +160,11 @@ function startAudioKeepAlive(): void {
   }
 }
 
+/** The call's own running context, for what this device plays or measures while
+ *  the call is on (call-chords.ts, call-mic-watch.ts): a context made at that
+ *  moment may not be allowed to start, and an older iPhone counts them. */
+export const callAudioContext = (): AudioContext | null => audioCtx;
+
 function stopAudioKeepAlive(): void {
   if (!audioCtx) return;
   void audioCtx.close().catch(() => {

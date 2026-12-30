@@ -10,9 +10,10 @@
  */
 "use strict";
 
-/** How a call ended. `disconnected` is the liveness sweep's (both devices gone). */
+/** How a call ended. `disconnected` is a lost connection: a device said so, or
+ *  neither was heard from. `hold_timeout` is five minutes on hold. */
 const END_REASONS = [
-  "hangup", "declined", "cancelled", "no_answer", "busy", "max_duration", "ice_failed", "disconnected",
+  "hangup", "declined", "cancelled", "no_answer", "busy", "max_duration", "ice_failed", "disconnected", "hold_timeout",
 ];
 
 /** Who produced a transcript row. Groq and Gemini transcribe the stored audio;
