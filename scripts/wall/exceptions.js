@@ -47,11 +47,19 @@ const OF_A_MAILBOX = {
   pages: /^\/api\/tenant\/leads\/:id\/mails\/:threadId$/,
 };
 
+const TAKES_AN_ID = /^tells that the person exists \(their person in the form\)$/;
+const BY_HAND = "proposed on 30/12/2026, for the lead to confirm: no list offers a hidden person, so their id has to be known and typed by hand. The form takes it and refuses one that does not exist; the answer names nobody";
+
 /**
  * What was found, looked at, and is right as it is. `route` and `kind` say
  * which finding, `why` who decided and for what reason.
  */
 const ACCEPTED = [
+  { route: /^\/api\/tenant\/clients\/:id\/discard-check$/, kind: /^changes with the people/, why: "proposed on 30/12/2026, for the lead to confirm: a draft client may be deleted only when nobody works with it, so everything counts. A number, no name" },
+  // Named one by one: a new form that takes the id of a hidden person is to be looked at.
+  { route: /^POST \/api\/tenant\/(workspace\/tasks|onboarding\/:id\/items|trainings|suppliers|treasury-accounts\/:id\/signatories|operations(\/drafts)?|meetings|quote-requests|equipment|entities\/:id\/establishments)$/, kind: TAKES_AN_ID, why: BY_HAND },
+  { route: /^PATCH \/api\/tenant\/(dispatch|incidents|trainings|suppliers|treasury-accounts|operations|meetings|equipment|employees)\/:id$/, kind: TAKES_AN_ID, why: BY_HAND },
+  { route: /^PATCH \/api\/tenant\/entities\/:id\/(establishments|tax-registrations)\/:childId$/, kind: TAKES_AN_ID, why: BY_HAND },
   { route: /^\/api\/tenant\/compliance\/board$/, kind: /business records gone from the page$/, why: "a request for papers is listed under the flag it answers, and the invented flags are about staff: those of the other company go, with what hangs on them" },
   { route: /^\/api\/tenant\/employees\/org-chart(\/pdf)?$/, kind: /^a CEO gets another answer/, why: "wanted: with the wall on a CEO chooses which company's chart to see, and the paper never holds both" },
   { route: /^\/api\/tenant\/portal\/onboarding$/, kind: /^answered 500/, why: "falls over for everybody, wall or no wall: its Warning header holds a character a header may not. Reported on 29/12/2026; take this line out with the repair" },
