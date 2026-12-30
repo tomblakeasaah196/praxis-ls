@@ -27,10 +27,10 @@ import {
 } from "./call-parts";
 import { fmtClock, ringingFor, RING_WINDOW_S, showsRecordingNotice } from "./call-time";
 import { useCallView, setCallView, stripOnScreen } from "./call-view";
-import { groupIsHere, groupOf, noteOf, statusOf, useCallInChat, useWayIn, type CallInChat } from "./group-here";
+import { groupIsHere, groupOf, noteOf, recordingOf, statusOf, useCallInChat, useWayIn, type CallInChat } from "./group-here";
 import { GroupJoinLine, GroupLiveLine, GroupRingLine } from "./group-lines";
 import {
-  answerGroup, clearGroupRefused, declineGroup, groupCallNow, leaveGroup, setGroupMuted, useGroupCall, useGroupPart,
+  answerGroup, chooseGroupRecording, clearGroupRefused, declineGroup, groupCallNow, leaveGroup, setGroupMuted, useGroupCall, useGroupPart,
 } from "./group-session";
 import { countOn } from "./group-view";
 
@@ -154,6 +154,7 @@ function GroupRings() {
 
 function GroupLive() {
   const g = useGroupCall();
+  const recording = recordingOf(g);
   return (
     <GroupLiveLine
       status={statusOf(g)}
@@ -161,12 +162,14 @@ function GroupLive() {
       muted={g.muted}
       canMute={g.phase === "in_call"}
       canSpeak={!g.held}
-      recorded={g.call?.recording_enabled === true}
+      recorded={recording.said}
+      recordingStarted={recording.started}
       note={noteOf(g)}
       onMute={() => setGroupMuted(!g.muted)}
       onOpen={() => setCallView("full")}
       onLeave={() => void leaveGroup()}
     >
+      <RecordingChoice {...recording.choosing} onChoose={(on) => void chooseGroupRecording(on)} className="mt-1" />
       <ReconnectingLine on={g.recovering && g.arrived && !g.away} />
       <GroupBeside />
       <KeepScreenOnNote />

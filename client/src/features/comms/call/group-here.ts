@@ -7,7 +7,7 @@ import * as React from "react";
 import type { ChatGroupCall, GroupProgress } from "@/lib/group-call-api";
 import type { ChannelKind } from "@/lib/smartcomm-api";
 import { tr } from "@/lib/i18n";
-import { fmtClock } from "./call-time";
+import { fmtClock, showsRecordingNotice } from "./call-time";
 import { useCallCapabilities } from "./call-capabilities";
 import { useCall } from "./call-session";
 import { endAndJoin, joinGroup, readGroupVoices, useGroupPart, type GroupSessionState } from "./group-session";
@@ -98,6 +98,24 @@ export function statusOf(s: Pick<GroupSessionState, "phase" | "arrived" | "elaps
   if (isEntering(s)) return tr("Connecting…");
   if (s.elapsedS !== null) return fmtClock(s.elapsedS);
   return s.call?.people.some((p) => p.state === "RINGING") ? tr("Calling…") : tr("Waiting for others to join…");
+}
+
+/**
+ * What the surfaces of my own call say and offer about its recording. `recorded`
+ * is null while nobody knows yet, and the tick that was just moved before the
+ * server has answered. `choosing` is what RecordingChoice reads: until somebody
+ * has come it is a tick, and from then on a button.
+ */
+export function recordingOf(g: Pick<GroupSessionState, "call" | "ring" | "recording">) {
+  const { choice, wish, started, busy, problem, lost } = g.recording;
+  const recorded = wish ?? g.call?.recording_enabled ?? g.ring?.recording_enabled ?? null;
+  const phase = g.call?.status === "RINGING" ? "outgoing" as const : "in_call" as const;
+  return {
+    recorded, started, lost,
+    /** The words, unless the tick is there to say it. */
+    said: recorded !== null && showsRecordingNotice(phase, choice) ? recorded : null,
+    choosing: { phase, choice: choice && !!g.call, recorded: recorded === true, busy, problem },
+  };
 }
 
 /** The one line under a surface that has room for one: what was just refused or

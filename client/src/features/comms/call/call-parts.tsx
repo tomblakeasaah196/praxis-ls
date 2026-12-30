@@ -32,10 +32,11 @@ function RecordingDot({ on }: { on: boolean }) {
  * line is announced, and again when it changes. What is done with the recording
  * is behind the ⓘ; which companies do it is on Settings → Calls. `started` is
  * the moment after it was turned on during the call. `theirs`: about the call of
- * somebody who waits, beside the words about the one that is on.
+ * somebody who waits, beside the words about the one that is on. `group`: more
+ * than two people are told.
  */
-export function RecordingNotice({ recorded, started = false, theirs = false, className }: {
-  recorded: boolean; started?: boolean; theirs?: boolean; className?: string;
+export function RecordingNotice({ recorded, started = false, theirs = false, group = false, className }: {
+  recorded: boolean; started?: boolean; theirs?: boolean; group?: boolean; className?: string;
 }) {
   const words = theirs
     ? (recorded ? tr("Their call is recorded.") : tr("Their call is not recorded."))
@@ -48,7 +49,9 @@ export function RecordingNotice({ recorded, started = false, theirs = false, cla
       </p>
       {recorded && (
         <InfoHint label={tr("About Recording")} panelClassName="z-[80]">
-          {tr("You are both told. The recording is turned into a transcript and a summary, with outside services your company uses.")}
+          {group
+            ? tr("Everyone on the call is told. The recording is turned into a transcript and a summary, with outside services your company uses.")
+            : tr("You are both told. The recording is turned into a transcript and a summary, with outside services your company uses.")}
         </InfoHint>
       )}
     </div>

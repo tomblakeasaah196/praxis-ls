@@ -71,7 +71,7 @@ export function IncomingRing({
     >
       <div className={cn("flex flex-col", full && "flex-1 md:flex-none")}>
         <div className="flex min-h-8 items-center justify-between gap-3">
-          <RecordingNotice recorded={recordingEnabled} />
+          <RecordingNotice group={!!group} recorded={recordingEnabled} />
           <Button
             variant="ghost"
             size="icon"
