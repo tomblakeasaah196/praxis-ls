@@ -205,7 +205,7 @@ async function queueReceipt(req, applicantId) {
     // of setImmediate stops the whole server.
     setImmediate(async () => {
       try {
-        await require("../../../jobs/handlers/application-receipt")({ data });
+        await require("../../../jobs/run-here").runHere(require("../../../jobs/handlers/application-receipt"), data);
       } catch (e) {
         logger.error({ err: { message: e && e.message } }, "[careers] application receipt failed in-process");
       }

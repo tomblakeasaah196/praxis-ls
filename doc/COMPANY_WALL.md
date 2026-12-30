@@ -54,7 +54,10 @@ companies on screen and prints one at a time.
 
 - **A new route** needs `authMiddleware`, `portalAuth` or `publicReader`
   (`tests/unit/company-wall-viewers.test.js`).
-- **Work outside a request or a job** passes `{ viewer }` to `withTenantConnection`.
+- **Work outside a request or a job** passes `{ viewer }` to `withTenantConnection`. A job run in a
+  request because the queue is down goes through `jobs/run-here.js`, which names the system as the
+  runner does. One that forgot would find nobody and say nothing
+  (`tests/unit/company-wall-jobs.test.js`).
 - **Work inside a request that must reach both sides** (writing somebody's notification,
   counting seats, finding who approves) runs in `asSystem(client, fn)` from
   `shared/db/viewer.js`, or is exported as `acrossTheWall(fn)`. Its result must not name,
@@ -110,9 +113,13 @@ and not notified. A conversation left with only hidden people is hidden.
 A mailbox follows who holds it and who works in it, and what was noted about it, or about an email in
 it, follows the mailbox. One that carries a hidden person's own address (their login or work email, or
 a personal mailbox they handed over) is hidden too, even shared and even with a CEO in it, until an
-ordinary colleague of the reader works in it. A company address such as info@ is shown. In one that both companies work in, a colleague of the other side is shown as
-their company: on an email they sent, a note, an assignment, "is sending this email now". A draft they
-have not sent yet stays theirs, and is not mentioned.
+ordinary colleague of the reader works in it. A company address such as info@ is shown.
+
+In one that both companies work in, a colleague of the other side is shown as their company: on an
+email they sent, a note, an assignment, "is sending this email now". A draft they have not sent yet
+stays theirs, and is not mentioned. Emails from it are signed by the team alone, whatever the sender
+chose: "Sent by" and a name would be read by the other side (`signature.repo.sharedAcrossTheWall`).
+A CEO does not make a mailbox one of both companies, so theirs sign as before.
 
 ## A stored paper
 

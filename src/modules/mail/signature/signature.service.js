@@ -297,7 +297,10 @@ async function resolveFor(client, {
   }
 
   const person = userId && !system ? await repo.loadPerson(client, userId) : null;
-  const team = teamOf(mailbox, { system, language, signAs, person });
+  // Whatever was asked for: a mailbox both companies work in names nobody (ACC-09).
+  const named = signAs === "TEAM_AND_ME" && !system && mailbox && mailbox.kind === "SHARED"
+    && !(await repo.sharedAcrossTheWall(client, connectionId));
+  const team = teamOf(mailbox, { system, language, signAs: named ? signAs : "TEAM", person });
   const profile = userId && !system ? await repo.getProfile(client, userId) : null;
   // A person switching THEIR signature off does not switch off the team's: the
   // signature on a shared mailbox belongs to the mailbox.

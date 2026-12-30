@@ -621,6 +621,40 @@ d("The company wall", () => {
       expect((await read(w.sam))[0]).toContain(w.sue.name);
     });
 
+    it("signs as the team alone in a mailbox ordinary people of both companies work in, and as before in every other", async () => {
+      const { VIEWER } = require("../../src/shared/db/viewer");
+      const signatures = require("../../src/modules/mail/signature/signature.service");
+      const box = async (tag, kind, owner, ...members) => {
+        const c = await one("INSERT INTO live.email_connection (email_address, provider, kind, owner_user_id, display_name) VALUES ($1, 'imap_smtp', $2, $3, 'Front Desk') RETURNING email_connection_id AS id",
+          [`sign-${tag}.t1@example.test`, kind, owner && owner.user]);
+        for (const m of members) await su.query("INSERT INTO live.email_connection_member (email_connection_id, user_id) VALUES ($1, $2)", [c.id, m.user]);
+        return c.id;
+      };
+      const boxes = {
+        both: await box("both", "SHARED", null, w.ann, w.sue),
+        heldAcross: await box("held", "SHARED", w.sue, w.ann),
+        ours: await box("ours", "SHARED", null, w.ann, w.abe),
+        withCeo: await box("ceo", "SHARED", null, w.ann, w.ceo),
+        left: await box("left", "SHARED", null, w.ann, w.sue),
+      };
+      await su.query("UPDATE live.email_connection_member SET revoked_at = now() WHERE email_connection_id = $1 AND user_id = $2", [boxes.left, w.sue.user]);
+      const signed = (p, id, signAs = "TEAM_AND_ME") => live.as(p, async () => {
+        su[VIEWER] = p.user;
+        try {
+          const s = await signatures.resolveFor(su, { userId: p.user, connectionId: id, language: "en", signAs });
+          return /Sent by/.test(s.text);
+        } finally { delete su[VIEWER]; }
+      });
+      const all = async (p) => Object.fromEntries(await Object.entries(boxes).reduce(async (done, [k, id]) => [...(await done), [k, await signed(p, id)]], Promise.resolve([])));
+      const asked = { both: false, heldAcross: false, ours: true, withCeo: true, left: true };
+      expect(await all(w.ann)).toEqual(asked);
+      expect(await signed(w.sue, boxes.both)).toBe(false);
+      // A CEO's own name there would tell the other company nothing, but the mailbox signs one way for all.
+      expect(await signed(w.ceo, boxes.both)).toBe(false);
+      expect(await signed(w.ceo, boxes.withCeo)).toBe(true);
+      expect(await signed(w.ann, boxes.ours, "TEAM")).toBe(false);
+    });
+
     it("says the company for a hidden person named in the log of emails sent, and on an interview's panel", async () => {
       const { VIEWER } = require("../../src/shared/db/viewer");
       const mail = require("../../src/modules/mail/mail/mail.repo");
