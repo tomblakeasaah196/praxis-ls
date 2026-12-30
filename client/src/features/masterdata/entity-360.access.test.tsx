@@ -412,3 +412,25 @@ describe("Corporate entities 360 · a new address starts as Active", () => {
     expect(await active()).toBeChecked();
   });
 });
+
+/** The signature's missing details lead here: what a German company prints on every email. */
+describe("Corporate entities 360 · a link to the commercial register or a managing director", () => {
+  const EDITS = { "MOD-01": ["create", "edit"], ...WITH_STORY };
+
+  it("opens a new register entry", async () => {
+    await openTab("Identity & registrations", EDITOR, EDITS, "&edit=registrations&row=new&field=number");
+    expect(await screen.findByRole("dialog", { name: "Add Registration" })).toBeInTheDocument();
+    expect(screen.getByDisplayValue("HRB")).toBeInTheDocument();
+  });
+
+  it("opens the very person", async () => {
+    await openTab("People & shareholding", EDITOR, EDITS, "&edit=people&row=p1&field=full_name");
+    expect(await screen.findByRole("dialog", { name: "Edit Person" })).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Awa Tchoua")).toBeInTheDocument();
+  });
+
+  it("opens nothing for a role that may only read", async () => {
+    await openTab("People & shareholding", VIEW_ONLY, WITH_STORY, "&edit=people&row=p1&field=full_name");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

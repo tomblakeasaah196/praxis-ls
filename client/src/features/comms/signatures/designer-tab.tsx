@@ -111,6 +111,12 @@ function LivePreview({
             height={card?.height ?? 325}
           />
         )}
+        {/* Text under the card in the email, so it is not in the card's picture. */}
+        {card?.legal_line ? (
+          <p lang={card.legal_language || undefined} className="micro text-muted-foreground">
+            {card.legal_line}
+          </p>
+        ) : null}
       </div>
     </>
   );

@@ -24,6 +24,7 @@
 
 const crypto = require("crypto");
 const { formatSignerName } = require("../../../services/signatures/names");
+const statutory = require("./signature.statutory");
 
 const join = (parts, sep = " · ") =>
   parts.map((p) => (p === null || p === undefined ? "" : String(p).trim())).filter(Boolean).join(sep);
@@ -236,7 +237,10 @@ function resolve(input = {}, lang = "en") {
   const logoUrl = httpsUrl(entity.logo_url || entity.logo_light_ref);
   const logoData = input.logo || logoUrl || null;
 
-  const legalLine = layout.show_legal
+  // A German company prints its own line under the signature, whatever the
+  // template says (signature.statutory). This one would add the share capital,
+  // and with it a duty to state the contributions still unpaid.
+  const legalLine = layout.show_legal && !entity.statutory
     ? join([
       entity.legal_form,
       entity.share_capital
@@ -262,6 +266,9 @@ function resolve(input = {}, lang = "en") {
     email,
   ]);
 
+  // What a German company must still fill in, for signature.gaps.
+  const lawful = statutory.toFix(entity);
+
   const personLine = team
     ? (team.label || companyName)
     : join([fullName, credentials]);
@@ -273,6 +280,7 @@ function resolve(input = {}, lang = "en") {
     // Carried so a "missing P.O. Box" gap can link to THIS entity's dossier
     // rather than to the entity list for the reader to find it again.
     entity_id: entity.entity_id || null,
+    ...(lawful ? { statutory: lawful } : {}),
     kind: layout.kind || "classic",
     width_px: Number(layout.width_px) || 650,
     height_px: Number(layout.height_px) || 325,

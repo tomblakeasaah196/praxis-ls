@@ -490,6 +490,7 @@ function EntityForm({
           </Field>
           <Field
             label={tr("Legal Form")}
+            data-field="legal_form"
             about={tr("Verified for the selected country and printed on the letterhead")}
           >
             <LegalFormPicker

@@ -238,7 +238,7 @@ async function send(run, { invoiceId, input, actor = {}, origin = null, env = "l
   try {
     const body = await run((c) => require("../../operations/_shared/paper-mail").dressed(c, letter, { company }));
     info = into ? await mail((m) => conversations().send(m, {
-      actor, into, env, slug, sendPoint: "invoice.issued", signed: !into.thread,
+      actor, into, env, slug, sendPoint: "invoice.issued", signed: !into.thread, companyId: inv.entity_id || null,
       message: { to: input.to, cc, bcc, subject, html: body.html, text: body.text, files: attachment },
       entityRef: who && who.party_id ? `client:${who.party_id}` : null,
     })) : await run((c) => require("../../../services/email.service").send(c, {

@@ -138,6 +138,11 @@ stays theirs, and is not mentioned. Emails from it are signed by the team alone,
 chose: "Sent by" and a name would be read by the other side (`signature.repo.sharedAcrossTheWall`).
 A CEO does not make a mailbox one of both companies, so theirs sign as before.
 
+Under every email a German company also prints all its managing directors by name, because the law asks
+for it (§ 35a GmbHG). One who works for the other company is among them: that name is a public fact of
+the company it directs. Only the name is read across the wall (`signature.repo.directorNames`), never
+their post or their record, and somebody who may not see them gets no link to them.
+
 ## A stored paper
 
 A payslip, a contract, a letter or any file about a person is one row of `document_vault`, and

@@ -179,3 +179,16 @@ Three rules hold for all of them:
 `tests/unit/standalone-mails.test.js` reads the source for every file that hands words to the mailer and
 fails when one does not use the letterhead. A reply a colleague types is the one exception: it is their
 letter, under their own signature.
+
+## 7. What a German company must print
+
+German law (§ 35a GmbHG) has a GmbH or a UG name its legal form, seat, register court, register number
+and every managing director on every business letter, emails included. `mail/signature/signature.statutory.js`
+decides which company that is, from its country and legal form, and writes the line. It is added as text
+under the signature after the cache, and alone where there is no signature.
+
+- An email that signs itself (`signature: "none"`) carries it too, **if its caller passes `entityId`**.
+  Pass it whenever the email leaves in one company's name.
+- The line is in the language of the email: German, English or French.
+- It never says the share capital: the law would then ask for the unpaid contributions as well.
+- A missing fact is left out, the email leaves, and `signature.gaps` says what to fill in and where.
