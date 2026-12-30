@@ -408,7 +408,8 @@ d("the words of a group call", () => {
       // `pass` moves every time in the table with it.
       const still = ([row, s, t]) => [row.transcription_state, row.transcription_attempts, !!row.finalised_at, s.draft_status, s.summary_text, s.update_available, said(t), t.state, t.certified];
       expect(still(after)).toEqual(still(before));
-      expect(w.state.events).toEqual([]);
+      // The line in the conversation may say only now that the call is over: two seconds between two of them.
+      expect(w.state.events.filter((x) => x.event !== "call:group_progress")).toEqual([]);
 
       expect(await reads(ann, id)).toEqual(["LEFT", true, "CERTIFIED", true, "SENT"]);
       expect(await reads(cat, id)).toEqual(["REMOVED", true, "CERTIFIED", false, undefined]);
