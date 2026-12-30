@@ -95,6 +95,7 @@ import { CallElsewhereLine } from "./call-elsewhere-line";
 import { setCallView, type CallView } from "./call-view";
 import { callInChat, nextVoices } from "./group-here";
 import { GroupCallKey, RowCallLine, RowJoinKey, RowMarksAbove } from "./group-start";
+import { NO_RECORDING } from "./group-recording";
 import { closeGroupStart, openGroupStart } from "./group-start-open";
 import { ThreadCallStrip } from "./thread-call-strip";
 
@@ -111,7 +112,7 @@ const idle = () => ({
   phase: "idle", call: null, ring: null, ringSecondsLeft: 0, answerError: null, target: null, targetGroup: null, room: {}, arrived: false,
   muted: false, held: false, away: false, micNeedsTap: false, recovering: false, quality: { state: "good" }, audio: { kind: "none", busy: false, failed: false },
   noise: { enabled: false, status: "off", reason: null }, audioBlocked: false, elapsedS: null, minutesLeft: null, notice: null, problem: null, busy: false,
-  invite: null, elsewhere: null, cut: null, refused: null, full: null, ended: null, progress: {},
+  invite: null, elsewhere: null, cut: null, refused: null, full: null, ended: null, progress: {}, recording: NO_RECORDING,
 });
 const onIt = (over: Record<string, unknown> = {}) => ({
   phase: "in_call", call: callOf({ amadou: "JOINED", me: "JOINED", berthe: "JOINED" }), target: null, arrived: true, elapsedS: 75,
@@ -190,7 +191,9 @@ describe("the group this device is on is on screen, once, with a way out", () =>
     const seen = usable();
     expect(seen).toHaveLength(1);
     expect(within(seen[0]).getByRole("button", { name: "Leave" })).toBeInTheDocument();
-    expect(seen[0].textContent).toContain("This call is not recorded.");
+    // Going in, nobody has said yet whether it is recorded, so nothing is said.
+    if (phase === "in_call") expect(seen[0].textContent).toContain("This call is not recorded.");
+    else expect(seen[0].textContent).not.toContain("This call is");
     if (locked) {
       expect(seen[0].dataset.callSurface).toBe("lock");
       expect(document.getElementById("praxis-lock-root")!.textContent).not.toMatch(/Amadou|Berthe|Operations/);
@@ -439,7 +442,7 @@ describe("the phone at the top of the conversation", () => {
     expect(await within(panel).findByText("Amadou Diop")).toBeInTheDocument();
     expect(within(panel).queryByText("Paul")).toBeNull();
     await userEvent.click(within(panel).getByRole("button", { name: /Start Call/ }));
-    expect(G.fns.startGroup).toHaveBeenCalledWith("g1", ["amadou", "berthe"]);
+    expect(G.fns.startGroup).toHaveBeenCalledWith("g1", ["amadou", "berthe"], true);
     act(() => G.set({ ...onIt({ call: callOf({ me: "JOINED", amadou: "RINGING", berthe: "RINGING" }), elapsedS: null }) }));
     expect(screen.queryByRole("dialog", { name: /Start/ })).toBeNull();
     expect(usable().map((el) => el.dataset.callSurface)).toEqual(["screen"]);
@@ -466,7 +469,8 @@ describe("the phone at the top of the conversation", () => {
     S.call = { ...S.call, status: "ENDED" };
     act(() => G.set({ progress: { g1: null } }));
     expect(await within(panel).findByRole("button", { name: "Start Call" })).toBeInTheDocument();
-    expect(within(panel).getAllByRole("checkbox")).toHaveLength(2);
+    // Its two people, and the recording.
+    expect(within(panel).getAllByRole("checkbox")).toHaveLength(3);
   });
 
   it("closing it while the call is being started is leaving", async () => {

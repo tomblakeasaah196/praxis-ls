@@ -816,9 +816,9 @@ returned. Draw it with the existing three bars (`QualityLine`).
 
 - **Order:** G0, G1, G2, G3, G4, G5, G6. G0 and G1 do not depend on each other.
   G5 and G6 do not depend on each other.
-- **Between G3 and G4 a group call is not recorded, and says so.** The server
-  answers "not recorded" for every group, the tick is not shown, and the screens
-  read "This call is not recorded." Never show "recorded" before it is true.
+- **Never show "recorded" before it is true**, nor "not recorded" before it is known.
+  Between G3 and G4 no group call was recorded, and every screen said so. From G4 the
+  starter's choice counts (D11), and while a page is still joining it says nothing of it.
 - **Permissions:** the existing `MOD-64V`. `view` to join, `create` to start.
   Being host is a fact of the call, not a permission.
 - **Feature:** `group_calls`, catalogue row in a platform seed like
@@ -844,12 +844,13 @@ returned. Draw it with the existing three bars (`QualityLine`).
   | `app` | From | The page understands |
   | --- | --- | --- |
   | 1 | G0 | that recording can start during a call |
-  | 2 | G3 | group calls, and moving into one |
-  | 3 | G5 | a screen shown to it |
+  | 2 | G3 | group calls, and moving into one. No longer enough: see 3 |
+  | 3 | G4 | that a group can be recorded, and recording its own person. From here every group call asks for 3 |
+  | 4 | G5 | a screen shown to it |
 
   When the other person's page is too old, the server refuses with 409
   `OTHER_APP_OLD`: Record This Call during a call (1), Add Someone (2, for both
-  people), Share Screen in a one-to-one call (3). In a group the screen is shown
+  people; since G4 this asks for 3), Share Screen in a one-to-one call (4). In a group the screen is shown
   anyway, and the person showing reads who cannot see it. Never leave someone out
   in silence: a call recorded without its line on one of the two screens is "the
   one failure this must not have" (the comment above `recordingEnabled`).
@@ -1394,6 +1395,196 @@ back in the room; one-to-one calls behave as before.
 
 **Auto-merge off:** it changes the pipeline one-to-one calls use.
 
+> **BUILT 30/12/2026, the server's part.** Migration `16540`. The pipeline is now
+> several files: `smartcomm.call.sides.js` (who the sides are, and their stays),
+> `smartcomm.call.transcript.js` (the words, put together), `smartcomm.call.echo.js`,
+> `smartcomm.call.voice.js` and `smartcomm.call.prompt.js`. What differs from the
+> text below:
+>
+> - **The caller's choice counts in a group from now on** (D11, §3.7): `record` when it
+>   is started, `POST /calls/:id/record` afterwards. The state of the group carries
+>   `recording_enabled`, `recording_on_at` and, for the starter, `recording_available`.
+>   There is **no separate `call:recording` event in a group**: every change of it is a
+>   `call:group_state` with the next `rev`, which a page reads already. During the ring
+>   the notification is corrected in silence, by the job `group-recording`.
+> - A part is sent with its `stay` as well as its number, and the two must agree.
+>   `PARTS_PER_STAY` 60, `STAY_NUMBERS` 100.
+> - **A stay whose page never came into the room** (`in_room_at` empty) is waited for
+>   one minute after the call and not ten: such a page recorded nothing. A stay of 5 s
+>   or less is waited for by nobody. Every group is looked at 61 s after its end, and
+>   again after ten minutes as before.
+> - A gap in a group ends where the stay ends. A page that died gives one from its last
+>   piece to the end of its stay. Somebody with no recording at all is not a list of
+>   gaps: they are named once.
+> - **What became of each person** is said by the server, `people` in the transcript:
+>   `SPOKE`, `SAID_NOTHING`, `NOT_RECORDED`, `NOT_TRANSCRIBED`, `PENDING`,
+>   `NOTHING_TO_RECORD` (gone before the recording was turned on), `ERASED`, `DELETED`.
+> - **Two phones in one room.** "The same sentence" is four words out of five in the same
+>   order, within 2 s. Under seven words ("yes", "je suis d'accord avec ça") it counts
+>   only when it is 10 dB quieter, and never when the levels are not known: several people
+>   do agree at once, and the same sentence under two names can be seen, while an
+>   agreement that is gone cannot. It is done when the transcript is read, never in the
+>   table, so nothing anybody said is lost by it.
+> - **Whoever the host took out reads nothing of the record** until they come in again:
+>   they would read what was said after they were gone. `removed_at` on their row, because
+>   `state` does not keep it (called again without answering, they are `MISSED`). The
+>   answer is 403 `CALL_RECORD_CLOSED` with a sentence, for the transcript, the summary, a
+>   re-run and the assistant, which asks the same functions. They get no alert, and the
+>   call stays in their list with `may_read: false`. A summary posted in the conversation
+>   is a message there and is not affected. Whoever left by themselves reads everything.
+> - **A line that was cut** goes on with the same stay and arrives a second time.
+>   `first_in_room_at` keeps when it first came in: the recording began then, and a lost
+>   first piece is named from there. In a stay a part that begins before what is in front
+>   of it is a clock that is wrong, never a number that was not used.
+> - **A long call.** A group's transcript goes to the model up to 120,000 characters
+>   (60,000 for a call of two). When the end does not fit, the summary itself says so to
+>   whoever reads it, in both kinds of call.
+> - **Words that come in while the summary is being written** are in the next one:
+>   `finalised_at` says how far the words go that are in it, and the job looks once more
+>   when it has written. For both kinds of call; before, such a part was in no summary.
+> - `KEPT`: whoever was on the call finds the summary on its record, and an alert in the
+>   bell only, because it asks them for nothing. Send, rewrite and discard answer 409
+>   `SUMMARY_ON_RECORD`.
+> - **Somebody erased stays erased**: `words_erased_at` on their row. A part that was
+>   still on their device is refused, a re-run does not bring their words back, and what
+>   a speech service was still writing down is thrown away. When they spoke goes too.
+> - A group with nobody but one speaker, or with a third who only listened, is a call
+>   like any other: the summary's prompt says of each person what is known of them.
+> - **The company switches recording off after a call.** For a call that is over, what counts
+>   is whether that call was recorded (`recording_on`), and the switch counts only while a
+>   call goes on. One that has a summary, words or a state keeps them, whatever runs over it
+>   afterwards; only a call of which nothing was ever written down becomes `NO_RECORDING`.
+>   Switched off before the summary was written: nothing more is asked or sent, and it is
+>   finished by the sweep once the company records again, however late that is. For both kinds
+>   of call; before, a call of two that was certified and sent became "not recorded".
+>
+> **BUILT 30/12/2026, only the voice is sent.** `smartcomm.call.speech.js` (the job of a
+> person in a group), `smartcomm.call.voice.js` (where a voice is),
+> `smartcomm.call.clips.js` (what goes in one request, and every word back in its
+> place), `services/ai/speech-audio.service.js`. A part of a call of two is sent whole,
+> as before. What differs from the text below:
+>
+> - **The server listens, and not the recorder in the browser.** A browser slows the
+>   clock of a hidden tab, so a meter there would miss words, and nobody would know;
+>   a part saved after a crash would have no measure; and the server opens the part
+>   anyway to cut it. Opening two minutes takes a quarter of a second. In doubt a
+>   sound counts as a voice. Mute is silence, so what is said on mute is nowhere.
+>   Measured 30/12/2026 on three spoken voices, French and English, after the browser's own
+>   compression: quiet (25 dB below a normal voice), whispered, in an office, beside a road,
+>   while typing, and one "oui" of half a second in two minutes: 99.7% of the speech kept
+>   or more. Nobody speaking: steady noise sends nothing, and two minutes of (made) typing
+>   under a second. **Typing** is told from a voice by two signs together, short knocks and
+>   no pitch anywhere; one of them alone would lose a whisper.
+>   **The shortest sound that can be a word is 150 ms.** Of 48 short words in six kinds of
+>   room one is missed ("it", said alone). With 100 ms none is, and three times as much
+>   typing counts as a voice: 2.7 s instead of 0.8 s in 72 recordings of two minutes.
+> - **One request holds the voice of several parts of one person**, up to two minutes of
+>   it, and goes during the call as soon as there is one minute. Not more, because the
+>   service settles on one language for a whole request. What is left goes when the
+>   person's stay is declared, or a minute after the call.
+> - Groq is asked for the time of each **word**, because it may hear two stretches as one
+>   sentence. **Gemini** gives no times, so it gets the stretches one by one in a single
+>   request, none longer than 20 s, and each stands at its own start.
+> - **Two attempts for each part, and no part is lost with the others of its request.**
+>   Groq failed: each part goes to Gemini on its own. Groq had no room, known before or said
+>   by a 429 just then: together to Gemini, and if that fails, each on its own.
+> - **Under a second of voice on the whole call** is a breath or a chair, and is sent to
+>   nobody. Any other word is sent, however short and wherever it is, a last "yes" alone
+>   in its part too. While it is not known what else a person will say, such a word waits:
+>   until their recordings are all here, at the latest a minute after the call, or ten
+>   when a device never says that it is done.
+> - **A part the server cannot open** says nothing about what is in it. It goes whole, as a
+>   part of a call of two does, and has failed only when no service can read it either.
+> - Two recordings are opened at a time in one worker process, whatever
+>   `CALL_TRANSCRIBE_CONCURRENCY` is (8), each for a minute at most.
+> - **Calls of two go first.** Groups may fill 60% of a service's minute and hour and have
+>   a queue of their own. So the hourly figure in the settings must be the key's real one.
+> - **A service that is full is not a failure**: a 429 says until when, and nobody asks it
+>   before. One that does not say is asked again after a minute, then after two, four, up
+>   to an hour, until it answers. A group's words wait, up to a day; **the first summary
+>   waits for all of them**, and is posted when they are there. In a call of two a part
+>   still fails when both are full, as before.
+> - **The three settings, and what happens when they are wrong.** They are the limits of
+>   the keys, for all companies together. Free Groq key (30/12/2026: 10 requests a minute
+>   and 100 a day, 1,800 s of sound an hour and 7,200 a day):
+>
+>   | Setting | Default | Free key | Paid key |
+>   | --- | --- | --- | --- |
+>   | `GROQ_TRANSCRIBE_RPM` | 20 | 10 | the figure of the plan |
+>   | `GROQ_TRANSCRIBE_AUDIO_SECONDS_PER_HOUR` | 7200 | 1800 | the figure of the plan |
+>   | `GEMINI_TRANSCRIBE_RPM` | 60 | the figure of the plan | the figure of the plan |
+>
+>   Too high, and the service says 429 itself: it is left alone until it has room, a
+>   group's words go to the other one or wait, and nothing is lost. Too low, and Gemini is
+>   asked sooner than needed and a group's words come later. The limits of a day are not
+>   counted here: Groq's own 429 says when its day is over. A wrong figure costs time in a
+>   group; in a call of two it can cost a part when both services are full, as before.
+>
+> **BUILT 30/12/2026, the screens.** Each device records its own person, in
+> `group-recording.ts`, with the recorder, the outbox and the re-sending of a call of two.
+> What differs from the text above and below:
+>
+> **The choice to record**
+>
+> - The tick is in the start panel, on the calling screen while nobody has joined, and then
+>   the button **Record This Call**, for the starter only: on the call's screen and on the
+>   strip in the conversation. Turned on, everybody reads "Recording started" for 5 s, then
+>   "This call is recorded." with an ⓘ that says what is done with it.
+> - Where the company does not record there is no tick, and the start sends `record: false`.
+> - Nothing is said of the recording while a page does not know it yet (it is joining).
+> - `APP_LEVEL` is 3: a page of before G4 would be on a recorded call without recording its
+>   person and without saying so. It is asked to reload, as for any group call (§4).
+>
+> **The record of a group call**
+>
+> - Its order is Summary, Transcript, People: what most come for is first.
+> - **Everybody who was on the call reads the summary there**, once it is sent or kept.
+>   Before that the others read "The person who started the call checks the summary first."
+>   `draft_status` and `summary_update_available` come with the record and with the list, only
+>   for whoever may read.
+> - The starter can give each key point and each follow-up to **any person of the call, or to
+>   nobody** ("Nobody Named"): on eight voices the model names the wrong one more easily
+>   than on two, and a wrong name must be put right without rewriting the sentence.
+> - Whoever is not in the transcript stands once under it, "Not in the Transcript", with the
+>   reason: did not speak, not recorded, could not be transcribed, left before it started.
+>   Somebody named with the minutes that are missing is not named there again.
+> - The words of a key point or a follow-up are in a field that grows with them
+>   (`<Textarea grow>`). On a phone they have the whole width, the person stands under them
+>   with the whole name, and the date beside it where there is room. A call of two uses the
+>   same fields.
+> - "Transcript Incomplete" stands beside the summary's badge when somebody's words are
+>   missing: a group's summary can be sent all the same, and its reader must know.
+> - The card in the conversation names everybody who was on the call, and offers the
+>   transcript only to whoever may open it: the server says so for each reader (`may_read`,
+>   where the messages are read). Somebody the host took out is named and is not offered it.
+>   The event and the notification of a message are the same for everybody, and carry no card.
+> - The starter of a call that grew has nothing to check or to send: no badge and no card ask
+>   them to.
+> - The notification of a phone says "Your group call".
+>
+> **Read end to end, 30/12/2026,** in real Chrome, one browser per person, on one laptop, with
+> the real server and worker, a real LiveKit and ffmpeg. The voices are made by a computer and
+> **the speech service and the writer are stand-ins on the same laptop** that know the
+> sentences: they prove who, when, in which order and that nothing is lost, and **say nothing of
+> how well a real service hears**.
+>
+> | What | Result |
+> | --- | --- |
+> | Three voices, English and French, and a silent fourth; 21 sentences, two at once, one across the border of two parts, one person leaves and comes back | every sentence whole, in order, under the right name; times off by 0.5 s at most |
+> | A sentence said on mute | nowhere |
+> | A call of two becomes a group | each has its own transcript, no false gap at the change; the third cannot read the call of two |
+> | Recording turned on during the call | starts there; what was said before is nowhere |
+> | A line cut for about 14 s while its owner goes on talking | every sentence is there |
+> | Two refreshes in the middle | no sentence lost |
+> | Somebody the host takes out | their words stay under their name; they read nothing |
+>
+> A browser drops up to 60 ms of sound where it closes one part of a recording and opens the
+> next (measured: 60 ms), once in two minutes, in calls of two as well. A word can be nicked
+> there; the server joins the two sides without a pause, so the sentence stays one.
+>
+> **Not tested:** the real speech services and the real model on a group, real phones, a real
+> keyboard beside the microphone.
+
 - `smartcomm.call.pipeline.service.js` has about 58 places that know two sides.
   Replace `SIDES` by `sidesOf(call, people)`: `["caller","callee"]` for a
   one-to-one call, `["p1","p2",...]` for a group (everyone who joined). First as a
@@ -1417,7 +1608,7 @@ back in the room; one-to-one calls behave as before.
 - **Send only speech.** In a group each person is silent most of the time, and
   the transcriber invents words in silence. The recorder measures its own
   microphone every 100 ms and sends, with each part, the stretches that hold a
-  voice. A part with less than 1 s of voice is stored but not sent. For the
+  voice. (Built on the server instead: see above.) A part with less than 1 s of voice is stored but not sent. For the
   others the worker cuts the stretches out with `ffmpeg` (already in the image)
   and restores the times afterwards. Eight people for 30 minutes then cost about
   $0.06 to transcribe instead of $0.45 (estimate from the price list).
@@ -1950,7 +2141,7 @@ A starting point. The glossary (`doc/BRAND_GLOSSARY_FR_EN.md`) wins.
 | --- | --- | --- |
 | G0 | `comms_call`: 5 columns | |
 | G2 | `comms_call`: 8 columns, `callee_id` may be empty, one index re-created, one new; `comms_call_participant`; `comms_call_stay`; `feature_state` and `ai_feature_flag` rows; the company wall's rules for calls (§4) | Seed: `group_calls`; `comms_call_metric.group_calls_started` |
-| G4 | Drop the two `side` CHECKs; voice stretches on `comms_call_recording` | |
+| G4 | `16540`: the two `side` CHECKs dropped; `words_erased_at` and `removed_at` on `comms_call_participant`; `first_in_room_at` on `comms_call_stay`; `voice` and `voice_ms` on `comms_call_recording` | |
 
 Take the next free number on the day (§0.1, 13). Each is reversible, can run twice,
 and says its DOWN.
@@ -1980,6 +2171,8 @@ and says its DOWN.
 | `COMPANIES_APART` | A CEO puts people of both companies on one call | Your companies are kept apart, so one call cannot hold people of both. |
 | `SOMEONE_IS_SHOWING` | A second person wants to show a screen | {{name}} is already showing a screen. |
 | `STAFF_CALLS_ONLY` | A client's or an auditor's chat | Group calls are for colleagues only. |
+| `CALL_RECORD_CLOSED` | Somebody the host took out opens the transcript or the summary | You were taken out of this call, so its transcript and summary are not open to you. |
+| `SUMMARY_ON_RECORD` | Send, rewrite or discard of a summary that stays on the record | This summary stays on the call's record. It is not sent to a conversation. |
 
 `RECORDING_OFF` and `NOT_CALLER` exist already: reuse them. Run
 `node scripts/generate-api-docs.js`.

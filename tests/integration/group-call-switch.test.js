@@ -18,6 +18,7 @@ jest.mock("../../src/shared/http/rate-limit", () => mockStand().limits());
 
 const { Client } = require("pg");
 const { open } = require("./helpers/group-call-world");
+const APP = require("../../src/modules/smartcomm/smartcomm.call.vocab").APP_LEVELS.groupCalls;
 
 const d = process.env.DATABASE_URL ? describe : describe.skip;
 jest.setTimeout(180_000);
@@ -42,8 +43,8 @@ d("End and Join", () => {
   afterAll(() => w && w.close());
 
   const times = async (n, fn) => { for (let i = 0; i < n; i += 1) { await fn(i); await w.clean(); } };
-  const go = (who, id) => who.post(`/calls/${id}/join`, { app: 2, leave_current: true });
-  const plain = (who, id) => who.post(`/calls/${id}/join`, { app: 2 });
+  const go = (who, id) => who.post(`/calls/${id}/join`, { app: APP, leave_current: true });
+  const plain = (who, id) => who.post(`/calls/${id}/join`, { app: APP });
   const calm = (...answers) => { for (const a of answers) expect([a.status, a.code]).not.toEqual([500, expect.anything()]); };
   /** The calls somebody is on, by id. */
   async function on(who) {
@@ -85,8 +86,8 @@ d("End and Join", () => {
     it("the one on hold as well, and that one first: a page goes back to the call it holds", async () => {
       const id = await busy([]);
       const held = await w.talking(bob, cat);
-      const ring = await dan.ok.post("/calls", { group_id: await w.direct(dan, cat), app: 2 });
-      expect((await cat.post(`/calls/${ring.call_id}/accept`, { app: 2, hold: true })).status).toBe(200);
+      const ring = await dan.ok.post("/calls", { group_id: await w.direct(dan, cat), app: APP });
+      expect((await cat.post(`/calls/${ring.call_id}/accept`, { app: APP, hold: true })).status).toBe(200);
       w.forget();
       expect((await go(cat, id)).status).toBe(200);
       const ended = w.state.events.filter((e) => e.event === "call:ended" && e.userId === cat.id).map((e) => e.payload.call_id);
@@ -96,7 +97,7 @@ d("End and Join", () => {
 
     it("a call they are only placing: it is cancelled, and the ring stops", async () => {
       const id = await busy([]);
-      const ring = await bob.ok.post("/calls", { group_id: bobAndCat, app: 2 });
+      const ring = await bob.ok.post("/calls", { group_id: bobAndCat, app: APP });
       expect((await go(bob, id)).status).toBe(200);
       expect(await w.row(ring.call_id)).toMatchObject({ status: "CANCELLED", end_reason: "cancelled" });
       expect(w.lastTo(cat, "call:cancelled")).toMatchObject({ call_id: ring.call_id });
@@ -128,14 +129,14 @@ d("End and Join", () => {
     it("a call of two that is becoming a group: before the answer both are over, after it the others go on", async () => {
       const id = await busy([]);
       const early = await w.talking(bob, cat);
-      const grown = (await bob.ok.post(`/calls/${early}/people`, { user_ids: [dan.id], app: 2 })).call_id;
+      const grown = (await bob.ok.post(`/calls/${early}/people`, { user_ids: [dan.id], app: APP })).call_id;
       expect((await go(cat, id)).status).toBe(200);
       expect((await w.row(early)).status).toBe("ENDED");
       expect((await w.row(grown)).status).toBe("CANCELLED");
       expect(await on(dan)).toEqual([]);
 
       const late = await w.talking(bob, eve);
-      const second = (await bob.ok.post(`/calls/${late}/people`, { user_ids: [dan.id], app: 2 })).call_id;
+      const second = (await bob.ok.post(`/calls/${late}/people`, { user_ids: [dan.id], app: APP })).call_id;
       await dan.join(second);
       await bob.join(second);
       expect((await go(eve, id)).status).toBe(200);
@@ -148,7 +149,7 @@ d("End and Join", () => {
     it("whoever rings them, or waits for them, reads that they are on a call", async () => {
       const id = await busy([]);
       await w.talking(bob, cat);
-      const waits = await dan.ok.post("/calls", { group_id: await w.direct(dan, cat), app: 2 });
+      const waits = await dan.ok.post("/calls", { group_id: await w.direct(dan, cat), app: APP });
       expect((await go(cat, id)).status).toBe(200);
       expect((await w.row(waits.call_id)).status).toBe("BUSY");
       expect(await on(cat)).toEqual([id]);
@@ -301,9 +302,9 @@ d("End and Join", () => {
 
     it("somebody who waits for one of the two of a growing call goes to that call: nothing waits for ever", () => times(20, async () => {
       const two = await w.talking(ann, bob);
-      const grown = (await ann.ok.post(`/calls/${two}/people`, { user_ids: [cat.id], app: 2 })).call_id;
-      const waits = await dan.ok.post("/calls", { group_id: await w.direct(dan, bob), app: 2 });
-      await bob.ok.post(`/calls/${two}/people`, { user_ids: [dan.id], app: 2 });
+      const grown = (await ann.ok.post(`/calls/${two}/people`, { user_ids: [cat.id], app: APP })).call_id;
+      const waits = await dan.ok.post("/calls", { group_id: await w.direct(dan, bob), app: APP });
+      await bob.ok.post(`/calls/${two}/people`, { user_ids: [dan.id], app: APP });
       const answers = await Promise.all([plain(cat, grown), go(dan, grown)]);
       expect(answers.map((r) => r.status)).toEqual([200, 200]);
       expect((await w.row(waits.call_id)).status).not.toBe("RINGING");
@@ -343,7 +344,7 @@ d("End and Join", () => {
     await bob.ok.post(`/calls/${a.callId}/decline`);
     await w.pass(3);
     expect(w.lastTo(dan, "call:group_progress")).toMatchObject({ people: 1, places_left: 6 });
-    await ann.ok.post(`/calls/${a.callId}/people`, { user_ids: [eve, ...crowd.slice(0, 5)].map((p) => p.id), app: 2 });
+    await ann.ok.post(`/calls/${a.callId}/people`, { user_ids: [eve, ...crowd.slice(0, 5)].map((p) => p.id), app: APP });
     await w.pass(3);
     expect(w.lastTo(dan, "call:group_progress")).toMatchObject({ people: 1, places_left: 0 });
     expect(await list(dan)).toMatchObject({ people: 1, places_left: 0 });

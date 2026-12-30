@@ -43,7 +43,7 @@ async function insertGroup(client, {
 }
 
 const PERSON = `
-  p.call_id, p.user_id, p.seat, p.state, p.state_at, p.invited_by, p.invited_at, p.joined_at, p.app, p.ring_alerts,
+  p.call_id, p.user_id, p.seat, p.state, p.state_at, p.invited_by, p.invited_at, p.joined_at, p.app, p.ring_alerts, p.words_erased_at, p.removed_at,
   u.full_name AS name, ${shownAvatarOfUser("u")} AS avatar_ref,
   s.stay, s.in_room_at, s.left_at, s.created_at AS stay_at`;
 const LAST_STAY = `
@@ -94,6 +94,8 @@ async function addPerson(client, { callId, userId, state, invitedBy = null, app 
  * A person's row changes. `state` starts its own clock (`state_at`); `at` is for
  * somebody who left before anybody noticed. `asked` is being called again: the
  * same row, asked by somebody else, with its alerts counted from the start.
+ * Whoever was taken out stays marked as that until they come in again: being
+ * called once more and not answering opens nothing to them.
  */
 async function setPerson(client, { callId, userId, state = null, at = null, asked = null, app = null, turnToken = null }) {
   await client.query(
@@ -101,6 +103,7 @@ async function setPerson(client, { callId, userId, state = null, at = null, aske
        state       = COALESCE($3, state),
        state_at    = CASE WHEN $3::text IS NULL OR $3 = state THEN state_at ELSE COALESCE($4::timestamptz, clock_timestamp()) END,
        joined_at   = CASE WHEN $3 = 'JOINED' THEN COALESCE(joined_at, clock_timestamp()) ELSE joined_at END,
+       removed_at  = CASE $3 WHEN 'REMOVED' THEN COALESCE(removed_at, clock_timestamp()) WHEN 'JOINED' THEN NULL ELSE removed_at END,
        invited_by  = CASE WHEN $5::uuid IS NULL THEN invited_by ELSE $5::uuid END,
        invited_at  = CASE WHEN $5::uuid IS NULL THEN invited_at ELSE clock_timestamp() END,
        ring_alerts = CASE WHEN $5::uuid IS NULL THEN ring_alerts END,
@@ -112,6 +115,30 @@ async function setPerson(client, { callId, userId, state = null, at = null, aske
 }
 
 const LAST_POSSIBLE_STAY = 99;
+
+/** Every stay of everybody on this call, in the order they came in. */
+async function staysOf(client, callId) {
+  const { rows } = await client.query(
+    `SELECT user_id, stay, created_at, first_in_room_at, in_room_at, left_at, parts_declared, completed_at
+       FROM comms_call_stay WHERE call_id = $1 ORDER BY user_id, stay`,
+    [callId],
+  );
+  return rows;
+}
+
+/**
+ * One stay's recording is in: how many parts it has. Again with the same number
+ * is the same answer; with another one nothing is written, and the first stands.
+ */
+async function declareStay(client, { callId, userId, stay, parts }) {
+  const { rows } = await client.query(
+    `UPDATE comms_call_stay SET parts_declared = $4, completed_at = COALESCE(completed_at, clock_timestamp())
+      WHERE call_id = $1 AND user_id = $2 AND stay = $3 AND (parts_declared IS NULL OR parts_declared = $4)
+      RETURNING *`,
+    [callId, userId, stay, parts],
+  );
+  return rows[0] || null;
+}
 
 /** Coming in: the stay before this one is over, and a new one begins. The 99th
  *  is used again, which only a page gone wrong could ever reach. */
@@ -127,10 +154,13 @@ async function openStay(client, { callId, userId }) {
   return rows[0].stay;
 }
 
-/** The same page comes back into the stay it had: it has to arrive again. */
+/** The same page comes back into the stay it had: it has to arrive again, and its
+ *  recording goes on, so what it had said about the end of it counts no more. When
+ *  it first came in stays (`first_in_room_at`): its recording began then. */
 async function reopenStay(client, { callId, userId, stay }) {
   await client.query(
-    "UPDATE comms_call_stay SET left_at = NULL, in_room_at = NULL, created_at = clock_timestamp() WHERE call_id = $1 AND user_id = $2 AND stay = $3",
+    `UPDATE comms_call_stay SET left_at = NULL, in_room_at = NULL, created_at = clock_timestamp(), parts_declared = NULL, completed_at = NULL
+      WHERE call_id = $1 AND user_id = $2 AND stay = $3`,
     [callId, userId, stay],
   );
 }
@@ -138,7 +168,7 @@ async function reopenStay(client, { callId, userId, stay }) {
 /** Their page said, from inside the room, that it is there. */
 async function enterStay(client, { callId, userId, stay }) {
   const { rowCount } = await client.query(
-    `UPDATE comms_call_stay SET in_room_at = clock_timestamp(), left_at = NULL
+    `UPDATE comms_call_stay SET in_room_at = clock_timestamp(), left_at = NULL, first_in_room_at = COALESCE(first_in_room_at, clock_timestamp())
       WHERE call_id = $1 AND user_id = $2 AND stay = $3 AND in_room_at IS NULL`,
     [callId, userId, stay],
   );
@@ -167,7 +197,9 @@ async function closePeople(client, callId) {
 }
 
 /** What changes on the call's own row, and one more on its counter. */
-const CALL_COLUMNS = new Set(["host_id", "next_host_id", "presenter_id", "mics_locked", "connected_at", "status"]);
+const CALL_COLUMNS = new Set([
+  "host_id", "next_host_id", "presenter_id", "mics_locked", "connected_at", "status", "recording_on", "recording_on_at", "recording_on_by",
+]);
 async function changeCall(client, { callId, fields = {} }) {
   const set = [];
   const params = [callId];
@@ -292,10 +324,12 @@ async function onLiveGroup(client, { callId, userId }) {
  *  Not one they were never rung for (do not disturb), as with two people. */
 async function listForUser(client, userId, { limit = 50 } = {}) {
   const { rows } = await client.query(
-    `SELECT c.*, CASE WHEN g.kind <> 'DIRECT' THEN g.name END AS channel_name, p.state AS my_state, p.joined_at AS my_joined_at
+    `SELECT c.*, CASE WHEN g.kind <> 'DIRECT' THEN g.name END AS channel_name, p.state AS my_state, p.joined_at AS my_joined_at,
+            s.draft_status, s.update_available AS summary_update_available
        FROM comms_call_participant p
        JOIN comms_call c ON c.call_id = p.call_id
        JOIN comms_group g ON g.group_id = c.group_id
+       LEFT JOIN comms_call_summary s ON s.call_id = c.call_id
       WHERE p.user_id = $1 AND NOT (p.state = 'DND' AND p.joined_at IS NULL)
       ORDER BY c.started_at DESC
       LIMIT $2`,
@@ -335,10 +369,22 @@ async function liveAmong(client, callIds) {
   return { known: rows.map((r) => r.call_id), live: rows.filter((r) => r.live).map((r) => r.call_id) };
 }
 
+/** The group calls this person came in to, and the side they have there. */
+async function sidesOfUser(client, userId) {
+  const { rows } = await client.query(
+    `SELECT p.call_id, 'p' || p.seat AS side
+       FROM comms_call_participant p
+      WHERE p.user_id = $1 AND p.joined_at IS NOT NULL`,
+    [userId],
+  );
+  return rows;
+}
+
 module.exports = {
+  sidesOfUser,
   PLACES,
   lockCall, clockMs, insertGroup, peopleOf, personOn, addPerson, setPerson,
-  openStay, reopenStay, enterStay, closeStays, closePeople, changeCall,
+  openStay, reopenStay, enterStay, closeStays, closePeople, staysOf, declareStay, changeCall,
   grownFrom, liveInChat, lockChat, chatMembers, colleagues, busyPeople, openDirect, groupsOf, onLiveGroup, listForUser, chatName,
   claimRing, liveAmong,
 };

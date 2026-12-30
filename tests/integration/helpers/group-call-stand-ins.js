@@ -8,11 +8,32 @@
  * stands for.
  */
 const { createFakeRedis } = require("../../helpers/fake-redis");
+const tones = require("../../helpers/spoken-tones");
 
 const state = {
   jobs: [],
   events: [],
   pushes: [],
+  /** The recordings that are stored, by key. */
+  objects: new Map(),
+  /** What each speech service was given: `{ by, seconds, said }`. */
+  heard: [],
+  /** What each tone says (helpers/spoken-tones.js), and in which language. */
+  words: [],
+  french: () => false,
+  /** The services that are down: "groq", "gemini", "writer". */
+  down: new Set(),
+  /** The services whose hour is full, and for how many seconds: `["groq", 90]`. */
+  full: new Map(),
+  /** What happens in the world while one of them ("groq", "gemini", "writer") is at work. */
+  meanwhile: async () => {},
+  /** What one of them cannot do, given the sentences in it. */
+  refuses: () => false,
+  /** The recordings this server cannot open itself. */
+  unopened: () => false,
+  /** What the model was asked, and what it answers. */
+  asked: [],
+  answer: () => ({ summary: "A short call.", key_points: [], follow_ups: [] }),
 };
 const redis = createFakeRedis();
 
@@ -27,7 +48,8 @@ const sameJob = (j, id, due) => (SECOND.test(id)
   : j.id === id);
 async function enqueue(queue, name, data, opts = {}) {
   const due = Date.now() + (opts.delay || 0);
-  if (opts.jobId && state.jobs.some((j) => sameJob(j, opts.jobId, due))) return null;
+  // A job that is taken away once it has run leaves its id free.
+  if (opts.jobId && state.jobs.some((j) => sameJob(j, opts.jobId, due) && !(j.done && opts.removeOnComplete === true))) return null;
   const job = { id: opts.jobId || `job-${state.jobs.length}`, queue, name, data, due, done: false };
   state.jobs.push(job);
   return job;
@@ -112,6 +134,49 @@ function callServer() {
   };
   return s;
 }
+/** A service that is down answers 503, one that is full 429 and until when. */
+function answersAt(by) {
+  if (state.down.has(by)) throw Object.assign(new Error(`${by}: 503`), { status: 503 });
+  if (state.full.has(by)) throw Object.assign(new Error(`${by}: 429 rate limit`), { status: 429, headers: { "retry-after": String(state.full.get(by)) } });
+}
+async function onItsWay(by, sentences) {
+  await state.meanwhile(by, sentences);
+  if (state.refuses(by, sentences)) throw Object.assign(new Error(`${by}: 500`), { status: 500 });
+}
+const languageOf = (said) => (said.segments.some((x) => state.french(x.text)) ? "french" : "english");
+
+/** Each word with its time, as the first service gives them when asked. */
+const wordsOf = (segments) => segments.flatMap(({ start, end, text }) => {
+  const words = text.split(" ");
+  const each = (end - start) / words.length;
+  return words.map((word, i) => ({ word, start: start + i * each, end: start + (i + 1) * each }));
+});
+
+/** A speech service hears what is in the sound it is given, and nothing else. */
+function speech(by) {
+  return async ({ audio, wordTimes = false }) => {
+    answersAt(by);
+    const said = tones.hear(audio, state.words);
+    await onItsWay(by, said.segments.map((x) => x.text));
+    state.heard.push({ by, seconds: said.audio_seconds, said: said.segments.map((x) => x.text) });
+    return {
+      text: said.text, provider: by, model: by, audio_seconds: said.audio_seconds, usage: {}, detected_language: languageOf(said),
+      // Only the first of the two says when each sentence was said.
+      ...(by === "groq" ? { segments: said.segments, ...(wordTimes ? { words: wordsOf(said.segments) } : {}) } : {}),
+    };
+  };
+}
+
+/** The second service, asked for several clips at once: words, and no times. */
+async function clipByClip({ clips }) {
+  answersAt("gemini");
+  const heard = clips.map((c) => tones.hear(c, state.words));
+  await onItsWay("gemini", heard.flatMap((h) => h.segments.map((x) => x.text)));
+  const seconds = Math.round(heard.reduce((n, h) => n + h.audio_seconds, 0) * 100) / 100;
+  state.heard.push({ by: "gemini", seconds, clips: clips.length, said: heard.flatMap((h) => h.segments.map((x) => x.text)) });
+  return { clips: heard.map((h) => ({ text: h.text, detected_language: languageOf(h) })), provider: "gemini", model: "gemini", audio_seconds: seconds, usage: {} };
+}
+
 let sfu = null;
 const theCallServer = () => { sfu = sfu || callServer(); return sfu; };
 
@@ -127,6 +192,37 @@ module.exports = {
       sendToUser: async (_client, push) => { state.pushes.push(push); return { sent: 1 }; },
     }),
     room: () => theCallServer().service,
+    storage: () => ({
+      put: async (buffer, { key }) => { state.objects.set(key, Buffer.from(buffer)); },
+      get: async (key) => {
+        if (!state.objects.has(key)) throw new Error(`no object ${key}`);
+        return state.objects.get(key);
+      },
+      delete: async (key) => { state.objects.delete(key); },
+    }),
+    groq: () => ({ transcribe: speech("groq") }),
+    gemini: () => ({ transcribe: speech("gemini"), transcribeClips: clipByClip }),
+    writer: () => ({
+      chat: async ({ messages }) => {
+        const said = messages.map((m) => m.content).join("\n");
+        state.asked.push(said);
+        await state.meanwhile("writer", said);
+        return state.down.has("writer") ? { provider: null, text: "" } : { provider: "gemini", model: "m", usage: {}, text: JSON.stringify(state.answer(said)) };
+      },
+    }),
+    vendors: () => ({ getConfig: async () => null }),
+    sound: () => {
+      const actual = jest.requireActual("../../../src/services/ai/speech-audio.service");
+      return { ...actual, samplesOf: async (audio, o) => { if (state.unopened(audio)) throw new Error("ffmpeg exited SIGKILL"); return actual.samplesOf(audio, o); } };
+    },
+    alerts: () => ({ raise: async () => {} }),
+    /** What the company's own plan allows is tested apart. */
+    allowance: () => ({
+      ...jest.requireActual("../../../src/modules/ai/governance/governance.service"),
+      canUseFeature: async () => ({ allowed: true }),
+      recordUsage: async () => {},
+      audioBudget: async () => ({ allowed: true }),
+    }),
     /** The database login a tenant has on LIVE, which row rules bind. */
     login: () => ({
       ...jest.requireActual("../../../src/services/tenant/db-credential.service"),

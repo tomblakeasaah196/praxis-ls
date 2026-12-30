@@ -1367,6 +1367,17 @@ describe("PPL-12: a complete summary posts itself in the conversation", () => {
     expect(rtTo(U1, "call:summary_ready")[0][3]).toEqual(expect.objectContaining({ status: "SENT" }));
   });
 
+  test("what the caller reads of it says that it is sent, in French too; a draft that waits says nothing new", async () => {
+    settled("callee", 1);
+    await finalise(auto());
+    expect(notifications.notifyMany.mock.calls[0][2].about.variant).toBe("sent");
+    notifications.notifyMany.mockClear();
+    mockStore.current.calls.set(CALL, endedCall({ caller_parts_declared: 1, callee_parts_declared: 1 }));
+    mockStore.current.summaries.clear();
+    await finalise(auto({ summarySend: "review" }));
+    expect(notifications.notifyMany.mock.calls[0][2].about).not.toHaveProperty("variant");
+  });
+
   test("a company that never chose gets it too", async () => {
     settled("callee", 1);
     await finalise(auto({ summarySend: null }));
@@ -1474,6 +1485,21 @@ describe("no audio, no pipeline (A5, B5)", () => {
     const out = await finalise(db(client({ featureState: "off" })));
     expect(out).toEqual({ skipped: "no_recording", reason: "recording_off" });
     expect(mockStore.current.calls.get(CALL).transcription_attempts).toBe(0);
+  });
+
+  // The finalise runs again a minute after the call, from the sweep, and after a re-run.
+  test.each([
+    ["certified", () => ({ transcription_state: "CERTIFIED" })],
+    ["with minutes missing", () => ({ transcription_state: "TRANSCRIPTION_FAILED" })],
+    ["finalised once, and at work again", () => ({ transcription_state: "PROCESSING", finalised_at: new Date().toISOString() })],
+    ["with a summary", () => { pendingSummary({ draft_status: "SENT" }); return {}; }],
+    ["with words and nothing else yet", () => { settled("caller", 1); return {}; }],
+  ])("switched off after the call was recorded: it keeps what it has, and is not called unrecorded: %s", async (_what, having) => {
+    mockStore.current.calls.set(CALL, endedCall(having()));
+    const before = { ...mockStore.current.calls.get(CALL) };
+    expect(await finalise(db(client({ featureState: "off" })))).toEqual({ skipped: "recording_off" });
+    expect(mockStore.current.calls.get(CALL)).toEqual(before);
+    expect(llm.chat).not.toHaveBeenCalled();
   });
 
   test("both sides declared zero parts: NO_RECORDING at once, no LLM", async () => {
@@ -1904,6 +1930,15 @@ describe("a call its caller does not record, and the tenant's switch (G0, audit 
     expect(out).toEqual({ skipped: "no_recording", reason: "not_recorded" });
     expect(mockStore.current.calls.get(CALL).transcription_state).toBe("NO_RECORDING");
     expect(llm.chat).not.toHaveBeenCalled();
+  });
+
+  test("one that is over was recorded, whatever the company switches off later; one that goes on is not any more", async () => {
+    const read = async (over) => {
+      mockStore.current.calls.set(CALL, endedCall({ recording_on: true, ...over }));
+      return (await pipeline.getSummary(client({ featureState: "off" }), { callId: CALL, actor: caller })).recording_enabled;
+    };
+    expect(await read({})).toBe(true);
+    expect(await read({ status: "IN_CALL", ended_at: null })).toBe(false);
   });
 
   test.each(UNRECORDED)("the summary read says not recorded: %s", async (_why, over) => {

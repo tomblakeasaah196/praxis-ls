@@ -6,8 +6,9 @@
  * pressing one button. Starting with nobody ticked is allowed: the others see
  * the Join line and come in quietly.
  *
- * Until group recordings exist (chapter G4) there is no tick for it, and the
- * panel says that the call is not recorded.
+ * RECORDED unless whoever starts it says otherwise: the tick is the starter's, as
+ * between two people (G0), and only where the company records its calls. Without
+ * it the panel says that the call is not recorded.
  */
 import * as React from "react";
 import { tn, tr, tv } from "@/lib/i18n";
@@ -34,6 +35,8 @@ export type GroupStartPanelProps = {
   maxPeople: number;
   /** False while the call server is away. */
   available?: boolean;
+  /** The company records its calls: the starter chooses for this one. */
+  records?: boolean;
   busy?: boolean;
   /** Why it did not start, in the server's words. */
   problem?: string | null;
@@ -41,17 +44,18 @@ export type GroupStartPanelProps = {
    *  panel is only about that call. `running` is null until it has been read. */
   onJoinRunning?: () => void;
   running?: { people: number; names: (string | null)[]; recorded: boolean; full: number | null } | null;
-  onStart: (ring: string[]) => void;
+  onStart: (ring: string[], recorded: boolean) => void;
   onClose: () => void;
 };
 
 const nameOf = (m: ChannelMember) => m.full_name || m.email || tr("Someone");
 
 export function GroupStartPanel({
-  name, members, loadError = null, maxPeople, available = true, busy = false, problem = null, onJoinRunning, running = null, onStart, onClose,
+  name, members, loadError = null, maxPeople, available = true, records = false, busy = false, problem = null, onJoinRunning, running = null, onStart, onClose,
 }: GroupStartPanelProps) {
   const places = maxPeople - 1;
   const [ring, setRing] = React.useState<ReadonlySet<string> | null>(null);
+  const [record, setRecord] = React.useState(true);
   // Decided once, when the members are known: a tick somebody took off stays off.
   const first = React.useMemo(
     () => new Set(members && members.length <= places ? members.map((m) => m.user_id) : []),
@@ -105,7 +109,7 @@ export function GroupStartPanel({
         <>
           <Button variant="outline" onClick={onClose}>{tr("Cancel")}</Button>
           {/* @access:open the panel opens only for `can_dial` (useCallCapabilities), which is this route's own permission. */}
-          <Button loading={busy} disabled={!available || !members} onClick={() => onStart([...ticked])} icon={null}>
+          <Button loading={busy} disabled={!available || !members} onClick={() => onStart([...ticked], records && record)} icon={null}>
             {tr("Start Call")}
           </Button>
         </>
@@ -164,7 +168,17 @@ export function GroupStartPanel({
             )}
           </div>
         </div>
-        <RecordingNotice recorded={false} />
+        {records ? (
+          <Checkbox
+            checked={record}
+            onCheckedChange={setRecord}
+            label={tr("Record This Call")}
+            about={tr("Everyone on the call is told. The recording is turned into a transcript and a summary, with outside services your company uses. Once somebody has joined, it cannot be stopped.")}
+            aboutLabel={tr("About Recording")}
+          />
+        ) : (
+          <RecordingNotice group recorded={false} />
+        )}
       </div>
     </Dialog>
   );

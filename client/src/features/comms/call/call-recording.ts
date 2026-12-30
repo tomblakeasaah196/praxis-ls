@@ -1,27 +1,36 @@
 /**
  * This device's half of a call's recording: the recorder, the queue its parts go
- * up through, and the word that says how many there are.
+ * up through, and the word that says how many there are. In a call of two it is
+ * one of the two sides; in a group it is one person's seat, and each time they
+ * come in (`stay`) is a recording of its own, with its own numbers and its own
+ * last word (group-recording.ts).
  *
  * A part is transcribed as soon as it is up, during the call. "Complete" is said
  * once, when the call is over: a call that is parked for another one, moves to
  * another device or loses its page goes on being recorded later, under the next
  * numbers (owner, 29/12/2026, points 15 to 19).
  */
-import {
-  completeCallRecording, getCallState, uploadCallPart, type CallRecordSide,
-} from "@/lib/smartcomm-api";
+import type { GroupCallView, GroupStanding } from "@/lib/group-call-api";
+import { completeCallRecording, getCallState, uploadCallPart, type CallSpeaker, type CallState } from "@/lib/smartcomm-api";
 import { ApiError } from "@/lib/api-client";
 import { tokenStore } from "@/lib/token-store";
 import i18n from "@/lib/i18n";
 import { CallRecorder } from "./call-recorder";
 import { inTime } from "./call-disk";
 import { UploadOutbox, indexedDbPieces, indexedDbStore, itemId, type OutboxItem } from "./call-upload-outbox";
-import { callIsHeld, forgetCall, isTaken, memoryIsBack, oneTabAtATime, rememberedCalls, rememberPart } from "./call-memory";
+import {
+  callIsHeld, forgetCall, isTaken, memoryIsBack, oneTabAtATime, rememberedCalls, rememberPart, type CallHere,
+} from "./call-memory";
 
 /** The caller's app language, which is also the draft language. */
 const appLanguage = (): "en" | "fr" => (String(i18n.language || "en").startsWith("fr") ? "fr" : "en");
 
 /* ── Up ──────────────────────────────────────────────────────────────────── */
+
+/** The numbers of each stay in a group begin after its own hundred: part 3 of the
+ *  second is 103 (smartcomm.call.sides.js on the server). */
+const STAY_NUMBERS = 100;
+const numberOf = ({ stay, index }: { stay?: number; index: number }): number => (stay ? (stay - 1) * STAY_NUMBERS + index : index);
 
 /** Where a queued part or declaration goes. */
 async function sendItem(item: OutboxItem): Promise<void> {
@@ -37,16 +46,16 @@ async function sendItem(item: OutboxItem): Promise<void> {
 
 async function sendBy(item: OutboxItem, key: string | null): Promise<void> {
   if (item.kind === "complete") {
-    await completeCallRecording(item.callId, { side: item.side, parts: item.parts }, key);
+    await completeCallRecording(item.callId, { side: item.side, parts: item.parts, ...(item.stay ? { stay: item.stay } : {}) }, key);
     return;
   }
   const ext = item.mimeType.includes("mp4") ? "mp4" : item.mimeType.includes("ogg") ? "ogg" : "webm";
-  const file = new File([item.blob], `${item.side}-${item.index}.${ext}`, {
+  const file = new File([item.blob], `${item.side}-${numberOf(item)}.${ext}`, {
     type: item.mimeType || "audio/webm",
   });
   await uploadCallPart(item.callId, file, {
     side: item.side,
-    part_index: item.index,
+    part_index: numberOf(item),
     part_count: item.index,
     duration_ms: Math.min(125_000, Math.round(item.durationMs)),
     ...(item.startedMs === undefined ? {} : { started_ms: item.startedMs }),
@@ -69,20 +78,21 @@ export function callUploads(): UploadOutbox {
 }
 
 /** The highest part of this side's recording that this browser has written. */
-export const lastPartHere = (callId: string, side: CallRecordSide): Promise<number> =>
-  inTime(callUploads().lastPart(callId, side), 0).catch(() => {
+export const lastPartHere = (callId: string, side: CallSpeaker, stay?: number): Promise<number> =>
+  inTime(callUploads().lastPart(callId, side, stay), 0).catch(() => {
     /* @silent:storage — nothing can be read: what the page remembered it is. */
     return 0;
   });
 
 /** This side has `parts` of this call, and no more are coming. */
-export const declareRecording = (of: Recorded, parts: number): Promise<void> => callUploads().add({
-  id: itemId({ kind: "complete", callId: of.callId, side: of.side }),
+export const declareRecording = ({ callId, side, stay, key }: Recorded, parts: number): Promise<void> => callUploads().add({
+  id: itemId({ kind: "complete", callId, side, stay }),
   kind: "complete",
-  callId: of.callId,
-  side: of.side,
+  callId,
+  side,
+  ...(stay ? { stay } : {}),
   parts,
-  key: of.key,
+  key,
   createdAt: Date.now(),
   attempts: 0,
 });
@@ -97,7 +107,8 @@ const LOOK_AGAIN_MS = 60_000;
 /**
  * On app load: send what a closed page had queued (audit E11), put together the
  * part it was still recording, and say "complete" for a call that is over and
- * that nobody comes back to.
+ * that nobody comes back to. A group can be over for its person and go on for the
+ * others.
  */
 export async function resumeCallUploads(): Promise<void> {
   try {
@@ -108,11 +119,8 @@ export async function resumeCallUploads(): Promise<void> {
         !isTaken(callId) && ((await callIsHeld(callId)) ?? Date.now() - savedAt < STILL_WRITING_MS));
       if (left.length) setTimeout(() => void resumeCallUploads(), LOOK_AGAIN_MS);
       for (const call of rememberedCalls()) {
-        if ((await callIsHeld(call.callId)) || isTaken(call.callId) || !(await isOver(call.callId, call.key))) continue;
-        // A group is not recorded yet (chapter G4), so it has no part.
-        if (call.part && (call.side === "caller" || call.side === "callee")) {
-          await declareRecording({ ...call, side: call.side }, call.part);
-        }
+        if ((await callIsHeld(call.callId)) || isTaken(call.callId) || !(await isOver(call))) continue;
+        if (call.part) await declareRecording(call, call.part);
         forgetCall(call.callId, call.page);
       }
     });
@@ -121,10 +129,14 @@ export async function resumeCallUploads(): Promise<void> {
   }
 }
 
-async function isOver(callId: string, key: string | null): Promise<boolean> {
+async function isOver({ callId, key, stay }: CallHere): Promise<boolean> {
   try {
-    const { status } = await getCallState(callId, key);
-    return status !== "IN_CALL" && status !== "RINGING";
+    // It answers for a group as well, with this person's own place on it.
+    const now = (await getCallState(callId, key)) as CallState | GroupStanding | GroupCallView;
+    if (now.status !== "IN_CALL" && now.status !== "RINGING") return true;
+    if (now.kind !== "GROUP") return false;
+    // I am out of it, or in it again by another way: this coming in is over.
+    return now.my_state !== "JOINED" || ("stay" in now && !!now.stay && now.stay !== stay);
   } catch (err) {
     /* @silent:parse — no answer: the next start of the app asks again. A
        refusal says that nobody here has anything to do with it any more. */
@@ -134,7 +146,7 @@ async function isOver(callId: string, key: string | null): Promise<boolean> {
 
 /* ── The recorder ────────────────────────────────────────────────────────── */
 
-type Recorded = { callId: string; side: CallRecordSide; key: string | null };
+type Recorded = { callId: string; side: CallSpeaker; stay?: number; key: string | null };
 type Recording = Recorded & {
   rec: CallRecorder | null;
   /** The first number this page may use, and how many there were before it. */
@@ -146,6 +158,8 @@ let now: Recording | null = null;
 /** Settles once every recording that was stopped is in the queue. */
 let queued: Promise<unknown> = Promise.resolve();
 export const recordingQueued = (): Promise<unknown> => queued;
+/** The call being recorded here right now. A device records one at a time. */
+export const recordingOn = (): string | null => now?.callId ?? null;
 
 /**
  * Start recording this side. Once per call here: a second start is nothing.
@@ -157,17 +171,18 @@ export function startRecording(of: Recorded & {
   held: boolean;
   first: number;
   known: number;
-  /** How long ago the call was answered, in ms. */
+  /** How long ago the call was answered, in ms; a group, when the second person came in. */
   callMs: () => number;
   onLost: () => void;
 }): void {
   if (now) return;
-  const { callId, side, key } = of;
-  const mine: Recording = { callId, side, key, rec: null, first: of.first, known: of.known, onLost: of.onLost };
+  const { callId, side, stay, key } = of;
+  const whose: Recorded = { callId, side, ...(stay ? { stay } : {}), key };
+  const mine: Recording = { ...whose, rec: null, first: of.first, known: of.known, onLost: of.onLost };
   now = mine;
   if (!of.stream) return;
   const language = appLanguage();
-  const part = { callId, side, key, language };
+  const part = { ...whose, language };
   const rec = new CallRecorder({
     callId,
     side,
@@ -183,7 +198,7 @@ export function startRecording(of: Recorded & {
       onPart: (closed) => callUploads().add({
         ...part,
         ...closed,
-        id: itemId({ kind: "part", callId, side, index: closed.index }),
+        id: itemId({ ...whose, kind: "part", index: closed.index }),
         kind: "part",
         createdAt: Date.now(),
         attempts: 0,

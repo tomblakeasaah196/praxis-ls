@@ -395,9 +395,9 @@ describe("what the page tells the server about itself", () => {
     await api.acceptCall("c1");
     await api.reportCallAlive("c1");
     await api.reportCallAlive("c1", "key");
-    expect(sent.map((r) => r.body)).toEqual([{ group_id: "g1", app: 2 }, { app: 2 }, { app: 2 }, { app: 2 }]);
+    expect(sent.map((r) => r.body)).toEqual([{ group_id: "g1", app: 3 }, { app: 3 }, { app: 3 }, { app: 3 }]);
     await api.rejoinCall("c1", "page-2");
-    expect(sent[4].body).toEqual({ device: "page-2", app: 2 });
+    expect(sent[4].body).toEqual({ device: "page-2", app: 3 });
     await api.setCallRecording("c1", true);
     expect(sent[5]).toMatchObject({ url: expect.stringContaining("/smartcomm/calls/c1/record"), body: { on: true } });
   });

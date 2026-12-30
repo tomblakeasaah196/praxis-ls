@@ -76,6 +76,7 @@ function Panel({ groupId, name }: Asked) {
       loadError={loadError}
       maxPeople={caps?.group?.max_people ?? 8}
       available={caps?.group?.available !== false}
+      records={caps?.recording === true}
       busy={phase === "starting"}
       problem={mine?.text ?? null}
       onJoinRunning={running ? () => void joinGroup(running, groupId) : undefined}
@@ -85,7 +86,7 @@ function Panel({ groupId, name }: Asked) {
         recorded: on.recording_enabled,
         full: placesLeft(on) ? null : on.max_people,
       }}
-      onStart={(ring) => void startGroup(groupId, ring)}
+      onStart={(ring, recorded) => void startGroup(groupId, ring, recorded)}
       onClose={close}
     />
   );

@@ -66,16 +66,16 @@ d("group calls with the company wall on", () => {
     expect(Object.values(await w.states(a.callId))).toEqual(["JOINED", "JOINED", "JOINED"]);
     await ann.ok.post(`/calls/${a.callId}/end`);
     expect((await w.row(a.callId)).status).toBe("ENDED");
-    expect((await abe.ok.get("/calls?app=2"))[0].people.map((p) => p.name).sort()).toEqual([ann.name, abe.name, cleo.name].sort());
+    expect((await abe.ok.get("/calls?app=3"))[0].people.map((p) => p.name).sort()).toEqual([ann.name, abe.name, cleo.name].sort());
   });
 
   it("the other company reads nothing of it, even with their CEO on it", async () => {
     const a = await ann.start(north, [abe]);
     await cleo.join(a.callId);
     await w.pass(3);
-    expect(await sue.get(`/calls/${a.callId}?app=2`)).toMatchObject({ status: 404, code: "NOT_FOUND" });
-    expect(await sue.post(`/calls/${a.callId}/join`, { app: 2 })).toMatchObject({ status: 404 });
-    expect(await sue.ok.get("/calls?app=2")).toEqual([]);
+    expect(await sue.get(`/calls/${a.callId}?app=3`)).toMatchObject({ status: 404, code: "NOT_FOUND" });
+    expect(await sue.post(`/calls/${a.callId}/join`, { app: 3 })).toMatchObject({ status: 404 });
+    expect(await sue.ok.get("/calls?app=3")).toEqual([]);
     expect((await sue.ok.get("/channels?limit=50")).map((c) => c.group_call)).toEqual([null]);
     const reached = w.state.events.filter((e) => [sue.id, sam.id].includes(e.userId));
     expect(reached).toEqual([]);
@@ -106,26 +106,26 @@ d("group calls with the company wall on", () => {
   it("nobody of the other company can be added, and the refusal does not say that they exist", async () => {
     const a = await ann.start(north, [abe]);
     await abe.join(a.callId);
-    const theirs = await ann.post(`/calls/${a.callId}/people`, { user_ids: [sue.id], app: 2 });
-    const nobody = await ann.post(`/calls/${a.callId}/people`, { user_ids: [NOBODY], app: 2 });
+    const theirs = await ann.post(`/calls/${a.callId}/people`, { user_ids: [sue.id], app: 3 });
+    const nobody = await ann.post(`/calls/${a.callId}/people`, { user_ids: [NOBODY], app: 3 });
     expect(theirs).toMatchObject({ status: 422, code: "CANNOT_ADD" });
     expect(nobody.error.message).toBe(theirs.error.message);
     expect(Object.keys(await w.states(a.callId))).toHaveLength(2);
-    expect(await ann.post("/calls/group", { app: 2, group_id: north, ring: [sue.id] })).toMatchObject({ status: 422, code: "CANNOT_ADD" });
+    expect(await ann.post("/calls/group", { app: 3, group_id: north, ring: [sue.id] })).toMatchObject({ status: 422, code: "CANNOT_ADD" });
   });
 
   it("a CEO, who sees both, still makes no call of both", async () => {
     const a = await cleo.start(north, [ann]);
     await ann.join(a.callId);
-    const both = await cleo.post(`/calls/${a.callId}/people`, { user_ids: [sue.id], app: 2 });
+    const both = await cleo.post(`/calls/${a.callId}/people`, { user_ids: [sue.id], app: 3 });
     expect(both).toMatchObject({ status: 422, code: "COMPANIES_APART" });
     expect(both.error.message).toBe("Your companies are kept apart, so one call cannot hold people of both.");
     expect(w.told("call:group_ringing")).toEqual([ann.name]);
     // From a call of two as well.
     await cleo.ok.post(`/calls/${a.callId}/end`);
     const two = await w.talking(cleo, ann);
-    expect(await cleo.post(`/calls/${two}/people`, { user_ids: [sam.id], app: 2 })).toMatchObject({ code: "COMPANIES_APART" });
-    expect((await cleo.post(`/calls/${two}/people`, { user_ids: [abe.id], app: 2 })).status).toBe(200);
+    expect(await cleo.post(`/calls/${two}/people`, { user_ids: [sam.id], app: 3 })).toMatchObject({ code: "COMPANIES_APART" });
+    expect((await cleo.post(`/calls/${two}/people`, { user_ids: [abe.id], app: 3 })).status).toBe(200);
   });
 
   it("a conversation from before the wall: with a CEO alone on its call, one of each company come in at once, and one is let in", async () => {
@@ -137,7 +137,7 @@ d("group calls with the company wall on", () => {
     try {
       await holder.query("BEGIN");
       await holder.query("SELECT 1 FROM comms_call WHERE call_id = $1 FOR UPDATE", [a.callId]);
-      const asked = [ann, sue].map((p) => p.post(`/calls/${a.callId}/join`, { app: 2 }));
+      const asked = [ann, sue].map((p) => p.post(`/calls/${a.callId}/join`, { app: 3 }));
       await new Promise((r) => { setTimeout(r, 500); });
       await holder.query("ROLLBACK");
       const answers = await Promise.all(asked);
@@ -154,10 +154,10 @@ d("group calls with the company wall on", () => {
     expect(s.entry.not_rung).toEqual([{ user_id: cleo.id, name: cleo.name, why: "busy" }]);
     expect(w.told("call:group_ringing")).toEqual([sam.name]);
     await sam.ok.post(`/calls/${s.callId}/decline`);
-    const dial = await sam.post("/calls", { group_id: await w.direct(sam, cleo), app: 2 });
+    const dial = await sam.post("/calls", { group_id: await w.direct(sam, cleo), app: 3 });
     expect([dial.status, dial.code]).toEqual([409, "CALLEE_BUSY"]);
     // And their own call is not in Ann's sight either.
-    expect(await ann.get(`/calls/${s.callId}?app=2`)).toMatchObject({ status: 404 });
+    expect(await ann.get(`/calls/${s.callId}?app=3`)).toMatchObject({ status: 404 });
     // Cleo reads that South called, and joins when North's is over.
     await cleo.ok.post(`/calls/${a.callId}/leave`);
     expect((await cleo.join(s.callId)).entry.status).toBe("IN_CALL");

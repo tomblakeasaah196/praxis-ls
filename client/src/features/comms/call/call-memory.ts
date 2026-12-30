@@ -16,21 +16,20 @@
  * call holds a lock with its name, which the browser gives back by itself when
  * that page is gone, however it went.
  */
-import type { CallRecordSide } from "@/lib/smartcomm-api";
+import type { CallSpeaker } from "@/lib/smartcomm-api";
 import { diskNote, inTime } from "./call-disk";
-
-/** Which of them this device is: one of two, or a seat in a group. */
-export type HereSide = CallRecordSide | `p${number}`;
 
 export type CallHere = {
   callId: string;
-  side: HereSide;
+  /** Which of them this device is: one of two, or a seat in a group. */
+  side: CallSpeaker;
   /** In a group: this coming in, which the server gave a number. */
   stay?: number;
   /** The call's own key: it works on a locked page. */
   key: string | null;
   peerName: string | null;
-  /** The highest part of its recording that has something in it; 0 for none. */
+  /** The highest part of its recording that has something in it; 0 for none.
+   *  In a group, of this stay. */
   part: number;
   /** Muted by its person. Coming back, nobody is heard who had muted. */
   muted: boolean;
@@ -52,7 +51,7 @@ const onDisk = diskNote<Record<string, CallHere | LetGo>>(KEY);
  *  may ring for ten minutes and then lasts thirty, and its last word may wait. */
 export const KEEP_MS = 40 * 60_000;
 export const KEEP_GROUP_MS = 55 * 60_000;
-const keptFor = (side: HereSide): number => (side.startsWith("p") ? KEEP_GROUP_MS : KEEP_MS);
+const keptFor = (side: CallSpeaker): number => (side.startsWith("p") ? KEEP_GROUP_MS : KEEP_MS);
 /** How long to wait for a page that is just going away to give the call up. */
 const LOCK_WAIT_MS = 1_500;
 
