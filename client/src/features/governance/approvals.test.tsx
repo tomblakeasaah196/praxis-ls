@@ -1,10 +1,11 @@
 /**
- * B-06 (meeting 03/12/2026): a row in My Space's Awaiting Me opens
- * `/approvals?focus=<id>`. The queue must then show THAT approval, highlighted and
- * scrolled to, and the item's name must open the record being approved.
+ * Control > Approvals, the list. Its row has one button, Review, and nothing is
+ * decided from it (owner decision D10, 31/12/2026). What is behind Review, the
+ * answer included, is in `approval-review.test.tsx`.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -17,7 +18,6 @@ vi.mock("@/lib/api-client", async () => {
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => ({ user: { email: "a@b.test" } }) }));
 
 import { ToastProvider } from "@/components/ui/toast";
-import * as openInApp from "@/lib/open-in-app";
 import { ApprovalsPage } from "./approvals";
 
 const ROWS = [
@@ -43,17 +43,80 @@ function view(url: string) {
   );
 }
 
-describe("Approvals: opened on one approval", () => {
-  it("highlights the approval named in ?focus and no other", async () => {
+/** What the server answers: the list, and one of its rows opened. */
+const answers = (rows: object[], one: object = {}) => async (path: string) => {
+  const id = /^\/approvals\/([^/]+)\/review$/.exec(path)?.[1];
+  if (!id) return path.startsWith("/approvals") ? rows : null;
+  return {
+    ...rows.find((r) => (r as { approval_task_id: string }).approval_task_id === id),
+    paper: null, paper_hidden: false, may_decide: true, changes: null, refused: null, signature: null, ...one,
+  };
+};
+const row = (id: string) => within(document.querySelector(`tr[data-row-key="${id}"]`) as HTMLElement);
+
+describe("Approvals: a row opens its Review window", () => {
+  beforeEach(() => {
+    tenant.mockImplementation(answers(ROWS));
+  });
+
+  it("has Review and no other button to press", async () => {
+    view("/approvals");
+    await screen.findAllByText(/PR-1043/);
+    const names = row("t1").getAllByRole("button").map((b) => b.textContent);
+    expect(names).toEqual([expect.stringContaining("PR-1042"), "Review"]);
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+  });
+
+  it("from the button, and from anywhere on the row", async () => {
+    const user = userEvent.setup();
+    view("/approvals");
+    await screen.findAllByText(/PR-1043/);
+    await user.click(row("t1").getByRole("button", { name: "Review" }));
+    expect(await screen.findByRole("dialog", { name: /PR-1042/ })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(row("t2").getByText("2,000"));
+    expect(await screen.findByRole("dialog", { name: /PR-1043/ })).toBeInTheDocument();
+  });
+
+  it("arrives open from an alert or an email, on the approval it names (B-06)", async () => {
     view("/approvals?focus=t2");
-    const names = await screen.findAllByText(/PR-1043/);
-    // The item's name opens the record being approved.
-    expect(names[0].closest("a")?.getAttribute("href")).toBe("/procurement/purchase-requests");
-    const focused = document.querySelector('[data-row-key="t2"]');
-    expect(focused).toBeTruthy();
-    expect(focused?.className).toMatch(/outline-primary/);
-    const other = document.querySelector('[data-row-key="t1"]');
-    expect(other?.className ?? "").not.toMatch(/outline-primary/);
+    expect(await screen.findByRole("dialog", { name: /PR-1043/ })).toBeInTheDocument();
+    expect(tenant).toHaveBeenCalledWith("/approvals/t2/review");
+    expect(document.querySelector('[data-row-key="t2"]')?.className).toMatch(/outline-primary/);
+    expect(document.querySelector('[data-row-key="t1"]')?.className ?? "").not.toMatch(/outline-primary/);
+  });
+});
+
+describe("Approvals: finding one", () => {
+  const MIXED = [...ROWS, { approval_task_id: "t3", entity_ref: "costing:CST-7", status: "PENDING", step_kind: "VALIDATE", raised_by_name: "Awa Ndiaye" }];
+  beforeEach(() => {
+    tenant.mockImplementation(answers(MIXED));
+  });
+  const listed = () => [...document.querySelectorAll("tr[data-row-key]")].map((r) => r.getAttribute("data-row-key"));
+
+  it("each total shows its own, and a second press shows everything again", async () => {
+    const user = userEvent.setup();
+    view("/approvals");
+    const validate = await screen.findByRole("button", { name: "To Validate: 1" });
+    await user.click(validate);
+    expect(listed()).toEqual(["t3"]);
+    await user.click(validate);
+    expect(listed()).toEqual(["t1", "t2", "t3"]);
+  });
+
+  it("searches what the row says, and offers the whole list back when nothing matches", async () => {
+    const user = userEvent.setup();
+    view("/approvals");
+    await screen.findAllByText(/PR-1043/);
+    const box = screen.getByRole("searchbox", { name: "Search approvals" });
+    await user.type(box, "awa");
+    await waitFor(() => expect(listed()).toEqual(["t3"]));
+    await user.clear(box);
+    await user.type(box, "nothing like it");
+    await user.click(await screen.findByRole("button", { name: "Clear Filters" }));
+    await waitFor(() => expect(listed()).toEqual(["t1", "t2", "t3"]));
   });
 });
 
@@ -73,9 +136,11 @@ describe("Approvals: a money record names itself", () => {
     tenant.mockImplementation(async () => [invoice]);
     view("/approvals");
     expect((await screen.findAllByText("Invoice · Probe SARL")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("24 Dec 2026 · Raised by Awa Ndiaye").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("24 Dec 2026").length).toBeGreaterThan(0);
     const row = document.querySelector('[data-row-key="t3"]')?.textContent;
     expect(row?.match(/1,250,000/g)).toHaveLength(1);
+    // Who asked has its own column, so the line under the name does not say it again.
+    expect(row?.match(/Awa Ndiaye/g)).toHaveLength(1);
     // The heading of the column names the currency, once.
     expect(row).not.toContain("XAF");
     expect(screen.getAllByText("Amount · XAF").length).toBeGreaterThan(0);
@@ -95,7 +160,7 @@ describe("Approvals: a money record names itself", () => {
     view("/approvals");
     expect((await screen.findAllByText("Costing SLAS-CST-2026-0009 · Probe SARL, SLAS-SQ-2026-0014")).length).toBeGreaterThan(0);
     // What waits is in francs in its own column; the sheet's own currency is said beside the name.
-    expect(screen.getAllByText("1,905.61 EUR · Raised by Awa Ndiaye").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("1,905.61 EUR").length).toBeGreaterThan(0);
   });
 
   it("says who the next version of a costing is for, under the name it already has (E2E-112)", async () => {
@@ -105,7 +170,7 @@ describe("Approvals: a money record names itself", () => {
     }]);
     view("/approvals");
     expect((await screen.findAllByText("SLAS-CST-2026-0009 · New version")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Probe SARL, SLAS-OPS-2026-0001 · Raised by Awa Ndiaye").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Probe SARL, SLAS-OPS-2026-0001").length).toBeGreaterThan(0);
   });
 
   it("says a supplier's bill by the name the server gave it, with its file, and its amount once", async () => {
@@ -125,117 +190,7 @@ describe("Approvals: a money record names itself", () => {
     }]);
     view("/approvals");
     expect((await screen.findAllByText("Supplier invoice F-88 · Port Autonome")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("900.00 EUR · 20 Dec 2026 · Raised by Awa Ndiaye").length).toBeGreaterThan(0);
-  });
-});
-
-/**
- * A rejection always says why (owner, 10/12/2026), and the CEO deciding an item
- * they raised is asked once, then the decision is sent as a CEO override (APR-01).
- */
-describe("Approvals: deciding", () => {
-  it("will not send a rejection without a reason", async () => {
-    const { default: userEvent } = await import("@testing-library/user-event");
-    const user = userEvent.setup();
-    view("/approvals");
-    const reject = await screen.findAllByRole("button", { name: "Reject" });
-    await user.click(reject[0]);
-    // The button cannot be pressed until there is a reason.
-    expect(await screen.findByRole("button", { name: "Reject Request" })).toBeDisabled();
-    await user.type(screen.getByLabelText(/Reason for Rejection/), "no");
-    expect(screen.getByRole("button", { name: "Reject Request" })).toBeDisabled();
-    await user.clear(screen.getByLabelText(/Reason for Rejection/));
-    expect(tenant).not.toHaveBeenCalledWith(expect.stringMatching(/\/act$/), expect.anything());
-    await user.type(screen.getByLabelText(/Reason for Rejection/), "Wrong supplier on the request");
-    await user.click(screen.getByRole("button", { name: "Reject Request" }));
-    await vi.waitFor(() =>
-      expect(tenant).toHaveBeenCalledWith(
-        "/approvals/t1/act",
-        expect.objectContaining({ method: "POST", body: { action: "reject", note: "Wrong supplier on the request" } }),
-      ),
-    );
-  });
-
-  it("asks the CEO once, then sends the approval as a CEO decision", async () => {
-    const { default: userEvent } = await import("@testing-library/user-event");
-    const { ApiError } = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
-    const user = userEvent.setup();
-    let asked = 0;
-    tenant.mockImplementation(async (path: string, opts?: { body?: { ceo_override?: boolean } }) => {
-      if (path.endsWith("/act")) {
-        if (!opts?.body?.ceo_override) {
-          asked += 1;
-          throw new ApiError("CEO_OVERRIDE_CONFIRM", "You raised this item.", 409);
-        }
-        return { approved: true, ceo_override: true };
-      }
-      return ROWS;
-    });
-    view("/approvals");
-    const approve = await screen.findAllByRole("button", { name: "Approve" });
-    await user.click(approve[0]);
-    expect(await screen.findByText("You raised this. Approve it as CEO?")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Approve as CEO" }));
-    await vi.waitFor(() =>
-      expect(tenant).toHaveBeenCalledWith(
-        "/approvals/t1/act",
-        expect.objectContaining({ body: expect.objectContaining({ action: "approve", ceo_override: true }) }),
-      ),
-    );
-    expect(asked).toBe(1);
-  });
-
-  /**
-   * Approving a transit order signs it (owner, 26/12/2026): the server says so,
-   * the approver confirms it is them, and the same decision goes again.
-   */
-  it("asks who is signing when the approval signs the paper, and sends it once confirmed", async () => {
-    const { default: userEvent } = await import("@testing-library/user-event");
-    const { ApiError } = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
-    const user = userEvent.setup();
-    const sent: unknown[] = [];
-    tenant.mockImplementation(async (path: string, opts?: { body?: { proof?: unknown } }) => {
-      if (path.endsWith("/act")) {
-        sent.push(opts?.body);
-        if (!opts?.body?.proof) {
-          throw new ApiError("SIGNING_PROOF_REQUIRED", "Confirm", 428, { doc_type: "TRANSIT_ORDER", entity_ref: "transit_order:o1" } as never);
-        }
-        return { completed: true, approved: true, dispatch: { result: { signed: true } } };
-      }
-      return path.startsWith("/signatures/proof") ? { open: false } : ROWS;
-    });
-    view("/approvals");
-    await user.click((await screen.findAllByRole("button", { name: "Approve" }))[0]);
-    expect(await screen.findByRole("dialog", { name: "Confirm With Your Password" })).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Password"), "s3cret{Enter}");
-    expect(await screen.findByText("Approved and signed.")).toBeInTheDocument();
-    expect(sent).toEqual([{ action: "approve", note: undefined }, { action: "approve", note: undefined, proof: { password: "s3cret" } }]);
-  });
-
-  // Seen while filming Leave: the record still reads as waiting after a first
-  // answer, and nothing said that the answer had counted.
-  it("says the answer counted when somebody else decides next, and only then", async () => {
-    const { default: userEvent } = await import("@testing-library/user-event");
-    const user = userEvent.setup();
-    let result: object = { completed: true, approved: true };
-    tenant.mockImplementation(async (path: string) => (path.endsWith("/act") ? result : ROWS));
-    view("/approvals");
-    await user.click((await screen.findAllByRole("button", { name: "Approve" }))[0]);
-    await vi.waitFor(() => expect(tenant).toHaveBeenCalledWith("/approvals/t1/act", expect.anything()));
-    expect(screen.queryByText(/The next person in the chain decides now/)).not.toBeInTheDocument();
-    result = { advanced: true, step_seq: 2 };
-    await user.click((await screen.findAllByRole("button", { name: "Approve" }))[0]);
-    expect(await screen.findByText("Your answer is recorded. The next person in the chain decides now.")).toBeInTheDocument();
-  });
-
-  // DEL-04: its own page kept the copy from before the decision for half a minute.
-  it("has the record that was decided read again, wherever it is on screen", async () => {
-    const { default: userEvent } = await import("@testing-library/user-event");
-    const again = vi.spyOn(openInApp, "invalidateMatching");
-    tenant.mockImplementation(async (path: string) => (path.endsWith("/act") ? { completed: true, approved: true, entityRef: "transit_order:to-1" } : ROWS));
-    view("/approvals");
-    await userEvent.setup().click((await screen.findAllByRole("button", { name: "Approve" }))[0]);
-    await vi.waitFor(() => expect(again).toHaveBeenCalledWith(expect.anything(), ["to-1"]));
+    expect(screen.getAllByText("900.00 EUR · 20 Dec 2026").length).toBeGreaterThan(0);
   });
 });
 
@@ -256,33 +211,5 @@ describe("Approvals: a leave request's dates", () => {
     ]);
     view("/approvals");
     expect((await screen.findAllByText(/^04 Jan 2027 to 08 Jan 2027$/)).length).toBeGreaterThan(0);
-  });
-});
-
-/** TIM-18 (22/12/2026): whoever decides a leave sees what they are deciding. */
-describe("Approvals: a leave request", () => {
-  const ROW = {
-    approval_task_id: "t9", entity_ref: "leave_allowance:l9", status: "PENDING", step_kind: "APPROVE",
-    leave_employee: "Brice Ekwalla", leave_kind: "leave", leave_type: "Sick leave", leave_days: 3,
-    leave_starts: "2027-01-04", leave_ends: "2027-01-06",
-  };
-
-  it("names the type and the days, and opens the request itself", async () => {
-    tenant.mockImplementation(async (path: string) =>
-      path.startsWith("/leave/approval/t9")
-        ? {
-            leave_request_id: "l9", employee_id: "e1", employee_name: "Brice Ekwalla", kind: "leave",
-            leave_type_name: "Sick leave", starts_on: "2027-01-04", ends_on: "2027-01-06", days: 3,
-            status: "REQUESTED", reason: "Flu", document_vault_id: "v1",
-            approval: { approval_task_id: "t9", on_chain: true, can_act: true, action: "approve" },
-          }
-        : [ROW],
-    );
-    const { default: userEvent } = await import("@testing-library/user-event");
-    view("/approvals");
-    expect((await screen.findAllByText("04 Jan 2027 to 06 Jan 2027, 3 days")).length).toBeGreaterThan(0);
-    await userEvent.click((await screen.findAllByRole("button", { name: "Sick leave · Brice Ekwalla" }))[0]);
-    expect(await screen.findByText("Flu")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open the Document" })).toBeInTheDocument();
   });
 });

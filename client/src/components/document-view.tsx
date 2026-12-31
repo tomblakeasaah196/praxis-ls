@@ -35,15 +35,16 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { useLeavePage } from "@/app/layout/nav-trail-context";
 import { supportingBillsPath } from "@/features/finance/supporting-bills-words";
 import { withChunkReload } from "@/lib/chunk-reload";
-import { tr, tv, currentLocale, localName } from "@/lib/i18n";
+import { tr, tv, currentLocale } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useCan } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
-import { dateFmt, enumLabel, money, num, percentFmt, labelOf } from "@/lib/format";
+import { dateFmt } from "@/lib/format";
 import { statusWords } from "@/lib/status-words";
 import { tenant } from "@/lib/api-client";
 import { downloadVaultDoc } from "@/lib/vault-file";
 import * as api from "@/lib/document-api";
+import { DocumentFacts } from "@/components/document-facts";
 import { PaperApproval } from "@/components/paper-approval";
 import { RecordDetails } from "@/components/record-details";
 import { SendContractDialog } from "@/components/send-contract-dialog";
@@ -116,73 +117,6 @@ const RECORD_ROUTE: Record<string, (id: string) => string> = {
   PURCHASE_ORDER: (id) => `/procurement/purchase-orders/${id}`,
 };
 
-/** The side panel's label for each fact key the server sends. */
-const FACT_LABEL: Record<string, string> = {
-  client: "Client",
-  file: "File",
-  issued: "Date",
-  due: "Due",
-  total: "Total",
-  owed: "Still Owed",
-  valid_until: "Valid Until",
-  deposit: "To Pay Now",
-  advance: "Advance",
-  original: "Original Invoice",
-  off_quotation: "Difference from the Quotation",
-  reason: "Reason",
-  received: "Received",
-  amount: "Amount",
-  method: "Method",
-  invoice: "Invoice",
-  supplier: "Supplier",
-  delivery: "Delivery",
-  net_payable: "Net Payable",
-  order: "Order",
-  requested_by: "Requested By",
-  department: "Department",
-  delivered: "Containers Delivered",
-  last_delivery: "Last Delivery",
-  consignee: "Consignee",
-  received_by: "Received By",
-  direction: "Direction",
-  conveyance: "Conveyance",
-  transport_ref: "Transport Document",
-  arrival: "Arrival",
-  leaves_port: "Leaves the Port",
-  bank: "Bank",
-  account: "Account",
-  signatories: "Signatories",
-  paid: "Paid",
-  balance: "Balance",
-  beneficiary: "Beneficiary",
-  paid_to: "Paid To",
-  request: "Request",
-  paid_on: "Paid On",
-  carrier: "Carrier",
-  holder: "Holder",
-  purpose: "Purpose",
-  scope: "Scope",
-  version: "Version",
-  effective: "Effective",
-  review: "Review",
-  quality: "Quality",
-  vehicle: "Vehicle",
-  driver: "Driver",
-  distance: "Distance",
-  cost: "Cost",
-  location: "Location",
-  employee: "Employee",
-  staff_no: "Staff No.",
-  period: "Period",
-  gross: "Gross",
-  net_pay: "Net Pay",
-  role: "Role",
-  starts: "Starts",
-  ends: "Ends",
-  salary: "Salary",
-  party: "Party",
-};
-
 const STATUS_TONE = (s?: string | null): Tone => {
   const u = String(s || "").toUpperCase();
   // Before "paid", which both of them contain.
@@ -192,29 +126,6 @@ const STATUS_TONE = (s?: string | null): Tone => {
   if (/REJECT|CANCEL|REVERSED|OVERDUE|FAIL|VOID/.test(u)) return "bad";
   return "mute";
 };
-
-/** One fact's value, in the reader's formats: day-first dates, the record's currency. */
-function factValue(f: api.DocFact): string {
-  const v = f.value;
-  switch (f.kind) {
-    case "date":
-      return dateFmt(v);
-    case "money":
-      return money(v, f.currency || "XAF");
-    case "percent":
-      return percentFmt(v as number);
-    case "enum":
-      return enumLabel(String(v));
-    case "km":
-      return `${num(v as number)} km`;
-    case "range": {
-      const r = (v || {}) as { from?: string; to?: string };
-      return tr("{from} to {to}").replace("{from}", dateFmt(r.from)).replace("{to}", dateFmt(r.to));
-    }
-    default:
-      return String(v ?? "");
-  }
-}
 
 /**
  * The page heading is chrome, so English is Title Case ("Transit Order"); the
@@ -593,16 +504,7 @@ export function DocumentPage() {
           {info && info.facts.length > 0 && (
             <section className="rounded-xl border border-line p-4">
               <h2 className="micro mb-3">{tr("Details")}</h2>
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
-                {info.facts.map((f) => (
-                  <React.Fragment key={f.key}>
-                    <dt className="text-muted-foreground">{localName(f.label?.en, f.label?.fr) || labelOf(FACT_LABEL, f.key)}</dt>
-                    <dd className={cn("min-w-0 break-words text-right text-foreground", (f.kind === "money" || f.kind === "date") && "num")}>
-                      {factValue(f)}
-                    </dd>
-                  </React.Fragment>
-                ))}
-              </dl>
+              <DocumentFacts facts={info.facts} />
             </section>
           )}
 

@@ -18,6 +18,7 @@
  *   /api/tenant/approval-chains       GET  every approvable event + its chain
  *   /api/tenant/event-types/:key/approval     PATCH  needs approval, or not
  *   /api/tenant/approvals             GET  runtime approval_task queue
+ *   /api/tenant/approvals/:id/review  GET  one of them, with its paper and what changed
  */
 "use strict";
 const express = require("express");
@@ -59,6 +60,9 @@ router.get("/workflows/:id/versions", requirePermission(M, "view"), controller.l
 // Acting is gated per TASK, on the module that owns the record, rather than on
 // MOD-67 (audit finding W3). See approval-permission.js.
 router.get("/approvals", requirePermission(M, "view"), controller.listApprovals);
+// Whoever it is for may open it, with or without the queue: a line manager
+// answers from Today. The narrowing of the list is the gate (approval-review.js).
+router.get("/approvals/:id/review", validator.approvalId, controller.reviewApproval);
 router.post("/approvals/:id/act", requireApprovalPermission(), validator.actApproval, controller.actApproval);
 
 module.exports = { basePath: "/", feature: null, router };

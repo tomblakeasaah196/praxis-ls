@@ -1,6 +1,6 @@
 "use strict";
 const repo = require("./workspace.repo");
-const { withFacts } = require("../../workflow/approval-facts");
+const { forCaller, withFacts } = require("../../workflow/approval-facts");
 const reconService = require("../../costing/dossier_reconciliation/dossier_reconciliation.service");
 
 /**
@@ -24,8 +24,11 @@ async function approvals(client, user, viewer = null) {
   const named = rows.filter((r) => v.isCeo || r.module_key);
   const labels = named.length ? await repo.refNumbers(client, named.map((r) => r.entity_ref)) : {};
   // ...and a money record by whose it is, how much and of what day (INV-05).
+  // The reader's own request is said to be theirs, as in the queue: the Review
+  // window does not open it as the next one to answer (D10).
+  const reader = { user_id: v.userId, is_ceo: v.isCeo };
   return withFacts(client, rows.map((r) => ({
-    ...r,
+    ...forCaller(r, reader),
     entity_label: (v.isCeo || r.module_key) && labels[r.entity_ref] ? labels[r.entity_ref] : null,
   })), v);
 }

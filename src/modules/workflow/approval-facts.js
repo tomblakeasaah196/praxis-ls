@@ -122,4 +122,23 @@ async function withFacts(client, rows, viewer) {
   return rows.map((r) => (facts[r.entity_ref] && mayName(r, viewer) ? { ...r, entity_facts: facts[r.entity_ref] } : r));
 }
 
-module.exports = { FACTS, buildSql, factsFor, withFacts };
+/**
+ * Who asked, for a query over `approval_task at`: `rq.actor_user_id`. The approval
+ * says (15190); an older one falls back to the earliest attributed actor, as
+ * requesterFor does. One copy, for the queue and for Today.
+ */
+const REQUESTER_JOIN = `LEFT JOIN LATERAL (
+              SELECT COALESCE(at.requested_by, (
+                SELECT el.actor_user_id FROM event_log el
+                 WHERE el.entity_ref = at.entity_ref AND el.actor_user_id IS NOT NULL
+                 ORDER BY el.created_at ASC LIMIT 1)) AS actor_user_id) rq ON true`;
+
+/** What a row needs to ask the right question: is this the caller's own item, and
+ *  may they decide it anyway (the CEO, APR-01). */
+function forCaller(row, u) {
+  const mine = !!(u.user_id && row.raised_by && String(row.raised_by) === String(u.user_id));
+  const theirs = !!(u.user_id && row.assigned_user_id && String(row.assigned_user_id) === String(u.user_id));
+  return { ...row, raised_by_me: mine, can_override: mine && u.is_ceo === true, assigned_to_me: theirs };
+}
+
+module.exports = { REQUESTER_JOIN, FACTS, buildSql, factsFor, forCaller, withFacts };

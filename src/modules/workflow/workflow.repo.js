@@ -17,6 +17,7 @@ const { insertOne, updateOne, getById, page } = require("../../shared/db/query-h
 const { asSystem } = require("../../shared/db/viewer");
 const { asRead } = require("../../shared/db/wall-words");
 const { IN_APPROVALS: newVersion } = require("../costing/costing/costing.version.repo");
+const { REQUESTER_JOIN } = require("./approval-facts");
 
 /** The columns a step is written with; approver_kind decides who answers it. */
 function stepRow(data) {
@@ -356,6 +357,11 @@ module.exports = {
       params.push(q.status);
       wh.push(`at.status = $${params.length}`);
     }
+    // One approval, opened to be decided (approval-review.js).
+    if (q.approval_task_id) {
+      params.push(q.approval_task_id);
+      wh.push(`at.approval_task_id = $${params.length}`);
+    }
     if (q.entity_ref) {
       params.push(q.entity_ref);
       wh.push(`at.entity_ref = $${params.length}`);
@@ -449,13 +455,7 @@ module.exports = {
          LEFT JOIN leave_request lr ON at.entity_ref = 'leave_allowance:' || lr.leave_request_id::text
          LEFT JOIN leave_type    lvt ON lvt.leave_type_id = lr.leave_type_id
          LEFT JOIN staff_seen      e  ON e.employee_id = lr.employee_id
-         LEFT JOIN LATERAL (
-              -- Who asked: the approval says (15190); older ones fall back to
-              -- the earliest attributed actor, as requesterFor does.
-              SELECT COALESCE(at.requested_by, (
-                SELECT el.actor_user_id FROM event_log el
-                 WHERE el.entity_ref = at.entity_ref AND el.actor_user_id IS NOT NULL
-                 ORDER BY el.created_at ASC LIMIT 1)) AS actor_user_id) rq ON true
+         ${REQUESTER_JOIN}
          LEFT JOIN ${idp}person_seen ru ON ru.user_id = rq.actor_user_id
          LEFT JOIN ${idp}person_seen au ON au.user_id = at.assigned_user_id
          ${where}
