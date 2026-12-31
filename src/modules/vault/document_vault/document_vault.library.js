@@ -493,7 +493,11 @@ function columns() {
     expires: `COALESCE(dv.expires_on, ${perPrefix("expires")})`,
     client_ref: `COALESCE(dv.client_id, ${perPrefixBy(clientOf)})`,
     supplier_ref: `COALESCE(dv.supplier_id, ${perPrefixBy(supplierOf)})`,
-    mail_subject: `CASE WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN (SELECT m.subject FROM email_message m WHERE m.email_message_id = r.rid)
+    // A file is read through any email that carries it (16610), and named here
+    // from the first. That one may sit in a mailbox the company wall keeps from
+    // the reader: then its subject is not said, and the file has its own name.
+    mail_subject: `CASE WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN (SELECT m.subject FROM email_message m WHERE m.email_message_id = r.rid
+                          AND NOT COALESCE(m.email_connection_id = ANY ((SELECT company_wall_hidden_mailboxes())::uuid[]), false))
                         WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN (SELECT x.subject FROM email_draft x WHERE x.email_draft_id = r.rid)
                         WHEN r.p = 'email_certified_copy' AND r.rid IS NOT NULL THEN (SELECT x.subject FROM email_certified_copy x WHERE x.email_certified_copy_id = r.rid) END`,
   };

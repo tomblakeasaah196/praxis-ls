@@ -162,6 +162,64 @@ d("The company wall", () => {
       const doc = await file("invoice:7d3f0a52-0000-4000-8000-000000000001", "Invoice");
       expect([await open(w.ann, doc.id), await open(w.sue, doc.id)]).toEqual(["opened", "opened"]);
     });
+
+    describe("brought by email, of which one copy is kept (16610)", () => {
+      const library = require("../../src/modules/vault/document_vault/document_vault.library");
+      const trash = require("../../src/modules/vault/document_vault/document_vault.trash");
+      const intake = require("../../src/modules/mail/binding/intake.service");
+      const box = (p) => one("INSERT INTO live.email_connection (email_address, provider, kind, owner_user_id) VALUES ($1, 'imap_smtp', 'PERSONAL', $2) RETURNING email_connection_id AS id", [`f${Math.random().toString(36).slice(2)}@example.test`, p.user]);
+      const email = async (b, subject) => {
+        const t = await one("INSERT INTO live.email_thread (email_connection_id, thread_key) VALUES ($1, gen_random_uuid()::text) RETURNING email_thread_id AS id", [b.id]);
+        return one("INSERT INTO live.email_message (email_connection_id, email_thread_id, direction, subject, from_address, message_id_header) VALUES ($1, $2, 'IN', $3, 'client@example.test', '<' || gen_random_uuid() || '@example.test>') RETURNING email_message_id AS id", [b.id, t.id, subject]);
+      };
+      const carry = (m, doc) => one("INSERT INTO live.email_attachment (email_message_id, vault_id, filename) VALUES ($1, $2, 'Proforma.pdf') RETURNING email_attachment_id AS id", [m.id, doc.id]);
+      const subjectSeen = (v, doc) => live.list(v, `SELECT ${library.columns().mail_subject} FROM document_vault dv ${library.REF_JOIN} WHERE dv.doc_id = $1`, [doc.id]);
+      let first;
+      let doc;
+      beforeEach(async () => {
+        first = await email(await box(w.sue), "Between ourselves");
+        doc = await file(`email_message:${first.id}`, "Proforma");
+        await carry(first, doc);
+      });
+
+      it("is hidden while only the other side's email carries it, and opened once an email of one's own does", async () => {
+        expect([await open(w.ann, doc.id), await open(w.sue, doc.id)]).toEqual(["no such paper", "opened"]);
+        await carry(await email(await box(w.ann), "For Ann"), doc);
+        expect([await open(w.ann, doc.id), await open(w.sue, doc.id), await open(w.ceo, doc.id), await open(null, doc.id)])
+          .toEqual(["opened", "opened", "opened", "no such paper"]);
+      });
+
+      it("does not say the subject of the first email to the side it is hidden from", async () => {
+        await carry(await email(await box(w.ann), "For Ann"), doc);
+        expect([await subjectSeen(w.ann, doc), await subjectSeen(w.sue, doc), await subjectSeen(w.ceo, doc)])
+          .toEqual([[null], ["Between ourselves"], ["Between ourselves"]]);
+      });
+
+      it("is read and filed through one's own email, and neither changed nor removed", async () => {
+        const a = await carry(await email(await box(w.ann), "For Ann"), doc);
+        const changed = await live.as(w.ann, () => su.query("UPDATE document_vault SET title = 'x' WHERE doc_id = $1", [doc.id]));
+        expect(changed.rowCount).toBe(0);
+        const removed = await live.as(w.ann, () => trash.removeFromLibrary({ query: (q, p) => (/^(BEGIN|COMMIT|ROLLBACK)$/.test(q) ? { rows: [] } : su.query(q, p)) },
+          { ids: [doc.id], actor: { user_id: w.ann.user }, allowed: async () => true }));
+        expect([removed.removed, removed.refused.map((r) => r.code)]).toEqual([[], ["SHARED_FILE"]]);
+
+        const type = await one("INSERT INTO live.dictionary_ref (kind, code, name_en, name_fr) VALUES ('DOCUMENT_TYPE', 'WALL_PROFORMA', 'Pro forma', 'Pro forma') RETURNING ref_id AS id");
+        const k = await one("INSERT INTO live.email_attachment_classification (email_attachment_id, suggested_doc_type_code, confidence, status) VALUES ($1, 'WALL_PROFORMA', 0.9, 'SUGGESTED') RETURNING email_attachment_classification_id AS id", [a.id]);
+        const viewers = require("../../src/shared/db/viewer");
+        await live.as(w.ann, async () => {
+          await viewers.setViewer(su, w.ann.user);
+          try { await intake.accept(su, k.id, {}, { user_id: w.ann.user }); } finally { viewers.forget(su); }
+        });
+        expect((await one("SELECT doc_type_ref_id AS id FROM live.document_vault WHERE doc_id = $1", [doc.id])).id).toBe(type.id);
+      });
+
+      it("stays with the person it is about when it is a contract somebody emailed", async () => {
+        const contract = await one("INSERT INTO live.hr_contract (employee_id, kind) VALUES ($1, 'CDI') RETURNING hr_contract_id AS id", [w.sue.staff]);
+        const paper = await file(`hr_contract:${contract.id}`, "Contract");
+        await carry(await email(await box(w.ann), "Signed"), paper);
+        expect([await open(w.ann, paper.id), await open(w.sam, paper.id)]).toEqual(["no such paper", "opened"]);
+      });
+    });
   });
 
   it("can look up every kind of record it knows, and answers no when it is nowhere", async () => {
