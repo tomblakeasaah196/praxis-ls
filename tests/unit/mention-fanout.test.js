@@ -51,7 +51,7 @@ const NOTE_ROWS = [
   { match: /INSERT INTO email_thread_note/, rows: [{ email_thread_note_id: "note-1", email_thread_id: "t-1" }] },
   { match: /AS subject/, rows: [{ subject: "Re: BL for SLAS-2026-0042", author_name: "Blake" }] },
   { match: /FROM app_user WHERE user_id/, rows: [{ user_id: "u-marie", full_name: "Marie" }] },
-  { match: /FROM user_preference/, rows: [{ language: "en" }] },
+  { match: /FROM user_preference/, rows: [{ key: "code", value: "en" }] },
 ];
 
 beforeEach(() => {
@@ -184,7 +184,7 @@ describe("chat is best-effort, the mention is not", () => {
 
 describe("the card is written as its author writes", () => {
   test("in French for a colleague who uses the app in French, and the alert stays the bell's to translate", async () => {
-    const client = fakeClient([{ match: /FROM user_preference/, rows: [{ language: "fr" }] }]);
+    const client = fakeClient([{ match: /FROM user_preference/, rows: [{ key: "code", value: "fr" }] }]);
     await mention.fanOut(client, {
       noteId: "note-1", threadId: "t-1", subject: "BL 4471", excerpt: "on attend ?",
       author: { user_id: "u-blake", full_name: "Blake" }, target: { user_id: "u-marie", full_name: "Marie" },
