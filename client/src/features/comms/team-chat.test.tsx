@@ -68,6 +68,12 @@ vi.mock("@/lib/comms-socket", () => ({
     emit: vi.fn(),
   }),
 }));
+/** What the bell is told: which alerts were read one by one, and what a read took out of it. */
+const bell = vi.hoisted(() => ({ read: [] as string[], told: [] as unknown[] }));
+vi.mock("@/lib/alerts-read", () => ({
+  readAlert: async (id: string) => { bell.read.push(id); },
+  alertsRead: (read: unknown) => { bell.told.push(read); },
+}));
 vi.mock("@/lib/smartcomm-api", () => ({
   // The group's members, for @mentions: none in these fixtures.
   listMembers: () => fixture.members,
@@ -89,7 +95,7 @@ vi.mock("@/lib/smartcomm-api", () => ({
     }
     return { messages: fixture.messages, links: fixture.links, calls: fixture.calls, events: fixture.events, has_more: fixture.hasMore };
   },
-  markRead: (id: string) => { fixture.reads.push(id); return Promise.resolve(); },
+  markRead: (id: string) => { fixture.reads.push(id); return Promise.resolve({ ok: true, alerts: 2 }); },
   postMessage: (...args: unknown[]) => fixture.post(...args),
   fetchCallCapabilities: async () => fixture.caps,
   fetchCallProcessing: async () => ({ recording_enabled: false, transcription: [], summary: [], network: [] }),
@@ -636,6 +642,32 @@ describe("read means seen", () => {
     fireEvent(document, new Event("visibilitychange"));
     await waitFor(() => expect(fixture.reads).toHaveLength(2));
     hidden.mockRestore();
+  });
+
+  it("the alerts about the conversation leave the bell with it", async () => {
+    bell.told = [];
+    render(chat());
+    await waitFor(() => expect(bell.told).toEqual([{ ok: true, alerts: 2 }]));
+  });
+
+  it("an alert written after its message was seen is read as it arrives, and only then", async () => {
+    bell.read = [];
+    render(chat());
+    await waitFor(() => expect(fixture.reads).toHaveLength(1));
+    const arrives = (id: string, link: string) =>
+      socket.handlers.get("notification:new")!.forEach((fn) => fn({ notification_id: id, title: "Tim", link_url: link }));
+    arrives("another-chat", "/comms?channel=two&message=m9");
+    // To be reviewed and sent: seeing the conversation does not do that.
+    arrives("summary", "/comms?channel=one&summary=call-1");
+    arrives("seen", "/comms?channel=one&message=m2");
+    expect(bell.read).toEqual(["seen"]);
+
+    const pane = paneOf("Hello");
+    Object.defineProperties(pane, { scrollHeight: { configurable: true, value: 1000 }, clientHeight: { value: 200 } });
+    pane.scrollTop = 100;
+    fireEvent.scroll(pane);
+    arrives("further-down", "/comms?channel=one&message=m3");
+    expect(bell.read).toEqual(["seen"]);
   });
 });
 

@@ -110,7 +110,9 @@ import {
 } from "./chat/thread-pages";
 import { LOAD_MORE_PX, useChannelPages } from "./channel-pages";
 import { useDebounced } from "@/lib/use-debounced";
-import { markConversationOpen } from "@/lib/open-conversation";
+import { isConversationOnScreen, markConversationOpen } from "@/lib/open-conversation";
+import { alertsRead, readAlert } from "@/lib/alerts-read";
+import { useLiveNotifications } from "@/lib/use-live-notifications";
 import { ColourAvatar as Avatar } from "./chat/colour-avatar";
 
 function fmtRelative(iso?: string | null) {
@@ -1486,10 +1488,12 @@ function Thread({
   // Only once the thread has answered: marking a conversation read that this
   // person cannot open is one more refused request, for nothing.
   const loaded = !!thread.data;
+  const canSee = React.useCallback(
+    () => loaded && document.visibilityState !== "hidden" && nearBottom.current,
+    [loaded],
+  );
   const tryMarkRead = React.useCallback(() => {
-    if (!loaded) return;
-    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-    if (!nearBottom.current) return;
+    if (!canSee()) return;
     if (markedFor.current === lastServerKey) return;
     markedFor.current = lastServerKey;
     api
@@ -1497,17 +1501,32 @@ function Thread({
       /* …and then say so upstairs. Marking read without reloading the list
          left the channel's own badge standing after the messages had been
          read — the second half of the stale-counter complaint. */
-      .then(() => onSentRef.current())
+      .then((read) => {
+        alertsRead(read);
+        onSentRef.current();
+      })
       .catch(() => {
         /* @silent:storage — an unsent read marker costs a stale unread badge until
            the next open, never a message */
         markedFor.current = null;
       });
-  }, [channelId, lastServerKey, loaded]);
+  }, [channelId, lastServerKey, canSee]);
   React.useEffect(() => {
     if (thread.loading && !msgs.length) return;
     tryMarkRead();
   }, [tryMarkRead, latest.atBottom, thread.loading, msgs.length]);
+  /* A message is on screen, and read, before its alert is written, so the alert
+     of the chat somebody is reading would wait in their bell. It is read as it
+     arrives, by the same rule: only when they can see the message. A summary to
+     review is not a message, and stays. */
+  useLiveNotifications((n) => {
+    if (!isConversationOnScreen(n.link_url) || /[?&]summary=/.test(n.link_url ?? "") || !canSee()) return;
+    readAlert(n.notification_id)
+      .then(() => alertsRead({ alerts: 1 }))
+      .catch(() => {
+        /* @silent:storage — it stays in the bell, where opening it reads it */
+      });
+  });
   React.useEffect(() => {
     const again = () => tryMarkRead();
     document.addEventListener("visibilitychange", again);

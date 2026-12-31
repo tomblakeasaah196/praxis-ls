@@ -355,7 +355,8 @@ describe("the per-run cap and its digest", () => {
       .pop();
     expect(digestQuery[1]).toEqual(["c-1", "u-1", null, null]);
     expect(opts.title).toBe("3 more new messages in billing@praxisls.com");
-    expect(opts.url).toBe("/comms/mail");
+    // The mailbox it counts, not whichever one the reader's Mail opens on.
+    expect(opts.url).toBe("/comms/mail?mailbox=c-1");
     // Collapses on the mailbox: a later overflow REPLACES this line, because
     // the newer count already includes the older one.
     expect(opts.pushTag).toBe("mail-digest:c-1");

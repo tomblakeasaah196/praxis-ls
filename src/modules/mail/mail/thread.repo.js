@@ -255,6 +255,7 @@ async function listThreads(client, userId, q = {}) {
   const where = [`t.email_connection_id IN ${accessible(1)}`, vis(1)];
 
   if (q.connectionId) where.push(`t.email_connection_id = ${add(q.connectionId)}`);
+  if (q.threadId) where.push(`t.email_thread_id = ${add(q.threadId)}`);
   if (q.stream) where.push(`t.stream = ${add(q.stream)}`);
   if (q.vip) where.push("t.is_vip");
   if (q.entityRef) where.push(`t.entity_ref = ${add(q.entityRef)}`);
@@ -683,7 +684,10 @@ const moveThread = (client, userId, threadId, folder) =>
 
 /* ── Per-user state ───────────────────────────────────────────────────────── */
 
-/** Mark every message on a thread read (or unread) FOR THIS USER only. */
+/**
+ * Mark every message on a thread read (or unread) FOR THIS USER only. Answers how
+ * many it changed: opening an email that was read already changes none.
+ */
 const setThreadRead = (client, userId, threadId, isRead = true) =>
   client.query(
     `INSERT INTO email_message_state (email_message_id, user_id, is_read, read_at)
@@ -692,6 +696,7 @@ const setThreadRead = (client, userId, threadId, isRead = true) =>
       WHERE m.email_thread_id = $2 AND m.email_connection_id IN ${accessible(1)}
      ON CONFLICT (email_message_id, user_id)
      DO UPDATE SET is_read = EXCLUDED.is_read, read_at = EXCLUDED.read_at
+      WHERE email_message_state.is_read <> EXCLUDED.is_read
       RETURNING email_message_id`,
     [userId, threadId, isRead],
   ).then((r) => r.rows.length);
@@ -733,18 +738,31 @@ const seedStateForMembers = (client, messageId, connectionId, { isRead = false }
  * Personal mailboxes only: on a shared one, "read on the server" says that
  * somebody read it, not that each member did, and marking it read for all of
  * them would hide it from the colleague who has not.
+ *
+ * Answers `true` when that left the owner nothing unread in the conversation.
  */
-const markReadForOwner = (client, messageId, connectionId) =>
-  client.query(
+const markReadForOwner = async (client, messageId, connectionId) => {
+  const { rows } = await client.query(
     `INSERT INTO email_message_state (email_message_id, user_id, is_read, read_at)
      SELECT $1, c.owner_user_id, true, now()
        FROM email_connection c
       WHERE c.email_connection_id = $2 AND c.kind = 'PERSONAL' AND c.owner_user_id IS NOT NULL
      ON CONFLICT (email_message_id, user_id) DO UPDATE
         SET is_read = true, read_at = COALESCE(email_message_state.read_at, now())
-      WHERE NOT email_message_state.is_read`,
+      WHERE NOT email_message_state.is_read
+     RETURNING user_id`,
     [messageId, connectionId],
   );
+  if (!rows.length) return false;
+  const left = await client.query(
+    `SELECT 1 FROM email_message m JOIN email_message o ON o.email_thread_id = m.email_thread_id
+      WHERE m.email_message_id = $1 AND NOT EXISTS (
+        SELECT 1 FROM email_message_state s
+         WHERE s.email_message_id = o.email_message_id AND s.user_id = $2 AND s.is_read) LIMIT 1`,
+    [messageId, rows[0].user_id],
+  );
+  return left.rows.length === 0;
+};
 
 /**
  * Every message on a thread with what the mail server knows it by.

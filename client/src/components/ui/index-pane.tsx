@@ -19,6 +19,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { bringIntoSight } from "@/lib/in-sight";
 
 export function IndexPane({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
@@ -35,18 +36,12 @@ export function IndexList({ children, className }: { children: React.ReactNode; 
   // The open row is always in sight when it becomes the open one: a link that
   // lands on the fortieth client shows the fortieth client in the list. Only
   // when it CHANGES, so scrolling the list to look for another is never undone.
-  // `scrollTop`, not `scrollIntoView`, which would move the page behind it too.
   React.useEffect(() => {
     const box = ref.current;
     const row = box?.querySelector<HTMLElement>('[aria-current="true"]') ?? null;
     if (row === shown.current) return;
     shown.current = row;
-    if (!box || !row || box.scrollHeight <= box.clientHeight) return;
-    const b = box.getBoundingClientRect();
-    const r = row.getBoundingClientRect();
-    if (r.top < b.top || r.bottom > b.bottom) {
-      box.scrollTop += r.top - b.top - (b.height - r.height) / 2;
-    }
+    if (box && row) bringIntoSight(box, row);
   });
 
   return (

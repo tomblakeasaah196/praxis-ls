@@ -38,6 +38,7 @@ export function useMailboxRail(connectionId: string | undefined, turn: number) {
     known: Boolean(folders.data),
     error: folders.error,
     streams: folders.data?.streams || { HUMAN: 0, SYSTEM: 0 },
+    drafts: folders.data?.drafts ?? 0,
     outboxWaiting: (outbox.data || []).filter((o) => PENDING_OUT.has(o.status)).length,
   };
 }
@@ -55,5 +56,7 @@ export function useFolds(saved: Record<string, boolean> | null | undefined, read
     setNow((cur) => ({ ...cur, [id]: folded }));
     saveMailFolds({ [id]: folded }).catch(reportActionError);
   };
-  return { isFolded, fold };
+  /** Open one because something in it was opened for them. They did not choose it, so it is not remembered. */
+  const show = (id: string) => setNow((cur) => ({ ...cur, [id]: false }));
+  return { isFolded, fold, show };
 }

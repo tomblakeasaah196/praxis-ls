@@ -98,10 +98,28 @@ const releaseExternal = (client, connectionId, externalMessageId) =>
 /* ── What a reader sees ───────────────────────────────────────────────────── */
 
 /**
+ * What a list of drafts holds, for the reader $1, the status $2 and the mailbox
+ * $3 (null for every one). One row per draft, the newest save of it. A LIVE
+ * draft the reader is already writing in Praxis is left out: their Praxis draft
+ * is in the same list and holds the newer text.
+ */
+const listed = () => `${visible()} AND d.status = $2 AND ($3::uuid IS NULL OR d.email_connection_id = $3)
+        AND NOT EXISTS (SELECT 1 FROM email_server_draft o
+                         WHERE o.email_connection_id = d.email_connection_id AND o.status = d.status AND ${SAME}
+                           AND (o.saved_at, o.email_server_draft_id) > (d.saved_at, d.email_server_draft_id))
+        AND NOT (d.status = 'LIVE' AND EXISTS (
+              SELECT 1 FROM email_draft e WHERE e.email_server_draft_id = d.email_server_draft_id AND e.user_id = $1))`;
+
+/** How many drafts `list` holds: the mailbox's part of the number beside Drafts. */
+const count = (client, userId, { status = "LIVE", connectionId = null } = {}) =>
+  client.query(
+    `SELECT count(*)::int AS n FROM email_server_draft d WHERE ${listed()}`,
+    [userId, status, connectionId],
+  ).then((r) => r.rows[0].n);
+
+/**
  * The drafts of the mailboxes this person may read, newest first: LIVE for the
- * Drafts folder, TRASHED for Old Drafts in Trash. One row per draft, the
- * newest save of it. A LIVE draft the reader is already writing in Praxis is
- * left out: their Praxis draft is in the same list and holds the newer text.
+ * Drafts folder, TRASHED for Old Drafts in Trash. See `listed`.
  */
 const list = (client, userId, { status = "LIVE", connectionId = null, limit = 100 } = {}) =>
   client.query(
@@ -114,12 +132,7 @@ const list = (client, userId, { status = "LIVE", connectionId = null, limit = 10
        FROM email_server_draft d
        JOIN email_connection c ON c.email_connection_id = d.email_connection_id
        LEFT JOIN person_seen su ON su.user_id = d.sent_by
-      WHERE ${visible()} AND d.status = $2 AND ($3::uuid IS NULL OR d.email_connection_id = $3)
-        AND NOT EXISTS (SELECT 1 FROM email_server_draft o
-                         WHERE o.email_connection_id = d.email_connection_id AND o.status = d.status AND ${SAME}
-                           AND (o.saved_at, o.email_server_draft_id) > (d.saved_at, d.email_server_draft_id))
-        AND NOT (d.status = 'LIVE' AND EXISTS (
-              SELECT 1 FROM email_draft e WHERE e.email_server_draft_id = d.email_server_draft_id AND e.user_id = $1))
+      WHERE ${listed()}
       ORDER BY d.saved_at DESC LIMIT $4`,
     [userId, status, connectionId, Math.min(Math.max(Number(limit) || 100, 1), 200)],
   ).then((r) => r.rows);
@@ -244,6 +257,6 @@ const clearOld = (client, userId, connectionId) =>
 
 module.exports = {
   lock, known, update, put, setStatus, releaseExternal,
-  list, getVisible, getById, ownContinuation, continuedBy, tie, continuations,
+  list, count, getVisible, getById, ownContinuation, continuedBy, tie, continuations,
   forSend, sentState, beingSent, markSent, setOutcome, waitingToTrash, clearOld,
 };

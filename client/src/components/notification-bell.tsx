@@ -9,6 +9,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { useQueryClient } from "@tanstack/react-query";
+import { readAlert } from "@/lib/alerts-read";
 import { refreshScreen, samePlace } from "@/lib/open-in-app";
 import { notificationLink } from "@/lib/notification-link";
 import { Popover } from "@/components/ui/popover";
@@ -208,7 +209,7 @@ export function NotificationBell({
   async function markRead(id: string) {
     setBusy(id);
     try {
-      await tenant(`/notifications/${id}/read`, { method: "POST" });
+      await readAlert(id);
       setRows((r) =>
         r
           ? r.map((n) =>

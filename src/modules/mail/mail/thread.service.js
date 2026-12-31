@@ -31,9 +31,12 @@ const { logger } = require("../../../config/logger");
 const { atomically } = require("../../../shared/db/tx");
 const imageTrust = require("./image-trust.service");
 const serverDrafts = require("./server-draft.service");
+const outboxRepo = require("./outbox.repo");
+const mailNotify = require("./mail-notify.service");
 
 const MODULE = "MOD-72";
 const ref = (id) => `email_thread:${id}`;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Parse the search box, then hand the structured filters to the repo. */
 function queryFrom(q = {}) {
@@ -42,6 +45,9 @@ function queryFrom(q = {}) {
   const bool = (v) => (v === undefined || v === null || v === "" ? undefined : v === true || v === "true");
   return {
     connectionId: q.connection_id || undefined,
+    // One conversation as the row it has in a list: what an alert opens may be
+    // further down the folder than the page the list has read.
+    threadId: q.thread_id && UUID.test(String(q.thread_id)) ? String(q.thread_id) : undefined,
     folder: (q.folder || f.folder || undefined) && String(q.folder || f.folder).toUpperCase(),
     stream: (q.stream || f.stream || undefined) && String(q.stream || f.stream).toUpperCase(),
     entityRef: q.entity_ref || undefined,
@@ -113,13 +119,19 @@ async function get(client, actor, threadId) {
 /**
  * Mark a conversation read for the caller, and tell the mail server so their
  * phone agrees. The server call is per message and best-effort.
+ *
+ * Their own alerts about it leave the bell too (`alerts`: how many did), so the
+ * two never disagree about the same email. See `mail-notify` for which ones. An
+ * email read before can have a new one, when a colleague hands it over: that is
+ * why opening it asks again, and why the rest is done only for what changed.
  */
 async function markRead(client, actor, threadId, isRead = true) {
   const thread = await repo.getThread(client, actor.user_id, threadId);
   if (!thread) throw new AppError("NOT_FOUND", "This conversation is no longer here.", 404);
   const touched = await repo.setThreadRead(client, actor.user_id, threadId, isRead);
+  const alerts = isRead ? await mailNotify.clearAlerts(client, { userId: actor.user_id, threadId }) : 0;
 
-  if (isRead) {
+  if (isRead && touched) {
     // The server's ids, not `thread.messages`: the pane's read carries none,
     // so this skipped every message and never told the server anything.
     repo.messagesForServer(client, threadId)
@@ -132,7 +144,7 @@ async function markRead(client, actor, threadId, isRead = true) {
       actorUserId: actor.user_id || null, payload: { messages: touched },
     }).catch(() => { /* @silent:storage the read state is the outcome, not its event */ });
   }
-  return { email_thread_id: threadId, messages: touched, is_read: isRead };
+  return { email_thread_id: threadId, messages: touched, is_read: isRead, alerts };
 }
 
 const star = (client, actor, threadId, on = true) =>
@@ -224,10 +236,11 @@ async function bulk(client, actor, { ids = [], op, folder = null } = {}) {
   // the kept ones are reported; these are the numbers it reports.
   let deletedMessages = 0;
   let retained = 0;
+  let alerts = 0;
   for (const id of ids) {
     try {
       switch (op) {
-        case "read": await markRead(client, actor, id, true); break;
+        case "read": alerts += (await markRead(client, actor, id, true)).alerts; break;
         case "unread": await markRead(client, actor, id, false); break;
         case "star": await star(client, actor, id, true); break;
         case "unstar": await star(client, actor, id, false); break;
@@ -254,7 +267,7 @@ async function bulk(client, actor, { ids = [], op, folder = null } = {}) {
   if (op === "delete") {
     return { op, succeeded: done.length, deleted_messages: deletedMessages, retained_archived: retained, failed };
   }
-  return { op, succeeded: done.length, failed };
+  return { op, succeeded: done.length, failed, ...(op === "read" ? { alerts } : {}) };
 }
 
 /**
@@ -304,6 +317,11 @@ async function setStream(client, actor, threadId, stream) {
  * caller can show the choice it did not make. Naming a mailbox you cannot open
  * is still an empty rail, not a 403 — that refusal is about not confirming the
  * mailbox exists, and it stands.
+ *
+ * `drafts` is how many drafts its Drafts row opens on: the caller's own, and the
+ * ones the mailbox holds that were written in Outlook or on a phone (owner,
+ * 31/12/2026). Counted here because the rail's own folders are the server's
+ * folders, and a draft written in Praxis is in none of them.
  */
 async function folders(client, actor, connectionId) {
   // P1A-2. The repo now applies `accessible`; this is the named refusal so a
@@ -311,14 +329,16 @@ async function folders(client, actor, connectionId) {
   // than a 403 that confirms the mailbox exists.
   if (connectionId) {
     const role = await access.roleFor(client, connectionId, actor.user_id);
-    if (!role) return { folders: [], streams: { HUMAN: 0, SYSTEM: 0 }, connection_id: null };
+    if (!role) return { folders: [], streams: { HUMAN: 0, SYSTEM: 0 }, drafts: 0, connection_id: null };
   }
   const scope = connectionId || (await repo.defaultConnectionFor(client, actor.user_id)) || null;
-  const [list, streams] = await Promise.all([
+  const [list, streams, own, outside] = await Promise.all([
     repo.listFolders(client, scope, actor.user_id),
     repo.streamUnread(client, actor.user_id, scope),
+    scope ? outboxRepo.countDrafts(client, actor.user_id, scope) : 0,
+    scope ? serverDrafts.count(client, actor, scope) : 0,
   ]);
-  return { folders: list, streams, connection_id: scope };
+  return { folders: list, streams, drafts: own + outside, connection_id: scope };
 }
 
 /**
