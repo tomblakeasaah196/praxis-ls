@@ -44,7 +44,7 @@ export function CallGoingOn({ people, names, recorded, full = null }: {
       <div className="min-w-0 flex-1 basis-40">
         <p role="status" className="text-sm font-semibold">{inProgressWords(people)}</p>
         {who && <p className="break-words text-xs text-muted-foreground">{who}</p>}
-        <RecordingNotice recorded={recorded} className="mt-0.5" />
+        <RecordingNotice group recorded={recorded} className="mt-0.5" />
         {/* Always there, so that it is read out when the last place is taken. */}
         <p role="status" className="text-xs text-foreground">{full ? fullWords(full) : null}</p>
       </div>
@@ -116,13 +116,13 @@ export function GroupRingLine({ from, inAChat = true, people, recorded, secondsL
         </span>
       </div>
       <AnswerProblem text={problem} />
-      <RecordingNotice recorded={recorded} />
+      <RecordingNotice group recorded={recorded} />
     </section>
   );
 }
 
 /** The top of the conversation while I am on its call and its screen is away. */
-export function GroupLiveLine({ status, people, muted, canSpeak = true, canMute = true, recorded, note, children, onMute, onOpen, onLeave }: {
+export function GroupLiveLine({ status, people, muted, canSpeak = true, canMute = true, recorded, recordingStarted = false, note, children, onMute, onOpen, onLeave }: {
   /** The clock, or what it is waiting for. */
   status: string;
   people: number;
@@ -130,7 +130,9 @@ export function GroupLiveLine({ status, people, muted, canSpeak = true, canMute 
   /** False while the host holds the microphones. */
   canSpeak?: boolean;
   canMute?: boolean;
-  recorded: boolean;
+  /** Null where the tick below says it, or nobody knows yet. */
+  recorded: boolean | null;
+  recordingStarted?: boolean;
   note?: string | null;
   children?: React.ReactNode;
   onMute: () => void;
@@ -159,7 +161,7 @@ export function GroupLiveLine({ status, people, muted, canSpeak = true, canMute 
           {trc("Leave", "call")}
         </Button>
       </div>
-      <RecordingNotice recorded={recorded} />
+      {recorded !== null && <RecordingNotice group recorded={recorded} started={recordingStarted} />}
       <GroupNote text={note} />
       {children}
     </section>
@@ -235,7 +237,7 @@ export function GroupInviteLine({ from, chat, recorded, full = null, busy = fals
           </Button>
         )}
       </div>
-      <RecordingNotice recorded={recorded} theirs className="pl-[18px]" />
+      <RecordingNotice group recorded={recorded} theirs className="pl-[18px]" />
       <p role="status" className="pl-[18px] text-label text-foreground">{full ? fullWords(full) : null}</p>
     </div>
   );
@@ -268,7 +270,7 @@ export function GroupCutCard({ text, recorded, full = null, action, busy = false
     >
       <div className="min-w-0 flex-1 basis-40 text-sm text-foreground">
         <p>{text}</p>
-        {recorded !== undefined && <RecordingNotice recorded={recorded} />}
+        {recorded !== undefined && <RecordingNotice group recorded={recorded} />}
         {full && <p>{fullWords(full)}</p>}
       </div>
       <span className="ml-auto flex flex-none items-center gap-1">

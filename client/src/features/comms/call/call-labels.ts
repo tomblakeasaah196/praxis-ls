@@ -5,7 +5,9 @@
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import { dateDmy, timeFmt } from "@/lib/format";
 import type { Tone } from "@/components/ui/pill";
-import type { Call, CallListRow, CallTranscriptGap, CallTranscriptState, ChatCall } from "@/lib/smartcomm-api";
+import type {
+  Call, CallListRow, CallSpeaker, CallTranscriptGap, CallTranscriptState, CallVoice, CallVoiceHeard, ChatCall,
+} from "@/lib/smartcomm-api";
 
 /** The other person's name, from this user's side of the call. */
 export function peerOf(call: Pick<Call, "caller_id" | "caller_name" | "callee_name">, me: string | null): string | null {
@@ -164,23 +166,52 @@ export function notConnectedSentence(
 }
 
 /** The record pipeline's state as a label and a tone, or null when there is nothing to say. */
-export function stateBadge(state?: CallTranscriptState | null): { label: string; tone: Tone } | null {
+export function stateBadge(state?: CallTranscriptState | null, partial = false): { label: string; tone: Tone } | null {
   switch (state) {
     case "PENDING":
     case "PROCESSING": return { label: tr("Transcribing…"), tone: "blue" };
-    case "TRANSCRIPTION_FAILED": return { label: tr("Transcript Failed"), tone: "bad" };
+    case "TRANSCRIPTION_FAILED": return partial ? { label: tr("Transcript Incomplete"), tone: "warn" } : { label: tr("Transcript Failed"), tone: "bad" };
     case "NO_RECORDING": return { label: tr("Not Recorded"), tone: "mute" };
     default: return null;
   }
 }
 
+/** Whose words they are: their name, else what they were on a call of two. */
+export function speakerName(side: CallSpeaker, name?: string | null): string {
+  if (name) return name;
+  return side === "caller" ? tr("Caller") : side === "callee" ? tr("Person Called") : tr("Someone");
+}
+
+/** Why somebody who was on a group is not in its transcript; null when they are. */
+export function heardWords(status: CallVoiceHeard["status"]): string | null {
+  switch (status) {
+    case "SAID_NOTHING": return tr("Did not speak");
+    case "NOT_RECORDED": return tr("Not recorded: nothing came from their device");
+    case "NOT_TRANSCRIBED": return tr("Their words could not be transcribed");
+    case "PENDING": return tr("Their words are still being transcribed");
+    case "NOTHING_TO_RECORD": return tr("Not on the call, or only for a moment, while it was recorded");
+    case "ERASED": return tr("Their words were deleted");
+    case "DELETED": return tr("Their words were deleted: the time your company keeps them has passed");
+    default: return null;
+  }
+}
+
 /** The summary's badge on a list row: what, if anything, is waiting for this user. */
-export function summaryBadge(row: CallListRow, isCaller: boolean): { label: string; tone: Tone } | null {
+export function summaryBadge(row: Pick<CallListRow, "draft_status" | "summary_update_available">, isCaller: boolean): { label: string; tone: Tone } | null {
   if (!isCaller || !row.draft_status) return null;
   if (row.draft_status === "PENDING_REVIEW") return { label: tr("Summary to Review"), tone: "warn" };
   if (row.draft_status === "SENT" && row.summary_update_available) return { label: tr("Update Available"), tone: "warn" };
   if (row.draft_status === "SENT") return { label: tr("Summary Sent"), tone: "ok" };
   return null;
+}
+
+/** A group's: the starter's as above, and for everybody else on it where it is to be read. */
+export function groupSummaryBadge(
+  row: Pick<CallListRow, "draft_status" | "summary_update_available"> & { may_read?: boolean }, isCaller: boolean,
+): { label: string; tone: Tone } | null {
+  if (row.may_read === false) return null;
+  if (row.draft_status === "KEPT" || (!isCaller && row.draft_status === "SENT")) return { label: tr("Summary Ready"), tone: "ok" };
+  return summaryBadge(row, isCaller);
 }
 
 /** "02:05" from seconds into a side's recording. */
@@ -191,14 +222,17 @@ export function clockOf(seconds: number): string {
 
 /**
  * The minutes with no transcript, for the caller (the editor is the caller's):
- * "02:00 to 04:00 on your side". Empty when nothing is missing.
+ * "02:00 to 04:00 on your side", in a group "02:00 to 04:00 (Berthe)". Empty when
+ * nothing is missing.
  */
-export function gapsSentence(gaps: CallTranscriptGap[]): string {
+export function gapsSentence(gaps: CallTranscriptGap[], people: CallVoice[] | null = null): string {
   if (!gaps.length) return "";
   const spans = gaps
-    .map((g) => tv(g.side === "caller" ? "{{from}} to {{to}} on your side" : "{{from}} to {{to}} on their side", {
-      from: clockOf(g.from_s), to: clockOf(g.to_s),
-    }))
+    .map((g) => {
+      const span = { from: clockOf(g.from_s), to: clockOf(g.to_s) };
+      if (people) return tv("{{from}} to {{to}} ({{name}})", { ...span, name: speakerName(g.side, people.find((p) => p.side === g.side)?.name) });
+      return tv(g.side === "caller" ? "{{from}} to {{to}} on your side" : "{{from}} to {{to}} on their side", span);
+    })
     .join(", ");
   return tv("Not transcribed: {{spans}}. The draft says so. A settings administrator who was on this call can re-run those minutes from the call record.", { spans });
 }
@@ -207,9 +241,10 @@ export function gapsSentence(gaps: CallTranscriptGap[]): string {
  * Why a call's transcript is incomplete, in words (audit N4). The server sends
  * a code (C11), never a provider's own message.
  */
-export function transcriptionReasonSentence(reason: string | null | undefined): string | null {
+export function transcriptionReasonSentence(reason: string | null | undefined, group = false): string | null {
   switch (reason) {
     case "SIDE_NOT_RECORDED":
+      if (group) return tr("Somebody on this call was not recorded, so the transcript does not have their words.");
       return tr("One side of this call was not recorded, so the transcript has only the other side.");
     case "PARTS_NOT_TRANSCRIBED":
       return tr("Part of this call could not be transcribed.");

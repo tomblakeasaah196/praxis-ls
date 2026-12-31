@@ -307,6 +307,7 @@ module.exports = {
     actor: actor(req),
     side: req.body.side,
     parts: req.body.parts,
+    stay: req.body.stay ?? null,
     tenantMeta: req.tenant,
     env: COMMS_ENV,
   })),
@@ -493,7 +494,7 @@ module.exports = {
 
   // ── Group calls (16530; smartcomm.group-call.service.js) ─────────────────
   startGroupCall: C(async (c, req) => withAddress(req, await groups.start(c, {
-    groupId: req.body.group_id, ring: req.body.ring, app: req.body.app, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
+    groupId: req.body.group_id, ring: req.body.ring, record: req.body.record, app: req.body.app, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
   }))),
   joinCall: A(async (c, req) => withAddress(req, await groups.join(c, {
     ...onCall(req), app: req.body.app, stay: req.body.stay ?? null, showing: req.body.showing === true, locked: !!req.heldCall,

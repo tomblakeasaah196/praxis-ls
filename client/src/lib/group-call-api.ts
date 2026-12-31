@@ -12,7 +12,9 @@
  */
 import { tenant } from "./api-client";
 import type { AddToGroupCall, GroupCallHost, JoinGroupCall, LeaveGroupCall, LockGroupCall, ShowOnGroupCall, StartGroupCall } from "./group-call-contract";
-import { CALL_APP, HELD, byKey, type CallStatus, type IceConfig } from "./smartcomm-api";
+import {
+  CALL_APP, HELD, byKey, type CallStatus, type CallSummaryStatus, type CallTranscriptState, type IceConfig,
+} from "./smartcomm-api";
 
 /** What became of one person on a call (guide §3.5). */
 export type GroupPersonState =
@@ -72,7 +74,11 @@ export type GroupCallState = {
 export type GroupCallView = GroupCallState & {
   my_state?: GroupPersonState | null;
   may_join?: boolean;
-  transcription_state?: string | null;
+  /** Its transcript and summary: not for who never came in, or was taken out. */
+  may_read?: boolean;
+  transcription_state?: CallTranscriptState | null;
+  draft_status?: CallSummaryStatus | null;
+  summary_update_available?: boolean;
 };
 
 /** Somebody who was asked for and is not being rung, and why. */
@@ -89,6 +95,9 @@ export type GroupEntry = GroupCallAnswer & {
   relay: IceConfig;
   call_key?: string | null;
   noise_suppression?: boolean;
+  /** Whether it is recorded is this person's to choose: they started it, and the
+   *  company records. */
+  recording_available?: boolean;
 };
 
 /** How the call and my place on it stand: numbers and states, no names. */
@@ -173,8 +182,11 @@ const byEither = <T,>(id: string, what: string, body: unknown, key?: string | nu
     method: "POST", body, ...more, ...(key ? byKey(key) : {}),
   });
 
-export const startGroupCall = (groupId: string, ring: string[]) =>
-  say<GroupEntry>(`${CALLS}/group`, { app: CALL_APP, group_id: groupId, ring } satisfies StartGroupCall);
+/** `record`: what whoever starts it chose; the server's own rule when not said. */
+export const startGroupCall = (groupId: string, ring: string[], record?: boolean) =>
+  say<GroupEntry>(`${CALLS}/group`, {
+    app: CALL_APP, group_id: groupId, ring, ...(record === undefined ? {} : { record }),
+  } satisfies StartGroupCall);
 /** Answer, join by the line, or come back: with `stay` when it is the same page. */
 /** `showing`: this page still has the picture it was showing. */
 export const joinGroupCall = (id: string, stay?: number | null, key?: string | null, showing = false) =>

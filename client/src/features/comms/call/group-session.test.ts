@@ -140,6 +140,8 @@ const microphone = (): unknown => {
   return { getAudioTracks: () => [t], getTracks: () => [t], clone: microphone };
 };
 let micAllowed = true;
+/** The device takes its time with it. */
+let micWaits: Promise<void> | null = null;
 let server: FakeGroupServer;
 const pageListeners: Array<[EventTarget, string, EventListenerOrEventListenerObject]> = [];
 
@@ -199,6 +201,7 @@ beforeEach(() => {
   for (const list of [W.onLock, W.rooms, W.notes, W.awake, W.ringback, mics]) list.length = 0;
   StandInRoom.down = false;
   micAllowed = true;
+  micWaits = null;
   opened = 0;
   disk.clear();
   locks.clear();
@@ -218,6 +221,7 @@ beforeEach(() => {
     configurable: true,
     value: {
       getUserMedia: async () => {
+        await micWaits;
         if (!micAllowed) throw Object.assign(new Error("no"), { name: "NotAllowedError" });
         opened += 1;
         return microphone();
@@ -581,6 +585,38 @@ describe("the return", () => {
     expect(p.now()).toMatchObject({ phase: "in_call", arrived: true, muted: true, elsewhere: null });
     expect(server.asked("joinGroupCall").at(-1)!.args).toEqual(["gc1", 1, "key-gc1"]);
     expect(server.stay).toBe(1);
+    expect(room().muted).toBe(true);
+  });
+
+  it("takes Mute and Unmute while it is still on its way back, and goes in like that", async () => {
+    const before = await page();
+    await onTheCall(before);
+    for (const muted of [true, false]) {
+      refreshed();
+      // The device takes its time with the microphone; the key is there already.
+      let give = () => {};
+      micWaits = new Promise((ok) => { give = ok; });
+      const p = await page();
+      expect(p.now()).toMatchObject({ phase: "joining", muted: !muted });
+      await press(() => p.mod.setGroupMuted(muted));
+      expect(p.now().muted).toBe(muted);
+      await press(give);
+      expect(p.now()).toMatchObject({ phase: "in_call", arrived: true, muted });
+      expect(room().muted).toBe(muted);
+    }
+  });
+
+  it("goes into a call that rings muted, when Mute was pressed on the way in", async () => {
+    let give = () => {};
+    micWaits = new Promise((ok) => { give = ok; });
+    const p = await page();
+    server.has({ amadou: "JOINED", berthe: "JOINED", [W.ME]: "RINGING" });
+    await then(() => server.rings());
+    await press(p.mod.answerGroup);
+    expect(p.now()).toMatchObject({ phase: "joining", muted: false });
+    await press(() => p.mod.setGroupMuted(true));
+    await press(give);
+    expect(p.now()).toMatchObject({ phase: "in_call", muted: true });
     expect(room().muted).toBe(true);
   });
 

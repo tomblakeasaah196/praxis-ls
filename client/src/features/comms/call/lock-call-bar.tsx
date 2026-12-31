@@ -21,7 +21,7 @@ import { HoldLine } from "./call-beside";
 import { KeepScreenOnNote, ReconnectingLine, RecordingNotice } from "./call-parts";
 import { GroupNote } from "./group-lines";
 import { countOn, peopleWords } from "./group-view";
-import { groupIsHere, isEntering, noteOf, statusOf } from "./group-here";
+import { groupIsHere, isEntering, noteOf, recordingOf, statusOf } from "./group-here";
 import { ShownOnLock } from "./group-show-surfaces";
 import { leaveGroup, setGroupMuted, takeGroupMicrophoneBack, useGroupCall, useGroupPart } from "./group-session";
 
@@ -64,6 +64,7 @@ export function LockCallBar() {
 /** The group this device is on. What is said of it names nobody (group-session.ts). */
 function GroupOnLock() {
   const g = useGroupCall();
+  const recording = recordingOf(g);
   return (
     <LockGroupBar
       status={statusOf(g)}
@@ -75,7 +76,8 @@ function GroupOnLock() {
       away={g.away}
       micNeedsTap={g.micNeedsTap}
       note={noteOf(g)}
-      recorded={g.call?.recording_enabled === true}
+      recorded={recording.recorded}
+      recordingStarted={recording.started}
       onMute={() => setGroupMuted(!g.muted)}
       onLeave={() => void leaveGroup()}
       onTakeMicrophoneBack={() => void takeGroupMicrophoneBack()}
@@ -87,7 +89,7 @@ function GroupOnLock() {
 
 /** A group call on the lock screen: the time, how many, Mute and Leave. No name,
  *  no face, and not the conversation it is in. */
-export function LockGroupBar({ status, live, people, muted, held = false, recovering = false, away = false, micNeedsTap = false, note, recorded, onMute, onLeave, onTakeMicrophoneBack, children }: {
+export function LockGroupBar({ status, live, people, muted, held = false, recovering = false, away = false, micNeedsTap = false, note, recorded, recordingStarted = false, onMute, onLeave, onTakeMicrophoneBack, children }: {
   /** The clock, or what it is waiting for. */
   status: string;
   live: boolean;
@@ -100,7 +102,9 @@ export function LockGroupBar({ status, live, people, muted, held = false, recove
   micNeedsTap?: boolean;
   /** What was just done to this person, without saying who did it. */
   note?: string | null;
-  recorded: boolean;
+  /** Null while nobody knows yet. */
+  recorded: boolean | null;
+  recordingStarted?: boolean;
   onMute: () => void;
   onLeave: () => void;
   onTakeMicrophoneBack?: () => void;
@@ -121,7 +125,7 @@ export function LockGroupBar({ status, live, people, muted, held = false, recove
           {trc("Leave", "call")}
         </Button>
       </div>
-      <RecordingNotice recorded={recorded} />
+      {recorded !== null && <RecordingNotice group recorded={recorded} started={recordingStarted} />}
       <GroupNote text={note ?? (held ? tr("The host has locked the microphones.") : null)} className="mt-1" />
       <ReconnectingLine on={live && recovering && !away} />
       {away && <GroupNote text={tr("On hold: this device has stopped the microphone")} className="mt-1" />}

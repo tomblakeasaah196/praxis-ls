@@ -44,6 +44,46 @@ export function groupEndSentence(reason: string | null | undefined): string | nu
   }
 }
 
+const SURELY_WRITTEN_MS = 60 * 60_000;
+
+/**
+ * Where this reader finds the summary: their own draft to check, on the record,
+ * or nowhere yet, with the words that say why. `transcript`: there is one, or
+ * there will be, and it is open to them.
+ */
+export function summaryIsWhere(
+  call: Pick<GroupCallView, "status" | "connected_at" | "caller_id" | "from_call_id" | "my_state" | "may_read" | "recording_enabled" | "transcription_state"
+    | "draft_status" | "summary_update_available" | "ended_at">,
+  me: string | null,
+  now = Date.now(),
+): { at: "draft" | "record" | "coming" | "none"; words: string | null; transcript: boolean } {
+  const { draft_status: draft, transcription_state: state } = call;
+  const none = (words: string, transcript = false) => ({ at: "none" as const, words, transcript });
+  if (!draft && (!call.recording_enabled || state === "NO_RECORDING")) return none(tr("This call was not recorded, so there is no summary."));
+  if (call.may_read === false) {
+    return none(call.my_state === "REMOVED"
+      ? tr("You were taken out of this call, so its transcript and summary are not open to you.")
+      : tr("Its summary and transcript are for the people who were on this call."));
+  }
+  if (call.status === "RINGING" || call.status === "IN_CALL") return none(tr("The summary is written once the call is over."));
+  if (!call.connected_at) return none(tr("Nobody came to this call, so nothing was recorded."));
+  if (!draft && state === "TRANSCRIPTION_FAILED") return none(tr("The transcript could not be produced, so there is no summary."), true);
+  // One that grew from a call of two is sent nowhere: nobody has it to check.
+  const mine = call.caller_id === me && !call.from_call_id;
+  if (draft === "KEPT" || (draft === "SENT" && !(mine && call.summary_update_available))) return { at: "record", words: null, transcript: true };
+  if (mine && draft) return { at: "draft", words: null, transcript: true };
+  if (draft === "DISCARDED") return none(tr("The person who started the call chose not to send a summary."), true);
+  // Transcribed long ago and no summary: there is none, or its time has passed.
+  if (!draft && state === "CERTIFIED" && call.ended_at && now - new Date(call.ended_at).getTime() > SURELY_WRITTEN_MS) {
+    return none(tr("There is no summary for this call."), true);
+  }
+  return {
+    at: "coming", transcript: true,
+    words: draft ? tr("The person who started the call checks the summary first. It appears here once they have sent it.")
+      : tr("The summary is being written. It appears here when it is ready."),
+  };
+}
+
 /** What became of one person, on the call's page. */
 export function placeWords(p: Pick<GroupPerson, "state">, live: boolean): string {
   switch (p.state) {

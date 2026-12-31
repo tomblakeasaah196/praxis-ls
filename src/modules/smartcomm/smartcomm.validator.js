@@ -3,7 +3,8 @@ const { z } = require("zod");
 // The summary's limits come from the shared contract (§4.10) rather than being
 // restated here: the caller's screen validates an edit with the same schema, and
 // two copies of "1200 characters" is how a draft the client accepts gets a 422.
-const { CALL_SCREENS } = require("./smartcomm.call.vocab");
+const { CALL_SCREENS, PARTS_PER_STAY, STAY_NUMBERS, isSide } = require("./smartcomm.call.vocab");
+const { placeOf } = require("./smartcomm.call.sides");
 const { callSummary, chatCleanUp, groupCall, systemEmail } = require("@praxis/shared");
 const { AppError } = require("../../utils/errors");
 /**
@@ -49,7 +50,9 @@ const NOT_CALL = { message: "Call summaries are shared from the call, not attach
 const postedAttachment = attachment.refine(notCall, NOT_CALL);
 const scheduledAttachment = attachment.strip().refine(notCall, NOT_CALL);
 /** Whose voice a part is: one of the two, or a seat of a group call. */
-const callSide = z.string().regex(/^(caller|callee|p[1-9][0-9]?)$/);
+const callSide = z.string().refine(isSide, "Not a side of a call");
+/** A person of a group, not one of the two of a one-to-one call. */
+const isSeat = (side) => !["caller", "callee"].includes(side);
 /** How new the page is; left out by a page opened before it was sent. */
 const callApp = z.number().int().min(0).max(1000).optional();
 const schemas = {
@@ -248,8 +251,11 @@ const schemas = {
    */
   callRecording: z.object({
     side: callSide,
-    part_index: z.coerce.number().int().min(1).max(60),
-    part_count: z.coerce.number().int().min(1).max(60),
+    // In a group each time a person comes in has a hundred numbers of its own:
+    // part 3 of the second is 103 (smartcomm.call.sides.js). `part_count` counts
+    // the parts of that one time.
+    part_index: z.coerce.number().int().min(1).max(STAY_NUMBERS * 99),
+    part_count: z.coerce.number().int().min(1).max(PARTS_PER_STAY),
     // A part is cut at 120 s; 125 s allows for a throttled background timer
     // and matches the repo's bound (audit B11).
     duration_ms: z.coerce.number().int().min(0).max(125_000).optional(),
@@ -257,13 +263,18 @@ const schemas = {
     // 16510: its parts are laid end to end, as they always were.
     started_ms: z.coerce.number().int().min(0).max(3_600_000).optional(),
     language: z.enum(["en", "fr"]).optional(),
-  }).passthrough(),
+  }).passthrough().refine(
+    (b) => (isSeat(b.side) ? !!placeOf(b.part_index) : b.part_index <= PARTS_PER_STAY),
+    { message: `At most ${PARTS_PER_STAY} parts`, path: ["part_index"] },
+  ),
   /** A side has finished recording: how many parts it made (audit A2). Zero
-   *  is a real answer (a device whose recorder could not start). */
+   *  is a real answer (a device whose recorder could not start). In a group it is
+   *  said of one `stay`, the time this person came in. */
   callRecordingComplete: z.object({
     side: callSide,
-    parts: z.number().int().min(0).max(60),
-  }).strict(),
+    parts: z.number().int().min(0).max(PARTS_PER_STAY),
+    stay: z.number().int().min(1).max(99).optional(),
+  }).strict().refine((b) => isSeat(b.side) === (b.stay !== undefined), { message: "Say which stay it is", path: ["stay"] }),
   /**
    * The caller's SEND, carrying their own edit of the draft.
    *
@@ -276,11 +287,11 @@ const schemas = {
     summary_text: z.string().trim().min(1).max(callSummary.LIMITS.summaryMax).optional(),
     key_points: z.array(z.object({
       text: z.string().trim().min(1).max(callSummary.LIMITS.textMax),
-      raised_by: z.enum(["caller", "callee"]),
+      raised_by: callSide.nullable(),
     })).max(callSummary.LIMITS.pointsMax).optional(),
     follow_ups: z.array(z.object({
       text: z.string().trim().min(1).max(callSummary.LIMITS.textMax),
-      owner: z.enum(["caller", "callee"]),
+      owner: callSide.nullable(),
       due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
     })).max(callSummary.LIMITS.followUpsMax).optional(),
   }).strict(),

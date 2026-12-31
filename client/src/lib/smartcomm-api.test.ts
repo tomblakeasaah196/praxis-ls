@@ -7,6 +7,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
+  CALL_APP,
   acceptCall, getCallState, hangupCall, holdCall, rejoinCall, reportCallAlive, reportCallFailure, reportCallView,
   resumeCall, setCallRecording, dialCall, switchCall,
 } from "./smartcomm-api";
@@ -56,7 +57,7 @@ describe("a call's requests reach a route the server has", () => {
   it("Hold and Answer, and the switch between two calls", async () => {
     const answer = await askedFor(() => acceptCall("c1", { hold: true }));
     expect(served("POST", answer.url)).toBe(true);
-    expect(JSON.parse(String(answer.init.body))).toEqual({ hold: true, app: 4 });
+    expect(JSON.parse(String(answer.init.body))).toEqual({ hold: true, app: CALL_APP });
     expect(served("POST", (await askedFor(() => switchCall("c1"))).url)).toBe(true);
   });
 
@@ -71,7 +72,7 @@ describe("a call's requests reach a route the server has", () => {
   it("every way into a call says how new the page is", async () => {
     for (const ask of [() => dialCall("g1"), () => acceptCall("c1"), () => rejoinCall("c1", "d1")]) {
       const { url, init } = await askedFor(ask);
-      expect(JSON.parse(String(init.body)), url).toMatchObject({ app: 4 });
+      expect(JSON.parse(String(init.body)), url).toMatchObject({ app: CALL_APP });
     }
   });
 

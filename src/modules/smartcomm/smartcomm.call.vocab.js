@@ -44,8 +44,21 @@ const CERTIFIED_PROVIDERS = ["groq", "gemini"];
 /** What a summary draft is worth (the UI label). */
 const SUMMARY_PROVENANCES = ["groq", "gemini", "browser-live", "transcript-only"];
 
-/** SENDING exists only inside the send transaction (audit B7). */
-const DRAFT_STATUSES = ["PENDING_REVIEW", "SENDING", "SENT", "DISCARDED"];
+/** SENDING exists only inside the send transaction (audit B7). KEPT is the
+ *  summary of a call that grew from two people's own (16540): on the call's
+ *  record and nowhere else, final, with nobody to send it. */
+const DRAFT_STATUSES = ["PENDING_REVIEW", "SENDING", "SENT", "DISCARDED", "KEPT"];
+
+/** Whose microphone a part or a line is: one of the two of a one-to-one call,
+ *  or in a group the person's seat. 16540 dropped the CHECKs behind it. */
+const SIDE_RE = /^(caller|callee|p[1-9][0-9]?)$/;
+const isSide = (side) => typeof side === "string" && SIDE_RE.test(side);
+
+/** A person's recording is at most this many parts for each time they come in. */
+const PARTS_PER_STAY = 60;
+/** The part numbers that belong to one stay in a group: part 3 of the second is
+ *  103, so a late piece of the first can never take the place of another. */
+const STAY_NUMBERS = 100;
 
 /** A recorded part's longest legal length: 120 s parts, plus slack for a tab
  *  whose timer was throttled in the background (audit B11). */
@@ -61,10 +74,10 @@ const CALL_SETTING_KEYS = ["call_recording", "call_noise_suppression", "call_pri
 /** How new an open page is, as each app says it with its dial, its answer and
  *  its beats (`app`); a page that says nothing is 0. `recordingChoice` is the
  *  first that shows and obeys recording turned on during a call (16520),
- *  `groupCalls` the first that knows a call can have more than two people: an
- *  older page is never given one, because it would ring for it and could not
- *  answer (16530). 3 is the first that records a group (G4), and `screen` the first
- *  that draws a screen somebody shares (G5). */
+ *  `groupCalls` the first that knows a call can have more than two people and
+ *  records its own person there: an older page is never given one, because it
+ *  could not answer (16530), or its person's words would be missing (16540).
+ *  `screen` is the first that draws a screen somebody shares (G5). */
 const APP_LEVELS = Object.freeze({ recordingChoice: 1, groupCalls: groupCall.APP_LEVEL, screen: 4 });
 
 /** Certified rows come from a provider that heard the stored audio, and only those. */
@@ -84,6 +97,9 @@ module.exports = {
   CERTIFIED_PROVIDERS,
   SUMMARY_PROVENANCES,
   DRAFT_STATUSES,
+  isSide,
+  PARTS_PER_STAY,
+  STAY_NUMBERS,
   PART_MAX_SECONDS,
   CALL_SCREENS,
   CALL_SETTING_KEYS,

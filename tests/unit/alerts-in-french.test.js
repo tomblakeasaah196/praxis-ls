@@ -63,6 +63,16 @@ describe("the bell's words", () => {
     expect(`${said.title} ${said.body || ""}`).not.toMatch(/[{}]|undefined|null|English|[\u2013\u2014]/);
   });
 
+  it("a call summary that sent itself asks nobody to send it; one that waits does", () => {
+    const at = "2026-12-24T09:15:00Z";
+    const said = (variant) => bell({ alert: { eventTypeKey: "comms.call_summary_ready", title: "x", about: { person: "Nadège Fotso", at, ...(variant ? { variant } : {}) } }, lang: "fr" });
+    expect(said("sent").title).toBe("Le résumé de votre appel avec Nadège Fotso est envoyé");
+    expect(said("sent").body).toMatch(/Le résumé est dans la conversation\./);
+    expect(said("sent").body).not.toMatch(/envoyez/);
+    expect(said().title).toBe("Le résumé de votre appel avec Nadège Fotso est prêt");
+    expect(said().body).toMatch(/Vérifiez le résumé, puis envoyez-le\./);
+  });
+
   it("names the record the headline leaves out, once", () => {
     const said = bell({ alert: { eventTypeKey: "invoice.posted", title: "Overdue", body: "INV-7", entityRef: `invoice:${ID}`, record: { type: "invoice", row: INVOICE }, about: {} }, lang: "fr" });
     const all = `${said.title} ${said.body}`;

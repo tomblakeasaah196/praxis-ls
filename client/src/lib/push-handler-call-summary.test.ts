@@ -68,6 +68,12 @@ describe("the call-summary push (A11)", () => {
     expect(n.options.body).toMatch(/^Your call with Bruno Kamga on \d{2}\/\d{2}\/2026 at \d{2}:\d{2} \(5 min\)\. Review and send the summary\.$/);
   });
 
+  it("a group call goes by no name: it is the group's", async () => {
+    const group = { ...summary, data: { ...summary.data, peer_name: null, group: true } };
+    expect((await deliver(group, "fr-FR")).options.body).toMatch(/^Votre appel de groupe le \d{2}\/\d{2}\/2026 à \d{2}:\d{2} \(5 min\)\. Relisez et envoyez le résumé\.$/);
+    expect((await deliver(group, "en-US")).options.body).toMatch(/^Your group call on .* Review and send the summary\.$/);
+  });
+
   it("leaves out what it does not know rather than printing blanks", async () => {
     const n = await deliver({ ...summary, data: { kind: "call_summary", call_id: "x" } }, "fr");
     expect(n.options.body).toBe("Votre appel. Relisez et envoyez le résumé.");

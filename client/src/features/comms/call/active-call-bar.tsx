@@ -42,7 +42,8 @@ type Props = {
   micNeedsTap?: boolean;
   /** The person called is on another call: this one waits for them. */
   peerBusy?: boolean;
-  recordingEnabled?: boolean;
+  /** Null while nobody knows yet (a group, on the way in). */
+  recordingEnabled?: boolean | null;
   recordingStarted?: boolean;
   onMute: () => void;
   onHangup: () => void;
@@ -108,7 +109,7 @@ export function ActiveCallBar({
       </div>
       {/* In words, like everywhere a call shows (G0). Turning it on is on the call
           screen, one press away. */}
-      {phase !== "dialing" && <RecordingNotice recorded={recordingEnabled} started={recordingStarted} className="mt-1" />}
+      {phase !== "dialing" && recordingEnabled !== null && <RecordingNotice group={!!group} recorded={recordingEnabled} started={recordingStarted} className="mt-1" />}
       <ReconnectingLine on={phase === "in_call" && recovering && !hold} />
       {group ? (
         <>

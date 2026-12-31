@@ -16,8 +16,10 @@ const callRepo = require("./smartcomm.call.repo");
 const repo = require("./smartcomm.group-call.repo");
 const tell = require("./smartcomm.group-call.tell");
 const { isGroup, isLive, APP_LEVELS } = require("./smartcomm.call.vocab");
+const { mayRead } = require("./smartcomm.call.sides");
 const { AppError } = require("../../utils/errors");
 
+const calls = () => require("./smartcomm.call.service");
 const notFound = () => new AppError("NOT_FOUND", "Call not found", 404);
 const knowsGroups = (app) => Number(app || 0) >= APP_LEVELS.groupCalls;
 
@@ -40,14 +42,22 @@ const byCall = (people) => {
 };
 
 /** What one person reads of a call: the whole of it, and their own place in it. */
-function mine(call, people, userId, { chatName }) {
+function mine(call, people, userId, { chatName, recording }) {
   const me = people.find((p) => p.user_id === userId);
+  const readable = mayRead(me);
   return {
-    ...tell.stateOf(call, people, { chatName }),
+    ...tell.stateOf(call, people, { chatName, recording }),
     // Not "being prepared": a call that is not recorded has no words to wait for.
     transcription_state: call.recording_on ? call.transcription_state || null : "NO_RECORDING",
     my_state: me ? me.state : null,
     may_join: isLive(call) && (!me || me.state !== "REMOVED"),
+    // Its transcript and its summary: not for who never came in, or was taken out.
+    may_read: readable,
+    // Where its summary stands, as the list of two people's calls has it.
+    ...(readable && call.draft_status ? {
+      draft_status: call.draft_status === "SENDING" ? "PENDING_REVIEW" : call.draft_status,
+      summary_update_available: call.summary_update_available === true,
+    } : {}),
   };
 }
 
@@ -55,14 +65,21 @@ function mine(call, people, userId, { chatName }) {
 async function view(client, { id, actor, app }) {
   if (!knowsGroups(app)) throw notFound();
   const { call } = await openTo(client, { id, actor });
-  return mine(call, await repo.peopleOf(client, id), actor.user_id, { chatName: await repo.chatName(client, call) });
+  const summary = isLive(call) ? null : await callRepo.getSummary(client, id);
+  return one(client, summary ? {
+    ...call, draft_status: summary.draft_status, summary_update_available: summary.update_available,
+  } : call, actor.user_id);
 }
 
 /** The groups on somebody's list of calls. */
 async function listFor(client, userId, options) {
   const rows = await repo.listForUser(client, userId, options);
   const people = byCall(await repo.peopleOf(client, rows.map((r) => r.call_id)));
-  return rows.map((r) => mine(r, people.get(r.call_id) || [], userId, { chatName: r.from_call_id ? null : r.channel_name }));
+  // One that goes on is recorded while the company records; one that is over was, or was not.
+  const records = rows.some((r) => isLive(r) && r.recording_on) && await calls().recordingEnabled(client);
+  return rows.map((r) => mine(r, people.get(r.call_id) || [], userId, {
+    chatName: r.from_call_id ? null : r.channel_name, recording: r.recording_on === true && (records || !isLive(r)),
+  }));
 }
 
 /** The group somebody is on; without one, the one that rings them; or null. */
@@ -71,7 +88,9 @@ async function current(client, userId) {
   const row = on || (await repo.groupsOf(client, { userId, states: ["RINGING"] }))[0];
   return row ? one(client, row, userId) : null;
 }
-const one = async (client, row, userId) => mine(row, await repo.peopleOf(client, row.call_id), userId, { chatName: await repo.chatName(client, row) });
+const one = async (client, row, userId) => mine(row, await repo.peopleOf(client, row.call_id), userId, {
+  chatName: await repo.chatName(client, row), recording: await calls().recordingForCall(client, row),
+});
 
 /** The group a one-to-one call is becoming, for the two people on it. */
 async function growingFrom(client, callId, userId) {

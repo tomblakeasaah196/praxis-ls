@@ -33,8 +33,9 @@ function send(where, userIds, event, payload) {
   for (const userId of new Set(userIds)) realtime.publishToCommsUser(slug, userId, event, payload);
 }
 
-/** The whole of a call, as everybody on it reads it. */
-function stateOf(call, people, { chatName = null, now = Date.now() } = {}) {
+/** The whole of a call, as everybody on it reads it. `recording`: is it recorded
+ *  (smartcomm.call.service.js recordingForCall). */
+function stateOf(call, people, { chatName = null, recording = false, now = Date.now() } = {}) {
   return {
     call_id: call.call_id,
     kind: call.kind,
@@ -54,9 +55,8 @@ function stateOf(call, people, { chatName = null, now = Date.now() } = {}) {
     ends_at: isLive(call) ? iso(endsAt(call)) : null,
     ended_at: iso(call.ended_at),
     duration_seconds: call.duration_seconds === null || call.duration_seconds === undefined ? null : Number(call.duration_seconds),
-    // A group is not recorded before chapter G4, and every page says so.
-    recording_enabled: false,
-    recording_on_at: null,
+    recording_enabled: recording,
+    recording_on_at: recording ? iso(call.recording_on_at) : null,
     max_people: config.GROUP_CALL_MAX_PEOPLE,
     people: people.map((p) => ({
       user_id: p.user_id,
@@ -79,7 +79,8 @@ async function readState(client, callId) {
   const call = await callRepo.findCall(client, callId);
   if (!call) return null;
   const people = await repo.peopleOf(client, callId);
-  return { call, people, state: stateOf(call, people, { chatName: await repo.chatName(client, call) }) };
+  const recording = await require("./smartcomm.call.service").recordingForCall(client, call);
+  return { call, people, state: stateOf(call, people, { chatName: await repo.chatName(client, call), recording }) };
 }
 
 /** What ended, for everybody who has a place in it, DND included: their list of

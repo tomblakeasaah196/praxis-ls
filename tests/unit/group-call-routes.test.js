@@ -53,11 +53,11 @@ describe("what a page may send", () => {
   const ok = (schema, body) => groupCall[schema].safeParse(body).success;
 
   test("a page too old to know a group starts none and joins none", () => {
-    expect(ok("start", { app: 2, group_id: ID })).toBe(true);
-    expect(ok("start", { app: 1, group_id: ID })).toBe(false);
+    expect(ok("start", { app: 3, group_id: ID })).toBe(true);
+    expect(ok("start", { app: 2, group_id: ID })).toBe(false);
     expect(ok("start", { group_id: ID })).toBe(false);
-    expect(ok("join", { app: 1 })).toBe(false);
-    expect(ok("join", { app: 2, stay: 3 })).toBe(true);
+    expect(ok("join", { app: 2 })).toBe(false);
+    expect(ok("join", { app: 3, stay: 3 })).toBe(true);
   });
 
   test("leaving asks for nothing at all, so that nothing stands in its way", () => {

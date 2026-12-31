@@ -23,10 +23,10 @@
 const fs = require("fs/promises");
 const os = require("os");
 const path = require("path");
-const { spawn } = require("child_process");
 const axios = require("axios");
 const { config } = require("../../config/env");
 const { resolveVendor } = require("./llm.service");
+const { runFfmpeg } = require("./speech-audio.service");
 
 const DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta";
 /** Sent as is. Anything else is converted. */
@@ -94,24 +94,6 @@ function nativeBase(endpointUrl) {
   return `${url.origin}${version || "/v1beta"}`;
 }
 
-function runFfmpeg(args, { timeoutMs }) {
-  return new Promise((resolve, reject) => {
-    const child = spawn("ffmpeg", args, { stdio: ["ignore", "ignore", "pipe"] });
-    let err = "";
-    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
-    child.stderr.on("data", (d) => { err = (err + d).slice(-2000); });
-    child.on("error", (e) => {
-      clearTimeout(timer);
-      reject(e);
-    });
-    child.on("close", (code, signal) => {
-      clearTimeout(timer);
-      if (code === 0) resolve();
-      else reject(new Error(`ffmpeg exited ${signal || code}: ${err.trim().split("\n").pop() || "no output"}`));
-    });
-  });
-}
-
 /**
  * The bytes Gemini will accept. A type on its list is passed through; anything
  * else becomes 16 kHz mono FLAC. Files rather than pipes on both ends: Safari's
@@ -150,35 +132,28 @@ function audioSecondsFrom(usage) {
   return audio && audio.tokenCount ? Math.round(audio.tokenCount / AUDIO_TOKENS_PER_SECOND) : null;
 }
 
-/**
- * transcribe({ audio, mimeType }) → { text, detected_language, audio_seconds,
- * provider: "gemini", model, usage }. Throws on any failure; the caller decides
- * what a failed part means.
- */
-async function transcribe({ audio, mimeType, timeoutMs = REQUEST_TIMEOUT_MS, purpose = "call", language = null }) {
-  if (!Buffer.isBuffer(audio) || audio.length === 0) throw new Error("transcribe needs a non-empty audio Buffer");
+/** The credential, or a clear refusal. */
+async function geminiVendor() {
   const vendor = await resolveVendor(null, "gemini");
   if (!vendor || !vendor.api_key) {
     throw new Error("Gemini transcription is not configured (no gemini credential or GEMINI_API_KEY)");
   }
-  const input = await toGeminiAudio({ audio, mimeType });
+  return vendor;
+}
+
+/** One request: its answer as JSON, with the model and what it cost. */
+async function ask({ vendor, system, parts, schema, timeoutMs }) {
   const model = String(vendor.model || config.GEMINI_MODEL).replace(/^models\//, "");
   const url = `${nativeBase(vendor.endpoint_url)}/models/${encodeURIComponent(model)}:generateContent`;
 
   const { data } = await axios.post(url, {
-    systemInstruction: { parts: [{ text: systemFor(purpose, language) }] },
-    contents: [{
-      role: "user",
-      parts: [
-        { inlineData: { mimeType: input.mimeType, data: input.data.toString("base64") } },
-        { text: "Transcribe this audio." },
-      ],
-    }],
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts }],
     generationConfig: {
       temperature: 0,
       maxOutputTokens: 8192,
       responseMimeType: "application/json",
-      responseSchema: RESPONSE_SCHEMA,
+      responseSchema: schema,
     },
   }, {
     headers: { "x-goog-api-key": vendor.api_key, "Content-Type": "application/json" },
@@ -200,17 +175,90 @@ async function transcribe({ audio, mimeType, timeoutMs = REQUEST_TIMEOUT_MS, pur
   } catch {
     throw new Error("Gemini transcription reply was not JSON");
   }
+  return { parsed, model, usage: data.usageMetadata || {}, audio_seconds: audioSecondsFrom(data.usageMetadata) };
+}
+
+/**
+ * transcribe({ audio, mimeType }) → { text, detected_language, audio_seconds,
+ * provider: "gemini", model, usage }. Throws on any failure; the caller decides
+ * what a failed part means.
+ */
+async function transcribe({ audio, mimeType, timeoutMs = REQUEST_TIMEOUT_MS, purpose = "call", language = null }) {
+  if (!Buffer.isBuffer(audio) || audio.length === 0) throw new Error("transcribe needs a non-empty audio Buffer");
+  const vendor = await geminiVendor();
+  const input = await toGeminiAudio({ audio, mimeType });
+  const { parsed, ...rest } = await ask({
+    vendor,
+    system: systemFor(purpose, language),
+    parts: [
+      { inlineData: { mimeType: input.mimeType, data: input.data.toString("base64") } },
+      { text: "Transcribe this audio." },
+    ],
+    schema: RESPONSE_SCHEMA,
+    timeoutMs,
+  });
   if (!parsed || typeof parsed.text !== "string" || typeof parsed.language !== "string") {
     throw new Error("Gemini transcription reply did not match the contract");
   }
-  return {
-    text: parsed.text.trim(),
-    detected_language: parsed.language,
-    audio_seconds: audioSecondsFrom(data.usageMetadata),
-    provider: "gemini",
-    model,
-    usage: data.usageMetadata || {},
-  };
+  return { text: parsed.text.trim(), detected_language: parsed.language, provider: "gemini", ...rest };
 }
 
-module.exports = { transcribe, toGeminiAudio, nativeBase };
+const CLIPS_SYSTEM = [
+  "You transcribe one person's microphone on a recorded business call between colleagues. You are given several short clips of it, in order, each after its number. The time between two clips was silent and was cut out.",
+  "1. Write down the words spoken in each clip, verbatim, in the language they were spoken in. Never translate. Never summarise, paraphrase, correct grammar or add words.",
+  "2. Each clip stands on its own: never move words from one clip to another, and answer every clip once, under its own number.",
+  '3. The person speaks English or French, and may change between clips. Report the language of each clip as "en" or "fr".',
+  "4. No speaker labels, timestamps or descriptions of sounds. If nothing intelligible is said in a clip, its text is an empty string.",
+  'Answer with JSON only: {"clips": [{"n": 1, "text": "...", "language": "en"}]}',
+].join("\n");
+
+const clipsSchema = (count) => ({
+  type: "OBJECT",
+  properties: {
+    clips: {
+      type: "ARRAY",
+      minItems: count,
+      maxItems: count,
+      items: {
+        type: "OBJECT",
+        properties: { n: { type: "INTEGER" }, ...RESPONSE_SCHEMA.properties },
+        required: ["n", "text", "language"],
+      },
+    },
+  },
+  required: ["clips"],
+});
+
+/**
+ * Several clips of one person in one request, and the words of each on their
+ * own. Gemini gives no times, so whoever asks knows when a clip was said and
+ * nothing more: short clips are what keeps a transcript in order.
+ *
+ * @param {{ clips: Buffer[], mimeType?: string }} o  files of a type Gemini takes
+ * @returns {Promise<{ clips: { text: string, detected_language: string }[], provider: "gemini", model: string, usage: object, audio_seconds: number|null }>}
+ */
+async function transcribeClips({ clips, mimeType = "audio/wav", timeoutMs = REQUEST_TIMEOUT_MS }) {
+  if (!Array.isArray(clips) || !clips.length || clips.some((c) => !Buffer.isBuffer(c) || !c.length)) {
+    throw new Error("transcribeClips needs non-empty audio Buffers");
+  }
+  const vendor = await geminiVendor();
+  const { parsed, ...rest } = await ask({
+    vendor,
+    system: CLIPS_SYSTEM,
+    parts: [
+      ...clips.flatMap((c, i) => [{ text: `Clip ${i + 1}` }, { inlineData: { mimeType, data: c.toString("base64") } }]),
+      { text: clips.length === 1 ? "Transcribe this clip." : `Transcribe these ${clips.length} clips.` },
+    ],
+    schema: clipsSchema(clips.length),
+    timeoutMs,
+  });
+  const byNumber = new Map(((parsed && Array.isArray(parsed.clips) && parsed.clips) || []).map((c) => [Number(c && c.n), c]));
+  const out = clips.map((_, i) => byNumber.get(i + 1));
+  // A clip that is not answered is words nobody would know are missing.
+  if (out.some((c) => !c || typeof c.text !== "string" || typeof c.language !== "string")) {
+    throw new Error("Gemini transcription reply did not match the contract");
+  }
+  return { clips: out.map((c) => ({ text: c.text.trim(), detected_language: c.language })), provider: "gemini", ...rest };
+}
+
+module.exports = { transcribe, transcribeClips, toGeminiAudio, nativeBase };

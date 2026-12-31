@@ -182,3 +182,32 @@ describe("the request contract", () => {
     process.env.GEMINI_API_KEY = saved;
   });
 });
+
+describe("several clips of one person in one request (group calls, G4)", () => {
+  const clip = (n) => Buffer.from(`clip ${n}`);
+  const reply = (clips) => fakeGemini({ clips });
+
+  test("every clip after its number, and the words of each under its own", async () => {
+    reply([{ n: 2, text: " Il est tard. ", language: "fr" }, { n: 1, text: "Good morning.", language: "en" }, { n: 3, text: "", language: "en" }]);
+    const out = await gemini.transcribeClips({ clips: [clip(1), clip(2), clip(3)] });
+    expect(out.clips).toEqual([
+      { text: "Good morning.", detected_language: "en" }, { text: "Il est tard.", detected_language: "fr" }, { text: "", detected_language: "en" },
+    ]);
+    expect(out).toMatchObject({ provider: "gemini", audio_seconds: 3 });
+    const [, body, options] = axios.post.mock.calls[0];
+    expect(body.contents[0].parts.map((p) => p.text || Buffer.from(p.inlineData.data, "base64").toString())).toEqual([
+      "Clip 1", "clip 1", "Clip 2", "clip 2", "Clip 3", "clip 3", "Transcribe these 3 clips.",
+    ]);
+    expect(body.contents[0].parts[1].inlineData.mimeType).toBe("audio/wav");
+    expect(body.generationConfig.responseSchema.properties.clips).toMatchObject({ minItems: 3, maxItems: 3 });
+    expect(options.headers["x-goog-api-key"]).toBe("gem-test-key");
+  });
+
+  test("a clip that is not answered is an error, not a silence", async () => {
+    reply([{ n: 1, text: "Good morning.", language: "en" }]);
+    await expect(gemini.transcribeClips({ clips: [clip(1), clip(2)] })).rejects.toThrow(/did not match/);
+    fakeGemini({ text: "Good morning.", language: "en" });
+    await expect(gemini.transcribeClips({ clips: [clip(1)] })).rejects.toThrow(/did not match/);
+    await expect(gemini.transcribeClips({ clips: [] })).rejects.toThrow(/non-empty/);
+  });
+});

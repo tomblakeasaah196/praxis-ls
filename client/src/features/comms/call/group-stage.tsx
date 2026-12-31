@@ -26,12 +26,13 @@ import type { AudioState, PhoneRoute } from "./audio-route";
 import type { QualitySample } from "./call-engine";
 import { CallCover } from "./call-cover";
 import { callGround } from "./call-ground";
-import { KeepScreenOnNote, QualityLine, RecordingNotice, SoundControl } from "./call-parts";
+import { KeepScreenOnNote, QualityLine, RecordingChoice, RecordingNotice, SoundControl } from "./call-parts";
 import { CallKey } from "./call-stage";
 import { fmtClock, noiseUnavailable } from "./call-time";
 import type { VoiceStep } from "./call-voice";
 import { GroupAddPanel, type AddToCall } from "./group-add-panel";
 import { GroupPeople, type PeopleActions } from "./group-people";
+import type { recordingOf } from "./group-here";
 import { ASIDE, KEYS_OVER, SPOKEN_OVER } from "./group-show-stage";
 import { endForAllWords, peopleWords, type GroupFace } from "./group-view";
 import { useCallCover } from "./use-call-cover";
@@ -56,7 +57,7 @@ export type GroupStageProps = {
   /** I lead the call; `locked` is what the menu's second line would undo. */
   host?: boolean;
   locked?: boolean;
-  recordingEnabled?: boolean;
+  recording: ReturnType<typeof recordingOf>;
   /** My own line has dropped and is being brought back. */
   recovering?: boolean;
   /** My phone gave the microphone to something else. */
@@ -75,6 +76,7 @@ export type GroupStageProps = {
   onAdd?: () => void;
   /** Add Someone is open: it takes the place of the faces. */
   adding?: AddToCall | null;
+  onChooseRecording?: (on: boolean) => void;
   onMute: () => void;
   onLeave: () => void;
   onMinimise?: () => void;
@@ -125,8 +127,8 @@ function HostMenu({ locked, onMuteAll, onLock, onEndForAll, onStopScreen }: {
 
 export function GroupStage({
   design, title, faces, voices, people, elapsedS, entering = false, minutesLeft = null, muted, held = false, host = false, locked = false,
-  recordingEnabled = false, recovering = false, away = false, micNeedsTap = false, quality = null, notice = null, problem = null,
-  audio, noise, audioBlocked = false, beside, actions, onAdd, adding, onMute, onLeave, onMinimise, onToggleNoise,
+  recording, recovering = false, away = false, micNeedsTap = false, quality = null, notice = null, problem = null,
+  audio, noise, audioBlocked = false, beside, actions, onAdd, adding, onChooseRecording, onMute, onLeave, onMinimise, onToggleNoise,
   onAudioRoute, onAudioOutput, onTapToHear, onTakeMicrophoneBack, onMuteAll, onLock, onEndForAll,
   picture, pictureAt = "in", aside = false, share, onStopScreen,
 }: GroupStageProps) {
@@ -192,7 +194,7 @@ export function GroupStage({
       )}
       <div {...(cover.covered ? { inert: "" } : {})} className={cn("flex min-h-0 flex-1 flex-col gap-3", wide && "md:w-[300px] md:self-end", alone && "justify-end")}>
         <header className={cn("flex min-h-8 flex-none items-center justify-between gap-3", over && "hidden")}>
-          <RecordingNotice recorded={recordingEnabled} />
+          {recording.said === null ? <span /> : <RecordingNotice group recorded={recording.said} started={recording.started} />}
           <span className="-mr-2 flex flex-none items-center gap-1">
             {host && <HostMenu locked={locked} onMuteAll={onMuteAll} onLock={onLock} onEndForAll={() => void endForAll()} onStopScreen={onStopScreen} />}
             {onMinimise && (
@@ -246,9 +248,13 @@ export function GroupStage({
               )}
             </div>
           )}
+          <RecordingChoice {...recording.choosing} onChoose={(on) => onChooseRecording?.(on)} className="items-center" />
           {problem && <Callout tone="bad">{problem}</Callout>}
           {beside}
           <KeepScreenOnNote />
+          {recording.lost > 0 && (
+            <Callout tone="warn">{tr("Part of this call's audio could not be uploaded: the transcript may be incomplete.")}</Callout>
+          )}
           {minutesLeft !== null && live && (
             <Callout tone="warn">{minutesLeft === 1 ? tr("1 minute left") : tr("5 minutes left")}</Callout>
           )}

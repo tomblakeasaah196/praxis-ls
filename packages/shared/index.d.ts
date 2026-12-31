@@ -1467,8 +1467,8 @@ export declare namespace chatCleanUp {
 
 /** What a page sends about a group call (SMART_COMMS_GROUP_CALLS_ENGINEERING_GUIDE §3.8). */
 export declare namespace groupCall {
-  /** The first page that knows a call can hold more than two people. */
-  const APP_LEVEL: 2;
+  /** The first page that knows a call can hold more than two people, and records there. */
+  const APP_LEVEL: 3;
   const start: z.ZodObject<{
     app: z.ZodNumber;
     group_id: z.ZodString;
@@ -1503,6 +1503,12 @@ export declare namespace callSummary {
   type KeyPoint = { text: string; raised_by: Speaker };
   type FollowUp = { text: string; owner: Speaker; due: string | null };
 
+  /** In a group call a speaker is a person's place, "p1", "p2", ..., or nobody. */
+  type GroupSpeaker = `p${number}` | null;
+  type GroupKeyPoint = { text: string; raised_by: GroupSpeaker };
+  type GroupFollowUp = { text: string; owner: GroupSpeaker; due: string | null };
+  type GroupSummary = { summary: string; key_points: GroupKeyPoint[]; follow_ups: GroupFollowUp[] };
+
   const LANGUAGES: readonly ["en", "fr"];
 
   const LIMITS: {
@@ -1528,9 +1534,14 @@ export declare namespace callSummary {
     >;
   }>;
 
+  /** The same for a group call whose people are `sides` ("p1", "p2", ...). */
+  function schemaFor(sides: readonly string[]): z.ZodType<GroupSummary>;
+
   /** Coerce a provider's answer into the contract, or null when it invented
-   *  nothing usable. Unknown keys are dropped; lists are capped. */
-  function sanitise(value: unknown): {
+   *  nothing usable. Unknown keys are dropped; lists are capped. `people` is a
+   *  group call's: the name of each by place, `{ p1: "Awa Diallo" }`. */
+  function sanitise(value: unknown, options: { people: Record<string, string | null> }): GroupSummary | null;
+  function sanitise(value: unknown, options?: { people?: null }): {
     summary: string;
     key_points: KeyPoint[];
     follow_ups: FollowUp[];

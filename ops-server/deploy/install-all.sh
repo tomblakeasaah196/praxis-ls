@@ -14,6 +14,8 @@
 #   live copy      ops-server/standby (doc/STANDBY.md), by its own install.sh
 #   edge           Caddy, the console's files and the watch service (PR 3)
 #
+# The edge's images are downloaded first, before any part is recreated.
+#
 # It never touches the backup key, the Drive settings, the mail file, the
 # certificate choice (tls-mode.caddy) or any data.
 set -euo pipefail
@@ -46,6 +48,14 @@ installed() { printf '%s\n' "$NEW_SUM" > "$STATE/$1"; }
 echo "== helpers"
 install -m 755 "$SRC/receive.sh" /usr/local/sbin/praxis-ops-receive
 install -m 755 "$SRC/tls-mode.sh" "$OPS/tls-mode.sh"
+
+echo "== images (the web server and the watch service)"
+# In a step of their own, one at a time and tried again (pull-images.sh), before
+# the live copy's agent restarts below and starts swapping images itself. If the
+# last try fails too, the other parts still get their update, and the edge part
+# ends the run red.
+edge_images=1
+bash "$SRC/pull-images.sh" "$SRC/edge/docker-compose.yml" watch caddy || edge_images=0
 
 echo "== watcher"
 if changed watcher watcher; then
@@ -147,6 +157,13 @@ ls -1dt "$EDGE/console/releases"/*/ 2>/dev/null | tail -n +4 | while read -r old
 done
 echo "console: $rel_name"
 
+# Before anything the web server or the watch service runs from is replaced, so
+# the next deploy finds these parts still to do.
+if [ "$edge_images" = 0 ]; then
+  echo "!! the console is updated, but the web server and the watch service are NOT: their images did not download (see \"== images\" above)" >&2
+  exit 1
+fi
+
 conf_changed=0
 if changed edge-conf edge; then
   # Check the new Caddyfile before it replaces the one that works.
@@ -174,7 +191,6 @@ if changed watch watch; then
 fi
 
 cd "$EDGE"
-docker compose pull --quiet
 docker compose up -d
 if [ "$watch_changed" = 1 ] || [ "$key_changed" = 1 ]; then
   docker compose restart watch

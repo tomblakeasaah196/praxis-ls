@@ -11,7 +11,9 @@ import { axe } from "jest-axe";
 import type { CallScreen, ChannelMember } from "@/lib/smartcomm-api";
 import type { GroupCallState, GroupPersonState } from "@/lib/group-call-api";
 import { ActiveCallBar } from "./active-call-bar";
+import { recordingOf } from "./group-here";
 import { GroupCallPreview, GroupInviteLine, GroupJoinLine, GroupLiveLine } from "./group-lines";
+import { NO_RECORDING, type GroupRecordingState } from "./group-recording";
 import { GroupStage, type GroupStageProps } from "./group-stage";
 import { GroupStartPanel } from "./group-start-panel";
 import { changeWords, facesOf, noticeWords, onItWith, placesLeft, whoIsOn, type RoomFact } from "./group-view";
@@ -32,6 +34,9 @@ const call = (n: number, over: Partial<GroupCallState> = {}, states: Record<numb
 });
 const room = (n: number, over: Record<string, Partial<RoomFact>> = {}) =>
   Object.fromEntries(NAMES.slice(1, n).map((_, i) => [`u${i + 1}`, { ...OK, ...over[`u${i + 1}`] }]));
+/** How the recording of a call stands for whoever looks at it. */
+const recording = (over: Partial<GroupCallState> = {}, mine: Partial<GroupRecordingState> = {}) =>
+  recordingOf({ call: call(3, over), ring: null, recording: { ...NO_RECORDING, ...mine } });
 const person = (name: string) => screen.getByText(name).closest("li") as HTMLElement;
 
 describe("who is on the stage", () => {
@@ -108,7 +113,7 @@ describe("the call screen of a group", () => {
     const view = render(
       <GroupStage
         design="route" title="Operations" faces={facesOf(call(n), "u0", room(n), OK)} voices={{ u1: 2 }} people={n} elapsedS={65} muted={false}
-        quality={{ state: "good" }} noise={{ enabled: true, status: "on", reason: null }} actions={actions} {...h} {...over}
+        recording={recording()} quality={{ state: "good" }} noise={{ enabled: true, status: "on", reason: null }} actions={actions} {...h} {...over}
       />,
     );
     return { ...h, actions, view };
@@ -218,6 +223,60 @@ describe("the call screen of a group", () => {
     expect(screen.getByRole("menuitem", { name: "Make Host" })).toBeInTheDocument();
   });
 
+  describe("its recording", () => {
+    const MINE = { choice: true };
+    const alone = { status: "RINGING" as const, connected_at: null };
+
+    it.each(DESIGNS)("%s: whoever started it has the tick while nobody has come, and the words are the tick's", async (design) => {
+      const onChooseRecording = vi.fn();
+      stage({ design, elapsedS: null, recording: recording({ ...alone, recording_enabled: true }, MINE), onChooseRecording }, 1);
+      expect(screen.queryByText(/^This call is/)).toBeNull();
+      const tick = screen.getByRole("checkbox", { name: "Record This Call" });
+      expect(tick).toBeChecked();
+      await userEvent.click(tick);
+      expect(onChooseRecording).toHaveBeenCalledWith(false);
+    });
+
+    it("the tick shows what was just chosen before the server has answered", () => {
+      stage({ elapsedS: null, recording: recording({ ...alone, recording_enabled: true }, { ...MINE, wish: false, busy: true }) }, 1);
+      expect(screen.getByRole("checkbox", { name: "Record This Call" })).not.toBeChecked();
+    });
+
+    it("during the call it is a button, for the starter alone, and gone once it records", async () => {
+      const onChooseRecording = vi.fn();
+      const { view } = stage({ recording: recording({}, MINE), onChooseRecording });
+      expect(screen.getByText("This call is not recorded.")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Record This Call" }));
+      expect(onChooseRecording).toHaveBeenCalledWith(true);
+      view.unmount();
+      stage({ recording: recording({ recording_enabled: true }, { ...MINE, started: true }) }).view.unmount();
+      stage({ recording: recording() });
+      expect(screen.queryByRole("button", { name: "Record This Call" })).toBeNull();
+    });
+
+    it("everybody reads that it has started, and then that it is recorded; the hint is for more than two", async () => {
+      const { view } = stage({ recording: recording({ recording_enabled: true }, { started: true }) });
+      expect(screen.getByText("Recording started")).toBeInTheDocument();
+      view.unmount();
+      stage({ recording: recording({ recording_enabled: true }) });
+      expect(screen.getByText("This call is recorded.")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "About Recording" }));
+      expect((await screen.findAllByText(/^Everyone on the call is told\./)).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/You are both told/)).toBeNull();
+    });
+
+    it("says why a choice did not take, and that a piece of my recording was lost", () => {
+      stage({ recording: recording({ recording_enabled: true }, { ...MINE, problem: "The recording stays on.", lost: 1 }) });
+      expect(screen.getByText("The recording stays on.")).toBeInTheDocument();
+      expect(screen.getByText("Part of this call's audio could not be uploaded: the transcript may be incomplete.")).toBeInTheDocument();
+    });
+
+    it("says nothing while nobody knows: on the way in, before the server has answered", () => {
+      stage({ entering: true, elapsedS: null, recording: recordingOf({ call: null, ring: null, recording: NO_RECORDING }) }, 1);
+      expect(screen.queryByText(/This call is/)).toBeNull();
+    });
+  });
+
   it.each([
     [8, "The call ends for all 8 people. To leave without ending it, press Leave: the others keep talking."],
     [2, "The call ends for both of you. To leave without ending it, press Leave: the other person stays on it."],
@@ -242,14 +301,14 @@ describe("the start panel", () => {
     const h = panel(7);
     await userEvent.click(screen.getByRole("checkbox", { name: "Person 2" }));
     await userEvent.click(screen.getByRole("button", { name: "Start Call" }));
-    expect(h.onStart).toHaveBeenCalledWith(["m0", "m1", "m3", "m4", "m5", "m6"]);
+    expect(h.onStart).toHaveBeenCalledWith(["m0", "m1", "m3", "m4", "m5", "m6"], false);
   });
 
   it("ticks nobody when it does not, and starts with nobody ticked", async () => {
     const h = panel(8);
     expect(screen.getAllByRole("checkbox").every((c) => c.getAttribute("aria-checked") !== "true" && !(c as HTMLInputElement).checked)).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: "Start Call" }));
-    expect(h.onStart).toHaveBeenCalledWith([]);
+    expect(h.onStart).toHaveBeenCalledWith([], false);
   });
 
   it("with nobody ticked, says what will happen instead of a number", async () => {
@@ -275,10 +334,23 @@ describe("the start panel", () => {
     expect(screen.getByRole("button", { name: "Start Call" })).toBeDisabled();
   });
 
-  it("says that it is not recorded, and has no tick for a recording that does not exist yet", () => {
+  it("where the company does not record, says so and has no tick", () => {
     panel(3);
     expect(screen.queryByText(/Record This Call/)).not.toBeInTheDocument();
     expect(screen.getByText("This call is not recorded.")).toBeInTheDocument();
+  });
+
+  it("is recorded unless whoever starts it takes the tick off, and says what becomes of it", async () => {
+    const h = panel(2, { records: true });
+    const tick = screen.getByRole("checkbox", { name: "Record This Call" });
+    expect(tick).toBeChecked();
+    expect(tick).toHaveAccessibleDescription(/^Everyone on the call is told\..*Once somebody has joined, it cannot be stopped\.$/);
+    expect(screen.queryByText("This call is not recorded.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Start Call" }));
+    expect(h.onStart).toHaveBeenLastCalledWith(["m0", "m1"], true);
+    await userEvent.click(tick);
+    await userEvent.click(screen.getByRole("button", { name: "Start Call" }));
+    expect(h.onStart).toHaveBeenLastCalledWith(["m0", "m1"], false);
   });
 
   it("is only about the call that is already on: who is on it, and Join", () => {

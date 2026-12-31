@@ -34,7 +34,7 @@ const { logger } = require("../../config/logger");
 const clock = require("./smartcomm.call.clock");
 const presence = require("./smartcomm.presence");
 const signals = require("./smartcomm.call.signals");
-const { CALL_SCREENS, APP_LEVELS, isGroup, isDirectOf } = require("./smartcomm.call.vocab");
+const { CALL_SCREENS, APP_LEVELS, isGroup, isLive, isDirectOf } = require("./smartcomm.call.vocab");
 const holds = require("./smartcomm.call.hold");
 const groupRepo = require("./smartcomm.group-call.repo");
 const viewers = require("../../shared/db/viewer");
@@ -120,11 +120,13 @@ async function recordingEnabled(client) {
  * Is THIS call being recorded: the tenant's switches, and the caller's choice
  * (G0; owner, 29/12/2026). A call dialled before 16520 has no choice on it and
  * follows the old rule: recorded, unless the person called refused then.
+ *
+ * Of a call that is over the question is whether it WAS: a company that switches
+ * recording off today did not un-record yesterday's calls.
  */
 async function recordingForCall(client, call) {
-  // A group is not recorded before chapter G4, and says so everywhere.
-  if (isGroup(call)) return false;
   if (call && (call.recording_declined_at || call.recording_on === false)) return false;
+  if (call && call.recording_on === true && call.status && !isLive(call)) return true;
   return recordingEnabled(client);
 }
 
@@ -584,7 +586,7 @@ async function acceptCall(client, {
  */
 async function setRecording(client, { id, actor, on, tenantMeta = null, env = "live" }) {
   const call = await repo.findCall(client, id);
-  if (isGroup(call)) return groups().setRecording(client, { id, actor, on });
+  if (isGroup(call)) return groups().setRecording(client, { id, actor, on, tenantMeta, env });
   if (!isDirectOf(call, actor.user_id)) {
     throw new AppError("NOT_FOUND", "Call not found", 404);
   }
@@ -597,9 +599,7 @@ async function setRecording(client, { id, actor, on, tenantMeta = null, env = "l
   const during = call.status === "IN_CALL";
   const already = await recordingForCall(client, call);
   if (already === on) return recordingAnswer(call, on);
-  if (!on && during) {
-    throw new AppError("RECORDING_STAYS_ON", "Recording cannot be stopped during a call.", 409);
-  }
+  if (!on && during) throw recordingStaysOn();
   if (on && !(await recordingEnabled(client))) throw recordingOff();
   if (on && during && Number(call.callee_app || 0) < APP_LEVELS.recordingChoice) {
     // Their page would show nothing and record nothing.
@@ -628,6 +628,8 @@ async function setRecording(client, { id, actor, on, tenantMeta = null, env = "l
   rtToUser(call.caller_id, "call:recording", payload, { env });
   rtToUser(call.callee_id, "call:recording", payload, { env });
   if (!during) void enqueueRingRecording({ callId: id, tenantMeta, env });
+  // Somebody is being added to it: the group it becomes is recorded the same.
+  else await groups().followDirect(client, { direct: call, actor, on, tenantMeta, env });
   logger.info({ callId: id, on, during }, "call: the caller set the recording");
   return recordingAnswer(updated, on);
 }
@@ -637,6 +639,8 @@ async function setRecording(client, { id, actor, on, tenantMeta = null, env = "l
 const recordingAnswer = (call, on) => ({
   call_id: call.call_id, recording_enabled: on, recording_on_at: on ? call.recording_on_at || null : null,
 });
+
+const recordingStaysOn = () => new AppError("RECORDING_STAYS_ON", "Recording cannot be stopped during a call.", 409);
 
 /** The refusal while the company's own switch is off, the same wherever it is
  *  met (the caller's button, a part that arrives). */
@@ -1777,6 +1781,8 @@ module.exports = {
   // The one recording-flag helper (audit B14): the pipeline reads it too.
   recordingEnabled,
   recordingForCall,
+  recordingAnswer,
+  recordingStaysOn,
   recordingOff,
   setRecording,
   processingDisclosure,

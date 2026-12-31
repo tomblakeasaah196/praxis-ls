@@ -22,10 +22,10 @@ import { useCallPeer } from "./call-peer";
 import { myUserId, useCall } from "./call-session";
 import type { Person } from "./call-stage";
 import { setCallView, useCallView, useStripOnScreen } from "./call-view";
-import { groupOf, isEntering, noteOf, statusOf, useGroupVoices } from "./group-here";
+import { groupOf, isEntering, noteOf, recordingOf, statusOf, useGroupVoices } from "./group-here";
 import { GroupCutCard } from "./group-lines";
 import {
-  addPeople, answerGroup, clearGroupCut, clearGroupProblem, declineGroup, dismissInvite, endForEveryone, groupShow,
+  addPeople, answerGroup, chooseGroupRecording, clearGroupCut, clearGroupProblem, declineGroup, dismissInvite, endForEveryone, groupShow,
   joinGroup, leaveGroup, lockMicrophones, makeHost, muteEveryone, muteSomeone, removeSomeone, resumeGroupAudio, setGroupMuted,
   setGroupNoise, setGroupOutput, setGroupRoute, takeGroupMicrophoneBack, useGroupCall, useGroupPart,
 } from "./group-session";
@@ -109,7 +109,8 @@ function Stage({ design }: { design: CallScreen }) {
       held={g.held}
       host={leads}
       locked={call?.mics_locked === true}
-      recordingEnabled={call?.recording_enabled === true}
+      recording={recordingOf(g)}
+      onChooseRecording={(on) => void chooseGroupRecording(on)}
       recovering={g.recovering}
       away={g.away}
       micNeedsTap={g.micNeedsTap}
@@ -157,6 +158,7 @@ function Bar({ design, onOpenConversation }: Pick<Props, "design" | "onOpenConve
   const { call } = g;
   // One that grew from a call of two has no conversation of its own.
   const at = call?.group_id ?? null;
+  const recording = recordingOf(g);
   return (
     <ActiveCallBar
       design={design}
@@ -165,7 +167,8 @@ function Bar({ design, onOpenConversation }: Pick<Props, "design" | "onOpenConve
       elapsedS={g.elapsedS ?? 0}
       muted={g.muted}
       recovering={g.recovering}
-      recordingEnabled={call?.recording_enabled === true}
+      recordingEnabled={recording.recorded}
+      recordingStarted={recording.started}
       onMute={() => setGroupMuted(!g.muted)}
       onHangup={() => void leaveGroup()}
       onExpand={() => setCallView("full")}

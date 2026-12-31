@@ -19,17 +19,35 @@ import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/modal";
-import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { TrashIcon } from "@/components/ui/icons";
 import { Textarea } from "@/components/ui/textarea";
 import { Segmented } from "@/components/ui/segmented";
 import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
+import { cn } from "@/lib/cn";
 import * as api from "@/lib/smartcomm-api";
 import { EMPTY, isEditable, reasonOf, sendablePayload, summaryDraftReducer } from "./summary-draft-state";
 import { provenanceLabel } from "./call-provenance";
-import { gapsSentence, transcriptionReasonSentence } from "./call-labels";
+import type { CallSpeaker, CallVoice } from "@/lib/smartcomm-api";
+import { gapsSentence, speakerName, transcriptionReasonSentence } from "./call-labels";
+
+/** Which of a group's people a point or a task is of, or nobody in particular. */
+function WhoSelect({ label, people, value, onChange, className }: {
+  label: string; people: CallVoice[]; value: CallSpeaker | null; onChange: (side: CallSpeaker | null) => void; className?: string;
+}) {
+  return (
+    <Select
+      className={cn("w-auto max-w-[calc(100%-3rem)] sm:max-w-[12rem]", className)}
+      aria-label={label}
+      value={value ?? ""}
+      onChange={(e) => onChange(people.find((p) => p.side === e.target.value)?.side ?? null)}
+    >
+      <option value="">{tr("Nobody Named")}</option>
+      {people.map((p) => <option key={p.side} value={p.side}>{speakerName(p.side, p.name)}</option>)}
+    </Select>
+  );
+}
 
 // @access:open the summary of the reader's OWN call: send, discard and regenerate (`/calls/:id/summary/…`) need only Calls view, and the remove buttons edit the unsent draft.
 export function CallSummaryEditor({
@@ -137,7 +155,8 @@ export function CallSummaryEditor({
   };
 
   const payload = sendablePayload(state);
-  const validation = callSummary.schema.safeParse(payload);
+  const { people } = state;
+  const validation = (people ? callSummary.schemaFor(people.map((p) => p.side)) : callSummary.schema).safeParse(payload);
 
   const send = async () => {
     if (!isEditable(state) || state.regenerating) return;
@@ -217,11 +236,11 @@ export function CallSummaryEditor({
 
       {editing && (
         <>
-          {transcriptionReasonSentence(state.reason) && (
-            <Callout tone="warn">{transcriptionReasonSentence(state.reason)}</Callout>
+          {transcriptionReasonSentence(state.reason, !!people) && (
+            <Callout tone="warn">{transcriptionReasonSentence(state.reason, !!people)}</Callout>
           )}
           {state.gaps.length > 0 && (
-            <Callout tone="warn">{gapsSentence(state.gaps)}</Callout>
+            <Callout tone="warn">{gapsSentence(state.gaps, people)}</Callout>
           )}
           {state.updateAvailable && (
             <Callout tone="info">
@@ -266,9 +285,12 @@ export function CallSummaryEditor({
               </InfoHint>
               <div className="clear-left space-y-2 pt-2">
                 {state.points.map((p, i) => (
-                  <div key={i} className="flex flex-wrap items-center gap-x-2 sm:flex-nowrap">
-                    <Input
-                      className="min-w-0 flex-1"
+                  <div key={i} className={cn("flex flex-wrap items-center gap-x-2 sm:flex-nowrap", people && "gap-y-2")}>
+                    <Textarea
+                      grow
+                      // Among several people the name is a list to choose from: on a phone it
+                      // goes under the words, which would keep room for one of them beside it.
+                      className={cn("min-w-0 flex-1", people && "basis-full sm:basis-0")}
                       aria-label={tv("Key point {{n}}", { n: i + 1 })}
                       value={p.text}
                       maxLength={callSummary.LIMITS.textMax}
@@ -277,9 +299,21 @@ export function CallSummaryEditor({
                         points: state.points.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)),
                       })}
                     />
-                    <span className="order-first w-full shrink-0 text-micro text-muted-foreground sm:order-none sm:w-auto">
-                      {p.raised_by === "caller" ? tr("you") : tr("them")}
-                    </span>
+                    {people ? (
+                      <WhoSelect
+                        label={tv("Who raised key point {{n}}", { n: i + 1 })}
+                        people={people}
+                        value={p.raised_by}
+                        onChange={(raised_by) => dispatch({
+                          type: "edit",
+                          points: state.points.map((x, j) => (j === i ? { ...x, raised_by } : x)),
+                        })}
+                      />
+                    ) : (
+                      <span className="order-first w-full shrink-0 text-micro text-muted-foreground sm:order-none sm:w-auto">
+                        {p.raised_by === "caller" ? tr("you") : tr("them")}
+                      </span>
+                    )}
                     <Button
                       variant="ghost"
                       size="icon"
@@ -305,37 +339,52 @@ export function CallSummaryEditor({
                 });
                 return (
                   <div key={i} className="flex flex-wrap items-center gap-2">
-                    <Input
-                      className="min-w-[12rem] flex-1"
+                    <Textarea
+                      grow
+                      // On a phone the words have the whole width. Who does it stands under
+                      // them, and the date beside the name where the whole name leaves room.
+                      className="min-w-[12rem] flex-1 basis-full sm:basis-0"
                       aria-label={tv("Follow-up {{n}}", { n: i + 1 })}
                       value={f.text}
                       maxLength={callSummary.LIMITS.textMax}
                       onChange={(e) => update({ text: e.target.value })}
                     />
-                    <Select
-                      className="w-auto"
-                      aria-label={tv("Who does follow-up {{n}}", { n: i + 1 })}
-                      value={f.owner}
-                      onChange={(e) => update({ owner: e.target.value === "callee" ? "callee" : "caller" })}
-                    >
-                      <option value="caller">{tr("You")}</option>
-                      <option value="callee">{tr("Them")}</option>
-                    </Select>
-                    <DateField
-                      className="w-[9.5rem]"
-                      aria-label={tv("Due date of follow-up {{n}}", { n: i + 1 })}
-                      value={f.due || ""}
-                      onChange={(iso) => update({ due: iso || null })}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      icon={null}
-                      aria-label={tv("Remove follow-up {{n}}", { n: i + 1 })}
-                      onClick={() => dispatch({ type: "edit", followUps: state.followUps.filter((_, j) => j !== i) })}
-                    >
-                      <TrashIcon width={16} height={16} />
-                    </Button>
+                    {people ? (
+                      <WhoSelect
+                        label={tv("Who does follow-up {{n}}", { n: i + 1 })}
+                        people={people}
+                        value={f.owner}
+                        onChange={(owner) => update({ owner })}
+                        className="flex-auto sm:flex-none"
+                      />
+                    ) : (
+                      <Select
+                        className="w-auto"
+                        aria-label={tv("Who does follow-up {{n}}", { n: i + 1 })}
+                        value={f.owner ?? "caller"}
+                        onChange={(e) => update({ owner: e.target.value === "callee" ? "callee" : "caller" })}
+                      >
+                        <option value="caller">{tr("You")}</option>
+                        <option value="callee">{tr("Them")}</option>
+                      </Select>
+                    )}
+                    <div className="flex shrink-0 items-center gap-2">
+                      <DateField
+                        className="w-[8.5rem] sm:w-[9.5rem]"
+                        aria-label={tv("Due date of follow-up {{n}}", { n: i + 1 })}
+                        value={f.due || ""}
+                        onChange={(iso) => update({ due: iso || null })}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        icon={null}
+                        aria-label={tv("Remove follow-up {{n}}", { n: i + 1 })}
+                        onClick={() => dispatch({ type: "edit", followUps: state.followUps.filter((_, j) => j !== i) })}
+                      >
+                        <TrashIcon width={16} height={16} />
+                      </Button>
+                    </div>
                   </div>
                 );
               })}
