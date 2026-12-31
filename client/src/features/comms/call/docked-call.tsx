@@ -23,7 +23,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { useToastFloor } from "@/lib/toast-floor";
 import { useIsCompact, useIsTouch } from "@/lib/use-media-query";
 import { ActiveCallBar } from "./active-call-bar";
-import { useNeedsMe } from "./call-beside";
+import { useNeedsMe } from "./call-needs-me";
 import { useGroupPart } from "./group-session";
 import { theirsOf } from "./group-show";
 import { fmtClock } from "./call-time";

@@ -10,10 +10,7 @@ import { axe } from "jest-axe";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 const S = vi.hoisted(() => ({ needsMe: false }));
-vi.mock("./call-beside", async (orig) => ({
-  ...(await orig<typeof import("./call-beside")>()),
-  useNeedsMe: () => S.needsMe,
-}));
+vi.mock("./call-needs-me", () => ({ useNeedsMe: () => S.needsMe }));
 
 import { DockedCall, READ_MS } from "./docked-call";
 
