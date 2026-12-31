@@ -216,6 +216,33 @@ function planLineWrites(prior = [], lines = []) {
   return { writes, keptIds, dropped: [...pool.values()].flat() };
 }
 
+/**
+ * The lines of a version, each beside the approved line it replaces (CST-18).
+ *
+ * Paired as the approval will write them (`planLineWrites`), so what the
+ * approver reads is what happens. Every figure on the line counts: the same
+ * money in another quantity, or a supplier's VAT alone, is not the line that was
+ * approved.
+ *
+ * @returns {{lines: object[], dropped: object[]}} each line with `change`: null,
+ *   `{kind: "ADDED"}` or `{kind: "CHANGED", was}`; and the approved lines that go
+ */
+function markLines(now = [], next = [], decimals) {
+  const { writes, dropped } = planLineWrites(now, next);
+  const byId = new Map(now.map((l) => [l.costing_line_id, l]));
+  const figures = (l) => {
+    const { net, vat } = lineAmounts(l, decimals);
+    return { qty: num(l.qty), unit_cost: num(l.unit_cost), amount: net, supplier_vat: vat, is_disbursement: l.is_disbursement === true };
+  };
+  const lines = next.map((l, i) => {
+    if (!writes[i].id) return { ...l, change: { kind: "ADDED" } };
+    const was = figures(byId.get(writes[i].id));
+    const is = figures(l);
+    return { ...l, change: Object.keys(was).some((k) => was[k] !== is[k]) ? { kind: "CHANGED", was } : null };
+  });
+  return { lines, dropped };
+}
+
 function diffLines(before = [], after = [], decimals) {
   const prior = new Map((before || []).map((l) => [l.key || lineKey(l), l]));
   const now = snapshotLines(after || [], decimals);
@@ -497,6 +524,6 @@ function approvedBy(tasks = []) {
 module.exports = {
   approvalBoxes, lastRun, returnsOf, versionsRejected, sentBack, approvedBy,
   computeCosting, cashBudget, lineAmounts, lineTtc, summariseBudget, reconcile, toXaf,
-  snapshotLines, diffLines, lineKey, planLineWrites, statusWords,
+  snapshotLines, diffLines, markLines, lineKey, planLineWrites, statusWords,
   NUDGE_STAGE, NUDGE_DAILY_LIMIT,
 };

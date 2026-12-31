@@ -329,6 +329,16 @@ describe("the next version of an approved costing (15872)", () => {
     costing_version_id: "v-1", reason: "The gate-out moved", requested_at: "2026-12-26T10:00:00Z", requested_by: "Marie Atangana", total_ttc: 1_500_000,
     added: [], removed: [], unchanged_count: 13, before_ht: 1_000_000, after_ht: 1_141_580, delta_ht: 141_580, delta_percent: 14.16, has_changes: true,
     changed: [{ key: "di-dem|-", label: "Demurrage", qty: 1, unit_cost: 161_580, is_disbursement: true, amount: 161_580, was_amount: 20_000, delta: 141_580 }],
+    // The sheet as it would be: the demurrage dearer, storage added, the ocean freight gone.
+    lines: [
+      {
+        ...DEMURRAGE, qty: 2, unit_cost: 161_580, upstream_vat_amount: 62_208,
+        change: { kind: "CHANGED", was: { qty: 1, unit_cost: 100_000, amount: 100_000, supplier_vat: 19_250, is_disbursement: true } },
+      },
+      { ...DEMURRAGE, costing_line_id: null, dictionary_item_id: "di-sto", label: "Port Storage", item_code: "#D078", unit_cost: 40_000, upstream_vat_amount: 7_700, line_no: 3, change: { kind: "ADDED" } },
+    ],
+    dropped: ["l-1"],
+    totals: { ...SHEET.totals, service_cost: 0, disbursement_total: 363_160, total_ht: 363_160, vat_total: 69_908, total_ttc: 433_068, total_cost: 363_160, upstream_vat_total: 69_908, cash_budget: 433_068, total_ttc_xaf: 433_068 },
   };
   const waiting = (in_chain: boolean) => ({
     ...SHEET, status: "APPROVED_LOCKED", next_version: next,
@@ -338,7 +348,7 @@ describe("the next version of an approved costing (15872)", () => {
   it("says the approved sheet stays in use, why it changes and what moves", async () => {
     renderSheet(waiting(false));
     expect(await screen.findByText("A new version of this costing is waiting for approval")).toBeVisible();
-    expect(screen.getByText("The costing below stays approved and in use until it is decided.")).toBeVisible();
+    expect(screen.getByText("The approved costing stays in use until it is decided.")).toBeVisible();
     expect(screen.getByText("The gate-out moved")).toBeVisible();
     expect(screen.getByText(/Proposed by Marie Atangana/)).toBeVisible();
     expect(screen.getByText("20,000 XAF → 161,580 XAF")).toBeVisible();
@@ -347,6 +357,37 @@ describe("the next version of an approved costing (15872)", () => {
     expect(screen.queryByRole("button", { name: /Request Unlock/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Approve the New Version" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Reject the New Version" })).toBeVisible();
+  });
+
+  it("shows the new version first: its lines, what changed on each, and its total", async () => {
+    const { container } = renderSheet(waiting(false));
+    expect(await screen.findByRole("radio", { name: "New Version" })).toBeChecked();
+    const said = () => container.textContent ?? "";
+    expect(screen.getByText("Port Storage")).toBeVisible();
+    expect(screen.queryByText("Ocean Freight")).toBeNull();
+    for (const words of ["Quantity was 1", "Unit cost was 100,000", "Supplier's VAT was 19,250"]) expect(screen.getByText(words)).toBeVisible();
+    // The planned cost, and the total beside the number, are those being decided.
+    expect(said()).toContain("433,068 XAF");
+    expect(said()).not.toContain("1,119,250");
+  });
+
+  it("switches to the costing in use, where a line the version takes away says so", async () => {
+    const { container } = renderSheet(waiting(false));
+    fireEvent.click(await screen.findByRole("radio", { name: "In Use Now" }));
+    const gone = await screen.findByText("Removed in the new version");
+    expect(gone).toBeVisible();
+    expect(screen.getByText("Ocean Freight")).toBeVisible();
+    expect(screen.queryByText("Port Storage")).toBeNull();
+    expect(container.textContent).toContain("1,119,250 XAF");
+    expect(container.textContent).not.toContain("433,068");
+    fireEvent.click(screen.getByRole("radio", { name: "New Version" }));
+    expect(await screen.findByText("Port Storage")).toBeVisible();
+  });
+
+  it("has no switch on a costing with no version waiting", async () => {
+    renderSheet({ ...SHEET, status: "APPROVED_LOCKED" });
+    expect(await screen.findByText("Ocean Freight")).toBeVisible();
+    expect(screen.queryByRole("radio", { name: "In Use Now" })).toBeNull();
   });
 
   it("asks why before it is refused, and says the approved one stays", async () => {

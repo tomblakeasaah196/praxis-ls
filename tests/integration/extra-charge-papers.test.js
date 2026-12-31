@@ -190,6 +190,17 @@ d("extra charges on a costing and a quotation (15872)", () => {
       expect(now.next_version.total_ttc).toBeGreaterThan(Number(before.total_ttc));
       expect(now.next_version.changed).toHaveLength(1);
       expect(now.next_version.unchanged_count).toBe(1);
+      // CST-18: the approver reads the version itself, its lines as the grid draws them and its own total.
+      const [handling, demurrage] = now.next_version.lines;
+      expect(handling).toMatchObject({ item_label_en: expect.any(String), change: null });
+      expect(demurrage).toMatchObject({
+        dictionary_item_id: item.DEMURRAGE,
+        change: { kind: "CHANGED", was: { qty: 2, unit_cost: 10000, amount: 20000 } },
+      });
+      expect(Number(demurrage.unit_cost)).toBe(await charge(id, "DEMURRAGE"));
+      expect(now.next_version.totals.total_ttc).toBe(now.next_version.total_ttc);
+      expect(now.next_version.dropped).toEqual([]);
+      expect(now.totals.total_ttc).toBe(Number(before.total_ttc));
       expect(now.approval).toMatchObject({ in_chain: false });
       // Whoever proposed it is who asked, and who hears the answer.
       expect(await requesterFor(c, "costing:" + costingId)).toBe(people.maker);
@@ -295,6 +306,10 @@ d("extra charges on a costing and a quotation (15872)", () => {
       await c.query("UPDATE dossier SET ata = $2 WHERE dossier_id = $1", [id, day(0)]);
       expect((await papers.costingPreview(c, id)).changes).toEqual([expect.objectContaining({ charge: "DEMURRAGE", was: 20000, now: 0 })]);
       await papers.updateCosting(c, id, { reason: "The ship arrived later" }, actor("maker"));
+      // The approver reads what approving will write.
+      const { lines: read, dropped } = (await costings.get(c, costingId)).next_version;
+      expect(read.find((l) => l.dictionary_item_id === item.DEMURRAGE)).toMatchObject({ change: { kind: "CHANGED", was: { amount: 20000 } } });
+      expect(dropped).toEqual([]);
       await costings.setStatus(c, { id: costingId, to: "APPROVE", actor: {} });
       const after = (await linesOf(costingId)).find((l) => l.dictionary_item_id === item.DEMURRAGE);
       expect(after.costing_line_id).toBe(line.costing_line_id);
