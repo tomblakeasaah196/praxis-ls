@@ -78,7 +78,9 @@ export function DockedCall(props: Props) {
   const compact = useIsCompact();
   const fixed = useIsTouch() || compact;
   const [open, setOpen] = React.useState(() => !fixed && kept<boolean>(OPEN_KEY) === true);
-  const [reading, setReading] = React.useState(false);
+  // The how manieth thing to read this is, 0 while there is none: the next one
+  // starts the time again, and one that goes away does not.
+  const [reading, setReading] = React.useState(0);
   // Opened or closed by its key: only then does the keyboard follow. What opens
   // by itself takes nobody out of the field they are typing in.
   const byHand = React.useRef(false);
@@ -94,23 +96,23 @@ export function DockedCall(props: Props) {
   React.useEffect(() => {
     const fresh = news.some((n) => !read.current.includes(n));
     read.current = news;
-    if (fresh) setReading(true);
+    if (fresh) setReading((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `line` is what is in `news`
   }, [line]);
   React.useEffect(() => {
     if (!reading) return;
-    const t = setTimeout(() => setReading(false), READ_MS);
+    const t = setTimeout(() => setReading(0), READ_MS);
     return () => clearTimeout(t);
-  }, [reading, line]);
+  }, [reading]);
 
   const choose = React.useCallback((bar: boolean) => {
     byHand.current = true;
-    setReading(false);
+    setReading(0);
     setOpen(bar);
     if (!fixed) keep(OPEN_KEY, bar);
   }, [fixed]);
 
-  const bar = open || reading || needsMe;
+  const bar = open || reading > 0 || needsMe;
   // On a phone the bar is only there for as long as it is used.
   React.useEffect(() => {
     if (!fixed || !open) return;
@@ -124,7 +126,7 @@ export function DockedCall(props: Props) {
   if (!bar) return <SmallCall {...props} fixed={fixed} takeFocus={byHand.current} onOpen={() => choose(true)} />;
   return (
     // A press in it while it only stood there to be read: it is in use now.
-    <div ref={box} className="contents" onPointerDownCapture={() => reading && choose(true)}>
+    <div ref={box} className="contents" onPointerDownCapture={() => { if (reading) choose(true); }}>
       <ActiveCallBar {...props} takeFocus={byHand.current} onSmaller={needsMe ? undefined : () => choose(false)} />
     </div>
   );

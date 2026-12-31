@@ -104,10 +104,12 @@ describe("what a minimised call does not hide", () => {
     view.rerender(tree({ recordingEnabled: true, recordingStarted: true }));
     expect(bar()).toHaveTextContent(/record/i);
     expect(screen.getByRole("button", { name: "Page" })).toHaveFocus();
-    act(() => { vi.advanceTimersByTime(READ_MS); });
+    // The words are taken away before the time is up: that is no news either.
+    act(() => { vi.advanceTimersByTime(READ_MS - 100); });
+    view.rerender(tree({ recordingEnabled: true, recordingStarted: false }));
+    act(() => { vi.advanceTimersByTime(100); });
     expect(small()).not.toBeNull();
-    // The same news a second later is none.
-    view.rerender(tree({ recordingEnabled: true, recordingStarted: true, elapsedS: 80 }));
+    view.rerender(tree({ recordingEnabled: true, recordingStarted: false, elapsedS: 80 }));
     expect(small()).not.toBeNull();
   });
 
