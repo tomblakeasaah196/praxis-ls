@@ -116,7 +116,7 @@ const nameOf = async (client, userId) => (await calls().fullName(client, userId)
 /** Their page would draw nothing, and nobody would know. */
 async function assertOtherCanSee(client, call, me) {
   const other = holds.otherOf(call, me);
-  if (Number(call[`${holds.sideOf(call, other)}_app`] || 0) >= APP_LEVELS.screen) return;
+  if (Number(call[`${holds.sideOf(call, other)}_app`] || 0) >= APP_LEVELS.screenOfTwo) return;
   throw refuse.old(await nameOf(client, other));
 }
 

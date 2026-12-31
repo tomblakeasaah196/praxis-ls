@@ -848,11 +848,12 @@ returned. Draw it with the existing three bars (`QualityLine`).
   | 1 | G0 | that recording can start during a call |
   | 2 | G3 | group calls, and moving into one. No longer enough: see 3 |
   | 3 | G4 | that a group can be recorded, and recording its own person. From here every group call asks for 3 |
-  | 4 | G5 | a screen shown to it |
+  | 4 | G5 | a screen shown to it, in a group |
+  | 5 | G5 | a screen shown to it in a call of two as well |
 
   When the other person's page is too old, the server refuses with 409
   `OTHER_APP_OLD`: Record This Call during a call (1), Add Someone (2, for both
-  people; since G4 this asks for 3), Share Screen in a one-to-one call (4). In a group the screen is shown
+  people; since G4 this asks for 3), Share Screen in a one-to-one call (5). In a group the screen is shown
   anyway, and the person showing reads who cannot see it. Never leave someone out
   in silence: a call recorded without its line on one of the two screens is "the
   one failure this must not have" (the comment above `recordingEnabled`).
@@ -1704,7 +1705,7 @@ one-to-one transcripts are identical to before on the same recordings.
 > - Praxis locked: a shared page stops; another window goes on, with Stop Sharing on the
 >   lock. After a refresh: "Your screen is no longer shared", Share Again, Dismiss.
 > - A page from before this version cannot draw a picture: whoever shares reads whose,
->   by name. A page that draws one is version 4 (`CALL_APP`).
+>   by name. A page that draws one is version 4 (`CALL_APP`), and 5 in a call of two.
 >
 > **The voices first, in three steps and not two:** sharp, small and slow (one a second),
 > paused. More than 3 % of a voice made up for more than 3 s is one step down, more than

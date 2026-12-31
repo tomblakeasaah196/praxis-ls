@@ -22,7 +22,7 @@ const d = process.env.DATABASE_URL ? describe : describe.skip;
 jest.setTimeout(120_000);
 
 /** The first page that draws a shared screen. */
-const NEW = 4;
+const NEW = 5;
 
 d("sharing a screen in a call of two", () => {
   let w;
@@ -231,8 +231,8 @@ d("sharing a screen in a call of two", () => {
       expect(await ann.post(`/calls/${id}/show`, { on: false, user_id: bob.id })).toMatchObject({ status: 403, code: "NOT_YOUR_SCREEN" });
     });
 
-    it("the other one has an old page open: whoever wanted to share reads it, and nothing is made", async () => {
-      const id = await talking([NEW, 3]);
+    it.each([3, 4])("the other one has an old page open (%i; 4 draws a screen in a group only): whoever wanted to share reads it, and nothing is made", async (old) => {
+      const id = await talking([NEW, old]);
       const no = await press(ann, id);
       expect(no).toMatchObject({ status: 409, code: "OTHER_APP_OLD" });
       expect(no.error.message).toBe("Bob has an old version open and cannot see your screen. After the call, ask them to press Reload.");
