@@ -4,7 +4,7 @@
  * company with four hundred orders.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -76,4 +76,13 @@ describe.each(LISTS)("$name", ({ page, path, summary, rows, tile, search }) => {
     await user.type(screen.getByPlaceholderText(search), "acme");
     await waitFor(() => expect(last().get("q")).toBe("acme"));
   });
+});
+
+// The list rule (31/12/2026): the row opens the order, and View is on its page.
+it("a transit order's row carries no button but the one that opens it", async () => {
+  const { path, summary, rows, page } = LISTS[0];
+  renderScreen(page, { routes: { [path]: rows, [`${path}/summary`]: summary } });
+  await screen.findAllByText("No number yet");
+  const row = within(screen.getByRole("table")).getAllByRole("row")[1];
+  expect(within(row).getAllByRole("button").map((b) => b.textContent)).toEqual(["No number yet"]);
 });

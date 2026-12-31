@@ -26,6 +26,10 @@
  * would otherwise move it to the top of the list, and scroll to it, under the
  * reader.
  *
+ * `pageInAddress` keeps the page in the address (`?list_page=3`), so the back
+ * arrow finds the list where it was left. For the one register of a screen whose
+ * rows open a page of their own; two on one screen would share the number.
+ *
  * `opensBy` is the order the server gives when it is asked for none, as `?sort=`
  * would say it: `-invoice_date` for the newest invoice first. The table then says
  * when each record was last changed and sorts by it, or by any column with a
@@ -46,6 +50,12 @@ import { useListPaged, useRefreshList } from "@/lib/use-resource";
 /** What one page of a register holds: as many as the lists showed before they had pages. */
 export const REGISTER_PAGE = 50;
 
+/** Where `pageInAddress` keeps the page, counted from 1. Not `page`: the Library's links use that for a page of a FILE. */
+export const PAGE_PARAM = "list_page";
+
+/** The page an address names, counted from 0. */
+const pageOf = (params: URLSearchParams) => Math.max(1, Math.trunc(Number(params.get(PAGE_PARAM))) || 1) - 1;
+
 export function useRegister<T = Record<string, unknown>>(
   path: string | null,
   filters: Record<string, string | number | undefined> = {},
@@ -53,16 +63,18 @@ export function useRegister<T = Record<string, unknown>>(
     opensBy,
     pageSize = REGISTER_PAGE,
     bringForward = true,
+    pageInAddress = false,
     keptAs = path ?? "",
     ...named
   }: Pick<ListOrder, "opensBy" | "opensAs" | "also"> & {
     pageSize?: number;
     bringForward?: boolean;
+    pageInAddress?: boolean;
     /** What its order is kept under, for a second list at the same address: the Library's Trash. */
     keptAs?: string;
   },
 ) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const asked = (bringForward && params.get("focus")) || undefined;
   // Kept once the address drops it. A record that opens in a window clears the
   // parameter; following it would read the list again in another order, under
@@ -80,9 +92,24 @@ export function useRegister<T = Record<string, unknown>>(
   // record to bring forward, starts on its first page without a request for the
   // old one.
   const question = JSON.stringify([path, filters, forward, sort]);
-  const [at, setAt] = React.useState({ question, page: 0 });
+  const [at, setAt] = React.useState({ question, page: pageInAddress ? pageOf(params) : 0 });
   const page = at.question === question ? at.page : 0;
   const goTo = React.useCallback((to: number) => setAt({ question, page: to }), [question]);
+
+  // The address follows the list: turning a page is not a step of the back arrow.
+  const behind = pageInAddress && pageOf(params) !== page;
+  React.useEffect(() => {
+    if (!behind) return;
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (page) next.set(PAGE_PARAM, String(page + 1));
+        else next.delete(PAGE_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [behind, page, setParams]);
 
   const list = useListPaged<T>(path, { ...filters, focus: forward, sort, page, pageSize });
   const linked = useFocusRow(bringForward ? list.rows : null).focusId;

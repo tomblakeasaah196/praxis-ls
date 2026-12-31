@@ -13,9 +13,11 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { Pagination } from "@/components/ui/pagination";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RowActions } from "@/components/ui/row-actions";
 import { SortControl, SortHeading, UpdatedOn } from "@/components/list-order";
 import { cell } from "@/lib/format";
 import { sortedBy, type ListOrder, type SortAs, type SortBy } from "@/lib/list-order";
+import { opensTheRow } from "@/lib/row-open";
 import { useRovingRows } from "@/lib/use-roving-rows";
 import type { Density } from "@/lib/density";
 import type { RowSelection } from "@/lib/use-row-selection";
@@ -79,6 +81,16 @@ function headerLabel<T>(c: Column<T>): React.ReactNode {
   if (c.label) return c.label;
   return <span className="sr-only">{c.srLabel ?? tr("Actions")}</span>;
 }
+
+/** The column of `rowAction`. `RowActions` keeps its click, and a menu's, from opening the row. */
+const actionColumn = <T,>(rowAction: (row: T) => React.ReactNode): Column<T> => ({
+  key: "_action",
+  label: "",
+  render: (r) => {
+    const action = rowAction(r);
+    return action ? <RowActions>{action}</RowActions> : null;
+  },
+});
 
 /** Amounts and counts are set on the right with `text-right`; nothing else moves a column there. */
 const isRightAligned = <T,>(c: Column<T>) => /(?:^|\s)text-right(?:\s|$)/.test(c.className ?? "");
@@ -217,13 +229,14 @@ function RowActivator({
 }
 
 export function DataList<T extends Record<string, unknown>>({
-  columns,
+  columns: shown,
   rows,
   error,
   loading,
   empty,
   rowKey,
   onRowClick,
+  rowAction,
   selection,
   selectionLabel,
   density,
@@ -250,6 +263,14 @@ export function DataList<T extends Record<string, unknown>>({
    * created the one-tab-stop-per-row problem that hook exists to undo.
    */
   onRowClick?: (row: T) => void;
+  /**
+   * The ONE button a row may carry, where doc/FRONTEND_GUIDE.md §3.2 allows one:
+   * the next step of a record nobody has started, a flag's first action. It is
+   * drawn at the end of the row, and at the foot of the card on a phone.
+   * Everything else a person can do to the record is on its own page. Null for
+   * a row that has none; the column goes when no row on the page has one.
+   */
+  rowAction?: (row: T) => React.ReactNode;
   /** From `useRowSelection`. Prepends a checkbox column and a select-all header. */
   selection?: RowSelection<T>;
   /** How a row names itself in the checkbox's accessible name. Defaults to
@@ -286,7 +307,7 @@ export function DataList<T extends Record<string, unknown>>({
   const roving = useRovingRows(rows?.length ?? 0, !!onRowClick);
 
   if (error) return <ErrorState message={error} />;
-  if (loading || rows === null) return <SkeletonTable cols={columns.length} />;
+  if (loading || rows === null) return <SkeletonTable cols={shown.length} />;
   /**
    * A truthy non-array `rows` took the whole screen down, and this is where it
    * got through.
@@ -325,6 +346,8 @@ export function DataList<T extends Record<string, unknown>>({
         action={empty?.action}
       />
     );
+
+  const columns = rowAction && rows.some((r) => rowAction(r)) ? [...shown, actionColumn(rowAction)] : shown;
 
   const rowName = (r: T, i: number) =>
     selectionLabel?.(r) ??
@@ -421,7 +444,7 @@ export function DataList<T extends Record<string, unknown>>({
                     focused &&
                       "outline outline-2 outline-primary bg-[color-mix(in_srgb,var(--primary)_10%,transparent)]",
                   )}
-                  onClick={onRowClick ? () => onRowClick(r) : undefined}
+                  onClick={onRowClick ? (e) => opensTheRow(e) && onRowClick(r) : undefined}
                 >
                   {selection && (
                     // Capture phase: React's bubble-phase onClick on this cell
@@ -517,7 +540,7 @@ export function DataList<T extends Record<string, unknown>>({
                 focused &&
                   "ring-2 ring-primary bg-[color-mix(in_srgb,var(--primary)_10%,var(--card))]",
               )}
-              onClick={onRowClick ? () => onRowClick(r) : undefined}
+              onClick={onRowClick ? (e) => opensTheRow(e) && onRowClick(r) : undefined}
             >
               <div className="flex items-start gap-3">
                 {selection && (

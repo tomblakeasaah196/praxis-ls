@@ -45,7 +45,7 @@ import { pageShell } from "@/lib/layout";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
-import { insideRecord, recordSheetPath } from "@/lib/record-360";
+import { insideRecord, recordSheetPath, useListAsLeft } from "@/lib/record-360";
 import { useCanOpenRoute } from "@/lib/route-access";
 
 /**
@@ -77,6 +77,7 @@ export function Record360Page({
 }) {
   const isDesktop = useIsDesktop();
   const { search } = useLocation();
+  const list = useListAsLeft(basePath);
 
   // A record opens at its top. The shell scrolls one box for every page, so one
   // opened from far down another page opened in its middle. Before paint and
@@ -93,7 +94,7 @@ export function Record360Page({
     <section className={`${pageShell.wide} space-y-4`}>
       <div className="micro">
         <Link
-          to={basePath}
+          to={list}
           className="text-muted-foreground hover:text-foreground"
         >
           ← {backLabel}
