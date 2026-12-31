@@ -637,10 +637,17 @@ nobody speaks.
   without a pause: the `pitch` of the careful ear is 0.8 and not 0.9 as in a group,
   because at 0.9 it missed 5 words. A real word lost weighs more than a sentence nobody
   said.
+- Counted on real calls of two (31/12/2026; 60 parts, 683 sentences, read only): 21
+  sentences would go and 662 stay. 650 touch a voice, 5 lie within 1 s of one, 6 within
+  2 s, 3 at 2 to 5 s, 2 at 5 to 10 s and 17 farther away. So the service's times are
+  good enough for a leeway of 2 s. The unclear ones were read by hand: one of the 21, a
+  single short word, may have been said. 2 parts are silent from end to end, and every
+  part could be opened whole.
 - **Not solved: a sentence in a third language**, Norwegian in an English part. The
   request names no language, because naming one makes Whisper translate the other.
   The answer names one language for the whole part and none for a sentence, so
-  nothing in it says which sentence is foreign.
+  nothing in it says which sentence is foreign. It is rare: 2 of the 683 sentences have
+  a letter that neither French nor English uses. Left as it is.
 - Transcripts from before are not touched.
 
 **Re-runs.** Finalise is idempotent: with nothing new since `finalised_at` it
