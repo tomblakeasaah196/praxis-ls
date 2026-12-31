@@ -634,7 +634,7 @@ function ChainWindow({
             ) : (
               <EmptyState
                 title={tr("No steps yet")}
-                hint={tr("With no steps, this chain asks nobody. The record goes through, or waits for anyone who has the right to approve it.")}
+                hint={tr("With no steps, it asks nobody. A record goes through, or waits for an approver.")}
               />
             )}
 
