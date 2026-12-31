@@ -15,10 +15,9 @@
 -- its approver reads it as it will print. An approved, issued, delivered or
 -- cancelled note is not touched.
 --
--- NOTHING IS LOST. What is taken off is kept on the note (`cargo_taken_off`), so
--- DOWN puts it back, and running this again keeps what the first run took.
---
--- DOWN puts the lines back first, then drops the column.
+-- NOTHING IS LOST. What is taken off is kept on the note (`cargo_taken_off`):
+-- running this again keeps what the first run took, and undoing it puts the lines
+-- back before the column goes.
 
 ALTER TABLE delivery_note ADD COLUMN IF NOT EXISTS cargo_taken_off jsonb;
 
