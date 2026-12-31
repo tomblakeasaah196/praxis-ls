@@ -90,13 +90,15 @@ const SHEET = {
   lines: [OCEAN, DEMURRAGE],
   totals: {
     service_cost: 1_000_000,
-    disbursement_total: 119_250,
-    total_ht: 1_119_250,
-    vat_total: 192_500,
-    total_ttc: 1_311_750,
-    total_cost: 1_119_250,
+    disbursement_total: 100_000,
+    total_ht: 1_100_000,
+    vat_total: 19_250,
+    total_ttc: 1_119_250,
+    total_cost: 1_100_000,
     upstream_vat_total: 19_250,
-    total_ttc_xaf: 1_311_750,
+    recoverable_vat: 0,
+    cash_budget: 1_119_250,
+    total_ttc_xaf: 1_119_250,
   },
   // The display fields the header renders from — a pasted link has nothing else.
   file: {
@@ -169,21 +171,13 @@ describe("the costing worksheet", () => {
     expect(screen.queryByText("SUBMITTED_FOR_VALIDATION")).not.toBeInTheDocument();
   });
 
-  it("gives a pass-through line a VAT rate control (12768), not a dead label", async () => {
+  it("gives every line the box for its supplier's VAT, and none for ours (16640)", async () => {
     renderSheet();
     await screen.findByText("CST-2026-0043");
-    // The service line gets a VAT-code picker…
-    expect(
-      screen.getByLabelText(/VAT code, Ocean Freight/i),
-    ).toBeInTheDocument();
-    // …and the débours gets its own rate picker (default box), where the old
-    // "not taxed" label used to sit.
-    expect(
-      screen.getByLabelText(/VAT rate, Demurrage/i),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/Pass-through — not taxed/i)).not.toBeInTheDocument();
-    // …and says in words which VAT it carries, with its amount (E2E-07).
-    const demurrage = screen.getByLabelText(/VAT rate, Demurrage/i);
+    // Sold at 19.25%, and nothing here says so: the quotation adds it.
+    expect(screen.getByLabelText(/Supplier's VAT, Ocean Freight/i)).toHaveTextContent(/^No VAT$/);
+    // The débours says in words which VAT it carries, with its amount (E2E-07).
+    const demurrage = screen.getByLabelText(/Supplier's VAT, Demurrage/i);
     expect(demurrage).toHaveTextContent(/^VAT 19\.25%$/);
     expect(demurrage.closest("td")).toHaveTextContent(/Supplier VAT\s*19,250$/);
     // "(PT)" is on no screen any more (owner, 17/12/2026).
@@ -195,19 +189,19 @@ describe("the costing worksheet", () => {
     await screen.findByText("CST-2026-0043");
     // 1,000,000 service + 100,000 débours net = 1,100,000 HT.
     expect(screen.getAllByText(/1,100,000/).length).toBeGreaterThan(0);
-    // VAT = 192,500 service + 19,250 débours = 211,750, in the total now.
-    expect(screen.getAllByText(/211,750/).length).toBeGreaterThan(0);
-    // …and named as the suppliers' own in the VAT tile's hint.
-    expect(screen.getAllByText(/of which supplier VAT 19,250/i).length).toBeGreaterThan(0);
+    // The supplier's 19,250 is in the planned cost; the 192,500 we sell at is not.
+    expect(screen.getByText("Supplier VAT on Disbursements").parentElement?.parentElement).toHaveTextContent(/19,250/);
+    expect(screen.getAllByText(/1,119,250/).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/192,500|211,750/);
+    // Nothing to recover: the cash is the cost, and is not said twice.
+    expect(screen.queryByText("Cash Budget")).not.toBeInTheDocument();
   });
 
-  it("groups VAT by rate, and the disbursement row shows its budgeted VAT", async () => {
+  it("says on what the suppliers charge that VAT, and which part is in the cost", async () => {
     renderSheet();
     await screen.findByText("CST-2026-0043");
-    // The 19.25% band (the disbursement's own box offers the same rate).
-    expect(screen.getAllByText("19.25%").length).toBeGreaterThan(0);
-    // The disbursement row carries a real VAT figure, in plain words.
-    expect(screen.getByText("Supplier VAT on disbursements")).toBeInTheDocument();
+    expect(screen.getByText("Paid for the client: in the cost").closest("tr")).toHaveTextContent(/100,000\s*19,250$/);
+    expect(screen.queryByText("Our own costs: recovered")).not.toBeInTheDocument();
   });
 
   it("locks the sheet once it is approved, and drops the edit controls", async () => {

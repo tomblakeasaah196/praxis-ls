@@ -32,7 +32,6 @@ import { useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { amount, dateFmt } from "@/lib/format";
 import { tr, trc, tv } from "@/lib/i18n";
-import { regimeLabel } from "@/features/masterdata/entity-labels";
 import { cn } from "@/lib/cn";
 import { defaultVat, type CompanyVat } from "@/lib/vat";
 import * as api from "@/lib/costing-api";
@@ -126,9 +125,9 @@ function LineRow({
   const decimals = useDecimalsOf()(currency);
   const note = priceNote(line, carrier);
   const siblings = line.siblings || [];
-  // E2E-07: say the VAT the imported line will actually carry, worked out by
-  // the very function the import uses, so the dialog and the sheet cannot
-  // disagree (it used to say "No VAT" on lines that arrived at 19.25%).
+  // E2E-07: say the supplier's VAT the imported charge will actually carry,
+  // worked out by the very function the import uses, so the dialog and the sheet
+  // cannot disagree. A service of ours starts with none, and says nothing.
   const carried = vatWords(
     withVatDefault(fromSuggestion(line), defaultVat(vatCodes, companyVat), decimals),
     vatCodes,
@@ -165,8 +164,8 @@ function LineRow({
             <Pill tone="blue">{boxName(line)}</Pill>
           )}
           {line.is_disbursement && <Pill tone="mute">{tr("Disbursement")}</Pill>}
-          {/* A span, so the Pill keeps the words as written ("VAT 19.25%"). */}
-          <Pill tone="mute"><span>{carried}</span></Pill>
+          {/* A span, so the Pill keeps the words as written. */}
+          {line.is_disbursement && <Pill tone="mute"><span>{carried}</span></Pill>}
         </div>
         <p className="micro mt-0.5">
           {line.qty === null
@@ -324,10 +323,6 @@ export function SuggestDialog({
       mode: sib.mode,
       is_disbursement: disb,
       disbursement_vat_transparent: disb,
-      // Pass-through is never taxed; a service of ours has a VAT of its own.
-      tax_code_id: sib.tax_code_id ?? null,
-      tax_code: sib.tax_code ?? null,
-      tax_rate_percent: sib.tax_rate_percent ?? null,
       unit_cost: null,
       price_source: "NONE",
       price_note: null,
@@ -578,15 +573,6 @@ export function SuggestDialog({
                   {needsQuantity === 1
                     ? tr("1 line needs a quantity only you can know.")
                     : tv("{{n}} lines need a quantity only you can know.", { n: needsQuantity })}
-                </p>
-              )}
-              {/* E2E-07: said only when it is TRUE of the lines. Each line
-                  above shows the VAT it will carry. */}
-              {!defaultVat(vatCodes, companyVat) && (
-                <p>
-                  {d.defaults.vat_regime
-                    ? tv("No VAT: this company is on the {{regime}} regime.", { regime: regimeLabel(d.defaults.vat_regime) })
-                    : tr("No VAT: no sales VAT is in force for this company.")}
                 </p>
               )}
             </div>

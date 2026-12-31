@@ -55,12 +55,14 @@ const PAPERS = {
   },
   PURCHASE_ORDER: (lines) => ({ lines: plain(lines), totals: totalsOf(plain(lines)), air_rate: 0, adv_paid: 0 }),
   SUPPLIER_INVOICE: (lines) => ({ lines: plain(lines), totals: totalsOf(plain(lines)) }),
-  COSTING: (lines) => {
+  // Signed before 16640, when our VAT was counted, and since.
+  COSTING: (lines, i) => {
+    const old = i % 2 === 1;
     const list = lines.map((l) => ({ ...l, tax: l.is_disbursement ? null : l.tax_rate, upstream_vat: l.is_disbursement ? cents(l.amount * 0.1925) : null }));
-    const vat = sum(list.map((l) => (l.is_disbursement ? l.upstream_vat : (l.amount * (l.tax || 0)) / 100)));
+    const vat = sum(list.map((l) => (l.is_disbursement ? l.upstream_vat : old ? (l.amount * (l.tax || 0)) / 100 : 0)));
     const ht = sum(list.map((l) => l.amount));
     const upstream = sum(list.map((l) => l.upstream_vat || 0));
-    return { lines: list, totals: { total_ht: ht, disbursement_total: sum(list.filter((l) => l.is_disbursement).map((l) => l.amount)), vat_total: vat, upstream_vat_total: upstream, total_ttc: sum([ht, vat]) } };
+    return { lines: list, with_our_vat: old, totals: { total_ht: ht, disbursement_total: sum(list.filter((l) => l.is_disbursement).map((l) => l.amount)), vat_total: vat, upstream_vat_total: upstream, total_ttc: sum([ht, vat]) } };
   },
 };
 const page = (docType, language, over, settings) => {

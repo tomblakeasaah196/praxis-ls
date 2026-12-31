@@ -47,8 +47,14 @@ const THC = "33333333-3333-3333-3333-333333333333";
 /* ══════════════════ 1. What a budget line is worth ══════════════════ */
 
 describe("lineTtc — the budget a claim draws down", () => {
-  test("a service line carries its own tax code's VAT", () => {
-    expect(lineTtc({ qty: 2, unit_cost: 100000, tax_rate_percent: 19.25 })).toBe(238500);
+  test("a service line carries no VAT of ours: nobody is paid it (16640)", () => {
+    expect(lineTtc({ qty: 2, unit_cost: 100000, tax_rate_percent: 19.25 })).toBe(200000);
+  });
+
+  test("the VAT its supplier bills is in the cash, so that they are paid in full, and not in the cost", () => {
+    const line = { qty: 2, unit_cost: 100000, upstream_vat_amount: 38500 };
+    expect(lineTtc(line)).toBe(238500);
+    expect(costingRules.cashBudget([line], 0)).toEqual({ cost: 200000, recoverable_vat: 38500, cash_budget: 238500 });
   });
 
   test("a débours carries the SUPPLIER's VAT, never a tax code's", () => {
@@ -129,7 +135,7 @@ describe("summariseBudget", () => {
 
   test("an empty sheet totals zero, not NaN", () => {
     expect(costingRules.summariseBudget([]).totals).toEqual({
-      budget: 0, committed: 0, pending: 0, disbursed: 0, remaining: 0, over_committed_lines: 0,
+      budget: 0, cost: 0, recoverable_vat: 0, committed: 0, pending: 0, disbursed: 0, remaining: 0, over_committed_lines: 0,
     });
   });
 });

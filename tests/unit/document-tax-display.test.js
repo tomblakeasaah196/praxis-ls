@@ -26,7 +26,7 @@ const figure = (s) => Number(s.replace(/[^\d,.-]/g, "").replace(",", "."));
 function vatColumn(html) {
   for (const [, table] of html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/g)) {
     const [head, ...body] = table.split(/<tr/).slice(1).map((r) => cells(`<tr${r}`));
-    const at = (head || []).findIndex((c) => /^(VAT|TVA)( \(\w+\))?$/.test(c.text));
+    const at = (head || []).findIndex((c) => /^(VAT|TVA|Supplier's VAT|TVA fournisseur)( \(\w+\))?$/.test(c.text));
     if (at >= 0 && head.some((c) => /^(Description|Désignation)$/.test(c.text))) {
       return body.filter((r) => r.length && !r.some((c) => c.wide)).map((r) => r[at].text);
     }

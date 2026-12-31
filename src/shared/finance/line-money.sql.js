@@ -23,27 +23,36 @@ const billedSql = (alias) =>
   `(${alias}.is_billable IS NOT FALSE AND (${alias}.is_disbursement = true OR ${alias}.direction NOT IN ('EXPENSE', 'ASSET')))`;
 
 /**
- * A COSTING line's cost, VAT and TTC, each whole in the sheet's currency
- * (`costing.rules.lineAmounts`). A débours carries the supplier's VAT as an
- * amount, a service line derives it from its tax code.
+ * What a COSTING line costs us, and the money it takes to pay for it, each whole
+ * in the sheet's currency. The SQL of `costing.rules.lineAmounts`: one rule, held
+ * to it by tests/integration/costing-no-vat-of-ours.test.js.
  *
- * `cost` is what the line takes out of the company (KB §6.7), the figure a
- * recorded cost is compared with: a service of ours before VAT, a charge paid
- * for the client with its supplier's VAT.
+ * Our own sales VAT is in none of these (owner, 31/12/2026): it is no cost of
+ * ours, and the quotation adds it. The only VAT here is the one a SUPPLIER
+ * charges us (`upstream_vat_amount`), and the line's nature says what becomes of
+ * it (KB §6.7):
+ *
+ *   paid for the client   nobody gives it back to us. It is part of the cost.
+ *   our own service       we recover it (445x). It is money we pay the supplier,
+ *                         and no cost.
+ *
+ * `cost` is THE planned cost, everywhere. `cash` is what it takes to pay the
+ * suppliers in full, the budget a payment request draws on: the cost and the VAT
+ * we recover. `ttc` is `cash` by its older name.
  *
  * The calling query exposes the line as `cl` and the sheet's currency as `cur`
- * (`currencyJoin`); `vat` and `ttc` read the line's tax code as `tc` too.
+ * (`currencyJoin`).
  */
 const COSTING_NET = "ROUND(cl.qty * cl.unit_cost, cur.decimals)";
 const COSTING_SUPPLIER_VAT = "ROUND(COALESCE(cl.upstream_vat_amount, 0), cur.decimals)";
-const COSTING_VAT =
-  `CASE WHEN cl.is_disbursement THEN ${COSTING_SUPPLIER_VAT} ` +
-  `ELSE ROUND(${COSTING_NET} * COALESCE(tc.rate_percent, 0) / 100, cur.decimals) END`;
+const COSTING_CASH = `(${COSTING_NET} + ${COSTING_SUPPLIER_VAT})`;
 const COSTING_LINE = Object.freeze({
   net: COSTING_NET,
-  vat: COSTING_VAT,
-  ttc: `(${COSTING_NET} + ${COSTING_VAT})`,
+  vat: COSTING_SUPPLIER_VAT,
   cost: `(${COSTING_NET} + CASE WHEN cl.is_disbursement THEN ${COSTING_SUPPLIER_VAT} ELSE 0 END)`,
+  recoverable: `(CASE WHEN cl.is_disbursement THEN 0 ELSE ${COSTING_SUPPLIER_VAT} END)`,
+  cash: COSTING_CASH,
+  ttc: COSTING_CASH,
 });
 const currencyJoin = (costing) => `JOIN currency cur ON cur.code = ${costing}.currency`;
 

@@ -2,7 +2,6 @@
 "use strict";
 const { standardRateJoin, STANDARD_RATE_COLUMNS } = require("../../master/expense_rate/standard-rate.sql");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
-const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
 const { COSTING_LINE: LINE_AMOUNTS, currencyJoin } = require("../../../shared/finance/line-money.sql");
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal, focusFirst } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
@@ -74,8 +73,11 @@ async function claimsOnLines(client, lineIds = []) {
  * arithmetic done in SQL so the page does not fetch every cash request to add
  * them up.
  *
- * BUDGET is the line's TTC: `LINE_AMOUNTS` (shared/finance/line-money.sql) is
- * `costing.rules.lineAmounts` transcribed, and the two must not drift.
+ * BUDGET is the line's CASH (`costing.rules.cashBudget`): what it costs us, and
+ * the VAT we recover from its supplier, because the supplier must be paid in
+ * full. `cost` and `recoverable_vat` are its two parts. `LINE_AMOUNTS`
+ * (shared/finance/line-money.sql) is `costing.rules.lineAmounts` transcribed, and
+ * the two must not drift.
  *
  * COMMITTED counts a claim from the moment its request is APPROVED, not from
  * the moment cash moves (owner decision Q2). Between approval and payment the
@@ -169,12 +171,13 @@ async function budgetForCosting(client, costingId, { excludeCashRequestId = null
             dr.name_fr AS container_type_fr,
             ${LINE_AMOUNTS.net} AS net,
             ${LINE_AMOUNTS.vat} AS vat,
-            ${LINE_AMOUNTS.ttc} AS budget,
+            ${LINE_AMOUNTS.cost} AS cost,
+            ${LINE_AMOUNTS.recoverable} AS recoverable_vat,
+            ${LINE_AMOUNTS.cash} AS budget,
             claims.committed, claims.pending, claims.disbursed
        FROM costing_line cl
        JOIN costing c ON c.costing_id = cl.costing_id
        ${currencyJoin("c")}
-       LEFT JOIN tax_code       tc ON tc.tax_code_id = cl.tax_code_id
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = cl.dictionary_item_id
        LEFT JOIN dictionary_ref  dr ON dr.ref_id = cl.container_type_ref_id
        ${claimsLateral({ committing: "$2", pending: "$3", exclude: "$4" })}
@@ -185,9 +188,8 @@ async function budgetForCosting(client, costingId, { excludeCashRequestId = null
   return rows;
 }
 // The reader needs the container name to display without a second round-trip,
-// and (§2.2) the line's own VAT rate so totals are HT / VAT / TTC — the rate
-// comes from the line's tax code, never a hardcoded number. LEFT JOINs because
-// most lines have no equipment dimension and DRAFT lines may carry no tax code;
+// and the VAT code the line is sold at, which the quotation reads. It adds nothing
+// to a costing. LEFT JOINs because most lines have no equipment dimension;
 // a deactivated type must still render its name on a five-year-old sheet.
 //
 // `di` (12766) rides along so a reader knows whether the line's pass-through
@@ -212,14 +214,15 @@ const LINE_SELECT =
   clientHeadingJoin("di") + " ";
 /**
  * Just enough of each line to compute its logical identity (`rules.lineKey`)
- * and address it — the in-place upsert's read.
+ * and address it, and the VAT it is sold at, which a save that does not say it
+ * keeps: the in-place upsert's read.
  *
  * Not `listLines`: that carries four LEFT JOINs so a reader can render the
  * sheet, and the upsert needs none of them. It runs on every DRAFT save.
  */
 async function lineIdentities(client, costingId) {
   const { rows } = await client.query(
-    "SELECT costing_line_id, dictionary_item_id, container_type_ref_id, label, line_no " +
+    "SELECT costing_line_id, dictionary_item_id, container_type_ref_id, label, line_no, is_disbursement, tax_code_id " +
       "FROM costing_line WHERE costing_id = $1 ORDER BY line_no, costing_line_id",
     [costingId],
   );
@@ -732,23 +735,23 @@ async function dossierForCosting(client, dossierId) {
  * `listItems({ service_type_id, tier })` — that one returns the items and drops
  * which band each came from.
  */
-async function tieredItems(client, { serviceTypeId, tier = "FULL", onDate = null }) {
+async function tieredItems(client, { serviceTypeId, tier = "FULL" }) {
   const rank = { BASIC: 1, ADVANCED: 2, FULL: 3 }[String(tier).toUpperCase()] || 3;
   const { rows } = await client.query(
     `SELECT di.dictionary_item_id, di.code, di.label_en, di.label_fr, di.description,
             di.direction, di.category, di.subcategory, di.unit_of_measure,
             di.is_disbursement, di.is_billable, di.varies_by_equipment,
             di.disbursement_vat_transparent, di.currency, di.sibling_group,
-            ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}, ${SALE_VAT_COLUMNS},
+            ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS},
             sti.tier, sti.sort_order
        FROM service_type_dictionary_item sti
        JOIN dictionary_item di ON di.dictionary_item_id = sti.dictionary_item_id
-       ${standardRateJoin("di")} ${clientHeadingJoin("di")} ${saleVatJoin("di", { day: "$3" })}
+       ${standardRateJoin("di")} ${clientHeadingJoin("di")}
       WHERE sti.service_type_id = $1
         AND di.is_active = true
         AND (CASE sti.tier WHEN 'BASIC' THEN 1 WHEN 'ADVANCED' THEN 2 ELSE 3 END) <= $2
       ORDER BY sti.sort_order, di.code`,
-    [serviceTypeId, rank, onDate || new Date().toISOString().slice(0, 10)],
+    [serviceTypeId, rank],
   );
   return rows;
 }

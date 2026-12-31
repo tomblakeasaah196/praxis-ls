@@ -455,6 +455,17 @@ Every shipment is a **dossier** (operation file, MOD-29) and must be a **cost ob
 
 **One basis on both sides** (INV-07, 25/12/2026). The app shows débours on both sides, because a person wants to see the money move, so they must come to nothing there. Every reader of a file's costs therefore uses one rule: **a cost is what it takes out of the company, in francs.** A charge of our own counts **before VAT**, which we deduct; a charge paid for the client counts **with its supplier's VAT**, which the client pays back. What was billed counts **before our own VAT** (`service_ht + disbursement_total`), less the posted credit notes. So 50,000 paid for the client with 9,625 of VAT, and billed 59,625, is a margin of 0, not of 9,625. The planned budget, the file's page, the margin report, the type of service and the charge's own page all read `src/shared/finance/{line-money.sql, cost-entry-sql, invoice-owed.sql}.js`; do not write the sums again beside them. A posted supplier bill records one cost per line with its charge, read from the bill's own entry, and takes them back when it is reversed.
 
+**The costing says the same cost** (owner, 31/12/2026; 16640). The VAT we charge a client is not a cost of ours, so the costing neither shows nor adds it: the quotation does, from the charge's own sale rule or the company's rate, and the pro forma and the invoice follow. The planned cost of a file is one figure on every screen: a service of ours before VAT, a charge paid for the client with its supplier's VAT.
+
+| On a costing line | In the planned cost and the margin | In the cash to pay the supplier |
+| --- | --- | --- |
+| A service of ours, at cost | before VAT | before VAT |
+| The VAT its supplier bills us (a trucker, a shipping line) | no: recovered, 445x | yes |
+| A charge paid for the client | with its supplier's VAT | with its supplier's VAT |
+| The VAT we charge the client | no | no |
+
+So `cash budget = planned cost + supplier VAT we recover`. That is what payment requests may ask for in all, and nothing else reads it: `costing.rules.lineAmounts` and `cashBudget`, with their SQL twin `COSTING_LINE` in `line-money.sql.js`. A costing approved before this keeps the totals it was signed with (`costing.paper_totals`) on its paper, and is a planned cost everywhere else.
+
 This single analytical dimension powers **MOD-46 Project Costing**, **MOD-47 Cost Tracking (per file and per category of disbursement)**, **MOD-48 Reconciliation (budget vs actual)** and the **MOD-27 Margin Simulator** — and it is the _same_ data feeding the quote and the P&L-per-dossier. Implement it as a dimension on `journal_lines`, **not** as class-9 accounts.
 
 ### 6.8 Operational cash advances (régie d'avance) and the justification workflow — MOD-49

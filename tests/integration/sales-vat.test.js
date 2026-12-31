@@ -20,7 +20,7 @@ const DAY = "2026-12-22";
 d("the VAT a charge starts with (real Postgres)", () => {
   const ENTITY = process.env.TEST_ENTITY_ID;
   const salesVat = require("../../src/shared/finance/sales-vat");
-  const costingRepo = require("../../src/modules/costing/costing/costing.repo");
+  const { vatOn } = require("../../src/shared/finance/line-vat");
   const dictionary = require("../../src/modules/master/financial_dictionary/financial_dictionary.repo");
   let pool;
   let c;
@@ -28,7 +28,7 @@ d("the VAT a charge starts with (real Postgres)", () => {
   let codes;
 
   /** One of our services, sold under `taxCodeId`'s rule (null: a rule that names none). */
-  async function charge(label, taxCodeId, { serviceTypeId = null } = {}) {
+  async function charge(label, taxCodeId) {
     const { rows } = await c.query(
       `INSERT INTO dictionary_item (code, label_en, label_fr, direction, category, subcategory, unit_of_measure, is_disbursement, is_billable, is_active, currency)
        VALUES ($1, $2, $2, 'REVENUE', 'service', 'DOCUMENTATION', 'UNIT', false, true, true, 'XAF') RETURNING dictionary_item_id`,
@@ -36,7 +36,6 @@ d("the VAT a charge starts with (real Postgres)", () => {
     );
     const id = rows[0].dictionary_item_id;
     await c.query("INSERT INTO posting_rule (dictionary_item_id, applies_context, debit_account, credit_account, tax_code_id) VALUES ($1, 'sale', '4111', '7061', $2)", [id, taxCodeId]);
-    if (serviceTypeId) await c.query("INSERT INTO service_type_dictionary_item (service_type_id, dictionary_item_id, tier, sort_order) VALUES ($1, $2, 'BASIC', 1)", [serviceTypeId, id]);
     return id;
   }
   const register = (over = {}) => {
@@ -96,20 +95,18 @@ d("the VAT a charge starts with (real Postgres)", () => {
     expect(await salesVat.companySalesVat(c, { onDate: DAY })).toEqual(await salesVat.companySalesVat(c, { entityId: main, onDate: DAY }));
   });
 
-  test("Suggest Charges reads each charge's own rule, in the version in force on the day", async () => {
-    const service = (await c.query("SELECT service_type_id FROM service_type LIMIT 1")).rows[0].service_type_id;
-    const standard = await charge("Own standard rate", codes.TVA_STD, { serviceTypeId: service });
-    const exported = await charge("Own export rate", codes.TVA_EXPORT, { serviceTypeId: service });
-    const silent = await charge("No rate of its own", null, { serviceTypeId: service });
-    const read = async (onDate) =>
-      Object.fromEntries((await costingRepo.tieredItems(c, { serviceTypeId: service, tier: "FULL", onDate })).map((r) => [r.dictionary_item_id, r]));
+  test("a costing line reads each charge's own rule, in the version in force on the day", async () => {
+    const standard = await charge("Own standard rate", codes.TVA_STD);
+    const exported = await charge("Own export rate", codes.TVA_EXPORT);
+    const silent = await charge("No rate of its own", null);
+    // Nobody says a VAT on a costing (16640): its lines take the one they are sold at, for the quotation.
+    const read = async (onDate) => {
+      const lines = [standard, exported, silent].map((id) => ({ dictionary_item_id: id, is_disbursement: false }));
+      const { said } = await vatOn(c, lines, { entityId: ENTITY, onDate });
+      return Object.fromEntries(said(lines).map((l) => [l.dictionary_item_id, l.tax_code_id]));
+    };
 
-    const now = await read(DAY);
-    expect(now[standard]).toMatchObject({ sale_tax_code_id: codes.TVA_STD, sale_tax_code: "TVA_STD" });
-    expect(now[exported]).toMatchObject({ sale_tax_code_id: codes.TVA_EXPORT, sale_tax_code: "TVA_EXPORT" });
-    expect(now[silent].sale_tax_code_id).toBeNull();
-    const company = await salesVat.companySalesVat(c, { entityId: ENTITY, onDate: DAY });
-    expect(salesVat.vatOf(now[silent], company).tax_code_id).toBe(codes.TVA_STD);
+    expect(await read(DAY)).toEqual({ [standard]: codes.TVA_STD, [exported]: codes.TVA_EXPORT, [silent]: codes.TVA_STD });
 
     // A Finance Law changes the rate: a new row of the same code. The rule still
     // names the old one, and the charge follows the new rate from that day.
@@ -119,8 +116,8 @@ d("the VAT a charge starts with (real Postgres)", () => {
        SELECT jurisdiction_id, code, kind, 17.5, base_rule, applies_to, '2027-01-01' FROM tax_code WHERE tax_code_id = $1 RETURNING tax_code_id`,
       [codes.TVA_STD],
     );
-    expect(Number((await read(DAY))[standard].sale_tax_rate_percent)).toBe(19.25);
-    expect((await read("2027-01-15"))[standard]).toMatchObject({ sale_tax_code_id: rows[0].tax_code_id, sale_tax_code: "TVA_STD" });
+    expect((await read(DAY))[standard]).toBe(codes.TVA_STD);
+    expect((await read("2027-01-15"))[standard]).toBe(rows[0].tax_code_id);
   });
 
   test("the charge search offers the same VAT, so a line picked by hand starts right too", async () => {

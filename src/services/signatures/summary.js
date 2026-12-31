@@ -394,7 +394,7 @@ const RESOLVERS = new Map(Object.entries({
       f("number", "Référence", "Reference", dash(p.number)),
       f("dossier_ref", "Dossier", "File", dash(p.dossier_ref)),
       f("status", "Statut", "Status", costingStatus(p.status, lang)),
-      f("total_ttc", "Total estimé (TTC)", "Total estimate (TTC)",
+      f("total_ttc", "Total", "Total",
         money(p.totals && p.totals.total_ttc, p.currency)),
       f("line_count", "Lignes", "Lines", count(p.lines)),
     ],
