@@ -39414,7 +39414,7 @@ export const fr: Dict = {
     "View_access": "Consultation",
     "Pay_access": "Décaissement",
     "Work, plus paying out cash. Does not approve.": "Saisie, plus le décaissement. N'approuve pas.",
-    "Pay is for payment requests and treasury transfers only.": "Le décaissement ne concerne que les demandes de paiement et les virements de trésorerie.",
+    "Pay is for payment requests and treasury transfers only.": "Le décaissement ne concerne que les demandes de décaissement et les virements de trésorerie.",
     "Work, plus approve and the finance visa.": "Saisie, plus l'approbation et le visa financier.",
     "Work_access": "Saisie",
     "Open_amount": "Solde ouvert",
