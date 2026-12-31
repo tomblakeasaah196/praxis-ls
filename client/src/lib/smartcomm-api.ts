@@ -899,6 +899,11 @@ export type Call = CallHoldState & {
    *  still override it either way. Absent on a ring payload from an older
    *  server, which is why the client treats "absent" as "on". */
   noise_suppression?: boolean;
+  /** Who shares a screen in it (group-call-api.ts `showOnCall`); `people_rev` goes up
+   *  with every change. `screen_lost`: this person did, on the page before this one. */
+  presenter_id?: string | null;
+  people_rev?: number;
+  screen_lost?: boolean;
   /** Where the record pipeline is for this call (the row's own column). */
   transcription_state?: CallTranscriptState | null;
   /** The summary's status, when the call has one (list and detail reads). */
@@ -1036,7 +1041,7 @@ export const getCurrentCall = () => tenant<CurrentCall | GroupCallView | null>(`
  * turned on while this page could not be told is told here.
  */
 export const reportCallAlive = (id: string, key?: string | null) =>
-  tenant<CallHoldState & CallRecordingState & { recorded: boolean; status: CallStatus }>(key ? `${HELD}/alive` : `/smartcomm/calls/${id}/alive`, {
+  tenant<CallHoldState & CallRecordingState & Pick<Call, "presenter_id" | "people_rev"> & { recorded: boolean; status: CallStatus }>(key ? `${HELD}/alive` : `/smartcomm/calls/${id}/alive`, {
     method: "POST", body: { app: CALL_APP }, ...(key ? byKey(key) : {}),
   });
 

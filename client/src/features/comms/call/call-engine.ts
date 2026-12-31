@@ -955,6 +955,17 @@ export class CallEngine {
     }
   }
 
+  /** What the connection says of itself, for a screen that is shared beside it
+   *  (pair-show.ts): it gives way to the voice that is heard here. */
+  async report(): Promise<unknown> {
+    try {
+      return await this.pc?.getStats?.();
+    } catch {
+      /* @silent:parse — no reading: the next one is half a second away. */
+      return null;
+    }
+  }
+
   /** The quality sampler: jitter, RTT and loss from getStats(). Never throws. */
   private startStats() {
     if (this.statsTimer || !this.pc?.getStats) return;

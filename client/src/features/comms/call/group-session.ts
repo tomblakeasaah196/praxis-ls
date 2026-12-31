@@ -53,7 +53,7 @@ import { GroupRecording, NO_RECORDING, recordingKept, recordingSent, type GroupR
 import {
   changeWords, groupRingWords, isOnStage, nobodyAnswered, notRungWords, noticeWords, onItWith, placesLeft, type RoomFact,
 } from "./group-view";
-import { GroupShow } from "./group-show";
+import { GroupShow, tellGroup } from "./group-show";
 import { HandOver } from "./hand-over";
 import { askNoiseWish, companyNoiseIs, noiseWanted, wishNoise } from "./noise-wish";
 import { directIsOn, endDirect, phaseIs, registerGroup } from "./one-call";
@@ -1136,7 +1136,8 @@ export const readGroupVoices = async (): Promise<Record<string, number>> => (on 
 
 /** A screen that is shown on this call: mine or theirs (group-show.ts). */
 export const groupShow = new GroupShow({
-  on: () => (state.phase === "in_call" ? on : null), call: () => state.call, recovering: () => state.recovering, heard: (s) => heard(s), say: (text) => say(text),
+  on: () => (state.phase === "in_call" ? on : null), call: () => state.call, recovering: () => state.recovering,
+  tell: tellGroup, heard: (s) => heard(s), say: (text) => say(text),
 });
 
 /* ── The host, and adding people ─────────────────────────────────────────── */

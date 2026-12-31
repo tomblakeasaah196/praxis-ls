@@ -249,6 +249,11 @@ export class RoomPicture {
     this.look();
   }
 
+  /** What its connection says of itself, whichever way the picture goes. */
+  async report(): Promise<Report> {
+    return (await (this.sent ?? this.theirs?.track)?.getRTCStatsReport().catch(notNow)) as Report;
+  }
+
   /**
    * With what was heard of everybody. A voice that is broken at its own end does
    * not count, or one bad line would take the picture from all; that of whoever

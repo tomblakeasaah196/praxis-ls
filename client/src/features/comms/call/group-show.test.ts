@@ -25,7 +25,7 @@ vi.mock("@/lib/group-call-api", () => ({
   showGroupCall: async (...a: unknown[]) => { H.asked.push(a); return (H.answer as (b: { on: boolean }) => unknown)(a[1] as { on: boolean }); },
 }));
 
-import { GroupShow } from "./group-show";
+import { GroupShow, tellGroup } from "./group-show";
 import { NotTaken } from "./screen-capture";
 
 const call = (presenter: string | null, version = 1) => ({
@@ -63,7 +63,7 @@ beforeEach(() => {
       hide: () => sent.push(null), look: () => sent.push("look"), showAnyway: () => sent.push("anyway"),
     } },
   };
-  show = new GroupShow({ on: () => on as never, call: () => now, recovering: () => recovering, heard: hear, say: (t) => said.push(t) });
+  show = new GroupShow({ on: () => on as never, call: () => now, recovering: () => recovering, tell: tellGroup, heard: hear, say: (t) => said.push(t) });
 });
 
 describe("showing this page", () => {

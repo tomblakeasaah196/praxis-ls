@@ -618,3 +618,44 @@ describe("a cut, and the return", () => {
     expect(facts.ama).toBeUndefined();
   });
 });
+
+describe("a screen in a call of two: a picture, and no voice in the room", () => {
+  const held = () => { rooms.rights = { canPublish: false, canPublishSources: [] }; };
+  const beside = () => ({ from: "ama", report: null, muted: false });
+
+  it("goes in without ever asking for a microphone, and knows that the other one is there", async () => {
+    held();
+    let mic = 0;
+    navigator.mediaDevices.getUserMedia = async () => { mic += 1; throw new Error("not asked for"); };
+    engine.leave();
+    engine = start({ heardBeside: async () => beside() });
+    engine.enter(PASS);
+    await wait(0);
+    rooms.comes("ama", { mic: false });
+    await wait(1_000);
+    expect(mic).toBe(0);
+    expect(facts.ama).toMatchObject({ lost: false });
+    expect(rooms.last.localParticipant.published).toHaveLength(0);
+    // She says a word every two seconds, as every page in a room does.
+    for (let s = 0; s < 20; s += 2) {
+      rooms.says("ama", { quality: "good", away: false });
+      await wait(2_000);
+    }
+    expect(facts.ama.lost).toBe(false);
+    await wait(NO_WORD_MS + 1_000);
+    expect(facts.ama.lost).toBe(true);
+  });
+
+  it("the picture gives way to the voice that is heard on the call's own line", async () => {
+    held();
+    engine.leave();
+    engine = start({ heardBeside: async () => beside() });
+    const heardOf: unknown[] = [];
+    engine.picture.hear = (theirs, who) => void heardOf.push([[...theirs.keys()], who("ama")]);
+    engine.enter(PASS);
+    await wait(0);
+    rooms.comes("ama", { mic: false });
+    await wait(1_000);
+    expect(heardOf.at(-1)).toEqual([["ama"], { muted: false, quality: null }]);
+  });
+});

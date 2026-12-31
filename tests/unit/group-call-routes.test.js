@@ -36,6 +36,7 @@ describe("each door of a group call", () => {
     ["post", "/calls/:id/mute-all", "MOD-64V view", "call-host 60"],
     ["post", "/calls/:id/lock", "MOD-64V view", "call-host 60"],
     ["post", "/calls/:id/host", "MOD-64V view", "call-host 60"],
+    ["post", "/calls/:id/screen", "MOD-64V view", "call-join 60"],
   ])("%s %s asks for the two switches, %s and %s", (method, path, right, limit) => {
     expect(doors(method, path)).toEqual({ features: ["calls", "group_calls"], right: [right], limit: [limit] });
   });

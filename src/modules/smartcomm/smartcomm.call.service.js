@@ -44,6 +44,7 @@ const { atomically } = require("../../shared/db/tx");
 const groupTurn = () => require("./smartcomm.group-call.turn");
 const groupReads = () => require("./smartcomm.group-call.reads");
 const groups = () => require("./smartcomm.group-call.service");
+const screens = () => require("./smartcomm.call.show");
 
 const cref = (id) => "comms_call:" + id;
 
@@ -703,6 +704,7 @@ async function rejoin(client, { id, actor, device, app = 0, tenantMeta = null, e
     ice: await iceFor(client, call, settings),
     call_key: keyFor(call, actor.user_id, tenantMeta),
     ...(await recordingRead(client, call, side)),
+    ...(await screens().cameBack(client, call, actor.user_id, { tenantMeta })),
     noise_suppression: settings.noise_suppression,
   };
 }
@@ -844,7 +846,7 @@ async function closeRow(client, { id, fromStatus, status, reason, actorUserId = 
   const before = await repo.findCall(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Call not found", 404);
 
-  const fields = { end_reason: reason };
+  const fields = { end_reason: reason, ...(before.presenter_id ? { presenter_id: null } : {}) };
   if (status === "ENDED" || status === "FAILED") {
     fields.ended_at = new Date().toISOString();
     // A FAILED call was never heard, so it has no length.
@@ -901,6 +903,7 @@ async function announceEnd(client, { before, updated }, {
     await countCall(updated, "duration_sum", { ...counted, by: Number(updated.duration_seconds) || 0 });
   }
   if (fromStatus === "IN_CALL") {
+    screens().over(before);
     await forgetMedia(before, { slug: tenantSlug || (tenantMeta && tenantMeta.slug), env });
   }
   // A ring that ends unanswered: replace it on the callee's devices (A7).
@@ -1139,6 +1142,7 @@ async function recordMediaBeat(client, { id, actor, tenantMeta = null, env = "li
   // a hold, or its end, or that the call is recorded now, learns it here.
   const now = {
     status: call.status, ...holds.holdState(call), ...recordingAnswer(call, await recordingForCall(client, call)),
+    ...screens().stateOf(call),
   };
   const slug = (tenantMeta && tenantMeta.slug) || requestContext.getTenant();
   if (!slug) return { recorded: false, ...now };

@@ -22,7 +22,7 @@ const S = vi.hoisted(() => ({
 }));
 
 vi.mock("./call-session", () => ({
-  useCall: () => S.state,
+  useCall: () => S.state, callNow: () => S.state, onCallChange: () => () => {},
   answer: (...o: unknown[]) => S.answer(...o),
   chooseRecording: (on: boolean) => S.chooseRecording(on),
   decline: () => S.decline(),
@@ -48,7 +48,7 @@ vi.mock("@/lib/smartcomm-api", async (orig) => ({
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => ({ status: "authed", user: { id: "me" } }) }));
 vi.mock("@/lib/comms-socket", () => ({
   getCommsSocket: () => ({ connected: true, on: vi.fn(), off: vi.fn(), emit: vi.fn() }),
-  disconnectCommsSocket: () => {},
+  disconnectCommsSocket: () => {}, onCommsSocketClosed: () => {},
 }));
 vi.mock("./call-ring-prompt", () => ({ CallRingPrompt: () => null }));
 

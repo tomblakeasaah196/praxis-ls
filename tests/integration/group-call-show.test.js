@@ -281,11 +281,6 @@ d("showing a screen in a group call", () => {
       expect(await presenter(id)).toBeNull();
     });
 
-    it("a call of two is not this one's business", async () => {
-      const two = await w.talking(ann, bob);
-      expect(await press(ann, two)).toMatchObject({ status: 404, code: "NOT_FOUND" });
-    });
-
     it("a locked page can stop its picture, begins none, and reads no name", async () => {
       const { id, b } = await three();
       await shows(bob, id);

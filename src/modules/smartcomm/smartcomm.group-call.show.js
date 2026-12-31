@@ -27,7 +27,7 @@ const rules = require("./smartcomm.group-call.rules");
 const tell = require("./smartcomm.group-call.tell");
 const room = require("./smartcomm.room.service");
 const { turn, applyRights } = require("./smartcomm.group-call.turn");
-const { isLive } = require("./smartcomm.call.vocab");
+const { isGroup, isLive } = require("./smartcomm.call.vocab");
 const viewers = require("../../shared/db/viewer");
 const { AppError } = require("../../utils/errors");
 const { logger } = require("../../config/logger");
@@ -45,6 +45,8 @@ const refuse = {
 /** POST /calls/:id/show. `stay` is the page that says it, as with leaving. */
 async function show(client, { id, actor, on, userId = null, stay = null, locked = false, tenantMeta = null, env = "live" }) {
   const where = { tenantMeta, env };
+  const two = await callRepo.findCall(client, id);
+  if (two && !isGroup(two)) return require("./smartcomm.call.show").show(client, two, { actor, on, userId, locked, ...where });
   const open = await reads.openTo(client, { id, actor });
   if (!isLive(open.call)) throw refuse.over();
   // A locked page can end its picture, and begin none: it shows nobody anything.
