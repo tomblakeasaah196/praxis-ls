@@ -1778,7 +1778,8 @@ showing.
 
 #### In a call of two
 
-> **BUILT 31/12/2026.** The first text of this chapter moved both voices into a room when
+> **BUILT 31/12/2026.** **ON LIVE since 31/12/2026, 17:25 UTC** (no change on the server).
+> The first text of this chapter moved both voices into a room when
 > a screen was shared. They stay where they are instead, and only the picture has a room.
 >
 > **Why.** A call of two that works is not moved for a picture: its connection, its hold
