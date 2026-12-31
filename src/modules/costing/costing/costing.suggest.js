@@ -46,7 +46,7 @@ const num = (v) => Number(v || 0);
 /** The gross weight in kilograms, whatever unit it was typed in; 0 when there is none. */
 const kilos = (file) => kilogrammes(file.gross_weight, file.weight_unit, file.weight_unit_kg) || 0;
 
-/** A VAT decision as the wizard reads it: the code, and the rate as a number. */
+/** The company's own rate as the sheet reads it, for the VAT a supplier charges: the code, and the rate as a number. */
 const vatColumns = (vat) => ({
   tax_code_id: vat ? vat.tax_code_id : null,
   tax_code: vat ? vat.code : null,
@@ -323,7 +323,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
   }
 
   const [allItems, containers] = await Promise.all([
-    repo.tieredItems(client, { serviceTypeId: file.service_type_id, tier: wanted, onDate: date }),
+    repo.tieredItems(client, { serviceTypeId: file.service_type_id, tier: wanted }),
     // E2E-18: a request's sheet reads the containers the request asks for.
     dossierId ? repo.containerTypesOnFile(client, dossierId) : repo.containerTypesOnRequest(client, quoteRequestId),
   ]);
@@ -343,9 +343,9 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
   // A request's sheet is priced for a company, a prospect included: billed.
   const context = file.client_id || file.lead_id ? "billed" : "own";
 
-  // What this company charges, on this date, when a charge's own sale rule
-  // names no VAT (Q24). "None" is a real answer (the franchise regime) and is
-  // carried through rather than replaced with a guess.
+  // The standard rate of the country this company works in, on this date (Q24):
+  // where a supplier's VAT starts. No line says OUR VAT: it is no cost of ours,
+  // and the quotation adds it (owner, 31/12/2026).
   const companyVat = await salesVat.companySalesVat(client, { entityId: file.entity_id || null, onDate: date });
   const groups = new Map();
   for (const it of allItems) {
@@ -372,8 +372,6 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
       direction: m.direction,
       mode: dictionarySibling.modeOf(m.direction),
       is_disbursement: m.is_disbursement === true,
-      // Its own VAT: switching a line to another mode is a decision on VAT too.
-      ...vatColumns(salesVat.vatOf(m, companyVat)),
     }));
     // The chosen sibling keeps the band and order the group first appeared at.
     items.push({ ...chosen, tier: it.tier, sort_order: it.sort_order, siblings: ordered });
@@ -404,11 +402,6 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
     const placeTier = place.tier;
     const note = requestScope.scopeNote(place.moved, place.role);
     const isDisbursement = item.is_disbursement === true;
-    // Pass-through is never taxed — the DB refuses a disbursement line with a
-    // tax code (chk_disbursement_no_tax, 0230:92) — so none is offered. Its
-    // upstream VAT is disclosed separately, not charged. A service line starts
-    // with the VAT its own sale rule names (E2E-10), then the company's.
-    const vat = salesVat.vatOf({ ...item, is_disbursement: isDisbursement }, companyVat);
 
     const common = {
       dictionary_item_id: item.dictionary_item_id,
@@ -422,7 +415,6 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
       is_disbursement: isDisbursement,
       is_billable: item.is_billable !== false,
       disbursement_vat_transparent: isDisbursement && item.disbursement_vat_transparent !== false,
-      ...vatColumns(vat),
       tier: placeTier,
       sort_order: at + 1,
       // E2E-20: why the charge was moved in or out of the core list, if it was.
@@ -528,8 +520,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
       disbursements: all.filter((l) => l.is_disbursement).length,
     },
     defaults: {
-      // Surfaced so the worksheet can say WHY no VAT is being offered, rather
-      // than looking broken on a franchise-regime entity.
+      // The rate a supplier's VAT starts at on a charge paid for the client.
       ...vatColumns(companyVat.tax_code_id ? companyVat : null),
       charges_vat: companyVat.charged,
       vat_regime: companyVat.regime,

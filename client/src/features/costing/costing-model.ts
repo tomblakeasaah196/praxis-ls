@@ -27,7 +27,7 @@ import { tr, tv, currentLocale } from "@/lib/i18n";
 import { roleName } from "@/lib/names";
 import { amount } from "@/lib/format";
 import { STD_RATE } from "@/lib/supplier-vat";
-import { rateOf, rateText, vatName, type VatCode } from "@/lib/vat";
+import { rateOf, rateText, type VatCode } from "@/lib/vat";
 import * as api from "@/lib/costing-api";
 import type { Tone } from "@/components/ui/pill";
 
@@ -96,17 +96,17 @@ export function parseTyped(raw: string): number | null | undefined {
 /** A rate as a person reads it: "19.25%", in the reader's own number format. */
 export const pct = (v: unknown): string => rateText(v);
 
-/** The "No VAT" choice in a disbursement's VAT box: rate 0, no code. */
+/** The "No VAT" choice in a line's box for the supplier's VAT: rate 0, no code. */
 export const NO_VAT = "none";
 
 /**
- * Which choice a disbursement's VAT box shows (E2E-10). Keyed by TAX CODE, not
+ * Which choice the box for the supplier's VAT shows (E2E-10). Keyed by TAX CODE, not
  * by rate: "No VAT" and the export code are both 0%, and keying by rate reloaded
  * a line saved as "No VAT" as an export. A line saved before 15600 carries only
  * a rate, so it is matched to the first code with that rate, and 0% with no
  * code is "No VAT". A rate no code carries is shown as itself (`rate:<n>`).
  */
-export const deboursVatChoice = (l: LineDraft, codes: VatCode[]): string => {
+export const supplierVatChoice = (l: LineDraft, codes: VatCode[]): string => {
   if (l.upstream_vat_tax_code_id && codes.some((c) => c.tax_code_id === l.upstream_vat_tax_code_id))
     return l.upstream_vat_tax_code_id;
   const rate = rateOf(l.upstream_vat_rate_percent);
@@ -116,22 +116,15 @@ export const deboursVatChoice = (l: LineDraft, codes: VatCode[]): string => {
 };
 
 /**
- * The VAT a line carries, in words, the same on every screen (E2E-07, E2E-10):
- * "Supplier VAT 19.25%" on a disbursement, "VAT 19.25%" on a service line, "No
- * VAT" when there is none. A disbursement's VAT typed as an amount says so.
- * Never "(PT)" (owner, 17/12/2026), and never the code behind the rate.
+ * The VAT a line's supplier charges us, in words, the same on every screen
+ * (E2E-07, E2E-10): "Supplier VAT 19.25%", or "No VAT" when there is none. An
+ * amount typed off a bill says so. Never "(PT)" (owner, 17/12/2026), never the
+ * code behind the rate, and never a VAT of ours: the quotation adds that.
  */
 export const vatWords = (l: LineDraft, codes: VatCode[]): string => {
-  if (l.is_disbursement) {
-    if (l.vat_mode === "AMOUNT")
-      return Number(l.upstream_vat_amount) > 0 ? tr("Supplier VAT, typed amount") : tr("No VAT");
-    const choice = deboursVatChoice(l, codes);
-    if (choice === NO_VAT) return tr("No VAT");
-    return `${tr("Supplier VAT")} ${pct(l.upstream_vat_rate_percent)}`.trim();
-  }
-  if (!l.tax_code_id) return tr("No VAT");
-  const code = codes.find((c) => c.tax_code_id === l.tax_code_id);
-  return vatName({ code: code?.code, rate_percent: l.tax_rate_percent ?? code?.rate_percent });
+  if (l.vat_mode === "AMOUNT") return Number(l.upstream_vat_amount) > 0 ? tr("Supplier VAT, typed amount") : tr("No VAT");
+  if (supplierVatChoice(l, codes) === NO_VAT) return tr("No VAT");
+  return `${tr("Supplier VAT")} ${pct(l.upstream_vat_rate_percent)}`.trim();
 };
 
 /** Nobody has said what this charge costs. A 0 somebody typed is a price. */
@@ -145,13 +138,14 @@ export const toPrice = (lines: LineDraft[]) =>
 export const lineNet = (l: LineDraft, decimals: number): number =>
   rounding.round((Number(l.qty) || 0) * (Number(l.unit_cost) || 0), decimals);
 
-/** A line's VAT amount: the supplier's on a disbursement, ours on a service. */
-export const lineVat = (l: LineDraft, decimals: number): number =>
-  l.is_disbursement
-    ? rounding.round(l.upstream_vat_amount, decimals)
-    : rounding.percentOf(lineNet(l, decimals), rateOf(l.tax_rate_percent) ?? 0, decimals);
+/** The VAT the line's supplier charges us, as an amount. */
+export const lineVat = (l: LineDraft, decimals: number): number => rounding.round(l.upstream_vat_amount, decimals);
 
-/** How a disbursement line's VAT is being entered: a rate the standard case
+/** Of that VAT, what we get back: it is billed on a service of ours, so it is
+ *  in the cash to pay and not in the cost (costing.rules `lineAmounts`). */
+export const lineRecovered = (l: LineDraft, decimals: number): number => (l.is_disbursement ? 0 : lineVat(l, decimals));
+
+/** How a line's supplier VAT is being entered: a rate the standard case
  *  derives the amount from, or a free-text amount for the rare bill whose VAT
  *  is not a clean rate. Client-only — the server reads the rate and amount. */
 export type VatMode = "RATE" | "AMOUNT";
@@ -171,19 +165,17 @@ export type LineDraft = {
   qty: number | null;
   unit_cost: number | null;
   is_disbursement: boolean;
-  tax_code_id?: string | null;
-  tax_rate_percent?: number | null;
   container_type_ref_id?: string | null;
   container_type_label?: string | null;
-  /** The supplier's own VAT on a débours. 12768: now BUDGETED into the sheet's
-   *  VAT and TTC, shown as "Supplier VAT". Only ever set on a disbursement line. */
+  /** The VAT the supplier charges us, on any line (16640). On a débours it is
+   *  part of the cost; on a service of ours we recover it. */
   upstream_vat_amount?: number | null;
-  /** 12768 — the rate that derived the amount above (default TVA_STD). Null in
-   *  free-text mode. Only ever set on a disbursement line. */
+  /** 12768 — the rate that derived the amount above (default TVA_STD on a
+   *  débours). Null in free-text mode. */
   upstream_vat_rate_percent?: number | null;
   /** 15600 (E2E-10) — the code that rate was picked as. Null = No VAT. */
   upstream_vat_tax_code_id?: string | null;
-  /** Which of the two boxes a débours line's VAT is entered through. */
+  /** Which of the two boxes the supplier's VAT is entered through. */
   vat_mode?: VatMode;
   /** True when the catalogue says this charge discloses its upstream VAT. */
   disbursement_vat_transparent?: boolean;
@@ -196,7 +188,7 @@ export type LineDraft = {
    *  changes. Converting always starts from it, so XAF → EUR → XAF lands back
    *  on the figure it started from. Cleared when a person types a unit cost. */
   base_unit_cost?: number | null;
-  /** Same, for a débours VAT typed as a free amount (AMOUNT mode). */
+  /** Same, for a supplier's VAT typed as a free amount (AMOUNT mode). */
   base_upstream_vat?: number | null;
   /** 14130: this line's family on the client documents, when the pricer moved
    *  it; null = the catalogue's heading (below). Saved and carried through. */
@@ -216,18 +208,18 @@ export const BLANK_LINE: LineDraft = {
 
 /** A price for one keeps two decimals in every currency; so does a sum of rounded amounts, whose dust this drops. */
 const round2 = (n: number) => Math.round(n * 100) / 100;
-/** The VAT a débours line's rate implies, from its net. */
-export const deboursVatFromRate = (l: LineDraft, rate: number, decimals: number): number =>
+/** The supplier's VAT a rate comes to, on the line's net. */
+export const supplierVatFromRate = (l: LineDraft, rate: number, decimals: number): number =>
   rounding.percentOf(lineNet(l, decimals), rate, decimals);
 
 /**
- * Give a freshly-created line its default VAT (12768). Applied only where a line
- * is BORN — added by hand, picked from the catalogue, imported from Suggest —
- * never on a saved line being re-loaded, so it cannot undo a choice already
- * made. A débours defaults to rate mode at the standard rate; a service line
- * whose VAT was never decided (undefined/null) takes the default it is given,
- * and none when there is none (a company on the franchise regime). A rate the
- * catalogue or the user has already set is left alone.
+ * Give a freshly-created débours its supplier's VAT (12768). Applied only where a
+ * line is BORN — added by hand, picked from the catalogue, imported from Suggest
+ * — never on a saved line being re-loaded, so it cannot undo a choice already
+ * made. It defaults to rate mode at the standard rate; a rate the user has
+ * already set is left alone. A service of ours starts with none: whether the
+ * supplier behind it bills VAT is on their bill, and the VAT we sell it at is the
+ * quotation's (16640).
  */
 export const withVatDefault = (l: LineDraft, def: VatCode | undefined, decimals: number): LineDraft => {
   // A number, always (E2E-01): the code's rate arrives as text.
@@ -243,12 +235,10 @@ export const withVatDefault = (l: LineDraft, def: VatCode | undefined, decimals:
       vat_mode: "RATE",
       upstream_vat_rate_percent: rate,
       upstream_vat_tax_code_id: def?.tax_code_id ?? null,
-      upstream_vat_amount: deboursVatFromRate(l, rate, decimals),
+      upstream_vat_amount: supplierVatFromRate(l, rate, decimals),
     };
   }
-  if (l.tax_code_id) return { ...l, tax_rate_percent: rateOf(l.tax_rate_percent) }; // already carries a real code
-  if (!def) return l; // codes not loaded yet — leave it for the next pass
-  return { ...l, tax_code_id: def.tax_code_id, tax_rate_percent: rate };
+  return l;
 };
 
 /** Identity across an edit — the same pair the server diffs on. */
@@ -262,8 +252,6 @@ export const fromSuggestion = (s: api.SuggestedLine): LineDraft => ({
   qty: s.qty,
   unit_cost: s.unit_cost,
   is_disbursement: s.is_disbursement,
-  tax_code_id: s.tax_code_id,
-  tax_rate_percent: rateOf(s.tax_rate_percent),
   container_type_ref_id: s.container_type_ref_id,
   container_type_label: boxName(s) || s.container_type_label,
   disbursement_vat_transparent: s.disbursement_vat_transparent,
@@ -310,7 +298,7 @@ export function priceNote(p: {
  * rate) and divided by the NEW rate. The XAF figure is kept on the line, so
  * a second change starts from the same place instead of compounding rounding.
  *
- * A débours VAT in RATE mode needs no conversion — it is re-derived from the
+ * A supplier's VAT in RATE mode needs no conversion — it is re-derived from the
  * converted net. One typed as a free AMOUNT is converted the same way.
  * `decimals` are the new currency's.
  */
@@ -331,13 +319,13 @@ export function convertLines(
       base_unit_cost: baseUnit,
       unit_cost: baseUnit === null ? null : round2(baseUnit / to),
     };
-    if (l.is_disbursement && l.upstream_vat_amount !== null && l.upstream_vat_amount !== undefined) {
+    if (l.upstream_vat_amount !== null && l.upstream_vat_amount !== undefined) {
       if (l.vat_mode === "AMOUNT") {
         const baseVat = l.base_upstream_vat ?? Number(l.upstream_vat_amount) * from;
         next.base_upstream_vat = baseVat;
         next.upstream_vat_amount = rounding.round(baseVat / to, decimals);
       } else if (l.upstream_vat_rate_percent !== null && l.upstream_vat_rate_percent !== undefined) {
-        next.upstream_vat_amount = deboursVatFromRate(next, l.upstream_vat_rate_percent, decimals);
+        next.upstream_vat_amount = supplierVatFromRate(next, l.upstream_vat_rate_percent, decimals);
       }
     }
     return next;
@@ -355,18 +343,14 @@ export const fromSaved = (l: api.CostingLine): LineDraft => ({
   qty: rateOf(l.qty) ?? 1,
   unit_cost: l.price_missing ? null : rateOf(l.unit_cost) ?? 0,
   is_disbursement: l.is_disbursement === true,
-  tax_code_id: l.tax_code_id,
-  tax_rate_percent: rateOf(l.tax_rate_percent),
   container_type_ref_id: l.container_type_ref_id,
   container_type_label: boxName(l) || null,
   upstream_vat_amount: rateOf(l.upstream_vat_amount),
   upstream_vat_rate_percent: rateOf(l.upstream_vat_rate_percent),
   upstream_vat_tax_code_id: l.upstream_vat_tax_code_id ?? null,
-  // Which box to show a saved débours in: rate if it was priced from one,
-  // otherwise the free-text amount it carries.
-  vat_mode: l.is_disbursement
-    ? (l.upstream_vat_rate_percent != null || l.upstream_vat_amount == null ? "RATE" : "AMOUNT")
-    : undefined,
+  // Which box to show it in: rate if it was priced from one, otherwise the
+  // free-text amount it carries.
+  vat_mode: l.upstream_vat_rate_percent != null || l.upstream_vat_amount == null ? "RATE" : "AMOUNT",
   disbursement_vat_transparent: l.disbursement_vat_transparent ?? undefined,
   item_code: l.item_code,
   client_heading: l.client_heading ?? null,
@@ -382,60 +366,51 @@ export const toPayload = (l: LineDraft) => ({
   qty: Number(l.qty) || 1,
   // Null, not 0: nobody has priced it, and it cannot be submitted until somebody does.
   unit_cost: noPrice(l) ? null : Number(l.unit_cost) || 0,
+  // The VAT we sell it at is not said here: the server keeps the line's own, or
+  // reads the charge's sale rule, for the quotation to add (16640).
   is_disbursement: l.is_disbursement,
-  tax_code_id: l.is_disbursement ? undefined : l.tax_code_id || undefined,
   container_type_ref_id: l.container_type_ref_id || null,
   // The server derives the amount from the rate when a rate is present, so a
   // rate mode line need not trust the amount it also sends; a free-text (AMOUNT)
-  // line sends no rate. Both null on a service line.
+  // line sends no rate.
   // Numbers, never the text a rate arrived as (E2E-01).
-  upstream_vat_rate_percent:
-    l.is_disbursement && l.vat_mode !== "AMOUNT" ? rateOf(l.upstream_vat_rate_percent) : null,
-  upstream_vat_tax_code_id:
-    l.is_disbursement && l.vat_mode !== "AMOUNT" ? (l.upstream_vat_tax_code_id || null) : null,
-  upstream_vat_amount: l.is_disbursement ? rateOf(l.upstream_vat_amount) : null,
+  upstream_vat_rate_percent: l.vat_mode !== "AMOUNT" ? rateOf(l.upstream_vat_rate_percent) : null,
+  upstream_vat_tax_code_id: l.vat_mode !== "AMOUNT" ? (l.upstream_vat_tax_code_id || null) : null,
+  upstream_vat_amount: rateOf(l.upstream_vat_amount),
   client_heading: l.client_heading && l.client_heading.trim() ? l.client_heading.trim() : null,
 });
 
 /** What a sheet adds up to, as its footer shows it. */
 export type SheetTotals = Pick<
   NonNullable<api.Costing["totals"]>,
-  "service_cost" | "disbursement_total" | "total_ht" | "vat_total" | "total_ttc" | "upstream_vat_total"
+  "service_cost" | "disbursement_total" | "total_ht" | "vat_total" | "total_ttc" | "upstream_vat_total" | "recoverable_vat" | "cash_budget"
 >;
 
 /**
  * The footer arithmetic, computed the same way the server computes it
  * (costing.rules.computeCosting — keep the two in step).
  *
- * 12768: a disbursement's VAT is BUDGETED. Its net is in HT, its supplier VAT
- * is in the VAT total and the TTC like any other line, and `upstream_vat_total`
- * is a memo naming how much of that VAT is the suppliers' own. Each line is
- * rounded, then added up.
+ * The planned cost (`total_ttc`) is a service before VAT and a disbursement with
+ * the VAT its supplier charges, like every other planned cost of the file. The
+ * supplier's VAT on a service of ours is recovered: it is in the cash budget and
+ * not in the cost (16640). Each line is rounded, then added up.
  */
 export function computeTotals(lines: LineDraft[], decimals: number): SheetTotals {
-  let service = 0;
-  let disbursement = 0;
-  let serviceVat = 0;
-  let upstream = 0;
-  for (const l of lines) {
-    const amt = lineNet(l, decimals);
-    if (l.is_disbursement) {
-      disbursement += amt;
-      upstream += lineVat(l, decimals);
-    } else {
-      service += amt;
-      serviceVat += lineVat(l, decimals);
-    }
-  }
-  const ht = round2(service + disbursement);
-  const vat = round2(serviceVat + upstream);
+  const sum = (of: (l: LineDraft) => number) => round2(lines.reduce((total, l) => total + of(l), 0));
+  const service = sum((l) => (l.is_disbursement ? 0 : lineNet(l, decimals)));
+  const disbursement = sum((l) => (l.is_disbursement ? lineNet(l, decimals) : 0));
+  const vat = sum((l) => (l.is_disbursement ? lineVat(l, decimals) : 0));
+  const recovered = sum((l) => lineRecovered(l, decimals));
+  const cost = round2(service + disbursement + vat);
   return {
-    service_cost: round2(service),
-    disbursement_total: round2(disbursement),
-    total_ht: ht,
+    service_cost: service,
+    disbursement_total: disbursement,
+    total_ht: round2(service + disbursement),
     vat_total: vat,
-    total_ttc: round2(ht + vat),
-    upstream_vat_total: round2(upstream),
+    total_ttc: cost,
+    upstream_vat_total: vat,
+    recoverable_vat: recovered,
+    cash_budget: round2(cost + recovered),
   };
 }
 
