@@ -103,6 +103,8 @@ section and an older one differ, this one is right.**
    calls do it with `call-memory.ts` (what the device remembers, and a lock per call).
    Use the same file for a group: its side is `p<seat>`, and it also keeps the `stay`.
    It forgets a call after 40 minutes and a group can last 50: raise that.
+   The switch between TEST and LIVE is such a refresh and nothing more: it used to
+   end the call, and took the owner out of his own on 31/12/2026.
 9. **A locked page has a line of its own for its call** (`openCallLine`, `callKeyRoom`
    in `src/realtime/index.js`). It hears only the events of `CALL_KEY_EVENTS`: add
    `call:group_state`, `call:group_notice` and `call:group_ended`, each with a
@@ -1287,7 +1289,8 @@ the integration tests, with the call server replaced by a small stand-in.
 > **The way into a call, and out of it**
 >
 > - After Start, Join or Answer a group opens its full screen, in its own conversation too;
->   Minimise gives the strip.
+>   Minimise gives the strip. On any other screen it gives one round button that opens the
+>   bar (owner, 31/12/2026; the calls guide says how it behaves).
 > - While a call is on, the phone at the top of its conversation is the way in, or back.
 >   Pressed by somebody about to start one, it opens a small panel: who is on it, recorded
 >   or not, Cancel and Join.

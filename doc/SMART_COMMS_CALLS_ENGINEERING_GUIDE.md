@@ -336,9 +336,20 @@ Call-specific strategy per chapter; the standing matrix:
   refused with `CALLER_BUSY`. It closes a call that is over, and shows a line with
   End Call for one it does not hold.
 - **The call is always on screen (FN-5):** while a device holds a call, the full
-  screen, the docked bar (the strip, inside the call's own conversation) or the
+  screen, the docked call (the strip, inside the call's own conversation) or the
   bar on the lock screen is there. `call-visible.test.tsx` goes through every
   state.
+- **A minimised call is one round button** (owner, 31/12/2026,
+  `docked-call.tsx`): the time, a crossed microphone when muted, a red dot when
+  recorded. A press opens the bar with its controls. On a phone the button keeps
+  its place above the menu, or above a sheet that comes up (`above-sheet.ts`),
+  and a press elsewhere puts the bar away; on a computer it can be dragged, and
+  its place and the open bar are remembered. What waits for this person (another
+  call, a microphone that needs a tap, their own screen being shared:
+  `call-needs-me.ts`) keeps the bar open, and what has to be read, recording
+  first of all, opens it for some seconds.
+- **An address nobody knows** is answered inside the signed-in frame
+  (`app.tsx`). Outside it, the redirect took the frame away and ended the call.
 - **Locking is not hanging up:** the people keep talking, and the lock screen
   shows the time, Mute and End Call, and no name. The session does end, so the
   page works by a signed key for this one call (`smartcomm.call.key.js`), given
@@ -358,7 +369,10 @@ Call-specific strategy per chapter; the standing matrix:
   (`call:moved`) and the first device lets go.
 - **Nothing reloads the page during a call.** Automatic reloads wait until it is
   over (`activity.afterCall`); the ones a person presses ask first
-  (`useLeaveCall`).
+  (`useLeaveCall`). The switch between TEST and LIVE is the exception (owner,
+  31/12/2026): it has to load the page anew, a call is LIVE's in both modes, and
+  the page that comes next takes it up again. It ends no call; only a screen that
+  is being shared stops, and the switch's question says so.
 - Every transition is a DB write **then** a socket publish (the house
   service→publish pattern). No timer is in memory: the clock jobs are durable
   in Redis, and each re-derives its deadline from the `comms_call` row.

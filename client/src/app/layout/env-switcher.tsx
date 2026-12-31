@@ -204,8 +204,8 @@ export function EnvSwitchDialog({
         <EnvBadge env={dest} size="md" />
       </div>
       {!!to && onCallHere() && (
-        <Callout tone="warn" className="mt-3">
-          {tr("You are on a call. Switching ends it.")}
+        <Callout tone="info" className="mt-3">
+          {tr("You are on a call. It goes on after the switch. If you are sharing your screen, the sharing stops.")}
         </Callout>
       )}
     </Dialog>

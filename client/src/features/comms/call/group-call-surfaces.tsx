@@ -15,7 +15,7 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import type { CallScreen } from "@/lib/smartcomm-api";
-import { ActiveCallBar } from "./active-call-bar";
+import { DockedCall } from "./docked-call";
 import { GroupBeside } from "./call-beside";
 import { useCallCapabilities } from "./call-capabilities";
 import { useCallPeer } from "./call-peer";
@@ -160,7 +160,7 @@ function Bar({ design, onOpenConversation }: Pick<Props, "design" | "onOpenConve
   const at = call?.group_id ?? null;
   const recording = recordingOf(g);
   return (
-    <ActiveCallBar
+    <DockedCall
       design={design}
       name={call?.channel_name ?? g.ring?.channel_name ?? null}
       phase={g.phase === "in_call" ? "in_call" : "connecting"}
