@@ -63,6 +63,23 @@ describe("the modules view", () => {
     expect(onSet).toHaveBeenCalledWith({ modules: ["MOD-51", "MOD-29"] }, "full");
   });
 
+  it("offers Pay on payment requests, and drops it when another module is ticked beside them", async () => {
+    const onSet = setup([
+      ...ROWS,
+      { module_key: "MOD-49", group_key: "transact", name: "Cash Request", level: "work" },
+    ]);
+    await userEvent.click(screen.getByRole("radio", { name: "Modules" }));
+    const level = () => screen.getByRole("combobox", { name: "Level for the selected modules" });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Payments: Payment Requests and Cash Advances" }));
+    choose(level(), "pay");
+    expect(level()).toHaveAttribute("value", "pay");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Billing: Invoices" }));
+    expect(level()).toHaveAttribute("value", "work");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Billing: Invoices" }));
+    await userEvent.click(screen.getByRole("button", { name: "Set Selected" }));
+    expect(onSet).toHaveBeenCalledWith({ modules: ["MOD-49"] }, "pay");
+  });
+
   it("names a Custom module's ticks behind its ⓘ", async () => {
     setup();
     await userEvent.click(screen.getByRole("radio", { name: "Modules" }));
