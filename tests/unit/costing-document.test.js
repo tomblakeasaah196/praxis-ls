@@ -140,15 +140,15 @@ describe("a charge with no price says so, and never reads as one that costs noth
   const patch = { lines, totals: { total_ht: 150000, vat_total: 0, total_ttc: 150000 } };
   /** The figures of one line, as its row prints them. */
   const cells = (html, name) => [...html.split("<tr").find((r) => r.includes(name)).matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)]
-    .slice(-3).map(([, cell]) => cell.replace(/<[^>]+>/g, "").trim());
+    .slice(-4).map(([, cell]) => cell.replace(/<[^>]+>/g, "").trim());
 
-  test("in English and in French, with nothing in its VAT and its amount; a typed 0 is a price", () => {
+  test("in English and in French, with nothing in its totals and its VAT; a typed 0 is a price", () => {
     const en = render(patch);
-    expect(cells(en, "Toll")).toEqual(["No price yet", "", ""]);
-    expect(cells(en, "Escort")).toEqual(["0", "0", "0"]);
+    expect(cells(en, "Toll")).toEqual(["No price yet", "", "", ""]);
+    expect(cells(en, "Escort")).toEqual(["0", "0", "0", "0"]);
     expect(en).toContain("1 line has no price yet: the total does not count it.");
     const fr = render(patch, "fr");
-    expect(cells(fr, "Toll")).toEqual(["Pas encore de prix", "", ""]);
+    expect(cells(fr, "Toll")).toEqual(["Pas encore de prix", "", "", ""]);
     expect(fr).toContain("1 ligne n'a pas encore de prix : le total ne la compte pas.");
   });
 
@@ -208,7 +208,7 @@ describe("the VAT column is an amount and nothing else", () => {
 describe("the sheet has ONE currency: named over its columns and on the total", () => {
   test("the headings name the currency; lines and sub-totals carry bare figures", () => {
     const html = render();
-    for (const heading of ["Unit Price (XAF)", "VAT (XAF)", "Amount (XAF)", "Total Estimate, VAT Included (XAF)"]) expect(html).toContain(`>${heading}<`);
+    for (const heading of ["Unit Price (XAF)", "Total HT (XAF)", "VAT (XAF)", "Total TTC (XAF)", "Total Estimate, VAT Included (XAF)"]) expect(html).toContain(`>${heading}<`);
     // A line amount, a line unit and the sub-total: no currency beside them.
     expect(html).toContain(">1 000 000<");
     expect(html).toContain(">500 000<");
@@ -219,7 +219,7 @@ describe("the sheet has ONE currency: named over its columns and on the total", 
   test("the total is written out, in the currency's own words", () => {
     const html = render();
     expect(paper.boxes(html).find((b) => b.label.startsWith("Total Estimate"))).toMatchObject({ value: "1 631 750", words: "ONE MILLION SIX HUNDRED THIRTY-ONE THOUSAND SEVEN HUNDRED FIFTY CFA FRANCS" });
-    expect(html.match(/XAF/g)).toHaveLength(4);
+    expect(html.match(/XAF/g)).toHaveLength(5);
   });
 
   test("a sheet in another currency prints its one rate to XAF under the total", () => {

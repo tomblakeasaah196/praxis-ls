@@ -250,8 +250,8 @@ describe("the reading order and the figures", () => {
     const page = build(seven("en", { currency: "EUR" }), "en");
     const labels = summary(page).map(([label]) => label);
     expect(labels.map((label) => /[A-Za-z0-9%] \(EUR\)$/.test(label))).toEqual([true, true, true, true]);
-    // The three boxes and the total, and the headings of three columns.
-    expect(visible(page).match(/\bEUR\b/g)).toHaveLength(7);
+    // The three boxes and the total, and the headings of four columns.
+    expect(visible(page).match(/\bEUR\b/g)).toHaveLength(8);
     expect(visible(build(seven("en"), "en"))).toMatch(/3\D?286\D?000/);
   });
 
@@ -267,30 +267,43 @@ describe("the reading order and the figures", () => {
 });
 
 /**
- * A family on one row says how many and at what price (QUO-1). It is the
- * containers of the shipment, and the only unit price whose product is the
- * family's own amount.
+ * A family on one row says how many and at what price (QUO-1): the quantity
+ * typed for it, else the one its lines all have, else one, at its total (owner,
+ * 31/12/2026). Whatever it says, quantity times unit price is the amount.
  */
 describe("a family on one row has a quantity and a unit price", () => {
   const priced = (over) => rowsOf(over).filter((r) => r.kind === "group").map((r) => [r.label, r.qty, r.unit, r.amount]);
+  const customs = (qty, unit, amount = qty * unit) => ({ label: `Duties ${unit}`, qty, unit, tax: 19.25, tax_rate: 19.25, amount, client_heading_code: "CUSTOMS", client_heading_en: "Customs", client_heading_fr: "Douane", client_heading_sort: 1 });
 
-  test("shared between the containers of the shipment, where that is a whole price", () => {
-    expect(priced({ shipment: { boxes: 2 } })).toEqual([["Customs", 2, 160000, 320000], ["Freight", 2, 500000, 1000000], ["Port", 2, 92750, 185500]]);
-    // 320,000 between three is not a price in francs.
-    expect(priced({ shipment: { boxes: 3 } })).toEqual([["Customs", 1, 320000, 320000], ["Freight", 1, 1000000, 1000000], ["Port", 1, 185500, 185500]]);
-    // In cents it can be one.
-    expect(priced({ currency: "EUR", shipment: { boxes: 8 } })[2]).toEqual(["Port", 8, 23187.5, 185500]);
-  });
-
-  test.each([[undefined], [{}], [{ boxes: 0 }]])("one, at its amount, without a container (%j)", (shipment) => {
-    for (const [, qty, unit, amount] of priced({ shipment })) expect([qty, unit]).toEqual([1, amount]);
-  });
-
-  test("whatever the containers, the page multiplies out, and a family by line is as it was", () => {
-    for (let boxes = 0; boxes < 13; boxes += 1) {
-      for (const r of priceRows(html({ shipment: { boxes }, family_billing: { FREIGHT: "LINES" } }))) expect(r.qty * r.unit).toBe(r.amount);
+  test("the one its lines share, and else one; never the containers of the shipment", () => {
+    // Freight is two lines of two; port is a single service.
+    for (const shipment of [undefined, { boxes: 0 }, { boxes: 4 }]) {
+      expect(priced({ shipment })).toEqual([["Customs", 1, 320000, 320000], ["Freight", 2, 500000, 1000000], ["Port", 1, 185500, 185500]]);
     }
-    expect(rowsOf({ shipment: { boxes: 5 }, family_billing: { FREIGHT: "LINES" } }).filter((r) => r.kind === "line").map((r) => [r.qty, r.unit])).toEqual([[2, 450000], [2, 50000]]);
+    // Employees by the head, a fee and a file by the one: they count different things.
+    const mixed = [customs(5, 10000), customs(1, 300000), customs(1, 20000)];
+    expect(priced({ lines: mixed, totals: { service_ht: 370000, vat_total: 71225, total_ttc: 441225 } })).toEqual([["Customs", 1, 370000, 370000]]);
+  });
+
+  test("the one typed for it, with the price typed or the total shared", () => {
+    const [freight] = priced({ family_units: { FREIGHT: { qty: 4, unit_price: null } } }).slice(1);
+    expect(freight).toEqual(["Freight", 4, 250000, 1000000]);
+    // A price for one keeps two decimals: 3 x 333,333.33 is 1,000,000 in francs. In euros it is a cent short: one, at the total.
+    expect(priced({ family_units: { FREIGHT: { qty: 3, unit_price: null } } })[1]).toEqual(["Freight", 3, 333333.33, 1000000]);
+    expect(priced({ currency: "EUR", family_units: { FREIGHT: { qty: 3, unit_price: null } } })[1]).toEqual(["Freight", 1, 1000000, 1000000]);
+    // A price typed before the total changed no longer says it.
+    expect(priced({ family_units: { FREIGHT: { qty: 4, unit_price: 400000 } } })[1]).toEqual(["Freight", 4, 250000, 1000000]);
+  });
+
+  test("the page multiplies out, and each row is complete: before VAT, the VAT, and with it", () => {
+    for (let qty = 1; qty < 13; qty += 1) {
+      const rows = priceRows(html({ family_units: { FREIGHT: { qty }, PORT: { qty } }, family_billing: { CUSTOMS: "LINES" } }));
+      for (const r of rows) {
+        expect(Math.round(r.qty * r.unit)).toBe(r.amount);
+        expect(r.ttc).toBe(r.amount + r.vat);
+      }
+    }
+    expect(rowsOf({ family_units: { FREIGHT: { qty: 5 } }, family_billing: { FREIGHT: "LINES" } }).filter((r) => r.kind === "line").map((r) => [r.qty, r.unit])).toEqual([[2, 450000], [2, 50000]]);
   });
 });
 

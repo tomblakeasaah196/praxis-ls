@@ -11,7 +11,9 @@
  *      a save from a tab that never heard of it keep the price typed.
  *   3. REFUSED, WITH THE FAMILY'S NAME, when its services have two rates of VAT,
  *      or when it does not cover what we pay for the client. Nothing is saved.
- *   4. A charge the company has retired goes on no new line (QUO-03).
+ *   4. HOW MANY OF THE FAMILY, and the price for one typed with it, read alike on
+ *      the quotation, its next version, the pro forma and the invoice made from it.
+ *   5. A charge the company has retired goes on no new line (QUO-03).
  *
  * Everything happens inside one transaction that is rolled back. Runs only with
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID (an entity
@@ -215,6 +217,46 @@ d("the price typed for a family (real Postgres)", () => {
     // The figures stay as typed: nothing is converted.
     const euros = await save(next.quotation_id, { currency: "EUR" });
     expect([euros.family_prices[KEY], Number(euros.total_ht)]).toEqual([PRICE, PRICE]);
+  }));
+
+  test("how many of the family and the price for one are on the quotation, its next version, the pro forma and the invoice, and not on a credit note", () => isolated(async () => {
+    const { priceRows } = require("../helpers/printed-paper");
+    const row = async (docType, recordId) => {
+      const { html } = await template.documentSheet(c, { docType, recordId, language: "en" });
+      const { label, qty, unit, amount } = priceRows(html).find((r) => r.label === FAMILY);
+      return { label, qty, unit, amount };
+    };
+    // Four containers at 300,000 of cost, sold at 400,000 each with a fee inside.
+    const lines = [service({ label: "Transport", qty: 4, unit_cost: 300000 }), service({ label: "Fee", unit_cost: 20000 })];
+    const units = { [KEY]: { qty: 4, unit_price: 400000 } };
+    const q = await draft({ lines, family_prices: { [KEY]: 1600000 }, family_units: units });
+    const id = q.quotation_id;
+    const as = { label: FAMILY, qty: 4, unit: 400000, amount: 1600000 };
+    expect(q.family_units).toEqual(units);
+    expect(await row("QUOTATION", id)).toEqual(as);
+    // Untyped, its lines count different things: one, at the total.
+    await undone(async () => {
+      await save(id, { family_units: {} });
+      expect(await row("QUOTATION", id)).toEqual({ ...as, qty: 1, unit: 1600000 });
+    });
+    // A save that does not name them leaves them.
+    expect((await save(id, { notes: "Thank you" })).family_units).toEqual(units);
+    await undone(async () => {
+      await c.query("UPDATE quotation SET status = 'SENT' WHERE quotation_id = $1", [id]);
+      expect((await sending.revise(c, { id, actor })).family_units).toEqual(units);
+    });
+
+    await quotations.submitForApproval(c, { id, actor });
+    await quotations.issue(c, { before: await one("SELECT * FROM quotation WHERE quotation_id = $1", [id]), entityId: ENTITY, actor });
+    await quotations.accept(c, { id, actor });
+    expect(await row("PRO_FORMA", id)).toEqual(as);
+    const { invoice_id: invoiceId } = await quotations.convert(c, { id, actor });
+    expect((await one("SELECT family_units FROM invoice WHERE invoice_id = $1", [invoiceId])).family_units).toEqual(units);
+    expect(await row("FINAL_INVOICE", invoiceId)).toEqual(as);
+
+    await invoices.submit(c, { invoiceId: await explained(c, invoiceId), entryDate: today, actor });
+    const note = await credits.createDraft(c, { entityId: ENTITY, reversesInvoiceId: invoiceId, lines: [{ dictionary_item_id: sold, label: "Fee", amount: 100000 }], actor });
+    expect(await row("CREDIT_NOTE", note.invoice_id)).toEqual({ label: FAMILY, qty: 1, unit: 100000, amount: 100000 });
   }));
 
   test("a tab that never heard of family prices leaves them, or says what the family is sold at now", () => isolated(async () => {

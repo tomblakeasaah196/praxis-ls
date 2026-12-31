@@ -876,6 +876,9 @@ async function readRecord(client, docType, recordId, opts) {
         // note's is its invoice's. Render only — canonical.js hashes `lines`, so
         // the order never moves a hash.
         family_order: [i.family_order, i.original_family_order].find(Array.isArray) || null,
+        // As many of each family as the client accepted (16620). Never on a
+        // credit note: it corrects a part, which is not that many.
+        ...(docType === "FINAL_INVOICE" && i.family_units ? { family_units: i.family_units } : {}),
         // Beside the totals, which a signature covers: the advance deducted when
         // it was posted, so the paper says what is left to pay (INV-08).
         // And what the client had paid on an invoice of the file credited since (16320).

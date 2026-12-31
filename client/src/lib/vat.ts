@@ -99,6 +99,25 @@ export function vatOfCharge(
   return own ?? defaultVat(codes, company);
 }
 
+/** Does our VAT go on this line? A charge paid for the client never carries it. */
+export function hasVat(l: { is_disbursement?: boolean; tax_code_id?: string | null }, codes: VatCode[]): boolean {
+  if (l.is_disbursement || !l.tax_code_id) return false;
+  const code = codes.find((c) => c.tax_code_id === l.tax_code_id);
+  // One this screen could not load is on the line all the same.
+  return !code || (rateOf(code.rate_percent) ?? 0) > 0;
+}
+
+/**
+ * The VAT a line takes when its box is ticked: the rate its charge is sold at,
+ * else the company's. Undefined for a company that charges none.
+ */
+export function vatWhenTicked(l: { sale_tax_rate_percent?: number | string | null }, codes: VatCode[], company?: CompanyVat | null): VatCode | undefined {
+  const standard = defaultVat(codes, company);
+  const own = rateOf(l.sale_tax_rate_percent);
+  if (!standard || !own || own === rateOf(standard.rate_percent)) return standard;
+  return codes.find((c) => rateOf(c.rate_percent) === own) ?? standard;
+}
+
 /** A line as `asksVatReason` reads it. `sale_tax_rate_percent` is the rate its charge is sold at. */
 type VatLine = Parameters<typeof lineMoney.needsVatReason>[0] & {
   tax_code_id?: string | null;

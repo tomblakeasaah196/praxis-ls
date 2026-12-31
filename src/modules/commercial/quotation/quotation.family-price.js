@@ -11,6 +11,7 @@
 
 const { quotation: shared, rounding: { round, sumOf }, lineMoney } = require("@praxis/shared");
 const { resolveHeading } = require("../../../services/documents/templates/client-headings");
+const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { AppError } = require("../../../utils/errors");
 const repo = require("./quotation.repo");
 
@@ -87,4 +88,27 @@ async function hold(client, quotation, { decimals, was = null }) {
   return held.lines;
 }
 
-module.exports = { hold, pricesFor, pricesTypedOver, sameIn };
+/**
+ * How many of each family the client accepted, for the invoice made from it,
+ * with the price for one its francs come to; null when none was typed. `lines`
+ * are the quotation's in francs. An amount no price for one comes to is left
+ * out: the invoice then says one, as the quotation did.
+ */
+async function unitsInFrancs(client, quotation, lines) {
+  const typed = isObject(quotation.family_units) ? quotation.family_units : {};
+  if (!Object.keys(typed).length) return null;
+  const registry = await repo.headingRegistry(client);
+  const decimals = await decimalsOf(client, "XAF");
+  const out = {};
+  for (const [key, unit] of Object.entries(typed)) {
+    const own = lines.filter((l) => resolveHeading(l, registry).key === key);
+    if (!own.length) continue;
+    const amounts = own.map((l) => lineMoney.lineAmount(l, decimals));
+    const rows = own.map((l, i) => ({ qty: l.qty, unit: lineMoney.unitBilled(l, amounts[i]) }));
+    const one = shared.familyUnit(rows, sumOf(amounts, decimals), { typed: unit, decimals });
+    if (one.exact) out[key] = { qty: one.qty, unit_price: one.unit };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+module.exports = { hold, unitsInFrancs, pricesFor, pricesTypedOver, sameIn };

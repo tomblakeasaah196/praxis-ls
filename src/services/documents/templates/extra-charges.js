@@ -60,6 +60,17 @@ function dateCell(boxes, field, cfg, { label, one, pick }) {
   return [label, groups.map((g) => (groups.length > 1 ? `${k.dateFmt(g.key)} (${nameOf(g.boxes, boxes, cfg)})` : k.dateFmt(g.key))).join(", "), { span: groups.length > 1 ? 2 : 1 }];
 }
 
+/**
+ * What one day of a charge costs for the containers of a line, or the charge
+ * itself when it is billed once. Null when no one price says it: the price goes
+ * up after some days, or the containers do not wait as long as each other.
+ */
+function unitOf(boxes, code) {
+  const own = boxes.map((b) => ({ qty: b.qty, days: b.charges[code].days, steps: b.charges[code].steps || [] }));
+  if (own.some((c) => c.steps.length !== 1 || c.days !== own[0].days || c.steps[0].days !== c.days)) return null;
+  return add(own, (c) => c.steps[0].price * c.qty);
+}
+
 /** The lines one page holds with everything else on it. */
 const MOST_LINES = 24;
 /** Lines apart for each date, then for each kind of container, then one for each charge. */
@@ -77,7 +88,7 @@ function linesOf(boxes, cfg) {
       const own = g.boxes.map((b) => b.charges[code]);
       const days = own.map((c) => c.days).filter((n) => n !== null && n !== undefined);
       return {
-        code, amount: add(own, (c) => c.amount), starts_on: own.map((c) => c.starts_on).sort()[0],
+        code, amount: add(own, (c) => c.amount), unit: unitOf(g.boxes, code), starts_on: own.map((c) => c.starts_on).sort()[0],
         // Yard occupancy is billed once, not by the day.
         days: days.length ? [Math.min(...days), Math.max(...days)] : null,
         // Every container on one line needs no name.
@@ -129,14 +140,18 @@ function body(d, cfg) {
       { key: "charge", label: L("Désignation", "Description") },
       { key: "from", label: L("À partir du", "From"), num: true },
       { key: "days", label: L("Jours", "Days"), num: true },
-      { key: "vat", label: inUnit(L("TVA", "VAT")), num: true },
-      { key: "amount", label: inUnit(L("Montant HT", "Amount")), num: true },
+      { key: "unit", label: inUnit(L("Prix unitaire", "Unit Price")), num: true },
+      { key: "amount", label: inUnit(p.COLUMNS.ht), num: true },
+      { key: "vat", label: inUnit(p.COLUMNS.vat), num: true },
+      { key: "ttc", label: inUnit(p.COLUMNS.ttc), num: true },
     ], lines.map((c) => ({
       charge: [p.pick(CHARGES[c.code], cfg), c.of].filter(Boolean).join(", "),
       from: k.dateFmt(c.starts_on) || "",
       days: days(c),
-      vat: money(c.vat),
+      unit: c.unit !== null ? s.unitFigure(c.unit, cfg, ccy) : c.amount > 0 ? { words: say("Variable", "Varies") } : "",
       amount: money(c.amount),
+      vat: money(c.vat),
+      ttc: money(c.amount + c.vat),
     }))),
     s.summary([
       [L("Total HT", "Total Before VAT"), money(d.total)],
@@ -163,9 +178,9 @@ const sampleData = {
   boxes: [{
     qty: 1, en: "40' High Cube", fr: "40' High Cube", no: null, leaves_on: "2026-08-08", left: false, free_until: "2026-07-30",
     charges: {
-      DEMURRAGE: { amount: 215430, days: 9, starts_on: "2026-07-31" },
-      STORAGE: { amount: 9600, days: 4, starts_on: "2026-08-05" },
-      YARD: { amount: 200000, days: null, starts_on: "2026-08-07" },
+      DEMURRAGE: { amount: 215430, days: 9, starts_on: "2026-07-31", steps: [{ days: 7, price: 19305, amount: 135135 }, { days: 2, price: 40147.5, amount: 80295 }] },
+      STORAGE: { amount: 9600, days: 4, starts_on: "2026-08-05", steps: [{ days: 4, price: 2400, amount: 9600 }] },
+      YARD: { amount: 200000, days: null, starts_on: "2026-08-07", steps: [{ days: null, price: 200000, amount: 200000 }] },
       PLUGGING: { amount: 0, days: 0, starts_on: null },
       DETENTION: { amount: 0, days: 0, starts_on: null },
     },
