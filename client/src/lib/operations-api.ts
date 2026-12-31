@@ -636,6 +636,8 @@ export type DeliveryNote = PaperTrail & {
   dossier_ref?: string | null;
   entity_id?: string | null;
   client_name?: string | null;
+  /** How many containers it is for; none when its goods are in none. */
+  container_count?: number | null;
   consignee?: string | null;
   city_zone?: string | null;
   contact_person?: string | null;
@@ -2224,6 +2226,8 @@ export type DossierOverview = {
       received_by_name?: string | null;
       received_at?: string | null;
       proof?: deliveryProof.Standing;
+      /** How many containers it is for; none when its goods are in none. */
+      container_count?: number | null;
       created_at?: string;
     }[];
     costings?: {

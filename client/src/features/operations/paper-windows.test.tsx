@@ -6,6 +6,7 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import i18n from "i18next";
 import { choose, optionsOf, untilOffered } from "@/test/choose";
 // First of ours: the mock of the api client below is built from it.
 import { apiClientMock, apiError, authContextMock, renderScreen, type RouteFixture } from "@/test/screen-harness";
@@ -121,11 +122,23 @@ describe("what a transit order offers", () => {
     for (const kind of ["TRANSIT_ORDER", "DELIVERY_NOTE"] as const) {
       const waiting = { status: "DRAFT", approval_state: "PENDING", ref: null };
       expect(paperTitle(kind, waiting)).not.toMatch(/Draft/);
-      expect(paperTitle(kind, { ...waiting, approval_state: null })).toMatch(/Draft/);
       const { container, unmount } = render(<PaperPills kind={kind} paper={waiting as never} />);
       expect(container).toHaveTextContent(/^Awaiting Approval$/);
       unmount();
     }
+  });
+
+  it("goes by its file until its approval gives it a number", async () => {
+    const paper = { ref: null, dossier_ref: "F-1", client_name: "Acme" };
+    const note = (container_count: number | null) => paperTitle("DELIVERY_NOTE", { ...paper, container_count });
+    expect([note(2), note(1), note(null)]).toEqual(["Delivery note for F-1, 2 containers", "Delivery note for F-1, 1 container", "Delivery note for F-1, Acme"]);
+    expect(paperTitle("DELIVERY_NOTE", { ...paper, client_name: null, consignee: "Gate 4" })).toBe("Delivery note for F-1, Gate 4");
+    expect(paperTitle("TRANSIT_ORDER", paper)).toBe("Transit order for F-1, Acme");
+    expect(paperTitle("TRANSIT_ORDER", { ...paper, ref: "OT-1" })).toBe("OT-1");
+    expect(paperTitle("DELIVERY_NOTE", null)).toBe("Delivery Note");
+    await i18n.changeLanguage("fr");
+    expect([note(2), paperTitle("TRANSIT_ORDER", paper)]).toEqual(["Bon de livraison pour F-1, 2 conteneurs", "Ordre de transit pour F-1, Acme"]);
+    await i18n.changeLanguage("en");
   });
 
   it("asks the approver on the order itself, and nobody else", async () => {

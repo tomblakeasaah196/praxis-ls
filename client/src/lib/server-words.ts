@@ -13,6 +13,7 @@ import { enumLabel } from "./format";
 import { fr } from "./i18n-dict";
 import { currentLocale, tn, tr, trc, trWords, tv } from "./i18n";
 import { accountCategoryName, documentTypeName, permissionName, roleName } from "./names";
+import { containerWords } from "./record-label";
 
 const inFrench = () => currentLocale().startsWith("fr");
 const french = fr.strings as Record<string, string>;
@@ -296,7 +297,7 @@ const why = (text: string): string | null => {
  */
 function named(text: string): string {
   const [, name = text, state] = /^([^]+), ([a-z][a-z_]+)$/.exec(text) ?? [];
-  const known = name.startsWith("for ") ? tv("for {{name}}", { name: name.slice(4) }) : name;
+  const known = name.startsWith("for ") ? tv("for {{name}}", { name: containerWords(name.slice(4)) }) : name;
   return state ? `${known}, ${small(enumLabel(state.toUpperCase()))}` : known;
 }
 

@@ -1332,8 +1332,9 @@ export function auditRecordName(
   lang: string,
 ): string | null {
   if (!row.entity_label) return auditRecordNoun(row.entity_ref, lang);
-  if (refType(row.entity_ref) !== "party_change") return row.entity_label;
-  return subjectOf({ subject: row.entity_label, subject_fr: row.entity_label_fr });
+  if (refType(row.entity_ref) === "party_change") return subjectOf({ subject: row.entity_label, subject_fr: row.entity_label_fr });
+  // A paper that has no number yet is named by a sentence, which the server writes in both.
+  return (lang.startsWith("fr") && row.entity_label_fr) || row.entity_label;
 }
 
 /**

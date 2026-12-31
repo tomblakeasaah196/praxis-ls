@@ -100,6 +100,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * simply absent and the row keeps its type. Never throws: a name is an
  * enrichment, and the log must list whether or not it works.
  */
+/** The French of a label that is a sentence: a change's own, or a paper's until it has a number (`name`). */
+function frenchOf(entry) {
+  if (entry.name) return `CASE WHEN (${entry.label}) IS NULL THEN ${entry.name.fr} END`;
+  return entry.label_fr ? `(${entry.label_fr})::text` : "NULL::text";
+}
+
 async function labelsFor(req, entityRefs) {
   const recordLabel = require("../../../shared/notifications/record-label");
   const byType = new Map();
@@ -122,7 +128,7 @@ async function labelsFor(req, entityRefs) {
     // and of record-label.js; only the ids are parameters.
     const sql = meta
       ? `SELECT ${meta.pk}::text AS id, ${meta.column}::text AS label, NULL::text AS label_fr, NULL::text AS party FROM ${meta.table} WHERE ${meta.pk} = ANY($1::uuid[])`
-      : `SELECT ${entry.pk}::text AS id, (${entry.label})::text AS label, ${entry.label_fr ? `(${entry.label_fr})::text` : "NULL::text"} AS label_fr, ${entry.party ? `(${entry.party})::text` : "NULL::text"} AS party FROM ${entry.from} WHERE ${entry.pk} = ANY($1::uuid[])`;
+      : `SELECT ${entry.pk}::text AS id, ${entry.name ? `COALESCE((${entry.label})::text, ${entry.name.en})` : `(${entry.label})::text`} AS label, ${frenchOf(entry)} AS label_fr, ${entry.party ? `(${entry.party})::text` : "NULL::text"} AS party FROM ${entry.from} WHERE ${entry.pk} = ANY($1::uuid[])`;
     // A savepoint, so a type whose table this schema lacks fails alone and
     // does not abort the request's transaction for the next type.
     const rows = await db(async (c) => {

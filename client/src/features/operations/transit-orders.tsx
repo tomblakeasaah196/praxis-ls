@@ -65,13 +65,9 @@ export function TransitOrdersPage() {
     {
       key: "ref",
       label: tr("Number"),
-      className: "whitespace-nowrap",
-      render: (r) =>
-        r.ref ? (
-          <span className="num font-medium text-foreground">{r.ref}</span>
-        ) : (
-          <span className="text-muted-foreground">{tr("No number yet")}</span>
-        ),
+      render: (r) => (
+        <span className={r.ref ? "num whitespace-nowrap font-medium text-foreground" : "text-muted-foreground"}>{paperTitle("TRANSIT_ORDER", r)}</span>
+      ),
     },
     { key: "dossier_ref", label: tr("File"), className: "num whitespace-nowrap", render: (r) => r.dossier_ref },
     { key: "client_name", label: tr("Client"), render: (r) => r.client_name },

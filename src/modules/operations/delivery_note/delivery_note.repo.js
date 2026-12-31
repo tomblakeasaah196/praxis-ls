@@ -4,6 +4,7 @@ const { insertOne, appendLine, getById, updateOne, page, TOTAL_COL, splitTotal }
 const answer = require("../_shared/paper-answer");
 const { kgPerUnit } = require("../_shared/standard-fields");
 const { sortable } = require("../../../shared/records/changed-at");
+const { containerCount } = require("../../../shared/records/unnumbered-paper");
 
 /**
  * The list/detail projection.
@@ -17,6 +18,7 @@ const COLUMNS = `dn.*, dn.doc_number AS ref,
          d.ref AS dossier_ref,
          COALESCE(d.status IN ('COMPLETED', 'CANCELLED'), false) AS file_closed,
          c.name AS client_name,
+         ${containerCount("dn")} AS container_count,
          s.full_name AS sent_by_name,
          u.full_name AS unlocked_by_name,
          ${answer.REFUSAL_COLUMN}`;
