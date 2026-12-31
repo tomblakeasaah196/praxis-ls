@@ -257,7 +257,7 @@ d("sharing a screen in a call of two", () => {
     it("the call server is away, or carries all it can: the call is not touched", async () => {
       const id = await talking();
       w.sfu.up = false;
-      expect(await press(ann, id)).toMatchObject({ status: 503, code: "GROUP_CALLS_UNAVAILABLE" });
+      expect(await press(ann, id)).toMatchObject({ status: 424, code: "GROUP_CALLS_UNAVAILABLE" });
       w.sfu.up = true;
       for (let i = 0; i < config.GROUP_CALL_MAX_LIVE; i += 1) w.sfu.open.set(`other-${i}`, { people: new Map(), since: new Date(), max: 4 });
       expect(await press(ann, id)).toMatchObject({ status: 409, code: "GROUP_CALLS_FULL", error: { message: "Too many calls and screens are open right now. Try again in a few minutes." } });
@@ -266,6 +266,12 @@ d("sharing a screen in a call of two", () => {
       w.sfu.open.delete("other-0");
       w.sfu.open.set(id, { people: new Map(), since: new Date(), max: 4 });
       expect((await press(ann, id)).status).toBe(200);
+      // Away while a screen is shared: not a 503, with which every page would say that
+      // Praxis itself is gone. And whoever stops is not kept waiting for it.
+      w.sfu.up = false;
+      expect(await wayIn(bob, id)).toMatchObject({ status: 424, code: "GROUP_CALLS_UNAVAILABLE" });
+      expect((await stop(ann, id)).status).toBe(200);
+      expect(await rowOf(id)).toEqual({ status: "IN_CALL", kind: "DIRECT", shows: null });
     });
 
     it("a locked page goes on sharing its window and stops it; it begins nothing and is shown nothing", async () => {

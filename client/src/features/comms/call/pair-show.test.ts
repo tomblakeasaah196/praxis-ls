@@ -161,6 +161,18 @@ describe("sharing mine", () => {
     expect(pairShow.now()).toMatchObject({ mine: null, busy: false, problem: "Your screen could not be shared. The call goes on." });
   });
 
+  it("the call server is away: the way in is asked for again; a refusal ends the asking", async () => {
+    act(() => says("bob"));
+    await wait(0);
+    const pass = room().d.pass as () => Promise<unknown>;
+    H.refuse = new ApiError("GROUP_CALLS_UNAVAILABLE", "for the log", 424);
+    await expect(pass()).rejects.toBe(H.refuse);
+    expect(room().did).toEqual(["asks"]);
+    H.refuse = new ApiError("NOBODY_SHOWS", "for the log", 409);
+    await expect(pass()).resolves.toBeNull();
+    expect(room().did).toEqual(["asks", "leave"]);
+  });
+
   it.each([
     ["OTHER_APP_OLD", "Bob Etoa has an old version open and cannot see your screen. After the call, ask them to press Reload."],
     ["GROUP_CALLS_FULL", "Too many calls and screens are open right now. Try again in a few minutes."],

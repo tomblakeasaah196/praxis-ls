@@ -23,7 +23,7 @@ import { tr, tv } from "@/lib/i18n";
 import { tokenStore } from "@/lib/token-store";
 import { useToast } from "@/components/ui/toast";
 import { callNow, directCall, keyOfCall, myUserId, onCallChange, screenIs, type SessionState } from "./call-session";
-import { undecided } from "./call-trouble";
+import { codeOf, undecided } from "./call-trouble";
 import { groupIsOn } from "./one-call";
 import { groupShow } from "./group-session";
 import { GroupShow, theirsOf, type OnCall, type ShownCall } from "./group-show";
@@ -85,6 +85,9 @@ const room = new ScreenRoom({
   },
 });
 
+/** The call server is away, and may be back in a moment. */
+const AWAY = "GROUP_CALLS_UNAVAILABLE";
+
 /** For coming in to look, and for both after a cut. A refusal is an answer: there
  *  is no way in, and the call itself says what is shared. */
 async function wayIn(): Promise<ScreenEntry | null> {
@@ -95,7 +98,7 @@ async function wayIn(): Promise<ScreenEntry | null> {
     screenIs(callId, it);
     return it;
   } catch (err) {
-    if (undecided(err)) throw err;
+    if (undecided(err) || codeOf(err) === AWAY) throw err;
     triedAt = Date.now();
     return null;
   }
@@ -108,7 +111,7 @@ function refused(code: string | undefined): string | null {
     return tv("{{name}} has an old version open and cannot see your screen. After the call, ask them to press Reload.", { name: callNow().peerName || tr("Someone") });
   }
   if (code === "GROUP_CALLS_FULL") return tr("Too many calls and screens are open right now. Try again in a few minutes.");
-  if (code === "GROUP_CALLS_UNAVAILABLE") return notShared();
+  if (code === AWAY) return notShared();
   return null;
 }
 

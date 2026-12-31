@@ -46,6 +46,21 @@ const refuse = {
     "OTHER_APP_OLD", `${name} has an old version open and cannot see your screen. After the call, ask them to press Reload.`, 409,
   ),
   full: () => new AppError("GROUP_CALLS_FULL", "Too many calls and screens are open right now. Try again in a few minutes.", 409),
+  away: () => new AppError("GROUP_CALLS_UNAVAILABLE", "No screen can be shared right now. The call goes on.", 424),
+};
+
+/**
+ * THE CALL SERVER IS AWAY, PRAXIS IS NOT. A 503 means to every page that Praxis
+ * itself cannot be reached: the page that tries again to pick the picture up read
+ * "Connection restored." after each try, and loaded everything anew. 424 (failed
+ * dependency) says what happened, as for the exchange rates (currency.sync.js).
+ */
+const plainly = (fn) => async (...given) => {
+  try {
+    return await fn(...given);
+  } catch (err) {
+    throw err.code === "GROUP_CALLS_UNAVAILABLE" ? refuse.away() : err;
+  }
 };
 
 /** What both pages know of it, with the call and in the event. */
@@ -200,4 +215,4 @@ function over(before) {
   if (before.presenter_id) void closeRoom(before.call_id);
 }
 
-module.exports = { show, enter, cameBack, over, stateOf };
+module.exports = { show: plainly(show), enter: plainly(enter), cameBack, over, stateOf };

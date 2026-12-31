@@ -444,7 +444,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `GOOGLE_GRANT_EXPIRED` | 401 | — |
 | `GOOGLE_REDIRECT_MISMATCH` | 502 | — |
 | `GROUP_CALLS_FULL` | 409 | — |
-| `GROUP_CALLS_UNAVAILABLE` | 503 | — |
+| `GROUP_CALLS_UNAVAILABLE` | 424, 503 | — |
 | `GROUP_CALL_RUNNING` | 409 | — |
 | `GROUP_OWNER` | 422 | — |
 | `GUARDRAIL_BLOCKED` | 422 | — |
