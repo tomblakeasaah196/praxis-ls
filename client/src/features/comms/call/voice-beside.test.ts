@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Pace } from "./group-show-stage";
 import { BrokenVoices, PicturePace } from "./picture-pace";
-import { LATE_S, OWN_MS, SETTLED_MS, VoiceBeside, type HeardBeside } from "./voice-beside";
+import { BACK_S, LATE_S, OWN_MS, SETTLED_MS, VoiceBeside, type HeardBeside } from "./voice-beside";
 
 /** A second of sound, as Chrome counts it: samples, and blocks of 20 ms. */
 const S = 48_000;
@@ -83,10 +83,17 @@ describe("the voice of a call of two, beside a picture", () => {
     expect(c.for(30)).toBe(0);
   });
 
-  it("while the picture stands still, a voice that is still late keeps it still", () => {
+  it("while the picture stands still, a voice that is not back at its own pace keeps it still", () => {
     const c = call();
     c.line.wait = 1;
     expect(c.paced(50)).toEqual(["slow", "paused"]);
+    c.line.wait = 0.04 + BACK_S + 0.05;
+    expect(c.paced(1)).toEqual(["slow"]);
+    c.goes("paused");
+    c.for(5);
+    expect(c.for(20)).toBeGreaterThan(0.03);
+    c.line.wait = 0.04 + BACK_S - 0.05;
+    expect(c.for(5)).toBe(0);
   });
 
   it("after a minute without the picture, what is heard is the line's own", () => {

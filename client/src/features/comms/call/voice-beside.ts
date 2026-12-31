@@ -20,8 +20,13 @@
 import type { Pace } from "./group-show-stage";
 import { BROKEN, OVER_MS, type Heard } from "./picture-pace";
 
-/** So much later than without the picture, and people talk into each other. */
-export const LATE_S = 0.4;
+/** So much later than without the picture, and people talk into each other. On 500
+ *  kbit/s a small picture costs less than this, and on 300 kbit/s more. */
+export const LATE_S = 0.5;
+/** While the picture stands still: the voice is back when it is this near to its own
+ *  pace. The browser takes up to a minute for that, and a page that comes sooner
+ *  breaks it again. */
+export const BACK_S = 0.1;
 /** What a new page holds up is over by then. */
 export const SETTLED_MS = 10_000;
 /** Without the picture for this long, what is heard is the line's own. */
@@ -59,7 +64,7 @@ export class VoiceBeside {
     if (still && at - this.since >= OWN_MS) this.own = { broken, wait };
     const { own } = this;
     if (broken > Math.max(2 * own.broken, own.broken + BROKEN)) return broken;
-    const late = wait > own.wait + LATE_S && (still || at - this.since >= SETTLED_MS);
+    const late = still ? wait > own.wait + BACK_S : wait > own.wait + LATE_S && at - this.since >= SETTLED_MS;
     return late ? 2 * BROKEN : 0;
   }
 }
