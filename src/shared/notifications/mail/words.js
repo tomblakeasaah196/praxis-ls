@@ -145,6 +145,7 @@ const WORDS = {
     go: ["Open the Quotation", "Ouvrir le devis"],
     variants: {
       PORTAL: { lead: [["{by} signed it in the client portal. It can be turned into an invoice.", "Signé par {by} dans le portail client. Le devis peut devenir une facture."], ["It was signed in the client portal. It can be turned into an invoice.", "Signé dans le portail client. Le devis peut devenir une facture."]] },
+      LINK: { lead: [["{by} accepted it from the link we sent. It can be turned into an invoice.", "Accepté par {by} depuis le lien envoyé. Le devis peut devenir une facture."], ["It was accepted from the link we sent. It can be turned into an invoice.", "Accepté depuis le lien envoyé. Le devis peut devenir une facture."]] },
     },
   },
   "quotation.declined_by_client": {
