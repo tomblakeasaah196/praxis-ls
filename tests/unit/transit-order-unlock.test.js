@@ -43,11 +43,13 @@ const SENDER = "00000000-0000-4000-8000-000000000002";
 let row;
 let signed;
 let file;
+let approvers;
 const client = {
   query: jest.fn(async (sql) => {
     if (/feature_state/.test(sql)) return { rows: [{ state: "on" }] };
     if (/FROM document_signature/.test(sql)) return { rows: signed };
     if (/FROM dossier_visible/.test(sql)) return { rows: [{ status: file }] };
+    if (/SELECT acted_by FROM approval_task/.test(sql)) return { rows: approvers };
     return { rows: [] };
   }),
 };
@@ -59,6 +61,7 @@ beforeEach(() => {
   signed = [{ party: "INTERNAL", signer_name: "Ada Test", signer_role: "General Manager" }];
   mockRequests = [];
   file = "OPEN";
+  approvers = [];
   row = {
     transit_order_id: ID, status: "ISSUED", approval_state: "APPROVED", approval_note: null, entity_id: "e1", dossier_id: "d1",
     ot_number: "TRO-2026-0007", customs_regime: "IM4", service_direction: "IMPORT", declared_value: 100, declared_currency: "XAF",
@@ -122,6 +125,22 @@ describe("opened again", () => {
     await unlock();
     expect(emitEvent).toHaveBeenCalledWith(client, expect.objectContaining({ eventTypeKey: "transit_order.unlocked", entityRef: REF, actorUserId: ME.user_id, payload: { reason: "The declared value is wrong" } }));
     expect(audit).toHaveBeenCalledWith(client, expect.objectContaining({ action: "transit_order.unlocked", before: expect.objectContaining({ status: "ISSUED", sent_to: "client@example.test" }) }));
+  });
+
+  test("whoever approved it is told, with the reason (CST-17)", async () => {
+    approvers = [{ acted_by: SENDER }];
+    await unlock();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(client, expect.objectContaining({
+      userId: SENDER, eventTypeKey: "transit_order.unlocked", entityRef: REF, title: "Transit order unlocked", category: "approvals",
+      about: { actorUserId: ME.user_id, note: "The declared value is wrong" },
+    }));
+  });
+
+  test("nobody is told of their own unlocking", async () => {
+    approvers = [{ acted_by: ME.user_id }];
+    await unlock();
+    expect(notify).not.toHaveBeenCalled();
   });
 
   test("an order approved before approving gave the number opens too", async () => {

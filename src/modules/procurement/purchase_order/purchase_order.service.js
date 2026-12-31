@@ -417,11 +417,11 @@ async function unlockTransition(client, { poId, action, reason = null, actor = {
     // is the audit trail (same as costing).
     const updated = await repo.update(client, poId, patch);
     // An unlock request waits on an approver: on the Approvals list and in
-    // Awaiting Me until it is granted or refused, and the approvers told.
+    // Awaiting Me until it is granted or refused. The people of the order's own
+    // approval chain are told, by alert and by email (CST-17).
     if (action === "REQUEST_UNLOCK") {
-      await decisions.open(client, {
-        entityRef: ref(poId), moduleKey: events.MODULE, label: "Purchase order unlock request",
-        requestedBy: actor.user_id || null,
+      await decisions.askToUnlock(client, {
+        entityRef: ref(poId), requestedBy: actor.user_id || null,
         amountXaf: await fx.francsOrNull(client, po.total_ttc, po.currency),
       });
     } else {

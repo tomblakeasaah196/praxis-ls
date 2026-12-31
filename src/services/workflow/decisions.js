@@ -70,6 +70,8 @@ function recordUrl(entityRef, taskId, explicit = null) {
  * @param {string} o.label          what is being decided ("Salary advance request")
  * @param {string} [o.requestedBy]  who asked: told the outcome, never asked to decide
  * @param {string} [o.assignedUserId] one named person decides it (a costing's validator)
+ * @param {Function} [o.askedOf] () => the people asked, when they are not every
+ *                               holder of the grant (an unlock: unlock-deciders.js)
  * @param {number} [o.amountXaf]
  * @param {string} [o.url]         where Open goes, when the ref's type has no page
  * @param {boolean} [o.notify]      false when the module already tells the deciders
@@ -77,7 +79,7 @@ function recordUrl(entityRef, taskId, explicit = null) {
  */
 async function open(client, {
   entityRef, moduleKey, action = "approve", label, requestedBy: givenRequester = null,
-  assignedUserId = null, amountXaf = null, notify = true, url = null,
+  assignedUserId = null, amountXaf = null, notify = true, url = null, askedOf = null,
 }) {
   if (!entityRef) throw new Error("decisions.open needs an entityRef");
   if (!ACTIONS.has(action)) throw new Error(`decisions.open: unknown action ${action}`);
@@ -113,7 +115,7 @@ async function open(client, {
       const repo = require("../../modules/notification/notification.repo");
       const recipients = assigned
         ? [assigned]
-        : await repo.recipientsWithPermission(client, moduleKey, action);
+        : askedOf ? await askedOf() : await repo.recipientsWithPermission(client, moduleKey, action);
       await require("./notify-approvals").onTaskOpened(client, {
         entityRef, recipients, amountXaf, label,
         excludeUserId: requestedBy, taskId: task.approval_task_id,
@@ -159,9 +161,23 @@ async function settle(client, entityRef, { approved, actor = {}, note = null, no
   return closed;
 }
 
+/**
+ * Somebody asks for an approved paper to be opened again (a costing, a purchase
+ * order): asked of the people of its approval chain first (unlock-deciders.js),
+ * who can grant or refuse it from the record this opens.
+ */
+async function askToUnlock(client, { entityRef, requestedBy = null, amountXaf = null }) {
+  const unlocks = require("./unlock-deciders");
+  const { label, moduleKey } = unlocks.UNLOCKS[String(entityRef).split(":")[0]];
+  return open(client, {
+    entityRef, moduleKey, label, requestedBy, amountXaf,
+    askedOf: () => unlocks.decidersOf(client, { entityRef, amountXaf, except: requestedBy }),
+  });
+}
+
 /** The record stopped waiting without a decision. Its tasks close as CANCELLED. */
 async function cancel(client, entityRef, note = "Closed because the request was withdrawn.") {
   return require("./executor").closeForEntity(client, entityRef, { note });
 }
 
-module.exports = { open, settle, cancel, recordUrl };
+module.exports = { open, askToUnlock, settle, cancel, recordUrl };

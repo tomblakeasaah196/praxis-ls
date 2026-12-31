@@ -145,11 +145,11 @@ async function unlockTransition(client, { id, action, reason = null, actor = {} 
 
   const row = await repo.update(client, id, patch);
   // An unlock request waits on an approver: on the Approvals list and in
-  // Awaiting Me until it is granted or refused, and the approvers told.
+  // Awaiting Me until it is granted or refused. The people of the costing's own
+  // approval chain are told, by alert and by email (CST-17).
   if (action === "REQUEST_UNLOCK") {
-    await decisions.open(client, {
-      entityRef: "costing:" + id, moduleKey: events.MODULE, label: events.UNLOCK_DECISION,
-      requestedBy: actor.user_id || null, amountXaf: Number(before.total_ttc_xaf) || null,
+    await decisions.askToUnlock(client, {
+      entityRef: "costing:" + id, requestedBy: actor.user_id || null, amountXaf: Number(before.total_ttc_xaf) || null,
     });
   } else {
     await decisions.settle(client, "costing:" + id, { approved: action === "UNLOCK", actor });
