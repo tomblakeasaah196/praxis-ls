@@ -51,13 +51,19 @@ function requireTransitionPermission(moduleKey, actionByTarget, opts = {}) {
  *       requireTransitionPermission(MODULE, TRANSITION_ACTION),
  *       requireTransitionCapability({ APPROVE: "APPROVER", REJECT: "APPROVER" }),
  *       controller.setStatus);
+ *
+ * `unless`, given, is asked of a decision before the capability is: a person the
+ * paper's approval chain names has their authority from it (an unlock request,
+ * services/workflow/unlock-deciders.js).
  */
 function requireTransitionCapability(capabilityByTarget, opts = {}) {
   const field = opts.field || "to";
-  return function transitionCapability(req, res, next) {
+  const { unless = null } = opts;
+  return async function transitionCapability(req, res, next) {
     const target = req.body ? req.body[field] : undefined;
     const code = capabilityByTarget[target];
     if (!code) return next();
+    if (unless && !(req.user && req.user.is_ceo === true) && (await unless(req))) return next();
     return requireCapability(code)(req, res, next);
   };
 }

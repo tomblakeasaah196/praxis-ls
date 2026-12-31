@@ -24,6 +24,7 @@ const DOCUMENT_RULES = new Set([
   "party.doc_rejected",
   "party.scan_pending",
   "party.scan_overdue",
+  "party.doc_unchecked",
   // An employee's paper (15280): titled by the document like a party's, but
   // fixed on the employee's Documents tab, so its action is "record".
   "staff.doc_missing",
@@ -40,6 +41,8 @@ const RULES = {
   "party.doc_expired": { problem: "Expired", area: "documents" },
   "party.doc_rejected": { problem: "Rejected", area: "documents" },
   "party.scan_pending": { problem: "Awaiting scan", area: "documents" },
+  // The file is there: what is left is Verify, on the client's Documents tab.
+  "party.doc_unchecked": { problem: "Not checked yet", area: "documents", tab: "Documents" },
   "party.scan_overdue": { problem: "Scan overdue", area: "documents" },
   "party.field_missing": { problem: "Detail missing", area: "parties", tab: "Overview" },
   "party.bank_unverified": { problem: "Bank account not verified", area: "parties", tab: "Banks" },
@@ -72,7 +75,7 @@ const rulesInArea = (area) => Object.keys(RULES).filter((k) => RULES[k].area ===
  * The document name a party document flag is about, read from its message when
  * the row predates `document_type_id`. The engine writes these messages, so the
  * shapes are known: "Missing X", "X expired", "X expires in 12d", "X rejected",
- * "X awaiting digital scan", "X digital scan overdue".
+ * "X awaiting digital scan", "X digital scan overdue", "X not checked yet".
  */
 function documentNameFrom(message) {
   const m = String(message || "");
@@ -86,6 +89,7 @@ function documentNameFrom(message) {
     /^(.+) requested$/,
     /^(.+) sent back$/,
     /^(.+) awaiting check$/,
+    /^(.+) not checked yet$/,
   ];
   for (const re of patterns) {
     const hit = re.exec(m);
@@ -133,7 +137,7 @@ function present(flag, { documentName = null } = {}) {
     problem,
     detail,
     area: rule ? rule.area : "finance",
-    action: isDocument ? "document" : "record",
+    action: isDocument && flag.rule_key !== "party.doc_unchecked" ? "document" : "record",
     tab: rule && rule.tab ? rule.tab : (isDocument ? "Documents" : null),
   };
 }

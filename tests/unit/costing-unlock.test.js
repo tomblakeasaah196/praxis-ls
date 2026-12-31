@@ -367,7 +367,7 @@ describe("the wiring around it", () => {
     // different field name and would silently fall back to `approve` for every
     // action if the option were dropped.
     expect(routes).toMatch(/UNLOCK_ACTION,\s*\{\s*field:\s*"action"\s*\}/);
-    expect(routes).toMatch(/UNLOCK_CAPABILITY,\s*\{\s*field:\s*"action"\s*\}/);
+    expect(routes).toMatch(/UNLOCK_CAPABILITY,\s*\{\s*field:\s*"action",\s*unless:\s*namedByChain\("costing"\)\s*\}/);
   });
 
   test("the CHECK is widened, never narrowed — no existing row can violate it", () => {
