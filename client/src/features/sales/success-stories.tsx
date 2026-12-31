@@ -18,15 +18,15 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Pagination } from "@/components/ui/pagination";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { useRegister } from "@/lib/use-register";
-import { errMsg, useList, useRefresh, type Row } from "@/lib/use-resource";
+import { errMsg, useRefresh, type Row } from "@/lib/use-resource";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
-import type { Client } from "@/lib/masterdata-api";
 import { cell, dateFmt } from "@/lib/format";
 import { StatusPill } from "@/components/ui/pill";
 import { Chips } from "@/components/ui/chips";
-import { Select } from "@/components/ui/select";
 import { RecordDetails } from "@/components/record-details";
+import { ClientSelect } from "@/components/record-select";
 import { useCan } from "@/lib/route-access";
+import { pickedOf, type Picked } from "@/lib/picked";
 
 const STORY_FILTERS = [
   { value: "", label: "All" },
@@ -97,10 +97,9 @@ export function StoryForm({
   // A new story is POST /success-stories, MOD-26 `create`; changing one (its
   // fields and its media) is `edit`.
   const can = useCan("MOD-26");
-  const { rows: clients } = useList<Client>("/clients");
   const [title, setTitle] = React.useState("");
   const [slug, setSlug] = React.useState("");
-  const [clientId, setClientId] = React.useState("");
+  const [client, setClient] = React.useState<Picked>(null);
   const [headline, setHeadline] = React.useState("");
   const [serviceCategory, setServiceCategory] = React.useState("");
   const [summary, setSummary] = React.useState("");
@@ -159,7 +158,7 @@ export function StoryForm({
   useSeedOnOpen(open, editing?.success_story_id as string | undefined, () => {
     setTitle(String(editing?.title ?? ""));
     setSlug(String(editing?.slug ?? ""));
-    setClientId(String(editing?.client_id ?? ""));
+    setClient(pickedOf(editing?.client_id as string | null, editing?.client_name as string | null));
     setHeadline(String(editing?.headline ?? ""));
     setServiceCategory(String(editing?.service_category ?? ""));
     setSummary(String(editing?.executive_summary ?? editing?.summary ?? ""));
@@ -264,7 +263,7 @@ export function StoryForm({
       const request = {
         title: title.trim(),
         slug: slug.trim() || undefined,
-        client_id: clientId || null,
+        client_id: client?.id ?? null,
         headline: headline.trim() || null,
         executive_summary: summary.trim() || null,
         operations_execution: execution.trim() || null,
@@ -405,10 +404,7 @@ export function StoryForm({
           <Field label={tr("Title")} required><Input value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
           <Field label="Public Slug"><Input value={slug} onChange={(event) => setSlug(event.target.value.toLowerCase())} placeholder="generated-from-title-if-empty" /></Field>
           <Field label={tr("Client")} hint="Name and logo appear publicly only with NAMED consent.">
-            <Select value={clientId} onChange={(event) => setClientId(event.target.value)}>
-              <option value="">No named client</option>
-              {(clients || []).map((client) => <option key={client.client_id} value={client.client_id}>{client.name || client.client_id}</option>)}
-            </Select>
+            <ClientSelect value={client} onChange={setClient} placeholder={tr("No named client")} clearable />
           </Field>
           <Field label={tr("Service Category")}><Input value={serviceCategory} onChange={(event) => setServiceCategory(event.target.value)} /></Field>
           <Field label="Headline"><Input value={headline} onChange={(event) => setHeadline(event.target.value)} /></Field>

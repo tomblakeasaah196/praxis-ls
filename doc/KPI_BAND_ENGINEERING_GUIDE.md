@@ -160,7 +160,7 @@ The entry count is the v1 promise (D4): **31 tiles — 4 live today, 6 free,
 
 | id                    | EN label              | FR label                  | module        | source (guarded)                                        | status |
 | --------------------- | --------------------- | ------------------------- | ------------- | ------------------------------------------------------- | ------ |
-| `revenue`             | Revenue · turnover    | Chiffre d'affaires        | MOD-51        | `invoice` FINAL locked, all periods (today's query)     | now    |
+| `revenue`             | Revenue · turnover    | Chiffre d'affaires        | MOD-51        | `invoice` FINAL locked less its credit notes (`netBilledSql`), all periods | now    |
 | `receivables_overdue` | Receivables · past due| Créances clients · échues | MOD-52        | `/receivables/overdue` total (today's)                   | now    |
 | `proformas_open`      | Proformas · open      | Pro-formas en cours       | MOD-50        | `invoice` PROFORMA count (already in `kpis()`)           | free   |
 | `cash_collected`      | Cash collected · MTD  | Encaissements du mois     | MOD-52        | `payment_receipt` sum in period                          | new    |
@@ -260,7 +260,7 @@ sensitive field not visible        →  unavailable
 
 This means: **on an empty-but-installed LIVE tenant, a picked tile now renders
 "0.0 M XAF", "0 / 0 vehicles", "0 %".** That is the chosen policy — the hint
-line under each value ("Locked final invoices, all periods", "Active now") is
+line under each value ("Locked invoices less credit notes, all periods", "Active now") is
 what keeps the zero truthful: it names the source, so "0" reads as "the source
 says zero", never as "the source says nothing". `COALESCE(SUM, 0)` stays; the
 `fleetTotal > 0` client condition goes away.

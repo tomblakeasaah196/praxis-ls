@@ -1667,14 +1667,13 @@ function KpiDetails({
       empty = tr("No overdue invoices on the recent list.");
     } else if (key === "ytd_revenue") {
       title = tv("YTD Revenue · {{party}}", { party: partyLabel });
-      description = tr("Invoices issued this calendar year (recent list).");
-      // YTD is by issue date server-side; the 360 payload gives us created_at
-      // via `payment_due_on` fallback isn't safe, so rely on the recent set.
-      const yearInv = invoices.filter((i) => {
-        const anyI = i as unknown as { created_at?: string | null };
-        return currentYear(anyI.created_at) || currentYear(i.payment_due_on);
-      });
-      rows = yearInv.map(toInvoiceRow);
+      description = tr("Invoices posted this calendar year, less the credit notes (recent list).");
+      // The papers the figure counts, by the date each one carries. A credit note
+      // holds a positive amount, and takes it off.
+      rows = invoices
+        .filter((i) => /_LOCKED$/.test(i.status || "") && currentYear(i.invoice_date))
+        .filter((i) => i.type === "FINAL" || i.type === "CREDIT_NOTE")
+        .map((i) => toInvoiceRow(i.type === "CREDIT_NOTE" ? { ...i, total_ttc: 0 - Number(i.total_ttc) } : i));
       empty = tr("No invoices this year on the recent list.");
     } else if (key === "dossiers") {
       title = tv("Operations Files in Progress · {{party}}", {

@@ -13,8 +13,9 @@
  * filtering all along:
  *
  *   - SEARCH IS SERVER-SIDE. Typing queries `/entities?registration_status=
- *     ACTIVE&q=…&limit=20`, debounced 250 ms, cached by TanStack under the
- *     URL. Entity 201+ is as findable as entity 1.
+ *     ACTIVE&q=…`, debounced 250 ms, cached by TanStack under the URL. Entity
+ *     201+ is as findable as entity 1, and Load More brings the next 50
+ *     (`lib/use-more-pages`).
  *   - LIFECYCLE RULE (Decision Q6): only ACTIVE entities are OFFERED for a new
  *     or current link. The server filter does the work; a client-side guard
  *     drops any non-ACTIVE row that reaches the results anyway, so a future
@@ -50,8 +51,11 @@ import { tenantKey } from "@/lib/query-client";
 import { useDebounced } from "@/lib/use-debounced";
 import { enumLabel } from "@/lib/format";
 import { tn, tr, tv } from "@/lib/i18n";
+import { pageUrl, useActiveRow, useMorePages } from "@/lib/use-more-pages";
+import { useScrollWhenLocked } from "@/lib/use-scroll-when-locked";
 import { Popover } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { LoadMore } from "@/components/ui/load-more";
 import { cn } from "@/lib/cn";
 
 /** The slice of `api.Entity` the picker searches over and renders. */
@@ -79,8 +83,6 @@ const labelOf = (e: EntityOption): string =>
 
 /** How long typing stays quiet before it costs a request. */
 const SEARCH_DEBOUNCE_MS = 250;
-/** One screenful of options — a popover is not a list page. */
-const SEARCH_LIMIT = 20;
 
 export function EntityPicker({
   value,
@@ -115,9 +117,8 @@ export function EntityPicker({
 
   const [open, setOpen] = React.useState(false);
   const [term, setTerm] = React.useState("");
-  const [active, setActive] = React.useState(0);
   const searchRef = React.useRef<HTMLInputElement>(null);
-  const optionRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const listRef = useScrollWhenLocked();
 
   const settledTerm = useDebounced(term.trim(), SEARCH_DEBOUNCE_MS);
 
@@ -130,9 +131,7 @@ export function EntityPicker({
   const seenRef = React.useRef(new Map<string, EntityOption>());
   const seen = seenRef.current;
 
-  const searchUrl =
-    `/entities?registration_status=ACTIVE&limit=${SEARCH_LIMIT}` +
-    (settledTerm ? `&q=${encodeURIComponent(settledTerm)}` : "");
+  const searchUrl = pageUrl("/entities?registration_status=ACTIVE", { q: settledTerm });
   const search = useQuery({
     queryKey: tenantKey(searchUrl),
     queryFn: () => tenant<EntityOption[]>(searchUrl),
@@ -156,39 +155,37 @@ export function EntityPicker({
   });
   if (current.data?.entity_id) seen.set(current.data.entity_id, current.data);
 
-  const rawRows = Array.isArray(search.data) ? search.data : [];
-  // Register every result row, then apply the two offering rules: ACTIVE only
-  // (Decision Q6), and never an excluded id.
-  for (const row of rawRows) seen.set(row.entity_id, row);
   const excluded = new Set(excludeIds);
-  const offered = rawRows.filter(
-    (e) => entityLifecycleOf(e) === "ACTIVE" && !excluded.has(e.entity_id),
+  // The rows of the word before stay on screen while the new one is searched:
+  // they are not that word's first page, so nothing is read after them.
+  const pages = useMorePages(
+    open && !search.isPlaceholderData ? searchUrl : null,
+    Array.isArray(search.data) ? search.data : null,
+    {
+      keyOf: (e) => e.entity_id,
+      // The two offering rules: ACTIVE only (Decision Q6), and never an excluded id.
+      keep: (e) => entityLifecycleOf(e) === "ACTIVE" && !excluded.has(e.entity_id),
+    },
   );
+  const offered = pages.rows;
+  for (const row of offered) seen.set(row.entity_id, row);
 
   const currentRow = currentId ? seen.get(currentId) ?? null : null;
   const currentLifecycle = currentRow ? entityLifecycleOf(currentRow) : null;
 
-  const choices = React.useMemo(
-    () => [...(allowEmpty && !settledTerm ? [null] : []), ...offered],
-    [allowEmpty, settledTerm, offered],
-  );
-
-  React.useEffect(() => {
-    setActive(0);
-  }, [settledTerm]);
+  const choices = [...(allowEmpty && !settledTerm ? [null] : []), ...offered];
+  const cursor = useActiveRow(choices.length, pages);
+  const { active } = cursor;
 
   React.useEffect(() => {
     if (open) requestAnimationFrame(() => searchRef.current?.focus());
   }, [open]);
 
-  React.useEffect(() => {
-    if (open) optionRefs.current[active]?.scrollIntoView({ block: "nearest" });
-  }, [active, open]);
-
   function pick(e: EntityOption | null) {
     onChange(e ? e.entity_id : null);
     setOpen(false);
     setTerm("");
+    cursor.reset();
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -201,17 +198,17 @@ export function EntityPicker({
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      const direction = event.key === "ArrowDown" ? 1 : -1;
-      setActive((index) => (index + direction + choices.length) % choices.length);
+      cursor.move(event.key === "ArrowDown" ? 1 : -1);
     } else if (event.key === "Home") {
       event.preventDefault();
-      setActive(0);
+      cursor.goTo(0);
     } else if (event.key === "End") {
       event.preventDefault();
-      setActive(choices.length - 1);
+      cursor.goTo(choices.length - 1);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      pick(choices[active] ?? null);
+      // `null` is a choice, "None"; past the last row, while the next ones come, there is none.
+      if (choices[active] !== undefined) pick(choices[active]);
     } else if (event.key === "Escape") {
       event.preventDefault();
       setOpen(false);
@@ -219,16 +216,18 @@ export function EntityPicker({
   }
 
   const error = search.error ?? null;
-  const loading = search.data === undefined && !error && open;
+  const loading = open && !error && (search.data === undefined || (pages.loading && !choices.length));
 
   /** Announced as results arrive. */
   const status = error
     ? tr("Search failed.")
     : loading
       ? tr("Searching…")
-      : choices.length === 0
-        ? tr("No matches.")
-        : `${tn(choices.length, "{{n}} result", "{{n}} results")}.`;
+      : pages.more
+        ? tv("{{n}} results, and there are more.", { n: choices.length })
+        : choices.length === 0
+          ? tr("No matches.")
+          : `${tn(choices.length, "{{n}} result", "{{n}} results")}.`;
 
   const triggerLabel = currentRow
     ? labelOf(currentRow)
@@ -243,6 +242,7 @@ export function EntityPicker({
         if (disabled) return;
         setOpen(next);
         if (!next) setTerm("");
+        cursor.reset();
       }}
       align="start"
       label={label}
@@ -296,10 +296,13 @@ export function EntityPicker({
               aria-autocomplete="list"
               aria-controls={listId}
               aria-activedescendant={
-                choices.length ? `${reactId}-entity-${active}` : undefined
+                choices[active] !== undefined ? `${reactId}-entity-${active}` : undefined
               }
               value={term}
-              onChange={(event) => setTerm(event.target.value)}
+              onChange={(event) => {
+                setTerm(event.target.value);
+                cursor.reset();
+              }}
               onKeyDown={onKeyDown}
               placeholder={tr("Search code or name…")}
               className="h-9 w-full rounded-md border bg-background pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -332,61 +335,56 @@ export function EntityPicker({
           </div>
         )}
 
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label={tv("{{label}} results", { label })}
-          className="m-0 max-h-72 list-none overflow-y-auto p-1"
-        >
-          {choices.map((e, index) => {
-            const isSelected = !!e && e.entity_id === currentId;
-            return (
-              <li role="presentation" key={e?.entity_id || "empty"}>
-                <button
-                  ref={(node) => {
-                    optionRefs.current[index] = node;
-                  }}
-                  type="button"
-                  id={`${reactId}-entity-${index}`}
-                  role="option"
-                  aria-selected={isSelected}
-                  aria-label={e ? labelOf(e) : emptyLabel}
-                  onMouseEnter={() => setActive(index)}
-                  onClick={() => pick(e)}
-                  className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left text-sm",
-                    index === active ? "bg-muted" : "hover:bg-muted/70",
-                  )}
-                >
-                  {e ? (
-                    <>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium text-foreground">
-                          {e.legal_name}
+        <div ref={listRef} className="max-h-72 overflow-y-auto p-1">
+          <ul id={listId} role="listbox" aria-label={tv("{{label}} results", { label })} className="m-0 list-none p-0">
+            {choices.map((e, index) => {
+              const isSelected = !!e && e.entity_id === currentId;
+              return (
+                <li role="presentation" key={e?.entity_id || "empty"}>
+                  <button
+                    {...cursor.rowProps(index)}
+                    type="button"
+                    id={`${reactId}-entity-${index}`}
+                    role="option"
+                    aria-selected={isSelected}
+                    aria-label={e ? labelOf(e) : emptyLabel}
+                    onClick={() => pick(e)}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left text-sm",
+                      index === active ? "bg-muted" : "hover:bg-muted/70",
+                    )}
+                  >
+                    {e ? (
+                      <>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium text-foreground">
+                            {e.legal_name}
+                          </span>
+                          <span className="micro block truncate text-muted-foreground">
+                            {e.code}
+                            {e.trading_name && e.trading_name !== e.legal_name
+                              ? ` · ${e.trading_name}`
+                              : ""}
+                          </span>
                         </span>
-                        <span className="micro block truncate text-muted-foreground">
-                          {e.code}
-                          {e.trading_name && e.trading_name !== e.legal_name
-                            ? ` · ${e.trading_name}`
-                            : ""}
-                        </span>
+                        {isSelected && (
+                          <span aria-hidden className="shrink-0 text-primary-ink">
+                            ✓
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="flex-1 py-0.5 text-muted-foreground">
+                        {emptyLabel}
                       </span>
-                      {isSelected && (
-                        <span aria-hidden className="shrink-0 text-primary-ink">
-                          ✓
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <span className="flex-1 py-0.5 text-muted-foreground">
-                      {emptyLabel}
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {!loading && !error && <LoadMore pages={pages} onPress={cursor.loadMore} />}
+        </div>
 
         {error ? (
           <div className="border-t px-3 py-3">

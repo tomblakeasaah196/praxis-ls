@@ -47,6 +47,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field, Select } from "@/components/ui/modal";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ClientSelect } from "@/components/record-select";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
@@ -57,11 +58,12 @@ import * as api from "@/lib/operations-api";
 import { useCan } from "@/lib/route-access";
 import { useCloseGuard } from "@/lib/use-close-guard";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
+import type { Picked } from "@/lib/picked";
 import { answerProblems, answersFor, refusedFields } from "./detail-answers";
 import { DetailFieldGroups, type DetailDisplays, type DetailValues } from "./detail-fields";
 import { DossierDocuments, type AttachedDoc } from "./dossier-documents";
 import {
-  aboutInCharge, ClientSelect, InChargeSelect, NoFormYet, ServiceTypeSelect, type PickedClient, type PickedPerson,
+  aboutInCharge, InChargeSelect, NoFormYet, ServiceTypeSelect, type PickedPerson,
 } from "./file-form-parts";
 import { useNewCarrier } from "./use-new-carrier";
 import { WizardEquipment } from "./wizard-equipment";
@@ -83,7 +85,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
 
   const [step, setStep] = React.useState(0);
   const [picked, setPicked] = React.useState("");
-  const [client, setClient] = React.useState<PickedClient>(null);
+  const [client, setClient] = React.useState<Picked>(null);
   const [serviceTypeId, setServiceTypeId] = React.useState("");
   const [title, setTitle] = React.useState("");
   const { user } = useAuth();

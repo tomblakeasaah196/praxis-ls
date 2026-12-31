@@ -6,7 +6,7 @@
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { insertOne, getById, page, TOTAL_COL, figureCols, splitTotal, focusFirst, updateOne } = require("../../../shared/db/query-helpers");
 const { sortable } = require("../../../shared/records/changed-at");
-const { POSTED_SQL, owedSql, creditedSql, invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
+const { POSTED_SQL, owedSql, creditedSql, invoiceDateSql, netBilledSql } = require("../../../shared/finance/invoice-owed.sql");
 const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
 const { refundAskedSql, leftSql } = require("../../../shared/finance/deposits.sql");
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
@@ -14,6 +14,13 @@ const { lineAmountSql } = require("../../../shared/finance/line-money.sql");
 
 const insertInvoice = (client, data) => insertOne(client, "invoice", data);
 const getInvoice = (client, id) => getById(client, "invoice", "invoice_id", id);
+/** As its form opens it: with its client's name, which no list of clients is sure to hold. */
+async function getNamed(client, id) {
+  const { rows } = await client.query(
+    `SELECT i.*, c.name AS client_name FROM invoice i
+       LEFT JOIN client_master c ON c.client_id = i.client_id WHERE i.invoice_id = $1`, [id]);
+  return rows[0] || null;
+}
 
 async function updateInvoice(client, id, fields) {
   // PERF S19/S20: was a hand-rolled SET builder, which bypassed the
@@ -47,13 +54,46 @@ async function listLines(client, invoiceId) {
   return rows;
 }
 
-/** What Billing › Invoices counts above its list. A draft has no total yet: it is billed when it is posted. */
-const INVOICE_FIGURES = {
-  drafts: "COUNT(*) FILTER (WHERE i.status = 'DRAFT')",
-  billed: "SUM(i.total_ttc)",
-};
+/** What Billing › Invoices counts on its own rows; what was billed is {@link billedBy}. */
+const INVOICE_FIGURES = { drafts: "COUNT(*) FILTER (WHERE i.status = 'DRAFT')" };
 
 const ORDER = sortable("invoice", "i", { invoice_date: invoiceDateSql("i"), payment_due_on: "i.payment_due_on" });
+
+/** What the reader narrowed the list to, on an invoice `i`, its client `c` and its file `d`. */
+function narrowed(q, params) {
+  const wh = [];
+  if (q.status) { params.push(q.status); wh.push("i.status = $" + params.length); }
+  if (q.posted) wh.push(`i.status IN ${POSTED_SQL}`);
+  if (q.client_id) { params.push(q.client_id); wh.push("i.client_id = $" + params.length); }
+  if (q.q) {
+    params.push("%" + q.q + "%");
+    const p = "$" + params.length;
+    wh.push(`(i.doc_number ILIKE ${p} OR c.name ILIKE ${p} OR d.ref ILIKE ${p})`);
+  }
+  return wh;
+}
+
+const CLIENT_AND_FILE = "LEFT JOIN client_master c ON c.client_id = i.client_id LEFT JOIN dossier d ON d.dossier_id = i.dossier_id ";
+
+/**
+ * What the listed invoices come to once their credit notes are taken off: the
+ * amount By File, the Control Tower and the reports call billed (30/12/2026).
+ *
+ * Counted over the papers, not the rows: a credit note is no row of this list.
+ * One that credits an invoice follows it through the filter, and one on no
+ * invoice is found by its own client, file and number.
+ */
+async function billedBy(client, q) {
+  const params = [];
+  const wh = ["p.type IN ('FINAL', 'CREDIT_NOTE')", ...narrowed(q, params)];
+  const { rows } = await client.query(
+    `SELECT ${netBilledSql("p", "total_ttc")} AS billed FROM invoice p ` +
+      "JOIN invoice i ON i.invoice_id = COALESCE(p.reverses_invoice_id, p.invoice_id) " +
+      CLIENT_AND_FILE + "WHERE " + wh.join(" AND "),
+    params,
+  );
+  return Number(rows[0].billed);
+}
 
 /**
  * One page of final invoices, plus how many match the filter in total.
@@ -69,20 +109,12 @@ const ORDER = sortable("invoice", "i", { invoice_date: invoiceDateSql("i"), paym
  * reverse. Each row says its own date (the day a draft was saved, until it is
  * posted) and, once posted, what it still owes.
  *
- * @returns {Promise<{rows: Array<object>, total: number}>}
+ * @returns {Promise<{rows: Array<object>, total: number, figures: {drafts: number, billed: number}}>}
  */
 async function listInvoices(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
-  const wh = ["i.type = 'FINAL'"];
-  if (q.status) { params.push(q.status); wh.push("i.status = $" + params.length); }
-  if (q.posted) wh.push(`i.status IN ${POSTED_SQL}`);
-  if (q.client_id) { params.push(q.client_id); wh.push("i.client_id = $" + params.length); }
-  if (q.q) {
-    params.push("%" + q.q + "%");
-    const p = "$" + params.length;
-    wh.push(`(i.doc_number ILIKE ${p} OR c.name ILIKE ${p} OR d.ref ILIKE ${p})`);
-  }
+  const wh = ["i.type = 'FINAL'", ...narrowed(q, params)];
   const first = focusFirst(q, params, "i.invoice_id");
   const { rows } = await client.query(
     // An invoice gets its totals when it is posted: until then the list shows what its lines add up to, before VAT.
@@ -91,15 +123,14 @@ async function listInvoices(client, q = {}) {
       `${invoiceDateSql("i")} AS invoice_date, CASE WHEN i.status IN ${POSTED_SQL} THEN ${owedSql("i")} END AS owed, ` +
       `CASE WHEN i.status IN ${POSTED_SQL} THEN ${creditedSql("i")} END AS credited, ` +
       `c.name AS client_name, d.ref AS dossier_ref, ${ORDER.changed}, ` +
-      `${TOTAL_COL}${figureCols(INVOICE_FIGURES)} FROM invoice i ` +
-      "LEFT JOIN client_master c ON c.client_id = i.client_id " +
-      "LEFT JOIN dossier d ON d.dossier_id = i.dossier_id " +
+      `${TOTAL_COL}${figureCols(INVOICE_FIGURES)} FROM invoice i ${CLIENT_AND_FILE}` +
       "WHERE " + wh.join(" AND ") +
       // By the date the row shows, newest first; the day it was saved only settles a tie.
       ` ORDER BY ${first}${ORDER.by(q, "invoice_date DESC, i.created_at DESC")}, i.invoice_id LIMIT $1 OFFSET $2`,
     params,
   );
-  return splitTotal(rows, INVOICE_FIGURES);
+  const found = splitTotal(rows, INVOICE_FIGURES);
+  return { ...found, figures: { ...found.figures, billed: await billedBy(client, q) } };
 }
 
 /**
@@ -334,7 +365,7 @@ async function explainedByEditor(client, invoiceId) {
 }
 
 module.exports = {
-  insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, realCosts, otherInvoices,
+  insertInvoice, getInvoice, getNamed, updateInvoice, deleteLines, insertLine, listLines, realCosts, otherInvoices,
   listInvoices, openAdvances, takeAdvance, depositsOn, needsOperationsFile, paymentDays,
   acceptedQuotationFor, acceptedQuotations, quotationFile, quotationLinesFor, clientTaxNumber, explainedByEditor,
 };

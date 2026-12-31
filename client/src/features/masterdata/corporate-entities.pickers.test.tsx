@@ -422,7 +422,7 @@ describe("PR-09 · the corporate-entities list is server-side", () => {
     await screen.findByRole("option", { name: /Alpha Logistics SARL/ });
     expect(
       server.paths.some(
-        (p) => p === "/entities?registration_status=ACTIVE&limit=20",
+        (p) => p === "/entities?registration_status=ACTIVE&limit=51",
       ),
     ).toBe(true);
 
@@ -460,7 +460,7 @@ describe("PR-09 · the client form's entity link", () => {
     // The search was ACTIVE-only and bounded.
     expect(
       server.paths.some(
-        (p) => p === "/entities?registration_status=ACTIVE&limit=20",
+        (p) => p === "/entities?registration_status=ACTIVE&limit=51",
       ),
     ).toBe(true);
     // A deactivated entity in the results is not offered.

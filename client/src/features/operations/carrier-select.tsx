@@ -2,9 +2,9 @@
  * Choosing a carrier, wherever a file asks for one: on its form, and on each leg
  * of its route.
  *
- * THE KINDS ARE ASKED OF THE SERVER. The list is read twenty at a time and by
- * kind, airlines first, so sorting the kinds out here made the hauliers fall off
- * the end of it.
+ * THE KINDS ARE ASKED OF THE SERVER. The list is read a page at a time and by
+ * kind, airlines first, so sorting the kinds out here put the hauliers behind
+ * every Load More.
  *
  * ONE THAT IS NOT THERE IS ADDED ON THE SPOT, by anybody who can fill the file in:
  * `useNewCarrier` gives `onCreate`.

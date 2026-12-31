@@ -7,6 +7,13 @@ const { sortable } = require("../../../shared/records/changed-at");
 
 const insertSI = (client, data) => insertOne(client, "supplier_invoice", data);
 const getSI = (client, id) => getById(client, "supplier_invoice", "supplier_invoice_id", id);
+/** As its form opens it: with its supplier's name, which no list of suppliers is sure to hold. */
+async function getNamed(client, id) {
+  const { rows } = await client.query(
+    `SELECT si.*, s.name AS supplier_name FROM supplier_invoice si
+       LEFT JOIN supplier_master s ON s.supplier_id = si.supplier_id WHERE si.supplier_invoice_id = $1`, [id]);
+  return rows[0] || null;
+}
 const insertLine = (client, data) => insertOne(client, "supplier_invoice_line", data);
 
 async function deleteLines(client, id) { await client.query("DELETE FROM supplier_invoice_line WHERE supplier_invoice_id = $1", [id]); }
@@ -68,14 +75,15 @@ async function orderFacts(client, poId, exceptBill = null) {
 }
 
 /** The orders in one of `statuses`, those with something left to bill first. `q` reads the number, the supplier and the file. */
-async function ordersToBill(client, { statuses, q = null, limit = 20 }) {
+async function ordersToBill(client, { statuses, q = null, limit = 20, offset = 0 }) {
+  const at = page({ limit: limit || 20, offset });
   const { rows } = await client.query(
     `SELECT * FROM (${ORDER_SELECT}
        WHERE po.status = ANY($2)
          AND ($3::text IS NULL OR strpos(search_fold(concat_ws(' ', po.doc_number, po.supplier_name, s.name, f.ref)), search_fold($3)) > 0)) o
-      ORDER BY (o.billed_ht > 0 AND o.billed_ht >= COALESCE(o.total_ht, o.total_ttc, 0)), o.ordered_on DESC, o.ref DESC
-      LIMIT $4`,
-    [null, statuses, String(q || "").trim() || null, Math.min(Math.max(Number(limit) || 20, 1), 100)],
+      ORDER BY (o.billed_ht > 0 AND o.billed_ht >= COALESCE(o.total_ht, o.total_ttc, 0)), o.ordered_on DESC, o.ref DESC, o.po_id
+      LIMIT $4 OFFSET $5`,
+    [null, statuses, String(q || "").trim() || null, at.limit, at.offset],
   );
   return rows;
 }
@@ -291,4 +299,4 @@ async function listSI(client, q = {}) {
   );
   return listed(rows, { limit, offset }, FIGURES);
 }
-module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, orderFacts, ordersToBill, orderItems, grnCountForPO, poLineQty, billedLines, sameNumber, numberAlike, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };
+module.exports = { insertSI, getSI, getNamed, insertLine, deleteLines, listLines, update, poFacts, orderFacts, ordersToBill, orderItems, grnCountForPO, poLineQty, billedLines, sameNumber, numberAlike, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };

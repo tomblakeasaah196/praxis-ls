@@ -255,7 +255,9 @@ const confirm = asyncHandler(async (req, res) => {
 });
 const options = asyncHandler(async (req, res) => {
   const out = await req.tenantDb((client) =>
-    service.options(client, { user: user(req), ref: req.query.ref, q: req.query.q, limit: Number(req.query.limit) || 100 }),
+    service.options(client, {
+      user: user(req), ref: req.query.ref, q: req.query.q, limit: Number(req.query.limit) || 100, offset: Number(req.query.offset) || 0,
+    }),
   );
   res.json({ data: out });
 });

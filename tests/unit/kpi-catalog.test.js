@@ -155,7 +155,7 @@ describe("valuesFor guard contract", () => {
   const emptySchemaClient = {
     query: (sql) => {
       // An empty-but-installed tenant: every aggregate answers, with 0/NULL.
-      if (/SUM\(total_ttc\)/.test(sql)) return Promise.resolve({ rows: [{ n: 0 }] });
+      if (/total_ttc/.test(sql)) return Promise.resolve({ rows: [{ n: 0 }] });
       if (/count\(\*\) FILTER/.test(sql)) return Promise.resolve({ rows: [{ value: null, denominator: 0 }] });
       return Promise.resolve({ rows: [{ n: 0 }] });
     },

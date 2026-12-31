@@ -78,7 +78,6 @@ const OVERVIEW = {
   costs: { actual_cost: 900_000, gl_entries: 7 },
   invoicing: {
     count: 2,
-    invoiced_ttc: 95_700_000,
     billed_ttc: 95_700_000,
     outstanding: 12_300_000,
   },

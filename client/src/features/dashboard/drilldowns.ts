@@ -103,40 +103,41 @@ const word = (code: unknown, context = "state"): string => {
 /** Catalog tile ids are the drill ids; anything else opens no drill. */
 export type KpiId = string;
 
-export type ClientNames = Record<string, string>;
+/** What an invoice was billed for once its credit notes are taken off: the figure on the card counts it so. */
+const billedOn = (r: Row) => (Number(r.total_ttc) || 0) - (Number(r.credited) || 0);
 
 /**
- * Revenue → locked FINAL invoices, ranked by client.
+ * Revenue → locked FINAL invoices less their credit notes, ranked by client.
  *
  * `authoritativeTotal` comes from `/dashboard/kpis`, which is a SQL SUM over
- * every locked FINAL invoice. The rows come from `/final-invoices`, which the
- * API clamps to 200. Those two can disagree on a tenant with more than 200
- * invoices, and quietly showing a ranking that sums to less than the headline is
- * exactly the kind of unreconciled pair the receivables card was rebuilt to
- * avoid. So the headline stays authoritative, the shares are computed over what
- * was actually read, and `note` states the basis when the two differ.
+ * every posted paper. The rows come from `/final-invoices`, which the API clamps
+ * to 200. Those two can disagree on a tenant with more than 200 invoices, and
+ * quietly showing a ranking that sums to less than the headline is exactly the
+ * kind of unreconciled pair the receivables card was rebuilt to avoid. So the
+ * headline stays authoritative, the shares are computed over what was actually
+ * read, and `note` states the basis when the two differ.
+ *
+ * `creditNotes` are the list of them: one on no invoice is on no row above, and
+ * the headline takes it off its client all the same.
  */
 export function buildRevenueDrill(
   invoices: Row[] | null,
-  clientName: ClientNames,
+  creditNotes: Row[] | null,
   currency: string,
   authoritativeTotal: number | null,
   availableCount: number,
 ): Drill {
   const finals = (invoices || []).filter(isLockedFinal);
-  const byClient = new Map<string, { total: number; count: number }>();
-  finals.forEach((r) => {
+  const onNoInvoice = (creditNotes || []).filter((r) => !r.reverses_invoice_id && /_LOCKED$/.test(str(r.status)));
+  const byClient = new Map<string, { name: string; total: number; count: number }>();
+  const add = (r: Row, amount: number, count: number) => {
     const key = str(r.client_id) || "—";
-    const prev = byClient.get(key) || { total: 0, count: 0 };
-    byClient.set(key, {
-      total: prev.total + (Number(r.total_ttc) || 0),
-      count: prev.count + 1,
-    });
-  });
-  const scannedTotal = finals.reduce(
-    (s, r) => s + (Number(r.total_ttc) || 0),
-    0,
-  );
+    const prev = byClient.get(key) || { name: "", total: 0, count: 0 };
+    byClient.set(key, { name: prev.name || str(r.client_name), total: prev.total + amount, count: prev.count + count });
+  };
+  finals.forEach((r) => add(r, billedOn(r), 1));
+  onNoInvoice.forEach((r) => add(r, 0 - (Number(r.total_ttc) || 0), 0));
+  const scannedTotal = [...byClient.values()].reduce((s, c) => s + c.total, 0);
   const ranked = [...byClient.entries()].sort(
     (a, b) => b[1].total - a[1].total,
   );
@@ -154,7 +155,7 @@ export function buildRevenueDrill(
       { label: tr("Locked Invoices"), value: String(finals.length) },
       { label: tr("Clients"), value: String(ranked.length) },
       ...(ranked.length
-        ? [{ label: trc("Top", "client"), value: clientName[ranked[0][0]] || tr("Unattributed") }]
+        ? [{ label: trc("Top", "client"), value: ranked[0][1].name || tr("Unattributed") }]
         : []),
     ],
     columns: [
@@ -166,7 +167,7 @@ export function buildRevenueDrill(
     rows: ranked.slice(0, 8).map(([id, v]) => ({
       key: id,
       cells: [
-        clientName[id] || tr("Unattributed"),
+        v.name || tr("Unattributed"),
         String(v.count),
         grouped(v.total),
         scannedTotal > 0
@@ -262,7 +263,6 @@ export function buildOverdueDrill(
     clients?: number;
     invoices?: Row[];
   } | null,
-  clientName: ClientNames,
   currency: string,
 ): Drill {
   const invoices = payload?.invoices || [];
@@ -294,7 +294,7 @@ export function buildOverdueDrill(
         key: str(r.invoice_id) || str(r.doc_number),
         cells: [
           str(r.doc_number) || str(r.invoice_id).slice(0, 8),
-          clientName[str(r.client_id)] || "—",
+          str(r.client_name) || "—",
           grouped(Number(r.outstanding) || 0),
           { text: dayNoun(age), tone: (age > 30 ? "bad" : "warn") as Tone },
         ],
@@ -533,14 +533,14 @@ export function buildJournalsDrill(rows: Row[] | null): Drill {
     badge: { tone: "mute", text: tn(drafts.length, "1 draft", "{{n}} drafts") },
     meta: [
       { label: tr("Drafts"), value: String(drafts.length) },
-      { label: tr("Of Which Today"), value: String(drafts.filter((r) => str(r.posted_date || r.created_at).startsWith(new Date().toISOString().slice(0, 10))).length) },
+      { label: tr("Of Which Today"), value: String(drafts.filter((r) => str(r.entry_date).startsWith(new Date().toISOString().slice(0, 10))).length) },
     ],
     columns: [{ label: tr("Entry") }, { label: tr("Date") }, { label: tr("Status") }],
     rows: drafts.slice(0, 8).map((r) => ({
-      key: str(r.journal_entry_id) || str(r.entry_number) || String(r.id ?? ""),
+      key: str(r.entry_id),
       cells: [
-        str(r.entry_number) || str(r.journal_entry_id).slice(0, 8) || "—",
-        dateFmt(r.posted_date ?? r.created_at),
+        String(r.entry_no ?? "—"),
+        dateFmt(r.entry_date),
         word(r.status),
       ],
     })),

@@ -10,11 +10,13 @@ import { useCan } from "@/lib/route-access";
 import * as comms from "@/lib/smartcomm-api";
 import type { Channel } from "@/lib/smartcomm-api";
 import { useDebounced } from "@/lib/use-debounced";
-import { errMsg, useResource } from "@/lib/use-resource";
+import { pageUrl, useMorePages } from "@/lib/use-more-pages";
+import { errMsg, useList } from "@/lib/use-resource";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ArrowLeftIcon, MailIcon, SendIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
+import { LoadMore } from "@/components/ui/load-more";
 import { Field } from "@/components/ui/modal";
 import { Segmented } from "@/components/ui/segmented";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
@@ -35,7 +37,9 @@ function Conversations({ text, onSent }: { text: string; onSent: () => void }) {
   const [term, setTerm] = React.useState("");
   const [sending, setSending] = React.useState<string | null>(null);
   const q = useDebounced(term.trim(), 250);
-  const list = useResource(() => comms.listChannels({ q }), [q]);
+  const url = pageUrl("/smartcomm/channels", { q });
+  const list = useList<Channel>(url);
+  const pages = useMorePages(url, list.rows, { keyOf: (c) => c.group_id });
 
   const send = async (c: Channel) => {
     setSending(c.group_id);
@@ -55,13 +59,13 @@ function Conversations({ text, onSent }: { text: string; onSent: () => void }) {
       <div className="max-h-[300px] min-h-[120px] overflow-y-auto rounded-lg border border-border">
         {list.error ? (
           <ErrorState message={list.error} />
-        ) : !list.data ? (
+        ) : !list.rows ? (
           <LoadingRow />
-        ) : !list.data.length ? (
+        ) : !pages.rows.length ? (
           <p role="status" className="p-4 text-center text-sm text-muted-foreground">{q ? tr("No conversations match.") : tr("You have no conversation yet. Start one in Chat.")}</p>
         ) : (
           <ul className="divide-y divide-border">
-            {list.data.map((c) => (
+            {pages.rows.map((c) => (
               <li key={c.group_id} className="flex items-center gap-2 px-3 py-1.5">
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">{channelTitle(c)}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">{c.kind === "DIRECT" ? tr("Direct") : tr("Group")}</span>
@@ -74,6 +78,7 @@ function Conversations({ text, onSent }: { text: string; onSent: () => void }) {
             ))}
           </ul>
         )}
+        <LoadMore pages={pages} />
       </div>
     </div>
   );

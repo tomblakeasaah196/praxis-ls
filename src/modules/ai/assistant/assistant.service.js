@@ -43,8 +43,14 @@ const confirm = (client, { user, actionRunId, payload, allowed }) =>
  * ai_enabled READ in the catalogue (so it respects the AI gate), and it runs
  * with the caller's client — the picker can never surface rows the user's RBAC
  * would hide. Rows are mapped to {value,label} for the select.
+ *
+ * `offset` is the field's Load More. Some of these reads page and some give their
+ * whole list whatever they are asked, so both are read from the start and cut
+ * here, as far as one read goes. Past that, a read that pages is asked for the
+ * next rows, and one that does not gave more than it was asked for.
  */
-async function options(client, { user, ref, q, limit }) {
+const ONE_READ = 200; // the most a list gives at once (query-helpers `page`)
+async function options(client, { user, ref, q, limit, offset }) {
   if (!ref) throw new Error("ref is required");
   const { rows } = await client.query(
     "SELECT 1 FROM ai_action_catalogue WHERE action_key=$1 AND is_write=false AND ai_enabled=true",
@@ -56,8 +62,14 @@ async function options(client, { user, ref, q, limit }) {
   // what a dispatch may call should not rest on the contents of a table.
   const fn = executors.get(String(ref));
   if (typeof fn !== "function") throw new Error(`no executor for ${ref}`);
-  const out = await fn({ client, user, payload: { limit: Math.min(limit || 100, 500), q: q || undefined } });
-  return rowsToOptions(out && out.data !== undefined ? out.data : out, Math.min(limit || 100, 500));
+  const size = Math.min(limit || 100, 500);
+  const skip = Math.max(offset || 0, 0);
+  const end = skip + size;
+  const fromTheStart = !skip || end <= ONE_READ;
+  const rowsAsked = fromTheStart ? { limit: end } : { limit: size, offset: skip };
+  const out = await fn({ client, user, payload: { ...rowsAsked, q: q || undefined } });
+  const found = rowsToOptions(out && out.data !== undefined ? out.data : out, Infinity);
+  return fromTheStart || found.length > size ? found.slice(skip, end) : found;
 }
 
 const confirmBatch = (client, { user, batchId, allowed }) =>

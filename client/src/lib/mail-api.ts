@@ -1354,7 +1354,7 @@ export type CommandResult = {
 
 /* Drafts */
 export const listDrafts = (threadId?: string) =>
-  tenant<Draft[]>(`/mail/drafts${qs({ thread_id: threadId })}`);
+  tenant<Draft[]>(`/mail/drafts${qs({ thread_id: threadId, limit: 200 })}`);
 export const getDraft = (id: string) => tenant<Draft>(`/mail/drafts/${id}`);
 export const saveDraft = (body: Partial<Draft> & { email_draft_id?: string }) =>
   tenant<Draft>("/mail/drafts", { method: "POST", body: body });

@@ -44,7 +44,7 @@ import { cn } from "@/lib/cn";
 import { errMsg } from "@/lib/use-resource";
 import { dateTimeFmt } from "@/lib/format";
 import { tn, tr, trc, tv } from "@/lib/i18n";
-import { listChannels, type Channel } from "@/lib/smartcomm-api";
+import { useCanOpenRoute } from "@/lib/route-access";
 import type { Audience, Task } from "../api";
 import { useRaiseBlockage, useResolveBlockage } from "../hooks";
 
@@ -74,6 +74,8 @@ type ChannelPick = { group_id: string; name: string };
 
 const personKey = (row: Row) => String(row.user_id);
 const personLabel = (row: Row) => assigneeLabel(toAssignee(row));
+const channelKey = (row: Row) => String(row.group_id);
+const channelLabel = (row: Row) => String(row.name ?? "");
 
 export function BlockageSection({
   task,
@@ -93,6 +95,7 @@ export function BlockageSection({
   const me = user?.user_id ?? null;
   const raise = useRaiseBlockage();
   const resolve = useResolveBlockage();
+  const readsChat = useCanOpenRoute()("/comms");
 
   const active = task.blockage ?? null;
   const history = (task.blockages ?? []).filter((b) => b.resolved_at);
@@ -112,35 +115,8 @@ export function BlockageSection({
   // The raiser is never offered to "Tell someone": the server drops the caller
   // from `notify_user_ids` (you do not notify yourself of your own hold), so a
   // chip with your name on it promised a message that never went (QA-8,
-  // 08/12/2026). Stable, because the search refetches when its filter changes.
-  const notMe = React.useCallback((row: Row) => String(row.user_id) !== me, [me]);
-
-  // The raiser's SmartComm groups, loaded only when the composer opens: a
-  // panel render must not cost a comms round trip nobody asked for.
-  const [groupOptions, setGroupOptions] = React.useState<ChannelPick[]>([]);
-  React.useEffect(() => {
-    if (!composing) return;
-    let live = true;
-    listChannels()
-      .then((list) => {
-        if (!live) return;
-        setGroupOptions(
-          (list || [])
-            .filter((c: Channel) => c.kind !== "DIRECT")
-            .map((c: Channel) => ({ group_id: c.group_id, name: c.name })),
-        );
-      })
-      .catch((err) => {
-        // Class E (degraded read): the channel chooser is a courtesy on top of
-        // the raise, so its absence hides the chooser rather than blocking the
-        // hold — but a read that failed is visible to us, not swallowed.
-        console.warn("[workspace] blockage composer: channel list unavailable", err);
-        setGroupOptions([]);
-      });
-    return () => {
-      live = false;
-    };
-  }, [composing]);
+  // 08/12/2026).
+  const notMe = (row: Row) => String(row.user_id) !== me;
 
   if (!active && history.length === 0 && (closed || readOnly)) return null;
 
@@ -348,22 +324,23 @@ export function BlockageSection({
               </span>
             ))}
           </div>
-          {groupOptions.length > 0 && (
+          {readsChat && (
             <div className="space-y-1">
               <p className="micro text-muted-foreground">{tr("Post to a SmartComm channel:")}</p>
-              {groupOptions
-                .filter((g) => !channels.some((c) => c.group_id === g.group_id))
-                .slice(0, 8)
-                .map((g) => (
-                  <button
-                    key={g.group_id}
-                    type="button"
-                    className="mr-1 rounded-full border border-border px-2 py-0.5 text-xs"
-                    onClick={() => setChannels((prev) => [...prev, g])}
-                  >
-                    + {g.name}
-                  </button>
-                ))}
+              {/* It offered the first eight as buttons, so somebody in nine could not tell the ninth. */}
+              <Field label={tr("Add Channel")} htmlFor="blockage-channel">
+                <SearchSelect
+                  id="blockage-channel"
+                  path="/smartcomm/channels"
+                  label={tr("Add Channel")}
+                  getKey={channelKey}
+                  getLabel={channelLabel}
+                  // A conversation of two is theirs: that person is told above, by name.
+                  filter={(row) => row.kind !== "DIRECT" && !channels.some((c) => c.group_id === channelKey(row))}
+                  noMatch={tr("No channel found. You can post only to the ones you are in.")}
+                  onSelect={(row) => setChannels((prev) => [...prev, { group_id: channelKey(row), name: channelLabel(row) }])}
+                />
+              </Field>
               {channels.map((c) => (
                 <span key={c.group_id} className="mr-1 inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs">
                   {c.name}

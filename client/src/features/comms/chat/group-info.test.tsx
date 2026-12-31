@@ -48,7 +48,6 @@ vi.mock("@/lib/smartcomm-api", () => ({
   updateGroupInfo: vi.fn(async () => ({})),
   createChannel: vi.fn(async () => ({ group_id: "dm-1" })),
   addMember: vi.fn(async () => ({})),
-  listColleagues: vi.fn(async () => []),
   setGroupPhoto: vi.fn(),
   removeGroupPhoto: vi.fn(async () => ({})),
   mediaObjectUrl: vi.fn(async () => "blob:x"),

@@ -278,7 +278,6 @@ async function overview(client, dossierId) {
   // since: a service credited in full went on earning its margin here (INV-07).
   const [invoices] = await q(
     "SELECT COUNT(*) FILTER (WHERE i.type = 'FINAL')::int AS count, " +
-      "COALESCE(SUM(i.total_ttc) FILTER (WHERE i.type = 'FINAL'), 0) AS invoiced_ttc, " +
       `COUNT(*) FILTER (WHERE i.type = 'FINAL' AND i.status IN ${POSTED_SQL})::int AS posted, ` +
       `${netBilledSql("i", "total_ttc")} AS billed_ttc, ` +
       `${netBilledSql("i", "service_ht")} AS billed_service_ht, ` +

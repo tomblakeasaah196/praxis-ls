@@ -11,14 +11,16 @@
  * service is the same pattern `dashboard.service.js` already uses for the
  * map's geo/itinerary reads.
  *
- * revenue keeps its own statement: it is one COALESCE'd SUM over `invoice`,
- * and `dashboard.repo.js` still answers the legacy key from the identical
- * text. The pairing is documented in `doc/KPI_BAND_ENGINEERING_GUIDE.md` §1:
- * an all-time total, badged "Locked", never MTD.
+ * revenue is what was billed: the posted invoices less the credit notes posted
+ * since, one definition too (`netBilledSql`), which By File, the reports and the
+ * file's own page say as well. An invoice credited in full went on counting here
+ * (30/12/2026). `dashboard.repo.js` still answers the legacy key from the same
+ * expression. The pairing is documented in `doc/KPI_BAND_ENGINEERING_GUIDE.md`
+ * §1: an all-time total, badged "Locked", never MTD.
  */
 "use strict";
 
-const { POSTED_SQL, owedSql, supplierOwedSql, billFrancsSql } = require("../../../shared/finance/invoice-owed.sql");
+const { POSTED_SQL, owedSql, netBilledSql, supplierOwedSql, billFrancsSql } = require("../../../shared/finance/invoice-owed.sql");
 const { receivedMoneySql } = require("../../../shared/finance/receipts.sql");
 const { lineAmountSql, lineCostSql } = require("../../../shared/finance/line-money.sql");
 
@@ -196,10 +198,7 @@ const ENTRIES = [
  */
 async function values(client, { num, count, ratio }) {
   const out = {};
-  out.revenue = await num(
-    client,
-    "SELECT COALESCE(SUM(total_ttc), 0) n FROM invoice WHERE type='FINAL' AND status IN ('ISSUED_LOCKED','APPROVED_LOCKED','POSTED_LOCKED')",
-  );
+  out.revenue = await num(client, `SELECT ${netBilledSql("i", "total_ttc")} n FROM invoice i`);
   try {
     // LAZY require, inside the try: if the receivables module cannot even
     // load — feature off in a stripped deploy, its own dependency missing —

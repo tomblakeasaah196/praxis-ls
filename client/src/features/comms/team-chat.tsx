@@ -1881,7 +1881,6 @@ function Thread({
 
       <ForwardDialog
         message={forwarding}
-        channels={channels}
         currentChannelId={channelId}
         onClose={() => setForwarding(null)}
         onForwarded={onSent}

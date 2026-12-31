@@ -60,17 +60,19 @@
  * vessel/flight (`operations_file.repo.listPaged`), including the canonical
  * spelling of a reference typed with or without its separators — so
  * `SL-7Z3K9QW2M4XB-SM` and `SL7Z3K9QW2M4XBSM` both find the same file. This
- * component sends the term and renders what comes back; it never filters a
- * truncated page in the browser, which is the habit that produced the bug
- * above.
+ * component sends the term and renders what comes back, 50 at a time with Load
+ * More under them (`lib/use-more-pages`); it never searches a truncated page in
+ * the browser, which is the habit that produced the bug above.
  */
 import * as React from "react";
 import * as RadixPopover from "@radix-ui/react-popover";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
+import { LoadMore } from "@/components/ui/load-more";
 import { PopoverAnchor } from "@/components/ui/popover";
 import { useList } from "@/lib/use-resource";
+import { pageUrl, useActiveRow, useMorePages } from "@/lib/use-more-pages";
 import { dateFmt } from "@/lib/format";
 import { localName, tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
@@ -84,9 +86,6 @@ export type PickedFile = {
   client_name?: string | null;
   title?: string | null;
 };
-
-/** One page of matches. Enough to choose from, short enough to read. */
-const PAGE = 15;
 
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
@@ -133,7 +132,7 @@ export function OperationsFilePicker({
   /** What the file is for here, behind the ⓘ beside the label, as on `<Field about>`. */
   about?: string;
   /** A different source of files — e.g. an eligibility-filtered endpoint. It
-   *  must accept `q` and `limit` and return dossier-shaped rows. */
+   *  must accept `q`, `limit` and `offset` and return dossier-shaped rows. */
   path?: string;
   /** Narrow the list — e.g. to one entity, or to files that move goods. */
   filter?: (row: Dossier) => boolean;
@@ -149,7 +148,6 @@ export function OperationsFilePicker({
   const [open, setOpen] = React.useState(false);
   const [term, setTerm] = React.useState("");
   const [query, setQuery] = React.useState("");
-  const [active, setActive] = React.useState(0);
   // The panel is portaled out of any Dialog, whose scroll lock would otherwise
   // cancel the wheel over it (owner report, 08/12/2026).
   const listRef = useScrollWhenLocked();
@@ -176,27 +174,16 @@ export function OperationsFilePicker({
   );
   const chosen = value ? (valueRows || [])[0] || null : null;
 
-  const sep = path.includes("?") ? "&" : "?";
-  const searchPath = open
-    ? `${path}${sep}limit=${PAGE}${query ? `&q=${encodeURIComponent(query)}` : ""}`
-    : null;
+  const searchPath = open ? pageUrl(path, { q: query }) : null;
   const { rows, loading, error: searchError } = useList<Dossier>(searchPath);
-
-  const hits = React.useMemo(() => {
-    let list = rows || [];
-    if (exclude?.size) list = list.filter((r) => !exclude.has(str(r.dossier_id)));
-    if (filter) list = list.filter(filter);
-    return list;
-  }, [rows, exclude, filter]);
-
-  // The page came back full, so there are almost certainly more behind it.
-  // Said out loud rather than implied — a silently truncated list is the whole
-  // reason this component exists.
-  const maybeMore = (rows || []).length >= PAGE;
-
-  React.useEffect(() => {
-    setActive(0);
-  }, [query, open]);
+  const pages = useMorePages(searchPath, rows, {
+    keyOf: (r) => str(r.dossier_id),
+    keep: (r) => !exclude?.has(str(r.dossier_id)) && (!filter || filter(r)),
+  });
+  const hits = pages.rows;
+  const waiting = loading || (pages.loading && !hits.length);
+  const cursor = useActiveRow(hits.length, pages);
+  const { active } = cursor;
 
   function choose(row: Dossier) {
     onSelect(
@@ -211,16 +198,14 @@ export function OperationsFilePicker({
     setTerm("");
     setQuery("");
     setOpen(false);
+    cursor.reset();
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      if (!open) setOpen(true);
-      else setActive((i) => Math.min(i + 1, Math.max(hits.length - 1, 0)));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setActive((i) => Math.max(i - 1, 0));
+      if (open) cursor.move(e.key === "ArrowDown" ? 1 : -1);
+      else setOpen(true);
     } else if (e.key === "Enter") {
       // Only when the list is open AND has a row under the cursor: otherwise
       // Enter belongs to the form, and swallowing it would stop a one-field
@@ -340,6 +325,7 @@ export function OperationsFilePicker({
               }}
               onChange={(e) => {
                 setTerm(e.target.value);
+                cursor.reset();
                 if (!disabled) setOpen(true);
               }}
               onKeyDown={onKeyDown}
@@ -377,72 +363,67 @@ export function OperationsFilePicker({
               "rounded-lg border bg-popover p-0 text-popover-foreground shadow-[var(--shadow-l)]",
             )}
           >
-            <div
-              ref={listRef}
-              id={listboxId}
-              role="listbox"
-              aria-label={label}
-              className="max-h-72 overflow-auto p-1"
-            >
+            <div ref={listRef} className="max-h-72 overflow-auto p-1">
+              <ul id={listboxId} role="listbox" aria-label={label} className="m-0 list-none p-0">
+                {hits.map((row, i) => {
+                  const service = localName(row.service_name_en, row.service_name_fr);
+                  // A file carries a B/L or a vessel/flight, never both, so
+                  // there is nothing to disambiguate.
+                  const transport = row.bl_mawb || row.vessel_flight;
+                  return (
+                    <li key={str(row.dossier_id)} role="presentation">
+                      <button
+                        {...cursor.rowProps(i)}
+                        type="button"
+                        role="option"
+                        id={`${baseId}-opt-${str(row.dossier_id)}`}
+                        aria-selected={i === active}
+                        disabled={disabled}
+                        onClick={() => choose(row)}
+                        className={cn(
+                          "block w-full rounded-md px-3 py-2 text-left text-sm",
+                          i === active ? "bg-muted" : "hover:bg-muted",
+                        )}
+                      >
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="num truncate font-medium text-foreground">
+                            {str(row.ref)}
+                          </span>
+                          {row.created_at && (
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              {dateFmt(row.created_at)}
+                            </span>
+                          )}
+                        </span>
+                        {row.client_name && (
+                          <span className="block truncate text-foreground">{str(row.client_name)}</span>
+                        )}
+                        {row.title && (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {str(row.title)}
+                          </span>
+                        )}
+                        {(service || transport) && (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {[service, transport].filter(Boolean).map(str).join(" · ")}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
               {searchError ? (
                 <p className="px-3 py-4 text-sm text-[rgb(var(--bad))]">{searchError}</p>
-              ) : loading ? (
+              ) : waiting ? (
                 <p className="micro px-3 py-4">{tr("Searching…")}</p>
+              ) : pages.more ? (
+                <LoadMore pages={pages} onPress={cursor.loadMore} />
               ) : hits.length === 0 ? (
                 <p className="micro px-3 py-4">
                   {query ? tr("No operations file matches that.") : tr("No operations files yet.")}
                 </p>
-              ) : (
-                <ul className="m-0 list-none p-0">
-                  {hits.map((row, i) => {
-                    const service = localName(row.service_name_en, row.service_name_fr);
-                    // A file carries a B/L or a vessel/flight, never both, so
-                    // there is nothing to disambiguate.
-                    const transport = row.bl_mawb || row.vessel_flight;
-                    return (
-                      <li key={str(row.dossier_id)} role="presentation">
-                        <button
-                          type="button"
-                          role="option"
-                          id={`${baseId}-opt-${str(row.dossier_id)}`}
-                          aria-selected={i === active}
-                          disabled={disabled}
-                          onMouseEnter={() => setActive(i)}
-                          onClick={() => choose(row)}
-                          className={cn(
-                            "block w-full rounded-md px-3 py-2 text-left text-sm",
-                            i === active ? "bg-muted" : "hover:bg-muted",
-                          )}
-                        >
-                          <span className="flex items-baseline justify-between gap-2">
-                            <span className="num truncate font-medium text-foreground">
-                              {str(row.ref)}
-                            </span>
-                            {row.created_at && (
-                              <span className="shrink-0 text-xs text-muted-foreground">
-                                {dateFmt(row.created_at)}
-                              </span>
-                            )}
-                          </span>
-                          {row.client_name && (
-                            <span className="block truncate text-foreground">{str(row.client_name)}</span>
-                          )}
-                          {row.title && (
-                            <span className="block truncate text-xs text-muted-foreground">
-                              {str(row.title)}
-                            </span>
-                          )}
-                          {(service || transport) && (
-                            <span className="block truncate text-xs text-muted-foreground">
-                              {[service, transport].filter(Boolean).map(str).join(" · ")}
-                            </span>
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+              ) : null}
             </div>
           </RadixPopover.Content>
         </RadixPopover.Portal>
@@ -460,18 +441,18 @@ export function OperationsFilePicker({
       )}
 
       {/* A live region, so a screen-reader user hears "6 files" instead of
-          silence — and hears when the page is capped rather than believing it
-          has seen everything. Only heard: the open list covers this spot, and a
+          silence — and hears that there are more rather than believing they
+          have heard them all. Only heard: the open list covers this spot, and a
           line that came and went here pushed the field up in a row of filters. */}
       <p id={statusId} role="status" aria-live="polite" className="sr-only">
         {!open ? (
           ""
-        ) : loading ? (
+        ) : waiting ? (
           tr("Searching…")
+        ) : pages.more ? (
+          tv("{{n}} operations files, and there are more", { n: hits.length })
         ) : hits.length === 0 ? (
           tr("No matches")
-        ) : maybeMore ? (
-          tv("{{n}} files: keep typing to narrow", { n: hits.length })
         ) : hits.length === 1 ? (
           tr("1 operations file")
         ) : (

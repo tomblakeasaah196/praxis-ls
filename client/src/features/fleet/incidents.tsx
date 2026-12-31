@@ -15,12 +15,14 @@ import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { DriverSelect, VehicleSelect } from "@/components/record-select";
+import { errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
 import { dateTimeFmt, enumLabel } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { reportActionError } from "@/lib/action-error";
 import { useCan, useCanMove } from "@/lib/route-access";
+import type { Picked } from "@/lib/picked";
 import { transitionActions } from "@praxis/shared";
 
 const shell = pageShell.wide;
@@ -51,14 +53,9 @@ function NewIncidentForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const vehicles = useResource(() => api.listVehicles(), []);
-  const { rows: drivers } = useList<{
-    employee_id: string;
-    full_name?: string;
-  }>("/employees");
+  const [vehicle, setVehicle] = React.useState<Picked>(null);
+  const [driver, setDriver] = React.useState<Picked>(null);
   const [f, setF] = React.useState({
-    vehicle_id: "",
-    driver_employee_id: "",
     occurred_at: "",
     severity: "MINOR",
     description: "",
@@ -72,8 +69,8 @@ function NewIncidentForm({
     setError(null);
     try {
       await api.createIncident({
-        vehicle_id: f.vehicle_id || undefined,
-        driver_employee_id: f.driver_employee_id || undefined,
+        vehicle_id: vehicle?.id,
+        driver_employee_id: driver?.id,
         occurred_at: f.occurred_at || undefined,
         severity: f.severity,
         description: f.description || undefined,
@@ -96,30 +93,10 @@ function NewIncidentForm({
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Vehicle")}>
-            <Select
-              value={f.vehicle_id}
-              onChange={(e) => set("vehicle_id", e.target.value)}
-            >
-              <option value="">—</option>
-              {(vehicles.data || []).map((v) => (
-                <option key={v.vehicle_id} value={v.vehicle_id}>
-                  {v.registration || v.vehicle_id.slice(0, 8)}
-                </option>
-              ))}
-            </Select>
+            <VehicleSelect value={vehicle} onChange={setVehicle} clearable />
           </Field>
           <Field label={tr("Driver")}>
-            <Select
-              value={f.driver_employee_id}
-              onChange={(e) => set("driver_employee_id", e.target.value)}
-            >
-              <option value="">—</option>
-              {(drivers || []).map((d) => (
-                <option key={d.employee_id} value={d.employee_id}>
-                  {d.full_name || d.employee_id}
-                </option>
-              ))}
-            </Select>
+            <DriverSelect value={driver} onChange={setDriver} clearable />
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

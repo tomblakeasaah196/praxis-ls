@@ -6,9 +6,9 @@
  * Settings screens imported a form control *from Sales* — the clearest instance
  * of the sideways coupling F7 describes.
  *
- * Behaviour is unchanged from the original: it sends `?q=<term>` (server-side
- * ILIKE where the module supports it) AND narrows the returned rows client-side,
- * so it also works against endpoints that ignore `q`.
+ * It sends `?q=<term>` and shows what the server answers: the first 50, then 50
+ * more each time Load More is pressed (owner, 30/12/2026), so no record of a
+ * long register is out of reach. See `lib/use-more-pages`.
  *
  *  - Selecting a row calls `onSelect(row)`.
  *  - `allowFreeText`: the typed string can be committed as-is via `onFreeText`
@@ -19,11 +19,11 @@
  * ACCESSIBILITY (new — the original had none). This now implements the
  * WAI-ARIA 1.2 combobox-with-listbox pattern: `role="combobox"` with
  * `aria-expanded` / `aria-controls` / `aria-activedescendant`, a `role="listbox"`
- * popup, Up/Down to move through results, Enter to commit the active one,
- * Escape to close. Previously the popup was an unlabelled `<div>` of buttons
- * reachable only by mouse, and the results arriving was announced nowhere —
- * the status line below the input is a live region so screen-reader users hear
- * "6 results" instead of silence.
+ * popup, Up/Down to move through results (Down on the last one brings the next
+ * 50), Enter to commit the active one, Escape to close. Previously the popup was
+ * an unlabelled `<div>` of buttons reachable only by mouse, and the results
+ * arriving was announced nowhere — the status line below the input is a live
+ * region so screen-reader users hear "6 results" instead of silence.
  *
  * WHY THE RESULTS ARE A PORTALED POPOVER (live QA, 08/12/2026). The list used
  * to be an `absolute z-50` div inside the form. Inside a `<Dialog>` that put it
@@ -35,10 +35,10 @@
  *
  * Both are fixed the way `employee-picker.tsx` and `operations/file-picker.tsx`
  * already work: the list is a Radix Popover anchored to the input and portaled
- * to <body>, so no scroll container can clip it, it matches the input's width
- * and flips upward when there is no room below. Radix stacks dismissable
- * layers, so the first Escape closes only the list (the top layer) and a second
- * one closes the dialog.
+ * to <body>, so no scroll container can clip it, it is as wide as the input (and
+ * never too narrow to read a name in) and flips upward when there is no room
+ * below. Radix stacks dismissable layers, so the first Escape closes only the
+ * list (the top layer) and a second one closes the dialog.
  *
  * @example
  * <SearchSelect
@@ -62,9 +62,11 @@ import * as RadixPopover from "@radix-ui/react-popover";
 import { PopoverAnchor } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { ClearButton } from "@/components/ui/clear-button";
+import { LoadMore } from "@/components/ui/load-more";
 import { tenant } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { tr, tv } from "@/lib/i18n";
+import { pageUrl, useActiveRow, useMorePages } from "@/lib/use-more-pages";
 import { errMsg } from "@/lib/use-resource";
 import { useScrollWhenLocked } from "@/lib/use-scroll-when-locked";
 
@@ -85,9 +87,8 @@ export function SearchSelect({
   createLabel,
   noMatch,
   filter,
-  narrow = true,
+  narrow = false,
   queryParam = "q",
-  limit = 20,
   id,
   renderRow,
   onClear,
@@ -111,11 +112,11 @@ export function SearchSelect({
    *  adds one, and where. */
   noMatch?: string;
   filter?: (row: Row) => boolean;
-  /** False when the server's answer to `?q=` is the answer: it searched more
-   *  than the label, so narrowing by the label would hide what it found. */
+  /** For a list that does not search by `?q=`: keep the rows whose label holds
+   *  the word. Leave it out where the server searches, because it looks in more
+   *  than the label, and this would hide what it found. */
   narrow?: boolean;
   queryParam?: string;
-  limit?: number;
   id?: string;
   /**
    * Render one result as something richer than its label.
@@ -123,8 +124,7 @@ export function SearchSelect({
    * A file reference on its own is not recognisable — "SBX-2026-0004" tells an
    * operator nothing about which of nine open files it is. A row that also
    * carries the client, the title and the air waybill is. `getLabel` still
-   * decides what the CLOSED control shows and what the client-side narrowing
-   * matches on, so a picker with this stays searchable the same way.
+   * decides what the CLOSED control shows.
    */
   renderRow?: (row: Row) => React.ReactNode;
   /** Take the choice off again. Pass it where the answer is optional: without it
@@ -140,16 +140,31 @@ export function SearchSelect({
 
   const [term, setTerm] = React.useState("");
   const [open, setOpen] = React.useState(false);
-  const [rows, setRows] = React.useState<Row[] | null>(null);
+  /** The first page, with the address and the word it answered. */
+  const [found, setFound] = React.useState<{ url: string; word: string; rows: Row[] } | null>(null);
   const [loading, setLoading] = React.useState(false);
   // A failed read is NOT "No matches." (08/12/2026): a refusal or an outage
   // shown as an empty list tells the person the thing they want does not
   // exist. The reason is kept and shown, with a Retry.
   const [failure, setFailure] = React.useState<string | null>(null);
   const [attempt, setAttempt] = React.useState(0);
-  const [active, setActive] = React.useState(0);
   const boxRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
+
+  const word = term.trim();
+  const url = pageUrl(path, { q: word, param: queryParam });
+
+  const typed = narrow && found ? found.word.toLowerCase() : "";
+  const pages = useMorePages(open && found ? found.url : null, found?.rows, {
+    keyOf: getKey,
+    keep: (r) => (!filter || filter(r)) && getLabel(r).toLowerCase().includes(typed),
+  });
+  // While another word is searched, the rows of the one before it are not an answer.
+  const rows = found && !loading ? pages.rows : null;
+  const cursor = useActiveRow(rows?.length ?? 0, pages);
+  const { active } = cursor;
+  const empty = rows !== null && !rows.length && !pages.more;
+  const waiting = loading || (pages.loading && !rows?.length);
 
   React.useEffect(() => {
     if (!open) return;
@@ -157,33 +172,13 @@ export function SearchSelect({
     setLoading(true);
     setFailure(null);
     const h = setTimeout(() => {
-      const sep = path.includes("?") ? "&" : "?";
-      // No search word, no `q` at all. `?q=&limit=20` on opening asked for
-      // "matches for nothing", which list endpoints with `q: min(1)` refuse:
-      // the costing picker on Quotation Lines opened empty every time
-      // (VALIDATION_ERROR: q, 21 Nov 2026), its 422 swallowed below as "no
-      // results". Absent is what every list endpoint reads as "all".
-      const word = term.trim();
-      const qs = word
-        ? `${sep}${queryParam}=${encodeURIComponent(word)}&limit=${limit}`
-        : `${sep}limit=${limit}`;
-      tenant<Row[]>(`${path}${qs}`)
+      tenant<Row[]>(url)
         .then((d) => {
-          if (!live) return;
-          const raw = Array.isArray(d) ? d : [];
-          const list = filter ? raw.filter(filter) : raw;
-          const t = term.trim().toLowerCase();
-          // Client-side narrowing safety net for endpoints that ignore ?q=.
-          setRows(
-            t && narrow
-              ? list.filter((r) => getLabel(r).toLowerCase().includes(t))
-              : list,
-          );
-          setActive(0);
+          if (live) setFound({ url, word, rows: Array.isArray(d) ? d : [] });
         })
         .catch((e: unknown) => {
           if (!live) return;
-          setRows(null);
+          setFound(null);
           setFailure(errMsg(e));
         })
         .finally(() => live && setLoading(false));
@@ -192,7 +187,7 @@ export function SearchSelect({
       live = false;
       clearTimeout(h);
     };
-  }, [term, open, path, queryParam, limit, getLabel, filter, narrow, attempt]);
+  }, [open, url, word, attempt]);
 
   const listRef = useScrollWhenLocked();
 
@@ -211,33 +206,27 @@ export function SearchSelect({
   }
 
   function commitFreeText() {
-    const t = term.trim();
-    if (allowFreeText && onFreeText && t) {
-      onFreeText(t);
+    if (allowFreeText && onFreeText && word) {
+      onFreeText(word);
       close();
     }
   }
 
-  const showCreate =
-    !!onCreate &&
-    !!term.trim() &&
-    rows !== null &&
-    rows.length === 0 &&
-    !loading;
+  const showCreate = !!onCreate && !!word && empty;
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    const n = rows?.length ?? 0;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      if (!n) return;
+      if (!rows?.length) return;
       e.preventDefault();
-      setActive((i) => (((i + (e.key === "ArrowDown" ? 1 : -1)) % n) + n) % n);
+      cursor.move(e.key === "ArrowDown" ? 1 : -1);
       return;
     }
     if (e.key === "Enter") {
       e.preventDefault();
       const row = rows?.[active];
       if (row) pick(row);
-      else commitFreeText();
+      // With rows on screen and the next ones on their way, it waits for them.
+      else if (!rows?.length) commitFreeText();
       return;
     }
     // The popover layer normally closes the list first (onEscapeKeyDown below)
@@ -250,20 +239,22 @@ export function SearchSelect({
 
   // An empty list whose way out is typing a name has to say so: the button that
   // adds one appears only once there is a name to add.
-  const nothing = onCreate && !term.trim() ? tr("Nothing here yet. Type a name to add it.") : noMatch || tr("No matches.");
+  const nothing = onCreate && !word ? tr("Nothing here yet. Type a name to add it.") : noMatch || tr("No matches.");
 
   /** Announced to screen readers as results arrive. */
-  const status = loading
+  const status = waiting
     ? tr("Searching…")
     : failure
       ? tr("Couldn't load the choices.")
       : rows === null
-      ? ""
-      : rows.length === 0
-        ? nothing
-        : rows.length === 1
-          ? tr("1 result.")
-          : tv("{{n}} results.", { n: rows.length });
+        ? ""
+        : empty
+          ? nothing
+          : pages.more
+            ? tv("{{n}} results, and there are more.", { n: rows.length })
+            : rows.length === 1
+              ? tr("1 result.")
+              : tv("{{n}} results.", { n: rows.length });
 
   return (
     <RadixPopover.Root
@@ -275,7 +266,9 @@ export function SearchSelect({
       }}
     >
       <PopoverAnchor asChild>
-        <div ref={boxRef} className="relative">
+        {/* The column that may shrink to nothing: a long name is cut short in the
+            field, and never widens the row or the form around it. */}
+        <div ref={boxRef} className="relative grid grid-cols-[minmax(0,1fr)]">
           {!open ? (
             <div className="flex items-center gap-1">
               <button
@@ -288,7 +281,7 @@ export function SearchSelect({
                 aria-describedby={describedBy}
                 onClick={() => {
                   setOpen(true);
-                  setRows(null);
+                  setFound(null);
                 }}
                 className="flex min-w-0 flex-1 items-center min-h-10 justify-between gap-2 rounded-[10px] border border-input bg-background px-3 py-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -326,7 +319,10 @@ export function SearchSelect({
               }
               value={term}
               placeholder={placeholder || tr("Type to search…")}
-              onChange={(e) => setTerm(e.target.value)}
+              onChange={(e) => {
+                setTerm(e.target.value);
+                cursor.reset();
+              }}
               onKeyDown={onKeyDown}
               className="min-h-10 w-full rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
             />
@@ -367,12 +363,15 @@ export function SearchSelect({
           // surrounding Dialog stays open); the next one reaches the Dialog.
           onEscapeKeyDown={() => close()}
           className={cn(
-            "z-50 w-[var(--radix-popover-trigger-width)] overflow-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg",
+            "z-50 overflow-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg",
+            // A field in a row of fields can be 40px wide on a phone; its list
+            // still has to be read. The same 18rem as `<Select>` while searching.
+            "w-[max(var(--radix-popover-trigger-width),18rem)] max-w-[var(--radix-popover-content-available-width)]",
             // Never taller than the room Radix found on the side it chose.
             "max-h-[min(16rem,var(--radix-popover-content-available-height))]",
           )}
         >
-          {loading && (
+          {waiting && (
             <p className="px-3 py-2 text-sm text-muted-foreground">
               {tr("Searching…")}
             </p>
@@ -384,29 +383,29 @@ export function SearchSelect({
             aria-label={label ? tv("{{label}} results", { label }) : tr("Results")}
             className="m-0 list-none p-0"
           >
-            {!loading &&
-              rows?.map((r, i) => (
-                <li key={getKey(r)} role="none">
-                  <button
-                    type="button"
-                    id={`${baseId}-opt-${i}`}
-                    role="option"
-                    aria-selected={i === active}
-                    onMouseEnter={() => setActive(i)}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      pick(r);
-                    }}
-                    className={cn(
-                      "block w-full rounded-md px-3 py-2 text-left text-sm",
-                      i === active ? "bg-muted" : "hover:bg-muted",
-                    )}
-                  >
-                    {renderRow ? renderRow(r) : getLabel(r)}
-                  </button>
-                </li>
-              ))}
+            {rows?.map((r, i) => (
+              <li key={getKey(r)} role="none">
+                <button
+                  {...cursor.rowProps(i)}
+                  type="button"
+                  id={`${baseId}-opt-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pick(r);
+                  }}
+                  className={cn(
+                    "block w-full rounded-md px-3 py-2 text-left text-sm",
+                    i === active ? "bg-muted" : "hover:bg-muted",
+                  )}
+                >
+                  {renderRow ? renderRow(r) : getLabel(r)}
+                </button>
+              </li>
+            ))}
           </ul>
+          {rows && !waiting && <LoadMore pages={pages} onPress={cursor.loadMore} />}
 
           {!loading && failure && (
             <div className="px-3 py-2">
@@ -423,16 +422,10 @@ export function SearchSelect({
             </div>
           )}
 
-          {!loading &&
-            rows &&
-            rows.length === 0 &&
-            !showCreate &&
-            !allowFreeText && (
-              <p className="px-3 py-2 text-sm text-muted-foreground">
-                {nothing}
-              </p>
-            )}
-          {allowFreeText && term.trim() && (
+          {!loading && empty && !showCreate && !allowFreeText && (
+            <p className="px-3 py-2 text-sm text-muted-foreground">{nothing}</p>
+          )}
+          {allowFreeText && word && (
             <button
               type="button"
               onMouseDown={(e) => {
@@ -441,7 +434,7 @@ export function SearchSelect({
               }}
               className="block w-full rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-muted"
             >
-              {tv("Use “{{text}}”", { text: term.trim() })}
+              {tv("Use “{{text}}”", { text: word })}
             </button>
           )}
           {showCreate && (
@@ -449,14 +442,14 @@ export function SearchSelect({
               type="button"
               onMouseDown={(e) => {
                 e.preventDefault();
-                onCreate?.(term.trim());
+                onCreate?.(word);
                 close(false);
               }}
               // --primary-ink, not --primary: this is a text label (F13).
               className="block w-full rounded-md px-3 py-2 text-left text-sm font-medium text-primary-ink hover:bg-primary/10"
             >
               ＋{" "}
-              {createLabel ? createLabel(term.trim()) : tv("Add “{{text}}”", { text: term.trim() })}
+              {createLabel ? createLabel(word) : tv("Add “{{text}}”", { text: word })}
             </button>
           )}
         </RadixPopover.Content>
