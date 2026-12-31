@@ -327,6 +327,7 @@ const SPECIALS_FR: Record<string, string> = {
   "employee.documents_link_created": "Création d'un lien de dépôt de documents pour un employé",
   "employee.document_received": "Réception d'un document d'un employé",
   "employee.document_accepted": "Acceptation d'un document d'un employé",
+  "employee.documents_merged": "Réunion de documents d'un employé enregistrés en double",
   "employee.document_rejected": "Rejet d'un document d'un employé",
   "employee.avatar_from_passport": "Photo de passeport utilisée comme photo de profil d'un employé",
   "employee.papers_settings_changed": "Modification des réglages des documents du personnel",

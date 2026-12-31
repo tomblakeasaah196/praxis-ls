@@ -7,6 +7,7 @@
     "add_itinerary_leg": "ajouter un tronçon à l'itinéraire",
     "add_meeting_note": "ajouter une note de réunion",
     "add_milestone_document": "joindre un document à un jalon",
+    "merge_employee_papers": "réunir les documents d'un employé enregistrés en double",
     "dismiss_client_paper_by_email": "écarter un fichier reçu par e-mail qui n'est pas un document du client",
     "match_client_paper_by_email": "associer un fichier reçu par e-mail à un document du client",
     "request_payment_loan_advance": "demander le décaissement d'un prêt accordé",
