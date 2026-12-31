@@ -331,8 +331,9 @@ describe("Operations File 360 · the page", () => {
       pattern: "/operations/files/:fileId",
     });
     expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cancel the File" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Start the File|Complete the File/ })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Operations file actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Cancel the File" })).toBeInTheDocument();
   });
 
   /** Owner, 26/12/2026: a file has one transit order. Once it has it, no second one is offered. */

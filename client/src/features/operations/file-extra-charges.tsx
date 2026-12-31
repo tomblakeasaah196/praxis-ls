@@ -34,6 +34,7 @@ import { useCan } from "@/lib/route-access";
 import { useDebounced } from "@/lib/use-debounced";
 import { errMsg } from "@/lib/use-resource";
 import { useFileEdit } from "./use-file-edit";
+import { useTyped } from "./use-typed-guard";
 
 const NEEDS: Record<Missing, string> = {
   CONTAINERS: "the containers with their types",
@@ -80,6 +81,8 @@ export function FileExtraCharges({
   const [saving, setSaving] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
   const [confirm, confirmUi] = useConfirm();
+  // Trying figures the reader may not keep on the file loses nothing.
+  useTyped(can("edit") && Object.keys(draft).length > 0);
 
   const keyOf = (body: string) => [TENANT_KEY, "file-extra-charges", fileId, body];
   const bodyOf = (d: Partial<Draft>) => JSON.stringify({ ...planOf(d), discount_percent: percentIn(discount) });

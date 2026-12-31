@@ -46,6 +46,7 @@ import { CARRIER_KINDS, type RateProviderKind } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
 import { CarrierSelect } from "./carrier-select";
 import { useNewCarrier } from "./use-new-carrier";
+import { TypedContext, useTyped } from "./use-typed-guard";
 
 /** Any of them can move a leg, whatever its mode: a shipping line also delivers
  *  by road. The port and customs authorities in the same register move nothing. */
@@ -133,6 +134,7 @@ export function ItineraryEditor({
   const [legs, setLegs] = React.useState<api.ItineraryLeg[]>([]);
   const [adding, setAdding] = React.useState(false);
   const [open, setOpen] = React.useState<string | null>(null);
+  const { leave } = React.useContext(TypedContext);
 
   React.useEffect(() => {
     if (data.data) setLegs(data.data);
@@ -178,8 +180,10 @@ export function ItineraryEditor({
               canEdit={canEdit}
               open={!!leg.itinerary_leg_id && open === leg.itinerary_leg_id}
               onToggle={() =>
-                setOpen((o) =>
-                  o === leg.itinerary_leg_id ? null : leg.itinerary_leg_id || null,
+                leave(() =>
+                  setOpen((o) =>
+                    o === leg.itinerary_leg_id ? null : leg.itinerary_leg_id || null,
+                  ),
                 )
               }
               onSaved={(rows) => setLegs(rows)}
@@ -271,6 +275,22 @@ function LegRow({
   );
 }
 
+type LegDraft = api.ItineraryLegPatch & { provider_name?: string | null };
+/** A leg as its form holds it: a date is its day. */
+const asHeld = (leg: api.ItineraryLeg): LegDraft => {
+  const day = (iso?: string | null) => iso?.slice(0, 10) || null;
+  return {
+    status: leg.status || "PLANNED",
+    planned_departure: day(leg.planned_departure),
+    planned_arrival: day(leg.planned_arrival),
+    actual_departure: day(leg.actual_departure),
+    actual_arrival: day(leg.actual_arrival),
+    provider_id: leg.provider_id || null,
+    provider_name: leg.provider_name || null,
+    notes: leg.notes || null,
+  };
+};
+
 function EditLeg({
   dossierId,
   leg,
@@ -284,16 +304,9 @@ function EditLeg({
 }) {
   const toast = useOptionalToast();
   const [confirm, confirmDialog] = useConfirm();
-  const [draft, setDraft] = React.useState<api.ItineraryLegPatch & { provider_name?: string | null }>({
-    status: leg.status || "PLANNED",
-    planned_departure: leg.planned_departure || null,
-    planned_arrival: leg.planned_arrival || null,
-    actual_departure: leg.actual_departure || null,
-    actual_arrival: leg.actual_arrival || null,
-    provider_id: leg.provider_id || null,
-    provider_name: leg.provider_name || null,
-    notes: leg.notes || null,
-  });
+  const [draft, setDraft] = React.useState(() => asHeld(leg));
+  const held = asHeld(leg);
+  useTyped((Object.keys(held) as (keyof LegDraft)[]).some((k) => (draft[k] || null) !== held[k]));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [fields, setFields] = React.useState<Record<string, string[]> | null>(null);
@@ -385,7 +398,7 @@ function EditLeg({
         ).map(([key, label]) => (
           <Field key={key} label={tr(label)} error={fieldError(key)}>
             <DateField
-              value={(draft[key] || "").slice(0, 10)}
+              value={draft[key] || ""}
               onChange={(iso) => set({ [key]: iso || null })}
             />
           </Field>

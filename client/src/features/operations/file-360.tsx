@@ -43,7 +43,6 @@ import { shipmentStart } from "@shared";
 import { useTrailTitle } from "@/app/layout/nav-trail-context";
 import {
   Record360Card,
-  Record360Header,
   Record360Page,
   Record360Rail,
 } from "@/components/record-360";
@@ -57,6 +56,7 @@ import { SectionTabs } from "@/components/ui/section-tabs";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { RecordDetails } from "@/components/record-details";
+import { WorksheetActions, WorksheetHeader } from "@/components/worksheet";
 // A status is never shown raw (FRONTEND_GUIDE §5). The module that owns it says
 // how it is said out loud, so these maps are read rather than copied.
 import { statusLabel } from "@/features/costing/costing-model";
@@ -68,7 +68,8 @@ import { stageName } from "@/features/workspace/labels";
 import { dateFmt, money, num, percentFmt } from "@/lib/format";
 import { currentLocale, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanUseModule } from "@/lib/route-access";
+import { useCloseGuard } from "@/lib/use-close-guard";
 import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { budgetWord, signed } from "@/features/costing/budget-words";
@@ -77,7 +78,7 @@ import { ClosedFile } from "./closed-file";
 import { ContainerEditor } from "./container-editor";
 import { FileDocumentsTab } from "./file-documents-tab";
 import { FileExtraCharges } from "./file-extra-charges";
-import { FileReportButton } from "./file-report-button";
+import { FileReportWindow } from "./file-report-window";
 import { FileSupportingDocuments } from "./file-supporting-documents";
 import { FileTasksTab } from "./file-tasks";
 import { InChargeDialog } from "./in-charge-dialog";
@@ -92,6 +93,7 @@ import { ContainerSummary, ShipmentDetailsPanel } from "./shipment-details";
 import { useFileEdit } from "./use-file-edit";
 import { useFileMoneyAccess } from "./use-file-money-access";
 import { isClosed, isOver, nextMove, useFileMoves } from "./use-file-moves";
+import { TypedContext, useTypedGuard } from "./use-typed-guard";
 
 /** The file's own header, as the 360 response returns it. */
 type FileHeader = api.DossierOverview["dossier"];
@@ -377,37 +379,13 @@ function ShipmentStartCard({ header }: { header: FileHeader }) {
   );
 }
 
-/** Every milestone done, or every invoice paid: said once, with the step it allows. */
-function ReadinessBanner({
-  readiness,
-  header,
-  onChanged,
-}: {
-  readiness: NonNullable<api.DossierOverview["readiness"]>;
-  header: FileHeader;
-  onChanged: () => void;
-}) {
-  const { mayMove, move, busyId, error, dialog } = useFileMoves(onChanged);
+/** Every milestone done, or every invoice paid: said once. The step it allows is the page's main button. */
+function ReadinessBanner({ readiness }: { readiness: NonNullable<api.DossierOverview["readiness"]> }) {
   return (
-    <div className="rounded-lg border border-[rgb(var(--ok))]/40 bg-[rgb(var(--ok)/0.08)] px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5 text-sm text-foreground">
-          {readiness.milestones_complete && <Pill tone="ok">{tr("All Milestones Done")}</Pill>}
-          {readiness.fully_collected && <Pill tone="ok">{tr("Fully Paid")}</Pill>}
-          {readiness.ready_to_complete && <span>{tr("This file can be completed.")}</span>}
-        </div>
-        {readiness.ready_to_complete && mayMove("COMPLETED") && (
-          <Button size="sm" onClick={() => void move(header, "COMPLETED")} loading={busyId !== null}>
-            {tr("Complete the File")}
-          </Button>
-        )}
-      </div>
-      {error && (
-        <div className="mt-2">
-          <ErrorState message={error} />
-        </div>
-      )}
-      {dialog}
+    <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[rgb(var(--ok))]/40 bg-[rgb(var(--ok)/0.08)] px-4 py-3 text-sm text-foreground">
+      {readiness.milestones_complete && <Pill tone="ok">{tr("All Milestones Done")}</Pill>}
+      {readiness.fully_collected && <Pill tone="ok">{tr("Fully Paid")}</Pill>}
+      {readiness.ready_to_complete && <span>{tr("This file can be completed.")}</span>}
     </div>
   );
 }
@@ -590,8 +568,12 @@ function PeopleTab({
 }
 
 /**
- * What can be done to the file, on the file: acting on it used to mean closing
- * it and finding its row again in the list.
+ * What can be done to the file, on the file, as on every worksheet: one main
+ * button, View, the pencil and the three dots (components/worksheet).
+ *
+ * The main button is the file's next step: Start, or Complete, the strong one
+ * only once its milestones are done. View is the file's report, which exists
+ * once its work is over: a file has no other printed paper.
  */
 function FileActions({
   header,
@@ -600,69 +582,63 @@ function FileActions({
   onChanged,
 }: {
   header: FileHeader;
-  /** The banner below already offers to complete it. */
+  /** Every milestone is done, so completing it is the next step. */
   ready: boolean;
   /** Absent where no extra charge is counted, and on their own tab. */
   onExtraCharges?: () => void;
   onChanged: () => void;
 }) {
   const can = useCan("MOD-29");
+  // The report prints the team's notes and the client's questions, which are the milestones' to show.
+  const mayReadReport = useCanUseModule("MOD-31");
   const { mayMove, move, busyId, error, dialog } = useFileMoves(onChanged);
-  const next = nextMove(header);
-  const busy = busyId !== null;
   const form = useFileEdit(header, onChanged);
   const deposits = useDepositRights();
-  const [asking, setAsking] = React.useState(false);
+  const [open, setOpen] = React.useState<"deposit" | "report" | null>(null);
+  const closed = isClosed(header.status);
+  const step = nextMove(header);
+  const busy = busyId !== null;
 
   return (
     <div className="flex flex-col items-stretch gap-2 sm:items-end">
-      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-        {!isClosed(header.status) && mayMove("CANCELLED") && (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void move(header, "CANCELLED")}>
-            {tr("Cancel the File")}
-          </Button>
-        )}
-        {isOver(header) && <FileReportButton file={header} />}
-        {onExtraCharges && (
-          <Button size="sm" variant="outline" onClick={onExtraCharges}>
-            {tr("Extra Charges")}
-          </Button>
-        )}
-        {deposits.ask && header.client_id && !isClosed(header.status) && (
-          <Button size="sm" variant="outline" onClick={() => setAsking(true)}>
-            {tr("Ask for a Deposit")}
-          </Button>
-        )}
-        {can("edit") && !isClosed(header.status) && (
-          <Button size="sm" variant="outline" loading={form.opening} onClick={() => void form.edit()}>
-            {tr("Edit")}
-          </Button>
-        )}
-        {next && mayMove(next) && !(ready && next === "COMPLETED") && (
-          <Button
-            size="sm"
-            variant={next === "IN_PROGRESS" ? undefined : "outline"}
-            loading={busy}
-            onClick={() => void move(header, next)}
-          >
-            {next === "IN_PROGRESS" ? tr("Start the File") : tr("Complete the File")}
-          </Button>
-        )}
-      </div>
+      <WorksheetActions
+        menuLabel={tr("Operations file actions")}
+        onChanged={onChanged}
+        busy={busy || form.opening}
+        next={
+          step && mayMove(step)
+            ? {
+                label: step === "IN_PROGRESS" ? tr("Start the File") : tr("Complete the File"),
+                onSelect: () => void move(header, step),
+                quiet: step === "COMPLETED" && !ready,
+                loading: busy,
+              }
+            : null
+        }
+        onView={isOver(header) && mayReadReport ? () => setOpen("report") : null}
+        change={can("edit") && !closed ? { kind: "edit", onSelect: () => void form.edit() } : null}
+        more={[
+          onExtraCharges && { label: tr("Extra Charges"), onSelect: onExtraCharges },
+          deposits.ask && header.client_id && !closed && { label: tr("Ask for a Deposit"), onSelect: () => setOpen("deposit") },
+        ]}
+        destructive={[!closed && mayMove("CANCELLED") && { label: tr("Cancel the File"), onSelect: () => void move(header, "CANCELLED") }]}
+      >
+        {form.form}
+        {dialog}
+        {open === "report" && <FileReportWindow file={header} onClose={() => setOpen(null)} />}
+        <DepositInvoiceDialog open={open === "deposit"} start={{ dossierId: header.dossier_id }} onClose={() => setOpen(null)} />
+      </WorksheetActions>
       {(error || form.error) && <ErrorState message={(error || form.error) as string} />}
-      {form.form}
-      {dialog}
-      <DepositInvoiceDialog open={asking} start={{ dossierId: header.dossier_id }} onClose={() => setAsking(false)} />
     </div>
   );
 }
 
-/** The identity block: reference, what it is, and where it is going. Page-only:
- *  on a phone the sheet's own title bar says it. */
-function FileHeaderCard({ header, actions }: { header: FileHeader; actions: React.ReactNode }) {
+/** Which file it is and where it is going. A sheet's title bar has its reference already. */
+function FileHeaderCard({ variant, header, actions }: { variant: "page" | "modal"; header: FileHeader; actions: React.ReactNode }) {
   const service = serviceLabel(header);
   return (
-    <Record360Header
+    <WorksheetHeader
+      variant={variant}
       title={header.ref}
       titleClassName="num"
       subtitle={header.title}
@@ -670,6 +646,11 @@ function FileHeaderCard({ header, actions }: { header: FileHeader; actions: Reac
         <>
           <Pill tone={tone(header.status)}>{fileStatusLabel(header.status)}</Pill>
           {service && <Pill tone="mute">{service}</Pill>}
+          {variant === "modal" && (
+            <span className="text-sm text-muted-foreground">
+              {[header.client_name, routeLabel(header)].filter(Boolean).join(" · ")}
+            </span>
+          )}
         </>
       }
       meta={[
@@ -696,6 +677,7 @@ export function OperationFile360({
   variant = "page",
   onChanged,
   onNamed,
+  onTyped,
 }: {
   fileId: string;
   variant?: "page" | "modal";
@@ -703,6 +685,8 @@ export function OperationFile360({
   onChanged?: () => void;
   /** The sheet around this view learns its title from the file itself. */
   onNamed?: (ref: string) => void;
+  /** The sheet around this view asks before it closes over something typed. */
+  onTyped?: (unsaved: boolean) => void;
 }) {
   // Fresh on every visit: it adds up what a dozen other screens write.
   const ov = useResource(() => api.getOverview(fileId), [fileId], { fresh: true });
@@ -712,7 +696,12 @@ export function OperationFile360({
   // `?tab=` rather than `useState`: a colleague can be sent straight to the
   // Money tab of a file, and the tab survives a refresh. Each tab pressed is a
   // step for the back arrow; "← Files" and the sheet's ✕ leave in one press.
-  const [tab, setTab] = useUrlTab<File360Tab>(FILE_360_TABS, "details");
+  const [tab, openTab] = useUrlTab<File360Tab>(FILE_360_TABS, "details");
+  const typed = useTypedGuard();
+  const { unsaved } = typed;
+  React.useEffect(() => onTyped?.(unsaved), [onTyped, unsaved]);
+  /** Another tab closes the form of this one: what was typed in it is asked about first. */
+  const setTab = (next: File360Tab) => (next === tab ? undefined : typed.guard.leave(() => openTab(next)));
   const d = ov.data;
 
   // `ov.reload` is a stable callback; `ov` itself is a fresh object every
@@ -781,24 +770,12 @@ export function OperationFile360({
       onChanged={reload}
     />
   );
-  const service = serviceLabel(header);
 
   return (
     <div className="space-y-5">
-      {variant === "page" ? (
-        <FileHeaderCard header={header} actions={actions} />
-      ) : (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={tone(header.status)}>{fileStatusLabel(header.status)}</Pill>
-            {service && <Pill tone="mute">{service}</Pill>}
-            <span className="text-sm text-muted-foreground">
-              {[header.client_name, routeLabel(header)].filter(Boolean).join(" · ")}
-            </span>
-          </div>
-          {actions}
-        </div>
-      )}
+      <FileHeaderCard variant={variant} header={header} actions={actions} />
+      {typed.tabQuestion}
+      {typed.linkQuestion}
 
       {closed && d.closing && <ClosedFile fileId={fileId} status={header.status} closing={d.closing} />}
 
@@ -856,7 +833,7 @@ export function OperationFile360({
       )}
 
       {d.readiness && (ready || paid) && (
-        <ReadinessBanner readiness={{ ...d.readiness, ready_to_complete: ready }} header={header} onChanged={reload} />
+        <ReadinessBanner readiness={{ ...d.readiness, ready_to_complete: ready }} />
       )}
 
       <SectionTabs
@@ -868,21 +845,23 @@ export function OperationFile360({
         tabs={tabs}
       />
 
-      {activeTab === "details" && <DetailsTab key={stamp} fileId={fileId} header={header} onJump={setTab} onChanged={reload} />}
-      {activeTab === "containers" && <ContainersTab fileId={fileId} status={header.status} />}
-      {activeTab === "extra-charges" && <FileExtraCharges header={header} stamp={stamp} onContainers={() => setTab("containers")} onChanged={reload} />}
-      {activeTab === "itinerary" && <ItineraryEditor dossierId={fileId} closed={closed} />}
-      {/* The chain, its dates and its actions are one component shared with the
-          Milestones screen, the client's questions on each stage included. */}
-      {activeTab === "milestones" && (
-        <MilestoneChain dossierId={fileId} clientId={header.client_id} closed={closed} onChanged={reload} />
-      )}
-      {activeTab === "tasks" && <FileTasksTab fileId={fileId} closed={closed} />}
-      {activeTab === "queries" && <QTickets dossierId={fileId} />}
-      {activeTab === "money" && <MoneyTab m={d.money} />}
-      {activeTab === "people" && <PeopleTab header={header} people={d.people} onChanged={reload} />}
-      {activeTab === "documents" && <FileDocumentsTab d={d} onChanged={reload} />}
-      {activeTab === "supporting-documents" && <FileSupportingDocuments file={header} />}
+      <TypedContext.Provider value={typed.guard}>
+        {activeTab === "details" && <DetailsTab key={stamp} fileId={fileId} header={header} onJump={setTab} onChanged={reload} />}
+        {activeTab === "containers" && <ContainersTab fileId={fileId} status={header.status} />}
+        {activeTab === "extra-charges" && <FileExtraCharges header={header} stamp={stamp} onContainers={() => setTab("containers")} onChanged={reload} />}
+        {activeTab === "itinerary" && <ItineraryEditor dossierId={fileId} closed={closed} />}
+        {/* The chain, its dates and its actions are one component shared with the
+            Milestones screen, the client's questions on each stage included. */}
+        {activeTab === "milestones" && (
+          <MilestoneChain dossierId={fileId} clientId={header.client_id} closed={closed} onChanged={reload} />
+        )}
+        {activeTab === "tasks" && <FileTasksTab fileId={fileId} closed={closed} />}
+        {activeTab === "queries" && <QTickets dossierId={fileId} />}
+        {activeTab === "money" && <MoneyTab m={d.money} />}
+        {activeTab === "people" && <PeopleTab header={header} people={d.people} onChanged={reload} />}
+        {activeTab === "documents" && <FileDocumentsTab d={d} onChanged={reload} />}
+        {activeTab === "supporting-documents" && <FileSupportingDocuments file={header} />}
+      </TypedContext.Provider>
     </div>
   );
 }
@@ -908,11 +887,14 @@ export function OperationFile360Modal({
   onChanged?: () => void;
 }) {
   const [named, setNamed] = React.useState<string>();
+  const [unsaved, setUnsaved] = React.useState(false);
+  const [close, closeQuestion] = useCloseGuard(unsaved, onClose);
   return (
     // The reference alone, as on the two papers: with a word in front of it, the
     // end of the reference is what a phone cut off.
-    <Dialog open onClose={onClose} size="xl" title={named || refLabel || tr("Operations File")}>
-      <OperationFile360 fileId={fileId} variant="modal" onChanged={onChanged} onNamed={setNamed} />
+    <Dialog open onClose={close} size="xl" title={named || refLabel || tr("Operations File")}>
+      <OperationFile360 fileId={fileId} variant="modal" onChanged={onChanged} onNamed={setNamed} onTyped={setUnsaved} />
+      {closeQuestion}
     </Dialog>
   );
 }

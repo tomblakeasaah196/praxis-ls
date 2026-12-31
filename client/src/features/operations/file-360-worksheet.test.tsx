@@ -1,0 +1,122 @@
+/**
+ * An operations file is a worksheet like the others (owner, 31/12/2026): one main
+ * button, View, the pencil and the three dots. And what somebody typed on one of
+ * its tabs is asked about before it is lost.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { ShellContext } from "@/app/layout/shell-context";
+import type { NavAccess } from "@/lib/nav-access";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+
+const report = vi.hoisted(() => vi.fn(async () => new Blob(["%PDF"])));
+vi.mock("@/lib/api-client", async () => ({ ...(await apiClientMock()), tenantBlob: report }));
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+vi.mock("@/components/pdf-pages", () => ({ PdfPages: () => null }));
+
+import { OperationFile360Page } from "./file-360";
+
+const ID = "d-1";
+const FILE = { dossier_id: ID, ref: "OPS-2027-0001", status: "IN_PROGRESS", client_id: "cl-1", milestone_total: 10, milestone_done: 4, milestone_left: 6 };
+const OVERVIEW = {
+  dossier: FILE, readiness: null, costing: { count: 0 }, costs: { gl_entries: 0 }, invoicing: { count: 0 }, milestones: {},
+  procurement: { po_count: 0 }, documents: { transit_orders: 0, delivery_notes: 0 },
+};
+const DONE = { ...FILE, milestone_done: 10, milestone_left: 0 };
+const READY = { milestones_complete: true, fully_collected: false, ready_to_complete: true };
+const LEG = { itinerary_leg_id: "leg-1", leg_type: "PICKUP", mode: "ROAD", source: "MANUAL", origin: "Warehouse", destination: "Port", status: "PLANNED", notes: "Gate 2" };
+
+const ALL = ["read", "create", "edit", "approve", "delete"];
+function show(dossier: object, over: object = {}, { actions = ALL, tab = "?tab=tasks" } = {}) {
+  const access = {
+    modules: ["MOD-29", "MOD-31", "MOD-64C"], groups: [], byGroup: {}, isCeo: false, version: "v",
+    actions: { "MOD-29": actions, "MOD-31": ["read"], "MOD-64C": ["read"] },
+  } as unknown as NavAccess;
+  return renderScreen(
+    <ShellContext.Provider
+      value={{ access, ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {} }}
+    >
+      <OperationFile360Page />
+    </ShellContext.Provider>,
+    {
+      routes: { [`/operations/${ID}/360`]: { ...OVERVIEW, dossier, ...over }, [`/operations/${ID}/itinerary`]: [LEG] },
+      path: `/operations/files/${ID}${tab}`,
+      pattern: "/operations/files/:fileId",
+    },
+  );
+}
+/** The buttons beside the reference, in their order. */
+async function offered() {
+  const heading = await screen.findByRole("heading", { level: 1, name: "OPS-2027-0001" });
+  const card = heading.closest("div.rounded-lg, section, header, [class*='rounded']")!;
+  return [...card.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") || b.textContent);
+}
+
+beforeEach(() => report.mockClear());
+
+describe("the buttons of an operations file", () => {
+  it("while its milestones are not done: completing it is offered, not as the strong button", async () => {
+    show(FILE);
+    expect(await offered()).toEqual(["Complete the File", "Edit", "Operations file actions"]);
+    expect(screen.getByRole("button", { name: "Complete the File" }).className).not.toMatch(/btn-primary/);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Operations file actions" }));
+    expect((await screen.findAllByRole("menuitem")).at(-1)).toHaveTextContent("Cancel the File");
+  });
+
+  it("once they are done: complete it, said once, and its report is there to view", async () => {
+    show(DONE, { readiness: READY });
+    expect(await offered()).toEqual(["Complete the File", "View", "Edit", "Operations file actions"]);
+    expect(screen.getByRole("button", { name: "Complete the File" }).className).toMatch(/btn-primary/);
+    expect(screen.getByText("This file can be completed.")).toBeInTheDocument();
+  });
+
+  it("with no milestones: start it", async () => {
+    show({ ...FILE, status: "OPEN", milestone_total: 0, milestone_done: 0, milestone_left: 0 });
+    expect((await offered())[0]).toBe("Start the File");
+  });
+
+  it("once closed: only its report", async () => {
+    show({ ...DONE, status: "COMPLETED" });
+    expect(await offered()).toEqual(["View"]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "View" }));
+    expect(await screen.findByRole("dialog", { name: "Report of OPS-2027-0001" })).toBeInTheDocument();
+    expect(report).toHaveBeenCalledWith("/operations/d-1/report?for=us&lang=en", expect.anything());
+  });
+
+  it("a reader who may change nothing is offered nothing", async () => {
+    show(FILE, {}, { actions: ["read"] });
+    expect(await offered()).toEqual([]);
+  });
+});
+
+describe("something typed on a tab", () => {
+  it("is asked about before another tab closes it, and kept when they stay", async () => {
+    const user = userEvent.setup();
+    show(FILE, {}, { tab: "?tab=itinerary" });
+    await user.click(await screen.findByRole("button", { name: /^Edit Pickup/ }));
+    const milestones = screen.getByRole("button", { name: /^Milestones/ });
+
+    const notes = screen.getByDisplayValue("Gate 2");
+    await user.type(notes, ", before noon");
+    await user.click(milestones);
+    expect(await screen.findByText("Leave without saving?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Keep Editing" }));
+    expect(screen.getByDisplayValue("Gate 2, before noon")).toBeInTheDocument();
+
+    await user.click(milestones);
+    await user.click(await screen.findByRole("button", { name: "Leave Without Saving" }));
+    await waitFor(() => expect(screen.queryByDisplayValue("Gate 2, before noon")).toBeNull());
+    expect(screen.getByRole("button", { name: /^Milestones/ })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("nothing typed, nothing asked", async () => {
+    const user = userEvent.setup();
+    show(FILE, {}, { tab: "?tab=itinerary" });
+    await user.click(await screen.findByRole("button", { name: /^Edit Pickup/ }));
+    await user.click(screen.getByRole("button", { name: /^Milestones/ }));
+    expect(screen.queryByText("Leave without saving?")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Milestones/ })).toHaveAttribute("aria-current", "page");
+  });
+});

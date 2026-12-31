@@ -6,23 +6,24 @@
  * `delivery-note-360.tsx`: the list needs the 360 and the 360 needs the form, so
  * one file for all of them would be a cycle.
  *
- * Search, the status and the pages are the database's: see `transit-orders.tsx`.
+ * The list rule (FRONTEND_GUIDE §3.2), as in `transit-orders.tsx`: the row opens
+ * the note, View is on its page, and the search, the status and the page are the
+ * database's and stay in the address.
  */
 import * as React from "react";
 import { useTrailTitle } from "@/app/layout/nav-trail-context";
 import type { Column } from "@/components/data-list";
-import { DocButton } from "@/components/doc-button";
 import { ListPage } from "@/components/list-page";
+import { StateTiles } from "@/components/state-tiles";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
+import { SearchField } from "@/components/ui/search-field";
 import { dateFmt, num } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { useRecordOpener } from "@/lib/record-360";
 import { useCan } from "@/lib/route-access";
-import { useDebounced } from "@/lib/use-debounced";
+import { useListFilters } from "@/lib/use-list-filters";
 import { useRegister } from "@/lib/use-register";
 import { useResource } from "@/lib/use-resource";
 import { DELIVERY_NOTES_PATH, DeliveryNote360Modal } from "./delivery-note-360";
@@ -34,15 +35,13 @@ const PAGE_SIZE = 25;
 
 export function DeliveryNotesPage() {
   const can = useCan("MOD-32");
-  const [status, setStatus] = React.useState("");
-  const [q, setQ] = React.useState("");
-  const search = useDebounced(q, 300);
+  const find = useListFilters(["status"]);
 
   // `?focus=` is the record open over the list, so it stays where it is in it.
   const list = useRegister<api.DeliveryNote>(
     "/delivery-notes",
-    { q: search, status },
-    { opensBy: "-delivery_date", also: [{ by: "received_at", label: tr("Received On") }], bringForward: false, pageSize: PAGE_SIZE },
+    find.asked,
+    { opensBy: "-delivery_date", also: [{ by: "received_at", label: tr("Received On") }], bringForward: false, pageInAddress: true, pageSize: PAGE_SIZE },
   );
   const { data: counts, reload: reloadCounts } = useResource(() => api.deliveryNoteSummary(), []);
   const [creating, setCreating] = React.useState(false);
@@ -113,32 +112,9 @@ export function DeliveryNotesPage() {
         </span>
       ),
     },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => (
-        <div className="flex justify-end">
-          <DocButton
-            docType="DELIVERY_NOTE"
-            id={r.delivery_note_id}
-            title={paperTitle("DELIVERY_NOTE", r)}
-            label={tr("View")}
-          />
-        </div>
-      ),
-    },
   ];
 
   const all = Object.values(counts || {}).reduce((sum, n) => sum + (n || 0), 0);
-  const tile = (label: string, value: number | undefined, key: string) => (
-    <KpiTile
-      label={label}
-      value={num(value ?? 0)}
-      active={status === key}
-      ariaLabel={label}
-      onClick={() => setStatus(status === key ? "" : key)}
-    />
-  );
   const newNote = can("create") ? <Button onClick={() => setCreating(true)}>{tr("New Note")}</Button> : undefined;
 
   return (
@@ -149,22 +125,24 @@ export function DeliveryNotesPage() {
       action={newNote}
       tabs={<HubTabs />}
       kpis={
-        <KpiRow>
-          {tile(tr("All Notes"), all, "")}
-          {tile(tr("Drafts"), counts?.DRAFT, "DRAFT")}
-          {tile(tr("Out for Delivery"), counts?.ISSUED, "ISSUED")}
-          {tile(tr("Delivered"), counts?.DELIVERED, "DELIVERED")}
-          {tile(tr("Cancelled"), counts?.CANCELLED, "CANCELLED")}
-        </KpiRow>
+        <StateTiles
+          value={find.asked.status}
+          onPick={(status) => find.set("status", status)}
+          tiles={[
+            { value: "", label: tr("All Notes"), count: all },
+            { value: "DRAFT", label: tr("Drafts"), count: counts?.DRAFT },
+            { value: "ISSUED", label: tr("Out for Delivery"), count: counts?.ISSUED },
+            { value: "DELIVERED", label: tr("Delivered"), count: counts?.DELIVERED },
+            { value: "CANCELLED", label: tr("Cancelled"), count: counts?.CANCELLED },
+          ]}
+        />
       }
       toolbar={
-        <Input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          aria-label={tr("Search delivery notes")}
+        <SearchField
+          {...find.search}
+          label={tr("Search delivery notes")}
           placeholder={tr("Search by number, file, client or receiver…")}
-          className="w-full sm:max-w-sm"
+          className="sm:max-w-sm"
         />
       }
       {...list.table}
@@ -176,17 +154,11 @@ export function DeliveryNotesPage() {
         hint: tr("Create one from an operations file when its goods are ready to go out."),
         action: newNote,
       }}
-      filtered={!!search || !!status}
+      filtered={find.narrowed}
       emptyFiltered={{
         title: tr("No Matching Delivery Notes"),
         action: (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setQ("");
-              setStatus("");
-            }}
-          >
+          <Button variant="outline" onClick={find.clear}>
             {tr("Clear Filters")}
           </Button>
         ),
