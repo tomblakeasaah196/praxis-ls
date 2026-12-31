@@ -315,6 +315,9 @@ module.exports = {
   cancelPapersRequest: asyncHandler(async (req, res) => res.json({
     data: await req.tenantDb((c) => papers.cancelRequest(c, { employeeId: req.params.id, requestId: req.params.requestId, actor: actor(req) })),
   })),
+  mergePapers: asyncHandler(async (req, res) => res.json({
+    data: await req.tenantDb((c) => papers.mergeDoubles(c, { employeeId: req.params.id, actor: actor(req) })),
+  })),
   reviewDocument: asyncHandler(async (req, res) => res.json({
     data: await req.tenantDb((c) => papers.reviewDocument(c, {
       employeeId: req.params.id, documentId: req.params.documentId, decision: req.body.decision,

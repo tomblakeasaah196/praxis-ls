@@ -112,6 +112,8 @@ router.post("/:id/documents/:documentId/review", requirePermission(MODULE, "edit
 router.post("/:id/papers/requests", requirePermission(MODULE, "edit"), validator.papersRequest, controller.requestPapers);
 router.post("/:id/papers/requests/:requestId/cancel", requirePermission(MODULE, "edit"), controller.cancelPapersRequest);
 router.post("/:id/papers/link", requirePermission(MODULE, "edit"), controller.papersLink);
+// A paper listed twice, once with its file and once with its number and dates: one line.
+router.post("/:id/papers/merge", requirePermission(MODULE, "edit"), controller.mergePapers);
 
 router.post("/:id/allowances", requirePermission(MODULE, "edit"), validator.allowance, controller.addAllowance);
 router.patch("/:id/allowances/:allowanceId", requirePermission(MODULE, "edit"), validator.allowancePatch, controller.updateAllowance);

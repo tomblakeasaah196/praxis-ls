@@ -13,7 +13,8 @@
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useIsDesktop } from "@/lib/use-media-query";
-import { useRecordParam } from "@/app/layout/nav-trail-context";
+import { sameScreen } from "@/app/layout/nav-trail";
+import { useNavTrail, useRecordParam } from "@/app/layout/nav-trail-context";
 
 /** What an address says about the INSIDE of a record (`lib/use-url-tab.ts`):
  *  its tab, the field to ring, the window to open on arrival. */
@@ -43,6 +44,23 @@ export const recordPath = (basePath: string, id: string, inside = "") =>
  *  that predates the route already writes. */
 export const recordSheetPath = (basePath: string, id: string, inside = "") =>
   `${basePath}?focus=${encodeURIComponent(id)}${inside ? `&${inside}` : ""}`;
+
+/**
+ * The address of a list as the reader left it: its search, its total, its page.
+ * For the "← Transit Orders" link of a record's page, which went to the bare
+ * list and lost all three. Opened from a link, with no list behind it, a record
+ * goes back to the whole list.
+ */
+export function useListAsLeft(basePath: string): string {
+  const { steps } = useNavTrail();
+  const left = steps(-1).find(({ entry }) => sameScreen(entry.url, basePath))?.entry.url;
+  if (!left) return basePath;
+  const [path, query] = left.split("?");
+  const kept = new URLSearchParams(query);
+  // A record that was open over it is not where the reader asks to go.
+  for (const key of ["focus", ...INSIDE]) kept.delete(key);
+  return kept.size ? `${path}?${kept}` : path;
+}
 
 /**
  * How a row opens, decided in JavaScript rather than in CSS.
