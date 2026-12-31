@@ -25,7 +25,8 @@
  *
  * NOTHING IS TYPED TWICE. The request carries the service type's file fields
  * (`quote_request.file_details`), the required ones demanded here, when the
- * price is asked for, because that is when Operations need them. When the
+ * price is asked for, because that is when Operations need them; where the goods
+ * start is asked and never demanded (`neededToPrice`). When the
  * request is won the file opens with them and the costing attaches to it
  * (quote_request.win.js, `attachToFile` below).
  *
@@ -235,6 +236,22 @@ const isFileStage = (f) =>
   !f.is_required && (FILE_STAGE_ROLES.has(String(f.facet_role || "").toUpperCase()) || FILE_STAGE_KEYS.has(f.key));
 
 /**
+ * Where the goods start never stops a costing request, on any service (owner,
+ * 31/12/2026): a client says "ten 40' containers to Cameroon" and gives no port
+ * of loading, and the commercial invoice is enough to price it. The question
+ * stays on the form, optional. Read from what a field means, not from a list of
+ * services, so a service or a form the company adds later follows it too.
+ *
+ * Only this ask is relaxed. The company's own form still requires the field when
+ * a file is opened by hand, and a file opened by a win lists it for Operations
+ * to fill in (`left.to_fill`).
+ */
+const ORIGIN_ROLES = new Set(["ORIGIN", "COLLECTION"]);
+const ORIGIN_COLUMNS = new Set(["pol", "place_receipt"]);
+const isOrigin = (f) => ORIGIN_ROLES.has(String(f.facet_role || "").toUpperCase()) || ORIGIN_COLUMNS.has(f.column_name);
+const neededToPrice = (f) => Boolean(f.is_required) && !isOrigin(f);
+
+/**
  * A choice as a person reads it (E2E-31): never a dash between a code and its
  * name ("IM4 (Home use)", not "IM4 — Home use"), and an Incoterm spelled one
  * way, the ICC's, as every other screen spells it (@praxis/shared incoterms):
@@ -261,7 +278,11 @@ function quoteStageForm(form, lang = "en") {
       ...g,
       fields: (g.fields || [])
         .filter((f) => !isFileStage(f))
-        .map((f) => (Array.isArray(f.options) && f.options.length ? { ...f, options: f.options.map((o) => readableOption(o, lang)) } : f)),
+        .map((f) => ({
+          ...f,
+          is_required: neededToPrice(f),
+          ...(Array.isArray(f.options) && f.options.length ? { options: f.options.map((o) => readableOption(o, lang)) } : {}),
+        })),
     }))
     .filter((g) => g.fields.length > 0);
   return { ...form, groups };
@@ -301,8 +322,8 @@ async function fileForm(client, { quoteRequestId, lang = "en" }) {
 }
 
 /**
- * The required file fields this request still lacks, named as the form names
- * them, or an empty list. A service type with no form requires nothing.
+ * The file fields Operations need to price this request and do not have, named
+ * as the form names them, or an empty list. The origin is never one of them. A service type with no form requires nothing.
  */
 async function missingFileFields(client, { serviceTypeId, values }) {
   const set = await shipmentRepo().activeFieldSet(client, serviceTypeId);
@@ -310,7 +331,7 @@ async function missingFileFields(client, { serviceTypeId, values }) {
   const fields = (await shipmentRepo().fieldsOf(client, set.service_type_field_set_id, { activeOnly: true })).filter((f) => !isSystemFilled(f));
   const blank = (v) => v === null || v === undefined || (typeof v === "string" && v.trim() === "") || (Array.isArray(v) && !v.length);
   return fields
-    .filter((f) => f.is_required && f.is_active !== false && blank(values[f.key]))
+    .filter((f) => neededToPrice(f) && f.is_active !== false && blank(values[f.key]))
     .map((f) => ({ key: f.key, label: f.label_en || f.label_fr || f.key }));
 }
 

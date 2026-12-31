@@ -110,7 +110,7 @@ const invoice = p.paper(INVOICE, (d, cfg, entity) => {
       ...fileOf(d, block),
     ], block ? { widths: [5, 2, 2, 0, 3] } : {}),
     block,
-    p.priceTable(money, cfg),
+    p.priceTable(money, cfg, { complete: true }),
     // What is written out is what was billed, never what an advance leaves to pay.
     p.totalBlock(money.made, money, cfg, { words: p.inWords(d.amount_in_words, d, money.ccy, cfg, "Arrêtée la présente facture à la somme de") }),
     // The advance deducted when it was posted (INV-08). Money received since is
@@ -135,7 +135,7 @@ const creditNote = p.paper(CREDIT_NOTE, (d, cfg, entity) => {
       ...fileOf(d, block),
     ]),
     block,
-    p.priceTable(money, cfg),
+    p.priceTable(money, cfg, { complete: true }),
     p.totalBlock(money.made, money, cfg, {
       label: L("Total avoir TTC", "Credit Total"),
       words: p.inWords(d.amount_in_words, d, money.ccy, cfg, "Arrêté le présent avoir à la somme de"),

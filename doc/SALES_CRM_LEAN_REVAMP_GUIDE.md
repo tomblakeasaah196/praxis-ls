@@ -173,7 +173,9 @@ Old URLs redirect, so links in emails, notifications and the AI keep working (§
 >   composer with the compliance request's words in the company's language. A reply's attachments are
 >   filed on a request with one click (**From the Company's Mail**, **File on Request**).
 > - **Request Costing** (ENG-04): from an open request, with a deadline (two working days, 17:00), Operations
->   or a named officer, watchers and the service's required file fields. Operations price it in a costing
+>   or a named officer, watchers and the service's required file fields, except where the goods start (port
+>   of loading, origin airport, place of collection), which is asked and never demanded on any service
+>   (owner, 31/12/2026). Operations price it in a costing
 >   with no file, from **Costing · Costing Requests**; **Send to Sales** needs a costing submitted for
 >   approval. **Create Quotation** is then the Next Move. On the win the costing moves onto the new file and
 >   the request's file fields open it; a win or a loss withdraws a live ask.

@@ -29,6 +29,8 @@
  */
 "use strict";
 
+const { printedUnit } = require("@praxis/shared").quotation;
+
 const { clientLabel } = require("@praxis/shared").dictionarySibling;
 
 const OTHER = { key: "OTHER", fr: "Autres Frais", en: "Other Charges", sort: 1000 };
@@ -97,6 +99,7 @@ const amountOf = (l) =>
  * line table renders it unchanged, with the lines' VAT added up in `vat` when
  * they carry it (vat-amounts.js). `is_disbursement` when every line in it was
  * paid for the client, `tax` the rate when the whole family is taxed at one.
+ * `family` is its key and its lines, for `withUnits`; no paper prints it.
  * Ordered by the heading's registry order.
  * Totals are untouched: the sum of the groups IS the sum of the lines.
  *
@@ -119,8 +122,9 @@ function groupLines(lines = [], lang = "en", registry = [], order = null) {
   const groups = new Map();
   for (const l of Array.isArray(lines) ? lines : []) {
     const h = resolveHeading(l, registry);
-    if (!groups.has(h.key)) groups.set(h.key, { heading: h, amount: 0, vat: null, passed: 0, ours: 0, rates: new Set() });
+    if (!groups.has(h.key)) groups.set(h.key, { heading: h, amount: 0, vat: null, passed: 0, ours: 0, rates: new Set(), lines: [] });
     const g = groups.get(h.key);
+    g.lines.push(l);
     g.amount += amountOf(l);
     if (l.vat !== undefined && l.vat !== null) g.vat = (g.vat || 0) + Number(l.vat);
     if (l.is_disbursement === true) g.passed += 1;
@@ -140,6 +144,7 @@ function groupLines(lines = [], lang = "en", registry = [], order = null) {
         label: inLang(g.heading, lang),
         qty: 1,
         unit: amount,
+        family: { key: g.heading.key, lines: g.lines },
         tax: !g.passed && g.rates.size === 1 ? [...g.rates][0] : null,
         amount,
         is_disbursement: g.ours === 0,
@@ -148,4 +153,13 @@ function groupLines(lines = [], lang = "en", registry = [], order = null) {
     });
 }
 
-module.exports = { groupLines, resolveHeading, familyRank, OTHER };
+/**
+ * The families with how many and at what price for one (owner, 31/12/2026): the
+ * quantity typed for the family (`units`, its `family_units`), else the one its
+ * lines share, else one. Asked of the amounts as they print, so that a row's
+ * quantity times its unit price is always its amount (shared `printedUnit`).
+ */
+const withUnits = (rows, { units = null, decimals = 2 } = {}) => rows.map(({ family, ...r }) =>
+  (family ? { ...r, ...printedUnit(family.lines, r.amount, { typed: (units || {})[family.key] || null, decimals }) } : r));
+
+module.exports = { groupLines, withUnits, resolveHeading, familyRank, OTHER };

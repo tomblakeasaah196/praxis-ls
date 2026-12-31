@@ -6,14 +6,14 @@
 import { describe, expect, it } from "vitest";
 import type { TaxCode } from "@/lib/masterdata-api";
 import { blankLine, toQLine, type QLine } from "./quotation-model";
-import { figuresOf, importLines, priceFamily, printFamily, refusedIn, settle, type Sheet } from "./quotation-worksheet-model";
+import { countFamily, figuresOf, importLines, priceFamily, priceTotal, priceUnit, printFamily, reasonOf, refusedIn, settle, unitOf, type Sheet } from "./quotation-worksheet-model";
 
 const taxCodes = [{ tax_code_id: "std", rate_percent: "19.25" }, { tax_code_id: "zero", rate_percent: "0" }] as unknown as TaxCode[];
 const rules = { registry: [], taxCodes, decimals: 0 };
 const line = (label: string, unit_cost: string, over: Partial<QLine> = {}): QLine => ({ ...blankLine("std"), label, unit_cost, client_heading: "Agency", ...over });
 const paid = (cost: string) => line("Port dues", cost, { unit_price: cost, is_disbursement: true, tax_code_id: null });
 const KEY = "custom:agency";
-const sheet = (lines: QLine[]): Sheet => ({ lines, familyOrder: null, billing: {}, prices: {} });
+const sheet = (lines: QLine[]): Sheet => ({ lines, familyOrder: null, billing: {}, prices: {}, units: {} });
 const at = (s: Sheet, price: number) => {
   const out = priceFamily(s, KEY, price, rules);
   if ("refused" in out) throw new Error(out.refused);
@@ -68,6 +68,69 @@ describe("a family sold at one price", () => {
     const stored = { label: "Kilos", qty: "12500.0000", unit_cost: "4.80", unit_price: "21.33", line_ht: "266667.00" };
     expect(toQLine(stored as never, 0).line_ht).toBe(266_667);
     expect(toQLine({ ...stored, qty: "10", line_ht: "213.00" } as never, 0).line_ht).toBeNull();
+  });
+});
+
+describe("how many of a family, and at what price for one", () => {
+  type Out = ReturnType<typeof priceUnit>;
+  const got = (out: Out) => {
+    if ("refused" in out) throw new Error(out.refused);
+    return out.sheet;
+  };
+  const read = (s: Sheet) => {
+    const { qty, unit, exact } = unitOf(s.lines, s.units[KEY] ?? null, 0);
+    return [qty, unit, comesTo(s), ...(exact ? [] : ["inexact"])];
+  };
+  const boxes = () => sheet([line("Haulage", "300000", { qty: "4", unit_price: "350000" }), line("Escort", "20000", { qty: "4", unit_price: "25000" })]);
+
+  it("is the quantity its lines share, at their prices together; one, at the total, where they count different things", () => {
+    expect(read(boxes())).toEqual([4, 375_000, 1_500_000]);
+    expect(read(sheet([line("Staff", "8000", { qty: "5", unit_price: "10000" }), line("Fee", "0", { unit_price: "300000" }), line("File", "0", { unit_price: "20000" })]))).toEqual([1, 370_000, 370_000]);
+  });
+
+  it("another quantity shares the same total until a price for one is typed, and from then on moves it", () => {
+    const five = got(countFamily(boxes(), KEY, 5, rules));
+    expect(read(five)).toEqual([5, 300_000, 1_500_000]);
+    expect(five.billing).toEqual({});
+    const mine = got(priceUnit(five, KEY, 400_000, rules));
+    expect(read(mine)).toEqual([5, 400_000, 2_000_000]);
+    expect(read(got(countFamily(mine, KEY, 4, rules)))).toEqual([4, 400_000, 1_600_000]);
+    // What it costs us is counted by its lines, whatever the client is told.
+    expect(figuresOf(mine.lines, 0).cost).toBe(1_280_000);
+  });
+
+  it("a total typed after takes over: the quantity stays, and no longer moves it", () => {
+    const s = got(priceTotal(got(priceUnit(boxes(), KEY, 400_000, rules)), KEY, 1_800_000, rules));
+    expect(read(s)).toEqual([4, 450_000, 1_800_000]);
+    expect(s.units).toEqual({});
+    expect(read(got(countFamily(s, KEY, 3, rules)))).toEqual([3, 600_000, 1_800_000]);
+  });
+
+  it("left blank it is the lines' own again, and a price typed for one is kept with its cents", () => {
+    const five = got(countFamily(boxes(), KEY, 5, rules));
+    expect(got(countFamily(five, KEY, null, rules)).units).toEqual({});
+    const litres = got(priceUnit(got(countFamily(boxes(), KEY, 12_500, rules)), KEY, 12.55, rules));
+    expect(read(litres)).toEqual([12_500, 12.55, 156_875]);
+  });
+
+  it("says so when no price for one comes to the total", () => {
+    const s = got(countFamily(boxes(), KEY, 700_000, rules));
+    expect(read(s)).toEqual([700_000, 2.14, 1_500_000, "inexact"]);
+  });
+
+  it("that cannot be sold so is refused, and the sheet is not touched", () => {
+    expect(priceUnit(sheet([line("File", "1"), paid("200000")]), KEY, 1000, rules)).toEqual({ refused: "BELOW_PASSED_ON" });
+  });
+
+  it("a costing imported counts again a family whose price went, and leaves one that stays", () => {
+    const mine = got(priceUnit(boxes(), KEY, 400_000, rules));
+    expect(importLines(mine, boxes().lines, rules).sheet.units).toEqual({ [KEY]: { qty: 4, unit_price: 400_000 } });
+    expect(importLines(mine, [line("Truck", "1", { client_heading: "Transport" })], rules).sheet.units).toEqual({});
+  });
+
+  it("one reason for no VAT when they give the same, and none to show when they differ", () => {
+    const says = (...reasons: (string | null)[]) => reasonOf(reasons.map((vat_reason) => line("File", "1", { vat_reason })));
+    expect([says(null, ""), says("Exempt", "Exempt"), says("Exempt", null), says()]).toEqual(["", "Exempt", null, null]);
   });
 });
 

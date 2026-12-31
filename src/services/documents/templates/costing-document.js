@@ -39,7 +39,7 @@ const k = require("./kit");
 const s = require("./sheet");
 const { clientLabel } = require("@praxis/shared").dictionarySibling;
 const { addressOnPaper } = require("./client-address");
-const { inWords, unitOf } = require("./priced-document");
+const { inWords, unitOf, COLUMNS } = require("./priced-document");
 const { shipmentBlock } = require("./shipment-block");
 const { CLIENT, CLIENT_ADDRESS, CARRIER, BL } = require("./sample-records");
 const { addUp } = require("./vat-amounts");
@@ -190,13 +190,14 @@ function build(data, cfg, entity, verify) {
         { key: "label", label: L("Désignation", "Description") },
         { key: "qty", label: L("Qté", "Qty"), num: true },
         { key: "unit", label: inUnit(L("Prix unitaire", "Unit Price")), num: true },
-        { key: "vat", label: inUnit(L("TVA", "VAT")), num: true },
-        { key: "amount", label: inUnit(L("Montant HT", "Amount")), num: true },
+        { key: "amount", label: inUnit(COLUMNS.ht), num: true },
+        { key: "vat", label: inUnit(COLUMNS.vat), num: true },
+        { key: "ttc", label: inUnit(COLUMNS.ttc), num: true },
       ], printed.map((l, i) => {
         const [label, code] = lineName(l, lang);
         const row = { label, tag: code, qty: has(l.qty) ? s.typedFigure(l.qty, 4, cfg) : "" };
         if (l.price_missing) return { ...row, unit: { words: plain(NO_PRICE, lang) } };
-        return { ...row, unit: has(l.unit) ? s.unitFigure(l.unit, cfg, ccy) : "", vat: figure(vats[i]), amount: figure(l.amount) };
+        return { ...row, unit: has(l.unit) ? s.unitFigure(l.unit, cfg, ccy) : "", amount: figure(l.amount), vat: figure(vats[i]), ttc: figure(l.amount + vats[i]) };
       })),
       s.summary([
         [L("Sous-total HT", "Subtotal, Before VAT"), figure(ht), part(t.disbursement_total, L("dont débours, au coût", "of which disbursements, at cost"), printed.map((l) => l.amount))],

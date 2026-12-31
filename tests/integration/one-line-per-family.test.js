@@ -170,7 +170,7 @@ d("one line per family, and the split is the ledger's", () => {
       const families = rows.filter((r) => names.some((n) => n.test(r[0] || "")));
       expect(families.map((r) => r[0])).toEqual(names.map((n) => expect.stringMatching(n)));
       // What the family comes to: our fee, the export file and the duties together.
-      expect(families.map((r) => figure(r[r.length - 1]))).toEqual([99999 + 1234567 + 41001, 23850 + 17]);
+      expect(families.map((r) => figure(r[r.length - 3]))).toEqual([99999 + 1234567 + 41001, 23850 + 17]);
       for (const hidden of ["Clearance Fee", "Duties", "Export File", "Scanner"]) expect(html).not.toContain(hidden);
     }
   });
@@ -191,7 +191,7 @@ d("one line per family, and the split is the ledger's", () => {
       const { credited } = await creditNote();
       const { rows, html } = await paper("CREDIT_NOTE", credited, language);
       // The fee was moved to this family on the invoice: its catalogue heading is another.
-      expect(rows.find((r) => r[0] === family).slice(-2).map(figure)).toEqual([1925, 10000]);
+      expect(rows.find((r) => r[0] === family).slice(-3).map(figure)).toEqual([10000, 1925, 11925]);
       expect(words(html)).toContain(`F-${tag}`);
       expect(words(html).toUpperCase()).toContain(inWords);
       expect(html).not.toContain("Clearance Fee");

@@ -41,7 +41,7 @@ const WORDS = "a figure the payload carries, in words";
 const PRINTED = new Map(Object.entries({
   FINAL_INVOICE: {
     card: ["party"],
-    own: ["posted_on", "advance_received", "advance_vat", "deposits", "family_order", { lines: ["is_disbursement"] }],
+    own: ["posted_on", "advance_received", "advance_vat", "deposits", "family_order", "family_units", { lines: ["is_disbursement"] }],
     around: [...CLIENT_PAPER, "client_headings", { lines: CATALOGUE }],
     covered: { amount_in_words: WORDS },
   },
@@ -55,7 +55,7 @@ const PRINTED = new Map(Object.entries({
 
   QUOTATION: {
     card: ["party"],
-    own: ["title", "version", "notes", "terms", "payment_terms_days", "family_billing", "family_order", { lines: ["is_disbursement"] }],
+    own: ["title", "version", "notes", "terms", "payment_terms_days", "family_billing", "family_order", "family_units", { lines: ["is_disbursement"] }],
     around: ["subject", "contact", "exchange", "shipment", "client_headings", { lines: CATALOGUE }],
     covered: {},
   },
@@ -168,8 +168,10 @@ const PRINTED = new Map(Object.entries({
  * Since 16410 a transit order prints the regime asked for and no other:
  * `regime_code` and `regime_words`. One signed before was signed with the whole
  * list (`regimes`) and is still given that list, never these two.
+ *
+ * Since 16620 a family may print the quantity typed for it (`family_units`).
  */
-const WHEN_GIVEN = new Set(["advance_vat", "covers", "deposits", "regime_code", "regime_words"]);
+const WHEN_GIVEN = new Set(["advance_vat", "covers", "deposits", "regime_code", "regime_words", "family_units"]);
 
 /** A value as it is digested: nothing is "", a figure keeps six decimals, a moment is its ISO form. */
 function plain(v) {

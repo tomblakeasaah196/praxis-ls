@@ -31,10 +31,13 @@
  * totals.
  *
  * A family on one row says how many and at what price too (owner and CEO,
- * 27/12/2026, QUO-1): the containers of the shipment (`shipment.boxes`), and
- * the family's amount shared between them. An average of its lines would not
- * come to its amount. Where the share is not a price the currency can say, or
- * there is no container, it is one, at the amount.
+ * 27/12/2026, QUO-1). How many (owner, 31/12/2026): the quantity typed for the
+ * family (`family_units`), else the one all its lines have, else one, at the
+ * family's total (shared `printedUnit`). It no longer reads the containers of
+ * the shipment: a service fee is not sold by the container.
+ *
+ * A row is complete (owner, 31/12/2026): its total before VAT, its VAT and its
+ * total with it, so a client adds nothing up.
  *
  * ── WHAT THE TOTAL IS MADE OF ──────────────────────────────────────────────
  *
@@ -60,7 +63,7 @@
 
 const k = require("./kit");
 const s = require("./sheet");
-const { groupLines, resolveHeading, familyRank } = require("./client-headings");
+const { groupLines, withUnits, resolveHeading, familyRank } = require("./client-headings");
 const { withVat, amountOf } = require("./vat-amounts");
 const { partsOf, rowsReaching } = require("./printed-amounts");
 const { madeOf } = require("./client-totals");
@@ -134,13 +137,6 @@ function printedParts(data, cfg) {
   return { ...parts, lines: withVat(all, { total: parts.vat, decimals }) || all };
 }
 
-/** A family's quantity and unit price, whose product is always its amount. */
-function sharedBetween(amount, boxes, decimals) {
-  const n = Math.trunc(Number(boxes)) || 0;
-  const units = Math.round(Number(amount) * 10 ** decimals);
-  return n > 1 && units % n === 0 ? { qty: n, unit: units / n / 10 ** decimals } : { qty: 1, unit: amount };
-}
-
 /**
  * The price table's rows, family by family, in the document's family order:
  * `{ kind: "family" | "line" | "group", label, qty, unit, amount, tax, vat,
@@ -170,13 +166,12 @@ function priceRows(data, cfg, { lines, ht } = printedParts(data, cfg)) {
       }
     } else {
       for (const g of groupLines(f.lines, lang, registry, null)) {
-        rows.push({ kind: "group", label: g.label, qty: null, unit: null, amount: g.amount, tax: g.tax, vat: g.vat ?? 0, is_disbursement: g.is_disbursement });
+        rows.push({ kind: "group", label: g.label, family: g.family, amount: g.amount, tax: g.tax, vat: g.vat ?? 0, is_disbursement: g.is_disbursement });
       }
     }
   }
   const decimals = decimalsFor(data, cfg);
-  const priced = rowsReaching(rows.filter((r) => r.kind !== "family"), ht, decimals)
-    .map((r) => (r.kind === "group" ? { ...r, ...sharedBetween(r.amount, (data.shipment || {}).boxes, decimals) } : r));
+  const priced = withUnits(rowsReaching(rows.filter((r) => r.kind !== "family"), ht, decimals), { units: data.family_units, decimals });
   return rows.map((r) => (r.kind === "family" ? r : priced.shift()));
 }
 
@@ -204,8 +199,9 @@ function pricing(data, cfg) {
       label: r.label,
       qty: qtyText(r.qty, cfg),
       unit: s.unitFigure(r.unit, cfg, ccy),
-      tax: k.figure(r.vat, ccy, cfg),
       amount: k.figure(r.amount, ccy, cfg),
+      tax: k.figure(r.vat, ccy, cfg),
+      ttc: k.figure(Number(r.amount) + Number(r.vat || 0), ccy, cfg),
       indent: r.kind === "line",
     }));
   return {
@@ -219,15 +215,16 @@ function pricing(data, cfg) {
   };
 }
 
-/** The price table: how many, at what price, its VAT and its amount, on every row. */
+/** The price table: how many, at what price, its total, its VAT and its total with it, on every row. */
 function priceTable({ rows, ccy }, cfg) {
   const inUnit = (label) => s.inCurrency(label, unitOf(ccy, cfg));
   return s.table([
     { key: "label", label: { en: "Description", fr: "Désignation" } },
     { key: "qty", label: { en: "Qty", fr: "Qté" }, num: true },
     { key: "unit", label: inUnit({ en: "Unit Price", fr: "Prix unitaire" }), num: true },
+    { key: "amount", label: inUnit({ en: "Total HT", fr: "Total HT" }), num: true },
     { key: "tax", label: inUnit({ en: "VAT", fr: "TVA" }), num: true },
-    { key: "amount", label: inUnit({ en: "Amount", fr: "Montant HT" }), num: true },
+    { key: "ttc", label: inUnit({ en: "Total TTC", fr: "Total TTC" }), num: true },
   ], rows);
 }
 

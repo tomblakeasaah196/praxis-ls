@@ -121,6 +121,19 @@ describe("when a costing is asked", () => {
     ].join("\n"));
   });
 
+  it("is sent without where the goods start, and still refuses what Operations need (owner, 31/12/2026)", async () => {
+    const field = (key, facet_role, column_name) => ({ key, label_en: key, facet_role, column_name, is_required: true, is_active: true });
+    mockFields.mockResolvedValue([
+      field("origin_airport", "ORIGIN", "pol"), field("place_receipt", "COLLECTION", "place_receipt"), field("commodity", "CARGO_DESC", "commodity"),
+    ]);
+    await expect(ask({ file_details: {} })).rejects.toMatchObject({
+      code: "MISSING_REQUIRED_FIELDS", message: "Operations need these to price it: commodity.",
+    });
+    expect(mockRepo.insert).not.toHaveBeenCalled();
+    await ask({ file_details: { commodity: "Cement" } });
+    expect(mockRepo.insert).toHaveBeenCalledTimes(1);
+  });
+
   it("the request keeps what Sales answered, by the column each answer fills (CST-05)", async () => {
     mockFields.mockResolvedValue([
       { key: "port_of_loading", column_name: "pol", is_active: true }, { key: "incoterm", column_name: "incoterm", is_active: true },

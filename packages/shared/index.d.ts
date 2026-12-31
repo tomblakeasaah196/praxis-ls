@@ -2586,6 +2586,20 @@ export declare namespace quotation {
   const familyBilling: z.ZodType<Record<string, QuotationFamilyMode>, unknown>;
   /** The prices typed for the families that print as One Price. */
   const familyPrices: z.ZodType<Record<string, number>, unknown>;
+  /** How many of each family, and the price for one typed with it. */
+  const familyUnits: z.ZodType<QuotationFamilyUnits, unknown>;
+  /** A family on one row: how many, at what price for one, and whether that comes back to its amount. */
+  function familyUnit(
+    lines: ReadonlyArray<{ qty?: unknown; unit?: unknown }>,
+    amount: number,
+    opts: { typed?: QuotationFamilyUnit | null; decimals: number },
+  ): { qty: number; unit: number; exact: boolean };
+  /** The same as a paper prints it: one, at the amount, where no price for one comes back to it. */
+  function printedUnit(
+    lines: ReadonlyArray<{ qty?: unknown; unit?: unknown }>,
+    amount: number,
+    opts: { typed?: QuotationFamilyUnit | null; decimals: number },
+  ): { qty: number; unit: number };
   /** Why a family cannot be sold at one price, in English. */
   const FAMILY_PRICE_REFUSALS: Readonly<Record<QuotationFamilyPriceRefusal, string>>;
   /** A family's typed price shared over its services, to the franc; `shares` has null for a line that keeps its amount. `vatOf` tells two rates apart. */
@@ -2629,6 +2643,9 @@ export type QuotationAcceptanceInput = {
   by_email?: string | null;
 };
 export type QuotationFamilyMode = "LINES" | "TOTAL" | "PRICE";
+/** `unit_price` is null until somebody types one. */
+export type QuotationFamilyUnit = { qty: number; unit_price?: number | null };
+export type QuotationFamilyUnits = Record<string, QuotationFamilyUnit>;
 export type QuotationFamilyPriceRefusal = "DIFFERENT_VAT" | "ONLY_PASSED_ON" | "BELOW_PASSED_ON";
 export type QuotationPricedLine = { qty?: unknown; unit_price?: unknown; unit_cost?: unknown; supplier_vat_amount?: unknown; line_ht?: unknown; is_disbursement?: boolean };
 export type QuotationApprovalState = "PENDING" | "APPROVED" | "REJECTED";
