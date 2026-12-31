@@ -16,6 +16,7 @@
 import type { Tone } from "@/components/ui/pill";
 import { approvalLine } from "@/features/governance/approval-words";
 import { runStatus } from "@/features/hr/payroll-shared";
+import { originMissingLabel } from "@/features/operations/shared";
 import { SEVERITY_LABEL, severityTone } from "@/features/vault/compliance-severity";
 import { dateFmt, friendlyModule, percentFmt, timeFmt } from "@/lib/format";
 import type { Agenda } from "@/lib/financing-api";
@@ -413,7 +414,7 @@ export function buildNeedsLocationDrill(shipments: Row[] | null): Drill {
       key: str(d.dossier_id) || str(d.ref),
       cells: [
         str(d.ref) || str(d.dossier_id).slice(0, 8),
-        str(d.origin) || "—",
+        d.origin_missing === true ? originMissingLabel(str(d.service_key)) : str(d.origin) || "—",
         str(d.destination) || "—",
         word(d.status),
       ],
@@ -421,7 +422,7 @@ export function buildNeedsLocationDrill(shipments: Row[] | null): Drill {
     cta: { label: tr("Open Operations Files"), to: KPI_ROUTE.needs_location },
     empty: {
       title: tr("The map can plot everything"),
-      hint: tr("Every file with named endpoints resolves to a verified place."),
+      hint: tr("Every file says where it leaves from, and every place named is verified."),
     },
   };
 }

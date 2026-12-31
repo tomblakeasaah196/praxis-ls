@@ -818,6 +818,7 @@ describe("OperationalActivityPanel", () => {
     stage: "",
     eta: "",
     reason: "activity",
+    missing: null,
     facility: null,
     ...over,
   });
@@ -846,6 +847,17 @@ describe("OperationalActivityPanel", () => {
     const row = screen.getByRole("button", { name: /REF-9/ });
     expect(row).toHaveAttribute("aria-pressed", "true");
     expect(row).toHaveTextContent("Needs a Location");
+  });
+
+  it("says which place is missing, when the file names none (OPS-13)", () => {
+    wrap(
+      <OperationalActivityPanel
+        records={[record({ reason: "needs-location", missing: "Port of loading missing" })]}
+        selected={null}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /REF-9/ })).toHaveTextContent("Port of loading missing");
   });
 
   it("has no axe violations", async () => {
