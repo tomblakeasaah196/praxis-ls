@@ -170,93 +170,93 @@ version of this doc was describing when it pointed at components that did not ex
 
 ```tsx
 import { ListPage } from "@/components/list-page";
-import { useList } from "@/lib/use-resource";
+import { StateTiles } from "@/components/state-tiles";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { StatusPill } from "@/components/ui/pill";
-import { money, dateFmt } from "@/lib/format";
-import type { Column } from "@/components/data-list";
+import { SearchField } from "@/components/ui/search-field";
+import { money } from "@/lib/format";
+import { tr } from "@/lib/i18n";
+import { useRecordOpener } from "@/lib/record-360";
+import { useListFilters } from "@/lib/use-list-filters";
+import { useRegister } from "@/lib/use-register";
 
-type Invoice = {
-  invoice_id: string;
-  doc_number: string;
-  status: string;
-  total_ttc: number;
-  due_on: string;
-};
-
-export function InvoicesPage() {
-  const { rows, error, loading, reload } = useList<Invoice>("/final-invoices");
-  const [q, setQ] = React.useState("");
-  const [open, setOpen] = React.useState(false);
-
-  const shown = React.useMemo(
-    () =>
-      (rows ?? []).filter((r) =>
-        r.doc_number.toLowerCase().includes(q.trim().toLowerCase()),
-      ),
-    [rows, q],
-  );
-
-  const columns: Column<Invoice>[] = [
-    { key: "doc_number", label: "Invoice", className: "num font-medium" },
-    {
-      key: "status",
-      label: "Status",
-      render: (r) => <StatusPill status={r.status} />,
-    },
-    {
-      key: "total_ttc",
-      label: "Amount · XAF",
-      className: "num text-right",
-      render: (r) => money(r.total_ttc),
-    },
-    { key: "due_on", label: "Due", render: (r) => dateFmt(r.due_on) },
-  ];
+export function OrdersPage() {
+  const find = useListFilters(["status"]); // the search and the filters, in the address
+  const list = useRegister<Order>("/orders", find.asked, {
+    opensBy: "-created_at",
+    bringForward: false, // `?focus=` is the record open over the list on a phone
+    pageInAddress: true,
+  });
+  const { openRecord, sheetId, closeSheet } = useRecordOpener("/orders", list.rows, (r) => r.order_id);
+  const [creating, setCreating] = React.useState(false);
+  const newOrder = <Button onClick={() => setCreating(true)}>{tr("New Order")}</Button>;
 
   return (
-    <ListPage
-      title="Invoices"
-      description="Every money event posts to the ledger."
-      action={<Button onClick={() => setOpen(true)}>New invoice</Button>}
-      toolbar={
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search invoices…"
-          className="max-w-xs"
+    <ListPage<Order>
+      title={tr("Orders")}
+      action={newOrder}
+      kpis={
+        <StateTiles
+          value={find.asked.status}
+          onPick={(status) => find.set("status", status)}
+          tiles={[
+            { value: "", label: tr("All Orders"), count: list.figure("all") },
+            { value: "DRAFT", label: tr("Drafts"), count: list.figure("drafts") },
+          ]}
         />
       }
-      columns={columns}
-      rows={shown}
-      error={error}
-      loading={loading}
-      rowKey={(r) => r.invoice_id}
-      empty={{
-        title: "No invoices",
-        hint: "Issue a final invoice from an approved costing.",
-        action: <Button onClick={() => setOpen(true)}>New invoice</Button>,
-      }}
-      filtered={!!q}
+      toolbar={<SearchField {...find.search} label={tr("Search orders")} className="sm:max-w-sm" />}
+      {...list.table}
+      columns={[
+        { key: "ref", label: tr("Number") },
+        { key: "total", label: tr("Amount"), className: "num text-right", render: (r) => money(r.total, r.currency) },
+      ]}
+      rowKey={(r) => r.order_id}
+      onRowClick={openRecord}
+      empty={{ title: tr("No orders yet"), hint: tr("Create the first one from a file."), action: newOrder }}
+      filtered={find.narrowed}
       emptyFiltered={{
-        title: "No invoices match",
-        hint: "Try a different reference.",
-        action: (
-          <Button variant="outline" onClick={() => setQ("")}>
-            Clear search
-          </Button>
-        ),
+        title: tr("No Matching Orders"),
+        action: <Button variant="outline" onClick={find.clear}>{tr("Clear Filters")}</Button>,
       }}
     >
-      <InvoiceForm
-        open={open}
-        onClose={() => setOpen(false)}
-        onSaved={reload}
-      />
+      {creating && <OrderForm onClose={() => setCreating(false)} onSaved={openRecord} />}
+      {sheetId && <Order360Modal id={sheetId} onClose={closeSheet} onChanged={list.reload} />}
     </ListPage>
   );
 }
 ```
+
+`features/operations/transit-orders.tsx` is this in full, and `components/list-rule.test.tsx` holds
+the rule below to it.
+
+#### One rule for every list (owner, 31 December 2026)
+
+**Click the row, the record opens.** Nothing else on the row does anything, except one button where
+`doc/MEETING_31_12_ENGINEERING_GUIDE.md` section 5 leaves one.
+
+1. **`onRowClick` on every list.** A record with a page of its own takes `useRecordOpener` (§3.11). One
+   that opens in a window takes `useRecordParam` (`app/layout/nav-trail-context.ts`), so its address can
+   be sent and the back arrow closes it. The keyboard comes with it: one Tab into the table, the arrows
+   from row to row, Enter to open. A row only opens what its reader may open: leave `onRowClick` out for
+   somebody without the right (`useCanOpenRoute()`, §3.19).
+2. **No buttons on the row.** Whatever stood there goes to the record's page first, behind the same
+   right, and only then leaves the row. View, Edit, Submit, Approve and the rest live in the
+   header of that page (the worksheet, §3.20). The one button a list may keep goes in `rowAction`, which returns null for a row
+   that has none. Never a column of your own for it.
+3. **A click on a link, a button, a box or a menu of the row does not open it**, nor does the end of a
+   selection. `DataList` sees to it (`lib/row-open.ts`): no `stopPropagation` in a cell.
+4. **Search, clickable totals, newest first, page by page.** `useListFilters` + `<SearchField>` +
+   `<StateTiles>` + `useRegister`. The server searches, counts and sorts, over every record. A total that
+   is an amount, not a state, is a plain `<KpiTile>` in the children of `<StateTiles>`.
+5. **Back finds the list as it was left.** The search, the filters and the page are in the address
+   (`?q=`, `?status=`, `?list_page=`), written in place, so they are not steps of the back arrow. The
+   "← Orders" link of `<Record360Page>` goes there too; a page with its own link uses
+   `useListAsLeft(basePath)`.
+6. **New opens the new record**: hand the saved record to `openRecord`.
+7. **The page is registered for ⌘K with its French title**, and so is the record (§10.4).
+
+A PR that clears a row carries the table "button of today, where it went, who may press it", one line
+for each button. A button nobody can find again is the way this rule goes wrong.
 
 **Pass both empties.** A brand-new list and a filtered-to-nothing list are different situations
 and want different actions. Offering "New invoice" to someone who mistyped a search is the
@@ -357,6 +357,7 @@ return `{ rows | data, error, loading, reload }`.
 | Page shell                       | `<PageContainer>`                                                                         | `wide` (2160) · `standard` (1280) · `reading` (768) · `full`. Never write `mx-auto max-w-*`.                                                                    |
 | List screen                      | `<ListPage>`                                                                              | §3.2.                                                                                                                                                           |
 | The order of a list              | `useRegister` · `useListOrder()` + `<SortControl>` + `<IndexRow changedAt>`               | The grey "Updated" line and the sort menu, sorted by the server. §3.2.                                                              |
+| What a list is narrowed to       | `useListFilters()` + `<SearchField>` + `<StateTiles>`                                     | The search, the filters and the clickable totals, kept in the address so Back finds them. §3.2. |
 | Who created, changed, approved it | `<RecordDetails kind id readWith>`                                                       | On a record's own page, for those who approve there; draws nothing for the others. §3.16.                                          |
 | Table                            | `Table, THead, TBody, TR, TH, TD`                                                         | `components/ui/table.tsx`                                                                                                                                       |
 | Surface                          | `<Card>` / `<Panel>`                                                                      | `Panel` = titled card. Never nest cards.                                                                                                                        |
@@ -399,7 +400,7 @@ return `{ rows | data, error, loading, reload }`.
 | Row in a master-detail index     | `<IndexRow>`                                                                              | The open record's tint, its name in the accent, `aria-current`. Pair with `<SplitPane activeKind>` (§3.14).                                                    |
 | Bulk actions                     | `<BulkBar>` + `useRowSelection`                                                           | Announces the count; scoped to visible rows (§7.2).                                                                                                             |
 | Column control                   | `<ColumnsMenu>` + `useColumnVisibility`                                                   | Persists the HIDDEN set, per screen (§7.2).                                                                                                                     |
-| Row actions                      | `<RowActions>`                                                                            | Also what bounds the row-action button to the row height (§7.1).                                                                                                |
+| The one button of a row          | `rowAction` of `<ListPage>` / `<DataList>`                                                | One at most, where the guide leaves one (§3.2). `<RowActions>` is what draws it and bounds it to the row height (§7.1). |
 | A photo to look at closely      | `<PhotoButton name src>`                                                                  | Around an avatar that is the subject (a person's card, a group, an employee's record). Opens it large; nothing is clickable when there is no photo. Never inside a row that is itself a button. |
 | A map of places                  | `<GeoMap>`                                                                                | `components/geo-map/geo-map`. Street tiles through our own signed `/api/map-tiles` route (the provider key never reaches a browser), zoom and pinch, geofence circles, pins grouped when close, token colours. Lazy: Leaflet is never in the main bundle. Hand it plain pins and fences; it fetches nothing. |
 
@@ -2063,7 +2064,7 @@ in English (`"The record": "Le dossier"`), not a dossier.
 - [ ] No `<Input type="date">` or `type="datetime-local"` — `<DateField>` / `<DateTimeField>`; no locale-less `toLocaleDateString()`; no ISO date on a document or export (§3.12).
 - [ ] A form keeps what was typed when the page behind it refreshes: fields are filled with `useSeedOnOpen` (§3.5), with a case in `client/src/test/forms-keep-what-was-typed.test.tsx`.
 - [ ] New shared component? Add a story, a usage example, a best-practices note and a test.
-- [ ] Row actions go in `<RowActions>` — that is what keeps the row at its density height (§7.1).
+- [ ] Click the row, the record opens; no buttons on the row, or the one `rowAction` allowed (§3.2).
 - [ ] A list with a 360 (`<SplitPane>`) passes `onClose`, so a phone opens the record in a sheet, and never opens its first row by itself on a phone — gate that effect on `isDesktopNow()` (§3.14).
 - [ ] `npm run lint`, `npm test`, `npm run check:contrast`, `npm run check:motion`, `npm run check:palette`, `npm run check:docs`, `npm run check:schemas`, `npm run build`, `npm run check:bundle`, `npm run check:shared` and `npm run test:e2e` all pass in `client/`, and `npm run check:dates` and `npm run check:french` at the repo root.
 - [ ] Screen registered in `app.tsx` via `lazyNamed(...)`; **no** new `manualChunks` bucket (§3.7).

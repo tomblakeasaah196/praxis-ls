@@ -8,7 +8,10 @@
  *   · Request Documents asks them by a secure link. It is emailed when an
  *     address is on file, and HR is handed the same link to send by chat.
  *   · What they send is filed in the table below at once, marked To Check, and
- *     Accept / Reject decide it. A rejection's reason is what they read.
+ *     Accept / Reject decide it, after View: on the row and in the Accept
+ *     window (31/12/2026). A rejection's reason is what they read.
+ *   · A scan of a paper HR had recorded without its file completes that line;
+ *     papers already listed twice are made one with Merge.
  *
  * Nothing here blocks anything: it is a status and a to-do list.
  *
@@ -39,6 +42,8 @@ import { useToast } from "@/components/ui/toast";
 import { PAPERS_STATE_LABEL, PAPERS_STATE_TONE } from "./employee-papers-model";
 import { WIZARD_DOC_SLOTS } from "./employee-form-model";
 import { AddDocumentPanel } from "./employee-document-add";
+import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import { documentTypeName } from "@/lib/names";
 
 const STATUS_LABEL: Record<api.PaperStatus, string> = {
   OK: "On File",
@@ -92,7 +97,9 @@ export function EmployeePapersPanel({
   /** The Add Document panel: open with a type chosen, or on the list (null). */
   const [adding, setAdding] = React.useState<{ code: string | null } | null>(null);
   const [sent, setSent] = React.useState<{ link_url: string | null; emailed_to: string | null } | null>(null);
-  const [accepting, setAccepting] = React.useState<{ document_id: string; name: string; requires_expiry: boolean } | null>(null);
+  const [accepting, setAccepting] = React.useState<api.PaperToCheck | null>(null);
+  const [viewing, setViewing] = React.useState<VaultPreviewDocument | null>(null);
+  const [merging, setMerging] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
   const [confirm, confirmDialog] = useConfirm();
@@ -145,6 +152,20 @@ export function EmployeePapersPanel({
     }
   }
 
+  async function merge() {
+    setMerging(true);
+    setError(null);
+    try {
+      await api.mergeEmployeePapers(employeeId);
+      toast.success(tr("Each paper is on one line now"));
+      refresh();
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setMerging(false);
+    }
+  }
+
   async function freshLink() {
     setError(null);
     try {
@@ -160,6 +181,13 @@ export function EmployeePapersPanel({
 
   const requiredIds = new Set(data.items.map((i) => i.document_type_id));
   const extraToCheck = data.to_check.filter((d) => !d.document_type_id || !requiredIds.has(d.document_type_id));
+  /** The row's paper as Accept takes it, with what is already known of it. */
+  const toCheck = (i: api.PaperItem): api.PaperToCheck =>
+    data.to_check.find((d) => d.document_id === i.document_id) ?? {
+      document_id: i.document_id!, document_type_id: i.document_type_id, name: i.name, requires_expiry: i.requires_expiry,
+      completes: false, document_number: null, issued_on: null, expires_on: i.expires_on,
+    };
+  const doubles = data.doubles ?? [];
   const waiting = data.items.some((i) => i.status === "REQUESTED" || i.status === "REJECTED");
   // The recommended rows: the staff-file slots the company list does not name.
   // The driving licence is left to that list, which knows who drives.
@@ -177,6 +205,35 @@ export function EmployeePapersPanel({
     ...data.items.filter((i) => ADDABLE.has(i.status)).map((i) => i.code),
     ...extras.filter((x) => x.required && x.status === "MISSING").map((x) => x.code),
   ]);
+  /** The file behind a paper, once the person's documents are here. */
+  const fileOf = (documentId: string | null | undefined): VaultPreviewDocument | null => {
+    const d = documentId ? (docs || []).find((x) => x.document_id === documentId) : null;
+    if (!d?.vault_id || d.has_file === false) return null;
+    return { doc_id: d.vault_id, title: documentTypeName(d.document_type_name) || d.title || tr("Document"), filename: d.original_name };
+  };
+  /** View, then the two decisions: the same on every row that waits for a check. */
+  const checkButtons = (paper: api.PaperToCheck) => {
+    const file = fileOf(paper.document_id);
+    return (
+      <>
+        {file && (
+          <Button size="sm" variant="ghost" icon={null} aria-label={tv("View {{name}}", { name: tr(paper.name) })} onClick={() => setViewing(file)}>
+            {tr("View")}
+          </Button>
+        )}
+        {canEdit && (
+          <>
+            <Button size="sm" variant="ghost" icon={null} onClick={() => setAccepting(paper)}>
+              {tr("Accept")}
+            </Button>
+            <Button size="sm" variant="ghost" icon={null} onClick={() => void reject(paper.document_id, paper.name)}>
+              {tr("Reject")}
+            </Button>
+          </>
+        )}
+      </>
+    );
+  };
   const addButton = (code: string, name: string) =>
     canEdit ? (
       <Button size="sm" variant="outline" icon={null} aria-label={tv("Add {{name}}", { name: tr(name) })} onClick={() => setAdding({ code })}>
@@ -210,6 +267,19 @@ export function EmployeePapersPanel({
         )}
       </div>
       {error && <ErrorState message={error} />}
+      {canEdit && doubles.length > 0 && (
+        <Callout
+          tone="info"
+          title={tr("Listed Twice")}
+          action={
+            <Button size="sm" variant="outline" loading={merging} onClick={() => void merge()}>
+              {tr("Merge")}
+            </Button>
+          }
+        >
+          {tv("{{names}}: one line has the file, the other the number and dates.", { names: doubles.map((d) => tr(d.name)).join(", ") })}
+        </Callout>
+      )}
       {data.items.length === 0 && extras.length === 0 && extraToCheck.length === 0 ? (
         <p className="text-sm text-muted-foreground">{tr("No papers are required of this person.")}</p>
       ) : (
@@ -228,16 +298,7 @@ export function EmployeePapersPanel({
               </span>
               <span className="flex items-center gap-1">
                 <Pill tone={STATUS_TONE[i.status]}>{tr(STATUS_LABEL[i.status])}</Pill>
-                {canEdit && i.status === "TO_CHECK" && i.document_id && (
-                  <>
-                    <Button size="sm" variant="ghost" icon={null} onClick={() => setAccepting({ document_id: i.document_id!, name: i.name, requires_expiry: i.requires_expiry })}>
-                      {tr("Accept")}
-                    </Button>
-                    <Button size="sm" variant="ghost" icon={null} onClick={() => void reject(i.document_id!, i.name)}>
-                      {tr("Reject")}
-                    </Button>
-                  </>
-                )}
+                {i.status === "TO_CHECK" && i.document_id && checkButtons(toCheck(i))}
                 {canEdit && (i.request_status === "OPEN" || i.request_status === "REJECTED") && (
                   <Button size="sm" variant="ghost" icon={null} onClick={() => void cancel(i)}>
                     {tr("Stop Asking")}
@@ -264,16 +325,7 @@ export function EmployeePapersPanel({
               <span className="min-w-0 flex-1 truncate text-sm">{tr(d.name)}</span>
               <span className="flex items-center gap-1">
                 <Pill tone="blue">{tr("To Check")}</Pill>
-                {canEdit && (
-                  <>
-                    <Button size="sm" variant="ghost" icon={null} onClick={() => setAccepting({ document_id: d.document_id, name: d.name, requires_expiry: false })}>
-                      {tr("Accept")}
-                    </Button>
-                    <Button size="sm" variant="ghost" icon={null} onClick={() => void reject(d.document_id, d.name)}>
-                      {tr("Reject")}
-                    </Button>
-                  </>
-                )}
+                {checkButtons(d)}
               </span>
             </li>
           ))}
@@ -309,6 +361,8 @@ export function EmployeePapersPanel({
         <AcceptDialog
           employeeId={employeeId}
           doc={accepting}
+          file={fileOf(accepting.document_id)}
+          onView={setViewing}
           onClose={() => setAccepting(null)}
           onDone={() => {
             setAccepting(null);
@@ -317,6 +371,7 @@ export function EmployeePapersPanel({
           }}
         />
       )}
+      <VaultPreviewDialog document={viewing} onClose={() => setViewing(null)} />
       {promptDialog}
       {confirmDialog}
     </section>
@@ -482,16 +537,20 @@ function SentDialog({ result, onClose }: { result: { link_url: string | null; em
 function AcceptDialog({
   employeeId,
   doc,
+  file,
+  onView,
   onClose,
   onDone,
 }: {
   employeeId: string;
-  doc: { document_id: string; name: string; requires_expiry: boolean };
+  doc: api.PaperToCheck;
+  file: VaultPreviewDocument | null;
+  onView: (file: VaultPreviewDocument) => void;
   onClose: () => void;
   onDone: () => void;
 }) {
-  const [number, setNumber] = React.useState("");
-  const [expires, setExpires] = React.useState("");
+  const [number, setNumber] = React.useState(doc.document_number || "");
+  const [expires, setExpires] = React.useState(doc.expires_on || "");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   async function accept() {
@@ -527,12 +586,20 @@ function AcceptDialog({
       }
     >
       <div className="space-y-4">
+        {file && (
+          <Button type="button" variant="outline" size="sm" onClick={() => onView(file)}>
+            {tr("View the File")}
+          </Button>
+        )}
+        {doc.completes && (
+          <Callout tone="info">{tr("This paper was recorded without its file. Accepting completes it.")}</Callout>
+        )}
         <Field label={tr("Document Number")}>
           <Input value={number} onChange={(e) => setNumber(e.target.value)} maxLength={80} placeholder={tr("Optional")} />
         </Field>
-        {doc.requires_expiry && (
-          <Field label={tr("Expires On")} required>
-            <DateField value={expires} onChange={setExpires} required />
+        {(doc.requires_expiry || doc.expires_on) && (
+          <Field label={tr("Expires On")} required={doc.requires_expiry}>
+            <DateField value={expires} onChange={setExpires} required={doc.requires_expiry} />
           </Field>
         )}
         {error && <ErrorState message={error} />}

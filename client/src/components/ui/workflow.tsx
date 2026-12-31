@@ -38,7 +38,7 @@ export function StepBar({
         const reached = idx >= 0 && i <= idx;
         const isCurrent = i === idx;
         return (
-          <React.Fragment key={key}>
+          <li key={key} className="inline-flex items-center gap-1">
             {i > 0 && (
               <span
                 className={cn("h-px w-5", reached ? "bg-primary" : "bg-border")}
@@ -65,7 +65,7 @@ export function StepBar({
               />
               {label}
             </span>
-          </React.Fragment>
+          </li>
         );
       })}
     </ol>

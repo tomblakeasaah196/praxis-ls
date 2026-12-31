@@ -2506,6 +2506,17 @@ export type PaperItem = {
   request_status: string | null;
   review_note: string | null;
 };
+/** A file they sent: what Accept opens with, and whether it completes a paper already recorded. */
+export type PaperToCheck = {
+  document_id: string;
+  document_type_id: string | null;
+  name: string;
+  requires_expiry: boolean;
+  completes: boolean;
+  document_number: string | null;
+  issued_on: string | null;
+  expires_on: string | null;
+};
 export type PaperRequest = {
   request_id: string;
   document_type_id: string;
@@ -2523,7 +2534,9 @@ export type PaperRequest = {
 export type EmployeePapers = {
   state: PapersState | null;
   items: PaperItem[];
-  to_check: { document_id: string; document_type_id: string | null; name: string }[];
+  to_check: PaperToCheck[];
+  /** Papers listed twice, once with the file and once with the number and dates. */
+  doubles: { document_type_id: string; name: string }[];
   requests: PaperRequest[];
   email: string | null;
   link_expires_at: string | null;
@@ -2550,6 +2563,8 @@ export const newPapersLink = (id: string) =>
   tenant<{ link_url: string | null; link_expires_at: string }>(`/employees/${id}/papers/link`, { method: "POST" });
 export const cancelPapersRequest = (id: string, requestId: string) =>
   tenant<{ cancelled: boolean }>(`/employees/${id}/papers/requests/${requestId}/cancel`, { method: "POST" });
+/** One line for each paper listed twice. */
+export const mergeEmployeePapers = (id: string) => tenant<EmployeePapers>(`/employees/${id}/papers/merge`, { method: "POST" });
 export const reviewEmployeeDocument = (
   id: string,
   documentId: string,

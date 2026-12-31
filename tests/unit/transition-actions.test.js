@@ -57,7 +57,8 @@ describe("transitionActions", () => {
     expect(a.actionFor(a.payrollStatus, "SUBMITTED")).toBe("edit");
     expect(a.actionFor(a.payrollStatus, "APPROVED")).toBe("approve");
     expect(a.actionFor(a.payrollStatus, "DISBURSED")).toBe("approve");
-    // Purchase orders: only APPROVED_LOCKED is a decision.
+    // Purchase orders: approving one, or refusing it back to DRAFT, is the decision.
+    expect(a.actionFor(a.purchaseOrderTransition, "DRAFT")).toBe("approve");
     expect(a.actionFor(a.purchaseOrderTransition, "ISSUED_LOCKED")).toBe("edit");
     expect(a.actionFor(a.purchaseOrderTransition, "APPROVED_LOCKED")).toBe("approve");
     expect(a.actionFor(a.purchaseOrderUnlock, "REQUEST_UNLOCK")).toBe("edit");
@@ -125,7 +126,8 @@ describe("the routes mount the shared map, not a copy", () => {
   it("the screens read the same maps", () => {
     const SCREENS = {
       "client/src/features/hr/payroll-run.tsx": "payrollStatus",
-      "client/src/features/procurement/purchase-orders.tsx": "purchaseOrderTransition",
+      // An order's page and the sentence on it both ask this hook.
+      "client/src/features/procurement/use-order-moves.ts": "purchaseOrderTransition",
       "client/src/features/procurement/purchase-requests.tsx": "purchaseRequestTransition",
       "client/src/features/fleet/work-orders.tsx": "workOrderStatus",
       "client/src/features/fleet/incidents.tsx": "incidentStatus",

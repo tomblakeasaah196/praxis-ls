@@ -23,18 +23,17 @@ const { uuid, optionalDate, blankToUndefined } = require("./common");
 
 const boundedText = (max) => blankToUndefined(z.string().trim().max(max));
 
+/** "Other: describe it", in the words of whoever asks. */
+const describedDocument = z
+  .string()
+  .trim()
+  .min(2, "Describe the document you need.")
+  .max(200);
+
 /** One thing asked for: a client document type, or a document that has none yet. */
 const documentRequestItem = z.union([
   z.object({ document_type_id: uuid }).strict(),
-  z
-    .object({
-      other: z
-        .string()
-        .trim()
-        .min(2, "Describe the document you need.")
-        .max(200),
-    })
-    .strict(),
+  z.object({ other: describedDocument }).strict(),
 ]);
 
 /** POST /portal/clients/:clientId/document-requests */
@@ -108,6 +107,7 @@ const messageEmail = z
   .strict();
 
 // Named `exports.x =` assignments, NOT `module.exports = { x }` — see index.js.
+exports.describedDocument = describedDocument;
 exports.documentRequestItem = documentRequestItem;
 exports.documentRequests = documentRequests;
 exports.acceptDocument = acceptDocument;

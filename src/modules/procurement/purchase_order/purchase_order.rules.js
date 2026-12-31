@@ -14,14 +14,14 @@ const { AppError } = require("../../../utils/errors");
  */
 const NEXT = {
   DRAFT: ["ISSUED_LOCKED", "CANCELLED"],
-  ISSUED_LOCKED: ["APPROVED_LOCKED", "CANCELLED"],
+  // DRAFT is a refusal (APP-51): corrected and issued again, under its number.
+  ISSUED_LOCKED: ["APPROVED_LOCKED", "DRAFT", "CANCELLED"],
   APPROVED_LOCKED: ["CLOSED", "CANCELLED"],
   PARTIAL: ["CLOSED"],
   RECEIVED: ["CLOSED"],
   PAID: ["CLOSED"],
-  // The unlock loop (10721, mirroring costing 10718): UNLOCK returns to DRAFT,
-  // DENY_UNLOCK back to APPROVED_LOCKED. Reached only via unlockTransition.
-  UNLOCK_REQUESTED: ["DRAFT", "APPROVED_LOCKED"],
+  // It waits for the answer to the request (UNLOCK_FLOW), and moves by nothing else.
+  UNLOCK_REQUESTED: [],
   CLOSED: [],
   CANCELLED: [],
 };
@@ -40,6 +40,20 @@ const UNLOCK_FLOW = {
   UNLOCK: { from: "UNLOCK_REQUESTED", to: "DRAFT" },
   DENY_UNLOCK: { from: "UNLOCK_REQUESTED", to: "APPROVED_LOCKED" },
 };
+
+/**
+ * What may be done next with an order as it stands, for its page: only what the
+ * service would accept. `arrived`: some of its goods are here. `chain`: an
+ * approval chain decides it, so nobody approves or refuses it from here.
+ * Whether this reader may is their grant, which the page checks.
+ */
+function movesOf(status, { arrived = false, chain = false } = {}) {
+  const shut = new Set([...(arrived ? ["CANCELLED"] : []), ...(chain ? ["APPROVED_LOCKED", "DRAFT"] : [])]);
+  return {
+    allowed_transitions: (NEXT[status] || []).filter((to) => !shut.has(to)),
+    allowed_unlock: Object.keys(UNLOCK_FLOW).filter((k) => UNLOCK_FLOW[k].from === status && (!arrived || k === "DENY_UNLOCK")),
+  };
+}
 
 /** An order money can be asked for: approved, and not yet paid in full or closed. */
 const PAYABLE = ["APPROVED_LOCKED", "PARTIAL", "RECEIVED"];
@@ -131,4 +145,4 @@ function dueOn(deliveryOn, payDays) {
   return d.toISOString().slice(0, 10);
 }
 
-module.exports = { NEXT, assertTransition, comesFrom, computeTotals, netPayable, dueOn, UNLOCK_FLOW, PAYABLE, OPEN, poPayState };
+module.exports = { NEXT, assertTransition, movesOf, comesFrom, computeTotals, netPayable, dueOn, UNLOCK_FLOW, PAYABLE, OPEN, poPayState };

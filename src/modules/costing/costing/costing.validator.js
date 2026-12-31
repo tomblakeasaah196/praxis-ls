@@ -9,11 +9,14 @@ const { quotation: sharedQuotation } = require("@praxis/shared");
 // Nullish, not optional-only: the form clears it when the item stops varying by
 // equipment, and an unlisted field is stripped here before the service sees it.
 //
-// `upstream_vat_amount` (12766) is the supplier's own VAT inside a
-// pass-through gross — the 19,250 in a 119,250 Maersk demurrage invoice. It is
-// DISCLOSED on the document, never added to any total, and the service drops it
-// on a line that is not a disbursement rather than storing a number that could
-// later be mistaken for tax we charged.
+// `tax_code_id` is the VAT a service is SOLD at. No screen sends it any more and
+// it adds nothing to a costing: the quotation reads it. Left out, the line keeps
+// what it has, or takes its charge's own (service `withSaleVat`).
+//
+// `upstream_vat_amount` (12766) is the VAT a SUPPLIER charges us on the line: the
+// 19,250 in a 119,250 Maersk demurrage invoice. On a charge paid for the client
+// it is part of the cost; on a service of ours we recover it, so it counts in the
+// cash and not in the cost (16640).
 // E2E-01 (test of 17/12/2026): a tax code's rate arrives from Postgres as text
 // ("19.25"), and a sheet saved straight after Suggest Charges sent it on as
 // text, so the save failed with "expected number, received string". The client
@@ -34,8 +37,8 @@ const line = z.object({
   tax_code_id: z.string().guid().optional(),
   container_type_ref_id: z.string().guid().nullish(),
   upstream_vat_amount: numeric(z.number().nonnegative().nullish()),
-  // 12768: the rate a débours was priced at (default TVA_STD 19.25). When set,
-  // the server derives the amount from it; the client sends both.
+  // 12768: the rate that VAT is charged at. When set, the server derives the
+  // amount from it; the client sends both.
   upstream_vat_rate_percent: numeric(z.number().min(0).max(100).nullish()),
   // E2E-10 (15600): WHICH code that rate came from. Two codes can share a
   // rate (TVA_EXPORT and "No VAT" are both 0%), so the rate alone reloaded

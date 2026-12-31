@@ -19,6 +19,7 @@
 
 jest.mock("../../src/services/documents/numbering.service", () => ({
   allocate: jest.fn(async () => ({ number: "CST-2026-0050" })),
+  companyToday: jest.fn(async () => "2026-12-31"),
 }));
 jest.mock("../../src/services/workflow/executor", () => ({
   start: jest.fn(async () => ({ autoApproved: false })),
@@ -215,10 +216,14 @@ describe("E2E-10: a disbursement keeps the code its VAT was picked as", () => {
     expect(Number(row.upstream_vat_rate_percent)).toBe(0);
   });
 
-  test("No VAT is a 0% rate with no code; a typed amount and a service line carry none", async () => {
+  test("a cost of our own keeps it too: its supplier bills us that VAT (16640)", async () => {
+    const row = await saveLine({ label: "Truck", qty: 1, unit_cost: 100000, is_disbursement: false, upstream_vat_rate_percent: 19.25, upstream_vat_tax_code_id: CODE });
+    expect([row.upstream_vat_tax_code_id, Number(row.upstream_vat_amount)]).toEqual([CODE, 19250]);
+  });
+
+  test("No VAT is a 0% rate with no code; a typed amount carries none", async () => {
     expect((await saveLine({ label: "A", qty: 1, unit_cost: 1, is_disbursement: true, upstream_vat_rate_percent: 0, upstream_vat_tax_code_id: null })).upstream_vat_tax_code_id).toBeNull();
     expect((await saveLine({ label: "B", qty: 1, unit_cost: 1, is_disbursement: true, upstream_vat_amount: 5, upstream_vat_tax_code_id: CODE })).upstream_vat_tax_code_id).toBeNull();
-    expect((await saveLine({ label: "C", qty: 1, unit_cost: 1, is_disbursement: false, upstream_vat_tax_code_id: CODE })).upstream_vat_tax_code_id).toBeNull();
   });
 
   test("the validator accepts the code", () => {

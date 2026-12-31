@@ -1,50 +1,50 @@
 /**
- * Costing math (MOD-46, KB §6.7) — pure. Disbursements are pass-through:
- * billed at cost, never taxed (assert_line_valid(), 0640, refuses a débours
- * line with a tax code).
+ * Costing math (MOD-46, KB §6.7), pure. "What will this file cost us?", and
+ * nothing else.
  *
- * NO MARGIN HERE (§2.2, owner-approved). Costing answers "what will this cost
- * us?" and stops at HT / VAT / TTC — the legacy costing footer exactly
- * (Subtotal HT / VAT / Total Estimate; api/costing/save.php contains zero
- * margin references, and all 54 'margin' hits in the legacy
- * view costing-module.php files are CSS). Margin is a PRICING question, owned by the
- * quotation. This module previously computed a sell price from
- * costing.margin_percent, putting margin in two places with nothing keeping
- * them honest; the column is deprecated (kept nullable, never written) and
- * the sell fields are gone.
+ * NO VAT OF OURS (owner, 31/12/2026). The VAT we charge our client is no cost of
+ * ours: the quotation adds it, from the charge's own sale rule. The only VAT a
+ * costing knows is a SUPPLIER's (`lineAmounts`).
+ *
+ * NO MARGIN EITHER (§2.2). Margin is a pricing question, owned by the quotation.
+ * `costing.margin_percent` is deprecated: kept nullable, never written.
  */
 "use strict";
-const { rounding: { round, percentOf, sumOf } } = require("@praxis/shared");
+const { rounding: { round, sumOf } } = require("@praxis/shared");
 const { UNLOCK_DECISION } = require("./costing.events");
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v || 0);
 
 /**
- * One line's amounts, whole in the sheet's currency (`decimals`): its cost, its
- * VAT and the cash it commits us to. Everything else on the sheet adds these
- * up, so the lines, the VAT and the total agree on the page (E2E-83).
+ * One line's amounts, whole in the sheet's currency (`decimals`). Everything
+ * else on the sheet adds these up, so the lines and the total agree on the page
+ * (E2E-83).
  *
- * VAT is the line's own tax code's (`tax_rate_percent`, joined by the repo). A
- * line with no tax code carries none. A débours can never carry a code (DB
- * rule): it carries the supplier's VAT, as an amount.
+ *   net          quantity x unit cost
+ *   vat          the VAT its supplier charges us
+ *   cost         what the line costs us. A charge paid for the client counts with
+ *                its supplier's VAT, which nobody gives back to us. A service of
+ *                ours counts before VAT.
+ *   recoverable  the supplier's VAT on a service of ours: we pay it, and we get
+ *                it back (445x). No cost, no margin.
+ *   cash         what it takes to pay the supplier in full: the net and the VAT.
  *
- * The SQL twin is `costing.repo.lineAmountsSql`; the two must not drift.
+ * The SQL twin is `COSTING_LINE` (shared/finance/line-money.sql.js); the two must
+ * not drift.
  */
 function lineAmounts(l = {}, decimals) {
   const net = round(num(l.qty) * num(l.unit_cost), decimals);
-  const vat = l.is_disbursement
-    ? round(l.upstream_vat_amount, decimals)
-    : percentOf(net, l.tax_rate_percent, decimals);
-  return { net, vat, ttc: sumOf([net, vat], decimals) };
+  const vat = round(num(l.upstream_vat_amount), decimals);
+  const recoverable = l.is_disbursement ? 0 : vat;
+  const cash = sumOf([net, vat], decimals);
+  return { net, vat, cost: l.is_disbursement ? cash : net, recoverable, cash };
 }
 
 /**
- * lines → { service_cost, disbursement_total, total_ht, vat_total, total_ttc }.
- *
- * 12768: the supplier's VAT on a débours is BUDGETED, so it counts toward the
- * sheet's VAT and TTC. A costing is a cash budget, not a fiscal invoice: the
- * VAT we hand the carrier is money we will spend, and the budget says so.
+ * A sheet's totals. `total_ttc` is the PLANNED COST, the one figure lists,
+ * approval limits, key figures and the printed sheet call the total: the services
+ * before VAT, the charges paid for the client with their supplier's VAT.
  */
 function computeCosting(lines, decimals) {
   const priced = lines.map((l) => ({ ...lineAmounts(l, decimals), passedOn: Boolean(l.is_disbursement) }));
@@ -53,29 +53,40 @@ function computeCosting(lines, decimals) {
   return {
     service_cost: sum("net", (l) => !l.passedOn),
     disbursement_total: sum("net", passedOn),
-    // The legacy footer, by its three names: Subtotal (HT) / VAT / Total Estimate.
     total_ht: sum("net"),
-    vat_total: sum("vat"),
-    total_ttc: sum("ttc"),
+    // The VAT that is part of the cost: the suppliers', on what we pay for the client.
+    vat_total: sum("vat", passedOn),
+    total_ttc: sum("cost"),
     // Kept for readers that summed the old shape; same value as total_ht.
     total_cost: sum("net"),
-    // A MEMO now, not an exclusion (12768): how much of vat_total is the
-    // supplier's VAT on débours. It IS inside vat_total: this only names the
-    // part, so the sheet and the PDF can show "of which on débours".
+    // The same figure as vat_total since our own VAT left the costing. Its name
+    // is in the seal of every costing signed before (canonical.js).
     upstream_vat_total: sum("vat", passedOn),
+    recoverable_vat: sum("recoverable"),
+    cash_budget: sum("cash"),
   };
 }
 
 /**
- * ONE line's TTC — the cash that line commits us to, and therefore the BUDGET a
- * cash request draws down against it (12771). TTC, not HT, for
- * `computeCosting`'s own reason: the VAT we hand the carrier is money we will
- * spend.
+ * THE CASH BUDGET of a costing, or of some of its lines: what may be asked for to
+ * pay its suppliers in full.
+ *
+ *     cash_budget = cost + recoverable_vat
+ *
+ * For whoever sets money against a costing (payment requests, their
+ * reconciliation). `costing.service.budget` gives the same, line by line, with
+ * what has been asked for and paid already.
  */
-const lineTtc = (l, decimals) => lineAmounts(l, decimals).ttc;
+function cashBudget(lines, decimals) {
+  const { total_ttc: cost, recoverable_vat, cash_budget } = computeCosting(lines, decimals);
+  return { cost, recoverable_vat, cash_budget };
+}
+
+/** One line's cash budget (12771): what a payment request may draw against it. */
+const lineTtc = (l, decimals) => lineAmounts(l, decimals).cash;
 
 /**
- * total_ttc expressed in XAF at THIS sheet's own rate, as the franc is written
+ * The planned cost (`total_ttc`) in XAF at THIS sheet's own rate, as the franc is written
  * (`decimals`).
  *
  * The only figure any cross-costing sum may use. Summing `total_ttc` across
@@ -309,7 +320,8 @@ const NUDGE_DAILY_LIMIT = 3;
 
 /**
  * The budget ledger, derived from the raw rows `costing.repo.budgetForCosting`
- * returns (12771).
+ * returns (12771). A line's `budget` is the cash it may draw (`cashBudget`):
+ * what it costs us, and the VAT we recover from its supplier.
  *
  * The SQL does the aggregation — one query rather than fetching every cash
  * request to add them up — and this does the arithmetic a person reads:
@@ -334,6 +346,8 @@ function summariseBudget(rows = []) {
       unit_cost: num(r.unit_cost),
       net: round2(num(r.net)),
       vat: round2(num(r.vat)),
+      cost: round2(num(r.cost)),
+      recoverable_vat: round2(num(r.recoverable_vat)),
       budget,
       committed,
       // Awaiting a decision, so it consumes nothing — it is here so a validator
@@ -349,6 +363,8 @@ function summariseBudget(rows = []) {
   return {
     lines,
     totals: {
+      cost: sum("cost"),
+      recoverable_vat: sum("recoverable_vat"),
       budget: sum("budget"),
       committed: sum("committed"),
       pending: sum("pending"),
@@ -480,7 +496,7 @@ function approvedBy(tasks = []) {
 
 module.exports = {
   approvalBoxes, lastRun, returnsOf, versionsRejected, sentBack, approvedBy,
-  computeCosting, lineAmounts, lineTtc, summariseBudget, reconcile, toXaf,
+  computeCosting, cashBudget, lineAmounts, lineTtc, summariseBudget, reconcile, toXaf,
   snapshotLines, diffLines, lineKey, planLineWrites, statusWords,
   NUDGE_STAGE, NUDGE_DAILY_LIMIT,
 };

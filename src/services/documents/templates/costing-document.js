@@ -165,13 +165,17 @@ function build(data, cfg, entity, verify) {
 
   // Both columns add up to the figure under them (vat-amounts.js), and those
   // two to the total, even on a costing priced in cents. VAT is an amount on
-  // every line, 0 where there is none: our own fees at their rate, a
-  // disbursement at the VAT its supplier charged.
+  // every line, 0 where there is none: a disbursement at the VAT its supplier
+  // charged. None of it is ours (owner, 31/12/2026), but on a sheet signed when
+  // it was counted, which prints as it did.
+  const old = data.with_our_vat === true;
   const decimals = k.decimalsOf(ccy, cfg);
   const amountOf = (l) => (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0));
   const [ht, vat] = addUp([t.total_ht, t.vat_total], t.total_ttc, decimals);
   const printed = rowsReaching(lines, ht, decimals);
-  const vats = addUp(lines.map((l) => (l.is_disbursement ? Number(l.upstream_vat) || 0 : (amountOf(l) * (Number(l.tax) || 0)) / 100)), vat, decimals);
+  const vats = addUp(lines.map((l) => (l.is_disbursement ? Number(l.upstream_vat) || 0 : old ? (amountOf(l) * (Number(l.tax) || 0)) / 100 : 0)), vat, decimals);
+  /** The VAT a supplier charges on a service of ours: we get it back, so it is said beside the cost and is not in it. */
+  const recovered = (l) => (!old && !l.is_disbursement && Number(l.upstream_vat) > 0 ? Number(l.upstream_vat) : 0);
   const passedOn = (values) => lines.reduce((sum, l, i) => (l.is_disbursement ? sum + values[i] : sum), 0);
   /** "of which …, 420 000", under the figure it is a part of. */
   const part = (known, label, values) => (Number(known) > 0 ? `${plain(label, lang)}${lang === "fr" ? " : " : ": "}${s.fig(figure(passedOn(values)))}` : null);
@@ -191,19 +195,25 @@ function build(data, cfg, entity, verify) {
         { key: "qty", label: L("Qté", "Qty"), num: true },
         { key: "unit", label: inUnit(L("Prix unitaire", "Unit Price")), num: true },
         { key: "amount", label: inUnit(COLUMNS.ht), num: true },
-        { key: "vat", label: inUnit(COLUMNS.vat), num: true },
-        { key: "ttc", label: inUnit(COLUMNS.ttc), num: true },
+        { key: "vat", label: inUnit(old ? COLUMNS.vat : L("TVA fournisseur", "Supplier's VAT")), num: true },
+        { key: "ttc", label: inUnit(old ? COLUMNS.ttc : L("Coût", "Cost")), num: true },
       ], printed.map((l, i) => {
         const [label, code] = lineName(l, lang);
-        const row = { label, tag: code, qty: has(l.qty) ? s.typedFigure(l.qty, 4, cfg) : "" };
+        const back = recovered(l);
+        const row = {
+          label, tag: code, qty: has(l.qty) ? s.typedFigure(l.qty, 4, cfg) : "",
+          note: back ? `${plain(L("TVA fournisseur récupérée :", "Supplier's VAT we recover:"), lang)} ${s.fig(figure(back))}` : null,
+        };
         if (l.price_missing) return { ...row, unit: { words: plain(NO_PRICE, lang) } };
         return { ...row, unit: has(l.unit) ? s.unitFigure(l.unit, cfg, ccy) : "", amount: figure(l.amount), vat: figure(vats[i]), ttc: figure(l.amount + vats[i]) };
       })),
       s.summary([
         [L("Sous-total HT", "Subtotal, Before VAT"), figure(ht), part(t.disbursement_total, L("dont débours, au coût", "of which disbursements, at cost"), printed.map((l) => l.amount))],
-        [L("TVA", "VAT"), figure(vat), part(t.upstream_vat_total, L("dont TVA fournisseur sur débours", "of which supplier VAT on disbursements"), vats)],
+        old
+          ? [L("TVA", "VAT"), figure(vat), part(t.upstream_vat_total, L("dont TVA fournisseur sur débours", "of which supplier VAT on disbursements"), vats)]
+          : [L("TVA fournisseur sur débours", "Supplier VAT on Disbursements"), figure(vat)],
       ], {
-        label: inUnit(L("Total estimé TTC", "Total Estimate, VAT Included")), value: figure(t.total_ttc),
+        label: inUnit(old ? L("Total estimé TTC", "Total Estimate, VAT Included") : L("Coût prévu total", "Total Planned Cost")), value: figure(t.total_ttc),
         words: inWords(data.amount_in_words, data, ccy, cfg, "Arrêté le présent chiffrage à la somme de"), note: rate,
       }),
       // ONE line about pass-throughs, whatever their number, then the pricer's own note.
@@ -215,6 +225,9 @@ function build(data, cfg, entity, verify) {
             "Disbursements are re-billed at cost; the VAT shown on them is the supplier's, paid on the client's behalf.",
           ), lang),
         } : null,
+        Number(t.recoverable_vat) > 0 ? {
+          text: `${plain(L("Budget de trésorerie :", "Cash budget:"), lang)} ${s.fig(figure(t.cash_budget))} ${ccy}. ${plain(L("Il compte la TVA fournisseur que nous récupérons, qui n'est pas un coût :", "It counts the supplier's VAT we recover, which is not a cost:"), lang)} ${s.fig(figure(t.recoverable_vat))} ${ccy}.`,
+        } : null,
         { typed: data.remarks },
       ]),
       s.text(L("Modifié depuis l'approbation", "Changed Since Approval"), [{ text: amended(data.amendment, (v) => s.fig(figure(v)), lang) }]),
@@ -225,7 +238,7 @@ function build(data, cfg, entity, verify) {
   }, cfg, entity);
 }
 
-/** 2 x 500,000 and what is paid for the client: 1,420,000 before VAT, of which 420,000 passed on; VAT 192,500 + 19,250. */
+/** 2 x 500,000 and what is paid for the client: 1,420,000 before VAT, of which 420,000 passed on, and 19,250 of VAT its supplier charges. */
 const sampleData = {
   number: "CST-2026-0012", date: "2026-07-27", dossier_ref: "SBX-2026-0001",
   status: "SUBMITTED_FOR_APPROVAL",
@@ -245,8 +258,8 @@ const sampleData = {
     { label: "Demurrage", label_i18n: { en: "Demurrage", fr: "Surestaries" }, item_code: "#D077", container_type: "45'HC", container: { en: "45' HC", fr: "45' HC" }, qty: 1, unit: 100000, tax: null, is_disbursement: true, upstream_vat: 19250, amount: 100000 },
     { label: "Customs duties & taxes", label_i18n: { en: "Customs duties & taxes", fr: "Droits et taxes de douane" }, item_code: "#D031", qty: 1, unit: 320000, tax: null, is_disbursement: true, upstream_vat: null, amount: 320000 },
   ],
-  totals: { total_ht: 1420000, vat_total: 211750, total_ttc: 1631750, disbursement_total: 420000, upstream_vat_total: 19250 },
-  amount_in_words: 1631750,
+  totals: { total_ht: 1420000, vat_total: 19250, total_ttc: 1439250, disbursement_total: 420000, upstream_vat_total: 19250 },
+  amount_in_words: 1439250,
   exchange_rate: 1,
   seals: [],
   prepared_by: "Jean Mballa",
