@@ -46,7 +46,7 @@ const refuse = {
     "OTHER_APP_OLD", `${name} has an old version open and cannot see your screen. After the call, ask them to press Reload.`, 409,
   ),
   full: () => new AppError("GROUP_CALLS_FULL", "Too many calls and screens are open right now. Try again in a few minutes.", 409),
-  away: () => new AppError("GROUP_CALLS_UNAVAILABLE", "No screen can be shared right now. The call goes on.", 424),
+  away: () => new AppError("GROUP_CALLS_UNAVAILABLE", "Your screen could not be shared. The call goes on.", 424),
 };
 
 /**
