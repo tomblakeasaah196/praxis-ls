@@ -24,6 +24,7 @@
  * <h3> under the dossier's <h2> (heading-order, WCAG 1.3.1).
  */
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { localName, tr, tv, tn, trc } from "@/lib/i18n";
 import { AccessLink } from "@/components/ui/access-link";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -1048,14 +1049,13 @@ export function CostEvolutionTab({ id }: { id: string }) {
 export function ManageRatesLink() {
   // Expense rates are their own module (MOD-10): not offered without it.
   const canOpen = useCanOpenRoute();
+  const navigate = useNavigate();
   if (!canOpen("/master/expense-rates")) return null;
   return (
     <Button
       size="sm"
       variant="ghost"
-      onClick={() => {
-        window.location.href = "/master/expense-rates";
-      }}
+      onClick={() => navigate("/master/expense-rates")}
     >
       {tr("Manage rates")}
     </Button>

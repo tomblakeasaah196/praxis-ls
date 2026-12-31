@@ -23,6 +23,7 @@
  */
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
+import { tabStep } from "@/lib/pressed-tab";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { pageShell } from "@/lib/layout";
 import { tr, trc } from "@/lib/i18n";
@@ -398,7 +399,9 @@ export function MyRequestsPage() {
 
   // One write per change, so the tab and the sub-tab never disagree.
   const go = React.useCallback(
-    (nextTab: Tab, nextView?: PaymentView) =>
+    (nextTab: Tab, nextView?: PaymentView) => {
+      // The tab already open is not a step.
+      if (nextTab === tab && (!nextView || nextView === view)) return;
       setParams(
         (prev) => {
           const p = new URLSearchParams(prev);
@@ -409,9 +412,10 @@ export function MyRequestsPage() {
           p.delete("field");
           return p;
         },
-        { replace: true },
-      ),
-    [setParams],
+        tabStep(),
+      );
+    },
+    [setParams, tab, view],
   );
 
   return (

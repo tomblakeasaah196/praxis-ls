@@ -13,9 +13,9 @@
  */
 import * as React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, MemoryRouter, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { RecordSheet } from "./record-sheet";
 import { SplitPane } from "./split-pane";
 
@@ -219,5 +219,72 @@ describe("SplitPane below lg", () => {
     expect(screen.getByText("The list.")).toBeInTheDocument();
     expect(screen.getByText("The record.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+/**
+ * Tabs inside the record are steps of their own (lib/use-url-tab.ts), so the ✕
+ * has several to go back over. In the browser's real history, which is where
+ * they are counted.
+ */
+describe("RecordSheet — closing after several tabs", () => {
+  function Tabbed() {
+    const [open, setOpen] = React.useState(false);
+    const [, setParams] = useSearchParams();
+    const tab = (name: string) => (
+      <button type="button" onClick={() => setParams((p) => (p.set("tab", name), p))}>
+        {name}
+      </button>
+    );
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Supplier A
+        </button>
+        <RecordSheet open={open} onClose={() => setOpen(false)} title="Supplier A">
+          {tab("Contacts")}
+          {tab("Documents")}
+          <button type="button" onClick={() => setOpen(false)}>
+            Delete
+          </button>
+        </RecordSheet>
+      </>
+    );
+  }
+  const address = () => window.location.pathname + window.location.search;
+
+  beforeEach(() => window.history.replaceState(null, "", "/list"));
+
+  it.each([
+    ["the ✕", "Close"],
+    ["the page itself", "Delete"],
+  ])("%s goes back to the list in one press, and nothing is left on top", async (_who, name) => {
+    render(
+      <BrowserRouter future={{ v7_startTransition: true }}>
+        <Tabbed />
+      </BrowserRouter>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Supplier A" }));
+    for (const tab of ["Contacts", "Documents", "Contacts"]) {
+      await userEvent.click(screen.getByRole("button", { name: tab }));
+    }
+    expect(address()).toBe("/list?sheet=1&tab=Contacts");
+    await userEvent.click(screen.getByRole("button", { name }));
+    await waitFor(() => expect(address()).toBe("/list"));
+    expect(sheet()).toBeNull();
+    expect((window.history.state as { idx: number }).idx).toBe(0);
+  });
+
+  it("Back goes to the tab before, and leaves the sheet open", async () => {
+    render(
+      <BrowserRouter future={{ v7_startTransition: true }}>
+        <Tabbed />
+      </BrowserRouter>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Supplier A" }));
+    await userEvent.click(screen.getByRole("button", { name: "Contacts" }));
+    act(() => window.history.back());
+    await waitFor(() => expect(address()).toBe("/list?sheet=1"));
+    expect(sheet()).toBeInTheDocument();
   });
 });

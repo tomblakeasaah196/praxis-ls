@@ -13,8 +13,8 @@
  * inert default costs nothing and keeps naming an entry a safe thing to add.
  */
 import * as React from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
-import { EMPTY_TRAIL, type Trail, type TrailEntry } from "./nav-trail";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { EMPTY_TRAIL, hasParam, sameScreen, type Trail, type TrailEntry } from "./nav-trail";
 
 export type NavTrailValue = {
   trail: Trail;
@@ -23,15 +23,19 @@ export type NavTrailValue = {
   /** Where a plain click on each arrow lands — the tooltips name these. */
   backTarget: TrailEntry | undefined;
   forwardTarget: TrailEntry | undefined;
-  /** Everything reachable in one direction, nearest first, for the hold-menu. */
+  /** Everything reachable in one direction, nearest first, for the hold-menu.
+   *  `delta` counts rows of the trail, and `go` turns it into real steps. */
   steps: (direction: -1 | 1) => { entry: TrailEntry; delta: number }[];
-  /** Move `delta` steps, if the trail reaches that far. */
+  /** Open the page `delta` rows away, if the trail reaches that far. */
   go: (delta: number) => void;
+  /** Open the page this entry names. */
+  goTo: (entry: TrailEntry) => void;
   /** Name the entry the user is standing on. Prefer `useTrailTitle`. */
   setTitle: (label: string) => void;
-  /** True when the entry behind is the same screen without the record open —
-   *  i.e. closing the record should step back rather than push a new URL. */
-  openedFromHere: (url: string) => boolean;
+  /** Changes with every step, also one that keeps the address's page. */
+  step: number;
+  /** The nearest step behind that `inside` says no to: where closing goes. */
+  behind: (inside: (url: string) => boolean) => TrailEntry | undefined;
 };
 
 const INERT: NavTrailValue = {
@@ -42,8 +46,10 @@ const INERT: NavTrailValue = {
   forwardTarget: undefined,
   steps: () => [],
   go: () => {},
+  goTo: () => {},
   setTitle: () => {},
-  openedFromHere: () => false,
+  step: 0,
+  behind: () => undefined,
 };
 
 export const NavTrailContext = React.createContext<NavTrailValue>(INERT);
@@ -64,10 +70,34 @@ export function useNavTrail(): NavTrailValue {
  * useTrailTitle(open ? `Dossier ${open.ref}` : null);
  */
 export function useTrailTitle(label: string | null | undefined): void {
-  const { setTitle } = useNavTrail();
+  const { setTitle, step } = useNavTrail();
+  // On every step, not only when the name changes: a tab or a filter inside a
+  // record makes a new entry of the same record, and that one is named too.
   React.useEffect(() => {
     if (label) setTitle(label);
-  }, [label, setTitle]);
+  }, [label, setTitle, step]);
+}
+
+/**
+ * What a "Back" button on a page does: leave the page, in one press.
+ *
+ * `navigate(-1)` is one step of the history, and a tab pressed inside the page
+ * is a step. This goes to the last step that was another page. `same` names the
+ * other addresses of the same page (an invoice and its supporting bills).
+ * Opened from a link, with nothing behind it, a page is left for `fallback`.
+ */
+export function useLeavePage(fallback = "/", same: readonly string[] = []): () => void {
+  const { trail, behind, goTo } = useNavTrail();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  return () => {
+    const inside = (url: string) => sameScreen(url, pathname) || same.some((p) => sameScreen(url, p));
+    const out = behind(inside);
+    if (out) goTo(out);
+    // No trail at all: a page drawn without the shell around it.
+    else if (trail.at < 0) navigate(-1);
+    else navigate(fallback);
+  };
 }
 
 /**
@@ -86,9 +116,10 @@ export function useTrailTitle(label: string | null | undefined): void {
  * the Control Tower's shipment rows and from the client 360's drill-in — so
  * deep links that already existed now round-trip through the arrows too.
  *
- * CLOSING STEPS BACK when the entry behind is the same screen without the
- * record. The alternative — deleting the param with a push — leaves the list on
- * the stack twice, so the back arrow returns you to the record you just closed.
+ * CLOSING STEPS BACK to the last entry of the same screen without a record: past
+ * every tab pressed inside it, in one press. The alternative — deleting the
+ * param with a push — leaves the list on the stack twice, so the back arrow
+ * returns you to the record you just closed.
  * That is the single most common way a history-aware modal goes wrong.
  */
 export function useRecordParam<T>(
@@ -112,7 +143,7 @@ export function useRecordParam<T>(
 } {
   const param = options?.param ?? "focus";
   const [params, setParams] = useSearchParams();
-  const { openedFromHere, go } = useNavTrail();
+  const { behind, goTo } = useNavTrail();
   const location = useLocation();
   const id = params.get(param);
 
@@ -183,9 +214,10 @@ export function useRecordParam<T>(
   );
 
   const close = React.useCallback(() => {
-    if (openedFromHere(location.pathname + location.search)) go(-1);
+    const list = behind((url) => sameScreen(url, location.pathname) && hasParam(url, param));
+    if (list && sameScreen(list.url, location.pathname)) goTo(list);
     else write(null, true);
-  }, [openedFromHere, go, write, location.pathname, location.search]);
+  }, [behind, goTo, write, param, location.pathname]);
 
   return { record, id, open, openId, close, preselect };
 }

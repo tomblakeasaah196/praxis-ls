@@ -46,6 +46,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { pressTab } from "@/lib/pressed-tab";
 
 export type SegmentedOption<T extends string> = {
   value: T;
@@ -71,6 +72,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
+  const press = (next: T) => pressTab(options, value, next, () => onChange(next));
 
   /** Move selection to the next enabled option, wrapping. */
   const step = React.useCallback(
@@ -103,7 +105,7 @@ export function Segmented<T extends string>({
     else
       next = step(i, e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1);
     if (next === undefined || next === value) return;
-    onChange(next);
+    press(next);
     // Selection follows focus in a radio group, so the newly checked segment
     // must also take focus — otherwise the roving tabindex strands the user.
     requestAnimationFrame(() => {
@@ -144,7 +146,7 @@ export function Segmented<T extends string>({
             disabled={o.disabled}
             // Roving tabindex: only the checked segment is in the tab order.
             tabIndex={on ? 0 : -1}
-            onClick={() => !o.disabled && onChange(o.value)}
+            onClick={() => !o.disabled && press(o.value)}
             className={cn(
               "whitespace-nowrap rounded-md px-3 py-1.5 text-label font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
               variant === "inset"

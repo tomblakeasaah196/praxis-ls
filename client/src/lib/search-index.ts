@@ -86,6 +86,7 @@ export const TYPE_LABEL: Record<string, { en: string; fr: string; one: string; o
   deposit_invoice: { en: "Deposit invoices", fr: "Factures d'acompte", one: "deposit invoice", oneFr: "facture d'acompte", route: "/billing/proformas" },
   // The Lead 360's four tabs (lean revamp PR 3): one company row.
   lead: { en: "Leads", fr: "Prospects", one: "company", oneFr: "société", route: "/sales/leads" },
+  vehicle: { en: "Vehicles", fr: "Véhicules", one: "vehicle", oneFr: "véhicule", route: "/fleet/vehicles" },
 };
 
 const AREA_LABEL = new Map<string, string>(AREAS.map((a) => [a.key, a.label]));

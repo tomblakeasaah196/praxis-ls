@@ -41,6 +41,7 @@
  */
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { tabStep } from "@/lib/pressed-tab";
 import { pageShell } from "@/lib/layout";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -486,10 +487,14 @@ export function AnalyticsPage() {
   const mayPickEmployee = offered.length > 1;
 
   function setParam(key: string, value: string | null) {
+    setParams(withParam(key, value), { replace: true });
+  }
+
+  function withParam(key: string, value: string | null) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
-    setParams(next, { replace: true });
+    return next;
   }
 
   /** An id and the label it is shown by, set or cleared together. Two calls to
@@ -612,7 +617,9 @@ export function AnalyticsPage() {
         <Segmented
           label={tr("How to show the figures")}
           value={mode}
-          onChange={(v) => setParam("figures", v === "table" ? "table" : null)}
+          // Charts and Tables are two views of the page, so each is a step for
+          // the back arrow. Everything else in this bar narrows what is counted.
+          onChange={(v) => v !== mode && setParams(withParam("figures", v === "table" ? "table" : null), tabStep())}
           className="ml-auto"
           options={[
             { value: "chart", label: tr("Charts") },

@@ -21,12 +21,23 @@
  * a deep link that silently starts a new record is worse than one that lands a
  * tab away.
  *
- * REPLACE, NOT PUSH. Switching tabs writes with `replace`, so a dossier does
- * not fill the back button with its own tabs — Back returns to wherever the
- * person came from, which is what they mean by it.
+ * A PRESSED TAB IS A STEP (owner, 31/12/2026). The person who presses
+ * Preferences and then Back means Inbox, so the setter PUSHES, with the tab's
+ * words for the arrows' list (lib/pressed-tab.ts). Pressing the tab already open
+ * adds nothing.
+ *
+ * Everything the APP writes is `replace`: a default, a corrected or cleaned
+ * address, a tab put away because its reader may not see it. Nobody went
+ * anywhere, and a step there would send Back to the address being corrected,
+ * which corrects itself again. Pass `{ replace: true }` for those.
+ *
+ * Because tabs are steps, leaving a page is never `navigate(-1)`: a record
+ * closes through `useRecordParam` and a page is left through `useLeavePage`
+ * (app/layout/nav-trail-context.ts), in one press from any tab.
  */
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
+import { tabStep } from "@/lib/pressed-tab";
 
 /**
  * A tab bound to `?tab=`.
@@ -39,7 +50,7 @@ export function useUrlTab<T extends string>(
   tabs: readonly T[],
   fallback: T,
   param = "tab",
-): [T, (next: T) => void] {
+): [T, (next: T, by?: { replace?: boolean }) => void] {
   const [params, setParams] = useSearchParams();
   const raw = params.get(param);
   const active = (tabs as readonly string[]).includes(raw || "")
@@ -47,7 +58,8 @@ export function useUrlTab<T extends string>(
     : fallback;
 
   const setTab = React.useCallback(
-    (next: T) => {
+    (next: T, by?: { replace?: boolean }) => {
+      if (next === active) return;
       setParams(
         (prev) => {
           const p = new URLSearchParams(prev);
@@ -58,10 +70,10 @@ export function useUrlTab<T extends string>(
           p.delete("field");
           return p;
         },
-        { replace: true },
+        by?.replace ? { replace: true } : tabStep(),
       );
     },
-    [setParams, fallback, param],
+    [setParams, active, fallback, param],
   );
 
   return [active, setTab];

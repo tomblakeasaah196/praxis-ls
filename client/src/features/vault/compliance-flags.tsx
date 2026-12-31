@@ -9,6 +9,7 @@
  */
 
 import { pageShell } from "@/lib/layout";
+import { useUrlTab } from "@/lib/use-url-tab";
 import * as React from "react";
 import { tenant } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
@@ -79,10 +80,10 @@ const SEVERITY_OPTIONS = [
   })),
 ];
 
-type Section = "flags" | "waived" | "rules";
+const SECTION_TABS = ["flags", "waived", "rules"] as const;
 
 export function ComplianceFlagsPage() {
-  const [section, setSection] = React.useState<Section>("flags");
+  const [section, setSection] = useUrlTab(SECTION_TABS, "flags");
   const can = useCan("MOD-65");
   const toast = useToast();
   const [running, setRunning] = React.useState(false);

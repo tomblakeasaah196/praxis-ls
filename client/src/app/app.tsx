@@ -568,6 +568,7 @@ function OfflineBootGate({ children }: { children: React.ReactNode }) {
 
 export function App() {
   useLang();
+  const { user } = useAuth();
   return (
     <BootGate>
       <PwaLayer />
@@ -672,7 +673,7 @@ export function App() {
                     arrows in the rail have to be reading the same trail. Inside
                     RequireAuth because it is the authenticated app's history:
                     the login screen has nothing to step back through. */}
-                    <NavTrailProvider>
+                    <NavTrailProvider owner={user?.user_id}>
                       {/* Comms live (PR-1): the comms socket connects at app
                           boot (presence + call rings work from any screen),
                           the seen-beat throttle lives here, and the call

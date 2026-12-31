@@ -710,8 +710,8 @@ export function OperationFile360({
   /** Bumped on every change, for the tab that reads the shipment itself. */
   const [stamp, setStamp] = React.useState(0);
   // `?tab=` rather than `useState`: a colleague can be sent straight to the
-  // Money tab of a file, and the tab survives a refresh. `useUrlTab` writes with
-  // `replace`, so reading a file does not fill the back button with its own tabs.
+  // Money tab of a file, and the tab survives a refresh. Each tab pressed is a
+  // step for the back arrow; "← Files" and the sheet's ✕ leave in one press.
   const [tab, setTab] = useUrlTab<File360Tab>(FILE_360_TABS, "details");
   const d = ov.data;
 
