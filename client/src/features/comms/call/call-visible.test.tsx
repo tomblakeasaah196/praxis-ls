@@ -75,7 +75,7 @@ const onScreen = () => [...document.querySelectorAll<HTMLElement>(SURFACES)].fil
 /** What is on screen, once a minimised call's round button has been pressed (docked-call.test.tsx has the button itself). */
 const usable = () => {
   const seen = onScreen();
-  if (seen.length !== 1 || !seen[0].matches("[data-call-small]")) return seen;
+  if (seen.length !== 1 || !seen[0].matches("[data-call-button]")) return seen;
   act(() => seen[0].click());
   return onScreen();
 };

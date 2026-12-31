@@ -22,7 +22,7 @@ const tree = (over: Over = {}) => (
     <DockedCall design="route" name="Amina" phase="in_call" elapsedS={65} muted={false} recordingEnabled={false} {...keys} {...over} />
   </TooltipProvider>
 );
-const small = () => document.querySelector<HTMLElement>("[data-call-small]");
+const small = () => document.querySelector<HTMLElement>("[data-call-button]");
 const bar = () => document.querySelector<HTMLElement>("section[data-call-surface='bar']");
 /** What the browser says of this device: a finger on a narrow screen, or a mouse on a wide one. */
 const device = (phone: boolean) => vi.stubGlobal("matchMedia", (query: string) => ({

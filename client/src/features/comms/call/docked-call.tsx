@@ -207,7 +207,7 @@ function SmallCall({ name, phase, elapsedS, muted, recovering, recordingEnabled,
         ref={ref}
         type="button"
         data-call-surface="bar"
-        data-call-small=""
+        data-call-button=""
         aria-label={label}
         aria-expanded={false}
         onPointerDown={onPointerDown}

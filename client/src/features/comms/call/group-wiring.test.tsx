@@ -198,7 +198,7 @@ describe("the group this device is on is on screen, once, with a way out", () =>
     let seen = usable();
     expect(seen).toHaveLength(1);
     // Minimised it is one round button, and the way out is one press away.
-    if (seen[0].matches("[data-call-small]")) {
+    if (seen[0].matches("[data-call-button]")) {
       act(() => seen[0].click());
       seen = usable();
       expect(seen).toHaveLength(1);
