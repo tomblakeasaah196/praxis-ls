@@ -735,7 +735,7 @@ export function CashRequest360({
       )}
       {cr.status === "VALIDATED" && !step && (
         <>
-          {mayMove("APPROVED") && (
+          {mayMove("APPROVED") && cr.barred !== "APPROVE" && (
           <Button
             loading={busy}
             onClick={async () => {

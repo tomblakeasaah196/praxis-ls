@@ -35,7 +35,7 @@ import { OtherAmount } from "@/components/other-amount";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useExchange } from "@/lib/use-exchange";
 import { useList, errMsg } from "@/lib/use-resource";
-import { dateDmy, money, num, todayISO } from "@/lib/format";
+import { dateDmy, money, todayISO } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type { DecideAction } from "@/features/governance/use-decide-approval";
 import { lineField } from "./cash-request-model";
@@ -130,7 +130,8 @@ export function DisburseForm({
     entity_id: "",
     entry_date: todayISO(),
     treasury_account_id: "",
-    amount: "",
+    // What is left to pay, ready to be sent; less is typed over it.
+    amount: outstanding > 0 ? String(outstanding) : "",
     account_amount: "",
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -151,7 +152,7 @@ export function DisburseForm({
   }, [accounts, f.treasury_account_id]);
 
   const account = (accounts || []).find((a) => a.treasury_account_id === f.treasury_account_id) || null;
-  const amount = f.amount.trim() === "" ? outstanding : Number(f.amount);
+  const amount = Number(f.amount);
   const currency = request.currency || "XAF";
   const exchange = useExchange({ account, currency, amount, on: f.entry_date });
   // What leaves the account, in its own currency: null until the day's rate is known.
@@ -172,7 +173,7 @@ export function DisburseForm({
         entity_id: f.entity_id || undefined,
         entry_date: f.entry_date,
         treasury_account_id: f.treasury_account_id,
-        amount: f.amount.trim() === "" ? undefined : Number(f.amount),
+        amount,
         account_amount: exchange.crosses && f.account_amount ? Number(f.account_amount) : undefined,
       });
       // Pay dated before the books start has no month to be posted in. Said
@@ -241,12 +242,12 @@ export function DisburseForm({
           </Field>
           <Field
             label={currency === "XAF" ? tr("Amount") : tv("Amount ({{currency}})", { currency })}
-            about={tr("Leave blank to pay the full outstanding balance.")}
+            required
+            about={tr("What is left to pay. Type less to pay a part of it now.")}
           >
             <AmountInput
               className="num text-right"
               decimals={decimalsOf(currency)}
-              placeholder={outstanding > 0 ? num(outstanding) : ""}
               value={f.amount}
               onChange={(v) => setF((s) => ({ ...s, amount: v, account_amount: "" }))}
             />
@@ -588,6 +589,7 @@ export function CashRequestActions({
   const can = useCan("MOD-49");
   const mayMove = useCanMove("MOD-49", transitionActions.cashRequestTransition);
   const step = ["SUBMITTED", "VALIDATED"].includes(st) ? request.approval : null;
+  const toPay = ["APPROVED", "PARTIALLY_DISBURSED"].includes(st);
   return (
     <>
       {st === "DRAFT" && mayMove("SUBMITTED") && (
@@ -628,7 +630,7 @@ export function CashRequestActions({
       )}
       {st === "VALIDATED" && !step && (
         <>
-          {mayMove("APPROVED") && (
+          {mayMove("APPROVED") && request.barred !== "APPROVE" && (
             <Button
               size="sm"
               variant="outline"
@@ -651,15 +653,13 @@ export function CashRequestActions({
         </>
       )}
       {/* Paying is its own route and its own grant: POST /:id/disburse. */}
-      {st === "APPROVED" && can("disburse") && (
+      {toPay && can("disburse") && request.barred !== "PAY" && (
         <Button size="sm" variant="outline" onClick={onDisburse}>
-          {tr("Disburse")}
+          {st === "APPROVED" ? tr("Disburse") : tr("Pay instalment")}
         </Button>
       )}
-      {st === "PARTIALLY_DISBURSED" && can("disburse") && (
-        <Button size="sm" variant="outline" onClick={onDisburse}>
-          {tr("Pay instalment")}
-        </Button>
+      {toPay && can("disburse") && request.barred === "PAY" && (
+        <span className="text-sm text-muted-foreground">{tr("You approved it, so someone else pays it.")}</span>
       )}
       {/* Justifying is the requester's own act: POST /:id/justify asks `edit`. */}
       {st === "DISBURSED" && can("edit") && (

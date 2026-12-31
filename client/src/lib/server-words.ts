@@ -363,9 +363,11 @@ function changeWords(kind: string, name: string, change: string): string | null 
 function recordWords(text: string): string | null {
   const [, party, who, change] = /^change ([^·]+) · ([^]+?) · ([^]+)$/i.exec(text) ?? [];
   if (change) return changeWords(party, who, change);
-  const [, decision, about] = /^([^:]+): ([^]+)$/.exec(text) ?? [];
-  const [label, record] = about ? [recordWords(decision), recordWords(about)] : [null, null];
-  if (label && record) return record.startsWith(label) ? record : `${label} (${record})`;
+  // What is decided may hold a colon of its own: "Payment request, step 1: check: Payment request CSH-2027-0001".
+  for (let at = text.indexOf(": "); at > 0; at = text.indexOf(": ", at + 2)) {
+    const [label, record] = [recordWords(text.slice(0, at)), recordWords(text.slice(at + 2))];
+    if (label && record) return record.startsWith(label) ? record : `${label} (${record})`;
+  }
   const [, spent, amount] = /^([^]+) \((-?[\d,.]+)\)$/.exec(text) ?? [];
   const costly = amount ? recordWords(spent) : null;
   if (costly) return `${costly} (${figure(amount) ?? amount})`;

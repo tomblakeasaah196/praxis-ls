@@ -41,6 +41,7 @@ const proofObligations = require("../../../services/compliance/proof-obligation.
 const dictionaryRules = require("../../master/financial_dictionary/financial_dictionary.rules");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
+const { makerCheck } = require("../../../services/workflow/maker-checker");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { accountFor, financeAccounts } = require("../../../shared/config/finance-accounts");
@@ -947,6 +948,13 @@ async function transition(client, { id, to, entityId = null, date = null, reason
   if (to === "VALIDATED" || to === "APPROVED" || to === "REJECTED") {
     await assertNoPendingChain(client, ref(id), { viaChain, what: "cash request" });
   }
+  // Whoever asked for the money is not its last approver (D4); a chain checks
+  // that itself. Refused before anything is signed. The CEO may, and that is
+  // written down with the approval, below.
+  const own = to === "APPROVED" && !viaChain
+    ? { actor, makerId: cr.requested_by, entityRef: ref(id), moduleKey: events.MODULE, message: "You asked for this money, so someone else must approve it.", what: "payment request" }
+    : null;
+  if (own && actor.is_ceo !== true) await makerCheck(client, own);
   // Approving is signing (owner decision, 28 Sep 2026): the approver confirms
   // with a fingerprint or face, checked against the voucher as they saw it.
   let settled = null;
@@ -956,6 +964,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
   }
   if (!inTransaction) await client.query("BEGIN");
   try {
+    if (own) await makerCheck(client, own);
     const fields = { status: to, ...(["SUBMITTED", "VALIDATED", "APPROVED"].includes(to) ? await rateNow(client, cr) : {}) };
     if (to === "SUBMITTED" && !cr.doc_number && entityId) {
       const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: date || null });
@@ -1024,7 +1033,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       await executor.start(client, {
         eventTypeKey: await chainEvent(client, "disbursal.requested", updated.source_kind), entityRef: ref(id), amountXaf: approvalAmount(updated), actorUserId: actor.user_id || null,
         // No chain: Validate on the request decides it, on the list meanwhile.
-        fallback: { moduleKey: events.MODULE, action: "validate", label: "Cash request validation" },
+        fallback: { moduleKey: events.MODULE, action: "validate", label: "Payment request, step 1: check" },
       });
     }
     if (to === "VALIDATED") {
@@ -1034,7 +1043,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
       await executor.start(client, {
         nextLeg: true,
         eventTypeKey: await chainEvent(client, "disbursal.validated", updated.source_kind), entityRef: ref(id), amountXaf: approvalAmount(updated), actorUserId: actor.user_id || null,
-        fallback: { moduleKey: events.MODULE, label: "Cash request approval" },
+        fallback: { moduleKey: events.MODULE, label: "Payment request, step 2: approval" },
       });
     }
     if (to === "APPROVED") {
@@ -1276,6 +1285,15 @@ async function disburseWithin(client, { id, amount = null, accountAmount = null,
   // refused without having posted anything the caller then has to unwind.
   const nextStatus = disbursementState(requested, alreadyPaid + pay);
   assertTransition(cr.status, nextStatus);
+
+  // Nobody pays what they were the last to approve (D4), the CEO excepted and
+  // written down. What the bank already took, nobody here paid.
+  if (!afterTheFact) {
+    await makerCheck(client, {
+      actor, makerId: cr.approver_id, entityRef: ref(id), moduleKey: events.MODULE, code: "SELF_PAYMENT",
+      message: "You approved this payment request, so someone else must pay it.", what: "payment of a request",
+    });
+  }
 
   const acct = await payingAccount(client, treasuryAccountId || cr.treasury_account_id);
   const date = entryDate || new Date().toISOString().slice(0, 10);

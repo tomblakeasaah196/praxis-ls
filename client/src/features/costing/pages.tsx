@@ -1100,14 +1100,17 @@ function AllocateModal({
 }) {
   const [itemId, setItemId] = React.useState<string | null>(null);
   const [itemLabel, setItemLabel] = React.useState<string | null>(null);
-  const [amount, setAmount] = React.useState("");
-  const [note, setNote] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
   const already = advance.allocations.reduce(
     (a, al) => a + Number(al.amount || 0),
     0,
   );
+  const decimals = useDecimalsOf()("XAF");
+  // What no item has yet, ready to be sent; less is typed over it.
+  const left = Math.round((Number(advance.amount || 0) - already) * 100) / 100;
+  const [amount, setAmount] = React.useState(left > 0 ? String(left) : "");
+  const [note, setNote] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -1151,14 +1154,7 @@ function AllocateModal({
         />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Amount")} required>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              className="num text-right"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
+            <AmountInput className="num text-right" decimals={decimals} value={amount} onChange={setAmount} />
           </Field>
           <Field label={tr("Note")}>
             <Input value={note} onChange={(e) => setNote(e.target.value)} />

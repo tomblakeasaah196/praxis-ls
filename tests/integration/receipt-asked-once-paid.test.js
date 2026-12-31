@@ -75,7 +75,7 @@ d("a receipt is asked for once its money is paid (real Postgres)", () => {
     await t.requests.updateDraft(t.c, { id, lines, actor: t.clerk });
   }
   const send = (id) => t.requests.transition(t.c, { id, to: "SUBMITTED", entityId: t.ENTITY, actor: t.clerk });
-  const pay = (id, amount) => t.requests.disburse(t.c, { id, amount, entryDate: DAY, treasuryAccountId: t.bank.treasury_account_id, actor: t.boss });
+  const pay = (id, amount) => t.requests.disburse(t.c, { id, amount, entryDate: DAY, treasuryAccountId: t.bank.treasury_account_id, actor: t.payer });
   /** The open reminders of a request, by the label of their line. */
   const reminders = async (id) => (await t.c.query(
     `SELECT l.label, f.message, f.subject_user_id FROM compliance_flag f JOIN cash_request_line l ON f.entity_ref = 'cash_request_line:' || l.cash_request_line_id

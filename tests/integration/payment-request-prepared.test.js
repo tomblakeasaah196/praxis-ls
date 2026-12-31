@@ -101,7 +101,7 @@ d("payment requests that prepare themselves (real Postgres)", () => {
       await money.transition(c, { id: requestId, to: "VALIDATED", actor: boss });
       await money.transition(c, { id: requestId, to: "APPROVED", actor: boss });
     }
-    return money.disburse(c, { id: requestId, amount, entryDate: DAY, treasuryAccountId: bank.treasury_account_id, actor: boss });
+    return money.disburse(c, { id: requestId, amount, entryDate: DAY, treasuryAccountId: bank.treasury_account_id, actor: maker });
   }
 
   /** An approved payroll of one person, `net` to be paid. */

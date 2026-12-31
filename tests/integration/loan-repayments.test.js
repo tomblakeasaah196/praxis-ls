@@ -220,7 +220,7 @@ d("loans: repayments (real Postgres)", () => {
     await on("2026-02-28");
     const [request] = (await get(id)).requests;
     await t.approveRequest(request.cash_request_id);
-    const part = (amount) => t.requests.disburse(t.c, { id: request.cash_request_id, amount, entryDate: "2026-02-28", treasuryAccountId: t.bank.treasury_account_id, actor: t.boss });
+    const part = (amount) => t.requests.disburse(t.c, { id: request.cash_request_id, amount, entryDate: "2026-02-28", treasuryAccountId: t.bank.treasury_account_id, actor: t.payer });
     await part(400000);
     expect((await get(id)).schedule[0]).toMatchObject({ status: "ASKED", paid: 400000, left: 630000 });
     await refused(() => ask(id, { amount: 2700000 }), { code: "OVER_PRINCIPAL" });
@@ -383,7 +383,7 @@ d("loans: repayments (real Postgres)", () => {
       const { loan, id, line } = await late();
       const request = await ask(id, await line());
       await t.approveRequest(request.cash_request_id);
-      const part = (amount) => t.requests.disburse(t.c, { id: request.cash_request_id, amount, entryDate: "2026-03-10", treasuryAccountId: t.bank.treasury_account_id, actor: t.boss });
+      const part = (amount) => t.requests.disburse(t.c, { id: request.cash_request_id, amount, entryDate: "2026-03-10", treasuryAccountId: t.bank.treasury_account_id, actor: t.payer });
       await part(500000);
       expect(penalties(await get(id))).toEqual([["2026-03-10", 10300]]);
       await part(540300);
