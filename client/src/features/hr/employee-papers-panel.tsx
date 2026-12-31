@@ -43,7 +43,7 @@ import { PAPERS_STATE_LABEL, PAPERS_STATE_TONE } from "./employee-papers-model";
 import { WIZARD_DOC_SLOTS } from "./employee-form-model";
 import { AddDocumentPanel } from "./employee-document-add";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
-import { documentTypeName } from "@/lib/names";
+import { useEmployeePaperFile } from "./employee-paper-file";
 
 const STATUS_LABEL: Record<api.PaperStatus, string> = {
   OK: "On File",
@@ -104,6 +104,7 @@ export function EmployeePapersPanel({
   const [prompt, promptDialog] = usePrompt();
   const [confirm, confirmDialog] = useConfirm();
   const toast = useToast();
+  const paperFile = useEmployeePaperFile(employeeId);
 
   const data = papers.data;
   const refresh = () => {
@@ -206,11 +207,8 @@ export function EmployeePapersPanel({
     ...extras.filter((x) => x.required && x.status === "MISSING").map((x) => x.code),
   ]);
   /** The file behind a paper, once the person's documents are here. */
-  const fileOf = (documentId: string | null | undefined): VaultPreviewDocument | null => {
-    const d = documentId ? (docs || []).find((x) => x.document_id === documentId) : null;
-    if (!d?.vault_id || d.has_file === false) return null;
-    return { doc_id: d.vault_id, title: documentTypeName(d.document_type_name) || d.title || tr("Document"), filename: d.original_name };
-  };
+  const fileOf = (documentId: string | null | undefined): VaultPreviewDocument | null =>
+    paperFile(documentId ? (docs || []).find((x) => x.document_id === documentId) : null);
   /** View, then the two decisions: the same on every row that waits for a check. */
   const checkButtons = (paper: api.PaperToCheck) => {
     const file = fileOf(paper.document_id);

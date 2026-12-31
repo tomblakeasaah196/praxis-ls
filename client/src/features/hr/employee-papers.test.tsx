@@ -8,15 +8,36 @@
  * paper the employee sent is accepted (with its expiry when it lapses) or sent
  * back with a reason.
  */
+import type { ReactElement } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose } from "@/test/choose";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import type { NavAccess } from "@/lib/nav-access";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
+
+const fetchVaultPreview = vi.fn(async (..._a: unknown[]) => ({ kind: "download", reason: "type" }));
+vi.mock("@/lib/vault-file", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/vault-file")>("@/lib/vault-file");
+  return { ...actual, fetchVaultPreview: (...a: unknown[]) => fetchVaultPreview(...a) };
+});
+/** A shell whose role holds these grants, and no others. */
+const holding = (actions: NavAccess["actions"], ui: ReactElement) => (
+  <ShellContext.Provider
+    value={{
+      access: { modules: Object.keys(actions || {}), groups: [], byGroup: {}, isCeo: false, version: "v", actions },
+      ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {},
+    }}
+  >
+    {ui}
+  </ShellContext.Provider>
+);
 
 const papersSettings = vi.fn();
 const savePapersSettings = vi.fn();
@@ -203,6 +224,25 @@ describe("checking a paper", () => {
     await userEvent.click(screen.getByRole("button", { name: "View National ID card (CNI) / Passport" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+
+  it("whoever may accept opens the file with that right alone; a reader needs the Library", async () => {
+    employeePapers.mockResolvedValue(papers({ state: "TO_CHECK", items: [item({ status: "TO_CHECK", document_id: "d-9" })], to_check: [SENT] }));
+    const panel = (canEdit: boolean) => <EmployeePapersPanel employeeId="emp-1" canEdit={canEdit} docs={[FILE]} onChanged={() => {}} />;
+
+    const decides = renderScreen(holding({ "MOD-02": ["edit"] }, panel(true)));
+    await userEvent.click(await screen.findByRole("button", { name: /^View/ }));
+    await waitFor(() => expect(fetchVaultPreview).toHaveBeenCalledWith("v-9", "/api/tenant/employees/emp-1/documents/d-9"));
+    decides.unmount();
+
+    const reads = renderScreen(holding({ "MOD-02": [], "MOD-64": [] }, panel(false)));
+    await userEvent.click(await screen.findByRole("button", { name: /^View/ }));
+    await waitFor(() => expect(fetchVaultPreview).toHaveBeenLastCalledWith("v-9", undefined));
+    reads.unmount();
+
+    renderScreen(holding({ "MOD-02": [] }, panel(false)));
+    await screen.findByText("To Check");
+    expect(screen.queryByRole("button", { name: /^View/ })).toBeNull();
   });
 
   it("no View for a paper with no file, nor before the documents are here", async () => {

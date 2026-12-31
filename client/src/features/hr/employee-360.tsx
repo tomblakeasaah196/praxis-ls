@@ -98,6 +98,7 @@ import { PageSettingsButton } from "@/components/page-settings-button";
 import { RecordDetails } from "@/components/record-details";
 import { EmployeePapersSettingsDialog } from "./employee-papers-settings";
 import { PersonalAllowances } from "./leave-settings";
+import { useEmployeePaperFile } from "./employee-paper-file";
 import { EmployeePapersPanel } from "./employee-papers-panel";
 import { AddDocumentPanel } from "./employee-document-add";
 import { PAPERS_STATE_LABEL, PAPERS_STATE_TONE } from "./employee-papers-model";
@@ -465,6 +466,7 @@ function DocumentsPanel(props: {
   const [error, setError] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
+  const paperFile = useEmployeePaperFile(employeeId);
   // Correcting a filed document's number or dates (lead, 17/12/2026).
   const [editingDoc, setEditingDoc] = React.useState<api.EmployeeDocument | null>(null);
   // Adding and removing a staff document is `edit` on employees (MOD-02).
@@ -612,18 +614,8 @@ function DocumentsPanel(props: {
             </Td>
             <Td r>
               <span className="flex items-center justify-end gap-1">
-                {d.has_file && d.vault_id && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      setPreview({
-                        doc_id: d.vault_id!,
-                        title: documentTypeName(d.document_type_name) || d.title || tr("Document"),
-                        filename: d.original_name,
-                      })
-                    }
-                  >
+                {paperFile(d) && (
+                  <Button size="sm" variant="ghost" onClick={() => setPreview(paperFile(d))}>
                     {tr("Open")}
                   </Button>
                 )}

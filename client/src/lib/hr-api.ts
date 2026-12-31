@@ -2621,6 +2621,8 @@ export const sendMyPaper = (
   });
 /** Where the preview dialog reads one of MY files: my own record, no vault grant. */
 export const myPaperBase = (documentId: string) => `/api/tenant/employees/mine/papers/${documentId}`;
+/** And one of an employee's files, for whoever may accept it (MOD-02 edit). */
+export const employeePaperBase = (employeeId: string, documentId: string) => `/api/tenant/employees/${employeeId}/documents/${documentId}`;
 
 /* Standing pay lines (12765) */
 export const employeeAllowances = (id: string) =>
