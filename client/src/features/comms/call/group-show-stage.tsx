@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { MonitorIcon, StopIcon } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
+import { RecordingNotice } from "./call-parts";
 import { PinchFrame } from "./pinch-frame";
 
 export type ShownWhat = "page" | "window";
@@ -157,7 +158,7 @@ function useWholeScreen<T extends HTMLElement>() {
  * Where it is not large, it is the one that gives way: the people and the keys
  * keep their room on the smallest phone, and it is drawn smaller.
  */
-export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large, alone = false, aside = false, onLarge, onAnyway, className }: {
+export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large, alone = false, aside = false, bare = false, recording, onLarge, onAnyway, className }: {
   name: string;
   /** The picture itself. */
   children: React.ReactNode;
@@ -171,18 +172,23 @@ export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large
   /** Large, on a phone on its side; and its line has stepped aside. */
   alone?: boolean;
   aside?: boolean;
+  /** It covers the line that says whether the call is recorded, so it says it
+   *  itself, as every surface of a call does; so does a full screen. */
+  bare?: boolean;
+  recording?: { said: boolean | null; started: boolean };
   onLarge: (large: boolean) => void;
   onAnyway: () => void;
   className?: string;
 }) {
   const whole = useWholeScreen<HTMLElement>();
   const roomy = large || whole.on;
+  const said = bare || whole.on ? recording?.said ?? null : null;
   return (
     <figure
       ref={whole.at}
       className={cn(
         "m-0 flex flex-col gap-2",
-        roomy ? "min-h-0 flex-1" : "min-h-[9rem] shrink-[9999]",
+        roomy ? "min-h-0 flex-1" : "min-h-[8rem] shrink-[9999]",
         large && !alone && "md:absolute md:bottom-5 md:left-5 md:right-[344px] md:top-3",
         alone && "absolute inset-0",
         whole.on && "bg-background p-3",
@@ -198,8 +204,9 @@ export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large
           aside && ASIDE,
         )}
       >
-        <span className="flex min-w-0 flex-col">
+        <span className={cn("flex min-w-0", alone ? "flex-wrap items-center gap-x-4" : "flex-col")}>
           <TheyShowLine name={name} />
+          {said !== null && <RecordingNotice group recorded={said} started={recording!.started} />}
           <span role="status" className="text-label text-muted-foreground empty:hidden">
             {pace === "slow" ? tr("Slower, to keep the voices clear") : null}
           </span>
@@ -217,6 +224,10 @@ export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large
           )}
         </span>
       </figcaption>
+      {/* What is left of that line while it has stepped aside. */}
+      {aside && said && (
+        <span aria-hidden data-show="recorded" className="absolute right-[max(0.75rem,env(safe-area-inset-right))] top-3 z-10 h-2.5 w-2.5 rounded-full bg-destructive ring-2 ring-card" />
+      )}
       <div
         className={cn(
           "relative flex min-h-0 max-md:-mx-6",

@@ -10,7 +10,7 @@ import type { ShowState } from "./group-show";
 const H = vi.hoisted(() => {
   const subs = new Set<() => void>();
   return {
-    subs, show: {} as Record<string, unknown>, call: null as unknown, did: [] as unknown[], can: true, page: true, looks: 0, small: false, lying: false,
+    subs, show: {} as Record<string, unknown>, call: null as unknown, did: [] as unknown[], can: true, page: true, looks: 0, small: false, lying: false, recording: {} as Record<string, unknown>,
     set(patch: Record<string, unknown>) { this.show = { ...this.show, ...patch }; this.subs.forEach((f) => f()); },
   };
 });
@@ -21,7 +21,7 @@ vi.mock("./group-session", () => ({
     ...Object.fromEntries(["stop", "showAgain", "dismiss", "choose", "show", "enlarge", "showAnyway"].map((n) => [n, (...a: unknown[]) => H.did.push([n, ...a])])),
   },
   stopTheirScreen: () => H.did.push(["stop theirs"]),
-  useGroupPart: (part: (s: unknown) => unknown) => part({ call: H.call }),
+  useGroupPart: (part: (s: unknown) => unknown) => part({ call: H.call, ring: null, recording: H.recording }),
 }));
 vi.mock("./call-session", () => ({ myUserId: () => "me" }));
 vi.mock("./screen-capture", async (real) => ({ ...(await real<object>()), canShow: () => H.can, canShowPage: () => H.can && H.page }));
@@ -44,7 +44,7 @@ const key = (name: string) => screen.queryByRole("button", { name });
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
-  Object.assign(H, { show: { ...NOTHING }, call: callOf(null), did: [], can: true, page: true, looks: 0, small: false, lying: false });
+  Object.assign(H, { show: { ...NOTHING }, call: callOf(null), did: [], can: true, page: true, looks: 0, small: false, lying: false, recording: { choice: false, wish: null, started: false, busy: false, problem: null, lost: 0 } });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -261,6 +261,24 @@ describe("whoever looks", () => {
       expect(pressed).toHaveBeenCalledTimes(1);
     });
 
+    it("the recording that begins is said over the picture, and a red dot stays when the line has gone", () => {
+      theirs({ large: true });
+      H.lying = true;
+      H.recording.wish = false;
+      const { rerender, container } = render(<Stage />);
+      expect(screen.getByText("This call is not recorded.")).toBeTruthy();
+      after(5_000);
+      expect([at.aside, !!container.querySelector("[data-show=recorded]")]).toEqual([true, false]);
+      Object.assign(H.recording, { wish: true, started: true });
+      rerender(<Stage />);
+      expect(at.aside).toBe(false);
+      expect(screen.getByText("Recording started").closest("[role=status]")).not.toBeNull();
+      after(5_000);
+      H.recording.started = false;
+      rerender(<Stage />);
+      expect([at.aside, !!container.querySelector("[data-show=recorded]")]).toEqual([true, true]);
+    });
+
     it("made smaller there, everything of the call is back and stays", () => {
       theirs();
       H.lying = true;
@@ -270,8 +288,21 @@ describe("whoever looks", () => {
     });
   });
 
+  it("says whether the call is recorded wherever it covers the line that does", () => {
+    H.recording.wish = true;
+    const says = () => screen.queryAllByText("This call is recorded.").length;
+    for (const [small, large, times] of [[true, true, 1], [true, false, 0], [false, true, 0]] as const) {
+      H.small = small;
+      theirs({ large });
+      const { unmount } = render(<Stage />);
+      expect(says(), `${small} ${large}`).toBe(times);
+      unmount();
+    }
+  });
+
   it("can give it the whole screen where the browser allows it, and come back", async () => {
     theirs({ large: true });
+    H.recording.wish = true;
     let whole: Element | null = null;
     const change = (to: Element | null) => async () => { whole = to; document.dispatchEvent(new Event("fullscreenchange")); };
     Object.defineProperties(document, { fullscreenEnabled: { configurable: true, value: true }, fullscreenElement: { configurable: true, get: () => whole }, exitFullscreen: { configurable: true, value: change(null) } });
@@ -279,6 +310,8 @@ describe("whoever looks", () => {
     render(<Stage />);
     await press("Full Screen");
     expect(whole).toBe(figure());
+    // Nothing else of the call is seen there, so the picture says it too.
+    expect(screen.getByText("This call is recorded.")).toBeTruthy();
     expect(key("Make Smaller")).toBeNull();
     await press("Exit Full Screen");
     expect(whole).toBeNull();

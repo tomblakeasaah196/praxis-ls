@@ -216,9 +216,9 @@ export function GroupStage({
         ) : (
           <div className={cn("flex flex-none flex-col items-center text-center", over && "hidden")} data-call-design="portrait">
             <h2 id={titleId} className="max-w-full break-words text-title font-semibold">{name}</h2>
-            <div className="flex items-baseline gap-2">{clock}{live && count}</div>
+            <div className="flex flex-wrap items-baseline justify-center gap-x-2">{clock}{live && count}{tiny && mine}</div>
             {!live && count}
-            {mine}
+            {!tiny && mine}
           </div>
         )}
 
@@ -248,11 +248,11 @@ export function GroupStage({
               )}
             </div>
           )}
-          <RecordingChoice {...recording.choosing} onChoose={(on) => onChooseRecording?.(on)} className="items-center" />
+          {!alone && <RecordingChoice {...recording.choosing} onChoose={(on) => onChooseRecording?.(on)} className="items-center" />}
           {problem && <Callout tone="bad">{problem}</Callout>}
           {beside}
           <KeepScreenOnNote />
-          {recording.lost > 0 && (
+          {recording.lost > 0 && !alone && (
             <Callout tone="warn">{tr("Part of this call's audio could not be uploaded: the transcript may be incomplete.")}</Callout>
           )}
           {minutesLeft !== null && live && (

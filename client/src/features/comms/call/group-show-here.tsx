@@ -18,9 +18,11 @@ const STAYS_MS = 4_000;
 const CLICK_MS = 400;
 
 /** What stands over a picture steps aside by itself, and a touch brings it back:
- *  that touch presses nothing, or it would press a key nobody saw. */
-function useStepsAside(on: boolean): boolean {
+ *  that touch presses nothing, or it would press a key nobody saw. `news`: it has
+ *  something to say, and comes back for it. */
+function useStepsAside(on: boolean, news: boolean): boolean {
   const [aside, setAside] = React.useState(false);
+  const wake = React.useRef<(() => void) | null>(null);
   React.useEffect(() => {
     if (!on) return;
     let away = false;
@@ -44,6 +46,7 @@ function useStepsAside(on: boolean): boolean {
       }, STAYS_MS);
     };
     back();
+    wake.current = back;
     const events = ["pointerdown", "keydown", "focusin"];
     events.forEach((ev) => window.addEventListener(ev, back, true));
     return () => {
@@ -51,9 +54,13 @@ function useStepsAside(on: boolean): boolean {
       window.removeEventListener("click", nothing, true);
       window.clearTimeout(goes);
       window.clearTimeout(listens);
+      wake.current = null;
       setAside(false);
     };
   }, [on]);
+  React.useEffect(() => {
+    if (news) wake.current?.();
+  }, [news]);
   return aside;
 }
 
@@ -65,12 +72,13 @@ export function useShownOnStage(leads: boolean, ready: boolean): Pick<GroupStage
   const theirs = theirsOf(call);
   const touch = useIsTouch();
   const lying = useMediaQuery("(orientation: landscape) and (max-height: 480px)") && touch;
-  const aside = useStepsAside(!!theirs && s.large && lying);
+  const aside = useStepsAside(!!theirs && s.large && lying, useGroupPart((g) => g.recording.started));
   const onStopScreen = theirs && leads ? () => void stopTheirScreen() : undefined;
   if (theirs) {
+    const pictureAt = !s.large ? "in" : lying ? "alone" : small ? "over" : "beside";
     return {
-      picture: <TheirScreen key={theirs.id} from={theirs.id} name={theirs.name} lying={lying} aside={aside} />,
-      pictureAt: !s.large ? "in" : lying ? "alone" : small ? "over" : "beside",
+      picture: <TheirScreen key={theirs.id} from={theirs.id} name={theirs.name} lying={lying} aside={aside} bare={pictureAt === "alone" || pictureAt === "over"} />,
+      pictureAt,
       aside,
       onStopScreen,
     };

@@ -8,12 +8,16 @@ import * as React from "react";
 import { tv } from "@/lib/i18n";
 import { NotShownLine, ShowingLine, ShownScreen, TheyShowLine } from "./group-show-stage";
 import { blindOf, theirsOf, useShown } from "./group-show";
+import { recordingOf } from "./group-here";
 import { groupShow, useGroupPart } from "./group-session";
 import { canShow } from "./screen-capture";
 
-export function TheirScreen({ from, name, lying = false, aside = false }: {
+export function TheirScreen({ from, name, lying = false, aside = false, bare = false }: {
   from: string; name: string; /** On a phone on its side; and the line over it has stepped aside. */ lying?: boolean; aside?: boolean;
+  /** Nothing else of the call's screen is seen. */ bare?: boolean;
 }) {
+  const said = useGroupPart((g) => recordingOf(g).said);
+  const started = useGroupPart((g) => g.recording.started);
   const { picture, pace, forVoices, large } = useShown(groupShow);
   const [ratio, setRatio] = React.useState<number>();
   const [here, setHere] = React.useState(false);
@@ -44,6 +48,8 @@ export function TheirScreen({ from, name, lying = false, aside = false }: {
       large={large}
       alone={large && lying}
       aside={aside}
+      bare={bare}
+      recording={{ said, started }}
       onLarge={(is) => groupShow.enlarge(is)}
       onAnyway={() => groupShow.showAnyway()}
     >
