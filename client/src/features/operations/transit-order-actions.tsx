@@ -38,25 +38,16 @@
  */
 import * as React from "react";
 import { transitionActions } from "@praxis/shared";
-import { DocButton } from "@/components/doc-button";
-import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/modal";
-import { PencilIcon, UnlockIcon } from "@/components/ui/icons";
-import { MoreMenu } from "@/components/ui/more-menu";
 import { ErrorState } from "@/components/ui/states";
-import { useToast } from "@/components/ui/toast";
-import { Tooltip } from "@/components/ui/tooltip";
-import { useDecideApproval, type DecideAction } from "@/features/governance/use-decide-approval";
+import { WorksheetActions, type WorksheetStep } from "@/components/worksheet";
 import { SendForSignatureModal, SignatureChainOnRecord, SignaturesOnRecord, SignDocumentModal } from "@/features/vault/sign-document";
-import { fetchDocumentPdf } from "@/lib/document-api";
 import { toDateInput, todayISO } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
-import { printPdf } from "@/lib/pdf-print";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
 import { AskDialog } from "./ask-dialog";
@@ -92,9 +83,6 @@ export function OrderActions({
   const canSign = useCan("MOD-64");
   const [open, setOpen] = React.useState<Open | null>(null);
   const close = () => setOpen(null);
-  const toast = useToast();
-  const [busy, setBusy] = React.useState<DecideAction | "print" | null>(null);
-  const [decide, decideDialogs] = useDecideApproval();
   const approval = usePaperApproval({
     kind: "TRANSIT_ORDER",
     id,
@@ -112,7 +100,6 @@ export function OrderActions({
   // went out before can still be signed, or sent again.
   const over = Boolean(order.file_closed);
   const pending = draft && order.approval_state === "PENDING";
-  const myTurn = pending && Boolean(order.approval?.may_decide);
   // Approved before approving gave the number (26/12/2026): it still asks for it.
   const approved = draft && !over && order.approval_state === "APPROVED";
   const unsigned = Boolean(order.awaits_our_signature);
@@ -129,109 +116,60 @@ export function OrderActions({
   const mayCorrect = status === "SIGNED" && !over && can("edit") && can("approve");
   const maySend = can("create") && numbered && !unsigned;
 
-  /** One act of the reader's; whatever comes of it, the page is read again. */
-  async function run(what: NonNullable<typeof busy>, act: () => Promise<unknown>) {
-    setBusy(what);
-    try {
-      await act();
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setBusy(null);
-      onChanged();
-    }
-  }
-  const answer = (action: DecideAction) => void run(action, () => decide(order.approval || {}, action));
   /** The client said why: nobody types it again. */
   const correct = () => onEdit((refusal?.reason || tr("The client refused to sign.")).slice(0, 500));
-  const print = () =>
-    void run("print", async () => {
-      await printPdf(await fetchDocumentPdf("TRANSIT_ORDER", id, null), order.ref || tr("Transit Order"));
-    });
 
-  const step = (label: string, onClick: () => void, more: { quiet?: boolean; loading?: boolean } = {}) => (
-    <Button size="sm" variant={more.quiet ? "outline" : "default"} disabled={Boolean(busy) || approval.busy} loading={more.loading} onClick={onClick}>
-      {label}
-    </Button>
-  );
   const onPaper = may("SIGNED");
-  let next: React.ReactNode = null;
-  if (myTurn) {
-    next = (
-      <>
-        {step(tr("Approve"), () => answer("approve"), { loading: busy === "approve" })}
-        {step(tr("Reject"), () => answer("reject"), { quiet: true, loading: busy === "reject" })}
-      </>
-    );
-  } else if (pending) {
-    next = can("create") ? step(tr("Withdraw"), () => void approval.onWithdraw(), { quiet: true, loading: approval.busy }) : null;
-  } else if (approved) {
-    next = may("ISSUED") ? step(paperWord("TRANSIT_ORDER", "issueLabel"), () => void approval.onIssue(), { loading: approval.busy }) : null;
+  /** The step after an approval that waits, which `<WorksheetActions>` draws itself. */
+  let next: WorksheetStep | null = null;
+  if (approved) {
+    if (may("ISSUED")) next = { label: paperWord("TRANSIT_ORDER", "issueLabel"), onSelect: () => void approval.onIssue(), loading: approval.busy };
   } else if (unsigned) {
-    next = canSign("approve") ? step(tr("Sign"), () => setOpen("countersign")) : null;
+    if (canSign("approve")) next = { label: tr("Sign"), onSelect: () => setOpen("countersign") };
   } else if (draft && !over) {
     // Something is missing on it: filling that in is the step, not a dead button.
-    if (order.issue_blockers?.length) next = can("edit") ? step(tr("Complete the Order"), () => onEdit()) : null;
-    else next = can("create") ? step(tr("Send for Approval"), () => void approval.onSubmit(), { loading: approval.busy }) : null;
+    if (order.issue_blockers?.length) next = can("edit") ? { label: tr("Complete the Order"), onSelect: () => onEdit() } : null;
+    else if (can("create")) next = { label: tr("Send for Approval"), onSelect: () => void approval.onSubmit(), loading: approval.busy };
   } else if (refusal && mayUnlock) {
-    next = step(tr("Correct the Order"), correct);
+    next = { label: tr("Correct the Order"), onSelect: correct };
   } else if (status === "ISSUED" && maySend && !out) {
-    next = step(tr("Send to Client"), () => setOpen("send"));
+    next = { label: tr("Send to Client"), onSelect: () => setOpen("send") };
   } else if (status === "ISSUED" && onPaper) {
     // The client's turn. Online it comes back by itself; on paper somebody files it.
-    next = step(tr("Client Signed on Paper"), () => setOpen("signed"), { quiet: true });
+    next = { label: tr("Client Signed on Paper"), onSelect: () => setOpen("signed"), quiet: true };
   } else if (may("LODGED")) {
-    next = step(tr("Record Declaration"), () => setOpen("lodge"));
+    next = { label: tr("Record Declaration"), onSelect: () => setOpen("lodge") };
   }
   const paperIsNext = status === "ISSUED" && !unsigned && !(refusal && mayUnlock) && !(maySend && !out);
-
-  const item = (label: string, onSelect: () => void) => (
-    <DropdownItem key={label} onSelect={onSelect}>
-      {label}
-    </DropdownItem>
-  );
-  const items = [
-    maySend && (out || refusal || status !== "ISSUED") ? item(signedByClient ? tr("Send the Signed Copy") : out ? tr("Send Again") : tr("Send to Client"), () => setOpen("send")) : null,
-    onPaper && !paperIsNext ? item(tr("Client Signed on Paper"), () => setOpen("signed")) : null,
-    status === "ISSUED" && !unsigned && canSign("create") ? item(tr("Send for Signature"), () => setOpen("request")) : null,
-    myTurn && can("create") ? item(tr("Withdraw"), () => void approval.onWithdraw()) : null,
-  ].filter(Boolean);
+  const mayEdit = draft && !pending && !approved && !over && can("edit");
 
   return (
-    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-      {next}
-      {beside ? null : <DocButton docType="TRANSIT_ORDER" id={id} title={order.ref || tr("Transit Order")} label={tr("View")} />}
-      {draft && !pending && !approved && !over && can("edit") ? (
-        <Tooltip content={tr("Edit")}>
-          <Button size="icon" variant="outline" className="h-9 w-9" aria-label={tr("Edit")} onClick={() => onEdit()}>
-            <PencilIcon />
-          </Button>
-        </Tooltip>
-      ) : null}
-      {(mayUnlock && !refusal) || mayCorrect ? (
-        <Tooltip content={tr("Request Unlock")}>
-          <Button size="icon" variant="outline" className="h-9 w-9" aria-label={tr("Request Unlock")} onClick={() => setOpen("unlock")}>
-            <UnlockIcon />
-          </Button>
-        </Tooltip>
-      ) : null}
-      <MoreMenu label={paperWord("TRANSIT_ORDER", "actions")} disabled={approval.busy || Boolean(busy)}>
-        {items}
-        {items.length ? <DropdownSeparator /> : null}
-        {beside ? null : item(tr("Print"), print)}
-        {item(tr("History"), () => setOpen("history"))}
-        {may("CANCELLED") && !pending ? (
-          <>
-            <DropdownSeparator />
-            <DropdownItem destructive onSelect={() => setOpen("cancel")}>
-              {paperWord("TRANSIT_ORDER", "cancelLabel")}
-            </DropdownItem>
-          </>
-        ) : null}
-      </MoreMenu>
-
+    <WorksheetActions
+      menuLabel={paperWord("TRANSIT_ORDER", "actions")}
+      paper={{ docType: "TRANSIT_ORDER", id, title: order.ref || tr("Transit Order") }}
+      beside={beside}
+      approval={pending ? order.approval : null}
+      waiting={pending}
+      withdraw={can("create") ? { onSelect: () => void approval.onWithdraw(), loading: approval.busy } : null}
+      next={next}
+      change={
+        mayEdit
+          ? { kind: "edit", onSelect: () => onEdit() }
+          : (mayUnlock && !refusal) || mayCorrect
+            ? { kind: "unlock", onSelect: () => setOpen("unlock") }
+            : null
+      }
+      more={[
+        maySend && (out || refusal || status !== "ISSUED") && { label: signedByClient ? tr("Send the Signed Copy") : out ? tr("Send Again") : tr("Send to Client"), onSelect: () => setOpen("send") },
+        onPaper && !paperIsNext && { label: tr("Client Signed on Paper"), onSelect: () => setOpen("signed") },
+        status === "ISSUED" && !unsigned && canSign("create") && { label: tr("Send for Signature"), onSelect: () => setOpen("request") },
+      ]}
+      onHistory={() => setOpen("history")}
+      destructive={[may("CANCELLED") && !pending && { label: paperWord("TRANSIT_ORDER", "cancelLabel"), onSelect: () => setOpen("cancel") }]}
+      busy={approval.busy}
+      onChanged={onChanged}
+    >
       {approval.dialog}
-      {decideDialogs}
       {open === "history" ? (
         <PaperHistoryDialog title={tr("Transit Order History")} load={() => api.transitOrderHistory(id)} onClose={close}>
           <SignatureChainOnRecord entityRef={entityRef} title={tr("Out for Signature")} />
@@ -290,7 +228,7 @@ export function OrderActions({
       ) : null}
       <SignDocumentModal open={open === "countersign"} entityRef={entityRef} docType="TRANSIT_ORDER" reasonCode="REVIEWED_ACCEPTED" onClose={close} onSaved={onChanged} />
       <SendForSignatureModal open={open === "request"} entityRef={entityRef} docType="TRANSIT_ORDER" onClose={close} onSent={onChanged} />
-    </div>
+    </WorksheetActions>
   );
 }
 

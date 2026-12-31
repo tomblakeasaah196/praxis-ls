@@ -282,14 +282,16 @@ const PROOF_SOURCE = {
 /**
  * One sentence for the flag and the notification, the same in both on purpose.
  * It names the charge and the amount; the record is named by the card or the
- * bell that shows it, and is what they open.
+ * bell that shows it, and is what they open. A charge the dictionary asks
+ * nothing for is here because somebody ticked its line.
  */
 function proofMessage(item, { amount, currency = "XAF" }) {
   const what = item.label_en || item.label_fr || item.code;
   const from = item.proof_source ? ` Expected source: ${PROOF_SOURCE.en[item.proof_source] || item.proof_source}.` : "";
-  return item.receipt_requirement === "ALWAYS_REQUIRED"
-    ? `${what} (${moneyText(amount, currency)}) always requires a receipt, and none is attached yet.${from}`
-    : `${what} (${moneyText(amount, currency)}) requires a written justification, and none is attached yet.${from}`;
+  if (item.receipt_requirement === "ALWAYS_REQUIRED") return `${what} (${moneyText(amount, currency)}) always requires a receipt, and none is attached yet.${from}`;
+  return item.requires_justification === true
+    ? `${what} (${moneyText(amount, currency)}) requires a written justification, and none is attached yet.${from}`
+    : `${what} (${moneyText(amount, currency)}) needs a receipt, and none is attached yet.${from}`;
 }
 
 /** The same sentence for a reader of French (WSP-03). */
@@ -297,9 +299,9 @@ function proofMessageFr(item, { amount, currency = "XAF" }) {
   const what = item.label_fr || item.label_en || item.code;
   const money = moneyText(amount, currency, "fr");
   const from = item.proof_source ? ` Source attendue\u00a0: ${PROOF_SOURCE.fr[item.proof_source] || item.proof_source}.` : "";
-  return item.receipt_requirement === "ALWAYS_REQUIRED"
-    ? `${what} (${money}) exige toujours un reçu, et aucun n'est encore joint.${from}`
-    : `${what} (${money}) exige une justification écrite, et aucune n'est encore jointe.${from}`;
+  if (item.receipt_requirement === "ALWAYS_REQUIRED") return `${what} (${money}) exige toujours un reçu, et aucun n'est encore joint.${from}`;
+  if (item.requires_justification === true) return `${what} (${money}) exige une justification écrite, et aucune n'est encore jointe.${from}`;
+  return `${what} (${money}) demande un reçu, et aucun n'est encore joint.${from}`;
 }
 
 /* ═══════════════════ BULK IMPORT — the row contract ═══════════════════════ */

@@ -236,6 +236,12 @@ describe("a missing supporting document", () => {
     );
     expect(said).toBe("Frais portuaires (85\u00a0000\u00a0XAF) exige toujours un reçu, et aucun n'est encore joint. Source attendue\u00a0: terminal portuaire.");
   });
+
+  it("does not say the dictionary asks for it when only the line does", () => {
+    const item = { code: "#D901", label_fr: "Manutention", label_en: "Handling", receipt_requirement: "NOT_REQUIRED", requires_justification: false };
+    expect(rules.proofMessageFr(item, { amount: 85000 })).toBe("Manutention (85\u00a0000\u00a0XAF) demande un reçu, et aucun n'est encore joint.");
+    expect(rules.proofMessage(item, { amount: 85000 })).toBe("Handling (85,000\u00a0XAF) needs a receipt, and none is attached yet.");
+  });
 });
 
 describe("a task's bell, one person's or a team's", () => {

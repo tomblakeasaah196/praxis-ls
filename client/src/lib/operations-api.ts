@@ -5,7 +5,7 @@
 import type { deliveryProof, FilePaperSendInput } from "@shared";
 import type { MailConversation } from "@/components/conversation-picker";
 import type { FromChoices } from "@/components/mail/use-email-sender";
-import type { ApprovalState } from "./approval-state";
+import type { ApprovalState, PendingApproval } from "./approval-state";
 import { tenant, tenantDownload, tenantWithProgress } from "./api-client";
 import { langParam, screenLang, tr, trc } from "./i18n";
 
@@ -173,7 +173,7 @@ export type PaperSigning = {
   /** Asked to sign and not answered yet: whom, and since when. */
   out_for_signature?: { names: string; at: string } | null;
   /** While it waits for approval: whose turn it is, and whether that is the reader. */
-  approval?: { approval_task_id: string; waits_for: string | null; may_decide: boolean; can_override: boolean } | null;
+  approval?: PendingApproval | null;
   /** The client was asked to sign it online, and said no. */
   client_refusal?: { reason: string | null; name: string | null; at: string } | null;
   /** Opened again to be corrected: when, why, and by whom. */
