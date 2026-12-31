@@ -7,7 +7,8 @@
  * stands above both, on a phone and on a computer.
  *
  *   ON A PHONE it keeps its place, since a drag there is a scroll that went
- *   wrong, and a press anywhere else puts the bar away again. ON A COMPUTER it
+ *   wrong, except that it stands above a sheet that comes up (above-sheet.ts),
+ *   and a press anywhere else puts the bar away again. ON A COMPUTER it
  *   can be dragged, the bar stays until Make Smaller, and both are remembered.
  *
  * WHAT NEEDS THIS PERSON IS NEVER BEHIND THE BUTTON. While something waits for
@@ -22,8 +23,10 @@ import { MicOffIcon, PhoneIcon } from "@/components/ui/icons";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useToastFloor } from "@/lib/toast-floor";
 import { useIsCompact, useIsTouch } from "@/lib/use-media-query";
+import { useAboveSheet } from "./above-sheet";
 import { ActiveCallBar } from "./active-call-bar";
 import { useNeedsMe } from "./call-needs-me";
+import { useCall } from "./call-session";
 import { useGroupPart } from "./group-session";
 import { theirsOf } from "./group-show";
 import { fmtClock } from "./call-time";
@@ -61,11 +64,13 @@ function keep(key: string, value: unknown): void {
 /** What has to be read when it comes. */
 function useNews({ recordingEnabled, recordingStarted, hold, group }: Props): string[] {
   const theirs = useGroupPart((s) => (group ? theirsOf(s.call)?.id ?? null : null));
+  const { calledMeanwhile } = useCall();
   return [
     recordingEnabled && recordingStarted ? "recorded" : "",
     hold ? (hold.me ? "held:me" : "held") : "",
     group?.note ?? "",
     theirs ? `shown:${theirs}` : "",
+    calledMeanwhile ? `called:${calledMeanwhile.callId}` : "",
   ].filter(Boolean);
 }
 
@@ -175,8 +180,9 @@ function SmallCall({ name, phase, elapsedS, muted, recovering, recordingEnabled,
 }) {
   const ref = React.useRef<HTMLButtonElement>(null);
   const { at, onPointerDown, wasDragged } = useDrag(fixed);
-  // Where it was dragged to is not the foot of the screen any more.
-  useToastFloor(at ? NOWHERE : ref);
+  const above = useAboveSheet(fixed, SIZE);
+  // Where it was dragged to, or over a sheet, is not the foot of the screen any more.
+  useToastFloor(at || above !== null ? NOWHERE : ref);
   React.useEffect(() => {
     if (takeFocus) ref.current?.focus({ preventScroll: true });
   }, [takeFocus]);
@@ -204,7 +210,7 @@ function SmallCall({ name, phase, elapsedS, muted, recovering, recordingEnabled,
         aria-expanded={false}
         onPointerDown={onPointerDown}
         onClick={() => !wasDragged() && onOpen()}
-        style={at ? { left: at.x, top: at.y, right: "auto", bottom: "auto" } : undefined}
+        style={at ? { left: at.x, top: at.y, right: "auto", bottom: "auto" } : above !== null ? { bottom: above } : undefined}
         className={cn(
           "fixed bottom-[max(calc(5rem+env(safe-area-inset-bottom)),var(--fab-floor,0px))] left-3 z-[66] flex h-14 w-14 flex-col items-center justify-center gap-0.5 rounded-full text-background shadow-[var(--shadow-l)] ring-2 ring-background",
           "md:bottom-24 md:left-auto md:right-4",

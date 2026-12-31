@@ -71,7 +71,14 @@ const PLACES = {
 
 const SURFACES = "[data-call-surface='screen'], [data-call-surface='bar'], [data-call-surface='thread-live'], [data-call-surface='lock']";
 /** Surfaces a person can use: not sealed behind the lock. */
-const usable = () => [...document.querySelectorAll<HTMLElement>(SURFACES)].filter((el) => !el.closest(".praxis-locked"));
+const onScreen = () => [...document.querySelectorAll<HTMLElement>(SURFACES)].filter((el) => !el.closest(".praxis-locked"));
+/** What is on screen, once a minimised call's round button has been pressed (docked-call.test.tsx has the button itself). */
+const usable = () => {
+  const seen = onScreen();
+  if (seen.length !== 1 || !seen[0].matches("[data-call-small]")) return seen;
+  act(() => seen[0].click());
+  return onScreen();
+};
 
 const show = (place: keyof typeof PLACES) => render(
   <ToastProvider>

@@ -4,7 +4,7 @@
  */
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -163,5 +163,40 @@ describe("dragging it", () => {
     cleanup();
     render(tree());
     expect(small()!.style.left).toBe("");
+  });
+});
+
+describe("on a phone, over a sheet that comes up from the foot", () => {
+  const sheet = (height: number, bottom = "0px") => {
+    const el = document.createElement("div");
+    el.setAttribute("role", "dialog");
+    el.dataset.state = "open";
+    el.style.bottom = bottom;
+    Object.defineProperty(el, "offsetHeight", { value: height });
+    document.body.append(el);
+    return el;
+  };
+
+  it("it stands above it, and goes back when it is closed", async () => {
+    device(true);
+    render(tree());
+    expect(small()!.style.bottom).toBe("");
+    const el = sheet(300);
+    await waitFor(() => expect(small()!.style.bottom).toBe("308px"));
+    el.dataset.state = "closed";
+    await waitFor(() => expect(small()!.style.bottom).toBe(""));
+    el.remove();
+  });
+
+  it.each([
+    ["nearly to the top: in the strip that is left of the page", window.innerHeight - 50, "0px", `${window.innerHeight - 56 - 4}px`],
+    ["over the whole screen: it keeps its place", window.innerHeight, "0px", ""],
+    ["a dialog in the middle: it keeps its place", 300, "200px", ""],
+  ])("%s", async (_what, height, bottom, expected) => {
+    device(true);
+    const el = sheet(height, bottom);
+    render(tree());
+    expect(small()!.style.bottom).toBe(expected);
+    el.remove();
   });
 });
