@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1349 keys in 40 sections.
+ * 1352 keys in 40 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -851,6 +851,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quotation.langSwitch","quotation","Lang Switch","Language","Langue"],
   ["site.quotation.name","quotation","Name","Your name","Votre nom"],
   ["site.quotation.next","quotation","Next","Next","Suivant"],
+  ["site.quotation.notListed","quotation","Not Listed","You are not an authorised signatory of this company. We have told the team. Reply to the email this quotation came with to be added, then try again.","Vous n’êtes pas un signataire autorisé de cette société. L’équipe est prévenue. Répondez à l’e-mail qui accompagnait ce devis pour être ajouté, puis réessayez."],
   ["site.quotation.otp.OTP_COOLDOWN","quotation","Otp · OTP COOLDOWN","Too many codes sent. Wait a while, then try again.","Trop de codes envoyés. Patientez un moment, puis réessayez."],
   ["site.quotation.otp.OTP_EXHAUSTED","quotation","Otp · OTP EXHAUSTED","Too many wrong codes. Send a new one.","Trop de codes erronés. Demandez-en un nouveau."],
   ["site.quotation.otp.OTP_EXPIRED","quotation","Otp · OTP EXPIRED","That code has expired. Send a new one.","Ce code a expiré. Demandez-en un nouveau."],
@@ -1142,6 +1143,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.sign.clear","sign","Clear","Clear","Effacer"],
   ["site.sign.closed","sign","Closed","This signing request is closed. Contact the sender if you expected to sign.","Cette demande de signature est close. Contactez l’expéditeur si vous pensiez devoir signer."],
   ["site.sign.codeGoes","sign","Code Goes","We will send a 6-digit code to {{email}}. If this address is wrong, ask the sender for a new link.","Nous enverrons un code à 6 chiffres à {{email}}. Si cette adresse est fausse, demandez un nouveau lien à l’expéditeur."],
+  ["site.sign.codeGoesListed","sign","Code Goes Listed","Only the people your company named may sign this. We will send a 6-digit code to your own email address.","Seules les personnes désignées par votre société peuvent signer ce document. Nous enverrons un code à 6 chiffres à votre propre adresse e-mail."],
   ["site.sign.codeLabel","sign","Code Label","Signing code","Code de signature"],
   ["site.sign.codeSent","sign","Code Sent","We sent a 6-digit code to {{email}}.","Nous avons envoyé un code à 6 chiffres à {{email}}."],
   ["site.sign.comments","sign","Comments","Comments or reservations (optional)","Commentaires ou réserves (facultatif)"],
@@ -1166,6 +1168,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.sign.nameHint","sign","Name Hint","As it will read on the document.","Tel qu’il figurera sur le document."],
   ["site.sign.next","sign","Next","Next","Suivant"],
   ["site.sign.noWay","sign","No Way","This document cannot be signed online right now. Reply to the email this link came in and the team will help you.","Ce document ne peut pas être signé en ligne pour le moment. Répondez à l’e-mail qui contenait ce lien et l’équipe vous aidera."],
+  ["site.sign.notListed","sign","Not Listed","You are not an authorised signatory of this company. We have told the person who sent you this document. Reply to their email to be added, then try again.","Vous n’êtes pas un signataire autorisé de cette société. Nous avons prévenu la personne qui vous a envoyé ce document. Répondez à son e-mail pour être ajouté, puis réessayez."],
   ["site.sign.otp.OTP_COOLDOWN","sign","Otp · OTP COOLDOWN","Too many codes sent. Wait a while, then try again.","Trop de codes envoyés. Patientez un moment, puis réessayez."],
   ["site.sign.otp.OTP_EXHAUSTED","sign","Otp · OTP EXHAUSTED","Too many wrong codes. Send a new one.","Trop de codes erronés. Demandez-en un nouveau."],
   ["site.sign.otp.OTP_EXPIRED","sign","Otp · OTP EXPIRED","That code has expired. Send a new one.","Ce code a expiré. Demandez-en un nouveau."],

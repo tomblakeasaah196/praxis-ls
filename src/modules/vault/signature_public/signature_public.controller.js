@@ -96,7 +96,7 @@ module.exports = {
 
   sendOtp: asyncHandler(async (req, res) => {
     const tenantName = (req.tenant && req.tenant.name) || "";
-    const data = await within(req, (c) => service.sendOtp(c, { token: token(req), lang: lang(req), tenantName }));
+    const data = await within(req, (c) => service.sendOtp(c, { token: token(req), lang: lang(req), tenantName, fullName: req.body.full_name || null }));
     res.json({ data });
   }),
 

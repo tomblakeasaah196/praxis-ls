@@ -13,6 +13,7 @@ const journalEntry = require("./schemas/journal-entry");
 const clientMaster = require("./schemas/client-master");
 const supplierMaster = require("./schemas/supplier-master");
 const partyCommon = require("./schemas/party-common");
+const partySignatory = require("./schemas/party-signatory");
 const partyConfig = require("./schemas/party-config");
 const entityCommon = require("./schemas/entity-common");
 const siteSettings = require("./schemas/site-settings");
@@ -115,6 +116,7 @@ exports.supplierMaster = supplierMaster;
 // Nested master-data resources shared by both masters (contacts, addresses,
 // banks, documents, registrations, beneficial owners).
 exports.partyCommon = partyCommon;
+exports.partySignatory = partySignatory;
 // Per-tenant field-requirement policy applied on top of the shape schemas.
 exports.partyConfig = partyConfig;
 // Nested resources owned by a CORPORATE ENTITY (people & shareholding, contacts,

@@ -355,6 +355,7 @@ function useSignError() {
         return { message: words === key ? t("site.sign.otp.OTP_INVALID") : words, code: true, stale: false };
       }
       if (why === "EMPTY_SIGNATURE") return { message: t("site.sign.pictureFailed"), code: false, stale: false };
+      if (why === "NOT_AUTHORISED_SIGNATORY") return { message: t("site.sign.notListed"), code: false, stale: false };
       if (why === "SIGNING_UNAVAILABLE") return { message: t("site.sign.noWay"), code: false, stale: false };
       const stale = MOVED_ON.has(why) || (e instanceof PublicApiError && e.isNotFound);
       return { message: messageFor(e, t("site.sign.failed")), code: false, stale };
@@ -396,6 +397,9 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
   const [verified, setVerified] = React.useState(Boolean(data.otp?.verified_at));
   // A code already sent (the page was opened again): ask for it, do not send another.
   const [sent, setSent] = React.useState(() => Boolean(data.otp && !data.otp.verified_at && new Date(data.otp.expires_at).getTime() > Date.now()));
+  const [goesTo, setGoesTo] = React.useState(data.otp?.sent_to || data.signer.email_masked);
+  // Whose code it is. Somebody else of the same company needs one of their own.
+  const [codeFor, setCodeFor] = React.useState(data.signer.full_name);
   const [mark, setMark] = React.useState<{ image: string; picture: boolean } | null>(null);
   const [comments, setComments] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -407,6 +411,9 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
   const drawn = card.visual_mark === "DRAWN";
   const { Pad, failed: noPad, retry: retryPad } = usePad(drawn && step !== "who");
   const nameOk = name.trim().length >= 2;
+  const listed = data.signer.listed_only === true;
+  const theirs = !listed || name.trim().toLowerCase() === codeFor.trim().toLowerCase();
+  const hasCode = sent && !verified && theirs && !onPaperOnly;
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
@@ -438,6 +445,14 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
       lang,
     });
 
+  const send = async () => {
+    const out = await sendCode(link, name.trim());
+    if (out?.sent_to) setGoesTo(out.sent_to);
+    setCodeFor(name);
+    setVerified(false);
+    setSent(true);
+  };
+
   const begin = () =>
     run(async () => {
       if (onPaperOnly) {
@@ -445,12 +460,12 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
         onPaper();
         return;
       }
-      if (verified) {
+      if (verified && theirs) {
         setStep("mark");
         return;
       }
-      await sendCode(link);
-      setSent(true);
+      await send();
+      setCode("");
       setStep("code");
     });
 
@@ -463,7 +478,7 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
 
   const resend = () =>
     run(async () => {
-      await sendCode(link);
+      await send();
       setCode("");
       setNote(t("site.sign.resent"));
     });
@@ -494,24 +509,28 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
               ))}
             </fieldset>
           ) : null}
-          {verified && !onPaperOnly ? null : (
+          {verified && theirs && !onPaperOnly ? null : (
             <p className="text-sm text-muted-foreground">
-              {onPaperOnly ? t("site.sign.paperHint") : t("site.sign.codeGoes", { email: data.signer.email_masked })}
+              {onPaperOnly
+                ? t("site.sign.paperHint")
+                : listed
+                  ? t("site.sign.codeGoesListed")
+                  : t("site.sign.codeGoes", { email: data.signer.email_masked })}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            {sent && !verified && !onPaperOnly ? (
+            {hasCode ? (
               <Button onClick={() => setStep("code")} disabled={!nameOk || busy}>{t("site.sign.haveCode")}</Button>
             ) : null}
-            <Button variant={sent && !verified && !onPaperOnly ? "outline" : "default"} onClick={() => void begin()} disabled={!nameOk || busy} loading={busy}>
-              {t(onPaperOnly ? "site.sign.paperGet" : verified ? "site.sign.next" : sent ? "site.sign.resend" : "site.sign.sendCode")}
+            <Button variant={hasCode ? "outline" : "default"} onClick={() => void begin()} disabled={!nameOk || busy} loading={busy}>
+              {t(onPaperOnly ? "site.sign.paperGet" : verified && theirs ? "site.sign.next" : hasCode ? "site.sign.resend" : "site.sign.sendCode")}
             </Button>
             <Button variant="ghost" onClick={onDecline} disabled={busy}>{t("site.sign.decline")}</Button>
           </div>
         </>
       ) : step === "code" ? (
         <>
-          <p className="text-sm">{t("site.sign.codeSent", { email: data.signer.email_masked })}</p>
+          <p className="text-sm">{t("site.sign.codeSent", { email: goesTo })}</p>
           <CodeInput
             value={code}
             onChange={(v) => {

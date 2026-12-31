@@ -254,7 +254,7 @@ async function signerOf(c, row, { fullName }) {
   return { email, full_name: String(fullName).trim().slice(0, 200), portal_user_id: null };
 }
 
-/** Accept, step 1: name and role, and the code emailed to the address it was sent to. */
+/** Accept, step 1: name and role, and the code emailed to that person's own address, when they may sign (SIG-23). */
 async function startAccept(c, { token, fullName, role = null, lang = "en", tenantName = "" }) {
   const row = await resolve(c, token);
   assertAnswerable(row);
@@ -266,11 +266,11 @@ async function startAccept(c, { token, fullName, role = null, lang = "en", tenan
   return out;
 }
 
-async function resendCode(c, { token, lang = "en", tenantName = "" }) {
+async function resendCode(c, { token, fullName = null, lang = "en", tenantName = "" }) {
   const row = await resolve(c, token);
   assertAnswerable(row);
   const email = await recipientOf(c, row);
-  return kit().resend(c, { id: row.quotation_id, me: { email }, lang: langOf(lang), tenantName });
+  return kit().resend(c, { id: row.quotation_id, me: { email, full_name: fullName }, lang: langOf(lang), tenantName });
 }
 
 /**
@@ -285,10 +285,10 @@ async function completeAccept(c, { token, code, presetCode, fullName, role = nul
   const signed = await kit().sign(c, {
     id: row.quotation_id, me, code, presetCode, fullName: me.full_name, partyRole: role, markImageB64, ip, userAgent, lang: langOf(lang), origin,
   });
-  await quotationService.accept(c, { id: row.quotation_id, convert: false, actor: {}, by: { name: me.full_name, email: me.email, role }, via: "LINK" });
+  await quotationService.accept(c, { id: row.quotation_id, convert: false, actor: {}, by: signed.by, via: "LINK" });
   await audit(c, {
     actorUserId: null, action: "quotation.accepted_on_link", moduleKey: events.MODULE, entityRef: entityRef(row.quotation_id),
-    after: { by: me.email, by_name: me.full_name, role, signed: true, verify_code: signed.verify_code || null }, ip,
+    after: { by: signed.by.email, by_name: signed.by.name, role: signed.by.role, signed: true, verify_code: signed.verify_code || null }, ip,
   });
   return { accepted: true, signature: await kit().signatureOf(c, row.quotation_id) };
 }
@@ -302,10 +302,12 @@ async function confirmAccept(c, { token, fullName, role = null, ip = null, lang 
     if (!signingReady()) throw require("../../portal/portal_signing").signingUnavailable();
     throw new AppError("SIGNATURE_REQUIRED", "This quotation is accepted by signing it", 409);
   }
-  await quotationService.accept(c, { id: row.quotation_id, convert: false, actor: {}, by: { name: me.full_name, email: me.email, role }, via: "LINK" });
+  const listed = await kit().mustBeListed(c, { row, id: row.quotation_id, me });
+  const by = listed ? { name: listed.full_name, email: listed.email, role: listed.role || role } : { name: me.full_name, email: me.email, role };
+  await quotationService.accept(c, { id: row.quotation_id, convert: false, actor: {}, by, via: "LINK" });
   await audit(c, {
     actorUserId: null, action: "quotation.accepted_on_link", moduleKey: events.MODULE, entityRef: entityRef(row.quotation_id),
-    after: { by: me.email, by_name: me.full_name, role, signed: false }, ip,
+    after: { by: by.email, by_name: by.name, role: by.role, signed: false }, ip,
   });
   return { accepted: true, signature: null };
 }

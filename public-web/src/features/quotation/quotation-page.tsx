@@ -347,6 +347,7 @@ function useAnswerError() {
         const words = t(key);
         return { message: words === key ? t("site.quotation.otp.OTP_INVALID") : words, codeProblem: true, stale: false };
       }
+      if (code === "NOT_AUTHORISED_SIGNATORY") return { message: t("site.quotation.notListed"), codeProblem: false, stale: false };
       if (code === "SIGNING_UNAVAILABLE") return { message: t("site.quotation.signingUnavailable"), codeProblem: false, stale: false };
       if (code === "QUOTATION_ANSWERED") return { message: t("site.quotation.answeredAlready"), codeProblem: false, stale: true };
       if (code === "QUOTATION_EXPIRED" || (e instanceof PublicApiError && e.isNotFound))
@@ -474,7 +475,7 @@ function AcceptFlow({
 
   const resend = () =>
     run(async () => {
-      await resendCode(token, lang);
+      await resendCode(token, lang, who.full_name);
       setNote(t("site.quotation.resent"));
     });
 

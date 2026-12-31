@@ -16,7 +16,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import type { OfferSignature, SigningStart, SignCard, DeclineReason } from "@/lib/portal-api";
+import type { OfferSignature, Signer, SigningStart, SignCard, DeclineReason } from "@/lib/portal-api";
 import { getLang } from "@/lib/i18n";
 import { dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -32,8 +32,8 @@ import { SignaturePad } from "../ui/signature-pad";
  * point them elsewhere without the flow drifting.
  */
 export type OfferAnswerApi = {
-  signStart: (id: string, lang: string) => Promise<SigningStart>;
-  signResend: (id: string, lang: string) => Promise<{ otp: SigningStart["otp"] }>;
+  signStart: (id: string, lang: string, who: Signer) => Promise<SigningStart>;
+  signResend: (id: string, lang: string, who: Signer) => Promise<{ otp: SigningStart["otp"] }>;
   signComplete: (
     id: string,
     lang: string,
@@ -68,10 +68,11 @@ export function SignedCard({ sig }: { sig: OfferSignature }) {
 /* ── accept and sign ─────────────────────────────────────────────────────── */
 
 /**
- * Two steps. The code first — sent the moment the sheet opens, to the email
- * on file, and shown masked — then the mark: a stamp with the name and role
- * the signer types, or a signature drawn with a finger. One request signs and
- * accepts; a wrong code comes back to step one with the reason.
+ * Three steps. Who is signing, because only somebody the company named may
+ * (SIG-23); then the code, sent to that person's own address and shown masked;
+ * then the mark: a stamp with their name and role, or a signature drawn with a
+ * finger. One request signs and accepts; a wrong code comes back to the code
+ * step with the reason.
  */
 export function SignSheet({
   open,
@@ -99,7 +100,8 @@ export function SignSheet({
   const lang = getLang();
   const [step, setStep] = React.useState(0);
   const [start, setStart] = React.useState<SigningStart | null>(null);
-  const [starting, setStarting] = React.useState(false);
+  // Whose code it is: another name asks for another code.
+  const [startedFor, setStartedFor] = React.useState("");
   const [code, setCode] = React.useState("");
   const [card, setCard] = React.useState<SignCard["preset_code"]>("STAMP");
   const [name, setName] = React.useState("");
@@ -108,36 +110,45 @@ export function SignSheet({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const begin = React.useCallback(async () => {
-    setStarting(true);
+  const who = { full_name: name.trim() };
+
+  async function begin() {
+    if (start && startedFor === who.full_name) {
+      setStep(1);
+      return;
+    }
+    setBusy(true);
     setError(null);
     try {
-      const s = await api.signStart(id, lang);
+      const s = await api.signStart(id, lang, who);
       setStart(s);
+      setStartedFor(who.full_name);
+      setCode("");
       const first = (s.cards.length ? s.cards : cards)[0];
       if (first) setCard(first.preset_code);
+      setStep(1);
     } catch (e) {
       setError(errorText(e));
     } finally {
-      setStarting(false);
+      setBusy(false);
     }
-  }, [api, id, lang, cards]);
+  }
 
   React.useEffect(() => {
     if (!open) return;
     setStep(0);
+    setStart(null);
     setCode("");
     setMark(null);
     setError(null);
     setName(portal.me.portal_user.full_name || "");
     setRole("");
-    void begin();
-  }, [open, begin, portal.me.portal_user.full_name]);
+  }, [open, portal.me.portal_user.full_name]);
 
   async function resend() {
     setError(null);
     try {
-      const r = await api.signResend(id, lang);
+      const r = await api.signResend(id, lang, who);
       setStart((s) => (s ? { ...s, otp: r.otp } : s));
       toast(t("portal.answer.sign.resent"));
     } catch (e) {
@@ -152,7 +163,7 @@ export function SignSheet({
       await api.signComplete(id, lang, {
         code,
         preset_code: card,
-        full_name: name.trim() || undefined,
+        full_name: who.full_name,
         party_role: role.trim() || undefined,
         ...(card === "DRAWN" && mark ? { mark_image_b64: mark } : {}),
       });
@@ -163,7 +174,7 @@ export function SignSheet({
       const c = (e as { code?: string }).code || "";
       if (/^OTP_/.test(c)) {
         setCode("");
-        setStep(0);
+        setStep(1);
       }
     } finally {
       setBusy(false);
@@ -171,38 +182,41 @@ export function SignSheet({
   }
 
   const offer = start?.cards.length ? start.cards : cards;
-  const ready = step === 0 ? code.length === 6 && !!start : !!name.trim() && (card !== "DRAWN" || !!mark);
+  const ready = [who.full_name.length >= 2, code.length === 6 && !!start, card !== "DRAWN" || !!mark][step];
+  const next = () => (step === 0 ? void begin() : step === 1 ? setStep(2) : void sign());
 
   return (
     <Sheet
       open={open}
       onClose={onClose}
       full
-      title={step === 0 ? t("portal.answer.sign.step1") : t("portal.answer.sign.step2")}
+      title={t(["portal.answer.sign.who", "portal.answer.sign.step1", "portal.answer.sign.step2"][step])}
       footer={
         <div className="flex items-center gap-3">
           {step > 0 ? (
-            <button type="button" className="pt-btn pt-btn-ghost" onClick={() => setStep(0)} disabled={busy}>
+            <button type="button" className="pt-btn pt-btn-ghost" onClick={() => setStep(step - 1)} disabled={busy}>
               {t("portal.common.back")}
             </button>
           ) : null}
-          <button type="button" className="pt-btn pt-btn-primary flex-1" disabled={!ready || busy || starting} onClick={() => (step === 0 ? setStep(1) : void sign())}>
-            <Busy busy={busy}>{step === 1 ? <CheckIcon size={20} /> : null}</Busy>
-            <span>{step === 0 ? t("portal.common.next") : t("portal.answer.sign.submit")}</span>
+          <button type="button" className="pt-btn pt-btn-primary flex-1" disabled={!ready || busy} onClick={next}>
+            <Busy busy={busy}>{step === 2 ? <CheckIcon size={20} /> : null}</Busy>
+            <span>{t(["portal.answer.sign.sendCode", "portal.common.next", "portal.answer.sign.submit"][step])}</span>
           </button>
         </div>
       }
     >
-      <StepDots count={2} at={step} label={t("portal.pay.progress", { step: step + 1, total: 2 })} />
+      <StepDots count={3} at={step} label={t("portal.pay.progress", { step: step + 1, total: 3 })} />
       <p className="mt-4 truncate text-sm font-semibold text-muted-foreground">{title}</p>
 
       {step === 0 ? (
+        <div className="mt-4 grid gap-4">
+          <TextField label={t("portal.answer.sign.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" />
+          <TextField label={t("portal.answer.sign.role")} value={role} onChange={(e) => setRole(e.target.value)} maxLength={120} placeholder={t("portal.answer.sign.rolePlaceholder")} autoComplete="organization-title" />
+          <p className="text-sm text-muted-foreground">{t("portal.answer.sign.whoHint")}</p>
+        </div>
+      ) : step === 1 ? (
         <div className="mt-4">
-          {starting && !start ? (
-            <p className="text-sm text-muted-foreground" role="status">
-              {t("portal.answer.sign.sending")}
-            </p>
-          ) : start ? (
+          {start ? (
             <div className="flex items-start gap-3">
               <IconDisc tone="brand" size={40}>
                 <MailIcon size={20} />
@@ -231,8 +245,6 @@ export function SignSheet({
               ))}
             </div>
           ) : null}
-          <TextField label={t("portal.answer.sign.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" />
-          <TextField label={t("portal.answer.sign.role")} value={role} onChange={(e) => setRole(e.target.value)} maxLength={120} placeholder={t("portal.answer.sign.rolePlaceholder")} autoComplete="organization-title" />
           {card === "DRAWN" ? (
             <div>
               <p className="pt-label">{t("portal.answer.sign.draw")}</p>
@@ -240,7 +252,7 @@ export function SignSheet({
             </div>
           ) : (
             <div className="pt-sign-stamp" aria-hidden="true">
-              <span className="block text-[1.05rem] font-bold text-foreground">{name.trim() || "\u00a0"}</span>
+              <span className="block text-[1.05rem] font-bold text-foreground">{who.full_name}</span>
               {role.trim() ? <span className="block text-sm text-muted-foreground">{role.trim()}</span> : null}
               <span className="pt-num mt-1 block text-xs text-muted-foreground">{dateFmt(new Date())}</span>
             </div>

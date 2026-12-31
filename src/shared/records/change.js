@@ -76,6 +76,7 @@ const INSIDE = Object.freeze({
   party_registration: [...inClient, ...inSupplier],
   // What we asked a client for: on the client, and on the file it is for.
   client_request: [...inClient, ...inFile],
+  party_signatory: [...inClient, ...inside("lead", "lead_id")],
   entity_person: inCompany,
   entity_contact: inCompany,
   entity_address: inCompany,

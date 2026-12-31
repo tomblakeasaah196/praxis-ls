@@ -43,7 +43,7 @@ const giveReason = z.object({
     .nullable(),
 }).strict();
 
-const send = paperSend.omit({ sign_online: true });
+const send = paperSend.omit({ sign_online: true, signatory: true });
 const nothing = z.object({}).strict();
 
 // Named exports: see common.js.

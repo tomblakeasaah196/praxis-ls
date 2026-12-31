@@ -80,8 +80,8 @@ export const quotationPdfUrl = (token: string, lang: QuotationLang) =>
 export const startAccept = (token: string, lang: QuotationLang, body: { full_name: string; role: string | null }) =>
   publicApi<SigningStart>(`${base(token)}/accept/start`, { method: "POST", body, ...q(lang) });
 
-export const resendCode = (token: string, lang: QuotationLang) =>
-  publicApi<{ otp: unknown }>(`${base(token)}/accept/resend`, { method: "POST", body: {}, ...q(lang) });
+export const resendCode = (token: string, lang: QuotationLang, full_name: string) =>
+  publicApi<{ otp: unknown }>(`${base(token)}/accept/resend`, { method: "POST", body: { full_name }, ...q(lang) });
 
 /** Accept, step 2: the code and the stamp or the drawn mark. */
 export const completeAccept = (

@@ -30,6 +30,8 @@ import { tenant } from "@/lib/api-client";
 import { chargeRefusal } from "@/lib/charge-refusal";
 import { fetchDocumentPdf } from "@/lib/document-api";
 import { errMsg, useResource } from "@/lib/use-resource";
+import { SignatoryAsk } from "@/components/signatory-ask";
+import { useSignatoryAsk } from "@/lib/use-signatory-ask";
 import {
   declineQuotation,
   declineReasons,
@@ -113,6 +115,9 @@ function SendForm({
   const opening = choices.mailboxes.some((m) => m.id === suggested?.connection_id) ? suggested : null;
   const people = useRecipients({ to: q.sent_to || "", cc: q.sent_cc || [], prefer: defaults.contacts.map((c) => c.email), conversation: opening });
   const sender = useSender({ choices, suggested: opening, onConversation: people.onConversation });
+  // Who may accept it: asked here when nobody is listed, from the contact it goes to (SIG-23).
+  const chosen = defaults.contacts.find((c) => c.email.trim().toLowerCase() === people.to.trim().toLowerCase());
+  const signer = useSignatoryAsk(defaults.signatories, chosen ?? { email: people.to });
 
   // The company's contact by default: the row's own email.
   const setPeople = people.set;
@@ -142,6 +147,7 @@ function SendForm({
       setErrors({ conversation_id: chooseConversation() });
       return;
     }
+    const named = signer.read();
     const body = {
       ...people.addresses(),
       subject: subject.trim() || (sender.conversation?.reply_subject ?? ""),
@@ -151,12 +157,17 @@ function SendForm({
       language: lang,
       entity_id: entityId,
       follow_up: followUp,
+      ...named,
     };
     const parsed = shared.send.safeParse(body);
     if (!parsed.success) {
       const errs: Record<string, string> = {};
       for (const i of parsed.error.issues) errs[String(i.path[0] ?? "form")] ||= serverWords(i.message);
       setErrors(errs);
+      return;
+    }
+    if (!named) {
+      setErrors({});
       return;
     }
     if (!q.doc_number && !entityId) {
@@ -230,6 +241,7 @@ function SendForm({
       <div className="space-y-3">
         <SenderFields sender={sender} path={`/quotations/${encodeURIComponent(q.quotation_id)}/conversations`} error={errors.conversation_id} disabled={busy} />
         <Recipients sender={sender} people={people} extra={defaults.contacts} subject={subject} onSubject={setSubject} errors={errors} />
+        <SignatoryAsk ask={signer} disabled={busy} />
         <Field label={tr("Message")} error={errors.message}>
           <Textarea rows={5} value={message} onChange={(e) => setMessage(e.target.value)} />
         </Field>

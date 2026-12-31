@@ -75,6 +75,7 @@ module.exports = {
       message: b.message || null,
       allowPaper: b.allow_paper !== false,
       expiresInDays: b.expires_in_days,
+      signatory: b.signatory || null,
       actor: req.user || {},
       language: lang(req),
     }));

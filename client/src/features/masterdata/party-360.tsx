@@ -66,6 +66,7 @@ import { ClientQuoteRequestsTab } from "@/features/sales/client-quote-requests";
 import { AccountManagerCard } from "@/features/portal/account-manager";
 import { ClientSentFiles } from "@/features/portal/client-kyc";
 import { RequestDocumentsDialog } from "@/features/vault/compliance-request-dialog";
+import { SignatoriesTab } from "./signatories-tab";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { ComposeIconButton as MailIconButton } from "@/features/comms/inbox/composer/compose-icon-button";
 import {
@@ -877,6 +878,7 @@ const CLIENT_TABS = [
   "Overview",
   "Documents",
   "Contacts",
+  "Signatories",
   "Addresses",
   "Banks",
   "Registrations",
@@ -896,9 +898,11 @@ const TAB_LABEL: Partial<Record<Tab, string>> = {
 // "Operations" lists the client's dossiers, "Portal" what we asked the client
 // for through their portal, and "Messages" their portal conversations (client
 // portal PR 3); "Quote requests" what they have asked us to price (meeting 6,
-// PR 2). Suppliers have none of these, so the four are dropped there.
+// PR 2); "Signatories" who may sign for them (SIG-23). Suppliers have none of
+// these, so the five are dropped there.
 const SUPPLIER_TABS = CLIENT_TABS.filter(
   (t) =>
+    t !== "Signatories" &&
     t !== "Operations" &&
     t !== "Quote requests" &&
     t !== "Portal" &&
@@ -1903,6 +1907,8 @@ export function PartyDossier({
   // client, MOD-04 for a supplier. POST is `create`, PATCH `edit`, DELETE
   // `delete` (master/_shared/nested.js).
   const canWrite = useCan(kind === "client" ? "MOD-03" : "MOD-04");
+  // A client's signatories are kept by whoever edits clients, or leads (SIG-23).
+  const canLeads = useCan("MOD-20");
   // What each header button posts to, by the grant the route asks
   // (`client_master.routes.js`, `supplier_master.routes.js`):
   //   Edit, Activate / Deactivate  PATCH /:id                 `edit`
@@ -2899,6 +2905,15 @@ export function PartyDossier({
             </div>
           )}
         </Section>
+      )}
+
+      {tab === "Signatories" && (
+        <SignatoriesTab
+          party="client"
+          id={partyId}
+          contacts={d.contacts ?? []}
+          canEdit={canWrite("edit") || canLeads("edit")}
+        />
       )}
 
       {tab === "Addresses" && (

@@ -1067,12 +1067,16 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     await findByText(note);
   });
 
-  it("accepts by signing — the code, then the stamp — against the quotation's own endpoints", async () => {
+  it("accepts by signing — who, the code, then the stamp — against the quotation's own endpoints", async () => {
     const completed: unknown[] = [];
+    const started: unknown[] = [];
     stubApi(
       true,
       offerRoutes({
-        [`/portal/client/quotations/${Q}/sign`]: () => [200, { data: SIGN_START }],
+        [`/portal/client/quotations/${Q}/sign`]: (init?: RequestInit) => {
+          started.push(JSON.parse(String(init?.body)));
+          return started.length === 1 ? [403, { error: { code: "NOT_AUTHORISED_SIGNATORY", message: "x" } }] : [200, { data: SIGN_START }];
+        },
         [`/portal/client/quotations/${Q}/sign/complete`]: (init?: RequestInit) => {
           completed.push(JSON.parse(String(init?.body)));
           return [200, { data: { accepted: true, signature: null } }];
@@ -1080,11 +1084,17 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
       }),
     );
     sessionStorage.setItem("praxis.portal.token", "tok");
-    const { findByText, findByRole, getByRole, getByLabelText } = await mount(`/portal/quotations/${Q}`);
+    const { findByText, findByRole, findByLabelText, getByRole, getByLabelText } = await mount(`/portal/quotations/${Q}`);
     await findByText("Port charges");
     fireEvent.click(getByRole("button", { name: en.answer.acceptSign }));
+    // Only somebody their company named signs (SIG-23): refused, the sheet stays on the name.
+    fireEvent.change(await findByLabelText(en.answer.sign.name), { target: { value: "Somebody Else" } });
+    fireEvent.click(getByRole("button", { name: en.answer.sign.sendCode }));
+    await findByText(en.err.NOT_AUTHORISED_SIGNATORY);
+    fireEvent.change(getByLabelText(en.answer.sign.name), { target: { value: "Marie Nguema" } });
+    fireEvent.click(getByRole("button", { name: en.answer.sign.sendCode }));
     await findByText(en.answer.sign.sentTo.replace("{{email}}", "m***@acme.cm"));
-    expect(calls).toContain(`POST /portal/client/quotations/${Q}/sign`);
+    expect(started).toEqual([{ full_name: "Somebody Else" }, { full_name: "Marie Nguema" }]);
     fireEvent.change(getByLabelText(en.signin.digit.replace("{{n}}", "1")), { target: { value: "123456" } });
     fireEvent.click(getByRole("button", { name: en.common.next }));
     // Signing a quotation says it accepts THIS quotation.

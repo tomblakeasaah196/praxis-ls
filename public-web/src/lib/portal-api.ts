@@ -978,10 +978,12 @@ export const portalQuotationDecline = (id: string, reasonCode: string, note?: st
 /** Only where the tenant offers no e-signature — elsewhere accepting IS signing. */
 export const portalQuotationAccept = (id: string) =>
   portalApi<{ accepted: boolean; signature: OfferSignature | null }>(`/client/quotations/${pid(id)}/accept`, { method: "POST", body: {} });
-export const portalQuotationSignStart = (id: string, lang: string) =>
-  portalApi<SigningStart>(`/client/quotations/${pid(id)}/sign?${langQ(lang)}`, { method: "POST", body: {} });
-export const portalQuotationSignResend = (id: string, lang: string) =>
-  portalApi<{ otp: SigningStart["otp"] }>(`/client/quotations/${pid(id)}/sign/resend?${langQ(lang)}`, { method: "POST", body: {} });
+/** Who is signing: the code goes to the address their company gave for them (SIG-23). */
+export type Signer = { full_name: string };
+export const portalQuotationSignStart = (id: string, lang: string, who: Signer) =>
+  portalApi<SigningStart>(`/client/quotations/${pid(id)}/sign?${langQ(lang)}`, { method: "POST", body: who });
+export const portalQuotationSignResend = (id: string, lang: string, who: Signer) =>
+  portalApi<{ otp: SigningStart["otp"] }>(`/client/quotations/${pid(id)}/sign/resend?${langQ(lang)}`, { method: "POST", body: who });
 export const portalQuotationSignComplete = (
   id: string,
   lang: string,

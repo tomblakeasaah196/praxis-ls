@@ -648,6 +648,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_APPROVED_THIS_WAY` | 422 | — |
 | `NOT_ARCHIVED` | 409 | — |
 | `NOT_AUTHOR` | 403 | — |
+| `NOT_AUTHORISED_SIGNATORY` | 403 | — |
 | `NOT_AVAILABLE` | 409 | — |
 | `NOT_A_CASH_BOX` | 422 | — |
 | `NOT_A_CONTAINER_RETURN` | 422 | — |
@@ -1167,6 +1168,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SHORTFALL_UNEXPLAINED` | 422 | — |
 | `SIBLING_MODE_TAKEN` | 409 | — |
 | `SIDE_ALREADY_COMPLETE` | 409 | — |
+| `SIGNATORY_NEEDED` | 422 | — |
 | `SIGNATURE_REQUIRED` | 409 | — |
 | `SIGNER_IDENTITY_NOT_ACCEPTED` | — | — |
 | `SIGNING_CLOSED` | 409 | — |

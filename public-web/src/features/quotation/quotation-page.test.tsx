@@ -170,6 +170,19 @@ describe("the public quotation page", () => {
     expect(calls.filter((c) => c.path === `${BASE}/pages`)).toHaveLength(2);
   });
 
+  it("somebody the company did not name is told so, and how to be added", async () => {
+    stub({
+      [`GET ${BASE}`]: [[200, READ()]],
+      [`POST ${BASE}/accept/start`]: () => [403, { error: { code: "NOT_AUTHORISED_SIGNATORY", message: "Not on the list." } }],
+    });
+    renderAt("/public/q/tok123");
+    fireEvent.click(await screen.findByRole("button", { name: L(en.accept) }));
+    fireEvent.change(screen.getByLabelText(L(en.name)), { target: { value: "Somebody Else" } });
+    fireEvent.click(screen.getByRole("button", { name: L(en.sendCode) }));
+    expect((await screen.findByRole("alert")).textContent).toBe(en.notListed);
+    expect(screen.getByLabelText(L(en.name))).toBeTruthy();
+  });
+
   it("accepts by signing: name and role, the emailed code (resent once), then the stamp; and reads as accepted at once", async () => {
     // The page asks again after an answer; that reading is slower than the answer.
     let release: (v: Reply) => void = () => {};
@@ -193,7 +206,7 @@ describe("the public quotation page", () => {
 
     fireEvent.click(screen.getByRole("button", { name: L(en.resend) }));
     await screen.findByText(en.resent);
-    expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/accept/resend"))).toBe(true);
+    expect(calls.find((c) => c.method === "POST" && c.path.endsWith("/accept/resend"))?.body).toEqual({ full_name: "Marie Nguema" });
 
     fireEvent.change(screen.getByLabelText(L(en.digit.replace("{{n}}", "1"))), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: L(en.next) }));

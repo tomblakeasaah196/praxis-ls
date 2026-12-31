@@ -264,11 +264,11 @@ async function completeSigning(c, { clientId, quotationId, me, code, presetCode,
   const signed = await kit().sign(c, {
     id: quotationId, me, code, presetCode, fullName, partyRole, markImageB64, ip, userAgent, lang: langOf(lang), origin, slug,
   });
-  await quotationService.accept(c, { id: quotationId, convert: false, actor: {}, by: { name: me.full_name || null, email: me.email || null }, via: "PORTAL" });
+  await quotationService.accept(c, { id: quotationId, convert: false, actor: {}, by: { name: signed.by.name, email: signed.by.email }, via: "PORTAL" });
   await audit(c, {
     actorUserId: null, action: "quotation.accepted_in_portal", moduleKey: quotationEvents.MODULE,
     entityRef: entityRef(quotationId),
-    after: { by: me.email, by_name: me.full_name || null, signed: true, verify_code: signed.verify_code || null },
+    after: { by: signed.by.email, by_name: signed.by.name, signed: true, verify_code: signed.verify_code || null },
     ip,
   });
   return { accepted: true, signature: await kit().signatureOf(c, quotationId) };
@@ -281,10 +281,12 @@ async function accept(c, { clientId, quotationId, me, ip = null, lang = "en" }) 
   if ((await kit().digitalCards(c, langOf(lang))).length) {
     throw new AppError("SIGNATURE_REQUIRED", "This quotation is accepted by signing it", 409);
   }
-  await quotationService.accept(c, { id: quotationId, convert: false, actor: {}, by: { name: me.full_name || null, email: me.email || null }, via: "PORTAL" });
+  const listed = await kit().mustBeListed(c, { row, id: quotationId, me });
+  const by = listed ? { name: listed.full_name, email: listed.email } : { name: me.full_name || null, email: me.email || null };
+  await quotationService.accept(c, { id: quotationId, convert: false, actor: {}, by, via: "PORTAL" });
   await audit(c, {
     actorUserId: null, action: "quotation.accepted_in_portal", moduleKey: quotationEvents.MODULE,
-    entityRef: entityRef(quotationId), after: { by: me.email, by_name: me.full_name || null, signed: false }, ip,
+    entityRef: entityRef(quotationId), after: { by: by.email, by_name: by.name, signed: false }, ip,
   });
   return { accepted: true, signature: null };
 }

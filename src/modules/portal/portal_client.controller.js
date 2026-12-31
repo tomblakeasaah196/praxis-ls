@@ -172,8 +172,8 @@ const nameOf = (req) => (req.portal && req.portal.user && req.portal.user.full_n
 /** When this person's access began — "unread" never reaches back past it. */
 const sinceOf = (req) => (req.portal.grant && req.portal.grant.created_at) || null;
 const chatMeta = (b) => ({ width: b.width, height: b.height, durationMs: b.duration_ms });
-/** The signer, from the session — never from the body (guide §6.3). */
-const signerOf = (req) => meOf(req);
+/** The signer's address, from the session — never from the body (guide §6.3). The name may be somebody else's of the same company (SIG-23). */
+const signerOf = (req) => ({ ...meOf(req), full_name: (req.body && req.body.full_name) || req.portal.user.full_name || null });
 const ipOf = (req) => req.ip || null;
 const uaOf = (req) => String(req.get("user-agent") || "").slice(0, 300) || null;
 const tenantNameOf = (req) => (req.tenant && req.tenant.name) || "";

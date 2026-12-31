@@ -7,9 +7,10 @@
  *   APPROVAL_STATES  where a DRAFT stands with its chain; null = not asked yet
  *   send             the Send to Client dialog, the same for both papers;
  *                    `sign_online` asks the client to sign a transit order from
- *                    the email itself; `from_connection_id` is the mailbox it
- *                    leaves from (absent: the company's outgoing address), and
- *                    `conversation_id` sends it as a reply in a conversation
+ *                    the email itself; `signatory` is who may sign it for them,
+ *                    named when nobody was listed yet; `from_connection_id` is
+ *                    the mailbox it leaves from (absent: the company's outgoing
+ *                    address), and `conversation_id` sends it as a reply in a conversation
  *                    already open with the client
  *   unlock           why an approved paper is opened again to be corrected
  *   transitionsOf    what may happen next to a paper: a draft is only issued
@@ -17,6 +18,7 @@
  *                    no screen offers it
  */
 const { z } = require("zod");
+const { named: signatory } = require("./party-signatory");
 
 const APPROVAL_STATES = Object.freeze(["PENDING", "APPROVED", "REJECTED"]);
 
@@ -31,6 +33,7 @@ const send = z
     message: z.string().trim().max(5000, "At most 5,000 characters.").optional().nullable(),
     language: z.enum(["EN", "FR"]).optional(),
     sign_online: z.boolean().optional(),
+    signatory: signatory.optional(),
     from_connection_id: z.string().guid().optional().nullable(),
     conversation_id: z.string().guid().optional().nullable(),
   })
