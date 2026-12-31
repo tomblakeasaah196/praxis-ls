@@ -19,8 +19,10 @@ import { CalledMeanwhileLine, RecordingNotice } from "./call-parts";
 import { fmtClock } from "./call-time";
 import { GroupInviteLine, GroupNote } from "./group-lines";
 import {
-  endAndJoin, joinGroup, removeSomeone, resumeGroupAudio, takeGroupMicrophoneBack, useGroupPart,
+  endAndJoin, groupShow, joinGroup, removeSomeone, resumeGroupAudio, takeGroupMicrophoneBack, useGroupPart,
 } from "./group-session";
+import { useShown } from "./group-show";
+import { canShow } from "./screen-capture";
 
 /** Seconds since `at` (this device's clock), counted while it is shown. */
 function useSecondsSince(at: number): number {
@@ -167,6 +169,19 @@ export function GroupBeside({ onItsScreen = false }: { onItsScreen?: boolean }) 
       <CalledMeanwhileLine called={calledMeanwhile} />
     </div>
   );
+}
+
+/**
+ * Something in the lines below waits for this person's press: another call, a
+ * microphone or a sound the device holds back, a screen of theirs that is being
+ * shown. A minimised call does not shrink to a button over it (docked-call.tsx).
+ */
+export function useNeedsMe(group: boolean): boolean {
+  const { phase, waitingCaller, parked, hold, micNeedsTap } = useCall();
+  const { mine, lost } = useShown(groupShow);
+  const asks = useGroupPart((s) => !!s.invite || (s.phase === "growing" && !!s.cut) || (group && (s.micNeedsTap || s.audioBlocked)));
+  if (asks || mine || (lost && canShow())) return true;
+  return !group && phase === "in_call" && ((!!waitingCaller && !parked) || (!!hold?.me && micNeedsTap));
 }
 
 /** One of the lines about another call: what it is, and the thing to do. */

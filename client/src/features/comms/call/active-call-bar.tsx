@@ -1,22 +1,23 @@
 /**
  * The docked in-call bar (calls audit PR-6; O4, F4).
  *
- * What a minimised call looks like: the person, the clock, whether the call is
+ * What a minimised call opens into (docked-call.tsx): the person, the clock, whether the call is
  * recorded, whether their microphone is muted, mute, open the conversation, expand, hang up. It lives
  * in the app shell (comms-live), so it survives navigation and the call keeps
  * running while the person works.
- * Solid, token-coloured, and small enough to leave the page usable: bottom
- * centre on a phone, bottom right on a desktop.
+ * Solid and token-coloured: bottom right on a desktop, and on a phone above its
+ * menu and above the buttons at the foot of a form.
  *
  * A group's bar is the same one (`group`), with its conversation for a name, how
  * many are on it, and Leave instead of End Call: the others go on.
  */
-import type * as React from "react";
+import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon } from "@/components/ui/icons";
+import { PhoneDownIcon, MicIcon, MicOffIcon, ExpandIcon, MinimizeIcon } from "@/components/ui/icons";
+import { useToastFloor } from "@/lib/toast-floor";
 import type { CallScreen } from "@/lib/smartcomm-api";
 import type { Phase, SessionState } from "./call-session";
 import { callGround } from "./call-ground";
@@ -48,6 +49,10 @@ type Props = {
   onMute: () => void;
   onHangup: () => void;
   onExpand: () => void;
+  /** Back to the round button. Not there while something in the bar needs this person. */
+  onSmaller?: () => void;
+  /** It was opened from the round button: the keyboard goes on in it. */
+  takeFocus?: boolean;
   /** Open the call's conversation (hidden when it is already open). */
   onOpenConversation?: () => void;
   /** A group call: how many people are on it, whether the host holds the
@@ -58,18 +63,25 @@ type Props = {
 export function ActiveCallBar({
   design, name, photo, phase, elapsedS, muted, peerMuted = false, hold = null, recovering = false, micNeedsTap = false, peerBusy = false,
   recordingEnabled = false, recordingStarted = false,
-  onMute, onHangup, onExpand, onOpenConversation, group,
+  onMute, onHangup, onExpand, onSmaller, takeFocus = false, onOpenConversation, group,
 }: Props) {
+  const box = React.useRef<HTMLElement>(null);
+  useToastFloor(box);
+  React.useEffect(() => {
+    if (takeFocus) box.current?.focus({ preventScroll: true });
+  }, [takeFocus]);
   const who = name || (group ? tr("Group Call") : tr("Someone"));
   const status = phase === "in_call"
     ? fmtClock(elapsedS)
     : phase === "connecting" ? tr("Connecting…") : peerBusy ? tr("On another call…") : tr("Calling…");
   return (
     <section
+      ref={box}
+      tabIndex={-1}
       aria-label={group ? tv("Group call, {{name}}", { name: who }) : tv("Voice call with {{name}}", { name: who })}
       data-call-surface="bar"
       className={cn(
-        "fixed inset-x-2 bottom-2 z-[66] flex flex-col rounded-2xl border border-border px-3 py-2 text-foreground shadow-[var(--shadow-l)] md:inset-x-auto md:bottom-4 md:right-4 md:w-[420px]",
+        "fixed inset-x-2 bottom-[max(calc(5rem+env(safe-area-inset-bottom)),var(--fab-floor,0px))] z-[66] flex flex-col rounded-2xl border border-border px-3 py-2 text-foreground shadow-[var(--shadow-l)] focus:outline-none md:inset-x-auto md:bottom-4 md:right-4 md:w-[420px]",
         // A conversation's name is longer than a person's.
         group && "md:w-[480px]",
         callGround(design),
@@ -98,6 +110,11 @@ export function ActiveCallBar({
         {onOpenConversation && (
           <Button variant="ghost" size="sm" onClick={onOpenConversation} icon={null} className="hidden sm:inline-flex">
             {tr("Conversation")}
+          </Button>
+        )}
+        {onSmaller && (
+          <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onSmaller} aria-label={tr("Make Smaller")} icon={null}>
+            <MinimizeIcon width={16} height={16} />
           </Button>
         )}
         <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onExpand} aria-label={tr("Open the Call")} icon={null}>

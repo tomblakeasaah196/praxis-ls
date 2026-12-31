@@ -38,7 +38,7 @@ import { transcriptionReasonSentence, callWasLost } from "./call/call-labels";
 import { dialErrorToast, endedToast, otherEndedToast } from "./call/call-toasts";
 import { parseSummaryLink } from "./call/ring-surface";
 import { CallOverlay } from "./call/call-overlay";
-import { ActiveCallBar } from "./call/active-call-bar";
+import { DockedCall } from "./call/docked-call";
 import { refreshCallCapabilities, resetCallCapabilities, useCallScreen } from "./call/call-capabilities";
 import { useCallPeer } from "./call/call-peer";
 import { useCallVoices } from "./call/call-voice";
@@ -321,7 +321,7 @@ export function CommsLive() {
         />
       )}
       {livePhase && view === "bar" && !inThread && (
-        <ActiveCallBar
+        <DockedCall
           design={design}
           name={call.peerName}
           photo={photo}

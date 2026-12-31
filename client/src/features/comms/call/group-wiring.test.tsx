@@ -195,8 +195,14 @@ describe("the group this device is on is on screen, once, with a way out", () =>
     if (locked) S.auth.status = "locked";
     show(place);
     act(() => setCallView(view));
-    const seen = usable();
+    let seen = usable();
     expect(seen).toHaveLength(1);
+    // Minimised it is one round button, and the way out is one press away.
+    if (seen[0].matches("[data-call-small]")) {
+      act(() => seen[0].click());
+      seen = usable();
+      expect(seen).toHaveLength(1);
+    }
     expect(within(seen[0]).getByRole("button", { name: "Leave" })).toBeInTheDocument();
     // Going in, nobody has said yet whether it is recorded, so nothing is said.
     if (phase === "in_call") expect(seen[0].textContent).toContain("This call is not recorded.");

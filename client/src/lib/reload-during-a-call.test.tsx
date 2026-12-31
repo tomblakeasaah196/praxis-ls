@@ -4,6 +4,8 @@
  * because it ends the call. The one exception is the Live/Test switch: it has to
  * load the page anew, and the call comes back after it (owner, 31/12/2026).
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -188,5 +190,16 @@ describe("a reload a person presses asks first, because it ends the call", () =>
     );
     await userEvent.click(screen.getByRole("button", { name: "Reload" }));
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a page that is nobody's", () => {
+  it("is answered inside the signed-in frame: outside it the frame goes away, and the call with it", () => {
+    const app = readFileSync(join(process.cwd(), "src/app/app.tsx"), "utf8");
+    const anyAddress = [...app.matchAll(/<Route path="\*"/g)].map((m) => m.index!);
+    expect(anyAddress).toHaveLength(1);
+    expect(app.indexOf("<CommsLive />")).toBeLessThan(anyAddress[0]);
+    // After it the frame's own route closes, and only then the list of routes.
+    expect(app.slice(anyAddress[0])).toMatch(/^<Route path="\*" element=\{<Navigate to="\/" replace \/>\} \/>\s*<\/Route>\s*<\/Routes>/);
   });
 });

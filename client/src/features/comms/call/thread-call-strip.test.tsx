@@ -55,6 +55,7 @@ vi.mock("./call-ring-prompt", () => ({ CallRingPrompt: () => null }));
 import { ThreadCallStrip } from "./thread-call-strip";
 import { CommsLive } from "../comms-live";
 import { ToastProvider } from "@/components/ui/toast";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { setCallView } from "./call-view";
 import { resetCallCapabilities } from "./call-capabilities";
 
@@ -137,7 +138,7 @@ describe("the thread strip", () => {
 });
 
 const live = (path: string) => render(
-  <ToastProvider><MemoryRouter initialEntries={[path]}><CommsLive /></MemoryRouter></ToastProvider>,
+  <ToastProvider><TooltipProvider><MemoryRouter initialEntries={[path]}><CommsLive /></MemoryRouter></TooltipProvider></ToastProvider>,
 );
 
 describe("CommsLive places the call once (O4)", () => {
@@ -174,13 +175,15 @@ describe("CommsLive places the call once (O4)", () => {
     expect(document.querySelector("[data-call-surface='ring']")).toBeNull();
   });
 
-  it("an active call opens full, minimises to the docked bar, and expands again", async () => {
+  it("an active call opens full, minimises to one button, and expands again from its bar", async () => {
     S.state.phase = "in_call";
     live("/wms");
     expect(document.querySelector("[data-call-surface='screen']")).not.toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Minimise Call" }));
     expect(document.querySelector("[data-call-surface='screen']")).toBeNull();
     expect(document.querySelector("[data-call-surface='bar']")).not.toBeNull();
+    // One round button first; its bar has the way back to the call's screen.
+    await userEvent.click(screen.getByRole("button", { name: /Show the Call Controls/ }));
     await userEvent.click(screen.getAllByRole("button", { name: "Open the Call" })[0]);
     expect(document.querySelector("[data-call-surface='screen']")).not.toBeNull();
   });

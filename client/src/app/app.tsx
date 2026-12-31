@@ -1150,9 +1150,11 @@ export function App() {
                 path="settings/deliverability"
                 element={<Navigate to="/settings" replace />}
               />
+              {/* An address nobody knows. INSIDE the signed-in frame: outside it
+                  the whole frame went away for the length of the redirect, and
+                  the call somebody was on ended with it (31/12/2026). */}
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
-
-            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
       </OfflineBootGate>
