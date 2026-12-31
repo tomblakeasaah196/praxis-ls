@@ -260,7 +260,7 @@ describe("a pressed tab is a step", () => {
     await open("/workspace/notifications");
     await press("Preferences");
     await at("/workspace/notifications?tab=preferences");
-    expect(back().getAttribute("aria-label")).toBe("Back: My Workspace · Notifications · Inbox");
+    await waitFor(() => expect(back().getAttribute("aria-label")).toBe("Back: My Workspace · Notifications · Inbox"));
 
     await press(/^Back/);
     await at("/workspace/notifications");
@@ -288,7 +288,7 @@ describe("a pressed tab is a step", () => {
     await press("Corrected by the app");
     await at("/workspace/notifications?q=customs&tab=rules");
     expect(window.history.length).toBe(before);
-    expect(trail()).toBe("/workspace [/workspace/notifications?q=customs&tab=rules]");
+    await waitFor(() => expect(trail()).toBe("/workspace [/workspace/notifications?q=customs&tab=rules]"));
   });
 
   it("and the page is still left in one press", async () => {

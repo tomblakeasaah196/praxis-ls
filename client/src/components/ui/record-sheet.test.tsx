@@ -230,7 +230,7 @@ describe("SplitPane below lg", () => {
 describe("RecordSheet — closing after several tabs", () => {
   function Tabbed() {
     const [open, setOpen] = React.useState(false);
-    const [, setParams] = useSearchParams();
+    const [params, setParams] = useSearchParams();
     const tab = (name: string) => (
       <button type="button" onClick={() => setParams((p) => (p.set("tab", name), p))}>
         {name}
@@ -242,6 +242,7 @@ describe("RecordSheet — closing after several tabs", () => {
           Supplier A
         </button>
         <RecordSheet open={open} onClose={() => setOpen(false)} title="Supplier A">
+          <p role="note">{`/list?${params}`}</p>
           {tab("Contacts")}
           {tab("Documents")}
           <button type="button" onClick={() => setOpen(false)}>
@@ -271,7 +272,8 @@ describe("RecordSheet — closing after several tabs", () => {
     expect(address()).toBe("/list?sheet=1&tab=Contacts");
     await userEvent.click(screen.getByRole("button", { name }));
     await waitFor(() => expect(address()).toBe("/list"));
-    expect(sheet()).toBeNull();
+    // The address moves first, and React draws it a moment later.
+    await waitFor(() => expect(sheet()).toBeNull());
     expect((window.history.state as { idx: number }).idx).toBe(0);
   });
 
@@ -285,6 +287,8 @@ describe("RecordSheet — closing after several tabs", () => {
     await userEvent.click(screen.getByRole("button", { name: "Contacts" }));
     act(() => window.history.back());
     await waitFor(() => expect(address()).toBe("/list?sheet=1"));
+    // Once React has drawn that address: before it, the sheet is there anyway.
+    await waitFor(() => expect(screen.getByRole("note")).toHaveTextContent("/list?sheet=1"));
     expect(sheet()).toBeInTheDocument();
   });
 });
