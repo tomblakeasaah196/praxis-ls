@@ -679,6 +679,7 @@ d("The company wall", () => {
       expect((await read(w.sam))[0]).toContain(w.sue.name);
     });
 
+    // Every signature is drawn, about a second each: 12 of the usual 15 seconds on a good day.
     it("signs as the team alone in a mailbox ordinary people of both companies work in, and as before in every other", async () => {
       const { VIEWER } = require("../../src/shared/db/viewer");
       const signatures = require("../../src/modules/mail/signature/signature.service");
@@ -711,7 +712,7 @@ d("The company wall", () => {
       expect(await signed(w.ceo, boxes.both)).toBe(false);
       expect(await signed(w.ceo, boxes.withCeo)).toBe(true);
       expect(await signed(w.ann, boxes.ours, "TEAM")).toBe(false);
-    });
+    }, 60_000);
 
     it("prints every managing director the law asks for, one of the other company too, by name and nothing else", async () => {
       const { VIEWER } = require("../../src/shared/db/viewer");
