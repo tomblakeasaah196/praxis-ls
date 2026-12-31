@@ -258,7 +258,6 @@ describe("ERP references resolve against the READER, not the sender", () => {
     };
     const screens = require("../../client/src/app/screen-registry.json").screens.map((s) => s.route.replace(/:[^/]+/g, "x"));
     for (const kind of erp.KINDS) {
-      // eslint-disable-next-line no-await-in-loop -- thirty cheap assertions, order irrelevant
       const page = (await at(kind)).split("?")[0];
       expect([kind, screens.includes(page.replace(/\/[a-z]-1$/, "/x"))]).toEqual([kind, true]);
     }
@@ -462,7 +461,6 @@ describe("CodeQL findings — a URL is not a trusted lookup key", () => {
   it("does not dispatch through the prototype for a made-up kind", async () => {
     const client = { query: async () => ({ rows: [] }) };
     for (const kind of ["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"]) {
-      // eslint-disable-next-line no-await-in-loop -- five cheap assertions, order irrelevant
       const card = await erp.resolve(client, { kind, id: "x", label: "L", allow: new Set(["MOD-51"]) });
       expect(card.redacted).toBe(true);
       expect(card.ref).toBe("L");
