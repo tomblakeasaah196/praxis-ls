@@ -3,7 +3,10 @@
  * (GRN), supplier invoices. Routes mirror src/modules/procurement/*.
  */
 import type { deliveryProof } from "@shared";
+import type { Refusal } from "@/components/refusal-callout";
 import { tenant } from "./api-client";
+import type { PendingApproval } from "./approval-state";
+import type { PaperApproval } from "./document-api";
 import type { SigningProof } from "./signing-proof";
 
 /* ── Purchase requests(/purchase-requests) ── */
@@ -17,9 +20,20 @@ export type PurchaseRequest = {
   justification?: string | null;
   status: string;
   created_at?: string;
+  /** Who asked for it, and what its lines come to. */
+  asked_by?: string | null;
+  total?: number | string | null;
   /** The purchase orders made from it, and how much of it they cover (BIL-13). */
   orders?: { po_id: string; ref: string | null; status: string }[];
   order_state?: CoverState;
+};
+/** One request as its own page reads it. */
+export type PurchaseRequestRecord = PurchaseRequest & {
+  lines: { dictionary_item_id: string | null; label: string | null; qty: number; unit_price: number; ordered: number; to_order: number }[];
+  /** Why it was refused, once it was. */
+  refusal: Refusal | null;
+  /** The answer it waits for, and whether it is this reader's. */
+  approval: PendingApproval | null;
 };
 /** How much of one paper another covers: what was ordered of a request, what arrived of an order. */
 export type CoverState = "NONE" | "PART" | "ALL";
@@ -37,10 +51,14 @@ export type PurchaseRequestInput = {
 };
 export const createPurchaseRequest = (body: PurchaseRequestInput) =>
   tenant<PurchaseRequest>("/purchase-requests", { method: "POST", body });
+export const getPurchaseRequest = (id: string) => tenant<PurchaseRequestRecord>(`/purchase-requests/${id}`);
+/** The longest reason a refusal keeps (purchase_request.validator.js). */
+export const REQUEST_REASON_MAX = 500;
+/** Refusing needs a `reason`. Approving signs: `proof` is who is approving, confirmed. */
 export const transitionPR = (
   id: string,
   to: "SUBMITTED" | "APPROVED" | "REJECTED" | "ORDERED",
-  extra: { entity_id?: string; date?: string } = {},
+  extra: { entity_id?: string; date?: string; reason?: string; proof?: SigningProof } = {},
 ) =>
   tenant<PurchaseRequest>(`/purchase-requests/${id}/transition`, {
     method: "POST",
@@ -145,7 +163,7 @@ export type PurchaseOrder = {
   allowed_transitions?: OrderMove[];
   allowed_unlock?: OrderUnlock[];
   /** Why it came back, on a draft somebody refused. */
-  refusal?: { by: string | null; at: string | null; note: string | null } | null;
+  refusal?: Refusal | null;
   /** Whose answer it waits for. */
   approval?: { approval_task_id: string; on_record: boolean; waits_for: string | null; may_decide: boolean; can_override: boolean } | null;
 };
@@ -252,8 +270,26 @@ export type Grn = {
   /** Goods delivered straight to a client: the note they signed, or answered for (BIL-10). */
   delivery_note?: ReceiptDeliveryNote | null;
   lines?: GrnLine[];
+  /** On the list: how many lines it has. */
+  line_count?: number;
+  /** The supplier of its order. */
+  supplier_id?: string | null;
+  supplier_name?: string | null;
   created_at?: string;
 };
+/** One receipt as its own page reads it. */
+export type GrnRecord = Grn & {
+  lines: GrnLine[];
+  company_name: string | null;
+  received_by_name: string | null;
+  /** What the warehouse checks, once the goods were sent there. */
+  wms_inbound: { grn_inbound_id: string; doc_number: string | null; qa_status: string; putaway_location: string | null } | null;
+  /** Where the approval of its paper stands (SIG-08). The goods count whatever is answered. */
+  paper: PaperApproval | null;
+  /** The answer that paper waits for, and whether it is this reader's. */
+  approval: PendingApproval | null;
+};
+export const getGrn = (id: string) => tenant<GrnRecord>(`/goods-received/${id}`);
 export type ReceiptDeliveryNote = {
   delivery_note_id: string;
   ref: string | null;
@@ -405,6 +441,21 @@ export type StoredSupplierInvoice = SupplierInvoice & {
   order?: OrderToBill | null;
   lines: StoredBillLine[];
 };
+/** One invoice as its own page reads it. */
+export type SupplierInvoiceRecord = Omit<StoredSupplierInvoice, "approval"> & {
+  company_name?: string | null;
+  dossier_ref?: string | null;
+  /** Its entry in the ledger, once posted. */
+  entry_id?: string | null;
+  reversal_reason?: string | null;
+  payments: { payment_id: string; amount: number | string; paid_on: string; note?: string | null }[];
+  /** Where one not posted yet stands with its approval; null once it is in the books. */
+  standing: BillApproval | null;
+  /** The answer it waits for, and whether it is this reader's. */
+  approval: PendingApproval | null;
+  /** Why it last came back, until it is sent again. */
+  refusal: Refusal | null;
+};
 export type SupplierInvoiceInput = {
   entity_id: string;
   supplier_id?: string;
@@ -429,7 +480,7 @@ export type AlikeNumber = { entered: string; invoice_date: string | null; other_
 export const createSupplierInvoice = (body: SupplierInvoiceInput) =>
   tenant<SupplierInvoice>("/supplier-invoices", { method: "POST", body });
 export const getSupplierInvoice = (id: string) =>
-  tenant<StoredSupplierInvoice>(`/supplier-invoices/${id}`);
+  tenant<SupplierInvoiceRecord>(`/supplier-invoices/${id}`);
 /** Correct one that is not in the books yet. Null clears a field. */
 export const updateSupplierInvoice = (
   id: string,
@@ -442,6 +493,11 @@ export const updateSupplierInvoice = (
 /** Its last approval posts it on `entry_date`. */
 export const submitSupplierInvoice = (id: string, body: { entry_date: string }) =>
   tenant<{ supplier_invoice: SupplierInvoice }>(`/supplier-invoices/${id}/submit`, { method: "POST", body });
+/** The longest reason a refusal keeps (supplier_invoice.validator.js). */
+export const BILL_REASON_MAX = 500;
+/** With no chain, whoever was asked for it sends it back. */
+export const refuseSupplierInvoice = (id: string, reason: string) =>
+  tenant<SupplierInvoice>(`/supplier-invoices/${id}/refuse`, { method: "POST", body: { reason } });
 export const matchSupplierInvoice = (id: string) =>
   tenant<Record<string, unknown>>(`/supplier-invoices/${id}/match`, {
     method: "POST",

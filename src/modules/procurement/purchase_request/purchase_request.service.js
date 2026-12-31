@@ -44,10 +44,15 @@ async function createDraft(client, { requestedBy = null, department = null, scop
 /** Reaching one of these, a request has its number. */
 const NUMBERED = new Set(["SUBMITTED", "APPROVED"]);
 
-async function transition(client, { id, to, entityId = null, date = null, actor = {}, viaChain = false, proof = null, marks = null }) {
+async function transition(client, { id, to, reason = null, entityId = null, date = null, actor = {}, viaChain = false, proof = null, marks = null }) {
   const pr = await repo.getPR(client, id);
   if (!pr) throw new AppError("NOT_FOUND", "Purchase request not found", 404);
   assertTransition(pr.status, to);
+  // Refused here, whoever asked reads why. On a chain, the reason is on the chain's own answer.
+  const because = to === "REJECTED" ? String(reason || "").trim() : "";
+  if (to === "REJECTED" && !viaChain && !because) {
+    throw new AppError("REASON_REQUIRED", "Say why this purchase request is refused.", 422, { reason: ["required"] });
+  }
   // Deciding directly while a chain is live would skip it (W4). Before the
   // transaction, so the refusal does not open one and roll it back.
   if (to === "APPROVED" || to === "REJECTED") {
@@ -88,10 +93,10 @@ async function transition(client, { id, to, entityId = null, date = null, actor 
       });
     }
     if (to === "APPROVED" || to === "REJECTED") {
-      await decisions.settle(client, ref(id), { approved: to === "APPROVED", actor, notifyRequester: !viaChain });
+      await decisions.settle(client, ref(id), { approved: to === "APPROVED", actor, note: because || null, notifyRequester: !viaChain });
     }
     await emitEvent(client, { eventTypeKey: events.transition(to), moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.transition(to), moduleKey: events.MODULE, entityRef: ref(id), after: updated });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.transition(to), moduleKey: events.MODULE, entityRef: ref(id), after: because ? { ...updated, reason: because } : updated });
     const signed = await approverSigns().seal(client, ref(id), { actor, signing });
     return signed === undefined ? updated : { ...updated, signed };
   });

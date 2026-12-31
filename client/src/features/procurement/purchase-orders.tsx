@@ -13,18 +13,19 @@ import * as React from "react";
 import { useTrailTitle } from "@/app/layout/nav-trail-context";
 import type { Column } from "@/components/data-list";
 import { ListPage } from "@/components/list-page";
+import { StateTiles } from "@/components/state-tiles";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
+import { KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
-import { dateFmt, money, num } from "@/lib/format";
+import { SearchField } from "@/components/ui/search-field";
+import { dateFmt, money } from "@/lib/format";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/procurement-api";
 import { useRecordOpener } from "@/lib/record-360";
 import { useCan } from "@/lib/route-access";
-import { useDebounced } from "@/lib/use-debounced";
-import { useRegister, useRegisterTotals } from "@/lib/use-register";
+import { useListFilters } from "@/lib/use-list-filters";
+import { useRegister } from "@/lib/use-register";
 import { categoryName, noRequestReason, orderTitle, PURCHASE_ORDERS_PATH } from "./order-words";
 import { OrderPills, PurchaseOrder360Modal } from "./purchase-order-360";
 import { PurchaseOrderForm } from "./purchase-order-form";
@@ -33,14 +34,11 @@ const PAGE_SIZE = 25;
 
 export function PurchaseOrdersPage() {
   const can = useCan("MOD-60");
-  const [status, setStatus] = React.useState("");
-  const [q, setQ] = React.useState("");
-  const search = useDebounced(q, 300);
+  const find = useListFilters(["status"]);
   const [creating, setCreating] = React.useState(false);
 
   // `?focus=` is the order open over the list, so it stays where it is in it.
-  const list = useRegister<api.PurchaseOrder>("/purchase-orders", { q: search, status }, { opensBy: "-created_at", bringForward: false, pageSize: PAGE_SIZE });
-  const all = useRegisterTotals("/purchase-orders", { q: search });
+  const list = useRegister<api.PurchaseOrder>("/purchase-orders", find.asked, { opensBy: "-created_at", bringForward: false, pageInAddress: true, pageSize: PAGE_SIZE });
   const { openRecord, sheetId, sheetRecord, closeSheet } = useRecordOpener(PURCHASE_ORDERS_PATH, list.rows, (r) => r.po_id);
   useTrailTitle(sheetRecord ? orderTitle(sheetRecord) : null);
   const unpriced = list.figure("unpriced");
@@ -92,9 +90,6 @@ export function PurchaseOrdersPage() {
     },
   ];
 
-  const tile = (label: string, value: number, key: string) => (
-    <KpiTile label={label} value={num(value)} active={status === key} ariaLabel={label} onClick={() => setStatus(status === key ? "" : key)} />
-  );
   const newOrder = can("create") ? <Button onClick={() => setCreating(true)}>{tr("New Order")}</Button> : undefined;
 
   return (
@@ -105,12 +100,17 @@ export function PurchaseOrdersPage() {
       action={newOrder}
       tabs={<HubTabs />}
       kpis={
-        <KpiRow>
-          {tile(trc("All Orders", "purchase"), all.total, "")}
-          {tile(tr("Drafts"), all.figure("drafts"), "DRAFT")}
-          {tile(tr("To Approve"), all.figure("to_approve"), "ISSUED_LOCKED")}
-          {tile(trc("Approved", "orders"), all.figure("approved"), "APPROVED_LOCKED")}
-          {tile(tr("Unlock Requests"), all.figure("unlock_requested"), "UNLOCK_REQUESTED")}
+        <StateTiles
+          value={find.asked.status}
+          onPick={(status) => find.set("status", status)}
+          tiles={[
+            { value: "", label: trc("All Orders", "purchase"), count: list.figure("all") },
+            { value: "DRAFT", label: tr("Drafts"), count: list.figure("draft") },
+            { value: "ISSUED_LOCKED", label: tr("To Approve"), count: list.figure("issued_locked") },
+            { value: "APPROVED_LOCKED", label: trc("Approved", "orders"), count: list.figure("approved_locked") },
+            { value: "UNLOCK_REQUESTED", label: tr("Unlock Requests"), count: list.figure("unlock_requested") },
+          ]}
+        >
           <KpiTile
             label={tr("Spend")}
             value={money(list.figure("spend"))}
@@ -124,34 +124,21 @@ export function PurchaseOrdersPage() {
                 : undefined
             }
           />
-        </KpiRow>
+        </StateTiles>
       }
       toolbar={
-        <Input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          aria-label={tr("Search purchase orders")}
-          placeholder={tr("Search by order or supplier…")}
-          className="w-full sm:max-w-sm"
-        />
+        <SearchField {...find.search} label={tr("Search purchase orders")} placeholder={tr("Search by order or supplier…")} className="sm:max-w-sm" />
       }
       {...list.table}
       columns={columns}
       rowKey={(r) => r.po_id}
       onRowClick={openRecord}
       empty={{ title: tr("No purchase orders"), hint: tr("Order goods or services from a supplier."), action: newOrder }}
-      filtered={!!search || !!status}
+      filtered={find.narrowed}
       emptyFiltered={{
         title: tr("No Matching Purchase Orders"),
         action: (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setQ("");
-              setStatus("");
-            }}
-          >
+          <Button variant="outline" onClick={find.clear}>
             {tr("Clear Filters")}
           </Button>
         ),

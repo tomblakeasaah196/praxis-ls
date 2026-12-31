@@ -83,14 +83,14 @@ const REGISTERS = {
            SELECT $1, $3, CASE WHEN n > 5 THEN 'POSTED_LOCKED' ELSE 'DRAFT' END, ${PAPER}, 1000, CASE WHEN n > 5 THEN 200 ELSE 0 END, ${SAVED_BACKWARDS}
              FROM generate_series(1, ${N}) n RETURNING supplier_invoice_id AS id`,
     id: "supplier_invoice_id",
-    figures: { posted: 55, owed: 55 * 800 },
+    figures: { unpaid: 55, owed: 55 * 800 },
     names: { supplier_name: "Register Supplier" },
   },
   "/purchase-orders": {
     seed: `INSERT INTO purchase_order (entity_id, supplier_id, status, total_ttc, created_at)
            SELECT $1, $3, CASE WHEN n > 5 THEN 'APPROVED_LOCKED' ELSE 'DRAFT' END, 1000, ${SAVED} FROM generate_series(1, ${N}) n RETURNING po_id AS id`,
     id: "po_id",
-    figures: { approved: 55, spend: N * 1000, unpriced: 0 },
+    figures: { approved_locked: 55, spend: N * 1000, unpriced: 0 },
     names: { supplier_name: "Register Supplier" },
   },
   "/purchase-requests": {

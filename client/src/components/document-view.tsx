@@ -99,7 +99,7 @@ const DRAFT_WAITS: Record<string, string> = {
   SUPPLIER_INVOICE: "It gets its number once it is posted.",
   COSTING: "It gets its number once it is submitted for approval.",
   PURCHASE_REQUEST: "It gets its number once it is submitted for approval.",
-  PURCHASE_ORDER: "It gets its number, and can be sent, once it is issued.",
+  PURCHASE_ORDER: "It gets its number, and can be sent, as soon as it is approved.",
 };
 
 /** Where a record is edited, for the types that have a page of their own. */
@@ -114,6 +114,9 @@ const RECORD_ROUTE: Record<string, (id: string) => string> = {
   PRO_FORMA: (id) => `/sales/quotations/${id}`,
   EXTRA_CHARGES: (id) => `/operations/files/${id}?tab=extra-charges`,
   PURCHASE_ORDER: (id) => `/procurement/purchase-orders/${id}`,
+  PURCHASE_REQUEST: (id) => `/procurement/purchase-requests/${id}`,
+  GOODS_RECEIVED: (id) => `/procurement/goods-received/${id}`,
+  SUPPLIER_INVOICE: (id) => `/payments/payables/${id}`,
 };
 
 /** The side panel's label for each fact key the server sends. */

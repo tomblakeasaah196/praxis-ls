@@ -64,7 +64,7 @@ export function GoodsReceiptForm({ from, onClose, onSaved }: {
   /** The order it was opened from. */
   from?: Pick<api.PurchaseOrder, "po_id" | "ref">;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved: api.Grn) => void;
 }) {
   const { rows: entities } = useList<Entity>("/entities");
   const [order, setOrder] = React.useState(() => pickedOf(from?.po_id, from?.ref));
@@ -97,7 +97,7 @@ export function GoodsReceiptForm({ from, onClose, onSaved }: {
     setBusy(true);
     setError(null);
     try {
-      await api.createGrn({
+      const saved = await api.createGrn({
         po_id: orderId,
         entity_id: f.entity_id || undefined,
         supplier_invoice_ref: f.supplier_invoice_ref || undefined,
@@ -113,7 +113,7 @@ export function GoodsReceiptForm({ from, onClose, onSaved }: {
             condition: l.condition || undefined,
           })),
       });
-      onSaved();
+      onSaved(saved);
       onClose();
     } catch (err) {
       setError(errMsg(err));

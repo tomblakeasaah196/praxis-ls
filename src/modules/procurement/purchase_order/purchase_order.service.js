@@ -1,10 +1,9 @@
 /**
  * Purchase order (MOD-60, KB §8.5) — made from an approved purchase request,
  * which it names, or with the reason it has none (BIL-13).
- * Lifecycle: createDraft → updateDraft → issue (number+lock+capture) → approve,
+ * Lifecycle: createDraft → updateDraft → issue (lock+capture) → approve (number),
  * then paid and received in either order, whole or in parts, and it closes when
- * all of it arrived and all of it is paid (`standing`). Numbered + captured on
- * issue. It is paid by a payment request and received by a goods receipt, never
+ * all of it arrived and all of it is paid (`standing`). It is paid by a payment request and received by a goods receipt, never
  * from here (`recordPayment`, `recordReceipt`). All SQL is in the repo.
  */
 "use strict";
@@ -169,16 +168,17 @@ async function transition(client, { poId, to, reason = null, entityId = null, da
     // Approved on the order itself, with no chain: the same person signs it.
     const signing = signed ? await approverSigns().confirm(client, ref(poId), { actor, proof, marks }) : null;
     // A draft may have been created before verification was revoked. Re-check
-    // under a row lock at issue time, before allocating a number or capturing.
+    // under a row lock at issue time, before capturing.
     if (to === "ISSUED_LOCKED") await assertSupplierUsable(client, po.supplier_id, { required: true, lock: true });
     const fields = { status: to };
-    // Its number is given once and kept: one refused or reopened is issued again under it.
-    if (to === "ISSUED_LOCKED" && !po.doc_number) {
-      const { issues_for: company } = entityId ? { issues_for: { entity_id: entityId } } : await repo.aroundPO(client, po);
+    // The company is said when it is issued: it is whose number it takes. That
+    // one is given once, when it is approved, and kept for life: refused before,
+    // it has none; reopened after, it is issued and approved again under it (D1).
+    if ((to === "ISSUED_LOCKED" || to === "APPROVED_LOCKED") && !po.doc_number) {
+      const { issues_for: company } = to === "ISSUED_LOCKED" && entityId ? { issues_for: { entity_id: entityId } } : await repo.aroundPO(client, po);
       if (!company) throw new AppError("ENTITY_REQUIRED", "Choose the company this purchase order is issued for.", 422, { entity_id: ["required"] });
-      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: company.entity_id, date: date || null });
-      fields.doc_number = number;
       fields.entity_id = company.entity_id;
+      if (to === "APPROVED_LOCKED") fields.doc_number = (await numbering.allocate(client, { moduleKey: events.MODULE, entityId: company.entity_id, date: date || null })).number;
     }
     if (to === "ISSUED_LOCKED") {
       // The document must not change under the supplier after it is issued: the
@@ -204,8 +204,9 @@ async function transition(client, { poId, to, reason = null, entityId = null, da
     if (to === "APPROVED_LOCKED") fields.approver_id = actor.user_id || null;
     if (to === "CLOSED") Object.assign(fields, { closed_reason: because, closed_by: await resolveActorId(client, actor.user_id), closed_at: new Date().toISOString() });
     const updated = await repo.update(client, poId, fields);
+    // Filed when it is locked, and again once its number is on it.
+    if (to === "ISSUED_LOCKED" || fields.doc_number) await documents.capture(client, { entityRef: ref(poId), docType: "PURCHASE_ORDER", status: "VERIFIED" });
     if (to === "ISSUED_LOCKED") {
-      await documents.capture(client, { entityRef: ref(poId), docType: "PURCHASE_ORDER", status: "VERIFIED" });
       // Open the tenant's configurable approval chain on issue (bound to po.issued).
       // No workflow bound → autoApproved and the manual APPROVED_LOCKED path
       // stays available (see the note on W8 below).
@@ -235,7 +236,7 @@ async function transition(client, { poId, to, reason = null, entityId = null, da
 }
 
 /**
- * Refused: a draft again under the number it has, with the reason, so that
+ * Refused: a draft again, with the reason, so that
  * whoever wrote it corrects it and issues it again. It stayed Issued before, and
  * anybody who may approve could then approve it as if nobody had said no.
  */

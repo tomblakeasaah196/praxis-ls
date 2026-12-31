@@ -73,11 +73,10 @@ d("the page of one purchase order (real Postgres)", () => {
   test("refused by its approval chain, it is a draft again and says who refused it and why", isolated(async () => {
     await chainOn("po.issued");
     const id = await issued();
-    const number = (await read(id)).doc_number;
     await answer(ref(id), "reject", "The price is not the one agreed");
 
     const back = await read(id);
-    expect(back).toMatchObject({ status: "DRAFT", doc_number: number, refusal: { by: `Boss ${tag}`, note: "The price is not the one agreed" } });
+    expect(back).toMatchObject({ status: "DRAFT", refusal: { by: `Boss ${tag}`, note: "The price is not the one agreed" } });
     expect(back.refusal.at).toBeTruthy();
     expect(await waiting(ref(id))).toBeUndefined();
     // Nobody approves over a refusal: it is corrected and issued again first.
@@ -86,9 +85,45 @@ d("the page of one purchase order (real Postgres)", () => {
     await passed(ref(id));
     await orders.updateDraft(c, { poId: id, items: [{ label: "Tyres", qty: 2, unit_price: 45000 }], actor: ops });
     await move(id, "ISSUED_LOCKED");
-    // The same paper under the same number, asked again, with nothing left of the refusal.
-    expect(await read(id)).toMatchObject({ status: "ISSUED_LOCKED", doc_number: number, refusal: null });
+    // The same paper, asked again, with nothing left of the refusal.
+    expect(await read(id)).toMatchObject({ status: "ISSUED_LOCKED", refusal: null });
     expect(await waiting(ref(id))).toBeTruthy();
+  }));
+
+  test("it takes its number when it is approved, and keeps it for life (D1)", isolated(async () => {
+    const sendable = require("../../src/modules/documents/template/template.sendable");
+    const { loadRecord } = require("../../src/modules/documents/template/template.service");
+    const sent = async (id) => sendable.refusal(c, { docType: "PURCHASE_ORDER", recordId: id, rec: await loadRecord(c, "PURCHASE_ORDER", id) });
+    await chainOn("po.issued");
+    const id = await issued();
+    // It waits for its approval under the name of its supplier, for the company it was issued for.
+    expect(await read(id)).toMatchObject({ status: "ISSUED_LOCKED", doc_number: null, issues_for: { entity_id: ENTITY } });
+    expect(await sent(id)).toMatchObject({ code: "ORDER_NOT_ISSUED" });
+    await answer(ref(id), "reject", "Too many");
+    expect((await read(id)).doc_number).toBeNull();
+    await passed(ref(id));
+    await move(id, "ISSUED_LOCKED");
+    await answer(ref(id), "approve");
+    const { doc_number: number, entity_id: company } = await read(id);
+    expect(number).toMatch(/PO/);
+    expect(company).toBe(ENTITY);
+    expect(await sent(id)).toBeNull();
+
+    // Unlocked, corrected and approved again, it is the same paper.
+    await orders.unlockTransition(c, { poId: id, action: "REQUEST_UNLOCK", reason: "Wrong price", actor: ops });
+    await orders.unlockTransition(c, { poId: id, action: "UNLOCK", actor: boss.person });
+    expect((await read(id)).doc_number).toBe(number);
+    await passed(ref(id));
+    await move(id, "ISSUED_LOCKED");
+    await answer(ref(id), "approve");
+    expect(await read(id)).toMatchObject({ status: "APPROVED_LOCKED", doc_number: number });
+  }));
+
+  test("one numbered when it was issued, before that rule, keeps its number", isolated(async () => {
+    const id = await issued();
+    await c.query("UPDATE purchase_order SET doc_number = $2 WHERE po_id = $1", [id, `PO-OLD-${tag}`]);
+    await move(id, "APPROVED_LOCKED", { actor: boss.person });
+    expect((await read(id)).doc_number).toBe(`PO-OLD-${tag}`);
   }));
 
   test("with no chain it is refused on its own page, with a reason", isolated(async () => {
