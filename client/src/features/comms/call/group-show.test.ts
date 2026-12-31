@@ -16,7 +16,7 @@ vi.mock("./call-session", () => ({ myUserId: () => "ama" }));
 vi.mock("./call-view", () => ({ viewNow: () => H.view, setCallView: (v: string) => { H.view = v; } }));
 vi.mock("./screen-capture", async (real) => ({
   ...(await real<typeof import("./screen-capture")>()),
-  canShowPage: () => H.page, stirThePage: () => H.took.push("stirred"),
+  canShowPage: () => H.page,
   takeScreen: async (what: string) => { H.took.push(what); return (H.take as (w: string) => unknown)(what); },
 }));
 vi.mock("@/lib/token-store", () => ({ tokenStore: { isLocked: () => H.locked } }));
@@ -74,7 +74,7 @@ describe("showing this page", () => {
     expect(H.asked).toEqual([["c1", { on: true, stay: 2 }, null]]);
     expect(show.now()).toMatchObject({ mine: "page", busy: false });
     expect(sent).toEqual([t.track]);
-    expect(H.took).toEqual(["page", "stirred"]);
+    expect(H.took).toEqual(["page"]);
     expect(H.view).toBe("bar");
 
     show.stop();

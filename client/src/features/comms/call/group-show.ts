@@ -24,7 +24,7 @@ import type { Pace, ShownWhat } from "./group-show-stage";
 import { nameOf } from "./group-view";
 import type { RoomEngine } from "./room-engine";
 import type { Picture, PictureEvents } from "./room-picture";
-import { canShowPage, NotTaken, stirThePage, takeScreen, type Taken } from "./screen-capture";
+import { canShowPage, NotTaken, takeScreen, type Taken } from "./screen-capture";
 
 export type ShowState = {
   /** What I show, once Praxis has said that I may. */
@@ -122,7 +122,6 @@ export class GroupShow {
       if (this.taken !== taken) return;
       if (taken.what === "page") this.stepAside();
       await it.engine.picture.show(taken.track);
-      if (taken.what === "page") stirThePage();
     } catch (err) {
       const mine = taken !== null && this.taken === taken;
       taken?.stop();

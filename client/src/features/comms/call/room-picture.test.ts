@@ -3,10 +3,18 @@
  * theirs is asked for while it is looked at and gives way to the voices.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RoomPicture, type PictureEvents } from "./room-picture";
+import { evenScale, RoomPicture, smallScale, type PictureEvents } from "./room-picture";
 
 const handheld = vi.hoisted(() => ({ is: false }));
 vi.mock("./call-awake", () => ({ isHandheld: () => handheld.is }));
+const stirred = vi.hoisted(() => ({ tracks: [] as unknown[], stops: 0 }));
+vi.mock("./screen-capture", () => ({
+  MOST_PICTURES: 5,
+  stir: (track: unknown) => {
+    stirred.tracks.push(track);
+    return () => void (stirred.stops += 1);
+  },
+}));
 
 type Fn = (...args: unknown[]) => void;
 class Room {
@@ -15,7 +23,11 @@ class Room {
     permissions: { canPublish: true, canPublishSources: [2, 3] },
     published: [] as { track: Local; opts: Record<string, unknown> }[],
     gone: [] as Local[],
-    publishTrack: async (track: Local, opts: Record<string, unknown>) => void this.localParticipant.published.push({ track, opts }),
+    publishTrack: async (track: Local, opts: Record<string, unknown>) => {
+      const [small] = opts.screenShareSimulcastLayers as { height: number }[];
+      if (opts.simulcast) track.sent = [{ scaleResolutionDownBy: Math.min(size.width, size.height) / small.height }, { scaleResolutionDownBy: 1 }];
+      this.localParticipant.published.push({ track, opts });
+    },
     unpublishTrack: async (track: Local) => void this.localParticipant.gone.push(track),
   };
   on(name: string, fn: Fn) { (this.handlers[name] ||= []).push(fn); return this; }
@@ -29,11 +41,24 @@ class Room {
 }
 class Local {
   constructor(readonly mediaStreamTrack: { copyOf?: unknown; contentHint?: string }) {}
-  waitForDimensions = async () => size;
+  source = "unknown";
+  /** Chrome says the size asked for until the library, which must know that it is a screen, waits for a picture. */
+  waitForDimensions = async () => (this.source === "screen_share" ? size : { width: 1920, height: 1200 });
+  /** What the browser was told to send, as the library leaves it. */
+  sent: { scaleResolutionDownBy?: number }[] = [{}];
+  changes = 0;
+  sender = {
+    getParameters: () => ({ encodings: this.sent.map((e) => ({ ...e })) }),
+    setParameters: async ({ encodings }: { encodings: { scaleResolutionDownBy?: number }[] }) => {
+      this.sent = encodings;
+      this.changes += 1;
+    },
+  };
+  getRTCStatsReport = async () => [{ type: "media-source", ...size }];
 }
 let size = { width: 1920, height: 1080 };
 const library = {
-  RoomEvent: { TrackSubscribed: "TrackSubscribed", TrackUnsubscribed: "TrackUnsubscribed", ParticipantPermissionsChanged: "ParticipantPermissionsChanged" },
+  RoomEvent: { TrackSubscribed: "TrackSubscribed", TrackUnsubscribed: "TrackUnsubscribed", ParticipantPermissionsChanged: "ParticipantPermissionsChanged", ParticipantConnected: "ParticipantConnected" },
   Track: { Source: { ScreenShare: "screen_share", Microphone: "microphone" }, sourceToProto: (s: string) => (s === "microphone" ? 2 : 3) },
   LocalVideoTrack: Local,
   VideoPreset: class { constructor(readonly width: number, readonly height: number, readonly maxBitrate: number, readonly maxFramerate: number) {} },
@@ -62,6 +87,7 @@ beforeEach(() => {
   size = { width: 1920, height: 1080 };
   log = [];
   picture = new RoomPicture(() => library, events);
+  stirred.tracks = [];
 });
 afterEach(() => vi.useRealTimers());
 
@@ -87,11 +113,57 @@ describe("the picture I send", () => {
     expect(room.localParticipant.gone).toEqual([track]);
   });
 
+  it("whoever joins sees a page that stands still at once: it is taken again for them", async () => {
+    const room = enter();
+    room.say("ParticipantConnected");
+    expect(stirred.tracks).toEqual([]);
+    const mine = screenTrack();
+    await picture.show(mine);
+    expect(stirred.tracks).toEqual([mine]);
+    room.say("ParticipantConnected");
+    expect(stirred.tracks).toEqual([mine, mine]);
+    const { stops } = stirred;
+    picture.hide();
+    expect(stirred.stops).toBe(stops + 1);
+    room.say("ParticipantConnected");
+    expect(stirred.tracks).toHaveLength(2);
+  });
+
   it("a small window is sent once", async () => {
     size = { width: 900, height: 600 };
     const room = enter();
     await picture.show(screenTrack());
     expect(room.localParticipant.published[0].opts.simulcast).toBe(false);
+  });
+
+  // A graphics card takes no picture with an odd side, and does not say so.
+  it.each([[924, 593], [923, 592], [923, 593], [700, 1199], [960, 515]])("a window of %i by %i goes out with even sides", async (width, height) => {
+    size = { width, height };
+    const room = enter();
+    await picture.show(screenTrack());
+    const [{ scaleResolutionDownBy: by = 1 }] = room.localParticipant.published[0].track.sent;
+    const [w, h] = [Math.round(width / by), Math.round(height / by)];
+    expect([w % 2, h % 2]).toEqual([0, 0]);
+    expect(Math.max(width - w, height - h)).toBeLessThan(4);
+  });
+
+  it("and with even sides again when the window changes its size, once", async () => {
+    size = { width: 1892, height: 1016 };
+    const room = enter();
+    await picture.show(screenTrack());
+    const { track } = room.localParticipant.published[0];
+    const look = () => { picture.hear(new Map(), () => undefined, Date.now()); return wait(0); };
+    await look();
+    expect(track.changes).toBe(0);
+    size = { width: 1501, height: 903 };
+    await look();
+    await look();
+    expect(track.changes).toBe(1);
+    const [small, sharp] = track.sent.map((e) => e.scaleResolutionDownBy!);
+    // Of two, the browser makes the sharp one even by itself: 1500 by 902.
+    expect(sharp).toBe(1);
+    expect([Math.round(1500 / small) % 2, Math.round(902 / small) % 2]).toEqual([0, 0]);
+    expect(1500 / small).toBeGreaterThan(940);
   });
 
   it("waits for the call server's word, which follows that of Praxis", async () => {
@@ -240,5 +312,45 @@ describe("the picture somebody else sends", () => {
   it("a microphone is none of its business", () => {
     enter().say("TrackSubscribed", track, { source: "microphone" }, { identity: "ben" });
     expect(log).toEqual([]);
+  });
+});
+
+describe("both sides even", () => {
+  const rounded = (w: number, h: number, by: number) => [Math.round(w / by), Math.round(h / by)];
+  const each = (fn: (w: number, h: number) => void) => {
+    for (let w = 320; w <= 1920; w += 7) for (let h = 240; h <= 1200; h += 11) fn(w, h);
+  };
+
+  it("for one picture, nearly always with three points off the edge at the most", () => {
+    let all = 0;
+    let odd = 0;
+    let more = 0;
+    each((w, h) => {
+      const by = evenScale(w, h);
+      const [x, y] = rounded(w, h, by);
+      if (by < 1 || by > 1.02) throw new Error(`${w} by ${h}: ${by}`);
+      all += 1;
+      if (x % 2 || y % 2) odd += 1;
+      else if (Math.max(w - x, h - y) > 3) more += 1;
+    });
+    // Only what is almost square.
+    expect(odd / all).toBeLessThan(0.005);
+    expect(more / all).toBeLessThan(0.1);
+    expect(evenScale(1892, 1016)).toBe(1);
+  });
+
+  it("for the small one of two, still wide enough to be read", () => {
+    let all = 0;
+    let narrow = 0;
+    each((w, h) => {
+      if (w <= 960 || w % 2 || h % 2) return;
+      const [x, y] = rounded(w, h, smallScale(w, h));
+      if (x % 2 || y % 2) throw new Error(`${w} by ${h}: ${x} by ${y}`);
+      all += 1;
+      if (x < 800) narrow += 1;
+    });
+    // Words can be read in it.
+    expect(narrow / all).toBeLessThan(0.01);
+    expect(smallScale(1920, 1080)).toBe(2);
   });
 });

@@ -19,8 +19,8 @@ import type { ShownWhat } from "./group-show-stage";
  *  than a large screen has. */
 export const MOST_PICTURES = 5;
 const SIZE = { width: { max: 1920 }, height: { max: 1200 } };
-/** A page that stands still may give no first picture until something changes. */
 const STIR_MS = 3_000;
+const STIR_EACH_MS = 250;
 
 type Restriction = { fromElement: (el: Element) => Promise<unknown> };
 type PageTrack = MediaStreamTrack & {
@@ -136,20 +136,27 @@ function taken(what: ShownWhat, track: MediaStreamTrack, undo: () => void): Take
   };
 }
 
-/** One point of the page, as good as unseen, changes for a moment: a picture is
- *  taken again of a page that stands still. */
-export function stirThePage(): void {
-  const point = document.createElement("div");
-  point.setAttribute("aria-hidden", "true");
-  point.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none";
-  document.body.append(point);
-  let n = 0;
-  const timer = setInterval(() => {
-    point.style.opacity = n % 2 ? "0.99" : "1";
-    point.style.background = n % 2 ? "rgb(0 0 0 / 0.01)" : "rgb(0 0 0 / 0.02)";
-    n += 1;
-    if (n * 200 < STIR_MS) return;
+/**
+ * New pictures of something that stands still, for a moment: when it is first
+ * sent, and when somebody joins. The browser takes one of them a second at the
+ * most, and a computer may refuse the first it gets and ask for another. Whenever
+ * the track has a new reader, one is taken at once.
+ */
+export function stir(track: MediaStreamTrack): () => void {
+  const reader = document.createElement("video");
+  reader.muted = true;
+  let left = STIR_MS / STIR_EACH_MS;
+  const stop = () => {
     clearInterval(timer);
-    point.remove();
-  }, 200);
+    reader.srcObject = null;
+  };
+  const timer = setInterval(() => {
+    left -= 1;
+    if (left < 0 || track.readyState === "ended") return stop();
+    reader.srcObject = new MediaStream([track]);
+    void reader.play()?.catch(() => {
+      /* @silent:teardown — nobody looks at it: it only has to ask. */
+    });
+  }, STIR_EACH_MS);
+  return stop;
 }

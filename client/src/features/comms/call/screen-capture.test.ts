@@ -9,7 +9,7 @@ vi.mock("@/components/ui/on-top", () => ({ liftTopLayer: (on: boolean) => H.lift
 vi.mock("@/lib/window-shown", () => ({ showingAWindow: () => { H.windows += 1; return () => { H.windows -= 1; }; } }));
 vi.mock("./call-awake", () => ({ isHandheld: () => H.handheld }));
 
-import { canShow, canShowPage, NotTaken, stirThePage, takeScreen } from "./screen-capture";
+import { canShow, canShowPage, NotTaken, stir, takeScreen } from "./screen-capture";
 
 let asked: Record<string, unknown>[];
 let handle: string;
@@ -131,12 +131,49 @@ describe("another window", () => {
   });
 });
 
-it("a page that stands still is stirred for a moment, and nothing of it is left", () => {
-  vi.useFakeTimers();
-  const before = document.body.childElementCount;
-  stirThePage();
-  expect(document.body.childElementCount).toBe(before + 1);
-  vi.advanceTimersByTime(3_000);
-  expect(document.body.childElementCount).toBe(before);
-  vi.useRealTimers();
+describe("something that stands still", () => {
+  const readers: HTMLVideoElement[] = [];
+  let asked = 0;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    asked = 0;
+    readers.length = 0;
+    vi.stubGlobal("MediaStream", class { constructor(readonly tracks: unknown[]) {} });
+    const make = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation(((name: string) => {
+      const el = make(name) as HTMLVideoElement;
+      if (name !== "video") return el;
+      let from: unknown = null;
+      Object.defineProperty(el, "srcObject", { get: () => from, set: (v) => { from = v; if (v) asked += 1; } });
+      el.play = async () => {};
+      readers.push(el);
+      return el;
+    }) as typeof document.createElement);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+  const track = (state = "live") => ({ readyState: state }) as MediaStreamTrack;
+
+  it("is asked for a new picture four times a second, for three seconds, and nothing is left of it", () => {
+    stir(track());
+    vi.advanceTimersByTime(1_000);
+    expect(asked).toBe(4);
+    vi.advanceTimersByTime(10_000);
+    expect(asked).toBe(12);
+    expect(readers[0].srcObject).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("and no more once it is stopped, by us or by the browser", () => {
+    const stop = stir(track());
+    vi.advanceTimersByTime(500);
+    stop();
+    stir(track("ended"));
+    vi.advanceTimersByTime(5_000);
+    expect(asked).toBe(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

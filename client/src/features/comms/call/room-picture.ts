@@ -17,7 +17,7 @@ import { isHandheld } from "./call-awake";
 import type { Pace } from "./group-show-stage";
 import { BrokenVoices, LineSpeed, PicturePace, type Heard } from "./picture-pace";
 import { rowsOf, type Report } from "./room-line";
-import { MOST_PICTURES } from "./screen-capture";
+import { MOST_PICTURES, stir } from "./screen-capture";
 
 type Library = typeof import("livekit-client");
 
@@ -29,6 +29,37 @@ const MOST = { maxBitrate: 800_000, maxFramerate: MOST_PICTURES };
  *  this one less than one. This wide, words can still be read. Limited where it is
  *  made, or somebody who scrolls would fill a weak line with it. */
 const SMALL = { width: 960, maxBitrate: 150_000, maxFramerate: 2 };
+
+/**
+ * BOTH SIDES OF WHAT IS SENT ARE EVEN. The graphics card of a Windows computer
+ * takes no picture with an odd side and does not say so: of a page that stands
+ * still, whoever joined saw nothing for up to four seconds (30/12/2026). Chrome
+ * rounds what comes out of a division; clear of the half, where a hair decides.
+ */
+const even = (side: number) => Math.round(side) % 2 === 0 && Math.abs((side % 1) - 0.5) > 0.02;
+
+/** One picture, a hair smaller: nearly always up to three points of an edge, which
+ *  the browser cuts off without a blur. What is almost square goes as it is. */
+export function evenScale(width: number, height: number): number {
+  const step = 1 / (16 * Math.max(width, height));
+  for (let by = 1; by < 1.02; by += step) if (even(width / by) && even(height / by)) return by;
+  return 1;
+}
+/** The small one of two, about as wide as it should be: a simple fraction, which
+ *  Chrome leaves alone. Any other it changes to one, and the sides with it. */
+export function smallScale(width: number, height: number): number {
+  const wish = width / SMALL.width;
+  const off = (by: number) => Math.abs(Math.log(by / wish));
+  let best = 0;
+  for (let n = 2; n <= 16; n += 1) for (let d = 1; d < n; d += 1) {
+    if (even((width * d) / n) && even((height * d) / n) && (!best || off(n / d) < off(best))) best = n / d;
+  }
+  return best || Math.max(1, wish);
+}
+/** For the small and the sharp one, or the only one. Of two, the browser makes the
+ *  sharp one even by itself. */
+const scalesOf = (width: number, height: number, sizes: number): number[] =>
+  (sizes < 2 ? [evenScale(width, height)] : [smallScale(width - (width % 2), height - (height % 2)), 1]);
 
 export type Picture = { from: string; track: MediaStreamTrack };
 export type PictureEvents = {
@@ -47,6 +78,7 @@ type Voice = { muted: boolean; quality: string | null } | undefined;
 export class RoomPicture {
   private room: Room | null = null;
   private mine: MediaStreamTrack | null = null;
+  private stirred = () => {};
   private sent: LocalVideoTrack | null = null;
   private theirs: { from: string; pub: RemoteTrackPublication; track: RemoteTrack } | null = null;
   private pace = new PicturePace(isHandheld(), Date.now());
@@ -73,6 +105,9 @@ export class RoomPicture {
       })
       .on(RoomEvent.TrackUnsubscribed, (track) => {
         if (ours() && this.theirs?.track === track) this.noneOfTheirs();
+      })
+      .on(RoomEvent.ParticipantConnected, () => {
+        if (this.room === room && this.sent) this.stirMine();
       })
       .on(RoomEvent.ParticipantPermissionsChanged, (_before, who) => {
         if (this.room !== room || who !== room.localParticipant || !this.sent || this.may(room)) return;
@@ -111,9 +146,16 @@ export class RoomPicture {
 
   hide(): void {
     this.mine = null;
+    this.stirred();
     const { room, sent } = this;
     this.sent = null;
     if (room && sent) void room.localParticipant.unpublishTrack(sent, true).catch(leftToPraxis);
+  }
+
+  /** Whoever joins sees it at once. */
+  private stirMine(): void {
+    this.stirred();
+    if (this.mine) this.stirred = stir(this.mine);
   }
 
   private may(room: Room): boolean {
@@ -148,15 +190,38 @@ export class RoomPicture {
     // Words and lines stay sharp, and pictures are left out instead.
     copy.contentHint = "detail";
     const track = new LocalVideoTrack(copy, undefined, true);
+    // Known for a screen, the library waits for its true size; Chrome first says the one asked for.
+    track.source = Track.Source.ScreenShare;
     const { width, height } = await track.waitForDimensions();
-    const small = new VideoPreset(SMALL.width, Math.round((height * SMALL.width) / (width || 1)), SMALL.maxBitrate, SMALL.maxFramerate);
+    const [by] = scalesOf(width, height, 2);
+    const small = new VideoPreset(width / by, height / by, SMALL.maxBitrate, SMALL.maxFramerate);
     this.sent = track;
+    this.stirMine();
     await room.localParticipant.publishTrack(track, {
       source: Track.Source.ScreenShare, videoCodec: "vp9", scalabilityMode: "L1T3",
       simulcast: width > SMALL.width, screenShareSimulcastLayers: [small],
       backupCodec: { codec: "vp8", encoding: MOST }, screenShareEncoding: MOST, degradationPreference: "maintain-resolution",
     });
     if (this.sent !== track && this.room === room) void room.localParticipant.unpublishTrack(track, true).catch(leftToPraxis);
+    else await this.fit(track, width, height);
+  }
+
+  /** Both sides even, whatever size the window has now. */
+  private async fit({ sender }: LocalVideoTrack, width: number, height: number): Promise<void> {
+    const all = sender?.getParameters();
+    if (!all?.encodings?.length) return;
+    const wanted = scalesOf(width, height, all.encodings.length);
+    if (all.encodings.every((e, i) => Math.abs((e.scaleResolutionDownBy ?? 1) - wanted[i]) < 1e-6)) return;
+    all.encodings.forEach((e, i) => {
+      e.scaleResolutionDownBy = wanted[i];
+    });
+    await sender!.setParameters(all).catch(notNow);
+  }
+
+  private async fitAgain(track: LocalVideoTrack): Promise<void> {
+    const row = rowsOf(await track.getRTCStatsReport().catch(notNow)).find((r) => r.type === "media-source");
+    const [width, height] = [Number(row?.width), Number(row?.height)];
+    if (width > 0 && height > 0 && this.sent === track) await this.fit(track, width, height);
   }
 
   /* ── Theirs ──────────────────────────────────────────────────────────────── */
@@ -190,6 +255,7 @@ export class RoomPicture {
    * shows does: there, the picture is what fills the line.
    */
   hear(theirs: Map<string, Report>, who: (id: string) => Voice, now: number): void {
+    if (this.sent) void this.fitAgain(this.sent);
     if (!this.theirs || !this.d.looking()) return;
     const voices = new Map<string, Heard>();
     for (const [id, report] of theirs) {
