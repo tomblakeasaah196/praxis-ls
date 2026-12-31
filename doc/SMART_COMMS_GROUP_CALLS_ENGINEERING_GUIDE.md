@@ -2369,6 +2369,9 @@ And in the app, everything that says "caller" or "callee": `call-labels.ts`,
 
 ## 11. After this: planned meetings and outside guests
 
+**Planned since 31/12/2026:** `doc/SMART_COMMS_MEETINGS_ENGINEERING_GUIDE.md` replaces the
+rest of this section.
+
 Not in this programme. What is ready: `calendar_event` and
 `calendar_participant`, public pages with secure links, LiveKit's own waiting
 state (a person can be in the room and hear nothing until admitted; tested, they
