@@ -461,8 +461,11 @@ Every shipment is a **dossier** (operation file, MOD-29) and must be a **cost ob
 | --- | --- | --- |
 | A service of ours, at cost | before VAT | before VAT |
 | The VAT its supplier bills us (a trucker, a shipping line) | no: recovered, 445x | yes |
+| The same, for a company that charges no VAT (franchise, or no longer registered) | yes: it recovers none | yes |
 | A charge paid for the client | with its supplier's VAT | with its supplier's VAT |
 | The VAT we charge the client | no | no |
+
+Whether the company recovers VAT comes from its own VAT registration and is kept on the line when the costing is saved (`costing_line.vat_not_recovered`, 16642), so a costing keeps the cost it was approved at.
 
 So `cash budget = planned cost + supplier VAT we recover`. That is what payment requests may ask for in all, and nothing else reads it: `costing.rules.lineAmounts` and `cashBudget`, with their SQL twin `COSTING_LINE` in `line-money.sql.js`. A costing approved before this keeps the totals it was signed with (`costing.paper_totals`) on its paper, and is a planned cost everywhere else.
 

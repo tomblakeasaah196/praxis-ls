@@ -669,11 +669,14 @@ export function CostingSheet360({
   const inChain = deciding && approval?.in_chain === true;
   // The totals follow the lines as they are typed (E2E-33). A sheet nobody is
   // editing shows the ones it holds: they are what was approved.
-  const held = (!(editable && lines) && c.totals) || computeTotals(lines || [], decimalsOf(ccy));
+  // While it is edited, every line is weighed as this company recovers its suppliers' VAT today.
+  const keepsVat = editable && c.sales_vat ? !c.sales_vat.charged : null;
+  const sheet = keepsVat === null ? lines || [] : (lines || []).map((l) => ({ ...l, vat_not_recovered: keepsVat }));
+  const held = (!(editable && lines) && c.totals) || computeTotals(sheet, decimalsOf(ccy));
   // CST-18: what is being decided is shown first, the costing in use on request.
   // Nobody edits either: an approved costing is locked.
   const proposed = next && inUse !== next.costing_version_id ? next : null;
-  const shown = proposed ? proposed.lines.map(fromSaved) : lines || [];
+  const shown = proposed ? proposed.lines.map(fromSaved) : sheet;
   const totals = proposed ? proposed.totals : held;
   const going = new Set(next?.dropped);
   const mark = (i: number) => {
@@ -1091,7 +1094,12 @@ export function CostingSheet360({
             {announcer}
           </Panel>
 
-          <TotalsFooter totals={totals} currency={ccy} unpriced={toPrice(shown).length} />
+          <TotalsFooter
+            totals={totals}
+            currency={ccy}
+            unpriced={toPrice(shown).length}
+            vatKept={shown.some((l) => l.vat_not_recovered)}
+          />
           {/* 16640: its paper was signed with our own VAT counted, and still says so. */}
           {c.paper_totals && !proposed && (
             <Callout tone="info">

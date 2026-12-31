@@ -229,7 +229,7 @@ function lineFields(l, lineNo, decimals) {
     price_missing: unpriced(l),
     is_disbursement: l.is_disbursement === true,
     // The VAT this service is SOLD at, kept for the quotation. It adds nothing
-    // to the costing (`withSaleVat`). Never on a disbursement: a tax code there
+    // to the costing (`withCompanyVat`). Never on a disbursement: a tax code there
     // would post output tax we do not owe, so one arriving is dropped.
     tax_code_id: l.is_disbursement === true ? null : (l.tax_code_id || null),
     // Which box this charge was priced for (0663). NULL for anything with no
@@ -239,6 +239,8 @@ function lineFields(l, lineNo, decimals) {
     // catalogue's. Carried to the quotation and invoice.
     client_heading: l.client_heading && String(l.client_heading).trim() ? String(l.client_heading).trim() : null,
     ...supplierVat(l, decimals),
+    // 16642: said by `withCompanyVat`, never by a payload.
+    vat_not_recovered: l.is_disbursement !== true && l.vat_not_recovered === true,
   };
 }
 
@@ -274,8 +276,15 @@ async function assertNoClaims(client, dropping) {
   );
 }
 
+/** Does its supplier charge VAT on this line? */
+const billsVat = (l) => Number(l.upstream_vat_rate_percent) > 0 || Number(l.upstream_vat_amount) > 0;
+
 /**
- * The lines, each service with the VAT code it is sold at.
+ * The lines as this company's VAT registration reads them: each service with the
+ * VAT code it is sold at, and whether the VAT its supplier charges is recovered.
+ *
+ * A company that charges no VAT recovers none (16642), so what its suppliers
+ * charge on its own services is part of its cost.
  *
  * Nobody chooses our VAT on a costing any more (owner, 31/12/2026), and nothing
  * here adds it up. The quotation made from the costing still needs it, so a line
@@ -283,7 +292,7 @@ async function assertNoClaims(client, dropping) {
  * else the one its charge is sold at, else the company's rate. A caller that
  * names one is heard.
  */
-async function withSaleVat(client, { costing_id: costingId }, lines, prior) {
+async function withCompanyVat(client, { costing_id: costingId }, lines, prior) {
   const { writes } = planLineWrites(prior, lines);
   const before = new Map(prior.map((p) => [p.costing_line_id, p]));
   const read = writes.map(({ index, id }) => {
@@ -292,12 +301,19 @@ async function withSaleVat(client, { costing_id: costingId }, lines, prior) {
     const was = before.get(id);
     return was && was.is_disbursement !== true ? { ...line, tax_code_id: was.tax_code_id ?? null } : line;
   });
-  const unsaid = read.filter((l) => l.is_disbursement !== true && l.tax_code_id === undefined);
-  if (!unsaid.length) return read;
+  const ours = read.filter((l) => l.is_disbursement !== true);
+  const unsaid = ours.filter((l) => l.tax_code_id === undefined);
+  if (!unsaid.length && !ours.some(billsVat)) return read;
   const costing = await repo.get(client, costingId);
-  const vat = await vatOn(client, unsaid, { entityId: costing ? await entityForCosting(client, costing) : null });
-  const said = new Map(vat.said(unsaid).map((l, i) => [unsaid[i], l.tax_code_id || null]));
-  return read.map((l) => (said.has(l) ? { ...l, tax_code_id: said.get(l) } : l));
+  const entityId = costing ? await entityForCosting(client, costing) : null;
+  const vat = unsaid.length ? await vatOn(client, unsaid, { entityId }) : null;
+  const said = new Map(vat ? vat.said(unsaid).map((l, i) => [unsaid[i], l.tax_code_id || null]) : []);
+  const { charged } = await companySalesVat(client, { entityId });
+  return read.map((l) => (l.is_disbursement === true ? l : {
+    ...l,
+    ...(said.has(l) ? { tax_code_id: said.get(l) } : {}),
+    vat_not_recovered: !charged,
+  }));
 }
 
 /**
@@ -329,9 +345,10 @@ async function replaceLines(client, { costing_id: costingId, currency: code }, a
   // Before ANY write, so a refused amendment leaves the sheet exactly as it
   // was rather than half-applied and rolled back.
   await assertNoClaims(client, dropped);
-  // `checked`: a version was held to this when it was proposed (costing.version).
+  // `checked`: a version was held to this, and its VAT settled, when it was
+  // proposed (costing.version). It becomes the sheet as it was approved.
   if (!checked) await assertOffered(client, asked, { kept: prior });
-  const lines = await withSaleVat(client, { costing_id: costingId }, asked, prior);
+  const lines = checked ? asked : await withCompanyVat(client, { costing_id: costingId }, asked, prior);
 
   await repo.deleteLinesExcept(client, costingId, keptIds);
   for (const w of writes) {
@@ -1535,7 +1552,7 @@ module.exports = {
   createDraft, createForRequest, attachToFile, preparerForRequest, updateDraft, setStatus, unlockTransition, get, budget, signatories,
   list, listPaged, kpis, suggestLines, priceLine, fxRate, gate, nudge,
   /* The parts of a sheet its next version is written with (costing.version). */
-  lineFields, withSaleVat, assertNoClaims, replaceLines, persistTotals, afterApproval, endSigned, giveToSales, rejectionReason, sealTransition, sealDoc,
+  lineFields, withCompanyVat, assertNoClaims, replaceLines, persistTotals, afterApproval, endSigned, giveToSales, rejectionReason, sealTransition, sealDoc,
   validatorCandidates: (client) => repo.validatorCandidates(client),
   /* Exported for the unit tests: the rate a sheet is stamped with. */
   resolveRate,

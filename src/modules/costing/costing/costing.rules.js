@@ -25,7 +25,8 @@ const num = (v) => Number(v || 0);
  *   vat          the VAT its supplier charges us
  *   cost         what the line costs us. A charge paid for the client counts with
  *                its supplier's VAT, which nobody gives back to us. A service of
- *                ours counts before VAT.
+ *                ours counts before VAT, unless the company recovers none
+ *                (`vat_not_recovered`, 16642).
  *   recoverable  the supplier's VAT on a service of ours: we pay it, and we get
  *                it back (445x). No cost, no margin.
  *   cash         what it takes to pay the supplier in full: the net and the VAT.
@@ -33,12 +34,14 @@ const num = (v) => Number(v || 0);
  * The SQL twin is `COSTING_LINE` (shared/finance/line-money.sql.js); the two must
  * not drift.
  */
+const vatIsCost = (l) => Boolean(l.is_disbursement || l.vat_not_recovered);
+
 function lineAmounts(l = {}, decimals) {
   const net = round(num(l.qty) * num(l.unit_cost), decimals);
   const vat = round(num(l.upstream_vat_amount), decimals);
-  const recoverable = l.is_disbursement ? 0 : vat;
+  const recoverable = vatIsCost(l) ? 0 : vat;
   const cash = sumOf([net, vat], decimals);
-  return { net, vat, cost: l.is_disbursement ? cash : net, recoverable, cash };
+  return { net, vat, cost: vatIsCost(l) ? cash : net, recoverable, cash };
 }
 
 /**
@@ -47,21 +50,22 @@ function lineAmounts(l = {}, decimals) {
  * before VAT, the charges paid for the client with their supplier's VAT.
  */
 function computeCosting(lines, decimals) {
-  const priced = lines.map((l) => ({ ...lineAmounts(l, decimals), passedOn: Boolean(l.is_disbursement) }));
+  const priced = lines.map((l) => ({ ...lineAmounts(l, decimals), passedOn: Boolean(l.is_disbursement), vatIsCost: vatIsCost(l) }));
   const sum = (key, keep = () => true) => sumOf(priced.filter(keep).map((l) => l[key]), decimals);
   const passedOn = (l) => l.passedOn;
   return {
     service_cost: sum("net", (l) => !l.passedOn),
     disbursement_total: sum("net", passedOn),
     total_ht: sum("net"),
-    // The VAT that is part of the cost: the suppliers', on what we pay for the client.
-    vat_total: sum("vat", passedOn),
+    // The VAT that is part of the cost: the suppliers', on what we pay for the
+    // client, and on everything when the company recovers none.
+    vat_total: sum("vat", (l) => l.vatIsCost),
     total_ttc: sum("cost"),
     // Kept for readers that summed the old shape; same value as total_ht.
     total_cost: sum("net"),
     // The same figure as vat_total since our own VAT left the costing. Its name
     // is in the seal of every costing signed before (canonical.js).
-    upstream_vat_total: sum("vat", passedOn),
+    upstream_vat_total: sum("vat", (l) => l.vatIsCost),
     recoverable_vat: sum("recoverable"),
     cash_budget: sum("cash"),
   };
