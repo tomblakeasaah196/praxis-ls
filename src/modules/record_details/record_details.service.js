@@ -1,7 +1,8 @@
 /**
  * A record's details, for those who approve in its module (record_details.routes.js).
  *
- *   created         { at, by }            by: null when nobody here is known to have entered it
+ *   created         { at, by, system }    by: null when nobody here is known to have entered it.
+ *                                         system: the app did, by itself: a file opened from an accepted quotation
  *   changed         { at, by, outside }   outside: somebody without an account here did it, from a link
  *   decided         { says, at, by }      APPROVED or POSTED, while it stands; null otherwise
  *   last_activity   { what, at }, or null when there was none. Of a client or a supplier alone,
@@ -69,7 +70,7 @@ async function details({ kind, id: asked, user, scopeIds = null, tenantDb, ident
     await assertInScope(c, { kind, id, scopeIds });
     const places = await repo.placesOf(c, kind);
     const created = record.created_at
-      ? { at: record.created_at, by: await repo.enteredBy(c, { kind, id, at: record.created_at, author: record.entered_by, places }) }
+      ? { at: record.created_at, ...(await repo.enteredBy(c, { kind, id, at: record.created_at, author: record.entered_by, places })) }
       : null;
     const change = await repo.lastChange(c, { kind, id, places });
     const changed = change && !(created && change.at < created.at) ? change : created && { ...created, outside: false };

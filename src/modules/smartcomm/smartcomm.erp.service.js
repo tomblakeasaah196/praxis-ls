@@ -41,11 +41,21 @@
  * product can answer for them. One registry entry per kind is also what keeps
  * the permission mapping in one readable place rather than spread across the
  * modules that happen to own each table.
+ *
+ * ── EVERY KIND THE APP'S OWN SEARCH KNOWS (owner, 31/12/2026) ─────────────
+ *
+ * Five kinds have a query of their own here. All the others, from a costing to
+ * a payment request, come from the search registry (services/search): each
+ * module already says there how its records are found, who may see them, what
+ * they are called and where they open. A module that becomes searchable can be
+ * shared in a chat the same day, and nobody keeps a second list.
  */
 "use strict";
 
 const { AppError } = require("../../utils/errors");
 const { routeFrom, routeTo } = require("../operations/_shared/file-route");
+const registry = require("../../services/search/registry");
+const recordSearch = require("../../services/search/search.service");
 
 /**
  * The permission each kind answers to.
@@ -92,31 +102,72 @@ const MODULE_FOR = new Map([
 /** The module a kind answers to, or null when the kind is not one of ours. */
 function moduleFor(kind, row) {
   const entry = MODULE_FOR.get(kind);
-  if (!entry) return null;
+  if (!entry) return others().get(kind)?.module || null;
   if (entry.proforma && row && row.type === "PROFORMA") return entry.proforma;
   return entry.module;
 }
 
+/** What the search calls the five kinds that have a query of their own here. */
+const SEARCHED_AS = new Map([
+  ["INVOICE", "invoice"], ["DOSSIER", "file"], ["CLIENT", "client"],
+  ["PURCHASE_ORDER", "purchase_order"], ["SUPPLIER_INVOICE", "supplier_invoice"],
+]);
+/** Goes by a code, and an attachment points at a record by its uuid. */
+const BY_CODE = new Set(["currency"]);
+
+let known = null;
+/** Every other kind, by the name an attachment keeps ("TRANSIT_ORDER"), with the
+ *  provider that finds it. Not those that answer reader by reader (a document of
+ *  the Library, a bank account): a card asks one question, "may they view the
+ *  module". Read when first used: the providers reach into every module. */
+function others() {
+  if (!known) {
+    const own = new Set(SEARCHED_AS.values());
+    known = new Map(registry.providers()
+      .filter((p) => p.module && !p.prepare && !own.has(p.type) && !BY_CODE.has(p.type))
+      .map((p) => [p.type.toUpperCase(), p]));
+  }
+  return known;
+}
+
+const providerOf = (kind) => others().get(kind) || registry.providers().find((p) => p.type === SEARCHED_AS.get(kind)) || null;
+
+const allKinds = () => [...MODULE_FOR.keys(), ...others().keys()];
+
 /** Every module key a search may need, so the controller resolves them in one
  *  pass instead of one round-trip per kind. */
-const ALL_MODULES = ["MOD-29", "MOD-03", "MOD-50", "MOD-51", "MOD-60", "MOD-61"];
+const allModules = () => [...new Set([
+  ...[...MODULE_FOR.values()].flatMap((e) => (e.proforma ? [e.module, e.proforma] : [e.module])),
+  ...[...others().values()].map((p) => p.module),
+])];
 
-const KINDS = [...MODULE_FOR.keys()];
+/** The kinds this reader may attach, each with its name: what the picker offers. */
+const kindsFor = (allow) => allKinds()
+  .filter((kind) => allow.has(moduleFor(kind, null)) || (kind === "INVOICE" && allow.has(MODULE_FOR.get(kind).proforma)))
+  .map((kind) => ({ kind, label: providerOf(kind).label }));
+
+/** Where a record opens. The search's own answer, so that a card and ⌘K cannot
+ *  disagree: three of the five led to a page that does not exist, and the app
+ *  fell back to Home (owner, 31/12/2026). */
+const opensAt = (kind, id) => providerOf(kind).url({ id });
 
 /** A card, in the one shape the bubble renders. Money is left as a number and a
  *  currency code: formatting is the client's job, and it is the client that
  *  knows the reader's locale. Dates stay ISO on the wire — the format every
  *  `date` column and every `@shared` validator is built on — and the client
  *  renders them day-first. */
-const card = ({ kind, id, ref, title, subtitle, status, amount, currency, date, url }) => ({
-  kind, id, ref: ref || null, title: title || null, subtitle: subtitle || null,
+const card = ({ kind, id, ref, title, title_fr: titleFr, subtitle, status, amount, currency, date, url }) => ({
+  kind, id, ref: ref || null, title: title || null, title_fr: titleFr || null, subtitle: subtitle || null,
   status: status || null,
   amount: amount === null || amount === undefined ? null : Number(amount),
   currency: currency || null,
   date: date || null,
-  url: url || null,
+  url: url || opensAt(kind, id),
   redacted: false,
 });
+
+/** The same card from what the search says of a record. */
+const cardOf = (kind, item) => card({ ...item, kind, subtitle: item.sub });
 
 /**
  * One entry per attachable record.
@@ -139,7 +190,7 @@ const REGISTRY = new Map(Object.entries({
                 i.created_at, c.name AS client_name
            FROM invoice i
            LEFT JOIN client_master c ON c.client_id = i.client_id
-          WHERE i.doc_number ILIKE $1 OR c.name ILIKE $1
+          WHERE (i.doc_number ILIKE $1 OR c.name ILIKE $1) AND i.type <> 'CREDIT_NOTE' -- a kind of its own
           ORDER BY i.created_at DESC
           LIMIT $2`,
         [term, limit],
@@ -151,7 +202,6 @@ const REGISTRY = new Map(Object.entries({
           title: r.doc_number || "Draft invoice",
           subtitle: r.client_name, status: r.status,
           amount: r.total_ttc, currency: r.currency, date: r.created_at,
-          url: `/billing/invoices/${r.id}`,
         }),
       }));
     },
@@ -174,7 +224,8 @@ const REGISTRY = new Map(Object.entries({
           subtitle: r.client_name, status: r.status,
           amount: r.total_ttc, currency: r.currency,
           date: r.payment_due_on || r.created_at,
-          url: `/billing/invoices/${r.id}`,
+          // One attached as an invoice before credit notes were a kind of their own.
+          url: r.type === "CREDIT_NOTE" ? opensAt("CREDIT_NOTE", r.id) : null,
         }),
       };
     },
@@ -211,7 +262,6 @@ const REGISTRY = new Map(Object.entries({
           kind: "DOSSIER", id: r.id, ref: r.ref, title: r.ref,
           subtitle: [r.client_name, r.origin && r.destination ? `${r.origin} → ${r.destination}` : null].filter(Boolean).join(" · "),
           status: r.status, amount: null, currency: null, date: r.eta,
-          url: `/operations/files/${r.id}`,
         }),
       }));
     },
@@ -231,7 +281,6 @@ const REGISTRY = new Map(Object.entries({
           kind: "DOSSIER", id: r.id, ref: r.ref, title: r.ref,
           subtitle: [r.client_name, r.origin && r.destination ? `${r.origin} → ${r.destination}` : null].filter(Boolean).join(" · "),
           status: r.status, amount: null, currency: null, date: r.eta,
-          url: `/operations/files/${r.id}`,
         }),
       };
     },
@@ -253,7 +302,6 @@ const REGISTRY = new Map(Object.entries({
           kind: "CLIENT", id: r.id, ref: r.ref, title: r.name, subtitle: r.ref,
           status: r.is_active ? "ACTIVE" : "INACTIVE",
           amount: null, currency: null, date: null,
-          url: `/master/clients/${r.id}`,
         }),
       }));
     },
@@ -271,7 +319,6 @@ const REGISTRY = new Map(Object.entries({
           kind: "CLIENT", id: r.id, ref: r.ref, title: r.name, subtitle: r.ref,
           status: r.is_active ? "ACTIVE" : "INACTIVE",
           amount: null, currency: null, date: null,
-          url: `/master/clients/${r.id}`,
         }),
       };
     },
@@ -295,7 +342,6 @@ const REGISTRY = new Map(Object.entries({
           title: r.doc_number || "Draft purchase order",
           subtitle: r.supplier_name, status: r.status,
           amount: r.total_ttc, currency: null, date: r.created_at,
-          url: `/procurement/purchase-orders/${r.id}`,
         }),
       }));
     },
@@ -316,7 +362,6 @@ const REGISTRY = new Map(Object.entries({
           title: r.doc_number || "Draft purchase order",
           subtitle: r.supplier_name, status: r.status,
           amount: r.total_ttc, currency: null, date: r.created_at,
-          url: `/procurement/purchase-orders/${r.id}`,
         }),
       };
     },
@@ -341,7 +386,6 @@ const REGISTRY = new Map(Object.entries({
           title: r.doc_number || r.supplier_ref || "Supplier invoice",
           subtitle: r.supplier_name, status: r.status,
           amount: r.amount_ttc, currency: r.currency, date: r.due_on || r.created_at,
-          url: `/payments/payables?focus=${r.id}`,
         }),
       }));
     },
@@ -363,7 +407,6 @@ const REGISTRY = new Map(Object.entries({
           title: r.doc_number || r.supplier_ref || "Supplier invoice",
           subtitle: r.supplier_name, status: r.status,
           amount: r.amount_ttc, currency: r.currency, date: r.due_on || r.created_at,
-          url: `/payments/payables?focus=${r.id}`,
         }),
       };
     },
@@ -373,7 +416,7 @@ const REGISTRY = new Map(Object.entries({
 /** What the reader is left with when they may not see the record: the reference
  *  the sender saw, and nothing that has a number in it. */
 const redactedCard = (kind, id, label) => ({
-  kind, id, ref: label || null, title: label || "Restricted record",
+  kind, id, ref: label || null, title: label || "Restricted record", title_fr: null,
   subtitle: null, status: null, amount: null, currency: null, date: null,
   url: null, redacted: true,
 });
@@ -388,28 +431,35 @@ const redactedCard = (kind, id, label) => ({
 async function search(client, { term, allow = new Set(), kinds = null, limit = 8 }) {
   const q = String(term || "").trim();
   if (q.length < 2) throw new AppError("BAD_SEARCH", "Type at least two characters", 422);
-  const wanted = Array.isArray(kinds) && kinds.length ? kinds.filter((k) => KINDS.includes(k)) : KINDS;
+  const every = allKinds();
+  const wanted = Array.isArray(kinds) && kinds.length ? kinds.filter((k) => every.includes(k)) : every;
   const pattern = `%${q}%`;
   const per = Math.min(Math.max(Number(limit) || 8, 1), 25);
 
   const results = [];
   for (const kind of wanted) {
     const entry = REGISTRY.get(kind);
-    // `wanted` is already filtered to KINDS, so this cannot miss — but reading
-    // it from the Map and checking is what makes that true by construction
-    // rather than by the caller remembering.
+    // One of the others: asked of the app's own search, together, below.
     if (!entry) continue;
     // A kind whose permission depends on the ROW (invoice) cannot be excluded
     // up front, so it is filtered after the query instead.
     const constant = moduleFor(kind, null);
     const rowDependent = kind === "INVOICE";
     if (!rowDependent && !allow.has(constant)) continue;
-     
+
     const found = await entry.search(client, pattern, per);
     for (const f of found) {
       if (!allow.has(moduleFor(kind, f.row))) continue;
       results.push(f.card);
     }
+  }
+
+  // The app's own search checks each kind's right again, runs within its time
+  // limit, and a kind that fails costs its own rows only.
+  const types = wanted.filter((k) => others().has(k) && allow.has(moduleFor(k, null))).map((k) => others().get(k).type);
+  if (types.length) {
+    const { groups } = await recordSearch.search(client, { q, types, limit: per, allowed: allow, deadline: recordSearch.deadlineFrom() });
+    for (const g of groups) for (const item of g.items) results.push(cardOf(g.type.toUpperCase(), item));
   }
   return results;
 }
@@ -424,7 +474,12 @@ async function search(client, { term, allow = new Set(), kinds = null, limit = 8
  */
 async function resolve(client, { kind, id, label = null, allow = new Set() }) {
   const entry = REGISTRY.get(kind);
-  if (!entry) return redactedCard(kind, id, label);
+  if (!entry) {
+    // The right first: a record they may not see is not even read.
+    const provider = others().get(kind);
+    const item = provider && allow.has(provider.module) ? await provider.one(client, id) : null;
+    return item ? cardOf(kind, item) : redactedCard(kind, id, label);
+  }
   const found = await entry.get(client, id);
   if (!found) return redactedCard(kind, id, label);
   if (!allow.has(moduleFor(kind, found.row))) return redactedCard(kind, id, label);
@@ -442,4 +497,9 @@ async function resolveMany(client, refs, allow) {
   return out;
 }
 
-module.exports = { search, resolve, resolveMany, KINDS, ALL_MODULES, moduleFor };
+module.exports = {
+  search, resolve, resolveMany, moduleFor, kindsFor,
+  // Asked when a request comes, never while the modules are still loading.
+  get KINDS() { return allKinds(); },
+  get ALL_MODULES() { return allModules(); },
+};

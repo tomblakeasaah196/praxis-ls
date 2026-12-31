@@ -5,9 +5,11 @@
  *
  * Somebody who types "SLAS-2026" does not necessarily know whether that is a
  * dossier ref or an invoice number, and making them choose before they search
- * is asking them to answer a question the product can answer for them. The
- * chips below FILTER an existing result set; they are not a required first
- * step.
+ * is asking them to answer a question the product can answer for them. The list
+ * of kinds NARROWS the search; it is not a required first step.
+ *
+ * It is a list, not a row of buttons (owner, 31/12/2026): everything the app's
+ * search knows can be attached, about thirty kinds, and the server says which.
  *
  * A kind the reader cannot see never appears — not as a greyed row, not as a
  * "restricted" placeholder. A picker is a list of things you may attach, and
@@ -18,13 +20,13 @@ import * as React from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { InfoHint } from "@/components/ui/info-hint";
-import { cn } from "@/lib/cn";
-import { tr } from "@/lib/i18n";
+import { localName, tr } from "@/lib/i18n";
 import { cardTitle } from "./card-title";
+import { kindName } from "./erp-card";
 import { money, dateDmy, enumLabel } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
-import { useHoldsModule } from "@/lib/route-access";
 import * as api from "@/lib/smartcomm-api";
 import type { ErpCard, ErpKind } from "@/lib/smartcomm-api";
 
@@ -46,17 +48,6 @@ function useFocusOnMount<T extends HTMLElement>() {
   return ref;
 }
 
-/** Each kind and the module that gates it on the server
- *  (smartcomm.erp.service.js MODULE_FOR). An invoice is either kind of
- *  invoice: final (MOD-51) or proforma (MOD-50). */
-const KINDS: { key: ErpKind; label: string; modules: string[] }[] = [
-  { key: "INVOICE", label: "Invoices", modules: ["MOD-51", "MOD-50"] },
-  { key: "DOSSIER", label: "Files", modules: ["MOD-29"] },
-  { key: "CLIENT", label: "Clients", modules: ["MOD-03"] },
-  { key: "PURCHASE_ORDER", label: "Purchase Orders", modules: ["MOD-60"] },
-  { key: "SUPPLIER_INVOICE", label: "Supplier Invoices", modules: ["MOD-61"] },
-];
-
 export function ErpPicker({
   open,
   onClose,
@@ -69,15 +60,14 @@ export function ErpPicker({
   onPick: (card: ErpCard) => void;
 }) {
   const [term, setTerm] = React.useState("");
-  const [kinds, setKinds] = React.useState<ErpKind[]>([]);
+  const [kind, setKind] = React.useState<ErpKind>("");
+  // Only the kinds this reader may open (audit K20). Without the list the search
+  // still works, over all of them.
+  const [offered, setOffered] = React.useState<{ kind: ErpKind; name: string }[]>([]);
   const [rows, setRows] = React.useState<ErpCard[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const searchRef = useFocusOnMount<HTMLInputElement>();
-  // Only the kinds this reader may open (audit K20): a chip for invoices to a
-  // role without invoices filtered to nothing, forever.
-  const holds = useHoldsModule();
-  const offered = KINDS.filter((k) => k.modules.some(holds));
 
   // Debounced, and the in-flight request is abandoned when a newer one starts:
   // without that, a fast typist gets results for "SLA" arriving after results
@@ -95,7 +85,7 @@ export function ErpPicker({
     setLoading(true);
     const timer = window.setTimeout(() => {
       api
-        .searchErp(q, kinds.length ? kinds : undefined)
+        .searchErp(q, kind ? [kind] : undefined)
         .then((r) => { if (alive) { setRows(r); setError(null); } })
         .catch((e) => { if (alive) { setError(errMsg(e)); setRows([]); } })
         .finally(() => { if (alive) setLoading(false); });
@@ -104,7 +94,7 @@ export function ErpPicker({
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [term, kinds, open]);
+  }, [term, kind, open]);
 
   // A fresh dialog every time. Reopening onto the previous search is a small
   // thing that reads as the product not having noticed it was closed.
@@ -112,13 +102,27 @@ export function ErpPicker({
     if (open) {
       setTerm("");
       setRows([]);
-      setKinds([]);
+      setKind("");
       setError(null);
     }
   }, [open]);
 
-  const toggleKind = (k: ErpKind) =>
-    setKinds((prev) => (prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]));
+  React.useEffect(() => {
+    if (!open) return undefined;
+    let alive = true;
+    api
+      .erpKinds()
+      .then((all) => {
+        const named = all.map((k) => ({ kind: k.kind, name: localName(k.label.en, k.label.fr) }));
+        if (alive) setOffered(named.sort((a, b) => a.name.localeCompare(b.name)));
+      })
+      .catch(() => {
+        /* @silent:enrichment the search below works over every kind without the list */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open]);
 
   const content = (
     <>
@@ -126,29 +130,21 @@ export function ErpPicker({
         <Input
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          placeholder={tr("Invoice, file or client…")}
+          placeholder={tr("A number, a client or a name…")}
           aria-label={tr("Search records")}
           ref={searchRef}
         />
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {offered.map((k) => (
-            <button
-              key={k.key}
-              type="button"
-              aria-pressed={kinds.includes(k.key)}
-              onClick={() => toggleKind(k.key)}
-              className={cn(
-                "rounded-full border px-2.5 py-1 text-micro transition-colors",
-                kinds.includes(k.key)
-                  ? "border-primary bg-primary/10 text-primary-ink"
-                  : "border-border bg-card text-muted-foreground hover:bg-accent/60",
-              )}
-            >
-              {tr(k.label)}
-            </button>
-          ))}
-          {/* Behind the ⓘ (audit K9), a sibling of the chips it explains. */}
+        <div className="flex items-center gap-1.5">
+          <Select value={kind} onValueChange={setKind} aria-label={tr("Kind of Record")} className="sm:max-w-xs">
+            <option value="">{tr("Every Kind of Record")}</option>
+            {offered.map((k) => (
+              <option key={k.kind} value={k.kind}>
+                {k.name}
+              </option>
+            ))}
+          </Select>
+          {/* Behind the ⓘ (audit K9), a sibling of what it explains. */}
           <InfoHint label={tr("About record cards")} className="ml-auto">
             {tr("The card reads live: whoever you send it to sees the record as it stands when they open it, and only if they have access to it.")}
           </InfoHint>
@@ -180,11 +176,11 @@ export function ErpPicker({
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-foreground">
-                        {cardTitle(c.title) || c.ref}
+                        {cardTitle(c) || c.ref}
                       </span>
                       <span className="block truncate text-micro text-muted-foreground">
                         {/* The status in words, translated (audit K10). */}
-                        {[c.subtitle, c.status ? enumLabel(c.status) : null]
+                        {[kindName(c.kind), c.subtitle, c.status ? enumLabel(c.status) : null]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>

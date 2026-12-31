@@ -22,25 +22,61 @@
  */
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { cardTitle } from "./card-title";
 import { money, dateDmy, enumLabel } from "@/lib/format";
 import type { ErpCard, ErpKind } from "@/lib/smartcomm-api";
 
+/** One of each kind the server offers. A kind without a name here fails smartcomm-rich-messages.test.js. */
 const KIND_LABEL: Record<ErpKind, string> = {
-  INVOICE: "Invoice",
-  DOSSIER: "File",
+  APPLICANT: "Candidate",
+  CASH_REQUEST: "Payment request",
   CLIENT: "Client",
+  CLIENT_APPLICATION: "Account opening application",
+  CONTACT: "Client contact",
+  CORPORATE_ENTITY: "Company",
+  COSTING: "Costing",
+  COSTING_REQUEST: "Costing request",
+  CREDIT_NOTE: "Credit note",
+  DEBT_ENGAGEMENT: "Loan",
+  DELIVERY_NOTE: "Delivery note",
+  DEPOSIT_INVOICE: "Deposit invoice",
+  DICTIONARY_ITEM: "Dictionary line",
+  DOSSIER: "File",
+  EMPLOYEE: "Employee",
+  INVOICE: "Invoice",
+  LEAD: "Lead",
+  PROFORMA: "Proforma",
   PURCHASE_ORDER: "Purchase order",
+  QUOTATION: "Quotation",
+  QUOTE_REQUEST: "Quote request",
+  RECEIPT: "Receipt",
+  SERVICE_TYPE: "Service type",
+  SUPPLIER: "Supplier",
+  SUPPLIER_CONTACT: "Supplier contact",
   SUPPLIER_INVOICE: "Supplier invoice",
+  TRAINING: "Training session",
+  TRANSIT_ORDER: "Transit order",
+  TREASURY_TRANSFER: "Transfer",
+  VEHICLE: "Vehicle",
 };
+
+/** "Transit order": what one record of this kind is called. A costing here is the sheet, not the module. */
+export const kindName = (kind: ErpKind): string => (KIND_LABEL[kind] ? trc(KIND_LABEL[kind], "sheet") : tr("Record"));
 
 const KIND_GLYPH: Record<ErpKind, string> = {
   INVOICE: "🧾",
   DOSSIER: "📁",
   CLIENT: "🏢",
+  CORPORATE_ENTITY: "🏢",
+  SUPPLIER: "🏢",
   PURCHASE_ORDER: "📋",
   SUPPLIER_INVOICE: "📑",
+  APPLICANT: "👤",
+  CONTACT: "👤",
+  EMPLOYEE: "👤",
+  SUPPLIER_CONTACT: "👤",
+  VEHICLE: "🚚",
 };
 
 /**
@@ -102,7 +138,7 @@ export function ErpCardView({
           {KIND_GLYPH[card.kind] || "📄"}
         </span>
         <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-          {tr(KIND_LABEL[card.kind] || card.kind)}
+          {kindName(card.kind)}
         </span>
         {card.status && !card.redacted && (
           <span className={cn("ml-auto rounded-full border px-2 py-0.5 text-[10px] font-medium leading-none", statusTone(card.status))}>
@@ -114,7 +150,7 @@ export function ErpCardView({
       </div>
 
       <div className="mt-2 truncate text-sm font-semibold text-foreground">
-        {cardTitle(card.title) || card.ref || tr("Record")}
+        {cardTitle(card) || card.ref || tr("Record")}
       </div>
 
       {card.redacted ? (
