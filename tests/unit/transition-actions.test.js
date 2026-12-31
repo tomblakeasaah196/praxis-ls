@@ -132,7 +132,7 @@ describe("the routes mount the shared map, not a copy", () => {
       "client/src/features/fleet/dispatch.tsx": "dispatchStatus",
       "client/src/features/wms/equipment.tsx": "equipmentStatus",
       "client/src/features/wms/outbound.tsx": "outboundStatus",
-      "client/src/features/hr/contracts.tsx": "contractStatus",
+      "client/src/features/hr/contract-page.tsx": "contractStatus",
       "client/src/features/hr/vacancy.tsx": "vacancyStatus",
       "client/src/features/hr/training-session-page.tsx": "trainingStatus",
       // The list and the file's own page both move a file through this hook.

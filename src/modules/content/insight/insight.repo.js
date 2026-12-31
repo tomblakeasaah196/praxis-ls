@@ -1,6 +1,8 @@
 "use strict";
 const { officialAvatar } = require("../../../shared/people/shown-avatar");
 const { sortable } = require("../../../shared/records/changed-at");
+const { page, focusFirst, listed, TOTAL_COL } = require("../../../shared/db/query-helpers");
+const { countByStatus } = require("../../../shared/records/status-counts");
 
 /**
  * Articles (migration 12757). Parameterised SQL only.
@@ -103,6 +105,45 @@ async function list(client, { publishedOnly = false, tag = null, kind = null, ye
   }
   const { rows } = await client.query(sql, params);
   return rows;
+}
+
+/** Where a piece stands, as the writers' list says it: a published one dated ahead is not on the site yet. */
+const STATE = "CASE WHEN a.is_published IS NOT TRUE THEN 'DRAFT' WHEN a.published_at > now() THEN 'SCHEDULED' ELSE 'PUBLISHED' END";
+const STATES = ["PUBLISHED", "SCHEDULED", "DRAFT"];
+const SEARCHED = ["a.title_fr", "a.title_en", "a.slug_fr", "a.slug_en", "a.byline_name", "array_to_string(a.tags, ' ')"];
+
+/**
+ * One page of the writers' list, newest date first, with how many pieces stand
+ * at each state under the same search and kind.
+ *
+ * @param {{q?: string, kind?: string, tag?: string, state?: string, sort?: string, focus?: string, limit?: number, offset?: number}} q
+ */
+async function register(client, q = {}) {
+  const params = [];
+  const where = [];
+  const text = String(q.q || "").trim();
+  if (q.kind) { params.push(q.kind); where.push(`a.kind = $${params.length}`); }
+  if (q.tag) { params.push(q.tag); where.push(`a.tags @> ARRAY[$${params.length}]::text[]`); }
+  if (text) {
+    params.push(`%${text}%`);
+    where.push("(" + SEARCHED.map((col) => `${col} ILIKE $${params.length}`).join(" OR ") + ")");
+  }
+  const figures = await countByStatus(client, {
+    column: STATE, from: "insight_article a", where: [...where], params: [...params], statuses: STATES,
+  });
+  if (q.state) { params.push(q.state); where.push(`${STATE} = $${params.length}`); }
+  const at = page(q);
+  const first = focusFirst(q, params, "a.insight_article_id");
+  params.push(at.limit, at.offset);
+  const { rows } = await client.query(
+    `${selectList(`, ${ORDER.changed}, ${TOTAL_COL}`)}
+     ${where.length ? "WHERE " + where.join(" AND ") : ""}
+     ORDER BY ${first}${ORDER.by(q, "a.published_at DESC NULLS LAST, a.sort_order ASC, a.created_at DESC")}, a.insight_article_id
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params,
+  );
+  const out = listed(rows, at);
+  return { rows: out, total: out._total, figures };
 }
 
 /** The count the paginated list reports, under the same filter. */
@@ -413,7 +454,7 @@ async function publicMediaForServe(client, docId) {
 module.exports = {
   TABLE, WRITABLE, IMAGE_TYPES, UUID_RE, LIVE,
   publicCoverForServe, publicGalleryForServe, publicBylineForServe, publicMediaForServe,
-  list, count, tagsInUse, yearsInUse, related, get, getBySlug, slugTaken,
+  list, register, count, tagsInUse, yearsInUse, related, get, getBySlug, slugTaken,
   listPinned, setPinned,
   insert, update, setPublished, remove,
 };
