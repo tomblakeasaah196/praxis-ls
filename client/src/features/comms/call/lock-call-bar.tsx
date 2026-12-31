@@ -23,6 +23,7 @@ import { GroupNote } from "./group-lines";
 import { countOn, peopleWords } from "./group-view";
 import { groupIsHere, isEntering, noteOf, recordingOf, statusOf } from "./group-here";
 import { ShownOnLock } from "./group-show-surfaces";
+import { SharedOnLock } from "./pair-show-here";
 import { leaveGroup, setGroupMuted, takeGroupMicrophoneBack, useGroupCall, useGroupPart } from "./group-session";
 
 /** The dark ground of the lock screen, whatever the theme. */
@@ -56,6 +57,7 @@ export function LockCallBar() {
       {call.phase !== "dialing" && <RecordingNotice recorded={call.recordingEnabled} started={call.recordingStarted} />}
       <ReconnectingLine on={live && call.recovering && !call.hold} />
       {live && <HoldLine hold={call.hold} needsTap={call.micNeedsTap} isPrivate />}
+      {live && <SharedOnLock />}
       <KeepScreenOnNote className="mt-2" />
     </section>
   );

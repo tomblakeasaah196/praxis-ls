@@ -77,8 +77,9 @@ const CALL_SETTING_KEYS = ["call_recording", "call_noise_suppression", "call_pri
  *  `groupCalls` the first that knows a call can have more than two people and
  *  records its own person there: an older page is never given one, because it
  *  could not answer (16530), or its person's words would be missing (16540).
- *  `screen` is the first that draws a screen somebody shares (G5). */
-const APP_LEVELS = Object.freeze({ recordingChoice: 1, groupCalls: groupCall.APP_LEVEL, screen: 4 });
+ *  `screen` is the first that draws a screen somebody shares in a group (G5),
+ *  `screenOfTwo` the first that does in a call of two. */
+const APP_LEVELS = Object.freeze({ recordingChoice: 1, groupCalls: groupCall.APP_LEVEL, screen: 4, screenOfTwo: 5 });
 
 /** Certified rows come from a provider that heard the stored audio, and only those. */
 function isValidTranscriptRow({ provider, certified }) {

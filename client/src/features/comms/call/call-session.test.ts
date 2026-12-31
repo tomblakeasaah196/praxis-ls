@@ -1040,6 +1040,26 @@ async function connectAsCallee(mod: Awaited<ReturnType<typeof fresh>>) {
   return hook;
 }
 
+describe("a shared screen (call:screen)", () => {
+  it("the newest word counts, whichever way it came; another call's and an older one change nothing", async () => {
+    stubMedia([]);
+    const mod = await fresh();
+    const { result } = await connectAsCallee(mod);
+    const who = () => [result.current.call!.presenter_id ?? null, result.current.call!.people_rev ?? 0];
+    act(() => fire("call:screen", { call_id: "c1", presenter_id: "u-caller", people_rev: 2 }));
+    expect(who()).toEqual(["u-caller", 2]);
+    act(() => fire("call:screen", { call_id: "c1", presenter_id: null, people_rev: 1 }));
+    act(() => fire("call:screen", { call_id: "c9", presenter_id: null, people_rev: 9 }));
+    act(() => mod.screenIs("c1", undefined));
+    expect(who()).toEqual(["u-caller", 2]);
+    act(() => mod.screenIs("c1", { presenter_id: null, people_rev: 3 }));
+    expect(who()).toEqual([null, 3]);
+    await act(async () => {
+      await mod.hangup();
+    });
+  });
+});
+
 describe("the other side's microphone (call:mute)", () => {
   it("says where this microphone stands the moment media connects", async () => {
     stubMedia([]);

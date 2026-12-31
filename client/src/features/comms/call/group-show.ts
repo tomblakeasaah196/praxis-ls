@@ -1,7 +1,8 @@
 /**
- * Showing a screen in the group call this page is on (guide, chapter G5): what I
- * show, what somebody else shows, and what is said of it. group-session.ts owns
- * it, as it owns the sound (sound-control.ts), and tells it what the call says.
+ * Showing a screen in the call this page is on (guide, chapter G5): what I show,
+ * what somebody else shows, and what is said of it. The session of a group owns
+ * one, as it owns the sound (sound-control.ts), and tells it what the call says;
+ * a call of two has its own (pair-show.ts).
  *
  * THE PICTURE FIRST, THEN THE QUESTION. The browser asks what to show, and only
  * with the picture in hand is Praxis told: nobody reads "already showing" because
@@ -22,8 +23,7 @@ import { codeOf } from "./call-trouble";
 import { setCallView, viewNow, type CallView } from "./call-view";
 import type { Pace, ShownWhat } from "./group-show-stage";
 import { nameOf } from "./group-view";
-import type { RoomEngine } from "./room-engine";
-import type { Picture, PictureEvents } from "./room-picture";
+import type { Picture, PictureEvents, RoomPicture } from "./room-picture";
 import { canShowPage, NotTaken, takeScreen, type Taken } from "./screen-capture";
 
 export type ShowState = {
@@ -47,22 +47,32 @@ const NOTHING: ShowState = {
 /** The host's Stop and the state it makes arrive in any order, this far apart. */
 const TOGETHER_MS = 5_000;
 
-type OnCall = { callId: string; stay: number; key: string | null; engine: RoomEngine };
-type Deps = {
+/** What is looked at of a call, whatever its size. */
+export type ShownCall = {
+  presenter_id?: string | null;
+  people: Pick<GroupPerson, "user_id" | "name" | "state" | "sees_screen">[];
+};
+export type OnCall = {
+  callId: string; stay: number; key: string | null; engine: { picture: Pick<RoomPicture, "show" | "hide" | "look" | "showAnyway"> };
+};
+type Deps<C extends ShownCall> = {
   on: () => OnCall | null;
-  call: () => GroupCallState | null;
+  call: () => C | null;
   recovering: () => boolean;
+  /** Tell Praxis that I show, or that I have stopped. */
+  tell: (it: OnCall, on: boolean) => Promise<C>;
   /** An answer of the server: as good as an event. */
-  heard: (s: GroupCallState) => void;
+  heard: (s: C) => void;
   say: (text: string) => void;
+  /** Its own words for a refusal, where it has any. */
+  refused?: (code: string | undefined) => string | null;
 };
 
-const personIn = (s: GroupCallState | null, id: string | null | undefined): GroupPerson | undefined =>
-  (id ? s?.people.find((p) => p.user_id === id) : undefined);
-const nameIn = (s: GroupCallState | null, id: string | null | undefined): string => nameOf(personIn(s, id)?.name);
+const nameIn = (s: ShownCall | null, id: string | null | undefined): string =>
+  nameOf((id ? s?.people.find((p) => p.user_id === id) : undefined)?.name);
 const isSharing = (name: string) => tv("{{name}} is already sharing a screen.", { name });
 
-export class GroupShow {
+export class GroupShow<C extends ShownCall = GroupCallState> {
   private s: ShowState = NOTHING;
   private readonly subs = new Set<() => void>();
   private taken: Taken | null = null;
@@ -73,7 +83,7 @@ export class GroupShow {
   /** Larger or smaller, as this person last wanted it for this picture. */
   private picked: boolean | null = null;
 
-  constructor(private readonly d: Deps) {
+  constructor(private readonly d: Deps<C>) {
     if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => this.d.on()?.engine.picture.look());
   }
 
@@ -110,7 +120,7 @@ export class GroupShow {
         this.stop();
       });
       if (!still()) return taken.stop();
-      const now = await tell(it, true);
+      const now = await this.d.tell(it, true);
       if (!still() || ended) {
         taken.stop();
         return void this.tellStopped(it);
@@ -148,7 +158,7 @@ export class GroupShow {
       if (err.why === "whole") return tr("Choose a window, not the whole screen: the others would see your messages too.");
       if (err.why === "system") return tr("This computer does not let the browser share its windows. Allow it in the settings of the computer, then try again.");
     }
-    return tr("Your screen could not be shared. Try again.");
+    return this.d.refused?.(codeOf(err)) ?? tr("Your screen could not be shared. Try again.");
   }
 
   /** The page is what the others look at: the call goes down to its bar. */
@@ -165,7 +175,7 @@ export class GroupShow {
     if (it) this.tellStopped(it);
   }
   private tellStopped(it: OnCall): void {
-    void tell(it, false).then((now) => this.d.on() === it && this.d.heard(now), () => {
+    void this.d.tell(it, false).then((now) => this.d.on() === it && this.d.heard(now), () => {
       /* @silent:teardown — the picture is gone from the room already, and the
          server's own look finds that nobody sends one. */
     });
@@ -187,6 +197,16 @@ export class GroupShow {
     if (Date.now() - this.stoppedAt > TOGETHER_MS) this.set({ lost: true });
   }
 
+  /** It cannot go on, and I did not stop it. `problem`: why, or null to offer it
+   *  again. */
+  ends(problem: string | null): void {
+    const it = this.d.on();
+    if (!this.taken) return;
+    this.drop();
+    this.set(problem ? { problem } : { lost: true });
+    if (it) this.tellStopped(it);
+  }
+
   /** Praxis is locked: the page behind it is sealed, and is shown to nobody. */
   locked(): void {
     if (this.s.mine === "page") this.stop();
@@ -196,6 +216,7 @@ export class GroupShow {
   refreshed(): void {
     this.set({ lost: true });
   }
+  /** The two ways in, on the call's own screen, from wherever it is pressed. */
   showAgain(): void {
     if (!canShowPage()) return void this.show("window");
     this.set({ lost: false, choosing: true });
@@ -210,7 +231,7 @@ export class GroupShow {
 
   /* ── What the call says ──────────────────────────────────────────────────── */
 
-  heard(before: GroupCallState, now: GroupCallState): void {
+  heard(before: C, now: C): void {
     const me = myUserId();
     const was = before.presenter_id ?? null;
     const is = now.presenter_id ?? null;
@@ -244,7 +265,7 @@ export class GroupShow {
       return this.d.say(isSharing(nameIn(call, call.presenter_id)));
     }
     const { taken } = this;
-    void tell(it, true).then((now) => {
+    void this.d.tell(it, true).then((now) => {
       if (this.d.on() !== it) return;
       if (this.taken !== taken) return this.tellStopped(it);
       this.d.heard(now);
@@ -295,7 +316,7 @@ export class GroupShow {
 
 /** The call's own key only while Praxis is locked: with it a picture can be ended,
  *  and none begun. */
-const tell = (it: OnCall, on: boolean) =>
+export const tellGroup = (it: OnCall, on: boolean) =>
   showGroupCall(it.callId, { on, ...(it.stay ? { stay: it.stay } : {}) }, tokenStore.isLocked() ? it.key : null);
 
 /** A picture takes the room it needs, but not from under somebody's fingers:
@@ -308,21 +329,23 @@ function mayGrow(): boolean {
 }
 
 /** Whoever shows, when it is not me. */
-export function theirsOf(call: GroupCallState | null): { id: string; name: string } | null {
+export function theirsOf(call: ShownCall | null): { id: string; name: string } | null {
   const id = call?.presenter_id;
   if (!id || id === myUserId()) return null;
   return { id, name: nameOf(call.people.find((p) => p.user_id === id)?.name) };
 }
 /** Who reads nothing of what I show: their page is too old. */
-export const blindOf = (call: GroupCallState | null): string[] => (call?.people ?? [])
+export const blindOf = (call: ShownCall | null): string[] => (call?.people ?? [])
   .filter((p) => p.state === "JOINED" && p.sees_screen === false && p.user_id !== myUserId()).map((p) => nameOf(p.name));
 
-export function useShown(show: GroupShow): ShowState {
+/** The one of a group, or of a call of two. */
+export type AnyShow = Omit<GroupShow, "heard">;
+export function useShown(show: AnyShow): ShowState {
   return React.useSyncExternalStore(show.subscribe, show.now, show.now);
 }
 /** This page is what the others look at: the call stands in its bar and nowhere
  *  in the page. */
-export function usePageIsShown(show: GroupShow): boolean {
+export function usePageIsShown(show: AnyShow): boolean {
   const read = () => show.now().mine === "page";
   return React.useSyncExternalStore(show.subscribe, read, read);
 }

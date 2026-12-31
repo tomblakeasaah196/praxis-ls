@@ -184,7 +184,7 @@ export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large
   /** It covers the line that says whether the call is recorded, so it says it
    *  itself, as every surface of a call does; so does a full screen. */
   bare?: boolean;
-  recording?: { said: boolean | null; started: boolean };
+  recording?: { said: boolean | null; started: boolean; group: boolean };
   onLarge: (large: boolean) => void;
   onAnyway: () => void;
   className?: string;
@@ -215,7 +215,7 @@ export function ShownScreen({ name, children, ratio = 16 / 10, here, pace, large
       >
         <span className={cn("flex min-w-0", alone ? "flex-wrap items-center gap-x-4" : "flex-col")}>
           <TheyShowLine name={name} />
-          {said !== null && <RecordingNotice group recorded={said} started={recording!.started} />}
+          {said !== null && <RecordingNotice group={recording!.group} recorded={said} started={recording!.started} />}
           <span role="status" className="text-label text-muted-foreground empty:hidden">
             {pace === "slow" ? tr("Slower, to keep the voices clear") : null}
           </span>

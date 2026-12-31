@@ -64,6 +64,7 @@ heldCall.post("/leave", callKeyAuth, v.groupLeave, c.leaveCall);
 heldCall.post("/join", callKeyAuth, heldLimiter, v.groupJoin, c.joinCall);
 // A window goes on being shown while Praxis is locked, and is stopped from there.
 heldCall.post("/show", callKeyAuth, heldLimiter, v.groupShow, c.showOnCall);
+heldCall.post("/screen", callKeyAuth, heldLimiter, c.callScreen);
 // A locked phone loses its microphone too, and a locked page can be refreshed.
 heldCall.post("/hold", callKeyAuth, heldLimiter, v.callHold, c.holdCall);
 heldCall.post("/resume", callKeyAuth, heldLimiter, c.resumeCall);
@@ -351,6 +352,8 @@ const showLimiter = makeLimiter({ name: "call-show", max: 30, windowMs: MINUTE, 
 /** Stopping is no more behind the switch than leaving is. */
 const toBegin = (gate) => (req, res, next) => (req.body.on ? gate(req, res, next) : next());
 router.post("/calls/:id/show", callView, showLimiter, v.groupShow, toBegin(callsOn), toBegin(groupCallsOn), c.showOnCall);
+// The way in to the picture in a call of two; one coming back takes many tries.
+router.post("/calls/:id/screen", callView, callsOn, groupCallsOn, joinLimiter, c.callScreen);
 router.post("/calls/:id/end", callView, hostLimiter, c.endCallForAll);
 
 // ── Test calls (PR-7, owner decision O5) ───────────────────────────────────

@@ -62,7 +62,7 @@ vi.mock("./group-session", async () => {
   };
 });
 vi.mock("./call-session", () => ({
-  useCall: () => D.state, myUserId: () => "me", wireCallSocket: () => {}, initCallDeepLink: () => {}, endCallAndSettle: async () => {},
+  useCall: () => D.state, callNow: () => D.state, onCallChange: () => () => {}, myUserId: () => "me", wireCallSocket: () => {}, initCallDeepLink: () => {}, endCallAndSettle: async () => {},
   answer: async () => {}, decline: async () => {}, hangup: async () => {}, setMuted: () => {}, setNoise: async () => {}, resumeAudio: async () => {},
   setAudioRoute: async () => {}, setAudioOutput: async () => {}, chooseRecording: async () => {}, redial: async () => {}, dismissRedial: () => {},
   clearSummaryNotice: () => {}, clearTranscriptionIssue: () => {}, clearNotice: () => {}, clearOtherEnded: () => {},
@@ -86,7 +86,7 @@ vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => S.auth }));
 vi.mock("@/app/branding/branding-context", () => ({ useBranding: () => ({ branding: { name: "Acme", logoUrl: null } }) }));
 vi.mock("@/features/auth/sign-in-panel", () => ({ SignInPanel: () => null }));
 vi.mock("@/lib/comms-socket", () => ({
-  getCommsSocket: () => ({ connected: true, on: vi.fn(), off: vi.fn(), emit: vi.fn() }), disconnectCommsSocket: () => {},
+  getCommsSocket: () => ({ connected: true, on: vi.fn(), off: vi.fn(), emit: vi.fn() }), disconnectCommsSocket: () => {}, onCommsSocketClosed: () => {},
 }));
 vi.mock("./call-ring-prompt", () => ({ CallRingPrompt: () => null }));
 vi.mock("../drawer/comms-drawer", () => ({ CommsDrawer: () => null }));

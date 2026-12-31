@@ -42,8 +42,14 @@ const DEPARTURE_S = 60;
 const PAUSE_KEY = "comms:group-calls:paused";
 const PAUSE_S = 60 * 60;
 
+/**
+ * THE CALL SERVER IS AWAY, PRAXIS IS NOT. A 503 means to every page that Praxis
+ * itself cannot be reached: a page that tries to come back into its call read
+ * "Connection restored." after each try, and loaded everything anew. 424 (failed
+ * dependency) says what happened, as for the exchange rates (currency.sync.js).
+ */
 const unavailable = () => new AppError(
-  "GROUP_CALLS_UNAVAILABLE", "Group calls are not available right now. One-to-one calls work.", 503,
+  "GROUP_CALLS_UNAVAILABLE", "Group calls are not available right now. One-to-one calls work.", 424,
 );
 
 let client = null;

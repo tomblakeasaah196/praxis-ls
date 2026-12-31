@@ -328,9 +328,9 @@ on the call. `src/modules/smartcomm/smartcomm.room.service.js` is the only file
 that imports `livekit-server-sdk`.
 
 - **One function says who is on a call,** `peopleOf(call)`: for a group, the
-  participant rows; for a one-to-one call in a room (G5), its caller and callee,
-  both `JOINED` while the call lives, the caller being the host. Passes, rights
-  and §3.6 all read it.
+  participant rows. Passes, rights and §3.6 all read it. The room of a screen that is
+  shared in a one-to-one call (G5) has no such rows: `smartcomm.call.show.js` gives a
+  pass to its caller and its callee.
 - Identity is the `user_id`. No name, no role, nothing else about the person.
 - Life: 10 minutes. LiveKit renews it by itself while the person is in the room.
 - Room name: the `call_id`.
@@ -373,7 +373,7 @@ repository functions, as `END_REASONS` does.
 | Column | Meaning |
 | --- | --- |
 | `kind text NOT NULL DEFAULT 'DIRECT'` | `DIRECT` or `GROUP` |
-| `media text NOT NULL DEFAULT 'DIRECT'` | How the sound travels: `DIRECT` or `ROOM`. A one-to-one call that shows a screen is `DIRECT` / `ROOM` (G5) |
+| `media text NOT NULL DEFAULT 'DIRECT'` | How the sound travels: `DIRECT` or `ROOM`. A one-to-one call that shows a screen stays `DIRECT` / `DIRECT`: only the picture has a room (G5) |
 | `host_id uuid`, `next_host_id uuid` | The host now, and the one they chose |
 | `presenter_id uuid` | Who is showing a screen, if anybody |
 | `mics_locked boolean NOT NULL DEFAULT false` | |
@@ -636,7 +636,8 @@ its sentence to `OFF_MESSAGES` in `src/middleware/feature-gate.js`.
 | `POST /calls/:id/host` | host | `{user_id}`: hand over now. `{next: user_id}`: when I leave |
 | `POST /calls/:id/end` | host | End for everyone |
 | `POST /calls/:id/record` | the caller, nobody else (answer 7, D11) | From G0 |
-| `POST /calls/:id/show` | on the call, a computer | `{on}`. One at a time; the host may stop someone else's (G5) |
+| `POST /calls/:id/show` | on the call, a computer | `{on}`. One at a time; the host may stop someone else's (G5). In a call of two it answers with a pass for the picture |
+| `POST /calls/:id/screen` | the two of a one-to-one call | A pass for the picture that is shared now: to look at it, and for both after a cut (G5) |
 
 `join` answers: the call, the people, `seat`, `stay`, `pass`, `url`, `relay` (the
 relay's address with a credential made from this person's own `turn_token`),
@@ -670,6 +671,7 @@ New names on purpose: a page opened before the update ignores them, where a
 | `call:group_state` | everyone `WAITING`, `RINGING`, `BUSY`, `JOINED`, **and once the person whose state just changed** | the whole state: `rev`, status, host, presenter, lock, recording, `ends_at`, every person with name, photo, seat, state and "in the room" or not |
 | `call:group_notice` | everyone `JOINED` | one line to show, nothing to keep: who added, removed or muted whom, microphones locked, new host |
 | `call:group_move` | the two of a one-to-one call | the group's id |
+| `call:screen` | the two of a one-to-one call | who shares a screen, or nobody, with `people_rev` (G5). It is also in every answer to a sign of life, for whoever missed it |
 | `call:group_ended` | everyone with a row, whatever its state | reason, length |
 | `call:group_progress` | the chat's members | live or not, recorded or not, how many, how many places are left (whoever is being called keeps one), two names. At most one every 2 s per call |
 
@@ -848,11 +850,12 @@ returned. Draw it with the existing three bars (`QualityLine`).
   | 1 | G0 | that recording can start during a call |
   | 2 | G3 | group calls, and moving into one. No longer enough: see 3 |
   | 3 | G4 | that a group can be recorded, and recording its own person. From here every group call asks for 3 |
-  | 4 | G5 | a screen shown to it |
+  | 4 | G5 | a screen shown to it, in a group |
+  | 5 | G5 | a screen shown to it in a call of two as well |
 
   When the other person's page is too old, the server refuses with 409
   `OTHER_APP_OLD`: Record This Call during a call (1), Add Someone (2, for both
-  people; since G4 this asks for 3), Share Screen in a one-to-one call (4). In a group the screen is shown
+  people; since G4 this asks for 3), Share Screen in a one-to-one call (5). In a group the screen is shown
   anyway, and the person showing reads who cannot see it. Never leave someone out
   in silence: a call recorded without its line on one of the two screens is "the
   one failure this must not have" (the comment above `recordingEnabled`).
@@ -1666,7 +1669,7 @@ one-to-one transcripts are identical to before on the same recordings.
 
 `feat(comms): show a Praxis page or a window in a call`
 
-> **BUILT 31/12/2026, for group calls.** **ON LIVE since 31/12/2026, 09:30 UTC.** In a call of two it is a pull request of its own.
+> **BUILT 31/12/2026, for group calls.** **ON LIVE since 31/12/2026, 09:30 UTC.** In a call of two it goes another way: see "In a call of two" below.
 >
 > | File (`client/src`) | What it does |
 > | --- | --- |
@@ -1705,7 +1708,7 @@ one-to-one transcripts are identical to before on the same recordings.
 > - Praxis locked: a shared page stops; another window goes on, with Stop Sharing on the
 >   lock. After a refresh: "Your screen is no longer shared", Share Again, Dismiss.
 > - A page from before this version cannot draw a picture: whoever shares reads whose,
->   by name. A page that draws one is version 4 (`CALL_APP`).
+>   by name. A page that draws one is version 4 (`CALL_APP`), and 5 in a call of two.
 >
 > **The voices first, in three steps and not two:** sharp, small and slow (one a second),
 > paused. More than 3 % of a voice made up for more than 3 s is one step down, more than
@@ -1759,14 +1762,10 @@ one-to-one transcripts are identical to before on the same recordings.
   voices suffer, says so, and offers Show Anyway.
 - Phones: the picture fills the width, pinch to enlarge, starts at one picture a
   second.
-- **In a one-to-one call** the same button works, where `group_calls` is on.
-  `POST /show` makes a room under the call's own id, sets `media` to `ROOM` and
-  sends `call:group_move` with that id; both devices ask `/join` for a pass and
-  hand the sound over as in §3.7. It stays one call with one transcript, because
-  each device records its own microphone whatever the path. It stays in the room
-  until it ends. It has no participant rows: `peopleOf` (§3.3) gives its two people.
-  If someone is then added, both go from its room to the group's as in §3.7, and the
-  picture stops with its sentence.
+- **In a one-to-one call** the same button works, where `group_calls` is on. The two
+  voices stay on their own connection, and only the picture goes through a room
+  (see "In a call of two" below). If someone is then added, the picture stops with its
+  sentence, and is offered again in the group.
 - The person showing always sees a line: "You are showing this page", **Stop
   Showing**.
 - Never recorded. No check of rights (answer 5).
@@ -1776,6 +1775,78 @@ table shown from a computer; a window opened on the page is seen and the call ca
 is not; on a line held to 500 kbit/s voices stay clean and the picture pauses by
 itself; two people pressing Share at once: one shows, the other reads who is
 showing.
+
+#### In a call of two
+
+> **BUILT 31/12/2026.** The first text of this chapter moved both voices into a room when
+> a screen was shared. They stay where they are instead, and only the picture has a room.
+>
+> **Why.** A call of two that works is not moved for a picture: its connection, its hold
+> with the sound, its recording, its way back after a cut and its last minutes are the
+> most tested part of Smart Comms, and every one of them would have needed a second way.
+> It costs nothing: the two voices are as good on their own line as in a room (measured at
+> 500 kbit/s), and a call server that fails takes away a picture and never a call.
+>
+> | File | What it does |
+> | --- | --- |
+> | `smartcomm.call.show.js` | share, stop, the way in, and what every end of the call means for the picture |
+> | `client/.../call/pair-show.ts` | follows the call of two, and says what it makes of a shared screen |
+> | `client/.../call/screen-room.ts` | the room of one picture: a `room-engine.ts` whose pass opens no microphone |
+> | `client/.../call/voice-beside.ts` | how much of the voice the picture harms |
+> | `client/.../call/pair-show-here.tsx` | what the two see. The rest is what a group has: `group-show*.tsx` |
+>
+> - **The call stays `DIRECT` in every column** (`kind`, `media`): one row, one line in the
+>   history, one transcript, one summary. No participant rows. `presenter_id` and
+>   `people_rev` say who shares, as in a group.
+> - **The room** has the call's own id. It opens when somebody shares and closes with
+>   Stop, with a hold, when the call ends for whatever reason (hung up, nobody heard any
+>   more, too long) and when it becomes a group. The five-minute sweep closes what is left
+>   over, and leaves it alone while the call is on. It counts among the
+>   `GROUP_CALL_MAX_LIVE` rooms, and `group-calls-setup.sh --update` waits for it.
+> - **The pass** is for this room and this person. Nobody gets a microphone, and only
+>   whoever shares may send, a picture and nothing else.
+> - **The relay:** the picture signs with a name of its own (`<token>-s1`, `-s2`), or it
+>   would take the places a voice needs to come back.
+> - **The other one does not come into the room** within 15 s while they are heard (a
+>   network that lets the call through and not the room): the sharing ends and it is said,
+>   or somebody would explain a table that nobody sees.
+> - **An old page on the other side** is known before anything is made
+>   (`caller_app`, `callee_app`): whoever shares reads their name, and what to ask them.
+> - **On hold** nothing is shared; when the hold is over, Share Again is offered.
+> - **The call server is away:** the answer is a 424, not a 503. A page takes any 503 as
+>   "Praxis cannot be reached": it read "Connection restored." after every try to pick the
+>   picture up, and loaded everything anew while the line was at its worst.
+>   The same holds for a group since then, whoever starts one, joins, comes back or shares.
+> - **The bar of a minimised call** stays open while this person shares, with Stop Sharing
+>   in it, and while a lost screen can be shared again. It opens for some seconds when the
+>   other one begins (`call-needs-me.ts`, `docked-call.tsx`).
+>
+> **The voices first, here as well.** The pace of §7.5 listens to the voice on the
+> call's own line. In a room everybody's sound is made to survive a bad line; this voice
+> is not, and two things were wrong until they were measured:
+>
+> - *A line that breaks the voice by itself.* With 5 % lost, 4 to 5 % of the voice was made
+>   up without any picture, and the picture stood still for the whole call and helped
+>   nobody. The voice is compared with itself, as it was before the picture.
+> - *A voice that comes late.* On 300 kbit/s nothing was made up any more, and every
+>   answer came up to a second late: the browser would rather wait than make up a sound.
+>   Half a second later than without the picture, for more than 3 s, counts as broken. The
+>   picture then stands still until the voice is back at its own pace, which takes the
+>   browser up to a minute.
+>
+> | Line of whoever looks | Not shared | Shared, somebody scrolls through a table |
+> | --- | --- | --- |
+> | 500 kbit/s | 0.0 % made up | 0.5 % in a minute, small and slow |
+> | 300 kbit/s | 0.0 % | 0.7 to 0.8 % in a minute, still after 4 to 12 s |
+> | 150 ms and 5 % lost | 4.4 and 5.1 % | 4.7 and 5.0 %, sharp after half a minute |
+>
+> The weak line at the end of whoever shares: 0.0 % both ways on 500 kbit/s, since
+> nobody is sent a size that nobody asks for. A line that was cut 12 times for 3 s: the
+> voices were back after 78 ms, with a shared screen and without; 4 times for 14 s, after
+> 154 and 137 ms. The call server away for 8 s: the picture is back by itself. For
+> longer than 30 s: "Your screen is no longer shared". Neither voice had a gap.
+>
+> **Not tested:** real phones, a mobile network, the relay, Safari and Firefox.
 
 ### G6. A better noise filter
 
@@ -2235,7 +2306,7 @@ and says its DOWN.
 | `CALL_NOT_RECORDED` | A device sends sound of a call that is not recorded | This call is not recorded. |
 | `CALL_FULL` | A ninth person | This call is full (8 people). |
 | `CALL_CANNOT_GROW` | Add Someone while a call is on hold (§0.1, 6) | Finish the call on hold first, then add someone. |
-| `GROUP_CALLS_FULL` | All rooms are taken (§3.5) | All group calls are in use. Try again in a few minutes. |
+| `GROUP_CALLS_FULL` | All rooms are taken (§3.5) | All group calls are in use. Try again in a few minutes. For a screen in a one-to-one call: Too many calls and screens are open right now. Try again in a few minutes. |
 | `GROUP_CALLS_UNAVAILABLE` | The call server is down or not installed | Group calls are not available right now. One-to-one calls work. |
 | `NOT_HOST` | A host action by someone else | Only the host can do this. |
 | `GROUP_CALL_RUNNING` | A second start in one conversation; `details.call_id` | A call is already going on in this conversation. Join it. |
@@ -2249,6 +2320,9 @@ and says its DOWN.
 | `CHAT_ARCHIVED` | A start from an archived conversation | This conversation is archived. |
 | `COMPANIES_APART` | A CEO puts people of both companies on one call | Your companies are kept apart, so one call cannot hold people of both. |
 | `SOMEONE_IS_SHOWING` | A second person wants to show a screen | {{name}} is already showing a screen. |
+| `CALL_ON_HOLD` | A screen in a one-to-one call that is on hold (G5) | This call is on hold. |
+| `NOT_YOUR_SCREEN` | A screen in a one-to-one call, in somebody else's name | Only your own screen. |
+| `NOBODY_SHOWS` | A way in to a picture that has just stopped | Nothing: the app only stops looking |
 | `STAFF_CALLS_ONLY` | A client's or an auditor's chat | Group calls are for colleagues only. |
 | `CALL_RECORD_CLOSED` | Somebody the host took out opens the transcript or the summary | You were taken out of this call, so its transcript and summary are not open to you. |
 | `SUMMARY_ON_RECORD` | Send, rewrite or discard of a summary that stays on the record | This summary stays on the call's record. It is not sent to a conversation. |

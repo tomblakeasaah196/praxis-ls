@@ -317,6 +317,9 @@ function subscribe(fn: () => void) {
 export function useCall(): SessionState {
   return React.useSyncExternalStore(subscribe, () => state, () => state);
 }
+/** For what goes on beside it: a shared screen (pair-show.ts). */
+export const callNow = (): SessionState => state;
+export const onCallChange = subscribe;
 
 /** The logged-in user's id, read the same way auth-context persists it. */
 export function myUserId(): string | null {
@@ -400,6 +403,7 @@ function startMediaBeat(callId: string) {
     try {
       const said = await reportCallAlive(callId, keyOf(callId));
       recordingIs(callId, said?.recording_enabled, said?.recording_on_at);
+      screenIs(callId, said);
       if (said?.status && said.status !== "IN_CALL") void checkCall(callId);
       else applyHold(callId, said);
     } catch (err) {
@@ -760,6 +764,14 @@ async function putAway(callId: string, who: "me" | "them"): Promise<boolean> {
     if (codeOf(err) !== "CALL_CANNOT_HOLD") void checkCall(callId);
     return false;
   }
+}
+
+/** Who shares a screen in it: the event, a beat, or the answer to our own word. The
+ *  newest counts. pair-show.ts does what follows. */
+export function screenIs(callId: string, said: Pick<Call, "presenter_id" | "people_rev"> | null | undefined): void {
+  const { call } = state;
+  if (call?.call_id !== callId || typeof said?.people_rev !== "number" || said.people_rev <= (call.people_rev ?? 0)) return;
+  set({ call: { ...call, presenter_id: said.presenter_id ?? null, people_rev: said.people_rev, screen_lost: false } });
 }
 
 /** Notice when this device takes the microphone away, and when it is back. */
@@ -1981,6 +1993,10 @@ function wireSignals(s: ReturnType<typeof getCommsSocket>): void {
   s.on("call:hold", (p: CallHoldState & { call_id: string }) => {
     if (p?.call_id) applyHold(p.call_id, p);
   });
+  // One of the two shares a screen, or stopped.
+  s.on("call:screen", (p: { call_id: string; presenter_id: string | null; people_rev: number }) => {
+    if (p?.call_id) screenIs(p.call_id, p);
+  });
   // The other person's phone put this call out of view, or it is back.
   s.on("call:view", (p: { call_id: string; user_id: string; out: boolean; mic?: boolean }) => {
     if (!p || state.call?.call_id !== p.call_id || p.user_id === currentUserId()) return;
@@ -2312,6 +2328,8 @@ export function directCall(): { callId: string; engine: CallEngine; muted: boole
   return engine && state.call && state.phase === "in_call"
     ? { callId: state.call.call_id, engine, muted: state.muted, audio: state.audio } : null;
 }
+/** The call's own key, with which a locked page still speaks for it. */
+export const keyOfCall = (callId: string): string | null => keyOf(callId);
 
 /** The end of my other call, or what did not work, has been said. */
 export function clearOtherEnded(): void {

@@ -6,9 +6,10 @@
 import * as React from "react";
 import { useIsCompact, useIsTouch, useMediaQuery } from "@/lib/use-media-query";
 import { NotShownLine, ShareItem, ShareKey, ShowingLine } from "./group-show-stage";
-import { blindOf, theirsOf, useShown } from "./group-show";
+import { recordingOf } from "./group-here";
+import { blindOf, theirsOf, useShown, type AnyShow, type ShownCall } from "./group-show";
 import { groupShow, stopTheirScreen, useGroupPart } from "./group-session";
-import { TheirScreen } from "./group-show-surfaces";
+import { TheirScreen, type SaidOfRecording } from "./group-show-surfaces";
 import type { GroupStageProps } from "./group-stage";
 import { canShow, canShowPage } from "./screen-capture";
 
@@ -64,41 +65,50 @@ function useStepsAside(on: boolean, news: boolean): boolean {
   return aside;
 }
 
+export type ShownOnStage = Pick<GroupStageProps, "picture" | "pictureAt" | "aside" | "share" | "shareItem">;
+
 /** What the call's own screen shows of it. `leads`: I am the host. */
-export function useShownOnStage(leads: boolean, ready: boolean): Pick<GroupStageProps, "picture" | "pictureAt" | "aside" | "share" | "shareItem" | "onStopScreen"> {
-  const s = useShown(groupShow);
-  const call = useGroupPart((g) => g.call);
+export function useShownOnStage(leads: boolean, ready: boolean): ShownOnStage & Pick<GroupStageProps, "onStopScreen"> {
+  const said = useGroupPart((g) => recordingOf(g).said);
+  const started = useGroupPart((g) => g.recording.started);
+  const shown = useShownScreen({ show: groupShow, call: useGroupPart((g) => g.call), ready, recording: { said, started, group: true } });
+  return { ...shown, onStopScreen: shown.picture && leads ? () => void stopTheirScreen() : undefined };
+}
+
+/** The same for a call of any size. `ready`: this call can share one now. */
+export function useShownScreen({ show, call, ready, recording }: {
+  show: AnyShow; call: ShownCall | null; ready: boolean; recording: SaidOfRecording;
+}): ShownOnStage {
+  const s = useShown(show);
   const small = useIsCompact();
   const theirs = theirsOf(call);
   const touch = useIsTouch();
   const lying = useMediaQuery("(orientation: landscape) and (max-height: 480px)") && touch;
-  const aside = useStepsAside(!!theirs && s.large && lying, useGroupPart((g) => g.recording.started));
-  const onStopScreen = theirs && leads ? () => void stopTheirScreen() : undefined;
+  const aside = useStepsAside(!!theirs && s.large && lying, recording.started);
   const elsewhere = canShow() ? undefined : <ShareItem />;
   if (theirs) {
     const pictureAt = !s.large ? "in" : lying ? "alone" : small ? "over" : "beside";
     return {
-      picture: <TheirScreen key={theirs.id} from={theirs.id} name={theirs.name} lying={lying} aside={aside} bare={pictureAt === "alone" || pictureAt === "over"} />,
+      picture: <TheirScreen key={theirs.id} show={show} recording={recording} from={theirs.id} name={theirs.name} lying={lying} aside={aside} bare={pictureAt === "alone" || pictureAt === "over"} />,
       pictureAt,
       aside,
       shareItem: elsewhere,
-      onStopScreen,
     };
   }
-  if (s.mine) return { share: <ShowingLine what={s.mine} blind={blindOf(call)} onStop={() => groupShow.stop()} /> };
+  if (s.mine) return { share: <ShowingLine what={s.mine} blind={blindOf(call)} onStop={() => show.stop()} /> };
   if (!ready || elsewhere) return { shareItem: elsewhere };
-  if (s.lost) return { share: <NotShownLine onAgain={() => groupShow.showAgain()} onDismiss={() => groupShow.dismiss()} /> };
+  if (s.lost) return { share: <NotShownLine onAgain={() => show.showAgain()} onDismiss={() => show.dismiss()} /> };
   const page = canShowPage();
   return {
-    shareItem: <ShareItem onShare={() => (page ? groupShow.choose(true) : void groupShow.show("window"))} />,
+    shareItem: <ShareItem onShare={() => (page ? show.choose(true) : void show.show("window"))} />,
     share: (
       <ShareKey
         page={page}
         open={s.choosing}
         busy={s.busy}
         problem={s.problem}
-        onOpen={(open) => groupShow.choose(open)}
-        onShow={(what) => void groupShow.show(what)}
+        onOpen={(open) => show.choose(open)}
+        onShow={(what) => void show.show(what)}
       />
     ),
   };

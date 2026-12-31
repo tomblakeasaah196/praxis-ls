@@ -93,8 +93,10 @@ function OtherFace({ peer, chat, className, ...rest }: { peer: Person; chat?: st
   );
 }
 
-export function CallStage({ design, me, peer, chat, state, incoming = false, voices = SILENT, titleId, children }: {
+export function CallStage({ design, small = false, me, peer, chat, state, incoming = false, voices = SILENT, titleId, children }: {
   design: CallScreen;
+  /** A shared screen has the room: the other person is a line above it. */
+  small?: boolean;
   me: Person;
   peer: Person;
   /** A group calls: its conversation is the large face and the name, and
@@ -107,6 +109,15 @@ export function CallStage({ design, me, peer, chat, state, incoming = false, voi
   /** What the call is doing, in words: the status or the clock, then a line under it. */
   children: React.ReactNode;
 }) {
+  if (small) {
+    return (
+      <div className="mt-2 flex items-center gap-3" data-call-design={design} data-call-small="">
+        <OtherFace peer={peer} chat={chat} voice={voices.peer} className="h-10 w-10 text-sm" />
+        <h2 id={titleId} className="min-w-0 flex-1 break-words text-base font-semibold">{chat || peer.name}</h2>
+        <div className="max-w-[60%] flex-none text-right">{children}</div>
+      </div>
+    );
+  }
   if (design === "portrait") {
     return (
       <div className="flex flex-col items-center text-center" data-call-design="portrait">

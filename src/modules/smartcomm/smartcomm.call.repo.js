@@ -285,6 +285,28 @@ async function setRecordingOn(client, { callId, fromStatus, on, at = null, by = 
   return rows[0] || null;
 }
 
+/** This one of the two shows a screen: while they talk, and nobody else does. */
+async function setPresenter(client, { callId, userId }) {
+  const { rows } = await client.query(
+    `UPDATE comms_call SET presenter_id = $2, people_rev = people_rev + 1
+      WHERE call_id = $1 AND kind = 'DIRECT' AND status = 'IN_CALL'
+        AND caller_away_since IS NULL AND callee_away_since IS NULL
+        AND (presenter_id IS NULL OR presenter_id = $2)
+      RETURNING *`,
+    [callId, userId],
+  );
+  return rows[0] || null;
+}
+/** They stopped. Null when they were not showing any more. */
+async function clearPresenter(client, { callId, userId }) {
+  const { rows } = await client.query(
+    `UPDATE comms_call SET presenter_id = NULL, people_rev = people_rev + 1
+      WHERE call_id = $1 AND presenter_id = $2 RETURNING *`,
+    [callId, userId],
+  );
+  return rows[0] || null;
+}
+
 /** How new one side's open page is (16520). */
 async function setCallApp(client, { callId, side, app }) {
   const column = side === "caller" ? "caller_app" : "callee_app";
@@ -1169,6 +1191,8 @@ module.exports = {
   transition,
   setRecordingOn,
   setCallApp,
+  setPresenter,
+  clearPresenter,
   liveCounterpart,
   isParticipant,
   directPartner,
