@@ -658,6 +658,7 @@ function RowMenu({
 export function AddDocumentModal({
   kind,
   partyId,
+  partyName,
   isClient,
   typeOptions,
   canAttach,
@@ -667,6 +668,9 @@ export function AddDocumentModal({
 }: {
   kind: api.PartyKind;
   partyId: string;
+  /** Whose document it is, said in the title (PPL-28): the window covers the
+   *  page that would say it. */
+  partyName: string;
   isClient: boolean;
   typeOptions: { value: string; label: string }[];
   /** Attaching the file is a second write (`edit` on the party, `create` in the
@@ -779,7 +783,7 @@ export function AddDocumentModal({
     <Modal
       open
       onClose={onClose}
-      title={createdId ? tr("Edit Document") : tr("Add Document")}
+      title={createdId ? tv("Edit Document for {{name}}", { name: partyName }) : tv("Add Document for {{name}}", { name: partyName })}
     >
       <form onSubmit={save} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -3411,6 +3415,7 @@ export function PartyDossier({
         <AddDocumentModal
           kind={kind}
           partyId={partyId}
+          partyName={p.legal_name || p.name}
           isClient={isClient}
           typeOptions={docTypeOptions}
           canAttach={mayAttach}
