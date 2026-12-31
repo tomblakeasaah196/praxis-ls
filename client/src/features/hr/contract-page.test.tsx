@@ -17,6 +17,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 const updateContract = vi.fn();
 const setContractStatus = vi.fn(async (..._a: unknown[]) => ({}));
 const deleteContract = vi.fn(async (..._a: unknown[]) => ({}));
+const renewContract = vi.fn(async (..._a: unknown[]) => ({}) as unknown);
 const updateEmployee = vi.fn(async (..._a: unknown[]) => ({}));
 vi.mock("@/lib/hr-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/hr-api")>("@/lib/hr-api");
@@ -28,6 +29,7 @@ vi.mock("@/lib/hr-api", async () => {
     },
     setContractStatus: (...a: unknown[]) => setContractStatus(...a),
     deleteContract: (...a: unknown[]) => deleteContract(...a),
+    renewContract: (...a: unknown[]) => renewContract(...a),
     updateEmployee: (...a: unknown[]) => updateEmployee(...a),
   };
 });
@@ -232,6 +234,47 @@ describe("ContractPage", () => {
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete Draft" }));
     await waitFor(() => expect(deleteContract).toHaveBeenCalledWith("c1"));
     expect(updateContract).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Mark Signed", "ISSUED", "Mark Awa Mbarga's contract as signed?", "Mark Signed", "SIGNED"],
+    ["End Contract", "SIGNED", "End Awa Mbarga's contract?", "End Contract", "ENDED"],
+  ])("%s asks first, and does nothing on Cancel (PEO-08)", async (item, status, question, yes, to) => {
+    const user = userEvent.setup();
+    setContractStatus.mockClear();
+    open({ "/contracts/c1/workspace": at({ status }) });
+    const press = async (answer: string) => {
+      await user.click(await screen.findByRole("button", { name: "More Actions" }));
+      await user.click(await screen.findByRole("menuitem", { name: item }));
+      await user.click(within(await screen.findByRole("dialog", { name: question })).getByRole("button", { name: answer }));
+    };
+    await press("Cancel");
+    expect(setContractStatus).not.toHaveBeenCalled();
+    await press(yes);
+    await waitFor(() => expect(setContractStatus).toHaveBeenCalledWith("c1", to));
+  });
+
+  it("Renew asks first, and opens the renewal that is already there (PEO-09)", async () => {
+    const user = userEvent.setup();
+    renewContract.mockResolvedValue({ hr_contract_id: "c2", already_renewed: true });
+    renderScreen(<Screens />, {
+      routes: { ...routes, "/contracts/c1/workspace": at({ status: "SIGNED", end_on: "2099-12-31" }), "/contracts/c2/workspace": at({ hr_contract_id: "c2" }) },
+      path: "/hr/contracts/c1",
+    });
+    await user.click(await screen.findByRole("button", { name: "More Actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Renew" }));
+    expect(renewContract).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("button", { name: "Create the Renewal" }));
+    await waitFor(() => expect(renewContract).toHaveBeenCalledWith("c1", {}));
+    expect(await screen.findByText(/already has a renewal/)).toBeInTheDocument();
+  });
+
+  it("offers no Renew on a permanent contract", async () => {
+    const user = userEvent.setup();
+    open({ "/contracts/c1/workspace": at({ status: "SIGNED", end_on: null }) });
+    await user.click(await screen.findByRole("button", { name: "More Actions" }));
+    expect(await screen.findByRole("menuitem", { name: "End Contract" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Renew" })).toBeNull();
   });
 
   it("goes back to the register once the draft is deleted, and when it was gone already (PPL-17)", async () => {

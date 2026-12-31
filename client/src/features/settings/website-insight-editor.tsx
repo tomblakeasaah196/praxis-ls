@@ -42,6 +42,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Pill } from "@/components/ui/pill";
 import { Segmented } from "@/components/ui/segmented";
 import { PinDialog } from "./website-insight-pin";
+import { ArticleActions } from "./website-insight-actions";
 import { fmtDay } from "./website-insight-dates";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { FileDrop, fileDropProps } from "@/components/ui/file-drop";
@@ -403,16 +404,29 @@ export function WebsiteInsightEditorPage() {
         description={tr("What it is called, where it lives on your site, and what it says.")}
         action={
           <div className="flex items-center gap-3">
-            <Pill tone={published ? "ok" : "mute"}>
-              {published ? tr("Published") : tr("Draft")}
-            </Pill>
+            {data && api.isScheduled(data) ? (
+              <Pill tone="blue">{tr("Scheduled")}</Pill>
+            ) : (
+              <Pill tone={published ? "ok" : "mute"}>
+                {published ? tr("Published") : tr("Draft")}
+              </Pill>
+            )}
             <Button variant="outline" onClick={leave}>
               {tr("All articles")}
             </Button>
             {editable && (
-              <Button disabled={!canSave} loading={busy} onClick={save}>
+              <Button variant={published || dirty ? "default" : "outline"} disabled={!canSave} loading={busy} onClick={save}>
                 {tr("Save")}
               </Button>
+            )}
+            {data && (
+              <ArticleActions
+                article={data}
+                dirty={dirty}
+                onChanged={reload}
+                onDeleted={() => nav("/settings/website/articles", { replace: true })}
+                onError={setSaveError}
+              />
             )}
           </div>
         }
@@ -427,7 +441,7 @@ export function WebsiteInsightEditorPage() {
            writer drafting a rewrite in the box and a writer publishing three
            half-finished paragraphs to their own site. */
         <Callout tone="warn" title={tr("This article is live")}>
-          {tr("Every save goes straight to your public site. To rework it out of sight, unpublish it from the list first.")}
+          {tr("Every save goes straight to your public site. To rework it out of sight, unpublish it first, behind the three dots.")}
         </Callout>
       )}
 
