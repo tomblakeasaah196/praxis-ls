@@ -708,6 +708,7 @@
         "cancel_end_of_employment",
         "request_employee_documents",
         "review_employee_document",
+        "merge_employee_papers",
         "use_passport_photo_as_avatar",
         "set_employee_papers_settings"
       ],
