@@ -230,7 +230,7 @@ describe("leaving", () => {
   it("asks when something changed, and not when nothing did", async () => {
     const { user, onClose } = await open(file());
     await user.click(screen.getByRole("button", { name: "Remove Container 1" }));
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.keyboard("{Escape}");
     expect(await screen.findByText("Close without saving?")).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Close Without Saving" }));

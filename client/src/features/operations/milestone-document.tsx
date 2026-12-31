@@ -139,7 +139,6 @@ export function MilestoneDocumentDialog({
     <ConfirmDialog
       open
       busy={busy}
-      dismissible={!copy.picked && !why}
       onClose={leave}
       title={
         later
