@@ -239,7 +239,7 @@ async function depositsOn(client, invoiceId) {
 async function acceptedQuotationFor(client, { dossierId = null, quotationId = null }) {
   if (!dossierId && !quotationId) return null;
   const { rows } = await client.query(
-    `SELECT quotation_id, doc_number, status, currency, fx_rate, total_ht, total_ttc, payment_terms_days
+    `SELECT quotation_id, doc_number, status, currency, fx_rate, total_ht, total_ttc, payment_terms_days, family_order, family_units
        FROM quotation
       WHERE (quotation_id = $2 OR dossier_id = $1) AND status IN ('ACCEPTED','CONVERTED')
       ORDER BY (quotation_id = $2) DESC NULLS LAST, answered_at DESC NULLS LAST, updated_at DESC, created_at DESC

@@ -681,6 +681,7 @@ d("The company wall", () => {
 
     // Nine signatures are drawn, about a second each on CI, and the first test of a run to draw one also
     // waits for the browser to start (5 to 21 s measured). Jest runs the biggest files first: that can be this one.
+    // Eight runs at once on GitHub took it past a minute (31/12/2026), and that held every deploy.
     it("signs as the team alone in a mailbox ordinary people of both companies work in, and as before in every other", async () => {
       const { VIEWER } = require("../../src/shared/db/viewer");
       const signatures = require("../../src/modules/mail/signature/signature.service");
@@ -713,7 +714,7 @@ d("The company wall", () => {
       expect(await signed(w.ceo, boxes.both)).toBe(false);
       expect(await signed(w.ceo, boxes.withCeo)).toBe(true);
       expect(await signed(w.ann, boxes.ours, "TEAM")).toBe(false);
-    }, 60_000);
+    }, 180_000);
 
     it("prints every managing director the law asks for, one of the other company too, by name and nothing else", async () => {
       const { VIEWER } = require("../../src/shared/db/viewer");
