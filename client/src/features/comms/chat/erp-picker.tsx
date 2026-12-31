@@ -26,7 +26,7 @@ import { localName, tr } from "@/lib/i18n";
 import { cardTitle } from "./card-title";
 import { kindName } from "./erp-card";
 import { money, dateDmy, enumLabel } from "@/lib/format";
-import { errMsg } from "@/lib/use-resource";
+import { errMsg, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/smartcomm-api";
 import type { ErpCard, ErpKind } from "@/lib/smartcomm-api";
 
@@ -61,9 +61,12 @@ export function ErpPicker({
 }) {
   const [term, setTerm] = React.useState("");
   const [kind, setKind] = React.useState<ErpKind>("");
-  // Only the kinds this reader may open (audit K20). Without the list the search
-  // still works, over all of them.
-  const [offered, setOffered] = React.useState<{ kind: ErpKind; name: string }[]>([]);
+  // Only the kinds this reader may open (audit K20). While the list is on its way
+  // the search works all the same, over every one of them.
+  const { data: known } = useResource(() => api.erpKinds(), []);
+  const offered = (known || [])
+    .map((k) => ({ kind: k.kind, name: localName(k.label.en, k.label.fr) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const [rows, setRows] = React.useState<ErpCard[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -105,23 +108,6 @@ export function ErpPicker({
       setKind("");
       setError(null);
     }
-  }, [open]);
-
-  React.useEffect(() => {
-    if (!open) return undefined;
-    let alive = true;
-    api
-      .erpKinds()
-      .then((all) => {
-        const named = all.map((k) => ({ kind: k.kind, name: localName(k.label.en, k.label.fr) }));
-        if (alive) setOffered(named.sort((a, b) => a.name.localeCompare(b.name)));
-      })
-      .catch(() => {
-        /* @silent:enrichment the search below works over every kind without the list */
-      });
-    return () => {
-      alive = false;
-    };
   }, [open]);
 
   const content = (

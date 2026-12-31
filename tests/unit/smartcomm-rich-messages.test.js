@@ -245,6 +245,12 @@ describe("ERP references resolve against the READER, not the sender", () => {
     expect(erp.KINDS).not.toEqual(expect.arrayContaining(["TREASURY_ACCOUNT"]));
   });
 
+  it("has a name for one record of each kind, on its card", () => {
+    const card = require("fs").readFileSync(require.resolve("../../client/src/features/comms/chat/erp-card.tsx"), "utf8");
+    const names = card.slice(card.indexOf("const KIND_LABEL"), card.indexOf("export const kindName"));
+    expect(erp.KINDS.filter((k) => !names.includes(`  ${k}: "`))).toEqual([]);
+  });
+
   it("opens each record where the app's search opens it", async () => {
     const at = async (kind, row = {}) => {
       const c = { query: async () => ({ rows: [{ id: "r-1", party_id: "p-1", lead_id: "l-1", ...row }] }) };
