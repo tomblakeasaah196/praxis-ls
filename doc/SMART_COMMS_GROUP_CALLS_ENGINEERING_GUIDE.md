@@ -1665,7 +1665,7 @@ one-to-one transcripts are identical to before on the same recordings.
 
 `feat(comms): show a Praxis page or a window in a call`
 
-> **BUILT 31/12/2026, for group calls.** **ON LIVE since 31/12/2026, 09:30 UTC.** In a call of two it is a pull request of its own.
+> **BUILT 31/12/2026, for group calls.** **ON LIVE since 31/12/2026, 09:30 UTC.** In a call of two it goes another way: see "In a call of two" below.
 >
 > | File (`client/src`) | What it does |
 > | --- | --- |
@@ -1809,12 +1809,15 @@ showing.
 > - **An old page on the other side** is known before anything is made
 >   (`caller_app`, `callee_app`): whoever shares reads their name, and what to ask them.
 > - **On hold** nothing is shared; when the hold is over, Share Again is offered.
+> - **The call server is away:** the answer is a 424, not a 503. A page takes any 503 as
+>   "Praxis cannot be reached": it read "Connection restored." after every try to pick the
+>   picture up, and loaded everything anew while the line was at its worst.
 >
 > **The voices first, here as well.** The pace of §7.5 listens to the voice on the
 > call's own line. In a room everybody's sound is made to survive a bad line; this voice
 > is not, and two things were wrong until they were measured:
 >
-> - *A line that breaks the voice by itself.* With 5 % lost, 4.4 % of the voice was made
+> - *A line that breaks the voice by itself.* With 5 % lost, 4 to 5 % of the voice was made
 >   up without any picture, and the picture stood still for the whole call and helped
 >   nobody. The voice is compared with itself, as it was before the picture.
 > - *A voice that comes late.* On 300 kbit/s nothing was made up any more, and every
@@ -1826,13 +1829,13 @@ showing.
 > | Line of whoever looks | Not shared | Shared, somebody scrolls through a table |
 > | --- | --- | --- |
 > | 500 kbit/s | 0.0 % made up | 0.5 % in a minute, small and slow |
-> | 300 kbit/s | 0.0 % | 0.7 % in a minute, still after 12 s |
-> | 150 ms and 5 % lost | 4.4 % | 4.7 %, sharp after half a minute |
+> | 300 kbit/s | 0.0 % | 0.7 to 0.8 % in a minute, still after 4 to 12 s |
+> | 150 ms and 5 % lost | 4.4 and 5.1 % | 4.7 and 5.0 %, sharp after half a minute |
 >
 > The weak line at the end of whoever shares: 0.0 % both ways on 500 kbit/s, since
 > nobody is sent a size that nobody asks for. A line that was cut 12 times for 3 s: the
-> voices were back after 75 ms with a shared screen and 70 ms without; 4 times for 14 s,
-> after 154 and 137 ms. The call server away for 8 s: the picture is back by itself. For
+> voices were back after 78 ms, with a shared screen and without; 4 times for 14 s, after
+> 154 and 137 ms. The call server away for 8 s: the picture is back by itself. For
 > longer than 30 s: "Your screen is no longer shared". Neither voice had a gap.
 >
 > **Not tested:** real phones, a mobile network, the relay, Safari and Firefox.
