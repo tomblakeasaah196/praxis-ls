@@ -245,6 +245,9 @@ describe("Listen reads an answer in the language it is written in", () => {
     await press("Stop");
     await press("Listen");
     await waitFor(() => expect(said).toHaveLength(1), { timeout: 3000 });
+    // The first press still waits for the list: its wait ends here too, before the stub goes, and adds nothing.
+    await act(() => new Promise((r) => setTimeout(r, 200)));
+    expect(said).toHaveLength(1);
     expect(failed).not.toHaveBeenCalled();
   });
 });
