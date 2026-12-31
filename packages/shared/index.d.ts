@@ -1475,11 +1475,12 @@ export declare namespace groupCall {
     ring: z.ZodDefault<z.ZodArray<z.ZodString>>;
     record: z.ZodOptional<z.ZodBoolean>;
   }>;
-  const join: z.ZodObject<{ app: z.ZodNumber; stay: z.ZodOptional<z.ZodNumber>; leave_current: z.ZodOptional<z.ZodBoolean> }>;
+  const join: z.ZodObject<{ app: z.ZodNumber; stay: z.ZodOptional<z.ZodNumber>; showing: z.ZodOptional<z.ZodBoolean>; leave_current: z.ZodOptional<z.ZodBoolean> }>;
   const leave: z.ZodObject<{ stay: z.ZodOptional<z.ZodNumber>; closing: z.ZodOptional<z.ZodBoolean> }>;
   const people: z.ZodObject<{ app: z.ZodOptional<z.ZodNumber>; user_ids: z.ZodArray<z.ZodString> }>;
   const lock: z.ZodObject<{ locked: z.ZodBoolean }>;
   const host: z.ZodType<{ user_id?: string; next?: string | null }>;
+  const show: z.ZodType<{ on: boolean; stay?: number; user_id?: string }>;
 }
 
 /**

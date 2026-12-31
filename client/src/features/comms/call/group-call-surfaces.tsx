@@ -25,10 +25,13 @@ import { setCallView, useCallView, useStripOnScreen } from "./call-view";
 import { groupOf, isEntering, noteOf, recordingOf, statusOf, useGroupVoices } from "./group-here";
 import { GroupCutCard } from "./group-lines";
 import {
-  addPeople, answerGroup, chooseGroupRecording, clearGroupCut, clearGroupProblem, declineGroup, dismissInvite, endForEveryone,
+  addPeople, answerGroup, chooseGroupRecording, clearGroupCut, clearGroupProblem, declineGroup, dismissInvite, endForEveryone, groupShow,
   joinGroup, leaveGroup, lockMicrophones, makeHost, muteEveryone, muteSomeone, removeSomeone, resumeGroupAudio, setGroupMuted,
   setGroupNoise, setGroupOutput, setGroupRoute, takeGroupMicrophoneBack, useGroupCall, useGroupPart,
 } from "./group-session";
+import { usePageIsShown } from "./group-show";
+import { useShownOnStage } from "./group-show-here";
+import { ShownLine } from "./group-show-surfaces";
 import { GroupStage } from "./group-stage";
 import { openGroupStart } from "./group-start-open";
 import { countOn, facesOf, inviteWords, isOnStage, placesLeft } from "./group-view";
@@ -45,7 +48,9 @@ type Props = {
 export function GroupCallSurfaces({ design, me, soundBlocked, onEnableSound, onOpenConversation }: Props) {
   const phase = useGroupPart((s) => s.phase);
   const where = useGroupPart(groupOf);
-  const inThread = useStripOnScreen(where);
+  // A page that others look at has nothing of the call in it.
+  const pageShown = usePageIsShown(groupShow);
+  const inThread = useStripOnScreen(where) && !pageShown;
   const view = useCallView();
   if (phase === "incoming" && !inThread) {
     return <Ring design={design} me={me} soundBlocked={soundBlocked} onEnableSound={onEnableSound} />;
@@ -89,6 +94,7 @@ function Stage({ design }: { design: CallScreen }) {
     clearGroupProblem();
   };
   const leads = !!me && call?.host_id === me;
+  const shown = useShownOnStage(leads, !isEntering(g));
   return (
     <GroupStage
       design={design}
@@ -142,6 +148,7 @@ function Stage({ design }: { design: CallScreen }) {
       onMuteAll={() => void muteEveryone()}
       onLock={(locked) => void lockMicrophones(locked)}
       onEndForAll={() => void endForEveryone()}
+      {...shown}
     />
   );
 }
@@ -171,7 +178,7 @@ function Bar({ design, onOpenConversation }: Pick<Props, "design" | "onOpenConve
         status: statusOf(g),
         held: g.held,
         note: noteOf(g),
-        beside: <GroupBeside />,
+        beside: <><ShownLine /><GroupBeside /></>,
       }}
     />
   );

@@ -15,7 +15,7 @@
 const callRepo = require("./smartcomm.call.repo");
 const repo = require("./smartcomm.group-call.repo");
 const rules = require("./smartcomm.group-call.rules");
-const { isLive } = require("./smartcomm.call.vocab");
+const { isLive, APP_LEVELS } = require("./smartcomm.call.vocab");
 const realtime = require("../../realtime");
 const requestContext = require("../../config/request-context");
 const viewers = require("../../shared/db/viewer");
@@ -65,6 +65,7 @@ function stateOf(call, people, { chatName = null, recording = false, now = Date.
       seat: p.seat,
       state: p.state,
       in_room: inRoom(p),
+      sees_screen: Number(p.app || 0) >= APP_LEVELS.screen,
       invited_by: p.invited_by || null,
       ...(p.state === "RINGING" ? { ring_ends_at: iso(rules.ringEndsAt(p)) } : {}),
     })),

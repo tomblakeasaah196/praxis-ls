@@ -2838,6 +2838,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/smartcomm/calls/:id/recording/complete` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/rejoin` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/resume` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/show` | — |
 | GET | `/api/tenant/smartcomm/calls/:id/summary` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/discard` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/later` | — |
@@ -2918,6 +2919,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/smartcomm/held-call/recording/complete` | — |
 | POST | `/api/tenant/smartcomm/held-call/rejoin` | — |
 | POST | `/api/tenant/smartcomm/held-call/resume` | — |
+| POST | `/api/tenant/smartcomm/held-call/show` | — |
 | POST | `/api/tenant/smartcomm/held-call/view` | — |
 | GET | `/api/tenant/smartcomm/links/image` | — |
 | POST | `/api/tenant/smartcomm/links/preview` | — |

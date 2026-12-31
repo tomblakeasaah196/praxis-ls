@@ -497,7 +497,7 @@ module.exports = {
     groupId: req.body.group_id, ring: req.body.ring, record: req.body.record, app: req.body.app, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
   }))),
   joinCall: A(async (c, req) => withAddress(req, await groups.join(c, {
-    ...onCall(req), app: req.body.app, stay: req.body.stay ?? null, locked: !!req.heldCall,
+    ...onCall(req), app: req.body.app, stay: req.body.stay ?? null, showing: req.body.showing === true, locked: !!req.heldCall,
     // A locked page holds the key of one call, and may end no other with it.
     leaveCurrent: !req.heldCall && req.body.leave_current === true,
   }))),
@@ -508,6 +508,9 @@ module.exports = {
   muteAllOnCall: A((c, req) => groups.muteAll(c, onCall(req))),
   lockCall: A((c, req) => groups.lock(c, { ...onCall(req), locked: req.body.locked })),
   setCallHost: A((c, req) => groups.setHost(c, { ...onCall(req), userId: req.body.user_id || null, next: req.body.next })),
+  showOnCall: A((c, req) => require("./smartcomm.group-call.show").show(c, {
+    ...onCall(req), on: req.body.on, userId: req.body.user_id || null, stay: req.body.stay ?? null, locked: !!req.heldCall,
+  })),
   endCallForAll: A((c, req) => groups.endForAll(c, onCall(req))),
   // The outside companies are named to whoever administers settings; everyone
   // else is told that outside services do it (owner, 26/12/2026).

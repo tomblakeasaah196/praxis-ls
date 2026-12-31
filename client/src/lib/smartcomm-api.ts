@@ -956,9 +956,10 @@ export const eraseUserCallRecords = (userId: string) =>
  * the dial, at the answer, on a return, with every beat and with every read of
  * calls. The server does not turn the recording on towards a page that would not
  * hear of it (1), and gives a group call only to one that knows what it is, and
- * records its own person's voice there (3).
+ * records its own person's voice there (3). 4 draws a screen somebody shares:
+ * whoever shares reads who cannot see it.
  */
-export const CALL_APP = 3;
+export const CALL_APP = 4;
 
 /** Dial on a DIRECT channel. The partner is resolved server-side; `ice` is
  *  the dialer's config for the engine to start collecting candidates. */

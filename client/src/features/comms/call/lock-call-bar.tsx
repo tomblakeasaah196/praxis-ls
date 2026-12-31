@@ -22,6 +22,7 @@ import { KeepScreenOnNote, ReconnectingLine, RecordingNotice } from "./call-part
 import { GroupNote } from "./group-lines";
 import { countOn, peopleWords } from "./group-view";
 import { groupIsHere, isEntering, noteOf, recordingOf, statusOf } from "./group-here";
+import { ShownOnLock } from "./group-show-surfaces";
 import { leaveGroup, setGroupMuted, takeGroupMicrophoneBack, useGroupCall, useGroupPart } from "./group-session";
 
 /** The dark ground of the lock screen, whatever the theme. */
@@ -80,13 +81,15 @@ function GroupOnLock() {
       onMute={() => setGroupMuted(!g.muted)}
       onLeave={() => void leaveGroup()}
       onTakeMicrophoneBack={() => void takeGroupMicrophoneBack()}
-    />
+    >
+      <ShownOnLock />
+    </LockGroupBar>
   );
 }
 
 /** A group call on the lock screen: the time, how many, Mute and Leave. No name,
  *  no face, and not the conversation it is in. */
-export function LockGroupBar({ status, live, people, muted, held = false, recovering = false, away = false, micNeedsTap = false, note, recorded, recordingStarted = false, onMute, onLeave, onTakeMicrophoneBack }: {
+export function LockGroupBar({ status, live, people, muted, held = false, recovering = false, away = false, micNeedsTap = false, note, recorded, recordingStarted = false, onMute, onLeave, onTakeMicrophoneBack, children }: {
   /** The clock, or what it is waiting for. */
   status: string;
   live: boolean;
@@ -105,6 +108,7 @@ export function LockGroupBar({ status, live, people, muted, held = false, recove
   onMute: () => void;
   onLeave: () => void;
   onTakeMicrophoneBack?: () => void;
+  children?: React.ReactNode;
 }) {
   return (
     <section aria-label={tr("Group Call")} data-call-surface="lock" className={CARD}>
@@ -128,6 +132,7 @@ export function LockGroupBar({ status, live, people, muted, held = false, recove
       {away && micNeedsTap && (
         <Button size="sm" className="mt-2 self-start" onClick={onTakeMicrophoneBack} icon={null}>{tr("Turn the Microphone On")}</Button>
       )}
+      {children}
       <KeepScreenOnNote className="mt-2" />
     </section>
   );

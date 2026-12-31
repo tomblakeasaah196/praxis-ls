@@ -302,7 +302,7 @@ async function relayFor(client, { id, actor }) {
  * `locked`: the page holds only the call's key, because Praxis is locked. It
  * comes back into the call it is on and into nothing else, and reads no name.
  */
-async function join(client, { id, actor, app, stay = null, leaveCurrent = false, locked = false, tenantMeta = null, env = "live" }) {
+async function join(client, { id, actor, app, stay = null, showing = false, leaveCurrent = false, locked = false, tenantMeta = null, env = "live" }) {
   const me = actor.user_id;
   const where = { tenantMeta, env };
   const { call } = await reads.openTo(client, { id, actor });
@@ -316,7 +316,7 @@ async function join(client, { id, actor, app, stay = null, leaveCurrent = false,
     const ended = await otherCalls.leaveOthers(client, { actor, call, two, leaveCurrent, where });
     const t = await turn(client, { callId: id, actor, ...where }, (now) => {
       if (locked && (now.person(me) || {}).state !== "JOINED") throw refuse.over();
-      return comeIn(now, { me, app, stay });
+      return comeIn(now, { me, app, stay, showing });
     });
     if (!t || t.over) throw refuse.over();
     if (t.out.first && two.length) ended.push(...await otherCalls.closeWaiting(client, two));
@@ -334,7 +334,7 @@ async function join(client, { id, actor, app, stay = null, leaveCurrent = false,
 }
 
 /** One person comes in: the turn's own part of `join`. */
-async function comeIn(t, { me, app, stay }) {
+async function comeIn(t, { me, app, stay, showing }) {
   const { client, call } = t;
   const was = t.person(me);
   const { call_id: callId } = call;
@@ -367,6 +367,9 @@ async function comeIn(t, { me, app, stay }) {
   } else {
     await t.add({ userId: me, state: "JOINED", app, turnToken: newToken() });
   }
+
+  // Only a page that lost nothing but its line still has the picture it showed.
+  if (call.presenter_id === me && !(samePage && showing)) t.change({ presenter_id: null });
 
   // Whoever started it leads it again when they come back.
   const leads = t.person(t.call.host_id);

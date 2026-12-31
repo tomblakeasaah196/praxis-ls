@@ -149,6 +149,7 @@ async function compare(client, { callId, there, silent, joined, where }) {
   const left = Object.fromEntries(Object.entries(silent || {}).filter(([userId]) => !inRoom.has(userId)));
   if (Object.keys(left).length) await leftBehind(client, { callId, silent: left, looked: joined, ...where });
   await afterCommit(client, () => tidyRoom(client, { callId, there }));
+  await require("./smartcomm.group-call.show").withoutPicture(client, { callId, there, redis: redis(), ...where });
   return { here: inRoom.size, left: Object.keys(left).length };
 }
 

@@ -57,6 +57,8 @@ export function useStripOnScreen(groupId: string | null | undefined): boolean {
   return React.useSyncExternalStore(subscribe, read, read);
 }
 
+export const viewNow = (): CallView => view;
+
 export function useCallView(): CallView {
   return React.useSyncExternalStore(subscribe, () => view, () => view);
 }

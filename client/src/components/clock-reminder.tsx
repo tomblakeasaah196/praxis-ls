@@ -35,6 +35,7 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { useOnTop } from "@/components/ui/on-top";
 import { ClockIcon } from "@/components/ui/icons";
 import { timeFmt } from "@/lib/format";
 import i18n from "@/lib/i18n";
@@ -68,6 +69,7 @@ export function windowFor(clock: ReminderClock): ClockReminder["kind"] | null {
 
 export function ClockReminderWindow({ clock }: { clock: ReminderClock }) {
   const toast = useToast();
+  const onTop = useOnTop();
   const kind = windowFor(clock);
   const [snoozing, setSnoozing] = React.useState<30 | 60 | null>(null);
   // Stepping aside: the clock's own questions come first.
@@ -90,7 +92,7 @@ export function ClockReminderWindow({ clock }: { clock: ReminderClock }) {
 
   return (
     <RadixDialog.Root open={open}>
-      <RadixDialog.Portal>
+      <RadixDialog.Portal container={onTop}>
         <RadixDialog.Overlay className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-md motion-safe:animate-fade-in" />
         <RadixDialog.Content
           // No close button, Escape or backdrop click: see the header.

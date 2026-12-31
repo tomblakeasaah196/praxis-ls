@@ -36,6 +36,7 @@
 import * as React from "react";
 import * as RadixTooltip from "@radix-ui/react-tooltip";
 import { cn } from "@/lib/cn";
+import { useOnTop } from "@/components/ui/on-top";
 
 /** Mount once near the root. `delayDuration` 300ms is deliberate: long enough
  *  that tooltips do not flash while the pointer crosses a toolbar, short enough
@@ -66,10 +67,11 @@ export function Tooltip({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
+  const onTop = useOnTop();
   return (
     <RadixTooltip.Root open={open} onOpenChange={onOpenChange}>
       <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
-      <RadixTooltip.Portal>
+      <RadixTooltip.Portal container={onTop}>
         <RadixTooltip.Content
           side={side}
           sideOffset={6}

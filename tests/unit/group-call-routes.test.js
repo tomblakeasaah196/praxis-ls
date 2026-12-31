@@ -43,6 +43,8 @@ describe("each door of a group call", () => {
   test("leaving and ending are never behind a switch: turning group calls off keeps nobody on one", () => {
     expect(doors("post", "/calls/:id/leave")).toEqual({ features: [], right: ["MOD-64V view"], limit: [] });
     expect(doors("post", "/calls/:id/end")).toEqual({ features: [], right: ["MOD-64V view"], limit: ["call-host 60"] });
+    // Sharing asks for both and stopping for none: group-call-show.test.js.
+    expect(doors("post", "/calls/:id/show")).toEqual({ features: [], right: ["MOD-64V view"], limit: ["call-show 30"] });
   });
 });
 
@@ -75,5 +77,13 @@ describe("what a page may send", () => {
     expect(ok("people", { user_ids: [ID] })).toBe(true);
     expect(ok("people", { user_ids: [] })).toBe(false);
     expect(ok("lock", { locked: true, forever: true })).toBe(false);
+  });
+
+  test("a screen is shown for oneself only; stopping may name whose", () => {
+    expect(ok("show", { on: true, stay: 1 })).toBe(true);
+    expect(ok("show", { on: false })).toBe(true);
+    expect(ok("show", { on: false, user_id: ID })).toBe(true);
+    expect(ok("show", { on: true, user_id: ID })).toBe(false);
+    expect(ok("show", {})).toBe(false);
   });
 });

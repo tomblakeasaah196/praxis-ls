@@ -119,6 +119,25 @@ describe("the call screen of a group", () => {
     return { ...h, actions, view };
   };
 
+  it.each(DESIGNS)("%s: beside a shared screen everybody is there in small, with what the host may do", async (design) => {
+    const faces = facesOf(call(7, {}, { 5: "RINGING" }), "u0", room(7, { u1: { lost: true }, u2: { muted: true }, u3: { quality: "poor" } }), OK);
+    const { actions, view } = stage({ design, faces, picture: <p>Their screen</p> });
+    expect(document.querySelector("[data-call-people=tiny]")!.children).toHaveLength(8);
+    expect(within(person(NAMES[1])).getAllByText("Reconnecting").length).toBeGreaterThan(0);
+    expect(within(person(NAMES[2])).getByText(/^Microphone muted/)).toBeTruthy();
+    expect(within(person(NAMES[3])).getByText(/Poor connection/)).toBeTruthy();
+    expect(within(person(NAMES[5])).getAllByText("Ringing").length).toBeGreaterThan(0);
+    await userEvent.click(within(person(NAMES[4])).getByRole("button", { name: `Options for ${NAMES[4]}` }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove from Call" }));
+    expect(actions.onRemove).toHaveBeenCalledWith("u4");
+    expect(await axe(view.container)).toHaveNoViolations();
+  });
+
+  it("beside a large picture on a computer a few people keep their size", () => {
+    stage({ picture: <p>Their screen</p>, pictureAt: "beside" });
+    expect(document.querySelector("[data-call-people=tiny]")).toBeNull();
+  });
+
   it.each(DESIGNS)("%s: says who is on it, how long, and that it is not recorded", (design) => {
     stage({ design }, 8);
     expect(screen.getByRole("dialog", { name: "Group call, Operations" })).toBeInTheDocument();

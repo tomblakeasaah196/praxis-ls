@@ -45,6 +45,7 @@ import { cn } from "@/lib/cn";
 import { tr, tv } from "@/lib/i18n";
 import { XIcon, AlertTriangleIcon } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
+import { useOnTop } from "@/components/ui/on-top";
 
 export function Dialog({
   open,
@@ -161,9 +162,10 @@ export function Dialog({
     if (open) openerRef.current = document.activeElement as HTMLElement | null;
   }, [open]);
 
+  const onTop = useOnTop();
   return (
     <RadixDialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
-      <RadixDialog.Portal>
+      <RadixDialog.Portal container={onTop}>
         <RadixDialog.Overlay className={cn("fixed inset-0 z-50 bg-black/40 backdrop-blur-sm animate-fade-in", overCall && "z-[80]")} />
         <RadixDialog.Content
           // A notice floating above the window (a toast, "New version available")

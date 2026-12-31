@@ -21,6 +21,21 @@ rtc:
     video:
       max_ratio: 0.2
       burst_bytes: 64000
+video:
+  # A size nobody looks at is switched off where it is made, after this long.
+  # Each switch sends everybody a whole page anew, so not after a few seconds.
+  dynacast_pause_delay: 30s
+  # A shown page is sent in two sizes, and a page nobody touches sends nothing.
+  # The server takes two silent seconds for "this size is gone" and sends the
+  # other one, to a weak line too, which then loses its voices. So the small
+  # size (0) counts as there for a minute; the sharp one keeps the two seconds.
+  stream_tracker_manager:
+    screenshare:
+      packet_tracker:
+        0:
+          samples_required: 1
+          cycles_required: 1
+          cycle_duration: 60s
 room:
   # A room exists only because Praxis made it. A pass for a call that has
   # ended opens nothing.

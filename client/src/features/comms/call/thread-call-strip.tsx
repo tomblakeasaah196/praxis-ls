@@ -30,8 +30,10 @@ import { useCallView, setCallView, stripOnScreen } from "./call-view";
 import { groupIsHere, groupOf, noteOf, recordingOf, statusOf, useCallInChat, useWayIn, type CallInChat } from "./group-here";
 import { GroupJoinLine, GroupLiveLine, GroupRingLine } from "./group-lines";
 import {
-  answerGroup, chooseGroupRecording, clearGroupRefused, declineGroup, groupCallNow, leaveGroup, setGroupMuted, useGroupCall, useGroupPart,
+  answerGroup, chooseGroupRecording, clearGroupRefused, declineGroup, groupCallNow, groupShow, leaveGroup, setGroupMuted, useGroupCall, useGroupPart,
 } from "./group-session";
+import { usePageIsShown } from "./group-show";
+import { ShownLine } from "./group-show-surfaces";
 import { countOn } from "./group-view";
 
 /** The strip for `groupId`'s call, or nothing when no call is on it. */
@@ -132,8 +134,10 @@ function GroupStrip({ groupId, running }: { groupId: string; running: ChatGroupC
   const mine = useGroupPart(groupOf) === groupId;
   const inChat = useCallInChat(groupId, running);
   const view = useCallView();
+  // Not in a page that others look at: the bar has it meanwhile.
+  const pageShown = usePageIsShown(groupShow);
   if (mine && phase === "incoming") return <GroupRings />;
-  if (mine && groupIsHere({ phase })) return view === "full" ? null : <GroupLive />;
+  if (mine && groupIsHere({ phase })) return view === "full" || pageShown ? null : <GroupLive />;
   return inChat && phase !== "starting" ? <GroupWayIn key={inChat.callId} groupId={groupId} call={inChat} /> : null;
 }
 
@@ -171,6 +175,7 @@ function GroupLive() {
     >
       <RecordingChoice {...recording.choosing} onChoose={(on) => void chooseGroupRecording(on)} className="mt-1" />
       <ReconnectingLine on={g.recovering && g.arrived && !g.away} />
+      <ShownLine />
       <GroupBeside />
       <KeepScreenOnNote />
     </GroupLiveLine>
