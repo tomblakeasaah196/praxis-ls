@@ -23,8 +23,7 @@
 import { rounding } from "@shared";
 import { boxName } from "@/lib/container-types";
 import { dictLabel, lineName } from "@/lib/dict-label";
-import { tr, tv, currentLocale } from "@/lib/i18n";
-import { roleName } from "@/lib/names";
+import { tr, currentLocale } from "@/lib/i18n";
 import { amount } from "@/lib/format";
 import { STD_RATE } from "@/lib/supplier-vat";
 import { rateOf, rateText, type VatCode } from "@/lib/vat";
@@ -419,15 +418,4 @@ export function computeTotals(lines: LineDraft[], decimals: number): SheetTotals
     recoverable_vat: recovered,
     cash_budget: round2(cost + recovered),
   };
-}
-
-/**
- * Whom an approval waits on, in the owner's words (E2E-02): "Waiting for CEO
- * approval" for a role, "Waiting for approval from Awa Njoya" for a person,
- * "Waiting for approval" when the task names neither.
- */
-export function waitingWords(a?: api.Costing["approval"] | null): string {
-  if (a?.role_name) return tv("Waiting for {{role}} approval", { role: roleName(a.role_name) });
-  if (a?.user_name) return tv("Waiting for approval from {{name}}", { name: a.user_name });
-  return tr("Waiting for approval");
 }

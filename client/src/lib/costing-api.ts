@@ -2,6 +2,7 @@
  * Costing API helpers — costing sheets, cost tracking (actuals), cash requests,
  * régie d'avance. Routes mirror src/modules/costing/*.
  */
+import type { PendingApproval } from "@/lib/approval-state";
 import type { SigningProof } from "@/lib/signing-proof";
 import { tenant, tenantDownload, uploadFile } from "./api-client";
 import { langParam } from "./i18n";
@@ -178,15 +179,9 @@ export type Costing = {
   file?: CostingFile | null;
   /** ENG-04: a sheet priced for a request before any file names it here. */
   request?: CostingRequestSource | null;
-  /** E2E-02: the open approval task, when the sheet waits on one. `in_chain`
-   *  is a step of the Costing approval chain (decided from Approvals); false is
-   *  a decision taken on the sheet itself (no chain configured). */
-  approval?: {
-    approval_task_id: string;
-    in_chain: boolean;
-    role_name: string | null;
-    user_name: string | null;
-  } | null;
+  /** Whose answer it waits for, and whether the reader may give it: its approval,
+   *  its next version's, or a request to open it again. */
+  approval?: PendingApproval | null;
   /** ENG-04: the ask this sheet answers, if Operations price it from the queue. */
   costing_request?: {
     costing_request_id: string;

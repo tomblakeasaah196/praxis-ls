@@ -349,27 +349,27 @@ describe("the next version of an approved costing (15872)", () => {
     dropped: ["l-1"],
     totals: { ...SHEET.totals, service_cost: 0, disbursement_total: 363_160, total_ht: 363_160, vat_total: 69_908, total_ttc: 433_068, total_cost: 363_160, upstream_vat_total: 69_908, cash_budget: 433_068, total_ttc_xaf: 433_068 },
   };
-  const waiting = (in_chain: boolean) => ({
+  const waiting = {
     ...SHEET, status: "APPROVED_LOCKED", next_version: next,
-    approval: { approval_task_id: "t-1", in_chain, role_name: null, user_name: null },
-  });
+    approval: { approval_task_id: "t-1", decision: "approve", on_record: true, waits_for: null, may_decide: false, can_override: false },
+  };
 
   it("says the approved sheet stays in use, why it changes and what moves", async () => {
-    renderSheet(waiting(false));
+    renderSheet(waiting);
     expect(await screen.findByText("A new version of this costing is waiting for approval")).toBeVisible();
-    expect(screen.getByText("The approved costing stays in use until it is decided.")).toBeVisible();
+    expect(screen.getByText(/The approved costing stays in use until it is decided\./)).toBeVisible();
     expect(screen.getByText("The gate-out moved")).toBeVisible();
     expect(screen.getByText(/Proposed by Marie Atangana/)).toBeVisible();
     expect(screen.getByText("20,000 XAF → 161,580 XAF")).toBeVisible();
     // It is still the approved costing, and it is not reopened under the decision.
     expect(screen.getByText("Approved")).toBeVisible();
     expect(screen.queryByRole("button", { name: /Request Unlock/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Approve the New Version" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Reject the New Version" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeVisible();
   });
 
   it("shows the new version first: its lines, what changed on each, and its total", async () => {
-    const { container } = renderSheet(waiting(false));
+    const { container } = renderSheet(waiting);
     expect(await screen.findByRole("radio", { name: "New Version" })).toBeChecked();
     const said = () => container.textContent ?? "";
     expect(screen.getByText("Port Storage")).toBeVisible();
@@ -381,7 +381,7 @@ describe("the next version of an approved costing (15872)", () => {
   });
 
   it("switches to the costing in use, where a line the version takes away says so", async () => {
-    const { container } = renderSheet(waiting(false));
+    const { container } = renderSheet(waiting);
     fireEvent.click(await screen.findByRole("radio", { name: "In Use Now" }));
     const gone = await screen.findByText("Removed in the new version");
     expect(gone).toBeVisible();
@@ -400,8 +400,8 @@ describe("the next version of an approved costing (15872)", () => {
   });
 
   it("asks why before it is refused, and says the approved one stays", async () => {
-    renderSheet(waiting(false));
-    fireEvent.click(await screen.findByRole("button", { name: "Reject the New Version" }));
+    renderSheet(waiting);
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
     const ask = await screen.findByRole("dialog");
     expect(ask).toHaveTextContent("Reject the new version?");
     expect(ask).toHaveTextContent("The approved costing stays as it is. Whoever proposed the version reads your reason.");
@@ -415,12 +415,6 @@ describe("the next version of an approved costing (15872)", () => {
     });
     const trail = (await screen.findByText("Wait for the shipping line.")).closest("dl")!;
     expect(within(trail).getAllByRole("term").map((e) => e.textContent)).toEqual(["Approved", "New Version Rejected"]);
-  });
-
-  it("is decided in Approvals when it is in a chain", async () => {
-    renderSheet(waiting(true));
-    expect(await screen.findByRole("link", { name: "Open in Approvals" })).toHaveAttribute("href", "/control/approvals?focus=t-1");
-    expect(screen.queryByRole("button", { name: "Approve the New Version" })).toBeNull();
   });
 });
 
@@ -686,7 +680,7 @@ describe("on a phone, a costing opens as a full-screen sheet", () => {
  *    worksheet, so with edits in the buffer the preview came up without them —
  *    on a new sheet, empty — and they were gone on the way back.
  */
-describe("Print / Preview", () => {
+describe("View", () => {
   function LocationProbe() {
     const loc = useLocation();
     return <output data-testid="loc">{loc.pathname}</output>;
@@ -723,7 +717,7 @@ describe("Print / Preview", () => {
     const user = userEvent.setup();
     renderWithPreview();
     await user.click(
-      await screen.findByRole("button", { name: "Print / Preview" }),
+      await screen.findByRole("button", { name: "View" }),
     );
 
     expect(await screen.findByText("document page")).toBeInTheDocument();
@@ -736,7 +730,7 @@ describe("Print / Preview", () => {
     const user = userEvent.setup();
     renderWithPreview();
     await user.type(await screen.findByLabelText("Remarks"), " Rechecked.");
-    await user.click(screen.getByRole("button", { name: "Print / Preview" }));
+    await user.click(screen.getByRole("button", { name: "View" }));
 
     expect(
       await screen.findByText("Save your changes before previewing?"),
@@ -757,7 +751,7 @@ describe("Print / Preview", () => {
     renderWithPreview();
     const remarks = await screen.findByLabelText("Remarks");
     await user.type(remarks, " Rechecked.");
-    await user.click(screen.getByRole("button", { name: "Print / Preview" }));
+    await user.click(screen.getByRole("button", { name: "View" }));
     await user.click(await screen.findByRole("button", { name: "Go Back" }));
 
     expect(screen.getByTestId("loc")).toHaveTextContent(

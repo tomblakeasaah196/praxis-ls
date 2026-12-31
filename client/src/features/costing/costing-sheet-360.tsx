@@ -30,8 +30,8 @@
 import { AccessLink } from "@/components/ui/access-link";
 import * as React from "react";
 import { useParams } from "react-router-dom";
-import { Record360Page, Record360Header } from "@/components/record-360";
-import { Dialog } from "@/components/ui/dialog";
+import { Record360Page } from "@/components/record-360";
+import { WorksheetHeader } from "@/components/worksheet";
 import { RecordSheet, SHEET_ACTIONS } from "@/components/ui/record-sheet";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import type { SigningProof } from "@/lib/signing-proof";
@@ -60,14 +60,13 @@ import { DraftBanner } from "@/components/ui/draft-banner";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
-import { DocButton } from "@/components/doc-button";
 import { RecordDetails } from "@/components/record-details";
 import { ShipmentDetailsPanel } from "@/features/operations/shipment-details";
 import { AskedShipmentPanel } from "./asked-shipment";
 import { useFormDraft } from "@/lib/form-draft";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { useResource, useList } from "@/lib/use-resource";
 import { chargeRefusal, typePrices } from "@/lib/charge-refusal";
 import { amount, money, dateFmt, dateTimeFmt } from "@/lib/format";
 import { currentLocale, tr, trc, tv } from "@/lib/i18n";
@@ -92,15 +91,14 @@ import {
   stateTone,
   toPayload,
   toPrice,
-  waitingWords,
   withVatDefault,
   type LineDraft,
 } from "./costing-model";
 import { SuggestDialog } from "./costing-suggest";
 import { stoppedWords } from "@/lib/costing-request-api";
-import { CreateQuotationButton } from "./create-quotation";
-import { useCan, useCanMove } from "@/lib/route-access";
-import { transitionActions } from "@praxis/shared";
+import { CostingActions } from "./costing-actions";
+import { costingTurn, useCostingApproval } from "./use-costing-approval";
+import { useCan } from "@/lib/route-access";
 
 const TONES: Record<string, Tone> = {
   DRAFT: "mute",
@@ -112,8 +110,6 @@ const TONES: Record<string, Tone> = {
 };
 const tone = (s?: string | null): Tone => TONES[String(s || "")] || "mute";
 
-/** Approved, so Create Quotation is offered (E2E-02). */
-const APPROVED = new Set(["APPROVED_LOCKED", "UNLOCK_REQUESTED"]);
 
 /* ── The amendment block ───────────────────────────────────────────────────── */
 
@@ -302,11 +298,7 @@ export function CostingSheet360({
 }) {
   const res = useResource(() => api.getCosting(id), [id, currentLocale()]);
   const c = res.data;
-  // Each step asks for its own grant, read from the maps the routes mount:
-  // sending a costing on is the author's work, approving, rejecting and
-  // granting an unlock are decisions.
-  const mayMove = useCanMove("MOD-46", transitionActions.costingTransition);
-  const mayUnlock = useCanMove("MOD-46", transitionActions.costingUnlock);
+  const approval = useCostingApproval(c);
   // Changing the lines is `PATCH /costings/:id`, `edit` on MOD-46.
   const can = useCan("MOD-46");
   const vat = useResource(() => listSalesTaxCodes(), []);
@@ -417,6 +409,10 @@ export function CostingSheet360({
 
   async function save(): Promise<boolean> {
     if (!lines) return false;
+    if (!canSave) {
+      setError(tr("Enter the exchange rate before saving."));
+      return false;
+    }
     setPending("save");
     setError(null);
     try {
@@ -460,7 +456,6 @@ export function CostingSheet360({
     try {
       await api.setCostingStatus(id, to, { proof, reason });
       toast.success(label);
-      refresh();
     } catch (err) {
       setError(chargeRefusal(err));
     } finally {
@@ -485,19 +480,6 @@ export function CostingSheet360({
     if (reason) await transition("REJECT", version ? tr("New version rejected") : tr("Sent back with your reason."), reason);
   }
 
-  /** Run one slow action with its own busy sign and its error on the sheet. */
-  async function run(key: string, work: () => Promise<void>) {
-    setPending(key);
-    setError(null);
-    try {
-      await work();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setPending(null);
-    }
-  }
-
   /**
    * Submit for approval: save first if there are edits, then into the chain.
    * A charge nobody has priced is asked for first, as the server would.
@@ -510,28 +492,28 @@ export function CostingSheet360({
       setError(typePrices(open.map((l) => ({ name: l.label, box: l.container_type_label }))));
       return;
     }
-    if (dirty) {
-      const ok = await confirm({
-        title: tr("Save your changes and submit?"),
-        body: tr(
-          "The lines you have edited are not saved yet. They are saved first, then the costing goes for approval.",
-        ),
-        confirmLabel: tr("Save and Submit"),
-        cancelLabel: tr("Go Back"),
-      });
-      if (!ok) return;
-      if (!(await save())) return;
-    }
+    const ok = await confirm(
+      unsaved
+        ? {
+            title: tr("Save your changes and submit?"),
+            body: tr(
+              "The lines you have edited are not saved yet. They are saved first, then the costing goes for approval.",
+            ),
+            confirmLabel: tr("Save and Submit"),
+            cancelLabel: tr("Go Back"),
+          }
+        : {
+            title: tr("Submit this costing for approval?"),
+            body: tr("It goes to its approver and is locked while it waits. Once approved, it can be quoted from."),
+            confirmLabel: tr("Submit for Approval"),
+            cancelLabel: tr("Go Back"),
+          },
+    );
+    if (!ok) return;
+    if (unsaved && !(await save())) return;
     await transition("SUBMIT_APPROVAL", tr("Submitted for approval"));
+    refresh();
   }
-
-  async function requestUnlock() {
-    // A written reason is required by the server, and it is the audit answer to
-    // "why is this approved costing open again" — so it is asked for properly,
-    // never through a browser prompt.
-    setUnlocking(true);
-  }
-  const [unlocking, setUnlocking] = React.useState(false);
 
   // EUR (and XOF) convert to XAF at a fixed parity — 655.957, BEAC/BCEAO —
   // which no one may overwrite (meeting 6, F1). The sheet shows it read-only and
@@ -651,22 +633,14 @@ export function CostingSheet360({
   const canSuggest = Boolean(c.dossier_id || request?.service_type_id);
   const ask = c.costing_request || null;
   const stopped = file ? null : stoppedWords(ask);
-  // E2E-02 (owner, 17/12/2026): Create Quotation appears only once the costing is
-  // APPROVED, never while it waits. The approval itself sends it to Sales (COST-5).
-  const approved = APPROVED.has(c.status);
   const personName = (uid?: string | null) => {
     if (!uid) return null;
     const u = (users || []).find((x) => x.user_id === uid);
     return u ? u.full_name || u.email || null : null;
   };
-  // The approval it waits on, if any: a chain step is decided from Approvals,
-  // so the sheet links there instead of drawing an Approve button the chain
-  // would refuse.
-  const approval = c.approval || null;
+  const turn = costingTurn(c, approval);
+  // 15872: what is being decided beside the approved sheet.
   const next = c.next_version || null;
-  // What is being decided: the sheet itself, or its next version (15872).
-  const deciding = c.status === "SUBMITTED_FOR_APPROVAL" || next !== null;
-  const inChain = deciding && approval?.in_chain === true;
   // The totals follow the lines as they are typed (E2E-33). A sheet nobody is
   // editing shows the ones it holds: they are what was approved.
   // While it is edited, every line is weighed as this company recovers its suppliers' VAT today.
@@ -700,120 +674,25 @@ export function CostingSheet360({
   const waits = c.status === "SUBMITTED_FOR_APPROVAL" || c.status === "SUBMITTED_FOR_VALIDATION";
 
   const actions = (
-    <div className="flex flex-wrap items-center gap-2">
-      <DocButton
-        docType="COSTING"
-        id={c.costing_id}
-        title={costingName(c.doc_number, whoFor(c))}
-        label={tr("Print / Preview")}
-        beforeOpen={beforePreview}
-      />
-      {/* Meeting 6, G1: one click to a DRAFT quotation, priced directly, once
-          the costing is approved (E2E-02). */}
-      {approved && (
-        <CreateQuotationButton
-          costingId={c.costing_id}
-          status={c.status}
-          dirty={dirty}
-        />
-      )}
-      {editable && (
-        <>
-          <Button
-            variant="outline"
-            onClick={() => setSuggesting(true)}
-            disabled={!canSuggest || busy}
-          >
-            {tr("Suggest Charges")}
-          </Button>
-          <Button
-            onClick={save}
-            loading={pending === "save"}
-            disabled={!dirty || !canSave || (busy && pending !== "save")}
-          >
-            {tr("Save")}
-          </Button>
-          {mayMove("SUBMIT_APPROVAL") && (
-            <Button
-              loading={pending === "SUBMIT_APPROVAL"}
-              disabled={(lines || []).length === 0 || (busy && pending !== "SUBMIT_APPROVAL")}
-              onClick={() => void submitForApproval()}
-            >
-              {tr("Submit for Approval")}
-            </Button>
-          )}
-        </>
-      )}
-      {/* A costing the old flow left waiting for a validator: submitted into
-          the chain the same way, so it is never stranded (E2E-02). */}
-      {c.status === "SUBMITTED_FOR_VALIDATION" && mayMove("SUBMIT_APPROVAL") && (
-        <Button
-          loading={pending === "SUBMIT_APPROVAL"}
-          disabled={busy && pending !== "SUBMIT_APPROVAL"}
-          onClick={() => void transition("SUBMIT_APPROVAL", tr("Submitted for approval"))}
-        >
-          {tr("Submit for Approval")}
-        </Button>
-      )}
-      {/* No approval chain configured: the decision is taken here. In a chain
-          it is taken in Approvals, and the sheet links there instead. */}
-      {deciding && !inChain && mayMove("APPROVE") && (
-        <Button
-          loading={pending === "APPROVE"}
-          disabled={busy && pending !== "APPROVE"}
-          onClick={() => void transition("APPROVE", next ? tr("New version approved") : tr("Costing approved"))}
-        >
-          {next ? tr("Approve the New Version") : tr("Approve")}
-        </Button>
-      )}
-      {((deciding && !inChain) || c.status === "SUBMITTED_FOR_VALIDATION") &&
-        mayMove("REJECT") && (
-        <Button
-          variant="outline"
-          loading={pending === "REJECT"}
-          disabled={busy && pending !== "REJECT"}
-          onClick={() => void reject()}
-        >
-          {next ? tr("Reject the New Version") : tr("Reject")}
-        </Button>
-      )}
-      {c.status === "APPROVED_LOCKED" && !next && mayUnlock("REQUEST_UNLOCK") && (
-        <Button variant="outline" onClick={requestUnlock}>
-          {tr("Request Unlock")}
-        </Button>
-      )}
-      {c.status === "UNLOCK_REQUESTED" && mayUnlock("UNLOCK") && (
-        <>
-          <Button
-            loading={pending === "UNLOCK"}
-            disabled={busy && pending !== "UNLOCK"}
-            onClick={() =>
-              void run("UNLOCK", async () => {
-                await api.unlockCosting(id, "UNLOCK");
-                toast.success(tr("Reopened for editing"));
-                refresh();
-              })
-            }
-          >
-            {tr("Grant Unlock")}
-          </Button>
-          <Button
-            variant="outline"
-            loading={pending === "DENY_UNLOCK"}
-            disabled={busy && pending !== "DENY_UNLOCK"}
-            onClick={() =>
-              void run("DENY_UNLOCK", async () => {
-                await api.unlockCosting(id, "DENY_UNLOCK");
-                toast.info(tr("Unlock refused. The costing stays approved."));
-                refresh();
-              })
-            }
-          >
-            {tr("Refuse")}
-          </Button>
-        </>
-      )}
-    </div>
+    <CostingActions
+      costing={c}
+      title={costingName(c.doc_number, whoFor(c))}
+      editable={editable}
+      unsaved={unsaved}
+      empty={(lines || []).length === 0}
+      running={pending}
+      onSave={() => void save()}
+      onSubmit={() => void submitForApproval()}
+      onDecide={(action) => (action === "reject" ? reject() : transition("APPROVE", next ? tr("New version approved") : tr("Costing approved")))}
+      beforeOpen={beforePreview}
+      onChanged={refresh}
+    />
+  );
+  // Beside the charges they add to. An empty sheet offers it in its own words.
+  const suggest = editable && canSuggest && (
+    <Button size="sm" variant="outline" onClick={() => setSuggesting(true)} disabled={busy}>
+      {tr("Suggest Charges")}
+    </Button>
   );
 
   const body = (
@@ -846,29 +725,17 @@ export function CostingSheet360({
       {/* Nobody is waiting for this price any more: say so before more work goes in. */}
       {stopped && <Callout tone="info">{stopped}</Callout>}
 
-      {/* E2E-02: whom it waits on, and where that decision is taken. */}
+      {/* Whose turn it is, in one sentence: nobody is left to wonder. */}
       {c.status === "SUBMITTED_FOR_APPROVAL" && (
-        <Callout
-          tone="info"
-          title={waitingWords(approval)}
-          action={
-            approval?.in_chain ? (
-              <AccessLink
-                className="text-sm font-medium text-primary-ink underline-offset-2 hover:underline"
-                to={`/control/approvals?focus=${approval.approval_task_id}`}
-              >
-                {tr("Open in Approvals")}
-              </AccessLink>
-            ) : undefined
-          }
-        >
-          {approval?.in_chain
-            ? ask
-              ? tr("It is decided in Approvals. Once approved, it goes to Sales by itself and Create Quotation appears.")
-              : tr("It is decided in Approvals. Create Quotation appears once it is approved.")
-            : ask
-              ? tr("Once approved, it goes to Sales by itself and Create Quotation appears.")
-              : tr("Create Quotation appears once it is approved.")}
+        <Callout tone="info" title={turn}>
+          {ask
+            ? tr("Once approved, it goes to Sales by itself and Create Quotation appears.")
+            : tr("Create Quotation appears once it is approved.")}
+        </Callout>
+      )}
+      {c.status === "UNLOCK_REQUESTED" && (
+        <Callout tone="warn" title={turn}>
+          {c.unlock_reason}
         </Callout>
       )}
       {c.status === "SUBMITTED_FOR_VALIDATION" && (
@@ -878,7 +745,7 @@ export function CostingSheet360({
       )}
 
       {/* Why the sheet is open again, and what it cost last time. */}
-      {c.unlock_reason && c.status !== "APPROVED_LOCKED" && (
+      {c.unlock_reason && c.status !== "APPROVED_LOCKED" && c.status !== "UNLOCK_REQUESTED" && (
         <Panel title={tr("Reopened")}>
           <p className="text-sm text-foreground">{c.unlock_reason}</p>
           {c.unlock_requested_at && (
@@ -890,21 +757,8 @@ export function CostingSheet360({
       {/* 15872: the approved sheet below stays in force until this is decided. */}
       {next && (
         <>
-          <Callout
-            tone="info"
-            title={tr("A new version of this costing is waiting for approval")}
-            action={
-              approval?.in_chain ? (
-                <AccessLink
-                  className="text-sm font-medium text-primary-ink underline-offset-2 hover:underline"
-                  to={`/control/approvals?focus=${approval.approval_task_id}`}
-                >
-                  {tr("Open in Approvals")}
-                </AccessLink>
-              ) : undefined
-            }
-          >
-            {tr("The approved costing stays in use until it is decided.")}
+          <Callout tone="info" title={tr("A new version of this costing is waiting for approval")}>
+            {turn} {tr("The approved costing stays in use until it is decided.")}
           </Callout>
           <AmendmentBlock a={next} currency={ccy} title={tr("New Version")}>
             <p className="mb-1 text-sm text-foreground">{next.reason}</p>
@@ -950,19 +804,22 @@ export function CostingSheet360({
             title={tr("Charges")}
             action={
               editable ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setLines([
-                      ...(lines || []),
-                      { ...BLANK_LINE },
-                    ]);
-                    setDirty(true);
-                  }}
-                >
-                  {tr("Add Line")}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {shown.length > 0 && suggest}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setLines([
+                        ...(lines || []),
+                        { ...BLANK_LINE },
+                      ]);
+                      setDirty(true);
+                    }}
+                  >
+                    {tr("Add Line")}
+                  </Button>
+                </div>
               ) : next ? (
                 <Segmented
                   variant="solid"
@@ -1217,7 +1074,7 @@ export function CostingSheet360({
 
           <Trail
             steps={steps}
-            waiting={waits ? waitingWords(approval) : steps.length ? null : tr("Not yet submitted.")}
+            waiting={waits ? tr("Waiting for approval") : steps.length ? null : tr("Not yet submitted.")}
           />
 
           <RecordDetails kind="costing" id={id} readWith={c} />
@@ -1248,17 +1105,6 @@ export function CostingSheet360({
             toast.success(
               picked.length === 1 ? tr("1 charge added") : tv("{{n}} charges added", { n: picked.length }),
             );
-          }}
-        />
-      )}
-
-      {unlocking && (
-        <UnlockDialog
-          id={id}
-          onClose={() => setUnlocking(false)}
-          onDone={() => {
-            setUnlocking(false);
-            refresh();
           }}
         />
       )}
@@ -1311,7 +1157,7 @@ export function CostingSheet360({
     return (
       <>
         <div className="mb-4">
-          <Record360Header
+          <WorksheetHeader
             title={priced?.client_name || priced?.ref || tr("Costing")}
             pills={pills}
             subtitle={priced?.client_name && priced.ref ? pricedLink(priced.ref) : undefined}
@@ -1327,7 +1173,7 @@ export function CostingSheet360({
 
   return (
     <div className="space-y-4">
-      <Record360Header
+      <WorksheetHeader
         title={costingName(c.doc_number, whoFor(c))}
         titleClassName="num"
         pills={pills}
@@ -1337,80 +1183,6 @@ export function CostingSheet360({
       />
       {body}
     </div>
-  );
-}
-
-/* ── The unlock dialog ─────────────────────────────────────────────────────── */
-
-/**
- * Asking to reopen an approved costing.
- *
- * The reason is required by the server and is the audit answer to "why is this
- * approved costing open again", so it is a labelled field in a real dialog —
- * never `window.prompt`, which the browser draws, cannot translate, and blocks
- * the event loop while it is open.
- */
-function UnlockDialog({
-  id,
-  onClose,
-  onDone,
-}: {
-  id: string;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const [reason, setReason] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const toast = useToast();
-
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={tr("Reopen this costing?")}
-      description={tr(
-        "An approver decides. Say what changed (a carrier bill that arrived late, a rate that was wrong) so they can judge it.",
-      )}
-    >
-      <form
-        className="space-y-3"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setError(null);
-          try {
-            await api.unlockCosting(id, "REQUEST_UNLOCK", reason.trim());
-            toast.success(tr("Unlock requested"));
-            onDone();
-          } catch (err) {
-            setError(errMsg(err));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <Field label={tr("Why Does It Need Reopening?")} required>
-          <Textarea
-            rows={3}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder={tr(
-              "Maersk detention: container held 3 days past free time",
-            )}
-          />
-        </Field>
-        {error && <ScreenError message={error} what={tr("The unlock request")} />}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {tr("Cancel")}
-          </Button>
-          <Button type="submit" loading={busy} disabled={!reason.trim()}>
-            {tr("Request Unlock")}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
   );
 }
 

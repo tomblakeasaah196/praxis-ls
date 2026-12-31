@@ -1053,28 +1053,6 @@ async function decided(client, costing) {
 }
 
 /**
- * The open approval task on a costing, as the sheet names it: in a chain or
- * a decision taken on the sheet itself, and the role or person it waits on.
- * Null when nothing is open. A failure to read it must not fail the sheet, so
- * it is logged and the sheet falls back to "Waiting for approval".
- */
-async function pendingApproval(client, id) {
-  try {
-    const t = await repo.pendingApproval(client, id);
-    if (!t) return null;
-    return {
-      approval_task_id: t.approval_task_id,
-      in_chain: Boolean(t.workflow_id),
-      role_name: t.assigned_role_name || null,
-      user_name: t.assigned_user_name || null,
-    };
-  } catch (err) {
-    logger.warn({ err, costing_id: id }, "[costing] could not read the open approval task; the sheet says only that it waits for approval");
-    return null;
-  }
-}
-
-/**
  * Who the printed sheet names (CST-08): who prepared it, and one box per
  * approver (costing.rules approvalBoxes). `row` is the costing's own row.
  *
@@ -1168,14 +1146,10 @@ async function get(client, id, { lang = "en" } = {}) {
       ? await companySalesVat(client, { entityId: (costing.file || costing.request || {}).entity_id || null })
       : null,
   });
-  // E2E-02: who it is waiting on. The sheet says "Waiting for CEO approval"
-  // and links to Approvals rather than drawing an Approve button the chain
-  // would refuse (`assertNoPendingChain`).
-  // 15872: the approved sheet, and the version that would take its place.
+  // 15872: the approved sheet, and the version that would take its place. Whose
+  // answer either waits for is `approval`, which the controller adds: it depends
+  // on who is reading.
   Object.assign(costing, { next_version: await version.describe(client, costing, lines, decimals) });
-  costing.approval = AWAITING_STATUSES.has(costing.status) || costing.next_version
-    ? await pendingApproval(client, id)
-    : null;
   Object.assign(costing, await decided(client, costing));
   costing.containers = costing.dossier_id
     ? await repo.containerTypesOnFile(client, costing.dossier_id)

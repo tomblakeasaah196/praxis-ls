@@ -6,10 +6,15 @@
  * costing with no file, and opens it in the Costing editor. Its approval sends
  * the price to Sales (COST-5), who quote from it with Create Quotation. A win moves that costing onto the file the win opens.
  *
- * `?focus=<id>` (a notification, ⌘K) opens that ask's sheet over the queue.
+ * A click on a row opens the costing, or the ask itself while nobody has started
+ * (owner, 31/12/2026, D9). Start Pricing is the only button of the list, on those.
+ *
+ * `?focus=<id>` (a notification, ⌘K, the costing's own menu) opens that ask's
+ * sheet over the queue: what Sales wrote, and who prices it.
  */
 import * as React from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { useRecordParam } from "@/app/layout/nav-trail-context";
 import { pageShell } from "@/lib/layout";
 import { tr, trc, currentLocale } from "@/lib/i18n";
 import { costingName } from "@/lib/record-label";
@@ -23,7 +28,6 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Select } from "@/components/ui/modal";
-import { RowActions } from "@/components/ui/row-actions";
 import { useListOrder } from "@/lib/list-order";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
@@ -67,7 +71,6 @@ const serviceOf = (r: CostingRequest, lang: string) =>
 export function CostingRequestsPage() {
   const can = useCan("MOD-46");
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
   const [view, setView] = React.useState<CostingRequestView>("open");
   const [q, setQ] = React.useState("");
   const debouncedQ = useDebounced(q, 300);
@@ -88,32 +91,20 @@ export function CostingRequestsPage() {
   const rows = list.data?.rows ?? null;
   const tiles = list.data?.tiles ?? null;
 
-  const focusId = params.get("focus");
-  const focused = React.useMemo(
-    () => (focusId && rows ? rows.find((r) => r.costing_request_id === focusId) || null : null),
-    [focusId, rows],
-  );
+  const { record: focused, id: focusId, open: openAsk, close: closeFocus } = useRecordParam(rows, (r) => r.costing_request_id);
   // A focus on a row outside this view widens to All once, so a link always lands.
   React.useEffect(() => {
     if (focusId && rows && !focused && view !== "all") setView("all");
   }, [focusId, rows, focused, view]);
 
-  const closeFocus = () => {
-    const next = new URLSearchParams(params);
-    next.delete("focus");
-    setParams(next, { replace: true });
-  };
-  const openRow = (r: CostingRequest) => {
-    const next = new URLSearchParams(params);
-    next.set("focus", r.costing_request_id);
-    setParams(next, { replace: true });
-  };
+  const openCosting = (id: string) => navigate(`${COSTING_BASE}/${id}`);
+  const openRow = (r: CostingRequest) => (r.costing_id ? openCosting(r.costing_id) : openAsk(r));
 
   async function start(r: CostingRequest) {
     setBusyId(r.costing_request_id);
     try {
       const out = await startCostingRequest(r.costing_request_id);
-      navigate(`${COSTING_BASE}/${out.costing_id}`);
+      openCosting(out.costing_id);
     } catch (e) {
       reportActionError(e);
     } finally {
@@ -145,16 +136,13 @@ export function CostingRequestsPage() {
       render: (r) => <span className="num">{r.costing_id ? costingName(r.costing_doc_number) : ""}</span>,
     },
     { key: "status", label: tr("Status"), render: (r) => <Pill tone={askTone(r)}>{askLabel(r)}</Pill> },
-    {
-      key: "actions",
-      label: "",
-      render: (r) => (
-        <RowActions>
-          <QueueActions r={r} can={can} busy={busyId === r.costing_request_id} onStart={start} onOpen={(id) => navigate(`${COSTING_BASE}/${id}`)} />
-        </RowActions>
-      ),
-    },
   ];
+  const startButton = (r: CostingRequest) =>
+    r.status === "OPEN" && !r.costing_id && can("create") ? (
+      <Button size="sm" onClick={() => void start(r)} loading={busyId === r.costing_request_id}>
+        {tr("Start Pricing")}
+      </Button>
+    ) : null;
 
   return (
     <section className={pageShell.wide}>
@@ -191,6 +179,7 @@ export function CostingRequestsPage() {
         loading={list.loading}
         rowKey={(r) => r.costing_request_id}
         onRowClick={openRow}
+        rowAction={startButton}
         highlightRowKey={focusId || undefined}
         order={order}
         pagination={{ page, pageSize: PAGE, total: list.data?.total ?? 0, onPageChange: setPage }}
@@ -205,52 +194,16 @@ export function CostingRequestsPage() {
           r={focused}
           lang={lang}
           can={can}
-          busy={busyId === focused.costing_request_id}
           onClose={closeFocus}
-          onStart={start}
-          onOpen={(id) => navigate(`${COSTING_BASE}/${id}`)}
+          step={
+            startButton(focused) ??
+            (focused.costing_id ? <Button size="sm" onClick={() => openCosting(focused.costing_id!)}>{tr("Open Costing")}</Button> : null)
+          }
           onChanged={list.reload}
         />
       )}
     </section>
   );
-}
-
-function QueueActions({
-  r,
-  can,
-  busy,
-  onStart,
-  onOpen,
-}: {
-  r: CostingRequest;
-  can: Can;
-  busy: boolean;
-  onStart: (r: CostingRequest) => void;
-  onOpen: (costingId: string) => void;
-}) {
-  if (r.status === "OPEN" && can("create")) {
-    return (
-      <Button size="sm" onClick={() => onStart(r)} loading={busy}>
-        {tr("Start Pricing")}
-      </Button>
-    );
-  }
-  if (r.status === "IN_PROGRESS" && r.costing_id) {
-    return (
-      <Button size="sm" variant="outline" onClick={() => onOpen(r.costing_id!)}>
-        {tr("Open Costing")}
-      </Button>
-    );
-  }
-  if (r.costing_id) {
-    return (
-      <Button size="sm" variant="ghost" onClick={() => onOpen(r.costing_id!)}>
-        {tr("Open Costing")}
-      </Button>
-    );
-  }
-  return null;
 }
 
 type Fact = [string, React.ReactNode];
@@ -275,19 +228,16 @@ function CostingRequestSheet({
   r,
   lang,
   can,
-  busy,
+  step,
   onClose,
-  onStart,
-  onOpen,
   onChanged,
 }: {
   r: CostingRequest;
   lang: string;
   can: Can;
-  busy: boolean;
+  /** Start Pricing, or the way to the costing once somebody has. */
+  step: React.ReactNode;
   onClose: () => void;
-  onStart: (r: CostingRequest) => void;
-  onOpen: (costingId: string) => void;
   onChanged: () => void;
 }) {
   const officers = useResource(() => costingOfficers(), []);
@@ -326,9 +276,7 @@ function CostingRequestSheet({
       wrapTitle
       headerRight={<Pill tone={askTone(r)}>{askLabel(r)}</Pill>}
       footer={
-        <div className="flex flex-wrap justify-end gap-2">
-          <QueueActions r={r} can={can} busy={busy} onStart={onStart} onOpen={onOpen} />
-        </div>
+        <div className="flex flex-wrap justify-end gap-2">{step}</div>
       }
     >
       {isSentBack(r) && (

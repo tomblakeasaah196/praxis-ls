@@ -453,28 +453,6 @@ async function gateForDossier(client, dossierId) {
 }
 
 /**
- * The oldest open approval task on one costing (E2E-02): the chain step or the
- * sheet's own decision it is waiting on, with the role or person named. The
- * same joins as `gateForDossier`, for one costing rather than one file.
- */
-async function pendingApproval(client, costingId) {
-  const { rows } = await client.query(
-    `SELECT t.approval_task_id, t.workflow_id, t.assigned_user_id, t.assigned_role_id,
-            COALESCE(e.signatory_name, u.full_name) AS assigned_user_name,
-            r.name AS assigned_role_name
-       FROM approval_task t
-       LEFT JOIN person_seen u ON u.user_id = t.assigned_user_id
-       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
-       LEFT JOIN role r ON r.role_id = t.assigned_role_id
-      WHERE t.entity_ref = $1 AND t.status = 'PENDING'
-      ORDER BY t.created_at
-      LIMIT 1`,
-    ["costing:" + costingId],
-  );
-  return rows[0] || null;
-}
-
-/**
  * Every approval task this costing has had, oldest first, with its step and who
  * decided it, as the printed sheet names them (`approvalBoxes`, CST-08).
  *
@@ -870,7 +848,7 @@ module.exports = {
   // Shared with MOD-76 Budget Reconciliation so the budget and the actual are
   // computed off one definition each (see claimsLateral's header).
   LINE_AMOUNTS, currencyJoin, claimsLateral, CLAIM_SQL, PAID_RATIO_SQL,
-  liveForDossier, otherLive, gateForDossier, pendingApproval, approvalTrail, roleNames, preparedBy, preparerOf, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
+  liveForDossier, otherLive, gateForDossier, approvalTrail, roleNames, preparedBy, preparerOf, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
   nudgesToday, insertNudge,
   insertSnapshot, latestSnapshot, snapshotCount,
   dossierForCosting, tieredItems, containerTypesOnFile, containerTypesOnRequest, ratesForItems,

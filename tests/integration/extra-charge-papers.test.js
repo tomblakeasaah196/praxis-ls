@@ -201,7 +201,6 @@ d("extra charges on a costing and a quotation (15872)", () => {
       expect(now.next_version.totals.total_ttc).toBe(now.next_version.total_ttc);
       expect(now.next_version.dropped).toEqual([]);
       expect(now.totals.total_ttc).toBe(Number(before.total_ttc));
-      expect(now.approval).toMatchObject({ in_chain: false });
       // Whoever proposed it is who asked, and who hears the answer.
       expect(await requesterFor(c, "costing:" + costingId)).toBe(people.maker);
       expect(await one("SELECT requested_by FROM approval_task WHERE entity_ref = $1 AND status = 'PENDING'", ["costing:" + costingId])).toEqual({ requested_by: people.maker });
@@ -276,7 +275,7 @@ d("extra charges on a costing and a quotation (15872)", () => {
       await expect(costings.setStatus(c, { id: costingId, to: "REJECT", actor: actor("checker") })).rejects.toMatchObject({ code: "REASON_REQUIRED" });
       await costings.setStatus(c, { id: costingId, to: "REJECT", actor: actor("checker"), reason: "Wait for the shipping line." });
       const after = await costings.get(c, costingId);
-      expect(after).toMatchObject({ status: "APPROVED_LOCKED", next_version: null, approval: null });
+      expect(after).toMatchObject({ status: "APPROVED_LOCKED", next_version: null });
       // The Trail keeps it, and nothing says the approved costing was sent back.
       expect(after.versions_rejected).toEqual([expect.objectContaining({ by_name: "checker", reason: "Wait for the shipping line." })]);
       expect(after).toMatchObject({ returns: [], sent_back: null });
