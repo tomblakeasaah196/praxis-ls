@@ -631,6 +631,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_TO_DISPATCH` | 409 | — |
 | `NOTHING_TO_DOWNLOAD` | 404 | — |
 | `NOTHING_TO_DRAFT` | 422 | — |
+| `NOTHING_TO_MERGE` | 409 | — |
 | `NOTHING_TO_PAY` | 422 | — |
 | `NOTHING_TO_POST` | 422 | — |
 | `NOTHING_TO_RENUMBER` | 409 | — |

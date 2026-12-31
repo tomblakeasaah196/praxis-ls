@@ -103,6 +103,75 @@ function newest(rows) {
   return [...rows].sort((a, b) => ms(b.created_at) - ms(a.created_at))[0] || null;
 }
 
+/* ── one paper, one line ─────────────────────────────────────────────────── */
+
+/** "Other" holds papers of every kind, so two of them are never one paper. */
+const LOOSE_TYPES = new Set(["EMP_OTHER"]);
+
+/** What a paper says about itself, beside its file. */
+const PAPER_FACTS = ["title", "document_number", "issuing_authority", "issued_on", "expires_on", "country_code", "physical_ref", "renewal_lead_days", "notes"];
+const DATE_FACTS = new Set(["issued_on", "expires_on"]);
+
+const blank = (v) => v === null || v === undefined || String(v).trim() === "";
+const factOf = (row, k) => (!row || blank(row[k]) ? null : DATE_FACTS.has(k) ? dayIso(row[k]) : row[k]);
+
+/** The person's checked papers of one type, newest first. */
+const checkedOf = (documents, typeId) =>
+  heldDocs(documents).filter((d) => d.document_type_id === typeId && !awaitingCheck(d)).sort((a, b) => ms(b.created_at) - ms(a.created_at));
+
+/**
+ * The paper a scan the person sent completes: HR recorded its number and dates
+ * and has been waiting for its file (31/12/2026). Only the newest one of the
+ * type: once a paper with its file is on record, the next scan is its renewal.
+ */
+function paperWaitingFor(documents, scan, typeCode) {
+  if (!scan || !scan.vault_id || !scan.document_type_id || LOOSE_TYPES.has(typeCode)) return null;
+  const [last] = checkedOf(documents, scan.document_type_id).filter((d) => d.document_id !== scan.document_id);
+  return last && !last.vault_id ? last : null;
+}
+
+/**
+ * One paper's facts from its two lines: what HR said now, else what the line
+ * without a file already holds, else what the person typed with the scan. An
+ * issue date later than the expiry just given belongs to an older paper.
+ */
+function joinFacts({ said = {}, paper = null, scan = null }) {
+  const out = {};
+  for (const k of PAPER_FACTS) {
+    const v = factOf(said, k) ?? factOf(paper, k) ?? factOf(scan, k);
+    if (v !== null) out[k] = v;
+  }
+  if (out.issued_on && out.expires_on && out.issued_on > out.expires_on && !factOf(said, "issued_on")) delete out.issued_on;
+  return out;
+}
+
+const plain = (v) => String(v).toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Two lines that say different things are two papers: a card and its renewal. */
+const agree = (a, b) =>
+  ["document_number", "issued_on", "expires_on"].every((k) => {
+    const x = factOf(a, k);
+    const y = factOf(b, k);
+    return x === null || y === null || plain(x) === plain(y);
+  });
+
+/**
+ * Papers listed twice, from before a scan completed the line waiting for it:
+ * the two newest lines of a type, one with the file and one without, that do
+ * not contradict each other.
+ */
+function doublesOf(documents = [], types = []) {
+  const out = [];
+  for (const t of types || []) {
+    if (LOOSE_TYPES.has(t.code)) continue;
+    const [a, b] = checkedOf(documents, t.document_type_id);
+    if (!a || !b || Boolean(a.vault_id) === Boolean(b.vault_id) || !agree(a, b)) continue;
+    const [scan, paper] = a.vault_id ? [a, b] : [b, a];
+    out.push({ document_type_id: t.document_type_id, name: t.name, document_id: scan.document_id, without_file_id: paper.document_id });
+  }
+  return out;
+}
+
 /** The latest still-open request per type id. */
 function openRequestsByType(requests = []) {
   const out = new Map();
@@ -229,7 +298,7 @@ function flagsFor(result, { today } = {}) {
 function evaluate({ employee = {}, types = [], documents = [], requests = [], waivers = [], today } = {}) {
   const day = dayIso(today) || new Date().toISOString().slice(0, 10);
   // A person who has left is not chased for papers.
-  if (upper(employee.status) === "TERMINATED") return { state: null, items: [], to_check: [], counts: {} };
+  if (upper(employee.status) === "TERMINATED") return { state: null, items: [], to_check: [], doubles: [], counts: {} };
 
   const held = heldDocs(documents);
   const open = openRequestsByType(requests);
@@ -254,18 +323,29 @@ function evaluate({ employee = {}, types = [], documents = [], requests = [], wa
 
   // Anything the employee sent and HR has not checked, must-have or not: a
   // paper HR asked for outside the list still needs somebody to look at it.
-  const typeName = new Map((types || []).map((t) => [t.document_type_id, t.name]));
-  const toCheck = held.filter(awaitingCheck).filter((d) => !waived.has(flagKey(FLAG_RULES.TO_CHECK.rule_key, d.document_type_id))).map((d) => ({
-    document_id: d.document_id,
-    document_type_id: d.document_type_id,
-    name: typeName.get(d.document_type_id) || d.title || "Document",
-  }));
+  const typeOf = new Map((types || []).map((t) => [t.document_type_id, t]));
+  const toCheck = held.filter(awaitingCheck).filter((d) => !waived.has(flagKey(FLAG_RULES.TO_CHECK.rule_key, d.document_type_id))).map((d) => {
+    const type = typeOf.get(d.document_type_id) || {};
+    const paper = paperWaitingFor(held, d, type.code);
+    const facts = joinFacts({ paper, scan: d });
+    return {
+      document_id: d.document_id,
+      document_type_id: d.document_type_id,
+      name: type.name || d.title || "Document",
+      requires_expiry: type.requires_expiry === true,
+      // What Accept opens with: the paper it completes, or what they typed.
+      completes: Boolean(paper),
+      document_number: facts.document_number || null,
+      issued_on: facts.issued_on || null,
+      expires_on: facts.expires_on || null,
+    };
+  });
 
   const statuses = items.map((i) => i.status);
   if (toCheck.length && !statuses.includes("TO_CHECK")) statuses.push("TO_CHECK");
   const counts = {};
   for (const s of items.map((i) => i.status)) counts[s] = (counts[s] || 0) + 1;
-  return { state: rollUp(statuses), items, to_check: toCheck, counts };
+  return { state: rollUp(statuses), items, to_check: toCheck, doubles: doublesOf(held, types), counts };
 }
 
 /**
@@ -288,6 +368,6 @@ function normaliseSettings(items = [], knownIds = new Set()) {
 module.exports = {
   EXPIRING_DAYS, SCOPES, OPEN_REQUEST,
   daysUntil, isForeign, scopeApplies, requiredFor, heldDocs, awaitingCheck,
-  openRequestsByType, paperStatus, rollUp, evaluate, normaliseSettings,
+  paperWaitingFor, joinFacts, doublesOf, openRequestsByType, paperStatus, rollUp, evaluate, normaliseSettings,
   FLAG_RULES, STATUS_OF_RULE, flagKey, flagsFor, flagMessage,
 };
