@@ -102,7 +102,9 @@ function SendForm({
   const subjectIn = (l: Lang) =>
     paperSubjects.paperSubject({ paper: l === "FR" ? "Devis" : "Quotation", number: q.doc_number, ask: "ANSWER", language: l, style });
   const [subject, setSubject] = React.useState(() => q.sent_subject || subjectIn(language));
-  const [message, setMessage] = React.useState("");
+  /** Written already, so the sender reads what leaves (DEL-14). Emptied, the server says these same words. */
+  const messageIn = (l: Lang) => defaults.message?.[l] ?? "";
+  const [message, setMessage] = React.useState(() => messageIn(language));
   const [lang, setLang] = React.useState<Lang>(language);
   const [entityId, setEntityId] = React.useState<string | null>(q.entity_id);
   const [followUp, setFollowUp] = React.useState(true);
@@ -134,9 +136,10 @@ function SendForm({
     };
   }, [asked, setPeople]);
 
-  /** The subject follows the language until somebody writes their own. */
+  /** The subject and the message follow the language until somebody writes their own. */
   function pickLanguage(next: Lang) {
     if (subject === subjectIn(lang)) setSubject(subjectIn(next));
+    if (message === messageIn(lang)) setMessage(messageIn(next));
     setLang(next);
   }
 
@@ -242,7 +245,7 @@ function SendForm({
         <SenderFields sender={sender} path={`/quotations/${encodeURIComponent(q.quotation_id)}/conversations`} error={errors.conversation_id} disabled={busy} />
         <Recipients sender={sender} people={people} extra={defaults.contacts} subject={subject} onSubject={setSubject} errors={errors} />
         <SignatoryAsk ask={signer} disabled={busy} />
-        <Field label={tr("Message")} error={errors.message}>
+        <Field label={tr("Message")} about={tr("The total, the last valid day and the button to answer come after it. Left empty, the email says the words that were here.")} error={errors.message}>
           <Textarea rows={5} value={message} onChange={(e) => setMessage(e.target.value)} />
         </Field>
         {offered.length > 1 ? (

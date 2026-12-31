@@ -47,10 +47,19 @@ const subjectOf = ({ title, service, from, to }) => text(title) || [service, [fr
 
 const withRef = (words, ref) => (has(ref) ? `${words} ${text(ref)}` : words);
 
+/**
+ * What introduces it when the sender wrote nothing, and what the Send window's
+ * message box opens on: nobody sends words they have not read (DEL-14).
+ */
+const introduction = (language) =>
+  langOf(language) === "fr"
+    ? `${formalGreeting("fr")}\n\nVeuillez trouver ci-dessous le devis que nous avons établi pour vous.`
+    : `${formalGreeting("en")}\n\nPlease find below the quotation we have prepared for you.`;
+
 function covering({ message, url, language, number, title, service, from, to, total, vat, currency, validUntil, attached = true }) {
   const lang = langOf(language);
   const fr = lang === "fr";
-  const typed = typedText(message);
+  const said = typedText(message) || introduction(lang);
   const amount = totalText({ total, vat, currency }, lang);
   const until = has(validUntil) ? dateFmt(validUntil) : "";
   return {
@@ -58,9 +67,7 @@ function covering({ message, url, language, number, title, service, from, to, to
     heading: withRef(fr ? "Devis" : "Quotation", number),
     preheader: [subjectOf({ title, service, from, to }), amount, until ? (fr ? `valable jusqu'au ${until}` : `valid until ${until}`) : ""].filter(has).join(", "),
     // The sender's own words introduce the quotation; ours only when they wrote none.
-    lead: typed
-      ? [...(opensWithGreeting(typed) ? [] : [formalGreeting(lang)]), typed]
-      : [formalGreeting(lang), fr ? "Veuillez trouver ci-dessous le devis que nous avons établi pour vous." : "Please find below the quotation we have prepared for you."],
+    lead: [...(opensWithGreeting(said) ? [] : [formalGreeting(lang)]), said],
     facts: facts([
       [fr ? "Objet" : "Subject", subjectOf({ title, service, from, to })],
       ["Total", amount],
@@ -186,4 +193,4 @@ async function requested(client, quoteRequestId, language) {
   return rows[0] || {};
 }
 
-module.exports = { TITLES, covering, acknowledged, acknowledgedAbout, accepted, acceptedAbout, dressed, companyName, requested, subjectOf, totalText };
+module.exports = { TITLES, covering, introduction, acknowledged, acknowledgedAbout, accepted, acceptedAbout, dressed, companyName, requested, subjectOf, totalText };
