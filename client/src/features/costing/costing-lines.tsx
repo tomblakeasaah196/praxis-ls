@@ -196,6 +196,7 @@ export function LineGrid({
   selection,
   fulfilment,
   markUnpriced = false,
+  mark,
 }: {
   lines: LineDraft[];
   /** Who this costing charges (meeting 6, F2) — a client's file is "billed":
@@ -223,6 +224,8 @@ export function LineGrid({
   selection?: LineSelection;
   /** The sheet was not submitted for want of a price: mark the boxes that are empty. */
   markUnpriced?: boolean;
+  /** What changes on a line, on a sheet with a version waiting. */
+  mark?: (i: number) => React.ReactNode;
 }) {
   const wide = useMediaQuery(GRID_QUERY, true);
   const decimals = useDecimalsOf()(currency);
@@ -522,6 +525,7 @@ export function LineGrid({
           <Pill tone="blue">{l.container_type_label}</Pill>
         )}
         {l.price_note && <span>{l.price_note}</span>}
+        {mark?.(i)}
       </p>
     </>
   );

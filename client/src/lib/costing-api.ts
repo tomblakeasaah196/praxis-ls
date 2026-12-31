@@ -266,7 +266,17 @@ export type CostingNextVersion = Omit<CostingAmendment, "since_revision" | "appr
   requested_at: string;
   requested_by: string | null;
   total_ttc: number;
+  /** The sheet as approving the version would write it, each line with what
+   *  changes on it (CST-18): null when nothing does. */
+  lines: (CostingLine & { change: CostingLineChange | null })[];
+  totals: NonNullable<Costing["totals"]>;
+  /** The approved lines the version takes away. */
+  dropped: string[];
 };
+/** What the approver of a new version is told on a line: it is new, or what it was. */
+export type CostingLineChange =
+  | { kind: "ADDED" }
+  | { kind: "CHANGED"; was: { qty: number; unit_cost: number; amount: number; supplier_vat: number; is_disbursement: boolean } };
 
 export type CostingInput = {
   dossier_id: string;

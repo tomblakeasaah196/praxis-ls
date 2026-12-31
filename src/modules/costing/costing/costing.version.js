@@ -20,7 +20,8 @@
 const repo = require("./costing.version.repo");
 const costings = require("./costing.repo");
 const events = require("./costing.events");
-const { computeCosting, toXaf, snapshotLines, diffLines, planLineWrites } = require("./costing.rules");
+const { computeCosting, toXaf, snapshotLines, diffLines, markLines, planLineWrites } = require("./costing.rules");
+const { rounding: { round } } = require("@praxis/shared");
 const executor = require("../../../services/workflow/executor");
 const decisions = require("../../../services/workflow/decisions");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
@@ -166,18 +167,36 @@ async function decide(client, { before, version, to, actor = {}, viaChain = fals
   return row;
 }
 
-/** What the sheet says about the version that waits: why, by whom, and what it changes. */
+/**
+ * What the sheet says about the version that waits: why, by whom, and the whole
+ * sheet as approving it would write it, each line with what changes on it (CST-18).
+ */
 async function describe(client, costing, lines, decimals) {
   if (costing.status !== "APPROVED_LOCKED") return null;
   const v = await repo.waiting(client, costing.costing_id);
   if (!v) return null;
+  const next = await costings.describeLines(client, await linesToWrite(client, v));
+  const marked = markLines(lines, next, decimals);
+  const diff = diffLines(snapshotLines(lines, decimals), next, decimals);
+  const kind = (k) => marked.lines.filter((l) => l.change && l.change.kind === k);
+  const brief = (l) => snapshotLines([l], decimals)[0];
   return {
     costing_version_id: v.costing_version_id,
     reason: v.reason,
     requested_at: v.requested_at,
     requested_by: v.requested_by_name,
     total_ttc: Number(v.total_ttc),
-    ...diffLines(snapshotLines(lines, decimals), v.lines, decimals),
+    totals: computeCosting(next, decimals),
+    lines: marked.lines,
+    dropped: marked.dropped.map((l) => l.costing_line_id),
+    ...diff,
+    added: kind("ADDED").map((l) => ({ ...brief(l), delta: brief(l).amount })),
+    changed: kind("CHANGED").map((l) => ({
+      ...brief(l), was_qty: l.change.was.qty, was_unit_cost: l.change.was.unit_cost, was_amount: l.change.was.amount,
+      delta: round(brief(l).amount - l.change.was.amount, decimals),
+    })),
+    removed: marked.dropped.map((l) => ({ ...brief(l), delta: -brief(l).amount })),
+    unchanged_count: marked.lines.filter((l) => !l.change).length,
   };
 }
 

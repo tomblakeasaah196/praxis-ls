@@ -69,7 +69,7 @@ import { useDecimalsOf } from "@/lib/use-base-currency";
 import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { chargeRefusal, typePrices } from "@/lib/charge-refusal";
-import { money, dateFmt, dateTimeFmt } from "@/lib/format";
+import { amount, money, dateFmt, dateTimeFmt } from "@/lib/format";
 import { currentLocale, tr, trc, tv } from "@/lib/i18n";
 import { readerName } from "@/lib/dict-label";
 import { currencies as ccyLib } from "@shared";
@@ -86,6 +86,7 @@ import {
   fromSuggestion,
   convertLines,
   noPrice,
+  qtyText,
   stateLabel,
   stateTone,
   toPayload,
@@ -156,9 +157,9 @@ function AmendmentBlock({
       </Pill>
       <span className="text-sm text-foreground">{l.label}</span>
       <span className="num micro">
-        {kind === "changed" && l.was_amount !== undefined ? `${money(l.was_amount, currency)} → ${now(l)}` : now(l)}
+        {kind === "changed" && l.was_amount !== undefined && l.delta !== 0 ? `${money(l.was_amount, currency)} → ${now(l)}` : now(l)}
       </span>
-      {!l.price_missing && (
+      {!l.price_missing && l.delta !== 0 && (
         <span
           className={`num micro ${l.delta >= 0 ? "text-warn" : "text-ok"}`}
         >
@@ -250,6 +251,29 @@ function Trail({ steps, waiting }: { steps: Step[]; waiting: string | null }) {
   );
 }
 
+/** What a new version changes on this line, for whoever decides it (CST-18). */
+function ChangeMark({ line, currency }: { line: api.CostingNextVersion["lines"][number]; currency: string }) {
+  if (!line.change) return null;
+  if (line.change.kind === "ADDED") return <Pill tone="ok">{tr("Added")}</Pill>;
+  const { was } = line.change;
+  const moved = [
+    was.qty !== Number(line.qty) && tv("Quantity was {{n}}", { n: qtyText(was.qty) }),
+    was.unit_cost !== Number(line.unit_cost) && tv("Unit cost was {{amount}}", { amount: amount(was.unit_cost, currency) }),
+    was.supplier_vat !== (Number(line.upstream_vat_amount) || 0) &&
+      tv("Supplier's VAT was {{amount}}", { amount: amount(was.supplier_vat, currency) }),
+    was.is_disbursement !== line.is_disbursement &&
+      (was.is_disbursement ? tr("It was paid for the client") : tr("It was a cost of our own")),
+  ].filter((s): s is string => Boolean(s));
+  return (
+    <>
+      <Pill tone="warn">{tr("Changed")}</Pill>
+      {moved.map((s) => (
+        <span key={s}>{s}</span>
+      ))}
+    </>
+  );
+}
+
 /* ── The body ──────────────────────────────────────────────────────────────── */
 
 /** A long costing is document-sized; the shared cap would drop its rescue copy. */
@@ -306,6 +330,8 @@ export function CostingSheet360({
   // Submitted while a charge had no price: its empty boxes are marked.
   const [markUnpriced, setMarkUnpriced] = React.useState(false);
   const [suggesting, setSuggesting] = React.useState(false);
+  // The version whose approved sheet the reader asked for: a newer one is shown first again.
+  const [inUse, setInUse] = React.useState<string | null>(null);
 
   // The edit buffer. Null until the sheet is loaded, then seeded once.
   const [lines, setLines] = React.useState<LineDraft[] | null>(null);
@@ -636,7 +662,18 @@ export function CostingSheet360({
   const inChain = deciding && approval?.in_chain === true;
   // The totals follow the lines as they are typed (E2E-33). A sheet nobody is
   // editing shows the ones it holds: they are what was approved.
-  const totals = (!(editable && lines) && c.totals) || computeTotals(lines || [], decimalsOf(ccy));
+  const held = (!(editable && lines) && c.totals) || computeTotals(lines || [], decimalsOf(ccy));
+  // CST-18: what is being decided is shown first, the costing in use on request.
+  // Nobody edits either: an approved costing is locked.
+  const proposed = next && inUse !== next.costing_version_id ? next : null;
+  const shown = proposed ? proposed.lines.map(fromSaved) : lines || [];
+  const totals = proposed ? proposed.totals : held;
+  const going = new Set(next?.dropped);
+  const mark = (i: number) => {
+    if (proposed) return <ChangeMark line={proposed.lines[i]} currency={ccy} />;
+    const id = c.lines?.[i]?.costing_line_id;
+    return next && id && going.has(id) ? <Pill tone="bad">{tr("Removed in the new version")}</Pill> : null;
+  };
 
   const existingKeys = new Set((lines || []).map(lineKey));
 
@@ -857,7 +894,7 @@ export function CostingSheet360({
               ) : undefined
             }
           >
-            {tr("The costing below stays approved and in use until it is decided.")}
+            {tr("The approved costing stays in use until it is decided.")}
           </Callout>
           <AmendmentBlock a={next} currency={ccy} title={tr("New Version")}>
             <p className="mb-1 text-sm text-foreground">{next.reason}</p>
@@ -916,10 +953,21 @@ export function CostingSheet360({
                 >
                   {tr("Add Line")}
                 </Button>
+              ) : next ? (
+                <Segmented
+                  variant="solid"
+                  label={tr("Version Shown")}
+                  value={proposed ? "new" : "now"}
+                  onChange={(v) => setInUse(v === "now" ? next.costing_version_id : null)}
+                  options={[
+                    { value: "new", label: tr("New Version") },
+                    { value: "now", label: tr("In Use Now") },
+                  ]}
+                />
               ) : undefined
             }
           >
-            {(lines || []).length > 0 && (
+            {shown.length > 0 && (
               <div className="mb-3">
                 <Segmented
                   label={tr("Charges View")}
@@ -935,7 +983,7 @@ export function CostingSheet360({
                 />
               </div>
             )}
-            {(lines || []).length === 0 ? (
+            {shown.length === 0 ? (
               <EmptyState
                 title={tr("No charges yet")}
                 hint={
@@ -953,7 +1001,7 @@ export function CostingSheet360({
               />
             ) : view === "families" ? (
               <ClientFamilies
-                lines={(lines || []).map((l) => ({
+                lines={shown.map((l) => ({
                   ...l,
                   amount: noPrice(l) ? null : (Number(l.qty) || 0) * (Number(l.unit_cost) || 0),
                 }))}
@@ -995,7 +1043,8 @@ export function CostingSheet360({
                 </div>
               )}
               <LineGrid
-                lines={lines || []}
+                lines={shown}
+                mark={next ? mark : undefined}
                 // A client's file is billed: the débours row of a service is
                 // preset and our own cost is flagged (meeting 6, F2).
                 fulfilment={file ? (file.client_name ? "billed" : "own") : request ? "billed" : null}
@@ -1035,16 +1084,16 @@ export function CostingSheet360({
             {announcer}
           </Panel>
 
-          <TotalsFooter totals={totals} currency={ccy} unpriced={toPrice(lines || []).length} />
+          <TotalsFooter totals={totals} currency={ccy} unpriced={toPrice(shown).length} />
           {/* 16640: its paper was signed with our own VAT counted, and still says so. */}
-          {c.paper_totals && (
+          {c.paper_totals && !proposed && (
             <Callout tone="info">
               {tv("The approved paper of this costing says {{amount}}: it was signed when our own VAT was counted as a cost.", {
                 amount: money(c.paper_totals.total_ttc, ccy),
               })}
             </Callout>
           )}
-          <VatPanel lines={lines || []} currency={ccy} />
+          <VatPanel lines={shown} currency={ccy} />
         </div>
 
         <div className="grid content-start gap-4 lg:grid-cols-2 2xl:grid-cols-1">
