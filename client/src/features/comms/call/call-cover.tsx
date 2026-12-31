@@ -5,8 +5,12 @@
  * The screen is held on during a call, because a phone that lets it go dark
  * stops the microphone (call-awake.ts). A lit screen against a cheek presses
  * Mute and End Call, and the web cannot read the proximity sensor that a
- * telephone uses for this. So after eight seconds without a touch the call
- * screen goes black: the time, and a slider that brings the controls back.
+ * telephone uses for this. So without a touch the call screen goes black: the
+ * time, why it is black, and a slider that brings the controls back.
+ *
+ * HOW SOON depends on where the sound plays (use-call-cover.ts; owner's own call,
+ * 31/12/2026): soon on the earpiece, late on the loudspeaker or in a headset,
+ * where no cheek is near and a cover every few seconds is only in the way.
  *
  * A TAP DOES NOTHING. Not on the cover, not on the slider's track, not a short
  * drag: only the handle, dragged nearly to the end. What is under the cover is
@@ -56,9 +60,12 @@ export function CallCover({ line, byKeyboard = false, onOpen }: {
       >
         {tr("Show the Call Controls")}
       </button>
-      <p className="my-auto text-title font-semibold tabular-nums text-muted-foreground">{line}</p>
+      <div className="my-auto max-w-xs text-center text-muted-foreground">
+        <p className="text-title font-semibold tabular-nums">{line}</p>
+        <p className="mt-2 text-balance text-sm">{tr("The screen is covered so nothing is pressed by accident.")}</p>
+      </div>
       <div ref={track} aria-hidden data-call-slider="" className="relative h-16 w-full max-w-xs rounded-full border border-border">
-        <span className="absolute inset-0 grid place-items-center pl-14 pr-4 text-center text-sm text-muted-foreground">
+        <span className="absolute inset-0 grid place-items-center pl-16 pr-2 text-center text-sm text-muted-foreground">
           {tr("Slide to show the controls")}
         </span>
         <span

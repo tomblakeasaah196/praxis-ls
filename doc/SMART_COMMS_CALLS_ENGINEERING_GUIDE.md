@@ -744,9 +744,13 @@ parallel, not sequence:
    app's microphone when its screen goes dark, so on phones and tablets
    `call-awake.ts` holds the lock from dial or answer until the end, takes it
    again whenever the browser lets it go, and says once that the screen must stay
-   on where the lock is refused. Eight seconds without a touch cover the call
-   screen in black with a slider, so that a cheek presses nothing (audit E13,
-   field note FN-6). A looping audio element also runs while connected. The
+   on where the lock is refused. Without a touch the call screen covers itself
+   in black, with a slider, so that a cheek presses nothing (audit E13, field
+   note FN-6). How soon depends on where the sound plays, by the same list as the
+   sound button (`use-call-cover.ts`, 31/12/2026): 8 s on the earpiece, 20 s there
+   once somebody has slid it open in this call, 20 s where the browser does not say
+   (iPhone), 60 s on the loudspeaker or in a headset. A change of route starts the
+   new time and never opens a cover. A looping audio element also runs while connected. The
    remote `<audio playsinline autoplay>` element
    doubles as the media-session anchor so the OS treats the call as playing
    media (the same reason voice notes already use an `<audio>` element).

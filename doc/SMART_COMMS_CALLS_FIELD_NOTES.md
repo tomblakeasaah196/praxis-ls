@@ -138,7 +138,8 @@ taken again after the first look at another app.
   the lock screen of Praxis as well, and taken again on the lock's own `release`
   event and when the app is back in view.
 - The cheek is answered with the other half of E13, "controls locked"
-  (`call-cover.tsx`, `use-call-cover.ts`): after 8 seconds without a touch the
+  (`call-cover.tsx`, `use-call-cover.ts`): after 8 seconds without a touch (since
+  31/12/2026 only on the earpiece, and later elsewhere: guide §4.8) the
   full call screen turns black, with the time and a slider that brings the
   controls back. No tap passes through it. A keyboard or a screen reader always
   has an ordinary button.

@@ -112,7 +112,7 @@ export function CallOverlay({
   // Not while the browser waits for a tap: to play the other person's voice, or
   // to give the microphone back.
   const box = React.useRef<HTMLElement>(null);
-  const cover = useCallCover(box, useIsTouch() && !audioBlocked && !micNeedsTap);
+  const cover = useCallCover(box, useIsTouch() && !audioBlocked && !micNeedsTap, audio);
 
   return (
     <section
