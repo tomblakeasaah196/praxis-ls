@@ -881,8 +881,14 @@ export type MarksLine = { qty: number | string; container_type_ref_id: string };
 export declare namespace containerNumber {
   /** Capitals, without the spaces and dashes people type. */
   function clean(value: unknown): string;
-  /** Four letters and six or seven digits. */
+  /** What is said of one that is not. */
+  const NOT_A_NUMBER: string;
+  /** Four letters and seven digits. */
   function isContainerNumber(value: unknown): boolean;
+  /** A whole number, or one of those already held. */
+  function mayBeWritten(value: unknown, held?: ReadonlyArray<unknown>): boolean;
+  /** A whole number whose last digit disagrees with the rest. */
+  function isDoubtful(value: unknown): boolean;
   /** Does the last digit fit the ten characters before it (ISO 6346)? */
   function checkDigitFits(value: unknown): boolean;
 }
@@ -930,10 +936,12 @@ export declare namespace fileContainers {
   const replace: z.ZodType<{ lines: unknown[] }, unknown>;
   /** POST /operations/:id/containers: one more, by its number. */
   const addNumber: z.ZodType<{ container_no: string; container_type_ref_id: string }, unknown>;
-  /** What is wrong with the list as a whole, each with the box it belongs to. */
+  /** What is wrong with the list as a whole, each with the box it belongs to.
+   *  `held`: the numbers the file holds today, which are never refused. */
   function problems(
     lines: ReadonlyArray<{ qty?: number | string | null; units?: ReadonlyArray<{ container_no?: string | null }> | null }>,
-  ): { code: "TOO_MANY_UNITS" | "DUPLICATE_CONTAINER"; message: string; line: number; unit?: number; field: "qty" | "container_no" }[];
+    held?: ReadonlyArray<string | null | undefined>,
+  ): { code: "TOO_MANY_UNITS" | "CONTAINER_NUMBER" | "DUPLICATE_CONTAINER"; message: string; line: number; unit?: number; field: "qty" | "container_no" }[];
 }
 
 /** Extra charges on a sea import (MOD-28). See schemas/extra-charge.js. */

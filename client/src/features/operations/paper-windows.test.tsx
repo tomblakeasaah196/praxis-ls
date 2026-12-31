@@ -880,6 +880,26 @@ describe("the delivery note form", () => {
     expect(counted).toHaveBeenCalledTimes(1);
   });
 
+  /** OPS-15: six digits were let through, here and on the file. */
+  it("wants all seven digits of a typed number, and only warns of a last one that does not match", async () => {
+    const user = userEvent.setup();
+    const Host = () => {
+      const [boxes, setBoxes] = React.useState<api.DeliveryNoteContainer[]>([]);
+      return <ContainerPicker dossierId="d-1" selected={boxes} onChange={setBoxes} />;
+    };
+    show(<Host />, OPERATIONS, { "/delivery-notes/available-containers": [] });
+    const typing = await screen.findByRole("textbox", { name: /Container Not on the File/ });
+    await user.type(typing, "MSKU123456{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent("A container number is four letters and seven digits, like MSKU1234565.");
+    expect(typing).toHaveValue("MSKU123456");
+    await user.type(typing, "7");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByText("Check this number: its last digit does not match the others.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove MSKU1234567" })).toBeInTheDocument();
+    expect(typing).toHaveValue("");
+  });
+
   it("corrects an approved note in one move: the reason goes with the change, and its file does not", async () => {
     const user = userEvent.setup();
     const row = { ...NOTE, entity_id: "e-1", consignee: "Acme", address: "Gate 3", containers: [], lines: [] } as unknown as api.DeliveryNote;
