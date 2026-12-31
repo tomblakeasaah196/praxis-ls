@@ -17,7 +17,6 @@
  */
 "use strict";
 
-const paperLanguage = require("../../../services/documents/paper-language");
 const { familyOf } = require("../../../services/documents/templates/families");
 const { asLang } = require("../../mail/signature/language");
 
