@@ -169,12 +169,17 @@ async function removeFromLibrary(c, { ids, actor = {}, allowed }) {
             entityRef: `${spec.table}:${party.row.document_id}`, before: party.row,
           });
         } else {
-          await c.query(
+          const gone = await c.query(
             `UPDATE document_vault
                 SET trashed_at = now(), trashed_by = $2, trash_payload = $3::jsonb, updated_at = now()
               WHERE doc_id = $1 AND trashed_at IS NULL`,
             [id, await actorIn(c, actor.user_id), JSON.stringify({ kind: "library", status: doc.status })],
           );
+          // Read through their own email, and first brought by one the company
+          // wall keeps from them (16610): theirs to open, not to remove.
+          if (gone.rowCount === 0) {
+            throw new AppError("SHARED_FILE", "This file is also used elsewhere in the workspace, so it cannot be removed from here.", 409);
+          }
           await audit(c, {
             actorUserId: actor.user_id || null, action: "document_vault.trashed", moduleKey: "MOD-64",
             entityRef: `document_vault:${id}`, partOf: library.sitsOn(doc), before: { doc_id: id, status: doc.status },

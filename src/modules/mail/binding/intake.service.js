@@ -27,6 +27,7 @@
 
 const { AppError } = require("../../../utils/errors");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { asSystem } = require("../../../shared/db/viewer");
 const { logger } = require("../../../config/logger");
 const { decorativeSql } = require("../mail/decorative");
 
@@ -159,15 +160,17 @@ const listForThread = (client, threadId) =>
  */
 async function accept(client, classificationId, { docTypeCode = null, entityRef = null } = {}, actor = {}) {
   const { rows } = await client.query(
-    `SELECT k.*, a.vault_id
+    `SELECT k.*, a.vault_id, v.doc_id IS NOT NULL AS file_in_sight
        FROM email_attachment_classification k
        JOIN email_attachment a ON a.email_attachment_id = k.email_attachment_id
+       LEFT JOIN document_vault v ON v.doc_id = a.vault_id
       WHERE k.email_attachment_classification_id = $1`,
     [classificationId],
   );
   const k = rows[0];
   if (!k) throw new AppError("NOT_FOUND", "suggestion not found", 404);
   if (k.status !== "SUGGESTED") throw new AppError("ALREADY_DECIDED", "This attachment has already been dealt with.", 409);
+  if (k.file_in_sight === false) throw new AppError("NOT_FOUND", "Document not found", 404);
 
   const code = docTypeCode || k.suggested_doc_type_code;
   const ref = entityRef || k.suggested_entity_ref;
@@ -181,13 +184,16 @@ async function accept(client, classificationId, { docTypeCode = null, entityRef 
 
   const clientId = /^client:(.+)$/.test(String(ref || "")) ? String(ref).slice("client:".length) : null;
 
-  await client.query(
+  // The file is in the reader's sight (above). Its one stored copy may have come
+  // first by an email the company wall keeps from them, where their own write
+  // would change nothing and say nothing.
+  await asSystem(client, (c) => c.query(
     `UPDATE document_vault
         SET doc_type_ref_id = $2,
             client_id = COALESCE($3, client_id)
       WHERE doc_id = $1`,
     [k.vault_id, typeRow.ref_id, clientId],
-  );
+  ));
 
   const { rows: done } = await client.query(
     `UPDATE email_attachment_classification

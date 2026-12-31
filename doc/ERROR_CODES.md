@@ -1154,6 +1154,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SESSION_REVOKED` | 401 | — |
 | `SETUP_REQUIRED` | 400 | — |
 | `SHARED_DOCUMENT_MISSING` | — | — |
+| `SHARED_FILE` | — | — |
 | `SHARED_MAILBOX_NOT_PRIVATE` | — | — |
 | `SHARE_TOO_LARGE` | 422 | — |
 | `SHIFT_DONE_TODAY` | 409 | — |
