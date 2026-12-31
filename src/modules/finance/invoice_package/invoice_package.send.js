@@ -39,13 +39,11 @@ const paper = require("./invoice_package.pdf");
 const words = require("./invoice_package.mail");
 const { atomically } = require("../../../shared/db/tx");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
-const paperLanguage = require("../../../services/documents/paper-language");
 const { mailBrand } = require("../../../services/mail-brand");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
 // Read when used: each of these reaches back into the modules.
-const template = () => require("../../documents/template/template.service");
 const vault = () => require("../../vault/document_vault/document_vault.service");
 const candidates = () => require("../../vault/signature_request/signature_request.candidates");
 const conversations = () => require("../../mail/mail/record-conversations");
@@ -92,6 +90,16 @@ async function portalPage(client, { inv, email, origin }) {
   return base ? `${base}/portal/billing?invoice=${inv.invoice_id}` : null;
 }
 
+/**
+ * The language the package leaves in when nobody picked one: the rule every
+ * paper sent to a client follows (signature_request.language). `contact` is who
+ * it goes to, when we know them.
+ */
+const languageOf = (client, { invoiceId, contact = null }) =>
+  require("../../vault/signature_request/signature_request.language").settle(client, {
+    docType: "FINAL_INVOICE", entityRef: `final_invoice:${invoiceId}`, party: contact && { language: contact.language },
+  });
+
 /** What the Send window opens on. */
 async function defaults(client, { invoiceId, actor = {}, mail = null }) {
   const { inv, back, stage } = await packages.read(client, invoiceId);
@@ -100,8 +108,8 @@ async function defaults(client, { invoiceId, actor = {}, mail = null }) {
   const [last] = await repo.sends(client, invoiceId);
   const to = (last && last.sent_to) || (contacts[0] && contacts[0].email) || "";
   const theirs = contacts.find((c) => same(c.email, to));
-  const only = await paperLanguage.fixed(client, "FINAL_INVOICE");
-  const language = (only && upper(only)) || (theirs && theirs.language) || upper(await template().documentLanguage(client, "FINAL_INVOICE", await template().loadRecord(client, "FINAL_INVOICE", invoiceId), null));
+  const settled = await languageOf(client, { invoiceId, contact: theirs });
+  const language = upper(settled.language);
   const { subjectStyle } = await mailBrand(client);
   const subject = (lang) => words.subjectFor({ number: inv.doc_number, language: lang, style: subjectStyle });
   const on = await repo.switches(client);
@@ -109,7 +117,7 @@ async function defaults(client, { invoiceId, actor = {}, mail = null }) {
     stage, may_send: stage === "APPROVED", why_not: stage === "APPROVED" ? null : NOT_YET[stage] || NOT_YET.TO_APPROVE,
     to, cc: (last && last.sent_cc) || [], contacts,
     client_name: (who && who.party_name) || inv.client_name || null,
-    language, languages: only ? [language] : ["EN", "FR"],
+    language, languages: settled.fixed ? [language] : ["EN", "FR"],
     subject: { EN: subject("en"), FR: subject("fr") },
     documents: packages.tickedDocs(back).length,
     on_portal: on.portal,
@@ -131,6 +139,14 @@ async function conversationsOf(client, { invoiceId, q = null, mailbox = null, ac
   return mail((m) => conversations().find(m, { actor, q, connectionId: mailbox, ...whose }));
 }
 
+/** The language picked in the window, unless the company allows one only; the rule's when nobody picked. */
+async function chosen(client, { invoiceId, language = null, to = null }) {
+  const who = !language && to ? await people(client, invoiceId) : null;
+  const contact = ((who && who.signatories) || []).find((c) => same(c.email, to)) || null;
+  const settled = await languageOf(client, { invoiceId, contact });
+  return settled.fixed || (language ? upper(language).toLowerCase() : settled.language);
+}
+
 /**
  * The package as it would leave today, for a person to read first. `run` lends a
  * connection for one piece of work; `release` gives the request's back before
@@ -138,7 +154,7 @@ async function conversationsOf(client, { invoiceId, q = null, mailbox = null, ac
  */
 async function preview(run, { invoiceId, language = null, origin = null, env = "live", slug = null, release = () => {} }) {
   const plan = await run(async (c) => paper.gather(c, {
-    at: await packages.read(c, invoiceId), language: (await paperLanguage.fixed(c, "FINAL_INVOICE")) || language, origin, env,
+    at: await packages.read(c, invoiceId), language: await chosen(c, { invoiceId, language }), origin, env,
   }));
   release();
   return paper.bind(plan, { slug });
@@ -189,7 +205,7 @@ async function send(run, { invoiceId, input, actor = {}, origin = null, env = "l
     const read = await packages.read(c, invoiceId);
     assertApproved(read.stage);
     packages.assertComplete(rules.blockersOf(read.back));
-    const language = (await paperLanguage.fixed(c, "FINAL_INVOICE")) || (input.language ? input.language.toLowerCase() : null);
+    const language = await chosen(c, { invoiceId, language: input.language, to: input.to });
     return { at: read, plan: await paper.gather(c, { at: read, language, origin, env }), on: await repo.switches(c) };
   });
   const { inv } = at;

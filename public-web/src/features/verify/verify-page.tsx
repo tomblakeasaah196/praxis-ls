@@ -50,10 +50,11 @@
  *
  * ── LANGUAGE ───────────────────────────────────────────────────────────────
  *
- * FR by default, EN on `?lang=en` (§3.14). The site's own cascade reads `?lang=`
- * first too (`lib/i18n.ts`), so the chrome and the page agree whenever the URL
- * says so; where it does not, this page nudges the runtime language to its own
- * default WITHOUT persisting a preference. See `usePortalLang` below.
+ * `?lang=` when the reader chose one. The site's own cascade reads it first too
+ * (`lib/i18n.ts`), so the chrome and the page agree. Otherwise the paper's own,
+ * which the API answers with, else English (owner, 31/12/2026): this page nudges
+ * the runtime language to it WITHOUT persisting a preference. See
+ * `usePortalLang` below.
  */
 
 import * as React from "react";
@@ -352,10 +353,8 @@ function CodeEntry({
  * The language this page reads in, and the chrome around it.
  *
  * `?lang=` wins, because the reader is holding a URL somebody printed for them.
- * Absent that it is FR, which is this page's own default and not the site's:
- * the site defaults to EN for a visitor with no stored preference, and the
- * counterparty reading a Cameroonian freight document is more often francophone
- * than not (§3.14).
+ * Absent that it is the language of the paper the code opened (`paper`), and
+ * English until it has answered: never French because nobody chose.
  *
  * ⚠ `i18n.changeLanguage`, NEVER `setLang`. `setLang` writes the choice to
  *   `localStorage` under the key the whole site reads, so arriving at a verify
@@ -364,14 +363,16 @@ function CodeEntry({
  *   it may set the language for the session it is in and must not leave a
  *   preference behind it.
  */
-function usePortalLang(only: Lang | null): Lang {
+function usePortalLang(only: Lang | null, paper: Lang | undefined): { lang: Lang; chosen: Lang | null } {
   const [query] = useSearchParams();
+  const said = query.get("lang");
   // A website allowed one language (LAN-03) answers in it, whatever the link says.
-  const lang: Lang = only || (query.get("lang") === "en" ? "en" : "fr");
+  const chosen: Lang | null = only || (said === "en" || said === "fr" ? said : null);
+  const lang: Lang = chosen || (paper === "fr" ? "fr" : "en");
   React.useEffect(() => {
     if (i18n.language !== lang) void i18n.changeLanguage(lang);
   }, [lang]);
-  return lang;
+  return { lang, chosen };
 }
 
 /* ── the page ────────────────────────────────────────────────────────────── */
@@ -380,7 +381,8 @@ export function VerifyPage() {
   const { code: routeCode } = useParams();
   const [query, setQuery] = useSearchParams();
   const { only } = useSiteSwitches();
-  const lang = usePortalLang(only);
+  const [answer, setAnswer] = React.useState<Answer | null>(null);
+  const { lang, chosen } = usePortalLang(only, answer?.language);
   /**
    * The printed URL from a sandbox-signed document carries `?e=sandbox`. A
    * primitive kept in a variable rather than read off `query` inside the fetch
@@ -392,7 +394,6 @@ export function VerifyPage() {
   const c: Copy = (key) => t(`site.verify.${key}`);
 
   const [code, setCode] = React.useState(routeCode || "");
-  const [answer, setAnswer] = React.useState<Answer | null>(null);
   const copy = answer?.kind === "mail_copy" ? answer : null;
   const conversation = answer?.kind === "CONVERSATION" ? answer : null;
   const data = answer && !answer.kind ? answer : null;
@@ -417,7 +418,7 @@ export function VerifyPage() {
     publicGet<Answer>(`/v/${encodeURIComponent(code)}`, {
       signal: ac.signal,
       query: {
-        lang,
+        ...(chosen ? { lang: chosen } : {}),
         /* The QR lands on /v/:code; a typed code arrives through the form. The
            distinction is worth logging: a document checked at a border post and
            one read down a phone line are different stories. */
@@ -445,7 +446,7 @@ export function VerifyPage() {
         if (!ac.signal.aborted) setBusy(false);
       });
     return () => ac.abort();
-  }, [code, lang, routeCode, envParam]);
+  }, [code, chosen, routeCode, envParam]);
 
   const toggleLang = () => {
     const next = new URLSearchParams(query);
