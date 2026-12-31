@@ -23,7 +23,10 @@
 --   air import              cargo released from bond
 --   hinterland transit      the carrier's release
 --   inland transport        truck and driver assigned
---   warehousing             the release order
+--   warehousing             the goods received note, then the release order. Not
+--                           stock control, cycle count and storage billing: they
+--                           go on as long as the goods are stored, and would
+--                           have stopped every partial release
 --   end to end, air and sea import clearance
 --   project cargo           import clearance
 --   rail transport          the wagon is at its siding, ready to be unloaded
@@ -43,6 +46,13 @@
 -- AND THE CEO. Only the CEO lets a note leave before its steps are done, with a
 -- reason (delivery_note.let_through_*). It is given for the steps that were left
 -- that day: `let_through_steps`. One reopened afterwards is a new question.
+
+-- The nightly reset of TEST replays every migration in ONE transaction, and an
+-- earlier one wrote rows of this table: its deferred trigger (15753) still waits
+-- for them, and Postgres refuses to alter a table with a pending trigger. So it
+-- answers now, and at once for the rest of that transaction, so that the rows
+-- written below do not stop the next migration that alters this table.
+SET CONSTRAINTS trg_milestone_template_stage_follow_live IMMEDIATE;
 
 ALTER TABLE milestone_template_stage ADD COLUMN IF NOT EXISTS is_before_goods_leave boolean NOT NULL DEFAULT false;
 ALTER TABLE milestone_instance       ADD COLUMN IF NOT EXISTS is_before_goods_leave boolean NOT NULL DEFAULT false;
@@ -70,7 +80,7 @@ WITH hands_over (service, steps) AS (VALUES
   ('AIR_FREIGHT_IMPORT',      ARRAY['PRE_ALERT','DOCS_VERIFIED','FLIGHT_DEPARTED','FLIGHT_ARRIVED','MANIFEST_BREAKDOWN','DECLARATION_LODGED','INSPECTION','DUTIES_PAID','CUSTOMS_RELEASED','HANDLING_SETTLED','CARGO_RELEASED']),
   ('HINTERLAND_TRANSIT',      ARRAY['TRANSPORT_ORDER','TRANSIT_DOCS','T1_LODGED','TRANSIT_BOND','CARRIER_RELEASE']),
   ('INLAND_TRANSPORTATION',   ARRAY['TRANSPORT_ORDER','DOCS_VERIFIED','TRUCK_ASSIGNED']),
-  ('WAREHOUSING',             ARRAY['WORK_ORDER','INBOUND_BOOKED','GATE_IN','INSPECTION_COUNT','PUT_AWAY','GRN_ISSUED','INVENTORY_CONTROL','CYCLE_COUNT','STORAGE_BILLING','RELEASE_ORDER']),
+  ('WAREHOUSING',             ARRAY['WORK_ORDER','INBOUND_BOOKED','GATE_IN','INSPECTION_COUNT','PUT_AWAY','GRN_ISSUED','RELEASE_ORDER']),
   ('END_TO_END_AIR_FREIGHT',  ARRAY['BOOKING','DOCS_VERIFIED','ORIGIN_PICKUP','EXPORT_CLEARANCE','AIRLINE_ACCEPTANCE','FLIGHT_DEPARTED','FLIGHT_ARRIVED','IMPORT_DECLARATION','INSPECTION','DUTIES_PAID','CUSTOMS_RELEASED']),
   ('END_TO_END_SEA_FREIGHT',  ARRAY['BOOKING','DOCS_VERIFIED','ORIGIN_PICKUP','EXPORT_CLEARANCE','GATE_IN_ORIGIN','VESSEL_DEPARTED','OCEAN_TRANSIT','VESSEL_ARRIVED','DISCHARGE','IMPORT_DECLARATION','CUSTOMS_CLEARED']),
   ('PROJECT_CARGO',           ARRAY['FEASIBILITY','METHOD_STATEMENT','PERMITS','EQUIPMENT_BOOKED','INSURANCE_BOUND','ORIGIN_LOADING','EXPORT_CLEARANCE','MAIN_CARRIAGE','ARRIVAL_DISCHARGE','IMPORT_CLEARANCE']),
@@ -88,6 +98,8 @@ UPDATE milestone_template_stage s
     ON r.milestone_template_id = t.milestone_template_id AND r.code = h.steps[cardinality(h.steps)]
  WHERE s.milestone_template_id = t.milestone_template_id
    AND (s.code = ANY (h.steps) OR s.stage_seq <= r.stage_seq)
+   -- They go on while the goods are stored.
+   AND NOT (st.key = 'WAREHOUSING' AND s.code IN ('INVENTORY_CONTROL', 'CYCLE_COUNT', 'STORAGE_BILLING'))
    AND COALESCE(s.auto_advance_on_event, '') NOT LIKE 'delivery\_note.%'
    AND NOT EXISTS (
      SELECT 1 FROM milestone_template_stage o

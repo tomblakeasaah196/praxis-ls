@@ -449,7 +449,9 @@ ON CONFLICT (service_type_id, version) DO NOTHING;
 -- ── The step that hands the goods over, per service ─────────────────────────
 -- It and every one before it are done before a delivery note leaves (16701). A
 -- service that is not here has none: sea and air export, customs brokerage,
--- business representation.
+-- business representation. Stock control, cycle count and storage billing are
+-- left out: they go on as long as the goods are stored, and a part of them may
+-- leave before.
 CREATE TEMP TABLE _ms_hands_over (svc text PRIMARY KEY, code text NOT NULL) ON COMMIT DROP;
 INSERT INTO _ms_hands_over (svc, code) VALUES
   ('SEA_FREIGHT_IMPORT',      'CARRIER_RELEASE'),
@@ -482,7 +484,8 @@ SELECT
        ELSE CEIL(cum.cum_weight / 100.0 * COALESCE(seg.days, 0))::integer END,
   s.weight, s.min_h, s.owner, s.anchor, s.lock, s.visible,
   s.evidence, s.auto_event, s.segment, s.cadence,
-  s.seq <= COALESCE((SELECT h.seq FROM _ms_stage h JOIN _ms_hands_over o ON o.svc = h.svc AND o.code = h.code WHERE h.svc = s.svc), 0),
+  s.seq <= COALESCE((SELECT h.seq FROM _ms_stage h JOIN _ms_hands_over o ON o.svc = h.svc AND o.code = h.code WHERE h.svc = s.svc), 0)
+    AND NOT (s.svc = 'WAREHOUSING' AND s.code IN ('INVENTORY_CONTROL', 'CYCLE_COUNT', 'STORAGE_BILLING')),
   true, s.code, 1
 FROM _ms_stage s
 JOIN service_type st ON st.key = s.svc

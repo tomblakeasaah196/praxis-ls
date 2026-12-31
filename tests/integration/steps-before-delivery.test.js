@@ -38,6 +38,9 @@ const LAST_STEP = {
   BUSINESS_REPRESENTATION: null,
 };
 
+/** What goes on for as long as the goods are stored: a part of them may leave before it ends. */
+const GOES_ON = { WAREHOUSING: ["INVENTORY_CONTROL", "CYCLE_COUNT", "STORAGE_BILLING"] };
+
 d("a delivery note waits for the steps that hand its goods over (real Postgres)", () => {
   const bench = clientPapers();
   const { isolated, one, actor } = bench;
@@ -80,8 +83,9 @@ d("a delivery note waits for the steps that hand its goods over (real Postgres)"
       return;
     }
     const [last, after] = answer;
-    const before = codes.slice(0, codes.indexOf(last) + 1);
-    expect(codes.slice(before.length)).toEqual(after);
+    const goesOn = GOES_ON[key] || [];
+    expect(codes.slice(codes.indexOf(last) + 1)).toEqual(after);
+    const before = codes.slice(0, codes.indexOf(last) + 1).filter((code) => !goesOn.includes(code));
     // Said on the page before anybody presses the button, and by the refusal.
     expect(await codesLeft(id)).toEqual(before);
     await refused(() => submit(id), {
@@ -96,7 +100,7 @@ d("a delivery note waits for the steps that hand its goods over (real Postgres)"
     await done(dossierId, [last]);
     expect(await codesLeft(id)).toEqual([]);
     // What comes after the note is not asked for, and a second note of the file passes as the first did.
-    expect((await chain(dossierId)).filter((s) => s.status !== "DONE").map((s) => s.code)).toEqual(after);
+    expect((await chain(dossierId)).filter((s) => s.status !== "DONE").map((s) => s.code)).toEqual([...goesOn, ...after]);
     expect(await submit(id)).toMatchObject({ status: "ISSUED", doc_number: expect.any(String) });
     const second = await notes.create(c, { dossierId, address: "Gate 5", lines: [{ label: "Crates", qty: 1 }], actor });
     expect(await submit(second.delivery_note_id)).toMatchObject({ status: "ISSUED" });
