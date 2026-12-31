@@ -67,6 +67,9 @@ export class Negotiation {
   settled = false;
   /** When it was last given one. */
   settledAt = 0;
+  private offeredAt = 0;
+  /** The caller, during the call: how long the last answer was on its way. */
+  answerTook = 0;
 
   constructor(private readonly host: Host) {}
 
@@ -75,6 +78,11 @@ export class Negotiation {
     const early = this.early ?? [];
     this.early = null;
     for (const job of early) void this.next(job);
+  }
+
+  /** The caller: our newest offer has no answer yet. */
+  get waiting(): boolean {
+    return this.host.pc()?.signalingState === "have-local-offer";
   }
 
   close(): void {
@@ -133,6 +141,7 @@ export class Negotiation {
     const { sdp } = await pc.createOffer(round > 1 ? { iceRestart: true } : {});
     if (!sdp) return;
     await pc.setLocalDescription({ type: "offer", sdp });
+    this.offeredAt = Date.now();
     if (this.host.pc() === pc) this.host.send({ type: "offer", sdp, round });
   }
 
@@ -181,6 +190,8 @@ export class Negotiation {
       await this.renew();
       return this.makeOffer();
     }
+    // The very first waits for somebody to pick up.
+    if (this.settled) this.answerTook = Date.now() - this.offeredAt;
     await pc.setRemoteDescription({ type: "answer", sdp });
     await this.agreed(maker);
   }

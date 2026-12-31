@@ -7,8 +7,8 @@
  * Who offers, in which round and in what order is call-negotiation.ts; whether
  * the other side's voice arrives is call-sound.ts. This decides when to repair:
  * at once when three seconds bring no sound, when the live connection is back
- * and when the other side asks, then every five seconds until there is sound
- * again or thirty seconds have passed (point 14).
+ * and when the other side asks, then again whenever an attempt has had its five
+ * seconds, until there is sound or thirty seconds have passed (point 14).
  *
  * On hold (`setHeld`) it judges nothing and sends nothing: one of the two is
  * away, and the page of a phone that is away may be frozen (point 17).
@@ -43,11 +43,20 @@ export function rtcConfiguration(ice: IceConfig): RTCConfiguration {
  *  connection none ever does, and "Connecting" then had no end (FN-5). */
 export const ICE_GRACE_MS = 30_000;
 
-/** While there is no sound, a new attempt this often. */
+/**
+ * While there is no sound, a new attempt this long after the last one was made or
+ * answered, whichever side made it. Each has both sides collect their addresses
+ * from the start, and on a slow line that alone takes seconds: with both trying
+ * for themselves, neither ever got to the end of it (30/12/2026).
+ */
 export const REPAIR_EVERY_MS = 5_000;
 /** Two attempts are at least this far apart: the second is delayed, not
  *  dropped, because it is asked for by something the first did not know. */
 export const REPAIR_GAP_MS = 800;
+/** An offer whose answer is still on its way gets at most this long before the
+ *  other side's question makes a new one: the last answer may have been slow only
+ *  because the line was away. */
+export const ANSWER_WAIT_MS = 2_500;
 /** An old tab says "I am listening" right after it has answered. Asked for
  *  within this long of an answer, a new offer would only start over. */
 const JUST_ANSWERED_MS = 1_000;
@@ -264,6 +273,10 @@ export class CallEngine {
   private repairEvery: ReturnType<typeof setInterval> | null = null;
   private repairSoon: ReturnType<typeof setTimeout> | null = null;
   private lastRepair = -Infinity;
+  /** The attempt put off a moment is one the other side asked for. */
+  private soonIsAsked = false;
+  /** When sound was last read here. */
+  private soundAt = -Infinity;
   private ice: IceConfig | null = null;
   /** A fresh ICE config for this call (GET /calls/:id/turn), set by the session. */
   refreshIce?: () => Promise<IceConfig>;
@@ -695,7 +708,7 @@ export class CallEngine {
       return;
     }
     if (!this.connectedAt && Date.now() - this.negotiation.settledAt < JUST_ANSWERED_MS) return;
-    this.repair();
+    this.repair(true);
   }
 
   /** The other side is back with a new connection (`call:rejoin`, point 15). */
@@ -852,6 +865,7 @@ export class CallEngine {
         if (this.held) return watch.skip(n);
         const verdict = watch.read(n);
         if (verdict === "sound") {
+          this.soundAt = Date.now();
           this.connected();
           this.setRecovering(false);
           // Only the repeating stops. An attempt that was put off a moment is
@@ -882,11 +896,18 @@ export class CallEngine {
     this.events.onRecovering?.(on);
   }
 
-  /** At once, then every five seconds until there is sound. */
+  /** Until there is sound, one attempt after the other. */
   private repairLoop() {
     if (this.held) return;
-    this.repair();
-    this.repairEvery ??= setInterval(() => this.repair(), REPAIR_EVERY_MS);
+    this.tryAgain();
+    this.repairEvery ??= setInterval(() => this.tryAgain(), SOUND_CHECK_MS);
+  }
+
+  /** Still no sound, and nothing new: the attempt under way is left its time.
+   *  One that has brought sound since is over. */
+  private tryAgain() {
+    const last = Math.max(this.lastRepair, this.negotiation.settledAt);
+    if (last <= this.soundAt || Date.now() - last >= REPAIR_EVERY_MS) this.repair();
   }
 
   private stopRepeating() {
@@ -900,14 +921,30 @@ export class CallEngine {
     this.repairSoon = null;
   }
 
-  /** One attempt: the caller offers a new way, the callee asks for one. */
-  private repair() {
-    if (this.repairSoon) return;
-    const wait = this.lastRepair + REPAIR_GAP_MS - Date.now();
+  /**
+   * One attempt: the caller offers a new way, the callee asks for one.
+   *
+   * `asked`: by the other side. When that crosses our newest offer it may have
+   * been said before the offer arrived, so the answer gets as long as the last
+   * one took, and half as long again; once it is here, they have what they asked
+   * for.
+   */
+  private repair(asked = false) {
+    if (this.repairSoon) {
+      if (asked || !this.soonIsAsked) return;
+      // Something new does not wait for that answer.
+      clearTimeout(this.repairSoon);
+      this.repairSoon = null;
+    }
+    const answer = asked && this.negotiation.waiting ? Math.min(ANSWER_WAIT_MS, 1.5 * this.negotiation.answerTook) : 0;
+    const gap = Math.max(REPAIR_GAP_MS, answer);
+    const wait = this.lastRepair + gap - Date.now();
     if (wait > 0) {
+      const at = Date.now();
+      this.soonIsAsked = asked;
       this.repairSoon = setTimeout(() => {
         this.repairSoon = null;
-        this.repair();
+        if (!asked || this.negotiation.settledAt < at) this.repair();
       }, wait);
       return;
     }
