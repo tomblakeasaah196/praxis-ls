@@ -1289,7 +1289,8 @@ the integration tests, with the call server replaced by a small stand-in.
 > **The way into a call, and out of it**
 >
 > - After Start, Join or Answer a group opens its full screen, in its own conversation too;
->   Minimise gives the strip.
+>   Minimise gives the strip. On any other screen it gives one round button that opens the
+>   bar (owner, 31/12/2026; the calls guide says how it behaves).
 > - While a call is on, the phone at the top of its conversation is the way in, or back.
 >   Pressed by somebody about to start one, it opens a small panel: who is on it, recorded
 >   or not, Cancel and Join.
