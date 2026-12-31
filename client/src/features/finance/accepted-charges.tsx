@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import * as fin from "@/lib/finance-api";
 import { num } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useResource } from "@/lib/use-resource";
 import { lineRead, type InvoiceLine } from "./invoice-lines";
@@ -27,6 +28,7 @@ export function AcceptedCharges({ dossierId, invoiceId = null, lines, setLines }
   lines: InvoiceLine[];
   setLines: React.Dispatch<React.SetStateAction<InvoiceLine[]>>;
 }) {
+  const can = useCan("MOD-51");
   const decimals = useDecimalsOf()("XAF");
   const { data } = useResource(
     async () => (dossierId ? { dossierId, ...(await fin.linesToBill(dossierId, invoiceId)) } : null),
@@ -68,7 +70,7 @@ export function AcceptedCharges({ dossierId, invoiceId = null, lines, setLines }
     return <p className="text-sm text-muted-foreground">{tv("Filled with what the client accepted on {{number}}.", { number })}{leftOut}</p>;
   }
   // A draft that has lines is as somebody left it, and so are lines filled here and changed since.
-  if (invoiceId || placed) return null;
+  if (invoiceId || placed || !can("create")) return null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
       <span>{tv("The client accepted quotation {{number}} on this file.", { number })}{leftOut}</span>
