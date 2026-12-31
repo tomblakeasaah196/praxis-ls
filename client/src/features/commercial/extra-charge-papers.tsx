@@ -5,7 +5,8 @@
  *
  * Everything here uses what is SAVED. A button pressed with changes not saved yet
  * offers to save them first, or the costing would say one thing and the file
- * another. A discount is only ever a try: it reaches none of them.
+ * another. An estimated discount prints on the PDF; the costing and the quotation
+ * take the exact amounts, as the shipping line has not agreed to it.
  */
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
@@ -257,7 +258,7 @@ function QuotationWindow({ of, onClose }: { of: ChargesOf; onClose: () => void }
       <div className="space-y-4">
         {problem && <ErrorState message={problem} />}
         <p className="text-sm text-muted-foreground">
-          {tr("Each charge becomes one line, at the exact amount and with the supplier's VAT. A discount you tried is not included.")}
+          {tr("Each charge becomes one line, at the exact amount and with the supplier's VAT. The estimated discount is not included.")}
         </p>
         {can("create") && can("edit") && (
           <Segmented

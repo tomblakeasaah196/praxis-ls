@@ -5,8 +5,9 @@
  *
  * The file already knows its line, its port, its containers and their dates, so
  * nothing is typed to get a figure. What can be changed here is what moves it:
- * the estimated gate-out, the destination and the Free Time agreed. Changing one
- * shows the new figure at once and keeps nothing until Save.
+ * the estimated gate-out, the destination, the Free Time agreed and the discount
+ * expected from the shipping line. Changing one shows the new figure at once and
+ * keeps nothing until Save.
  */
 import * as React from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -45,14 +46,18 @@ const NEEDS: Record<Missing, string> = {
  * What is typed, before it is saved. Only what was changed is held, asked about
  * and saved: a copy of the rest would put back what somebody else has changed since.
  */
-type Draft = { zone: string; leave_on: string; return_days: string; free_port_days: string; free_empty_days: string };
+type Draft = { zone: string; leave_on: string; return_days: string; discount_percent: string; free_port_days: string; free_empty_days: string };
 const text = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
 const draftOf = (p: Required<FilePlan>): Draft => ({
   zone: p.zone ?? "", leave_on: p.leave_on ?? "",
-  return_days: text(p.return_days), free_port_days: text(p.free_port_days), free_empty_days: text(p.free_empty_days),
+  return_days: text(p.return_days), discount_percent: text(p.discount_percent),
+  free_port_days: text(p.free_port_days), free_empty_days: text(p.free_empty_days),
 });
 const VALUE: { [K in keyof Draft]: (typed: string) => Required<FilePlan>[K] } = {
-  zone: (v) => v || null, leave_on: (v) => v || null, return_days: daysIn, free_port_days: daysIn, free_empty_days: daysIn,
+  zone: (v) => v || null, leave_on: (v) => v || null, return_days: daysIn,
+  // No discount and a discount of nothing are the same answer.
+  discount_percent: (v) => percentIn(v) || null,
+  free_port_days: daysIn, free_empty_days: daysIn,
 };
 const planOf = (d: Partial<Draft>) =>
   Object.fromEntries((Object.keys(d) as (keyof Draft)[]).map((k) => [k, VALUE[k](d[k] ?? "")])) as FilePlan;
@@ -76,16 +81,15 @@ export function FileExtraCharges({
   const can = useCan("MOD-29");
   /** Empty until something is changed: the server then says what the file keeps. */
   const [draft, setDraft] = React.useState<Partial<Draft>>({});
-  const [discount, setDiscount] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
   const [confirm, confirmUi] = useConfirm();
 
   const keyOf = (body: string) => [TENANT_KEY, "file-extra-charges", fileId, body];
-  const bodyOf = (d: Partial<Draft>) => JSON.stringify({ ...planOf(d), discount_percent: percentIn(discount) });
+  const bodyOf = (d: Partial<Draft>) => JSON.stringify(planOf(d));
   const now = bodyOf(draft);
-  const planWrong = (["return_days", "free_port_days", "free_empty_days"] as const).some((k) => boxProblem(draft[k] ?? "", "days"));
-  const wrong = planWrong || Boolean(boxProblem(discount, "percent"));
+  const wrong = (["return_days", "free_port_days", "free_empty_days"] as const).some((k) => boxProblem(draft[k] ?? "", "days"))
+    || Boolean(boxProblem(draft.discount_percent ?? "", "percent"));
   const settled = useDebounced(now, 300);
   const asked = useQuery({
     queryKey: keyOf(settled),
@@ -119,11 +123,11 @@ export function FileExtraCharges({
     setDraft({ ...draft, ...Object.fromEntries(changed) });
   };
   const wanted = planOf(draft);
-  const unsaved = planWrong || (Object.keys(wanted) as (keyof FilePlan)[]).some((k) => wanted[k] !== plan[k]);
+  const unsaved = wrong || (Object.keys(wanted) as (keyof FilePlan)[]).some((k) => wanted[k] !== plan[k]);
   const busy = wrong || now !== settled || asked.isFetching;
   const failed = asked.error ? errMsg(asked.error) : null;
   const usual = result.free_time.standard;
-  const tries: TryDraft = { leave_on: shown.leave_on, return_days: shown.return_days, discount_percent: discount };
+  const tries: TryDraft = { leave_on: shown.leave_on, return_days: shown.return_days, discount_percent: shown.discount_percent };
 
   /** Kept on the file, and said so. False when it was refused: the reason is on the screen. */
   async function save(): Promise<boolean> {
@@ -176,10 +180,7 @@ export function FileExtraCharges({
           <ExtraChargeEstimate
             result={result}
             tries={tries}
-            onTries={(t) => {
-              if (t.discount_percent !== discount) setDiscount(t.discount_percent);
-              else change({ leave_on: t.leave_on, return_days: t.return_days });
-            }}
+            onTries={change}
             leaveLabel={tr("Estimated Gate-Out")}
             busy={busy}
           />

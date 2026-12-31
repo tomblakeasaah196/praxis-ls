@@ -1,7 +1,7 @@
 /**
  * What the estimate of the extra charges prints (templates/extra-charges.js),
  * for a file and for a saved simulation. It reads what is SAVED: a date or a
- * discount only tried on the screen is on neither.
+ * discount still being tried on the screen is on neither.
  */
 "use strict";
 const repo = require("./extra_charge_simulation.repo");
@@ -21,8 +21,14 @@ const boxOf = (today) => (b) => ({
  * The page lists each container's own dates. The email names one, so it is told
  * whether they all share it or which one matters: the last to leave, the first
  * to run out of free time.
+ *
+ * With an estimated discount (owner, 31/12/2026) `totals` is what is left to pay
+ * with it, and `discount` what comes off `total` and off its VAT. Without one
+ * the paper has no such key, and reads as it always did.
  */
 function printed(result, { number = null, client = null, date }) {
+  const off = result.discount && result.discount.amount > 0 ? result.discount : null;
+  const paid = off || result;
   const boxes = result.boxes.map(boxOf(result.today.on));
   const waiting = boxes.filter((b) => !b.left);
   const leaving = [...new Set(boxes.map((b) => b.leaves_on))].sort();
@@ -34,7 +40,8 @@ function printed(result, { number = null, client = null, date }) {
     last_leave_on: waiting.length && leaving.length > 1 ? leaving[leaving.length - 1] : null,
     free_until: free.length === 1 ? free[0] : null,
     first_free_until: free.length > 1 ? free[0] : null,
-    total: result.total, vat_rate: result.vat_rate, totals: { vat_total: result.vat, total_ttc: result.total_with_vat },
+    total: result.total, vat_rate: result.vat_rate, totals: { vat_total: paid.vat, total_ttc: paid.total_with_vat },
+    ...(off ? { discount: { percent: off.percent, amount: off.amount, vat: result.vat - off.vat } } : {}),
   };
 }
 
