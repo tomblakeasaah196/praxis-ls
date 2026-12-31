@@ -81,7 +81,7 @@ const room = new ScreenRoom({
   },
   onCut: () => {
     triedAt = Date.now();
-    pairShow.ends(notShared());
+    notSeen();
   },
 });
 
@@ -137,6 +137,10 @@ export const pairShow = new GroupShow<ShownCall>({
 let triedAt = -Infinity;
 /** How long the other one has been missing from the room, while they are heard. */
 let unseenMs = 0;
+/** They have seen this one: then it was shared, and is no more. */
+let seen = false;
+/** Nobody sees it any more. Said as in a group, and it can be shared again. */
+const notSeen = () => pairShow.ends(seen ? null : notShared());
 let lookedAt = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -153,6 +157,7 @@ function follow(): void {
   if (before.presenter_id !== on.shown.presenter_id) {
     triedAt = -Infinity;
     unseenMs = 0;
+    seen = false;
     pairShow.heard(before, on.shown);
   }
   const rev = s.call!.people_rev ?? 0;
@@ -188,9 +193,11 @@ function look(): void {
 function watchTheOther(gap: number): void {
   const s = callNow();
   if (!pairShow.now().mine) return;
-  if (!s.call || room.sees(otherIn(s.call))) unseenMs = 0;
-  else if (!s.recovering) unseenMs += gap;
-  if (unseenMs >= UNSEEN_MS) pairShow.ends(notShared());
+  if (s.call && room.sees(otherIn(s.call))) {
+    seen = true;
+    unseenMs = 0;
+  } else if (!s.recovering) unseenMs += gap;
+  if (unseenMs >= UNSEEN_MS) notSeen();
 }
 
 /** The call is over for this page, it has become a group, or I went to my other

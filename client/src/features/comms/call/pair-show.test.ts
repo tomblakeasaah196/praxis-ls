@@ -118,17 +118,27 @@ describe("sharing mine", () => {
     expect(pairShow.now()).toMatchObject({ mine: null, lost: false });
   });
 
-  it("the other one looks: it goes on. They do not come in while they are heard: it ends and is said", async () => {
+  it("the other one never comes in while they are heard: it ends, and is said", async () => {
+    await share();
+    await wait(UNSEEN_MS - 2_000);
+    expect(pairShow.now().mine).toBe("page");
+    await wait(3_000);
+    expect(pairShow.now()).toMatchObject({ mine: null, lost: false, problem: "Your screen could not be shared. The call goes on." });
+    expect(H.asked.at(-1)).toEqual(["show", "c1", false, null]);
+  });
+
+  it("the other one looks: it goes on. They saw it and do not come back: it is no longer shared, and offered again", async () => {
     await share();
     sees("bob");
     await wait(60_000);
     expect(pairShow.now().mine).toBe("page");
     room().d.onPeople({});
-    await wait(UNSEEN_MS - 2_000);
-    expect(pairShow.now().mine).toBe("page");
-    await wait(3_000);
-    expect(pairShow.now()).toMatchObject({ mine: null, problem: "Your screen could not be shared. The call goes on." });
-    expect(H.asked.at(-1)).toEqual(["show", "c1", false, null]);
+    await wait(UNSEEN_MS + 1_000);
+    expect(pairShow.now()).toMatchObject({ mine: null, lost: true, problem: null });
+    // The next one is a new one: nobody has seen it yet.
+    await share();
+    await wait(UNSEEN_MS + 1_000);
+    expect(pairShow.now()).toMatchObject({ mine: null, lost: false, problem: "Your screen could not be shared. The call goes on." });
   });
 
   it("their line is being picked up again: that says nothing about the picture", async () => {
