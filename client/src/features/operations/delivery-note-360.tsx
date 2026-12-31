@@ -152,7 +152,13 @@ function CargoTab({ note }: { note: api.DeliveryNote }) {
                   <>
                     <span className="num font-medium">{c.container_no || tr("No number yet")}</span>
                     <span className="micro num block text-muted-foreground">
-                      {[c.container_type, c.seal_no ? tv("Seal {{number}}", { number: c.seal_no }) : ""].filter(Boolean).join(" · ")}
+                      {[
+                        c.container_type,
+                        c.seal_no ? tv("Seal {{number}}", { number: c.seal_no }) : "",
+                        Number(c.gross_weight_kg) ? `${num(c.gross_weight_kg)} kg` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </>
                 )}
@@ -263,6 +269,7 @@ export function DeliveryNote360({
   // file without any has no such tab, and a link to it lands on Details.
   const tabs = DELIVERY_360_TABS.filter((value) => value !== "progress" || countable || Boolean(progress.error));
   const activeTab: DeliveryNote360Tab = tabs.includes(tab) ? tab : "details";
+  const delivered = countable ? tv("Delivered: {{n}} of {{total}} containers", { n: num(p.delivered), total: num(p.total) }) : null;
   const actions = <NoteActions note={data} onEdit={(unlock) => setEditing({ unlock })} onChanged={refresh} />;
 
   return (
@@ -272,13 +279,14 @@ export function DeliveryNote360({
           title={paperTitle("DELIVERY_NOTE", data)}
           titleClassName={data.ref ? "num" : undefined}
           pills={<PaperPills kind="DELIVERY_NOTE" paper={data} />}
-          meta={[versionLine(data.paper), data.consignee, data.dossier_ref && tv("File {{ref}}", { ref: data.dossier_ref }), whenLine(data)]}
+          meta={[versionLine(data.paper), data.consignee, data.dossier_ref && tv("File {{ref}}", { ref: data.dossier_ref }), whenLine(data), delivered]}
           actions={actions}
         />
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <PaperPills kind="DELIVERY_NOTE" paper={data} />
+            {delivered ? <span className="text-sm text-muted-foreground">{delivered}</span> : null}
           </div>
           {actions}
         </div>

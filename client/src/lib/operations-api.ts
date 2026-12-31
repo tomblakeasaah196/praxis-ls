@@ -661,6 +661,8 @@ export type DeliveryNote = PaperTrail & {
   proof_reason?: string | null;
   cancel_reason?: string | null;
   created_at?: string;
+  /** On the list: how many of its FILE's containers are delivered. Null on a file with none. */
+  containers_delivered?: { delivered: number; total: number } | null;
   /** Present on the detail read only. */
   lines?: DeliveryNoteLine[];
   containers?: DeliveryNoteContainer[];
