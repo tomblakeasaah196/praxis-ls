@@ -426,6 +426,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "final_invoice.pricing_override": { text: "You gave a reason for an invoice that differs from its quotation", kind: "money", sensitive: true },
   "goods_received.sent_to_warehouse": { text: "You sent a goods receipt to the warehouse", kind: "send" },
   "goods_received.delivery_note": { text: "You chose the delivery note a goods receipt points to", kind: "update" },
+  "delivery_note.let_through": { text: "You let a delivery note through before the steps of its file were done", kind: "approve", sensitive: true },
   "delivery_note.signed_copy_added": { text: "You added the signed copy of a delivery note", kind: "update" },
   "hr_contract.probation_ending": { text: "A probation period is ending", kind: "generic" },
   "inventory.moved": { text: "You moved stock", kind: "update" },
@@ -657,6 +658,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "dossier.extra_charges_saved": { text: "You changed the extra charges of an operations file", kind: "update" },
   "extra_charges.free_time_ending": { text: "The free time of an operations file was about to end", kind: "money" },
   "extra_charges.started": { text: "The extra charges of an operations file started", kind: "money" },
+  "dossier.delivery_let_through": { text: "You let a delivery note of an operations file through before its steps were done", kind: "approve", sensitive: true },
   "dossier.containers_left_port": { text: "A delivery note recorded its containers as out of the port", kind: "update" },
   "portal.invite_defaults_changed": { text: "You changed the portal invitation settings", kind: "update" },
   // The word of the button that was pressed ("Decline", "Send Back", "End

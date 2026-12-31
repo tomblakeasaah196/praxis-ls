@@ -47,6 +47,9 @@
 --                     rather than waiting on a hand-written setting.
 --                     Every stage that means "the declaration is lodged" waits
 --                     for the transit order being lodged (15757).
+--   is_before_goods_leave  a delivery note of the file is refused until it is
+--                     done (16701). Every stage up to the one that hands the
+--                     goods over: _ms_hands_over, below.
 --
 -- IDEMPOTENT + NON-DESTRUCTIVE: a service type that ALREADY has any template is
 -- skipped entirely — a re-run never overwrites a tenant's own chain.
@@ -443,12 +446,30 @@ SELECT st.service_type_id, 1, true, 'Chaîne standard — ' || st.name_fr, true,
    AND NOT EXISTS (SELECT 1 FROM milestone_template mt WHERE mt.service_type_id = st.service_type_id)
 ON CONFLICT (service_type_id, version) DO NOTHING;
 
+-- ── The step that hands the goods over, per service ─────────────────────────
+-- It and every one before it are done before a delivery note leaves (16701). A
+-- service that is not here has none: sea and air export, customs brokerage,
+-- business representation.
+CREATE TEMP TABLE _ms_hands_over (svc text PRIMARY KEY, code text NOT NULL) ON COMMIT DROP;
+INSERT INTO _ms_hands_over (svc, code) VALUES
+  ('SEA_FREIGHT_IMPORT',      'CARRIER_RELEASE'),
+  ('AIR_FREIGHT_IMPORT',      'CARGO_RELEASED'),
+  ('HINTERLAND_TRANSIT',      'CARRIER_RELEASE'),
+  ('INLAND_TRANSPORTATION',   'TRUCK_ASSIGNED'),
+  ('WAREHOUSING',             'RELEASE_ORDER'),
+  ('END_TO_END_AIR_FREIGHT',  'CUSTOMS_RELEASED'),
+  ('END_TO_END_SEA_FREIGHT',  'CUSTOMS_CLEARED'),
+  ('PROJECT_CARGO',           'IMPORT_CLEARANCE'),
+  ('RAIL_TRANSPORTATION',     'WAGON_SPOTTED'),
+  ('RAIL_HINTERLAND_TRANSIT', 'DEST_CLEARANCE'),
+  ('END_TO_END_RAIL_FREIGHT', 'DEST_CLEARANCE');
+
 -- ── Stages, with offsets derived from the cumulative weight share ───────────
 INSERT INTO milestone_template_stage (
   milestone_template_id, stage_seq, code, label_fr, label_en, default_offset_days,
   weight, min_duration_hours, owner_tier, is_anchor, is_target_lock, is_client_visible,
   required_evidence_doc_type, auto_advance_on_event, chain_segment, cadence,
-  is_system, system_code, source_version)
+  is_before_goods_leave, is_system, system_code, source_version)
 SELECT
   mt.milestone_template_id,
   s.seq,
@@ -461,6 +482,7 @@ SELECT
        ELSE CEIL(cum.cum_weight / 100.0 * COALESCE(seg.days, 0))::integer END,
   s.weight, s.min_h, s.owner, s.anchor, s.lock, s.visible,
   s.evidence, s.auto_event, s.segment, s.cadence,
+  s.seq <= COALESCE((SELECT h.seq FROM _ms_stage h JOIN _ms_hands_over o ON o.svc = h.svc AND o.code = h.code WHERE h.svc = s.svc), 0),
   true, s.code, 1
 FROM _ms_stage s
 JOIN service_type st ON st.key = s.svc

@@ -70,7 +70,7 @@ const executor = () => require("../../../services/workflow/executor");
  *   lock       (client, id) => the row, held until the transaction ends
  *   update     (client, id, fields) => the row
  *   read       (client, id) => the paper as its page reads it
- *   ready      (client, row) => throws when the draft is not complete
+ *   ready      (client, row, actor) => throws when the draft is not complete
  *   amount     (row) => the amount in XAF for the chain's thresholds, or null
  *   issue      (client, { id, actor }) numbers an approved draft. Given, the
  *              approval does it; left out, somebody issues it afterwards
@@ -125,7 +125,7 @@ function paperApproval({
       if (row.approval_state === "PENDING") throw new AppError("PAPER_AWAITING_APPROVAL", `This ${name} is already waiting for approval.`, 409);
       if (row.approval_state === "APPROVED") throw new AppError("PAPER_ALREADY_APPROVED", `This ${name} is already approved. Send it to the client.`, 409);
       await assertFileOpen(client, row.dossier_id);
-      await ready(client, row);
+      await ready(client, row, actor);
       await update(client, id, { approval_state: "PENDING", approval_note: null, approval_requested_at: new Date(), approval_decided_at: null });
       const started = await executor().start(client, {
         eventTypeKey: chain, entityRef: ref(id), amountXaf: amount(row), actorUserId: actor.user_id || null,

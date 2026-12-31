@@ -24,7 +24,7 @@ export default function DeliveryNoteOnDocument({ id, onChanged }: { id: string; 
   return (
     <div className="flex flex-col gap-4">
       <NoteActions note={note} beside onEdit={(unlock) => setEditing({ unlock })} onChanged={refresh} />
-      <NoteStanding note={note} />
+      <NoteStanding note={note} onChanged={refresh} />
       {editing ? <DeliveryForm note={note} unlock={editing.unlock} onClose={() => setEditing(null)} onSaved={refresh} /> : null}
     </div>
   );

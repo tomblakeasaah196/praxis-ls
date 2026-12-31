@@ -32,11 +32,13 @@ const { paperSignature } = require("../_shared/paper-signature");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const shipmentDetails = require("../shipment_details/shipment_details.service");
+const milestones = require("../milestone/milestone.service");
 const { assertOpenFile } = require("../operations_file/operations_file.rules");
 const { appliesTo: comesThroughAPort } = require("../../commercial/extra_charge_simulation/extra_charge_simulation.rules");
 const { todayOf, timezoneOf } = require("../../dashboard/workspace/workspace.time");
 const { filePaper, deliveryProof } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { appLanguage } = require("../../../shared/notifications/mail/language");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 
@@ -59,6 +61,16 @@ async function cargoOf(client, id) {
   return { lines, containers };
 }
 
+/** What its file has still to do before the goods leave. Clearance is of the whole file, so a part of it passes as all of it. */
+const stepsLeft = async (client, dn) =>
+  (dn.dossier_id ? rules.stepsLeft(dn, await milestones.leftBeforeGoodsLeave(client, dn.dossier_id)) : []);
+
+/** Asked when it is sent for approval, when it is approved and when it is issued: a step may be reopened in between. */
+async function assertStepsDone(client, dn, actor = {}) {
+  const left = await stepsLeft(client, dn);
+  if (left.length) rules.assertStepsDone(dn, left, { french: (await appLanguage(client, actor.user_id)) === "fr" });
+}
+
 /** Our signature on it: the last approver's, who lets the goods go. */
 const signature = paperSignature({ docType: "DELIVERY_NOTE", prefix: "delivery_note", reason: "APPROVED_DISPATCH" });
 
@@ -71,7 +83,10 @@ const approval = paperApproval({
   lock: (client, id) => repo.lockDN(client, id),
   update: (client, id, fields) => repo.update(client, id, fields),
   read: (client, id) => get(client, id),
-  ready: async (client, row) => rules.assertCanIssue(row, await cargoOf(client, row.delivery_note_id)),
+  ready: async (client, row, actor) => {
+    rules.assertCanIssue(row, await cargoOf(client, row.delivery_note_id));
+    await assertStepsDone(client, row, actor);
+  },
   // Approving it gives it its number and our signature: nobody clicks for either.
   issue: (client, args) => issue(client, args),
   signature,
@@ -275,6 +290,8 @@ async function get(client, id) {
     containers,
     allowed_transitions: filePaper.transitionsOf(dn, rules.NEXT[dn.status]),
     issue_blockers: dn.status === "DRAFT" ? rules.issueBlockers(dn, { lines, containers }) : [],
+    // And what its file has still to do first. Not on the note, so not a blank of its form.
+    steps_left: dn.status === "DRAFT" && !dn.file_closed ? await stepsLeft(client, dn) : [],
     // Signed or out for signature, and which version it is (SIG-01).
     paper: await signedPaper().facts(client, "DELIVERY_NOTE", id, { signedOnPaper: dn.signature_vault_id }),
     // Whether anybody is asked when it is sent for approval, so the question
@@ -468,6 +485,8 @@ async function update(client, { id, patch = {}, lines = null, containers = null,
       "address", "phone", "delivery_date", "reservations",
     ];
     for (const k of copy) if (patch[k] !== undefined) fields[k] = patch[k];
+    // The CEO let the goods of one file through, not of another.
+    if (before.let_through_at && fields.dossier_id !== undefined && fields.dossier_id !== before.dossier_id) Object.assign(fields, NOT_LET_THROUGH);
     const after = Object.keys(fields).length ? await repo.update(client, id, fields) : before;
     if (lines) await replaceLines(client, id, lines);
     if (containers) {
@@ -519,6 +538,7 @@ async function issue(client, { id, actor = {} }) {
     await approval.assertFileOpen(client, before.dossier_id);
     rules.assertCanIssue(before, await cargoOf(client, id));
     approval.assertApproved(before);
+    await assertStepsDone(client, before, actor);
 
     const number = before.doc_number || (await numbering.allocate(client, {
       moduleKey: events.MODULE, entityId: before.entity_id, date: await todayOf(client),
@@ -548,6 +568,40 @@ async function issue(client, { id, actor = {} }) {
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.ISSUED, moduleKey: events.MODULE,
       entityRef: ref(id), before, after,
+    });
+  });
+  return get(client, id);
+}
+
+const NOT_LET_THROUGH = { let_through_at: null, let_through_by: null, let_through_reason: null, let_through_steps: null };
+
+/**
+ * Let a note through before the steps of its file are done (owner decision,
+ * 31/12/2026): the CEO alone, with a reason that both histories keep, the note's
+ * and the file's. It counts for the steps left that day, and it approves nothing:
+ * the note is still sent for approval, numbered and signed like any other.
+ */
+async function letThrough(client, { id, reason, actor = {} }) {
+  rules.assertMayLetThrough({ actor, reason });
+  const why = String(reason).trim();
+  await atomically(client, async () => {
+    const before = await held(client, id);
+    if (before.status !== "DRAFT") throw new AppError("BAD_STATE", "This delivery note is no longer a draft, so there is nothing to let through.", 422, { status: before.status });
+    await approval.assertFileOpen(client, before.dossier_id);
+    if (!(await stepsLeft(client, before)).length) {
+      throw new AppError("STEPS_DONE", "Nothing holds this delivery note: the steps before the goods leave are done.", 409);
+    }
+    const steps = (await milestones.leftBeforeGoodsLeave(client, before.dossier_id)).map((s) => s.code);
+    const after = await repo.update(client, id, {
+      let_through_at: new Date(), let_through_by: await resolveActorId(client, actor.user_id), let_through_reason: why, let_through_steps: steps,
+    });
+    const said = { reason: why, steps };
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.LET_THROUGH, moduleKey: events.MODULE, entityRef: ref(id), before, after: { ...after, ...said },
+    });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.FILE_LET_THROUGH, moduleKey: "MOD-29",
+      entityRef: "dossier:" + before.dossier_id, after: { delivery_note_id: id, delivery_note: before.doc_number || null, ...said },
     });
   });
   return get(client, id);
@@ -760,7 +814,7 @@ async function transition(client, { id, to, reason = null, receivedByName = null
 
 module.exports = {
   create, update, issue, confirmDelivery, addSignedCopy, deliveredOnline, clientRefused, clientSigned, cancel, correct, transition, signature,
-  unlock: approval.unlock,
+  unlock: approval.unlock, letThrough,
   submitForApproval: approval.submit, withdrawApproval: approval.withdraw, withdrawApprovalsOnFile: approval.withdrawOnFile,
   get, list, listPaged, summary, availableContainers, progress, allDelivered, prefill,
 };

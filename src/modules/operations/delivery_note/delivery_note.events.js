@@ -22,6 +22,10 @@ module.exports = {
   UNLOCKED: "delivery_note.unlocked",
   // The client was asked to sign it online, and said no.
   REFUSED: "delivery_note.refused",
+  // The CEO let it leave before its file's steps were done, and why (16701): on
+  // the note's trail, and on the file's. The trail's only.
+  LET_THROUGH: "delivery_note.let_through",
+  FILE_LET_THROUGH: "dossier.delivery_let_through",
   // On the FILE's trail: issuing the note gave its containers the day they left.
   LEFT_PORT: "dossier.containers_left_port",
   DELIVERED: "delivery_note.delivered",

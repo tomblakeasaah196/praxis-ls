@@ -19,12 +19,14 @@ const COLUMNS = `dn.*, dn.doc_number AS ref,
          c.name AS client_name,
          s.full_name AS sent_by_name,
          u.full_name AS unlocked_by_name,
+         l.full_name AS let_through_by_name,
          ${answer.REFUSAL_COLUMN}`;
 const FROM = `
     FROM delivery_note dn
     LEFT JOIN dossier_visible d ON d.dossier_id = dn.dossier_id
     LEFT JOIN client_master c ON c.client_id = d.client_id
     LEFT JOIN person_seen s ON s.user_id = dn.sent_by
+    LEFT JOIN person_seen l ON l.user_id = dn.let_through_by
     LEFT JOIN person_seen u ON u.user_id = dn.unlocked_by${answer.refusalJoin({
     // A note keeps the day it was first issued, so one that was opened again since
     // has a later start: the No they gave before is answered.

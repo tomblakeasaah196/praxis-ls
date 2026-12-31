@@ -995,6 +995,7 @@
     "is_active": "Actif",
     "is_anchor": "Étape de référence",
     "is_bank_identity": "Porte les coordonnées bancaires",
+    "is_before_goods_leave": "À faire avant le départ des marchandises",
     "is_billable": "Facturable",
     "is_cash_advance": "Avance à justifier",
     "is_clearance_end": "Fin du dédouanement",
