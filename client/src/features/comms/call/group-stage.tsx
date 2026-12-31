@@ -129,7 +129,7 @@ export function GroupStage({
   const soundShown = hasSound && (soundOpen || audio.failed);
   const waiting = entering ? tr("Connecting…") : faces.some((f) => f.state === "ringing") ? tr("Calling…") : tr("Waiting for others to join…");
   const box = React.useRef<HTMLElement>(null);
-  const cover = useCallCover(box, useIsTouch() && !audioBlocked && !micNeedsTap);
+  const cover = useCallCover(box, useIsTouch() && !audioBlocked && !micNeedsTap, audio);
   const [confirm, confirmDialog] = useConfirm();
   const endForAll = async () => {
     const sure = await confirm({

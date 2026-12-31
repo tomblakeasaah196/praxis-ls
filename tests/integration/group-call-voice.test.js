@@ -447,7 +447,9 @@ d("the sound of a group call", () => {
     expect(w.state.heard).toEqual([]);
     expect((await parts(id)).slice(0, 3).map((p) => [p.transcript_status, p.error, p.attempts])).toEqual(Array(3).fill(["PENDING", null, 0]));
     w.state.full.clear();
-    await w.pass(120);
+    // The first is free after 90 s. The turns of the second are counted by the real minute, which does
+    // not pass here: they look again each time after what is left of it, the last time after 135 s.
+    await w.pass(140);
     expect(w.state.heard.map((h) => h.said.length)).toEqual([3]);
   });
 

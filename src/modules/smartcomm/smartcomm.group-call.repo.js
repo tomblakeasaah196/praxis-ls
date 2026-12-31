@@ -260,7 +260,8 @@ async function chatMembers(client, groupId) {
 /** These colleagues, as the reader sees them: somebody they may not see is not here. */
 async function colleagues(client, userIds) {
   const { rows } = await client.query(
-    "SELECT user_id, full_name AS name, status = 'ACTIVE' AS active FROM live.app_user WHERE user_id = ANY($1::uuid[])",
+    `SELECT user_id, full_name AS name, status = 'ACTIVE' AS active FROM live.app_user
+      WHERE user_id = ANY($1::uuid[]) ORDER BY array_position($1::uuid[], user_id)`,
     [userIds],
   );
   return rows;

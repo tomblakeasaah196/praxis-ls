@@ -60,12 +60,13 @@ function TranscriptPanel({ callId, onClose }: { callId: string; onClose: () => v
     };
   }, [callId]);
 
+  const spoken = !!view && view.sides.some((s) => s.parts.length > 0);
   return (
     <div className="mt-2 rounded-lg border border-border bg-background p-3">
       <div className="flex items-center justify-between">
         <p className="text-micro font-medium text-muted-foreground">
           {tr("Transcript")}
-          {view && !view.certified ? ` · ${tr("from the browser capture, unverified")}` : ""}
+          {spoken && !view?.certified ? ` · ${tr("from the browser capture, unverified")}` : ""}
         </p>
         <button type="button" onClick={onClose} className="text-micro text-muted-foreground hover:text-foreground">
           {tr("Hide")}
@@ -80,6 +81,9 @@ function TranscriptPanel({ callId, onClose }: { callId: string; onClose: () => v
       {view && (
         <div className="mt-1 space-y-2">
           <RecordingStartedAt view={view} className="text-xs" />
+          {!spoken && !view.people && !view.gaps?.length && (
+            <p className="text-xs text-muted-foreground">{tr("No words were transcribed for this call.")}</p>
+          )}
           {isConversation(view) ? (
             <TranscriptConversation turns={view.turns || []} compact />
           ) : (
