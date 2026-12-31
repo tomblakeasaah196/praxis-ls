@@ -194,6 +194,9 @@ cd "$EDGE"
 docker compose up -d
 if [ "$watch_changed" = 1 ] || [ "$key_changed" = 1 ]; then
   docker compose restart watch
+fi
+# A new key alone restarts the watch service too, and has no sum to write down.
+if [ "$watch_changed" = 1 ]; then
   printf '%s\n' "$WATCH_SUM" > "$STATE/watch"
 fi
 if [ "$conf_changed" = 1 ]; then
