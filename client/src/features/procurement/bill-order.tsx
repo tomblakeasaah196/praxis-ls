@@ -76,8 +76,6 @@ export function BillOrder({ order, without, noOrder, onOrder, onClear, onWithout
         >
           <SearchSelect
             path="/supplier-invoices/orders"
-            // The server searched the number, the supplier and the file.
-            narrow={false}
             value={order ? orderName(order) : null}
             label={tr("Purchase Order")}
             placeholder={tr("Search by number, supplier or file…")}

@@ -20,6 +20,7 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { DictionaryFinder, FORM_BOX } from "@/components/dictionary-finder";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
+import { SupplierSelect } from "@/components/record-select";
 import { SupplierVatField } from "@/components/supplier-vat";
 import { useList, errMsg } from "@/lib/use-resource";
 import { useDecimalsOf } from "@/lib/use-base-currency";
@@ -28,8 +29,9 @@ import { ApiError } from "@/lib/api-client";
 import { dateFmt, todayISO } from "@/lib/format";
 import { followSupplierVat, NO_SUPPLIER_VAT, storedSupplierVat, supplierVatOn, supplierVatToSave, type SupplierVat } from "@/lib/supplier-vat";
 import { rateOf } from "@/lib/vat";
-import type { Entity, Supplier } from "@/lib/masterdata-api";
+import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
+import { pickedOf } from "@/lib/picked";
 import { BillFigures } from "./bill-figures";
 import { AgainstOrder, BillOrder } from "./bill-order";
 import { reasonSaid } from "./bill-order-reason";
@@ -240,19 +242,11 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
   const [without, setWithout] = React.useState(!!stored?.no_po_reason);
   const [noOrder, setNoOrder] = React.useState({ reason: stored?.no_po_reason ?? "", note: stored?.no_po_note ?? "" });
   const { rows: entities } = useList<Entity>("/entities");
-  const { rows: suppliers } = useList<Supplier>("/suppliers?limit=200");
-  // One entered while its supplier was approved still says who billed it.
-  const usableSuppliers = (suppliers || []).filter(
-    (s) =>
-      s.supplier_id === stored?.supplier_id ||
-      s.supplier_id === order?.supplier_id ||
-      (s.registration_status === "ACTIVE" && s.verification_status === "VERIFIED" && s.avl_status === "APPROVED"),
-  );
+  const [supplier, setSupplier] = React.useState(() => pickedOf(stored?.supplier_id, stored?.supplier_name));
   const decimalsOf = useDecimalsOf();
   const decimals = decimalsOf(ccy);
   const [f, setF] = React.useState(() => ({
     entity_id: stored?.entity_id ?? "",
-    supplier_id: stored?.supplier_id ?? "",
     dossier_id: stored?.dossier_id ?? "",
     supplier_ref: stored?.supplier_ref ?? "",
     invoice_date: stored ? stored.invoice_date ?? "" : todayISO(),
@@ -285,10 +279,10 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
       setF((s) => ({
         ...s,
         entity_id: picked.entity_id ?? s.entity_id,
-        supplier_id: picked.supplier_id ?? s.supplier_id,
         dossier_id: picked.dossier_id ?? s.dossier_id,
         due_on: s.due_on || picked.due_on || "",
       }));
+      if (picked.supplier_id) setSupplier(pickedOf(picked.supplier_id, picked.supplier_name));
       // Its invoice is in the currency it was ordered in.
       setCcy(picked.currency);
       if (asOrdered || !lines.some(started)) {
@@ -332,7 +326,7 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
   // A bill with no order is a debt to pay later: it says why, and when.
   const restsOnSomething = without ? reasonSaid(noOrder) && !!f.due_on : !!order;
   const ready =
-    restsOnSomething && !!entityId && !!f.supplier_id && !!f.invoice_date && billed.length > 0 && billed.every(complete) && toPay > 0 && (!needsFile || !!f.dossier_id);
+    restsOnSomething && !!entityId && !!supplier && !!f.invoice_date && billed.length > 0 && billed.every(complete) && toPay > 0 && (!needsFile || !!f.dossier_id);
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -340,11 +334,12 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
 
   /** `acceptAlike`: its number looks like one entered already, and it is another invoice (INV-57). */
   async function save(acceptAlike = false) {
+    if (!supplier) return;
     setBusy(true);
     setError(null);
     const said = {
       entity_id: entityId,
-      supplier_id: f.supplier_id,
+      supplier_id: supplier.id,
       po_id: without ? null : order?.po_id ?? null,
       no_po_reason: without ? noOrder.reason : null,
       no_po_note: without ? noOrder.note.trim() || null : null,
@@ -449,14 +444,7 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
             about={tr("Only suppliers who are active, verified and approved are listed.")}
             required
           >
-            <Select value={f.supplier_id} disabled={!!order?.supplier_id} onChange={(e) => set("supplier_id", e.target.value)}>
-              <option value="">{tr("Select supplier…")}</option>
-              {usableSuppliers.map((s) => (
-                <option key={s.supplier_id} value={s.supplier_id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+            <SupplierSelect value={supplier} onChange={setSupplier} disabled={!!order?.supplier_id} />
           </Field>
           <OperationsFilePicker
             about={tr("Transport, handling, port and customs costs are followed file by file, so their bill names its file.")}

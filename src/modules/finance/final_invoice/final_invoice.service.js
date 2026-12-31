@@ -693,7 +693,7 @@ const listPaged = (client, q) => repo.listInvoices(client, q);
 const list = async (client, q) => (await repo.listInvoices(client, q)).rows;
 
 async function get(client, id) {
-  const invoice = await repo.getInvoice(client, id);
+  const invoice = await repo.getNamed(client, id);
   if (!invoice) return null;
   invoice.lines = await repo.listLines(client, id);
   return invoice;

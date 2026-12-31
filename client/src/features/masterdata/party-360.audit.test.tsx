@@ -489,6 +489,42 @@ describe("P-11 scorecard and saved terms", () => {
   });
 });
 
+describe("YTD Revenue counts after credit notes (30/12/2026)", () => {
+  const year = new Date().getUTCFullYear();
+  const paper = (n: string, over: Record<string, unknown>) => ({
+    invoice_id: n,
+    doc_number: n,
+    type: "FINAL",
+    status: "POSTED_LOCKED",
+    total_ttc: 1000,
+    payment_due_on: `${year}-12-31`,
+    invoice_date: `${year}-03-04`,
+    ...over,
+  });
+
+  it("lists in its window the papers the figure counts, a credit note taking its amount off", async () => {
+    const user = userEvent.setup();
+    mount("Overview", { "MOD-03": ["view"] }, {
+      ...CLIENT_360,
+      kpis: { ...CLIENT_360.kpis, ytd_revenue: 600 },
+      invoices: [
+        paper("INV-POSTED", {}),
+        paper("CN-POSTED", { type: "CREDIT_NOTE", total_ttc: "400.00" }),
+        paper("INV-DRAFT", { status: "DRAFT" }),
+        paper("PROFORMA", { type: "PROFORMA" }),
+        // Due this year, and billed the year before.
+        paper("INV-LAST-YEAR", { invoice_date: `${year - 1}-12-30` }),
+      ],
+    });
+    await user.click((await screen.findByText("YTD Revenue")).closest("button")!);
+    const box = await screen.findByRole("dialog", { name: /^YTD Revenue/ });
+    const row = (name: string) => within(box).queryByText(name)?.closest("tr,li,button,a");
+    expect(row("INV-POSTED")).toHaveTextContent(/1,000/);
+    expect(row("CN-POSTED")).toHaveTextContent(/-\s*400/);
+    for (const other of ["INV-DRAFT", "PROFORMA", "INV-LAST-YEAR"]) expect(row(other)).toBeFalsy();
+  });
+});
+
 describe("P-12 and X-05: Title Case chrome, translated", () => {
   afterEach(() => setLang("en"));
 

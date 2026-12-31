@@ -240,7 +240,7 @@ function EntityForm({
   const [error, setError] = React.useState<string | null>(null);
   const [queued, setQueued] = React.useState(false);
   const { rows: jurisdictions } =
-    useList<api.TaxJurisdiction>("/tax-jurisdictions");
+    useList<api.TaxJurisdiction>("/tax-jurisdictions?limit=200");
   const reloadBranding = useReloadBranding();
   const mainLogo = useMainLogo();
   const mayEdit = useCan("MOD-01")("edit");

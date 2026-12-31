@@ -1,5 +1,6 @@
 "use strict";
 const { routeFrom, routeTo } = require("../../operations/_shared/file-route");
+const { netBilledSql } = require("../../../shared/finance/invoice-owed.sql");
 /** Role-filtered KPI counts. Each count is guarded so a missing table/feature
  *  never breaks the dashboard. */
 async function count(client, sql) {
@@ -23,12 +24,12 @@ async function kpis(client) {
     unposted_journal_entries: await count(client, "SELECT count(*) n FROM journal_entry WHERE status='draft'"),
     // Headline tiles (Control Tower). Each is guarded → null on a missing
     // table/feature so the card hides instead of breaking the payload.
-    //  - revenue: sum of locked FINAL invoices (TTC). Mixed-currency is summed
-    //    nominally — a rough headline figure, not an FX-consolidated total.
+    //  - revenue: the posted invoices less the credit notes posted since (TTC),
+    //    in francs as every invoice is. The band's own figure (kpi_catalog/money).
     //  - fleet: active vs total vehicles (fleet feature may be off → null/0).
     //  - SLA: on-time delivery rate = dossiers whose ATA ≤ ETA, over those with
     //    both dates set. null when nothing measurable yet (NULLIF guard).
-    revenue_final_ttc: await num(client, "SELECT COALESCE(SUM(total_ttc), 0) n FROM invoice WHERE type='FINAL' AND status IN ('ISSUED_LOCKED','APPROVED_LOCKED','POSTED_LOCKED')"),
+    revenue_final_ttc: await num(client, `SELECT ${netBilledSql("i", "total_ttc")} n FROM invoice i`),
     revenue_currency: "XAF",
     fleet_total: await count(client, "SELECT count(*) n FROM vehicle"),
     fleet_active: await count(client, "SELECT count(*) n FROM vehicle WHERE status='ACTIVE'"),

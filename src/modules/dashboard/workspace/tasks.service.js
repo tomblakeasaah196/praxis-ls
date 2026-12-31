@@ -1260,8 +1260,8 @@ async function deleteTask(client, ctx, id) {
 
 /* ── assignees (audit item 44) ──────────────────────────────────────────── */
 
-/** The most one assignee lookup returns: a page to choose from, not a roster. */
-const ASSIGNEE_LIMIT_MAX = 50;
+/** The most one assignee lookup returns: a page to choose from and the next name, which says there are others. Not a roster. */
+const ASSIGNEE_LIMIT_MAX = 51;
 const ASSIGNEE_LIMIT_DEFAULT = 20;
 
 /**

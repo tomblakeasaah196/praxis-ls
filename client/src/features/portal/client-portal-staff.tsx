@@ -35,6 +35,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
 import { useCan, useCanUseModule } from "@/lib/route-access";
+import { ALL_ACCOUNTS } from "@/lib/treasury-api";
 import { RecordDeposit } from "@/features/finance/record-deposit";
 import {
   ClientOnboarding,
@@ -583,7 +584,7 @@ export function PaymentProofQueue({ clientId, compact = false, onChanged }: { cl
 }
 
 function ConfirmProofModal({ proof, onClose, onDone }: { proof: StaffProof | null; onClose: () => void; onDone: () => void }) {
-  const { rows: treasury } = useList<TreasuryAccount>(proof ? "/treasury-accounts" : null);
+  const { rows: treasury } = useList<TreasuryAccount>(proof ? ALL_ACCOUNTS : null);
   const toast = useToast();
   const [account, setAccount] = React.useState("");
   const [busy, setBusy] = React.useState(false);

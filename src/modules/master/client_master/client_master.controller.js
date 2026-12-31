@@ -31,7 +31,7 @@ module.exports = {
   // Who is told about this client (D7): the whole list, and its "Also notify" half.
   told: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => accountManager.told(c, { clientId: req.params.id })) })),
   setAlsoNotify: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => accountManager.setAlsoNotify(c, { clientId: req.params.id, userIds: req.body.user_ids, actor: actor(req) })) })),
-  accountManagerCandidates: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => accountManager.candidates(c, { q: req.query.q, limit: req.query.limit })) })),
+  accountManagerCandidates: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => accountManager.candidates(c, { q: req.query.q, limit: req.query.limit, offset: req.query.offset })) })),
   creditCheck: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.creditCheck(c, { clientId: req.params.id, additionalAmount: Number(req.query.amount) || 0 })) })),
   // 360° dossier + lifecycle actions (shared with the supplier master).
   dossier: actions.dossier,

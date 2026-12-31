@@ -28,6 +28,8 @@ function fakeClient(rows = []) {
     calls,
     query: (sql, params) => {
       calls.push({ sql, params });
+      // What the listed invoices were billed for: a sum, so always one row.
+      if (/ AS billed FROM invoice /.test(sql)) return Promise.resolve({ rows: [{ billed: "0" }] });
       return Promise.resolve({ rows });
     },
   };

@@ -128,7 +128,7 @@ describe("EntityPicker · server-side search (PR-09)", () => {
     // The initial fetch: ACTIVE-only, bounded — never `?limit=200`.
     await waitFor(() =>
       expect(
-        server.paths.some((p) => p === "/entities?registration_status=ACTIVE&limit=20"),
+        server.paths.some((p) => p === "/entities?registration_status=ACTIVE&limit=51"),
       ).toBe(true),
     );
     expect(
@@ -143,7 +143,7 @@ describe("EntityPicker · server-side search (PR-09)", () => {
         server.paths.some(
           (p) =>
             p ===
-            "/entities?registration_status=ACTIVE&limit=20&q=omega",
+            "/entities?registration_status=ACTIVE&q=omega&limit=51",
         ),
       ).toBe(true),
     );

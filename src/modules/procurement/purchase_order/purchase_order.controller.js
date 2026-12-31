@@ -26,7 +26,7 @@ module.exports = {
     res.json({ data: row });
   }),
   requests: asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => purchaseRequests.toOrder(c, { q: req.query.q, limit: req.query.limit }, req.scope_ids ?? null)) });
+    res.json({ data: await req.tenantDb((c) => purchaseRequests.toOrder(c, { q: req.query.q, limit: req.query.limit, offset: req.query.offset }, req.scope_ids ?? null)) });
   }),
   request: asyncHandler(async (req, res) => {
     const [row] = await req.tenantDb((c) => purchaseRequests.toOrder(c, { id: req.params.id }, req.scope_ids ?? null));

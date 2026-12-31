@@ -29,6 +29,6 @@ module.exports = {
     res.json({ data: row });
   }),
   movements: asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => service.listMovements(c, req.params.id)) });
+    res.json({ data: await req.tenantDb((c) => service.listMovements(c, req.params.id, req.query)) });
   }),
 };

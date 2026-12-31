@@ -129,8 +129,6 @@ function AcceptWindow({ onClose, q, onDone }: Props) {
               getKey={(r) => asEmail(r).email_message_id}
               getLabel={(r) => asEmail(r).subject || tr("(no subject)")}
               renderRow={(r) => <EmailRow of={asEmail(r)} />}
-              // Found by what was written in it, not only by its subject.
-              narrow={false}
               noMatch={tr("No email found. Search for a word in it, or choose another way.")}
               onSelect={(r) => {
                 setEmail(asEmail(r));

@@ -95,6 +95,29 @@ export function pageOf(rows: unknown[], figures: Record<string, unknown> = {}, t
   return { __page: { rows, figures, total } };
 }
 
+/**
+ * A register too long for one page, answering as the server does: the rows that
+ * hold the word typed, from `offset`, `limit` of them, 50 when it is not told.
+ * What it was asked goes into `asked`, for a test of the address.
+ *
+ * @example
+ * routes: { "/clients": registerOf(many(120, (n) => ({ client_id: `c-${n}`, name: `Client ${n}` }))) }
+ */
+export function registerOf<T extends Record<string, unknown>>(rows: T[], asked: string[] = []) {
+  return (path: string) => {
+    asked.push(path);
+    const ask = new URLSearchParams(path.split("?")[1]);
+    const word = (ask.get("q") ?? "").toLowerCase();
+    const found = rows.filter((r) => Object.values(r).join(" ").toLowerCase().includes(word));
+    const from = Number(ask.get("offset") ?? 0);
+    return found.slice(from, from + Number(ask.get("limit") ?? 50));
+  };
+}
+
+/** `count` rows, numbered from "001", so they sort and are found by their number. */
+export const many = <T,>(count: number, row: (n: string) => T): T[] =>
+  Array.from({ length: count }, (_, i) => row(String(i + 1).padStart(3, "0")));
+
 type Page = ReturnType<typeof pageOf>["__page"];
 const asPage = (v: unknown): Page | null => (v as { __page?: Page } | null)?.__page ?? null;
 

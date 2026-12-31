@@ -296,8 +296,8 @@ function AccountField({
   createRequest?: string | null;
 }) {
   const [restrict, setRestrict] = React.useState<boolean>(!!preferredClass);
-  // The server lists what a rule may name, class included: the picker shows
-  // twenty rows, and filtering them here left it empty (E2E-65).
+  // The server lists what a rule may name, class included: the picker reads a
+  // page at a time, and filtering that here left it empty (E2E-65).
   const path = `/chart-of-accounts?purpose=rule${restrict && preferredClass ? `&class=${preferredClass}` : ""}`;
   const [creating, setCreating] = React.useState<string | null>(null);
   React.useEffect(() => {

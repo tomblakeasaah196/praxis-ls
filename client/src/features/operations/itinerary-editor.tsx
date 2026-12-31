@@ -359,7 +359,6 @@ function EditLeg({
             kinds={LEG_CARRIERS}
             label={tr("Carrier")}
             value={draft.provider_name || null}
-            limit={200}
             onSelect={(r) =>
               set({ provider_id: String(r.rate_provider_id), provider_name: String(r.name) })
             }

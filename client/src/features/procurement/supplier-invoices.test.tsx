@@ -14,7 +14,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { choose, untilOffered } from "@/test/choose";
+import { choose, pickRow, untilOffered } from "@/test/choose";
 import { apiError, fixtures, pageOf, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { ApiError } from "@/lib/api-client";
 import { todayISO } from "@/lib/format";
@@ -83,10 +83,11 @@ const ROUTES: Record<string, RouteFixture> = {
   "/tax-jurisdictions": [{ jurisdiction_id: "cm", country_code: "CM" }],
   "/tax-jurisdictions/cm/codes": [{ tax_code_id: "std", code: "TVA_STD", kind: "VAT", rate_percent: "19.25", applies_to: "sales" }],
   "/entities": [{ entity_id: "ent-1", legal_name: "Demo Freight SARL", code: "DEMO" }],
-  "/suppliers": [
-    { supplier_id: "sup-1", name: "Example Haulage", registration_status: "ACTIVE", verification_status: "VERIFIED", avl_status: "APPROVED" },
-    { supplier_id: "sup-2", name: "Not Checked Yet", registration_status: "DRAFT", verification_status: null, avl_status: null },
-  ],
+  "/suppliers": (path: string) => {
+    // Asked for the ones a bill may come from, the server leaves the others out (picker-pages.test.js).
+    const all = [{ supplier_id: "sup-1", name: "Example Haulage" }, { supplier_id: "sup-2", name: "Not Checked Yet" }];
+    return path.includes("usable=1") ? all.slice(0, 1) : all;
+  },
   "/operations": [{ dossier_id: "file-1", ref: "DEMO-SFI-2026-0007", client_name: "Example Trading", entity_id: "ent-1" }],
   "/chart-of-accounts": (path: string) => {
     const typed = new URLSearchParams(path.split("?")[1]).get("q") || "";
@@ -254,7 +255,7 @@ describe("a bill and its approval", () => {
     await user.click((await screen.findAllByRole("button", { name: "Edit" }))[0]);
     const form = within(await screen.findByRole("dialog"));
     expect(await form.findByText("The paper costs 80,000")).toBeInTheDocument();
-    await waitFor(() => expect(form.getByRole("combobox", { name: /^Supplier(?! VAT)/ })).toHaveTextContent("Example Haulage"));
+    expect(form.getByRole("button", { name: "Supplier" })).toHaveTextContent("Example Haulage");
     expect(form.getByText("To Pay the Supplier").parentElement).toHaveTextContent("177,875");
 
     // The paper costs less than it was entered at: its VAT follows.
@@ -307,8 +308,8 @@ describe("a bill and its purchase order", () => {
     const form = await openNew(user);
     await pickOrder(user, form);
     expect(orderSearches.length).toBeGreaterThan(0);
-    const supplier = form.getByRole("combobox", { name: /^Supplier(?! VAT)/ });
-    await waitFor(() => expect(supplier).toHaveTextContent("Example Haulage"));
+    const supplier = form.getByRole("button", { name: "Supplier" });
+    expect(supplier).toHaveTextContent("Example Haulage");
     expect(supplier).toBeDisabled();
     // Compared before VAT, as the server does.
     expect(form.getByText("Order DEMO-PO-2026-0003, before VAT").parentElement).toHaveTextContent(/300,000/);
@@ -358,9 +359,7 @@ describe("a bill and its purchase order", () => {
     const user = userEvent.setup();
     show();
     const form = await openNew(user);
-    const supplier = form.getByRole("combobox", { name: /^Supplier(?! VAT)/ });
-    await untilOffered(supplier, "Example Haulage");
-    choose(supplier, "Example Haulage");
+    await pickRow(form.getByRole("button", { name: "Supplier" }), "Example Haulage");
     await user.click(form.getByRole("button", { name: "Not in the list: write it" }));
     await user.type(form.getByRole("textbox", { name: "What is billed, line 1" }), "January");
     await user.click(form.getByRole("button", { name: "Account" }));
@@ -437,10 +436,10 @@ describe("entering a bill", () => {
     await user.click(form.getByRole("button", { name: "This invoice has no purchase order" }));
     choose(form.getByRole("combobox", { name: /^Why There Is No Order/ }), "Shipping line or carrier on credit");
     await user.type(form.getByRole("textbox", { name: /^Due On/ }), "31012027");
-    const supplier = form.getByRole("combobox", { name: /^Supplier(?! VAT)/ });
-    await untilOffered(supplier, "Example Haulage");
-    expect(() => choose(supplier, "Not Checked Yet")).toThrow();
-    choose(supplier, "Example Haulage");
+    await user.click(form.getByRole("button", { name: "Supplier" }));
+    await screen.findByRole("option", { name: "Example Haulage" });
+    expect(screen.queryByRole("option", { name: "Not Checked Yet" })).toBeNull();
+    await user.click(screen.getByRole("option", { name: "Example Haulage" }));
     return form;
   }
   type User = ReturnType<typeof userEvent.setup>;

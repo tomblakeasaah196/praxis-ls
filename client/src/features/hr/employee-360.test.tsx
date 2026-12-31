@@ -32,6 +32,8 @@ import { useLocation } from "react-router-dom";
 import {
   apiClientMock,
   authContextMock,
+  many,
+  registerOf,
   renderScreen,
 } from "@/test/screen-harness";
 
@@ -509,6 +511,28 @@ describe("Employee 360: Documents follows the person picked", () => {
     expect(await screen.findByText("CV of the second")).toBeInTheDocument();
     expect(screen.queryByText("CV of the first")).toBeNull();
     expect(employeeDocuments).toHaveBeenCalledWith("emp-2");
+  });
+
+  it("shows every leave they ever asked for, fifty at a time, and counts them honestly (30/12/2026)", async () => {
+    const user = userEvent.setup();
+    const asked: string[] = [];
+    renderScreen(<EmployeeDetail employee={EMPLOYEE} onChanged={() => {}} />, {
+      path: "/?tab=Leave",
+      routes: {
+        "/leave": registerOf(many(56, (n) => ({ leave_request_id: `l-${n}`, employee_id: "emp-1", leave_type_name: `Type ${n}`, status: "APPROVED" })), asked),
+        "/attendance": registerOf(many(300, (n) => ({ attendance_id: `a-${n}`, employee_id: "emp-1" }))),
+      },
+    });
+    expect(await screen.findByText("Type 050")).toBeInTheDocument();
+    expect(screen.queryByText("Type 051")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Leave\s*50\+$/ })).toBeInTheDocument();
+    // It said "50" for everybody who had worked more than fifty days.
+    expect(screen.getByRole("button", { name: /^Attendance\s*50\+$/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Load More" }));
+    expect(await screen.findByText("Type 056")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Leave\s*56$/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load More" })).toBeNull();
+    expect(asked.filter((a) => a.startsWith("/leave?"))).toEqual(["/leave?employee_id=emp-1&limit=51", "/leave?employee_id=emp-1&limit=51&offset=50"]);
   });
 
   it("corrects a filed document's number and dates from Edit, through the update call", async () => {

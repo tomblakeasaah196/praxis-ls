@@ -9,8 +9,8 @@
  *
  * Native scrolling is left alone wherever it is allowed: only an event that
  * something else cancelled is replayed here, after the event has finished
- * dispatching. Used by `SearchSelect`, `OperationsFilePicker` and
- * `EmployeePicker`.
+ * dispatching. Used by every field whose list opens this way: `SearchSelect`,
+ * `<Select>`, and the file, employee and entity pickers.
  *
  * @example
  * const listRef = useScrollWhenLocked();

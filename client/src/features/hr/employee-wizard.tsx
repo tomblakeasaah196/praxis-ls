@@ -564,18 +564,10 @@ function EmploymentStep({
               past fifty people most of the company could not be chosen as a
               manager and nothing said why. */}
           <EmployeeSelect
+            {...staff}
             id="wizard-reports-to"
             value={reportsTo}
             label={tr("Line manager")}
-            employees={staff.employees}
-            loading={staff.loading}
-            error={staff.error}
-            onSearch={staff.setTerm}
-            note={
-              staff.truncated
-                ? tr("Showing the first matches. Type a name to narrow.")
-                : null
-            }
             onChange={(emp) => setReportsTo(emp ? emp.employee_id : "")}
           />
         </Field>

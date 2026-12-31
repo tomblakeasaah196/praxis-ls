@@ -301,7 +301,7 @@ describe("New Contract", () => {
     );
     open();
     await user.click(await screen.findByRole("button", { name: "Employee" }));
-    await user.type(await screen.findByRole("textbox", { name: "Search employees" }), "zoe");
+    await user.type(await screen.findByRole("combobox", { name: "Search employees" }), "zoe");
     await user.click(await screen.findByRole("option", { name: /Zoe Seventy-Seventh/ }));
     await waitFor(() => expect(calls.getEmployee).toHaveBeenCalledWith("e77"));
   });

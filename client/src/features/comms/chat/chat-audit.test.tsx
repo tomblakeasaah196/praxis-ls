@@ -3,7 +3,8 @@
  *
  *   K1   a chat document downloads through CHAT, and a refusal is shown in
  *        the server's own words.
- *   K7   Forward searches every conversation on the server, not the page.
+ *   K7   Forward offers every conversation, not the page: found by its name on
+ *        the server, or fifty more at a time (30/12/2026).
  *   K8   a conversation's kind is a word, not a stored value.
  *   K10  a record's status is in words, through the one enum rule.
  *   K12  a time is 24-hour, whatever the workstation is set to.
@@ -12,10 +13,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api-client";
-import type { Channel, CommAttachment, CommMessage } from "@/lib/smartcomm-api";
+import type { CommAttachment, CommMessage } from "@/lib/smartcomm-api";
+import { fixtures, many, registerOf } from "@/test/screen-harness";
 
 const fx = vi.hoisted(() => ({ errors: [] as string[] }));
+
+vi.mock("@/lib/api-client", async () => (await import("@/test/screen-harness")).apiClientMock());
 
 vi.mock("@/components/ui/toast", () => ({
   useToast: () => ({ success: vi.fn(), error: (m: string) => fx.errors.push(m), info: vi.fn() }),
@@ -23,7 +28,6 @@ vi.mock("@/components/ui/toast", () => ({
 vi.mock("@/lib/smartcomm-api", () => ({
   downloadChatFile: vi.fn(async () => undefined),
   mediaObjectUrl: vi.fn(async () => "blob:x"),
-  listChannels: vi.fn(async () => []),
   postMessage: vi.fn(async () => ({})),
 }));
 
@@ -59,21 +63,58 @@ describe("K1: a chat document downloads through chat", () => {
 
 describe("K7/K8: forwarding", () => {
   const message = { message_id: "m1", body: "Ship it", attachments: [] } as unknown as CommMessage;
-  const here = { group_id: "here", name: "Here", kind: "DEPARTMENT" } as Channel;
-  const loaded = { group_id: "g2", name: "Douala ops", kind: "DEPARTMENT" } as Channel;
-
-  it("finds a conversation the list has not loaded, and names kinds in words", async () => {
-    const far = { group_id: "g9", name: "Kribi yard", kind: "DIRECT" } as Channel;
-    vi.mocked(api.listChannels).mockResolvedValue([far] as never);
+  const asked: string[] = [];
+  function forward(rows: Record<string, unknown>[]) {
+    asked.length = 0;
+    fixtures.current = { routes: { "/smartcomm/channels": registerOf(rows, asked) } };
+    const onForwarded = vi.fn();
     render(
-      <ForwardDialog message={message} channels={[here, loaded]} currentChannelId="here" onClose={() => undefined} onForwarded={() => undefined} />,
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ForwardDialog message={message} currentChannelId="here" onClose={() => undefined} onForwarded={onForwarded} />
+      </QueryClientProvider>,
     );
-    expect(screen.getByRole("button", { name: /Douala ops/ })).toHaveTextContent("Group");
-    await userEvent.type(screen.getByRole("textbox", { name: "Search conversations" }), "kribi");
-    const found = await screen.findByRole("button", { name: /Kribi yard/ }, { timeout: 2000 });
-    expect(api.listChannels).toHaveBeenCalledWith({ q: "kribi" });
-    expect(found).toHaveTextContent("Direct");
-    expect(found).not.toHaveTextContent("direct");
+    return onForwarded;
+  }
+  const HERE = { group_id: "here", name: "Here", kind: "DEPARTMENT" };
+  const OPS = { group_id: "g2", name: "Douala ops", kind: "DEPARTMENT" };
+  const YARD = { group_id: "g9", name: "Kribi yard", kind: "DIRECT", partner_name: "Kribi yard" };
+  const groups = many(58, (n) => ({ group_id: `g-${n}`, name: `Group ${n}`, kind: "DEPARTMENT" }));
+
+  it("names kinds in words, and never offers the conversation it is in", async () => {
+    forward([HERE, OPS, YARD]);
+    expect(await screen.findByRole("button", { name: /Douala ops/ })).toHaveTextContent("Group");
+    const direct = screen.getByRole("button", { name: /Kribi yard/ });
+    expect(direct).toHaveTextContent("Direct");
+    expect(direct).not.toHaveTextContent("direct");
+    expect(screen.queryByRole("button", { name: /Here/ })).toBeNull();
+  });
+
+  it("finds a conversation past the first fifty by its name, on the server", async () => {
+    forward([...groups, OPS]);
+    await screen.findByRole("button", { name: /Group 050/ });
+    expect(screen.queryByRole("button", { name: /Douala ops/ })).toBeNull();
+    await userEvent.type(screen.getByRole("textbox", { name: "Search conversations" }), "douala");
+    expect(await screen.findByRole("button", { name: /Douala ops/ }, { timeout: 2000 })).toBeInTheDocument();
+    expect(asked.at(-1)).toBe("/smartcomm/channels?q=douala&limit=51");
+  });
+
+  it("brings the others fifty at a time, and names the one it could not forward to", async () => {
+    const onForwarded = forward([...groups, OPS]);
+    await userEvent.click(await screen.findByRole("button", { name: "Load More" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Douala ops/ }));
+    expect(screen.queryByRole("button", { name: "Load More" })).toBeNull();
+    // Chosen, then searched away: it is still one of the two.
+    await userEvent.type(screen.getByRole("textbox", { name: "Search conversations" }), "Group 003");
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Douala ops/ })).toBeNull(), { timeout: 2000 });
+    await userEvent.click(await screen.findByRole("button", { name: /Group 003/ }));
+    vi.mocked(api.postMessage).mockImplementation(async (to: string) => {
+      if (to === "g2") throw new ApiError("FORBIDDEN", "You are not in it.", 403);
+      return {} as never;
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Forward to 2 conversations" }));
+    await waitFor(() => expect(fx.errors).toEqual(["Couldn't forward to Douala ops."]));
+    expect(vi.mocked(api.postMessage).mock.calls.map(([to]) => to)).toEqual(["g2", "g-003"]);
+    expect(onForwarded).toHaveBeenCalledTimes(1);
   });
 });
 

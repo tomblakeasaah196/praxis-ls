@@ -214,10 +214,13 @@ export const fetchAiHistory = (conversationId?: string) =>
  * LIMIT, so the rail can group on what it is given (`groupConversations`).
  * Archived threads are excluded unless asked for, because the archived section
  * is opened rarely and paying for it on every load is the wrong trade.
+ *
+ * All the server gives in one read: the rail searches in what it was given, so
+ * a chat left out of it is one its search says does not exist.
  */
 export const listAiConversations = (opts?: { includeArchived?: boolean }) =>
   tenant<AiConversationMeta[]>(
-    `/ai/conversations${opts?.includeArchived ? "?include_archived=true" : ""}`,
+    `/ai/conversations?limit=200${opts?.includeArchived ? "&include_archived=true" : ""}`,
   );
 
 /**

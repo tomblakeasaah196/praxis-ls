@@ -50,7 +50,8 @@ const REGISTERS = {
     seed: `INSERT INTO invoice (entity_id, client_id, type, status, issued_on, total_ttc, created_at)
            SELECT $1, $2, 'FINAL', CASE WHEN n > 5 THEN 'POSTED_LOCKED' ELSE 'DRAFT' END, ${PAPER}, 1000, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING invoice_id AS id`,
     id: "invoice_id",
-    figures: { drafts: 5, billed: N * 1000 },
+    // What was billed is what was posted: a draft is not billed yet.
+    figures: { drafts: 5, billed: (N - 5) * 1000 },
   },
   "/credit-notes": {
     seed: `INSERT INTO invoice (entity_id, client_id, type, status, issued_on, total_ttc, created_at)

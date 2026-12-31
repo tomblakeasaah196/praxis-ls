@@ -186,7 +186,10 @@ export function InvoicesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Billing" to="/billing" />}
         title={tr("Invoices")}
-        description={tr("Final invoices. Once approved, each one is numbered and posted, and the advances paid on its file are deducted.")}
+        description={[
+          tr("Final invoices. Once approved, each one is numbered and posted, and the advances paid on its file are deducted."),
+          tr("Billed is what was posted, less the credit notes."),
+        ].join(" ")}
         action={can("create") && <Button onClick={() => setDraftOpen(true)}>{tr("New Draft")}</Button>}
       />
       <HubTabs />
