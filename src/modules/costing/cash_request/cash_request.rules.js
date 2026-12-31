@@ -401,6 +401,9 @@ function assertCashAdvanceEditable(status) {
   }
 }
 
+/** Money has left on the request, in part or in full: from here a receipt is owed. */
+const PAID_STATUSES = ["PARTIALLY_DISBURSED", "DISBURSED", "CLOSED_SHORT", "JUSTIFIED"];
+
 /**
  * The Finance queue's stage tabs (TRX-37). `advances` is the money that left
  * as a cash advance and still waits on receipts.
@@ -541,5 +544,5 @@ module.exports = {
   lineClaim, budgetBreaches, apportionSettlement, paymentShares, budgetControl, statusWords,
   TRANSITION_SEAL, DISBURSE_SEAL, RECEIPT_SEAL,
   SOURCE_KINDS, MANUAL_KINDS, assertSourceKind, sourceKindForCategory, defaultCashAdvance,
-  CASH_ADVANCE_EDITABLE, assertCashAdvanceEditable, STAGES, assertAccountUsable, directPaymentLines, overAdvances,
+  CASH_ADVANCE_EDITABLE, assertCashAdvanceEditable, PAID_STATUSES, STAGES, assertAccountUsable, directPaymentLines, overAdvances,
 };

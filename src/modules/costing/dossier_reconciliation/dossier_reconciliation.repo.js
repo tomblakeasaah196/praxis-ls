@@ -26,6 +26,7 @@ const {
   COST_ORIGIN_COLUMNS, COST_ORIGIN_JOIN,
 } = require("../../../shared/finance/cost-entry-sql");
 const { lineAmountSql } = require("../../../shared/finance/line-money.sql");
+const { PAID_STATUSES } = require("../cash_request/cash_request.rules");
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 /** Paid out, and not accounted for yet. */
@@ -316,10 +317,10 @@ async function setStatus(client, id, { sql, params = [] }) {
  * guarantee that is one definition. See `claimsLateral`'s header.
  *
  * `justification_required` is its own small LATERAL because the CASH REQUEST is
- * SSOT for the tick (Q9): the catalogue seeds the default, a validator may tick
- * it upward, and re-deriving it from `dictionary_item` here would silently throw
- * that decision away. `bool_or` because if ANY live claim against this budget
- * line was ticked, the line owes a receipt.
+ * SSOT for the tick (Q9): the dictionary seeds it, a person may turn it on or
+ * off, and re-deriving it from `dictionary_item` here would silently throw that
+ * decision away. `bool_or` because if ANY claim that was paid against this
+ * budget line was ticked, the line owes a receipt; one not paid yet owes none.
  *
  * `posted` / `posted_ttc` (13802, PR 2). Now that settlement writes
  * `cost_entry.costing_line_id`, a join is meaningful. `posted` is what the file
@@ -372,7 +373,7 @@ async function gridFor(client, { dossierId, reconciliationId }) {
            FROM cash_request_line crl
            JOIN cash_request cr ON cr.cash_request_id = crl.cash_request_id
           WHERE crl.costing_line_id = cl.costing_line_id
-            AND cr.status <> 'REJECTED'
+            AND cr.status = ANY($5::text[])
        ) just ON TRUE
        LEFT JOIN LATERAL (
          SELECT COALESCE(${CARRIED_SQL}, 0) AS posted,
@@ -397,7 +398,7 @@ async function gridFor(client, { dossierId, reconciliationId }) {
        ) docs ON TRUE
       WHERE c.dossier_id = $1 AND c.status = 'APPROVED_LOCKED'
       ORDER BY cl.line_no, cl.costing_line_id`,
-    [dossierId, reconciliationId, costingRepo.COMMITTING_STATUSES, costingRepo.PENDING_STATUSES],
+    [dossierId, reconciliationId, costingRepo.COMMITTING_STATUSES, costingRepo.PENDING_STATUSES, PAID_STATUSES],
   );
   return rows;
 }

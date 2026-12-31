@@ -6,6 +6,7 @@ const { supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
 const { requestDueSql } = require("../../../shared/finance/request-due.sql");
 const { STAGES } = require("./cash_request.rules");
 const { sortable } = require("../../../shared/records/changed-at");
+const { paperOnSheetSql } = require("../../../shared/finance/cost-entry-sql");
 
 const insertCR = (client, data) => insertOne(client, "cash_request", data);
 const getCR = (client, id) => getById(client, "cash_request", "cash_request_id", id);
@@ -58,11 +59,20 @@ const updateLine = (client, lineId, fields) =>
  */
 async function lineIdentities(client, id) {
   const { rows } = await client.query(
-    "SELECT cash_request_line_id, costing_line_id, line_no, dictionary_item_id, settle_account FROM cash_request_line " +
+    "SELECT cash_request_line_id, costing_line_id, line_no, dictionary_item_id, settle_account, justification_required FROM cash_request_line " +
       "WHERE cash_request_id = $1 ORDER BY line_no, cash_request_line_id",
     [id],
   );
   return rows;
+}
+
+/** The lines of a request whose paper is already on their file's reconciliation. */
+async function linesWithPaperOnSheet(client, id) {
+  const { rows } = await client.query(
+    `SELECT cash_request_line_id FROM cash_request_line crl WHERE cash_request_id = $1 AND ${paperOnSheetSql("crl.costing_line_id")}`,
+    [id],
+  );
+  return rows.map((r) => r.cash_request_line_id);
 }
 
 /** What the chart of accounts says of these codes: whether an entry can go on one, and what it asks for. */
@@ -374,7 +384,7 @@ async function lastRejectionNote(client, entityRef) {
 module.exports = {
   lastRejectionNote, askedForSource, requestsForSource, paidForSource, dueOf, askedBills,
   insertCR, getCR, getCRForUpdate, paymentsTotal,
-  insertLine, updateLine, deleteLinesExcept, lineIdentities, holdSource, chartAccounts, listLines,
+  insertLine, updateLine, deleteLinesExcept, lineIdentities, linesWithPaperOnSheet, holdSource, chartAccounts, listLines,
   insertPayment, listPayments, getPayment, updatePayment,
   update, list, kpis, paymentOfEntry,
 };

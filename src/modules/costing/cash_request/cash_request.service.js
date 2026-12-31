@@ -191,11 +191,7 @@ async function assertNamedAccounts(client, { kind, lines, dossierId }) {
   await assertAccountsUsable(client, lines, { hasFile: Boolean(dossierId) });
 }
 
-async function replaceLines(client, id, rawLines, decimals) {
-  // Q17 — the catalogue's floor, applied HERE because this is the one function
-  // every writer of lines goes through (create, edit, import). Defaulting it at
-  // three call sites is defaulting it at two of them within a year.
-  const lines = await applyCatalogueObligations(client, rawLines);
+async function replaceLines(client, id, lines, decimals) {
   const prior = await repo.lineIdentities(client, id);
   const byId = new Map(prior.map((p) => [p.cash_request_line_id, p]));
   const byCostingLine = new Map();
@@ -204,13 +200,25 @@ async function replaceLines(client, id, rawLines, decimals) {
   }
 
   const kept = new Set();
-  const writes = [];
-  lines.forEach((l, i) => {
-    const fields = lineFields(l, i + 1, decimals);
+  const matched = lines.map((l) => {
     let match = l.cash_request_line_id ? byId.get(l.cash_request_line_id) : null;
-    if (!match && fields.costing_line_id) match = byCostingLine.get(fields.costing_line_id);
-    if (match && !kept.has(match.cash_request_line_id)) {
-      kept.add(match.cash_request_line_id);
+    if (!match && l.costing_line_id) match = byCostingLine.get(l.costing_line_id);
+    if (!match || kept.has(match.cash_request_line_id)) return { line: l, match: null };
+    kept.add(match.cash_request_line_id);
+    // Imported again, or saved by a caller that says nothing of the receipt:
+    // the answer already on the line stands, for as long as it is the same charge.
+    const answered = typeof l.justification_required !== "boolean" && match.dictionary_item_id === (l.dictionary_item_id || null);
+    return { line: answered ? { ...l, justification_required: match.justification_required } : l, match };
+  });
+  // The dictionary's answer, HERE because this is the one function every writer
+  // of lines goes through (create, edit, import).
+  const answeredLines = await applyCatalogueObligations(client, matched.map((m) => m.line));
+
+  const writes = [];
+  answeredLines.forEach((l, i) => {
+    const fields = lineFields(l, i + 1, decimals);
+    const { match } = matched[i];
+    if (match) {
       // No screen shows the account, so none sends it back: a payload that says
       // nothing of it does not take it away. Another charge brings its own.
       if (l.settle_account === undefined && match.dictionary_item_id === fields.dictionary_item_id) {
@@ -222,9 +230,8 @@ async function replaceLines(client, id, rawLines, decimals) {
     }
   });
 
-  // A flag on a line that is about to stop existing warns about something
-  // nobody can ever satisfy. Only the departing lines are cleared; `checkProof`
-  // re-raises whichever of the survivors are still missing a document.
+  // A reminder on a line that is about to stop existing asks for something
+  // nobody can ever give.
   for (const p of prior) {
     if (kept.has(p.cash_request_line_id)) continue;
      
@@ -366,31 +373,27 @@ async function seal(client, { entityRef, docType, recordId, signReason, actor = 
 }
 
 /**
- * Q17 — the justification tick, DEFAULTED FROM THE CATALOGUE and editable up
- * but never down.
+ * The justification tick, filled in from the dictionary WHERE NOBODY HAS SAID
+ * ANYTHING, and left alone where somebody has (owner, 31/12/2026).
  *
  * `dictionary_item` already declares `receipt_requirement` and
  * `requires_justification` (0630), and `financial_dictionary.rules
- * .proofObligation` is the one place that reads them as an obligation. Until
- * now `cash_request_line.justification_required` was a free boolean nothing
- * defaulted: a requester could untick a line for an item the catalogue says
- * ALWAYS needs a receipt, and the request would close without one.
+ * .proofObligation` is the one place that reads them as an obligation. It was a
+ * floor (Q17: the user could only be stricter), so a box a person unticked came
+ * back ticked on every save, on a form that showed it as free. Whoever raises
+ * the request knows whether this payment will come with a receipt; the
+ * dictionary only knows whether it usually does.
  *
- * So the catalogue decides the FLOOR and the user may only be stricter. This is
- * the rule the costing line grid already applies to VAT and to a line's nature,
- * and its argument is the same: the legacy defaulted a VAT box to ticked and
- * its own sample sheet charges 19.25% VAT on a customs duty. The screen renders
- * an obliged tick DISABLED WITH ITS REASON SHOWN rather than hidden, so nobody
- * meets a control that silently refuses to move.
+ * So a line that says nothing (the import of a budget) takes the dictionary's
+ * answer, and one that says yes or no keeps it, all the way to the file's
+ * reconciliation.
  *
- * CONDITIONALLY_REQUIRED is deliberately not an obligation here — that is
- * `proofObligation`'s own rule and the reason it gives is right: "it depends"
- * cannot be decided from the catalogue row alone, and a flag raised on a maybe
- * is noise. The user may still tick it by hand, which is exactly the point of
- * "editable up".
+ * CONDITIONALLY_REQUIRED fills nothing in: "it depends" cannot be decided from
+ * the dictionary alone.
  */
 async function applyCatalogueObligations(client, lines) {
-  const ids = [...new Set(lines.map((l) => l.dictionary_item_id).filter(Boolean))];
+  const silent = (l) => Boolean(l.dictionary_item_id) && typeof l.justification_required !== "boolean";
+  const ids = [...new Set(lines.filter(silent).map((l) => l.dictionary_item_id))];
   if (!ids.length) return lines;
   const { rows } = await client.query(
     "SELECT dictionary_item_id, receipt_requirement, requires_justification "
@@ -400,10 +403,7 @@ async function applyCatalogueObligations(client, lines) {
   const obliged = new Set(
     rows.filter((r) => dictionaryRules.proofObligation(r).required).map((r) => r.dictionary_item_id),
   );
-  if (!obliged.size) return lines;
-  return lines.map((l) => (l.dictionary_item_id && obliged.has(l.dictionary_item_id)
-    ? { ...l, justification_required: true }
-    : l));
+  return lines.map((l) => (silent(l) ? { ...l, justification_required: obliged.has(l.dictionary_item_id) } : l));
 }
 
 /**
@@ -502,21 +502,28 @@ async function rateNow(client, cr) {
 }
 
 /**
- * Advisory proof check over the lines just written (MOD-05 §Q4).
+ * The receipts these lines still owe, asked for (MOD-05 §Q4).
  *
- * ADVISORY, NOT A GATE — see services/compliance/proof-obligation.service. A
- * line whose dictionary item always requires a receipt and carries no
- * proof_vault_id raises a WARN flag and notifies the requester; the cash
- * request proceeds regardless. Never throws: the whole point is that
- * disbursements a forwarder needs today are not held up by paperwork that
- * arrives this afternoon.
+ * ONLY ONCE MONEY HAS LEFT (owner, 31/12/2026): when it is paid, and when what
+ * was spent is recorded. It ran on every save of a draft, and the person was
+ * reminded of the receipt of a payment nobody had approved yet.
+ *
+ * The line's own tick decides, whoever ticked it. A paper already on the file's
+ * reconciliation is that line's receipt.
+ *
+ * ADVISORY, NOT A GATE — see services/compliance/proof-obligation.service: it
+ * reminds the requester and never throws, so a payment operations need today is
+ * not held up by paperwork that arrives this afternoon.
  */
 async function checkProof(client, cr, lines) {
+  const onSheet = new Set(await repo.linesWithPaperOnSheet(client, cr.cash_request_id));
   return proofObligations.checkLines(
     client,
-    lines.filter((l) => l.dictionary_item_id).map((l) => ({
+    lines.map((l) => ({
       entityRef: "cash_request_line:" + l.cash_request_line_id,
       dictionaryItemId: l.dictionary_item_id,
+      label: l.label,
+      required: l.justification_required === true && !onSheet.has(l.cash_request_line_id),
       proofVaultId: l.proof_vault_id || null,
       amount: l.budget_amount,
     })),
@@ -577,7 +584,7 @@ async function createDraft(client, { dossierId = null, costingId = null, request
     if (lines.length) {
       await assertLinesOnCosting(client, cr.costing_id, lines);
       await assertNamedAccounts(client, { kind, lines, dossierId: cr.dossier_id });
-      await checkProof(client, cr, await replaceLines(client, cr.cash_request_id, lines, decimals));
+      await replaceLines(client, cr.cash_request_id, lines, decimals);
     }
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(cr.cash_request_id), after: cr });
     if (inTransaction) return cr;
@@ -650,7 +657,7 @@ async function updateDraft(client, { id, lines = null, patch = {}, actor: _actor
       const decimals = await lineDecimals(client, cr.source_kind, money.currency);
       if (Array.isArray(lines)) {
         await assertLinesOnCosting(client, costingId, lines);
-        await checkProof(client, cr, await replaceLines(client, id, lines, decimals));
+        await replaceLines(client, id, lines, decimals);
       } else {
         // The same lines, in what the currency they are now in has.
         await replaceLines(client, id, await repo.listLines(client, id), decimals);
@@ -783,7 +790,7 @@ async function importCostingLines(client, { id, actor = {} }) {
   const decimals = await lineDecimals(client, cr.source_kind, money.currency);
   await client.query("BEGIN");
   try {
-    await checkProof(client, cr, await replaceLines(client, id, lines, decimals));
+    await replaceLines(client, id, lines, decimals);
     await repo.update(client, id, await moneyFields(client, lines, money, decimals));
     await audit(client, { actorUserId: actor.user_id || null, action: "cash_request.lines_imported", moduleKey: events.MODULE, entityRef: ref(id), after: { costing_id: cr.costing_id, line_count: lines.length, skipped_exhausted: ledger.lines.length - claimable.length } });
     await client.query("COMMIT");
@@ -1352,6 +1359,8 @@ async function disburseWithin(client, { id, amount = null, accountAmount = null,
   // Keep the legacy single link pointing at the FIRST advance.
   if (regieAdvanceId && !cr.regie_advance_id) fields.regie_advance_id = regieAdvanceId;
   const updated = await repo.update(client, id, fields);
+  // The money has left: from here a ticked line owes its receipt.
+  await checkProof(client, cr, lines);
 
   // The source learns it was paid (TRX-33). Never a posting: the entry above
   // is the posting, and the source records the fact.
@@ -1623,6 +1632,7 @@ async function submitJustification(client, { id, lines = [], actor = {}, ip = nu
   try {
     if (lines.length) await applySpend(client, cr, lines);
     const all = await repo.listLines(client, id);
+    await checkProof(client, cr, all);
     const spent = sumField(all, "spent_amount");
 
     // An overhead advance is the one this posts against on confirmation, so it
@@ -2246,11 +2256,9 @@ module.exports = {
    * Exported for the unit tests, not for callers — every writer of lines
    * already goes through `replaceLines`, which applies it.
    *
-   * It is here because "the catalogue may tighten the tick, never loosen it"
-   * is the whole of Q17's floor, and it inverts silently: swap the condition
-   * and every obliged line simply stops being obliged, with no error, no
-   * failing gate, and nothing on any screen to notice. A stubbed-client test is
-   * the only thing that catches that, and it needs the function.
+   * It is here because "the dictionary answers only where nobody has" inverts
+   * silently: swap the condition and either nothing is filled in any more, or
+   * what a person unticked comes back, with no error to notice.
    */
   applyCatalogueObligations,
   sharedOut,
