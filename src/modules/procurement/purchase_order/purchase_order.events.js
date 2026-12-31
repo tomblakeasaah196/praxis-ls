@@ -14,5 +14,6 @@ module.exports = {
   UPDATED: "purchase_order.updated",
   ARCHIVED: "purchase_order.archived",
   PAID: "purchase_order.paid",
+  REJECTED: "purchase_order.rejected",
   transition, UNLOCK_EVENT, unlockEvent,
 };
