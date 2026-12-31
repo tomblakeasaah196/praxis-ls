@@ -101,6 +101,7 @@ export function ListPage<T extends Record<string, unknown>>({
   loading,
   rowKey,
   onRowClick,
+  rowAction,
   empty,
   emptyFiltered,
   filtered,
@@ -144,7 +145,10 @@ export function ListPage<T extends Record<string, unknown>>({
   error: string | null;
   loading: boolean;
   rowKey: (row: T, i: number) => string;
+  /** Opens the record, wherever the row is clicked. Every list has one (§3.2). */
   onRowClick?: (row: T) => void;
+  /** The one button a row may carry, where the guide allows one. See `DataList`. */
+  rowAction?: (row: T) => React.ReactNode;
   /** Shown when the list is genuinely empty. Give this a CREATE action. */
   empty: ListPageEmpty;
   /** Shown when filters hid everything. Give this a CLEAR action. */
@@ -231,6 +235,7 @@ export function ListPage<T extends Record<string, unknown>>({
           loading={loading}
           rowKey={rowKey}
           onRowClick={onRowClick}
+          rowAction={rowAction}
           empty={empty}
           selection={selection}
           density={density}
