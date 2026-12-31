@@ -60,6 +60,10 @@
  *   <span className="micro">{r.key}</span>
  * </IndexRow>
  *
+ * THE GREY LINE IS THE ROW'S OWN. `changedAt` says under it when a person last
+ * changed the record (lib/list-order.ts), on a line as wide as the row. Written
+ * beside the name, it ran under a long status in a narrow list.
+ *
  * BEST PRACTICE. Pass LAYOUT in `className` (`flex-col`, `items-center
  * justify-between`) and nothing else: ground, ink, padding and state belong to
  * the component, and a call site that re-states them is the sixteen-copy
@@ -67,6 +71,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { UpdatedOn } from "@/components/list-order";
 
 /**
  * The open row's ground and ink, for a row that cannot be an `<IndexRow>`: the
@@ -85,6 +90,7 @@ export function IndexRow({
   onClick,
   className,
   children,
+  changedAt,
   title,
   disabled,
 }: {
@@ -94,6 +100,8 @@ export function IndexRow({
   /** LAYOUT ONLY — the selected/hover treatment is the component's. */
   className?: string;
   children: React.ReactNode;
+  /** The day a person last changed the record, as the list answers it (`changed_at`). */
+  changedAt?: unknown;
   title?: string;
   disabled?: boolean;
 }) {
@@ -110,16 +118,23 @@ export function IndexRow({
       // location, it is the current item of a set.
       aria-current={selected ? "true" : undefined}
       className={cn(
-        "relative flex w-full rounded-md py-2 pl-4 pr-3 text-left text-sm transition-colors",
+        "relative w-full rounded-md py-2 pl-4 pr-3 text-left text-sm transition-colors",
         selected
           ? cn(INDEX_ROW_OPEN, "font-medium [&_.font-medium]:font-semibold")
           : cn(INDEX_ROW_IDLE, "text-foreground"),
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         "disabled:pointer-events-none disabled:opacity-50",
-        className,
+        !changedAt && cn("flex", className),
       )}
     >
-      {children}
+      {changedAt ? (
+        <>
+          <span className={cn("flex w-full", className)}>{children}</span>
+          <UpdatedOn at={changedAt} />
+        </>
+      ) : (
+        children
+      )}
     </button>
   );
 }

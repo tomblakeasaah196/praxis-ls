@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
+import { UpdatedOn } from "@/components/list-order";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -36,6 +37,8 @@ type Plan = {
   successor_left?: boolean;
   readiness?: string | null;
   notes?: string | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 type Person = { id: string; name: string } | null;
@@ -222,6 +225,8 @@ export function SuccessionPanel() {
         path="/succession"
         searchLabel={tr("Search succession plans")}
         extra={{ readiness: readiness || undefined }}
+        opensBy="name"
+        also={[{ by: "name", label: tr("Role"), as: "name" }]}
         empty={tr("No succession plans yet")}
         emptyFiltered={tr("No plan matches that.")}
         action={
@@ -250,7 +255,10 @@ export function SuccessionPanel() {
               return (
                 <div key={p.succession_plan_id} className="lux-card p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="font-medium text-foreground">{p.role_title || ""}</div>
+                    <div className="min-w-0">
+                      <div className="font-medium text-foreground">{p.role_title || ""}</div>
+                      <UpdatedOn at={p.changed_at} />
+                    </div>
                     <div className="flex items-center gap-1">
                       {rm && <Pill tone={rm.tone}>{tr(rm.label)}</Pill>}
                       {(can("edit") || can("delete")) && (

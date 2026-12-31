@@ -314,6 +314,7 @@ async function createDraft(client, { data, actor = {} }) {
         : await quotationDoc.paymentDays(client, { client_id: clientId, lead_id: lead ? lead.lead_id : null }),
       family_billing: JSON.stringify(rules.normaliseFamilyBilling(data.family_billing)),
       family_prices: JSON.stringify(data.family_prices || {}),
+      family_units: JSON.stringify(data.family_units || {}),
     });
     // The sections: the template's, Your Needs from the request and discovery,
     // then whatever the caller wrote over them.
@@ -342,7 +343,7 @@ async function createDraft(client, { data, actor = {} }) {
 const PATCHABLE = [
   "client_id", "lead_id", "dossier_id", "costing_id", "currency", "quote_model", "margin_percent", "valid_until",
   "quote_request_id", "family_order", "title", "language", "default_output", "entity_id",
-  "notes", "terms", "payment_terms_days", "family_billing",
+  "notes", "terms", "payment_terms_days", "family_billing", "family_units",
 ];
 
 async function updateDraft(client, { id, patch = {}, lines = null, actor = {} }) {
@@ -361,6 +362,7 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
     for (const k of PATCHABLE) if (patch[k] !== undefined) fields[k] = patch[k];
     if (fields.family_order !== undefined) fields.family_order = fields.family_order ? JSON.stringify(normaliseFamilyOrder(fields.family_order)) : null;
     if (fields.family_billing !== undefined) fields.family_billing = JSON.stringify(rules.normaliseFamilyBilling(fields.family_billing));
+    if (fields.family_units !== undefined) fields.family_units = JSON.stringify(fields.family_units || {});
     // The standard terms follow a change of language while nobody has edited
     // them: a quotation switched to French reads the French standard text.
     if (fields.language && fields.language !== rules.languageOf(before) && fields.terms === undefined) {
@@ -633,7 +635,7 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
       actorUserId: actor.user_id || null,
       payload: { client_id: before.client_id || null, lead_id: linked.lead_id || null, quote_request_id: linked.quote_request_id || null, doc_number: before.doc_number || null, total_ttc: Number(before.total_ttc) || 0, currency: before.currency, via: viaOf(via), ...(by ? { by } : {}) },
     });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.ACCEPTED, moduleKey: events.MODULE, entityRef: ref(id), after: { via, by, ...(proof ? { how: proof.how, document_id: proof.documentId, order_number: proof.orderNumber || null } : {}) } });
+    await audit(client, { actorUserId: actor.user_id || null, outsider: Boolean(by), action: events.ACCEPTED, moduleKey: events.MODULE, entityRef: ref(id), after: { via, by, ...(proof ? { how: proof.how, document_id: proof.documentId, order_number: proof.orderNumber || null } : {}) } });
     return { quotation: await get(client, id), invoice_id: null };
   });
   if (!convertNow) return accepted;
@@ -692,9 +694,12 @@ async function convertToInvoice(client, quotation, actor = {}) {
   const inv = await finalInvoice.createDraftCore(client, {
     entityId: quotation.entity_id, clientId: quotation.client_id, dossierId: quotation.dossier_id, quotationId: quotation.quotation_id, lines: econLines, asAccepted: true, actor,
   });
-  // G2: and in the order the client accepted them.
-  if (quotation.family_order) {
-    await client.query("UPDATE invoice SET family_order = $2::jsonb WHERE invoice_id = $1", [inv.invoice_id, JSON.stringify(quotation.family_order)]);
+  // G2: and in the order the client accepted them, as many of each.
+  const units = await familyPrice.unitsInFrancs(client, quotation, lines);
+  if (quotation.family_order || units) {
+    await client.query("UPDATE invoice SET family_order = $2::jsonb, family_units = $3::jsonb WHERE invoice_id = $1", [
+      inv.invoice_id, quotation.family_order ? JSON.stringify(quotation.family_order) : null, units ? JSON.stringify(units) : null,
+    ]);
   }
   await repo.update(client, quotation.quotation_id, { status: "CONVERTED" });
   await emitEvent(client, { eventTypeKey: events.CONVERTED, moduleKey: events.MODULE, entityRef: ref(quotation.quotation_id), actorUserId: actor.user_id || null });
@@ -784,7 +789,7 @@ async function decline(client, { id, reasonCode, reason, by = null, via = "PORTA
       eventTypeKey: events.DECLINED_BY_CLIENT, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null,
       payload: { client_id: before.client_id || null, lead_id: before.lead_id || null, doc_number: before.doc_number || null, reason_code: reasonCode || null, reason: reason || null, via: viaOf(via), ...(by ? { by } : {}) },
     });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.DECLINED_BY_CLIENT, moduleKey: events.MODULE, entityRef: ref(id), after: { reason_code: reasonCode, reason, by, via: viaOf(via) } });
+    await audit(client, { actorUserId: actor.user_id || null, outsider: Boolean(by), action: events.DECLINED_BY_CLIENT, moduleKey: events.MODULE, entityRef: ref(id), after: { reason_code: reasonCode, reason, by, via: viaOf(via) } });
     const request = before.quote_request_id ? await repo.quoteRequestHead(client, before.quote_request_id) : null;
     const leadId = before.lead_id || (request && request.lead_id) || null;
     if (leadId && !(request && ["WON", "LOST"].includes(request.stage))) {

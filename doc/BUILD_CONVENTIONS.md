@@ -315,7 +315,26 @@ CI is not. Running one file is never a substitute for the suite.
   actor is dropped (audit C1–C3). `tests/unit/ai-write-contract.test.js` enforces
   this and ratchets `src/services/ai/write-contract-baseline.json` (the backlog of
   pre-contract writes) downward only — migrate a write, then delete its key from
-  that file. Reads are unaffected.
+  that file.
+- **An AI read says what it takes.** A read that needs a fact declares it,
+  `schema: asks({ client_id: idFrom("list_clients") })`, and maps it to what its
+  service takes. Without it the fact was lost and the answer was another
+  question's: one company's result was every company's. Whose things are read is
+  `callerId(caller)`, never a `user_id` in the question.
+  `tests/unit/ai-read-contract.test.js` and `tests/integration/ai-reads-answer.test.js`
+  hold every read to it; the rule is in `doc/AI_ARCHITECTURE.md` §2.
+- **A record keeps the day a person last changed it.** `audit()` (`shared/events/emit.js`)
+  writes it with the line of the trail, in `record_change`; nothing else does. The registers
+  show it in grey and sort by it (everybody who may open them), and a record's own page says
+  who did it (`src/modules/record_details`, only for those who hold `approve` there). It
+  counts an edit, a status change and something added inside; opening a page, a copy, a
+  reminder and an automatic check never count (owner, 30 December 2026).
+  - A new kind of record with a register gets one line in `packages/shared/data/record-modules.js`
+    and one in `src/shared/records/kinds.js`; what sits inside another record, and an act that
+    changes nothing, get theirs in `src/shared/records/change.js`.
+  - Pass `partOf: "client:<id>"` to `audit()` when the row written does not say which record it
+    belongs to, and `outsider: true` when somebody without an account did it, from a link or a
+    portal. An act of nobody (a nightly job) moves no day.
 - PR titles must start with a Conventional Commits prefix, because the changelog is
   written from the title. The `PR title` check (`.github/workflows/pr-title.yaml`)
   gates on it and runs again by itself when the title is edited.

@@ -165,12 +165,19 @@ function NoteActions({ session, onAsk }: { session: NoteSession; onAsk: (what: A
 function Title({ session, onEnter }: { session: NoteSession; onEnter: () => void }) {
   const ref = React.useRef<HTMLTextAreaElement>(null);
   // As tall as its words: a long title wraps, and is never cut on a phone.
+  const [width, setWidth] = React.useState(0);
   React.useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
-  }, [session.title]);
+  }, [session.title, width]);
+  React.useEffect(() => {
+    if (!ref.current || typeof ResizeObserver === "undefined") return undefined;
+    const seen = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    seen.observe(ref.current);
+    return () => seen.disconnect();
+  }, []);
   return (
     <textarea
       ref={ref}

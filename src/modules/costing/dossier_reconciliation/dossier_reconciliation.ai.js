@@ -17,6 +17,8 @@
  */
 "use strict";
 const service = require("./dossier_reconciliation.service");
+const { WINDOWS } = require("./dossier_reconciliation.variance");
+const { asks, idFrom, oneOf } = require("../../../services/ai/read-facts");
 
 module.exports = {
   entity: "dossier_reconciliation",
@@ -25,7 +27,8 @@ module.exports = {
   reads: [
     {
       key: "get_budget_reconciliation",
-      service: (c, p) => service.sheetFor(c, { dossierId: p.dossier_id || p.dossierId || p }),
+      service: (c, p) => service.sheetFor(c, { dossierId: p.dossier_id }),
+      schema: asks({ dossier_id: idFrom("list_dossiers") }),
       permission: { module: "MOD-76", action: "view" },
       describe:
         "Budget vs actual for one operations file, per budget line: what the approved costing authorised, what cash requests committed and paid, what was actually spent, the variance and its reason, and the supporting documents. All TTC.",
@@ -43,6 +46,7 @@ module.exports = {
       // runner masks by property name, so a person whose role hides margins gets
       // null for the whole report rather than its parts under other names.
       service: async (c, p) => ({ margin: await service.variance(c, { months: p.months }) }),
+      schema: asks({ months: oneOf(WINDOWS.map(String), "How many months back, 12 when left out").optional() }),
       permission: { module: "MOD-76", action: "view" },
       describe:
         "Whether our quoted prices were enough, over the files Finance has settled: planned margin (quoted less budget) and actual margin (quoted less spent) by month, by service and by client, the files that lost the most and why (PRICE sold too low, SPEND cost more than budgeted), and how many files each figure is based on. HT, XAF, disbursements excluded. months: 3, 6, 12 (default) or 24.",

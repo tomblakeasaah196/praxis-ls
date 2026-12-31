@@ -1910,6 +1910,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  /* In a low window: from the top on, where a scroll reaches it. */
+  justify-content: safe center;
   gap: 1.1rem;
   padding: 4.5rem 1rem 1.5rem;
   overflow-y: auto;
@@ -3380,6 +3382,11 @@ button.chat-mention:focus-visible {
   --warn: var(--warn-dark);
   --bad: var(--bad-dark);
 }
+/* The black cover over the call screen of a phone (call-cover.tsx): the same
+   ground, with the light of the screen gone. */
+.call-ground.call-cover {
+  --background: rgb(0 0 0);
+}
 /* Answer, on that ground: the light theme's green with a white label, the pair
    it is everywhere else in the light theme. */
 .call-ground .call-answer {
@@ -3499,6 +3506,55 @@ button.chat-mention:focus-visible {
   }
 }
 
+/* What must not be in a picture of this page (components/ui/top-layer.tsx): a box
+ * that is not there, until it is lifted into the browser's own top layer. Then
+ * it has no size, so it takes no press and covers nothing, and what is fixed in
+ * it stands where it stood. */
+[data-top-layer] {
+  display: contents;
+}
+[data-top-layer]:popover-open {
+  display: block;
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  background: none;
+  color: inherit;
+}
+/* The call stands at the right. Behind it nobody would read a message that pops
+ * up, so while the page is shown the messages stand at the left. */
+@media (min-width: 640px) {
+  [data-top-layer="1"]:popover-open > * {
+    left: 4.5rem;
+    right: auto;
+  }
+}
+
+/* The screen of a call, of two or of more, stands where messages pop up, and over
+ * them. While it does they are above it: beside the card on a computer, at the
+ * top on a phone, clear of its keys. Under the black cover of a phone at
+ * somebody's ear they stay where they are, for no cheek to press. */
+:root:has([data-call-surface="screen"]):not(:has([data-call-cover])) [data-top-layer="1"] > * {
+  z-index: 75;
+}
+@media (max-width: 767px) {
+  :root:has([data-call-surface="screen"]):not(:has([data-call-cover])) [data-top-layer="1"] > * {
+    top: max(1rem, env(safe-area-inset-top));
+    bottom: auto;
+  }
+}
+@media (min-width: 768px) {
+  :root:has([data-call-surface="screen"]):not(:has([data-call-cover])) [data-top-layer="1"] > * {
+    right: calc(380px + 2rem);
+    max-width: min(24rem, calc(100vw - 380px - 3rem));
+  }
+}
+
 /* An open window turns presses off for everything outside it (Radix sets
  * `pointer-events: none` on the body). What floats above windows takes its own:
  * a call to answer, an error to dismiss (lib/overlay.ts). */
@@ -3523,6 +3579,27 @@ button.chat-mention:focus-visible {
   -webkit-app-region: drag;
   app-region: drag;
 }
+
+/* Words selected on a page: a tint over the picture of them, which stays readable
+   under it. A line's end is selected too, and has no place of its own. */
+.reader [data-words] ::selection {
+  background: color-mix(in srgb, var(--primary) 32%, transparent);
+  color: transparent;
+}
+.reader [data-words] br::selection {
+  background: transparent;
+}
+
+/* The four colours of a highlight, laid under the picture of the page; on dark
+   pages they are deep, because the ink over them is light. */
+.reader [data-colour="yellow"] { --marker: rgb(253 228 130); }
+.reader [data-colour="green"] { --marker: rgb(188 232 200); }
+.reader [data-colour="blue"] { --marker: rgb(186 216 252); }
+.reader [data-colour="pink"] { --marker: rgb(252 200 214); }
+.reader-night [data-colour="yellow"] { --marker: rgb(104 86 18); }
+.reader-night [data-colour="green"] { --marker: rgb(26 86 52); }
+.reader-night [data-colour="blue"] { --marker: rgb(28 72 122); }
+.reader-night [data-colour="pink"] { --marker: rgb(112 42 72); }
 
 /* How far into the text a phone's reader is: what is read in the accent, the
    rest as quiet as a line. The browser's own track turns near-black under an

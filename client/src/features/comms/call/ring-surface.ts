@@ -25,10 +25,14 @@ export type RingChannel = "socket" | "notification" | "push";
 type RingPresentation = {
   callId: string;
   peerName: string | null;
+  /** A group says who calls in its own words ("Amadou is calling the group"). */
+  heading?: string;
   /** When the 60-second window closes. Rendered into the notification so the
    *  shade does not promise a call that has already expired. */
   expiresAt?: string;
   recordingEnabled?: boolean;
+  /** It is on the screen already and only its words change: no second alert. */
+  quiet?: boolean;
 };
 
 /** The tag every ring notification shares, so a re-alert, the page's own
@@ -45,6 +49,7 @@ export function ringUrl(callId: string, action?: "accept" | "decline"): string {
 }
 
 function title(p: RingPresentation): string {
+  if (p.heading) return p.heading;
   return p.peerName
     ? tv("Incoming call from {{name}}", { name: p.peerName })
     : tr("Voice call");
@@ -58,9 +63,8 @@ function title(p: RingPresentation): string {
  * fallback where there is no registration. Returns true when one was shown.
  */
 export async function showRingNotification(p: RingPresentation): Promise<boolean> {
-  const body = p.recordingEnabled
-    ? tr("Will be recorded")
-    : tr("Tap to answer");
+  // A phone can be answered from here, so it says it here too (G0).
+  const body = p.recordingEnabled ? tr("This call is recorded.") : tr("This call is not recorded.");
   const options: NotificationOptions & {
     actions?: Array<{ action: string; title: string }>;
     renotify?: boolean;
@@ -69,8 +73,8 @@ export async function showRingNotification(p: RingPresentation): Promise<boolean
     body,
     tag: ringTag(p.callId),
     requireInteraction: true,
-    renotify: true,
-    vibrate: [600, 250, 600, 250, 600],
+    renotify: !p.quiet,
+    ...(p.quiet ? {} : { vibrate: [600, 250, 600, 250, 600] }),
     data: { url: ringUrl(p.callId), kind: "call_ring", call_id: p.callId, expires_at: p.expiresAt },
     actions: [
       { action: "accept", title: tr("Answer") },
@@ -101,6 +105,23 @@ export async function showRingNotification(p: RingPresentation): Promise<boolean
   }
   // Nothing was shown: no ack, because this device did not present the ring.
   return false;
+}
+
+/** The caller changed whether the call is recorded: the notification that is out
+ *  says so. One the person swiped away is not brought back. */
+export async function updateRingNotification(p: RingPresentation): Promise<void> {
+  try {
+    if (typeof navigator === "undefined" || !navigator.serviceWorker?.getRegistrations) return;
+    for (const reg of await navigator.serviceWorker.getRegistrations()) {
+      if (typeof reg.getNotifications !== "function") continue;
+      if ((await reg.getNotifications({ tag: ringTag(p.callId) })).length) {
+        await showRingNotification({ ...p, quiet: true });
+        return;
+      }
+    }
+  } catch {
+    /* @silent:teardown — the push the server sends says the same. */
+  }
 }
 
 /** Take the notification down — on answer, on decline, on a terminal event. */

@@ -11,6 +11,7 @@
 "use strict";
 
 const { atomically } = require("../../../shared/db/tx");
+const viewers = require("../../../shared/db/viewer");
 const repo = require("./mail.repo");
 const events = require("./mail.events");
 const settings = require("../../security/setting/setting.service");
@@ -49,6 +50,11 @@ const folders = require("./folders");
 const stream = require("./stream");
 const threadRepo = require("./thread.repo");
 const { UNKNOWN_SENDER } = require("./sender");
+const { isUnsentDraft } = require("./unsent");
+const serverDrafts = require("./server-draft.service");
+const setAside = require("./set-aside.repo");
+const secondCopy = require("./second-copy.service");
+const tidy = require("./tidy.service");
 const triageHooks = require("../triage/ingest-hooks");
 const followupService = require("../triage/followup.service");
 const intake = require("../binding/intake.service");
@@ -842,12 +848,16 @@ async function discoverFolders(client, conn, adapter, ctx = {}) {
  */
 async function ingestMessage(client, conn, m, {
   folder = "INBOX", providerPath = null, rules = [], ctx = {}, movesFollow = false, legacyIds = false,
-  capabilities = {},
+  capabilities = {}, draftsListed = false,
 }) {
   // Sent and Drafts are ours whatever the adapter guessed: the IMAP adapter
   // guessed from the folder's NAME, so "Éléments envoyés" came in as received
   // mail, and the Microsoft and Google adapters cannot know at all.
   const direction = m.direction === "OUT" || OUR_FOLDERS.has(folder) ? "OUT" : "IN";
+
+  // Something somebody is still writing, or threw away, is not an email: it
+  // joins no conversation, count or clock (MAI-33, unsent.js).
+  const unsent = isUnsentDraft(m, folder);
 
   // Already stored. The dedup index would refuse it anyway, but only after a
   // thread had been upserted for it, and a message whose thread key changed
@@ -855,7 +865,20 @@ async function ingestMessage(client, conn, m, {
   // empty conversation behind each time.
   if (m.externalMessageId) {
     const stored = await threadRepo.findMessageByExternal(client, conn.email_connection_id, m.externalMessageId);
-    if (stored) {
+    if (stored && stored.set_aside_reason === "DUPLICATE") {
+      // The second copy of an email stored already: only where it is matters.
+      if (movesFollow && (stored.folder !== folder || stored.provider_folder !== providerPath)) {
+        await threadRepo.relocateMessage(client, stored.email_message_id, { folder, providerPath });
+      }
+      return null;
+    }
+    if (stored && !unsent && stored.set_aside_reason === "DRAFT") {
+      // The draft was sent, and the server kept its id for the email. The email
+      // is new; the old draft row lets go of the id.
+      await setAside.releaseId(client, stored.email_message_id);
+    } else if (stored && unsent) {
+      return unsentAgain(client, conn, stored, m, { folder, providerPath, capabilities, draftsListed });
+    } else if (stored) {
       if (movesFollow) await followServer(client, conn, stored, m, { folder, providerPath });
       // The server's copy of something Praxis sent names the Message-ID it
       // really went under. Gmail replaces ours, and a reply to it names
@@ -865,6 +888,14 @@ async function ingestMessage(client, conn, m, {
       }
       return null;
     }
+  }
+
+  if (unsent) {
+    // The Drafts folder is compared as a whole (`serverDrafts.reconcile`).
+    if (folder !== "DRAFTS" || !draftsListed) {
+      await serverDrafts.keepOld(client, conn, m, { providerPath, capabilities, status: folder === "DRAFTS" ? "LIVE" : "TRASHED" });
+    }
+    return null;
   }
 
   // The server's copy of something Praxis sent, arriving under an id the row
@@ -885,10 +916,6 @@ async function ingestMessage(client, conn, m, {
     if (legacy) return null;
   }
 
-  // New, so now its attachments are worth downloading (see the adapters'
-  // `loadAttachments`: a first read sees thousands of messages already stored).
-  if (typeof m.loadAttachments === "function") m.attachments = await m.loadAttachments();
-
   const originFields = origin.originFieldsFor({
     direction, headers: m.headers, messageIdHeader: m.messageIdHeader || m.externalMessageId || null,
   });
@@ -899,7 +926,43 @@ async function ingestMessage(client, conn, m, {
   // method, so it was always {} and Outlook's conversation id was never used:
   // every Outlook message was a thread of one.
   const threadIndex = threading.parseThreadIndex(threading.headerValue(m.headers, "thread-index"));
-  const threadKey = await conversationKeyFor(
+
+  // One email, filed in Sent twice: by the mail host as it sent it, and by
+  // Outlook, under another Message-ID (MAI-35, copies.js).
+  let twin = null;
+  if (direction === "OUT" && folder === "SENT") {
+    if (m.externalMessageId) await serverDrafts.releaseExternal(client, conn.email_connection_id, m.externalMessageId);
+    const sent = {
+      email_connection_id: conn.email_connection_id, direction, folder, sent_via: originFields.sent_via,
+      received_at: m.receivedAt, subject: m.subject, to_address: m.to || [], cc_address: m.cc || [],
+      message_id_header: originFields.message_id_header, in_reply_to: m.inReplyTo, references_header: m.references,
+      body_text: m.bodyText, headers: m.headers, files: null,
+    };
+    let met = await secondCopy.meet(client, sent);
+    if (met) {
+      // The same as far as that goes: now its files and its HTML are worth reading.
+      await loadFiles(m);
+      const whole = conn.provider === "imap_smtp" && String(m.bodyText || "").trim();
+      met = await secondCopy.meet(client, {
+        ...sent, body_html: whole ? null : cleanHtml(m.bodyHtml),
+        files: storable(m.attachments).map(({ a, filename, disposition }) => ({ name: filename, sum: sha256(a.content), inline: disposition === "inline" })),
+      });
+    }
+    if (met && met.second) {
+      await secondCopy.keepSecond(client, met.second, messageFields(conn, m, {
+        threadId: met.second.email_thread_id, direction, folder, providerPath, originFields, threadIndex,
+      }));
+      return null;
+    }
+    twin = met ? met.first : null;
+  }
+
+  // New, so now its attachments are worth downloading (see the adapters'
+  // `loadAttachments`: a first read sees thousands of messages already stored).
+  await loadFiles(m);
+
+  const twinThread = twin ? await threadRepo.threadInConnection(client, twin.email_thread_id, conn.email_connection_id) : null;
+  const threadKey = (twinThread && twinThread.thread_key) || await conversationKeyFor(
     client, conn, { ...m, messageIdHeader: originFields.message_id_header }, capabilities, threadIndex,
   ) || m.externalMessageId;
 
@@ -922,8 +985,53 @@ async function ingestMessage(client, conn, m, {
     streamFields = { stream: verdict.stream, stream_reason: verdict.reason, is_vip: Boolean(party && party.is_vip) };
   }
 
-  const fields = {
-    email_thread_id: existing.email_thread_id,
+  const fields = messageFields(conn, m, {
+    threadId: existing.email_thread_id, direction, folder, providerPath, originFields, threadIndex,
+  });
+  const row = await threadRepo.insertMessage(client, fields);
+  if (!row) {
+    // A concurrent sync stored it between the lookup above and here.
+    if (existing.message_count === 0) await threadRepo.deleteThreadIfEmpty(client, existing.email_thread_id);
+    return null;
+  }
+  // The copy the client got arrived second: it stays, and the stored one becomes its copy.
+  if (twin) await setAside.joinCopies(client, row.email_message_id, twin.email_message_id);
+
+  // Fold the message into its thread, then recount from the messages so the
+  // summary is derived and cannot drift out of step with what is actually there.
+  await threadRepo.updateThread(client, existing.email_thread_id, {
+    ...threading.foldIntoThread(existing, m),
+    ...streamFields,
+  });
+  await threadRepo.refreshThreadCounts(client, existing.email_thread_id);
+  await threadRepo.seedStateForMembers(client, row.email_message_id, conn.email_connection_id, { isRead: m.isRead === true });
+  // The sender already read what they sent; only inbound arrives unread.
+  if (direction === "OUT" && originFields.origin_user_id) {
+    await threadRepo.setThreadRead(client, originFields.origin_user_id, existing.email_thread_id, true).catch(() => {
+      /* @silent:storage read state is a convenience here, not the record */
+    });
+  }
+  // The FIELDS, not only what INSERT … RETURNING handed back. The archive and
+  // anti-spoof hook reads `from_address`, `subject` and the body off this object,
+  // and RETURNING carries three ids and a date: so from the day the hook was
+  // wired, every message was sealed into the §9.6 chain with an empty body and no
+  // sender, and every verdict was computed against an empty domain. The wiring
+  // test passed a complete fixture straight to the hook, which is why it never
+  // saw what the sync loop was actually passing.
+  return { ...fields, ...row, thread_id: existing.email_thread_id, is_new_thread: existing.message_count === 0 };
+}
+
+/** The attachments of a message whose adapter left them on the server, once. */
+async function loadFiles(m) {
+  if (typeof m.loadAttachments !== "function") return;
+  m.attachments = await m.loadAttachments();
+  m.loadAttachments = null;
+}
+
+/** The row stored for an email. */
+function messageFields(conn, m, { threadId, direction, folder, providerPath, originFields, threadIndex }) {
+  return {
+    email_thread_id: threadId,
     email_connection_id: conn.email_connection_id,
     email_identity_id: conn.email_identity_id,
     external_message_id: m.externalMessageId,
@@ -953,35 +1061,23 @@ async function ingestMessage(client, conn, m, {
     origin_send_point: originFields.origin_send_point,
     received_at: m.receivedAt,
   };
-  const row = await threadRepo.insertMessage(client, fields);
-  if (!row) {
-    // A concurrent sync stored it between the lookup above and here.
-    if (existing.message_count === 0) await threadRepo.deleteThreadIfEmpty(client, existing.email_thread_id);
-    return null;
-  }
+}
 
-  // Fold the message into its thread, then recount from the messages so the
-  // summary is derived and cannot drift out of step with what is actually there.
-  await threadRepo.updateThread(client, existing.email_thread_id, {
-    ...threading.foldIntoThread(existing, m),
-    ...streamFields,
-  });
-  await threadRepo.refreshThreadCounts(client, existing.email_thread_id);
-  await threadRepo.seedStateForMembers(client, row.email_message_id, conn.email_connection_id, { isRead: m.isRead === true });
-  // The sender already read what they sent; only inbound arrives unread.
-  if (direction === "OUT" && originFields.origin_user_id) {
-    await threadRepo.setThreadRead(client, originFields.origin_user_id, existing.email_thread_id, true).catch(() => {
-      /* @silent:storage read state is a convenience here, not the record */
+/**
+ * A stored row the server shows as a draft. Stored as an email by the old sync,
+ * it leaves its conversation here; set aside already, only its entry under Old
+ * Drafts is refreshed. What the Drafts folder holds now is `reconcile`'s.
+ */
+async function unsentAgain(client, conn, stored, m, { folder, providerPath, capabilities, draftsListed }) {
+  // Out first: a draft must not be found as the email it answers.
+  const moved = stored.set_aside_reason ? [] : await setAside.setDraftsAside(client, [stored.email_message_id]);
+  if (folder !== "DRAFTS" || !draftsListed) {
+    await serverDrafts.keepOld(client, conn, m, {
+      providerPath, capabilities, status: folder === "DRAFTS" ? "LIVE" : "TRASHED", sourceMessageId: stored.email_message_id,
     });
   }
-  // The FIELDS, not only what INSERT … RETURNING handed back. The archive and
-  // anti-spoof hook reads `from_address`, `subject` and the body off this object,
-  // and RETURNING carries three ids and a date: so from the day the hook was
-  // wired, every message was sealed into the §9.6 chain with an empty body and no
-  // sender, and every verdict was computed against an empty domain. The wiring
-  // test passed a complete fixture straight to the hook, which is why it never
-  // saw what the sync loop was actually passing.
-  return { ...fields, ...row, thread_id: existing.email_thread_id, is_new_thread: existing.message_count === 0 };
+  if (moved.length) await setAside.tidyThreads(client, moved.map((r) => r.set_aside_thread_id));
+  return null;
 }
 
 /**
@@ -1005,15 +1101,18 @@ const DROPPED_LINE = /unexpected close|connection not available|already logged o
  * read changes nothing on the server, so one retry after a short pause is safe;
  * a second drop is a real failure and is recorded as before.
  */
-async function fetchFolder(adapter, folder, ctx = {}) {
+const fetchFolder = (adapter, folder, ctx = {}) =>
+  withRetry(ctx, () => adapter.fetchSince(folder.sync_cursor, folder.provider_path));
+
+async function withRetry(ctx, read) {
   try {
-    return await adapter.fetchSince(folder.sync_cursor, folder.provider_path);
+    return await read();
   } catch (err) {
     const said = `${(err && err.message) || ""} ${(err && err.code) || ""}`;
     if (!DROPPED_LINE.test(said)) throw err;
     const wait = ctx.dropRetryMs === undefined ? 2000 : ctx.dropRetryMs;
     await new Promise((r) => { setTimeout(r, wait); });
-    return adapter.fetchSince(folder.sync_cursor, folder.provider_path);
+    return read();
   }
 }
 
@@ -1347,10 +1446,44 @@ async function syncFailed(client, conn, message) {
   return h;
 }
 
-/** Pull new mail for one connection, folder by folder. */
+/** One batch of the one-time correction of stored mail (tidy.service). Never what fails a sync. */
+async function putRight(client, conn, adapter, seen) {
+  try {
+    await tidy.run(client, conn, adapter, seen);
+  } catch (err) {
+    logger.warn({ err, connection: conn.email_connection_id }, "[mail] drafts and copies pass paused");
+    captureIfOurs(err, { route: "mail/sync/tidy", extra: { connection_id: conn.email_connection_id } });
+  }
+}
+
+/**
+ * The same for the mailboxes no sync reaches: refused, switched off, or no
+ * longer used. What they stored is still counted, and read from other places.
+ */
+async function putRightUnreached(client) {
+  const conns = await repo.listToPutRight(client);
+  for (const conn of conns) await putRight(client, conn, null, {});
+  return conns.length;
+}
+
+/**
+ * Pull new mail for one connection, folder by folder.
+ *
+ * As the system, whoever asked: it is the mailbox's own work, and joining two
+ * copies or two conversations has to carry every reader's drafts and follow-ups
+ * along, those of another company too (the company wall, ACC-09). A job reads as
+ * the system already; Sync Now does not when the queue is away.
+ *
+ * The mailbox itself is looked up as the caller, first: one the wall hides from
+ * them is not there, and nothing is read from it.
+ */
 async function syncConnection(client, id, ctx = {}) {
   const conn = await repo.getConnection(client, id);
   if (!conn || conn.status === "ARCHIVED" || conn.status === "DISABLED") return { skipped: true };
+  return viewers.asSystem(client, (c) => syncMailbox(c, conn, ctx));
+}
+
+async function syncMailbox(client, conn, ctx) {
   // Failures are COUNTED (`markSyncFailure`), never written straight to ERROR.
   // `repo.setError` here turned the first wobble into "No mailbox connected"
   // in Compose; three in a row is the rule, see mailbox.repo `bumpFailure`.
@@ -1396,7 +1529,15 @@ async function syncConnection(client, id, ctx = {}) {
   } catch (err) {
     logger.warn({ err, connection: conn.email_connection_id }, "[mail] sender pass paused");
   }
+  // The drafts of emails that left while the mailbox would not take the move.
+  await serverDrafts.settleWaiting(client, conn, async () => adapter).catch((err) => {
+    logger.warn({ err, connection: conn.email_connection_id }, "[mail] drafts of sent emails are still to be moved to Trash");
+  });
   const movesFollow = typeof adapter.locateMessage === "function";
+  const draftsListed = typeof adapter.listDrafts === "function";
+  // Whole, partly or not: what the one-time pass below may conclude from it.
+  let draftsSeen = syncFolders.some((f) => f.canonical === "DRAFTS") ? null : { complete: true, listed: 0 };
+  let draftsChanged = 0;
   // Only a provider whose ids used to be the mutable kind can hold a copy
   // stored under one (see `adoptLegacyCopy`).
   const legacyIds = typeof adapter.translateIds === "function";
@@ -1421,6 +1562,16 @@ async function syncConnection(client, id, ctx = {}) {
   for (const folder of syncFolders) {
     if (stopRequested()) { paused = true; break; }
     try {
+      if (folder.canonical === "DRAFTS" && draftsListed) {
+        // Compared whole, not read forward: see server-draft.service.js. The
+        // cursor stays as it is; setting it records that the folder was read.
+        draftsSeen = await withRetry(ctx, () => serverDrafts.reconcile(client, conn, folder, adapter, { capabilities }));
+        draftsChanged += draftsSeen.stored + draftsSeen.gone;
+        await threadRepo.setFolderCursor(client, folder.email_folder_id, folder.sync_cursor);
+        perFolder.push({ folder: "DRAFTS", fetched: draftsSeen.listed });
+        anyFolderSucceeded = true;
+        continue;
+      }
       // Per-folder cursor. UIDVALIDITY is a per-mailbox value in IMAP, so one
       // cursor shared across folders makes a renumber in Spam look like a
       // renumber in Inbox — see folders.js and migration 10732.
@@ -1440,7 +1591,7 @@ async function syncConnection(client, id, ctx = {}) {
         const row = await ingestMessage(client, conn, m, {
           folder: where,
           providerPath: m.providerPath || folder.provider_path,
-          rules, ctx, movesFollow, legacyIds, capabilities,
+          rules, ctx, movesFollow, legacyIds, capabilities, draftsListed,
         });
         if (!row) continue;
         inserted += 1;
@@ -1574,6 +1725,12 @@ async function syncConnection(client, id, ctx = {}) {
     }
   }
 
+  // Mail stored before 16420, put right once: draft versions out of the
+  // conversations, and the two copies of one sent email joined. After the
+  // folders, because the Drafts folder just read says which drafts are current.
+  // LIVE too (owner's yes, 29 Dec 2026). Never what fails a sync.
+  if (anyFolderSucceeded && !paused) await putRight(client, conn, adapter, { draftsSeen, capabilities });
+
   // Anything the per-run cap held back goes out now, as one digest for this
   // mailbox. After the folder loop because the cap is per mailbox per run, not
   // per folder — a runaway spread over four folders is still one runaway.
@@ -1585,13 +1742,34 @@ async function syncConnection(client, id, ctx = {}) {
     await syncFailed(client, conn, lastError);
   }
 
-  if (inserted > 0 && ctx.slug) publishMailEvent(ctx.slug, { connection: conn.email_connection_id, inserted });
+  if ((inserted > 0 || draftsChanged > 0) && ctx.slug) publishMailEvent(ctx.slug, { connection: conn.email_connection_id, inserted });
   return { connection: conn.email_connection_id, fetched, inserted, attachments, folders: perFolder,
     ...(paused ? { paused: true } : {}),
     ...(!anyFolderSucceeded && lastError ? { error: lastError } : {}),
   };
 }
 
+
+const sha256 = (bytes) => require("crypto").createHash("sha256").update(bytes).digest("hex");
+
+/**
+ * The attachments of a message as they are stored: the ones that can be, each
+ * with the Content-ID and the disposition it gets.
+ *
+ * `ux_email_attachment_cid_message` allows one part per Content-ID, and a
+ * malformed message can repeat one: the repeat is kept as a plain attachment
+ * rather than failing its INSERT and vanishing. The id is what a `cid:` in the
+ * body resolves against (RFC 2392), so a part that merely SAYS inline, with no
+ * id, stays an attachment the reader can find in the strip.
+ */
+function storable(list) {
+  const cids = new Set();
+  return (list || []).filter((a) => a && a.content && a.content.length && a.content.length <= ATTACH_MAX_BYTES).map((a) => {
+    const cid = a.content_id && !cids.has(a.content_id) ? a.content_id : null;
+    if (cid) cids.add(cid);
+    return { a, cid, filename: a.filename || null, disposition: a.disposition === "inline" && cid ? "inline" : "attachment" };
+  });
+}
 
 /**
  * Store each attachment's bytes in the vault and link it to the message. One bad
@@ -1616,7 +1794,6 @@ async function syncConnection(client, id, ctx = {}) {
 async function persistAttachments(client, inboundId, list, ctx = {}, msg = {}) {
   if (!list || !list.length) return { saved: 0, hashes: [] };
   const slug = ctx.slug || "unknown";
-  const crypto = require("crypto");
   let saved = 0;
   const hashes = [];
   // DOC-04: the party an inbound sender belongs to, asked once per message and
@@ -1634,22 +1811,10 @@ async function persistAttachments(client, inboundId, list, ctx = {}, msg = {}) {
     }
     return party;
   };
-  // `ux_email_attachment_cid_message` allows one part per Content-ID, and a
-  // malformed message can repeat one. The repeat is kept as a plain attachment
-  // rather than failing its INSERT inside the catch below and vanishing.
-  const cids = new Set();
-  for (const a of list) {
-    if (!a || !a.content || !a.content.length || a.content.length > ATTACH_MAX_BYTES) continue;
-    const cid = a.content_id && !cids.has(a.content_id) ? a.content_id : null;
-    if (cid) cids.add(cid);
+  for (const { a, cid, filename, disposition } of storable(list)) {
     try {
       const contentType = a.content_type || "application/octet-stream";
-      const checksum = crypto.createHash("sha256").update(a.content).digest("hex");
-      // What a `cid:` in the body resolves against (RFC 2392). Recorded only
-      // with an id to resolve, so a part that merely SAYS inline stays an
-      // attachment the reader can find in the strip.
-      const disposition = a.disposition === "inline" && cid ? "inline" : "attachment";
-      const filename = a.filename || null;
+      const checksum = sha256(a.content);
 
       // ONE stored copy of each file (owner, 10/12/2026): bytes already stored
       // for this tenant are pointed at, not stored again. A signature logo or
@@ -2055,7 +2220,14 @@ function outlookHeaders(th) {
   return out;
 }
 
-async function recordOutbound(client, conn, m) {
+/**
+ * Keep our copy of an email that has left. As the system, whoever sent it: it is
+ * written for every reader of the mailbox, those behind the company wall too
+ * (ACC-09), and a refusal here would lose the only record of a sent email.
+ */
+const recordOutbound = (client, conn, m) => viewers.asSystem(client, (c) => storeOutbound(c, conn, m));
+
+async function storeOutbound(client, conn, m) {
   // A sent message is a message like any other: it joins (or starts) a thread and
   // lands in SENT. Recording it here rather than waiting for the Sent-folder sync
   // means it appears immediately, and the dedup index absorbs the copy the sync
@@ -2517,16 +2689,22 @@ async function renewSubscriptions(client) {
   return { renewed: results.length, results };
 }
 
+/** The project in the name of a Google topic or subscription (`projects/<project>/…`). */
+const googleProject = (name) => (/^projects\/([^/]+)\//.exec(name) || [])[1] || null;
+
 /** Gmail Cloud Pub/Sub push → sync the mailbox named in the decoded payload. */
 async function handleGmailNotification(client, body, ctx = {}) {
   const dataB64 = body && body.message && body.message.data;
   if (!dataB64) return { ignored: true };
-  // G-6: a Gmail Pub/Sub push carries the `subscription` we watched. Only accept
-  // pushes from our configured topic — a forged/spurious push is dropped before
-  // any decode/lookup. (The subscription is the deployment's GOOGLE_PUBSUB_TOPIC
-  // with a Pub/Sub subscription id suffix, so a prefix match on the project/topic.)
+  // G-6: a push names the subscription it came through, never the topic:
+  // `projects/<project>/subscriptions/<name>`, while GOOGLE_PUBSUB_TOPIC is
+  // `projects/<project>/topics/<name>`. What the two share is the project, and a
+  // push from another one is dropped before any decode or lookup. (The topic was
+  // looked for inside the subscription, where it can never be: every real notice
+  // was acknowledged and dropped.)
   const subscription = (body && body.subscription) || "";
-  if (config.GOOGLE_PUBSUB_TOPIC && subscription && !subscription.includes(config.GOOGLE_PUBSUB_TOPIC)) {
+  if (config.GOOGLE_PUBSUB_TOPIC && subscription && googleProject(subscription) !== googleProject(config.GOOGLE_PUBSUB_TOPIC)) {
+    logger.warn({ subscription }, "[mail] a Google notice from another project than GOOGLE_PUBSUB_TOPIC was ignored");
     return { ignored: true };
   }
   let payload;
@@ -2604,16 +2782,24 @@ async function autoLink(client, args) {
 }
 
 /**
+ * Whose mail is read. HTTP sends no actor and names the signed-in person itself
+ * (`user_id`, set by the controller). Through the assistant the question is the
+ * model's, so a `user_id` in it is a claim, not a caller, and is not read.
+ */
+const readerOf = (userId, actor) => (actor ? actor.user_id : userId) || null;
+
+/**
  * Legacy flat message list, kept for the AI catalogue and the 360 timeline.
  *
  * `actor` is the third argument because that is what both AI adapters pass
- * (see action-registrar). It is the fallback for `q.user_id`, so this read is
- * scoped to the caller whether it arrives over HTTP or through the copilot —
- * `listThreads` applies both the mailbox-access and the visibility predicate,
- * and a null user id matches no mailbox, which is the fail-closed direction.
+ * (see action-registrar), and when there is one it is the ONLY word on whose
+ * mail this is (`readerOf`), so this read is scoped to the caller whether it
+ * arrives over HTTP or through the copilot. `listThreads` applies both the
+ * mailbox-access and the visibility predicate, and a null user id matches no
+ * mailbox, which is the fail-closed direction.
  */
 const listThread = (client, q = {}, actor = null) =>
-  threadRepo.listThreads(client, q.user_id || (actor && actor.user_id) || null, {
+  threadRepo.listThreads(client, readerOf(q.user_id, actor), {
     connectionId: q.connection_id, limit: q.limit, before: q.before,
   });
 const getMessage = (client, id, userId = null) => threadRepo.getMessage(client, userId, id);
@@ -2651,7 +2837,7 @@ const listAttachments = (client, id) => repo.listAttachments(client, id);
  */
 const clientTimeline = (client, { client_id, entity_ref, limit, user_id } = {}, actor = null) =>
   threadRepo.timelineByEntity(client, entity_ref || `client:${client_id}`, {
-    limit, userId: user_id || (actor && actor.user_id) || null,
+    limit, userId: readerOf(user_id, actor),
   });
 
 /** Manually attach a message to any entity (e.g. 'dossier:<id>' or 'client:<id>'). */
@@ -2668,7 +2854,7 @@ async function linkEntity(client, { inboundId, entity_ref }) {
 
 module.exports = {
   listIdentities, listSent, listInbox, updateIdentity, upsertIdentity, archiveIdentity,
-  listConnections, setDefaultMailbox, connect, updateImapConnection, testConnection, syncConnection, send, reply, listThread, getMessage, markRead, listAttachments,
+  listConnections, setDefaultMailbox, connect, updateImapConnection, testConnection, syncConnection, putRightUnreached, send, reply, listThread, getMessage, markRead, listAttachments,
   clientTimeline, linkEntity, autodiscover, searchRecipients, allowedRecipientSources,
   listConnectMethods, readOAuthStateKind,
   startMicrosoftOAuth, completeMicrosoftOAuth, microsoftAdminConsent, handleGraphNotification,

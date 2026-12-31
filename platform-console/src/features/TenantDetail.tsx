@@ -12,6 +12,7 @@ import { PasswordField } from "@/components/PasswordField";
 import { passwordNeeds } from "@/lib/password";
 import { ActionMenu, Tabs, type MenuItem } from "@/components/blocks";
 import { LanguagesCard } from "./TenantLanguages";
+import { CompanyWallCard } from "./CompanyWallCard";
 
 
 const CAP_TIERS = ["S", "M", "L", "XL"];
@@ -181,7 +182,12 @@ export function TenantDetail() {
         </div>
       )}
       {tab === "domains" && <DomainsCard slug={slug} t={t} onSaved={reloadAll} />}
-      {tab === "features" && <FeaturesCard slug={slug} state={features} />}
+      {tab === "features" && (
+        <div className="stack">
+          <CompanyWallCard key={slug} slug={slug} onSaved={() => { features.reload(); audit.reload(); }} />
+          <FeaturesCard slug={slug} state={features} />
+        </div>
+      )}
       {tab === "activity" && <AuditCard state={audit} />}
 
       {confirm && (
@@ -648,7 +654,8 @@ function FeaturesCard({ slug, state }: { slug: string; state: AsyncState<Feature
   const { toast, fail } = useToast();
   const [q, setQ] = useState("");
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const rows = state.data || [];
+  // The company wall has its own card above, which first says who it is about.
+  const rows = useMemo(() => (state.data || []).filter((r) => r.feature_key !== "company_wall"), [state.data]);
   const shown = useMemo(() => {
     const f = q.trim().toLowerCase();
     if (!f) return rows;

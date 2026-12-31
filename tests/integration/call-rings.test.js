@@ -110,4 +110,17 @@ d("PR-4 rings against the real schema", () => {
     );
     expect(rows[0].value).toEqual({ enabled: false });
   });
+
+  test("my current call, from either side, and none once it is over (29/12/2026)", async () => {
+    const [a, b, c] = await users(3, "current");
+    const { currentCall } = require("../../src/modules/smartcomm/smartcomm.call.service");
+    const currentOf = (userId) => currentCall(client, { user_id: userId });
+    expect(await currentOf(a)).toBeNull();
+    const row = await call(a, b, "current");
+    expect(await currentOf(a)).toMatchObject({ call_id: row.call_id, status: "RINGING", caller_name: "current 0", callee_name: "current 1" });
+    expect(await currentOf(b)).toMatchObject({ call_id: row.call_id });
+    expect(await currentOf(c)).toBeNull();
+    await repo.transition(client, { callId: row.call_id, fromStatus: "RINGING", status: "CANCELLED", fields: { end_reason: "cancelled" } });
+    expect(await currentOf(a)).toBeNull();
+  });
 });

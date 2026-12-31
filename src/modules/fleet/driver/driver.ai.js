@@ -3,6 +3,7 @@
 
 const service = require("./driver.service");
 const validator = require("./driver.validator");
+const { asks, amount } = require("../../../services/ai/read-facts");
 
 module.exports = {
   entity: "driver",
@@ -12,7 +13,7 @@ module.exports = {
   reads: [
     { key: "list_drivers", service: service.list, permission: { module: "MOD-44", action: "view" }, describe: "List driver licences with expiry alert level." },
     { key: "get_driver", service: service.get, permission: { module: "MOD-44", action: "view" }, describe: "Get one driver licence by id." },
-    { key: "drivers_expiring", service: service.expiring, permission: { module: "MOD-44", action: "view" }, describe: "Preview driver licences expiring within N days." },
+    { key: "drivers_expiring", service: service.expiring, schema: asks({ days: amount("Within how many days, 30 when left out").optional() }), permission: { module: "MOD-44", action: "view" }, describe: "Preview driver licences expiring within N days." },
   ],
 
   writes: [

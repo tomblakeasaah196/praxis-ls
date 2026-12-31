@@ -71,6 +71,7 @@ import { FilingCalendar } from "./entity-filing-calendar";
 import { ACCOUNT_KIND } from "@/features/master/treasury/treasury-helpers";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { EntityPicker } from "@/components/entity-picker";
+import { RecordDetails } from "@/components/record-details";
 import { money, num, percentFmt, dateDmy, dateTimeFmt, enumLabel, toDateInput, labelOf } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
 import { serverWords } from "@/lib/server-words";
@@ -413,10 +414,10 @@ type FieldSpec = {
   /** For `type: "search"`: where to search and what the result is called. */
   search?: {
     path: string;
-    /** The module whose `view` the search route asks for. */
-    module: string;
+    /** The module whose `view` the search route asks for. None: everybody may search it, as with colleagues. */
+    module?: string;
     /** That module's name, for the note a reader without it sees. */
-    moduleName: string;
+    moduleName?: string;
     idKey: string;
     labelKey: string;
     /** The column on the edited row that already carries the linked name. */
@@ -470,7 +471,7 @@ function MultiSelect({
 /**
  * A link to a record in another module, searched on the server (audit E-07).
  *
- * Offered only to a reader who holds that module: the search route asks for
+ * One that asks for a module is offered only to a reader who holds it: the search route asks for
  * its `view`, and a picker that answers every keystroke with a refusal is the
  * empty select this replaced with a worse failure. A reader without it keeps
  * the current link, read-only, and is told whose grant sets it.
@@ -488,15 +489,15 @@ function LinkSearchField({
   name: string;
   onChange: (id: string, name: string) => void;
 }) {
-  const holds = useCanUseModule(spec.module);
-  if (!holds) {
+  const holds = useCanUseModule(spec.module ?? "");
+  if (spec.module && !holds) {
     return (
       <Input
         value={name}
         readOnly
         disabled
         aria-label={label}
-        placeholder={tv("Needs access to {{module}}", { module: tr(spec.moduleName) })}
+        placeholder={tv("Needs access to {{module}}", { module: tr(spec.moduleName ?? "") })}
       />
     );
   }
@@ -991,17 +992,11 @@ const opts = (xs: readonly string[], context?: string) =>
  * rather than the modal pre-fetching the tenant-wide list.
  */
 type Lookups = {
-  users: {
-    user_id: string;
-    full_name?: string | null;
-    email?: string | null;
-  }[];
   jurisdictions: api.TaxJurisdiction[];
   establishments: api.EntityEstablishment[];
 };
 
 const EMPTY_LOOKUPS: Lookups = {
-  users: [],
   jurisdictions: [],
   establishments: [],
 };
@@ -1361,12 +1356,8 @@ const taxRegistrationFields = (lk: Lookups): FieldSpec[] => [
   {
     key: "responsible_user_id",
     label: tr("Responsible"),
-    type: "select",
-    options: nameOpts(
-      lk.users,
-      (u) => u.user_id,
-      (u) => u.full_name || u.email || u.user_id,
-    ),
+    type: "search",
+    search: { path: "/users", idKey: "user_id", labelKey: "full_name", nameKey: "responsible_name" },
     about: tr("Who chases this filing. Without a name, a missed deadline belongs to nobody."),
   },
   {
@@ -1440,11 +1431,8 @@ function useChildFields(
   { entityId, currency, capitalCurrency }: CompanyMoney,
 ) {
   const needs = (...segs: api.EntityCollection[]) => segs.includes(seg);
-  const users = useList<Lookups["users"][number]>(
-    needs("tax-registrations") ? "/users" : null,
-  );
   const jurisdictions = useList<api.TaxJurisdiction>(
-    needs("tax-registrations") ? "/tax-jurisdictions" : null,
+    needs("tax-registrations") ? "/tax-jurisdictions?limit=200" : null,
   );
 
   // Not a memo: the labels are the reader's, who may press EN or FR with the window open.
@@ -1460,7 +1448,6 @@ function useChildFields(
     case "tax-registrations":
       return taxRegistrationFields({
         ...EMPTY_LOOKUPS,
-        users: users.rows || [],
         jurisdictions: jurisdictions.rows || [],
         establishments,
       });
@@ -1842,34 +1829,54 @@ export function EntityDossier({
    * dossier has loaded, and a hook after an early return is a hook that
    * sometimes does not run. React counts them, and it is right to.
    */
-  const deepEdit = useDeepLinkEdit("addresses");
-  const loadedAddresses = d.data ? d.data.addresses : null;
-  const loadedCapabilities = d.data ? d.data.capabilities : null;
+  const deepAddress = useDeepLinkEdit("addresses");
+  // The commercial register and the managing directors: what a German company
+  // must print on every email, linked from the signature's missing details.
+  const deepRegistration = useDeepLinkEdit("registrations");
+  const deepPerson = useDeepLinkEdit("people");
+  const deepEdit = deepRegistration.open ? deepRegistration : deepPerson.open ? deepPerson : deepAddress;
+  const loaded = d.data;
   React.useEffect(() => {
     // Not loaded yet — the arrival params stay in the URL and this runs again
     // when they are, which is the whole reason `clear()` is called on success
     // rather than on mount. A caller without MOD-01 edit should not be handed
     // the address form at all (PR-01): it cannot save it, so the deep link
     // lands on the section instead of opening a dialog that 403s.
-    if (!deepEdit.open || !loadedAddresses) return;
-    if (!(loadedCapabilities && loadedCapabilities.edit)) {
+    if (!deepEdit.open || !loaded) return;
+    if (!(loaded.capabilities && loaded.capabilities.edit)) {
       deepEdit.clear();
       return;
     }
     const id = deepEdit.row;
-    const found = id && id !== "new"
-      ? loadedAddresses.find((a) => a.address_id === id)
-      : null;
-    setEditing({
-      seg: "addresses",
-      title: found ? tr("Edit Address") : tr("Add Address"),
-      editTitle: tr("Edit Address"),
-      row: found
-        ? (found as unknown as Record<string, unknown>)
-        : { type: "REGISTERED", is_active: true },
-    });
+    const row = (found: unknown, blank: Record<string, unknown>) =>
+      found ? (found as Record<string, unknown>) : blank;
+    if (deepRegistration.open) {
+      const found = loaded.registrations.find((r) => r.registration_id === id);
+      setEditing({
+        seg: "registrations",
+        title: found ? tr("Edit Registration") : tr("Add Registration"),
+        editTitle: tr("Edit Registration"),
+        row: row(found, { country_code: loaded.entity.country_code, kind: "HRB" }),
+      });
+    } else if (deepPerson.open) {
+      const found = loaded.people.find((p) => p.person_id === id);
+      setEditing({
+        seg: "people",
+        title: found ? tr("Edit Person") : tr("Add Person"),
+        editTitle: tr("Edit Person"),
+        row: row(found, { role: "DIRECTOR", is_active: true }),
+      });
+    } else {
+      const found = loaded.addresses.find((a) => a.address_id === id);
+      setEditing({
+        seg: "addresses",
+        title: found ? tr("Edit Address") : tr("Add Address"),
+        editTitle: tr("Edit Address"),
+        row: row(found, { type: "REGISTERED", is_active: true }),
+      });
+    }
     deepEdit.clear();
-  }, [deepEdit, loadedAddresses, loadedCapabilities]);
+  }, [deepEdit, deepRegistration.open, deepPerson.open, loaded]);
 
   if (d.loading) return <LoadingRow label={tr("Loading entity…")} />;
   if (d.error || !d.data || !d.data.entity) {
@@ -2253,6 +2260,8 @@ export function EntityDossier({
               );
             })()}
           </Section>
+
+          <RecordDetails kind="corporate_entity" id={e.entity_id} readWith={d.data} />
         </div>
       )}
 

@@ -5,6 +5,7 @@ const service = require("./vacancy.service");
 const { scopedList } = require("../../../services/ai/caller-scope");
 const validator = require("./vacancy.validator");
 const careersLink = require("../careers/careers.link");
+const { asks, idFrom } = require("../../../services/ai/read-facts");
 
 module.exports = {
   entity: "vacancy",
@@ -14,7 +15,7 @@ module.exports = {
   reads: [
     { key: "list_vacancies", service: scopedList(service.list), permission: { module: "MOD-11", action: "view" }, describe: "List job vacancies." },
     { key: "get_vacancy", service: service.get, permission: { module: "MOD-11", action: "view" }, describe: "Get one vacancy by id." },
-    { key: "list_applicants", service: service.listApplicants, permission: { module: "MOD-11", action: "view" }, describe: "List applicants for a vacancy." },
+    { key: "list_applicants", service: (c, p) => service.listApplicants(c, p.vacancy_id), schema: asks({ vacancy_id: idFrom("list_vacancies") }), permission: { module: "MOD-11", action: "view" }, describe: "List applicants for a vacancy." },
     /* No `origin` to pass — there is no request here — which is exactly why the
        resolver reads the registry first rather than trusting a caller's host:
        the assistant must not answer "where is our careers page?" with the ERP's

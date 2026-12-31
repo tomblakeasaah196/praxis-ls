@@ -32,6 +32,7 @@ import {
   ackDiagSignal,
   diagIce,
   diagRing,
+  diagRoom,
   finishDiagRun,
   getDiagRun,
   listDiagRuns,
@@ -163,6 +164,8 @@ export function TestCalls({ deps = browserDeps }: { deps?: DeviceDeps }) {
         ice: () => diagIce(id),
         report: async (key, result) => setRun(await reportDiagStep(id, key, result)),
         upload: async (index, file) => setRun(await uploadDiagPart(id, index, file)),
+        // The server lists the step only where a call server is installed.
+        room: started.steps.some((s) => s.key === "group_calls") ? () => diagRoom(id) : undefined,
       }, deps, setPhase);
       setRun(await finishDiagRun(id));
       const until = Date.now() + POLL_MAX_MS;

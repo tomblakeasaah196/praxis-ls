@@ -179,12 +179,51 @@ describe("PR-4: the ringing read and the test ring", () => {
 });
 
 describe("PR-6 routes", () => {
-  test("accept with record:false reaches the service as a declined recording; no body records", async () => {
+  // G0: `record` stays in accept's validator so that a page opened before it is
+  // answered with a sentence it can show, and not with "details are not valid".
+  test("accept: an old page's record:false still reaches the service, and a new page says how new it is", async () => {
     const spy = jest.spyOn(calls, "acceptCall").mockResolvedValue({ call_id: CALL });
     await request(app()).post(`/calls/${CALL}/accept`).send({ record: false });
-    expect(spy.mock.calls[0][1]).toMatchObject({ record: false });
+    expect(spy.mock.calls[0][1]).toMatchObject({ record: false, app: 0 });
     await request(app()).post(`/calls/${CALL}/accept`);
-    expect(spy.mock.calls[1][1]).toMatchObject({ record: true });
+    expect(spy.mock.calls[1][1]).toMatchObject({ record: true, app: 0 });
+    await request(app()).post(`/calls/${CALL}/accept`).send({ app: 1 });
+    expect(spy.mock.calls[2][1]).toMatchObject({ record: true, app: 1 });
+    spy.mockRestore();
+  });
+
+  test("dial carries the caller's choice, on when it is left out", async () => {
+    const spy = jest.spyOn(calls, "createCall").mockResolvedValue({ call_id: CALL });
+    const G = "66666666-6666-6666-6666-666666666666";
+    const a = app("dial-record");
+    await request(a).post("/calls").send({ group_id: G });
+    expect(spy.mock.calls[0][1]).toMatchObject({ groupId: G, record: true, app: 0 });
+    await request(a).post("/calls").send({ group_id: G, record: false, app: 1 });
+    expect(spy.mock.calls[1][1]).toMatchObject({ record: false, app: 1 });
+    expect((await request(a).post("/calls").send({ group_id: G, record: "no" })).status).toBe(422);
+    spy.mockRestore();
+  });
+
+  test("POST /calls/:id/record takes on or off, and nothing else", async () => {
+    const spy = jest.spyOn(calls, "setRecording").mockResolvedValue({ call_id: CALL, recording_enabled: true, recording_on_at: null });
+    const a = app("record-choice");
+    expect((await request(a).post(`/calls/${CALL}/record`).send({})).status).toBe(422);
+    expect((await request(a).post(`/calls/${CALL}/record`).send({ on: "yes" })).status).toBe(422);
+    expect(spy).not.toHaveBeenCalled();
+    const res = await request(a).post(`/calls/${CALL}/record`).send({ on: true });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ recording_enabled: true });
+    expect(spy.mock.calls[0][1]).toMatchObject({ id: CALL, on: true, tenantMeta: { slug: "record-choice" }, actor: expect.objectContaining({ user_id: expect.any(String) }) });
+    spy.mockRestore();
+  });
+
+  test("a beat from an old page has no body and is still a beat; a new one says how new it is", async () => {
+    const spy = jest.spyOn(calls, "recordMediaBeat").mockResolvedValue({ recorded: true, status: "IN_CALL" });
+    const a = app("beat-app");
+    expect((await request(a).post(`/calls/${CALL}/alive`)).status).toBe(200);
+    expect(spy.mock.calls[0][1].app).toBeNull();
+    expect((await request(a).post(`/calls/${CALL}/alive`).send({ app: 1 })).status).toBe(200);
+    expect(spy.mock.calls[1][1].app).toBe(1);
     spy.mockRestore();
   });
 
@@ -290,7 +329,7 @@ describe("GET /calls/capabilities (audit F10)", () => {
     a.use(errorHandler);
     const res = await request(a).get("/calls/capabilities");
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ calls: true, can_dial: true, recording: true, settings_admin: false, call_screen: "route", can_test: false });
+    expect(res.body.data).toEqual({ calls: true, can_dial: true, recording: true, settings_admin: false, call_screen: "route", can_test: false, group: { available: false, max_people: 8 } });
     expect(rbac.readPermissions.mock.calls[0][1]).toEqual([["MOD-64V", "create"], ["MOD-70", "edit"], ["MOD-64V", "test"]]);
   });
 });

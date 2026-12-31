@@ -189,5 +189,5 @@ it("asks the server for the accounts a rule may name, class included", async () 
   await user.click(await screen.findByRole("button", { name: "Debit" }));
   await waitFor(() => expect(reads.some((p) => p.startsWith("/chart-of-accounts?purpose=rule&class=4"))).toBe(true));
   await user.keyboard("4011");
-  await waitFor(() => expect(reads).toContain("/chart-of-accounts?purpose=rule&class=4&q=4011&limit=20"));
+  await waitFor(() => expect(reads).toContain("/chart-of-accounts?purpose=rule&class=4&q=4011&limit=51"));
 });

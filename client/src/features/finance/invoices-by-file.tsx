@@ -20,7 +20,8 @@ import { BY_FILE_PATH, type FileBilling, type FileBillingTotals, type FilesShown
 import { money } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import { useDebounced } from "@/lib/use-debounced";
-import { useListPaged, useResource } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { useResource } from "@/lib/use-resource";
 import { InvoiceViews } from "./invoice-view-switch";
 
 const amount = "num text-right whitespace-nowrap";
@@ -45,10 +46,8 @@ export function InvoicesByFile() {
   const [q, setQ] = React.useState("");
   const search = useDebounced(q.trim(), 300);
   const [show, setShow] = React.useState<FilesShown | "">("");
-  const [page, setPage] = React.useState(0);
-  React.useEffect(() => setPage(0), [search, show]);
 
-  const list = useListPaged<FileBilling>(BY_FILE_PATH, { page, q: search, show });
+  const list = useRegister<FileBilling>(BY_FILE_PATH, { q: search, show }, { opensBy: "-created_at", bringForward: false, pageSize: 25 });
   // The totals follow the filter, whatever the page.
   const filter = new URLSearchParams({ ...(search ? { q: search } : {}), ...(show ? { show } : {}) }).toString();
   const totals = useResource(() => tenant<FileBillingTotals>(`${BY_FILE_PATH}/totals${filter ? `?${filter}` : ""}`), [filter]);
@@ -109,10 +108,9 @@ export function InvoicesByFile() {
           </Select>
         </div>
       }
+      {...list.table}
       columns={columns}
-      rows={list.rows}
       error={list.error || totals.error}
-      loading={list.loading}
       rowKey={(r) => r.dossier_id}
       empty={{ title: tr("No file has money on it yet"), hint: tr("Listed once its quotation is accepted, a deposit is paid or it is billed.") }}
       filtered={Boolean(search || show)}
@@ -130,7 +128,6 @@ export function InvoicesByFile() {
           </Button>
         ),
       }}
-      pagination={{ page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: setPage }}
     />
   );
 }

@@ -35,7 +35,7 @@ jest.mock("../../src/shared/cache/identity-cache", () => ({
 const jwt = require("jsonwebtoken");
 const { config } = require("../../src/config/env");
 const { authMiddleware } = require("../../src/middleware/auth");
-const { discover } = require("../../src/shared/http/module-loader");
+const { ROUTES, byKey, mountPathOf } = require("../helpers/mounted-routes");
 const { PICK_LISTS, cutBody, VIEW_COLUMN } = require("../../src/middleware/pick-list");
 const { ACTION_COLUMN } = require("../../src/middleware/rbac");
 const { MODULE_NAMES } = require("@praxis/shared").moduleNames;
@@ -76,42 +76,7 @@ const ALSO_THEIRS = {
 
 const GATE = /rbacCheck|anyPermissionCheck|capabilityCheck|ceoCheck/;
 
-/* ── the mounted surface ───────────────────────────────────────────────── */
-
-function mountPathOf(layer) {
-  const src = layer.regexp && layer.regexp.source;
-  if (!src || src === "^\\/?(?=\\/|$)") return "";
-  const m = src.match(/^\^\\\/(.*?)\\\/\?\(\?=\\\/\|\$\)$/);
-  return m ? `/${m[1].replace(/\\\//g, "/")}` : "";
-}
-
-function walk(router, prefix, out, file) {
-  for (const layer of router.stack || []) {
-    if (layer.route) {
-      for (const method of Object.keys(layer.route.methods)) {
-        const full = `${prefix}${layer.route.path}`.replace(/\/+$/, "") || "/";
-        out.push({ key: `${method.toUpperCase()} ${full}`, handles: layer.route.stack.map((s) => s.handle), file });
-      }
-    } else if (layer.handle && layer.handle.stack) {
-      walk(layer.handle, prefix + mountPathOf(layer), out, file);
-    }
-  }
-}
-
-const ROUTES = [];
-for (const m of discover()) {
-  let def = null;
-  try {
-    def = require(m.routesFile);
-  } catch {
-    /* a module that fails to load is auth-coverage.test.js's finding */
-  }
-  if (!def || !def.router) continue;
-  walk(def.router, def.basePath === "/" ? "" : def.basePath || "", ROUTES, m.routesFile);
-}
-
 const pickOf = (route) => route.handles.find((h) => typeof h.pickList === "string");
-const byKey = new Map(ROUTES.map((r) => [r.key, r]));
 
 /* ── calling a gate the way Express would ──────────────────────────────── */
 
@@ -207,6 +172,12 @@ describe("the pick-list registry", () => {
     for (const spec of Object.values(PICK_LISTS)) expect(MODULE_NAMES[spec.module]).toBeTruthy();
   });
 
+  it("the assistant's look-up of a list's rows is a read of the same module", () => {
+    const { buildCatalogue } = require("../../src/services/ai/action-registrar");
+    const reads = new Map(buildCatalogue().filter((t) => !t.is_write).map((t) => [t.action_key, t.required_permission]));
+    for (const spec of Object.values(PICK_LISTS).filter((s) => s.read)) expect([spec.read, reads.get(spec.read)]).toEqual([spec.read, `${spec.module}:view`]);
+  });
+
   it("decides 'holder' on the same column requirePermission(module, 'view') reads", () => {
     expect(VIEW_COLUMN).toBe(ACTION_COLUMN.view);
   });
@@ -235,6 +206,11 @@ describe.each(Object.entries(PICK_LISTS))("pick-list %s", (name, spec) => {
     expect(nexted).toBe(true);
     expect(res.headers["X-Praxis-Pick-List"]).toBe(name);
 
+    // Its own order only: "the last changed first" would tell the day left out.
+    const { req } = await run(gate, { user: person(consumer.module), query: { sort: "-changed_at", q: "a" } });
+    expect(req.query).toMatchObject({ q: "a" });
+    expect(req.query).not.toHaveProperty("sort");
+
     // A list answer and a one-row answer are both cut.
     res.json({ data: [fullRow(spec.shape), fullRow(spec.shape)] });
     expect(res.sent.data).toHaveLength(2);
@@ -262,8 +238,9 @@ describe.each(Object.entries(PICK_LISTS))("pick-list %s", (name, spec) => {
 
   it(`a holder of ${spec.module} still gets the rows whole`, async () => {
     const gate = pickOf(byKey.get(spec.routes[0]));
-    const { res, nexted } = await run(gate, { user: person(spec.module, VIEW) });
+    const { req, res, nexted } = await run(gate, { user: person(spec.module, VIEW), query: { sort: "-changed_at" } });
     expect(nexted).toBe(true);
+    expect(req.query.sort).toBe("-changed_at");
     expect(res.headers["X-Praxis-Pick-List"]).toBeUndefined();
     const whole = fullRow(spec.shape);
     res.json({ data: [whole] });

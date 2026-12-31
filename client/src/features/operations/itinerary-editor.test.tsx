@@ -280,8 +280,8 @@ describe("an added leg", () => {
     await waitFor(() => expect(calls.some((c) => c.path.startsWith("/rate-providers"))).toBe(true));
     const asked = new URLSearchParams(calls.find((c) => c.path.startsWith("/rate-providers"))!.path.split("?")[1]);
     expect(asked.get("kind")).toBe("SHIPPING_LINE,AIRLINE,TRUCKING,RAIL,BARGE,COURIER,OTHER");
-    // The whole register, not its first twenty: the hauliers come last in it.
-    expect(asked.get("limit")).toBe("200");
+    // Fifty, and the next one to know whether to offer Load More: the hauliers come last in the register.
+    expect(asked.get("limit")).toBe("51");
   });
 
   it("takes one that is not in the list yet, by its name and its kind", async () => {

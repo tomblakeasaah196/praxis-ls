@@ -36,6 +36,7 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
+const { publicReader } = require("../../../middleware/public-reader");
 const { requirePermission } = require("../../../middleware/rbac");
 const { requireFeature } = require("../../../middleware/feature-gate");
 const c = require("./mail.controller");
@@ -85,26 +86,27 @@ const composer = requireFeature("mail.composer");
 // change-notification webhook). The tenant is resolved from the subdomain host by
 // tenantContext; CSRF + user identity ride in the signed OAuth `state`, and the
 // webhook echoes Graph's validationToken. Declared BEFORE authMiddleware.
-router.get("/oauth/microsoft/callback", c.msOAuthCallback);
+router.get("/oauth/microsoft/callback", publicReader, c.msOAuthCallback);
 // The admin-consent flow's return leg: Entra redirects the administrator's
 // browser here after Accept/decline. Pre-auth like the consent callback — the
 // signed `ms_adminconsent` state is the auth — and declared before it for the
 // same reason.
-router.get("/oauth/microsoft/admin-consent/callback", c.msAdminConsentCallback);
+router.get("/oauth/microsoft/admin-consent/callback", publicReader, c.msAdminConsentCallback);
 // Graph's subscription-reachability test POSTs an EMPTY body with the token in
 // the query string. Echo it back BEFORE the body validator runs — otherwise the
 // `value`-requiring msWebhook schema 422s the test and the subscription never
 // validates. Real notifications (with a body) fall through to validate + handle.
 router.post(
   "/webhook/microsoft",
+  publicReader,
   (req, res, next) => (req.query && req.query.validationToken
     ? res.type("text/plain").status(200).send(String(req.query.validationToken))
     : next()),
   v.msWebhook,
   c.msWebhook,
 );
-router.get("/oauth/google/callback", c.ggOAuthCallback);
-router.post("/webhook/google", v.ggWebhook, c.ggWebhook);
+router.get("/oauth/google/callback", publicReader, c.ggOAuthCallback);
+router.post("/webhook/google", publicReader, v.ggWebhook, c.ggWebhook);
 
 router.use(authMiddleware);
 
@@ -379,6 +381,12 @@ router.post("/drafts", composer, requirePermission(M, "create"), v.draft, c.save
 router.get("/drafts/:id", composer, requirePermission(M, "view"), c.getDraft);
 router.delete("/drafts/:id", composer, requirePermission(M, "edit"), c.discardDraft);
 
+// Written in Outlook or another mail program, and finished here (MAI-33). Whose
+// they are is decided in the service: the mailbox's readers, and to continue
+// one, its senders.
+router.get("/server-drafts", composer, requirePermission(M, "view"), c.listServerDrafts);
+router.post("/server-drafts/:id/continue", composer, requirePermission(M, "create"), v.continueServerDraft, c.continueServerDraft);
+
 router.get("/outbox", composer, requirePermission(M, "view"), c.outbox);
 
 // The conversations a new email can be attached to, in one mailbox this person
@@ -394,7 +402,7 @@ router.post("/send/:id/cancel", composer, requirePermission(M, "edit"), c.cancel
 // message back on the wire, so it is the same authority as sending one — an
 // operator who may cancel a colleague's queued mail must not be able to release
 // mail they could not have written.
-router.post("/send/:id/retry", composer, requirePermission(M, "create"), c.retrySend);
+router.post("/send/:id/retry", composer, requirePermission(M, "create"), v.retrySend, c.retrySend);
 
 // Attachments live under their draft, because that is what owns them and what
 // authorises them: the service checks the draft is the caller's before it will

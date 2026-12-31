@@ -244,8 +244,12 @@ function makeClient(db, name = "c1") {
         if (inTx) myMovements.push(row);
         return { rows: [row] };
       }
+      // The slot the answer names (inventory.repo `placed`).
+      if (/^SELECT location_id, zone, aisle, rack, bin, yard FROM warehouse_location WHERE location_id = ANY/i.test(t)) {
+        return { rows: params[0].map((id) => ({ location_id: id, zone: `Z ${id}`, aisle: null, rack: null, bin: null, yard: null })) };
+      }
       if (
-        /^SELECT \* FROM stock_movement WHERE inventory_item_id = \$1/i.test(t)
+        /^SELECT m\.\*, .* FROM stock_movement m .* WHERE m\.inventory_item_id = \$1/i.test(t)
       ) {
         return {
           rows: db.movements.filter((m) => m.inventory_item_id === params[0]),

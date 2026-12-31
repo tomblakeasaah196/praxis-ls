@@ -1,11 +1,19 @@
 /** Supplier-invoice repository (MOD-61). All SI / SI-line SQL lives here. */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, figureCols, listed, focusFirst } = require("../../../shared/db/query-helpers");
 const { supplierOwedSql, billFrancsSql } = require("../../../shared/finance/invoice-owed.sql");
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertSI = (client, data) => insertOne(client, "supplier_invoice", data);
 const getSI = (client, id) => getById(client, "supplier_invoice", "supplier_invoice_id", id);
+/** As its form opens it: with its supplier's name, which no list of suppliers is sure to hold. */
+async function getNamed(client, id) {
+  const { rows } = await client.query(
+    `SELECT si.*, s.name AS supplier_name FROM supplier_invoice si
+       LEFT JOIN supplier_master s ON s.supplier_id = si.supplier_id WHERE si.supplier_invoice_id = $1`, [id]);
+  return rows[0] || null;
+}
 const insertLine = (client, data) => insertOne(client, "supplier_invoice_line", data);
 
 async function deleteLines(client, id) { await client.query("DELETE FROM supplier_invoice_line WHERE supplier_invoice_id = $1", [id]); }
@@ -67,14 +75,15 @@ async function orderFacts(client, poId, exceptBill = null) {
 }
 
 /** The orders in one of `statuses`, those with something left to bill first. `q` reads the number, the supplier and the file. */
-async function ordersToBill(client, { statuses, q = null, limit = 20 }) {
+async function ordersToBill(client, { statuses, q = null, limit = 20, offset = 0 }) {
+  const at = page({ limit: limit || 20, offset });
   const { rows } = await client.query(
     `SELECT * FROM (${ORDER_SELECT}
        WHERE po.status = ANY($2)
          AND ($3::text IS NULL OR strpos(search_fold(concat_ws(' ', po.doc_number, po.supplier_name, s.name, f.ref)), search_fold($3)) > 0)) o
-      ORDER BY (o.billed_ht > 0 AND o.billed_ht >= COALESCE(o.total_ht, o.total_ttc, 0)), o.ordered_on DESC, o.ref DESC
-      LIMIT $4`,
-    [null, statuses, String(q || "").trim() || null, Math.min(Math.max(Number(limit) || 20, 1), 100)],
+      ORDER BY (o.billed_ht > 0 AND o.billed_ht >= COALESCE(o.total_ht, o.total_ttc, 0)), o.ordered_on DESC, o.ref DESC, o.po_id
+      LIMIT $4 OFFSET $5`,
+    [null, statuses, String(q || "").trim() || null, at.limit, at.offset],
   );
   return rows;
 }
@@ -251,30 +260,43 @@ async function approvalsOf(client, ids) {
   return new Map(rows.map((r) => [r.supplier_invoice_id, r]));
 }
 
+/** What Payments › Payables counts above its list. A draft is not a debt yet, a paid or reversed bill no more. */
+const FIGURES = {
+  posted: "COUNT(*) FILTER (WHERE si.status = 'POSTED_LOCKED')",
+  owed: `SUM(${billFrancsSql(supplierOwedSql("si"))}) FILTER (WHERE si.status = 'POSTED_LOCKED')`,
+};
+
+const ORDER = sortable("supplier_invoice", "si", { invoice_date: "si.invoice_date", due_on: "si.due_on" });
+
 /**
  * `owed` is what a POSTED bill still owes the supplier, and null before that:
  * its totals are written at posting. It is in the bill's own currency, and
  * `owed_xaf` in francs, for whatever adds several up. `draft_ttc` is what the
  * lines and the VAT of one not posted yet add up to, so the list does not show
- * it at 0.
+ * it at 0. By the date on the supplier's paper, the newest first; one entered
+ * without it stands at the day it was entered.
  */
 async function listSI(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const wh = ["1=1"];
-  if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
-  if (q.supplier_id) { params.push(q.supplier_id); wh.push("supplier_id = $" + params.length); }
+  if (q.status) { params.push(q.status); wh.push("si.status = $" + params.length); }
+  if (q.supplier_id) { params.push(q.supplier_id); wh.push("si.supplier_id = $" + params.length); }
+  const first = focusFirst(q, params, "si.supplier_invoice_id");
   const { rows } = await client.query(
     `SELECT si.*, si.doc_number AS ref,
+            (SELECT s.name FROM supplier_master s WHERE s.supplier_id = si.supplier_id) AS supplier_name,
             (SELECT po.doc_number FROM purchase_order po WHERE po.po_id = si.po_id) AS order_ref,
             CASE WHEN si.status IN ('POSTED_LOCKED','PAID') THEN ${supplierOwedSql("si")} END AS owed,
             CASE WHEN si.status IN ('POSTED_LOCKED','PAID') THEN ${billFrancsSql(supplierOwedSql("si"))} END AS owed_xaf,
             CASE WHEN si.status IN ('DRAFT','MATCHED') THEN COALESCE(si.vat_total, 0) + COALESCE((
               SELECT SUM(ROUND(l.qty * l.unit_price, cur.decimals)) FROM supplier_invoice_line l JOIN currency cur ON cur.code = si.currency
-               WHERE l.supplier_invoice_id = si.supplier_invoice_id), 0) END AS draft_ttc
-       FROM supplier_invoice si WHERE ` + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2",
+               WHERE l.supplier_invoice_id = si.supplier_invoice_id), 0) END AS draft_ttc,
+            ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)}
+       FROM supplier_invoice si WHERE ${wh.join(" AND ")}
+      ORDER BY ${first}${ORDER.by(q, "COALESCE(si.invoice_date, si.created_at::date) DESC, si.created_at DESC")}, si.supplier_invoice_id LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  return listed(rows, { limit, offset }, FIGURES);
 }
-module.exports = { insertSI, getSI, insertLine, deleteLines, listLines, update, poFacts, orderFacts, ordersToBill, orderItems, grnCountForPO, poLineQty, billedLines, sameNumber, numberAlike, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };
+module.exports = { insertSI, getSI, getNamed, insertLine, deleteLines, listLines, update, poFacts, orderFacts, ordersToBill, orderItems, grnCountForPO, poLineQty, billedLines, sameNumber, numberAlike, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };

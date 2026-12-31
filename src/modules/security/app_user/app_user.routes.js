@@ -8,6 +8,7 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
+const { publicReader } = require("../../../middleware/public-reader");
 const { requirePermission } = require("../../../middleware/rbac");
 const { pickList } = require("../../../middleware/pick-list");
 const controller = require("./app_user.controller");
@@ -87,12 +88,12 @@ const authRouter = express.Router();
 // SEC-C3: every one of the four public token-obtaining routes below was
 // unthrottled until 2026-08-04. The limiter goes BEFORE the validator so a
 // malformed flood is cheap to reject.
-authRouter.post("/login", loginLimiter, validator.login, controller.login);
-authRouter.post("/refresh", refreshLimiter, validator.refresh, controller.refresh);
+authRouter.post("/login", loginLimiter, publicReader, validator.login, controller.login);
+authRouter.post("/refresh", refreshLimiter, publicReader, validator.refresh, controller.refresh);
 // Self-service password recovery (public: this is how a locked-out user gets
 // back in). forgot-password always returns { ok: true } (no user enumeration).
-authRouter.post("/forgot-password", forgotLimiter, validator.forgotPassword, controller.forgotPassword);
-authRouter.post("/reset-password", resetLimiter, validator.resetPassword, controller.resetPassword);
+authRouter.post("/forgot-password", forgotLimiter, publicReader, validator.forgotPassword, controller.forgotPassword);
+authRouter.post("/reset-password", resetLimiter, publicReader, validator.resetPassword, controller.resetPassword);
 // Signed-in self-service change (current password → new one). Needs NO grant:
 // every user must be able to rotate their own credential, and /users/:id/password
 // above is behind MOD-67 edit, so before this route the only way for an ordinary
@@ -110,7 +111,7 @@ authRouter.delete("/avatar", authMiddleware, controller.removeAvatar);
 // A 6-digit TOTP is a 10^6 space on a ~30s window — the tightest limiter here.
 // A recovery code (14401) rides the SAME route under the SAME limiter, so the
 // way back in is never a quieter door than the one it backs up.
-authRouter.post("/2fa/verify", totpLimiter, validator.verifyTotp, controller.verifyTotp);
+authRouter.post("/2fa/verify", totpLimiter, publicReader, validator.verifyTotp, controller.verifyTotp);
 // What the My Security card reads: on/off, how often it asks, how many
 // recovery codes are left. No secret, no code.
 authRouter.get("/2fa", authMiddleware, controller.mfaStatus);
@@ -129,7 +130,7 @@ authRouter.put("/2fa/frequency", authMiddleware, validator.mfaFrequency, control
 // (it is a way to obtain a token). Setting it compares the current password on
 // a stale session, so it carries the per-user change-password limiter: a stolen
 // access token must not be a licence to guess the password here either.
-authRouter.post("/pin/login", pinLimiter, validator.pinLogin, controller.pinLogin);
+authRouter.post("/pin/login", pinLimiter, publicReader, validator.pinLogin, controller.pinLogin);
 authRouter.get("/pin", authMiddleware, controller.pinStatus);
 authRouter.put("/pin", authMiddleware, changePasswordLimiter, validator.pinSet, controller.pinSet);
 authRouter.delete("/pin", authMiddleware, controller.pinRemove);
@@ -150,7 +151,7 @@ authRouter.delete("/pin/devices/:deviceId", authMiddleware, pinDeviceRoutesSunse
 // and which passkeys live here, from an HttpOnly cookie that survives the
 // browser clearing its own storage. Public — the sign-in screen reads it before
 // anyone has a token — and grants nothing.
-authRouter.get("/device", deviceLimiter, controller.device);
+authRouter.get("/device", deviceLimiter, publicReader, controller.device);
 
 // WebAuthn passkey — passwordless, device-bound (Face ID / Touch ID / Windows Hello / Android screen lock).
 // Registration requires a live AND fresh session (or the current password — session-policy.assertFreshAuth), so a
@@ -161,8 +162,8 @@ authRouter.post("/passkey/register/options", authMiddleware, webauthnLimiter, va
 authRouter.post("/passkey/register/verify", authMiddleware, webauthnLimiter, validator.passkeyRegisterVerify, webauthnController.registerVerify);
 authRouter.get("/passkey/credentials", authMiddleware, webauthnController.list);
 authRouter.delete("/passkey/credentials/:credentialId", authMiddleware, webauthnController.remove);
-authRouter.post("/passkey/login/options", webauthnOptionsLimiter, validator.passkeyLoginOptions, webauthnController.loginOptions);
-authRouter.post("/passkey/login/verify", webauthnLimiter, validator.passkeyLoginVerify, webauthnController.loginVerify);
+authRouter.post("/passkey/login/options", webauthnOptionsLimiter, publicReader, validator.passkeyLoginOptions, webauthnController.loginOptions);
+authRouter.post("/passkey/login/verify", webauthnLimiter, publicReader, validator.passkeyLoginVerify, webauthnController.loginVerify);
 
 const router = express.Router();
 router.use("/users", usersRouter);

@@ -27,6 +27,7 @@
 
 const service = require("./template.service");
 const validator = require("./template.validator");
+const { asks, idFrom, word } = require("../../../services/ai/read-facts");
 
 const MOD = "MOD-70";
 
@@ -37,7 +38,7 @@ module.exports = {
 
   reads: [
     { key: "list_document_templates", service: () => service.list(), permission: { module: MOD, action: "view" }, describe: "Every document type this deployment can render, with its key and title." },
-    { key: "get_document_template_config", service: (c, p) => service.getConfig(c, { docType: p.doc_type, entityId: p.entity_id || null }), permission: { module: MOD, action: "view" }, describe: "The tenant's configuration for one document type (letterhead, language, which fields print), optionally for one corporate entity." },
+    { key: "get_document_template_config", service: (c, p) => service.getConfig(c, { docType: p.doc_type, entityId: p.entity_id || null }), schema: asks({ doc_type: word("The document type", { from: "list_document_templates" }), entity_id: idFrom("list_entities").optional() }), permission: { module: MOD, action: "view" }, describe: "The tenant's configuration for one document type (letterhead, language, which fields print), optionally for one corporate entity." },
   ],
 
   writes: [

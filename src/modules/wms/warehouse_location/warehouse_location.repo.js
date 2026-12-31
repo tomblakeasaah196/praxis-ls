@@ -6,6 +6,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { LABEL_SQL } = require("./warehouse_location.rules");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insert = (client, data) => insertOne(client, "warehouse_location", data);
 const findById = (client, id) => getById(client, "warehouse_location", "location_id", id);
@@ -16,6 +17,8 @@ async function update(client, id, fields) {
   if (!Object.keys(fields).length) return findById(client, id);
   return updateOne(client, "warehouse_location", "location_id", id, fields, "*", null);
 }
+
+const ORDER = sortable("warehouse_location", "warehouse_location", {});
 
 /**
  * One page of slots, with the true total and a search.
@@ -40,8 +43,8 @@ async function list(client, q = {}) {
   }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await client.query(
-    `SELECT *, ${TOTAL_COL} FROM warehouse_location ${where}
-      ORDER BY zone NULLS FIRST, aisle, rack, bin, location_id LIMIT $1 OFFSET $2`,
+    `SELECT *, ${ORDER.changed}, ${TOTAL_COL} FROM warehouse_location ${where}
+      ORDER BY ${ORDER.by(q, "zone NULLS FIRST, aisle, rack, bin")}, location_id LIMIT $1 OFFSET $2`,
     params,
   );
   const split = splitTotal(rows);

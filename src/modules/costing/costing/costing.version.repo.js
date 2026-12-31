@@ -15,8 +15,8 @@ async function waiting(client, costingId) {
   const { rows } = await client.query(
     `SELECT v.*, COALESCE(NULLIF(btrim(e.signatory_name), ''), u.full_name) AS requested_by_name
        FROM costing_version v
-       LEFT JOIN app_user u ON u.user_id = v.requested_by
-       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN person_seen u ON u.user_id = v.requested_by
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
       WHERE v.costing_id = $1 AND v.status = 'PENDING'`,
     [costingId],
   );

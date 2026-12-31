@@ -4,10 +4,6 @@
  */
 import { tenant } from "./api-client";
 
-/** `?vehicle_id=` filter (server-side) — omitted when no vehicle is given. */
-const byVehicle = (vehicleId?: string) =>
-  vehicleId ? `?vehicle_id=${encodeURIComponent(vehicleId)}` : "";
-
 export type Vehicle = {
   vehicle_id: string;
   registration?: string | null;
@@ -16,6 +12,8 @@ export type Vehicle = {
   entity_id?: string | null;
   entity_name?: string | null;
   created_at?: string | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 export type Dispatch = {
@@ -34,8 +32,6 @@ export type Dispatch = {
   odometer_in?: number | null;
 };
 
-export const listDispatch = (vehicleId?: string) =>
-  tenant<Dispatch[]>(`/dispatch${byVehicle(vehicleId)}`);
 export const createDispatch = (body: {
   vehicle_id: string;
   driver_employee_id?: string;
@@ -75,8 +71,6 @@ export type WorkOrderPart = {
   qty: number | string;
   unit_cost: number | string;
 };
-export const listWorkOrders = (vehicleId?: string) =>
-  tenant<WorkOrder[]>(`/work-orders${byVehicle(vehicleId)}`);
 export const createWorkOrder = (body: {
   vehicle_id?: string;
   kind: string;
@@ -145,7 +139,6 @@ export const setIncidentStatus = (id: string, status: string) =>
     body: { status },
   });
 
-export const listVehicles = () => tenant<Vehicle[]>("/vehicles");
 export const createVehicle = (body: {
   registration: string;
   category?: string;
@@ -154,11 +147,7 @@ export const createVehicle = (body: {
 export const getVehicle = (id: string) => tenant<Vehicle>(`/vehicles/${id}`);
 export const setVehicleStatus = (id: string, status: string) =>
   tenant<Vehicle>(`/vehicles/${id}`, { method: "PATCH", body: { status } });
-export const listDrivers = () =>
-  tenant<{ employee_id: string; full_name?: string | null }[]>("/employees");
 
-export const listVehicleCompliance = (vehicleId?: string) =>
-  tenant<VehicleCompliance[]>(`/vehicle-compliance${byVehicle(vehicleId)}`);
 export const createCompliance = (body: {
   vehicle_id: string;
   kind: string;
@@ -171,8 +160,6 @@ export const renewCompliance = (id: string, expires_on: string) =>
     body: { expires_on },
   });
 
-export const listFuel = (vehicleId?: string) =>
-  tenant<FuelLog[]>(`/fuel${byVehicle(vehicleId)}`);
 export const createFuel = (body: {
   vehicle_id: string;
   odometer?: number;
@@ -181,8 +168,6 @@ export const createFuel = (body: {
   dossier_id?: string;
 }) => tenant<FuelLog>("/fuel", { method: "POST", body });
 
-export const listIncidents = (vehicleId?: string) =>
-  tenant<Incident[]>(`/incidents${byVehicle(vehicleId)}`);
 
 /* ── Driver licences (expiry board) ── */
 export type DriverLicense = {
@@ -195,7 +180,6 @@ export type DriverLicense = {
   expires_on?: string | null;
   certification?: string | null;
 };
-export const listLicenses = () => tenant<DriverLicense[]>("/drivers");
 export const createLicense = (body: {
   employee_id: string;
   license_class: string;

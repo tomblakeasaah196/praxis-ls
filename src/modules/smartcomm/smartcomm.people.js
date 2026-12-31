@@ -88,11 +88,14 @@ async function personRow(client, { userId = null, employeeId = null }) {
           ORDER BY au.user_id LIMIT 1) u ON true`;
   const where = byUser ? "u.user_id = $1" : "e.employee_id = $1 AND e.status <> 'TERMINATED'";
   const { rows } = await client.query(
-    `SELECT u.user_id, u.email AS login_email,
+    // A CEO read from the other company has no staff record here (the company
+    // wall): their post and photo come from the card everybody may see, and
+    // nothing says how to reach them outside Praxis.
+    `SELECT u.user_id, CASE WHEN st.employee_id IS NULL OR e.employee_id IS NOT NULL THEN u.email END AS login_email,
             e.employee_id, e.entity_id,
             COALESCE(e.full_name, u.full_name) AS full_name,
-            ${shownAvatar("u", "e")} AS avatar_ref,
-            e.job_title, e.department, e.email, e.phone_mobile, e.phone_desk,
+            COALESCE(${shownAvatar("u", "e")}, st.avatar_ref) AS avatar_ref,
+            COALESCE(e.job_title, st.job_title) AS job_title, e.department, e.email, e.phone_mobile, e.phone_desk,
             e.place_of_work, e.hired_on, e.expected_start_time, e.expected_end_time,
             s.name AS department_name,
             CASE WHEN ps.parent_scope_id IS NOT NULL THEN ps.name END AS branch_name,
@@ -106,6 +109,7 @@ async function personRow(client, { userId = null, employeeId = null }) {
                   AND hp.key = 'hide_last_seen' AND hp.value = 'true'::jsonb)) AS presence_hidden,
             p.last_seen_at
        ${lead}
+       LEFT JOIN staff_seen st ON st.employee_id = u.employee_id
        LEFT JOIN scope s ON s.scope_id = e.scope_id
        LEFT JOIN scope ps ON ps.scope_id = s.parent_scope_id
        LEFT JOIN employee mgr ON mgr.employee_id = e.reports_to AND mgr.status <> 'TERMINATED'

@@ -10,7 +10,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as React from "react";
-import { choose, optionsOf, untilOffered } from "@/test/choose";
+import { choose, optionsOf, untilOffered, pickRow } from "@/test/choose";
 import { fixtures, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { ApiError } from "@/lib/api-client";
 import { ShellContext } from "@/app/layout/shell-context";
@@ -88,12 +88,12 @@ const ROUTES = {
   },
 };
 
-const show = (ui: React.ReactElement, routes: Record<string, RouteFixture> = ROUTES) =>
+const show = (ui: React.ReactElement, routes: Record<string, RouteFixture> = ROUTES, path = "/") =>
   renderScreen(
     <ShellContext.Provider value={{ access, ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {} }}>
       {ui}
     </ShellContext.Provider>,
-    { routes },
+    { routes, path },
   );
 
 beforeEach(() => {
@@ -368,8 +368,7 @@ describe("money received", () => {
     await user.type(form.getByPlaceholderText("Bank slip or transfer reference"), "SLIP-1");
     const save = form.getByRole("button", { name: "Record a Deposit Received" });
     expect(save).toBeDisabled();
-    await untilOffered(form.getByRole("combobox", { name: /client/i }), CLIENT);
-    choose(form.getByRole("combobox", { name: /client/i }), CLIENT);
+    await pickRow(form.getByRole("button", { name: "Client" }), "Example Trading");
     // The owner's rule of 24/12/2026 (E2E-79), said where the file is chosen.
     expect(await form.findByText("Choose the client's file. If there is none yet, open it first.")).toBeInTheDocument();
     expect(save).toBeDisabled();
@@ -452,8 +451,7 @@ describe("money received", () => {
     await user.click(form.getByRole("combobox", { name: /operations file/i }));
     await user.click(await screen.findByRole("option", { name: /DEMO-SFI-2026-0007/ }));
     expect(await form.findByRole("button", { name: "Change" })).toBeInTheDocument();
-    await untilOffered(form.getByRole("combobox", { name: /client/i }), second);
-    choose(form.getByRole("combobox", { name: /client/i }), second);
+    await pickRow(form.getByRole("button", { name: "Client" }), "Second Trading");
     expect(form.queryByRole("button", { name: "Change" })).toBeNull();
     expect(form.getByRole("combobox", { name: /operations file/i })).toBeInTheDocument();
   });
@@ -477,8 +475,7 @@ describe("money received", () => {
     // The only bank there is, is the one it went to.
     await waitFor(() => expect(within(create).getByRole("combobox", { name: /receiving account/i })).toHaveTextContent("Main bank"));
     expect(within(create).getByRole("button", { name: "Create Receipt" })).toBeDisabled();
-    await untilOffered(within(create).getByRole("combobox", { name: /client/i }), CLIENT);
-    choose(within(create).getByRole("combobox", { name: /client/i }), CLIENT);
+    await pickRow(within(create).getByRole("button", { name: "Client" }), "Example Trading");
     await user.click(within(create).getByRole("button", { name: "Create Receipt" }));
     await waitFor(() => expect(h.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT, amount: 50000, treasury_account_id: BANK })));
 
@@ -488,6 +485,27 @@ describe("money received", () => {
     expect(post.queryByRole("combobox", { name: /entity/i })).not.toBeInTheDocument();
     await user.click(post.getByRole("button", { name: "Post Receipt" }));
     await waitFor(() => expect(h.postReceipt).toHaveBeenCalledWith(NOTE, { entity_id: undefined, entry_date: "2026-12-15", source_doc_ref: undefined }));
+  });
+
+  it("a link to a receipt opens it once: what is recorded while its window is closed does not bring it back", async () => {
+    const { ReceivablesPage } = await import("./receivables");
+    let status = "DRAFT";
+    h.postReceipt.mockImplementation(async () => { status = "POSTED"; });
+    show(<ReceivablesPage />, {
+      ...ROUTES,
+      "/receivables": () => [{ ...RECEIPT, status }],
+      [`/receivables/${NOTE}`]: { ...RECEIPT, allocations: [] },
+    }, `/payments/receivables?focus=${NOTE}`);
+    const user = userEvent.setup();
+    const drawer = within(await screen.findByRole("dialog", { name: /Receipt · 50,000/ }));
+    expect(drawer.getByText(/Example Trading/)).toBeInTheDocument();
+    await user.click(drawer.getByRole("button", { name: "Close" }));
+
+    await user.click((await screen.findAllByRole("button", { name: "Post" }))[0]);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Post Receipt" }));
+    // Read again, and posted: its row has nothing left to post.
+    await waitFor(() => expect(screen.queryAllByRole("button", { name: "Post" })).toEqual([]));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   describe("money that reaches an account kept in dollars (E2E-95)", () => {
@@ -506,8 +524,7 @@ describe("money received", () => {
       const counted = form.getByRole("textbox", { name: /counted for the client \(XAF\)/i });
       await waitFor(() => expect(counted).toHaveValue("610,000"));
       expect(form.getByText("1 USD = 610 XAF on 25/12/2026")).toBeInTheDocument();
-      await untilOffered(form.getByRole("combobox", { name: /client/i }), CLIENT);
-      choose(form.getByRole("combobox", { name: /client/i }), CLIENT);
+      await pickRow(form.getByRole("button", { name: "Client" }), "Example Trading");
       await user.click(form.getByRole("button", { name: "Create Receipt" }));
       // The server works the francs out itself, on the day of the receipt.
       await waitFor(() => expect(h.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT, account_amount: 1000, amount: undefined })));
@@ -558,8 +575,7 @@ describe("money received", () => {
         await typeCounted(user, form);
         choose(account, EURO_BANK);
         await workedOut(form);
-        await untilOffered(form.getByRole("combobox", { name: /client/i }), CLIENT);
-        choose(form.getByRole("combobox", { name: /client/i }), CLIENT);
+        await pickRow(form.getByRole("button", { name: "Client" }), "Example Trading");
         await user.click(form.getByRole("button", { name: "Create Receipt" }));
         await waitFor(() => expect(h.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ treasury_account_id: EURO_BANK, account_amount: 1000, amount: undefined })));
       });

@@ -17,7 +17,8 @@ import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
-import { useList, errMsg } from "@/lib/use-resource";
+import { errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import {
   DepartmentSelect,
   type DepartmentValue,
@@ -228,12 +229,11 @@ export function PurchaseRequestsPage() {
   const mayMove = useCanMove("MOD-62", transitionActions.purchaseRequestTransition);
   const canOrder = useCan("MOD-60");
   const toast = useToast();
-  const { rows, error, loading, reload } =
-    useList<api.PurchaseRequest>("/purchase-requests");
+  const requests = useRegister<api.PurchaseRequest>("/purchase-requests", {}, { opensBy: "-created_at" });
+  const reload = requests.reload;
   const [open, setOpen] = React.useState(false);
   const [ordering, setOrdering] = React.useState<api.PurchaseRequest | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
-  const list = rows || [];
   // try/finally with no catch swallowed every failure — the button span, then
   // nothing, and the row unchanged. That is exactly how the milestone-advance
   // bug hid a 422 for weeks (session 17). Surface it.
@@ -333,15 +333,9 @@ export function PurchaseRequestsPage() {
       />
       <HubTabs />
       <KpiRow>
-        <KpiTile label={tr("Requests")} value={num(list.length)} />
-        <KpiTile
-          label={trc("Approved", "requests")}
-          value={num(list.filter((p) => p.status === "APPROVED").length)}
-        />
-        <KpiTile
-          label={trc("Submitted", "requests")}
-          value={num(list.filter((p) => p.status === "SUBMITTED").length)}
-        />
+        <KpiTile label={tr("Requests")} value={num(requests.total)} />
+        <KpiTile label={trc("Approved", "requests")} value={num(requests.figure("approved"))} />
+        <KpiTile label={trc("Submitted", "requests")} value={num(requests.figure("submitted"))} />
       </KpiRow>
       {actionError && (
         <div className="mb-4">
@@ -349,10 +343,8 @@ export function PurchaseRequestsPage() {
         </div>
       )}
       <DataList
+        {...requests.table}
         columns={columns}
-        rows={rows}
-        error={error}
-        loading={loading}
         rowKey={(r) => r.pr_id}
         empty={{
           title: tr("No purchase requests"),

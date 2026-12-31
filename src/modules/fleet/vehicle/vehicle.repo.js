@@ -4,7 +4,8 @@
  * that gate disposal.
  */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insert = (client, data) => insertOne(client, "vehicle", data);
 const findById = (client, id) => getById(client, "vehicle", "vehicle_id", id);
@@ -27,6 +28,8 @@ async function update(client, id, fields) {
   return updateOne(client, "vehicle", "vehicle_id", id, fields, "*", null);
 }
 
+const ORDER = sortable("vehicle", "v", { name: "v.registration" });
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -36,16 +39,17 @@ async function list(client, q = {}) {
   if (q.status) { params.push(q.status); wh.push("v.status = $" + params.length); }
   if (q.q) { params.push("%" + q.q + "%"); wh.push("v.registration ILIKE $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const first = focusFirst(q, params, "v.vehicle_id");
   const { rows } = await client.query(
-    `SELECT v.*, ce.legal_name AS entity_name
+    `SELECT v.*, ce.legal_name AS entity_name, ${ORDER.changed}, ${TOTAL_COL}
        FROM vehicle v
        LEFT JOIN corporate_entity ce ON ce.entity_id = v.entity_id
        ${where}
-      ORDER BY v.registration ASC
+      ORDER BY ${first}${ORDER.by(q, "v.registration ASC")}, v.vehicle_id
       LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  return listed(rows, { limit, offset });
 }
 
 /** Open commitments that must clear before a vehicle can be disposed. */

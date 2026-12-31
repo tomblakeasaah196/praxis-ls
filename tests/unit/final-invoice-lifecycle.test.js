@@ -119,7 +119,8 @@ function fakeClient(initial, { advances = [], days = null, accounts = [] } = {})
       // form only and this fake returns {rows: []} for anything unmatched —
       // which is precisely TC-Q3's complaint about these fakes, seen from the
       // inside: a query-shape change becomes "Invoice not found".
-      if (/^SELECT \* FROM invoice WHERE "?invoice_id"?/.test(s))
+      // `i.*, c.name AS client_name` is the read behind the page: getNamed.
+      if (/^SELECT (\*|i\.\*, c\.name AS client_name) FROM invoice (i .*)?WHERE "?(i\.)?invoice_id"?/.test(s))
         return { rows: st.invoice ? [st.invoice] : [] };
       if (/^UPDATE invoice SET /.test(s)) {
         // Every column the update names, whatever their order.

@@ -76,7 +76,7 @@ async function transcribeWithGemini({ audio, mimeType = "audio/mpeg", language =
 }
 
 async function transcribeWithGroq({
-  audio, mimeType = "audio/mpeg", language = null, vendor = null, detectLanguage = false, maxRetries,
+  audio, mimeType = "audio/mpeg", language = null, vendor = null, detectLanguage = false, maxRetries, wordTimes = false, limitIsNoFault = false,
 }) {
   // Synchronous transcription callers (mail dictation, vacancy intake,
   // training notes and Smart Comms) do not pass a vendor object. The queued AI
@@ -123,6 +123,9 @@ async function transcribeWithGroq({
       // own language decision (see the header). Opt-in, so every existing
       // caller keeps the plain `{ text }` answer it has always parsed.
       ...(detectLanguage ? { response_format: "verbose_json" } : {}),
+      // Each word with its time as well: a recording put together from several
+      // pieces is taken apart again by them (smartcomm.call.speech.js).
+      ...(detectLanguage && wordTimes ? { timestamp_granularities: ["word", "segment"] } : {}),
     });
     health.success("transcription");
     return {
@@ -140,11 +143,14 @@ async function transcribeWithGroq({
       // no times there is no order between what the two of them said. Null
       // when the format was not asked for or the vendor sent none.
       segments: detectLanguage ? cleanSegments(res && res.segments) : null,
+      ...(wordTimes ? { words: cleanWords(res && res.words) } : {}),
     };
   } catch (err) {
     logger.warn({ err }, "transcription failed");
     // Audit 08/12: warn only. A provider failure counts toward pausing it.
-    health.failure("transcription", err, { what: "transcribe" });
+    // Whoever knows what to do with a full limit says so: it is not a failure
+    // then, and must not pause everybody's voice notes.
+    if (!(limitIsNoFault && health.isRateLimited(err))) health.failure("transcription", err, { what: "transcribe" });
     throw err;
   }
 }
@@ -174,6 +180,15 @@ function cleanSegments(raw) {
     if (out.length >= MAX_SEGMENTS) break;
   }
   out.sort((a, b) => a.start - b.start);
+  return out.length ? out : null;
+}
+
+/** The vendor's words with their times, `{ word, start, end }` in seconds, or null. */
+function cleanWords(raw) {
+  if (!Array.isArray(raw)) return null;
+  const out = raw
+    .map((w) => ({ word: String((w && w.word) || "").trim(), start: Number(w && w.start), end: Number(w && w.end) }))
+    .filter((w) => w.word && Number.isFinite(w.start) && Number.isFinite(w.end) && w.end >= w.start);
   return out.length ? out : null;
 }
 

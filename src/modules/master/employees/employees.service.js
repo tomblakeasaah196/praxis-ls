@@ -24,6 +24,7 @@ const lifecycle = require("./employees.lifecycle");
 // The name on the staff file is the name on the person's login (D15).
 const { takeNames } = require("../../security/app_user/app_user.from_employee");
 const { atomically } = require("../../../shared/db/tx");
+const companyWall = require("../../../services/tenant/company-wall.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
@@ -99,6 +100,9 @@ function assertDriverLicence(employee, documents) {
  */
 async function create(client, { data, slug, actor = {} }) {
   const { documents = [], allowances = [], ...fields } = data;
+  const company = await companyWall.companyFor(client, fields.entity_id);
+  if (company !== fields.entity_id) fields.entity_id = company;
+  await companyWall.assertNotHeldBehind(client, "employee.staff_no", fields.staff_no);
   // Joins the caller's transaction when there is one: a COMMIT of its own would
   // have committed theirs half way.
   const row = await atomically(client, async () => {
@@ -183,6 +187,7 @@ async function update(client, { id, patch, mergeBank = false, actor = {} }) {
   const { status, is_active, terminated_on, termination_reason, ...rest } = fields;
   const asked = status !== undefined ? status
     : is_active !== undefined && is_active !== before.is_active ? (is_active ? "ACTIVE" : "SUSPENDED") : before.status;
+  if (rest.entity_id && rest.entity_id !== before.entity_id) await companyWall.companyFor(client, rest.entity_id);
   let row = Object.keys(rest).length ? await repo.update(client, id, rest) : before;
   const moved = asked !== before.status ? asked
     : rest.hired_on ? lifecycle.statusOnStartDate(before, rest.hired_on, await lifecycle.localToday(client)) : null;

@@ -9,8 +9,9 @@
  */
 import * as React from "react";
 import { fetchCallCapabilities, type CallCapabilities, type CallScreen } from "@/lib/smartcomm-api";
+import { warmUpCalls } from "./call-warmup";
 
-const NONE: CallCapabilities = { calls: false, can_dial: false, recording: false, settings_admin: false };
+const NONE: CallCapabilities = { calls: false, can_dial: false, recording: false, settings_admin: false, group: null };
 export const DEFAULT_CALL_SCREEN: CallScreen = "route";
 
 let value: CallCapabilities | null = null;
@@ -31,7 +32,9 @@ function read() {
   const asked = session;
   pending = fetchCallCapabilities()
     .then((v) => {
-      if (asked === session) value = v;
+      if (asked !== session) return;
+      value = v;
+      if (v.calls) void warmUpCalls();
     })
     .catch(() => {
       /* @silent:parse — "not available" is the safe answer to a first read; a

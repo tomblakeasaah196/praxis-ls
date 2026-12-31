@@ -42,6 +42,8 @@ can say what they heard or saw.
 | N5 | Set **Settings → Calls → My preference = Always off**, then dial. The overlay switch starts OFF; the company default does not override it. | PENDING | PENDING | PENDING | PENDING |
 | N6 | Set **My preference = Follow the company**, have an administrator set the company default OFF, then dial. The call starts unfiltered; the default is being followed, not cached. | PENDING | PENDING | PENDING | PENDING |
 | N7 | On a browser without AudioWorklet (or with the worklet blocked), dial. The call connects, the overlay says the filter is unavailable, and it says it in the user's language. | PENDING | PENDING | PENDING | PENDING |
+| N8 | Run **Test Calls** and speak at the Sound step. Read `filter_strong`, `filter_strong_share` and `filter_strong_reason` of the result: does this phone use the stronger filter, and what does it cost it? Do it on the cheapest phone in use too. | PENDING | PENDING | PENDING | PENDING |
+| N9 | Filter on, 5 minutes of talking beside a reversing truck or metal being struck. **The voice never crackles and has no gaps**, on the good phone and on the cheapest one. | PENDING | PENDING | PENDING | PENDING |
 
 **The clip, so the listening check is reproducible:** export the same 30 seconds
 from **Chat → the call's record** on the *other* device (`Call → transcript →
@@ -104,8 +106,8 @@ device where the quirks live.
 | # | Script | A |
 | --- | --- | --- |
 | Q1 | Dial, and **force-quit the app while the mic permission prompt is still on screen**. Reopen the app and dial again. The mic prompt appears and the call connects — no silent, permanent loss of capture (WebKit bug 252465). | PENDING |
-| Q2 | Start a call, let it run past the screen-sleep timeout. Since PR-4 (audit E13) a call holds **no screen wake lock** (a screen kept on against the cheek taps Mute and Hang up), so the screen sleeps. **The call must still be alive after waking**, both sides still hearing. Record the iOS version. If it died, say so on the PR: the plan is then to bring the lock back with a "controls locked" state. | PENDING |
-| Q3 | *(Withdrawn in PR-4: the "keep your screen on during calls" hint this row described was never built, and E13 removes the screen lock it would have explained. Q2 covers the screen-off case.)* | — |
+| Q2 | Start a call, put the phone down and do not touch it for longer than its screen-sleep time. Since 29/12/2026 a call holds the screen on (field note FN-6): the screen stays lit, turns **black with the time and a slider** after 20 seconds (on an Android phone after 8 on the earpiece, and after 60 on the loudspeaker or in a headset), and **both sides still hear each other**. Press the black screen with a palm: nothing happens. Slide: the controls are back. Record the iOS version. | PENDING |
+| Q3 | Turn on Low Power Mode (some versions then refuse the lock) and start a call. Either the screen stays on as in Q2, or the call says once *"Keep the screen on during this call. When it goes dark, this phone stops the microphone."* Write down which. | PENDING |
 
 ---
 
@@ -120,7 +122,7 @@ device where the quirks live.
 | P5 | Open the app **mid-ring** (because the phone buzzed): the ring shows in the app. | PENDING | PENDING | PENDING | PENDING |
 | P6 | Let a ring go unanswered with the app closed: the notification becomes *"Missed call — <name>"* (it does not stay pinned). Tap it: the conversation opens. | PENDING | PENDING | PENDING | PENDING |
 | P7 | **Settings → Calls → This device**: every line is green on a set-up device, and **Send a test ring** rings it (on iPhone: the installed app only). | PENDING | PENDING | PENDING | PENDING |
-| P8 | Mid-call, switch **Wi-Fi → 4G** (walk out of range, or turn Wi-Fi off). *"Reconnecting…"* may show; the call recovers within ~20 s, not ends. | PENDING | PENDING | — | — |
+| P8 | Mid-call, switch **Wi-Fi → 4G** (walk out of range, or turn Wi-Fi off). *"Reconnecting…"* may show; the call recovers within a few seconds of the new network, not ends (V6 has it in detail). | PENDING | PENDING | — | — |
 | P9 | **Both** phones on **mobile data** (both relayed through TURN): the call connects and both hear each other. Then turn on **Relay-only calls** and repeat. | PENDING | PENDING | — | — |
 | P10 | From a network that allows **only TCP 443** (a locked-down office or hotel Wi-Fi, or a laptop firewall that blocks everything else), place a call: it connects through `turns:` on 443. | — | — | PENDING | PENDING |
 | P11 | Double-tap the dial icon quickly: one call rings, not two. | PENDING | PENDING | PENDING | PENDING |
@@ -141,8 +143,11 @@ before running S5–S8.
 | S2 | Phone: the ring card is **top-centre**; **Full screen** turns it into a solid full-screen ring; **Smaller** returns it. | PENDING | PENDING | — | — |
 | S3 | Have the caller's conversation open when the call arrives: a ring strip sits at the top of the thread and **no** card appears — one Answer button on screen. Answer: the strip becomes the live strip (name, clock, mute, End call). | PENDING | PENDING | PENDING | PENDING |
 | S4 | In a call, **Minimise**, then navigate to three other screens: the docked bar follows (name, clock, mute, open conversation, End call), and tapping it opens the full call screen again. | PENDING | PENDING | PENDING | PENDING |
-| S5 | Recording on: the ring says **Will be recorded**, with what that means behind the ⓘ, and names no company. Answer: a red dot and "Recorded" show on both sides. | PENDING | PENDING | PENDING | PENDING |
-| S6 | Recording on: callee taps **Answer without recording**. Both sides talk normally; neither shows the red dot; after hang-up there is no transcript and no summary draft, and the call record says it was not recorded. | PENDING | PENDING | PENDING | PENDING |
+| S5 | Recording on: while it rings the caller sees **Record This Call**, ticked. The ring says **This call is recorded.**, with what that means behind the ⓘ, and names no company; there is one Answer button. Answer: the same words stay on both sides for the whole call, on the call screen, the bar, the strip in the conversation and the lock screen. | PENDING | PENDING | PENDING | PENDING |
+| S6 | Recording on: the caller unticks **Record This Call** while it rings. The ring changes to **This call is not recorded.**, on a locked phone too and without a second buzz. Answer: both sides read it all through the call; after hang-up there is no transcript and no summary draft, and the call record says it was not recorded. | PENDING | PENDING | PENDING | PENDING |
+| S6a | In a call that is not recorded, the caller presses **Record This Call** at minute 2. Both hear two short notes, the phone at the ear included, and read **Recording started**, then **This call is recorded.** Nothing offers to stop it. The transcript opens with "Recording started at 02:00" and shows nothing missing before. | PENDING | PENDING | PENDING | PENDING |
+| S6b | Recording on, callee's page opened before the update and not reloaded: the old button is refused with "Calls here are recorded. Reload into the new version, then press Answer.", and the reloaded page rings again. With such a page on an unrecorded call, the caller's **Record This Call** says that they have an old version open, that this call cannot be recorded, and to ask them to press Reload after it (the app's Reload ends a call). | — | — | PENDING | PENDING |
+| S6c | Recording on, during V9: under *"<name> is calling"* it reads **Their call is recorded.** before Hold and Answer, and it changes when that caller unticks. Then V10, and the first caller presses **Record This Call** while they are on hold: you hear and read nothing of it until you switch back, and then two short notes and **Recording started**. | PENDING | PENDING |
 | S7 | After a recorded call, in the pinned summary draft: edit a key point, remove a follow-up, change a due date (it reads dd/mm/yyyy). **Discard** asks first in the app's own red dialog. | PENDING | PENDING | PENDING | PENDING |
 | S8 | Force a transcription failure (remove the vendor keys on the test server): the pinned draft and the call page both say the call **could not be transcribed**, not a blank summary. | PENDING | PENDING | PENDING | PENDING |
 | S9 | Callee turns on **Do not disturb** (Settings → Calls). Caller dials: the call is refused at once with "not taking calls"; nothing rings anywhere. | PENDING | PENDING | PENDING | PENDING |
@@ -192,6 +197,35 @@ only proof that a phone actually moves the sound.
 | O1 | **Desktop with two output devices** (speakers and a headset): a **Sound Output** chooser shows, on System Default. Pick the headset: the voice moves to it and the call does not drop. Pick the speakers: it moves back. | — | — | PENDING | PENDING |
 | O2 | Desktop with ONE output device: no chooser. Desktop Safari (no `setSinkId`): no chooser, whatever is plugged in. | — | — | PENDING | PENDING |
 | O3 | Desktop: choose the headset, then unplug it mid-call. The voice comes back on the system default and the chooser shows System Default. | — | — | PENDING | PENDING |
+
+---
+
+## 5f. The repairs, the return and the hold of 29/12/2026 (field notes FN-5 to FN-7)
+
+What only a real phone can show. Everything around these rows is tested with a
+real socket server, a real database or real browsers in networks of their own
+(`scripts/calls/prove-return.js`); how a phone treats its microphone, its screen
+and its networks is not something a test runner can see. The owner runs these.
+
+"On hold" means: the other person reads *"<your name> is busy"* with how long, and
+hears soft chords. "Back by itself" means: no tap, and the sound is there again.
+
+| # | Script | A | B |
+| --- | --- | --- | --- |
+| V1 | On a call, **leave the screen alone for 2 minutes** while the other person talks and listens. The screen stays on, black with the time and a slider after 8 s. Both sides hear each other all the way, and the slider brings the controls back. | PENDING | PENDING |
+| V2 | On a call, hold the phone **against the cheek** for a minute, moving it about. No mute, no hang-up. | PENDING | PENDING |
+| V3 | On a call, go to **another app for 30 s**, talking all the time, and come back. If the phone stops the microphone, the other person sees the hold within about 5 s and hears the chords, never silence and never "Reconnecting". If the phone lets it run, they go on hearing you. Back in Praxis, the call is back by itself within about 3 s. Write down which of the two happened. | PENDING | PENDING |
+| V4 | On a call, **answer a phone call** (or a WhatsApp call), talk for 20 s, end it, and come back to Praxis. The other person sees the hold and hears the chords, and nothing of your other call. Afterwards the call is back by itself. Write down whether a button had to be pressed to give the microphone back. | PENDING | PENDING |
+| V5 | On a call, **lock Praxis** (your menu → Lock screen). You both keep talking. The lock screen shows the time, Mute and End Call, and **no name**. Mute works. End Call ends it for both. | PENDING | PENDING |
+| V6 | On a call, go **from Wi-Fi to mobile data** (turn Wi-Fi off), and back again. Both sides read "Reconnecting" for a moment and the sound is back by itself, within a few seconds of the new network. Do it once from the side that called and once from the side that was called. Write down how long the sound was gone. | PENDING | PENDING |
+| V7 | On a call, **refresh the page** (B: pull down or the browser menu; A: close the app and open it again within 30 s). The call is back by itself, on both sides. On an iPhone Home Screen app one Allow for the microphone is the phone's own and is expected; nothing else is asked. | PENDING | PENDING |
+| V8 | Refuse the microphone when Answer asks for it. **The ring stays**, with the reason. Allow it in the settings and press Answer again: the call connects. | PENDING | PENDING |
+| V9 | While on a call, have a third person ring you. Nothing rings, your call shows *"<name> is calling"* with **Hold and Answer**, and they read that you are on another call. Do nothing: when they give up it reads *"<name> called"* and is a missed call with Call Back. | PENDING | PENDING |
+| V10 | The same, and press **Hold and Answer**. The first person is on hold with the chords, and you hear the second. The switch icon moves you between the two. End one: you are back on the other. | PENDING | PENDING |
+| V11 | On hold, listen to **the chords** for a full minute on this device, on the loudspeaker and with a headset. Soft, no crackle, no gap and no jump, and they stop as soon as the other person is back. | PENDING | PENDING |
+| V12 | On a call, **turn the screen off with the power button** for a minute, then on again. The other person sees the hold, and the call is back by itself. Do it again for more than 5 minutes: the call ends, and both people have Call Back. | PENDING | PENDING |
+| V13 | On a call on the phone, open Praxis on a computer. A line says you are on a call, with a **Continue Here** icon. One tap: the call goes on there and the phone lets go. | PENDING | PENDING |
+| V14 | Recording on. Do V4 and V7 in one call, talking before, between and after. The transcript has all of it but the last two seconds before the refresh, nothing from the hold, and the two people's sentences in the right order. | PENDING | PENDING |
 
 ---
 

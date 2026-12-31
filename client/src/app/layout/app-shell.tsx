@@ -117,12 +117,16 @@ import { PageSkeleton } from "@/components/ui/skeleton";
 import { PullToRefresh } from "@/components/ui/pull-to-refresh";
 import { checkForUpdate } from "@/lib/pwa-update";
 import { LockIcon, XIcon } from "@/components/ui/icons";
+import { TopLayer } from "@/components/ui/top-layer";
 import { ActionErrorBanner } from "@/components/action-error-banner";
 import { AccessBanner } from "@/app/layout/access-banner";
+import { CallElsewhereLine } from "@/features/comms/call/call-elsewhere-line";
 import { RouteAccessGate } from "@/app/layout/route-access-gate";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { cn } from "@/lib/cn";
 import { useImageFallback } from "@/lib/use-image-fallback";
+import { onCallInAnyTab } from "@/lib/live-call";
+import { useLeaveCall } from "@/lib/use-leave-call";
 import { useIsImmersive, useImmersiveViewport } from "@/lib/immersive";
 
 /**
@@ -460,6 +464,8 @@ function UserMenu({
   // explain where the app lives any more.
   const [sharing, setSharing] = React.useState(false);
   const updateReady = useUpdateReady();
+  // On a call, Reload asks first (use-leave-call.tsx).
+  const [leaveCall, leaveCallDialog] = useLeaveCall();
   // A picture that fails falls back to the initials, never the browser's
   // broken-image frame (see lib/use-image-fallback.ts).
   const avatarPic = useImageFallback(user?.avatar_url);
@@ -558,7 +564,7 @@ function UserMenu({
         <DropdownItem onSelect={() => openRaiseTicket()}>
           <MailIcon width={16} height={16} /> {t("shell.sendFeedback")}
         </DropdownItem>
-        <DropdownItem onSelect={() => (updateReady ? applyPendingUpdate() : window.location.reload())}>
+        <DropdownItem onSelect={() => void leaveCall(() => (updateReady ? applyPendingUpdate() : window.location.reload()))}>
           <RefreshIcon width={16} height={16} /> {t("shell.reloadApp")}
           {updateReady && (
             <span className="ml-auto inline-flex h-5 items-center rounded-full bg-primary px-1.5 text-[11px] font-bold leading-none text-primary-foreground">
@@ -594,6 +600,7 @@ function UserMenu({
           </DropdownItem>
         </div>
       </DropdownMenu>
+      {leaveCallDialog}
       <ShareAppDialog open={sharing} onClose={() => setSharing(false)} appName={document.title || "Praxis LS"} />
     </div>
   );
@@ -786,6 +793,7 @@ export function AppShell() {
   /** The sign-out question — see `onLogout` and sign-out-dialog.tsx. */
   const [signOutOpen, setSignOutOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const [signOutOnCall, setSignOutOnCall] = React.useState(false);
   const [notesUnsaved, setNotesUnsaved] = React.useState(false);
   // `pwa` is the resolved installed-app identity (icon, app name, title-bar
   // treatment); `branding` is the in-app token layer. The title bar uses the
@@ -930,7 +938,10 @@ export function AppShell() {
    */
   async function onLogout() {
     setNotesUnsaved(false);
+    setSignOutOnCall(false);
     setSignOutOpen(true);
+    // The call may be in another tab: signing out here signs out all of them.
+    setSignOutOnCall(await onCallInAnyTab());
   }
 
   /** Signing out clears this device of notes, so what is not saved yet is saved
@@ -945,8 +956,12 @@ export function AppShell() {
         return;
       }
     }
-    setSignOutOpen(false);
+    // logout() ends the call first, wherever it is, and lets the last piece of
+    // its recording go up: the button says it is working meanwhile.
+    setSigningOut(true);
     await logout();
+    setSigningOut(false);
+    setSignOutOpen(false);
     navigate("/login", { replace: true });
   }
 
@@ -971,6 +986,11 @@ export function AppShell() {
    * The cost is that unsaved work does not survive — which is exactly what
    * `EnvSwitchDialog` (env-switcher.tsx) says before anyone gets here. Every
    * control that can call this goes through that dialog, on every width.
+   *
+   * A CALL IS NOT PART OF THAT COST (owner, 31/12/2026: a switch had taken him
+   * out of a group call). Calls are LIVE's in both modes (smartcomm.env.js), so
+   * the call is the same one on the other side, and the next document takes it
+   * up again as after any refresh. Nothing is ended here.
    *
    * ── ORDER ──────────────────────────────────────────────────────────────────
    *
@@ -1232,6 +1252,10 @@ export function AppShell() {
             </div>
           )}
 
+          {/* I am on a call that this device does not hold: a row, so that it
+              covers nothing (features/comms/call/call-elsewhere-line.tsx). */}
+          <CallElsewhereLine />
+
           {/*
         THE BODY: rail beside, ribbon above.
 
@@ -1378,11 +1402,13 @@ export function AppShell() {
           {/* Surfaces row-action failures reported via lib/action-error. Retrofit
           for screens whose handlers had no catch — see
           doc/PERMISSION_SWEEP_BACKLOG.md §C. */}
+          <TopLayer rank={0}>
           <ActionErrorBanner />
           {/* The GRANT half of live permission invalidation. Its counterpart — a
           revocation — never reaches a component: ShellProvider clears the local
           cache and hard-refreshes the moment it sees one. */}
           <AccessBanner />
+          </TopLayer>
           <CommandPalette
             open={paletteOpen}
             groups={visibleNav}
@@ -1409,6 +1435,7 @@ export function AppShell() {
             onSignOut={finishSignOut}
             busy={signingOut}
             email={user?.email ?? null}
+            onCall={signOutOnCall}
             warning={notesUnsaved ? tr("A note you wrote is not saved yet, because there is no connection. If you sign out now, it is lost.") : null}
           />
           {/* ON EVERY TOUCH SCREEN, Smart Comms included.

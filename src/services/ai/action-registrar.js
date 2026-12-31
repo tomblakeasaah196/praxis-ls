@@ -15,6 +15,7 @@ const fs = require("fs");
 const path = require("path");
 const { registry } = require("./action-registry");
 const actionAuthz = require("./action-authz");
+const facts = require("./read-facts");
 
 const MODULES_DIR = path.resolve(__dirname, "../../modules");
 
@@ -232,6 +233,12 @@ function zodToJsonSchema(input) {
       if (tn === "number") applyNumberChecks(node, checkDefs(def));
       properties[key] = node;
     }
+    // What the schema says ABOUT the field, for the model: `.describe()` or
+    // `.meta({ description })`, on the field or under its `.optional()`. Dropped
+    // until 31/12/2026, so the two hints already written (find_in_learning,
+    // search_my_notes) had never been read by anybody.
+    const about = field.description || (inner && inner.description);
+    if (about) properties[key].description = [about, properties[key].description].filter(Boolean).join("; ");
     if (typeof field.isOptional === "function" ? !field.isOptional() : true) required.push(key);
   }
   return required.length ? { type: "object", properties, required } : { type: "object", properties };
@@ -254,10 +261,66 @@ const permString = (p, isWrite = false) => {
   return p && p.module ? `${p.module}:${p.action}` : null;
 };
 
+/**
+ * Does this read open one record by its id, without saying so? A `get_` (or
+ * `effective_`) whose service takes a second argument. The model is told `id`
+ * for it. One that takes any OTHER fact declares a `schema` (read-contract.js).
+ */
+const opensOne = (read) =>
+  !read.schema && /^(get|effective)_/.test(read.key) && typeof read.service === "function" && read.service.length >= 2;
+
+/** "vacancies" is a list of "vacancy". */
+const oneOfThem = (plural) => plural.replace(/ies$/, "y").replace(/(ch|sh|ss|x)es$/, "$1").replace(/([^s])s$/, "$1");
+
+/** Every list read, by what it lists: "vacancy" → "list_vacancies". */
+function listsOf(manifests) {
+  const out = new Map();
+  for (const { manifest } of manifests) {
+    for (const r of manifest.reads || []) if (/^list_/.test(r.key)) out.set(oneOfThem(r.key.slice(5)), r.key);
+  }
+  return out;
+}
+
+/** The list a `get_` finds its record in: `get_vacancy` in list_vacancies, `get_lead_360` in list_leads. */
+function listFor(key, lists) {
+  const parts = key.replace(/^(get|effective)_/, "").split("_");
+  for (let n = parts.length; n > 0; n -= 1) {
+    const list = lists.get(parts.slice(0, n).join("_"));
+    if (list) return list;
+  }
+  return null;
+}
+
+/** What a read is told to the model with and checked against (read-facts.js), and the read each fact comes from. */
+function contractOf(read, lists) {
+  if (read.schema) return { contract: zodToJsonSchema(read.schema), sources: facts.sourcesOf(read.schema) };
+  if (!opensOne(read)) return { contract: { type: "object", properties: {} }, sources: {} };
+  const list = listFor(read.key, lists);
+  return { contract: facts.oneRecordFrom(list), sources: list ? { id: list } : {} };
+}
+
+/**
+ * read key → the reads its records come from (`list_applicants` →
+ * [list_vacancies]). tool-selection.js offers them beside it: told "read
+ * list_vacancies first", the model must have it.
+ */
+function listsBehind(manifests = loadManifests()) {
+  const out = new Map();
+  const lists = listsOf(manifests);
+  for (const { manifest } of manifests) {
+    for (const r of manifest.reads || []) {
+      const from = [...new Set(Object.values(contractOf(r, lists).sources))].filter((key) => key !== r.key);
+      if (from.length) out.set(r.key, from);
+    }
+  }
+  return out;
+}
+
 /** Build the catalogue rows (pure — no DB) from the discovered manifests. */
 function buildCatalogue(manifests = loadManifests()) {
   const rows = [];
   const seen = new Set();
+  const lists = listsOf(manifests);
   for (const { manifest } of manifests) {
     if (!manifest || !manifest.entity) continue;
     const mod = manifest.module_key || null;
@@ -275,7 +338,7 @@ function buildCatalogue(manifests = loadManifests()) {
         description: a.describe || null,
         module_key: mod,
         is_write: isWrite,
-        payload_schema: a.schema ? zodToJsonSchema(a.schema) : { type: "object", properties: {} },
+        payload_schema: isWrite ? zodToJsonSchema(a.schema) : contractOf(a, lists).contract,
         required_permission: permString(a.permission, isWrite),
         requires_confirmation: isWrite ? a.confirm !== false : false,
         ai_enabled: executable,
@@ -307,19 +370,26 @@ function buildCatalogue(manifests = loadManifests()) {
  * thread the caller cannot open is the same leak by another route." Those
  * services are written fail-closed, so without the actor they would return
  * nothing and merely look broken; with it they return what this user may see.
+ *
+ * WHAT A READ IS HANDED (read-facts.js). One that declares its facts is handed
+ * all of them, checked. One that opens a record is handed its id alone: those
+ * services take a scalar, which the model may name `id` or the natural name it
+ * saw upstream (`po_id` from a GRN). Any other is handed the payload, watched:
+ * `unused` names what was said and never looked at, `takes` what the service
+ * does look for. The turn refuses such an answer (orchestrator, executeRound);
+ * a saved table read again keeps it, as it was drawn (answer-replay.js).
+ *
+ * `needs` and `takes`, on the executor itself, say the same to a caller that is
+ * not the model (a card's choices, assistant.service `options`): the facts it
+ * cannot do without, and all of them, or null when the read does not say.
  */
-function readAdapter(action, service) {
-  return async ({ client, user, payload = {} }) => {
-    let arg = payload;
-    // `get_*` reads take a scalar id. The model may pass it as `id` OR as the
-    // natural field name it saw upstream (e.g. `po_id` from a GRN, `dossier_id`),
-    // so accept `id` first, then any single *_id value, else the raw payload.
-    if (action.startsWith("get_") || action.startsWith("effective_")) {
-      if (payload && typeof payload === "object") {
-        const idKey = payload.id !== undefined ? "id" : Object.keys(payload).find((k) => k.endsWith("_id"));
-        arg = idKey ? payload[idKey] : payload;
-      }
-    }
+function readAdapter(read, lists = new Map()) {
+  const { service, schema } = read;
+  const { contract, sources } = contractOf(read, lists);
+  const one = opensOne(read);
+  const run = async ({ client, user, payload = {} }) => {
+    const watch = schema || one ? null : facts.watched(facts.said(payload));
+    const arg = watch ? watch.facts : one ? facts.recordOf(contract, sources, payload) : facts.check(contract, sources, payload, schema);
     // The caller's id, and the two things a self-gated read needs to cut its
     // answer to them (search_help builds the shell's navAccess from them).
     const data = await service(client, arg, {
@@ -327,8 +397,10 @@ function readAdapter(action, service) {
       role_ids: (user && user.role_ids) || [],
       is_ceo: Boolean(user && user.is_ceo),
     });
-    return { data };
+    const unused = watch ? watch.unused() : [];
+    return unused.length ? { data, unused, takes: watch.takes() } : { data };
   };
+  return Object.assign(run, { needs: contract.required || [], takes: schema || one ? Object.keys(contract.properties) : null });
 }
 
 // THE AI WRITE CONTRACT (AI_ARCHITECTURE §2). A manifest write's `service` is
@@ -367,9 +439,10 @@ function isExecutable(action, isWrite) {
  *  manifest reads (generic read adapter) and writes (generic write adapter). */
 function buildExecutorMap(manifests = loadManifests()) {
   const map = { ...registry };
+  const lists = listsOf(manifests);
   for (const { manifest } of manifests) {
     for (const r of manifest.reads || []) {
-      if (!map[r.key] && typeof r.service === "function") map[r.key] = readAdapter(r.key, r.service);
+      if (!map[r.key] && typeof r.service === "function") map[r.key] = readAdapter(r, lists);
     }
     for (const w of manifest.writes || []) {
       if (!map[w.key] && typeof w.service === "function") map[w.key] = writeAdapter(w.service);
@@ -403,4 +476,4 @@ async function syncCatalogue(client, { manifests, enableWritesInRegistryOnly = t
   return { upserts, total: rows.length };
 }
 
-module.exports = { discoverManifestFiles, loadManifests, buildCatalogue, buildExecutorMap, syncCatalogue, zodToJsonSchema, permString };
+module.exports = { discoverManifestFiles, loadManifests, buildCatalogue, buildExecutorMap, syncCatalogue, zodToJsonSchema, listsBehind, permString };

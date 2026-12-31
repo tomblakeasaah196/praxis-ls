@@ -109,6 +109,17 @@ d("the pro forma of an accepted quotation (real Postgres)", () => {
     expect(new Date(await dated()).toISOString()).not.toBe("2026-12-01T09:00:00.000Z");
   }));
 
+  test("the list opens with the one accepted last, whenever its quotation was made", isolated(async () => {
+    const [older, newer] = [await accepted(), await accepted()];
+    const said = (id, day) => c.query("UPDATE quotation SET answered_at = $2 WHERE quotation_id = $1", [id, `${day}T09:00:00Z`]);
+    const opens = async () => (await proForma.listPaged(c, { limit: 200 })).rows.map((r) => r.quotation_id).filter((id) => [older.id, newer.id].includes(id));
+    await said(older.id, "2026-12-20");
+    await said(newer.id, "2026-12-10");
+    expect(await opens()).toEqual([older.id, newer.id]);
+    await said(newer.id, "2026-12-24");
+    expect(await opens()).toEqual([newer.id, older.id]);
+  }));
+
   test("the client as they are today pays, in the quotation's language, and the page beside it says so", isolated(async () => {
     const { id, clientId } = await accepted({ language: "FR" });
     await c.query("UPDATE client_master SET name = 'Example Imports SARL', niu = 'P000000000001A' WHERE client_id = $1", [clientId]);

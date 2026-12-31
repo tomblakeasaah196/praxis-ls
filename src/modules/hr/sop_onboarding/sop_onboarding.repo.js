@@ -4,6 +4,7 @@
  */
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /** The name the register gives a procedure that has no category. */
 const UNCATEGORISED = "Uncategorised";
@@ -60,6 +61,8 @@ async function update(client, id, fields) {
   return updateOne(client, "sop_document", "sop_document_id", id, fields, "*", null);
 }
 
+const ORDER = sortable("sop_document", "s", { name: "title" });
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -72,7 +75,7 @@ async function list(client, q = {}) {
   if (q.q) { params.push("%" + q.q + "%"); wh.push("(title ILIKE $" + params.length + " OR coalesce(category, '') ILIKE $" + params.length + ")"); }
   const where = "WHERE " + wh.join(" AND ");
   const { rows } = await client.query(
-    `SELECT s.*, ${TOTAL_COL} FROM sop_document s ${where} ORDER BY title, version_no DESC, sop_document_id LIMIT $1 OFFSET $2`,
+    `SELECT s.*, ${ORDER.changed}, ${TOTAL_COL} FROM sop_document s ${where} ORDER BY ${ORDER.by(q, "title, version_no DESC")}, sop_document_id LIMIT $1 OFFSET $2`,
     params,
   );
   // The shared list's shape: a plain array that carries its true count on

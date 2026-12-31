@@ -92,6 +92,29 @@ test("B-13: the employee list reaches the model whole, as a summary with the cou
   expect(usage.mock.calls[0][1]).toMatchObject({ provider: "anthropic", costNative: 0.0001, costNativeCurrency: "USD" });
 });
 
+test("asked for one department, a list that never looked at it is not used: the model is told, and so is the person", async () => {
+  llm.chat
+    .mockResolvedValueOnce(reply({ toolCalls: [toolCall("t1", "list_employees", { departement: "Finance" })] }))
+    .mockResolvedValueOnce(reply({ toolCalls: [toolCall("t2", "list_employees")] }))
+    .mockResolvedValueOnce(reply({ text: "Finance has 46 people." }));
+  const deaf = {
+    list_employees: jest.fn(async (asked) => {
+      const { departement: said } = asked.payload;
+      return { ...(await registry.list_employees(asked)), ...(said ? { unused: ["departement"], takes: ["department", "status"] } : {}) };
+    }),
+  };
+
+  const out = await orchestrator.ask({ client: fakeClient(), user: ceo, message: "Who is in Finance?", registry: deaf });
+
+  const answers = (call) => llm.chat.mock.calls[call][0].messages.filter((m) => m.role === "tool").map((m) => m.content);
+  const [refused] = answers(1);
+  expect(refused).toMatch(/this read does not take departement\. It can be asked with department, status\./);
+  expect(refused).not.toMatch(/"rows":137/);
+  // Asked again without it, the list is the first dataset there is.
+  expect(JSON.parse(answers(2)[1])).toMatchObject({ dataset: "d1", rows: 137 });
+  expect(JSON.stringify(out.trace)).toMatch(/Read employees[^"]*: it cannot be narrowed that way/);
+});
+
 test("a proposed write gets a tool result too, and becomes an action card", async () => {
   llm.chat.mockResolvedValueOnce(reply({ text: "I've prepared the employee for you to confirm.", toolCalls: [toolCall("w1", "create_employee", { full_name: "Ada N." })] }));
   const out = await orchestrator.ask({ client: fakeClient(), user: ceo, message: "Add Ada N. as an employee", registry });

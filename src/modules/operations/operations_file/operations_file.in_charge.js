@@ -19,6 +19,7 @@
 const events = require("./operations_file.events");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { mirrorUserBestEffort } = require("../../../shared/db/sandbox-user-mirror");
+const { page } = require("../../../shared/db/query-helpers");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
@@ -33,15 +34,15 @@ const nameSql = (u, e) => `COALESCE(NULLIF(${e}.full_name, ''), NULLIF(${u}.full
  *
  * People and their rights are identity data, read in the live schema in TEST too.
  */
-async function candidates(c, { q = "", limit = 20, userId = null } = {}) {
+async function candidates(c, { q = "", limit = 20, offset = 0, userId = null } = {}) {
   const term = String(q || "").trim().slice(0, 80);
-  const n = Math.min(Math.max(Number(limit) || 20, 1), 100);
+  const at = page({ limit: limit || 20, offset });
   const id = await identityPrefix(c);
   const name = nameSql("u", "e");
   const { rows } = await c.query(
     `SELECT u.user_id, ${name} AS name, e.job_title, e.department
        FROM ${id}app_user u
-       LEFT JOIN ${id}employee e ON e.employee_id = u.employee_id
+       LEFT JOIN ${id}staff_seen e ON e.employee_id = u.employee_id
       WHERE u.status = 'ACTIVE'
         AND EXISTS (SELECT 1 FROM ${id}user_role ur
                       JOIN ${id}role r ON r.role_id = ur.role_id
@@ -50,8 +51,8 @@ async function candidates(c, { q = "", limit = 20, userId = null } = {}) {
         AND ($4::uuid IS NULL OR u.user_id = $4)
         AND ($1 = '' OR ${name} ILIKE '%' || $1 || '%' OR e.job_title ILIKE '%' || $1 || '%')
       ORDER BY 2, 1
-      LIMIT $2`,
-    [term, n, events.MODULE, userId],
+      LIMIT $2 OFFSET $5`,
+    [term, at.limit, events.MODULE, userId, at.offset],
   );
   return rows;
 }

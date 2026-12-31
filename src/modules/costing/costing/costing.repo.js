@@ -4,10 +4,11 @@ const { standardRateJoin, STANDARD_RATE_COLUMNS } = require("../../master/expens
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
 const { COSTING_LINE: LINE_AMOUNTS, currencyJoin } = require("../../../shared/finance/line-money.sql");
-const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal, focusFirst } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { sentBackAtSql, ofRejectedVersionSql } = require("./sent-back.sql");
 const { kgPerUnit } = require("../../operations/_shared/standard-fields");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insert = (client, data) => insertOne(client, "costing", data);
 const get = (client, id) => getById(client, "costing", "costing_id", id);
@@ -236,6 +237,8 @@ async function listLines(client, costingId) {
   return rows;
 }
 
+const ORDER = sortable("costing", "c", { created_at: "c.created_at" });
+
 /**
  * The registry query — search, status, period, dossier, with the true match
  * count alongside the page.
@@ -272,10 +275,11 @@ async function list(client, q = {}) {
   if (q.from) { params.push(q.from); wh.push("c.created_at >= $" + params.length); }
   if (q.to) { params.push(q.to); wh.push("c.created_at < ($" + params.length + "::date + 1)"); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const first = focusFirst(q, params, "c.costing_id");
   const { rows } = await client.query(
     "SELECT c.*, d.ref AS dossier_ref, COALESCE(cm.name, rl.company_name) AS client_name, rq.public_ref AS request_ref, " +
       "st.key AS service_type_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr, " +
-      sentBackAtSql("c") + " AS sent_back_at, " +
+      sentBackAtSql("c") + ` AS sent_back_at, ${ORDER.changed}, ` +
       TOTAL_COL + " " +
       "FROM costing c " +
       "LEFT JOIN dossier_visible d ON d.dossier_id = c.dossier_id " +
@@ -284,7 +288,7 @@ async function list(client, q = {}) {
       "LEFT JOIN quote_request rq ON rq.quote_request_id = c.quote_request_id AND c.dossier_id IS NULL " +
       "LEFT JOIN lead rl ON rl.lead_id = rq.lead_id " +
       "LEFT JOIN service_type st ON st.service_type_id = COALESCE(d.service_type_id, rq.service_type_id) " +
-      where + " ORDER BY c.created_at DESC LIMIT $1 OFFSET $2",
+      where + ` ORDER BY ${first}${ORDER.by(q, "c.created_at DESC")}, c.costing_id LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows);
@@ -414,8 +418,8 @@ async function gateForDossier(client, dossierId) {
             (SELECT count(*) FROM costing_nudge n
               WHERE n.costing_id = c.costing_id AND n.sent_on = current_date) AS nudges_today
        FROM costing c
-       LEFT JOIN app_user v ON v.user_id = c.validator_id
-       LEFT JOIN employee e_v ON e_v.employee_id = v.employee_id
+       LEFT JOIN person_seen v ON v.user_id = c.validator_id
+       LEFT JOIN staff_seen e_v ON e_v.employee_id = v.employee_id
        -- The oldest PENDING step is the one actually blocking; a chain with two
        -- open steps is waiting on the first of them.
        LEFT JOIN LATERAL (
@@ -424,8 +428,8 @@ async function gateForDossier(client, dossierId) {
           WHERE entity_ref = 'costing:' || c.costing_id AND status = 'PENDING'
           ORDER BY created_at LIMIT 1
        ) t ON true
-       LEFT JOIN app_user a ON a.user_id = t.assigned_user_id
-       LEFT JOIN employee e_a ON e_a.employee_id = a.employee_id
+       LEFT JOIN person_seen a ON a.user_id = t.assigned_user_id
+       LEFT JOIN staff_seen e_a ON e_a.employee_id = a.employee_id
        LEFT JOIN role r ON r.role_id = t.assigned_role_id
       WHERE c.dossier_id = $1 AND c.status <> 'REJECTED'
       ORDER BY (c.status = 'APPROVED_LOCKED') DESC, c.created_at DESC
@@ -446,8 +450,8 @@ async function pendingApproval(client, costingId) {
             COALESCE(e.signatory_name, u.full_name) AS assigned_user_name,
             r.name AS assigned_role_name
        FROM approval_task t
-       LEFT JOIN app_user u ON u.user_id = t.assigned_user_id
-       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN person_seen u ON u.user_id = t.assigned_user_id
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
        LEFT JOIN role r ON r.role_id = t.assigned_role_id
       WHERE t.entity_ref = $1 AND t.status = 'PENDING'
       ORDER BY t.created_at
@@ -478,8 +482,8 @@ async function approvalTrail(client, costingId) {
        FROM approval_task t
        LEFT JOIN workflow_step ws ON ws.workflow_step_id = t.workflow_step_id
        LEFT JOIN ${id}role r ON r.role_id = t.assigned_role_id
-       LEFT JOIN ${id}app_user u ON u.user_id = t.acted_by
-       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN ${id}person_seen u ON u.user_id = t.acted_by
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
       WHERE t.entity_ref = $1
       ORDER BY t.created_at, ws.step_seq`,
     ["costing:" + costingId, costingId],
@@ -511,7 +515,7 @@ async function preparedBy(client, costingId) {
   const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT COALESCE(NULLIF(btrim(e.signatory_name), ''), u.full_name) AS name
-       FROM ${id}app_user u LEFT JOIN employee e ON e.employee_id = u.employee_id
+       FROM ${id}app_user u LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
       WHERE u.user_id = $1`,
     [userId],
   );

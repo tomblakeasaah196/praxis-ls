@@ -8,7 +8,7 @@
 import type * as React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
-import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { apiClientMock, authContextMock, pageOf, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
@@ -53,20 +53,26 @@ describe("a record in euros", () => {
 
   it("is in euros on the list of purchase orders, with what is requested, paid and left of it", () =>
     shown(<PurchaseOrdersPage />, "/procurement/purchase-orders", {
-      "/purchase-orders": [
+      "/purchase-orders": pageOf([
         { po_id: "po-1", ref: "PO-1", status: "ISSUED_LOCKED", currency: "EUR", total_ttc: 3200, total_ttc_xaf: 2099062, net_payable: 3100, money: { requested: 1000, paid: 50, left: 3050, to_request: 2100 } },
         { po_id: "po-2", ref: "PO-2", status: "ISSUED_LOCKED", currency: "XAF", total_ttc: 900000, total_ttc_xaf: 900000, net_payable: 900000 },
-      ],
+      ], { spend: 2999062 }),
     }, ["3,200.00 EUR", "3,100.00 EUR", "1,000.00 EUR", "50.00 EUR", "3,050.00 EUR", "2,999,062 XAF"]));
 
   it("names the orders its total leaves out, when their currency has no rate", () =>
     shown(<PurchaseOrdersPage />, "/procurement/purchase-orders", {
-      "/purchase-orders": [{ po_id: "po-3", ref: "PO-3", status: "ISSUED_LOCKED", currency: "NGN", total_ttc: 3200, total_ttc_xaf: null }],
+      "/purchase-orders": pageOf(
+        [{ po_id: "po-3", ref: "PO-3", status: "ISSUED_LOCKED", currency: "NGN", total_ttc: 3200, total_ttc_xaf: null }],
+        { spend: 0, unpriced: 1, unpriced_in: ["NGN"] },
+      ),
     }, ["3,200.00 NGN", "0 XAF", "1 document(s) in NGN have no exchange rate to XAF for their date."]));
 
   it("is in euros on the list of supplier bills, with what is still to pay", () =>
     shown(<SupplierInvoicesPage />, "/payments/payables", {
-      "/supplier-invoices": [{ supplier_invoice_id: "si-1", ref: "SIN-1", status: "POSTED_LOCKED", currency: "EUR", amount_ttc: 3200, amount_paid: 200, owed: 3000, owed_xaf: 1967871 }],
+      "/supplier-invoices": pageOf(
+        [{ supplier_invoice_id: "si-1", ref: "SIN-1", status: "POSTED_LOCKED", currency: "EUR", amount_ttc: 3200, amount_paid: 200, owed: 3000, owed_xaf: 1967871 }],
+        { posted: 1, owed: 1967871 },
+      ),
     }, ["3,200.00 EUR", "200.00 EUR", "3,000.00 EUR", "1,967,871 XAF"]));
 
   it("is in euros on the list of loans", () =>

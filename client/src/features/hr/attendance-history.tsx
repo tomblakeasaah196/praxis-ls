@@ -43,7 +43,9 @@ import { Callout } from "@/components/ui/callout";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
+import { pageUrl, useMorePages } from "@/lib/use-more-pages";
 import { Input } from "@/components/ui/input";
+import { LoadMore } from "@/components/ui/load-more";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { money, dateFmt, dateDmy, percentFmt, timeFmt } from "@/lib/format";
@@ -510,8 +512,8 @@ function CompareDialog({
  * One button that reads "All Employees" or "3 selected", and a search-and-tick
  * panel behind it (owner's decision, 15 Dec 2026). It replaced a chip per
  * person, which at a hundred staff was a wall above the report. The people are
- * searched on the server, twenty at a time, and whoever is ticked stays at the
- * top of the list whatever the search says.
+ * searched on the server, fifty at a time with Load More, and whoever is ticked
+ * stays at the top of the list whatever the search says.
  */
 function EmployeePicker({
   picked,
@@ -529,12 +531,14 @@ function EmployeePicker({
   const [open, setOpen] = React.useState(false);
   const [term, setTerm] = React.useState("");
   const find = useDebounced(term.trim(), 250);
-  const roster = useList<api.Employee>(
-    open
-      ? `/employees?limit=20&active=true${find ? `&q=${encodeURIComponent(find)}` : ""}${department ? `&department=${encodeURIComponent(department)}` : ""}`
-      : null,
-  );
-  const others = (roster.rows || []).filter((e) => !picked.includes(e.employee_id));
+  const path = `/employees?active=true${department ? `&department=${encodeURIComponent(department)}` : ""}`;
+  const url = open ? pageUrl(path, { q: find }) : null;
+  const roster = useList<api.Employee>(url);
+  const pages = useMorePages(url, roster.rows, {
+    keyOf: (e) => e.employee_id,
+    keep: (e) => !picked.includes(e.employee_id),
+  });
+  const others = pages.rows;
   const label = picked.length ? `${picked.length} ${tr("selected")}` : tr("All Employees");
   return (
     <Popover
@@ -576,9 +580,10 @@ function EmployeePicker({
             />
           ))}
           {roster.loading && !roster.rows && <span className="micro">{tr("Loading…")}</span>}
-          {!roster.loading && !picked.length && !others.length && (
+          {!roster.loading && !pages.more && !picked.length && !others.length && (
             <span className="micro">{tr("No one matches that.")}</span>
           )}
+          <LoadMore pages={pages} />
         </div>
         {picked.length > 0 && (
           <Button size="sm" variant="ghost" icon={null} onClick={onClear}>
@@ -645,8 +650,8 @@ export function AttendanceHistory({
    * which is the first fifty names: the department list was only the
    * departments of those fifty, and the compare chips stopped at the fiftieth
    * person. The departments come from their own endpoint, and the people are
-   * searched by name, twenty at a time, with whoever is already picked kept
-   * on screen whichever search they came from.
+   * searched by name, fifty at a time and more on a press, with whoever is
+   * already picked kept on screen whichever search they came from.
    */
   const depts = useResource(
     () => (showFilters ? api.employeeDepartments() : Promise.resolve([])),

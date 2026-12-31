@@ -2,6 +2,7 @@
 "use strict";
 const service = require("./smartcomm.service");
 const calls = require("./smartcomm.call.service");
+const groups = require("./smartcomm.group-call.service");
 const callRecords = require("./smartcomm.call.pipeline.service");
 const schedule = require("./smartcomm.schedule.service");
 const cfg = require("./smartcomm.config.service");
@@ -10,12 +11,20 @@ const links = require("./smartcomm.links.service");
 const people = require("./smartcomm.people");
 const cleanup = require("./smartcomm.cleanup.service");
 const { asyncHandler, AppError } = require("../../utils/errors");
+const { config } = require("../../config/env");
 const { readUpload } = require("../../shared/http/upload.middleware");
 const { readPermissions } = require("../../middleware/rbac");
 const { commsDb, COMMS_ENV } = require("./smartcomm.env");
 const { certificateHandlers } = require("./smartcomm.certificate.controller");
 const actor = (req) => req.user || { user_id: null };
 const diagnostics = require("./smartcomm.diagnostics.service");
+/** Only for a test run of the caller's that is still open. */
+const ownOpenRun = (req) => req.identityDb(async (c) => {
+  const run = await require("./smartcomm.diagnostics.repo").getRun(c, req.params.id);
+  if (!run || run.user_id !== actor(req).user_id || run.status !== "RUNNING") {
+    throw new AppError("NOT_FOUND", "Test run not found", 404);
+  }
+});
 /** Where a Test calls run's progress is emitted: the runner's own room. */
 const diagMeta = (req) => ({ slug: req.tenant && req.tenant.slug, env: req.env || "live" });
 
@@ -39,6 +48,19 @@ async function erpAllow(req) {
  * handlers for them. `ENV_A` is for the few reads and writes that are about the
  * environment itself and so follow the chip: Comms Setup's provider settings.
  */
+/** How new the caller's open page is; 0 for one that does not say (16520). */
+const pageApp = (req) => (req.body && Number.isInteger(req.body.app) ? req.body.app : 0);
+/** The same for a read, where it is in the address: `?app=2`. */
+const readerApp = (req) => Number.parseInt(req.query && req.query.app, 10) || 0;
+/** Which call, who, and where: what every action on a call is given. */
+const onCall = (req) => ({ id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV });
+/** The call server as this page opens it: its own address, or `/sfu` on the
+ *  page's (nginx passes it on). Plain `ws` only on a developer's machine. */
+const withAddress = (req, entry) => {
+  const plain = config.NODE_ENV !== "production" && !req.secure;
+  return { ...entry, url: entry.url || `${plain ? "ws" : "wss"}://${req.get("host")}/sfu` };
+};
+const withWayIn = (req, answer) => (answer.pass ? withAddress(req, answer) : answer);
 const A = (fn) => asyncHandler(async (req, res) => res.json({ data: await commsDb(req, (c) => fn(c, req)) }));
 const C = (fn) => asyncHandler(async (req, res) => res.status(201).json({ data: await commsDb(req, (c) => fn(c, req)) }));
 const ENV_A = (fn) => asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => fn(c, req)) }));
@@ -105,6 +127,7 @@ module.exports = {
       // they are looked up in the environment the READER is in. A nested
       // `tenantDb` puts the shared connection back on live when it returns.
       erpDb: (fn) => req.tenantDb(fn),
+      app: readerApp(req),
     }));
     res.json({ data });
   }),
@@ -269,6 +292,7 @@ module.exports = {
       partIndex: body.part_index,
       partCount: body.part_count,
       durationMs: body.duration_ms,
+      startedMs: body.started_ms ?? null,
       language: body.language || null,
       file,
       slug: req.tenant.slug,
@@ -284,6 +308,7 @@ module.exports = {
     actor: actor(req),
     side: req.body.side,
     parts: req.body.parts,
+    stay: req.body.stay ?? null,
     tenantMeta: req.tenant,
     env: COMMS_ENV,
   })),
@@ -416,18 +441,32 @@ module.exports = {
   // the handlers stay thin.
   createCall: C((c, req) => calls.createCall(c, {
     groupId: req.body.group_id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
+    record: req.body.record !== false, app: pageApp(req),
   })),
   acceptCall: A((c, req) => calls.acceptCall(c, {
     id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
-    record: !(req.body && req.body.record === false),
+    // Only a page opened before 16520 sends this; it is refused where it matters.
+    record: !(req.body && req.body.record === false), app: pageApp(req),
+    holdFirst: !!(req.body && req.body.hold === true),
   })),
-  declineCall: A((c, req) => calls.declineCall(c, {
-    id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
+  // The caller decides whether the call is recorded (G0).
+  recordCall: A((c, req) => calls.setRecording(c, { ...onCall(req), on: req.body.on })),
+  // Coming back, on hold, and going from one call to the other (owner,
+  // 29/12/2026; smartcomm.call.hold.js).
+  rejoinCall: A((c, req) => calls.rejoin(c, {
+    id: req.params.id, actor: actor(req), device: req.body.device, app: pageApp(req), tenantMeta: req.tenant, env: COMMS_ENV,
   })),
+  holdCall: A((c, req) => calls.hold(c, {
+    id: req.params.id, actor: actor(req), of: (req.body && req.body.of) || "me", tenantMeta: req.tenant, env: COMMS_ENV,
+  })),
+  resumeCall: A((c, req) => calls.resume(c, { id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV })),
+  switchCall: A((c, req) => calls.switchTo(c, { id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV })),
+  callView: A((c, req) => calls.view(c, {
+    id: req.params.id, actor: actor(req), out: req.body.out, mic: req.body.mic === true, tenantMeta: req.tenant, env: COMMS_ENV,
+  })),
+  declineCall: A((c, req) => calls.declineCall(c, onCall(req))),
   // The body's `reason` is ignored: the server decides it (audit B9).
-  hangupCall: A((c, req) => calls.hangup(c, {
-    id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
-  })),
+  hangupCall: A((c, req) => calls.hangup(c, onCall(req))),
   // The device says WHY (audit 08/12/2026: this was sent with no body, so a
   // failed call was always "ice_failed" whatever actually broke). Logged with
   // the call id; the row's end_reason stays the one value the screens know.
@@ -442,14 +481,40 @@ module.exports = {
       );
     }
     return calls.reportFailure(c, {
-      id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
+      id: req.params.id, actor: actor(req), stage: clip(b.stage, 40), tenantMeta: req.tenant, env: COMMS_ENV,
     });
   }),
   // FN-2: "my audio is still up", over HTTP because the socket may not be.
   callAlive: A((c, req) => calls.recordMediaBeat(c, {
-    id: req.params.id, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
+    ...onCall(req), app: req.body && req.body.app !== undefined ? req.body.app : null, stay: req.body && req.body.stay,
   })),
-  listCalls: A((c, req) => calls.listCalls(c, actor(req))),
+  listCalls: A((c, req) => calls.listCalls(c, actor(req), { app: readerApp(req) })),
+  currentCall: A((c, req) => calls.currentCall(c, actor(req), { app: readerApp(req) })),
+  // By the call's own key (smartcomm.call.key.js), which has just read the row.
+  heldCall: A((c, req) => calls.heldCallState(c, req.heldCall, actor(req))),
+
+  // ── Group calls (16530; smartcomm.group-call.service.js) ─────────────────
+  startGroupCall: C(async (c, req) => withAddress(req, await groups.start(c, {
+    groupId: req.body.group_id, ring: req.body.ring, record: req.body.record, app: req.body.app, actor: actor(req), tenantMeta: req.tenant, env: COMMS_ENV,
+  }))),
+  joinCall: A(async (c, req) => withAddress(req, await groups.join(c, {
+    ...onCall(req), app: req.body.app, stay: req.body.stay ?? null, showing: req.body.showing === true, locked: !!req.heldCall,
+    // A locked page holds the key of one call, and may end no other with it.
+    leaveCurrent: !req.heldCall && req.body.leave_current === true,
+  }))),
+  leaveCall: A((c, req) => groups.leave(c, { ...onCall(req), stay: req.body.stay ?? null, closing: req.body.closing === true })),
+  addToCall: A((c, req) => groups.add(c, { ...onCall(req), userIds: req.body.user_ids, app: pageApp(req) })),
+  removeFromCall: A((c, req) => groups.remove(c, { ...onCall(req), userId: req.params.userId })),
+  muteOnCall: A((c, req) => groups.mute(c, { ...onCall(req), userId: req.params.userId })),
+  muteAllOnCall: A((c, req) => groups.muteAll(c, onCall(req))),
+  lockCall: A((c, req) => groups.lock(c, { ...onCall(req), locked: req.body.locked })),
+  setCallHost: A((c, req) => groups.setHost(c, { ...onCall(req), userId: req.body.user_id || null, next: req.body.next })),
+  // A call of two answers with the way in to its room as well: it has none before.
+  showOnCall: A(async (c, req) => withWayIn(req, await require("./smartcomm.group-call.show").show(c, {
+    ...onCall(req), on: req.body.on, userId: req.body.user_id || null, stay: req.body.stay ?? null, locked: !!req.heldCall,
+  }))),
+  callScreen: A(async (c, req) => withWayIn(req, await require("./smartcomm.call.show").enter(c, { ...onCall(req), locked: !!req.heldCall }))),
+  endCallForAll: A((c, req) => groups.endForAll(c, onCall(req))),
   // The outside companies are named to whoever administers settings; everyone
   // else is told that outside services do it (owner, 26/12/2026).
   callProcessing: asyncHandler(async (req, res) => {
@@ -476,6 +541,8 @@ module.exports = {
         call_screen: await calls.callScreen(c),
         // PR-7 (O5): may run Comms → Setup → Test calls.
         can_test: on && canTest === true,
+        // Null: this company has no group calls, and the app says nothing of them.
+        group: on ? await groups.capability(c) : null,
       };
     });
     res.json({ data });
@@ -483,10 +550,10 @@ module.exports = {
   eraseUserCallRecords: A((c, req) => require("./smartcomm.call.pipeline.service").eraseUserCallRecords(c, {
     userId: req.body.user_id, actor: actor(req),
   })),
-  getCall: A((c, req) => calls.getCall(c, { id: req.params.id, actor: actor(req) })),
-  callTurn: A((c, req) => calls.turnFor(c, { id: req.params.id, actor: actor(req) })),
+  getCall: A((c, req) => calls.getCall(c, { id: req.params.id, actor: actor(req), app: readerApp(req) })),
+  callTurn: A((c, req) => calls.turnFor(c, onCall(req))),
   // PR-4: what is ringing for me (A13), and a ring to this device only (A15).
-  listRingingCalls: A((c, req) => calls.listRinging(c, actor(req))),
+  listRingingCalls: A((c, req) => calls.listRinging(c, actor(req), { app: readerApp(req) })),
   testRing: A((c, req) => calls.testRing(c, { actor: actor(req), endpoint: req.body.endpoint })),
 
   // ── Test calls (PR-7, O5). The run row is in the LIVE schema (identityDb),
@@ -518,14 +585,12 @@ module.exports = {
     res.json({ data });
   }),
   diagIce: asyncHandler(async (req, res) => {
-    // Only for a run of the caller's that is still open.
-    await req.identityDb(async (c) => {
-      const run = await require("./smartcomm.diagnostics.repo").getRun(c, req.params.id);
-      if (!run || run.user_id !== actor(req).user_id || run.status !== "RUNNING") {
-        throw new AppError("NOT_FOUND", "Test run not found", 404);
-      }
-    });
+    await ownOpenRun(req);
     res.json({ data: await diagnostics.iceForRun() });
+  }),
+  diagRoom: asyncHandler(async (req, res) => {
+    await ownOpenRun(req);
+    res.json({ data: await diagnostics.groupRoomForRun({ runId: req.params.id, userId: actor(req).user_id }) });
   }),
   diagStep: asyncHandler(async (req, res) => {
     const data = await req.identityDb((c) => diagnostics.reportStep(c, {

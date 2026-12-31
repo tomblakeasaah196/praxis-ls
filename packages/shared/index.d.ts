@@ -1465,6 +1465,24 @@ export declare namespace chatCleanUp {
   function canCleanUp(value: unknown): boolean;
 }
 
+/** What a page sends about a group call (SMART_COMMS_GROUP_CALLS_ENGINEERING_GUIDE §3.8). */
+export declare namespace groupCall {
+  /** The first page that knows a call can hold more than two people, and records there. */
+  const APP_LEVEL: 3;
+  const start: z.ZodObject<{
+    app: z.ZodNumber;
+    group_id: z.ZodString;
+    ring: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    record: z.ZodOptional<z.ZodBoolean>;
+  }>;
+  const join: z.ZodObject<{ app: z.ZodNumber; stay: z.ZodOptional<z.ZodNumber>; showing: z.ZodOptional<z.ZodBoolean>; leave_current: z.ZodOptional<z.ZodBoolean> }>;
+  const leave: z.ZodObject<{ stay: z.ZodOptional<z.ZodNumber>; closing: z.ZodOptional<z.ZodBoolean> }>;
+  const people: z.ZodObject<{ app: z.ZodOptional<z.ZodNumber>; user_ids: z.ZodArray<z.ZodString> }>;
+  const lock: z.ZodObject<{ locked: z.ZodBoolean }>;
+  const host: z.ZodType<{ user_id?: string; next?: string | null }>;
+  const show: z.ZodType<{ on: boolean; stay?: number; user_id?: string }>;
+}
+
 /**
  * The call summary contract (SMART_COMMS_CALLS_ENGINEERING_GUIDE §4.10).
  *
@@ -1484,6 +1502,12 @@ export declare namespace callSummary {
 
   type KeyPoint = { text: string; raised_by: Speaker };
   type FollowUp = { text: string; owner: Speaker; due: string | null };
+
+  /** In a group call a speaker is a person's place, "p1", "p2", ..., or nobody. */
+  type GroupSpeaker = `p${number}` | null;
+  type GroupKeyPoint = { text: string; raised_by: GroupSpeaker };
+  type GroupFollowUp = { text: string; owner: GroupSpeaker; due: string | null };
+  type GroupSummary = { summary: string; key_points: GroupKeyPoint[]; follow_ups: GroupFollowUp[] };
 
   const LANGUAGES: readonly ["en", "fr"];
 
@@ -1510,9 +1534,14 @@ export declare namespace callSummary {
     >;
   }>;
 
+  /** The same for a group call whose people are `sides` ("p1", "p2", ...). */
+  function schemaFor(sides: readonly string[]): z.ZodType<GroupSummary>;
+
   /** Coerce a provider's answer into the contract, or null when it invented
-   *  nothing usable. Unknown keys are dropped; lists are capped. */
-  function sanitise(value: unknown): {
+   *  nothing usable. Unknown keys are dropped; lists are capped. `people` is a
+   *  group call's: the name of each by place, `{ p1: "Awa Diallo" }`. */
+  function sanitise(value: unknown, options: { people: Record<string, string | null> }): GroupSummary | null;
+  function sanitise(value: unknown, options?: { people?: null }): {
     summary: string;
     key_points: KeyPoint[];
     follow_ups: FollowUp[];
@@ -2222,7 +2251,11 @@ export type NoteLine = {
   done: boolean;
   /** The task the line became. */
   task: string | null;
+  /** The document the line was taken from. */
+  from: NoteFrom | null;
 };
+/** A sentence's document: its name that day, the page, and the way back to it when it has one. */
+export type NoteFrom = { name: string; page: number; to?: string };
 /** What a note is about: "dossier:<id>", and the name it had when it was linked. */
 export type NoteLink = { ref: string; label: string };
 export type NoteStarredLine = { n: number; text: string; done: boolean };
@@ -2240,6 +2273,7 @@ export declare namespace myNote {
   const MAX_TEXT: number;
   const PAGE: number;
   function cleanDoc(doc: unknown): NoteDoc;
+  function cleanFrom(from: unknown): NoteFrom | null;
   function linesOf(doc: unknown): NoteLine[];
   function digest(note: { title?: string | null; doc: unknown }): NoteDigest;
   function isBlank(note: { title?: string | null; doc: unknown }): boolean;
@@ -2552,6 +2586,20 @@ export declare namespace quotation {
   const familyBilling: z.ZodType<Record<string, QuotationFamilyMode>, unknown>;
   /** The prices typed for the families that print as One Price. */
   const familyPrices: z.ZodType<Record<string, number>, unknown>;
+  /** How many of each family, and the price for one typed with it. */
+  const familyUnits: z.ZodType<QuotationFamilyUnits, unknown>;
+  /** A family on one row: how many, at what price for one, and whether that comes back to its amount. */
+  function familyUnit(
+    lines: ReadonlyArray<{ qty?: unknown; unit?: unknown }>,
+    amount: number,
+    opts: { typed?: QuotationFamilyUnit | null; decimals: number },
+  ): { qty: number; unit: number; exact: boolean };
+  /** The same as a paper prints it: one, at the amount, where no price for one comes back to it. */
+  function printedUnit(
+    lines: ReadonlyArray<{ qty?: unknown; unit?: unknown }>,
+    amount: number,
+    opts: { typed?: QuotationFamilyUnit | null; decimals: number },
+  ): { qty: number; unit: number };
   /** Why a family cannot be sold at one price, in English. */
   const FAMILY_PRICE_REFUSALS: Readonly<Record<QuotationFamilyPriceRefusal, string>>;
   /** A family's typed price shared over its services, to the franc; `shares` has null for a line that keeps its amount. `vatOf` tells two rates apart. */
@@ -2595,6 +2643,9 @@ export type QuotationAcceptanceInput = {
   by_email?: string | null;
 };
 export type QuotationFamilyMode = "LINES" | "TOTAL" | "PRICE";
+/** `unit_price` is null until somebody types one. */
+export type QuotationFamilyUnit = { qty: number; unit_price?: number | null };
+export type QuotationFamilyUnits = Record<string, QuotationFamilyUnit>;
 export type QuotationFamilyPriceRefusal = "DIFFERENT_VAT" | "ONLY_PASSED_ON" | "BELOW_PASSED_ON";
 export type QuotationPricedLine = { qty?: unknown; unit_price?: unknown; unit_cost?: unknown; supplier_vat_amount?: unknown; line_ht?: unknown; is_disbursement?: boolean };
 export type QuotationApprovalState = "PENDING" | "APPROVED" | "REJECTED";
@@ -2935,6 +2986,26 @@ export declare namespace moduleNames {
   >;
   const SMART_COMMS_TABS: ReadonlyArray<{ key: string; route: string; label: string }>;
   function moduleText(key: string): ModuleText | null;
+}
+
+/* ── The kinds of record, and the module of each (data/record-modules.js) ── */
+
+export type RecordKind =
+  | "client" | "client_application" | "supplier" | "corporate_entity" | "employee" | "treasury_account"
+  | "treasury_category" | "account" | "currency" | "dict" | "expense_rate" | "tax_jurisdiction"
+  | "service_type" | "rate_provider" | "lead" | "meeting" | "quote_request" | "contact_enquiry"
+  | "success_story" | "quotation" | "extra_charge_simulation" | "dossier" | "transit_order" | "delivery_note"
+  | "q_ticket" | "costing" | "costing_request" | "dossier_reconciliation" | "cash_request" | "regie_advance"
+  | "invoice" | "deposit_invoice" | "advance" | "payment_receipt" | "asset" | "journal_entry"
+  | "debt_engagement" | "tax_declaration" | "treasury_transfer" | "purchase_request" | "purchase_order"
+  | "goods_received_note" | "supplier_invoice" | "inbound" | "warehouse_location" | "inventory" | "outbound"
+  | "equipment" | "cycle_count" | "vehicle" | "vehicle_compliance" | "work_order" | "fleet_dispatch"
+  | "fuel_log" | "driver_license" | "incident" | "vacancy" | "applicant" | "hr_contract" | "appraisal_review"
+  | "leave_allowance" | "sop_document" | "onboarding_checklist" | "payroll_run" | "salary_advance"
+  | "salary_advance_request" | "training" | "succession_plan" | "talent_pool" | "hr_query" | "hr_sanction"
+  | "document_vault" | "insight_article" | "app_user";
+export declare namespace recordModules {
+  const RECORD_MODULES: Readonly<Record<RecordKind, string>>;
 }
 
 /* ── Help Center (doc/HELP_CENTER.md §9) ─────────────────────────────────── */

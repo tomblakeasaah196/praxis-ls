@@ -2,6 +2,7 @@
 const service = require("./extra_charge_simulation.service");
 const papers = require("./extra_charge_simulation.papers");
 const validator = require("./extra_charge_simulation.validator");
+const { asks, idFrom } = require("../../../services/ai/read-facts");
 module.exports = {
   entity: "extra_charge_simulation", module_key: "MOD-28", screens: [],
   // A read without a permission is refused by action-authz, so each names the
@@ -9,7 +10,7 @@ module.exports = {
   reads: [
     { key: "list_extra_charge_simulations", service: service.list, permission: { module: "MOD-28", action: "view" }, describe: "List the saved extra charge simulations (demurrage, storage, yard occupancy, plugging, detention)." },
     { key: "get_extra_charge_simulation", service: service.get, permission: { module: "MOD-28", action: "view" }, describe: "Get a saved extra charge simulation with its charges." },
-    { key: "get_file_extra_charges", service: (c, id) => service.estimateFile(c, id), permission: { module: "MOD-29", action: "view" }, describe: "Estimate the extra charges of a sea import operations file by dossier id, as of today: until when nothing is billed (a reefer's plugging apart), what it costs now, what each extra day adds, and each charge (demurrage, storage, yard occupancy, plugging, detention). `missing` names what the file still needs. Figures marked is_estimate are not confirmed rates or dates." },
+    { key: "get_file_extra_charges", service: (c, p) => service.estimateFile(c, p.dossier_id), schema: asks({ dossier_id: idFrom("list_dossiers") }), permission: { module: "MOD-29", action: "view" }, describe: "Estimate the extra charges of a sea import operations file by dossier id, as of today: until when nothing is billed (a reefer's plugging apart), what it costs now, what each extra day adds, and each charge (demurrage, storage, yard occupancy, plugging, detention). `missing` names what the file still needs. Figures marked is_estimate are not confirmed rates or dates." },
     { key: "list_extra_charge_rates", service: (c) => service.rates(c), permission: { module: "MOD-28", action: "view" }, describe: "List the demurrage and detention rates of each shipping line and the storage, yard and plugging rates of each port. status ESTIMATE means the figures are borrowed or not confirmed." },
   ],
   writes: [

@@ -1,14 +1,16 @@
 /** Q-ticket repository (table `q_ticket`, migration 0310). */
 "use strict";
 const { insertOne, getById, page } = require("../../../shared/db/query-helpers");
+const { asRead } = require("../../../shared/db/wall-words");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insert = (client, data) => insertOne(client, "q_ticket", data);
 const get = (client, id) => getById(client, "q_ticket", "q_ticket_id", id);
 
 /** A ticket with its file and its stage in both languages (OUT-3): the screen
  *  picks the reader's. A stage taken off the file since keeps its name (15920). */
-const NAMED =
-  "SELECT t.*, d.ref AS dossier_ref, COALESCE(mi.label, o.label) AS milestone_label, " +
+const named = (more = "") =>
+  `SELECT t.*, ${more}d.ref AS dossier_ref, COALESCE(mi.label, o.label) AS milestone_label, ` +
   "       CASE WHEN mi.milestone_instance_id IS NULL THEN o.label_en ELSE mi.label_en END AS milestone_label_en, " +
   "       COALESCE(mi.code, t.milestone_code) AS milestone_code " +
   "  FROM q_ticket t " +
@@ -18,6 +20,8 @@ const NAMED =
 
 /** `?include_resolved=false` is a string, and a string is true. */
 const wantsResolved = (q) => q.include_resolved === true || q.include_resolved === "true";
+
+const ORDER = sortable("q_ticket", "t", { created_at: "t.created_at" });
 
 /**
  * Tickets with the milestone they were raised against, so a queue row reads as
@@ -34,10 +38,10 @@ async function list(client, q = {}) {
   if (!q.status && !wantsResolved(q)) wh.push("t.status <> 'RESOLVED'");
 
   const { rows } = await client.query(
-    NAMED +
+    named(ORDER.changed + ", ") +
       (wh.length ? " WHERE " + wh.join(" AND ") : "") +
       // What still waits for an answer first, whatever its age.
-      " ORDER BY (t.status = 'RESOLVED'), t.created_at DESC LIMIT $1 OFFSET $2",
+      ` ORDER BY ${ORDER.by(q, "(t.status = 'RESOLVED'), t.created_at DESC")}, t.q_ticket_id LIMIT $1 OFFSET $2`,
     params,
   );
   return rows;
@@ -98,7 +102,7 @@ async function countOn(client, dossierId) {
 
 /** One ticket as a person reads it: with its file and the stage it is about. */
 async function getNamed(client, id) {
-  const { rows } = await client.query(NAMED + " WHERE t.q_ticket_id = $1", [id]);
+  const { rows } = await client.query(named() + " WHERE t.q_ticket_id = $1", [id]);
   return rows[0] || null;
 }
 
@@ -108,11 +112,11 @@ async function getNamed(client, id) {
 async function replies(client, ticketId) {
   const { rows } = await client.query(
     "SELECT r.*, u.full_name AS author_name FROM q_ticket_reply r " +
-      "  LEFT JOIN app_user u ON u.user_id = r.author_user_id " +
+      "  LEFT JOIN person_seen u ON u.user_id = r.author_user_id " +
       " WHERE r.q_ticket_id = $1 ORDER BY r.created_at ASC",
     [ticketId],
   );
-  return rows;
+  return asRead(client, rows, ["author_label"]);
 }
 
 /** Our people on a query: whoever is in charge of its file, whoever it is given to, and whoever answered on it. */

@@ -20,10 +20,14 @@ import {
   type Transition,
 } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { RecordDetails } from "@/components/record-details";
+import { VehicleSelect } from "@/components/record-select";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { money, num, dateFmt, enumLabel } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { useCan } from "@/lib/route-access";
+import type { Picked } from "@/lib/picked";
 import { transitionActions } from "@praxis/shared";
 
 const shell = pageShell.wide;
@@ -215,6 +219,8 @@ function WorkOrderDetail({
             </Button>
           </form>
         )}
+
+        <RecordDetails kind="work_order" id={order.work_order_id} readWith={[order, parts.data]} />
       </div>
     </Modal>
   );
@@ -227,9 +233,8 @@ function NewWorkOrderForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const vehicles = useResource(() => api.listVehicles(), []);
+  const [vehicle, setVehicle] = React.useState<Picked>(null);
   const [f, setF] = React.useState({
-    vehicle_id: "",
     kind: "CORRECTIVE",
     description: "",
   });
@@ -242,7 +247,7 @@ function NewWorkOrderForm({
     setError(null);
     try {
       await api.createWorkOrder({
-        vehicle_id: f.vehicle_id || undefined,
+        vehicle_id: vehicle?.id,
         kind: f.kind,
         description: f.description || undefined,
       });
@@ -263,17 +268,7 @@ function NewWorkOrderForm({
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Vehicle")}>
-          <Select
-            value={f.vehicle_id}
-            onChange={(e) => set("vehicle_id", e.target.value)}
-          >
-            <option value="">—</option>
-            {(vehicles.data || []).map((v) => (
-              <option key={v.vehicle_id} value={v.vehicle_id}>
-                {v.registration || v.vehicle_id.slice(0, 8)}
-              </option>
-            ))}
-          </Select>
+          <VehicleSelect value={vehicle} onChange={setVehicle} clearable />
         </Field>
         <Field label={tr("Kind")} required>
           <Select value={f.kind} onChange={(e) => set("kind", e.target.value)}>
@@ -309,7 +304,7 @@ function NewWorkOrderForm({
 
 export function WorkOrdersPage() {
   const can = useCan("MOD-41");
-  const orders = useResource(() => api.listWorkOrders(), []);
+  const orders = useRegister<api.WorkOrder>("/work-orders", {}, { opensBy: "-opened_on" });
   const [view, setView] = React.useState<api.WorkOrder | null>(null);
   const [creating, setCreating] = React.useState(false);
 
@@ -359,7 +354,8 @@ export function WorkOrdersPage() {
     },
     {
       key: "opened",
-      label: "Opened",
+      label: tr("Opened"),
+      sort: "opened_on",
       render: (o) => (
         <span className="num text-muted-foreground">
           {dateFmt(o.opened_on)}
@@ -391,10 +387,8 @@ export function WorkOrdersPage() {
       />
       <HubTabs />
       <DataList
+        {...orders.table}
         columns={cols}
-        rows={orders.data}
-        error={orders.error}
-        loading={orders.loading}
         rowKey={(o) => o.work_order_id}
         empty={{
           title: "No work orders",

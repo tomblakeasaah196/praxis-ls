@@ -2,6 +2,7 @@
 const service = require("./corporate_entity.service");
 const dossierService = require("../entity-360.service");
 const validator = require("./corporate_entity.validator");
+const { asks, idFrom, day, oneOf } = require("../../../services/ai/read-facts");
 
 /**
  * AI surface for MOD-01.
@@ -50,17 +51,17 @@ module.exports = {
     },
     {
       key: "get_entity_cap_table",
-      service: (c, p) => service.capTable(c, p.entity_id || p, (p && p.as_of) || null), permission: { module: "MOD-01", action: "edit" },
+      service: (c, p) => service.capTable(c, p.entity_id, p.as_of || null), schema: asks({ entity_id: idFrom("list_entities"), as_of: day("The shareholding on that day, today when left out").optional() }), permission: { module: "MOD-01", action: "edit" },
       describe: "Shareholding reconciliation for one entity: holders, totals and any mismatch findings, optionally as of a past date.",
     },
     {
       key: "get_entity_renewals",
-      service: (c, p) => service.renewals(c, p.entity_id || p, (p && p.as_of) || null, { tax: true }), permission: { module: "MOD-01", action: "view" },
+      service: (c, p) => service.renewals(c, p.entity_id, p.as_of || null, { tax: true }), schema: asks({ entity_id: idFrom("list_entities"), as_of: day("What is lapsing as of that day, today when left out").optional() }), permission: { module: "MOD-01", action: "view" },
       describe: "Documents, registrations and tax registrations on one entity that have expired or are approaching expiry, most urgent first. Answers 'when does our France VAT certificate expire' and 'what is lapsing this quarter'.",
     },
     {
       key: "get_entity_letterhead",
-      service: (c, p) => service.letterhead(c, p.entity_id || p, (p && p.lang) || null, { tax: true }), permission: { module: "MOD-01", action: "view" },
+      service: (c, p) => service.letterhead(c, p.entity_id, p.lang || null, { tax: true }), schema: asks({ entity_id: idFrom("list_entities"), lang: oneOf(["fr", "en"], "One language only, both when left out").optional() }), permission: { module: "MOD-01", action: "view" },
       describe: "The letterhead/footer configuration for one entity and the rendered header, footer and payment block in both languages.",
     },
   ],

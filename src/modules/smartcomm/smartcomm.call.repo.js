@@ -7,39 +7,53 @@
  * row's CURRENT status, so two racing transitions (a hangup arriving the
  * same instant as the 30-minute cap) cannot both win: the second matches
  * zero rows and the service treats that as "already moved on".
+ *
+ * A CALL HAS A CALLER AND A CALLEE, OR IT IS A GROUP (16530). A group is a row
+ * of kind GROUP with no callee: its people are in comms_call_participant and its
+ * SQL in smartcomm.group-call.repo.js. Whoever started it stays its caller_id
+ * for good, long after they left it, so every read below that finds somebody by
+ * caller_id says DIRECT, or it would keep them "on a call" they are not on.
  */
 "use strict";
 
 const { atomically } = require("../../shared/db/tx");
+const { guarded } = require("../../shared/db/savepoint");
 const vocab = require("./smartcomm.call.vocab");
 
 const ACTIVE_STATUSES = ["RINGING", "IN_CALL"];
+const ON_HOLD = "(caller_away_since IS NOT NULL OR callee_away_since IS NOT NULL)";
 
-/** The user's active call (either role), or null. For NAMING the busy error;
- *  the partial unique indexes — not this SELECT — are the actual guard,
- *  because a pre-check can race itself between the SELECT and the INSERT. */
+/** The user's active one-to-one call (either role), or null. For NAMING the
+ *  busy error; the partial unique indexes — not this SELECT — are the actual
+ *  guard, because a pre-check can race itself between the SELECT and the INSERT.
+ *  A group is asked apart (`groupsOf`). */
 async function findActiveCall(client, userId) {
   const { rows } = await client.query(
     `SELECT * FROM comms_call
      WHERE (caller_id = $1 OR callee_id = $1) AND status IN ('RINGING','IN_CALL')
+       AND kind = 'DIRECT'
      LIMIT 1`,
     [userId],
   );
   return rows[0] || null;
 }
 
-/** Insert a RINGING call. Returns `{ call }` on success or
+/** Insert a RINGING call. `recordingOn` is the caller's choice and `callerApp`
+ *  how new their page is (16520). Returns `{ call }` on success or
  *  `{ call: null, busyWith }` when a partial unique index rejected the insert
  *  because one of the two users is already on a call (guide D8). The service
  *  decides which of the two users it was and says so in the error. */
-async function insertCall(client, { groupId, callerId, calleeId, turnToken = null }) {
+async function insertCall(client, {
+  groupId, callerId, calleeId, turnToken = null, waiting = false, recordingOn = true, callerApp = 0,
+}) {
   try {
-    const { rows } = await client.query(
-      `INSERT INTO comms_call (group_id, caller_id, callee_id, status, turn_token)
-       VALUES ($1, $2, $3, 'RINGING', $4)
+    // In a transaction of the caller's: a refused insert costs only itself.
+    const { rows } = await guarded(client, () => client.query(
+      `INSERT INTO comms_call (group_id, caller_id, callee_id, status, turn_token, waiting, recording_on, caller_app)
+       VALUES ($1, $2, $3, 'RINGING', $4, $5, $6, $7)
        RETURNING *`,
-      [groupId, callerId, calleeId, turnToken],
-    );
+      [groupId, callerId, calleeId, turnToken, waiting, recordingOn, callerApp],
+    ));
     return { call: rows[0], busyWith: null };
   } catch (err) {
     if (err && err.code === "23505") {
@@ -59,10 +73,172 @@ async function findCall(client, callId) {
   return rows[0] || null;
 }
 
+/** This person's one-to-one calls that are not over, with both names and how
+ *  long ago each was answered: at most one live, one on hold and one ringing. */
+async function openCallsForUser(client, userId) {
+  const { rows } = await client.query(
+    `SELECT c.*, cu.full_name AS caller_name, bu.full_name AS callee_name,
+            (EXTRACT(EPOCH FROM (now() - c.connected_at)) * 1000)::int AS elapsed_ms
+     FROM comms_call c
+     JOIN app_user cu ON cu.user_id = c.caller_id
+     JOIN app_user bu ON bu.user_id = c.callee_id
+     WHERE (c.caller_id = $1 OR c.callee_id = $1) AND c.status IN ('RINGING','IN_CALL')
+       AND c.kind = 'DIRECT'
+     ORDER BY c.started_at`,
+    [userId],
+  );
+  return rows;
+}
+
+/* ── On hold, waiting, and going from one call to the other (16510) ──────── */
+
+/** One thing at a time for these people: what they are on is about to change.
+ *  Held until the transaction ends; always taken in the same order. */
+async function lockPeople(client, userIds) {
+  for (const id of [...new Set(userIds)].sort()) {
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('comms_call:' || $1::text, 0))", [id]);
+  }
+}
+
+/** Does any of them have a call on hold, on either side of it? */
+async function anyHeldCall(client, { userIds, exceptId = null }) {
+  const { rows } = await client.query(
+    `SELECT EXISTS (SELECT 1 FROM comms_call
+       WHERE status = 'IN_CALL' AND ${ON_HOLD}
+         AND (caller_id = ANY($1::uuid[]) OR callee_id = ANY($1::uuid[]))
+         AND ($2::uuid IS NULL OR call_id <> $2)) AS held`,
+    [userIds, exceptId],
+  );
+  return rows[0].held === true;
+}
+
+/** The one-to-one call this person is on: the one they are not away from. The
+ *  other one may be, and then they are the one who waits on it. */
+async function callTheyAreOn(client, { userId, exceptId = null }) {
+  const { rows } = await client.query(
+    `SELECT * FROM comms_call
+     WHERE status = 'IN_CALL' AND kind = 'DIRECT'
+       AND ((caller_id = $1 AND caller_away_since IS NULL) OR (callee_id = $1 AND callee_away_since IS NULL))
+       AND ($2::uuid IS NULL OR call_id <> $2)
+     LIMIT 1`,
+    [userId, exceptId],
+  );
+  return rows[0] || null;
+}
+
+/** What somebody is on, in numbers only: how many answered one-to-one calls, how
+ *  many that ring them or that they dialled, how many callers who wait, and how
+ *  many groups they are on or are being rung for. Nobody can wait for somebody in
+ *  a group: there is no hold in one. */
+async function openCallCounts(client, userId) {
+  const { rows } = await client.query(
+    `SELECT count(*) FILTER (WHERE status = 'IN_CALL')::int AS in_call,
+            count(*) FILTER (WHERE status = 'RINGING' AND NOT waiting)::int AS ringing,
+            count(*) FILTER (WHERE status = 'RINGING' AND waiting)::int AS waiting,
+            (SELECT count(*)::int FROM comms_call_participant p JOIN comms_call g ON g.call_id = p.call_id
+              WHERE p.user_id = $1
+                AND (p.state IN ('JOINED','RINGING') OR (p.state = 'WAITING' AND g.status = 'IN_CALL'))) AS in_group
+     FROM comms_call
+     WHERE (caller_id = $1 OR callee_id = $1) AND status IN ('RINGING','IN_CALL')
+       AND kind = 'DIRECT'`,
+    [userId],
+  );
+  return rows[0];
+}
+
+const AWAY_COLUMNS = { caller: "caller_away_since", callee: "callee_away_since" };
+function awayColumn(side) {
+  if (!AWAY_COLUMNS[side]) throw new Error(`invalid call side: ${side}`);
+  return AWAY_COLUMNS[side];
+}
+
+async function setAway(client, { callId, side }) {
+  const col = awayColumn(side);
+  const { rows } = await client.query(
+    `UPDATE comms_call SET ${col} = COALESCE(${col}, clock_timestamp())
+     WHERE call_id = $1 AND status = 'IN_CALL' RETURNING *`,
+    [callId],
+  );
+  return rows[0] || null;
+}
+
+async function clearAway(client, { callId, side }) {
+  const { rows } = await client.query(
+    `UPDATE comms_call SET ${awayColumn(side)} = NULL WHERE call_id = $1 AND status = 'IN_CALL' RETURNING *`,
+    [callId],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * The live call goes on hold and the held one comes back, in one transaction.
+ * The unique indexes are checked as each row is written, and either order would
+ * count one person twice on the way, so the first is not counted for a moment
+ * (`waiting`).
+ */
+async function swapCalls(client, { from, to }) {
+  const set = (waiting) => client.query(
+    `UPDATE comms_call SET waiting = $2${waiting ? "" : `, ${awayColumn(from.side)} = clock_timestamp()`}
+     WHERE call_id = $1 AND status = 'IN_CALL' RETURNING *`,
+    [from.callId, waiting],
+  );
+  if (!(await set(true)).rows[0]) return { left: null, joined: null };
+  const joined = await clearAway(client, to);
+  const { rows } = await set(false);
+  return { left: rows[0] || null, joined };
+}
+
+/** Whoever waited for one of these people, and need not any more: that person
+ *  has no answered call left, and is not on a group (the call they were on may
+ *  have become one). The ring is an ordinary one from now on. */
+async function releaseWaiting(client, userIds) {
+  const { rows } = await client.query(
+    `UPDATE comms_call w SET waiting = false
+     WHERE w.callee_id = ANY($1::uuid[]) AND w.status = 'RINGING' AND w.waiting
+       AND NOT EXISTS (SELECT 1 FROM comms_call c
+                        WHERE c.status = 'IN_CALL' AND c.kind = 'DIRECT'
+                          AND (c.caller_id = w.callee_id OR c.callee_id = w.callee_id))
+       AND NOT EXISTS (SELECT 1 FROM comms_call_participant p
+                        WHERE p.user_id = w.callee_id AND p.state = 'JOINED')
+     RETURNING *`,
+    [userIds],
+  );
+  return rows;
+}
+
+/** Everybody who waits for one of these people, for the moment they can no longer
+ *  be put through (the call grew into a group). */
+async function callsWaitingFor(client, userIds) {
+  const { rows } = await client.query(
+    `SELECT * FROM comms_call
+     WHERE callee_id = ANY($1::uuid[]) AND status = 'RINGING' AND waiting AND kind = 'DIRECT'
+     ORDER BY call_id`,
+    [userIds],
+  );
+  return rows;
+}
+
+/**
+ * A call to somebody who is on another one (owner, 29/12/2026): stored closed,
+ * so it is a missed call on their list. It never rang, and the unique indexes
+ * (RINGING and IN_CALL only) do not see it.
+ */
+async function insertBusyCall(client, { groupId, callerId, calleeId }) {
+  const { rows } = await client.query(
+    `INSERT INTO comms_call (group_id, caller_id, callee_id, status, end_reason, ended_at)
+     VALUES ($1, $2, $3, 'BUSY', 'busy', now())
+     RETURNING *`,
+    [groupId, callerId, calleeId],
+  );
+  return rows[0];
+}
+
 /** Guarded transition: only moves the row if it is still `fromStatus`.
  *  Returns the updated row, or null when someone got there first. The
- *  end-reason set is enforced here since 14040 dropped its CHECK (audit B1). */
-async function transition(client, { callId, fromStatus, status, fields = {} }) {
+ *  end-reason set is enforced here since 14040 dropped its CHECK (audit B1).
+ *  `recordingAsRead`: only if the recording choice is still the one the caller
+ *  of this function read, for an answer that depends on it (16520). */
+async function transition(client, { callId, fromStatus, status, fields = {}, heldForS = null, recordingAsRead }) {
   if (fields.end_reason !== undefined && fields.end_reason !== null
       && !vocab.END_REASONS.includes(fields.end_reason)) {
     throw new Error(`invalid call end reason: ${fields.end_reason}`);
@@ -73,13 +249,68 @@ async function transition(client, { callId, fromStatus, status, fields = {} }) {
     params.push(value);
     setCols.push(`${col} = $${params.length}`);
   }
+  let guard = "";
+  // The end of a hold: only a call that is still on it, and has been that long.
+  if (heldForS !== null) {
+    params.push(heldForS);
+    guard += ` AND LEAST(caller_away_since, callee_away_since) <= clock_timestamp() - make_interval(secs => $${params.length}::int)`;
+  }
+  if (recordingAsRead !== undefined) {
+    params.push(recordingAsRead);
+    guard += ` AND recording_on IS NOT DISTINCT FROM $${params.length}::boolean`;
+  }
   const { rows } = await client.query(
     `UPDATE comms_call SET ${setCols.join(", ")}
-     WHERE call_id = $1 AND status = $2
+     WHERE call_id = $1 AND status = $2${guard}
      RETURNING *`,
     params,
   );
   return rows[0] || null;
+}
+
+/**
+ * The caller's recording choice (16520), while the call is still `fromStatus`.
+ * `at` and `by` are given only when it is turned on DURING the call: the
+ * transcript starts at that moment. Null when the call moved on, or when the
+ * choice was already the one asked for.
+ */
+async function setRecordingOn(client, { callId, fromStatus, on, at = null, by = null }) {
+  const { rows } = await client.query(
+    `UPDATE comms_call
+     SET recording_on = $3, recording_on_at = $4, recording_on_by = $5
+     WHERE call_id = $1 AND status = $2 AND recording_on IS DISTINCT FROM $3
+     RETURNING *`,
+    [callId, fromStatus, on, at, by],
+  );
+  return rows[0] || null;
+}
+
+/** This one of the two shows a screen: while they talk, and nobody else does. */
+async function setPresenter(client, { callId, userId }) {
+  const { rows } = await client.query(
+    `UPDATE comms_call SET presenter_id = $2, people_rev = people_rev + 1
+      WHERE call_id = $1 AND kind = 'DIRECT' AND status = 'IN_CALL'
+        AND caller_away_since IS NULL AND callee_away_since IS NULL
+        AND (presenter_id IS NULL OR presenter_id = $2)
+      RETURNING *`,
+    [callId, userId],
+  );
+  return rows[0] || null;
+}
+/** They stopped. Null when they were not showing any more. */
+async function clearPresenter(client, { callId, userId }) {
+  const { rows } = await client.query(
+    `UPDATE comms_call SET presenter_id = NULL, people_rev = people_rev + 1
+      WHERE call_id = $1 AND presenter_id = $2 RETURNING *`,
+    [callId, userId],
+  );
+  return rows[0] || null;
+}
+
+/** How new one side's open page is (16520). */
+async function setCallApp(client, { callId, side, app }) {
+  const column = side === "caller" ? "caller_app" : "callee_app";
+  await client.query(`UPDATE comms_call SET ${column} = $2 WHERE call_id = $1 AND ${column} <> $2`, [callId, app]);
 }
 
 /**
@@ -140,6 +371,7 @@ async function listRingingForUser(client, { userId, windowS }) {
      JOIN app_user u ON u.user_id = c.caller_id
      WHERE c.callee_id = $1
        AND c.status = 'RINGING'
+       AND NOT c.waiting
        AND c.started_at > now() - make_interval(secs => $2::int)
      ORDER BY c.started_at DESC`,
     [userId, windowS],
@@ -147,14 +379,15 @@ async function listRingingForUser(client, { userId, windowS }) {
   return rows;
 }
 
-/** The other participant of a LIVE call (RINGING or IN_CALL), relative to
- *  `userId`; null for a stranger or a call that has ended (audit C5). */
+/** The other person of a LIVE one-to-one call (RINGING or IN_CALL), relative to
+ *  `userId`; null for a stranger or a call that has ended (audit C5), and for a
+ *  group: its devices speak to the call server, never to each other. */
 async function liveCounterpart(client, { callId, userId }) {
   const { rows } = await client.query(
     `SELECT CASE WHEN caller_id = $2 THEN callee_id ELSE caller_id END AS user_id
      FROM comms_call
      WHERE call_id = $1 AND (caller_id = $2 OR callee_id = $2)
-       AND status IN ('RINGING','IN_CALL')`,
+       AND status IN ('RINGING','IN_CALL') AND kind = 'DIRECT'`,
     [callId, userId],
   );
   return rows[0] || null;
@@ -173,11 +406,15 @@ async function ensureTurnToken(client, { callId, token }) {
   return rows[0] ? rows[0].turn_token : null;
 }
 
-/** Does `userId` participate in this call at all (any status)? */
+/** Was `userId` on this call at all (any status)? In a group: did they ever
+ *  come in. Somebody who was only rung was not on it. */
 async function isParticipant(client, { callId, userId }) {
   const { rows } = await client.query(
     `SELECT 1 AS ok FROM comms_call
-     WHERE call_id = $1 AND (caller_id = $2 OR callee_id = $2)`,
+     WHERE call_id = $1 AND (caller_id = $2 OR callee_id = $2) AND kind = 'DIRECT'
+     UNION ALL
+     SELECT 1 FROM comms_call_participant
+     WHERE call_id = $1 AND user_id = $2 AND joined_at IS NOT NULL`,
     [callId, userId],
   );
   return rows.length > 0;
@@ -211,8 +448,8 @@ async function isDirectChannel(client, groupId) {
   return rows.length > 0;
 }
 
-/** The user's calls, newest first, with what the Calls list badges: the
- *  transcription state (on the row) and the summary's status. */
+/** The user's one-to-one calls, newest first, with what the Calls list badges:
+ *  the transcription state (on the row) and the summary's status. */
 async function listCallsForUser(client, userId, { limit = 50 } = {}) {
   const { rows } = await client.query(
     `SELECT c.*, g.name AS channel_name,
@@ -224,7 +461,7 @@ async function listCallsForUser(client, userId, { limit = 50 } = {}) {
      JOIN app_user cu ON cu.user_id = c.caller_id
      JOIN app_user bu ON bu.user_id = c.callee_id
      LEFT JOIN comms_call_summary s ON s.call_id = c.call_id
-     WHERE c.caller_id = $1 OR c.callee_id = $1
+     WHERE (c.caller_id = $1 OR c.callee_id = $1) AND c.kind = 'DIRECT'
      ORDER BY c.started_at DESC
      LIMIT $2`,
     [userId, Math.max(1, Math.min(200, limit))],
@@ -299,6 +536,11 @@ async function lastSeen(client, userIds) {
  * (smartcomm.call.pipeline.service.js) owns the order of these writes.
  */
 
+/** The CHECK 16540 dropped, held here for the two tables that had it. */
+function assertSide(side) {
+  if (!vocab.isSide(side)) throw new Error(`invalid call side: ${side}`);
+}
+
 /**
  * One recorded part. Re-uploading a part that is still PENDING replaces its
  * bytes in place (a retry after a lost acknowledgement); a part that already
@@ -306,25 +548,29 @@ async function lastSeen(client, userIds) {
  * leaves storage alone and never re-sends it to a provider.
  */
 async function upsertRecordingPart(client, {
-  callId, side, partIndex, partCount, vaultRef, mediaType, sizeBytes, durationSeconds,
+  callId, side, partIndex, partCount, vaultRef, mediaType, sizeBytes, durationSeconds, startedMs = null,
 }) {
   if (!Number.isInteger(durationSeconds) || durationSeconds < 0 || durationSeconds > vocab.PART_MAX_SECONDS) {
     throw new Error(`invalid part duration: ${durationSeconds}`);
   }
+  assertSide(side);
   const { rows } = await client.query(
     `INSERT INTO comms_call_recording
-       (call_id, side, part_index, part_count, vault_ref, media_type, size_bytes, duration_seconds)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       (call_id, side, part_index, part_count, vault_ref, media_type, size_bytes, duration_seconds, started_ms)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (call_id, side, part_index) DO UPDATE SET
        part_count       = EXCLUDED.part_count,
        vault_ref        = EXCLUDED.vault_ref,
        media_type       = EXCLUDED.media_type,
        size_bytes       = EXCLUDED.size_bytes,
        duration_seconds = EXCLUDED.duration_seconds,
+       started_ms       = EXCLUDED.started_ms,
+       voice            = NULL,
+       voice_ms         = NULL,
        error            = NULL
      WHERE comms_call_recording.transcript_status = 'PENDING'
      RETURNING *`,
-    [callId, side, partIndex, partCount, vaultRef, mediaType, sizeBytes, durationSeconds],
+    [callId, side, partIndex, partCount, vaultRef, mediaType, sizeBytes, durationSeconds, startedMs],
   );
   return rows[0] || null;
 }
@@ -338,13 +584,15 @@ async function findRecordingPart(client, { callId, side, partIndex }) {
   return rows[0] || null;
 }
 
-/** Bytes a side has stored, not counting one part (the one being replaced). */
-async function sideUploadedBytes(client, { callId, side, exceptPartIndex = null }) {
+/** Bytes a side has stored, not counting one part (the one being replaced), and
+ *  its highest part number: of one stay's numbers, when `base` is given. */
+async function sideUploadedBytes(client, { callId, side, exceptPartIndex = null, base = null }) {
   const { rows } = await client.query(
-    `SELECT coalesce(sum(size_bytes), 0)::bigint AS bytes, coalesce(max(part_index), 0) AS max_part
+    `SELECT coalesce(sum(size_bytes), 0)::bigint AS bytes,
+            coalesce(max(part_index) FILTER (WHERE $4::int IS NULL OR part_index BETWEEN $4 + 1 AND $4 + $5), 0) AS max_part
      FROM comms_call_recording
      WHERE call_id = $1 AND side = $2 AND ($3::int IS NULL OR part_index <> $3)`,
-    [callId, side, exceptPartIndex],
+    [callId, side, exceptPartIndex, base, vocab.STAY_NUMBERS],
   );
   return { bytes: Number(rows[0].bytes), maxPart: Number(rows[0].max_part) };
 }
@@ -402,6 +650,25 @@ async function claimPart(client, { recordingId, staleMinutes, maxRuns }) {
     [recordingId, staleMinutes, maxRuns],
   );
   return rows[0] || null;
+}
+
+/** Where somebody speaks in a waiting part, once it was listened to (16540). */
+async function setPartVoice(client, { recordingId, voice, voiceMs }) {
+  const { rows } = await client.query(
+    `UPDATE comms_call_recording SET voice = $2::jsonb, voice_ms = $3
+      WHERE recording_id = $1 AND transcript_status = 'PENDING' RETURNING *`,
+    [recordingId, JSON.stringify(voice), voiceMs],
+  );
+  return rows[0] || null;
+}
+
+/** Give claimed parts back: no service had room for them, so it was no run. */
+async function releaseParts(client, recordingIds) {
+  await client.query(
+    `UPDATE comms_call_recording SET transcribe_started_at = NULL, job_runs = greatest(job_runs - 1, 0)
+      WHERE recording_id = ANY($1::uuid[]) AND transcript_status = 'PENDING'`,
+    [recordingIds],
+  );
 }
 
 /**
@@ -500,6 +767,10 @@ async function partsAwaitingPurge(client, { olderThanDays, limit = 500, skip = [
   return rows;
 }
 
+/** The summaries the time limit for texts leaves alone: one that was sent is a
+ *  message, one that is KEPT is the record of the call itself (D12). */
+const STAYS_SQL = "draft_status IN ('SENT', 'KEPT')";
+
 /** Calls whose text is past the retention window (PR-6, G3): ended long
  *  enough ago and still holding a transcript or an unsent draft. */
 async function callsWithExpiredText(client, { olderThanDays, limit = 500 }) {
@@ -508,7 +779,7 @@ async function callsWithExpiredText(client, { olderThanDays, limit = 500 }) {
       WHERE COALESCE(c.ended_at, c.started_at) <= now() - make_interval(days => $1::int)
         AND (EXISTS (SELECT 1 FROM comms_call_transcript t WHERE t.call_id = c.call_id)
              OR EXISTS (SELECT 1 FROM comms_call_summary s WHERE s.call_id = c.call_id
-                         AND s.draft_status <> 'SENT'))
+                         AND NOT s.${STAYS_SQL}))
       ORDER BY c.started_at
       LIMIT $2`,
     [olderThanDays, limit],
@@ -517,24 +788,58 @@ async function callsWithExpiredText(client, { olderThanDays, limit = 500 }) {
 }
 
 /** Delete a set of calls' transcripts and unsent drafts. A SENT summary is a
- *  message in the conversation and stays. */
+ *  message in the conversation and stays, and so does a KEPT one. */
 async function deleteCallText(client, callIds) {
   const t = await client.query("DELETE FROM comms_call_transcript WHERE call_id = ANY($1::uuid[])", [callIds]);
   // The retired browser live log (PR-1) is text about the call too.
   await client.query("DELETE FROM comms_call_live_log WHERE call_id = ANY($1::uuid[])", [callIds]);
   const s = await client.query(
-    "DELETE FROM comms_call_summary WHERE call_id = ANY($1::uuid[]) AND draft_status <> 'SENT'",
+    `DELETE FROM comms_call_summary WHERE call_id = ANY($1::uuid[]) AND NOT ${STAYS_SQL}`,
     [callIds],
   );
   return { transcripts: t.rowCount || 0, drafts: s.rowCount || 0 };
 }
 
+/** The one-to-one calls of one person, whose records are erased whole. In a
+ *  group what the others said is not theirs to erase: see `eraseSide`. */
 async function callIdsForUser(client, userId) {
   const { rows } = await client.query(
-    "SELECT call_id FROM comms_call WHERE caller_id = $1 OR callee_id = $1",
+    "SELECT call_id FROM comms_call WHERE (caller_id = $1 OR callee_id = $1) AND kind = 'DIRECT'",
     [userId],
   );
   return rows.map((r) => r.call_id);
+}
+
+/**
+ * One person's own words of one group call, for good: their lines, and with them
+ * the summary that was made of everybody's, unless it was sent as a message. The
+ * others' words stay. A part of theirs that nobody has transcribed yet is closed,
+ * so its words cannot come in afterwards. When they spoke goes too.
+ */
+async function eraseSide(client, { callId, side }) {
+  return atomically(client, async () => {
+    await client.query(
+      "UPDATE comms_call_participant SET words_erased_at = COALESCE(words_erased_at, now()) WHERE call_id = $1 AND 'p' || seat = $2",
+      [callId, side],
+    );
+    await client.query(
+      `UPDATE comms_call_recording SET transcript_status = 'FAILED', error = 'erased', transcribed_at = now()
+        WHERE call_id = $1 AND side = $2 AND transcript_status = 'PENDING'`,
+      [callId, side],
+    );
+    await client.query("UPDATE comms_call_recording SET voice = NULL, voice_ms = NULL WHERE call_id = $1 AND side = $2", [callId, side]);
+    const t = await client.query("DELETE FROM comms_call_transcript WHERE call_id = $1 AND side = $2", [callId, side]);
+    const s = await client.query("DELETE FROM comms_call_summary WHERE call_id = $1 AND draft_status <> 'SENT'", [callId]);
+    return { transcripts: t.rowCount || 0, drafts: s.rowCount || 0 };
+  });
+}
+
+async function unpurgedPartsForSide(client, { callId, side }) {
+  const { rows } = await client.query(
+    "SELECT recording_id, vault_ref FROM comms_call_recording WHERE call_id = $1 AND side = $2 AND purged_at IS NULL",
+    [callId, side],
+  );
+  return rows;
 }
 
 async function unpurgedPartsForCalls(client, callIds) {
@@ -585,10 +890,12 @@ async function bumpTranscriptionAttempts(client, callId) {
   return rows[0] || null;
 }
 
-async function markFinalised(client, callId) {
+/** `upTo`: how far the words went that this was made of. What came in after them,
+ *  while the summary was being written, is not in it. */
+async function markFinalised(client, callId, upTo) {
   const { rows } = await client.query(
-    `UPDATE comms_call SET finalised_at = now() WHERE call_id = $1 RETURNING *`,
-    [callId],
+    `UPDATE comms_call SET finalised_at = $2 WHERE call_id = $1 RETURNING *`,
+    [callId, upTo],
   );
   return rows[0] || null;
 }
@@ -641,7 +948,8 @@ async function listCurrentTranscripts(client, callId, side = null) {
  */
 async function insertTranscriptRows(client, { callId, side, rows: parts }) {
   if (!parts.length) return [];
-  // The CHECKs 14040 dropped, held here instead.
+  // The CHECKs 14040 and 16540 dropped, held here instead.
+  assertSide(side);
   const bad = parts.find((p) => !vocab.isValidTranscriptRow(p));
   if (bad) {
     throw new Error(`invalid transcript row: provider=${bad.provider} certified=${bad.certified}`);
@@ -680,17 +988,22 @@ async function insertTranscriptRows(client, { callId, side, rows: parts }) {
  * B6). The status is checked by the upsert itself, on the row as it is at that
  * moment, so a summary sent or discarded while the pipeline was working is
  * never revived. Returns null when the existing row was not a pending draft.
+ *
+ * `status` KEPT: the summary of a call that grew (D12). It is final, and only a
+ * better one takes its place: made of more words, when a late piece came in, and
+ * never the bare transcript in the place of a summary.
  */
 async function upsertSummaryDraft(client, {
-  callId, summaryText, keyPoints, followUps, language, provenance,
+  callId, summaryText, keyPoints, followUps, language, provenance, status = "PENDING_REVIEW",
 }) {
+  if (status !== "PENDING_REVIEW" && status !== "KEPT") throw new Error(`invalid draft status: ${status}`);
   if (!vocab.SUMMARY_PROVENANCES.includes(provenance)) {
     throw new Error(`invalid summary provenance: ${provenance}`);
   }
   const { rows } = await client.query(
     `INSERT INTO comms_call_summary
-       (call_id, summary_text, key_points, follow_ups, language, provenance)
-     VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, $6)
+       (call_id, summary_text, key_points, follow_ups, language, provenance, draft_status)
+     VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, $6, $7)
      ON CONFLICT (call_id) DO UPDATE SET
        summary_text = EXCLUDED.summary_text,
        key_points   = EXCLUDED.key_points,
@@ -698,8 +1011,10 @@ async function upsertSummaryDraft(client, {
        language     = EXCLUDED.language,
        provenance   = EXCLUDED.provenance
      WHERE comms_call_summary.draft_status = 'PENDING_REVIEW'
+        OR (comms_call_summary.draft_status = 'KEPT'
+            AND (EXCLUDED.provenance <> 'transcript-only' OR comms_call_summary.provenance = 'transcript-only'))
      RETURNING *`,
-    [callId, summaryText, JSON.stringify(keyPoints || []), JSON.stringify(followUps || []), language, provenance],
+    [callId, summaryText, JSON.stringify(keyPoints || []), JSON.stringify(followUps || []), language, provenance, status],
   );
   return rows[0] || null;
 }
@@ -845,6 +1160,8 @@ async function pendingDraftsInChannel(client, { groupId, userId, limit = 5 }) {
      FROM comms_call_summary s
      JOIN comms_call c ON c.call_id = s.call_id
      WHERE c.group_id = $1 AND c.caller_id = $2 AND s.draft_status = 'PENDING_REVIEW'
+       AND NOT EXISTS (SELECT 1 FROM comms_call_participant p
+                       WHERE p.call_id = c.call_id AND p.user_id = $2 AND p.removed_at IS NOT NULL)
        AND EXISTS (SELECT 1 FROM feature_state f
                    WHERE f.feature_key = 'call_recording' AND f.state = 'on')
      ORDER BY s.put_away_at NULLS FIRST, c.started_at DESC
@@ -858,9 +1175,24 @@ module.exports = {
   ensureTurnToken,
   ACTIVE_STATUSES,
   findActiveCall,
+  openCallsForUser,
+  lockPeople,
+  anyHeldCall,
+  callTheyAreOn,
+  openCallCounts,
+  setAway,
+  clearAway,
+  swapCalls,
+  releaseWaiting,
+  callsWaitingFor,
   insertCall,
+  insertBusyCall,
   findCall,
   transition,
+  setRecordingOn,
+  setCallApp,
+  setPresenter,
+  clearPresenter,
   liveCounterpart,
   isParticipant,
   directPartner,
@@ -872,6 +1204,8 @@ module.exports = {
   callsWithExpiredText,
   deleteCallText,
   callIdsForUser,
+  eraseSide,
+  unpurgedPartsForSide,
   unpurgedPartsForCalls,
   lastSeen,
   // The ring half (PR-3 ack; PR-4 pushes and the ringing read).
@@ -885,6 +1219,8 @@ module.exports = {
   listRecordingParts,
   declareSide,
   claimPart,
+  setPartVoice,
+  releaseParts,
   reopenFailedPart,
   setPartResult,
   listStalledParts,

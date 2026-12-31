@@ -2,27 +2,19 @@
 const service = require("./treasury_account.service");
 const validator = require("./treasury_account.validator");
 const access = require("./treasury_account.access");
-const { AppError } = require("../../../utils/errors");
+const { asks, idFrom, oneOf } = require("../../../services/ai/read-facts");
 
-/**
+/*
  * D4 (15/12/2026): MOD-09 `view` opens the pickers, not the money. The
  * assistant answers the same reader the screen does: whoever lacks MOD-09
  * `edit` and Journals `view` gets an account cut to picker fields and no
- * ledger lines. Grants are identity data, read on the LIVE schema even while
- * the assistant runs in TEST (as search_help does).
+ * ledger lines (treasury_account.access.js).
  */
-async function wide(client, caller) {
-  if (!caller || !caller.user_id) return false;
-  if (caller.is_ceo) return true;
-  const { onLedger } = require("../../ai/governance/governance.service");
-  const user = { user_id: caller.user_id, role_ids: caller.role_ids || [], is_ceo: false };
-  const reach = await onLedger(client, (live) => access.reachFor(live, user));
-  return Boolean(reach && reach.wide);
-}
-
 async function listForReader(client, params, caller) {
-  const rows = await service.list(client, params);
-  if (await wide(client, caller)) return rows;
+  const reads = await access.wideFor(client, caller);
+  // Nor an order by the day an account was last changed, which a picker does not say.
+  const rows = await service.list(client, reads ? params : { ...params, sort: undefined });
+  if (reads) return rows;
   const cut = rows.map(access.forPicker);
   for (const k of ["total", "limit", "offset"]) if (rows[k] !== undefined) cut[k] = rows[k];
   return cut;
@@ -30,13 +22,11 @@ async function listForReader(client, params, caller) {
 
 async function getForReader(client, id, caller) {
   const row = await service.get(client, id);
-  return row && !(await wide(client, caller)) ? access.forPicker(row) : row;
+  return row && !(await access.wideFor(client, caller)) ? access.forPicker(row) : row;
 }
 
 async function linesForReader(client, p, caller) {
-  if (!(await wide(client, caller))) {
-    throw new AppError("TREASURY_READ_DENIED", "Treasury balances, statements and bank papers are open to the people who keep the books.", 403);
-  }
+  await access.assertReader(client, caller);
   return require("../treasury-360.service").movementLines(client, { id: p.treasury_account_id, side: p.side || null, period: p.period || "all", q: p });
 }
 
@@ -47,7 +37,7 @@ module.exports = {
     { key: "get_treasury_account", service: getForReader, permission: { module: "MOD-09", action: "view" }, describe: "Get a treasury account by id." },
     // The ledger lines behind the account 360's movement tiles (Debits, Credits,
     // This month, This year) — the same rows those sums are added up from.
-    { key: "treasury_account_lines", service: linesForReader, permission: { module: "MOD-09", action: "view" }, describe: "Validated ledger lines posted to a treasury account's GL leaf, newest first. Params: treasury_account_id, side ('debit' | 'credit', optional), period ('all' | 'mtd' | 'ytd', default all), limit (≤100), offset. Returns { rows, total }." },
+    { key: "treasury_account_lines", service: linesForReader, schema: asks({ treasury_account_id: idFrom("list_treasury_accounts"), side: oneOf(["debit", "credit"], "Only what came in (debit) or went out (credit)").optional(), period: oneOf(["all", "mtd", "ytd"], "All, this month or this year so far").optional() }), permission: { module: "MOD-09", action: "view" }, describe: "Validated ledger lines posted to a treasury account's GL leaf, newest first. Params: treasury_account_id, side ('debit' | 'credit', optional), period ('all' | 'mtd' | 'ytd', default all), limit (≤100), offset. Returns { rows, total }." },
   ],
   writes: [
     { key: "create_treasury_account", service: (c, p, actor) => (({ entity_id, category_id, ...body }) => service.create(c, { entityId: entity_id, categoryId: category_id, ...body, actor }))(p), schema: validator.schemas.create, permission: { module: "MOD-09", action: "create" }, confirm: true, describe: "Add a treasury account mapped to a class-5 GL account." },
@@ -59,5 +49,5 @@ module.exports = {
     // is governed exactly like the screen's and answers { pending: true }.
     { key: "set_treasury_account_active", service: (c, p, actor) => service.setActive(c, { id: p.treasury_account_id, active: p.active, forceClearPrimary: p.force_clear_primary === true, replacementAccountId: p.replacement_account_id || null, actor }), schema: validator.schemas.aiSetActive, permission: { module: "MOD-09", action: "edit" }, confirm: true, describe: "Activate or deactivate a treasury account by id. Deactivating the primary account needs replacement_account_id (another active account of the same category) or force_clear_primary: true. In LIVE the deactivation waits for approval." },
   ],
-  wide, listForReader, getForReader, linesForReader,
+  wide: access.wideFor, listForReader, getForReader, linesForReader,
 };

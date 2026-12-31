@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ClientSelect } from "@/components/record-select";
 import { Field, Select } from "@/components/ui/modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
@@ -26,13 +27,14 @@ import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
 import { useCloseGuard } from "@/lib/use-close-guard";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
+import { pickedOf } from "@/lib/picked";
 import { answerProblems, answersFor, refusedFields } from "./detail-answers";
 import {
   DetailFieldGroups, displaysFromDetails, valuesFromDetails, type DetailDisplays, type DetailValues,
 } from "./detail-fields";
 import { dossierBody } from "./dossier-form-model";
 import {
-  aboutInCharge, ClientSelect, InChargeSelect, NoFormYet, ServiceTypeSelect, type PickedClient, type PickedPerson,
+  aboutInCharge, InChargeSelect, NoFormYet, ServiceTypeSelect, type PickedPerson,
 } from "./file-form-parts";
 import { useNewCarrier } from "./use-new-carrier";
 
@@ -60,7 +62,7 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
   const services = useList<api.ServiceType>("/service-types");
 
   const [entityId, setEntityId] = React.useState(row.entity_id ?? "");
-  const [client, setClient] = React.useState<PickedClient>(row.client_id ? { id: row.client_id, name: row.client_name || "" } : null);
+  const [client, setClient] = React.useState(() => pickedOf(row.client_id, row.client_name));
   const [serviceTypeId, setServiceTypeId] = React.useState(row.service_type_id ?? "");
   const [title, setTitle] = React.useState(row.title ?? "");
   const [person, setPerson] = React.useState<PickedPerson>(row.owner_ops_id ? { id: row.owner_ops_id, name: row.in_charge_name || "" } : null);

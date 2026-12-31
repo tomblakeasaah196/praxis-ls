@@ -999,6 +999,11 @@ const WORDS = {
     lead: [["Every page of the scan is read. Its words are now found from Learning and inside the document.", "Toutes les pages du scan sont lues. Ses mots se trouvent maintenant depuis Apprendre et dans le document."]],
     go: ["Open the Document", "Ouvrir le document"],
   },
+  "reference.read_by_all": {
+    head: [["Everyone has read {title}", "Tout le monde a lu {title}"], ["Everyone you asked has read it", "Tout le monde a lu le document"]],
+    lead: [["All {count} people you asked have marked it as read.", "Les {count} personnes à qui vous l'avez demandé l'ont lu."], ["Everyone you asked has marked it as read.", "Toutes les personnes à qui vous l'avez demandé l'ont lu."]],
+    go: ["See Who Has Read It", "Voir qui l'a lu"],
+  },
   "calendar_event.participant_invited": {
     head: [["You are invited: {title}", "Invitation\u00a0: {title}"], ["You are invited to an event", "Vous avez une invitation"]],
     lead: [["{actor} invites you. Say whether you are coming.", "Invitation {de actor}. Dites si vous venez."], ["Say whether you are coming.", "Dites si vous venez."]],
@@ -1090,10 +1095,35 @@ const WORDS = {
     lead: [["In Smart Comms.", "Dans Communications."]],
     go: ["Read and Answer", "Lire et répondre"],
   },
+  "comms.group_call_missed": {
+    head: [["Missed group call: {person}", "Appel de groupe manqué\u00a0: {person}"], ["You missed a group call", "Vous avez manqué un appel de groupe"]],
+    lead: [["It came from {group}, on {at}.", "Appel dans {group}, le {at}."], ["Open the call to see who was on it.", "Ouvrez l'appel pour voir qui y était."]],
+    go: ["Open the Call", "Ouvrir l'appel"],
+  },
   "comms.call_summary_ready": {
     head: [["The summary of your call with {person} is ready", "Le résumé de votre appel avec {person} est prêt"], ["The summary of your call is ready", "Le résumé de votre appel est prêt"]],
     lead: [["You called on {at}. Check the summary, then send it.", "Appel du {at}. Vérifiez le résumé, puis envoyez-le."], ["Check it, then send it.", "Vérifiez-le, puis envoyez-le."]],
     go: ["Review the Summary", "Vérifier le résumé"],
+    variants: {
+      // It posted itself: nothing is asked of anybody.
+      sent: {
+        head: [["The summary of your call with {person} is sent", "Le résumé de votre appel avec {person} est envoyé"], ["The summary of your call is sent", "Le résumé de votre appel est envoyé"]],
+        lead: [["You called on {at}. The summary is in the conversation.", "Appel du {at}. Le résumé est dans la conversation."], ["It is in the conversation.", "Il est dans la conversation."]],
+        go: ["Open the Conversation", "Ouvrir la conversation"],
+      },
+      group: { head: [["The summary of your group call is ready", "Le résumé de votre appel de groupe est prêt"]] },
+      group_sent: {
+        head: [["The summary of your group call is sent", "Le résumé de votre appel de groupe est envoyé"]],
+        lead: [["You called on {at}. The summary is in the conversation.", "Appel du {at}. Le résumé est dans la conversation."], ["It is in the conversation.", "Il est dans la conversation."]],
+        go: ["Open the Conversation", "Ouvrir la conversation"],
+      },
+      // Whoever was on a group call and reads its summary on the record only.
+      record: {
+        head: [["The summary of your group call is ready", "Le résumé de votre appel de groupe est prêt"]],
+        lead: [["You were on this call on {at}. The summary is on its record.", "Appel du {at}. Le résumé se trouve sur sa fiche."], ["It is on the record of the call.", "Il se trouve sur la fiche de l'appel."]],
+        go: ["Open the Call", "Ouvrir l'appel"],
+      },
+    },
   },
   "support.replied": {
     head: [["Praxis replied to your ticket", "Praxis a répondu à votre ticket"]],

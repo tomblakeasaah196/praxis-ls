@@ -62,6 +62,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { SendContractDialog } from "@/components/send-contract-dialog";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
+import { RecordDetails } from "@/components/record-details";
 import { SignatureChainOnRecord } from "@/features/vault/sign-document";
 import { ContractPreview } from "./contract-preview";
 import { ClauseList } from "./contract-clauses";
@@ -864,24 +865,27 @@ export function ContractPage() {
                   value: "details",
                   label: tr("Details"),
                   content: (
-                    <FieldsPanel
-                      catalog={w.catalog}
-                      states={states}
-                      typed={typed}
-                      onSet={setField}
-                      onReset={resetField}
-                      editable={fieldEditable}
-                      currency={currency}
-                      onCurrency={(cur) => {
-                        setCurrency(cur);
-                        change();
-                      }}
-                      onFocusField={setFocusField}
-                      asked={asked}
-                      draftField={editable && can("edit") ? draftField : undefined}
-                      drafting={busy === "draft"}
-                      onDraft={() => draftField && void draftWithAi(draftField)}
-                    />
+                    <div className="space-y-4">
+                      <FieldsPanel
+                        catalog={w.catalog}
+                        states={states}
+                        typed={typed}
+                        onSet={setField}
+                        onReset={resetField}
+                        editable={fieldEditable}
+                        currency={currency}
+                        onCurrency={(cur) => {
+                          setCurrency(cur);
+                          change();
+                        }}
+                        onFocusField={setFocusField}
+                        asked={asked}
+                        draftField={editable && can("edit") ? draftField : undefined}
+                        drafting={busy === "draft"}
+                        onDraft={() => draftField && void draftWithAi(draftField)}
+                      />
+                      <RecordDetails kind="hr_contract" id={contractId} readWith={[c, dossier.data]} />
+                    </div>
                   ),
                 },
                 {

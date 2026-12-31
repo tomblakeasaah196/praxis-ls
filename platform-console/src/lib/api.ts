@@ -4,7 +4,7 @@
 // access token (POST /auth/refresh) and retries; only if THAT fails does it
 // clear the session and bounce to login. Keeps an admin signed in past the short
 // access TTL instead of getting kicked out on the next request.
-import type { DomainDnsRow, LoginResult, PaperFamily, PaperLanguage, PlatformUser, SupportAttachment, SupportTicket, TenantLanguages } from "./types";
+import type { CompanyWall, DomainDnsRow, LoginResult, PaperFamily, PaperLanguage, PlatformUser, SupportAttachment, SupportTicket, TenantLanguages } from "./types";
 
 import { reportReachable } from "./reachability";
 import { reportCaught } from "./error-reporting";
@@ -499,6 +499,7 @@ export const platform = {
   domainDns: (slug: string) =>
     api<DomainDnsRow[]>(`/tenants/${encodeURIComponent(slug)}/domains/dns`),
 
+  companyWall: (slug: string) => api<CompanyWall>(`/tenants/${encodeURIComponent(slug)}/company-wall`),
   features: (slug: string) => api(`/tenants/${encodeURIComponent(slug)}/features`),
   setFeature: (slug: string, key: string, state: "on" | "off") =>
     api(`/tenants/${encodeURIComponent(slug)}/features/${encodeURIComponent(key)}`, { method: "PATCH", body: { state } }),
@@ -949,7 +950,8 @@ export const referenceLibrary = {
     api<ReferenceDocument>(`${rl}/editions/${id}`, { method: "PATCH", body }),
   /** Give up an edition being prepared; a document with nothing else goes with it (`deleted`). */
   dropDraft: (id: string) => api<{ deleted?: boolean }>(`${rl}/editions/${id}`, { method: "DELETE" }),
-  publish: (id: string) => api<ReferenceDocument>(`${rl}/editions/${id}/publish`, { method: "POST" }),
+  /** `askAgainBy`: whoever had to read the edition it replaces, in any company, is asked to read this one by that day. */
+  publish: (id: string, askAgainBy?: string | null) => api<ReferenceDocument>(`${rl}/editions/${id}/publish`, { method: "POST", body: askAgainBy ? { ask_again_by: askAgainBy } : {} }),
   changeFile: (id: string, body: ReferenceFileFacts) => api<ReferenceDocument>(`${rl}/files/${id}`, { method: "PATCH", body }),
   removeFile: (id: string) => api<ReferenceDocument>(`${rl}/files/${id}`, { method: "DELETE" }),
   readAgain: (id: string) => api<ReferenceDocument>(`${rl}/files/${id}/read`, { method: "POST" }),

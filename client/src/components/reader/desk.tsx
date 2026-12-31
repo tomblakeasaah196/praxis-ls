@@ -18,7 +18,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { loadPdfjs } from "@/lib/pdfjs";
 import { cn } from "@/lib/cn";
 import { tr, tv } from "@/lib/i18n";
-import type { ScanWord } from "@/lib/reading-api";
+import type { Highlight, ScanWord } from "@/lib/reading-api";
 import { reportFailure } from "@/lib/fault-capture";
 import { boxesOf, isPicture, layWords, type Box, type Run } from "./words";
 
@@ -33,9 +33,11 @@ const sharpness = (w: number) => Math.min(3000 / w, Math.max(window.devicePixelR
 
 type Size = { w: number; h: number };
 export type Match = { page: number; nth: number };
+export type Said = { page: number; words: string; nth: number };
 /** The words of a page that is a picture, or null when it has none to give. */
 export type ScanWords = (page: number) => Promise<readonly ScanWord[] | null>;
-export type DeskHandle = { goTo: (page: number) => void; focus: () => void };
+/** `share`: how far down the page, from 0 to 1; its top without one. */
+export type DeskHandle = { goTo: (page: number, share?: number) => void; focus: () => void };
 
 export type DeskProps = {
   doc: PDFDocumentProxy;
@@ -49,12 +51,15 @@ export type DeskProps = {
   query: string;
   match: Match | null;
   scanWords?: ScanWords;
+  highlights: readonly Highlight[];
+  /** The words being read aloud: lit, and followed down the page by whoever is looking at them. */
+  said?: Said | null;
   onPage: (page: number) => void;
   /** The scale in use, 1 being the printed size. */
   onScale: (scale: number) => void;
 };
 
-export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc, first, title, startAt, zoom, night, query, match, scanWords, onPage, onScale }, ref) {
+export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc, first, title, startAt, zoom, night, query, match, scanWords, highlights, said = null, onPage, onScale }, ref) {
   const desk = React.useRef<HTMLDivElement>(null);
   const [box, setBox] = React.useState({ w: 0, h: 0 });
   const [sizes, setSizes] = React.useState<ReadonlyMap<number, Size>>(() => new Map([[1, first]]));
@@ -158,11 +163,12 @@ export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc,
     look();
   }, [total, plan, gutter, look]);
 
-  React.useImperativeHandle(ref, () => ({ goTo: (n) => goTo(n), focus: () => desk.current?.focus({ preventScroll: true }) }), [goTo]);
+  React.useImperativeHandle(ref, () => ({ goTo: (n, share) => goTo(n, share), focus: () => desk.current?.focus({ preventScroll: true }) }), [goTo]);
 
   // The match being looked at comes to the reading line once, when its page has words to point at.
+  // Said before the pages answer (their effects run first), or a page already open would be asked for its place too late.
   const sought = React.useRef<Match | null>(null);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     sought.current = match;
     if (match) goTo(match.page);
     // Only when the match changes: `goTo` follows every change of the pages' sizes.
@@ -176,6 +182,37 @@ export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc,
     goTo(page, at.y);
   }, [goTo]);
 
+  // The voice goes on down the text. Whoever had its last words in sight has the next ones too; whoever went elsewhere is left there.
+  const voice = React.useRef<{ page: number; top: number; foot: number } | null>(null);
+  const inSight = React.useCallback((v: { page: number; top: number; foot: number }) => {
+    const el = desk.current;
+    if (!el) return false;
+    const y = (share: number) => plan.tops[v.page] + share * plan.pages[v.page].h - el.scrollTop;
+    return y(v.foot) > 0 && y(v.top) < el.clientHeight;
+  }, [plan]);
+  const follow = React.useRef(true);
+  React.useEffect(() => {
+    if (!said) {
+      voice.current = null;
+      follow.current = true;
+      return;
+    }
+    follow.current = !voice.current || inSight(voice.current);
+    if (follow.current && place.current.page !== said.page) goTo(said.page);
+    // Only when other words are said: `goTo` and `inSight` follow every change of the pages' sizes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [said]);
+  const onSaid = React.useCallback((page: number, boxes: readonly Box[]) => {
+    if (!boxes.length) return;
+    const now = { page, top: Math.min(...boxes.map((b) => b.y)), foot: Math.max(...boxes.map((b) => b.y + b.h)) };
+    voice.current = now;
+    const el = desk.current;
+    if (!follow.current || !el) return;
+    const top = plan.tops[page] + now.top * plan.pages[page].h - el.scrollTop;
+    const foot = plan.tops[page] + now.foot * plan.pages[page].h - el.scrollTop;
+    if (top < 0 || foot > el.clientHeight) goTo(page, now.top);
+  }, [plan, goTo]);
+
   const onSize = React.useCallback((n: number, s: Size) => {
     setSizes((was) => {
       const known = was.get(n) ?? first;
@@ -184,6 +221,7 @@ export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc,
     });
   }, [first]);
 
+  const marks = React.useMemo(() => marksOf(highlights), [highlights]);
   const pages = [];
   for (let n = near[0]; box.w > 0 && n <= near[1]; n += 1) {
     const { w, h } = plan.pages[n];
@@ -196,10 +234,13 @@ export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc,
         width={w}
         height={h}
         night={night}
+        marks={marks.get(n) ?? NONE}
         query={query}
         lit={match?.page === n ? match.nth : null}
         label={`${title}, ${tv("Page {{n}} of {{total}}", { n, total })}`}
         scanWords={scanWords}
+        said={said?.page === n ? said : null}
+        onSaid={onSaid}
         onSize={onSize}
         onBoxes={onBoxes}
       />,
@@ -227,6 +268,17 @@ export const Desk = React.forwardRef<DeskHandle, DeskProps>(function Desk({ doc,
   );
 });
 
+type Mark = { colour: Highlight["colour"]; x: number; y: number; w: number; h: number };
+const NONE: readonly Mark[] = [];
+/** What is highlighted on each page, the last made on top. */
+function marksOf(highlights: readonly Highlight[]): ReadonlyMap<number, readonly Mark[]> {
+  const on = new Map<number, Mark[]>();
+  for (const { colour, areas } of highlights) {
+    for (const [page, x, y, w, h] of areas) on.set(page, [...(on.get(page) ?? []), { colour, x, y, w, h }]);
+  }
+  return on;
+}
+
 type PageProps = {
   doc: PDFDocumentProxy;
   n: number;
@@ -234,16 +286,19 @@ type PageProps = {
   width: number;
   height: number;
   night: boolean;
+  marks: readonly Mark[];
   query: string;
   /** Which match of this page is the one being looked at. */
   lit: number | null;
   label: string;
   scanWords?: ScanWords;
+  said: Said | null;
+  onSaid: (n: number, boxes: readonly Box[]) => void;
   onSize: (n: number, s: Size) => void;
   onBoxes: (n: number, boxes: readonly Box[]) => void;
 };
 
-const Page = React.memo(function Page({ doc, n, top, width, height, night, query, lit, label, scanWords, onSize, onBoxes }: PageProps) {
+const Page = React.memo(function Page({ doc, n, top, width, height, night, marks, query, lit, label, scanWords, said, onSaid, onSize, onBoxes }: PageProps) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const over = React.useRef<HTMLDivElement>(null);
   const [painted, setPainted] = React.useState(false);
@@ -319,6 +374,13 @@ const Page = React.memo(function Page({ doc, n, top, width, height, night, query
     setBoxes((was) => (was.length || found.length ? found : was));
   }, [words, query]);
   React.useEffect(() => onBoxes(n, boxes), [n, boxes, lit, onBoxes]);
+  const voiced = React.useMemo(
+    () => (said && words && over.current ? boxesOf(over.current, words.spans, words.runs, said.words).filter((b) => b.nth === said.nth) : []),
+    [words, said],
+  );
+  const heard = React.useRef(onSaid);
+  heard.current = onSaid;
+  React.useEffect(() => heard.current(n, voiced), [n, voiced]);
 
   return (
     <div
@@ -332,13 +394,32 @@ const Page = React.memo(function Page({ doc, n, top, width, height, night, query
       )}
       style={{ top, width, height }}
     >
+      {marks.map((m, i) => (
+        <span
+          key={`h${i}`}
+          aria-hidden
+          data-colour={m.colour}
+          className="absolute bg-[var(--marker)]"
+          style={{ left: `${m.x / 100}%`, top: `${m.y / 100}%`, width: `${m.w / 100}%`, height: `${m.h / 100}%` }}
+        />
+      ))}
+      {voiced.map((b, i) => (
+        <span
+          key={`v${i}`}
+          aria-hidden
+          data-said=""
+          className={cn("absolute rounded-[2px]", night ? "bg-[rgb(38_74_104)]" : "bg-[rgb(200_226_250)]")}
+          style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` }}
+        />
+      ))}
       {boxes.map((b, i) => (
         <span
           key={i}
           aria-hidden
           data-found={b.nth === lit ? "now" : ""}
           className={cn(
-            "absolute rounded-[2px]",
+            // Underlined: a found word in a yellow highlight is still seen.
+            "absolute rounded-[2px] border-b-2 border-[rgb(214_140_20)]",
             night ? "bg-[rgb(108_84_16)]" : "bg-[rgb(255_224_130)]",
             b.nth === lit && (night ? "bg-[rgb(150_78_14)]" : "bg-[rgb(255_178_89)]"),
           )}
@@ -350,7 +431,8 @@ const Page = React.memo(function Page({ doc, n, top, width, height, night, query
       {/* The page's own words, over it and unseen: to select, copy and read aloud. */}
       <div
         ref={over}
-        className="absolute inset-0 overflow-hidden leading-none [&_:is(span,br)]:absolute [&_:is(span,br)]:origin-top-left [&_:is(span,br)]:cursor-text [&_:is(span,br)]:whitespace-pre [&_:is(span,br)]:text-transparent [&_::selection]:bg-primary/25"
+        data-words=""
+        className="absolute inset-0 overflow-hidden leading-none [&_:is(span,br)]:absolute [&_:is(span,br)]:origin-top-left [&_:is(span,br)]:cursor-text [&_:is(span,br)]:whitespace-pre [&_:is(span,br)]:text-transparent"
       />
     </div>
   );

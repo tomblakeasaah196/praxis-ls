@@ -57,6 +57,7 @@ const { logger } = require("../../config/logger");
 // health-rollup.service.js): a fleet aggregation must not compete with the
 // connections tenant logins need.
 const _db = require("./db");
+const { SYSTEM } = require("../../shared/db/viewer");
 const platformDb = { query: (t, p) => (_db.opsQuery || _db.query)(t, p) };
 
 /** How far back each run re-aggregates. Long enough that a worker which was
@@ -89,9 +90,9 @@ async function upsertRow({ slug, env, day, row, reasons, endReasons }) {
        calls_busy, calls_failed, avg_duration_seconds,
        transcription_failed, transcription_failed_reasons,
        ring_socket, ring_notification, ring_push, ring_none,
-       ended_reasons,
+       ended_reasons, group_calls_started,
        computed_at
-     ) VALUES ($1,$2,$3::date,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14,$15,$16,$17::jsonb, now())
+     ) VALUES ($1,$2,$3::date,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14,$15,$16,$17::jsonb,$18, now())
      ON CONFLICT (tenant_slug, env, metric_date) DO UPDATE SET
        calls_started    = EXCLUDED.calls_started,
        calls_answered   = EXCLUDED.calls_answered,
@@ -107,6 +108,7 @@ async function upsertRow({ slug, env, day, row, reasons, endReasons }) {
        ring_push        = EXCLUDED.ring_push,
        ring_none        = EXCLUDED.ring_none,
        ended_reasons    = EXCLUDED.ended_reasons,
+       group_calls_started = EXCLUDED.group_calls_started,
        computed_at      = now()`,
     [
       slug, env, day,
@@ -114,7 +116,7 @@ async function upsertRow({ slug, env, day, row, reasons, endReasons }) {
       row.calls_busy, row.calls_failed, row.avg_duration_seconds,
       row.transcription_failed, JSON.stringify(reasons || {}),
       row.ring_socket, row.ring_notification, row.ring_push, row.ring_none,
-      JSON.stringify(endReasons || {}),
+      JSON.stringify(endReasons || {}), row.group_calls_started || 0,
     ],
   );
 }
@@ -145,7 +147,9 @@ async function aggregateTenant({ tenantMeta, env = "live", days = REGRESSION_DAY
               count(*) FILTER (WHERE ring_ack_channel = 'notification')::int
                                                                          AS ring_notification,
               count(*) FILTER (WHERE ring_ack_channel = 'push')::int     AS ring_push,
-              count(*) FILTER (WHERE ring_ack_channel IS NULL)::int      AS ring_none
+              count(*) FILTER (WHERE ring_ack_channel IS NULL AND kind = 'DIRECT')::int
+                                                                         AS ring_none,
+              count(*) FILTER (WHERE kind = 'GROUP')::int                AS group_calls_started
          FROM comms_call
         WHERE started_at >= $1
         GROUP BY 1
@@ -213,7 +217,7 @@ async function aggregateTenant({ tenantMeta, env = "live", days = REGRESSION_DAY
       written += 1;
     }
     return { written, days: days };
-  });
+  }, { viewer: SYSTEM });
 }
 
 /**
@@ -262,7 +266,9 @@ function rowFromCounters(f) {
     ring_socket: n("ring_socket"),
     ring_notification: n("ring_notification"),
     ring_push: n("ring_push"),
-    ring_none: Math.max(0, n("calls_started") - acked),
+    // Whose device said it rang is about the one person of a one-to-one call.
+    ring_none: Math.max(0, n("calls_started") - n("group_calls_started") - acked),
+    group_calls_started: n("group_calls_started"),
   };
 }
 
@@ -302,14 +308,14 @@ async function overview({ days = 30 } = {}) {
             calls_busy, calls_failed, avg_duration_seconds,
             transcription_failed, transcription_failed_reasons,
             ring_socket, ring_notification, ring_push, ring_none,
-            ended_reasons, transcription_alert_at, computed_at
+            ended_reasons, group_calls_started, transcription_alert_at, computed_at
        FROM platform.comms_call_metric
       WHERE metric_date >= (now() AT TIME ZONE 'UTC')::date - ($1::int - 1)
       ORDER BY metric_date DESC, tenant_slug`,
     [window],
   );
 
-  const fleet = { days: window, started: 0, answered: 0, failed: 0, transcription_failed: 0,
+  const fleet = { days: window, started: 0, groups: 0, answered: 0, failed: 0, transcription_failed: 0,
     ring_socket: 0, ring_notification: 0, ring_push: 0, ring_none: 0,
     duration_weighted: 0, avg_duration_seconds: null, series: [], reasons: {},
     // How answered calls ended, fleet-wide (FN-2). Keyed by end_reason.
@@ -319,6 +325,7 @@ async function overview({ days = 30 } = {}) {
 
   for (const r of rows) {
     fleet.started += r.calls_started;
+    fleet.groups += r.group_calls_started || 0;
     fleet.answered += r.calls_answered;
     fleet.failed += r.calls_failed;
     fleet.transcription_failed += r.transcription_failed;
@@ -345,13 +352,14 @@ async function overview({ days = 30 } = {}) {
     byDay.set(r.metric_date, d);
 
     const t = byTenant.get(r.tenant_slug) || {
-      tenant_slug: r.tenant_slug, envs: new Set(), started: 0, answered: 0, failed: 0,
+      tenant_slug: r.tenant_slug, envs: new Set(), started: 0, groups: 0, answered: 0, failed: 0,
       transcription_failed: 0, ring_push: 0, ring_none: 0, duration_weighted: 0,
       rings: { socket: 0, notification: 0, push: 0, none: 0 }, avg_duration_seconds: null,
       last_computed_at: null,
     };
     t.envs.add(r.env);
     t.started += r.calls_started;
+    t.groups += r.group_calls_started || 0;
     t.answered += r.calls_answered;
     t.failed += r.calls_failed;
     t.transcription_failed += r.transcription_failed;
@@ -376,6 +384,8 @@ async function overview({ days = 30 } = {}) {
       tenant_slug: t.tenant_slug,
       envs: [...t.envs].sort(),
       started: t.started,
+      // Of those, the calls of more than two people.
+      groups: t.groups,
       answered: t.answered,
       failed: t.failed,
       transcription_failed: t.transcription_failed,

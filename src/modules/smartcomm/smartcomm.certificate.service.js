@@ -169,7 +169,8 @@ async function gatherChat(client, period) {
   const until = new Date(new Date(messages[messages.length - 1].created_at).getTime() + 1).toISOString();
   const ids = messages.map((m) => m.message_id);
 
-  const calls = await chatRepo.listCallsForThread(client, source.groupId, { since, until, limit: LIMITS.messages });
+  const calls = await require("./smartcomm.group-call.reads").withPeople(client,
+    await chatRepo.listCallsForThread(client, source.groupId, { since, until, limit: LIMITS.messages, groups: true }));
   const changes = await chatRepo.listGroupEventsForThread(client, source.groupId, { since, until, limit: LIMITS.messages });
   const reactions = await chatRepo.listReactionsForMessages(client, ids);
   const marks = await repo.receiptMarks(client, source.groupId, since);
@@ -182,7 +183,7 @@ async function gatherChat(client, period) {
     ...members.map((m) => m.user_id),
     ...messages.flatMap((m) => [m.sender_user_id, m.acknowledged_by]),
     ...quoted.map((m) => m.sender_user_id),
-    ...calls.flatMap((c) => [c.caller_id, c.callee_id]),
+    ...calls.flatMap((c) => [c.caller_id, c.callee_id, ...(c.people || []).map((p) => p.user_id)]),
     ...changes.flatMap((e) => [e.actor_user_id, e.subject_user_id]),
     ...reactions.flatMap((r) => r.users || []),
   ]);

@@ -174,8 +174,8 @@ const TASK_SELECT = `
          ${LINK_COLS},
          ${SUBTASK_COUNTS}
     FROM task t
-    LEFT JOIN app_user a ON a.user_id = t.assigned_to
-    LEFT JOIN app_user c ON c.user_id = t.created_by${LINK_JOINS}`;
+    LEFT JOIN person_seen a ON a.user_id = t.assigned_to
+    LEFT JOIN person_seen c ON c.user_id = t.created_by${LINK_JOINS}`;
 
 /**
  * The same select plus the pre-LIMIT total, for the one caller that paginates.
@@ -828,7 +828,7 @@ async function listDependencies(client, taskId) {
             p.entity_id    AS depends_on_entity_id
        FROM task_dependency d
        JOIN task p ON p.task_id = d.depends_on_task_id AND p.is_deleted = false
-       LEFT JOIN app_user o ON o.user_id = d.overridden_by
+       LEFT JOIN person_seen o ON o.user_id = d.overridden_by
       WHERE d.task_id = $1
       ORDER BY d.created_at`,
     [taskId],
@@ -999,8 +999,8 @@ const BLOCKAGE_SELECT = `
          -- object, and the panel printed it as "[object Object]".
          date_part('epoch', b.due_shift)::bigint AS due_shift_seconds
     FROM task_blockage b
-    LEFT JOIN app_user u ON u.user_id = b.raised_by
-    LEFT JOIN app_user r ON r.user_id = b.resolved_by`;
+    LEFT JOIN person_seen u ON u.user_id = b.raised_by
+    LEFT JOIN person_seen r ON r.user_id = b.resolved_by`;
 
 /**
  * The live hold on each of these tasks, batched for boards and lists.
@@ -1120,7 +1120,7 @@ const EVENT_SELECT = `
   SELECT e.*, c.full_name AS created_by_name,
          (SELECT count(*)::int FROM calendar_participant p WHERE p.calendar_event_id = e.calendar_event_id) AS participant_count
     FROM calendar_event e
-    LEFT JOIN app_user c ON c.user_id = e.created_by`;
+    LEFT JOIN person_seen c ON c.user_id = e.created_by`;
 
 /**
  * Events overlapping a window.
@@ -1240,7 +1240,7 @@ async function listParticipants(client, eventId) {
   const { rows } = await client.query(
     `SELECT p.*, u.full_name AS user_name, u.email
        FROM calendar_participant p
-       LEFT JOIN app_user u ON u.user_id = p.user_id
+       LEFT JOIN person_seen u ON u.user_id = p.user_id
       WHERE p.calendar_event_id = $1
       ORDER BY p.is_organiser DESC, COALESCE(u.full_name, p.external_name)`,
     [eventId],
@@ -2124,7 +2124,7 @@ async function analyticsWorkload(client, { visibility, filters, nowIso, limit = 
             -- say "showing 25 of 31" rather than pass a cut list off as whole.
             count(*) OVER ()::int AS _total
        FROM task t
-       LEFT JOIN app_user a ON a.user_id = t.assigned_to
+       LEFT JOIN person_seen a ON a.user_id = t.assigned_to
       WHERE ${s.where.join(" AND ")}
         AND t.status NOT IN ('DONE','CANCELLED')
       GROUP BY t.assigned_to, a.full_name
@@ -2391,7 +2391,7 @@ async function analyticsBlocked(client, { visibility, filters, limit = 50 }) {
             least(deps.blocked_since, hold.raised_at) AS blocked_since,
             count(*) OVER ()::int AS _total
        FROM task t
-       LEFT JOIN app_user a ON a.user_id = t.assigned_to
+       LEFT JOIN person_seen a ON a.user_id = t.assigned_to
        LEFT JOIN LATERAL (
          SELECT count(*)::int AS blocking_count, min(d.created_at) AS blocked_since
            FROM task_dependency d

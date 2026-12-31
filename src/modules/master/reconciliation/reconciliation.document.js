@@ -11,7 +11,7 @@ const repo = require("./reconciliation.repo");
 async function userName(client, userId) {
   if (!userId) return null;
   try {
-    const { rows } = await client.query("SELECT full_name, email FROM app_user WHERE user_id = $1", [userId]);
+    const { rows } = await client.query("SELECT full_name, email FROM person_seen WHERE user_id = $1", [userId]);
     return rows[0] ? (rows[0].full_name || rows[0].email) : null;
   } catch {
     /* @silent:parse — a signature block is presentation. A name we cannot look

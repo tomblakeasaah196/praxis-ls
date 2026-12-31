@@ -315,17 +315,6 @@ export const attachFix = (body: AttachFixBody): Promise<SubmitResult<AttendanceR
 export const reviewQueue = () => tenant<AttendanceRow[]>("/attendance/review");
 export const reviewPunch = (id: string, body: { decision: "APPROVED" | "REJECTED"; note?: string }) =>
   tenant<AttendanceRow>(`/attendance/${id}/review`, { method: "POST", body });
-export const listAttendance = (params?: {
-  date?: string;
-  from?: string;
-  to?: string;
-  employee_id?: string;
-  /** Comma-joined. The server takes a repeated parameter, a single value or a
-   *  comma list; one string keeps it inside the shared `qs` helper, which sets
-   *  each key once. */
-  employee_ids?: string;
-  department?: string;
-}) => tenant<AttendanceRow[]>("/attendance" + qs(params));
 export const absence = (date?: string) =>
   tenant<AbsenceResult>("/attendance/absence" + qs({ date }));
 
@@ -1893,17 +1882,6 @@ export type PublicHoliday = {
   is_recurring: boolean;
 };
 
-/** `exclude_kind` keeps salary advances off the Leave screen — they have had
- *  their own tab since 0698, and an advance shown in both places is decided
- *  differently in each. Filtered SERVER-side: the list is capped at 50 rows, so
- *  dropping them in the browser would show fewer than fifty leave requests and
- *  present that as the whole set. */
-export const listLeave = (params?: {
-  status?: string;
-  employee_id?: string;
-  kind?: string;
-  exclude_kind?: string;
-}) => tenant<LeaveRequest[]>("/leave" + qs(params));
 export const createLeave = (body: {
   employee_id: string;
   kind: string;
@@ -2147,6 +2125,8 @@ export type Employee = {
   account_username?: string | null;
   account_status?: string | null;
   account_last_login_at?: string | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 /** The wizard asks for a maiden name only where one exists: a woman whose name
@@ -3190,6 +3170,8 @@ export type Vacancy = {
    *  without re-interviewing anybody. Open by shape: the later questions are
    *  generated from the earlier answers. */
   intake_json?: Record<string, unknown> | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 export type Applicant = {
   applicant_id: string;
@@ -3985,6 +3967,8 @@ export type OnboardingChecklist = {
   done_items: number;
   overdue_items?: number;
   mandatory_outstanding?: number;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 export type OnboardingChecklistDetail = OnboardingChecklist & {

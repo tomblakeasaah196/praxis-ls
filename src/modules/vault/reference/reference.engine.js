@@ -27,16 +27,21 @@ const zlib = require("zlib");
 const { reference: shared } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const platformDb = require("../../../services/platform/db");
 const storage = require("../../../services/storage.service");
 const pdfWork = require("../../../services/pdf-work");
 const { repoFor } = require("./reference.repo");
 const languages = require("./reference.language");
 const scans = require("./reference.scan");
+const learning = require("./reference.learn");
+const contents = require("./reference.headings");
 
 /** Each piece is 5 MiB: S3 refuses a smaller one, and every proxy in front of us lets it by. */
 const PIECE_BYTES = 5 * 1024 * 1024;
 /** Pieces of an upload nobody finished go after a day. */
 const UPLOAD_HOURS = 24;
+/** The scans whose pace says how long the next one takes. */
+const LAST_SCANS = 5;
 
 const notFound = () => new AppError("REFERENCE_NOT_FOUND", "That document was not found.", 404);
 
@@ -98,31 +103,39 @@ async function tx(db, fn) {
 /**
  * How far the reading of a scan is, for a screen; null when the file has no page
  * to read. `left_ms` is worked out from the pages left and what one takes at the
- * moment: null until the first is done, never a guess.
+ * moment; before the first is done, from `pace`, what one took on the last scans.
+ * Null while nothing was ever measured: never a guess.
  */
-function scanView({ scan_state: state, scan_total: total, scan_done: done, scan_hard: hard, scan_ms: ms }) {
+const starting = (f) => f.scan_state === "reading" && !f.scan_ms;
+function scanView({ scan_state: state, scan_total: total, scan_done: done, scan_hard: hard, scan_ms: ms }, pace) {
   if (!state || state === "none") return null;
-  return { state, total, done, hard, left_ms: state === "reading" && ms ? (total - done) * ms : null };
+  const each = ms || pace;
+  return { state, total, done, hard, left_ms: state === "reading" && each ? (total - done) * each : null };
 }
 
 /** Ours alone: where a file is kept, who added it, and how its scan is counted. */
 const UNSAID = new Set(["storage_key", "edition_id", "created_at", "created_by", "scan_state", "scan_total", "scan_done", "scan_hard", "scan_ms", "scan_page_at", "scan_for"]);
 /** A file as a screen reads it. */
-const fileView = (f) => ({ ...Object.fromEntries(Object.entries(f).filter(([k]) => !UNSAID.has(k))), scan: scanView(f) });
+const fileView = (f, pace) => ({ ...Object.fromEntries(Object.entries(f).filter(([k]) => !UNSAID.has(k))), scan: scanView(f, pace) });
 
-/** A document as `scope` and this reader see it; null when there is nothing on the shelf for them. */
-function view(doc, scope, { editor = false } = {}) {
+/**
+ * A document as `scope` and this reader see it; null when there is nothing on the
+ * shelf for them. `mayChange(addedBy)`: whether what that person added is theirs to
+ * change; an editor who was let through to change it needs no asking.
+ */
+function view(doc, scope, { editor = false, mayChange = () => true, pace = null } = {}) {
   if (!doc) return null;
-  const { editions, moved_from_doc_id: moved, ...facts } = doc;
+  const { editions, moved_from_doc_id: moved, created_by: addedBy, ...facts } = doc;
   const shown = (e) => {
     if (!e) return null;
-    return { ...e, document_id: undefined, files: e.files.filter((f) => editor || f.live).map(fileView) };
+    return { ...e, document_id: undefined, files: e.files.filter((f) => editor || f.live).map((f) => fileView(f, pace)) };
   };
   const edition = editions.find((e) => e.state === "published");
   if (!edition && !editor) return null;
   return {
     ...facts,
     scope,
+    can_change: scope === "own" && editor && mayChange(addedBy),
     edition: shown(edition),
     draft: editor ? shown(editions.find((e) => e.state === "draft")) : null,
     earlier: editions.filter((e) => e.state === "replaced").map(shown),
@@ -134,10 +147,33 @@ function engineFor(scope) {
   const ours = scope === "included";
   const repo = repoFor(scope);
 
-  const list = async (db, options = {}) => (await repo.documents(db, { removed: options.removed })).map((d) => view(d, scope, options)).filter(Boolean);
+  /**
+   * What a page took on the last scans this server read, in ms, or null. The shared
+   * texts count for a company's own too: the same server reads both.
+   */
+  async function lately(db) {
+    const mine = await repo.lastScans(db, LAST_SCANS);
+    const shared_ = ours ? [] : await repoFor("included").lastScans(platformDb, LAST_SCANS).catch((err) => {
+      // taxonomy: degraded-optional: the time left then shows after the first page.
+      logger.warn({ err }, "[reference] the pace of the shared scans was not read");
+      return [];
+    });
+    const last = [...mine, ...shared_].sort((a, b) => b.at - a.at).slice(0, LAST_SCANS);
+    return last.length ? Math.round(last.reduce((s, x) => s + x.ms, 0) / last.length) : null;
+  }
+
+  /** Documents as this reader sees them, the time of a scan just begun included. */
+  async function viewed(db, docs, options) {
+    const begun = docs.some((d) => d.editions.some((e) => e.files.some(starting)));
+    const pace = begun ? await lately(db) : null;
+    return docs.map((d) => view(d, scope, { ...options, pace })).filter(Boolean);
+  }
+
+  const list = async (db, options = {}) => viewed(db, await repo.documents(db, { removed: options.removed }), options);
 
   async function get(db, id, options = {}) {
-    const doc = view(await repo.one(db, id), scope, options);
+    const found = await repo.one(db, id);
+    const [doc] = found ? await viewed(db, [found], options) : [];
     if (!doc) throw notFound();
     return doc;
   }
@@ -315,7 +351,7 @@ function engineFor(scope) {
     const f = await openFile(db, fileId);
     if (on && ["skipped", "failed"].includes(f.scan_state)) {
       await repo.setScan(db, fileId, "reading", actorId);
-      await queueScan(fileId, f.scan_done);
+      await queueScan(fileId, { from: f.scan_done, live: f.live });
     } else if (!on && f.scan_state === "reading") {
       await repo.setScan(db, fileId, "skipped");
     }
@@ -335,7 +371,8 @@ function engineFor(scope) {
 
   /* ── publishing ── */
 
-  async function publish(db, editionId, actorId) {
+  /** `hurryScan(fileId, from)`: a scan people read from now on is read before the drafts. */
+  async function publish(db, editionId, actorId, { hurryScan }) {
     const ed = await openEdition(db, editionId);
     const gone = await tx(db, async (c) => {
       await repo.lock(c, ed.document_id);
@@ -354,7 +391,9 @@ function engineFor(scope) {
       return old;
     });
     await removeBytes(gone.map(pathOf));
-    return edited(db, ed.document_id);
+    const doc = await edited(db, ed.document_id);
+    for (const f of doc.edition.files) if (f.scan && f.scan.state === "reading") await hurryScan(f.file_id, f.scan.done);
+    return doc;
   }
 
   /** Off the shelf for every reader, at once. It becomes a draft again, so it can be corrected and published. */
@@ -408,15 +447,20 @@ function engineFor(scope) {
     const words = read.pages.map((text, i) => ({ page: i + 1, language: languages.ofPage(text), words: text, picture: pictures.has(i + 1) }));
     const scan = pictures.size > 0;
     if (languages.isScan(pictures.size, read.pages.length)) {
-      await withDb((db) => tx(db, (c) => repo.saveWords(c, fileId, { state: "scan", pages: words.length, chapters: read.chapters, words, map })));
-      return { state: "scan", pages: words.length, scan };
+      await withDb((db) => tx(db, async (c) => {
+        await repo.saveWords(c, fileId, { state: "scan", pages: words.length, chapters: read.chapters, words, map });
+        await learning.cut(c, repo, f, null, words);
+      }));
+      return { state: "scan", pages: words.length, scan, live: f.live };
     }
     const language = languages.ofFile(words.map((w) => w.language));
     await withDb((db) => tx(db, async (c) => {
       await repo.saveWords(c, fileId, { state: "ready", language, pages: words.length, chapters: read.chapters, words, map });
+      await learning.cut(c, repo, f, null, words);
+      await contents.keepList(c, repo, fileId);
       if (language === "fr" && repo.nameInFrench) await repo.nameInFrench(c, fileId);
     }));
-    return { state: "ready", language, pages: words.length, scan };
+    return { state: "ready", language, pages: words.length, scan, live: f.live };
   }
 
   /** The next few pages of a scan (reference.scan.js). `ask`, `done` and `stopping` are the caller's. */
@@ -430,16 +474,27 @@ function engineFor(scope) {
       },
     });
 
-  /** Uploads nobody finished, the ids of files whose words nobody read, and the scans with pages left. */
+  /** Have the passages of its texts understood: of one file just read, or whatever is waiting. */
+  const learn = async (withDb, { fileId } = {}) => {
+    const cut = fileId ? 0 : await learning.cutWaiting(withDb, repo, tx);
+    return { cut, ...(await learning.learn(withDb, repo, { fileId })) };
+  };
+
+  /**
+   * Uploads nobody finished, the ids of files whose words nobody read, and the scans
+   * with pages left. A text read by an earlier release gets its chapters and its passages.
+   */
   async function tidy(db) {
     const stale = await repo.staleUploads(db, UPLOAD_HOURS);
     await abortUploads(db, stale);
+    await learning.cutWaiting((fn) => fn(db), repo, tx);
+    await contents.listWaiting((fn) => fn(db), repo, tx);
     return { uploads: stale.length, unread: await repo.unread(db, 10), scans: await repo.scansLeft(db) };
   }
 
   return {
     scope, repo, list, get, create, change, newEdition, changeEdition, dropDraft, startUpload, putPiece, finishUpload, addFile, changeFile, removeFile,
-    readAgain, setScan, bytesOf, publish, unpublish, destroy, readWords, readScan, tidy,
+    readAgain, setScan, bytesOf, publish, unpublish, destroy, readWords, readScan, learn, tidy,
   };
 }
 

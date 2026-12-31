@@ -1,10 +1,11 @@
 /** Cash-request repository (MOD-49). Header, lines, payments. All SQL lives here. */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
 const { cameBackSql } = require("../../../shared/finance/entry-stands.sql");
 const { supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
 const { requestDueSql } = require("../../../shared/finance/request-due.sql");
 const { STAGES } = require("./cash_request.rules");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertCR = (client, data) => insertOne(client, "cash_request", data);
 const getCR = (client, id) => getById(client, "cash_request", "cash_request_id", id);
@@ -172,11 +173,14 @@ function filterSql(q = {}, params = [], alias = "") {
   return wh;
 }
 
+const ORDER = sortable("cash_request", "cr", { created_at: "cr.created_at", due_on: requestDueSql("cr") });
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const wh = filterSql(q, params, "cr");
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const first = focusFirst(q, params, "cr.cash_request_id");
   /*
    * `total_budget` — the sum of this request's lines.
    *
@@ -200,13 +204,13 @@ async function list(client, q = {}) {
             COALESCE((SELECT SUM(l.budget_amount)
                         FROM cash_request_line l
                        WHERE l.cash_request_id = cr.cash_request_id), 0) AS total_budget,
-            ${requestDueSql("cr")} AS due_on
+            ${requestDueSql("cr")} AS due_on, ${ORDER.changed}, ${TOTAL_COL}
        FROM cash_request cr ${where}
-      ORDER BY cr.created_at DESC
+      ORDER BY ${first}${ORDER.by(q, "cr.created_at DESC")}, cr.cash_request_id
       LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  return listed(rows, { limit, offset });
 }
 /**
  * The KPI strip, aggregated over the SAME filter the page used (12771).

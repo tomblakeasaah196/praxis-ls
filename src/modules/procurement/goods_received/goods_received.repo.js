@@ -1,6 +1,7 @@
 /** Goods-received-note repository (MOD-61). All GRN SQL lives here. */
 "use strict";
-const { insertOne, appendLine, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, appendLine, getById, page, updateOne, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertGRN = (client, data) => insertOne(client, "goods_received_note", data);
 const lockGRN = async (client, id) => (await client.query("SELECT * FROM goods_received_note WHERE grn_id = $1 FOR UPDATE", [id])).rows[0] || null;
@@ -35,23 +36,31 @@ async function deliveryNotesOf(client, dossierId) {
   return rows;
 }
 
+/** The day the register shows: when the goods came, or when the note was entered. */
+const DAY = "COALESCE(grn.received_on, grn.created_at::date)";
+const ORDER = sortable("goods_received_note", "grn", { received_on: DAY });
+
+/** The receipts by the day the goods came, the newest first. */
 async function listGRN(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const wh = ["1=1"];
   if (q.po_id) { params.push(q.po_id); wh.push("grn.po_id = $" + params.length); }
-  // Line count rides along so the list screen can show a Lines column without a
-  // query per row (same shape as the cash-request list's total_budget).
+  const first = focusFirst(q, params, "grn.grn_id");
+  // The line count and the order's number ride along, so the list screen can
+  // show both without a query per row (same shape as the cash-request list's
+  // total_budget).
   const { rows } = await client.query(
     `SELECT grn.*, grn.doc_number AS ref, ${DELIVERY_NOTE},
-            COALESCE((SELECT COUNT(*) FROM goods_received_line grl WHERE grl.grn_id = grn.grn_id), 0)::int AS line_count
+            (SELECT po.doc_number FROM purchase_order po WHERE po.po_id = grn.po_id) AS order_ref,
+            COALESCE((SELECT COUNT(*) FROM goods_received_line grl WHERE grl.grn_id = grn.grn_id), 0)::int AS line_count, ${ORDER.changed}, ${TOTAL_COL}
        FROM goods_received_note grn
        LEFT JOIN delivery_note dn ON dn.delivery_note_id = grn.delivery_note_id
       WHERE ${wh.join(" AND ")}
-      ORDER BY grn.created_at DESC LIMIT $1 OFFSET $2`,
+      ORDER BY ${first}${ORDER.by(q, `${DAY} DESC, grn.created_at DESC`)}, grn.grn_id LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  return listed(rows, { limit, offset });
 }
 // PO status peek (read-only; PO writes belong to the PO repo/service).
 async function poStatus(client, poId) {

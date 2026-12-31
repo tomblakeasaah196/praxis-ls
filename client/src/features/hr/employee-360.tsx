@@ -11,6 +11,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl } from "@/components/list-order";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
@@ -52,7 +53,10 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { FileDrop } from "@/components/ui/file-drop";
 import { compressImage } from "@/lib/image-compress";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import { useListOrder } from "@/lib/list-order";
 import { useResource, useList, useListPaged, errMsg } from "@/lib/use-resource";
+import { countOf, pageUrl, useMorePages } from "@/lib/use-more-pages";
+import { LoadMore } from "@/components/ui/load-more";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
@@ -91,6 +95,7 @@ import { SamePersonNotice } from "./same-person";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { PeopleViews } from "./section-view-switch";
 import { PageSettingsButton } from "@/components/page-settings-button";
+import { RecordDetails } from "@/components/record-details";
 import { EmployeePapersSettingsDialog } from "./employee-papers-settings";
 import { PersonalAllowances } from "./leave-settings";
 import { EmployeePapersPanel } from "./employee-papers-panel";
@@ -1601,20 +1606,12 @@ export function EditEmployeeForm({
                   longer loop (A→B→A) is refused by the API with REPORTING_CYCLE,
                   which names the person, because catching it needs the tree. */}
               <EmployeeSelect
+                {...staff}
                 id="edit-reports-to"
                 value={reportsTo}
                 label={tr("Line manager")}
-                employees={staff.employees}
-                loading={staff.loading}
-                error={staff.error}
-                onSearch={staff.setTerm}
                 exclude={[employee.employee_id]}
                 selectedLabel={employee.manager_name || null}
-                note={
-                  staff.truncated
-                    ? tr("Showing the first matches. Type a name to narrow.")
-                    : null
-                }
                 onChange={(emp) => setReportsTo(emp ? emp.employee_id : "")}
               />
             </Field>
@@ -1914,17 +1911,14 @@ export function EmployeeDetail({
     () => (held.Advances ? api.listAdvances({ employee_id: eid }) : Promise.resolve(null)),
     [eid, held.Advances],
   );
-  const leave = useResource(
-    () => (held.Leave ? api.listLeave({ employee_id: eid }) : Promise.resolve(null)),
-    [eid, held.Leave],
-  );
+  // The latest fifty, then fifty more on each press: years of short permissions pass that.
+  const leaveUrl = held.Leave ? pageUrl(`/leave?employee_id=${encodeURIComponent(eid)}`) : null;
+  const leave = useMorePages(leaveUrl, useList<api.LeaveRequest>(leaveUrl).rows, { keyOf: (l) => l.leave_request_id });
   // Kept for the tab's count badge only: the Attendance tab itself now mounts
   // the shared history widget, which fetches its own window. This is "is there
   // anything in here", not the tab's data.
-  const attendance = useResource(
-    () => (held.Attendance ? api.listAttendance({ employee_id: eid }) : Promise.resolve(null)),
-    [eid, held.Attendance],
-  );
+  const punchUrl = held.Attendance ? pageUrl(`/attendance?employee_id=${encodeURIComponent(eid)}`) : null;
+  const attendance = useMorePages(punchUrl, useList<api.AttendanceRow>(punchUrl).rows, { keyOf: (a) => a.attendance_id });
   const sanctions = useResource(
     () => (held.Sanctions ? api.listSanctions({ employee_id: eid }) : Promise.resolve(null)),
     [eid, held.Sanctions],
@@ -1945,8 +1939,6 @@ export function EmployeeDetail({
   const cRows = contracts.data || [],
     pRows = payroll.data || [],
     adRows = advances.data || [],
-    lRows = leave.data || [],
-    aRows = attendance.data || [],
     sRows = sanctions.data || [],
     apRows = appraisals.data || [];
   /*
@@ -1954,7 +1946,7 @@ export function EmployeeDetail({
    * that has simply not been fetched is a claim — "this person has no documents
    * on file" — and it is the exact claim this screen must never make wrongly.
    */
-  const counts: Record<Tab, number | null> = {
+  const counts: Record<Tab, number | string | null> = {
     // Profile has no count — it is the record itself, not a collection.
     Profile: null,
     Documents: documents.data ? documents.data.length : null,
@@ -1962,8 +1954,8 @@ export function EmployeeDetail({
     Contracts: cRows.length,
     Payroll: pRows.length,
     Advances: adRows.length,
-    Leave: lRows.length,
-    Attendance: aRows.length,
+    Leave: countOf(leave),
+    Attendance: countOf(attendance),
     Sanctions: sRows.length,
     Appraisals: apRows.length,
   };
@@ -2149,6 +2141,7 @@ export function EmployeeDetail({
             />
           )}
           <ProfilePanel e={employee} />
+          <RecordDetails kind="employee" id={eid} readWith={employee} />
         </div>
       )}
       {tab === "Documents" && (
@@ -2268,7 +2261,7 @@ export function EmployeeDetail({
       {tab === "Leave" && <PersonalAllowances employeeId={eid} />}
       {tab === "Leave" && (
         <MiniTable
-          empty={lRows.length === 0}
+          empty={leave.rows.length === 0}
           head={
             <>
               <Th>{tr("Kind")}</Th>
@@ -2278,7 +2271,7 @@ export function EmployeeDetail({
             </>
           }
         >
-          {lRows.map((l) => (
+          {leave.rows.map((l) => (
             <tr key={l.leave_request_id}>
               <Td>{l.leave_type_name ? tr(l.leave_type_name) : labelOf(REQUEST_KIND, l.kind || "leave")}</Td>
               <Td>{day(l.starts_on)}</Td>
@@ -2292,6 +2285,7 @@ export function EmployeeDetail({
           ))}
         </MiniTable>
       )}
+      {tab === "Leave" && <LoadMore pages={leave} />}
       {/*
         * The raw punch list this replaces could only ever say "here are the
         * clock-ins". A day of approved leave and a day somebody simply did not
@@ -2373,6 +2367,10 @@ export function EmployeesPage() {
   const term = useDebounced(q.trim(), 300);
   // A new question starts at the first page: page 4 of another list may not exist.
   React.useEffect(() => setPage(0), [term, lens]);
+  const { sort, ...order } = useListOrder("/employees", "name", {
+    also: [{ by: "name", label: tr("Name"), as: "name" }],
+    restart: () => setPage(0),
+  });
   const employees = useListPaged<api.Employee>("/employees", {
     page,
     pageSize: PAGE_SIZE,
@@ -2382,6 +2380,7 @@ export function EmployeesPage() {
     has_account: lens === "NO_LOGIN" ? "false" : undefined,
     status: lens === "PENDING" ? "PENDING" : undefined,
     papers: lens === "MISSING" || lens === "TO_CHECK" || lens === "EXPIRING" ? lens : undefined,
+    sort,
   });
   // Papers chips (15280) carry their own counts and show only when non-zero:
   // a chip that always reads 0 trains people to skip the row.
@@ -2533,6 +2532,7 @@ export function EmployeesPage() {
                 </button>
               ))}
             </div>
+            <SortControl order={order} />
             <IndexList>
               {employees.loading ? (
                 <div className="px-3 py-4 micro">{tr("Loading…")}</div>
@@ -2544,6 +2544,7 @@ export function EmployeesPage() {
                     key={e.employee_id}
                     selected={e.employee_id === selId}
                     onClick={() => select(e)}
+                    changedAt={e.changed_at}
                     className="items-center justify-between gap-2"
                   >
                     <span className="min-w-0 flex-1">

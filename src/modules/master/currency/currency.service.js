@@ -22,6 +22,8 @@ const { dayFirst } = require("../../../shared/date/day-first");
 
 const today = () => new Date().toISOString().slice(0, 10);
 const up = (c) => String(c || "").toUpperCase().trim();
+/** The currencies a rate is about: the pair, but the franc, which every other one is priced in. */
+const ratedIn = (...pair) => pair.map(up).filter((code) => code !== "XAF").map((code) => "currency:" + code);
 
 /* ── FX resolution ────────────────────────────────────────────────────────── */
 
@@ -137,7 +139,7 @@ async function setRate(client, { base, quote, rate, asOfDate, source = "manual",
   // the name without a cross-table join; the audit is the tamper-evident record.
   const row = await repo.upsertRate(client, { base, quote, rate, asOfDate: asOfDate || today(), source, isOverride, setByUserId: actor.user_id || null });
   await emitEvent(client, { eventTypeKey: events.RATE_SET, moduleKey: events.MODULE, entityRef: "fx:" + base + "-" + quote, actorUserId: actor.user_id || null });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.RATE_SET, moduleKey: events.MODULE, entityRef: "fx:" + base + "-" + quote, after: row });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.RATE_SET, moduleKey: events.MODULE, entityRef: "fx:" + base + "-" + quote, partOf: ratedIn(base, quote), after: row });
   return row;
 }
 
@@ -161,7 +163,7 @@ async function releaseOverride(client, { base, quote, actor = {} }) {
   }
   const ref = "fx:" + b + "-" + q;
   await emitEvent(client, { eventTypeKey: events.RATE_RELEASED, moduleKey: events.MODULE, entityRef: ref, actorUserId: actor.user_id || null });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.RATE_RELEASED, moduleKey: events.MODULE, entityRef: ref, before: released, after: { follows: "feed" } });
+  await audit(client, { actorUserId: actor.user_id || null, action: events.RATE_RELEASED, moduleKey: events.MODULE, entityRef: ref, partOf: ratedIn(b, q), before: released, after: { follows: "feed" } });
   const now = await rateFor(client, { base: b, quote: q }).catch((e) => {
     // @silent:expected — a pair with no feed row yet resolves to nothing after
     // a release; the release itself stands, and the screen says "no rate".
@@ -216,7 +218,7 @@ async function syncNow(client, actor = {}, { trigger = "manual" } = {}) {
 
 const listCurrencies = (client) => repo.listCurrencies(client);
 const listCurrenciesRich = (client, q = {}) =>
-  repo.listCurrenciesRich(client, { all: q.all === "1" || q.all === true, usage: q.usage === "1" || q.usage === true });
+  repo.listCurrenciesRich(client, { all: q.all === "1" || q.all === true, usage: q.usage === "1" || q.usage === true, sort: q.sort });
 const listRates = (client, q) => repo.listRates(client, q);
 const dossier = (client, code) => dossierSvc.dossier(client, code);
 

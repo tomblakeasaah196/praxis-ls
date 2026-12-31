@@ -35,6 +35,7 @@ import * as React from "react";
 import { flushSync } from "react-dom";
 import { tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
+import { SortControl } from "@/components/list-order";
 import { useSearchParams } from "react-router-dom";
 import { useFieldHighlight } from "@/lib/use-url-tab";
 import { useMainLogo, useReloadBranding } from "@/app/branding/branding-context";
@@ -65,6 +66,7 @@ import { LegalFormPicker } from "@/components/legal-form-picker";
 import { PrintedLogo } from "@/components/printed-logo";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
+import { useListOrder } from "@/lib/list-order";
 import { useList, useListPaged, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
@@ -238,7 +240,7 @@ function EntityForm({
   const [error, setError] = React.useState<string | null>(null);
   const [queued, setQueued] = React.useState(false);
   const { rows: jurisdictions } =
-    useList<api.TaxJurisdiction>("/tax-jurisdictions");
+    useList<api.TaxJurisdiction>("/tax-jurisdictions?limit=200");
   const reloadBranding = useReloadBranding();
   const mainLogo = useMainLogo();
   const mayEdit = useCan("MOD-01")("edit");
@@ -490,6 +492,7 @@ function EntityForm({
           </Field>
           <Field
             label={tr("Legal Form")}
+            data-field="legal_form"
             about={tr("Verified for the selected country and printed on the letterhead")}
           >
             <LegalFormPicker
@@ -964,10 +967,18 @@ export function CorporateEntitiesPage() {
   const [page, setPage] = React.useState(0);
   const [q, setQ] = React.useState("");
   const search = useDebounced(q.trim(), 300);
+  const { sort, ...order } = useListOrder("/entities", "code", {
+    also: [
+      { by: "code", label: tr("Code"), as: "name" },
+      { by: "name", label: tr("Name"), as: "name" },
+    ],
+    restart: () => setPage(0),
+  });
   const paged = useListPaged<api.Entity>("/entities", {
     page,
     pageSize: PAGE_SIZE,
     q: search || undefined,
+    sort,
   });
   const { rows, error, loading, reload } = paged;
   const [params, setParams] = useSearchParams();
@@ -1125,6 +1136,7 @@ export function CorporateEntitiesPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            <SortControl order={order} />
             <IndexList>
               {loading ? (
                 <LoadingRow label={tr("Loading entities…")} />
@@ -1143,6 +1155,7 @@ export function CorporateEntitiesPage() {
                       setSelId(en.entity_id);
                       setSelRow(en);
                     }}
+                    changedAt={en.changed_at}
                     className="items-center justify-between gap-2"
                   >
                     <span className="min-w-0 truncate">

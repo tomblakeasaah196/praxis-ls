@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const answer = require("../_shared/paper-answer");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertTO = (client, data) => insertOne(client, "transit_order", data);
 const getTO = (client, id) => getById(client, "transit_order", "transit_order_id", id);
@@ -53,8 +54,8 @@ const FROM = `
     LEFT JOIN client_master   c ON c.client_id  = d.client_id
     LEFT JOIN corporate_entity e ON e.entity_id = t.entity_id
     LEFT JOIN dictionary_ref  g ON g.kind = 'CUSTOMS_REGIME' AND g.code = t.customs_regime
-    LEFT JOIN app_user        s ON s.user_id    = t.sent_by
-    LEFT JOIN app_user        u ON u.user_id    = t.unlocked_by${answer.refusalJoin({ prefix: "transit_order", alias: "t" })}`;
+    LEFT JOIN person_seen        s ON s.user_id    = t.sent_by
+    LEFT JOIN person_seen        u ON u.user_id    = t.unlocked_by${answer.refusalJoin({ prefix: "transit_order", alias: "t" })}`;
 
 async function getFull(client, id) {
   const { rows } = await client.query(`SELECT ${COLUMNS} ${FROM} WHERE t.transit_order_id = $1`, [id]);
@@ -67,6 +68,8 @@ async function update(client, id, fields) {
   if (!Object.keys(fields).length) return getTO(client, id);
   return updateOne(client, "transit_order", "transit_order_id", id, fields, "*", null);
 }
+
+const ORDER = sortable("transit_order", "t", { created_at: "t.created_at" });
 
 /**
  * One page of the list, newest first, with how many match in all: past the
@@ -94,7 +97,7 @@ async function listPaged(client, q = {}) {
   }
 
   const { rows } = await client.query(
-    `SELECT ${COLUMNS}, ${TOTAL_COL} ${FROM} WHERE ${wh.join(" AND ")} ORDER BY t.created_at DESC LIMIT $1 OFFSET $2`,
+    `SELECT ${COLUMNS}, ${ORDER.changed}, ${TOTAL_COL} ${FROM} WHERE ${wh.join(" AND ")} ORDER BY ${ORDER.by(q, "t.created_at DESC")}, t.transit_order_id LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows);

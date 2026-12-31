@@ -4,6 +4,7 @@ const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/fina
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { lineAmountSql, lineCostSql } = require("../../../shared/finance/line-money.sql");
 const { saleVatJoin } = require("../../../shared/finance/sales-vat");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insert = (client, data) => insertOne(client, "quotation", data);
 const get = (client, id) => getById(client, "quotation", "quotation_id", id);
@@ -119,6 +120,10 @@ const LIST_FROM = `
        LEFT JOIN client_master cm ON cm.client_id = q.client_id
        LEFT JOIN lead l ON l.lead_id = q.lead_id`;
 
+const ORDER = sortable("quotation", "q", {
+  created_at: "q.created_at", viewed_at: "q.viewed_at", valid_until: "q.valid_until", answered_at: "q.answered_at",
+});
+
 /** `figures` adds each quotation's price and cost (the caller decides who may see them). */
 async function list(client, q = {}, { figures = false } = {}) {
   const { limit, offset } = page(q); const params = [limit, offset];
@@ -126,12 +131,14 @@ async function list(client, q = {}, { figures = false } = {}) {
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   // The request's reference and the client's (or the prospect's) name ride along so the list and
   // the Client 360 can say what each offer answers without a second read.
+  // A pro forma carries the day its client accepted; a quotation, the day it was written.
+  const opensBy = q.pro_forma ? "q.answered_at DESC NULLS LAST, q.created_at DESC" : "q.created_at DESC";
   const { rows } = await client.query(
     `SELECT q.*, qr.public_ref AS quote_request_ref, qr.title AS quote_request_title,
             COALESCE(cm.name, cm.legal_name, l.company_name) AS client_name, l.company_name AS lead_name,
-            ${figures ? "f.line_count AS figure_lines, f.price AS figure_price, f.cost AS figure_cost, f.uncosted AS figure_uncosted, " : ""}${TOTAL_COL}
+            ${figures ? "f.line_count AS figure_lines, f.price AS figure_price, f.cost AS figure_cost, f.uncosted AS figure_uncosted, " : ""}${ORDER.changed}, ${TOTAL_COL}
        ${LIST_FROM}${figures ? FIGURES_JOIN : ""}
-       ${where} ORDER BY q.created_at DESC LIMIT $1 OFFSET $2`,
+       ${where} ORDER BY ${ORDER.by(q, opensBy)}, q.quotation_id LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows);

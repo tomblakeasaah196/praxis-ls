@@ -14,7 +14,7 @@ import { withChunkReload } from "@/lib/chunk-reload";
 import { tr } from "@/lib/i18n";
 import { useToast } from "@/components/ui/toast";
 import { onNoteEvent, startNotes } from "./note-sessions";
-import { isNotesPage, openNotes, resetNotes, restoreNotes, setNearby, toggleNotes, useNotes } from "./notes-store";
+import { isNotesPage, openNotes, raiseNotes, resetNotes, restoreNotes, setNearby, toggleNotes, useNotes } from "./notes-store";
 import { useAround } from "./on-screen";
 
 const NotesWindow = React.lazy(withChunkReload(() => import("./notes-window")));
@@ -22,13 +22,11 @@ const NotesWindow = React.lazy(withChunkReload(() => import("./notes-window")));
 export function NotesHost() {
   const { user } = useAuth();
   const toast = useToast();
-  const { open } = useNotes();
+  const { open, beside, layer } = useNotes();
   const { pathname } = useLocation();
   const id = user?.user_id;
   const around = useAround(open || isNotesPage(pathname));
   React.useEffect(() => setNearby(around), [around]);
-  // Moves when the window has to be laid over a form opened after it.
-  const [layer, setLayer] = React.useState(0);
 
   React.useEffect(() => {
     if (!id) return undefined;
@@ -59,7 +57,7 @@ export function NotesHost() {
       const window_ = document.querySelector("[data-notes-window]");
       const covered = window_ && !window_.contains(document.activeElement) && document.body.style.pointerEvents === "none";
       if (covered) {
-        setLayer((n) => n + 1);
+        raiseNotes();
         openNotes();
       } else toggleNotes();
     };
@@ -67,8 +65,8 @@ export function NotesHost() {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  // The full page is My Notes already: the window stands aside for it.
-  if (!open || isNotesPage(pathname)) return null;
+  // The full page is My Notes already, and so is the panel beside a page being read: the window stands aside.
+  if (!open || beside || isNotesPage(pathname)) return null;
   return (
     <React.Suspense fallback={null}>
       <NotesWindow key={layer} />

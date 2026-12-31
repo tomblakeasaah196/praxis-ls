@@ -44,9 +44,13 @@ const threading = require("./threading");
 const schedule = require("./schedule");
 const presend = require("./presend");
 const outgoingFiles = require("./outgoing-files");
+const serverDrafts = require("./server-draft.service");
+const statutory = require("../signature/signature.statutory");
 const events = require("./mail.events");
 const { AppError } = require("../../../utils/errors");
 const { emitEvent } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
+const viewers = require("../../../shared/db/viewer");
 const { getSetting, putSetting } = require("../../../shared/config/settings");
 const { appLanguage } = require("../../../shared/notifications/mail/language");
 const { logger } = require("../../../config/logger");
@@ -158,9 +162,11 @@ async function saveDraft(client, actor, input = {}) {
   return { ...row, warnings };
 }
 
-const getDraft = (client, actor, id) => repo.getDraft(client, actor.user_id, id);
-const listDrafts = (client, actor, q = {}) =>
-  repo.listDrafts(client, actor.user_id, { threadId: q.thread_id, limit: q.limit });
+/* Each with what it continues, when it was started in another mail program. */
+const getDraft = async (client, actor, id) =>
+  (await serverDrafts.withContinuation(client, actor, [await repo.getDraft(client, actor.user_id, id)]))[0] || null;
+const listDrafts = async (client, actor, q = {}) =>
+  serverDrafts.withContinuation(client, actor, await repo.listDrafts(client, actor.user_id, { threadId: q.thread_id, limit: q.limit }));
 
 async function discardDraft(client, actor, id) {
   const gone = await repo.deleteDraft(client, actor.user_id, id);
@@ -361,6 +367,11 @@ async function send(client, actor, input = {}) {
   if (waiting) {
     throw new AppError("BAD_STATE", "That message is already on its way: it is in the Outbox.", 409, { status: waiting.status });
   }
+  // Begun in Outlook, or another program, and finished here (MAI-33).
+  const anyway = input.send_anyway === true;
+  const continued = input.email_draft_id
+    ? await serverDrafts.claim(client, actor, input.email_draft_id, { anyway })
+    : null;
 
   // The body. A caller may pass a TipTap document or pre-rendered parts; the
   // document wins, because the serializer is the authority on what gets sent
@@ -406,7 +417,13 @@ async function send(client, actor, input = {}) {
   try {
     // `no_signature`: set only by server code that sends somebody ELSE's
     // signature (signature.sendSignatureTo). Never on the wire.
-    const sig = input.no_signature ? null : await resolveSignature(client, actor, input);
+    // Nor under a text that ends with the signature Outlook put there. What the
+    // law makes the company print goes on both, unless the text has it already;
+    // a paper that signs itself says whose it is in `letter_entity_id`.
+    const ownSignature = Boolean(continued && continued.hasOwnSignature);
+    let sig = input.no_signature && !input.letter_entity_id ? null
+      : await resolveSignature(client, actor, input, { legalOnly: Boolean(input.no_signature) || ownSignature, writtenText: text || stripTags(html || "") });
+    if (sig && ownSignature && statutory.isIn(sig.legal_facts, text || stripTags(html || ""))) sig = null;
     if (sig && input.body_json) {
       const signatures = require("../signature/signature.html");
       const out = compose.serialize(input.body_json, {
@@ -418,7 +435,11 @@ async function send(client, actor, input = {}) {
       const baked = require("../signature/signature.service").bake(html, text, sig);
       html = baked.html; text = baked.text;
     }
-  } catch { /* @silent:storage the message without a signature is still the message */ }
+  } catch (err) {
+    // The message without a signature is still the message, but it is said: a
+    // German company's email must carry its particulars (signature.statutory).
+    logger.error({ err, connection_id: conn.email_connection_id, user_id: actor.user_id }, "[mail] the signature could not be made; the email goes without one");
+  }
 
   const draftId = input.email_draft_id || null;
   const attachments = draftId ? await repo.listDraftAttachments(client, draftId) : [];
@@ -446,7 +467,7 @@ async function send(client, actor, input = {}) {
   // In-Reply-To and References are worked out from that message here, as
   // every mail client does, and Outlook's Thread-Topic and Thread-Index ride
   // with them. Before this a reply from the composer left with none of them.
-  const { parent, threadId } = await answeredFrom(client, actor, conn, input);
+  const { parent, threadId } = await answeredFrom(client, actor, conn, serverDrafts.withAnswer(input, continued));
   const th = threading.outgoingThreadHeaders({ parent: parent || null, subject: input.subject || "" });
   const inReplyTo = input.in_reply_to || th.inReplyTo || null;
   const references = input.in_reply_to ? (input.references || []) : (th.references.length ? th.references : (input.references || []));
@@ -464,13 +485,16 @@ async function send(client, actor, input = {}) {
     : await undoSeconds(client);
   const releaseAt = scheduled ? scheduled.releaseAt : new Date(Date.now() + seconds * 1000);
 
-  const row = await repo.enqueue(client, {
+  const testMode = input.environment === "sandbox";
+  const queue = () => repo.enqueue(client, {
     email_connection_id: conn.email_connection_id,
     user_id: actor.user_id || null,
     email_draft_id: draftId,
     email_thread_id: threadId,
     release_at: releaseAt,
     idempotency_key: input.idempotency_key || null,
+    // Never in TEST: nothing leaves, so the draft in the mailbox stays.
+    email_server_draft_id: continued && !testMode ? continued.id : null,
     // Frozen here. See the header.
     payload: {
       to,
@@ -493,9 +517,19 @@ async function send(client, actor, input = {}) {
       cids,
       // Sandbox uses a sink transport at flush time. This must be part of the
       // frozen queue row because the worker has no browser request/header.
-      testMode: input.environment === "sandbox",
+      testMode,
+      // The save of the outside draft this email was written from.
+      serverDraftVersion: continued ? continued.version : null,
     },
   });
+  // Asked again with the draft held: two people pressing Send on one draft at
+  // the same moment must not both pass the check above.
+  const row = continued
+    ? await atomically(client, async () => {
+      await serverDrafts.claim(client, actor, draftId, { anyway });
+      return queue();
+    })
+    : await queue();
 
   await emitEvent(client, {
     eventTypeKey: "email.send.held", moduleKey: MODULE, entityRef: qRef(row.email_send_queue_id),
@@ -606,7 +640,7 @@ function listQueued(client, actor, q = {}) {
  * that is a refusal we can make honestly and now: an archived mailbox cannot
  * send, and saying so beats queueing something that cannot leave.
  */
-async function retry(client, actor, id) {
+async function retry(client, actor, id, { anyway = false } = {}) {
   const existing = await repo.getQueued(client, actor.user_id || null, id);
   if (!existing) throw new AppError("NOT_FOUND", "That message is no longer in the Outbox.", 404);
   // Its draft was repaired and sent since (MAI-30): this copy would be a second one.
@@ -622,6 +656,12 @@ async function retry(client, actor, id) {
       409,
       { status: existing.status },
     );
+  }
+
+  // Written from a draft in the mailbox that a colleague has finished and sent
+  // since this one failed.
+  if (existing.email_server_draft_id && !anyway) {
+    await serverDrafts.assertNotSent(client, existing.email_server_draft_id, existing.email_draft_id);
   }
 
   // Re-checked at the retry and not trusted from the enqueue: both answers can
@@ -731,12 +771,19 @@ const NOT_DELIVERED = {
 };
 
 /**
- * Send one claimed row. Called only by the flusher, which already owns it.
+ * Send one claimed row. Called only by the flusher, which already owns it, and
+ * by `sendNow`.
  *
  * `deps` carries the two things that need a live adapter — injected rather than
  * required, so the whole state machine is testable without a mail server.
+ *
+ * As the system, as the flusher is: `sendNow` runs in one person's request, and
+ * what is written once the email has left is for EVERY reader of the mailbox,
+ * those behind the company wall too (ACC-09).
  */
-async function flushOne(client, row, deps = {}) {
+const flushOne = (client, row, deps = {}) => viewers.asSystem(client, (c) => deliver(c, row, deps));
+
+async function deliver(client, row, deps) {
   const { resolveAdapter, recordOutbound, keepInConversation, explainSendError, slug = null, once = false } = deps;
   const p = row.payload || {};
   let left = false;
@@ -840,6 +887,7 @@ async function flushOne(client, row, deps = {}) {
       actorUserId: row.user_id || null,
       payload: { to: p.to, subject: p.subject, mailbox: conn.email_address },
     }).catch(() => { /* @silent:storage the message row is the record */ });
+    await draftToTrash(client, conn, row, resolveAdapter);
 
     return {
       id: row.email_send_queue_id,
@@ -857,6 +905,7 @@ async function flushOne(client, row, deps = {}) {
     if (once && left) {
       await repo.markSent(client, row.email_send_queue_id, null);
       logger.warn({ err, queueId: row.email_send_queue_id }, "[mail] sent, and its copy could not be kept");
+      // Its draft is PENDING now, and the mailbox's next sync moves it.
       return { id: row.email_send_queue_id, status: "SENT", message_id: null, test_mode: false };
     }
     // The sender is waiting for the answer, and gets this one.
@@ -902,6 +951,15 @@ async function sendNow(client, actor, input, deps) {
   return flushOne(client, row, { ...deps, once: true });
 }
 
+/** The email has left, so the draft it was written from in another program goes to the mailbox's Trash. */
+async function draftToTrash(client, conn, row, resolveAdapter) {
+  const p = row.payload || {};
+  if (!row.email_server_draft_id || p.testMode || !resolveAdapter) return;
+  await serverDrafts.settle(client, conn, {
+    queueId: row.email_send_queue_id, serverDraftId: row.email_server_draft_id, version: p.serverDraftVersion, userId: row.user_id,
+  }, resolveAdapter);
+}
+
 /** Drain everything due. One bad message never stops the rest. */
 async function flush(client, deps = {}, { limit = 20 } = {}) {
   await repo.requeueStalled(client, { maxAttempts: MAX_ATTEMPTS }).catch(() => {
@@ -917,11 +975,12 @@ async function flush(client, deps = {}, { limit = 20 } = {}) {
 }
 
 /** The signature to put on this message, or null when there is none to add. */
-async function resolveSignature(client, actor, input) {
+async function resolveSignature(client, actor, input, { legalOnly = false, writtenText = null } = {}) {
   const { rows } = await client.query(
     `SELECT state FROM feature_state WHERE feature_key = 'mail.signatures'`,
   );
-  if (!rows[0] || rows[0].state !== "on") return null;
+  // Signatures switched off are the workspace's choice. The company's line is not.
+  const off = !rows[0] || rows[0].state !== "on";
   const signatures = require("../signature/signature.service");
   const resolved = await signatures.resolveFor(client, {
     userId: actor.user_id || null,
@@ -933,6 +992,9 @@ async function resolveSignature(client, actor, input) {
     // Only read when the connection is a SHARED mailbox; see signature.teamOf.
     // Team and person unless the sender chose the team alone (owner, 22/12/2026).
     signAs: input.sign_as || (actor.user_id ? "TEAM_AND_ME" : "TEAM"),
+    writtenText,
+    ...(legalOnly || off ? { legalOnly: true } : {}),
+    ...(input.no_signature && input.letter_entity_id ? { identity: { document: true, entity_id: input.letter_entity_id } } : {}),
   });
   if (!resolved || resolved.disabled || !resolved.html) return null;
   return resolved;

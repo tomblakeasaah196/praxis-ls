@@ -41,11 +41,14 @@
 
 const express = require("express");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { publicReader } = require("../../../middleware/public-reader");
 const { asyncHandler } = require("../../../utils/errors");
 const service = require("./geo_place_public.service");
 const validator = require("./geo_place_public.validator");
 
 const router = express.Router();
+// Nobody is signed in here: the company wall is told so (ACC-09).
+router.use(publicReader);
 /** A port or airport field names its kind; an address search names none. */
 const readsLibrary = (req) => Boolean(req.query.kind);
 

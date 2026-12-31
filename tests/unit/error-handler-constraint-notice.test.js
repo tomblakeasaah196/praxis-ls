@@ -56,3 +56,23 @@ test.each(["40001", "40P01", "P0001"])("%s (a retry or a business rule) is not r
   errorHandler(pgErr(code), req(), res(), () => {});
   expect(report).not.toHaveBeenCalled();
 });
+
+/** The company wall (ACC-09): a rule, so never a fault, and it says nothing about who is behind it. */
+test.each([
+  [{ message: "new row violates row-level security policy for table \"task\"" }, 404, "NOT_FOUND"],
+  [{ hint: "COMPANY_WALL", message: "the company wall is switched from the platform console only" }, 403, "CEO_ONLY"],
+])("a write the company wall stopped is refused in plain words", (extra, status, code) => {
+  const r = res();
+  errorHandler(pgErr("42501", { column: undefined, ...extra }), req(), r, () => {});
+  expect(r.status).toHaveBeenCalledWith(status);
+  const { error } = r.json.mock.calls[0][0];
+  expect(error.code).toBe(code);
+  expect(error.message).not.toMatch(/wall|policy|row|task/i);
+  expect(report).not.toHaveBeenCalled();
+});
+
+test("any other refused permission is still a fault", () => {
+  const r = res();
+  errorHandler(pgErr("42501", { message: "permission denied for table task" }), req(), r, () => {});
+  expect(r.status).toHaveBeenCalledWith(500);
+});

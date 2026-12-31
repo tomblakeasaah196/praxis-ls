@@ -23,7 +23,8 @@ import * as api from "@/lib/operations-api";
 import { useRecordOpener } from "@/lib/record-360";
 import { useCan } from "@/lib/route-access";
 import { useDebounced } from "@/lib/use-debounced";
-import { useListPaged, useRefreshList, useResource } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { useResource } from "@/lib/use-resource";
 import { DELIVERY_NOTES_PATH, DeliveryNote360Modal } from "./delivery-note-360";
 import { DeliveryForm } from "./delivery-note-form";
 import { PaperPills } from "./paper-approval";
@@ -35,12 +36,14 @@ export function DeliveryNotesPage() {
   const can = useCan("MOD-32");
   const [status, setStatus] = React.useState("");
   const [q, setQ] = React.useState("");
-  const [page, setPage] = React.useState(0);
   const search = useDebounced(q, 300);
-  // Page 3 of the last search is usually past the end of this one.
-  React.useEffect(() => setPage(0), [search, status]);
 
-  const list = useListPaged<api.DeliveryNote>("/delivery-notes", { q: search, status, page, pageSize: PAGE_SIZE });
+  // `?focus=` is the record open over the list, so it stays where it is in it.
+  const list = useRegister<api.DeliveryNote>(
+    "/delivery-notes",
+    { q: search, status },
+    { opensBy: "-delivery_date", also: [{ by: "received_at", label: tr("Received On") }], bringForward: false, pageSize: PAGE_SIZE },
+  );
   const { data: counts, reload: reloadCounts } = useResource(() => api.deliveryNoteSummary(), []);
   const [creating, setCreating] = React.useState(false);
 
@@ -52,10 +55,8 @@ export function DeliveryNotesPage() {
   );
   useTrailTitle(sheetRecord ? paperTitle("DELIVERY_NOTE", sheetRecord) : null);
 
-  // Every page and every search of it, not only the one on screen.
-  const refreshList = useRefreshList("/delivery-notes");
   const refresh = () => {
-    refreshList();
+    list.reload();
     reloadCounts();
   };
 
@@ -77,6 +78,7 @@ export function DeliveryNotesPage() {
     {
       key: "delivery_date",
       label: tr("Planned Date"),
+      sort: "delivery_date",
       className: "whitespace-nowrap",
       render: (r) => (r.delivery_date ? dateFmt(r.delivery_date) : ""),
     },
@@ -156,10 +158,8 @@ export function DeliveryNotesPage() {
           className="w-full sm:max-w-sm"
         />
       }
+      {...list.table}
       columns={columns}
-      rows={list.rows}
-      error={list.error}
-      loading={list.loading}
       rowKey={(r) => r.delivery_note_id}
       onRowClick={openRecord}
       empty={{
@@ -182,7 +182,6 @@ export function DeliveryNotesPage() {
           </Button>
         ),
       }}
-      pagination={{ page: list.page, pageSize: list.pageSize, total: list.total, onPageChange: setPage }}
     >
       {creating && (
         <DeliveryForm

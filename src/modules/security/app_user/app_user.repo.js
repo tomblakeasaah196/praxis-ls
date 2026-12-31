@@ -9,7 +9,8 @@
 "use strict";
 
 const { makeRepo } = require("../../../shared/crud/resource");
-const { updateOne } = require("../../../shared/db/query-helpers");
+const { updateOne, page, TOTAL_COL, listed, sameList } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const crud = makeRepo({
   // SEC H3. app_user is on the passthrough validator, so PATCH /users/:id reached
@@ -233,7 +234,9 @@ async function deleteRecoveryCodes(client, userId) {
 
 
 // ── User administration (safe reads exclude secrets; role assignment) ──
-const SAFE_COLS = "user_id, username, email, full_name, whatsapp_number, is_2fa_enabled, employee_id, status, failed_logins, last_login_at, created_at, updated_at, archived_at";
+// A CEO's own number is their company's (the company wall, 16503).
+const SAFE_COLS = "user_id, username, email, full_name, " +
+  "CASE WHEN user_id = ANY ((SELECT live.company_wall_side())::uuid[]) OR NOT user_id = ANY ((SELECT live.company_wall_ceos())::uuid[]) THEN whatsapp_number END AS whatsapp_number, is_2fa_enabled, employee_id, status, failed_logins, last_login_at, created_at, updated_at, archived_at";
 
 /**
  * An address a person could sign in with. The staff file's Work Email is free
@@ -323,22 +326,46 @@ async function getUserWithHash(client, id) {
   );
   return rows[0] || null;
 }
-async function listUsersSafe(client, { limit = 50, offset = 0, status = null, q = null, archived = false }) {
+const ORDER = sortable("app_user", "app_user", { name: "lower(full_name)", last_login_at: "last_login_at" });
+
+/**
+ * Everybody with a login, A to Z.
+ *
+ * `register` is the Users screen itself, which holds 50 of them at a time: its
+ * search reads the username too, and the counts above it come along. A form
+ * that picks a colleague gets neither (pick-list.js strips the word).
+ */
+async function listUsersSafe(client, q = {}) {
+  const { limit, offset } = page(q);
   const params = [limit, offset]; const wh = [];
   // D6 (owner, 15/12/2026): a removed person who had signed in is archived,
   // and the list shows them only when asked (the Archived filter).
-  wh.push(archived ? "archived_at IS NOT NULL" : "archived_at IS NULL");
-  if (status) { params.push(status); wh.push("status = $" + params.length); }
-  if (q) { params.push("%" + q + "%"); wh.push("(full_name ILIKE $" + params.length + " OR email ILIKE $" + params.length + ")"); }
-  const where = "WHERE " + wh.join(" AND ");
+  wh.push(q.archived ? "archived_at IS NOT NULL" : "archived_at IS NULL");
+  if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
+  if (q.new_email) wh.push(NEW_WORK_EMAIL + " IS NOT NULL");
+  if (q.q) {
+    params.push("%" + q.q + "%");
+    const read = ["full_name", "email", ...(q.register ? ["username"] : [])];
+    wh.push("(" + read.map((col) => col + " ILIKE $" + params.length).join(" OR ") + ")");
+  }
   // is_ceo: the Users screen does not offer a non-CEO what only a CEO may do
   // to a CEO (D1), so each row says whether it is one.
   const { rows } = await client.query(
-    "SELECT " + SAFE_COLS + ", " + FROM_EMPLOYEE + ", EXISTS (SELECT 1 FROM user_role ur JOIN role r ON r.role_id = ur.role_id WHERE ur.user_id = app_user.user_id AND r.code = 'CEO') AS is_ceo FROM app_user " +
-      where + " ORDER BY created_at DESC LIMIT $1 OFFSET $2",
+    "SELECT " + SAFE_COLS + ", " + FROM_EMPLOYEE + ", EXISTS (SELECT 1 FROM user_role ur JOIN role r ON r.role_id = ur.role_id WHERE ur.user_id = app_user.user_id AND r.code = 'CEO') AS is_ceo, " + ORDER.changed + ", " + TOTAL_COL + " FROM app_user " +
+      "WHERE " + wh.join(" AND ") + ` ORDER BY ${ORDER.by(q, "lower(full_name)")}, user_id LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  const users = listed(rows, { limit, offset });
+  return q.register ? sameList(users, users, await userFigures(client)) : users;
+}
+/** The counts above the Users screen: everybody not removed, whatever the filter or the search below them. */
+async function userFigures(client) {
+  const { rows } = await client.query(
+    "SELECT COUNT(*)::int AS people, COUNT(*) FILTER (WHERE status = 'ACTIVE')::int AS active, " +
+      "COUNT(*) FILTER (WHERE is_2fa_enabled)::int AS with_2fa, COUNT(" + NEW_WORK_EMAIL + ")::int AS new_email " +
+      "FROM app_user WHERE archived_at IS NULL",
+  );
+  return rows[0];
 }
 /** D6: archive (signed out separately by the service), or bring back. */
 async function setArchived(client, id, { archived, by = null }) {

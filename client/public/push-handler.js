@@ -58,26 +58,55 @@ function applyBadge(count) {
  *   kind "call_ring"    a call is ringing for this person ("call" = older server)
  *   kind "call_cancel"  that ring is over: answered, declined, missed, ended
  *   kind "call_test"    Settings → Calls → Test ring
+ *   kind "group_ring", "group_cancel"  the same two for a group call: who calls
+ *                       which conversation, and how many people are on it
  */
 const CALL_STRINGS = {
   en: {
     body: "Incoming call", accept: "Answer", decline: "Decline",
+    recorded: "This call is recorded.", notRecorded: "This call is not recorded.",
     answered: "Answered on another device", answeredHere: "Call answered",
     missed: "Missed call", ended: "Call ended",
     colon: ": ", test: "Test ring", testBody: "This device can ring for calls.",
+    group: {
+      calls: "{name} is calling {group}", callsYou: "{name} is calling you to a group call", someone: "Someone",
+      body: "Incoming group call", person: "{n} person", people: "{n} people", accept: "Join",
+      missed: "Missed group call", busy: "Group call in progress",
+    },
   },
   fr: {
     body: "Appel entrant", accept: "Répondre", decline: "Refuser",
+    recorded: "Cet appel est enregistré.", notRecorded: "Cet appel n'est pas enregistré.",
     answered: "Appel pris sur un autre appareil", answeredHere: "Appel pris",
     missed: "Appel manqué", ended: "Appel terminé",
     colon: "\u00a0: ", test: "Sonnerie de test", testBody: "Cet appareil peut sonner pour les appels.",
+    group: {
+      calls: "{name} appelle {group}", callsYou: "{name} vous appelle pour un appel de groupe", someone: "Quelqu'un",
+      body: "Appel de groupe entrant", person: "{n} personne", people: "{n} personnes", accept: "Rejoindre",
+      missed: "Appel de groupe manqué", busy: "Appel de groupe en cours",
+    },
   },
 };
 
 /** The ring cadence on devices that vibrate (Android; iOS ignores it). */
 const RING_VIBRATE = [600, 250, 600, 250, 600];
 
-const isRingKind = (kind) => kind === "call_ring" || kind === "call";
+const isGroupKind = (kind) => kind === "group_ring" || kind === "group_cancel";
+const isRingKind = (kind) => kind === "call_ring" || kind === "call" || kind === "group_ring";
+const isCancelKind = (kind) => kind === "call_cancel" || kind === "group_cancel";
+
+/** The same lines for a group call: its title, its body and its own words. */
+function groupWords(words, d) {
+  const w = words.group;
+  const name = d.caller_name || w.someone;
+  const n = Number(d.people) || 0;
+  const people = n > 0 ? `, ${(n === 1 ? w.person : w.people).replace("{n}", String(n))}` : "";
+  return {
+    ...words, accept: w.accept, missed: w.missed, busy: w.busy, body: w.body + people,
+    // Split, and not replaced: a name can hold a "$&".
+    title: d.channel_name ? w.calls.split("{name}").join(name).split("{group}").join(d.channel_name) : w.callsYou.split("{name}").join(name),
+  };
+}
 
 /*
  * Safari (and every installed iPhone/iPad app, which runs on WebKit) revokes
@@ -178,15 +207,19 @@ async function handleCallRing(data, words) {
   const actions = Array.isArray(data.actions) && data.actions.length
     ? data.actions.slice(0, 2).map((a) => (words[a.action] ? { ...a, title: words[a.action] } : a))
     : [{ action: "accept", title: words.accept }, { action: "decline", title: words.decline }];
-  return self.registration.showNotification(data.title || words.body, {
-    body: words.body,
+  // The caller changed whether the call is recorded while it rings: the words
+  // change under the same tag, and the phone does not buzz for it.
+  const quiet = data.renotify === false;
+  const said = typeof d.recording === "boolean" ? `${words.body}. ${d.recording ? words.recorded : words.notRecorded}` : words.body;
+  return self.registration.showNotification(words.title || data.title || words.body, {
+    body: said,
     tag,
-    renotify: true,
+    renotify: !quiet,
     requireInteraction: true,
-    vibrate: Array.isArray(data.vibrate) && data.vibrate.length ? data.vibrate : RING_VIBRATE,
+    vibrate: quiet ? undefined : Array.isArray(data.vibrate) && data.vibrate.length ? data.vibrate : RING_VIBRATE,
     timestamp,
     actions,
-    data: { url: data.url || `/comms?ring=${d.call_id}`, ...d, kind: "call_ring" },
+    data: { url: data.url || `/comms?ring=${d.call_id}`, ...d, kind: isGroupKind(d.kind) ? "group_ring" : "call_ring" },
     icon: "/icons/app-icon-192.png",
     badge: "/icons/app-icon-192.png",
   });
@@ -201,6 +234,8 @@ async function handleCallCancel(data, words) {
   let title = words.ended;
   if (d.outcome === "answered") title = visible ? words.answeredHere : words.answered;
   else if (d.outcome === "missed") title = missedTitle(d, words);
+  // On another call now: the group goes on without ringing this person.
+  else if (d.outcome === "busy" && words.busy) title = words.busy;
   rememberCancel(d.call_id, title);
   if (visible && !mustShowEveryPush()) {
     if (tag && typeof self.registration.getNotifications === "function") {
@@ -238,8 +273,8 @@ async function handleCallTest(data, words) {
  * the reader's language, with a day-first date in the device's own timezone.
  */
 const CALL_SUMMARY_STRINGS = {
-  en: { title: "Call summary ready", with: "Your call with {name}", plain: "Your call", when: " on {date} at {time}", tail: ". Review and send the summary." },
-  fr: { title: "Résumé d'appel prêt", with: "Votre appel avec {name}", plain: "Votre appel", when: " le {date} à {time}", tail: ". Relisez et envoyez le résumé." },
+  en: { title: "Call summary ready", with: "Your call with {name}", plain: "Your call", group: "Your group call", when: " on {date} at {time}", tail: ". Review and send the summary." },
+  fr: { title: "Résumé d'appel prêt", with: "Votre appel avec {name}", plain: "Votre appel", group: "Votre appel de groupe", when: " le {date} à {time}", tail: ". Relisez et envoyez le résumé." },
 };
 
 function callSummaryText(d, lang) {
@@ -254,7 +289,7 @@ function callSummaryText(d, lang) {
   }
   const secs = Number(d.duration_seconds) || 0;
   const minutes = secs > 0 ? ` (${Math.max(1, Math.round(secs / 60))} min)` : "";
-  const who = d.peer_name ? w.with.replace("{name}", d.peer_name) : w.plain;
+  const who = d.group ? w.group : d.peer_name ? w.with.replace("{name}", d.peer_name) : w.plain;
   return { title: w.title, body: who + when + minutes + w.tail };
 }
 
@@ -267,10 +302,11 @@ self.addEventListener("push", (event) => {
   }
   const lang = String(data.lang || (self.navigator && self.navigator.language) || "en").slice(0, 2);
   const kind = data.data && data.data.kind;
-  const callWords = CALL_STRINGS[lang] || CALL_STRINGS.en;
+  const words = CALL_STRINGS[lang] || CALL_STRINGS.en;
+  const callWords = isGroupKind(kind) ? groupWords(words, data.data) : words;
 
-  if (isRingKind(kind) || kind === "call_cancel" || kind === "call_test") {
-    const handle = isRingKind(kind) ? handleCallRing : kind === "call_cancel" ? handleCallCancel : handleCallTest;
+  if (isRingKind(kind) || isCancelKind(kind) || kind === "call_test") {
+    const handle = isRingKind(kind) ? handleCallRing : isCancelKind(kind) ? handleCallCancel : handleCallTest;
     event.waitUntil(
       closeExpiredRings()
         .then(() => handle(data, callWords))

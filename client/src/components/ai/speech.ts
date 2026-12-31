@@ -78,8 +78,17 @@ function lacksVoice(lang: SpeechLang): boolean {
 type Listener = (id: string | null) => void;
 const listeners = new Set<Listener>();
 let speaking: string | null = null;
+/** Moves at each press: a voice still being looked for when another press comes is not used. */
+let turn = 0;
 /** Languages this page has already said it has no voice for: once is enough. */
 const toldNoVoice = new Set<SpeechLang>();
+
+function tellNoVoice(lang: SpeechLang, tell: (words: string) => void) {
+  if (!lacksVoice(lang) || toldNoVoice.has(lang)) return;
+  toldNoVoice.add(lang);
+  const why = speechFailure(lang === "fr-FR" ? "no-french-voice" : "no-english-voice");
+  if (why) tell(why);
+}
 
 function setSpeaking(id: string | null) {
   speaking = id;
@@ -125,14 +134,90 @@ export function speechFailure(code: string | undefined): string | null {
   }
 }
 
+/** This browser has a voice. */
+export const speaks = (): boolean => typeof window !== "undefined" && "speechSynthesis" in window;
+
+/** A browser lists its voices some time after it is first asked: asked early, the first press finds them. */
+export function listVoices(): void {
+  if (speaks()) window.speechSynthesis.getVoices?.();
+}
+
+/** Nothing is said any more, an answer being read included. */
+export function hush(): void {
+  if (!speaks()) return;
+  turn += 1;
+  window.speechSynthesis.cancel();
+  setSpeaking(null);
+}
+
+/** A phone lets a page speak only from a press, and words still on their way come after it: the voice is woken during the press. */
+export function wakeVoice(): void {
+  if (speaks()) window.speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+}
+
+/**
+ * The device's voice for a language: one that speaks on the device before one that
+ * sends the words to its maker. Unless they `mayLeave`, only the first kind.
+ */
+function voiceFor(lang: SpeechLang, mayLeave: boolean): SpeechSynthesisVoice | null {
+  const mine = (window.speechSynthesis.getVoices?.() ?? []).filter((v) => v.lang.toLowerCase().startsWith(lang.slice(0, 2)) && (mayLeave || v.localService === true));
+  const rank = (v: SpeechSynthesisVoice) => (v.localService ? 2 : 0) + (v.lang.replace("_", "-") === lang ? 1 : 0);
+  return mine.sort((a, b) => rank(b) - rank(a))[0] ?? null;
+}
+
+const LISTED_MS = 150;
+const LISTED_TRIES = 10;
+/** Whether a voice installed on this device speaks a language. The list may come a moment after the press: it is waited for. */
+export async function hasOwnVoice(language: "fr" | "en"): Promise<boolean> {
+  for (let i = 0; i < LISTED_TRIES && !(window.speechSynthesis.getVoices?.() ?? []).length; i += 1) await new Promise((r) => setTimeout(r, LISTED_MS));
+  return voiceFor(speechLang(language), false) !== null;
+}
+
+/** Said instead of reading an answer: it holds the company's figures. */
+const answerStays = (lang: SpeechLang): string =>
+  lang === "fr-FR"
+    ? tr("This device has no French voice of its own. Reading this answer with another one would send its words outside the company.")
+    : tr("This device has no English voice of its own. Reading this answer with another one would send its words outside the company.");
+
+/** Said instead of reading words that must stay in the company. */
+export const noOwnVoice = (language: "fr" | "en"): string =>
+  language === "fr"
+    ? tr("This device has no French voice of its own. Reading this document with another one would send its words outside the company.")
+    : tr("This device has no English voice of its own. Reading this document with another one would send its words outside the company.");
+
+/** Held while it is said: Chrome forgets one nobody holds, and never says it ended. */
+let saying: SpeechSynthesisUtterance | null = null;
+
+/**
+ * Say some words in the language they are in. `mayLeave`: they are public, so a voice
+ * that sends them to its maker may say them; `tell` then hears it once when the device
+ * has no voice at all. Otherwise nothing is said without a voice of the device's own.
+ */
+export function sayAloud(text: string, language: "fr" | "en", { mayLeave, tell }: { mayLeave: boolean; tell: (words: string) => void }): Promise<"said" | "stopped" | "failed"> {
+  const lang = speechLang(language);
+  const voice = voiceFor(lang, mayLeave);
+  // With no voice named, the browser takes one itself, and it may be one that sends the words away.
+  if (!voice && !mayLeave) return Promise.resolve("failed");
+  if (mayLeave) tellNoVoice(lang, tell);
+  return new Promise((resolve) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    if (voice) u.voice = voice;
+    u.onend = () => resolve("said");
+    u.onerror = (e) => resolve(["interrupted", "canceled"].includes((e as { error?: string }).error ?? "") ? "stopped" : "failed");
+    saying = u;
+    window.speechSynthesis.speak(saying);
+  });
+}
+
 export function useSpeech(onError?: (message: string) => void) {
   const fail = React.useRef(onError);
   fail.current = onError;
-  const supported =
-    typeof window !== "undefined" && "speechSynthesis" in window;
+  const supported = speaks();
   const [current, setCurrent] = React.useState<string | null>(speaking);
 
   React.useEffect(() => {
+    listVoices();
     listeners.add(setCurrent);
     return () => {
       listeners.delete(setCurrent);
@@ -148,31 +233,37 @@ export function useSpeech(onError?: (message: string) => void) {
     [supported],
   );
 
+  // Only with a voice installed on the device: an answer holds the company's figures,
+  // and the browser's own pick may be one that sends the words to its maker.
   const toggle = React.useCallback(
-    (id: string, text: string) => {
+    async (id: string, text: string) => {
       if (!supported) return;
-      window.speechSynthesis.cancel();
-      if (speaking === id) {
-        setSpeaking(null);
-        return;
-      }
+      const stopping = speaking === id;
+      hush();
+      if (stopping) return;
+      const mine = turn;
+      setSpeaking(id);
       const lang = answerLang(text);
-      if (lacksVoice(lang) && !toldNoVoice.has(lang)) {
-        toldNoVoice.add(lang);
-        const why = speechFailure(lang === "fr-FR" ? "no-french-voice" : "no-english-voice");
-        if (why) fail.current?.(why);
+      if (!(window.speechSynthesis.getVoices?.() ?? []).length) wakeVoice();
+      const own = await hasOwnVoice(lang === "fr-FR" ? "fr" : "en");
+      if (turn !== mine) return;
+      if (!own) {
+        setSpeaking(null);
+        fail.current?.(answerStays(lang));
+        return;
       }
       const u = new SpeechSynthesisUtterance(speakable(text, lang));
       u.lang = lang;
+      u.voice = voiceFor(lang, false);
       u.rate = 1.05; // Default reads slightly ponderously for operational prose.
-      u.onend = () => setSpeaking(null);
+      u.onend = () => turn === mine && setSpeaking(null);
       u.onerror = (e) => {
-        setSpeaking(null);
+        if (turn === mine) setSpeaking(null);
         const why = speechFailure((e as { error?: string }).error);
         if (why) fail.current?.(why);
       };
-      setSpeaking(id);
-      window.speechSynthesis.speak(u);
+      saying = u;
+      window.speechSynthesis.speak(saying);
     },
     [supported],
   );

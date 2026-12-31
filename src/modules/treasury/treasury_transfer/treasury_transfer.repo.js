@@ -9,6 +9,7 @@
 const { insertOne, updateOne } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { overdraftLimit } = require("../../../shared/finance/overdraft-limit");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const TABLE = "treasury_transfer";
 const PK = "treasury_transfer_id";
@@ -52,7 +53,7 @@ async function withNames(client, rows) {
   if (!ids.size) return rows;
   const id = await identityPrefix(client);
   const { rows: users } = await client.query(
-    `SELECT user_id, full_name, email FROM ${id}app_user WHERE user_id = ANY($1::uuid[])`,
+    `SELECT user_id, full_name, email FROM ${id}person_seen WHERE user_id = ANY($1::uuid[])`,
     [[...ids]],
   );
   const name = new Map(users.map((u) => [u.user_id, u.full_name || u.email || null]));
@@ -78,11 +79,16 @@ async function getForUpdate(client, id) {
 const insert = (client, data) => insertOne(client, TABLE, data, "*", WRITABLE);
 const update = (client, id, patch) => updateOne(client, TABLE, PK, id, patch, "*", WRITABLE);
 
+/** The day the register shows for a transfer: the last thing that happened to it, or was planned. */
+const DAY = "COALESCE(t.received_on, t.sent_on, t.planned_on, t.created_at::date)";
+const ORDER = sortable("treasury_transfer", "t", { date: DAY });
+
 /**
- * The list, newest first. `statuses` is the stage tab; `accountId` either
- * end; `q` the number, the purpose or either account's label.
+ * The list, newest first by the date its row shows: the day it arrived, else
+ * was sent, else is planned for, else was drafted. `statuses` is the stage tab;
+ * `accountId` either end; `q` the number, the purpose or either account's label.
  */
-async function list(client, { statuses = null, accountId = null, q = null, limit = 50, offset = 0 } = {}) {
+async function list(client, { statuses = null, accountId = null, q = null, sort, limit = 50, offset = 0 } = {}) {
   const where = [];
   const params = [];
   if (statuses && statuses.length) { params.push(statuses); where.push(`t.status = ANY($${params.length}::text[])`); }
@@ -96,7 +102,9 @@ async function list(client, { statuses = null, accountId = null, q = null, limit
   const { rows: [{ total }] } = await client.query(`SELECT count(*)::int AS total FROM ${FROM} ${w}`, params);
   params.push(limit, offset);
   const { rows } = await client.query(
-    `SELECT ${COLUMNS} FROM ${FROM} ${w} ORDER BY t.created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    `SELECT ${COLUMNS}, ${ORDER.changed} FROM ${FROM} ${w}
+      ORDER BY ${ORDER.by({ sort }, `${DAY} DESC, t.created_at DESC`)}, t.treasury_transfer_id
+      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
   return { rows: await withNames(client, rows), total, limit, offset };

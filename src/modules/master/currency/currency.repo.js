@@ -2,6 +2,7 @@
 "use strict";
 const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { AppError } = require("../../../utils/errors");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /* ── Currency master ──────────────────────────────────────────────────────── */
 
@@ -48,15 +49,19 @@ async function getCurrency(client, code) {
   return rows[0] || null;
 }
 
+const ORDER = sortable("currency", "currency", { code: "code" });
+
 /**
  * The Currencies-page list. `all` includes deactivated rows (so they can be
  * re-activated); `usage` attaches a per-currency reference count and flags the
  * most-used one. Usage is opt-in because it scans every referencing table, and
  * the currency dropdowns that also hit this endpoint do not need it.
  */
-async function listCurrenciesRich(client, { all = false, usage = false } = {}) {
+async function listCurrenciesRich(client, { all = false, usage = false, sort } = {}) {
   const where = all ? "" : "WHERE is_active = true";
-  const { rows } = await client.query(`SELECT * FROM currency ${where} ORDER BY is_base DESC, code`);
+  const { rows } = await client.query(
+    `SELECT *, ${ORDER.changed} FROM currency ${where} ORDER BY ${ORDER.by({ sort }, "is_base DESC, code")}`,
+  );
   if (!usage) return rows;
   const counts = await usageCounts(client);
   const maxN = Math.max(0, ...Object.values(counts));
@@ -351,7 +356,7 @@ async function listRates(client, q = {}) {
   const { rows } = await client.query(
     `SELECT f.*, u.full_name AS set_by_name, ${TOTAL_COL}
        FROM fx_rate_daily f
-       LEFT JOIN app_user u ON u.user_id = f.set_by_user_id
+       LEFT JOIN person_seen u ON u.user_id = f.set_by_user_id
        ${where}
       ORDER BY f.as_of_date DESC, f.fetched_at DESC, f.fx_rate_id DESC
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -376,7 +381,7 @@ async function rateHistory(client, { base, quote, limit = 50, offset = 0 }) {
     `SELECT f.rate, f.as_of_date::text AS as_of_date, f.source, f.is_override,
             f.fetched_at, f.set_by_user_id, u.full_name AS set_by_name, f.released_at, ${TOTAL_COL}
        FROM fx_rate_daily f
-       LEFT JOIN app_user u ON u.user_id = f.set_by_user_id
+       LEFT JOIN person_seen u ON u.user_id = f.set_by_user_id
       WHERE f.base_code = $1 AND f.quote_code = $2
       ORDER BY f.as_of_date DESC, f.fetched_at DESC, f.fx_rate_id DESC
       LIMIT $3 OFFSET $4`,
@@ -392,7 +397,7 @@ async function overrideLog(client, { base, quote, limit = 25 }) {
     `SELECT f.rate, f.as_of_date::text AS as_of_date, f.source, f.fetched_at,
             f.set_by_user_id, u.full_name AS set_by_name, f.released_at
        FROM fx_rate_daily f
-       LEFT JOIN app_user u ON u.user_id = f.set_by_user_id
+       LEFT JOIN person_seen u ON u.user_id = f.set_by_user_id
       WHERE f.base_code = $1 AND f.quote_code = $2 AND f.is_override = true
       ORDER BY f.as_of_date DESC, f.fetched_at DESC, f.fx_rate_id DESC
       LIMIT $3`,

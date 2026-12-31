@@ -5,6 +5,7 @@ const service = require("./signature_request.service");
 const candidates = require("./signature_request.candidates");
 const mail = require("./signature_request.mail");
 const { asyncHandler } = require("../../../utils/errors");
+const { told } = require("../../../shared/db/wall-words");
 const { originForSlug } = require("../../../services/signatures/verify-link");
 const { signUrl } = require("../../../services/signatures/sign-link");
 
@@ -44,7 +45,7 @@ module.exports = {
 
   list: asyncHandler(async (req, res) => {
     const { entity_ref: entityRef, status } = req.validatedQuery;
-    res.json({ data: await req.tenantDb((c) => service.list(c, { entityRef, status })) });
+    res.json({ data: await req.tenantDb(async (c) => told(c, await service.list(c, { entityRef, status }))) });
   }),
 
   /**
@@ -61,7 +62,7 @@ module.exports = {
   }),
 
   get: asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => service.get(c, req.params.id, { language: lang(req) })) });
+    res.json({ data: await req.tenantDb(async (c) => told(c, await service.get(c, req.params.id, { language: lang(req) }))) });
   }),
 
   create: asyncHandler(async (req, res) => {

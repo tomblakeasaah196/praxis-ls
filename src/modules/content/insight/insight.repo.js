@@ -1,5 +1,6 @@
 "use strict";
 const { officialAvatar } = require("../../../shared/people/shown-avatar");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /**
  * Articles (migration 12757). Parameterised SQL only.
@@ -74,24 +75,28 @@ const LIVE = "(a.is_published = true AND (a.published_at IS NULL OR a.published_
 /** The calendar year a piece files under: the year its date prints in. */
 const YEAR_OF = "EXTRACT(YEAR FROM a.published_at AT TIME ZONE 'UTC')::int";
 
-const SELECT_LIST = `
+const selectList = (more = "") => `
   SELECT a.*,
          u.full_name  AS author_name,
          e.job_title  AS author_title,
-         ${officialAvatar("u", "e")} AS author_avatar_ref
+         ${officialAvatar("u", "e")} AS author_avatar_ref${more}
     FROM insight_article a
-    LEFT JOIN app_user u ON u.user_id = a.author_user_id
-    LEFT JOIN employee e ON e.employee_id = u.employee_id
+    LEFT JOIN person_seen u ON u.user_id = a.author_user_id
+    LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
 `;
+const SELECT_LIST = selectList();
 
-async function list(client, { publishedOnly = false, tag = null, kind = null, year = null, limit = null, offset = 0 } = {}) {
+const ORDER = sortable("insight_article", "a", { published_at: "a.published_at" });
+
+async function list(client, { publishedOnly = false, tag = null, kind = null, year = null, limit = null, offset = 0, sort } = {}) {
   const params = [publishedOnly, tag, kind, year];
-  let sql = `${SELECT_LIST}
+  // The day of the last change is for the people who write the articles: no visitor reads it.
+  let sql = `${publishedOnly ? SELECT_LIST : selectList(`, ${ORDER.changed}`)}
      WHERE ($1::boolean = false OR ${LIVE})
        AND ($2::text IS NULL OR a.tags @> ARRAY[$2]::text[])
        AND ($3::text IS NULL OR a.kind = $3)
        AND ($4::int IS NULL OR ${YEAR_OF} = $4)
-     ORDER BY a.published_at DESC NULLS LAST, a.sort_order ASC, a.created_at DESC`;
+     ORDER BY ${ORDER.by({ sort }, "a.published_at DESC NULLS LAST, a.sort_order ASC, a.created_at DESC")}`;
   if (limit !== null) {
     params.push(limit, offset);
     sql += ` LIMIT $${params.length - 1} OFFSET $${params.length}`;

@@ -45,7 +45,11 @@
  */
 
 const FORMAT_RE = {
-  uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+  // The shape every validator here accepts (`z.string().guid()`), version and
+  // variant left open: the product plants ids like 11111111-1111-1111-1111-111111111111
+  // (the first tax jurisdiction), and a stricter rule refused them on a card
+  // that had offered them in its own list.
+  uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
   email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
   // Date-only and date-time are checked shape-first then for real calendar
   // validity, so "2026-02-31" is refused rather than handed to Postgres.

@@ -1,9 +1,12 @@
 /** Purchase-order repository (MOD-60). All PO / PO-item SQL lives here. */
 "use strict";
-const { insertOne, appendLine, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const {
+  insertOne, appendLine, getById, page, updateOne, TOTAL_COL, figureCols, listed, sameList, focusFirst,
+} = require("../../../shared/db/query-helpers");
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
-const { eachInFrancs } = require("../../../shared/finance/orders-in-francs");
+const { eachInFrancs, ordersInFrancs } = require("../../../shared/finance/orders-in-francs");
 const { OPEN } = require("./purchase_order.rules");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertPO = (client, data) => insertOne(client, "purchase_order", data);
 /** With the number of the purchase request it comes from. */
@@ -31,16 +34,53 @@ async function update(client, id, fields) {
   if (!Object.keys(fields).length) return getPO(client, id);
   return updateOne(client, "purchase_order", "po_id", id, fields, "*", null);
 }
+/** What Procurement › Purchase Orders counts above its list. What they come to is added in francs, in listPO. */
+const FIGURES = {
+  approved: "COUNT(*) FILTER (WHERE status = 'APPROVED_LOCKED')",
+  unlock_requested: "COUNT(*) FILTER (WHERE status = 'UNLOCK_REQUESTED')",
+};
+
+const ORDER = sortable("purchase_order", "purchase_order", { created_at: "created_at", due_on: "due_on" });
+
+/**
+ * The orders, the newest first: an order has no date but the day it was raised.
+ *
+ * The supplier is named as they are called now. The row's own `supplier_name`
+ * is what the paper prints, taken when it is issued, so a draft has none yet.
+ */
 async function listPO(client, q = {}) {
   const { limit, offset } = page(q);
-  const params = [limit, offset];
+  const filters = [];
   const wh = ["1=1"];
-  if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
-  if (q.supplier_id) { params.push(q.supplier_id); wh.push("supplier_id = $" + params.length); }
+  if (q.status) { filters.push(q.status); wh.push("status = $" + filters.length); }
+  if (q.supplier_id) { filters.push(q.supplier_id); wh.push("supplier_id = $" + filters.length); }
+  // By its number or its supplier, as they are called now or as the paper prints them.
+  const words = String(q.q || "").trim();
+  if (words) {
+    filters.push(words);
+    wh.push(`strpos(search_fold(concat_ws(' ', doc_number, supplier_name,
+              (SELECT s.name FROM supplier_master s WHERE s.supplier_id = purchase_order.supplier_id))), search_fold($${filters.length})) > 0`);
+  }
   // The orders goods may still arrive on (BIL-13).
-  if (String(q.to_receive || "") === "1") { params.push(OPEN); wh.push("status = ANY($" + params.length + ")"); }
-  const { rows } = await client.query("SELECT *, doc_number AS ref, created_at::date::text AS day, (SELECT pr.doc_number FROM purchase_request pr WHERE pr.pr_id = purchase_order.pr_id) AS request_ref FROM purchase_order WHERE " + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2", params);
-  return eachInFrancs(client, rows);
+  if (String(q.to_receive || "") === "1") { filters.push(OPEN); wh.push("status = ANY($" + filters.length + ")"); }
+  const where = wh.join(" AND ");
+  const params = [...filters];
+  const first = focusFirst(q, params, "po_id");
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT *, doc_number AS ref, created_at::date::text AS day,
+            COALESCE((SELECT s.name FROM supplier_master s WHERE s.supplier_id = purchase_order.supplier_id), supplier_name) AS supplier_name,
+            (SELECT pr.doc_number FROM purchase_request pr WHERE pr.pr_id = purchase_order.pr_id) AS request_ref,
+            ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)}
+       FROM purchase_order WHERE ${where}
+      ORDER BY ${first}${ORDER.by(q, "created_at DESC")}, po_id LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params,
+  );
+  const orders = listed(rows, { limit, offset }, FIGURES);
+  const { total, unconverted } = await ordersInFrancs(client, where, filters);
+  return sameList(orders, await eachInFrancs(client, orders), {
+    spend: total, unpriced: unconverted.count, unpriced_in: unconverted.currencies,
+  });
 }
 
 /**

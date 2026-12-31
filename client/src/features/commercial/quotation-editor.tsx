@@ -47,6 +47,7 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { DraftBanner } from "@/components/ui/draft-banner";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
+import { RecordDetails } from "@/components/record-details";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { dateFmt, money } from "@/lib/format";
 import { useFormDraft } from "@/lib/form-draft";
@@ -107,7 +108,7 @@ export function QuotationEditorPage() {
   return <QuotationEditor key={quotationId} id={quotationId} />;
 }
 
-const EMPTY_SHEET: Sheet = { lines: [], familyOrder: null, billing: {}, prices: {} };
+const EMPTY_SHEET: Sheet = { lines: [], familyOrder: null, billing: {}, prices: {}, units: {} };
 
 /** The stored quotation as the worksheet holds it. */
 const sheetOf = (q: Quotation, decimals: number): Sheet => ({
@@ -115,10 +116,11 @@ const sheetOf = (q: Quotation, decimals: number): Sheet => ({
   familyOrder: Array.isArray(q.family_order) && q.family_order.length ? q.family_order : null,
   billing: { ...q.family_billing },
   prices: { ...q.family_prices },
+  units: { ...q.family_units },
 });
 
 /** What the worksheet saves, and Preview shows before it is saved. */
-const bodyOf = (s: Sheet) => ({ lines: cleanLines(s.lines), family_order: s.familyOrder, family_billing: s.billing, family_prices: s.prices });
+const bodyOf = (s: Sheet) => ({ lines: cleanLines(s.lines), family_order: s.familyOrder, family_billing: s.billing, family_prices: s.prices, family_units: s.units });
 
 function QuotationEditor({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -737,6 +739,8 @@ function QuotationEditor({ id }: { id: string }) {
           },
         ]}
       />
+
+      <RecordDetails kind="quotation" id={id} readWith={q} className="mt-6" />
 
       <SendDialog open={dialog === "send"} onClose={() => setDialog(null)} q={q} language={language} onSent={(r) => adopt(r.quotation)} />
       <SignDocumentModal

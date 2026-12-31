@@ -217,9 +217,21 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CALLEE_DND` | 409 | — |
 | `CALLEE_INACTIVE` | 422 | — |
 | `CALLER_BUSY` | 409 | — |
+| `CALL_CANNOT_GROW` | — | — |
+| `CALL_CANNOT_HOLD` | 409 | — |
+| `CALL_FULL` | 409 | — |
+| `CALL_IS_RECORDED` | 409 | — |
+| `CALL_KEY_REFUSED` | 401 | — |
 | `CALL_MOVED_ON` | 409 | — |
+| `CALL_NOT_RECORDED` | 409 | — |
 | `CALL_NOT_STARTED` | 409 | — |
+| `CALL_ON_HOLD` | 409 | — |
+| `CALL_RECORD_CLOSED` | — | — |
+| `CALL_REMOVED` | 403 | — |
+| `CALL_STILL_AWAY` | 409 | — |
+| `CALL_STILL_RINGING` | 409 | — |
 | `CANCELLED` | 409 | — |
+| `CANNOT_ADD` | 422 | — |
 | `CAPABILITY_REQUIRED` | 403 | — |
 | `CASH_ADVANCE_LOCKED` | 422 | — |
 | `CASH_BOX_REQUIRED` | 422 | — |
@@ -228,6 +240,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CATEGORY_INACTIVE` | 422 | — |
 | `CATEGORY_KIND_MISMATCH` | 422 | — |
 | `CATEGORY_LOCKED` | — | — |
+| `CEO_ONLY` | 403 | — |
 | `CEO_OVERRIDE_CONFIRM` | 409 | — |
 | `CEO_ROLE_FIXED` | 409 | — |
 | `CERTIFICATE_CHANGED` | 409 | — |
@@ -235,6 +248,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CHANGE_ALREADY_PENDING` | 409 | — |
 | `CHARGE_NEVER_BILLED` | 422 | — |
 | `CHARGE_RETIRED` | 422 | — |
+| `CHAT_ARCHIVED` | 409 | — |
 | `CHECKLIST_CANCELLED` | — | — |
 | `CHECKLIST_CLOSED` | — | — |
 | `CHECKLIST_HAS_WORK` | — | — |
@@ -261,9 +275,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COLUMN_TAKEN` | 422 | — |
 | `COMMENTS_NOT_KEPT` | 422 | — |
 | `COMMS_LIVE_ONLY` | — | — |
+| `COMPANIES_APART` | — | — |
+| `COMPANY_NEEDED` | 422 | — |
 | `COMPANY_REQUIRED` | 422 | — |
 | `COMPANY_SETTLED` | 422 | — |
 | `COMPANY_SIGNS_FIRST` | — | — |
+| `COMPANY_WALL_NOT_READY` | 409 | — |
 | `COMPLIANCE_BLOCKED` | 409 | — |
 | `CONFIRM_RETURN_FIRST` | 422 | — |
 | `CONFLICT` | 409 | — |
@@ -426,6 +443,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `GOOGLE_BAD_CLIENT` | 502 | — |
 | `GOOGLE_GRANT_EXPIRED` | 401 | — |
 | `GOOGLE_REDIRECT_MISMATCH` | 502 | — |
+| `GROUP_CALLS_FULL` | 409 | — |
+| `GROUP_CALLS_UNAVAILABLE` | 424 | — |
+| `GROUP_CALL_RUNNING` | 409 | — |
 | `GROUP_OWNER` | 422 | — |
 | `GUARDRAIL_BLOCKED` | 422 | — |
 | `GUARDRAIL_REASON_TOO_SHORT` | 422 | — |
@@ -448,6 +468,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `HELP_VIDEO_NOT_SHIPPED` | 404 | — |
 | `HELP_VIDEO_NO_FILE` | 404, 409 | — |
 | `HELP_VIDEO_STALE` | 409 | — |
+| `HIGHLIGHTS_FULL` | 409 | — |
+| `HIGHLIGHT_NOT_FOUND` | 404 | — |
 | `HINTERLAND_DIRECTION_REQUIRED` | 422 | — |
 | `HOLDER_IS_THE_COMPANY` | 422 | — |
 | `HOST_TAKEN` | 409 | — |
@@ -551,6 +573,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MAILBOX_AUTH_FAILED` | — | — |
 | `MAILBOX_FORBIDDEN` | 403 | — |
 | `MAILBOX_OAUTH_REQUIRED` | — | — |
+| `MAILBOX_UNREACHABLE` | — | — |
 | `MAIL_FROM_MISSING` | 422 | — |
 | `MAIL_ROUTE_TRAPPED` | 422 | — |
 | `MAIL_SEND_FAILED` | — | — |
@@ -585,6 +608,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NEXT_STEP_REQUIRED` | — | — |
 | `NOBODY_APPROVES` | — | — |
 | `NOBODY_CAN_PRICE` | 422 | — |
+| `NOBODY_SHOWS` | 409 | — |
 | `NOBODY_TO_REMIND` | — | — |
 | `NOTE_BLANK` | 422 | — |
 | `NOTE_CHANGED` | 409 | — |
@@ -623,11 +647,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_APPROVED_THIS_WAY` | 422 | — |
 | `NOT_ARCHIVED` | 409 | — |
 | `NOT_AUTHOR` | 403 | — |
+| `NOT_AVAILABLE` | 409 | — |
 | `NOT_A_CASH_BOX` | 422 | — |
 | `NOT_A_CONTAINER_RETURN` | 422 | — |
 | `NOT_A_DIRECT_CHANNEL` | 422 | — |
 | `NOT_A_DOCUMENT` | 422 | — |
 | `NOT_A_DRAFT` | 422 | — |
+| `NOT_A_GROUP_CHANNEL` | 422 | — |
 | `NOT_A_MEMBER` | 403 | `PERMISSION_DENIED` |
 | `NOT_A_PASSPORT_PHOTO` | 422 | — |
 | `NOT_A_PAYMENT` | 422 | — |
@@ -653,6 +679,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_FOUND` | 404, 422 | — |
 | `NOT_GROUP_ADMIN` | 403 | — |
 | `NOT_GROUP_OWNER` | 403 | — |
+| `NOT_HOST` | 403 | — |
 | `NOT_IN_TRASH` | 409 | — |
 | `NOT_LEAF` | 422 | — |
 | `NOT_LINKED` | 422 | — |
@@ -660,6 +687,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_NUMBERED` | — | — |
 | `NOT_ON_FILE` | 422 | — |
 | `NOT_ON_ORDER` | — | — |
+| `NOT_ON_THE_CALL_NOW` | 409 | — |
+| `NOT_ON_THIS_CALL` | 409 | — |
 | `NOT_ON_THIS_FILE` | 409 | — |
 | `NOT_OPEN` | 409, 422 | — |
 | `NOT_OPERATIONAL` | 422 | — |
@@ -673,11 +702,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_RENUMBERED` | 422 | — |
 | `NOT_REPRINTABLE` | 409 | — |
 | `NOT_REVERSIBLE` | 422 | — |
+| `NOT_SAID` | — | — |
 | `NOT_SENT` | 422 | — |
 | `NOT_SIGNABLE` | 422 | — |
 | `NOT_SIGNED` | 409 | — |
 | `NOT_SIGNED_OFF` | 422 | — |
 | `NOT_STORED` | 409 | — |
+| `NOT_TAKEN` | 422 | — |
 | `NOT_TENANT_CAUSED` | — | — |
 | `NOT_TO_TAKE` | 422 | — |
 | `NOT_TREASURY_CLASS` | 422 | — |
@@ -688,6 +719,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_YOURS_TO_CONFIRM` | 403 | — |
 | `NOT_YOURS_TO_DECIDE` | — | — |
 | `NOT_YOUR_FILE` | 403 | — |
+| `NOT_YOUR_SCREEN` | 403 | — |
 | `NOT_YOUR_SIDE` | 403 | — |
 | `NOT_YOUR_SIGNATURE` | 403 | — |
 | `NOT_YOUR_TEAM` | 403 | — |
@@ -787,6 +819,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OFFICE_NOT_OFFERED` | — | — |
 | `OLD_SIMULATION` | 409, 422 | — |
 | `ONE_COMPANY` | 422 | — |
+| `ON_ANOTHER_CALL` | 409 | — |
 | `OPENING_BALANCE_REASON_REQUIRED` | — | — |
 | `OPS_CODE_TAKEN` | 422 | — |
 | `OPS_CONTEXT_REQUIRED` | 422 | — |
@@ -803,6 +836,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ORDER_REOPENING` | — | — |
 | `ORIGINAL_GONE` | 410 | — |
 | `ORIGIN_MISMATCH` | 400 | — |
+| `OTHER_APP_OLD` | — | — |
 | `OTHER_COMPANY` | 409 | — |
 | `OTHER_PART` | 422 | — |
 | `OTP_COOLDOWN` | 429 | — |
@@ -924,6 +958,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PROVIDER_NOT_ENABLED` | — | — |
 | `PROVIDER_UNSUPPORTED` | 400 | — |
 | `PUBLIC_ADDRESS_NEEDS_LABEL` | 422 | — |
+| `PUBLIC_ROUTE_SIGNED_IN` | — | — |
 | `PUBLISHED` | 422 | — |
 | `PUBLISHED_SET` | — | — |
 | `PURGE_ACK_REQUIRED` | 409 | — |
@@ -982,6 +1017,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RATE_REQUIRED` | — | — |
 | `RATE_STARTED` | — | — |
 | `RATINGS_MISSING` | 422 | — |
+| `READING_NOT_FOUND` | 404 | — |
 | `REASON_NEEDED` | 422 | — |
 | `REASON_NEEDS_APPROVER` | — | — |
 | `REASON_REQUIRED` | 422 | — |
@@ -1003,9 +1039,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RECONCILIATION_LOCKED` | — | — |
 | `RECONCILIATION_UNSETTLED` | 422 | — |
 | `RECORDING_CLOSED` | 409 | — |
-| `RECORDING_DECLINED` | 409 | — |
 | `RECORDING_NOT_AUDIO` | — | — |
 | `RECORDING_OFF` | 409 | — |
+| `RECORDING_STAYS_ON` | 409 | — |
 | `RECORDING_TOO_LARGE` | 413 | — |
 | `RECORD_REQUIRED` | 422 | — |
 | `REFERENCED` | 409 | — |
@@ -1095,6 +1131,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SCOPE_CYCLE` | 422 | — |
 | `SCOPE_FORBIDDEN` | 403 | — |
 | `SCORING_UNAVAILABLE` | 502 | — |
+| `SCREEN_NOT_SHOWN` | 424 | — |
 | `SECTION_AUTOMATIC` | 422 | — |
 | `SELF_ACCESS_CHANGE` | 403 | — |
 | `SELF_APPROVAL` | — | — |
@@ -1108,6 +1145,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SEND_RATE_LIMIT` | 429 | — |
 | `SENT_AS_A_PACKAGE` | — | — |
 | `SERIES_STARTED` | — | — |
+| `SERVER_DRAFT_CHANGED` | 409 | — |
+| `SERVER_DRAFT_GONE` | — | — |
+| `SERVER_DRAFT_SENT` | 409 | — |
+| `SERVER_DRAFT_TAKEN` | — | — |
 | `SERVER_MISCONFIGURED` | 503 | — |
 | `SERVICE_PAUSED` | 424 | — |
 | `SERVICE_TYPES_LIVE_ONLY` | — | — |
@@ -1118,6 +1159,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SESSION_REVOKED` | 401 | — |
 | `SETUP_REQUIRED` | 400 | — |
 | `SHARED_DOCUMENT_MISSING` | — | — |
+| `SHARED_FILE` | — | — |
 | `SHARED_MAILBOX_NOT_PRIVATE` | — | — |
 | `SHARE_TOO_LARGE` | 422 | — |
 | `SHIFT_DONE_TODAY` | 409 | — |
@@ -1139,18 +1181,21 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SMTP_AUTH_FAILED` | 502 | — |
 | `SMTP_SEND_FAILED` | 200, 502 | — |
 | `SMTP_SEND_REJECTED` | 502 | — |
+| `SOMEONE_IS_SHOWING` | 409 | — |
 | `SOP_HAS_NO_TEXT` | — | — |
 | `SOURCE_DOC_REQUIRED` | 422 | — |
 | `SOURCE_REQUIRED` | 422 | — |
 | `SPAM_REJECTED` | 422 | — |
 | `SPENT_ON_REQUIRED` | 422 | — |
 | `SPLIT_MISMATCH` | — | — |
+| `STAFF_CALLS_ONLY` | 403 | — |
 | `STAGES_CHANGED` | — | — |
 | `STAGE_DONE` | — | — |
 | `STAGE_HOLDS_PROMISE` | — | — |
 | `STAGE_NOT_SHOWN` | — | — |
 | `START_DATE_REQUIRED` | 422 | — |
 | `STATEMENT_DOES_NOT_FOOT` | 409 | — |
+| `STAY_UNKNOWN` | 409 | — |
 | `STEPUP_REQUIRED` | 403 | — |
 | `STEP_EXISTS` | 409 | — |
 | `STILL_DRAWN` | — | — |
@@ -1162,6 +1207,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SUMMARY_DISCARDED` | 409 | — |
 | `SUMMARY_NOT_PENDING` | 409 | — |
 | `SUMMARY_NOT_PENDING_REVIEW` | 409 | — |
+| `SUMMARY_ON_RECORD` | 409 | — |
 | `SUPPLIER_BLOCKED` | 409 | — |
 | `SUPPLIER_HAS_HISTORY` | — | — |
 | `SUPPLIER_NOT_DRAFT` | 409 | — |
@@ -1244,6 +1290,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNVERIFIED_PLACE` | — | — |
 | `USER_INACTIVE` | 401 | — |
 | `USER_NOT_ACTIVE` | 422 | — |
+| `USE_LEAVE` | 422 | — |
 | `USE_PAYMENT_REQUEST` | — | — |
 | `VACANCY_CLOSED` | — | — |
 | `VACANCY_HAS_APPLICANTS` | — | — |
@@ -1261,11 +1308,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VERSION_STARTED` | — | — |
 | `VERSION_WAITING` | 409 | — |
 | `VOICE_TOO_LONG` | 422 | — |
+| `WALL_LOGIN` | 503 | — |
 | `WEAK_PASSWORD` | 422 | — |
 | `WEAK_PIN` | 422 | — |
 | `WEBAUTHN_UNAVAILABLE` | 500 | — |
 | `WEBAUTHN_VERIFICATION_FAILED` | 400 | — |
 | `WEIGHTS_NOT_100` | 422 | — |
+| `WHICH_ONE` | — | — |
 | `WORK_EMAIL_MOVED` | — | — |
 | `WRONG_ACTION_FOR_STEP` | 422 | — |
 | `WRONG_AUDIENCE` | 401 | — |

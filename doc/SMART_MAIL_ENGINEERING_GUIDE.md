@@ -50,7 +50,7 @@ programme and is listed in §10.6.
 | 8   | Editor                | **A** — TipTap + a dedicated outbound email-HTML serializer                                                                                                | The serializer is the real deliverable, not the toolbar.                                       |
 | 9   | Attachments           | **B**, hard cap **25 MB**                                                                                                                                  | Offload threshold 10 MB → secure link (PR-5). Vault-first always.                              |
 | 10  | Slash commands        | **B** — declarative registry, seeded with costing, quotation, proforma, invoice, PO + more                                                                 | `mail.commands.js` manifest, permission-filtered. §5.6.4 documents how to add one.             |
-| 11  | Drafts / undo-send    | **B**, and **IMAP/SMTP only — no Gmail/Outlook work in this programme**                                                                                    | Server drafts + undo-send + offline queue. No provider draft sync.                             |
+| 11  | Drafts / undo-send    | **B**, and **IMAP/SMTP only — no Gmail/Outlook work in this programme**                                                                                    | Server drafts + undo-send + offline queue. No provider draft sync. (Changed 29/12/2026, MAI-33: drafts written outside Praxis are read from the mailbox and listed in Drafts, `server-draft.service.js`. Praxis still writes none of its own to it.)                             |
 | 12  | Split inbox + VIP     | **B** — deterministic rules, AI only on the residue                                                                                                        | A known party never lands in the System stream. VIP = manual flag **or** threshold.            |
 | 13  | Signature format      | **C** — HTML on every system email, downloadable PNG for Outlook/webmail/Gmail                                                                             | One template, two renderers (HTML + Puppeteer PNG).                                            |
 | 14  | Signature fields      | **B** — derived where the DB has it, **manual entry where it does not**                                                                                    | No new `employee` columns. User-entered fields live on `user_signature_profile`.               |
@@ -2679,7 +2679,9 @@ CREATE TABLE IF NOT EXISTS email_archive (
 - Deletion of an archived message is **blocked in the service layer for every role including the CEO**;
   a purge attempt itself emits an `immutable_ledger` entry.
 - `GET /mail/archive/verify` walks the chain and reports the first break, so verification is a button
-  rather than a project.
+  rather than a project. Seals are added one at a time, under one lock for the whole archive. Before
+  MAI-36 (30/12/2026) two emails filed at the same instant could both follow the same seal: the check
+  accepts a seal that names an earlier one, and counts those in `side_by_side`, which may never grow.
 - Bodies and attachments stay in `document_vault` under its existing 10-year retention.
 
 > **What "immutable" honestly means here.** Append-only with a verifiable hash chain: nobody can alter

@@ -18,11 +18,13 @@ const { asked, sent } = vi.hoisted(() => ({
   asked: [] as string[],
   sent: [] as { path: string; body: Record<string, unknown> }[],
 }));
+const { tenantDownload } = vi.hoisted(() => ({ tenantDownload: vi.fn(async (_path: string, _name: string) => {}) }));
 
 vi.mock("@/lib/api-client", async () => {
   const mock = await (await import("@/test/screen-harness")).apiClientMock();
   return {
     ...mock,
+    tenantDownload,
     tenant: (path: string, ...rest: unknown[]) => {
       asked.push(path);
       const init = rest[0] as { method?: string; body?: Record<string, unknown> } | undefined;
@@ -143,6 +145,32 @@ describe("the name on a row", () => {
     unmount();
     row(undefined, mine);
     expect(screen.getByText("You")).toBeInTheDocument();
+  });
+});
+
+describe("the files on an email", () => {
+  const file = (id: string, filename: string) => ({ email_attachment_id: id, filename, content_type: "application/pdf", size_bytes: 1000 });
+
+  it("SAYS WHICH ONE DID NOT OPEN, and leaves the others there to be opened", async () => {
+    tenantDownload.mockImplementation(async (path: string) => {
+      if (path.includes("/a1/")) throw new Error("Document not found");
+    });
+    renderScreen(
+      <ThreadView thread={detail([message({ has_attachment: true } as Partial<Message>)])} loading={false} busy={false} onMove={vi.fn()} onStream={vi.fn()} onToggleRead={vi.fn()} onClose={vi.fn()} />,
+      { routes: { "/mail/me": { can_view: true, mail_ai: false }, "/mail/thread/m1/attachments": [file("a1", "Proforma.pdf"), file("a2", "List.pdf")] } },
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /Proforma\.pdf/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not open Proforma.pdf. Document not found");
+    expect(screen.queryByText("Could not load the attachments on this message.")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: /List\.pdf/ }));
+    await waitFor(() => expect(tenantDownload).toHaveBeenCalledWith("/mail/attachments/a2/download", "List.pdf"));
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+
+    // Tried again and opened: the line goes.
+    tenantDownload.mockImplementation(async () => {});
+    await userEvent.click(screen.getByRole("button", { name: /Proforma\.pdf/ }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 });
 

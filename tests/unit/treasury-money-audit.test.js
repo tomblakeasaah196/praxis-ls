@@ -406,4 +406,59 @@ describe("D4: the assistant and ⌘K read the same way", () => {
     const ceo = await ai.getForReader(fakeClient(), "a1", { user_id: "c", is_ceo: true });
     expect(ceo.account_number).toBe("123");
   });
+
+  /**
+   * The same rule on the bank's papers (31/12/2026). Every route of Reconciliation
+   * has it; the assistant's look-ups and drafts there asked for the module only.
+   */
+  it("through the assistant, a statement, a reconciliation and a cash count are read by who keeps the books", async () => {
+    const reconciliation = require("../../src/modules/master/reconciliation/reconciliation.service");
+    const { buildExecutorMap } = require("../../src/services/ai/action-registrar");
+    const run = buildExecutorMap();
+    const id = "11111111-1111-4111-8111-111111111111";
+    const papers = { list_bank_statements: "listStatements", list_reconciliations: "listReconciliations", list_cash_counts: "listCashCounts", get_bank_statement: "getStatement" };
+    const asked = (key) => ({ client: fakeClient(), payload: key === "get_bank_statement" ? { statement_id: id } : { treasury_account_id: id } });
+    jest.spyOn(cache, "getGrants").mockImplementation(async (_c, { module }) => (module === "MOD-09" ? [{ can_read: true, can_update: false }] : []));
+    for (const [key, method] of Object.entries(papers)) {
+      const opened = jest.spyOn(reconciliation, method).mockResolvedValue([{ statement_id: id }]);
+      await expect(run[key]({ ...asked(key), user: { user_id: "u", role_ids: ["sales"], is_ceo: false } })).rejects.toMatchObject({ code: "TREASURY_READ_DENIED", status: 403 });
+      expect(opened).not.toHaveBeenCalled();
+      await run[key]({ ...asked(key), user: { user_id: "c", role_ids: [], is_ceo: true } });
+      expect(opened).toHaveBeenCalledTimes(1);
+      // Of no account, it would say there are none.
+      if (key !== "get_bank_statement") await expect(run[key]({ ...asked(key), payload: {}, user: { user_id: "c", role_ids: [], is_ceo: true } })).rejects.toMatchObject({ code: "WHICH_ONE" });
+    }
+  });
+
+  /**
+   * The register sorts by the day an account was last changed (owner, 30/12/2026).
+   * A picker is not told that day, and its order would tell it.
+   */
+  it("neither the picker nor the assistant puts the accounts in the order they were changed", async () => {
+    const ai = require("../../src/modules/master/treasury_account/treasury_account.ai");
+    const controller = require("../../src/modules/master/treasury_account/treasury_account.controller");
+    const grants = { "MOD-09": [{ can_read: true, can_update: false }] };
+    jest.spyOn(cache, "getGrants").mockImplementation(async (_c, { module }) => grants[module] || []);
+    const list = jest.spyOn(service, "list").mockResolvedValue(Object.assign([{ ...ACC, changed_at: "2027-01-16" }], { total: 1, limit: 50, offset: 0 }));
+    const user = { user_id: "u", role_ids: ["sales"], is_ceo: false };
+    const query = { q: "afri", sort: "changed_at", dir: "desc" };
+    const asked = async () => {
+      let rows;
+      const db = (fn) => fn(fakeClient());
+      await new Promise((done, failed) => controller.list({ user, query, tenantDb: db, identityDb: db }, { set() { return this; }, json: (body) => { rows = body.data; done(); } }, failed));
+      const [, byPage] = list.mock.calls.at(-1);
+      const told = await ai.listForReader(fakeClient(), query, user);
+      return [[byPage, rows[0]], [list.mock.calls.at(-1)[1], told[0]]];
+    };
+    for (const [params, row] of await asked()) {
+      expect(params).toMatchObject({ q: "afri", sort: undefined });
+      expect(row).not.toHaveProperty("changed_at");
+    }
+    // The people who keep the books see the day, and sort by it.
+    grants["MOD-55"] = [{ can_read: true }];
+    for (const [params, row] of await asked()) {
+      expect(params).toMatchObject({ sort: "changed_at" });
+      expect(row).toHaveProperty("changed_at");
+    }
+  });
 });

@@ -5,8 +5,10 @@
  * rule the server uses for the Learning texts, so both count alike.
  */
 import { findWords } from "@shared";
+import { whichLanguage } from "@praxis/shared/text/which-language";
+import { screenLang } from "@/lib/i18n";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import type { Chapter, ScanWord } from "@/lib/reading-api";
+import type { Area, Chapter, ScanWord } from "@/lib/reading-api";
 
 export type Run = { str?: string; hasEOL?: boolean };
 /** In shares of the page (0 to 1), so a zoom moves nothing. `nth` counts the matches of the page from 0. */
@@ -43,6 +45,20 @@ export async function wordsOn(doc: PDFDocumentProxy, n: number): Promise<string>
 const HARDLY = 25;
 export const isPicture = (runs: readonly Run[]): boolean => join(runs).text.replace(/\s/g, "").length < HARDLY;
 
+/** The words of a scan as the page's own: the spaces and line ends are the server's, so both count the same matches. */
+const runsOf = (words: readonly ScanWord[]): Run[] =>
+  words.map((w, i) => {
+    const ends = words[i + 1]?.line !== w.line;
+    return { str: ends ? w.text : `${w.text} `, hasEOL: ends };
+  });
+
+/** What a page says: its own words, or those read on it when it is a picture. */
+export async function pageWords(doc: PDFDocumentProxy, n: number, scan?: (page: number) => Promise<readonly ScanWord[] | null>): Promise<string> {
+  const own = await wordsOn(doc, n);
+  const read = scan && isPicture([{ str: own }]) ? await scan(n) : null;
+  return read ? join(runsOf(read)).text : own;
+}
+
 let ruler: CanvasRenderingContext2D | null | undefined;
 /** How wide a word is at 100 pixels, in the letters the layer is set in. */
 function widthOf(text: string): number {
@@ -54,23 +70,19 @@ function widthOf(text: string): number {
 
 /**
  * The words read on a scan, laid unseen over its picture, each stretched to the
- * place it is printed at: to select, to copy, and to light up when found. The
- * spaces and line ends are the server's, so both count the same matches.
+ * place it is printed at: to select, to copy, and to light up when found.
  */
 export function layWords(over: HTMLElement, words: readonly ScanWord[], width: number, height: number): { runs: Run[]; spans: HTMLElement[] } {
-  const runs: Run[] = [];
+  const runs = runsOf(words);
   const spans = words.map((w, i) => {
-    const next = words[i + 1];
-    const ends = !next || next.line !== w.line;
-    const str = ends ? w.text : `${w.text} `;
-    runs.push({ str, hasEOL: ends });
     const span = document.createElement("span");
-    span.textContent = str;
+    span.textContent = runs[i].str ?? "";
     const size = (w.h / 1e4) * height;
     span.style.cssText = `left:${w.x / 100}%;top:${w.y / 100}%;font:${size}px/1 sans-serif;transform:scaleX(${((w.w / 1e4) * width) / ((widthOf(w.text) * size) / 100)})`;
     return span;
   });
-  over.replaceChildren(...spans);
+  // A line ends in a `br`, as pdf.js ends one: words selected over two lines are not one word.
+  over.replaceChildren(...spans.flatMap((span, i) => (runs[i].hasEOL ? [span, document.createElement("br")] : [span])));
   return { runs, spans };
 }
 
@@ -93,6 +105,97 @@ export function boxesOf(over: HTMLElement, spans: readonly HTMLElement[], runs: 
     }
     return boxes;
   });
+}
+
+/** Words that keep the hyphen they are written with when it falls at the end of a line. */
+const HYPHENED = /(?:^|[^\p{L}])(?:peut|ci|là|au|sous|non|vice|celui|celle|ceux|celles|lui|elle|eux|elles|soi|après|avant|mi|semi|demi|plus|moins|non|self|co|pre|sub|cross|third|long|short)$/iu;
+const MAX_TAKEN = 2000;
+
+/** Words as they are said: the lines of the page run on, and one cut at the end of a line is whole again. */
+export function asSaid(text: string): string {
+  const whole = text.replace(/[\u00ad\u2010-]\s*\n\s*(?=\p{Ll})/gu, (_, at: number) => (HYPHENED.test(text.slice(Math.max(0, at - 12), at)) ? "-" : ""));
+  const said = whole.replace(/\s+/g, " ").trim();
+  return said.length > MAX_TAKEN ? `${said.slice(0, MAX_TAKEN - 1).trimEnd()}…` : said;
+}
+
+/** Between the quotation marks of the language they are in, unless they were selected with their own. */
+export function quoted(text: string): string {
+  if (/^[“«"]/.test(text) && /[”»"]$/.test(text)) return text;
+  return (whichLanguage(text) ?? screenLang()) === "fr" ? `«\u00a0${text}\u00a0»` : `“${text}”`;
+}
+
+/** The pieces of a line in one box each, from boxes in reading order. Two columns stay two boxes. */
+export function linesOf(boxes: readonly Area[]): Area[] {
+  const lines: Area[] = [];
+  for (const b of boxes) {
+    const was = lines[lines.length - 1];
+    const [page, x, y, w, h] = b;
+    if (was && was[0] === page) {
+      const [, wx, wy, ww, wh] = was;
+      const shared = Math.min(wy + wh, y + h) - Math.max(wy, y);
+      // As far apart as two lines are: a space between words, never the gap between two columns.
+      if (shared > Math.min(wh, h) / 2 && x >= wx && x - (wx + ww) < Math.max(wh, h) * 2) {
+        const top = Math.min(wy, y);
+        lines[lines.length - 1] = [page, wx, top, Math.max(wx + ww, x + w) - wx, Math.max(wy + wh, y + h) - top];
+        continue;
+      }
+    }
+    lines.push(b);
+  }
+  return lines;
+}
+
+const share = (n: number) => Math.min(10_000, Math.max(0, Math.round(n * 10_000)));
+
+export type Selected = {
+  text: string;
+  page: number;
+  /** Where the words stand on their pages, a box for each line. */
+  areas: Area[];
+  /** Where they stand on the screen. */
+  x: number;
+  top: number;
+  bottom: number;
+};
+
+/** The words selected on the pages inside `el`: what they say, the page they start on, and where they stand. */
+export function selectedIn(el: HTMLElement): Selected | null {
+  const s = document.getSelection();
+  if (!s || s.isCollapsed || !s.rangeCount) return null;
+  const range = s.getRangeAt(0);
+  if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return null;
+  let text = "";
+  let page = 0;
+  const boxes: Area[] = [];
+  // Read word by word, not with `toString`: every run of a page is a box of its own, and would be a line of its own.
+  const top = range.commonAncestorContainer;
+  const walk = document.createTreeWalker(top.nodeType === 3 && top.parentElement ? top.parentElement : top);
+  for (let n: Node | null = walk.currentNode; n; n = walk.nextNode()) {
+    const layer = range.intersectsNode(n) && (n instanceof Element ? n : n.parentElement)?.closest("[data-words]");
+    if (!layer) continue;
+    if (n.nodeName === "BR") text += "\n";
+    if (n.nodeType !== 3) continue;
+    const words = n.nodeValue ?? "";
+    const from = n === range.startContainer ? range.startOffset : 0;
+    const to = n === range.endContainer ? range.endOffset : words.length;
+    const own = words.slice(from, to);
+    text += own;
+    const paper = own.trim() && layer.closest("[data-page]");
+    if (!paper) continue;
+    const no = Number(paper.getAttribute("data-page"));
+    page ||= no;
+    const part = document.createRange();
+    part.setStart(n, from);
+    part.setEnd(n, to);
+    const r = part.getBoundingClientRect();
+    const p = paper.getBoundingClientRect();
+    if (r.width && p.width) boxes.push([no, share((r.left - p.left) / p.width), share((r.top - p.top) / p.height), share(r.width / p.width), share(r.height / p.height)]);
+  }
+  const said = asSaid(text);
+  if (!said || !page) return null;
+  const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+  const last = rects[rects.length - 1] ?? range.getBoundingClientRect();
+  return { text: said, page, areas: linesOf(boxes), x: last.left + last.width / 2, top: Math.min(last.top, ...rects.map((r) => r.top)), bottom: Math.max(last.bottom, ...rects.map((r) => r.bottom)) };
 }
 
 type Entry = { title: string; dest: string | unknown[] | null; items: Entry[] };

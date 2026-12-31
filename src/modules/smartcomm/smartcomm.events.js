@@ -14,6 +14,14 @@ module.exports = {
   CALL_STARTED: "comms.call_started",
   CALL_ENDED: "comms.call_ended",
   CALL_CLOSED: "comms.call_closed",
+  // The caller turned recording on during the call (G0, 16520). The choice made
+  // while it rings is on the row the two events above carry.
+  CALL_RECORDING_ON: "comms.call_recording_on",
+  // Group calls (G2, 16530) start and end with the three events above; these are
+  // what happens to the people on one.
+  CALL_PERSON_ADDED: "comms.call_person_added",
+  CALL_PERSON_REMOVED: "comms.call_person_removed",
+  CALL_HOST_CHANGED: "comms.call_host_changed",
   // PR-2 — the record half. Three things happen to a call after it ends, and
   // each one is an event because each one is something a person may need to
   // find later: the transcript was produced from the vaulted bytes,

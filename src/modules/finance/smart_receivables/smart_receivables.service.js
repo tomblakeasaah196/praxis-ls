@@ -173,7 +173,7 @@ async function postCore(client, { receiptId, entityId: named = null, entryDate: 
     const updated = await repo.updateReceipt(client, receiptId, { status: "POSTED_LOCKED", entry_id: entry.entry_id, doc_number: number });
     await documents.capture(client, { entityRef: ref(receiptId), docType: "PAYMENT_RECEIPT", status: "VERIFIED" });
     await emitEvent(client, { eventTypeKey: events.POSTED, moduleKey: events.MODULE, entityRef: ref(receiptId), actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(receiptId), after: { entry_id: entry.entry_id, doc_number: number, plan } });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.POSTED, moduleKey: events.MODULE, entityRef: ref(receiptId), partOf: plan.allocations.map((a) => "invoice:" + a.invoice_id), after: { entry_id: entry.entry_id, doc_number: number, plan } });
     await factPapers.ask(client, { docType: "PAYMENT_RECEIPT", id: receiptId, actor });
     await client.query("COMMIT");
     return { receipt: updated, entry, doc_number: number, allocation: plan };
@@ -242,6 +242,7 @@ async function overdue(client, { clientId = null, asOf = null } = {}) {
       invoice_id: i.invoice_id,
       doc_number: i.doc_number,
       client_id: i.client_id,
+      client_name: i.client_name || null,
       total_ttc: Number(i.total_ttc) || 0,
       allocated: Number(i.allocated) || 0,
       outstanding: Number(i.outstanding) || 0,
@@ -350,7 +351,7 @@ async function get(client, id) {
 
 /** One page of receipts plus the filter total, for `X-Total-Count`. */
 const listPaged = (client, q) =>
-  repo.listReceipts(client, { clientId: q.client_id, limit: q.limit, offset: q.offset, q: q.q, month: q.month });
+  repo.listReceipts(client, { clientId: q.client_id, limit: q.limit, offset: q.offset, q: q.q, month: q.month, focus: q.focus, sort: q.sort });
 
 /** Bare array — kept for non-HTTP callers that expect a list, not an envelope. */
 const list = async (client, q) => (await listPaged(client, q)).rows;

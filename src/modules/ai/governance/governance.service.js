@@ -31,6 +31,7 @@ const entitlement = require("../../../services/platform/entitlement.service");
 const axios = require("axios");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { SYSTEM, viewerOf } = require("../../../shared/db/viewer");
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -50,8 +51,13 @@ const today = () => new Date().toISOString().slice(0, 10);
  * be resolved (a test fixture, a client with no tenant stamp), it falls back to
  * the client it was given and says so in the log: metering in the wrong schema
  * is recoverable, refusing to meter is not.
+ *
+ * That connection reads as the system, so a budget counts everybody's spend. A
+ * list somebody looks at passes `asReader`: it shows them who they may see.
  */
-async function onLedger(client, fn) {
+const asReader = (client) => ({ viewer: viewerOf(client) ?? SYSTEM });
+
+async function onLedger(client, fn, { viewer = SYSTEM } = {}) {
   if (!client || client[registry.ENV] !== "sandbox") return fn(client);
   const tenantId = registry.tenantIdOf(client);
   let meta = null;
@@ -61,7 +67,7 @@ async function onLedger(client, fn) {
     logger.warn({ err, tenantId }, "ai ledger: live connection unavailable, metering in the sandbox schema");
   }
   if (!meta) return fn(client);
-  return registry.withTenantConnection(meta, "live", fn);
+  return registry.withTenantConnection(meta, "live", fn, { viewer });
 }
 
 /**
@@ -491,7 +497,7 @@ async function recordUsage(client, { userId = null, featureKey = null, conversat
 }
 
 /** The usage ledger, read where it is written: live, in both environments. */
-const listUsage = (client, q) => onLedger(client, (live) => repo.listUsage(live, q));
+const listUsage = (client, q) => onLedger(client, (live) => repo.listUsage(live, q), asReader(client));
 
 /**
  * AI Control's Overview: this month in plain figures (tracker I-08).
@@ -528,7 +534,7 @@ async function overview(client, { onDate = null, recent = 20 } = {}) {
         cost_xaf: Number(r.cost_xaf),
       })),
     };
-  });
+  }, asReader(client));
 }
 
 /**

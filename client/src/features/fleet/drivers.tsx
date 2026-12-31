@@ -8,15 +8,18 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
-import { Modal, Field, Select } from "@/components/ui/modal";
+import { Modal, Field } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { DriverSelect } from "@/components/record-select";
+import { errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { dateFmt, expiryStatus, type ExpiryLevel } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { useCan } from "@/lib/route-access";
+import type { Picked } from "@/lib/picked";
 
 const shell = pageShell.wide;
 const EXP_TONE: Record<ExpiryLevel, Tone> = {
@@ -44,12 +47,8 @@ function NewLicenceForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { rows: drivers } = useList<{
-    employee_id: string;
-    full_name?: string;
-  }>("/employees");
+  const [driver, setDriver] = React.useState<Picked>(null);
   const [f, setF] = React.useState({
-    employee_id: "",
     license_class: "",
     license_number: "",
     issued_on: "",
@@ -61,11 +60,12 @@ function NewLicenceForm({
   const [error, setError] = React.useState<string | null>(null);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!driver) return;
     setBusy(true);
     setError(null);
     try {
       await api.createLicense({
-        employee_id: f.employee_id,
+        employee_id: driver.id,
         license_class: f.license_class,
         license_number: f.license_number || undefined,
         issued_on: f.issued_on || undefined,
@@ -89,17 +89,7 @@ function NewLicenceForm({
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Driver")} required>
-          <Select
-            value={f.employee_id}
-            onChange={(e) => set("employee_id", e.target.value)}
-          >
-            <option value="">—</option>
-            {(drivers || []).map((d) => (
-              <option key={d.employee_id} value={d.employee_id}>
-                {d.full_name || d.employee_id}
-              </option>
-            ))}
-          </Select>
+          <DriverSelect value={driver} onChange={setDriver} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Class")} required>
@@ -150,7 +140,7 @@ function NewLicenceForm({
           <Button
             type="submit"
             loading={busy}
-            disabled={!f.employee_id || !f.license_class || busy}
+            disabled={!driver || !f.license_class || busy}
           >
             Add licence
           </Button>
@@ -228,7 +218,7 @@ function RenewModal({
 
 export function DriversPage() {
   const can = useCan("MOD-44");
-  const rows = useResource(() => api.listLicenses(), []);
+  const licences = useRegister<api.DriverLicense>("/drivers", {}, { opensBy: "expires_on" });
   const [creating, setCreating] = React.useState(false);
   const [renewing, setRenewing] = React.useState<api.DriverLicense | null>(
     null,
@@ -269,7 +259,9 @@ export function DriversPage() {
     },
     {
       key: "exp",
-      label: "Expires",
+      label: tr("Expires"),
+      sort: "expires_on",
+      sortAs: "due",
       render: (r) => (
         <span className="num text-muted-foreground">
           {dateFmt(r.expires_on)}
@@ -304,10 +296,8 @@ export function DriversPage() {
       />
       <HubTabs />
       <DataList
+        {...licences.table}
         columns={cols}
-        rows={rows.data}
-        error={rows.error}
-        loading={rows.loading}
         rowKey={(r) => r.driver_license_id}
         empty={{
           title: "No licences",
@@ -317,14 +307,14 @@ export function DriversPage() {
       {creating && (
         <NewLicenceForm
           onClose={() => setCreating(false)}
-          onSaved={rows.reload}
+          onSaved={licences.reload}
         />
       )}
       {renewing && (
         <RenewModal
           row={renewing}
           onClose={() => setRenewing(null)}
-          onSaved={rows.reload}
+          onSaved={licences.reload}
         />
       )}
     </section>

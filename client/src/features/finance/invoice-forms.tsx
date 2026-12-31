@@ -17,6 +17,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { AmountInput } from "@/components/amount-input";
+import { ClientSelect } from "@/components/record-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
@@ -31,7 +32,6 @@ import { useDecimalsOf } from "@/lib/use-base-currency";
 import { vatChoices } from "@/lib/vat";
 import {
   useOptions,
-  withChosen,
   optionLabel,
   editInvLine,
   expandInvLines,
@@ -53,6 +53,7 @@ import { Figure, NotReady, PostingFigures } from "./before-posting";
 import { stillNeeds } from "./still-needs";
 import { DictLineCell } from "./line-picker";
 import { useCan } from "@/lib/route-access";
+import { pickedOf, type Picked } from "@/lib/picked";
 
 /**
  * A line as both forms send it: the quantity and the UNIT price, which the
@@ -360,11 +361,8 @@ export function InvoiceDraftForm({
 }) {
   const can = useCan("MOD-51");
   const { opts: entities } = useOptions(fin.loadEntities, open);
-  const { opts: clients } = useOptions(fin.loadClients, open);
   const [entityId, setEntityId] = React.useState("");
-  const [clientId, setClientId] = React.useState("");
-  /** The chosen file's client, named even when the list above does not reach it. */
-  const [fileClient, setFileClient] = React.useState<fin.Option | null>(null);
+  const [client, setClient] = React.useState<Picked>(null);
   const [dossierId, setDossierId] = React.useState("");
   const [lines, setLines] = React.useState<InvoiceLine[]>([blankInvLine()]);
   const vat = useInvoiceVat(entityId, open);
@@ -375,9 +373,8 @@ export function InvoiceDraftForm({
 
   React.useEffect(() => {
     if (!open) return;
-    setFileClient(null);
     setEntityId("");
-    setClientId("");
+    setClient(null);
     setDossierId("");
     setLines([blankInvLine()]);
     setError(null);
@@ -396,7 +393,7 @@ export function InvoiceDraftForm({
       const payloadLines = billed(lines).map(payloadOf);
       await fin.createInvoiceDraft({
         entity_id: entityId,
-        client_id: clientId || undefined,
+        client_id: client?.id,
         dossier_id: dossierId || undefined,
         lines: payloadLines.length ? payloadLines : undefined,
         ...check.override,
@@ -436,17 +433,7 @@ export function InvoiceDraftForm({
             </Select>
           </Field>
           <Field label={tr("Client")}>
-            <Select
-              value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
-            >
-              <option value="">{tr("Select client…")}</option>
-              {withChosen(clients, fileClient).map((o) => (
-                <option key={o.id} value={o.id}>
-                  {optionLabel(o)}
-                </option>
-              ))}
-            </Select>
+            <ClientSelect value={client} onChange={setClient} clearable />
           </Field>
           <OperationsFilePicker
             about={tr("The invoice takes the file's service, and the advances paid on it are deducted.")}
@@ -455,10 +442,7 @@ export function InvoiceDraftForm({
               setDossierId(picked.dossier_id);
               // The file says who it is for and which company runs it, so neither is asked again.
               if (!entityId && file.entity_id) setEntityId(String(file.entity_id));
-              if (!clientId && file.client_id) {
-                setFileClient({ id: String(file.client_id), label: String(picked.client_name || "") });
-                setClientId(String(file.client_id));
-              }
+              if (!client && file.client_id) setClient(pickedOf(String(file.client_id), picked.client_name));
             }}
             onClear={() => setDossierId("")}
           />
@@ -680,7 +664,6 @@ export function InvoiceEditForm({
 }) {
   const open = !!invoiceId;
   const can = useCan("MOD-51");
-  const { opts: clients } = useOptions(fin.loadClients, open);
   const check = useQuotationCheck();
   const { clear } = check;
   const decimals = useDecimalsOf()(CCY);
@@ -688,17 +671,16 @@ export function InvoiceEditForm({
   const decimalsRef = React.useRef(decimals);
   decimalsRef.current = decimals;
 
-  const [clientId, setClientId] = React.useState("");
+  const [client, setClient] = React.useState<Picked>(null);
   /** The draft held a client when it opened. A client can then be swapped for
-   *  another but never removed, so "No client" is not offered: an invoice
-   *  that has been billed to someone does not go back to billing nobody. */
+   *  another but never taken off: an invoice that has been billed to someone
+   *  does not go back to billing nobody. */
   const [hadClient, setHadClient] = React.useState(false);
   // It also pre-fills the finder's equipment step from the file's own boxes.
   const [dossierId, setDossierId] = React.useState("");
   /** The draft held a file when it opened. An invoice does not move from one
    *  file to another here; one that has none can be given the file it bills. */
   const [hadFile, setHadFile] = React.useState(false);
-  const [fileClient, setFileClient] = React.useState<fin.Option | null>(null);
   const [entityId, setEntityId] = React.useState("");
   const [lines, setLines] = React.useState<InvoiceLine[]>([blankInvLine()]);
   const vat = useInvoiceVat(entityId, open);
@@ -717,11 +699,10 @@ export function InvoiceEditForm({
       .then((inv) => {
         if (!live) return;
         setEntityId(inv.entity_id ? String(inv.entity_id) : "");
-        setClientId(inv.client_id ? String(inv.client_id) : "");
+        setClient(pickedOf(inv.client_id, inv.client_name));
         setHadClient(Boolean(inv.client_id));
         setDossierId(inv.dossier_id ? String(inv.dossier_id) : "");
         setHadFile(Boolean(inv.dossier_id));
-        setFileClient(null);
         const ls = (inv.lines || []).map((l) => ({
           dictionary_item_id: l.dictionary_item_id
             ? String(l.dictionary_item_id)
@@ -769,7 +750,7 @@ export function InvoiceEditForm({
     setError(null);
     try {
       await fin.updateInvoiceDraft(invoiceId, {
-        client_id: clientId || undefined,
+        client_id: client?.id,
         dossier_id: (!hadFile && dossierId) || undefined,
         lines: billed(lines).map(payloadOf),
         ...check.override,
@@ -799,27 +780,14 @@ export function InvoiceEditForm({
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={tr("Client")}>
-              <Select
-                value={clientId}
-                onChange={(e) => setClientId(e.target.value)}
-              >
-                {!hadClient && <option value="">{tr("No client")}</option>}
-                {withChosen(clients, fileClient).map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {optionLabel(o)}
-                  </option>
-                ))}
-              </Select>
+              <ClientSelect value={client} onChange={setClient} clearable={!hadClient} />
             </Field>
             <OperationsFilePicker
               about={tr("The invoice takes the file's service, and the advances paid on it are deducted.")}
               value={dossierId || null}
               onSelect={(picked, file) => {
                 setDossierId(picked.dossier_id);
-                if (!clientId && file.client_id) {
-                  setFileClient({ id: String(file.client_id), label: String(picked.client_name || "") });
-                  setClientId(String(file.client_id));
-                }
+                if (!client && file.client_id) setClient(pickedOf(String(file.client_id), picked.client_name));
               }}
               onClear={hadFile ? undefined : () => setDossierId("")}
             />

@@ -17,6 +17,7 @@
 const { getClient } = require("../../config/redis");
 const { logger } = require("../../config/logger");
 const { shownAvatarOfUser } = require("../people/shown-avatar");
+const { SYSTEM } = require("../db/viewer");
 
 const AUTH_TTL_S = 30;
 const GRANTS_TTL_S = 30;
@@ -324,7 +325,7 @@ async function onIdentity(client, fn) {
     logger.warn("[rbac] a TEST connection carries no tenant: grants refused for this call");
     return null;
   }
-  return registry.withTenantConnection(meta, "live", fn);
+  return registry.withTenantConnection(meta, "live", fn, { viewer: SYSTEM });
 }
 
 /**
@@ -682,5 +683,6 @@ module.exports = {
   getMaskedFieldKeys,
   invalidateUser,
   invalidateGrants,
+  scanDelete,
   bumpScopeVersion,
 };

@@ -40,6 +40,11 @@ describe("SignOutDialog", () => {
     expect(screen.getByText(/your passkey stays on it/i)).toBeInTheDocument();
   });
 
+  it("on a call, says that signing out ends it", () => {
+    render(<SignOutDialog open onClose={vi.fn()} onSignOut={vi.fn()} email={EMAIL} onCall />);
+    expect(screen.getByText("You are on a call. Signing out ends it.")).toBeInTheDocument();
+  });
+
   it("signs out on the one button", async () => {
     const user = userEvent.setup();
     const { onSignOut } = setup();

@@ -8,15 +8,14 @@ import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
 import { RequestPaymentButton } from "@/features/costing/request-payment-button";
-import { ApiError } from "@/lib/api-client";
-import { dateFmt, money as moneyFmt, enumLabel, smartCell } from "@/lib/format";
+import { useRegister } from "@/lib/use-register";
+import { dateFmt, money as moneyFmt, enumLabel, num, smartCell } from "@/lib/format";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
 import { RowActions } from "@/components/ui/row-actions";
-import * as fin from "@/lib/finance-api";
 import type { Asset } from "@/lib/finance-api";
 import {
   AssetCreateForm,
@@ -39,41 +38,12 @@ const assetStatusTone = (s?: string | null) => {
 
 export function AssetsPage() {
   const can = useCan("MOD-54");
-  const [rows, setRows] = React.useState<Asset[] | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const [nonce, setNonce] = React.useState(0);
+  const assets = useRegister<Asset>("/assets", {}, { opensBy: "-acquired_on" });
+  const reload = assets.reload;
   const [createOpen, setCreateOpen] = React.useState(false);
   const [detailId, setDetailId] = React.useState<string | null>(null);
   const [deprTarget, setDeprTarget] = React.useState<Asset | null>(null);
   const [disposeTarget, setDisposeTarget] = React.useState<Asset | null>(null);
-  const reload = () => setNonce((n) => n + 1);
-
-  React.useEffect(() => {
-    let live = true;
-    setRows(null);
-    setError(null);
-    fin
-      .listAssets()
-      .then((d) => live && setRows(Array.isArray(d) ? d : []))
-      .catch((e) => {
-        if (!live) return;
-        if (e instanceof ApiError && e.status === 403)
-          setError("You don't have permission to view this.");
-        else setError(e instanceof ApiError ? e.message : "Failed to load.");
-      });
-    return () => {
-      live = false;
-    };
-  }, [nonce]);
-
-  const list = rows ?? [];
-  const active = list.filter(
-    (a) => String(a.status).toUpperCase() === "ACTIVE",
-  );
-  const totalCost = list.reduce(
-    (s, a) => s + Number(a.acquisition_cost || 0),
-    0,
-  );
 
   const columns: Column<Asset>[] = [
     {
@@ -103,7 +73,8 @@ export function AssetsPage() {
     },
     {
       key: "acquired_on",
-      label: "Acquired",
+      label: tr("Acquired"),
+      sort: "acquired_on",
       render: (r) => dateFmt(r.acquired_on ?? null),
     },
     {
@@ -175,15 +146,13 @@ export function AssetsPage() {
       />
       <HubTabs />
       <KpiRow>
-        <KpiTile label={tr("Assets")} value={String(list.length)} />
-        <KpiTile label={tr("Active")} value={String(active.length)} />
-        <KpiTile label="Acquisition cost" value={moneyFmt(totalCost)} />
+        <KpiTile label={tr("Assets")} value={num(assets.total)} />
+        <KpiTile label={tr("Active")} value={num(assets.figure("active"))} />
+        <KpiTile label="Acquisition cost" value={moneyFmt(assets.figure("cost"))} />
       </KpiRow>
       <DataList
+        {...assets.table}
         columns={columns}
-        rows={list}
-        loading={rows === null}
-        error={error}
         rowKey={(r) => String(r.asset_id)}
         onRowClick={(r) => setDetailId(String(r.asset_id))}
         empty={{

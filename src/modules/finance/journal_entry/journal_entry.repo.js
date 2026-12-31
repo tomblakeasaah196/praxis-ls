@@ -7,7 +7,8 @@
  */
 "use strict";
 
-const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, TOTAL_COL, figureCols, splitTotal, focusFirst, updateOne } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 async function getJournal(client, { journalId, journalCode, entityId }) {
   if (journalId) {
@@ -74,6 +75,11 @@ async function listLines(client, entryId) {
   return rows;
 }
 
+/** What Accounting › Journals counts above its list. */
+const FIGURES = { validated: "COUNT(*) FILTER (WHERE status = 'validated')" };
+
+const ORDER = sortable("journal_entry", "journal_entry", { entry_date: "entry_date" });
+
 /**
  * One page of journal entries, plus how many match the filter in total.
  *
@@ -108,12 +114,13 @@ async function listEntries(client, q = {}) {
     wh.push(`(source_doc_ref ILIKE ${p} OR source ILIKE ${p})`);
   }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const first = focusFirst(q, params, "entry_id");
   const { rows } = await client.query(
-    `SELECT *, ${TOTAL_COL} FROM journal_entry ` + where +
-      " ORDER BY entry_date DESC, entry_no DESC LIMIT $1 OFFSET $2",
+    `SELECT *, ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)} FROM journal_entry ` + where +
+      ` ORDER BY ${first}${ORDER.by(q, "entry_date DESC, entry_no DESC")}, entry_id LIMIT $1 OFFSET $2`,
     params,
   );
-  return splitTotal(rows);
+  return splitTotal(rows, FIGURES);
 }
 
 /** Earliest OPEN period on or after a date — the date the posting can move TO

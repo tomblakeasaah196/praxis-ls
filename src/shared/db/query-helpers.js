@@ -204,22 +204,142 @@ function page(q = {}) {
  */
 const TOTAL_COL = "COUNT(*) OVER() AS _total";
 
+/** What the figures above a list ride on, beside {@link TOTAL_COL}. */
+const FIGURE = "_figure_";
+
 /**
- * Split the window-function total off a paged result set. The shipment a paper
- * keeps for its own page (0661) goes with it: no list shows it, and it is
- * longer than everything else on the row.
+ * The figures a screen shows ABOVE its list ("4 drafts", "12 000 000 billed"),
+ * as window columns to add after {@link TOTAL_COL}.
+ *
+ * They were added up in the browser from the rows it held, which are one page:
+ * a tenant with 300 invoices read "Billed" as the sum of the newest 50. Counted
+ * here they cover every row the filter matches, in the same query and under the
+ * same WHERE, so they cannot drift from the list below them.
+ *
+ * @example
+ * const FIGURES = { drafts: "COUNT(*) FILTER (WHERE i.status = 'DRAFT')" };
+ * `SELECT i.*, ${TOTAL_COL}${figureCols(FIGURES)} FROM invoice i … LIMIT $1 OFFSET $2`
+ *
+ * Each is ONE bare aggregate, FILTER allowed: ` OVER()` goes on the end of it,
+ * so `COALESCE(SUM(x), 0)` or `MAX(x) - MIN(x)` would not be SQL. None matching
+ * reads as 0 without a COALESCE, and a difference is two figures.
+ *
+ * @param {Record<string, string>} figures name -> SQL aggregate, code-provided
+ */
+function figureCols(figures) {
+  return Object.entries(figures || {})
+    .map(([name, sql]) => `, ${sql} OVER() AS ${ident(FIGURE + name)}`)
+    .join("");
+}
+
+/**
+ * Split the window-function total off a paged result set, and the figures of
+ * {@link figureCols} when the query counted some. The shipment a paper keeps
+ * for its own page (0661) goes with it: no list shows it, and it is longer than
+ * everything else on the row.
  *
  * @param {Array<object>} rows rows from a SELECT that included {@link TOTAL_COL}
- * @returns {{rows: Array<object>, total: number}} the rows without either, plus the count
+ * @param {Record<string, string>|null} [figures] what figureCols was given
+ * @returns {{rows: Array<object>, total: number, figures?: Record<string, number>}}
  */
-function splitTotal(rows) {
+function splitTotal(rows, figures = null) {
+  const all = rows || [];
   // No rows means no window-function output to read; the total is genuinely 0.
-  if (!rows || rows.length === 0) return { rows: [], total: 0 };
-  const total = Number(rows[0]._total) || 0;
-  return {
-    rows: rows.map(({ _total, shipment_details_snapshot: _kept, ...rest }) => rest),
-    total,
+  const first = all[0] || {};
+  const extra = new Set(["_total", "shipment_details_snapshot"]);
+  if (figures) Object.keys(figures).forEach((name) => extra.add(FIGURE + name));
+  const out = {
+    rows: all.map((r) => Object.fromEntries(Object.entries(r).filter(([col]) => !extra.has(col)))),
+    total: Number(first._total) || 0,
   };
+  if (figures) {
+    out.figures = Object.fromEntries(
+      Object.keys(figures).map((name) => [name, Number(first[FIGURE + name]) || 0]),
+    );
+  }
+  return out;
+}
+
+/** What a list knows beyond its rows: how many match, which page this is, the figures above it. */
+function carry(rows, { total, page: at, figures }) {
+  const hidden = { _total: total, _page: at, _figures: figures };
+  for (const [key, value] of Object.entries(hidden)) {
+    Object.defineProperty(rows, key, { value, enumerable: false, configurable: true });
+  }
+  return rows;
+}
+
+/**
+ * One page of a list, answered as the plain ARRAY its other readers expect (a
+ * service that maps it, the AI's list tools, a report), with the total on
+ * properties JSON, spread and Object.keys do not see. `sendList`
+ * (shared/http/paged) puts them in `meta`.
+ *
+ * @param {Array<object>} rows rows from a SELECT that included {@link TOTAL_COL}
+ * @param {{limit: number, offset: number}} at the page asked for
+ * @param {Record<string, string>|null} [figures] what figureCols was given
+ */
+function listed(rows, at, figures = null) {
+  const split = splitTotal(rows, figures);
+  return carry(split.rows, { total: split.total, page: { limit: at.limit, offset: at.offset }, figures: split.figures });
+}
+
+/**
+ * The same page once its rows were worked on: `.map` answers a new array, which
+ * knows no total. `more` is what SQL could not count above it, an amount in
+ * francs at each document's own rate for one.
+ */
+const sameList = (from, rows, more = null) =>
+  carry(rows, { total: from._total, page: from._page, figures: more ? { ...from._figures, ...more } : from._figures });
+
+/**
+ * `?focus=<id>`: the record a link points at goes FIRST, whatever its age, so
+ * the page that opens always holds it. Compared as text, because the id comes
+ * from the address bar and one that is not a uuid must find nothing, not fail.
+ *
+ * @returns {string} the start of the ORDER BY, or "" when nothing is asked for
+ */
+function focusFirst(q, params, column) {
+  if (!q || !q.focus) return "";
+  params.push(String(q.focus));
+  return `(${column}::text = $${params.length}) DESC, `;
+}
+
+/**
+ * `?sort=due_on`, or `?sort=-due_on` for the latest first (the JSON:API way of
+ * saying it), as the ORDER BY it stands for (API F-29).
+ *
+ * Sorting was not exposed anywhere: order was fixed at config time, so every
+ * consumer wanting a different order had to fetch and sort client-side, and by
+ * F-26/F-27 that meant sorting a truncated 50-row window, i.e. sorting the
+ * wrong rows.
+ *
+ * `sortable` is the allow-list, code-provided: column names, or a name for the
+ * request and the SQL it stands for. Anything else is refused, not ignored: an
+ * ORDER BY built from what a request says is precisely the injection this
+ * codebase spent SEC H3 closing. A record without the date goes last, whichever
+ * way the reader sorts.
+ *
+ * @param {string[]|Record<string, string>} sortable
+ * @param {string} fallback the order when the request asks for none
+ */
+function resolveSort(sortable, q, fallback) {
+  if (!q || q.sort === undefined || q.sort === "") return fallback;
+  const raw = String(q.sort);
+  const name = raw.replace(/^-/, "");
+  const allowed = Array.isArray(sortable) ? Object.fromEntries(sortable.map((col) => [col, ident(col)])) : sortable || {};
+  if (!Object.prototype.hasOwnProperty.call(allowed, name)) {
+    const names = Object.keys(allowed);
+    throw new AppError(
+      "INVALID_SORT",
+      names.length
+        ? `Cannot sort by "${name}". Sortable fields: ${names.join(", ")}.`
+        : `Sorting is not available on this resource.`,
+      422,
+      { sort: [`unsupported sort field "${name}"`] },
+    );
+  }
+  return `${allowed[name]} ${raw === name ? "ASC" : "DESC"} NULLS LAST`;
 }
 
 /**
@@ -285,6 +405,7 @@ async function appendLine(client, table, parent, data) {
 
 module.exports = {
   jsonbFields,
-  insertOne, appendLine, updateOne, getById, page, TOTAL_COL, splitTotal, listComplete,
+  insertOne, appendLine, updateOne, getById, page, listComplete,
+  TOTAL_COL, figureCols, splitTotal, listed, sameList, focusFirst, resolveSort,
   ident, assertWritable, IDENT_RE,
 };

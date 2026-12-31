@@ -100,7 +100,7 @@ const GROUPS = [
   { key: "worker", services: ["worker"] },
   { key: "database", services: ["postgres", "pgbouncer", "migrate"] },
   { key: "cache", services: ["redis"] },
-  { key: "calls", services: ["turn"] },
+  { key: "calls", services: ["turn", "sfu"] },
   { key: "monitoring", services: ["host-stats", "uptime-probe", "puppeteer-preflight"] },
 ];
 

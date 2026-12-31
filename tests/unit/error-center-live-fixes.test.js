@@ -34,11 +34,11 @@ describe("treasury 360 timeline reads event_log, not a table that never existed"
 
   const svc = require(TREASURY);
 
-  it("queries immutable_ledger — audit_log is in NO tenant migration", async () => {
+  it("queries immutable_ledger, through its view — audit_log is in NO tenant migration", async () => {
     const { client, seen } = captureQuery();
     await svc._timeline(client, "acc-1", 25);
 
-    expect(seen[0].sql).toMatch(/FROM immutable_ledger/);
+    expect(seen[0].sql).toMatch(/FROM ledger_seen/);
     // The whole incident in one assertion.
     expect(seen[0].sql).not.toMatch(/audit_log/);
   });

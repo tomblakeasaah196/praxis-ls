@@ -14,7 +14,8 @@ import * as React from "react";
 import { pageShell } from "@/lib/layout";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import { dateFmt } from "@/lib/format";
-import { errMsg, useListPaged, useResource } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
+import { errMsg, useResource } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { useCan } from "@/lib/route-access";
 import {
@@ -29,7 +30,6 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
-import { Pagination } from "@/components/ui/pagination";
 import { ErrorState } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
@@ -59,9 +59,9 @@ const useRemoved = (canAdd: boolean) => useResource(() => (canAdd ? referenceApi
 /**
  * The company's own reference documents that were removed (doc §12). A list of
  * their own: they are not on the Library's documents table, they are a handful,
- * and whoever may add one may put one back. Nothing to show, nothing drawn.
+ * and whoever may change one may put it back. Nothing to show, nothing drawn.
  */
-function RemovedReferences({ list, canAdd, canPurge }: { list: ReturnType<typeof useRemoved>; canAdd: boolean; canPurge: boolean }) {
+function RemovedReferences({ list, canPurge }: { list: ReturnType<typeof useRemoved>; canPurge: boolean }) {
   const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = React.useState<string | null>(null);
   const toast = useToast();
@@ -106,7 +106,7 @@ function RemovedReferences({ list, canAdd, canPurge }: { list: ReturnType<typeof
       label: "",
       render: (d) => (
         <div className="flex justify-end gap-2 whitespace-nowrap">
-          {canAdd && (
+          {d.can_change && (
             <Button
               size="sm" variant="outline" loading={busy === d.document_id} disabled={!!busy}
               onClick={() => void act(d, () => referenceApi.restore(d.document_id), tv("{{name}} is back in Learning.", { name: nameOf(d) }))}
@@ -135,7 +135,6 @@ function RemovedReferences({ list, canAdd, canPurge }: { list: ReturnType<typeof
 export function TrashPage() {
   const [q, setQ] = React.useState("");
   const search = useDebounced(q, 300);
-  const [page, setPage] = React.useState(0);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const toast = useToast();
@@ -150,15 +149,11 @@ export function TrashPage() {
   const removed = useRemoved(canAdd);
   const besideOthers = Boolean(removed.data?.length);
 
-  React.useEffect(() => setPage(0), [search]);
-
-  const list = useListPaged<LibraryRow>("/documents", {
-    page,
-    pageSize: PAGE_SIZE,
-    tab: "documents",
-    trash: "1",
-    q: search,
-  });
+  const list = useRegister<LibraryRow>(
+    "/documents",
+    { tab: "documents", trash: "1", q: search },
+    { opensBy: "-trashed_at", pageSize: PAGE_SIZE, bringForward: false, keptAs: "/documents (Trash)" },
+  );
 
   const mayRestore = (row: LibraryRow) =>
     row.trash_kind === "client"
@@ -222,7 +217,7 @@ export function TrashPage() {
     { key: "name", label: tr("Document"), render: (r) => <span className="font-medium text-foreground">{rowName(r, tr("Document"))}</span> },
     { key: "belongs_to", label: trc("From", "record"), render: (r) => r.belongs_to || "-" },
     { key: "trashed_by_name", label: tr("Removed By"), render: (r) => r.trashed_by_name || tr("Someone") },
-    { key: "trashed_at", label: tr("Removed"), render: (r) => <span className="num">{dateFmt(r.trashed_at)}</span> },
+    { key: "trashed_at", label: tr("Removed"), sort: "trashed_at", render: (r) => <span className="num">{dateFmt(r.trashed_at)}</span> },
     {
       key: "days",
       label: tr("Days Left"),
@@ -259,7 +254,7 @@ export function TrashPage() {
       />
       <HubTabs />
       {confirmDialog}
-      <RemovedReferences list={removed} canAdd={canAdd} canPurge={canPurge} />
+      <RemovedReferences list={removed} canPurge={canPurge} />
 
       <div className="mb-3 flex justify-end">
         <Input
@@ -272,18 +267,11 @@ export function TrashPage() {
       </div>
 
       <DataList
+        {...list.table}
         columns={columns}
-        rows={list.rows}
-        error={list.error}
-        loading={list.loading}
         rowKey={(r) => r.doc_id}
         empty={{ title: search.trim() ? tr("Nothing in the Trash matches") : besideOthers ? tr("No other document in the Trash") : tr("The Trash is empty") }}
       />
-      {list.total > PAGE_SIZE && (
-        <div className="mt-3">
-          <Pagination page={page} pageSize={PAGE_SIZE} total={list.total} onPageChange={setPage} />
-        </div>
-      )}
     </section>
   );
 }

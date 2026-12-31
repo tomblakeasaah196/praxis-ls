@@ -283,7 +283,7 @@ describe("the worksheet: cost, price and margin as you type", () => {
     const mode = await screen.findByLabelText("How Transport prints");
     fireEvent.click(screen.getByRole("button", { name: /^Transport/ }));
     detailsOf("Handling");
-    await untilOffered(screen.getByLabelText("VAT on Handling"), "VAT 0% (Exports)");
+    await untilOffered(screen.getByLabelText("VAT rate on Handling"), "VAT 0% (Exports)");
     typePrice("Transport", "1650000");
     expect(await screen.findByRole("alert")).toHaveTextContent("These services have different VAT. Type a price on each.");
     expect(mode).not.toHaveTextContent("One Price");
@@ -369,14 +369,15 @@ describe("the worksheet: cost, price and margin as you type", () => {
     );
     await screen.findByLabelText("Unit price of Handling");
     // Kept behind the line's Details: a first quotation rarely changes them.
-    expect(screen.queryByLabelText("VAT on Handling")).toBeNull();
+    expect(screen.queryByLabelText("VAT rate on Handling")).toBeNull();
     for (const line of ["Road haulage", "Handling", "Port dues"]) detailsOf(line);
-    await untilOffered(screen.getByLabelText("VAT on Handling"), "VAT 0% (Exports)");
+    await untilOffered(screen.getByLabelText("VAT rate on Handling"), "VAT 0% (Exports)");
     const row = (label: string) => screen.getByLabelText(label).closest("tr")!;
-    expect(within(row("VAT on Road haulage")).getByText(amount(192_500, "XAF"))).toBeInTheDocument();
-    expect(within(row("VAT on Handling")).getByText(amount(0, "XAF"))).toBeInTheDocument();
+    expect(within(row("VAT rate on Road haulage")).getByText(amount(192_500, "XAF"))).toBeInTheDocument();
+    expect(within(row("VAT rate on Handling")).getByText(amount(0, "XAF"))).toBeInTheDocument();
     // Paid for the client, it carries its supplier's VAT and never ours.
-    expect(screen.queryByLabelText("VAT on Port dues")).toBeNull();
+    expect(screen.queryByLabelText("VAT rate on Port dues")).toBeNull();
+    expect(screen.getByLabelText("VAT on Port dues")).toBeDisabled();
     expect(within(row("Supplier VAT on Port dues")).getByText(amount(0, "XAF"))).toBeInTheDocument();
   });
 
@@ -465,11 +466,12 @@ describe("the worksheet by family or by line (QUO-01)", () => {
     await screen.findByRole("heading", { name: /QT-2026-001/ });
     const row = screen.getByRole("row", { name: /^Transport/ });
     // Two services: 900,000 of cost, 1,100,000 billed.
-    for (const n of [900_000, 200_000]) expect(within(row).getByText(amount(n, "XAF"))).toBeInTheDocument();
+    expect(within(row).getAllByText(amount(900_000, "XAF"))).toHaveLength(2);
+    expect(within(row).getByText(amount(200_000, "XAF"))).toBeInTheDocument();
     expect(priceBox("Transport").value).toBe("1,100,000");
     expect(within(row).getByText(/18[.,]2%/)).toBeInTheDocument();
     // Only paid for the client: there is no price to type.
-    expect(within(screen.getByRole("row", { name: /^Port Charges/ })).getAllByText(amount(200_000, "XAF"))).toHaveLength(2);
+    expect(within(screen.getByRole("row", { name: /^Port Charges/ })).getAllByText(amount(200_000, "XAF"))).toHaveLength(4);
     expect(screen.queryByLabelText("Price of Port Charges")).toBeNull();
     expect(screen.queryByLabelText("Unit price of Road haulage")).toBeNull();
 
@@ -521,6 +523,28 @@ describe("the worksheet by family or by line (QUO-01)", () => {
     expect(screen.getByLabelText("Unit price of Handling")).toBeInTheDocument();
   });
 
+  it("a family is priced by the unit: its quantity times what one is sold at is its price, and the save carries both", async () => {
+    const q = two();
+    editorAt({ ...q, lines: q.lines.map((l, i) => ({ ...l, qty: 4, unit_cost: 300_000, unit_price: 300_000, client_heading: i === 2 ? "Port Charges" : "Transport" })) });
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    const box = (what: string) => screen.getByLabelText(`${what} of Transport`) as HTMLInputElement;
+    const type = (what: string, value: string) => {
+      fireEvent.change(box(what), { target: { value } });
+      fireEvent.blur(box(what));
+    };
+    // Two services of four: it opens at what one of each costs, together.
+    expect([box("Quantity").value, box("Unit price").value, box("Price").value]).toEqual(["4", "600,000", "2,400,000"]);
+    type("Unit price", "400000");
+    expect(box("Price").value).toBe("1,600,000");
+    type("Quantity", "5");
+    expect([box("Unit price").value, box("Price").value]).toEqual(["400,000", "2,000,000"]);
+    // What we pay for the client is read, never typed.
+    expect(screen.queryByLabelText("Quantity of Port Charges")).toBeNull();
+    const { body } = (await saved()) as unknown as { body: { family_units: object; family_prices: object } };
+    expect(Object.values(body.family_units)).toEqual([{ qty: 5, unit_price: 400_000 }]);
+    expect(Object.values(body.family_prices)).toEqual([2_000_000]);
+  });
+
   it.each([
     ["on a computer", true],
     ["on a phone", false],
@@ -531,7 +555,8 @@ describe("the worksheet by family or by line (QUO-01)", () => {
       await screen.findByRole("heading", { name: /QT-2026-001/ });
       fireEvent.click(family());
       detailsOf("Road haulage");
-      expect(screen.getByLabelText("VAT on Road haulage")).toBeInTheDocument();
+      expect(screen.getByRole("checkbox", { name: /Road haulage/ })).toBeChecked();
+      expect(screen.getByLabelText("VAT rate on Road haulage")).toBeInTheDocument();
       expect(await axe(container)).toHaveNoViolations();
     } finally {
       vi.unstubAllGlobals();
@@ -664,28 +689,49 @@ describe("approval before it is sent", () => {
 
 describe("a service without VAT says why (owner, 23/12/2026)", () => {
   const REASON = "Goods in transit to Chad, exempt.";
-  const why = (line: string) => screen.queryByLabelText(`Reason for no VAT on ${line}`) as HTMLInputElement | null;
+  const why = (of: string) => screen.queryByLabelText(`Reason for no VAT on ${of}`) as HTMLInputElement | null;
   /** The quotation with its first service, or the lines it is given, changed. */
   const untaxed = (over: Record<string, unknown> = {}, more: Record<string, unknown> = {}) => {
     const q = quotation(more);
     return { ...q, lines: q.lines.map((l, i) => (i === 0 ? { ...l, tax_code_id: null, ...over } : l)) };
   };
 
-  it("is asked under the line as soon as it has none, Details closed or not, and is saved with it", async () => {
+  type Kept = { tax_code_id?: string | null; vat_reason?: string | null }[];
+  const vatKept = async () => ((await saved()).body.lines as Kept).map((l) => [l.tax_code_id, l.vat_reason]);
+  const tick = (line: string) => screen.getByRole("checkbox", { name: new RegExp(line) });
+
+  it("is a box to untick on the line, and one reason for the family, kept on the lines without it alone", async () => {
     editorAt(quotation(), VAT_CODES, "LINE");
     await screen.findByRole("heading", { name: /QT-2026-001/ });
-    detailsOf("Road haulage");
-    const vat = screen.getByLabelText("VAT on Road haulage");
-    await untilOffered(vat, "VAT 19.25%");
+    await waitFor(() => expect(tick("Road haulage")).toBeEnabled());
+    for (const line of ["Road haulage", "Handling"]) expect(tick(line)).toBeChecked();
+    expect(why("Transport")).toBeNull();
+    fireEvent.click(tick("Road haulage"));
+    expect(tick("Road haulage")).not.toBeChecked();
+    // Nothing is said to be missing while it is being written, and it is asked once.
+    expect(why("Transport")).not.toHaveAttribute("aria-invalid");
     expect(why("Road haulage")).toBeNull();
-    choose(vat, "No VAT");
-    detailsOf("Road haulage");
-    // Nothing is said to be missing while it is being written.
-    expect(why("Road haulage")).not.toHaveAttribute("aria-invalid");
-    fireEvent.change(why("Road haulage")!, { target: { value: REASON } });
-    expect(why("Handling")).toBeNull();
-    const { body } = await saved();
-    expect((body.lines as { tax_code_id?: string | null; vat_reason?: string | null }[]).map((l) => [l.tax_code_id, l.vat_reason])).toEqual([[null, REASON], ["tc-std", null], [null, null]]);
+    fireEvent.change(why("Transport")!, { target: { value: REASON } });
+    expect(await vatKept()).toEqual([[null, REASON], ["tc-std", null], [null, null]]);
+  });
+
+  it("another line of the family unticked takes the reason already given, and ticked again it has its VAT back", async () => {
+    editorAt(untaxed({ vat_reason: REASON }), VAT_CODES, "LINE");
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await waitFor(() => expect(tick("Handling")).toBeChecked());
+    fireEvent.click(tick("Handling"));
+    expect(why("Transport")!.value).toBe(REASON);
+    fireEvent.click(tick("Road haulage"));
+    expect(await vatKept()).toEqual([["tc-std", REASON], [null, REASON], [null, null]]);
+  });
+
+  it("lines that already give different reasons keep their own", async () => {
+    const q = untaxed({ vat_reason: REASON });
+    editorAt({ ...q, lines: q.lines.map((l, i) => (i === 1 ? { ...l, tax_code_id: null, vat_reason: "Sold to an embassy, exempt." } : l)) }, VAT_CODES, "LINE");
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await waitFor(() => expect(why("Handling")).not.toBeNull());
+    expect(why("Road haulage")!.value).toBe(REASON);
+    expect(why("Transport")).toBeNull();
   });
 
   it("Send for Approval shows the one still owed, from another tab and in a closed family, and sends nothing", async () => {
@@ -693,14 +739,14 @@ describe("a service without VAT says why (owner, 23/12/2026)", () => {
     await screen.findByRole("heading", { name: /QT-2026-001/ });
     await userEvent.click(screen.getByRole("tab", { name: "Margin" }));
     fireEvent.click(screen.getByRole("button", { name: "Send for Approval" }));
-    await waitFor(() => expect(why("Road haulage")).toHaveFocus());
-    expect(why("Road haulage")).toHaveAttribute("aria-invalid", "true");
-    expect(why("Road haulage")).toHaveAccessibleDescription("At least 10 characters.");
+    await waitFor(() => expect(why("Transport")).toHaveFocus());
+    expect(why("Transport")).toHaveAttribute("aria-invalid", "true");
+    expect(why("Transport")).toHaveAccessibleDescription("At least 10 characters.");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(calls.filter((c) => c.method !== "GET")).toHaveLength(0);
 
-    fireEvent.change(why("Road haulage")!, { target: { value: REASON } });
-    expect(why("Road haulage")).not.toHaveAttribute("aria-invalid");
+    fireEvent.change(why("Transport")!, { target: { value: REASON } });
+    expect(why("Transport")).not.toHaveAttribute("aria-invalid");
     routes.current[`PATCH /quotations/${ID}`] = untaxed({ vat_reason: REASON });
     routes.current[`POST /quotations/${ID}/submit-for-approval`] = quotation({ approval_state: "PENDING" });
     fireEvent.click(screen.getByRole("button", { name: "Send for Approval" }));
@@ -711,13 +757,13 @@ describe("a service without VAT says why (owner, 23/12/2026)", () => {
   it("is not asked of a charge that is sold at 0 %, nor of a company that charges no VAT", async () => {
     const { unmount } = editorAt(untaxed({ sale_tax_rate_percent: "0.0000" }), VAT_CODES, "LINE");
     await screen.findByRole("heading", { name: /QT-2026-001/ });
-    expect(why("Road haulage")).toBeNull();
+    expect(why("Transport")).toBeNull();
     // What we pay for the client has no VAT of ours to explain.
     expect(why("Port dues")).toBeNull();
     unmount();
     editorAt(untaxed({}, { sales_vat: { charged: false, regime: "FRANCHISE", tax_code_id: null, rate_percent: null } }), VAT_CODES, "LINE");
     await screen.findByRole("heading", { name: /QT-2026-001/ });
-    expect(why("Road haulage")).toBeNull();
+    expect(why("Transport")).toBeNull();
   });
 
   it("is read by the approver above the worksheet, and on its line", async () => {
@@ -726,7 +772,7 @@ describe("a service without VAT says why (owner, 23/12/2026)", () => {
     expect(screen.getByText("Sold without VAT.")).toBeInTheDocument();
     expect(screen.getByText(`Road haulage: ${REASON}`)).toBeInTheDocument();
     expect(screen.getByText(`No VAT: ${REASON}`)).toBeInTheDocument();
-    expect(why("Road haulage")).toBeNull();
+    expect(why("Transport")).toBeNull();
   });
 
   it.each([
@@ -738,7 +784,7 @@ describe("a service without VAT says why (owner, 23/12/2026)", () => {
       const { container } = editorAt(untaxed(), VAT_CODES);
       await screen.findByRole("heading", { name: /QT-2026-001/ });
       fireEvent.click(screen.getByRole("button", { name: "Send for Approval" }));
-      await waitFor(() => expect(why("Road haulage")).toHaveFocus());
+      await waitFor(() => expect(why("Transport")).toHaveFocus());
       expect(await axe(container)).toHaveNoViolations();
     } finally {
       vi.unstubAllGlobals();

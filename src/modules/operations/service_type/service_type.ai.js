@@ -24,11 +24,12 @@
 const service = require("./service_type.service");
 const dossier360 = require("./service_type_360.service");
 const commercial = require("./service_type_commercial.service");
-const { serviceScope } = require("@praxis/shared");
+const { serviceScope, quoteEngine } = require("@praxis/shared");
 const validator = require("./service_type.validator");
 const { AppError } = require("../../../utils/errors");
 const webRepo = require("../service_type_web/service_type_web.repo");
 const websiteService = require("../service_type_web/website-service");
+const { asks, idFrom, oneOf, word } = require("../../../services/ai/read-facts");
 
 /**
  * The website services (14640): each published profile with the ERP types it
@@ -65,6 +66,19 @@ async function websiteServices(c) {
  * to close.
  */
 const ALL_BLOCKS = Object.fromEntries(commercial.BLOCKS.map((b) => [b, true]));
+
+/** What the quote form asks, in the engine's own words. NOT_SURE answers any of them but `knows`. */
+const orNotSure = (words, about) => oneOf([...words, quoteEngine.NOT_SURE], about).optional();
+const ROUTE_ANSWERS = {
+  direction: orNotSure(quoteEngine.DIRECTIONS, "Whether the goods come in or go out"),
+  knows: oneOf(quoteEngine.KNOWS, "Whether they know their Incoterm").optional(),
+  incoterm: orNotSure(quoteEngine.INCOTERM_CODES, "The Incoterm, when knows is YES"),
+  party: orNotSure(quoteEngine.PARTIES, "Whether they buy or sell the goods"),
+  start: orNotSure(quoteEngine.STARTS, "Where our work begins"),
+  end: orNotSure(quoteEngine.ENDS, "Where it ends"),
+  insured: orNotSure(quoteEngine.INSURED, "Whether the seller insures the voyage, for a C term"),
+  member: word("The service they picked when two are equally right: its id among that website service's members").optional(),
+};
 
 /**
  * One page of one Commercial block, validated the way the route validates it
@@ -131,9 +145,13 @@ module.exports = {
     {
       key: "preview_quote_route",
       service: async (c, p) => {
-        const found = await websiteService.evaluateFor(c, p && p.website_service_id, (p && p.answers) || {});
+        const found = await websiteService.evaluateFor(c, p.website_service_id, p.answers || {});
         return found ? { website_service: found.name, ...found.result } : { error: "not a published website service" };
       },
+      schema: asks({
+        website_service_id: idFrom("list_website_services"),
+        answers: asks(ROUTE_ANSWERS).optional(),
+      }),
       permission: { module: "MOD-80", action: "view" },
       describe: "Run the quote engine without filing anything: give website_service_id and answers { direction IMPORT|EXPORT, knows YES|NO, incoterm (when knows YES), party BUYER|SELLER, start SUPPLIER_PREMISES|ORIGIN_PORT|DESTINATION_PORT, end ORIGIN_PORT|DESTINATION_PORT|PREMISES|PREMISES_DUTY_PAID, insured YES|NO (C terms), member (when two types tie) }, any of them NOT_SURE. Returns the next question when incomplete; else the outcome (RESOLVED with service_type_id, or DESK with a reason), the Incoterm and how it was reached, the scope of work and the sentence a visitor reads.",
     },
@@ -150,7 +168,7 @@ module.exports = {
       // — a caller who needs the money should open the screen.
       key: "get_service_type_360",
       service: (c, p) => dossier360.dossier(c, (p && p.service_type_id) || p, { canSeeFinancials: false }), permission: { module: "MOD-79", action: "view" },
-      describe: "Full 360 for one service type: milestone templates and their stages, applicable financial dictionary items, recent operations files, and the money rollup (billed / planned / actual — masked without finance visibility).",
+      describe: "Full 360 for one service type: milestone templates and their stages, applicable financial dictionary items, recent operations files, and the money rollup (billed after credit notes, planned, actual — masked without finance visibility).",
     },
     {
       // Same payload convention as the 360 read above: `service_type_id`, or
@@ -164,6 +182,7 @@ module.exports = {
     {
       key: "list_service_type_commercial_block",
       service: (c, p) => commercialBlockPage(c, p),
+      schema: asks({ service_type_id: idFrom("list_service_types"), block: oneOf(commercial.BLOCKS, "Which money block") }),
       permission: { module: "MOD-09", action: "view" },
       describe: `One page of one money block for a service type. \`block\` is one of: ${commercial.BLOCKS.join(", ")}. Takes service_type_id, block, and optional limit (default 50, max 100) and offset; returns { rows, total } so the caller can page rather than see a truncated prefix.`,
     },

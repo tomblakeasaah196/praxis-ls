@@ -3,6 +3,7 @@
 
 const service = require("./training.service");
 const validator = require("./training.validator");
+const { asks, idFrom } = require("../../../services/ai/read-facts");
 
 module.exports = {
   entity: "training",
@@ -12,7 +13,7 @@ module.exports = {
   reads: [
     { key: "list_trainings", service: service.list, permission: { module: "MOD-18", action: "view" }, describe: "List training sessions." },
     { key: "get_training", service: service.get, permission: { module: "MOD-18", action: "view" }, describe: "Get one training session by id." },
-    { key: "list_attendees", service: service.listAttendees, permission: { module: "MOD-18", action: "view" }, describe: "List the attendance roster for a session." },
+    { key: "list_attendees", service: (c, p) => service.listAttendees(c, p.training_id), schema: asks({ training_id: idFrom("list_trainings") }), permission: { module: "MOD-18", action: "view" }, describe: "List the attendance roster for a session." },
   ],
 
   writes: [

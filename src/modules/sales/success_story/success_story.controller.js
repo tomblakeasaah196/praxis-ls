@@ -2,6 +2,7 @@
 "use strict";
 
 const service = require("./success_story.service");
+const { sendList } = require("../../../shared/http/paged");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
 
@@ -17,9 +18,7 @@ module.exports = {
       env: req.env || "live",
     })),
   })),
-  list: asyncHandler(async (req, res) => res.json({
-    data: await req.tenantDb((client) => service.list(client, req.query)),
-  })),
+  list: asyncHandler(async (req, res) => sendList(res, await req.tenantDb((client) => service.list(client, req.query)))),
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((client) => service.get(client, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "Success story not found", 404);

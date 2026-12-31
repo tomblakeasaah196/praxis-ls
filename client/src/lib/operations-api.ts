@@ -504,6 +504,8 @@ export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
 export type DeliveryNoteLine = {
   delivery_note_line_id?: string;
   inventory_item_id?: string | null;
+  /** What that stock item is called: the line's own words may say it otherwise. */
+  stock_item_name?: string | null;
   label?: string | null;
   qty?: number | null;
   /**
@@ -844,6 +846,8 @@ export type ServiceType = {
   default_duration_days?: number | null;
   duration_basis?: DurationBasis | null;
   is_open_ended?: boolean | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 export type ServiceTypeInput = {
   key?: string;
@@ -955,8 +959,9 @@ export type ServiceTypeDossierRow = {
   created_at?: string;
   client_id?: string | null;
   client_name?: string | null;
-  /** Null when finance is masked, and when the file is billed in more than one
-   *  currency (no single total exists then: `billed_mixed`). */
+  /** The posted invoices less their credit notes. Null when finance is masked, and
+   *  when the file is billed in more than one currency (no single total exists
+   *  then: `billed_mixed`). */
   billed_ttc: number | string | null;
   billed_currency?: string | null;
   billed_mixed?: boolean | null;
@@ -1470,7 +1475,7 @@ export const OWNER_TIER_LABEL: Record<string, string> = {
  * every row.
  */
 export const listAllMilestoneOwners = () =>
-  tenant<MilestoneOwner[]>("/milestone-owners");
+  tenant<MilestoneOwner[]>("/milestone-owners?limit=200");
 
 export const createMilestoneOwner = (body: {
   code: string;
@@ -2126,7 +2131,6 @@ export type DossierOverview = {
   costs: { actual_cost?: number | null; gl_entries: number };
   invoicing: {
     count: number;
-    invoiced_ttc?: number | null;
     billed_ttc?: number | null;
     outstanding?: number | null;
   };

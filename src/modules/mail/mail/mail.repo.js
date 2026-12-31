@@ -7,6 +7,7 @@ const { insertOne, updateOne, getById, page } = require("../../../shared/db/quer
 // second copy of either predicate is the leak this module has already paid for
 // once. `thread.repo` requires only query-helpers and `triage/visibility`, so
 // there is no cycle back to this file.
+const { asRead } = require("../../../shared/db/wall-words");
 const threadRepo = require("./thread.repo");
 const visibility = require("../triage/visibility");
 
@@ -46,7 +47,8 @@ async function listSentLog(client, { limit = 100, offset = 0, identityId = null 
       where + " ORDER BY l.queued_at DESC LIMIT $1 OFFSET $2",
     params,
   );
-  return rows;
+  // An email to a CEO of both companies may be about somebody this reader may not see (ACC-09).
+  return asRead(client, rows, ["subject"]);
 }
 
 /**
@@ -201,6 +203,22 @@ async function hasSmtpCredentials(client, id) {
 async function listSyncable(client) {
   return (await client.query(
     "SELECT * FROM email_connection WHERE status IN ('CONNECTED', 'ERROR')",
+  )).rows;
+}
+
+/**
+ * Mailboxes no sync reaches whose stored mail the one-time correction
+ * (tidy.service) still has work in. One that is only refused or switched off
+ * keeps its Trash for the day its server answers; one no longer used has none.
+ */
+async function listToPutRight(client) {
+  return (await client.query(
+    `SELECT * FROM email_connection
+      WHERE status IN ('ERROR', 'DISABLED', 'ARCHIVED')
+        AND COALESCE(tidy_pass->>'done', '') <> 'true'
+        AND (status = 'ARCHIVED' OR COALESCE(tidy_pass->'steps'->'drafts'->>'done', '') <> 'true'
+             OR COALESCE(tidy_pass->'steps'->'copies'->>'done', '') <> 'true')
+      ORDER BY created_at`,
   )).rows;
 }
 
@@ -437,7 +455,7 @@ async function searchRecipients(client, q, { sources = [], limit = 20 } = {}) {
 
 module.exports = {
   listIdentities, listSentLog, listInbox, updateIdentity, upsertIdentity, archiveIdentity, setBindingsForIdentity,
-  insertConnection, getConnection, updateConnection, listConnections, listSyncable, findByAddress, listRenewable, setCursor, setError,
+  insertConnection, getConnection, updateConnection, listConnections, listSyncable, listToPutRight, findByAddress, listRenewable, setCursor, setError,
   hasSmtpCredentials,
   setDefaultConnection, ensureDefaultConnection, claimConnectionIfUnowned,
 

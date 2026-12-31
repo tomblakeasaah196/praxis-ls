@@ -22,7 +22,7 @@
 
 const { AsyncLocalStorage } = require("node:async_hooks");
 
-/** @typedef {{ tenant?: string, userId?: string, requestId?: string, env?: string, crossTenant?: boolean }} RequestContext */
+/** @typedef {{ tenant?: string, userId?: string, requestId?: string, env?: string, crossTenant?: boolean, viewer?: string }} RequestContext */
 
 const storage = new AsyncLocalStorage();
 

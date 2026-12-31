@@ -24,7 +24,9 @@ const notifications = require("../../notification/notification.service");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
+const { page } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
+const { acrossTheWall } = require("../../../shared/db/viewer");
 const { logger } = require("../../../config/logger");
 
 const MODULE = "MOD-03";
@@ -38,8 +40,8 @@ async function read(c, clientId) {
             u.full_name AS user_name, u.email, u.status,
             e.employee_id, e.full_name AS employee_name, e.job_title
        FROM client_master cm
-       LEFT JOIN app_user u ON u.user_id = cm.relationship_manager_user_id
-       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN person_seen u ON u.user_id = cm.relationship_manager_user_id
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
       WHERE cm.client_id = $1`,
     [clientId],
   );
@@ -139,9 +141,9 @@ async function set(c, { clientId, userId = null, actor = {} }) {
  * ACTIVE one — the same "oldest" the employee list picks, minus the logins an
  * alert could not reach.
  */
-async function candidates(c, { q = "", limit = 15 } = {}) {
+async function candidates(c, { q = "", limit = 15, offset = 0 } = {}) {
   const term = String(q || "").trim().slice(0, 80);
-  const n = Math.min(Math.max(Number(limit) || 15, 1), 50);
+  const at = page({ limit: limit || 15, offset });
   const { rows } = await c.query(
     `SELECT e.employee_id, e.full_name, e.job_title, e.department, u.user_id AS account_user_id
        FROM employee e
@@ -154,9 +156,9 @@ async function candidates(c, { q = "", limit = 15 } = {}) {
        ) u ON true
       WHERE e.is_active = true
         AND ($1 = '' OR e.full_name ILIKE '%' || $1 || '%' OR e.job_title ILIKE '%' || $1 || '%')
-      ORDER BY e.full_name ASC
-      LIMIT $2`,
-    [term, n],
+      ORDER BY e.full_name ASC, e.employee_id
+      LIMIT $2 OFFSET $3`,
+    [term, at.limit, at.offset],
   );
   return rows;
 }
@@ -175,7 +177,7 @@ async function alsoNotify(c, { clientId }) {
             COALESCE(e.full_name, u.full_name, u.email) AS name, e.job_title, e.employee_id
        FROM client_notify_person n
        JOIN app_user u ON u.user_id = n.user_id
-       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
       WHERE n.client_id = $1
       ORDER BY COALESCE(e.full_name, u.full_name, u.email)`,
     [clientId],
@@ -264,7 +266,7 @@ async function ceoUsers(c) {
        FROM ${id}app_user u
        JOIN ${id}user_role ur ON ur.user_id = u.user_id
        JOIN ${id}role r ON r.role_id = ur.role_id
-       LEFT JOIN employee e ON e.employee_id = u.employee_id
+       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
       WHERE r.code = 'CEO' AND u.status = 'ACTIVE'
       ORDER BY 2`,
   );
@@ -304,7 +306,7 @@ async function told(c, { clientId }) {
  * Returned as lists so a caller can add its own (a shipment's owners) and say
  * why each person is there. `all` is the de-duplicated union.
  */
-async function audience(c, { clientId }) {
+const audience = acrossTheWall(async (c, { clientId }) => {
   // The client is this environment's; the people are the live schema's.
   const id = await identityPrefix(c);
   const { rows } = await c.query(
@@ -333,6 +335,6 @@ async function audience(c, { clientId }) {
   }
   out.all = [...new Set([...out.manager, ...out.also, ...out.ceo, ...out.inbox])];
   return out;
-}
+});
 
 module.exports = { get, set, candidates, alsoNotify, setAlsoNotify, told, audience, INBOX_MODULE };

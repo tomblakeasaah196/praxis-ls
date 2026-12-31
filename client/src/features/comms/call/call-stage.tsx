@@ -38,8 +38,11 @@ const VOICE_RING: Record<VoiceStep, string> = {
   3: "scale-[1.18] opacity-100",
 };
 
-function Face({ person, voice = 0, ringing = false, className }: {
-  person: Person; voice?: VoiceStep; ringing?: boolean; className: string;
+/** One person's photo, with the ring around it that says they are speaking. */
+export function Face({ person, voice = 0, ringing = false, className, children }: {
+  person: Person; voice?: VoiceStep; ringing?: boolean; className?: string;
+  /** Something small on the edge of it. */
+  children?: React.ReactNode;
 }) {
   const still = usePrefersReducedMotion();
   // Without motion the ring is simply there while they speak: one size.
@@ -59,6 +62,7 @@ function Face({ person, voice = 0, ringing = false, className }: {
         )}
       />
       <Avatar name={person.name} src={person.photo} className="relative h-full w-full bg-accent text-foreground text-[length:inherit]" />
+      {children}
     </span>
   );
 }
@@ -79,10 +83,25 @@ function Line({ state, incoming }: { state: StageState; incoming: boolean }) {
   );
 }
 
-export function CallStage({ design, me, peer, state, incoming = false, voices = SILENT, titleId, children }: {
+/** The other person; or the conversation, with whoever is calling from it. */
+function OtherFace({ peer, chat, className, ...rest }: { peer: Person; chat?: string | null; voice?: VoiceStep; ringing?: boolean; className?: string }) {
+  if (!chat) return <Face person={peer} className={className} {...rest} />;
+  return (
+    <Face person={{ name: chat }} className={className} {...rest}>
+      <Avatar name={peer.name} src={peer.photo} className="absolute -bottom-1 -right-1 h-[42%] w-[42%] border-2 border-card bg-muted text-[0.46em] text-foreground" />
+    </Face>
+  );
+}
+
+export function CallStage({ design, small = false, me, peer, chat, state, incoming = false, voices = SILENT, titleId, children }: {
   design: CallScreen;
+  /** A shared screen has the room: the other person is a line above it. */
+  small?: boolean;
   me: Person;
   peer: Person;
+  /** A group calls: its conversation is the large face and the name, and
+   *  whoever is calling is the small face on it. */
+  chat?: string | null;
   state: StageState;
   incoming?: boolean;
   voices?: Voices;
@@ -90,11 +109,20 @@ export function CallStage({ design, me, peer, state, incoming = false, voices = 
   /** What the call is doing, in words: the status or the clock, then a line under it. */
   children: React.ReactNode;
 }) {
+  if (small) {
+    return (
+      <div className="mt-2 flex items-center gap-3" data-call-design={design} data-call-small="">
+        <OtherFace peer={peer} chat={chat} voice={voices.peer} className="h-10 w-10 text-sm" />
+        <h2 id={titleId} className="min-w-0 flex-1 break-words text-base font-semibold">{chat || peer.name}</h2>
+        <div className="max-w-[60%] flex-none text-right">{children}</div>
+      </div>
+    );
+  }
   if (design === "portrait") {
     return (
       <div className="flex flex-col items-center text-center" data-call-design="portrait">
-        <Face person={peer} voice={voices.peer} ringing={state === "ringing"} className="mb-7 mt-8 h-[92px] w-[92px] text-h1" />
-        <h2 id={titleId} className="max-w-full break-words text-title font-semibold">{peer.name}</h2>
+        <OtherFace peer={peer} chat={chat} voice={voices.peer} ringing={state === "ringing"} className="mb-7 mt-8 h-[92px] w-[92px] text-h1" />
+        <h2 id={titleId} className="max-w-full break-words text-title font-semibold">{chat || peer.name}</h2>
         <div className="mt-1 max-w-full">{children}</div>
       </div>
     );
@@ -104,11 +132,11 @@ export function CallStage({ design, me, peer, state, incoming = false, voices = 
       <div className="mt-6 flex items-center px-1">
         <Face person={me} voice={voices.me} className="h-16 w-16 text-lg" />
         <Line state={state} incoming={incoming} />
-        <Face person={peer} voice={voices.peer} className="h-16 w-16 text-lg" />
+        <OtherFace peer={peer} chat={chat} voice={voices.peer} className="h-16 w-16 text-lg" />
       </div>
       <div className="mt-3 flex items-baseline justify-between gap-6">
         <span className="flex-none text-sm text-muted-foreground">{tr("You")}</span>
-        <h2 id={titleId} className="min-w-0 break-words text-right text-lg font-semibold">{peer.name}</h2>
+        <h2 id={titleId} className="min-w-0 break-words text-right text-lg font-semibold">{chat || peer.name}</h2>
       </div>
       <div className="mt-5 text-center">{children}</div>
     </div>

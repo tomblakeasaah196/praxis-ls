@@ -3,6 +3,7 @@
 const { insertOne, appendLine, getById, updateOne, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const answer = require("../_shared/paper-answer");
 const { kgPerUnit } = require("../_shared/standard-fields");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /**
  * The list/detail projection.
@@ -23,8 +24,8 @@ const FROM = `
     FROM delivery_note dn
     LEFT JOIN dossier_visible d ON d.dossier_id = dn.dossier_id
     LEFT JOIN client_master c ON c.client_id = d.client_id
-    LEFT JOIN app_user s ON s.user_id = dn.sent_by
-    LEFT JOIN app_user u ON u.user_id = dn.unlocked_by${answer.refusalJoin({
+    LEFT JOIN person_seen s ON s.user_id = dn.sent_by
+    LEFT JOIN person_seen u ON u.user_id = dn.unlocked_by${answer.refusalJoin({
     // A note keeps the day it was first issued, so one that was opened again since
     // has a later start: the No they gave before is answered.
     prefix: "delivery_note", alias: "dn", since: "GREATEST(dn.issued_at, dn.unlocked_at)",
@@ -56,9 +57,14 @@ async function update(client, id, fields) {
 }
 
 const insertLine = (client, data) => appendLine(client, "delivery_note_line", "delivery_note_id", data);
+/** Each with the name of its stock item: what the line says may have been written over it. */
 const listLines = async (client, id) =>
   (await client.query(
-    "SELECT * FROM delivery_note_line WHERE delivery_note_id = $1 ORDER BY line_no NULLS FIRST, delivery_note_line_id",
+    `SELECT l.*, i.description AS stock_item_name
+       FROM delivery_note_line l
+       LEFT JOIN inventory_item i ON i.inventory_item_id = l.inventory_item_id
+      WHERE l.delivery_note_id = $1
+      ORDER BY l.line_no NULLS FIRST, l.delivery_note_line_id`,
     [id],
   )).rows;
 const deleteLines = (client, id) =>
@@ -603,7 +609,10 @@ async function dossierForPrefill(client, dossierId) {
   };
 }
 
-/** One page of the list, newest first, with how many match in all: past the
+const ORDER = sortable("delivery_note", "dn", { delivery_date: "dn.delivery_date", received_at: "dn.received_at" });
+
+/** One page of the list, the latest planned delivery first (a note with none yet
+ *  sits at the day it was started), with how many match in all: past the
  *  fiftieth note a bare list ends without saying so. */
 async function listPaged(client, q = {}) {
   const { limit, offset } = page(q);
@@ -625,7 +634,8 @@ async function listPaged(client, q = {}) {
   }
 
   const { rows } = await client.query(
-    `SELECT ${COLUMNS}, ${TOTAL_COL} ${FROM} WHERE ${wh.join(" AND ")} ORDER BY dn.created_at DESC LIMIT $1 OFFSET $2`,
+    `SELECT ${COLUMNS}, ${ORDER.changed}, ${TOTAL_COL} ${FROM} WHERE ${wh.join(" AND ")}
+      ORDER BY ${ORDER.by(q, "COALESCE(dn.delivery_date, dn.created_at::date) DESC, dn.created_at DESC")}, dn.delivery_note_id LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows);

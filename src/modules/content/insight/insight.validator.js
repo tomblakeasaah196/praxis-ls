@@ -152,6 +152,8 @@ const schemas = {
     year: z.coerce.number().int().min(1990).max(2100).optional(),
     page: z.coerce.number().int().min(1).max(1000).optional(),
     per_page: z.coerce.number().int().min(1).max(50).optional(),
+    // Which names it takes is the list's own to say (insight.repo.js).
+    sort: z.string().trim().max(64).optional(),
   }).strict(),
   /**
    * The pin. `pinned_until` is an ISO date-time or null, and null is how a pin

@@ -11,9 +11,9 @@
 import * as React from "react";
 import { localName, tr, tv } from "@/lib/i18n";
 import { AmountInput } from "@/components/amount-input";
-import { InventoryItemSelect } from "@/components/catalogue-select";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { PlacePicker } from "@/components/operations/place-picker";
+import { StockItemSelect } from "@/components/record-select";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { DateField } from "@/components/ui/date-field";
@@ -30,6 +30,7 @@ import { dateFmt, num } from "@/lib/format";
 import * as api from "@/lib/operations-api";
 import { useCanUseModule } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
+import { pickedOf, type Picked } from "@/lib/picked";
 import { Fact } from "./components";
 import { ContainerPicker } from "./container-picker";
 import { boxCount, deliveryNotePatch, pickedContainers } from "./delivery-note-model";
@@ -40,18 +41,18 @@ import { SuggestedMark } from "./suggested-mark";
 import { useDeliveryProgress } from "./use-delivery-progress";
 
 type GoodsLine = {
-  inventory_item_id: string;
+  stock: Picked;
   label: string;
   qty: string;
   gross_weight_kg: string;
   marks: string;
 };
-const blankGoods = (): GoodsLine => ({ inventory_item_id: "", label: "", qty: "1", gross_weight_kg: "", marks: "" });
+const blankGoods = (): GoodsLine => ({ stock: null, label: "", qty: "1", gross_weight_kg: "", marks: "" });
 /** The lines the form opens with: what is there, or one empty line to type in. */
 const goodsFrom = (lines: api.DeliveryNoteLine[] | undefined): GoodsLine[] =>
   lines?.length
     ? lines.map((l) => ({
-        inventory_item_id: l.inventory_item_id || "",
+        stock: pickedOf(l.inventory_item_id, l.stock_item_name || l.label),
         label: l.label || "",
         qty: String(l.qty ?? 1),
         gross_weight_kg: l.gross_weight_kg == null ? "" : String(l.gross_weight_kg),
@@ -145,10 +146,11 @@ function GoodsRow({
           about={tr("Only for goods that leave one of our warehouses.")}
           className={packages ? "col-span-2 sm:col-span-4" : "sm:col-span-3"}
         >
-          <InventoryItemSelect
-            value={line.inventory_item_id}
+          <StockItemSelect
+            value={line.stock}
             placeholder={tr("Not from stock")}
-            onPick={(id, label) => onChange({ inventory_item_id: id, ...(label ? { label } : {}) })}
+            onChange={(stock) => onChange({ stock, ...(stock && { label: stock.name }) })}
+            clearable
           />
         </Field>
       </div>
@@ -281,9 +283,9 @@ export function DeliveryForm({
     setError(null);
     try {
       const goods = lines
-        .filter((l) => l.inventory_item_id || l.label.trim())
+        .filter((l) => l.stock || l.label.trim())
         .map((l) => ({
-          inventory_item_id: l.inventory_item_id || null,
+          inventory_item_id: l.stock?.id ?? null,
           label: l.label.trim(),
           qty: Number(l.qty) || 1,
           // An empty box is absent, not zero: "0 kg" is a claim about the goods.

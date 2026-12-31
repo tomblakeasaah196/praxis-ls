@@ -35,6 +35,9 @@ const LISTS = { bulletList: "listItem", orderedList: "listItem", taskList: "task
 const SIMPLE_MARKS = new Set(["bold", "italic", "underline", "strike", "highlight"]);
 const SAFE_LINK = /^(https?:\/\/|mailto:|tel:)/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Where a sentence taken from a document can lead back to: one page of one of the Library's texts. */
+const ID = UUID.source.slice(1, -1);
+const PAGE_OF_A_TEXT = new RegExp(`^/library/(?:learning\\?focus=${ID}&read=${ID}|documents\\?focus=${ID})&page=[1-9]\\d{0,4}$`, "i");
 /** What a note can be linked to: the meeting it was taken in, or a record. */
 const LINK_TYPES = ["calendar_event", "dossier", "client", "invoice", "purchase_order", "supplier_invoice"];
 const MAX_LINKS = 10;
@@ -83,6 +86,19 @@ function cleanInline(nodes) {
 
 const isInline = (n) => n.type === "text" || n.type === "hardBreak";
 
+/**
+ * The document a line was taken from: its name as it was that day, the page, and
+ * the way back to it. Null when it is not that. `to` is missing for a document
+ * that has no address of its own (a file attached to an email).
+ */
+function cleanFrom(from) {
+  if (!isObject(from)) return null;
+  const name = storable(from.name || "").replace(/\s+/g, " ").trim().slice(0, MAX_LABEL);
+  const page = Number(from.page);
+  if (!name || !Number.isInteger(page) || page < 1 || page > 99_999) return null;
+  return PAGE_OF_A_TEXT.test(String(from.to || "")) ? { name, page, to: String(from.to) } : { name, page };
+}
+
 function cleanTextBlock(node) {
   const heading = node.type === "heading";
   const attrs = {};
@@ -91,6 +107,8 @@ function cleanTextBlock(node) {
   // The task this line became. An id and nothing else: what it says today is
   // read from the task, for whoever is reading.
   if (isObject(node.attrs) && UUID.test(String(node.attrs.task || ""))) attrs.task = String(node.attrs.task).toLowerCase();
+  const from = isObject(node.attrs) && cleanFrom(node.attrs.from);
+  if (from) attrs.from = from;
   const content = cleanInline(kids(node));
   return {
     type: heading ? "heading" : "paragraph",
@@ -150,8 +168,9 @@ const inlineText = (node) =>
     .join("");
 
 /**
- * Every line, in reading order: its words, its star, the task it became, and
- * what it is ("todo" carries `done`). `depth` is how far it is indented.
+ * Every line, in reading order: its words, its star, the task it became, the
+ * document it was taken `from`, and what it is ("todo" carries `done`).
+ * `depth` is how far it is indented.
  */
 function linesOf(doc) {
   const out = [];
@@ -162,6 +181,7 @@ function linesOf(doc) {
           text: inlineText(n).trim(),
           starred: isObject(n.attrs) && n.attrs.starred === true,
           task: (isObject(n.attrs) && n.attrs.task) || null,
+          from: (isObject(n.attrs) && cleanFrom(n.attrs.from)) || null,
           // Only an item's first paragraph is the item; what follows it is text.
           kind: n.type === "heading" ? "heading" : i === 0 ? kind : "text",
           depth,
@@ -194,7 +214,8 @@ function digest({ title, doc }) {
   return {
     label,
     snippet: under ? cut(under.text, MAX_SNIPPET) : "",
-    text: said.map((l) => l.text).join("\n"),
+    // With where it was taken from: a note is also looked for by the document's name.
+    text: said.map((l) => (l.from ? `${l.text} (${l.from.name}, p. ${l.from.page})` : l.text)).join("\n"),
     starred_lines: lines
       .filter((l) => l.starred && l.text)
       .slice(0, MAX_STARRED_LINES)
@@ -265,6 +286,7 @@ module.exports = {
   LINK_TYPES,
   MAX_LINKS,
   cleanDoc,
+  cleanFrom,
   linesOf,
   digest,
   isBlank,

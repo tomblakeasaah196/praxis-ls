@@ -23,7 +23,12 @@ const { requireVisibleThread } = require("../mail/visible");
 
 const M = "MOD-72";
 const router = express.Router();
-router.use(authMiddleware);
+// Its own paths only, like every file mounted at /mail beside mail/mail.routes.js.
+// A path missing here fails tests/security/mail-public-addresses.test.js.
+router.use([
+  "/threads", "/secure-links", "/sla-policies", "/business-hours", "/holidays",
+  "/followups", "/followup", "/verified-domains", "/bounces", "/archive",
+], authMiddleware);
 const actor = (req) => req.user || { user_id: null };
 
 router.post("/threads/:id/claim", requireFeature("mail.shared_inbox"), requirePermission(M, "edit"), requireVisibleThread(),
@@ -474,7 +479,10 @@ router.get("/archive/verify", requireFeature("mail.archive"), requirePermission(
       const { rows } = await c.query(`SELECT seq, content_hash, chain_hash, prev_hash FROM email_archive ORDER BY seq`);
       const chain = archive.verify(rows);
       const { rows: cov } = await c.query(
-        `SELECT (SELECT count(*) FROM email_message)::int AS messages,
+        // Not the rows set aside unsealed (16420): a second copy of an email
+        // that is sealed already is not a gap in the archive.
+        `SELECT (SELECT count(*) FROM email_message m WHERE m.set_aside_reason IS NULL
+                    OR EXISTS (SELECT 1 FROM email_archive a WHERE a.email_message_id = m.email_message_id))::int AS messages,
                 (SELECT count(*) FROM email_archive WHERE email_message_id IS NOT NULL)::int AS archived,
                 (SELECT count(*) FROM email_archive WHERE email_message_id IS NULL)::int AS detached`,
       );

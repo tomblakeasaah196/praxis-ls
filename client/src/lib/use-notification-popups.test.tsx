@@ -18,6 +18,7 @@ import { playOnce } from "./notif-sound";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import { markConversationOpen } from "./open-conversation";
+import * as windowShown from "./window-shown";
 
 let popUp: ((n: PopUpNotification) => void) | null = null;
 const opened: string[] = [];
@@ -49,6 +50,19 @@ describe("notification pop-ups", () => {
       screen.getByRole("button", { name: "Open" }).click();
     });
     expect(opened).toEqual(["/hr/leave"]);
+  });
+
+  it("nothing pops up while this person shows a window in a call: it waits in the bell", () => {
+    const shown = vi.spyOn(windowShown, "aWindowIsShown").mockReturnValue(true);
+    view(0);
+    act(() => popUp?.({ notification_id: "n20", title: "Carine Mbarga", body: "Between us", link_url: "/comms", interrupt: true }));
+    expect(screen.queryByText(/Between us/)).toBeNull();
+    // They still hear that something came.
+    expect(playOnce).toHaveBeenCalledTimes(1);
+    shown.mockReturnValue(false);
+    act(() => popUp?.({ notification_id: "n21", title: "Carine Mbarga", body: "For all", link_url: "/comms", interrupt: true }));
+    expect(screen.getByText("Carine Mbarga: For all")).toBeTruthy();
+    shown.mockRestore();
   });
 
   it("says a line of two on one, a dot between them", () => {

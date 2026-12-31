@@ -7,6 +7,7 @@
 const { insertOne, getById, page, updateOne, jsonbFields } = require("../../shared/db/query-helpers");
 const { AppError } = require("../../utils/errors");
 const { shownAvatarOfUser } = require("../../shared/people/shown-avatar");
+const { config } = require("../../config/env");
 
 // ── Channels (comms_group) ──
 const insertChannel = (client, data) => insertOne(client, "comms_group", data);
@@ -37,17 +38,27 @@ const PARTNER_JOIN =
 
 /**
  * What counts as a MISSED call for the person it rang: the callee of a call
- * nobody picked up (NO_ANSWER) or the caller gave up on while it rang
- * (CANCELLED). The same two the Calls list labels "Missed" on the callee's
+ * nobody picked up (NO_ANSWER), the caller gave up on while it rang
+ * (CANCELLED), or that came while they were on another call (BUSY, owner
+ * 29/12/2026). The same three the Calls list labels "Missed" on the callee's
  * side (client call-labels.ts). A call they DECLINED is not missed: they saw
  * it and chose. Missed calls count toward the conversation's unread badge
  * (owner decision, 8 Dec 2026), cleared by opening the conversation like a
  * message is.
  */
-const MISSED_STATUSES = "('NO_ANSWER','CANCELLED')";
+const MISSED_STATUSES = "('NO_ANSWER','CANCELLED','BUSY')";
+/**
+ * A group call this person was rung for and never joined counts the same
+ * (16530): what became of THEM decides, not of the call, which may well have
+ * gone on with the others. One that grew from two people's own call is in no
+ * conversation and is not counted here: the bell says it.
+ */
 const MISSED_CALLS_SQL =
-  "(SELECT COUNT(*)::int FROM comms_call c WHERE c.group_id = g.group_id AND c.callee_id = $1 " +
-  "   AND c.status IN " + MISSED_STATUSES + " AND (m.last_read_at IS NULL OR c.started_at > m.last_read_at))";
+  "((SELECT COUNT(*)::int FROM comms_call c WHERE c.group_id = g.group_id AND c.callee_id = $1 " +
+  "   AND c.status IN " + MISSED_STATUSES + " AND (m.last_read_at IS NULL OR c.started_at > m.last_read_at)) " +
+  " + (SELECT COUNT(*)::int FROM comms_call c JOIN comms_call_participant cp ON cp.call_id = c.call_id AND cp.user_id = $1 " +
+  "   WHERE c.group_id = g.group_id AND c.from_call_id IS NULL AND cp.state = 'MISSED' " +
+  "     AND (m.last_read_at IS NULL OR cp.invited_at > m.last_read_at)))";
 
 /**
  * The conversation list, newest ACTIVITY first, pinned chats above the rest.
@@ -83,6 +94,28 @@ const MISSED_CALLS_SQL =
  * "Timothée" on a page the reader has not loaded.
  */
 const ACTIVITY_SQL = "GREATEST(lmt.created_at, lc.started_at, g.created_at)";
+/** The company records its calls: the two switches of `recordingEnabled`. */
+const COMPANY_RECORDS_SQL =
+  "EXISTS (SELECT 1 FROM feature_state f JOIN setting s ON s.section = 'comms' AND s.key = 'call_recording' " +
+  "  WHERE f.feature_key = 'call_recording' AND f.state = 'on' AND s.value ->> 'enabled' = 'true')";
+/**
+ * The group call going on in a conversation, for its "Call in progress" line and
+ * its Join button: live, who is on it, and whether this reader may join (not
+ * somebody the call has let go). Null when there is none. `last_call` stays what
+ * it was, the last call of two people, which is all an older page can draw.
+ */
+const GROUP_CALL_SQL =
+  "CASE WHEN gc.call_id IS NOT NULL THEN json_build_object(" +
+  "  'call_id', gc.call_id, 'status', gc.status, 'started_at', gc.started_at, 'recording_enabled', gc.recording_on IS TRUE AND " + COMPANY_RECORDS_SQL + ", " +
+  "  'people', (SELECT COUNT(*)::int FROM comms_call_participant cp WHERE cp.call_id = gc.call_id AND cp.state = 'JOINED'), " +
+  `  'places_left', GREATEST(0, ${Number(config.GROUP_CALL_MAX_PEOPLE)} - (SELECT COUNT(*)::int FROM comms_call_participant cp ` +
+  "     WHERE cp.call_id = gc.call_id AND cp.state IN ('JOINED', 'RINGING', 'WAITING'))), " +
+  "  'names', (SELECT COALESCE(json_agg(n.full_name ORDER BY n.seat), '[]'::json) FROM (SELECT u.full_name, cp.seat " +
+  "     FROM comms_call_participant cp JOIN app_user u ON u.user_id = cp.user_id " +
+  "    WHERE cp.call_id = gc.call_id AND cp.state = 'JOINED' ORDER BY cp.seat LIMIT 2) n), " +
+  "  'my_state', (SELECT cp.state FROM comms_call_participant cp WHERE cp.call_id = gc.call_id AND cp.user_id = $1), " +
+  "  'may_join', NOT EXISTS (SELECT 1 FROM comms_call_participant cp " +
+  "     WHERE cp.call_id = gc.call_id AND cp.user_id = $1 AND cp.state = 'REMOVED')) END";
 /**
  * An auditor's conversation (SET-19): whether the auditor's access has ended,
  * which makes it read only, and until when it runs. NULL for any other kind.
@@ -145,9 +178,11 @@ async function listChannelsForUser(client, userId, q = {}) {
       AUDITOR_SQL + ", " +
       "  m.is_pinned::int::text || '|' || to_char(" + ACTIVITY_SQL + " AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US') " +
       "    || '|' || g.group_id::text AS list_cursor, " +
-      "  CASE WHEN lc.call_id IS NULL THEN NULL ELSE json_build_object(" +
-      "    'call_id', lc.call_id, 'caller_id', lc.caller_id, 'callee_id', lc.callee_id, 'status', lc.status, " +
-      "    'duration_seconds', lc.duration_seconds, 'started_at', lc.started_at) END AS last_call, " +
+      "  CASE WHEN dc.call_id IS NULL THEN NULL ELSE json_build_object(" +
+      "    'call_id', dc.call_id, 'caller_id', dc.caller_id, 'callee_id', dc.callee_id, 'status', dc.status, " +
+      "    'duration_seconds', dc.duration_seconds, 'started_at', dc.started_at, " +
+      "    'connected_at', dc.connected_at, 'end_reason', dc.end_reason) END AS last_call, " +
+      "  " + GROUP_CALL_SQL + " AS group_call, " +
       // The attachment flags ride on the last-message JSON so the channel list can
       // preview a voice note, a photo or a record card. Without them the client
       // saw only `body`, which is NULL for every media-only message, and the
@@ -171,8 +206,14 @@ async function listChannelsForUser(client, userId, q = {}) {
       PARTNER_JOIN +
       "LEFT JOIN LATERAL (SELECT x.created_at FROM comms_message x WHERE x.group_id = g.group_id AND x.deleted_at IS NULL " +
       "  ORDER BY x.created_at DESC LIMIT 1) lmt ON true " +
-      "LEFT JOIN LATERAL (SELECT c.call_id, c.caller_id, c.callee_id, c.status, c.duration_seconds, c.started_at " +
+      // Any call moves the conversation up; the last one of two people and a group
+      // that is on now are each said in a key of their own.
+      "LEFT JOIN LATERAL (SELECT c.started_at " +
       "  FROM comms_call c WHERE c.group_id = g.group_id ORDER BY c.started_at DESC LIMIT 1) lc ON true " +
+      "LEFT JOIN LATERAL (SELECT c.* FROM comms_call c WHERE c.group_id = g.group_id AND c.kind = 'DIRECT' " +
+      "  ORDER BY c.started_at DESC LIMIT 1) dc ON true " +
+      "LEFT JOIN LATERAL (SELECT c.* FROM comms_call c WHERE c.group_id = g.group_id AND c.kind = 'GROUP' " +
+      "  AND c.from_call_id IS NULL AND c.status IN ('RINGING','IN_CALL') ORDER BY c.started_at DESC LIMIT 1) gc ON true " +
       "WHERE g.status = 'ACTIVE'" + filters + " ORDER BY m.is_pinned DESC, last_activity_at DESC, g.group_id LIMIT $2 OFFSET $3",
     params,
   );
@@ -461,7 +502,8 @@ async function memberUserIds(client, groupId, excludeUserId) {
   // "it is very important that everyone gets the notifications"). The
   // `comms_member.is_muted` column is left in place and read by nothing.
   const { rows } = await client.query(
-    "SELECT user_id FROM comms_member WHERE group_id = $1 AND user_id <> $2",
+    // Nor, behind a company wall, anybody who may not see whoever wrote it.
+    "SELECT user_id FROM comms_member WHERE group_id = $1 AND user_id <> $2 AND NOT user_id = ANY (live.company_wall_strangers($2))",
     [groupId, excludeUserId],
   );
   return rows.map((r) => r.user_id);
@@ -674,14 +716,16 @@ async function findMessageByClientRef(client, senderId, clientRef) {
  * first, so the client can lay them between the messages at the moment they
  * happened. `since` is the page's oldest message when the page is full (older
  * calls belong to an older page); null takes every call up to `until`.
+ * `groups`: also the group calls started from this conversation, for a reader
+ * that can draw one.
  */
-async function listCallsForThread(client, groupId, { since = null, until = null, limit = 100 } = {}) {
+async function listCallsForThread(client, groupId, { since = null, until = null, limit = 100, groups = false } = {}) {
   const params = [groupId, limit];
-  let where = "c.group_id = $1";
+  let where = "c.group_id = $1 AND " + (groups ? "c.from_call_id IS NULL" : "c.kind = 'DIRECT'");
   if (since) { params.push(since); where += " AND c.started_at >= $" + params.length; }
   if (until) { params.push(until); where += " AND c.started_at < $" + params.length; }
   return (await client.query(
-    "SELECT c.call_id, c.caller_id, c.callee_id, c.status, c.duration_seconds, c.started_at, c.connected_at, c.ended_at " +
+    "SELECT c.call_id, c.caller_id, c.callee_id, c.kind, c.status, c.duration_seconds, c.started_at, c.connected_at, c.ended_at, c.end_reason " +
       "FROM comms_call c WHERE " + where + " ORDER BY c.started_at DESC LIMIT $2",
     params,
   )).rows.reverse();

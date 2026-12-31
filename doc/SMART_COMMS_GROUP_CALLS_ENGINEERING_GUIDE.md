@@ -1,6 +1,7 @@
 # Praxis LS: Group Calls in Smart Comms, Engineering Guide
 
-**Status:** plan of record, nothing built yet. Written on 29/12/2026.
+**Status:** plan of record. Written on 29/12/2026; §5 says what is built. **Read
+§0.1 first:** it says what the merged repairs changed, and it wins over the older text.
 **Built from:** the owner's request and eight answers (29/12/2026), a full read
 of today's call code on `main` at `31198b9` and of the first repair as it stood that
 evening (pull request 1204, not merged yet), tests in real browsers against a real
@@ -32,10 +33,10 @@ the code.
    app working, and everything new stays hidden behind the `group_calls` feature,
    off by default, until the owner turns it on for one company.
 4. **G0, G4 and G6 change calls people make every day.** Leave auto-merge off on
-   those three until the owner says yes. The others follow the house rule.
+   those three until the lead chat has tested them (§0.1, rule 1).
 5. **The owner is not a developer.** Write to them in short plain sentences. For
-   every new screen, show a picture from a real browser, phone and computer,
-   before it is merged. Ask only about what they will see or pay for.
+   every new screen, take a picture in a real browser, phone and computer, before
+   it is merged.
 6. **This repository is public.** No server address, account, key, person or
    company name in code, tests, comments or this file.
 7. When a chapter is merged, stamp it `DELIVERED` here with its pull request and
@@ -54,6 +55,77 @@ What the repairs leave ready, and where this guide uses it:
 | Mute silences the recording too | §3.10: the same for every copy of the microphone |
 | Hold and its chords | Not used in a group (D9); its way of noticing a phone call is (§3.11) |
 
+### 0.1 What the merged repairs changed (30/12/2026)
+
+The two repairs are pull requests 1204 and 1223. The company wall is 1208, 1211 and
+1218. The chapters were written before 1211, 1218 and 1223 existed. **Where this
+section and an older one differ, this one is right.**
+
+1. **Who decides.** On 30/12/2026 the owner gave the lead chat of this project full
+   authority: product choices, merges, the installation on the server. Wherever this
+   guide says "until the owner says yes" or "show the owner", read "until the lead
+   has seen it in real browsers, phone and computer". What only a real phone can show
+   goes on the list of `SMART_COMMS_CALLS_MANUAL_MATRIX.md`; it holds up no merge
+   while the feature is off.
+2. **A person can now have three one-to-one calls at once:** one they talk on, one on
+   hold, one caller who waits. The two unique indexes of 14000 became the five of
+   16510. A group row has a caller, no callee, and is never on hold, so only
+   `uq_comms_call_one_live_caller` counts it by mistake. That is the one to re-create
+   with `AND kind = 'DIRECT'`: the new one first, then drop the old one.
+3. **The lock per person exists:** `lockPeople(client, ids)` in
+   `smartcomm.call.repo.js`, sorted, held until the transaction ends. Use it
+   everywhere this guide writes `pg_advisory_xact_lock`. Do not add a second key. A
+   dial and an answer of a call that does not wait take no lock today, because the
+   indexes were enough. A person's group is in another table, so both must take it
+   now, inside `atomically`, with the insert in `guarded`.
+4. **Nobody waits for a person who is in a group.** There is no hold in a group, so a
+   Hold and Answer could never be offered. `createCall` lets a caller wait when
+   `openCallCounts` says one answered call and nothing else. Count a group in there as
+   "more than that": the caller hears busy, and the person on the group reads
+   "{{name}} called" and finds the missed call.
+5. **A caller who already waits when the call grows into a group** is closed as busy in
+   the transaction of the move. And `releaseWaiting` must not ring somebody who is
+   `JOINED` in a group: teach it the participants, or the end of the one-to-one call
+   (`became_group`) rings them in the middle of the group.
+6. **Add Someone needs a plain call.** Refused with 409 `CALL_CANNOT_GROW`, "Finish the
+   call on hold first, then add someone.", while this call is on hold or either of the
+   two has another call on hold. While the new person rings, Hold and Answer and the
+   switch are refused with the existing `CALL_CANNOT_HOLD`. A phone call that takes the
+   microphone of one of the two still puts the one-to-one call on hold, as always; if
+   the new person answers meanwhile, the move starts, and whoever is away comes in by
+   §3.7 step 7.
+7. **End and Join ends all of a person's other calls,** the held one first, in one step
+   with the coming in: `/join` with `leave_current: true` (30/12/2026, G3). When it is
+   refused, every call is as it was. Without `leave_current` the server refuses a `/join`
+   with `ON_ANOTHER_CALL` while they are on any other call, except the one this group
+   grew from.
+8. **A page that was refreshed comes back by itself, in one tab only.** The one-to-one
+   calls do it with `call-memory.ts` (what the device remembers, and a lock per call).
+   Use the same file for a group: its side is `p<seat>`, and it also keeps the `stay`.
+   It forgets a call after 40 minutes and a group can last 50: raise that.
+   The switch between TEST and LIVE is such a refresh and nothing more: it used to
+   end the call, and took the owner out of his own on 31/12/2026.
+9. **A locked page has a line of its own for its call** (`openCallLine`, `callKeyRoom`
+   in `src/realtime/index.js`). It hears only the events of `CALL_KEY_EVENTS`: add
+   `call:group_state`, `call:group_notice` and `call:group_ended`, each with a
+   `call_id`. The door of that line asks `liveCounterpart`, which knows two people only:
+   teach it, or a locked page of a group is refused with `CALL_OVER`.
+10. **The recorder moved** to `call-recording.ts`. Noticing that the phone took the
+    microphone is `MicWatch` in `call-mic-watch.ts`: in a group its `hold` and `resume`
+    send the `away` of §3.11 to the room instead of asking the server.
+11. **The recording of a side is laid out by `layOut()`** in the pipeline, from part 1 to
+    the last, each with its own start. It takes a number missing between two parts that
+    follow each other as never used. With the numbering of G4 (a hundred per stay), run
+    it once per stay, never over all of them.
+12. **The company wall has the checks a group needs.** `assertOneSide(client, adding,
+    already)` in `src/services/tenant/company-wall.service.js` refuses people of two
+    companies in one chat group and counts a CEO for both sides. Call it, under the
+    lock, for a start, an added person and a join by the line; it is one rule with one
+    sentence. Names of other people's calls are never read: count with `asSystem`, as
+    `openCallCounts` does.
+13. **Migration numbers** in use on 30/12/2026: tenant up to 16510, platform up to 0160.
+    G0 takes 16520, G2 16530, G4 16540, unless they are taken by then.
+
 ---
 
 ## 1. Decisions
@@ -69,7 +141,7 @@ What the repairs leave ready, and where this guide uses it:
 | 5 | Showing a page a colleague may not open | "What I show, no check" | As in Teams: it is up to the person showing. No rights check, no warning. |
 | 6 | A third person is added after ten minutes | Only the group part | The first part stays between the two, with its own transcript and summary. The group part has its own, for everyone on it, and a fresh 30 minutes. |
 | 7 | Refusing to be recorded | Not possible for staff; the caller decides | See the quotation below and chapter G0. |
-| 8 | Where the call server runs | On the main server | No extra cost. It can move later by changing one address. |
+| 8 | Where the call server runs | On the main server (the owner left the choice open again on 30/12/2026; measured on both, it stays there, §8.4) | No extra cost. It can move later by one command: `GROUP_CALLS_SERVER_SETUP.md` says how, for another machine, AWS and Azure. |
 
 Answer 7, in the owner's words, because it is law here:
 
@@ -256,9 +328,9 @@ on the call. `src/modules/smartcomm/smartcomm.room.service.js` is the only file
 that imports `livekit-server-sdk`.
 
 - **One function says who is on a call,** `peopleOf(call)`: for a group, the
-  participant rows; for a one-to-one call in a room (G5), its caller and callee,
-  both `JOINED` while the call lives, the caller being the host. Passes, rights
-  and §3.6 all read it.
+  participant rows. Passes, rights and §3.6 all read it. The room of a screen that is
+  shared in a one-to-one call (G5) has no such rows: `smartcomm.call.show.js` gives a
+  pass to its caller and its callee.
 - Identity is the `user_id`. No name, no role, nothing else about the person.
 - Life: 10 minutes. LiveKit renews it by itself while the person is in the room.
 - Room name: the `call_id`.
@@ -291,7 +363,7 @@ function rightsOf(call, person) {
 
 ### 3.4 Data
 
-Tenant migration, next free number on the day. An existing table may only gain
+Tenant migration, next free number on the day (§0.1, 13). An existing table may only gain
 plain columns, and a CHECK or foreign key on it may only be dropped
 (`tests/unit/migration-constraint-ordering.test.js`); the rules then live in the
 repository functions, as `END_REASONS` does.
@@ -301,7 +373,7 @@ repository functions, as `END_REASONS` does.
 | Column | Meaning |
 | --- | --- |
 | `kind text NOT NULL DEFAULT 'DIRECT'` | `DIRECT` or `GROUP` |
-| `media text NOT NULL DEFAULT 'DIRECT'` | How the sound travels: `DIRECT` or `ROOM`. A one-to-one call that shows a screen is `DIRECT` / `ROOM` (G5) |
+| `media text NOT NULL DEFAULT 'DIRECT'` | How the sound travels: `DIRECT` or `ROOM`. A one-to-one call that shows a screen stays `DIRECT` / `DIRECT`: only the picture has a room (G5) |
 | `host_id uuid`, `next_host_id uuid` | The host now, and the one they chose |
 | `presenter_id uuid` | Who is showing a screen, if anybody |
 | `mics_locked boolean NOT NULL DEFAULT false` | |
@@ -316,7 +388,7 @@ from, or the one-to-one conversation it grew from.
 
 Two indexes on it:
 
-- Re-create `uq_comms_call_one_active_caller` as the repairs leave it, plus
+- Re-create `uq_comms_call_one_live_caller` (16510; §0.1, 2) plus
   `AND kind = 'DIRECT'`. Otherwise someone who left their own group call could not
   place another call while it goes on.
 - New, unique, on `from_call_id` where it is filled and the call is `RINGING` or
@@ -376,14 +448,16 @@ CREATE TABLE IF NOT EXISTS comms_call_stay (
   the same.
 
 **One live call per person, over both kinds.** The two indexes cannot see each
-other. Before a dial, an answer or a join, take
-`pg_advisory_xact_lock(hashtextextended('comms-call:' || user_id, 0))` for each
-person concerned, **in sorted order of id**, then check both tables. One pair is
+other. Before a dial, an answer or a join, take `lockPeople` (§0.1, 3) for every
+person concerned, then check both tables. One pair is
 allowed: a group and the one-to-one call it grew from (§3.7).
 
 **Always lock in this order:** the people (sorted), the one-to-one row, the group
 row. A hang-up and a hand-over touch both rows at the same moment; in another
-order they block each other for ever. **Never talk to the call server while a lock
+order they block each other for ever. End and Join holds two calls that have nothing
+to do with each other, and two people can cross between the same two: it takes every
+row before it changes any, the one-to-one calls sorted by their id, then the groups
+sorted by theirs (`smartcomm.group-call.others.js`). **Never talk to the call server while a lock
 is held:** change the database, then act on the room in `afterCommit`.
 
 **A request has no transaction of its own here.** Wrap each change in
@@ -550,7 +624,7 @@ its sentence to `OFF_MESSAGES` in `src/middleware/feature-gate.js`.
 | Endpoint | Who | What |
 | --- | --- | --- |
 | `POST /calls/group` | `callCreate` | `{app, group_id, ring: [user_id], record}`. Creates the call and the room, rings, answers with a pass |
-| `POST /calls/:id/join` | invited, or member of the chat | `{app, stay?}`. Answers a ring, joins by the line, or returns after a refresh. A new pass each time |
+| `POST /calls/:id/join` | invited, or member of the chat | `{app, stay?, leave_current?}`. Answers a ring, joins by the line, or returns after a refresh. A new pass each time. `leave_current: true` is End and Join (§0.1, 7) |
 | `POST /calls/:id/alive` | on the call | `{stay}`. §3.6. The existing route learns group calls |
 | `POST /calls/:id/leave` | on the call | `{stay, closing?}`; `closing` when it is only the page that closes (§3.6). A Leave that arrives late, for a stay that is no longer the last one, changes nothing: the person has come back |
 | `POST /calls/:id/decline` | ringing | The existing route learns group calls |
@@ -562,7 +636,8 @@ its sentence to `OFF_MESSAGES` in `src/middleware/feature-gate.js`.
 | `POST /calls/:id/host` | host | `{user_id}`: hand over now. `{next: user_id}`: when I leave |
 | `POST /calls/:id/end` | host | End for everyone |
 | `POST /calls/:id/record` | the caller, nobody else (answer 7, D11) | From G0 |
-| `POST /calls/:id/show` | on the call, a computer | `{on}`. One at a time; the host may stop someone else's (G5) |
+| `POST /calls/:id/show` | on the call, a computer | `{on}`. One at a time; the host may stop someone else's (G5). In a call of two it answers with a pass for the picture |
+| `POST /calls/:id/screen` | the two of a one-to-one call | A pass for the picture that is shared now: to look at it, and for both after a cut (G5) |
 
 `join` answers: the call, the people, `seat`, `stay`, `pass`, `url`, `relay` (the
 relay's address with a credential made from this person's own `turn_token`),
@@ -596,8 +671,9 @@ New names on purpose: a page opened before the update ignores them, where a
 | `call:group_state` | everyone `WAITING`, `RINGING`, `BUSY`, `JOINED`, **and once the person whose state just changed** | the whole state: `rev`, status, host, presenter, lock, recording, `ends_at`, every person with name, photo, seat, state and "in the room" or not |
 | `call:group_notice` | everyone `JOINED` | one line to show, nothing to keep: who added, removed or muted whom, microphones locked, new host |
 | `call:group_move` | the two of a one-to-one call | the group's id |
+| `call:screen` | the two of a one-to-one call | who shares a screen, or nobody, with `people_rev` (G5). It is also in every answer to a sign of life, for whoever missed it |
 | `call:group_ended` | everyone with a row, whatever its state | reason, length |
-| `call:group_progress` | the chat's members | live or not, recorded or not, how many, two names. At most one every 2 s per call |
+| `call:group_progress` | the chat's members | live or not, recorded or not, how many, how many places are left (whoever is being called keeps one), two names. At most one every 2 s per call |
 
 Always to all the person's devices: someone who declines on their phone must stop
 the ring on their computer. Send to people one by one with `publishToCommsUser`,
@@ -744,9 +820,9 @@ returned. Draw it with the existing three bars (`QualityLine`).
 
 - **Order:** G0, G1, G2, G3, G4, G5, G6. G0 and G1 do not depend on each other.
   G5 and G6 do not depend on each other.
-- **Between G3 and G4 a group call is not recorded, and says so.** The server
-  answers "not recorded" for every group, the tick is not shown, and the screens
-  read "This call is not recorded." Never show "recorded" before it is true.
+- **Never show "recorded" before it is true**, nor "not recorded" before it is known.
+  Between G3 and G4 no group call was recorded, and every screen said so. From G4 the
+  starter's choice counts (D11), and while a page is still joining it says nothing of it.
 - **Permissions:** the existing `MOD-64V`. `view` to join, `create` to start.
   Being host is a fact of the call, not a permission.
 - **Feature:** `group_calls`, catalogue row in a platform seed like
@@ -772,12 +848,14 @@ returned. Draw it with the existing three bars (`QualityLine`).
   | `app` | From | The page understands |
   | --- | --- | --- |
   | 1 | G0 | that recording can start during a call |
-  | 2 | G3 | group calls, and moving into one |
-  | 3 | G5 | a screen shown to it |
+  | 2 | G3 | group calls, and moving into one. No longer enough: see 3 |
+  | 3 | G4 | that a group can be recorded, and recording its own person. From here every group call asks for 3 |
+  | 4 | G5 | a screen shown to it, in a group |
+  | 5 | G5 | a screen shown to it in a call of two as well |
 
   When the other person's page is too old, the server refuses with 409
   `OTHER_APP_OLD`: Record This Call during a call (1), Add Someone (2, for both
-  people), Share Screen in a one-to-one call (3). In a group the screen is shown
+  people; since G4 this asks for 3), Share Screen in a one-to-one call (5). In a group the screen is shown
   anyway, and the person showing reads who cannot see it. Never leave someone out
   in silence: a call recorded without its line on one of the two screens is "the
   one failure this must not have" (the comment above `recordingEnabled`).
@@ -795,7 +873,7 @@ returned. Draw it with the existing three bars (`QualityLine`).
     on it is hidden. Ask that through a function written like
     `company_wall_hidden_groups()`, because the participants' own rule would hide
     the very rows it must count. The same test is written a second time in
-    `company_wall_ref_ok`, for alerts and history.
+    `company_wall_about_ok` (16521), for alerts and history.
   - The two new tables follow their call, as `comms_call_recording` does.
     `tests/integration/company-wall.test.js` fails until they have their rule.
   - Everyone on a call hears and sees everyone else. So a person can be added, or
@@ -838,13 +916,69 @@ code with a fresh head.
 | G3 Group calls, the screens | very large | behind the switch | a little (Add Someone) |
 | G4 Transcript and summary with names | large | behind the switch | **yes** |
 | G5 Showing a screen | large | behind the switch | a little (the button) |
-| G6 A better noise filter | small | yes, everyone | **yes** |
+| G6 A better noise filter (built 30/12/2026) | small | yes, everyone | **yes** |
 
 ### G0. The caller decides if a call is recorded
 
 `feat(comms): the caller decides if a call is recorded, and everyone sees it`
 
 One-to-one calls, today's screens. No group code. **Auto-merge off.**
+
+> **BUILT 30/12/2026.** Migration `16520`. **ON LIVE since 30/12/2026, 04:19 UTC.** What differs from the text below:
+>
+> - **"This call is not recorded." shows always**, also where the company has
+>   recording off: everyone sees whether a call is recorded, and no line at all is
+>   not an answer. While the caller has the tick, the tick says it.
+> - **The words are on every surface of a call**, not on the call screen only: the
+>   strip in the conversation, the docked bar and the lock screen had a red dot or
+>   nothing. The strip has the tick and the button too, because a caller who dials
+>   from an open conversation sees nothing else.
+> - **A device that missed `call:recording` learns it from its next beat** (20 s), and
+>   from the call's own state: `/alive` and `/held-call` answer `recording_enabled`
+>   and `recording_on_at`. The event alone was not enough: a connection that is down at
+>   that moment would have gone on without recording its side. Such a side starts up to
+>   20 s after the other. Its times are right: each part carries its own start.
+> - **With the second repair** (a return, a hold, a second caller):
+>   - The words about the call of **somebody who waits** are "Their call is recorded." and
+>     "Their call is not recorded.", next to Hold and Answer: "this call" is the other one
+>     there. `call:waiting` and `/current` carry it, and it follows the caller's tick.
+>   - `/rejoin` and `/current` answer the state and whether the choice is this side's
+>     (`recording_available`), so a caller who refreshes keeps the tick or the button.
+>     `/rejoin` takes `app`: the page that has the call now may be older than the first.
+>   - Turned on during a hold, nothing is recorded until the hold is over. Turned on while
+>     one of them is on another call, they hear the two notes and read "Recording started"
+>     when they come back.
+>   - A page behind the lock screen has a line of its own now (`CALL_KEY_EVENTS`), and
+>     `call:recording` is one of the events it hears.
+> - **An answer and the tick cannot cross.** An old page's answer goes through only
+>   if the call is still not recorded at the moment it is written; ticked in that
+>   instant, it is refused with the sentence.
+> - `CALL_IS_RECORDED` is sent in the reader's language: an old page has no French
+>   for it. The other sentences go through the dictionary as usual.
+> - A part of a call that is not recorded is refused with a new code,
+>   `CALL_NOT_RECORDED`. It replaces `RECORDING_DECLINED`, whose words said that the
+>   person called had refused.
+> - Where the company does not record, `recording_on` is stored `false`, so a switch
+>   turned on during a call does not begin to record it.
+> - The correction of the ring's notification is a job of its own ("recording") on
+>   the ring queue. It takes no alert number, does not buzz, and is sent only where a
+>   ring went out.
+> - The lock screen says whether the call is recorded and has no button for it: that
+>   needs the session.
+> - Turning the recording on during a call is in the audit log
+>   (`comms.call_recording_on`).
+> - **A page that was being refreshed when recording was turned on** reads "Recording
+>   started" and plays the two notes when it is back. The browser keeps whether its
+>   person last read that the call is recorded (`recorded`, beside `muted`, in
+>   `call-memory.ts`).
+> - **The event wins over an older answer.** An answer to accept or rejoin that left the
+>   server before the change can arrive after the event (`asHeard()` in
+>   `call-session.ts`).
+>
+> **Not changed: the Help Center** (paused until 4 January 2027). To correct, each in
+> both languages: `smart-comms` (Calls: who decides, the second answer button, why a
+> call has no summary, and its call pictures) and `settings-admin` (Calls: the
+> question asked before recording is turned on).
 
 **What changes for people**
 
@@ -853,7 +987,8 @@ One-to-one calls, today's screens. No group code. **Auto-merge off.**
    can untick it, and tick it again, until the call is answered.
 2. The other person reads, before answering, "This call is recorded." or "This
    call is not recorded." Both read it during the whole call.
-3. **Answer Without Recording is gone.**
+3. **The person called can no longer refuse the recording:** their second answer
+   button is gone.
 4. A caller who did not record can press **Record This Call** during the call.
    Both hear a short two-note sound and read "Recording started". The sound
    matters: a phone at the ear shows nothing.
@@ -903,13 +1038,50 @@ chapters.
 nothing is uploaded and the server refuses a part; turned on at minute 2, both
 sides hear the sound and the transcript starts there; an old page gets the
 sentence, and turning recording on towards an old page is refused with its own;
-"Answer Without Recording" appears nowhere in the app or the documents.
+the old second answer button appears nowhere in the app or the documents.
 
 ### G1. The call server
 
 `feat(comms): the call server for group calls, installed by hand and watched`
 
 Nothing visible to users.
+
+> **BUILT 29/12/2026.** Done before G0, because it changes no call people make today:
+> G0 needs the second repair, this does not. What differs from the text below:
+>
+> - The call server may live anywhere. Two settings say where (`SFU_INTERNAL_URL`,
+>   `SFU_PUBLIC_URL`), `--at` moves it and undoes the move if the new place does not
+>   answer, and `docker/sfu/own-server` is a machine of its own, ready to start.
+> - `--off` switches group calls off without touching one-to-one calls.
+> - The script asks the database whether anyone is on a call. Counting the relay's
+>   connections does not work: its own health check holds five of them.
+> - Test Calls says why an entry was refused, and only a network that lets nothing
+>   through is the network's fault.
+> - A bare 404 is not LiveKit's "no such room": it is a wrong address. Reading it as
+>   "already closed" would leave people in an open room.
+> - The daily call check makes a room and closes it.
+>
+> **ON LIVE since 30/12/2026, 01:43 UTC**, on the main server. Tried there from a
+> computer in real Chrome, in rooms made for the test, against the public address:
+>
+> | Way in | Enters after | There and back | Sound lost |
+> | --- | --- | --- | --- |
+> | Straight, UDP | 1.4 to 2.0 s | 194 to 231 ms | none |
+> | Through the relay, UDP | 2.6 s | not read | none |
+> | Through the relay, TCP | 3.1 s | 214 ms | none |
+> | Through the relay, TLS | 3.0 s | 220 ms | none |
+>
+> - The first entry after Chrome starts took 5.5 to 7 s. It was not the server: the first
+>   `RTCPeerConnection` waits 3 to 5 s for the graphics card, and one-to-one calls
+>   had the same freeze. `call-warmup.ts` asks early, which leaves 4 ms.
+> - The way was not read in 3 entries of 20: the pair in use was being checked again
+>   and was called `in-progress`. `readRoomLine` now takes the pair the transport names.
+> - From the container, Postgres and Redis cannot be reached. Port 7880 listens on the
+>   machine itself only. Without a pass the door answers 401.
+> - LiveKit's own log said the sound buffer of the machine was too small (0.2 MB, it
+>   wants 5). Nothing had been lost, but this machine is shared: the setup script now
+>   raises it, and the setup page says it for a machine elsewhere.
+> - Still to do by hand: a phone on mobile data and an office network, with Test Calls.
 
 - `docker/sfu/livekit.yaml`, the compose service and network (§3.2), the
   environment, `smartcomm.room.service.js`: `configured()`, `healthy()` (kept
@@ -952,6 +1124,120 @@ work.
 
 `feat(comms): group calls on the server, behind a switch`
 
+> **BUILT 30/12/2026.** Migrations `16530` (tenant), `0161` (platform), seed `91994`. **ON LIVE since
+> 30/12/2026, 08:59 UTC.**
+> The service is eight files, each with one job: `rules` (decides, reads nothing),
+> `turn` (one change under the locks, and what follows from it), `service` (what a
+> person does), `clock` (what happens when nobody does anything), `tell` and `ring`
+> (who is told), `reads`, `repo`. Every change of a call goes through `turn()`: add
+> the next one there. What differs from the text above and below:
+>
+> **The life of a call**
+>
+> - The two minutes (nobody came, or one person alone) and "who leads next, the longest
+>   on the call" count from `state_at`, a column §3.4 does not have.
+> - Somebody the clock finds gone has `LEFT` at the time they were last heard, and the
+>   two minutes of whoever stays count from then.
+> - The call server is asked before the locks and told after them. If it does not answer
+>   then, the next look (30 s) takes out whoever is in a room without a place, and sets
+>   again rights that differ.
+> - Two looks without a room end a call only 25 s apart at least; Redis or our own
+>   server away in between ends nothing.
+> - `End` on a call that nobody joined yet is `CANCELLED`. During a move it ends the call
+>   of the two as well.
+> - The starter who comes back leads again, but not after giving the lead away while on
+>   the call: a refresh does not take it back.
+> - A room takes two people more than the call has places: somebody who has just left can
+>   still be in it when the next one arrives. The rows decide how many are on a call.
+>
+> **A call that grows**
+>
+> - Its caller, and first host, is the caller of the one-to-one call, whoever pressed Add
+>   Someone.
+> - Somebody added who is on another call reads the quiet line for 60 s. The move waits as
+>   long for their answer as for a ring.
+> - Everybody added is on do not disturb: no group is made, and the answer is
+>   `CALLEE_DND` as when one dials.
+> - One of the two is taken out by the host before both have arrived: their one-to-one call
+>   ends too, as `became_group`.
+> - Leave, by one of the two while their own call is still on, hangs that one up, and the
+>   end of it takes them out of the group in the same transaction.
+>
+> **Who may do what**
+>
+> - Whoever called somebody may take that ring back, host or not. Taking back the last ring
+>   of a call that grows ends it as `CANCELLED`, not "no answer".
+> - Leaving, saying no, ending and `/alive` are not behind `group_calls`: a switch turned
+>   off keeps nobody on a call.
+> - One call at a time per conversation: a second start answers `GROUP_CALL_RUNNING` with
+>   the `call_id` to join.
+> - An answer to start and to add says who was not rung and why:
+>   `not_rung: [{user_id, name, why}]`, `why` one of `dnd`, `busy`, `too_many`,
+>   `inactive`.
+> - A group ignores "Relay-only calls": that choice hides one colleague's address from
+>   the other, and here only our own server ever sees one.
+>
+> **What the other readers say**
+>
+> - The chat list: any call moves a conversation up; `last_call` stays the last call of
+>   two people, `group_call` is there only while a group is on.
+> - A missed group call counts as unread in its conversation. Somebody called from outside
+>   it, or into a call that grew, finds it in the bell only
+>   (`comms.group_call_missed`), because nothing of theirs would show it.
+> - The console counts a group in the same numbers as any call, and in one of its own,
+>   `group_calls_started` (hence `0161`). A group that rang nobody is not "a ring that
+>   reached no device".
+> - A group may ring for eleven minutes before the daily check calls it stuck.
+> - On a certified conversation a group names who came in, and nobody who was only called.
+> - `transcription_state` is `NO_RECORDING` for every group, never "being prepared".
+>
+> **The company wall:** a group with one person on it whom a reader may not see is hidden
+> from that reader whole. Somebody who cannot be added because of the wall gets the same
+> words as somebody who does not exist. Only a CEO, who sees both, reads
+> `COMPANIES_APART`; anybody else who comes in at the same moment as the other company
+> reads that the call does not exist, which is what they read a second later. The rule for
+> alerts and history is one line of `company_wall_about_ok`, which `16530` writes again
+> whole: a later migration that rewrites that function must keep the line.
+>
+> **For G3**
+>
+> - `GET /calls/current?app=2` gives the one-to-one call with the group it is becoming in
+>   `group_call`.
+> - `/alive` answers `here: false` when the page's place is gone (another device, or taken
+>   out). It needs the `stay` that `join` gave.
+> - The phone's notifications are `data.kind` `group_ring` (`caller_name`,
+>   `channel_name`, `people`, `recording`) and `group_cancel` (`outcome`: `answered`,
+>   `missed`, `busy`, `ended`). The service worker says them in French. A page from
+>   before G3 shows the English and opens the conversation.
+> - `call-labels.ts` needs words for `became_group`, `ended_by_host`, `everyone_left` and
+>   `call_server`; the console has them. The console's own answer now carries `groups`
+>   (how many of the calls were group calls), and no tile shows it yet.
+> - The French of every sentence the server says is in the dictionary already.
+> - Type every request with `client/src/lib/group-call-contract.ts`: it is the shared
+>   schema itself, so a body the API would refuse does not compile.
+>
+> **For G4**
+>
+> - `side` is `p<seat>` in the pipeline already. `isGroup` stands at each place that
+>   refuses or skips a group there: take them out one by one.
+> - `callIdsForUser` (erasing one person's records) knows one-to-one calls only.
+> - `rules.nameless()` is what a locked page may read of a call.
+>
+> **Measured** (`node scripts/load-calls.js --slug=<tenant> --tenants=0 --groups=5`, five
+> calls of eight at one company, on a laptop, with a stand-in for the call server that
+> answers in 5 to 25 ms):
+>
+> | Request | Half of them within | The slowest |
+> | --- | --- | --- |
+> | Join (35) | 0.11 s | 0.21 s |
+> | `/alive` (435) | 0.01 s | 0.85 s |
+> | Start (5, all at once) | 0.55 s | 0.86 s |
+> | Add (5) | 0.10 s | 0.19 s |
+>
+> Everybody knew of an answer after 0.18 s and of the end after 0.12 s, at worst. A ring
+> ended 0.8 s late at most. A page that died was noticed after 30 to 61 s. Four connections
+> were enough for the whole company: no request gave up waiting for one.
+
 - Migration (§3.4), feature seed, `smartcomm.group-call.repo.js`,
   `smartcomm.group-call.service.js`, routes, validators in `packages/shared`,
   events, clock jobs, ring notifications per person (`ringPush` and `ringCancel`
@@ -988,6 +1274,104 @@ the integration tests, with the call server replaced by a small stand-in.
 
 `feat(comms): group calls: start, join, add someone, host powers`
 
+> **BUILT 30/12/2026.** Everything is in `client/src/features/comms/call/`:
+> (**ON LIVE since 30/12/2026, 11:32 UTC**; the last points 16:15 UTC.)
+>
+> - `group-session.ts` is the state of the group on this device; `one-call.ts` holds one
+>   call at a time, whichever kind.
+> - `room-engine.ts`, `room-line.ts` and `room-mic.ts` are the room. LiveKit's library is
+>   loaded by `room-connect.ts`, on the first group call and not before.
+> - `hand-over.ts` goes from the call of two into the room. `sound-control.ts`,
+>   `noise-wish.ts` and `call-trouble.ts` came out of `call-session.ts` and are shared.
+> - The screens are `group-stage`, `group-people`, `group-lines`, `group-start`,
+>   `group-add-panel` and `group-record`; their words are in `group-view.ts` and
+>   `group-labels.ts`; who is where is in `group-here.ts`.
+>
+> What differs from the text above and below:
+>
+> **The way into a call, and out of it**
+>
+> - After Start, Join or Answer a group opens its full screen, in its own conversation too;
+>   Minimise gives the strip. On any other screen it gives one round button that opens the
+>   bar (owner, 31/12/2026; the calls guide says how it behaves).
+> - While a call is on, the phone at the top of its conversation is the way in, or back.
+>   Pressed by somebody about to start one, it opens a small panel: who is on it, recorded
+>   or not, Cancel and Join.
+> - While it rings, Answer is the only way in: no Join beside it.
+> - **Only a button that says so ends the call I am on.** On another call, the chat list and
+>   the phone at the top offer no Join; End and Join in the conversation does.
+> - **End and Join is one request** (`join` with `leave_current: true`), and nobody is ever
+>   on neither call. The server ends the first call and gives the place in one transaction;
+>   refused, it takes everything back. The page lets go of nothing before the answer: the
+>   first call is heard until then, and the new one gets a copy of its microphone, made
+>   before anything is asked. When only the answer was lost it asks once more.
+> - A full call says "This call is full (8 people)." and has no button, wherever it shows.
+>   `places_left`, in `call:group_progress` and in the chat list, says so: whoever is being
+>   called keeps a place, so a call can be full while the line says six.
+> - "Only REMOVED is final" is finer: a place lost while this page was still heard in the
+>   last 28 s means the person left on another device, and is respected. Lost after a
+>   silence, the page comes back by itself.
+> - What a device remembers of a group is kept 55 minutes; a call of two keeps 40.
+> - No "Start a Group Call" in the search: calls of two have no such action.
+>
+> **A call that grows**
+>
+> - Two players, not an AudioContext, for the hand-over (§7.2): the new voice's player opens
+>   muted, and when its first sound has arrived the old one is muted. Both play for about
+>   25 ms, never neither.
+> - Add Someone is a panel inside the call's screen, by an icon beside Minimise. It counts
+>   the places that are left while somebody else is adding people too. In the call's own
+>   conversation the strip has Open the Call first.
+> - Somebody who declines reads "did not answer" to the others: nobody is told who pressed
+>   Decline.
+>
+> **On the call**
+>
+> - Beside LiveKit's events, which take 15 s or more, we watch the line ourselves (§3.11):
+>   no answer for 1.5 s while the others' sound stops reads Reconnecting; after 12 s the way
+>   is made anew.
+> - My own line lost: only "You" reads Reconnecting. The others are grey without a word,
+>   because nothing is known about them.
+> - My own quality comes from the best voice that arrives, so one person's bad line is not
+>   shown as mine.
+> - The answer to one action of the host never holds up the next.
+> - The design `route` shows people as stops, one under the other.
+> - On a locked screen nothing names anybody: "Priya joined" is not said there.
+> - The card that stays when a call was cut stands on the message box and above the bar of a
+>   phone, and the toasts stack on it (`lib/toast-floor.ts`).
+>
+> **On the server, done with this chapter:** taking somebody out while their page is leaving
+> gets no answer for 3 s, **and the pass in their hands still works afterwards**. So no
+> answer is never "done": `room.remove()` asks once more, which answers in 5 ms and cancels
+> the pass, and the host does not wait for either. Tried 120 times on a real LiveKit with
+> the two crossing on purpose: 22 of them crossed, and the old pass was refused every time.
+>
+> **End and Join, tried on purpose:** on a real database the last place was taken in between
+> 50 times, and two people crossed between the same two calls 50 times; without the fixed
+> order of the locks (§3.4) they do block each other. In real Chrome two people fought for
+> the last place 28 times: nobody was on neither call, and each was heard on the one they
+> were on.
+>
+> **Measured** in real Chrome, one browser per person, on one laptop, with the real server
+> and a real LiveKit 1.14.1:
+>
+> | What | Result |
+> | --- | --- |
+> | A fourth joins three by the line in the conversation | 1.0 s until everybody hears everybody |
+> | Eight people, two of them on 375 x 667 | each hears seven; every person and all four buttons can be reached |
+> | A call of two becomes a group | the third rings after 0.22 s; the first two are never without sound |
+> | End and Join, from a call of two or from a group they lead | three hear each other after 0.9 to 2.3 s; the first call is heard until the server answers, and the microphone is not opened again |
+> | The call server restarts / is dead for 8 s | sound back 2 s after it is up / 11.9 s after it died; the call goes on |
+> | A line is cut for 3, 8 and 14 s | Reconnecting after 1.6 to 2.0 s, sound back 0.1 to 3.0 s after the line |
+> | A line is gone for 38 s | Join Again, back in 1.0 s |
+> | A refresh, by a guest and by the host | 1.1 to 2.5 s, still host |
+> | Continue Here on a second device | 2.5 s |
+> | The host mutes, locks, removes, ends | the others read it in about 0.1 s |
+>
+> **Not tested:** real phones, Bluetooth, the earpiece, an iPhone's lock screen, a push that
+> wakes a closed phone, the way through the relay, a mobile network. "Tap to Hear" is the real
+> button, but Chrome was made to refuse the sound as an iPhone may.
+
 The largest chapter. Show the owner pictures of the start panel, the ring and the
 call with 3 and 8 people **before** wiring them.
 
@@ -1019,6 +1403,198 @@ back in the room; one-to-one calls behave as before.
 
 **Auto-merge off:** it changes the pipeline one-to-one calls use.
 
+> **BUILT 30/12/2026, the server's part.** Migration `16540`. **ON LIVE since 30/12/2026,
+> 19:46 UTC, and switched on for the first company 5 minutes later.** The pipeline is now
+> several files: `smartcomm.call.sides.js` (who the sides are, and their stays),
+> `smartcomm.call.transcript.js` (the words, put together), `smartcomm.call.echo.js`,
+> `smartcomm.call.voice.js` and `smartcomm.call.prompt.js`. What differs from the
+> text below:
+>
+> - **The caller's choice counts in a group from now on** (D11, §3.7): `record` when it
+>   is started, `POST /calls/:id/record` afterwards. The state of the group carries
+>   `recording_enabled`, `recording_on_at` and, for the starter, `recording_available`.
+>   There is **no separate `call:recording` event in a group**: every change of it is a
+>   `call:group_state` with the next `rev`, which a page reads already. During the ring
+>   the notification is corrected in silence, by the job `group-recording`.
+> - A part is sent with its `stay` as well as its number, and the two must agree.
+>   `PARTS_PER_STAY` 60, `STAY_NUMBERS` 100.
+> - **A stay whose page never came into the room** (`in_room_at` empty) is waited for
+>   one minute after the call and not ten: such a page recorded nothing. A stay of 5 s
+>   or less is waited for by nobody. Every group is looked at 61 s after its end, and
+>   again after ten minutes as before.
+> - A gap in a group ends where the stay ends. A page that died gives one from its last
+>   piece to the end of its stay. Somebody with no recording at all is not a list of
+>   gaps: they are named once.
+> - **What became of each person** is said by the server, `people` in the transcript:
+>   `SPOKE`, `SAID_NOTHING`, `NOT_RECORDED`, `NOT_TRANSCRIBED`, `PENDING`,
+>   `NOTHING_TO_RECORD` (gone before the recording was turned on), `ERASED`, `DELETED`.
+> - **Two phones in one room.** "The same sentence" is four words out of five in the same
+>   order, within 2 s. Under seven words ("yes", "je suis d'accord avec ça") it counts
+>   only when it is 10 dB quieter, and never when the levels are not known: several people
+>   do agree at once, and the same sentence under two names can be seen, while an
+>   agreement that is gone cannot. It is done when the transcript is read, never in the
+>   table, so nothing anybody said is lost by it.
+> - **Whoever the host took out reads nothing of the record** until they come in again:
+>   they would read what was said after they were gone. `removed_at` on their row, because
+>   `state` does not keep it (called again without answering, they are `MISSED`). The
+>   answer is 403 `CALL_RECORD_CLOSED` with a sentence, for the transcript, the summary, a
+>   re-run and the assistant, which asks the same functions. They get no alert, and the
+>   call stays in their list with `may_read: false`. A summary posted in the conversation
+>   is a message there and is not affected. Whoever left by themselves reads everything.
+> - **A line that was cut** goes on with the same stay and arrives a second time.
+>   `first_in_room_at` keeps when it first came in: the recording began then, and a lost
+>   first piece is named from there. In a stay a part that begins before what is in front
+>   of it is a clock that is wrong, never a number that was not used.
+> - **A long call.** A group's transcript goes to the model up to 120,000 characters
+>   (60,000 for a call of two). When the end does not fit, the summary itself says so to
+>   whoever reads it, in both kinds of call.
+> - **Words that come in while the summary is being written** are in the next one:
+>   `finalised_at` says how far the words go that are in it, and the job looks once more
+>   when it has written. For both kinds of call; before, such a part was in no summary.
+> - `KEPT`: whoever was on the call finds the summary on its record, and an alert in the
+>   bell only, because it asks them for nothing. Send, rewrite and discard answer 409
+>   `SUMMARY_ON_RECORD`.
+> - **Somebody erased stays erased**: `words_erased_at` on their row. A part that was
+>   still on their device is refused, a re-run does not bring their words back, and what
+>   a speech service was still writing down is thrown away. When they spoke goes too.
+> - A group with nobody but one speaker, or with a third who only listened, is a call
+>   like any other: the summary's prompt says of each person what is known of them.
+> - **The company switches recording off after a call.** For a call that is over, what counts
+>   is whether that call was recorded (`recording_on`), and the switch counts only while a
+>   call goes on. One that has a summary, words or a state keeps them, whatever runs over it
+>   afterwards; only a call of which nothing was ever written down becomes `NO_RECORDING`.
+>   Switched off before the summary was written: nothing more is asked or sent, and it is
+>   finished by the sweep once the company records again, however late that is. For both kinds
+>   of call; before, a call of two that was certified and sent became "not recorded".
+>
+> **BUILT 30/12/2026, only the voice is sent.** `smartcomm.call.speech.js` (the job of a
+> person in a group), `smartcomm.call.voice.js` (where a voice is),
+> `smartcomm.call.clips.js` (what goes in one request, and every word back in its
+> place), `services/ai/speech-audio.service.js`. A part of a call of two is sent whole,
+> as before, and only what nobody said is left out of the answer
+> (`SMART_COMMS_CALLS_ENGINEERING_GUIDE.md` §4.5). What differs from the text below:
+>
+> - **The server listens, and not the recorder in the browser.** A browser slows the
+>   clock of a hidden tab, so a meter there would miss words, and nobody would know;
+>   a part saved after a crash would have no measure; and the server opens the part
+>   anyway to cut it. Opening two minutes takes a quarter of a second. In doubt a
+>   sound counts as a voice. Mute is silence, so what is said on mute is nowhere.
+>   Measured 30/12/2026 on three spoken voices, French and English, after the browser's own
+>   compression: quiet (25 dB below a normal voice), whispered, in an office, beside a road,
+>   while typing, and one "oui" of half a second in two minutes: 99.7% of the speech kept
+>   or more. Nobody speaking: steady noise sends nothing, and two minutes of (made) typing
+>   under a second. **Typing** is told from a voice by two signs together, short knocks and
+>   no pitch anywhere; one of them alone would lose a whisper.
+>   **The shortest sound that can be a word is 150 ms.** Of 48 short words in six kinds of
+>   room one is missed ("it", said alone). With 100 ms none is, and three times as much
+>   typing counts as a voice: 2.7 s instead of 0.8 s in 72 recordings of two minutes.
+> - **One request holds the voice of several parts of one person**, up to two minutes of
+>   it, and goes during the call as soon as there is one minute. Not more, because the
+>   service settles on one language for a whole request. What is left goes when the
+>   person's stay is declared, or a minute after the call.
+> - Groq is asked for the time of each **word**, because it may hear two stretches as one
+>   sentence. **Gemini** gives no times, so it gets the stretches one by one in a single
+>   request, none longer than 20 s, and each stands at its own start.
+> - **Two attempts for each part, and no part is lost with the others of its request.**
+>   Groq failed: each part goes to Gemini on its own. Groq had no room, known before or said
+>   by a 429 just then: together to Gemini, and if that fails, each on its own.
+> - **Under a second of voice on the whole call** is a breath or a chair, and is sent to
+>   nobody. Any other word is sent, however short and wherever it is, a last "yes" alone
+>   in its part too. While it is not known what else a person will say, such a word waits:
+>   until their recordings are all here, at the latest a minute after the call, or ten
+>   when a device never says that it is done.
+> - **A part the server cannot open** says nothing about what is in it. It goes whole, as a
+>   part of a call of two does, and has failed only when no service can read it either.
+> - Two recordings are opened at a time in one worker process, whatever
+>   `CALL_TRANSCRIBE_CONCURRENCY` is (8), each for a minute at most.
+> - **Calls of two go first.** Groups may fill 60% of a service's minute and hour and have
+>   a queue of their own. So the hourly figure in the settings must be the key's real one.
+> - **A service that is full is not a failure**: a 429 says until when, and nobody asks it
+>   before. One that does not say is asked again after a minute, then after two, four, up
+>   to an hour, until it answers. A group's words wait, up to a day; **the first summary
+>   waits for all of them**, and is posted when they are there. In a call of two a part
+>   still fails when both are full, as before.
+> - **The three settings, and what happens when they are wrong.** They are the limits of
+>   the keys, for all companies together. Free Groq key (30/12/2026: 10 requests a minute
+>   and 100 a day, 1,800 s of sound an hour and 7,200 a day):
+>
+>   | Setting | Default | Free key | Paid key |
+>   | --- | --- | --- | --- |
+>   | `GROQ_TRANSCRIBE_RPM` | 20 | 10 | the figure of the plan |
+>   | `GROQ_TRANSCRIBE_AUDIO_SECONDS_PER_HOUR` | 7200 | 1800 | the figure of the plan |
+>   | `GEMINI_TRANSCRIBE_RPM` | 60 | the figure of the plan | the figure of the plan |
+>
+>   Too high, and the service says 429 itself: it is left alone until it has room, a
+>   group's words go to the other one or wait, and nothing is lost. Too low, and Gemini is
+>   asked sooner than needed and a group's words come later. The limits of a day are not
+>   counted here: Groq's own 429 says when its day is over. A wrong figure costs time in a
+>   group; in a call of two it can cost a part when both services are full, as before.
+>
+> **BUILT 30/12/2026, the screens.** Each device records its own person, in
+> `group-recording.ts`, with the recorder, the outbox and the re-sending of a call of two.
+> What differs from the text above and below:
+>
+> **The choice to record**
+>
+> - The tick is in the start panel, on the calling screen while nobody has joined, and then
+>   the button **Record This Call**, for the starter only: on the call's screen and on the
+>   strip in the conversation. Turned on, everybody reads "Recording started" for 5 s, then
+>   "This call is recorded." with an ⓘ that says what is done with it.
+> - Where the company does not record there is no tick, and the start sends `record: false`.
+> - Nothing is said of the recording while a page does not know it yet (it is joining).
+> - `APP_LEVEL` is 3: a page of before G4 would be on a recorded call without recording its
+>   person and without saying so. It is asked to reload, as for any group call (§4).
+>
+> **The record of a group call**
+>
+> - Its order is Summary, Transcript, People: what most come for is first.
+> - **Everybody who was on the call reads the summary there**, once it is sent or kept.
+>   Before that the others read "The person who started the call checks the summary first."
+>   `draft_status` and `summary_update_available` come with the record and with the list, only
+>   for whoever may read.
+> - The starter can give each key point and each follow-up to **any person of the call, or to
+>   nobody** ("Nobody Named"): on eight voices the model names the wrong one more easily
+>   than on two, and a wrong name must be put right without rewriting the sentence.
+> - Whoever is not in the transcript stands once under it, "Not in the Transcript", with the
+>   reason: did not speak, not recorded, could not be transcribed, left before it started.
+>   Somebody named with the minutes that are missing is not named there again.
+> - The words of a key point or a follow-up are in a field that grows with them
+>   (`<Textarea grow>`). On a phone they have the whole width, the person stands under them
+>   with the whole name, and the date beside it where there is room. A call of two uses the
+>   same fields.
+> - "Transcript Incomplete" stands beside the summary's badge when somebody's words are
+>   missing: a group's summary can be sent all the same, and its reader must know.
+> - The card in the conversation names everybody who was on the call, and offers the
+>   transcript only to whoever may open it: the server says so for each reader (`may_read`,
+>   where the messages are read). Somebody the host took out is named and is not offered it.
+>   The event and the notification of a message are the same for everybody, and carry no card.
+> - The starter of a call that grew has nothing to check or to send: no badge and no card ask
+>   them to.
+> - The notification of a phone says "Your group call".
+>
+> **Read end to end, 30/12/2026,** in real Chrome, one browser per person, on one laptop, with
+> the real server and worker, a real LiveKit and ffmpeg. The voices are made by a computer and
+> **the speech service and the writer are stand-ins on the same laptop** that know the
+> sentences: they prove who, when, in which order and that nothing is lost, and **say nothing of
+> how well a real service hears**.
+>
+> | What | Result |
+> | --- | --- |
+> | Three voices, English and French, and a silent fourth; 21 sentences, two at once, one across the border of two parts, one person leaves and comes back | every sentence whole, in order, under the right name; times off by 0.5 s at most |
+> | A sentence said on mute | nowhere |
+> | A call of two becomes a group | each has its own transcript, no false gap at the change; the third cannot read the call of two |
+> | Recording turned on during the call | starts there; what was said before is nowhere |
+> | A line cut for about 14 s while its owner goes on talking | every sentence is there |
+> | Two refreshes in the middle | no sentence lost |
+> | Somebody the host takes out | their words stay under their name; they read nothing |
+>
+> A browser drops up to 60 ms of sound where it closes one part of a recording and opens the
+> next (measured: 60 ms), once in two minutes, in calls of two as well. A word can be nicked
+> there; the server joins the two sides without a pause, so the sentence stays one.
+>
+> **Not tested:** the real speech services and the real model on a group, real phones, a real
+> keyboard beside the microphone.
+
 - `smartcomm.call.pipeline.service.js` has about 58 places that know two sides.
   Replace `SIDES` by `sidesOf(call, people)`: `["caller","callee"]` for a
   one-to-one call, `["p1","p2",...]` for a group (everyone who joined). First as a
@@ -1042,7 +1618,7 @@ back in the room; one-to-one calls behave as before.
 - **Send only speech.** In a group each person is silent most of the time, and
   the transcriber invents words in silence. The recorder measures its own
   microphone every 100 ms and sends, with each part, the stretches that hold a
-  voice. A part with less than 1 s of voice is stored but not sent. For the
+  voice. (Built on the server instead: see above.) A part with less than 1 s of voice is stored but not sent. For the
   others the worker cuts the stretches out with `ffmpeg` (already in the image)
   and restores the times afterwards. Eight people for 30 minutes then cost about
   $0.06 to transcribe instead of $0.45 (estimate from the price list).
@@ -1093,6 +1669,76 @@ one-to-one transcripts are identical to before on the same recordings.
 
 `feat(comms): show a Praxis page or a window in a call`
 
+> **BUILT 31/12/2026, for group calls.** **ON LIVE since 31/12/2026, 09:30 UTC.** In a call of two it goes another way: see "In a call of two" below.
+>
+> | File (`client/src`) | What it does |
+> | --- | --- |
+> | `components/ui/on-top.ts`, `top-layer.tsx` | the browser's top layer: the call, the pop-ups, and whatever else comes by itself (clock-out question, errors, offline) stand outside the picture |
+> | `features/comms/call/screen-capture.ts` | the browser's own chooser, and the page limited to the page |
+> | `features/comms/call/group-show.ts` | who shares, and what is said of it |
+> | `features/comms/call/room-picture.ts` | my picture out, theirs in |
+> | `features/comms/call/picture-pace.ts` | the voices first |
+> | `features/comms/call/group-show-stage.tsx`, `-surfaces.tsx`, `-here.tsx` | what people see |
+> | `features/comms/call/pinch.ts`, `pinch-frame.tsx` | two fingers |
+>
+> Server: `smartcomm.group-call.show.js`, `POST /calls/:id/show`. What differs from the
+> text below:
+>
+> **Before anybody may share on a server:** `docker/sfu/livekit.yaml` has a `video:`
+> block that the call server reads when it starts. A deploy does not start it again:
+> run `scripts/group-calls-setup.sh --update`, which waits until no room is in use.
+> Without it sharing works, but on a weak line the voices lose up to a third for two
+> seconds, again and again.
+>
+> **What people see**
+>
+> - One verb everywhere: **Share** / Partager. The text below still says Show.
+> - A shared page brings the call down to its bar, and back to the view it had when it
+>   stops. A whole screen is refused with a sentence.
+> - Where the browser cannot limit the picture to the page, This Praxis Page is not
+>   offered, rather than shared with the call in it.
+> - While a page is shared, pop-ups stand at the left and are not in the picture. While
+>   another window is shared, they wait in the bell, in every tab.
+> - Computers have Full Screen. A press makes the picture large, Escape small again.
+> - On a small phone the faces beside a picture are small, four in a row. A phone turned
+>   on its side gives the picture all of it; the keys go after 4 s, and the touch that
+>   brings them back presses nothing.
+> - Every large picture says whether the call is recorded, because it covers the line
+>   that says it.
+> - Praxis locked: a shared page stops; another window goes on, with Stop Sharing on the
+>   lock. After a refresh: "Your screen is no longer shared", Share Again, Dismiss.
+> - A page from before this version cannot draw a picture: whoever shares reads whose,
+>   by name. A page that draws one is version 4 (`CALL_APP`), and 5 in a call of two.
+>
+> **The voices first, in three steps and not two:** sharp, small and slow (one a second),
+> paused. More than 3 % of a voice made up for more than 3 s is one step down, more than
+> 10 % at once. The 3 % of the text below took the picture away for one short moment of a
+> bad line.
+>
+> - Two sizes are sent: sharp (at most 800 kbit/s, 5 a second) and small (960 wide,
+>   150 kbit/s, 2 a second). Everybody begins with the small one. The sharp one comes when
+>   the line has shown that it carries 1.2 Mbit/s: after about 2 s on a computer, 10 s on
+>   a phone.
+> - The line is measured from the pages themselves: how long one took to come in. The
+>   middle one of many counts, not the average.
+>
+> **Traps**
+>
+> - LiveKit takes a size that sends nothing for 2 s for gone, and sends the other one
+>   whatever the viewer asked for. A still page sends nothing. Hence the `video:` block.
+> - Both sides of what is sent are even. The graphics card of a Windows computer refuses
+>   a picture with an odd side and does not say so.
+> - Of something that stands still the browser takes one picture a second at the most:
+>   when a share begins, and when somebody joins, it is asked four times a second for 3 s
+>   (`stir`).
+> - Tests: Chrome with a pretended microphone cannot leave the call out of the picture,
+>   so whoever shares gets their voice by script; a window off the screen is never
+>   painted by Windows and arrives white.
+>
+> **Known limits.** Whoever chooses in Another Window the very window Praxis is in shows
+> the call too: no browser says which window was chosen. **Not tested:** real phones, a
+> mobile network, the relay, and Safari or Firefox for the person who shares.
+
 - **This Praxis Page** first, **Another Window** second. Computers only; on other
   devices the button is absent, not refused.
 - Praxis's own page, tested recipe in §7.4: capture this tab, keep only
@@ -1116,14 +1762,10 @@ one-to-one transcripts are identical to before on the same recordings.
   voices suffer, says so, and offers Show Anyway.
 - Phones: the picture fills the width, pinch to enlarge, starts at one picture a
   second.
-- **In a one-to-one call** the same button works, where `group_calls` is on.
-  `POST /show` makes a room under the call's own id, sets `media` to `ROOM` and
-  sends `call:group_move` with that id; both devices ask `/join` for a pass and
-  hand the sound over as in §3.7. It stays one call with one transcript, because
-  each device records its own microphone whatever the path. It stays in the room
-  until it ends. It has no participant rows: `peopleOf` (§3.3) gives its two people.
-  If someone is then added, both go from its room to the group's as in §3.7, and the
-  picture stops with its sentence.
+- **In a one-to-one call** the same button works, where `group_calls` is on. The two
+  voices stay on their own connection, and only the picture goes through a room
+  (see "In a call of two" below). If someone is then added, the picture stops with its
+  sentence, and is offered again in the group.
 - The person showing always sees a line: "You are showing this page", **Stop
   Showing**.
 - Never recorded. No check of rights (answer 5).
@@ -1133,6 +1775,79 @@ table shown from a computer; a window opened on the page is seen and the call ca
 is not; on a line held to 500 kbit/s voices stay clean and the picture pauses by
 itself; two people pressing Share at once: one shows, the other reads who is
 showing.
+
+#### In a call of two
+
+> **BUILT 31/12/2026.** **ON LIVE since 31/12/2026, 17:25 UTC** (no change on the server).
+> The first text of this chapter moved both voices into a room when
+> a screen was shared. They stay where they are instead, and only the picture has a room.
+>
+> **Why.** A call of two that works is not moved for a picture: its connection, its hold
+> with the sound, its recording, its way back after a cut and its last minutes are the
+> most tested part of Smart Comms, and every one of them would have needed a second way.
+> It costs nothing: the two voices are as good on their own line as in a room (measured at
+> 500 kbit/s), and a call server that fails takes away a picture and never a call.
+>
+> | File | What it does |
+> | --- | --- |
+> | `smartcomm.call.show.js` | share, stop, the way in, and what every end of the call means for the picture |
+> | `client/.../call/pair-show.ts` | follows the call of two, and says what it makes of a shared screen |
+> | `client/.../call/screen-room.ts` | the room of one picture: a `room-engine.ts` whose pass opens no microphone |
+> | `client/.../call/voice-beside.ts` | how much of the voice the picture harms |
+> | `client/.../call/pair-show-on-call.ts`, `pair-show-here.tsx` | what the two see. The rest is what a group has: `group-show*.tsx` |
+>
+> - **The call stays `DIRECT` in every column** (`kind`, `media`): one row, one line in the
+>   history, one transcript, one summary. No participant rows. `presenter_id` and
+>   `people_rev` say who shares, as in a group.
+> - **The room** has the call's own id. It opens when somebody shares and closes with
+>   Stop, with a hold, when the call ends for whatever reason (hung up, nobody heard any
+>   more, too long) and when it becomes a group. The five-minute sweep closes what is left
+>   over, and leaves it alone while the call is on. It counts among the
+>   `GROUP_CALL_MAX_LIVE` rooms, and `group-calls-setup.sh --update` waits for it.
+> - **The pass** is for this room and this person. Nobody gets a microphone, and only
+>   whoever shares may send, a picture and nothing else.
+> - **The relay:** the picture signs with a name of its own (`<token>-s1`, `-s2`), or it
+>   would take the places a voice needs to come back.
+> - **The other one does not come into the room** within 15 s while they are heard (a
+>   network that lets the call through and not the room): the sharing ends and it is said,
+>   or somebody would explain a table that nobody sees.
+> - **An old page on the other side** is known before anything is made
+>   (`caller_app`, `callee_app`): whoever shares reads their name, and what to ask them.
+> - **On hold** nothing is shared; when the hold is over, Share Again is offered.
+> - **The call server is away:** the answer is a 424, not a 503. A page takes any 503 as
+>   "Praxis cannot be reached": it read "Connection restored." after every try to pick the
+>   picture up, and loaded everything anew while the line was at its worst.
+>   The same holds for a group since then, whoever starts one, joins, comes back or shares.
+> - **The bar of a minimised call** stays open while this person shares, with Stop Sharing
+>   in it, and while a lost screen can be shared again. It opens for some seconds when the
+>   other one begins (`call-needs-me.ts`, `docked-call.tsx`).
+>
+> **The voices first, here as well.** The pace of §7.5 listens to the voice on the
+> call's own line. In a room everybody's sound is made to survive a bad line; this voice
+> is not, and two things were wrong until they were measured:
+>
+> - *A line that breaks the voice by itself.* With 5 % lost, 4 to 5 % of the voice was made
+>   up without any picture, and the picture stood still for the whole call and helped
+>   nobody. The voice is compared with itself, as it was before the picture.
+> - *A voice that comes late.* On 300 kbit/s nothing was made up any more, and every
+>   answer came up to a second late: the browser would rather wait than make up a sound.
+>   Half a second later than without the picture, for more than 3 s, counts as broken. The
+>   picture then stands still until the voice is back at its own pace, which takes the
+>   browser up to a minute.
+>
+> | Line of whoever looks | Not shared | Shared, somebody scrolls through a table |
+> | --- | --- | --- |
+> | 500 kbit/s | 0.0 % made up | 0.5 % in a minute, small and slow |
+> | 300 kbit/s | 0.0 % | 0.7 to 0.8 % in a minute, still after 4 to 12 s |
+> | 150 ms and 5 % lost | 4.4 and 5.1 % | 4.7 and 5.0 %, sharp after half a minute |
+>
+> The weak line at the end of whoever shares: 0.0 % both ways on 500 kbit/s, since
+> nobody is sent a size that nobody asks for. A line that was cut 12 times for 3 s: the
+> voices were back after 78 ms, with a shared screen and without; 4 times for 14 s, after
+> 154 and 137 ms. The call server away for 8 s: the picture is back by itself. For
+> longer than 30 s: "Your screen is no longer shared". Neither voice had a gap.
+>
+> **Not tested:** real phones, a mobile network, the relay, Safari and Firefox.
 
 ### G6. A better noise filter
 
@@ -1145,8 +1860,41 @@ better than the current filter: 1.50 / 1.88 / 1.26 / 2.01 against 1.30 / 1.59 /
 three noises and slightly worse on one.
 
 Add it in `noise-suppression.ts`, for both kinds of call, behind the same company
-setting. Try it first on three real phones, one of them cheap, with someone in a
-noisy yard. Keep the current filter if GTCRN fails to start or falls behind.
+setting. Keep the current filter if GTCRN fails to start or falls behind.
+
+> **BUILT 30/12/2026.** `noise-strong.ts` (which device gets it, and the watch on it)
+> and `noise-suppression.ts` (the move between the two filters).
+>
+> **Measured again before building,** in real Chrome, with the files the app ships:
+> three clean voices (French and English), six noises, the noise 10 dB and 3 dB below
+> the voice. "Understood" is a standard measure of how well speech can be followed
+> (ESTOI, 0 to 1).
+>
+> | Noise | Voice alone against it, 10 / 3 dB | RNNoise | GTCRN |
+> | --- | --- | --- | --- |
+> | Truck reversing, with its beeper | 0.85 / 0.71 | 0.89 / 0.77 | **0.94 / 0.87** |
+> | Metal on metal | 0.79 / 0.63 | 0.83 / 0.70 | **0.88 / 0.78** |
+> | Diesel engine | 0.89 / 0.72 | 0.92 / 0.80 | **0.94 / 0.85** |
+> | Street | 0.78 / 0.57 | 0.86 / 0.69 | **0.87 / 0.74** |
+> | Wind | 0.99 / 0.95 | 0.99 / 0.96 | 0.99 / 0.97 |
+> | People talking behind | 0.75 / 0.51 | 0.80 / 0.54 | 0.82 / 0.55 |
+>
+> What it costs: 7 % of a core on a PC against 3 %, 11 ms more delay, and the voice
+> above 8 kHz (HD calls on a phone stop there too). Neither filter takes other
+> people's voices away.
+>
+> **How a call uses it.** RNNoise is on from the first moment, as before. Beside the
+> call, on a thread of its own, the device filters 1.5 s of made-up noise with GTCRN
+> and measures it. If it takes at most a fifth of a core, the call fades over to it,
+> inside the same graph: the track the call sends does not change, so nothing is
+> negotiated again. Otherwise the device keeps RNNoise. During the call the sound
+> clock is watched: a device that falls behind, or a filter that goes silent, gets
+> RNNoise back by itself. Proven in Chrome with the sound thread overloaded on
+> purpose. Test Calls reports `filter_strong`, its share of a core and the reason, so
+> what each phone does can be read without the phone in hand.
+>
+> **For G3:** a group uses `applyNoiseSuppression` as it is, and has all of this.
+> **Left for real phones:** rows N8 and N9 of the manual matrix.
 
 ---
 
@@ -1159,12 +1907,14 @@ noisy yard. Keep the current filter if GTCRN fails to start or falls behind.
    back muted; the person opens it.
 4. **Muting by the host is instant, opening is refused** by the call server
    itself (`remote unmute not enabled`). Leave it so.
-5. **The relay's limits are made for two voices.** `TURN_USER_QUOTA` is 12
-   connections per credential, and one-to-one calls use one credential per call:
-   give each participant their own `turn_token`, and teach `turnFor`, which knows
-   only the caller and the callee. `TURN_MAX_BPS` is 64,000 bytes a second (512
+5. **The relay's limits are counted per name.** `TURN_USER_QUOTA` is 60 places
+   per credential since 31/12/2026: a browser takes 5 at every attempt, and those
+   of a network that is gone stay booked. It was 12, and a call of two shared one
+   credential, so whoever came back after a cut found none left. Every participant
+   of a group has their own `turn_token`; in a call of two each side signs with its
+   own name made from the call's. `TURN_MAX_BPS` is 64,000 bytes a second (512
    kbit/s): eight voices just fit, a screen does not; the script of G1 raises it to
-   200,000. `TURN_TOTAL_QUOTA` is 400 for everybody: so the app enters the
+   200,000. `TURN_TOTAL_QUOTA` is 1200 for everybody: so the app enters the
    room **without** the relay first, and only tries with it when that fails,
    otherwise groups could use up the relay one-to-one calls need. The relay does
    reach the call server on the same machine (tested with our own
@@ -1288,6 +2038,10 @@ await rooms.removeParticipant(callId, userId, {
 Then the old pass is refused ("invalid token: revoked") and a new one works.
 Measured: muted by the host in less than 0.1 s, removed in 86 ms, everyone out in
 76 ms.
+
+**No answer to this is not "done".** When the person's page leaves in the same moment,
+LiveKit gives up after 3 s (408 or 503) and the pass still works. Ask once more: it answers
+at once, and the pass is dead (G3).
 
 ### 7.4 Show this page without the call on it
 
@@ -1433,6 +2187,14 @@ Invented speech with one packet in five lost: direct 6.5 %, through the server
 | 1 call of 8 with a page shown, scrolling | 8 % | 123 MB |
 | One room of 30 | 47 % | 245 MB |
 
+**Main server or ops server?** Measured on 29/12/2026 from the owner's computer,
+the same voice sent through the relay of each at the same moment: nothing lost on
+either; repaired sound 0.33 % (main) and 0.23 % (ops), which nobody hears; there and
+back 438 ms (main) and 505 ms (ops). The main server is nearer. The ops server also
+holds the standby copy, which must be free when the main one fails. So: the main
+server. The host takes processor time away from it at busy hours (13 to 23 % that
+evening) and the voice did not suffer; `cpu_shares` (§3.2) is there for that.
+
 The main server has 6 cores. The line, not the processor, is what grows with
 shared screens: 7 people watching at 0.8 Mbit/s is about 6 Mbit/s out per call.
 Memory reached 396 MB at most in all runs, so the 768 MB limit has room.
@@ -1482,6 +2244,9 @@ A starting point. The glossary (`doc/BRAND_GLOSSARY_FR_EN.md`) wins.
 | This call is recorded. | Cet appel est enregistré. |
 | This call is not recorded. | Cet appel n'est pas enregistré. |
 | Recording started | Enregistrement démarré |
+| Recording started at {{time}} | Enregistrement démarré à {{time}} |
+| Recording cannot be stopped during a call. | L'enregistrement ne peut pas être arrêté pendant un appel. |
+| Turn On Recording | Activer l'enregistrement |
 | {{name}} is calling the group | {{name}} appelle le groupe |
 | Call in progress, {{n}} people | Appel en cours, {{n}} personnes |
 | Join | Rejoindre |
@@ -1503,7 +2268,9 @@ A starting point. The glossary (`doc/BRAND_GLOSSARY_FR_EN.md`) wins.
 | Reconnecting | Reconnexion en cours |
 | You could not join the group call. | Vous n'avez pas pu rejoindre l'appel de groupe. |
 | The group call was cut. Start it again. | L'appel de groupe a été coupé. Relancez-le. |
-| {{name}} has an old version open. Ask them to press Reload, then try again. | {{name}} utilise une ancienne version. Demandez-lui d'appuyer sur Recharger, puis réessayez. |
+| {{name}} has an old version open, so this call cannot be recorded. After the call, ask them to press Reload. | {{name}} utilise une ancienne version : cet appel ne peut pas être enregistré. Après l'appel, demandez-lui d'appuyer sur Recharger. |
+| {{name}} has an old version open, so nobody can be added to this call. After the call, ask them to press Reload. | {{name}} utilise une ancienne version : personne ne peut être ajouté à cet appel. Après l'appel, demandez-lui d'appuyer sur Recharger. |
+| {{name}} has an old version open, so you cannot share your screen in this call. After the call, ask them to press Reload. | {{name}} utilise une ancienne version : vous ne pouvez pas partager votre écran dans cet appel. Après l'appel, demandez-lui d'appuyer sur Recharger. |
 | Calls here are recorded. Reload into the new version, then press Answer. | Les appels sont enregistrés ici. Rechargez la nouvelle version, puis appuyez sur Répondre. |
 | Share Screen | Partager l'écran |
 | This Praxis Page | Cette page Praxis |
@@ -1524,25 +2291,42 @@ A starting point. The glossary (`doc/BRAND_GLOSSARY_FR_EN.md`) wins.
 | Chapter | Tenant | Platform |
 | --- | --- | --- |
 | G0 | `comms_call`: 5 columns | |
-| G2 | `comms_call`: 8 columns, `callee_id` may be empty, one index re-created, one new; `comms_call_participant`; `comms_call_stay`; `feature_state` and `ai_feature_flag` rows; the company wall's rules for calls (§4) | Seed: `group_calls` |
-| G4 | Drop the two `side` CHECKs; voice stretches on `comms_call_recording` | |
+| G2 | `comms_call`: 8 columns, `callee_id` may be empty, one index re-created, one new; `comms_call_participant`; `comms_call_stay`; `feature_state` and `ai_feature_flag` rows; the company wall's rules for calls (§4) | Seed: `group_calls`; `comms_call_metric.group_calls_started` |
+| G4 | `16540`: the two `side` CHECKs dropped; `words_erased_at` and `removed_at` on `comms_call_participant`; `first_in_room_at` on `comms_call_stay`; `voice` and `voice_ms` on `comms_call_recording` | |
 
-Take the next free number on the day. Each is reversible, can run twice, and says
-its DOWN. On 29/12/2026 the last ones were tenant 16412 and platform 0156.
+Take the next free number on the day (§0.1, 13). Each is reversible, can run twice,
+and says its DOWN.
 
 ### 10.2 New error codes
 
 | Code | When | What the person reads |
 | --- | --- | --- |
-| `CALL_IS_RECORDED` | A page opened before G0 answers "without recording" | Calls here are recorded. Reload into the new version, then press Answer. |
-| `OTHER_APP_OLD` | The other person's page is too old for this (§4) | {{name}} has an old version open. Ask them to press Reload, then try again. |
+| `CALL_IS_RECORDED` | A page opened before G0 answers and asks for no recording | Calls here are recorded. Reload into the new version, then press Answer. |
+| `OTHER_APP_OLD` | The other person's page is too old for this (§4) | {{name}} has an old version open, so ..., and what to do after the call (§9 has the sentence for each of the three). The app's own Reload ends a call, so never ask for it during one. |
 | `RECORDING_STAYS_ON` | Someone tries to stop a recording that runs | Recording cannot be stopped during a call. |
+| `CALL_NOT_RECORDED` | A device sends sound of a call that is not recorded | This call is not recorded. |
 | `CALL_FULL` | A ninth person | This call is full (8 people). |
-| `GROUP_CALLS_FULL` | All rooms are taken (§3.5) | All group calls are in use. Try again in a few minutes. |
+| `CALL_CANNOT_GROW` | Add Someone while a call is on hold (§0.1, 6) | Finish the call on hold first, then add someone. |
+| `GROUP_CALLS_FULL` | All rooms are taken (§3.5) | All group calls are in use. Try again in a few minutes. For a screen in a one-to-one call: Too many calls and screens are open right now. Try again in a few minutes. |
 | `GROUP_CALLS_UNAVAILABLE` | The call server is down or not installed | Group calls are not available right now. One-to-one calls work. |
 | `NOT_HOST` | A host action by someone else | Only the host can do this. |
+| `GROUP_CALL_RUNNING` | A second start in one conversation; `details.call_id` | A call is already going on in this conversation. Join it. |
+| `CALL_REMOVED` | Coming back after the host took them out | You were removed from this call. |
+| `CALL_STILL_RINGING` | One of the two asks for the group before anybody answered | Nobody has answered yet. Stay on the call you are on. |
+| `CANNOT_ADD` | Somebody who does not exist, or whom the reader may not see | That person cannot be added to this call. |
+| `NOT_ON_THIS_CALL` | Adding people without being on the call | Join this call first. |
+| `NOT_ON_THE_CALL_NOW` | The host mutes or names somebody who is not there | {{name}} is not on this call now. |
+| `USE_LEAVE` | The host removes themselves | Press Leave to go. |
+| `NOT_A_GROUP_CHANNEL` | A start from a conversation of two | Group calls start from a group conversation. |
+| `CHAT_ARCHIVED` | A start from an archived conversation | This conversation is archived. |
+| `COMPANIES_APART` | A CEO puts people of both companies on one call | Your companies are kept apart, so one call cannot hold people of both. |
 | `SOMEONE_IS_SHOWING` | A second person wants to show a screen | {{name}} is already showing a screen. |
+| `CALL_ON_HOLD` | A screen in a one-to-one call that is on hold (G5) | This call is on hold. |
+| `NOT_YOUR_SCREEN` | A screen in a one-to-one call, in somebody else's name | Only your own screen. |
+| `NOBODY_SHOWS` | A way in to a picture that has just stopped | Nothing: the app only stops looking |
 | `STAFF_CALLS_ONLY` | A client's or an auditor's chat | Group calls are for colleagues only. |
+| `CALL_RECORD_CLOSED` | Somebody the host took out opens the transcript or the summary | You were taken out of this call, so its transcript and summary are not open to you. |
+| `SUMMARY_ON_RECORD` | Send, rewrite or discard of a summary that stays on the record | This summary stays on the call's record. It is not sent to a conversation. |
 
 `RECORDING_OFF` and `NOT_CALLER` exist already: reuse them. Run
 `node scripts/generate-api-docs.js`.
@@ -1550,7 +2334,8 @@ its DOWN. On 29/12/2026 the last ones were tenant 16412 and platform 0156.
 ### 10.3 New files
 
 Server: `smartcomm.room.service.js`, `smartcomm.group-call.repo.js`,
-`smartcomm.group-call.service.js`, `docker/sfu/livekit.yaml`,
+`smartcomm.group-call.service.js`, and beside them `.rules`, `.turn`, `.clock`,
+`.tell`, `.ring`, `.reads`; `docker/sfu/livekit.yaml`,
 `scripts/group-calls-setup.sh`, `doc/GROUP_CALLS_SERVER_SETUP.md`.
 App: §3.10.
 
@@ -1567,8 +2352,14 @@ Each must be right with group rows present (G2) or with more than two people (G4
   `comms-call-canary.service.js`, `purge/files.js`, `purge/labels.js`
 - `src/jobs/handlers/comms-call-canary.js`, `scripts/load-calls.js`,
   `scripts/video/ground.js`
-- `client/src/lib/audit-action.ts`,
+- `client/src/lib/audit-action.ts`, `audit-humanize.ts`,
   `platform-console/src/features/ops/OpsCommsCalls.tsx`
+- found in G2: `smartcomm.call.hold.js`, `smartcomm.call.key.js`,
+  `smartcomm.certificate.service.js` and `.compose.js` with their template,
+  `src/realtime/index.js`
+
+`tests/integration/group-call-readers.test.js` puts five group calls in the table by
+hand and asks each of them. A new reader goes in there.
 
 And in the app, everything that says "caller" or "callee": `call-labels.ts`,
 `call-peer.ts`, `calls-list.tsx`, `call-record.tsx`, `call-summary-card.tsx`,

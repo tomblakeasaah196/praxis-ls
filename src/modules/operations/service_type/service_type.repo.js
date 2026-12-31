@@ -19,6 +19,8 @@ const { makeRepo } = require("../../../shared/crud/resource");
 // Actual spend is NET of reconciliation reversals — see shared/finance/cost-entry-sql.
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
 const { COSTING_LINE, currencyJoin } = require("../../../shared/finance/line-money.sql");
+const { POSTED_SQL, netBilledSql } = require("../../../shared/finance/invoice-owed.sql");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const base = makeRepo({
   table: "service_type",
@@ -33,6 +35,11 @@ const base = makeRepo({
   filterable: [],
 });
 
+/** The name the list SHOWS (English, else French): ordering by name_fr put
+ *  "Fret aérien" before "Customs" under English names (ST-18). */
+const SHOWN_NAME = "lower(COALESCE(NULLIF(st.name_en, ''), st.name_fr))";
+const ORDER = sortable("service_type", "st", { name: SHOWN_NAME });
+
 async function list(client, q = {}) {
   const params = [];
   const wh = [];
@@ -44,14 +51,12 @@ async function list(client, q = {}) {
     wh.push(`(st.name_fr ILIKE $${params.length} OR st.name_en ILIKE $${params.length} OR st.key ILIKE $${params.length})`);
   }
   const { rows } = await client.query(
-    "SELECT st.*, " +
+    "SELECT st.*, " + ORDER.changed + ", " +
       "(SELECT COUNT(*)::int FROM milestone_template mt WHERE mt.service_type_id = st.service_type_id) AS template_versions, " +
       "(SELECT COUNT(*)::int FROM milestone_template mt WHERE mt.service_type_id = st.service_type_id AND mt.is_active) > 0 AS has_active_template " +
       "FROM service_type st" +
       (wh.length ? " WHERE " + wh.join(" AND ") : "") +
-      // By the name the list SHOWS (English, else French): ordering by name_fr
-      // put "Fret aérien" before "Customs" under English names (ST-18).
-      " ORDER BY st.is_active DESC, lower(COALESCE(NULLIF(st.name_en, ''), st.name_fr)) ASC",
+      ` ORDER BY ${ORDER.by(q, `st.is_active DESC, ${SHOWN_NAME} ASC`)}`,
     params,
   );
   return rows;
@@ -149,10 +154,10 @@ async function dossiersFor(client, serviceTypeId, { limit = 25 } = {}) {
   const { rows } = await client.query(
     "SELECT d.dossier_id, d.ref, d.title, d.status, d.created_at, d.client_id, " +
       "cm.name AS client_name, " +
-      // Billed per file, in ONE currency or not at all: a file invoiced in XAF
-      // and EUR has no single total, and adding the two figures is a number
-      // that means nothing (ST-06). `billed_currency` says which currency the
-      // figure is in; `billed_mixed` says why there is none.
+      // Billed per file, credit notes taken off, in ONE currency or not at all: a
+      // file invoiced in XAF and EUR has no single total, and adding the two
+      // figures is a number that means nothing (ST-06). `billed_currency` says
+      // which currency the figure is in; `billed_mixed` says why there is none.
       "CASE WHEN b.n_cur > 1 THEN NULL ELSE b.total END AS billed_ttc, " +
       "CASE WHEN b.n_cur = 1 THEN b.cur END AS billed_currency, " +
       "(b.n_cur > 1) AS billed_mixed, " +
@@ -166,10 +171,10 @@ async function dossiersFor(client, serviceTypeId, { limit = 25 } = {}) {
       "   AND mi.status IN ('IN_PROGRESS','PENDING') " +
       "   ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone_en " +
       "FROM dossier_visible d LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
-      "LEFT JOIN LATERAL (SELECT COALESCE(SUM(i.total_ttc), 0) AS total, " +
+      `LEFT JOIN LATERAL (SELECT ${netBilledSql("i", "total_ttc")} AS total, ` +
       "  COUNT(DISTINCT i.currency)::int AS n_cur, MIN(i.currency) AS cur " +
-      "  FROM invoice i WHERE i.dossier_id = d.dossier_id AND i.type = 'FINAL' " +
-      "  AND i.status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')) b ON true " +
+      "  FROM invoice i WHERE i.dossier_id = d.dossier_id AND i.type IN ('FINAL','CREDIT_NOTE') " +
+      `  AND i.status IN ${POSTED_SQL}) b ON true ` +
       "WHERE d.service_type_id = $1 ORDER BY d.created_at DESC LIMIT $2",
     [serviceTypeId, limit],
   );
@@ -186,7 +191,8 @@ async function dossiersFor(client, serviceTypeId, { limit = 25 } = {}) {
 /**
  * Money rollup across every dossier of this service type: planned (costing
  * lines summed to their currency), actual (cost_entry summed to XAF via the
- * costing exchange rate on the parent) and billed (locked FINAL invoices).
+ * costing exchange rate on the parent) and billed (the posted invoices less the
+ * credit notes posted since, the Commercial tab's Billed Net).
  *
  * Planned is what each costing line costs us (`COSTING_LINE.cost`), in the
  * costing's own currency; `cost_entry.amount` is booked in the ledger currency,
@@ -217,12 +223,12 @@ async function moneyRollup(client, serviceTypeId) {
 
   const billed = (await client.query(
     "SELECT i.currency, " +
-      "  COALESCE(SUM(i.total_ttc), 0)::numeric AS billed_ttc, " +
-      "  COALESCE(SUM(i.service_ht), 0)::numeric AS revenue_ht, " +
-      "  COUNT(*)::int AS invoice_count " +
+      `  ${netBilledSql("i", "total_ttc")}::numeric AS billed_ttc, ` +
+      `  ${netBilledSql("i", "service_ht")}::numeric AS revenue_ht, ` +
+      "  (COUNT(*) FILTER (WHERE i.type = 'FINAL'))::int AS invoice_count " +
       "FROM invoice i JOIN dossier_visible d ON d.dossier_id = i.dossier_id " +
-      "WHERE d.service_type_id = $1 AND i.type = 'FINAL' " +
-      "  AND i.status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED') " +
+      "WHERE d.service_type_id = $1 AND i.type IN ('FINAL','CREDIT_NOTE') " +
+      `  AND i.status IN ${POSTED_SQL} ` +
       "GROUP BY i.currency ORDER BY i.currency",
     [serviceTypeId],
   )).rows;

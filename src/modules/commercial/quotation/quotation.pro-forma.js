@@ -83,7 +83,7 @@ async function listPaged(client, q = {}) {
     out.push({
       quotation_id: r.quotation_id, doc_number: r.doc_number, client_id: r.client_id, client_name: r.client_name,
       dossier_id: r.dossier_id, dossier_ref: files[r.dossier_id] || null, entity_id: r.entity_id,
-      currency: r.currency, total_ttc: Number(r.total_ttc), answered_at: r.answered_at,
+      currency: r.currency, total_ttc: Number(r.total_ttc), answered_at: r.answered_at, changed_at: r.changed_at,
       deposit_asked: await asked(client, r, mine(lines)),
       deposit_invoices: mine(deposits).map(({ deposit_invoice_id, doc_number, amount }) => ({ deposit_invoice_id, doc_number, amount })),
     });

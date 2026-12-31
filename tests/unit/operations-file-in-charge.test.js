@@ -59,7 +59,7 @@ describe("who can be chosen", () => {
     const c = connection([[/app_user/, [{ user_id: AWA, name: "Awa" }]]]);
     expect(await inCharge.candidates(c, { q: " awa ", limit: "5" })).toEqual([{ user_id: AWA, name: "Awa" }]);
     const [{ sql, params }] = c.asked;
-    expect(params).toEqual(["awa", 5, "MOD-29", null]);
+    expect(params).toEqual(["awa", 5, "MOD-29", null, 0]);
     expect(sql).toMatch(/u\.status = 'ACTIVE'/);
     expect(sql).toMatch(/p\.can_read/);
     expect(sql).toMatch(/r\.code = 'CEO'/);
@@ -68,7 +68,7 @@ describe("who can be chosen", () => {
   it("asks the same of one person before the system names them by itself (OPS-5)", async () => {
     const c = connection([[/app_user/, [{ user_id: AWA }]]]);
     await expect(inCharge.canBe(c, AWA)).resolves.toBe(true);
-    expect(c.asked[0].params).toEqual(["", 1, "MOD-29", AWA]);
+    expect(c.asked[0].params).toEqual(["", 1, "MOD-29", AWA, 0]);
     await expect(inCharge.canBe(connection(), AWA)).resolves.toBe(false);
   });
 
@@ -84,7 +84,7 @@ describe("who can be chosen", () => {
     mockPrefix.mockResolvedValue("live.");
     const c = connection();
     await inCharge.candidates(c);
-    for (const table of ["app_user", "employee", "user_role", "role", "permission"])
+    for (const table of ["app_user", "staff_seen", "user_role", "role", "permission"])
       expect(c.asked[0].sql).toContain(`live.${table} `);
   });
 
@@ -92,7 +92,16 @@ describe("who can be chosen", () => {
     const c = connection();
     await inCharge.candidates(c, { q: "x".repeat(500), limit: 9999 });
     expect(c.asked[0].params[0]).toHaveLength(80);
-    expect(c.asked[0].params[1]).toBe(100);
+    expect(c.asked[0].params[1]).toBe(200);
+  });
+
+  it("answers the next names of a long list, in the same order", async () => {
+    const c = connection();
+    await inCharge.candidates(c, { limit: "51", offset: "50" });
+    const [{ sql, params }] = c.asked;
+    expect([params[1], params[4]]).toEqual([51, 50]);
+    // Two people of the same name must not trade places between two pages.
+    expect(sql).toMatch(/ORDER BY 2, 1 LIMIT \$2 OFFSET \$5/);
   });
 });
 

@@ -1,5 +1,6 @@
 /**
  * Work a `<Select>` in a test the way a person does: open it, press an option.
+ * `pickRow` does the same with a field that searches a register.
  *
  * `userEvent.selectOptions` and `fireEvent.change` drive a native <select>,
  * which this app no longer has (`praxis/no-native-select`). These go through
@@ -11,7 +12,7 @@
  * expect(optionsOf(screen.getByLabelText("Stage"))).toContain("Hired");
  * await untilOffered(screen.getByLabelText("Currency"), "XAF");   // a list still loading
  */
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 
 const words = (el: Element) => (el.textContent ?? "").replace(/\s+/g, " ").trim();
 
@@ -64,4 +65,19 @@ export async function untilOffered(control: HTMLElement, option: string | RegExp
     if (waited >= 1000) throw new Error(`"${option}" was never offered. There is: ${optionsOf(control).join(", ") || "nothing"}.`);
     await act(() => new Promise<void>((done) => setTimeout(done, 20)));
   }
+}
+
+/**
+ * Pick from a field that searches a register: `<SearchSelect>`, and every field
+ * of `components/record-select`. It is a button until it is pressed; the rows
+ * come from the server, so they are waited for.
+ *
+ * @example
+ * await pickRow(screen.getByRole("button", { name: "Client" }), "Example Trading");
+ */
+export async function pickRow(field: HTMLElement, row: string | RegExp): Promise<void> {
+  if (field.tagName !== "BUTTON" || field.getAttribute("role"))
+    throw new Error(`Not a field that searches, or it is open already: <${field.tagName.toLowerCase()} role="${field.getAttribute("role") ?? ""}">.`);
+  fireEvent.click(field);
+  fireEvent.mouseDown(await screen.findByRole("option", { name: row }));
 }

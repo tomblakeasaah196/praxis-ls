@@ -107,7 +107,8 @@ const MOVE_LABEL = { INBOX: "Move to Inbox", SPAM: "Move to Spam", TRASH: "Move 
 
 /** PR-0 origin tag → what to actually show a person. */
 function originNote(m: Message): string | null {
-  if (m.direction !== "OUT") return null;
+  // A draft is in Drafts and was never sent (MAI-33): it says nothing here.
+  if (m.direction !== "OUT" || m.folder === "DRAFTS") return null;
   const via = String(m.sent_via || "").toUpperCase();
   if (!via || via === "PRAXIS") return null;
   return tr("Sent from another device");
@@ -286,14 +287,16 @@ function AttachmentThumb({ attachment }: { attachment: Attachment }) {
  * message, not something the sender attached. An inline part the body does
  * NOT reference is listed, because otherwise it would be nowhere.
  *
- * A failure renders as a readable line rather than an empty space, because the
- * empty space is indistinguishable from "this message has no attachments".
+ * A list that did not load renders as a readable line rather than an empty
+ * space, because the empty space is indistinguishable from "this message has no
+ * attachments". One FILE that did not open is said under the files, by its name
+ * and with the reason, and the others stay where they were.
  */
 function AttachmentStrip({ rows, failed, drawn }: { rows: Attachment[] | null; failed: boolean; drawn: Set<string> }) {
   const [busy, setBusy] = React.useState<string | null>(null);
-  const [downloadFailed, setDownloadFailed] = React.useState(false);
+  const [refused, setRefused] = React.useState<{ id: string; name: string; reason: string }[]>([]);
 
-  if (failed || downloadFailed) {
+  if (failed) {
     return (
       <p className="text-xs text-muted-foreground">
         {tr("Could not load the attachments on this message.")}
@@ -304,14 +307,18 @@ function AttachmentStrip({ rows, failed, drawn }: { rows: Attachment[] | null; f
   const files = rows.filter((a) => !drawn.has(a.email_attachment_id));
   if (!files.length) return null;
 
-  return (
+  const strip = (
     <div className="flex flex-wrap gap-1.5">
       {files.map((a) => {
         const size = sizeLabel(a.size_bytes);
         const open = () => {
           setBusy(a.email_attachment_id);
+          setRefused((was) => was.filter((r) => r.id !== a.email_attachment_id));
           downloadAttachment(a.email_attachment_id, a.filename)
-            .catch(() => setDownloadFailed(true))
+            .catch((e: unknown) => setRefused((was) => [
+              ...was,
+              { id: a.email_attachment_id, name: a.filename || tr("Attachment"), reason: e instanceof Error ? serverWords(e.message) : "" },
+            ]))
             .finally(() => setBusy(null));
         };
         if (isImage(a) && Number(a.size_bytes || 0) <= 10 * 1024 * 1024) {
@@ -345,6 +352,17 @@ function AttachmentStrip({ rows, failed, drawn }: { rows: Attachment[] | null; f
           </Button>
         );
       })}
+    </div>
+  );
+  if (!refused.length) return strip;
+  return (
+    <div className="space-y-1.5">
+      {strip}
+      {refused.map((r) => (
+        <p key={r.id} role="alert" className="text-xs text-destructive">
+          {tv("Could not open {{name}}. {{reason}}", { name: r.name, reason: r.reason }).trim()}
+        </p>
+      ))}
     </div>
   );
 }

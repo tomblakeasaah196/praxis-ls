@@ -34,6 +34,7 @@ import { Pill } from "@/components/ui/pill";
 import { Segmented } from "@/components/ui/segmented";
 import { ErrorState } from "@/components/ui/states";
 import { DocumentPreview } from "@/components/document-preview";
+import { RecordDetails } from "@/components/record-details";
 import type { PdfPagesHandle } from "@/components/pdf-pages";
 import { errMsg } from "@/lib/use-resource";
 import * as hrApi from "@/lib/hr-api";
@@ -122,6 +123,7 @@ export function AgreementViewer({
           load={(signal) => hrApi.advanceAgreementPages(id, lang, scope, signal)}
           className="h-[62vh]"
         />
+        {scope === "hr" && <RecordDetails kind="salary_advance_request" id={id} readWith={request} />}
         {error && <ErrorState message={error} />}
       </div>
     </Modal>

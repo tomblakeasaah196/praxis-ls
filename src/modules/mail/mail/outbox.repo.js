@@ -17,6 +17,7 @@
 "use strict";
 
 const { getById } = require("../../../shared/db/query-helpers");
+const { outcome } = require("./set-aside");
 
 /* ── Drafts ───────────────────────────────────────────────────────────────── */
 
@@ -217,7 +218,7 @@ const attachToMessage = (client, draftId, messageId) =>
 
 const QUEUE_COLS = `email_send_queue_id, email_connection_id, user_id, email_draft_id,
   email_thread_id, payload, status, release_at, attempts, last_error, error_code,
-  sent_message_id, idempotency_key, created_at, updated_at, sent_at`;
+  sent_message_id, idempotency_key, email_server_draft_id, server_draft_outcome, created_at, updated_at, sent_at`;
 
 /** Why a failed send was closed: its draft was sent again (MAI-30). */
 const SUPERSEDED = "SUPERSEDED";
@@ -237,14 +238,15 @@ const enqueue = (client, q = {}) =>
           AND status = 'FAILED' AND ($7::text IS NULL OR idempotency_key IS DISTINCT FROM $7::text))
      INSERT INTO email_send_queue
        (email_connection_id, user_id, email_draft_id, email_thread_id, payload, status,
-        release_at, idempotency_key)
-     VALUES ($1,$2,$3,$4,$5,'HELD',$6,$7)
+        release_at, idempotency_key, email_server_draft_id)
+     VALUES ($1,$2,$3,$4,$5,'HELD',$6,$7,$8)
      ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO UPDATE
        SET updated_at = now()
      RETURNING ${QUEUE_COLS}`,
     [
       q.email_connection_id, q.user_id || null, q.email_draft_id || null,
       q.email_thread_id || null, q.payload, q.release_at, q.idempotency_key || null,
+      q.email_server_draft_id || null,
     ],
   ).then((r) => r.rows[0]);
 
@@ -391,9 +393,12 @@ const abandon = (client, id, { message, code = null } = {}) =>
 
 const markSent = (client, id, messageId) =>
   client.query(
+    // In the same statement: it left, and the draft it was written from in
+    // another program is now to be moved to Trash (server-draft.service `settle`).
     `UPDATE email_send_queue
         SET status = 'SENT', sent_message_id = $2, sent_at = now(), last_error = NULL,
-            error_code = NULL, updated_at = now()
+            error_code = NULL, updated_at = now(),
+            server_draft_outcome = CASE WHEN email_server_draft_id IS NOT NULL THEN '${outcome("PENDING")}' END
       WHERE email_send_queue_id = $1 RETURNING ${QUEUE_COLS}`,
     [id, messageId || null],
   ).then((r) => r.rows[0] || null);

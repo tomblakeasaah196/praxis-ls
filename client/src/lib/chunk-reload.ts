@@ -1,3 +1,4 @@
+import { activity } from "./activity";
 import { reportClientError } from "./error-reporting";
 import { reloadIntoNewestBuild } from "./pwa-update";
 
@@ -74,6 +75,20 @@ function alreadyTried(now = Date.now()): boolean {
   }
 }
 
+/** Note this automatic reload. False when it cannot be noted. */
+function remember(): boolean {
+  try {
+    sessionStorage.setItem(FLAG, String(Date.now()));
+    return true;
+  } catch {
+    /* @silent:storage — private mode: see alreadyTried. */
+    return false;
+  }
+}
+
+/** A reload is waiting for the call this tab is on to end. */
+let waitingForCall = false;
+
 /** Forget the last automatic reload. Not called at boot (see the header): the
  *  window expiring is what lets the next deploy recover. Kept for tests and
  *  for an explicit "Reload the page" a person clicks. */
@@ -94,6 +109,9 @@ export function withChunkReload<T>(load: () => Promise<T>): () => Promise<T> {
     load().catch((err) => {
       if (!isStaleChunkError(err)) throw err;
       const message = err instanceof Error ? err.message : String(err);
+      // On a call, the reload is already waiting for its end: a second screen
+      // that will not load meanwhile waits for the same one.
+      if (waitingForCall) return new Promise<T>(() => {});
       if (alreadyTried()) {
         // Reloading did not fix it: not a stale build. The boundary shows it
         // and reports the render; this says WHY the reload was not tried.
@@ -107,11 +125,7 @@ export function withChunkReload<T>(load: () => Promise<T>): () => Promise<T> {
         });
         throw err;
       }
-      try {
-        sessionStorage.setItem(FLAG, String(Date.now()));
-      } catch {
-        throw err;
-      }
+      if (!remember()) throw err;
       // Not a fault (owner's decision, 10/12/2026, fault 47a11d6a): a tab
       // opened before an update asks for code the update replaced, and this
       // reload is the whole cure. What IS a fault, a reload that did not help,
@@ -119,7 +133,14 @@ export function withChunkReload<T>(load: () => Promise<T>): () => Promise<T> {
       console.info(`[chunk-reload] a newer version is live: reloading (${message.slice(0, 120)})`);
       // Onto the NEWEST build, not the same old shell (owner's choice,
       // 16/12/2026: reload to the new version). See reloadIntoNewestBuild.
-      reloadIntoNewestBuild();
+      // During a call it waits in silence until the call is over (owner,
+      // 29/12/2026): the screen goes on loading, and the two people go on
+      // talking.
+      waitingForCall = activity.onCall();
+      activity.afterCall(() => {
+        remember();
+        reloadIntoNewestBuild();
+      });
       // Never settles: the page is going away. Resolving or rejecting here would
       // let React render either the screen or the error boundary in the moments
       // before navigation, which flashes content the user should not see.

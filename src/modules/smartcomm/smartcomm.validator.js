@@ -3,8 +3,9 @@ const { z } = require("zod");
 // The summary's limits come from the shared contract (§4.10) rather than being
 // restated here: the caller's screen validates an edit with the same schema, and
 // two copies of "1200 characters" is how a draft the client accepts gets a 422.
-const { CALL_SCREENS } = require("./smartcomm.call.vocab");
-const { callSummary, chatCleanUp, systemEmail } = require("@praxis/shared");
+const { CALL_SCREENS, PARTS_PER_STAY, STAY_NUMBERS, isSide } = require("./smartcomm.call.vocab");
+const { placeOf } = require("./smartcomm.call.sides");
+const { callSummary, chatCleanUp, groupCall, systemEmail } = require("@praxis/shared");
 const { AppError } = require("../../utils/errors");
 /**
  * A posted attachment descriptor.
@@ -48,6 +49,12 @@ const notCall = (a) => a.attachment_kind !== "CALL";
 const NOT_CALL = { message: "Call summaries are shared from the call, not attached", path: ["attachment_kind"] };
 const postedAttachment = attachment.refine(notCall, NOT_CALL);
 const scheduledAttachment = attachment.strip().refine(notCall, NOT_CALL);
+/** Whose voice a part is: one of the two, or a seat of a group call. */
+const callSide = z.string().refine(isSide, "Not a side of a call");
+/** A person of a group, not one of the two of a one-to-one call. */
+const isSeat = (side) => !["caller", "callee"].includes(side);
+/** How new the page is; left out by a page opened before it was sent. */
+const callApp = z.number().int().min(0).max(1000).optional();
 const schemas = {
   // SEC H3 guard. Four write routes reached their handler with an unvalidated
   // body. The three toggles read `req.body.x === true`, so an absent or
@@ -162,20 +169,44 @@ const schemas = {
    * conversation the icon sits on — never a person, so the callee is resolved
    * server-side and there is no user id to spoof.
    */
-  callCreate: z.object({ group_id: z.string().guid() }).strict(),
+  // `record`: the caller's choice, on when it is left out. `app`: how new the
+  // page is (smartcomm.call.vocab APP_LEVELS); one opened before it was sent
+  // sends nothing (16520).
+  callCreate: z.object({ group_id: z.string().guid(), record: z.boolean().optional(), app: callApp }).strict(),
+  // The caller turns the recording on or off (G0).
+  callRecord: z.object({ on: z.boolean() }).strict(),
+  // A beat from an older page has no body at all. `stay`: a group call's.
+  callAlive: z.preprocess((b) => b ?? {}, z.object({ app: callApp, stay: groupCall.leave.shape.stay }).strict()),
+  // Group calls (16530): one contract with the page.
+  groupStart: groupCall.start,
+  groupJoin: groupCall.join,
+  groupLeave: z.preprocess((b) => b ?? {}, groupCall.leave),
+  groupPeople: groupCall.people,
+  groupLock: groupCall.lock,
+  groupHost: groupCall.host,
+  groupShow: groupCall.show,
   // Clients built before PR-3 send a `reason`; it is accepted and ignored
   // (audit B9: the server decides how a call ended).
   callHangup: z.object({ reason: z.string().max(32).optional() }).strict(),
   // What broke on the device when a call failed (audit 08/12/2026: it was sent
   // with no body). Every field optional: a tab from before still sends none.
+  // `stage`: the engine did not start, an answered call never got sound
+  // (connect), or sound that was up was lost (media).
   callFailed: z.object({
     reason: z.string().max(120).optional(),
-    stage: z.enum(["start", "media"]).optional(),
+    stage: z.enum(["start", "connect", "media"]).optional(),
     detail: z.string().max(300).optional(),
   }).strict(),
-  // PR-6 (audit G5): `record: false` answers without recording. Absent means
-  // record as the tenant has it; a client from before PR-6 sends no body.
-  callAccept: z.object({ record: z.boolean().optional() }).strict(),
+  // `record: false` comes only from a page opened before 16520. The field stays
+  // so that such a page reads a sentence (CALL_IS_RECORDED) and not "not valid".
+  // `hold`: put the call I am on on hold first (owner, 29/12/2026).
+  callAccept: z.object({ record: z.boolean().optional(), hold: z.boolean().optional(), app: callApp }).strict(),
+  // The page that takes the call up, so the others of this person let go.
+  callRejoin: z.object({ device: z.string().min(1).max(64), app: callApp }).strict(),
+  // Whose device lost its microphone: mine, or the other person's, whose page
+  // left the screen and has gone silent.
+  callHold: z.object({ of: z.enum(["me", "them"]).optional() }).strict(),
+  callView: z.object({ out: z.boolean(), mic: z.boolean().optional() }).strict(),
   // PR-6 (audit G3): whose call records to erase.
   callEraseUser: z.object({ user_id: z.string().guid() }).strict(),
   // The design of the call screen, one for the whole company.
@@ -219,20 +250,31 @@ const schemas = {
    * because an unchecked string would become the language of a business record.
    */
   callRecording: z.object({
-    side: z.enum(["caller", "callee"]),
-    part_index: z.coerce.number().int().min(1).max(60),
-    part_count: z.coerce.number().int().min(1).max(60),
+    side: callSide,
+    // In a group each time a person comes in has a hundred numbers of its own:
+    // part 3 of the second is 103 (smartcomm.call.sides.js). `part_count` counts
+    // the parts of that one time.
+    part_index: z.coerce.number().int().min(1).max(STAY_NUMBERS * 99),
+    part_count: z.coerce.number().int().min(1).max(PARTS_PER_STAY),
     // A part is cut at 120 s; 125 s allows for a throttled background timer
     // and matches the repo's bound (audit B11).
     duration_ms: z.coerce.number().int().min(0).max(125_000).optional(),
+    // Where the part begins, from the answer. Absent from a page older than
+    // 16510: its parts are laid end to end, as they always were.
+    started_ms: z.coerce.number().int().min(0).max(3_600_000).optional(),
     language: z.enum(["en", "fr"]).optional(),
-  }).passthrough(),
+  }).passthrough().refine(
+    (b) => (isSeat(b.side) ? !!placeOf(b.part_index) : b.part_index <= PARTS_PER_STAY),
+    { message: `At most ${PARTS_PER_STAY} parts`, path: ["part_index"] },
+  ),
   /** A side has finished recording: how many parts it made (audit A2). Zero
-   *  is a real answer (a device whose recorder could not start). */
+   *  is a real answer (a device whose recorder could not start). In a group it is
+   *  said of one `stay`, the time this person came in. */
   callRecordingComplete: z.object({
-    side: z.enum(["caller", "callee"]),
-    parts: z.number().int().min(0).max(60),
-  }).strict(),
+    side: callSide,
+    parts: z.number().int().min(0).max(PARTS_PER_STAY),
+    stay: z.number().int().min(1).max(99).optional(),
+  }).strict().refine((b) => isSeat(b.side) === (b.stay !== undefined), { message: "Say which stay it is", path: ["stay"] }),
   /**
    * The caller's SEND, carrying their own edit of the draft.
    *
@@ -245,11 +287,11 @@ const schemas = {
     summary_text: z.string().trim().min(1).max(callSummary.LIMITS.summaryMax).optional(),
     key_points: z.array(z.object({
       text: z.string().trim().min(1).max(callSummary.LIMITS.textMax),
-      raised_by: z.enum(["caller", "callee"]),
+      raised_by: callSide.nullable(),
     })).max(callSummary.LIMITS.pointsMax).optional(),
     follow_ups: z.array(z.object({
       text: z.string().trim().min(1).max(callSummary.LIMITS.textMax),
-      owner: z.enum(["caller", "callee"]),
+      owner: callSide.nullable(),
       due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
     })).max(callSummary.LIMITS.followUpsMax).optional(),
   }).strict(),
@@ -257,4 +299,4 @@ const schemas = {
   callSummaryRegenerate: z.object({ language: z.enum(["en", "fr"]) }).strict(),
 };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Some of the details are not valid.", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
-module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), cleanUp: mw("cleanUp"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callEraseUser: mw("callEraseUser"), callScreen: mw("callScreen"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };
+module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), cleanUp: mw("cleanUp"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callRecord: mw("callRecord"), callAlive: mw("callAlive"), callRejoin: mw("callRejoin"), groupStart: mw("groupStart"), groupJoin: mw("groupJoin"), groupLeave: mw("groupLeave"), groupPeople: mw("groupPeople"), groupLock: mw("groupLock"), groupHost: mw("groupHost"), groupShow: mw("groupShow"), callHold: mw("callHold"), callView: mw("callView"), callEraseUser: mw("callEraseUser"), callScreen: mw("callScreen"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };

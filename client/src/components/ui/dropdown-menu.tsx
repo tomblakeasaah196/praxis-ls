@@ -41,6 +41,7 @@ import * as React from "react";
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
+import { useOnTop } from "@/components/ui/on-top";
 
 const CONTENT_CLASS =
   "z-50 min-w-[13rem] max-w-[calc(100vw-12px)] animate-fade-in rounded-lg border bg-popover p-1.5 text-popover-foreground shadow-[var(--shadow-l)] sm:max-w-[22rem]";
@@ -86,10 +87,11 @@ export function DropdownMenu({
   modal?: boolean;
   className?: string;
 }) {
+  const onTop = useOnTop();
   return (
     <RadixMenu.Root open={open} onOpenChange={onOpenChange} modal={modal}>
       <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
-      <RadixMenu.Portal>
+      <RadixMenu.Portal container={onTop}>
         <RadixMenu.Content
           aria-label={label}
           align={align}

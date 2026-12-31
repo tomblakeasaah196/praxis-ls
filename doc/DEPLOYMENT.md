@@ -377,6 +377,11 @@ log that echoes a remote, and outlives whoever set it up.
 
 ## 7. Operations notes
 
+- **Calls:** two servers are installed once, by hand, and are never touched by a
+  deploy: the relay (`doc/TURN_PRODUCTION_SETUP.md`) and the call server for group
+  calls (`doc/GROUP_CALLS_SERVER_SETUP.md`, which also says how to move it to another
+  server, AWS or Azure). Moving Praxis to a new server means installing both again.
+
 - **Backups** — **not a manual step.** State lives in the `praxis_pgdata`
   volume + `./data` (document vault) + `./media` + `./uploads`, and the
   platform backs all of it up on a schedule: a per-tenant `pg_dump` nightly

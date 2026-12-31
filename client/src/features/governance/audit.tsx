@@ -46,7 +46,7 @@ function useActorNames() {
     user_id: string;
     full_name?: string | null;
     email?: string | null;
-  }>("/users");
+  }>("/users?limit=200");
   return React.useMemo(() => {
     const m: Record<string, string> = {};
     (rows || []).forEach((u) => {

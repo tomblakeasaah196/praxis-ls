@@ -13,11 +13,17 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { RecordDetails } from "@/components/record-details";
+import { LocationSelect } from "@/components/record-select";
+import { LoadMore } from "@/components/ui/load-more";
+import { pageUrl, useMorePages } from "@/lib/use-more-pages";
+import { useList, errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/wms-api";
 import { useFocusOpen } from "@/lib/use-focus-row";
 import { useCan } from "@/lib/route-access";
+import type { Picked } from "@/lib/picked";
 
 const shell = pageShell.wide;
 const STATE_TONE: Record<string, Tone> = {
@@ -43,26 +49,21 @@ const MOVE_TYPES = [
 
 function ItemDetail({
   item: initial,
-  locMap,
-  locations,
   onClose,
   onChanged,
 }: {
   item: api.InventoryItem;
-  locMap: Record<string, string>;
-  locations: api.WarehouseLocation[];
   onClose: () => void;
   onChanged: () => void;
 }) {
   const [item, setItem] = React.useState(initial);
-  const moves = useResource(
-    () => api.getMovements(item.inventory_item_id),
-    [item.inventory_item_id],
-  );
+  const movesUrl = pageUrl(api.movementsPath(item.inventory_item_id));
+  const moves = useList<api.StockMovement>(movesUrl);
+  const pages = useMorePages(movesUrl, moves.rows, { keyOf: (m) => m.stock_movement_id });
   const [type, setType] =
     React.useState<(typeof MOVE_TYPES)[number]["key"]>("receive");
   const [qty, setQty] = React.useState("");
-  const [toLoc, setToLoc] = React.useState("");
+  const [toLoc, setToLoc] = React.useState<Picked>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const isTransfer = type === "transfer";
@@ -80,11 +81,11 @@ function ItemDetail({
       const row = await api.moveStock(item.inventory_item_id, {
         movement_kind: def.kind,
         qty: q,
-        to_location: isTransfer ? toLoc || undefined : undefined,
+        to_location: isTransfer ? toLoc?.id : undefined,
       });
       setItem(row);
       setQty("");
-      setToLoc("");
+      setToLoc(null);
       moves.reload();
       onChanged();
     } catch (err) {
@@ -134,8 +135,8 @@ function ItemDetail({
       label: "From → To",
       render: (m) => (
         <span className="text-muted-foreground">
-          {m.from_location ? locMap[m.from_location] || "—" : "—"} →{" "}
-          {m.to_location ? locMap[m.to_location] || "—" : "—"}
+          {api.slotLabel({ zone: m.from_zone, aisle: m.from_aisle, rack: m.from_rack, bin: m.from_bin, yard: m.from_yard }) || "—"} →{" "}
+          {api.slotLabel({ zone: m.to_zone, aisle: m.to_aisle, rack: m.to_rack, bin: m.to_bin, yard: m.to_yard }) || "—"}
         </span>
       ),
     },
@@ -147,7 +148,7 @@ function ItemDetail({
       onClose={onClose}
       size="xl"
       title={item.sku ? `${item.sku} · ${item.description}` : item.description}
-      description={`On hand ${num(item.qty_on_hand)} ${item.uom || "unit"} · ${locMap[item.location_id || ""] || "no location"}`}
+      description={`On hand ${num(item.qty_on_hand)} ${item.uom || "unit"} · ${api.slotLabel(item) || "no location"}`}
     >
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -186,17 +187,7 @@ function ItemDetail({
             </Field>
             {isTransfer ? (
               <Field label="To Location">
-                <Select
-                  value={toLoc}
-                  onChange={(e) => setToLoc(e.target.value)}
-                >
-                  <option value="">—</option>
-                  {locations.map((l) => (
-                    <option key={l.location_id} value={l.location_id}>
-                      {api.locationLabel(l)}
-                    </option>
-                  ))}
-                </Select>
+                <LocationSelect label={tr("To Location")} value={toLoc} onChange={setToLoc} />
               </Field>
             ) : (
               <Field label={tr("Quantity")}>
@@ -227,7 +218,7 @@ function ItemDetail({
           </h3>
           <DataList
             columns={mvCols}
-            rows={moves.data}
+            rows={moves.rows && pages.rows}
             error={moves.error}
             loading={moves.loading}
             rowKey={(m) => m.stock_movement_id}
@@ -236,27 +227,28 @@ function ItemDetail({
               hint: "Receive or adjust stock to log a movement.",
             }}
           />
+          <LoadMore pages={pages} />
         </div>
+
+        <RecordDetails kind="inventory" id={item.inventory_item_id} readWith={[item, moves.rows]} />
       </div>
     </Modal>
   );
 }
 
 function NewItemForm({
-  locations,
   onClose,
   onSaved,
 }: {
-  locations: api.WarehouseLocation[];
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const [location, setLocation] = React.useState<Picked>(null);
   const [f, setF] = React.useState({
     description: "",
     sku: "",
     qty_on_hand: "",
     uom: "",
-    location_id: "",
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
@@ -271,7 +263,7 @@ function NewItemForm({
         sku: f.sku || undefined,
         qty_on_hand: f.qty_on_hand === "" ? undefined : Number(f.qty_on_hand),
         uom: f.uom || undefined,
-        location_id: f.location_id || undefined,
+        location_id: location?.id,
       });
       onSaved();
       onClose();
@@ -323,17 +315,7 @@ function NewItemForm({
             />
           </Field>
           <Field label={tr("Location")}>
-            <Select
-              value={f.location_id}
-              onChange={(e) => set("location_id", e.target.value)}
-            >
-              <option value="">—</option>
-              {locations.map((l) => (
-                <option key={l.location_id} value={l.location_id}>
-                  {api.locationLabel(l)}
-                </option>
-              ))}
-            </Select>
+            <LocationSelect value={location} onChange={setLocation} clearable />
           </Field>
         </div>
         {error && <ErrorState message={error} />}
@@ -361,24 +343,18 @@ function NewItemForm({
 
 export function InventoryPage() {
   const can = useCan("MOD-35");
-  const items = useResource(() => api.listInventory(), []);
-  const locs = useResource(() => api.listLocations(), []);
+  const items = useRegister<api.InventoryItem>(api.INVENTORY_PATH, {}, { opensBy: "-created_at" });
   const [view, setView] = React.useState<api.InventoryItem | null>(null);
   const [creating, setCreating] = React.useState(false);
   // `?focus=<inventory_item_id>` — a location 360's drill-in opens the item.
-  useFocusOpen(items.data, (i) => i.inventory_item_id, setView);
-  const locMap = React.useMemo(() => {
-    const m: Record<string, string> = {};
-    (locs.data || []).forEach((l) => {
-      m[l.location_id] = api.locationLabel(l);
-    });
-    return m;
-  }, [locs.data]);
+  useFocusOpen(items.rows, (i) => i.inventory_item_id, setView);
 
   const cols: Column<api.InventoryItem>[] = [
     {
       key: "sku",
-      label: "SKU",
+      label: tr("SKU"),
+      sort: "sku",
+      sortAs: "name",
       render: (i) => (
         <span className="num text-muted-foreground">{i.sku || "—"}</span>
       ),
@@ -395,13 +371,15 @@ export function InventoryPage() {
       label: "Location",
       render: (i) => (
         <span className="text-muted-foreground">
-          {locMap[i.location_id || ""] || "—"}
+          {api.slotLabel(i) || "—"}
         </span>
       ),
     },
     {
       key: "qty",
-      label: "On Hand",
+      label: tr("On Hand"),
+      sort: "qty_on_hand",
+      sortAs: "figure",
       className: "num text-right",
       render: (i) => `${num(i.qty_on_hand)} ${i.uom || ""}`,
     },
@@ -435,25 +413,20 @@ export function InventoryPage() {
       />
       <HubTabs />
       <DataList
+        {...items.table}
         columns={cols}
-        rows={items.data}
-        error={items.error}
-        loading={items.loading}
         rowKey={(i) => i.inventory_item_id}
         empty={{ title: "No stock", hint: "Add a stock item to get started." }}
       />
       {view && (
         <ItemDetail
           item={view}
-          locMap={locMap}
-          locations={locs.data || []}
           onClose={() => setView(null)}
           onChanged={items.reload}
         />
       )}
       {creating && (
         <NewItemForm
-          locations={locs.data || []}
           onClose={() => setCreating(false)}
           onSaved={items.reload}
         />

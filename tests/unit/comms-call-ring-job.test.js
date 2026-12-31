@@ -14,6 +14,7 @@ const META = { slug: "acme" };
 beforeEach(() => {
   jest.spyOn(callService, "ringPush").mockResolvedValue({ pushed: true });
   jest.spyOn(callService, "ringCancel").mockResolvedValue({ pushed: true });
+  jest.spyOn(callService, "ringRecording").mockResolvedValue({ pushed: true });
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -26,6 +27,12 @@ test("a ring job pushes that alert, and can queue the next (it gets the tenant)"
 test("a cancel job replaces the ring with the outcome it carries", async () => {
   await handler({ name: "cancel", data: { callId: "c1", tenantMeta: META, env: "live", outcome: "answered" } });
   expect(callService.ringCancel.mock.calls[0][1]).toEqual({ callId: "c1", outcome: "answered", tenantSlug: "acme" });
+  expect(callService.ringPush).not.toHaveBeenCalled();
+});
+
+test("a recording job corrects the ring that is out, and is never taken for a new alert", async () => {
+  await handler({ name: "recording", data: { callId: "c1", tenantMeta: META, env: "live" } });
+  expect(callService.ringRecording.mock.calls[0][1]).toEqual({ callId: "c1", tenantSlug: "acme" });
   expect(callService.ringPush).not.toHaveBeenCalled();
 });
 

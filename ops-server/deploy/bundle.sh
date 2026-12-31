@@ -34,9 +34,9 @@ mkdir -p "$STAGE/edge" "$STAGE/site" "$STAGE/watch" "$STAGE/watcher" "$STAGE/bac
 cp -R "$ROOT/ops-server/edge/conf" "$ROOT/ops-server/edge/docker-compose.yml" "$STAGE/edge/"
 cp -R "$ROOT/platform-console/dist/." "$STAGE/site/"
 cp "$ROOT/ops-server/watch/watch.js" "$ROOT/src/services/platform/watch-pass.js" "$ROOT/src/services/platform/backup-ladder.js" "$ROOT/src/services/platform/host-perf.js" "$STAGE/watch/"
-cp "$ROOT/ops/monitoring/watcher/watcher.js" "$ROOT/ops/monitoring/watcher/docker-compose.yml" "$ROOT/ops/monitoring/watcher/install.sh" "$ROOT/src/services/platform/alert-mail.js" "$ROOT/scripts/ops/host-collector.js" "$ROOT/src/services/platform/host-perf.js" "$ROOT/scripts/ops/edge-log.js" "$ROOT/scripts/ops/container-state.js" "$STAGE/watcher/"
+cp "$ROOT/ops/monitoring/watcher/watcher.js" "$ROOT/ops/monitoring/watcher/docker-compose.yml" "$ROOT/ops/monitoring/watcher/install.sh" "$ROOT/src/services/platform/alert-mail.js" "$ROOT/scripts/ops/host-collector.js" "$ROOT/src/services/platform/host-perf.js" "$ROOT/scripts/ops/edge-log.js" "$ROOT/scripts/ops/container-state.js" "$ROOT/ops-server/deploy/pull-images.sh" "$STAGE/watcher/"
 cp "$ROOT/ops-server/backup-agent/"{agent.js,mail.js,Dockerfile,docker-compose.yml,install.sh} "$ROOT/src/services/platform/backup-ladder.js" "$ROOT/src/services/platform/alert-mail.js" "$STAGE/backup-agent/"
-cp "$ROOT/ops-server/deploy/"{install-all.sh,receive.sh,tls-mode.sh} "$STAGE/"
+cp "$ROOT/ops-server/deploy/"{install-all.sh,pull-images.sh,receive.sh,tls-mode.sh} "$STAGE/"
 
 # The live copy (doc/STANDBY.md): the agent with the database objects it
 # shares with the main server and the mail it shares with the other ops

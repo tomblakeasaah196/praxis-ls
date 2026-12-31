@@ -188,7 +188,7 @@ function buildWhere(q = {}, { includeStage = true } = {}) {
 
 const SORTABLE = ["created_at", "public_ref", "stage", "requester_name", "settled_at"];
 const orderBy = (q = {}) =>
-  `ORDER BY q.${SORTABLE.includes(q.sort) ? q.sort : "created_at"} ${q.dir === "asc" ? "ASC" : "DESC"}`;
+  `ORDER BY q.${SORTABLE.includes(q.sort) ? q.sort : "created_at"} ${q.dir === "asc" ? "ASC" : "DESC"}, q.quote_request_id`;
 
 /**
  * The row as every list reads it: the request, plus the words a person needs
@@ -431,7 +431,7 @@ async function clientForLink(client, clientId) {
     `SELECT cm.client_id, cm.name, cm.is_active,
             CASE WHEN u.status = 'ACTIVE' THEN cm.relationship_manager_user_id END AS account_manager_user_id
        FROM client_master cm
-       LEFT JOIN app_user u ON u.user_id = cm.relationship_manager_user_id
+       LEFT JOIN person_seen u ON u.user_id = cm.relationship_manager_user_id
       WHERE cm.client_id = $1`,
     [clientId],
   );
@@ -564,7 +564,7 @@ async function chatAttachment(client, attachmentId) {
 async function lifecycle(client, quoteRequestId) {
   const { rows } = await client.query(
     `SELECT action, after_json->>'stage' AS stage, created_at AS at
-       FROM immutable_ledger
+       FROM ledger_seen
       WHERE entity_ref = $1
         AND action = ANY($2::text[])
       ORDER BY created_at ASC, ledger_id ASC

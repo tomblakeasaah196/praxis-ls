@@ -151,10 +151,13 @@ async function advanceTotals(client, dossierId) {
  * DRAFT dossier is half-finished wizard state rather than a file — it has no
  * business appearing on a cost sheet. tests/unit/dossier-draft-isolation
  * enforces this and caught the first draft of this query reading `dossier`.
+ *
+ * `every` answers with all of them, for a total or a sheet that says "every
+ * file"; a list reads a page. It is the caller's to say, never the address's.
  */
-async function portfolio(client, q = {}) {
+async function portfolio(client, q = {}, { every = false } = {}) {
   const { limit, offset } = page(q);
-  const params = [limit, offset];
+  const params = every ? [] : [limit, offset];
   const wh = [];
   if (q.dossier_id) { params.push(q.dossier_id); wh.push("d.dossier_id = $" + params.length); }
   if (q.client_id) { params.push(q.client_id); wh.push("d.client_id = $" + params.length); }
@@ -185,8 +188,8 @@ async function portfolio(client, q = {}) {
            FROM advance av WHERE av.dossier_id = d.dossier_id
        ) adv ON true
       WHERE (b.total IS NOT NULL OR a.total IS NOT NULL)${where}
-      ORDER BY d.created_at DESC
-      LIMIT $1 OFFSET $2`,
+      ORDER BY d.created_at DESC, d.dossier_id
+      ${every ? "" : "LIMIT $1 OFFSET $2"}`,
     params,
   );
   return rows;

@@ -14,6 +14,10 @@ import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
+const W = vi.hoisted(() => ({ dial: vi.fn(async () => {}) }));
+vi.mock("./call-session", async (orig) => ({ ...(await orig<typeof import("./call-session")>()), dial: W.dial }));
+
+import { resetCallCapabilities } from "./call-capabilities";
 import { CallsListPage } from "./calls-list";
 import { CallRecordPage, CallRecordModal } from "./call-record";
 
@@ -54,6 +58,8 @@ const summaryView = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   localStorage.setItem("praxis.user", JSON.stringify({ user_id: ME }));
+  resetCallCapabilities();
+  W.dial.mockClear();
 });
 afterEach(() => {
   localStorage.removeItem("praxis.user");
@@ -81,6 +87,38 @@ describe("the Calls list", () => {
     // Day first ("24 Sep 2026", or "24 Sept 2026" on newer ICU), never "Sep 24".
     expect(screen.getAllByText(/^24 Sept? 2026/).length).toBeGreaterThan(0);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("offers Call Back on a missed and on a lost call, as an icon that says whom it calls", async () => {
+    const { container } = renderScreen(<CallsListPage />, {
+      routes: {
+        "/smartcomm/calls/capabilities": { calls: true, can_dial: true, recording: true, settings_admin: false },
+        "/smartcomm/calls": [
+          row({ call_id: "c1" }),
+          row({ call_id: "c2", caller_id: THEM, callee_id: ME, status: "BUSY", end_reason: "busy", duration_seconds: null }),
+          row({ call_id: "c3", status: "FAILED", end_reason: "ice_failed", connected_at: "2026-09-24T13:00:10.000Z" }),
+        ],
+      },
+    });
+    expect((await screen.findAllByText("Connection lost")).length).toBeGreaterThan(0);
+    // Missed: called by Awa. Lost: my own call to Bruno. The first call ended well.
+    expect((await screen.findAllByRole("button", { name: "Call Awa Diallo back" })).length).toBeGreaterThan(0);
+    const lost = screen.getAllByRole("button", { name: "Call Bruno Kamga back" });
+    expect(lost.length).toBeGreaterThan(0);
+    expect(await axe(container)).toHaveNoViolations();
+    fireEvent.click(lost[0]);
+    expect(W.dial).toHaveBeenCalledWith("g1", "Bruno Kamga", null);
+  });
+
+  it("offers no Call Back to a person who may not start a call", async () => {
+    renderScreen(<CallsListPage />, {
+      routes: {
+        "/smartcomm/calls/capabilities": { calls: true, can_dial: false, recording: true, settings_admin: false },
+        "/smartcomm/calls": [row({ call_id: "c2", caller_id: THEM, callee_id: ME, status: "NO_ANSWER", end_reason: "no_answer" })],
+      },
+    });
+    expect((await screen.findAllByText("Missed")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /back$/ })).toBeNull();
   });
 
   it("says what to do when there are no calls", async () => {
@@ -213,18 +251,6 @@ describe("a call's page", () => {
     expect(screen.queryByRole("button", { name: "Show Transcript" })).toBeNull();
   });
 
-  it("a call answered without recording says that, not just 'not recorded' (PR-6, F7)", async () => {
-    renderScreen(<CallRecordPage />, {
-      ...at,
-      routes: {
-        "/smartcomm/calls/c1": row({
-          transcription_state: "NO_RECORDING", recording_enabled: false, recording_declined_at: "2026-09-25T08:00:00Z",
-        }),
-      },
-    });
-    expect(await screen.findByText("This call was answered without recording, so there is no summary.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Show Transcript" })).toBeNull();
-  });
   it("a call nobody answered says so once, with no transcript and nothing transcribing (C1)", async () => {
     renderScreen(<CallRecordPage />, {
       ...at,

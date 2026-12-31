@@ -62,6 +62,8 @@ import { PlusIcon, PhoneIcon, ArrowLeftIcon } from "@/components/ui/icons";
 import { chatCallLabel } from "./call/call-labels";
 import { useImmersive } from "@/lib/immersive";
 import { useCommsSurface, useCommsCompact } from "./drawer/comms-surface";
+import { useCallInChat } from "./call/group-here";
+import { GroupCallKey, RowCallLine, RowJoinKey, RowMarksAbove } from "./call/group-start";
 import { ThreadCallStrip } from "./call/thread-call-strip";
 import { useCallCapabilities } from "./call/call-capabilities";
 import { useBranding } from "@/app/branding/branding-context";
@@ -253,7 +255,7 @@ function channelPreview(c: api.Channel): string {
   return tr("No messages yet");
 }
 
-function ChannelRow({
+export function ChannelRow({
   c,
   active,
   senderName,
@@ -268,6 +270,8 @@ function ChannelRow({
   onClick: () => void;
 }) {
   const unread = c.unread || 0;
+  // A call going on here is the news, ahead of the last message.
+  const groupCall = useCallInChat(c.group_id, c.group_call);
   /* Who said it, on group channels: in a DIRECT conversation there are two
    * people and the avatar already says which half is which, but "Voice note"
    * under "Ops Task Force" is useless without a name on it. */
@@ -293,6 +297,30 @@ function ChannelRow({
     : showSender
       ? tv("{{label}}: {{value}}", { label: senderName, value: channelPreview(c) })
       : offlineSince || channelPreview(c);
+  /* What waits for the reader here. */
+  const marks = (
+    <>
+      {/* Somebody named the reader in what is unread here. */}
+      {unread > 0 && c.mention_unread && (
+        <span
+          role="img"
+          aria-label={tr("You were mentioned")}
+          title={tr("You were mentioned")}
+          data-mark="mentioned"
+          className="chat-unread-dot grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[10px] font-bold text-primary-foreground"
+        >
+          @
+        </span>
+      )}
+      {unread > 0 && (
+        <span
+          className="chat-unread-dot grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1 text-[9px] font-bold text-primary-foreground"
+        >
+          {unread}
+        </span>
+      )}
+    </>
+  );
   return (
     <div className="relative">
     <button
@@ -345,15 +373,19 @@ function ChannelRow({
           </span>
           <span
             className={cn(
-              "shrink-0 text-[10px]",
+              "flex shrink-0 items-center gap-1.5 text-[10px]",
               unread > 0
                 ? "font-semibold text-primary-ink"
                 : "text-muted-foreground",
             )}
           >
+            {groupCall && <RowMarksAbove groupId={c.group_id} call={groupCall}>{marks}</RowMarksAbove>}
             {fmtRelative(c.last_activity_at || c.last_message?.created_at)}
           </span>
         </span>
+        {groupCall ? (
+          <RowCallLine groupId={c.group_id} call={groupCall}>{marks}</RowCallLine>
+        ) : (
         <span className="mt-0.5 flex items-center justify-between gap-1">
           <span
             className={cn(
@@ -368,26 +400,9 @@ function ChannelRow({
             {callLabel && <PhoneIcon width={11} height={11} className="shrink-0" aria-hidden />}
             <span className="truncate">{preview}</span>
           </span>
-          {/* Somebody named the reader in what is unread here. */}
-          {unread > 0 && c.mention_unread && (
-            <span
-              role="img"
-              aria-label={tr("You were mentioned")}
-              title={tr("You were mentioned")}
-              data-mark="mentioned"
-              className="chat-unread-dot grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[10px] font-bold text-primary-foreground"
-            >
-              @
-            </span>
-          )}
-          {unread > 0 && (
-            <span
-              className="chat-unread-dot grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1 text-[9px] font-bold text-primary-foreground"
-            >
-              {unread}
-            </span>
-          )}
+          {marks}
         </span>
+        )}
       </span>
     </button>
     {/* The avatar opens the person card, WhatsApp's way. A sibling laid over
@@ -400,6 +415,9 @@ function ChannelRow({
       >
         <span className="sr-only">{channelTitle(c)}</span>
       </PersonAvatarButton>
+    )}
+    {groupCall && (
+      <RowJoinKey groupId={c.group_id} name={channelTitle(c)} call={groupCall} className="absolute right-2.5 top-[34px]" />
     )}
     </div>
   );
@@ -1568,6 +1586,7 @@ function Thread({
             <PhoneIcon width={18} height={18} />
           </button>
         )}
+        {ch.data && ch.data.kind !== "DIRECT" && <GroupCallKey channel={ch.data} running={fromList?.group_call} />}
         {/* The conversation menu (audit K4): Group Info, pin and leave. */}
         {ch.data && (
           <ConversationMenu
@@ -1598,7 +1617,7 @@ function Thread({
       )}
 
       {/* The call of this conversation: the ring banner, then the live strip (O4). */}
-      <ThreadCallStrip groupId={channelId} />
+      <ThreadCallStrip groupId={channelId} running={fromList?.group_call} />
 
       <div
         ref={scrollerRef}
@@ -1684,7 +1703,14 @@ function Thread({
                   <DayDivider iso={item.at} />
                 )}
                 {item.kind === "call" ? (
-                  <CallLine call={item.call} meId={meId || null} time={timeShort(item.call.started_at)} />
+                  <CallLine
+                    call={item.call}
+                    meId={meId || null}
+                    time={timeShort(item.call.started_at)}
+                    peer={ch.data?.kind === "DIRECT"
+                      ? { groupId: ch.data.group_id, name: channelTitle(ch.data), photo: ch.data.partner_avatar_ref ?? null }
+                      : null}
+                  />
                 ) : item.kind === "event" ? (
                   <GroupEventLine event={item.event} meId={meId || null} time={timeShort(item.event.created_at)} />
                 ) : item.kind === "pending" ? (
@@ -1855,7 +1881,6 @@ function Thread({
 
       <ForwardDialog
         message={forwarding}
-        channels={channels}
         currentChannelId={channelId}
         onClose={() => setForwarding(null)}
         onForwarded={onSent}

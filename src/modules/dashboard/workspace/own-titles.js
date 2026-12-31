@@ -32,6 +32,9 @@ const BLANKS = {
   // A client or a visitor, written as they are on their record.
   party: { pattern: ".+", none: { en: "a client", fr: "un client" } },
   file: { pattern: "\\S*\\d\\S*" },
+  // A text of Learning, as it is named, and "12" or "12-15".
+  document: { pattern: ".+" },
+  pages: { pattern: "\\d+(?:-\\d+)?" },
 };
 
 /** By name, in the order they are tried: the fuller sentence first. */
@@ -45,6 +48,10 @@ const TITLES = {
   PAYMENT: { on: "payment_proof", en: "Confirm the payment from {party}", fr: "Confirmer le paiement de {party}" },
   ANSWER: { on: "client_request", en: "Check the answer from {party}", fr: "Vérifier la réponse de {party}" },
   DOCUMENT: { on: "client_request", en: "Check the document from {party}", fr: "Vérifier le document de {party}" },
+  // Ask to Read (vault/reference/reference.asks.js): the name of the text is in the language of whoever reads it.
+  READ_AGAIN: { on: "reading_request", en: "Read the new edition of {document}", fr: "Lire la nouvelle édition de {document}" },
+  READ_PAGES: { on: "reading_request", en: "Read {document}, p. {pages}", fr: "Lire {document}, p. {pages}" },
+  READ: { on: "reading_request", en: "Read {document}", fr: "Lire {document}" },
   INTERVIEW_FOR: { on: "applicant", event: true, en: "Interview: {person} for {post}", fr: "Entretien : {person} pour {post}" },
   INTERVIEW: { on: "applicant", event: true, en: "Interview: {person}", fr: "Entretien : {person}" },
 };

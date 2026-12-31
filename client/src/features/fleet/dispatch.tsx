@@ -10,17 +10,20 @@ import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { Button } from "@/components/ui/button";
 import { DocButton } from "@/components/doc-button";
 import { Input } from "@/components/ui/input";
-import { Modal, Field, Select } from "@/components/ui/modal";
+import { Modal, Field } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { DriverSelect, VehicleSelect } from "@/components/record-select";
+import { errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { reportActionError } from "@/lib/action-error";
 import { useCan, useCanMove } from "@/lib/route-access";
+import type { Picked } from "@/lib/picked";
 import { transitionActions } from "@praxis/shared";
 
 const shell = pageShell.wide;
@@ -113,28 +116,21 @@ function NewDispatchForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const vehicles = useResource(() => api.listVehicles(), []);
-  const { rows: drivers } = useList<{
-    employee_id: string;
-    full_name?: string;
-  }>("/employees");
-  const [f, setF] = React.useState({
-    vehicle_id: "",
-    driver_employee_id: "",
-    dossier_id: "",
-  });
-  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const [vehicle, setVehicle] = React.useState<Picked>(null);
+  const [driver, setDriver] = React.useState<Picked>(null);
+  const [dossierId, setDossierId] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!vehicle) return;
     setBusy(true);
     setError(null);
     try {
       await api.createDispatch({
-        vehicle_id: f.vehicle_id,
-        driver_employee_id: f.driver_employee_id || undefined,
-        dossier_id: f.dossier_id || undefined,
+        vehicle_id: vehicle.id,
+        driver_employee_id: driver?.id,
+        dossier_id: dossierId || undefined,
       });
       onSaved();
       onClose();
@@ -153,31 +149,10 @@ function NewDispatchForm({
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Vehicle")} required>
-          <Select
-            value={f.vehicle_id}
-            onChange={(e) => set("vehicle_id", e.target.value)}
-          >
-            <option value="">—</option>
-            {(vehicles.data || []).map((v) => (
-              <option key={v.vehicle_id} value={v.vehicle_id}>
-                {v.registration || v.vehicle_id.slice(0, 8)}
-                {v.category ? ` · ${v.category}` : ""}
-              </option>
-            ))}
-          </Select>
+          <VehicleSelect value={vehicle} onChange={setVehicle} />
         </Field>
         <Field label={tr("Driver")}>
-          <Select
-            value={f.driver_employee_id}
-            onChange={(e) => set("driver_employee_id", e.target.value)}
-          >
-            <option value="">—</option>
-            {(drivers || []).map((d) => (
-              <option key={d.employee_id} value={d.employee_id}>
-                {d.full_name || d.employee_id}
-              </option>
-            ))}
-          </Select>
+          <DriverSelect value={driver} onChange={setDriver} clearable />
         </Field>
         <Field
           label={tr("Operations File")}
@@ -185,9 +160,9 @@ function NewDispatchForm({
         >
           <OperationsFilePicker
             label={tr("Operations file")}
-            value={f.dossier_id || null}
-            onSelect={(picked) => set("dossier_id", picked.dossier_id)}
-            onClear={() => set("dossier_id", "")}
+            value={dossierId || null}
+            onSelect={(picked) => setDossierId(picked.dossier_id)}
+            onClear={() => setDossierId("")}
           />
         </Field>
         {error && <ErrorState message={error} />}
@@ -200,7 +175,7 @@ function NewDispatchForm({
           >
             Cancel
           </Button>
-          <Button type="submit" loading={busy} disabled={!f.vehicle_id || busy}>
+          <Button type="submit" loading={busy} disabled={!vehicle || busy}>
             Assign
           </Button>
         </div>
@@ -214,7 +189,7 @@ export function DispatchPage() {
   // A status move asks for a different grant per target state. The map is the
   // one the route mounts, so only the moves this role may make are offered.
   const mayMove = useCanMove("MOD-42", transitionActions.dispatchStatus);
-  const disp = useResource(() => api.listDispatch(), []);
+  const disp = useRegister<api.Dispatch>("/dispatch", {}, { opensBy: "-check_out_at" });
   const [creating, setCreating] = React.useState(false);
   const [odo, setOdo] = React.useState<{
     dispatch: api.Dispatch;
@@ -265,7 +240,8 @@ export function DispatchPage() {
     },
     {
       key: "out",
-      label: "Out",
+      label: tr("Out"),
+      sort: "check_out_at",
       render: (d) => (
         <span className="num text-muted-foreground">
           {d.check_out_at
@@ -276,7 +252,8 @@ export function DispatchPage() {
     },
     {
       key: "in",
-      label: "In",
+      label: tr("In"),
+      sort: "check_in_at",
       render: (d) => (
         <span className="num text-muted-foreground">
           {d.check_in_at
@@ -335,10 +312,8 @@ export function DispatchPage() {
       />
       <HubTabs />
       <DataList
+        {...disp.table}
         columns={cols}
-        rows={disp.data}
-        error={disp.error}
-        loading={disp.loading}
         rowKey={(d) => d.fleet_dispatch_id}
         empty={{
           title: "No dispatches",

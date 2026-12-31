@@ -64,6 +64,7 @@ import { amount, money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/operations-api";
 import { incoterms, serviceScope } from "@shared";
 import { Select } from "@/components/ui/modal";
+import { RecordDetails } from "@/components/record-details";
 import { cardLabel, flowLabel, incotermLabel } from "@/lib/quote-request-api";
 import { ServiceTypeAssumptions } from "./service-type-assumptions";
 import { useLiveOnly } from "./service-types-live";
@@ -883,13 +884,14 @@ function DossiersTab({
    *  drawn at all (ST-06), rather than drawn as a column of dashes. */
   masked: boolean;
 }) {
-  /** One file's billed figure, in its own currency. A file billed in more than
-   *  one currency has no single total, and says so rather than adding them. */
+  /** One file's billed figure, credit notes taken off, in its own currency. A file
+   *  billed in more than one currency has no single total, and says so rather than
+   *  adding them; one credited in full was billed 0, which is not "never billed". */
   const billed = (d: api.ServiceTypeDossierRow) =>
     d.billed_mixed
       ? tr("Several currencies")
-      : Number(d.billed_ttc) > 0
-        ? money(d.billed_ttc ?? 0, d.billed_currency || undefined)
+      : d.billed_currency
+        ? money(d.billed_ttc ?? 0, d.billed_currency)
         : "—";
   const stage = (d: api.ServiceTypeDossierRow) =>
     stageLabel(d.current_milestone, d.current_milestone_en) ||
@@ -1174,6 +1176,7 @@ function OverviewTab({
         </div>
       </div>
       <QuoteCardPanel st={st} onSaveMode={onSaveMode} canEdit={canEdit} />
+      <RecordDetails kind="service_type" id={st.service_type_id} readWith={d} />
     </div>
   );
 }

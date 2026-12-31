@@ -6,6 +6,7 @@ import type { SigningProof } from "@/lib/signing-proof";
 import { tenant, tenantDownload, uploadFile } from "./api-client";
 import { langParam } from "./i18n";
 import type { ShipmentDetails } from "./operations-api";
+import { ALL_ACCOUNTS } from "./treasury-api";
 import type { CompanyVat } from "./vat";
 
 /* ── Costing sheets(/costings) ── */
@@ -289,8 +290,6 @@ const qs = (query: Record<string, unknown> = {}) => {
   const s = p.toString();
   return s ? `?${s}` : "";
 };
-export const listCostings = (query: CostingListQuery = {}) =>
-  tenant<Costing[]>(`/costings${qs(query as Record<string, unknown>)}`);
 
 /** Counts by status and total TTC in XAF, over the SAME filter the page used —
  *  so "Approved: 3" means three matching sheets, not three on this page. */
@@ -603,9 +602,7 @@ export type CostPortfolioKpis = {
   total_balance: number;
   overall_coverage_percent: number | null;
 };
-/** Portfolio-wide cost tracking — the legacy master sheet, restored. */
-export const costPortfolio = () =>
-  tenant<CostPortfolioRow[]>("/cost-tracking/portfolio");
+/** The figures of the portfolio-wide sheet (`/cost-tracking/portfolio`), over every file. */
 export const costPortfolioKpis = () =>
   tenant<CostPortfolioKpis>("/cost-tracking/kpis");
 
@@ -1395,7 +1392,6 @@ export type CashRequestInput = {
   is_cash_advance?: boolean;
   lines?: CashLine[];
 };
-export const listCashRequests = () => tenant<CashRequest[]>("/cash-requests");
 export const createCashRequest = (body: CashRequestInput) =>
   tenant<CashRequest>("/cash-requests", { method: "POST", body });
 /** Import the budget lines from the linked APPROVED_LOCKED costing (10720). */
@@ -1925,7 +1921,7 @@ export const FINANCE_ADVANCES: RegiePort = {
   retire: retireRegie,
   returnCash: returnRegieCash,
   cashBoxes: async () =>
-    (await tenant<CashBox[]>("/treasury-accounts"))
+    (await tenant<CashBox[]>(ALL_ACCOUNTS))
       .filter((b) => b.coa_code)
       // Cash boxes first: that is where returned notes go.
       .sort((x, y) => Number(/CASH/.test(y.kind || "")) - Number(/CASH/.test(x.kind || ""))),

@@ -22,8 +22,8 @@
 
 import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
+import { UserSelect } from "@/components/record-select";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/modal";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
 import { PageSkeleton } from "@/components/ui/skeleton";
@@ -33,7 +33,7 @@ import { Pill } from "@/components/ui/pill";
 import { RowActions } from "@/components/ui/row-actions";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
-import { useList, errMsg } from "@/lib/use-resource";
+import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { dateTimeFmt, enumLabel } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
@@ -54,6 +54,7 @@ import { WorkEmailNotice } from "./work-email";
 import { RoleChips } from "./role-chips";
 import { useSessionHistory } from "./use-session-history";
 import { authorityLabel } from "@/lib/rbac";
+import type { Picked } from "@/lib/picked";
 
 function Chips<T>({
   items,
@@ -98,13 +99,11 @@ function Heading({ children, action }: { children: React.ReactNode; action?: Rea
 export function PersonPage({
   userId,
   roles,
-  people,
   onBack,
   onChanged,
 }: {
   userId: string;
   roles: Role[];
-  people: User[];
   onBack: () => void;
   /** Their login changed here: the list of users is read again. */
   onChanged: () => void;
@@ -124,8 +123,10 @@ export function PersonPage({
   const [loadErr, setLoadErr] = React.useState<string | null>(null);
   const [roleIds, setRoleIds] = React.useState<string[]>([]);
   const [savingRoles, setSavingRoles] = React.useState(false);
-  const [copyFrom, setCopyFrom] = React.useState("");
-  const caps = useList<Capability>("/capabilities");
+  const [copyFrom, setCopyFrom] = React.useState<Picked>(null);
+  const caps = useList<Capability>("/capabilities?limit=200");
+  // Their login, for the work email HR changed.
+  const login = useResource(() => tenant<User>(`/users/${userId}`), [userId]);
   const [scopes, setScopes] = React.useState<ScopeNode[]>([]);
   const sessions = useSessionHistory(seesSessions ? `/sessions/users/${userId}` : null);
 
@@ -175,19 +176,18 @@ export function PersonPage({
   }
 
   async function copyAccess() {
-    const from = people.find((p) => p.user_id === copyFrom);
-    if (!from) return;
+    if (!copyFrom) return;
     const ok = await confirm({
       title: tr("Give this person the same access?"),
-      body: tv("{{person}} gets exactly the roles and extra access of {{name}}. What they have now is replaced. Signing authorities and branch access are not copied.", { person: name, name: from.full_name || from.email }),
+      body: tv("{{person}} gets exactly the roles and extra access of {{name}}. What they have now is replaced. Signing authorities and branch access are not copied.", { person: name, name: copyFrom.name }),
       confirmLabel: tr("Copy Access"),
       destructive: true,
     });
     if (!ok) return;
     try {
-      await copyPersonAccess(userId, from.user_id);
+      await copyPersonAccess(userId, copyFrom.id);
       toast.success(tr("Access copied."));
-      setCopyFrom("");
+      setCopyFrom(null);
       load();
     } catch (e) {
       toast.error(errMsg(e));
@@ -285,10 +285,11 @@ export function PersonPage({
       <LiveUsersNotice className="mb-4" />
       <div className="space-y-8">
         <WorkEmailNotice
-          user={people.find((p) => p.user_id === userId)}
+          user={login.data ?? undefined}
           canAnswer={can("edit") && (!data.is_ceo || access.isCeo)}
           onChanged={() => {
             onChanged();
+            login.reload();
             load();
           }}
         />
@@ -323,21 +324,16 @@ export function PersonPage({
               action={
                 mayExtras && (
                   <div className="flex items-center gap-2">
-                    <Select
-                      aria-label={tr("Copy access from")}
-                      value={copyFrom}
-                      onChange={(e) => setCopyFrom(e.target.value)}
-                      className="h-9 w-56"
-                    >
-                      <option value="">{tr("Copy access from…")}</option>
-                      {people
-                        .filter((p) => p.user_id !== userId)
-                        .map((p) => (
-                          <option key={p.user_id} value={p.user_id}>
-                            {p.full_name || p.email}
-                          </option>
-                        ))}
-                    </Select>
+                    <div className="w-56">
+                      <UserSelect
+                        label={tr("Copy access from")}
+                        placeholder={tr("Copy access from…")}
+                        value={copyFrom}
+                        onChange={setCopyFrom}
+                        without={userId}
+                        clearable
+                      />
+                    </div>
                     <Button size="sm" variant="outline" disabled={!copyFrom} onClick={copyAccess}>
                       {tr("Copy")}
                     </Button>

@@ -680,6 +680,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "DELETE /api/tenant/reference/reading/highlights/:highlightId": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "DELETE /api/tenant/reports/saved/:id": {
       "auth": true,
       "rbac": true,
@@ -792,6 +798,12 @@
       "auth": true,
       "rbac": true,
       "validated": true,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/smartcomm/calls/:id/people/:userId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
       "tier": "gated"
     },
     "DELETE /api/tenant/smartcomm/channels/:id/draft": {
@@ -1557,6 +1569,12 @@
       "tier": "gated"
     },
     "GET /api/platform/tenants/:slug": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/tenants/:slug/company-wall": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -4216,6 +4234,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/mail/server-drafts": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/mail/settings/undo-window": {
       "auth": true,
       "rbac": true,
@@ -6133,6 +6157,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/record-details/:kind/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/reference/": {
       "auth": true,
       "rbac": false,
@@ -6162,6 +6192,42 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/:scope/files/:fileId/pages/:page/words": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/asks": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/asks/:requestId": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/asks/people": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/asks/to-read": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/reference/own/:documentId/asked": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "GET /api/tenant/reference/own/removed": {
       "auth": true,
@@ -6674,6 +6740,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/smartcomm/calls/current": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/smartcomm/calls/processing": {
       "auth": true,
       "rbac": true,
@@ -6799,6 +6871,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "GET /api/tenant/smartcomm/held-call/": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
     },
     "GET /api/tenant/smartcomm/links/image": {
       "auth": true,
@@ -8387,6 +8465,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PATCH /api/tenant/reference/reading/highlights/:highlightId": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "PATCH /api/tenant/roles/:id": {
       "auth": true,
       "rbac": true,
@@ -9048,6 +9132,12 @@
       "tier": "gated"
     },
     "POST /api/platform/reference-library/files/:fileId/read": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/reference-library/files/:fileId/scan": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11519,6 +11609,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/mail/server-drafts/:id/continue": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/mail/signature/batch": {
       "auth": true,
       "rbac": true,
@@ -13049,6 +13145,30 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/reference/ask": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/reference/asks": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/reference/asks/:requestId/read": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/reference/asks/:requestId/stop": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "POST /api/tenant/reference/own/": {
       "auth": true,
       "rbac": true,
@@ -13091,6 +13211,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/reference/own/files/:fileId/scan": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/reference/own/from-document": {
       "auth": true,
       "rbac": true,
@@ -13102,6 +13228,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "POST /api/tenant/reference/reading/:shelf/:itemId/highlights": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "POST /api/tenant/regie/:id/query": {
       "auth": true,
@@ -13475,6 +13607,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/calls/:id/end": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/calls/:id/fail": {
       "auth": true,
       "rbac": true,
@@ -13487,7 +13625,61 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/calls/:id/hold": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/host": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/join": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/leave": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/calls/:id/live-log": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/lock": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/mute-all": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/people": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/people/:userId/mute": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/record": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13506,6 +13698,24 @@
       "tier": "gated"
     },
     "POST /api/tenant/smartcomm/calls/:id/recording/complete": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/rejoin": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/resume": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/show": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13535,7 +13745,25 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/calls/:id/switch": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/:id/view": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/calls/erase-user": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/calls/group": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13673,11 +13901,89 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/diagnostics/runs/:id/room": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/diagnostics/runs/:id/signal": {
       "auth": true,
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/held-call/alive": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/fail": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/hangup": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/hold": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/join": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/leave": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/recording": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/recording/complete": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/rejoin": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/resume": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/show": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/smartcomm/held-call/view": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
     },
     "POST /api/tenant/smartcomm/links/preview": {
       "auth": true,

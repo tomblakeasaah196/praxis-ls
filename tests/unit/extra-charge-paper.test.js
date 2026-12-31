@@ -18,7 +18,8 @@ const box = (en, over = {}, charges = {}) => ({
   charges: Object.fromEntries(["DEMURRAGE", "STORAGE", "YARD", "PLUGGING", "DETENTION"]
     .map((code) => [code, { amount: 0, days: 0, starts_on: null, ...(charges[code] || {}) }])),
 });
-const due = (starts_on, days, amount) => ({ starts_on, days, amount });
+/** Due, at one price a day unless `steps` says another count of them. */
+const due = (starts_on, days, amount, steps = [{ days, price: days ? amount / days : amount, amount }]) => ({ starts_on, days, amount, steps });
 const withBoxes = (...boxes) => {
   const total = boxes.flatMap((b) => Object.values(b.charges)).reduce((n, c) => n + c.amount, 0);
   const vat = Math.round(total * 0.1925);
@@ -50,14 +51,14 @@ describe("the extra charges estimate", () => {
 
   test("containers that do not share their free days are apart, each with its own date and days", () => {
     const page = read(EXTRA_CHARGES, "en", withBoxes(
-      box("40' HC", { qty: 2, free_until: "2026-12-15" }, { DEMURRAGE: due("2026-12-16", 15, 523750), STORAGE: due("2026-12-19", 9, 21600) }),
+      box("40' HC", { qty: 2, free_until: "2026-12-15" }, { DEMURRAGE: due("2026-12-16", 15, 523750, [{ days: 11, price: 14000 }, { days: 4, price: 26968.75 }]), STORAGE: due("2026-12-19", 9, 21600, [{ days: 9, price: 1200, amount: 21600 }]) }),
       box("40' HC Reefer", { free_until: "2026-12-06" }, { DEMURRAGE: due("2026-12-07", 24, 1800000), STORAGE: due("2026-12-19", 9, 10800), PLUGGING: due("2026-12-06", 25, 325000) }),
     ));
     expect(page).toContain("06/12/2026 (1 × 40' HC Reefer), 15/12/2026 (2 × 40' HC)");
-    expect(page).toMatch(/Demurrage, 1 × 40' HC Reefer 07\/12\/2026 24 346 500 1 800 000/);
-    expect(page).toMatch(/Demurrage, 2 × 40' HC 16\/12\/2026 15 100 822 523 750/);
+    expect(page).toMatch(/Demurrage, 1 × 40' HC Reefer 07\/12\/2026 24 75 000 1 800 000 346 500 2 146 500/);
+    expect(page).toMatch(/Demurrage, 2 × 40' HC 16\/12\/2026 15 Varies 523 750 100 822 624 572/);
     // They share the port's dates: one line, and no name on it.
-    expect(page).toMatch(/Port storage 19\/12\/2026 9 6 237 32 400/);
+    expect(page).toMatch(/Port storage 19\/12\/2026 9 3 600 32 400 6 237 38 637/);
   });
 
   test("containers of one kind unloaded and leaving on different days are told apart by their numbers", () => {
@@ -77,8 +78,8 @@ describe("the extra charges estimate", () => {
       no: `MSKU${1000000 + i}`, free_until: `2026-12-${String(i + 1).padStart(2, "0")}`, leaves_on: `2027-01-${String((i % 9) + 10)}`,
     }, { DEMURRAGE: due(`2026-12-${String(i + 2).padStart(2, "0")}`, 40 - i, 10000) }));
     const page = read(EXTRA_CHARGES, "en", withBoxes(...boxes));
-    expect(page).toMatch(/Demurrage, 15 × 20' Dry 02\/12\/2026 12 to 40 28 875 150 000/);
-    expect(page).toMatch(/Demurrage, 15 × 40' HC 03\/12\/2026 11 to 39 28 875 150 000/);
+    expect(page).toMatch(/Demurrage, 15 × 20' Dry 02\/12\/2026 12 to 40 Varies 150 000 28 875 178 875/);
+    expect(page).toMatch(/Demurrage, 15 × 40' HC 03\/12\/2026 11 to 39 Varies 150 000 28 875 178 875/);
     expect(page).toMatch(/First Free Time Ends On 01\/12\/2026/i);
     expect(page).toMatch(/Last One Leaves the Port On 18\/01\/2027/i);
     expect(page).toContain("do not all share the same dates");

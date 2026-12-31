@@ -2,10 +2,12 @@
  * How a call reads in the Calls list and on its page. Pure, so the list, the
  * record and their tests share one vocabulary.
  */
-import { tr, trc, tv } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { dateDmy, timeFmt } from "@/lib/format";
 import type { Tone } from "@/components/ui/pill";
-import type { Call, CallListRow, CallTranscriptGap, CallTranscriptState } from "@/lib/smartcomm-api";
+import type {
+  Call, CallListRow, CallSpeaker, CallTranscriptGap, CallTranscriptState, CallVoice, CallVoiceHeard, ChatCall,
+} from "@/lib/smartcomm-api";
 
 /** The other person's name, from this user's side of the call. */
 export function peerOf(call: Pick<Call, "caller_id" | "caller_name" | "callee_name">, me: string | null): string | null {
@@ -40,19 +42,55 @@ export function callStartedAt(iso?: string | null): string | null {
   return `${when}, ${timeFmt(iso)}`;
 }
 
+/** What the labels below read of a call, whichever screen it is on. */
+type HowItEnded = {
+  status: string;
+  end_reason?: string | null;
+  connected_at?: string | null;
+  duration_seconds?: number | null;
+};
+
+/**
+ * True for a call that took place and whose connection was lost. Such a call
+ * is never "failed" (owner, 29/12/2026): failed is only a call that never
+ * connected. Until that day the server stored every lost call FAILED, so a
+ * FAILED call with an answer and a length is read the same way. An answered
+ * call whose sound never came has no length (smartcomm.call.service).
+ */
+export function callWasLost(call: HowItEnded): boolean {
+  if (call.status === "ENDED") return call.end_reason === "disconnected";
+  return call.status === "FAILED" && !!call.connected_at && Number(call.duration_seconds) > 0;
+}
+
+/** The three the server counts toward the unread badge (smartcomm.repo
+ *  MISSED_STATUSES), for the person they rang. A declined call is a choice. */
+const MISSED = new Set(["NO_ANSWER", "CANCELLED", "BUSY"]);
+
+/** It took place, and ended because one of the two did not come back to it
+ *  within the five minutes a hold may last (owner, 29/12/2026). */
+const leftOnHold = (call: HowItEnded) => call.end_reason === "hold_timeout";
+
+/** Call Back is offered on a call this reader missed, and to both on one that
+ *  neither of them ended: lost, or left on hold. */
+export function offersCallBack(call: HowItEnded, isCaller: boolean): boolean {
+  return callWasLost(call) || leftOnHold(call) || (!isCaller && MISSED.has(call.status));
+}
+
 /** What happened to the call, in the reader's words. */
-export function callOutcome(call: Pick<Call, "status" | "end_reason">, isCaller: boolean): string {
+export function callOutcome(call: HowItEnded, isCaller: boolean): string {
+  if (callWasLost(call)) return tr("Connection lost");
   switch (call.status) {
     case "RINGING": return tr("Ringing");
     case "IN_CALL": return tr("In progress");
     case "NO_ANSWER": return isCaller ? tr("No answer") : tr("Missed");
     case "CANCELLED": return isCaller ? tr("Cancelled") : tr("Missed");
     case "DECLINED": return tr("Declined");
-    case "BUSY": return trc("Busy", "call");
+    case "BUSY": return isCaller ? trc("Busy", "call") : tr("Missed");
     case "FAILED": return call.end_reason === "ice_failed" ? tr("Connection failed") : tr("Could not connect");
     default:
-      if (call.end_reason === "disconnected") return tr("Connection lost");
       if (call.end_reason === "max_duration") return tr("Ended at the time limit");
+      if (leftOnHold(call)) return tr("Ended on hold");
+      if (call.end_reason === "became_group") return tr("Became a group call");
       return tr("Ended");
   }
 }
@@ -70,18 +108,23 @@ export function callOutcome(call: Pick<Call, "status" | "end_reason">, isCaller:
  * drop and the 30-minute cap, and the reason was previously only in a
  * database column.
  */
-export function endReasonSentence(call: Pick<Call, "status" | "end_reason">): string | null {
+export function endReasonSentence(call: HowItEnded, isCaller: boolean): string | null {
+  if (callWasLost(call)) {
+    return tr("This call ended because the connection between the two devices was lost and did not come back. What was said until then is kept.");
+  }
   switch (call.end_reason) {
-    case "disconnected":
-      return tr("This call ended because both devices lost their connection. The audio travels directly between the two devices, so a call ends when neither can be reached.");
     case "max_duration":
       return tr("This call reached the 30-minute limit and was ended automatically.");
+    case "hold_timeout":
+      return tr("This call was on hold for 5 minutes, so it was ended automatically. What was said until then is kept.");
+    case "became_group":
+      return tr("Somebody was added to this call, and it went on as a group call.");
     case "ice_failed":
-      return tr("The audio connection could not be established or recovered. This is usually a network that blocks direct connections; if it keeps happening, your administrator may need to configure the call relay.");
+      return tr("The audio connection could not be established. This is usually a network that blocks direct connections; if it keeps happening, your administrator may need to configure the call relay.");
     case "no_answer":
       return tr("Nobody answered within a minute.");
     case "busy":
-      return tr("The person was already on another call.");
+      return isCaller ? tr("The person was already on another call.") : tr("You were on another call when this one came.");
     default:
       return null;
   }
@@ -112,7 +155,9 @@ export function notConnectedSentence(
     case "DECLINED":
       return isCaller ? tr("The call was declined, so nothing was recorded.") : tr("You declined this call, so nothing was recorded.");
     case "BUSY":
-      return tr("The line was busy, so nothing was recorded.");
+      return isCaller
+        ? tr("They were on another call, so nothing was recorded.")
+        : tr("You were on another call, so nothing was recorded.");
     case "FAILED":
       return tr("The call could not connect, so nothing was recorded.");
     default:
@@ -121,23 +166,52 @@ export function notConnectedSentence(
 }
 
 /** The record pipeline's state as a label and a tone, or null when there is nothing to say. */
-export function stateBadge(state?: CallTranscriptState | null): { label: string; tone: Tone } | null {
+export function stateBadge(state?: CallTranscriptState | null, partial = false): { label: string; tone: Tone } | null {
   switch (state) {
     case "PENDING":
     case "PROCESSING": return { label: tr("Transcribing…"), tone: "blue" };
-    case "TRANSCRIPTION_FAILED": return { label: tr("Transcript Failed"), tone: "bad" };
+    case "TRANSCRIPTION_FAILED": return partial ? { label: tr("Transcript Incomplete"), tone: "warn" } : { label: tr("Transcript Failed"), tone: "bad" };
     case "NO_RECORDING": return { label: tr("Not Recorded"), tone: "mute" };
     default: return null;
   }
 }
 
+/** Whose words they are: their name, else what they were on a call of two. */
+export function speakerName(side: CallSpeaker, name?: string | null): string {
+  if (name) return name;
+  return side === "caller" ? tr("Caller") : side === "callee" ? tr("Person Called") : tr("Someone");
+}
+
+/** Why somebody who was on a group is not in its transcript; null when they are. */
+export function heardWords(status: CallVoiceHeard["status"]): string | null {
+  switch (status) {
+    case "SAID_NOTHING": return tr("Did not speak");
+    case "NOT_RECORDED": return tr("Not recorded: nothing came from their device");
+    case "NOT_TRANSCRIBED": return tr("Their words could not be transcribed");
+    case "PENDING": return tr("Their words are still being transcribed");
+    case "NOTHING_TO_RECORD": return tr("Not on the call, or only for a moment, while it was recorded");
+    case "ERASED": return tr("Their words were deleted");
+    case "DELETED": return tr("Their words were deleted: the time your company keeps them has passed");
+    default: return null;
+  }
+}
+
 /** The summary's badge on a list row: what, if anything, is waiting for this user. */
-export function summaryBadge(row: CallListRow, isCaller: boolean): { label: string; tone: Tone } | null {
+export function summaryBadge(row: Pick<CallListRow, "draft_status" | "summary_update_available">, isCaller: boolean): { label: string; tone: Tone } | null {
   if (!isCaller || !row.draft_status) return null;
   if (row.draft_status === "PENDING_REVIEW") return { label: tr("Summary to Review"), tone: "warn" };
   if (row.draft_status === "SENT" && row.summary_update_available) return { label: tr("Update Available"), tone: "warn" };
   if (row.draft_status === "SENT") return { label: tr("Summary Sent"), tone: "ok" };
   return null;
+}
+
+/** A group's: the starter's as above, and for everybody else on it where it is to be read. */
+export function groupSummaryBadge(
+  row: Pick<CallListRow, "draft_status" | "summary_update_available"> & { may_read?: boolean }, isCaller: boolean,
+): { label: string; tone: Tone } | null {
+  if (row.may_read === false) return null;
+  if (row.draft_status === "KEPT" || (!isCaller && row.draft_status === "SENT")) return { label: tr("Summary Ready"), tone: "ok" };
+  return summaryBadge(row, isCaller);
 }
 
 /** "02:05" from seconds into a side's recording. */
@@ -148,14 +222,17 @@ export function clockOf(seconds: number): string {
 
 /**
  * The minutes with no transcript, for the caller (the editor is the caller's):
- * "02:00 to 04:00 on your side". Empty when nothing is missing.
+ * "02:00 to 04:00 on your side", in a group "02:00 to 04:00 (Berthe)". Empty when
+ * nothing is missing.
  */
-export function gapsSentence(gaps: CallTranscriptGap[]): string {
+export function gapsSentence(gaps: CallTranscriptGap[], people: CallVoice[] | null = null): string {
   if (!gaps.length) return "";
   const spans = gaps
-    .map((g) => tv(g.side === "caller" ? "{{from}} to {{to}} on your side" : "{{from}} to {{to}} on their side", {
-      from: clockOf(g.from_s), to: clockOf(g.to_s),
-    }))
+    .map((g) => {
+      const span = { from: clockOf(g.from_s), to: clockOf(g.to_s) };
+      if (people) return tv("{{from}} to {{to}} ({{name}})", { ...span, name: speakerName(g.side, people.find((p) => p.side === g.side)?.name) });
+      return tv(g.side === "caller" ? "{{from}} to {{to}} on your side" : "{{from}} to {{to}} on their side", span);
+    })
     .join(", ");
   return tv("Not transcribed: {{spans}}. The draft says so. A settings administrator who was on this call can re-run those minutes from the call record.", { spans });
 }
@@ -164,9 +241,10 @@ export function gapsSentence(gaps: CallTranscriptGap[]): string {
  * Why a call's transcript is incomplete, in words (audit N4). The server sends
  * a code (C11), never a provider's own message.
  */
-export function transcriptionReasonSentence(reason: string | null | undefined): string | null {
+export function transcriptionReasonSentence(reason: string | null | undefined, group = false): string | null {
   switch (reason) {
     case "SIDE_NOT_RECORDED":
+      if (group) return tr("Somebody on this call was not recorded, so the transcript does not have their words.");
       return tr("One side of this call was not recorded, so the transcript has only the other side.");
     case "PARTS_NOT_TRANSCRIBED":
       return tr("Part of this call could not be transcribed.");
@@ -202,17 +280,24 @@ export function callLengthWords(seconds?: number | null): string | null {
  * reader's side, so the same call is "Missed voice call" to the person it rang
  * and "Voice call, no answer" to the person who rang.
  *
- * `missed` is the callee's NO_ANSWER or CANCELLED: the same two the Calls list
- * calls "Missed", and the same two the server counts toward the unread badge
- * (smartcomm.repo MISSED_STATUSES). A declined call is a choice, not missed.
+ * `missed` is what the Calls list calls "Missed" (MISSED above).
  */
 export function chatCallLabel(
-  call: { caller_id: string; callee_id: string; status: string; duration_seconds?: number | null },
+  call: HowItEnded & { caller_id: string; callee_id: string | null },
   me: string | null,
-): { text: string; missed: boolean; outgoing: boolean } {
+): { text: string; missed: boolean; outgoing: boolean; callBack: boolean } {
   const outgoing = !!me && call.caller_id === me;
-  const missed = !outgoing && (call.status === "NO_ANSWER" || call.status === "CANCELLED");
+  const missed = !outgoing && MISSED.has(call.status);
+  const callBack = offersCallBack(call, outgoing);
   const length = callLengthWords(call.duration_seconds);
+  if (callWasLost(call)) {
+    const text = length ? tv("Voice call, {{length}}, connection lost", { length }) : tr("Voice call, connection lost");
+    return { text, missed, outgoing, callBack };
+  }
+  if (leftOnHold(call)) {
+    const text = length ? tv("Voice call, {{length}}, ended on hold", { length }) : tr("Voice call, ended on hold");
+    return { text, missed, outgoing, callBack };
+  }
   let text: string;
   switch (call.status) {
     case "RINGING":
@@ -231,7 +316,7 @@ export function chatCallLabel(
       text = outgoing ? tr("Voice call declined") : tr("Declined voice call");
       break;
     case "BUSY":
-      text = tr("Voice call, busy");
+      text = outgoing ? tr("Voice call, busy") : tr("Missed voice call");
       break;
     case "FAILED":
       text = tr("Voice call failed");
@@ -240,5 +325,30 @@ export function chatCallLabel(
       text = outgoing ? tr("Outgoing voice call") : tr("Incoming voice call");
       if (length) text = `${text}, ${length}`;
   }
-  return { text, missed, outgoing };
+  return { text, missed, outgoing, callBack };
+}
+
+/** Everybody who was on it, the ones who came for a minute included. */
+export const wereOnIt = <P extends { joined_at?: string | null }>(people: P[] | undefined): P[] =>
+  (people || []).filter((p) => !!p.joined_at);
+
+/**
+ * A group call inside its conversation: "Group call, 12 min, 5 people". Never
+ * missed and never "yours": the conversation had a call. It is the way to the
+ * record only for those who were on it (`mine`), as the server has it.
+ */
+export function groupCallLabel(
+  call: HowItEnded & Pick<ChatCall, "people">,
+  me: string | null,
+): { text: string; mine: boolean } {
+  const on = wereOnIt(call.people);
+  const mine = !!me && on.some((p) => p.user_id === me);
+  if (call.status === "RINGING" || call.status === "IN_CALL") return { text: tr("Group call in progress"), mine: false };
+  if (!call.connected_at) return { text: tr("Group call, nobody joined"), mine };
+  if (call.end_reason === "call_server") {
+    const cut = callLengthWords(call.duration_seconds);
+    return { text: cut ? tv("Group call, {{length}}, connection lost", { length: cut }) : tr("Group call, connection lost"), mine };
+  }
+  const length = callLengthWords(call.duration_seconds) || tv("{{count}} sec", { count: 0 });
+  return { text: tn(on.length, "Group call, {{length}}, {{n}} person", "Group call, {{length}}, {{n}} people", { length }), mine };
 }

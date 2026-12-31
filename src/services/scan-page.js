@@ -25,13 +25,21 @@ const words = require("./scan-words");
 
 const PROGRAM = "tesseract";
 const LANGUAGES = "fra+eng";
+/** The newer of its two engines, alone. With both, the default, a page takes a sixth longer for the same words. */
+const ENGINE = "1";
 /** A page takes about ten seconds; one that takes two minutes is a photograph of leaves. */
 const READ_MS = 120 * 1000;
 const DRAW_MS = 60 * 1000;
 const IDLE_MS = 60 * 1000;
 
-/** A reading this sure is kept as it is. */
-const GOOD = Object.freeze({ doubt: 0.04, holes: 0.06 });
+/**
+ * A reading this sure is kept as it is. Words that are missing are always looked for
+ * again: under a stamp or a watermark a second reading finds a fifth more. When only a
+ * few are doubtful it finds next to nothing, and each keeps its own mark.
+ */
+const GOOD = Object.freeze({ doubt: 0.06, holes: 0.06 });
+/** Of a page read cleaned first: it was cleaned because words were missing, and they are there now. */
+const GOOD_CLEANED = Object.freeze({ doubt: 0.08, holes: 0.06 });
 /** Past this after two tries, the page is bad. */
 const BAD = Object.freeze({ doubt: 0.15, holes: 0.15 });
 /** Fewer letters than this is a drawing or a photograph, not a bad page of text. */
@@ -132,7 +140,7 @@ async function cleaned(page, { paper, dark }, { rough }) {
 /** What the program answers for a picture, a word a row. */
 function look(page, pixels) {
   return new Promise((resolve, reject) => {
-    const child = spawn(PROGRAM, ["-", "-", "-l", LANGUAGES, "--dpi", String(page.dpi), "--psm", "3", "tsv"], {
+    const child = spawn(PROGRAM, ["-", "-", "-l", LANGUAGES, "--dpi", String(page.dpi), "--psm", "3", "--oem", ENGINE, "tsv"], {
       env: { ...process.env, OMP_THREAD_LIMIT: "1" }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
     });
     const out = [];
@@ -175,8 +183,9 @@ const kept = (page, list) => list.map((w) => ({
 
 /**
  * @param {{ key: string, n: number, fetchPdf: () => Promise<Buffer>, cleanFirst?: boolean }} job
- *   `cleanFirst`: the page before this one needed cleaning, and cleaning was enough.
- *   A watermark is on every page, so the second reading is then the only one.
+ *   `cleanFirst`: words were missing on the page before this one, and cleaning was
+ *   enough. A watermark or a stamp is on every page, so the cleaned picture is read
+ *   first, and is most often the only reading.
  * @returns {Promise<{ words: object[], bad: boolean, tries: number, cleanFirst: boolean, picture: () => Promise<Buffer>, is?: object }>}
  */
 async function read({ key, n, fetchPdf, cleanFirst = false }) {
@@ -188,7 +197,7 @@ async function read({ key, n, fetchPdf, cleanFirst = false }) {
   const plain = await cleaned(page, level, { rough: false });
   const first = await look(page, cleanFirst ? plain : page.grey);
   const seen = judge(page, plain, first);
-  if (within(seen, GOOD)) return { words: kept(page, first), bad: false, tries: 1, cleanFirst, picture, is: seen };
+  if (within(seen, cleanFirst ? GOOD_CLEANED : GOOD)) return { words: kept(page, first), bad: false, tries: 1, cleanFirst, picture, is: seen };
 
   const rough = seen.doubt > BAD.doubt;
   const second = await look(page, cleanFirst ? page.grey : rough ? await cleaned(page, level, { rough }) : plain);
@@ -200,7 +209,7 @@ async function read({ key, n, fetchPdf, cleanFirst = false }) {
     bad: text >= TEXT_LETTERS && !within(is, BAD),
     tries: 2,
     is,
-    cleanFirst: cleanFirst ? false : !rough && within(judge(page, plain, second), GOOD),
+    cleanFirst: !cleanFirst && !rough && seen.holes > GOOD.holes && within(judge(page, plain, second), GOOD_CLEANED),
     picture,
   };
 }

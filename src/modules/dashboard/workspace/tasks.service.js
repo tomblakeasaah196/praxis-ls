@@ -931,7 +931,7 @@ async function createTaskUnder(client, ctx, parent, input) {
     // Written with the task, sent the moment it commits: a direct message from
     // whoever gave it, and one bell (task-notice.service.js).
     if (!DONE_STATUSES.has(row.status)) {
-      await notices.write(client, { kind: "ASSIGNED", task: row, from: ctx.user.user_id, to: row.assigned_to });
+      await notices.write(client, { kind: "ASSIGNED", task: row, from: ctx.user.user_id, to: row.assigned_to, later: ctx.tellLater === true });
     }
     return row;
   });
@@ -1113,6 +1113,10 @@ async function changeStatus(client, ctx, id, status, audience, { note = null } =
     if (status === "DONE" && before.auto_kind === "LEAD_NEW") {
       await require("../../sales/lead/lead.service").followAnswer(client, { leadId: before.entity_id, userId: row.assigned_to });
     }
+    // Ticked off from here, a text they were asked to read is read.
+    if (before.entity_type === "reading_request") {
+      await require("../../vault/reference/reference.asks").taskMoved(client, { task: before, status, userId: ctx.user.user_id });
+    }
     // A finished task does not owe another alert. Sealed reminders are stamped
     // (not disarmed into silence) so the record of what was armed reflects what
     // happened: DONE ended them. The sweep skips DONE regardless; this just
@@ -1138,6 +1142,8 @@ async function changeStatus(client, ctx, id, status, audience, { note = null } =
     return notices.writeDone(client, { task: before, actorId: ctx.user.user_id, note });
   });
   const heard = told.map((n) => n.to_user_id);
+  // Forty people reading a text are not forty bells: whoever asked hears when all have (vault/reference/reference.asks.js).
+  if (before.entity_type === "reading_request") heard.push(before.created_by);
   if (note) heard.push(...await tellTaskNote(client, ctx, before, note, { status: true, told: heard }));
   const after = await getTask(client, ctx, id, resolved);
   // Whoever was told by a message of their own does not get the follower's bell too.
@@ -1254,8 +1260,8 @@ async function deleteTask(client, ctx, id) {
 
 /* ── assignees (audit item 44) ──────────────────────────────────────────── */
 
-/** The most one assignee lookup returns: a page to choose from, not a roster. */
-const ASSIGNEE_LIMIT_MAX = 50;
+/** The most one assignee lookup returns: a page to choose from and the next name, which says there are others. Not a roster. */
+const ASSIGNEE_LIMIT_MAX = 51;
 const ASSIGNEE_LIMIT_DEFAULT = 20;
 
 /**

@@ -51,6 +51,7 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
+import { RecordDetails } from "@/components/record-details";
 import {
   activityKindLabel,
   dialable,
@@ -612,6 +613,7 @@ function DetailsTab({ d, onEdit, canEdit }: { d: LeadDossier; onEdit: () => void
           </div>
         ))}
       </dl>
+      <RecordDetails kind="lead" id={l.lead_id} readWith={d} />
     </div>
   );
 }

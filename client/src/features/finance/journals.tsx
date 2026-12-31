@@ -9,10 +9,10 @@
 import { pageShell } from "@/lib/layout";
 import { tr } from "@/lib/i18n";
 import * as React from "react";
-import { tenant, ApiError } from "@/lib/api-client";
-import { dateFmt, amount, smartCell } from "@/lib/format";
+import { dateFmt, amount, num, smartCell } from "@/lib/format";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { errMsg } from "@/lib/use-resource";
+import { useRegister } from "@/lib/use-register";
 import { cn } from "@/lib/cn";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { Form, FormField, FormError } from "@/components/ui/form";
@@ -460,9 +460,9 @@ function JournalReverseForm({
   );
 }
 
-const JOURNAL_COLS = [
+const JOURNAL_COLS: { key: string; label: string; sort?: string }[] = [
   { key: "entry_no", label: "No." },
-  { key: "entry_date", label: "Date" },
+  { key: "entry_date", label: "Date", sort: "entry_date" },
   { key: "description", label: "Description" },
   { key: "source_doc_ref", label: "Source Ref" },
   { key: "status", label: "Status" },
@@ -470,44 +470,23 @@ const JOURNAL_COLS = [
 
 export function JournalsPage() {
   const can = useCan("MOD-55");
-  const [rows, setRows] = React.useState<Record<string, unknown>[] | null>(
-    null,
-  );
-  const [error, setError] = React.useState<string | null>(null);
-  const [nonce, setNonce] = React.useState(0);
+  const entries = useRegister("/journal-entries", {}, { opensBy: "-entry_date" });
+  const reload = entries.reload;
   const [postOpen, setPostOpen] = React.useState(false);
   const [reverseTarget, setReverseTarget] = React.useState<Record<
     string,
     unknown
   > | null>(null);
-  const reload = () => setNonce((n) => n + 1);
-
-  React.useEffect(() => {
-    let live = true;
-    setRows(null);
-    setError(null);
-    tenant<Record<string, unknown>[]>("/journal-entries")
-      .then((d) => live && setRows(Array.isArray(d) ? d : []))
-      .catch((e) => {
-        if (!live) return;
-        if (e instanceof ApiError && e.status === 403)
-          setError("You don't have permission to view this.");
-        else setError(e instanceof ApiError ? e.message : "Failed to load.");
-      });
-    return () => {
-      live = false;
-    };
-  }, [nonce]);
 
   const isValidated = (r: Record<string, unknown>) =>
     String(r.status ?? "").toLowerCase() === "validated";
   const isReversal = (r: Record<string, unknown>) => !!r.corrects_entry_id;
 
-  const list = rows ?? [];
   const columns: Column<Record<string, unknown>>[] = [
     ...JOURNAL_COLS.map((c): Column<Record<string, unknown>> => ({
       key: c.key,
-      label: c.label,
+      label: tr(c.label),
+      sort: c.sort,
       render: (r) => (
         <span className="text-sm">
           {c.key === "entry_date"
@@ -552,17 +531,12 @@ export function JournalsPage() {
       />
       <HubTabs />
       <KpiRow>
-        <KpiTile label="Entries" value={String(list.length)} />
-        <KpiTile
-          label="Validated"
-          value={String(list.filter(isValidated).length)}
-        />
+        <KpiTile label="Entries" value={num(entries.total)} />
+        <KpiTile label="Validated" value={num(entries.figure("validated"))} />
       </KpiRow>
       <DataList
+        {...entries.table}
         columns={columns}
-        rows={list}
-        loading={rows === null}
-        error={error}
         rowKey={(r, i) => String(r.entry_id ?? r.entry_no ?? i)}
         empty={{
           title: "No entries yet",

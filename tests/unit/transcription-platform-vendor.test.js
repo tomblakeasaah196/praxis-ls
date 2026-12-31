@@ -119,3 +119,34 @@ describe("Gemini stands in when Groq cannot answer (owner, 17/12/2026: never fai
     expect(mockGemini).not.toHaveBeenCalled();
   });
 });
+
+describe("what a call asks for (group calls, G4)", () => {
+  const health = require("../../src/services/platform/service-health.service");
+  beforeEach(() => {
+    jest.clearAllMocks();
+    health.isRateLimited = (err) => err.status === 429;
+    mockGetConfig.mockResolvedValue({ vendor: "groq", api_key: "k", model: "whisper-large-v3-turbo", is_active: true });
+  });
+
+  test("the time of each word, only when it is asked for", async () => {
+    mockCreate.mockResolvedValue({ text: "Good morning", duration: 2, language: "english", segments: [{ start: 0, end: 1, text: " Good morning" }], words: [{ word: "Good", start: 0, end: 0.4 }, { word: "morning", start: 0.4, end: 1 }, { word: "", start: 1, end: 1 }] });
+    const out = await transcription.transcribe({ audio: Buffer.from("a"), detectLanguage: true, wordTimes: true });
+    expect(mockCreate.mock.calls[0][0]).toMatchObject({ response_format: "verbose_json", timestamp_granularities: ["word", "segment"] });
+    expect(out.words).toEqual([{ word: "Good", start: 0, end: 0.4 }, { word: "morning", start: 0.4, end: 1 }]);
+    const plain = await transcription.transcribe({ audio: Buffer.from("a"), detectLanguage: true });
+    expect(mockCreate.mock.calls[1][0]).not.toHaveProperty("timestamp_granularities");
+    expect(plain).not.toHaveProperty("words");
+  });
+
+  test("a full hour is no fault when the caller waits for it; anything else is", async () => {
+    const ask = (more) => transcription.transcribe({ audio: Buffer.from("a"), fallback: false, ...more }).catch(() => {});
+    mockCreate.mockRejectedValue(Object.assign(new Error("429 rate limit"), { status: 429 }));
+    await ask({ limitIsNoFault: true });
+    expect(health.failure).not.toHaveBeenCalled();
+    await ask({});
+    expect(health.failure).toHaveBeenCalledTimes(1);
+    mockCreate.mockRejectedValue(Object.assign(new Error("500"), { status: 500 }));
+    await ask({ limitIsNoFault: true });
+    expect(health.failure).toHaveBeenCalledTimes(2);
+  });
+});

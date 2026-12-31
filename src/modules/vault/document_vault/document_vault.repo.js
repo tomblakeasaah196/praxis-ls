@@ -8,6 +8,7 @@ const { insertOne, getById, page, TOTAL_COL, splitTotal } = require("../../../sh
 const library = require("./document_vault.library");
 const trash = require("./document_vault.trash");
 const { atomically } = require("../../../shared/db/tx");
+const { sortable } = require("../../../shared/records/changed-at");
 
 /**
  * Run a library read with PostgreSQL's JIT off for its transaction.
@@ -114,7 +115,7 @@ const TRASH_PARTY = `CASE dv.trash_payload->>'kind'
     WHEN 'client' THEN (SELECT x.name FROM client_master x WHERE x.client_id = (dv.trash_payload->>'party_id')::uuid)
     WHEN 'supplier' THEN (SELECT x.name FROM supplier_master x WHERE x.supplier_id = (dv.trash_payload->>'party_id')::uuid)
     WHEN 'entity' THEN (SELECT x.legal_name FROM corporate_entity x WHERE x.entity_id = (dv.trash_payload->>'party_id')::uuid)
-    WHEN 'employee' THEN (SELECT x.full_name FROM employee x WHERE x.employee_id = (dv.trash_payload->>'party_id')::uuid)
+    WHEN 'employee' THEN (SELECT x.full_name FROM staff_seen x WHERE x.employee_id = (dv.trash_payload->>'party_id')::uuid)
   END`;
 
 /**
@@ -141,6 +142,8 @@ async function libraryRows(client, ids) {
   return withoutJit(client, () => namedRows(client, ids));
 }
 
+const ORDER = sortable("document_vault", "dv", { created_at: "dv.created_at", trashed_at: "dv.trashed_at" });
+
 async function namedRows(client, ids) {
   const c = library.columns();
   const { rows } = await client.query(
@@ -156,12 +159,12 @@ async function namedRows(client, ids) {
             ${REMOVE_KIND} AS remove_kind,
             COALESCE(${c.party}, ${TRASH_PARTY}) AS party, ${c.area} AS area,
             dv.trashed_at, dv.trash_payload->>'kind' AS trash_kind,
-            (SELECT u.full_name FROM app_user u WHERE u.user_id = dv.trashed_by) AS trashed_by_name,
+            (SELECT u.full_name FROM person_seen u WHERE u.user_id = dv.trashed_by) AS trashed_by_name,
             ${c.category} AS category, ${c.file_name} AS file_name, ${c.mail_subject} AS mail_subject,
             ${c.corporate_entity} AS corporate_entity_id,
             r.p AS ref_prefix, r.rid AS ref_id, ${c.client_ref} AS client_ref, ${c.supplier_ref} AS supplier_ref,
-            ${c.subject_employee} AS subject_employee, ${c.expires} AS expires,
-            (SELECT u.full_name FROM app_user u WHERE u.user_id = dv.uploaded_by) AS uploaded_by_name
+            ${c.subject_employee} AS subject_employee, ${c.expires} AS expires, ${ORDER.changed},
+            (SELECT u.full_name FROM person_seen u WHERE u.user_id = dv.uploaded_by) AS uploaded_by_name
        FROM document_vault dv ${library.REF_JOIN}
       WHERE dv.doc_id = ANY($1::uuid[])`,
     [ids],
@@ -268,11 +271,12 @@ async function pageOf(client, reach, q) {
     params.push(words[0]);
     exact = `(search_fold(coalesce(${c.number}, '')) = search_fold($${params.length}::text)) DESC,`;
   }
+  const opensBy = `${recent ? "seen.at DESC, " : ""}${truthy(q.trash) ? "dv.trashed_at DESC, " : ""}dv.created_at DESC`;
   const { rows } = await client.query(
-    `SELECT dv.doc_id, ${TOTAL_COL}
+    `SELECT dv.doc_id, ${ORDER.changed}, ${TOTAL_COL}
        FROM document_vault dv ${library.REF_JOIN} ${hayOf(c, words)} ${seen}
       WHERE ${wh.join(" AND ")}
-      ORDER BY ${exact} ${recent ? "seen.at DESC," : ""} ${truthy(q.trash) ? "dv.trashed_at DESC," : ""} dv.created_at DESC, dv.doc_id DESC
+      ORDER BY ${exact} ${ORDER.by(q, opensBy)}, dv.doc_id DESC
       LIMIT $1 OFFSET $2`,
     params,
   );
@@ -323,7 +327,7 @@ async function versionsOf(client, docId) {
         WHERE f.depth < 50
      )
      SELECT dv.doc_id, dv.version_no, dv.created_at, dv.original_name, dv.status,
-            (SELECT u.full_name FROM app_user u WHERE u.user_id = dv.uploaded_by) AS uploaded_by_name
+            (SELECT u.full_name FROM person_seen u WHERE u.user_id = dv.uploaded_by) AS uploaded_by_name
        FROM document_vault dv
       WHERE dv.doc_id IN (SELECT doc_id FROM back UNION SELECT doc_id FROM fwd)
       ORDER BY dv.version_no DESC, dv.created_at DESC`,
@@ -413,7 +417,7 @@ function activityPage(client, reach, q = {}) {
     if (q.to) wh.push(`a.created_at < ${bind(q.to, "date")} + 1`);
     const { rows } = await client.query(
       `SELECT a.activity_id, a.doc_id, a.user_id, a.action, a.created_at,
-              (SELECT u.full_name FROM app_user u WHERE u.user_id = a.user_id) AS user_name, ${TOTAL_COL}
+              (SELECT u.full_name FROM person_seen u WHERE u.user_id = a.user_id) AS user_name, ${TOTAL_COL}
          FROM document_activity a
          JOIN document_vault dv ON dv.doc_id = a.doc_id ${library.REF_JOIN}
         WHERE ${wh.join(" AND ")}
@@ -430,7 +434,7 @@ async function docActivity(client, docId, q = {}) {
   const { limit, offset } = page(q);
   const { rows } = await client.query(
     `SELECT a.activity_id, a.doc_id, a.user_id, a.action, a.created_at,
-            (SELECT u.full_name FROM app_user u WHERE u.user_id = a.user_id) AS user_name, ${TOTAL_COL}
+            (SELECT u.full_name FROM person_seen u WHERE u.user_id = a.user_id) AS user_name, ${TOTAL_COL}
        FROM document_activity a
       WHERE a.doc_id = $3::uuid
       ORDER BY a.created_at DESC, a.activity_id DESC

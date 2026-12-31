@@ -2,13 +2,14 @@
 const service = require("./delivery_note.service");
 const sending = require("./delivery_note.send");
 const validator = require("./delivery_note.validator");
+const { asks, idFrom } = require("../../../services/ai/read-facts");
 
 module.exports = {
   entity: "delivery_note", module_key: "MOD-32", screens: [],
   reads: [
     { key: "list_delivery_notes", service: service.list, permission: { module: "MOD-32", action: "view" }, describe: "List delivery notes. Filter by dossier_id, status (CSV) or q (number, file ref, consignee, who signed)." },
     { key: "get_delivery_note", service: service.get, permission: { module: "MOD-32", action: "view" }, describe: "Get a delivery note with its cargo lines, containers and allowed transitions." },
-    { key: "delivery_note_summary", service: service.summary, permission: { module: "MOD-32", action: "view" }, describe: "Count delivery notes by status, for the KPI tiles." },
+    { key: "delivery_note_summary", service: service.summary, schema: asks({ dossier_id: idFrom("list_dossiers").optional() }), permission: { module: "MOD-32", action: "view" }, describe: "Count delivery notes by status, every one of them or one operations file's (dossier_id)." },
   ],
   writes: [
     { key: "create_delivery_note", service: (c, p, actor) => service.create(c, { entityId: p.entity_id, dossierId: p.dossier_id, consignee: p.consignee, cityZone: p.city_zone, contactPerson: p.contact_person, address: p.address, phone: p.phone, deliveryDate: p.delivery_date || p.date, lines: p.lines, containers: p.containers, actor }), schema: validator.schemas.create, permission: { module: "MOD-32", action: "create" }, confirm: true, describe: "Draft a delivery note on an operations file. No number is allocated until it is approved." },

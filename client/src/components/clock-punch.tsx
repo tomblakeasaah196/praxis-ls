@@ -49,6 +49,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { ClockIcon } from "@/components/ui/icons";
+import { TopLayer } from "@/components/ui/top-layer";
 import { ClockInDialog, type ClockInStep, type LocationAsk } from "@/components/clock-in-dialog";
 import { ClockDeepLink, ClockReminderWindow } from "@/components/clock-reminder";
 import i18n from "@/lib/i18n";
@@ -158,11 +159,13 @@ export function ClockPunchProvider({ children }: { children: React.ReactNode }) 
       {/* ONE clock-in and ONE clock-out dialog for the shell. They render into
           a portal, so a copy per surface would open twice: the title-bar chip
           is hidden with CSS on a phone, not unmounted. */}
+      <TopLayer rank={0}>
       <ClockInFlow clock={state} />
       <ClockOutDialog clock={state} />
       {/* The reminder window and the tap on the push (TIM-01, TIM-02): both
           step aside for the two dialogs above and answer to the same clock. */}
       <ClockReminderWindow clock={state} />
+      </TopLayer>
       <ClockDeepLink clock={state} />
     </ClockContext.Provider>
   );

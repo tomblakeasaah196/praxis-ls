@@ -14,8 +14,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { choose, untilOffered } from "@/test/choose";
-import { apiError, fixtures, renderScreen, type RouteFixture } from "@/test/screen-harness";
+import { choose, pickRow, untilOffered } from "@/test/choose";
+import { apiError, fixtures, pageOf, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { ApiError } from "@/lib/api-client";
 import { todayISO } from "@/lib/format";
 import { ShellContext } from "@/app/layout/shell-context";
@@ -83,20 +83,22 @@ const ROUTES: Record<string, RouteFixture> = {
   "/tax-jurisdictions": [{ jurisdiction_id: "cm", country_code: "CM" }],
   "/tax-jurisdictions/cm/codes": [{ tax_code_id: "std", code: "TVA_STD", kind: "VAT", rate_percent: "19.25", applies_to: "sales" }],
   "/entities": [{ entity_id: "ent-1", legal_name: "Demo Freight SARL", code: "DEMO" }],
-  "/suppliers": [
-    { supplier_id: "sup-1", name: "Example Haulage", registration_status: "ACTIVE", verification_status: "VERIFIED", avl_status: "APPROVED" },
-    { supplier_id: "sup-2", name: "Not Checked Yet", registration_status: "DRAFT", verification_status: null, avl_status: null },
-  ],
+  "/suppliers": (path: string) => {
+    // Asked for the ones a bill may come from, the server leaves the others out (picker-pages.test.js).
+    const all = [{ supplier_id: "sup-1", name: "Example Haulage" }, { supplier_id: "sup-2", name: "Not Checked Yet" }];
+    return path.includes("usable=1") ? all.slice(0, 1) : all;
+  },
   "/operations": [{ dossier_id: "file-1", ref: "DEMO-SFI-2026-0007", client_name: "Example Trading", entity_id: "ent-1" }],
   "/chart-of-accounts": (path: string) => {
     const typed = new URLSearchParams(path.split("?")[1]).get("q") || "";
     return ACCOUNTS.filter((a) => `${a.code} ${a.label_en}`.toLowerCase().includes(typed.toLowerCase()));
   },
-  "/supplier-invoices": [
-    { supplier_invoice_id: "aaaaaaaa-1", ref: null, supplier_ref: "FT-9", supplier_id: "sup-1", status: "DRAFT", invoice_date: "2026-12-10", order_ref: "DEMO-PO-2026-0009", amount_ttc: 0, draft_ttc: 357750, owed: null, approval: { waiting: false, by_chain: false, refused_because: null } },
-    { supplier_invoice_id: "bbbbbbbb-2", ref: "DEMO-SIN-2026-0002", supplier_id: "sup-1", status: "POSTED_LOCKED", no_po_reason: "RENT", due_on: "2027-01-05", amount_ttc: 119250, owed: 113750, owed_xaf: 113750 },
-    { supplier_invoice_id: "cccccccc-3", ref: "DEMO-SIN-2026-0001", supplier_id: "sup-1", status: "PAID", amount_ttc: 50000, amount_paid: 50000, owed: 0, owed_xaf: 0 },
-  ],
+  // What is posted and still to pay is added up by the server, over every page (register-pages.test.js).
+  "/supplier-invoices": pageOf([
+    { supplier_invoice_id: "aaaaaaaa-1", ref: null, supplier_ref: "FT-9", supplier_id: "sup-1", supplier_name: "Example Haulage", status: "DRAFT", invoice_date: "2026-12-10", order_ref: "DEMO-PO-2026-0009", amount_ttc: 0, draft_ttc: 357750, owed: null, approval: { waiting: false, by_chain: false, refused_because: null } },
+    { supplier_invoice_id: "bbbbbbbb-2", ref: "DEMO-SIN-2026-0002", supplier_id: "sup-1", supplier_name: "Example Haulage", status: "POSTED_LOCKED", no_po_reason: "RENT", due_on: "2027-01-05", amount_ttc: 119250, owed: 113750, owed_xaf: 113750 },
+    { supplier_invoice_id: "cccccccc-3", ref: "DEMO-SIN-2026-0001", supplier_id: "sup-1", supplier_name: "Example Haulage", status: "PAID", amount_ttc: 50000, amount_paid: 50000, owed: 0, owed_xaf: 0 },
+  ], { posted: 1, owed: 113750 }),
 };
 
 const show = (actions = ["view", "create", "edit", "approve"], routes: Record<string, RouteFixture> = {}) =>
@@ -133,7 +135,7 @@ describe("the list", () => {
     expect(rent).toHaveTextContent("05 Jan 2027");
   });
 
-  it("counts as still to pay only what is posted and not paid, less the tax withheld", async () => {
+  it("says what is still to pay, on all the pages", async () => {
     show();
     const tile = (await screen.findAllByText("Still to Pay"))[0].closest("div") as HTMLElement;
     await waitFor(() => expect(tile.parentElement).toHaveTextContent(/113,750 XAF/));
@@ -190,7 +192,7 @@ describe("reversing a bill", () => {
 
 /** INV-04: Post put a bill straight in the books, whatever approval chain the company had on them. */
 describe("a bill and its approval", () => {
-  const BILL = { supplier_invoice_id: "dddddddd-4", ref: null, supplier_ref: "FT-10", supplier_id: "sup-1", status: "DRAFT", invoice_date: "2026-12-10", entry_on: null, draft_ttc: 178875, vat_total: "28875.00", wht_total: "3300.00", currency: "XAF" };
+  const BILL = { supplier_invoice_id: "dddddddd-4", ref: null, supplier_ref: "FT-10", supplier_id: "sup-1", supplier_name: "Example Haulage", status: "DRAFT", invoice_date: "2026-12-10", entry_on: null, draft_ttc: 178875, vat_total: "28875.00", wht_total: "3300.00", currency: "XAF" };
   type Approval = { waiting: boolean; by_chain: boolean; refused_because: string | null };
   const list = (approval: Approval, more = {}) => ({ "/supplier-invoices": [{ ...BILL, ...more, approval }] });
   const buttons = async () => {
@@ -206,7 +208,7 @@ describe("a bill and its approval", () => {
     const dialog = await screen.findByRole("dialog");
     const form = within(dialog);
     // Which bill it is, and what the supplier will be paid.
-    expect(dialog).toHaveTextContent(/ · FT-10Before VAT150,000VAT28,875Tax Withheld-3,300To Pay the Supplier175,575/);
+    expect(dialog).toHaveTextContent(/Example Haulage · FT-10Before VAT150,000VAT28,875Tax Withheld-3,300To Pay the Supplier175,575/);
     await user.click(form.getByRole("button", { name: "Submit for Approval" }));
     await waitFor(() => expect(h.submit).toHaveBeenCalledWith("dddddddd-4", { entry_date: "2026-12-10" }));
     expect(await screen.findByText("Sent for approval.")).toBeInTheDocument();
@@ -253,7 +255,7 @@ describe("a bill and its approval", () => {
     await user.click((await screen.findAllByRole("button", { name: "Edit" }))[0]);
     const form = within(await screen.findByRole("dialog"));
     expect(await form.findByText("The paper costs 80,000")).toBeInTheDocument();
-    await waitFor(() => expect(form.getByRole("combobox", { name: /^Supplier(?! VAT)/ })).toHaveTextContent("Example Haulage"));
+    expect(form.getByRole("button", { name: "Supplier" })).toHaveTextContent("Example Haulage");
     expect(form.getByText("To Pay the Supplier").parentElement).toHaveTextContent("177,875");
 
     // The paper costs less than it was entered at: its VAT follows.
@@ -306,8 +308,8 @@ describe("a bill and its purchase order", () => {
     const form = await openNew(user);
     await pickOrder(user, form);
     expect(orderSearches.length).toBeGreaterThan(0);
-    const supplier = form.getByRole("combobox", { name: /^Supplier(?! VAT)/ });
-    await waitFor(() => expect(supplier).toHaveTextContent("Example Haulage"));
+    const supplier = form.getByRole("button", { name: "Supplier" });
+    expect(supplier).toHaveTextContent("Example Haulage");
     expect(supplier).toBeDisabled();
     // Compared before VAT, as the server does.
     expect(form.getByText("Order DEMO-PO-2026-0003, before VAT").parentElement).toHaveTextContent(/300,000/);
@@ -357,9 +359,7 @@ describe("a bill and its purchase order", () => {
     const user = userEvent.setup();
     show();
     const form = await openNew(user);
-    const supplier = form.getByRole("combobox", { name: /^Supplier(?! VAT)/ });
-    await untilOffered(supplier, "Example Haulage");
-    choose(supplier, "Example Haulage");
+    await pickRow(form.getByRole("button", { name: "Supplier" }), "Example Haulage");
     await user.click(form.getByRole("button", { name: "Not in the list: write it" }));
     await user.type(form.getByRole("textbox", { name: "What is billed, line 1" }), "January");
     await user.click(form.getByRole("button", { name: "Account" }));
@@ -436,10 +436,10 @@ describe("entering a bill", () => {
     await user.click(form.getByRole("button", { name: "This invoice has no purchase order" }));
     choose(form.getByRole("combobox", { name: /^Why There Is No Order/ }), "Shipping line or carrier on credit");
     await user.type(form.getByRole("textbox", { name: /^Due On/ }), "31012027");
-    const supplier = form.getByRole("combobox", { name: /^Supplier(?! VAT)/ });
-    await untilOffered(supplier, "Example Haulage");
-    expect(() => choose(supplier, "Not Checked Yet")).toThrow();
-    choose(supplier, "Example Haulage");
+    await user.click(form.getByRole("button", { name: "Supplier" }));
+    await screen.findByRole("option", { name: "Example Haulage" });
+    expect(screen.queryByRole("option", { name: "Not Checked Yet" })).toBeNull();
+    await user.click(screen.getByRole("option", { name: "Example Haulage" }));
     return form;
   }
   type User = ReturnType<typeof userEvent.setup>;

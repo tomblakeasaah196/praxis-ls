@@ -4,7 +4,8 @@
  * alerts (mirrors vehicle_compliance).
  */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insert = (client, data) => insertOne(client, "driver_license", data);
 const findById = (client, id) => getById(client, "driver_license", "driver_license_id", id);
@@ -16,6 +17,8 @@ async function update(client, id, fields) {
   return updateOne(client, "driver_license", "driver_license_id", id, fields, "*", null);
 }
 
+const ORDER = sortable("driver_license", "dl", { expires_on: "dl.expires_on" });
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -23,16 +26,17 @@ async function list(client, q = {}) {
   if (q.employee_id) { params.push(q.employee_id); wh.push("dl.employee_id = $" + params.length); }
   if (q.license_class) { params.push(q.license_class); wh.push("dl.license_class = $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const first = focusFirst(q, params, "dl.driver_license_id");
   const { rows } = await client.query(
-    `SELECT dl.*, e.full_name AS driver_name
+    `SELECT dl.*, e.full_name AS driver_name, ${ORDER.changed}, ${TOTAL_COL}
        FROM driver_license dl
-       LEFT JOIN employee e ON e.employee_id = dl.employee_id
+       LEFT JOIN staff_seen e ON e.employee_id = dl.employee_id
        ${where}
-      ORDER BY dl.expires_on ASC NULLS LAST
+      ORDER BY ${first}${ORDER.by(q, "dl.expires_on ASC NULLS LAST")}, dl.driver_license_id
       LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  return listed(rows, { limit, offset });
 }
 
 /** Licences expiring within `days` (or already lapsed), soonest first. */
@@ -41,7 +45,7 @@ async function expiringWithin(client, days = 30) {
     `SELECT dl.*, e.full_name AS driver_name,
             (dl.expires_on - CURRENT_DATE) AS days_left
        FROM driver_license dl
-       LEFT JOIN employee e ON e.employee_id = dl.employee_id
+       LEFT JOIN staff_seen e ON e.employee_id = dl.employee_id
       WHERE dl.expires_on IS NOT NULL
         AND dl.expires_on <= CURRENT_DATE + ($1 || ' days')::interval
       ORDER BY dl.expires_on ASC`,

@@ -58,13 +58,15 @@ d("call liveness against the real schema (audit B1)", () => {
        RETURNING call_id`,
       [group.rows[0].group_id, a, b],
     );
-    // Both devices gone for longer than LIVENESS_OFFLINE_S (180 s, FN-2), and
-    // neither beating that its media is up — the abandoned call this suite is
-    // about. `mediaBeat` below is the same call with a live beat.
-    const gone = String(Date.now() - 400_000);
-    await mockRedis.set(`presence:off:citenant:live:${a}`, gone);
-    await mockRedis.set(`presence:off:citenant:live:${b}`, gone);
-    return { callId: call.rows[0].call_id, a, b };
+    const callId = call.rows[0].call_id;
+    // Neither side beating that its sound is up, a server there all along to
+    // hear one, and a first look half a minute ago that found it silent too:
+    // the abandoned call this suite is about. One of them still has Praxis
+    // open, which says nothing about the call (field note FN-5).
+    await mockRedis.set("presence:serving", String(Date.now() - 3_600_000));
+    await mockRedis.set(`presence:silent:citenant:live:${callId}`, String(Date.now() - 31_000));
+    await mockRedis.zadd(`presence:citenant:live:${a}`, Date.now() + 90_000, "an-open-tab");
+    return { callId, a, b };
   }
 
   const inRollback = async (fn) => {
@@ -92,13 +94,10 @@ d("call liveness against the real schema (audit B1)", () => {
   });
 
   /**
-   * FN-2. The sweep reads SOCKET presence, and a socket is not the call: the
-   * audio is peer-to-peer and this process never sees it. A browser whose
-   * socket died over a live media path beats over HTTP instead, and that beat
-   * has to outrank the sockets — otherwise the sweep ends a call that two
-   * people are still talking on, which is what it did at 60 s.
+   * FN-2. A socket is not the call: the audio is peer-to-peer and this process
+   * never sees it, so each browser beats over HTTP while its sound is up.
    */
-  it("does NOT end a call whose media is still beating, though both sockets are gone", async () => {
+  it("does NOT end a call whose sound is still beating", async () => {
     const service = require("../../src/modules/smartcomm/smartcomm.call.service");
     await inRollback(async () => {
       const { callId, a } = await abandonedCall();

@@ -86,6 +86,41 @@ export function apiError(
   return { __error: { status, message, code, fields } };
 }
 
+/**
+ * What a REGISTER answers: a page of rows, how many there are on all the pages,
+ * and the figures the server counted over every one of them. A plain array says
+ * neither, so its screen counts nothing; a fixture whose tiles matter says both.
+ */
+export function pageOf(rows: unknown[], figures: Record<string, unknown> = {}, total = rows.length) {
+  return { __page: { rows, figures, total } };
+}
+
+/**
+ * A register too long for one page, answering as the server does: the rows that
+ * hold the word typed, from `offset`, `limit` of them, 50 when it is not told.
+ * What it was asked goes into `asked`, for a test of the address.
+ *
+ * @example
+ * routes: { "/clients": registerOf(many(120, (n) => ({ client_id: `c-${n}`, name: `Client ${n}` }))) }
+ */
+export function registerOf<T extends Record<string, unknown>>(rows: T[], asked: string[] = []) {
+  return (path: string) => {
+    asked.push(path);
+    const ask = new URLSearchParams(path.split("?")[1]);
+    const word = (ask.get("q") ?? "").toLowerCase();
+    const found = rows.filter((r) => Object.values(r).join(" ").toLowerCase().includes(word));
+    const from = Number(ask.get("offset") ?? 0);
+    return found.slice(from, from + Number(ask.get("limit") ?? 50));
+  };
+}
+
+/** `count` rows, numbered from "001", so they sort and are found by their number. */
+export const many = <T,>(count: number, row: (n: string) => T): T[] =>
+  Array.from({ length: count }, (_, i) => row(String(i + 1).padStart(3, "0")));
+
+type Page = ReturnType<typeof pageOf>["__page"];
+const asPage = (v: unknown): Page | null => (v as { __page?: Page } | null)?.__page ?? null;
+
 function isErrorFixture(
   v: unknown,
 ): v is {
@@ -151,7 +186,7 @@ export async function apiClientMock() {
       "@/lib/api-client",
     );
 
-  async function fake(path: string) {
+  async function answer(path: string) {
     const f = fixtures.current;
     if (f.pending) return new Promise(() => {}); // never settles — the loading branch
     const found = resolveFixture(path, f.routes ?? {});
@@ -166,6 +201,25 @@ export async function apiClientMock() {
     }
     return hit;
   }
+  const fake = async (p: string) => {
+    const hit = await answer(p);
+    return asPage(hit)?.rows ?? hit;
+  };
+  // The fake `Paged<T>`: extend when `Paged<T>` extends. `limit`/`offset` stay
+  // null because a screen test's fixture is already the whole result; `hasMore`
+  // false so a screen never renders a next-page button that could never resolve.
+  const paged = async (p: string) => {
+    const hit = await answer(p);
+    const page = asPage(hit);
+    return {
+      data: page ? page.rows : hit,
+      total: page ? page.total : null,
+      limit: null,
+      offset: null,
+      hasMore: false,
+      meta: page ? { total: page.total, figures: page.figures } : null,
+    };
+  };
 
   // A file (a document's pages) arrives, or fails like any other read of its
   // path. What is in it is the reader's own stand-in: `@/test/pdf-pages`.
@@ -196,26 +250,8 @@ export async function apiClientMock() {
       return value;
     },
     platform: (p: string) => fake(p),
-    // The fake `Paged<T>` — extend when `Paged<T>` extends. `limit`/`offset`
-    // stay null because a screen test's fixture is already the whole result;
-    // `hasMore` false so a screen never renders a next-page button that could
-    // never resolve; `meta` null because no fixture sends one.
-    tenantPaged: async (p: string) => ({
-      data: await fake(p),
-      total: null,
-      limit: null,
-      offset: null,
-      hasMore: false,
-      meta: null,
-    }),
-    apiPaged: async (p: string) => ({
-      data: await fake(p),
-      total: null,
-      limit: null,
-      offset: null,
-      hasMore: false,
-      meta: null,
-    }),
+    tenantPaged: paged,
+    apiPaged: paged,
     download: async () => {},
     tenantDownload: async () => {},
   };

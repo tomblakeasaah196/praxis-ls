@@ -27,7 +27,7 @@
 const { rounding } = require("@praxis/shared");
 const k = require("./kit");
 const s = require("./sheet");
-const { groupLines } = require("./client-headings");
+const { groupLines, withUnits } = require("./client-headings");
 const { withVat, vatRows, amountOf } = require("./vat-amounts");
 const { partsOf, rowsReaching, takenOff } = require("./printed-amounts");
 const { madeOf } = require("./client-totals");
@@ -82,30 +82,42 @@ function priced(data, cfg, { grouped = false } = {}) {
   const lines = displayLines(known || data.lines);
   const shown = grouped ? groupLines(lines, cfg.language, data.client_headings, data.family_order) : lines;
   return {
-    ccy, decimals, known: Boolean(known), itemised: !grouped,
-    rows: rowsReaching(shown, p.ht, decimals),
+    ccy, decimals, known: Boolean(known),
+    rows: withUnits(rowsReaching(shown, p.ht, decimals), { units: data.family_units, decimals }),
     subtotal: p.ht, vat: vatRows(known, p.vat, { decimals }),
     made: madeOf({ lines: known || data.lines, services: p.services, passedOn: p.passedOn, vatTotal: p.vat, decimals }),
     total: p.total ?? t.total_ttc,
   };
 }
 
-/** The price table: quantity and unit price only where the lines are printed one by one. */
-function priceTable(p, cfg) {
+/** The columns of a complete row, in the words every paper of ours uses. */
+const COLUMNS = { ht: L("Total HT", "Total HT"), vat: L("TVA", "VAT"), ttc: L("Total TTC", "Total TTC") };
+
+/**
+ * The price table. `complete`: a paper we issue, whose rows each say their total
+ * before VAT, their VAT and their total with it (owner, 31/12/2026). A purchase
+ * request is an estimate, and our copy of a supplier's bill keeps to theirs.
+ */
+function priceTable(p, cfg, { complete = false } = {}) {
   const inUnit = (label) => s.inCurrency(label, unitOf(p.ccy, cfg));
-  const quantified = p.itemised && p.rows.some((r) => has(r.qty) || has(r.unit));
+  const whole = complete && p.known;
+  const quantified = p.rows.some((r) => has(r.qty) || has(r.unit));
   return s.table([
     { key: "label", label: L("Désignation", "Description") },
     quantified ? { key: "qty", label: L("Qté", "Qty"), num: true } : null,
     quantified ? { key: "unit", label: inUnit(L("Prix unitaire", "Unit Price")), num: true } : null,
-    p.known ? { key: "vat", label: inUnit(L("TVA", "VAT")), num: true } : null,
-    { key: "amount", label: inUnit(p.known ? L("Montant HT", "Amount") : L("Montant", "Amount")), num: true },
+    whole ? { key: "amount", label: inUnit(COLUMNS.ht), num: true } : null,
+    p.known ? { key: "vat", label: inUnit(COLUMNS.vat), num: true } : null,
+    whole
+      ? { key: "ttc", label: inUnit(COLUMNS.ttc), num: true }
+      : { key: "amount", label: inUnit(p.known ? L("Montant HT", "Amount") : L("Montant", "Amount")), num: true },
   ], p.rows.map((r) => ({
     label: r.label,
     qty: has(r.qty) ? s.typedFigure(r.qty, 4, cfg) : "",
     unit: has(r.unit) ? s.unitFigure(r.unit, cfg, p.ccy) : "",
     vat: has(r.vat) ? k.figure(r.vat, p.ccy, cfg) : "",
     amount: k.figure(amountOf(r), p.ccy, cfg),
+    ttc: k.figure(amountOf(r) + Number(r.vat || 0), p.ccy, cfg),
   })));
 }
 
@@ -264,6 +276,6 @@ function paper(title, body, { stamp = null, number: numberOf = null, provenance 
 }
 
 module.exports = {
-  paper, priced, priceTable, totalBlock, leftBlock, cellsOf, inWords, advanceOf, bankDetails, wordsBlock, signatures, signers,
+  paper, priced, priceTable, COLUMNS, totalBlock, leftBlock, cellsOf, inWords, advanceOf, bankDetails, wordsBlock, signatures, signers,
   ours, outside, NOT_APPROVED, unapproved, approver, less, unitOf, currencyOf, pick, displayLines, DRAFT, HINT,
 };

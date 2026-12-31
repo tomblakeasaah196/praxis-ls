@@ -100,6 +100,8 @@ export type ApplicationRow = {
   returned_at: string | null;
   decided_at: string | null;
   created_at: string;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
 type Address = { line1: string; line2?: string; postal_code?: string; city: string; country_code: string };
@@ -187,8 +189,8 @@ export const shareMail = (entityId: string, language: FormLanguage) =>
 export const blankFormUrl = (entityId: string, language: FormLanguage) =>
   tenantObjectUrl(`${B}/forms/${entityId}/blank.pdf?lang=${language}`);
 
-export const listApplications = (status: ApplicationStatus | "OPEN" | null = null) =>
-  tenant<ApplicationRow[]>(`${B}${status ? `?status=${status}` : ""}`);
+export const listApplications = (status: ApplicationStatus | "OPEN", sort?: string) =>
+  tenant<ApplicationRow[]>(`${B}?status=${status}${sort ? `&sort=${encodeURIComponent(sort)}` : ""}`);
 export const countApplications = () => tenant<{ open: number }>(`${B}/count`);
 export const getApplication = (id: string) => tenant<Application>(`${B}/${id}`);
 export const applicationPdfUrl = (id: string) => tenantObjectUrl(`${B}/${id}/pdf`);

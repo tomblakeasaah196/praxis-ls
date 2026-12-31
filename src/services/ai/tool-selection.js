@@ -3,7 +3,7 @@
  *
  * The catalogue holds several hundred actions. A model handed all of them on
  * every turn pays for them and starts calling ones that do not exist, so a turn
- * is handed TOOL_LIMIT, chosen three ways:
+ * is handed TOOL_LIMIT, chosen five ways:
  *
  *   the core      a short list that is always there;
  *   the words     the question's words against each tool's own words and the
@@ -12,7 +12,10 @@
  *                 whatever the conversation so far was about.
  *   the meaning   the tools nearest the question by meaning (tool-meaning.js)
  *                 may take the last MEANING_SEATS places, when a ranking is
- *                 given, but never the place of a tool the question names.
+ *                 given, but never the place of a tool the question names;
+ *   the lists     the list a chosen read takes its record from is offered with
+ *                 it (`withTheirLists`), so "the applicants" can be asked which
+ *                 vacancy.
  *
  * ── WHY THE WORDS ARE IN TWO LANGUAGES (24/12/2026) ─────────────────────────
  *
@@ -60,6 +63,14 @@ const TOOL_LIMIT = 64;
 const MEANING_SEATS = 16;
 
 /**
+ * The most places the lists behind the chosen reads may take, for the same
+ * reason. A read is asked with a record's id, the id comes from a list
+ * (read-facts.js), and the two do not always share a word: `list_attendees`
+ * takes a training, `get_income_statement` a company.
+ */
+const LIST_SEATS = 12;
+
+/**
  * A word in the names of more of a person's tools than this is a general word
  * ("request", "client"), not the name of a thing. The things with the most
  * tools have a little over thirty (a lead, an employee, an account); with the
@@ -92,6 +103,8 @@ const CORE_TOOLS = new Set([
   "search_help",
   // Their own notes: "what did we agree with the transporter?" names no module at all.
   "search_my_notes",
+  // Learning: "how long can a trial period last?" names no law and no screen.
+  "find_in_learning",
   "create_client", "open_dossier", "list_dossiers", "list_clients", "list_leads",
   "list_quote_requests", "list_quotations", "list_final_invoices", "receivables_ageing", "get_trial_balance",
   "list_suppliers", "list_purchase_orders", "list_employees", "list_vehicles", "list_inventory", "list_costings",
@@ -124,6 +137,10 @@ const SYNONYMS = {
   opportunity: "quote_request", deal: "quote_request", pipeline: "quote_request", request: "quote_request",
   driver: "driver", fuel: "fuel_log",
   compliance: "compliance_flag", document: "document_vault",
+  // What people did, for the people who did it: "Who applied?" names the
+  // applicants, and nothing else (31/12/2026). Not a name, so not in the shared
+  // list, where a word at the end of a search narrows it.
+  applied: "applicant", postule: "applicant",
 };
 
 // Fold a naive plural so a singular query token still matches a plural tool
@@ -350,11 +367,13 @@ function namedBy(tool, word, voc) {
  * @param {object[]} tools        what this person may be handed (already cut to their rights)
  * @param {string}   contextText  the question, the screen and the conversation so far
  * @param {number}   [limit]
- * @param {{ question?: string, near?: string[] }} [turn]
+ * @param {{ question?: string, near?: string[], lists?: Map<string, string[]> }} [turn]
  *        `question`: the question itself, without the conversation; the tools
  *        it names are offered whatever the conversation was about.
  *        `near`: action keys nearest the question by meaning, best first
  *        (tool-meaning.nearest), or null when the meaning takes no part.
+ *        `lists`: read key → the reads its records come from
+ *        (action-registrar.listsBehind).
  */
 function selectTools(tools, contextText, limit = TOOL_LIMIT, turn = null) {
   if (tools.length <= limit) return tools;
@@ -380,21 +399,41 @@ function selectTools(tools, contextText, limit = TOOL_LIMIT, turn = null) {
   const byKey = new Map(tools.map((t) => [t.action_key, t]));
   const has = new Set(chosen);
   const nearest = ((turn && turn.near) || []).map((key) => byKey.get(key)).filter((t) => t && !has.has(t));
-  if (!nearest.length) return chosen;
 
   // They take the places of the words' weakest choices, from the bottom up,
   // within the last MEANING_SEATS. A core tool keeps its place, and so does a
   // tool the question names: the meaning may add to what was asked for by
   // name, and must never be what removes it.
+  const kept = (t) => CORE_TOOLS.has(t.action_key) || named(t);
   const floor = Math.max(0, limit - MEANING_SEATS);
   let next = 0;
   for (let i = chosen.length - 1; i >= floor && next < nearest.length; i -= 1) {
-    const t = chosen[i];
-    if (CORE_TOOLS.has(t.action_key) || named(t)) continue;
+    if (kept(chosen[i])) continue;
     chosen[i] = nearest[next];
     next += 1;
   }
-  return chosen;
+  return turn && turn.lists ? withTheirLists({ chosen, byKey, lists: turn.lists, kept, byMeaning: nearest.slice(0, next) }) : chosen;
 }
 
-module.exports = { selectTools, tokenize, weighted, describe, moduleOf, namingWords, vocabulary, CORE_TOOLS, TOOL_LIMIT, MEANING_SEATS, NAME_REACH };
+/**
+ * The same offer, with the list each chosen read takes its record from.
+ *
+ * What the question names comes first, then what is nearest it by meaning, best
+ * first. Each list takes the place of the words' weakest choice left, and when
+ * there is none, of the farthest by meaning: never of a tool that is `kept` (the
+ * core, what the question names), never of a list another choice is waiting for.
+ * With no such place the read stays without its list, and the assistant asks the
+ * person in words.
+ */
+function withTheirLists({ chosen, byKey, lists, kept, byMeaning }) {
+  const near = new Set(byMeaning);
+  const words = chosen.filter((t) => !kept(t) && !near.has(t));
+  const needed = new Set([...chosen.filter(kept), ...byMeaning, ...words].flatMap((t) => lists.get(t.action_key) || []));
+  const offered = new Set(chosen.map((t) => t.action_key));
+  const missing = [...needed].filter((key) => !offered.has(key) && byKey.has(key)).slice(0, LIST_SEATS);
+  const spare = [...words].reverse().concat([...byMeaning].reverse()).filter((t) => !needed.has(t.action_key));
+  const instead = new Map(missing.slice(0, spare.length).map((key, i) => [spare[i], byKey.get(key)]));
+  return chosen.map((t) => instead.get(t) || t);
+}
+
+module.exports = { selectTools, tokenize, weighted, describe, moduleOf, namingWords, vocabulary, CORE_TOOLS, TOOL_LIMIT, MEANING_SEATS, LIST_SEATS, NAME_REACH };

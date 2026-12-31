@@ -48,6 +48,7 @@ import * as React from "react";
 import * as RadixPopover from "@radix-ui/react-popover";
 import { cn } from "@/lib/cn";
 import { InfoIcon } from "@/components/ui/icons";
+import { useOnTop } from "@/components/ui/on-top";
 
 /** Hover-open delay. Matches `TooltipProvider`'s 300ms so the two feel alike
  *  when they sit on the same toolbar, and long enough that a pointer crossing
@@ -133,6 +134,7 @@ export function InfoHint({
     timer.current = setTimeout(() => setOpen(false), HOVER_CLOSE_MS);
   };
 
+  const onTop = useOnTop();
   return (
     <>
       {/* Always present, regardless of the panel. This is what makes the text
@@ -186,7 +188,7 @@ export function InfoHint({
             <InfoIcon width={iconSize} height={iconSize} aria-hidden />
           </button>
         </RadixPopover.Trigger>
-        <RadixPopover.Portal>
+        <RadixPopover.Portal container={onTop}>
           <RadixPopover.Content
             side={side}
             align={align}

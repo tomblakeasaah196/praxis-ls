@@ -78,6 +78,26 @@ async function reachFor(identityClient, user) {
   return { wide: false };
 }
 
+/**
+ * The same question for Praxis AI, which runs a service with no request. The
+ * assistant answers the reader the screen does. Grants are identity data, read
+ * on the LIVE schema even while the assistant runs in TEST (as search_help does).
+ */
+async function wideFor(client, caller) {
+  if (!caller || !caller.user_id) return false;
+  if (caller.is_ceo) return true;
+  const { onLedger } = require("../../ai/governance/governance.service");
+  const user = { user_id: caller.user_id, role_ids: caller.role_ids || [], is_ceo: false };
+  const reach = await onLedger(client, (live) => reachFor(live, user));
+  return Boolean(reach && reach.wide);
+}
+
+/** `requireTreasuryReader`, for what the assistant runs: a balance, a statement, a bank paper. */
+async function assertReader(client, caller) {
+  if (await wideFor(client, caller)) return;
+  throw new AppError("TREASURY_READ_DENIED", "Treasury balances, statements and bank papers are open to the people who keep the books.", 403);
+}
+
 /** A row cut down to what a picker needs. */
 function forPicker(row) {
   const out = {};
@@ -85,4 +105,4 @@ function forPicker(row) {
   return out;
 }
 
-module.exports = { WIDER, PICKER_COLUMNS, mayReadTreasury, requireTreasuryReader, reachFor, forPicker };
+module.exports = { WIDER, PICKER_COLUMNS, mayReadTreasury, requireTreasuryReader, reachFor, wideFor, assertReader, forPicker };

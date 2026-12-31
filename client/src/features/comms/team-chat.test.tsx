@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useNavigate } from "react-router-dom";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { TeamChatPage } from "./team-chat";
 
 const fixture = vi.hoisted(() => ({
@@ -74,7 +75,6 @@ vi.mock("@/lib/smartcomm-api", () => ({
     fixture.listReads.push(opts);
     return opts.q || opts.after ? fixture.listFor(opts) : [fixture.channel, ...fixture.more];
   },
-  listColleagues: () => fixture.colleagues,
   // Group Info's shared strip: nothing shared in these fixtures.
   listShared: async () => ({ group_id: "one", kind: "PHOTOS", items: [], has_more: false, counts: { photos: 0, files: 0 } }),
   createChannel: async (body: unknown) => { fixture.created.push(body); return { group_id: "new" }; },
@@ -96,6 +96,7 @@ vi.mock("@/lib/smartcomm-api", () => ({
 }));
 vi.mock("@/lib/use-resource", () => ({
   useResource: (load: () => unknown) => ({ data: load(), loading: false, reload: vi.fn() }),
+  useList: (path: string | null) => ({ rows: path?.startsWith("/smartcomm/colleagues") ? fixture.colleagues : [], loading: false, error: null, reload: vi.fn() }),
   errMsg: String,
 }));
 /* The composer as its contract with the page: it hands a message over through
@@ -155,7 +156,12 @@ vi.mock("./chat/message-bubble", () => ({
 vi.mock("./chat/message-info", () => ({ MessageInfoDialog: () => null }));
 /** The scroll pane a bubble lives in, found by what it is rather than by depth. */
 const paneOf = (text: string) => screen.getByText(text).closest(".overflow-y-auto") as HTMLElement;
-const chat = () => <MemoryRouter initialEntries={["/comms?channel=one"]}><TeamChatPage /></MemoryRouter>;
+// The tooltips' own provider is at the root of the app (main.tsx).
+const chat = () => (
+  <TooltipProvider>
+    <MemoryRouter initialEntries={["/comms?channel=one"]}><TeamChatPage /></MemoryRouter>
+  </TooltipProvider>
+);
 
 beforeEach(async () => {
   (await import("./call/call-capabilities")).resetCallCapabilities();

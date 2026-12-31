@@ -40,7 +40,6 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
 import { Segmented } from "@/components/ui/segmented";
-import { Pagination } from "@/components/ui/pagination";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -49,7 +48,9 @@ import { useToast } from "@/components/ui/toast";
 import { EmployeeSelect } from "@/components/employee-select";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useListPaged, useResource, errMsg } from "@/lib/use-resource";
+import { RecordDetails } from "@/components/record-details";
+import { useRegister } from "@/lib/use-register";
+import { useResource, errMsg } from "@/lib/use-resource";
 import { useEmployeeSearch } from "@/lib/employee-search";
 import { tenant } from "@/lib/api-client";
 import { num, dateFmt, dateTimeFmt } from "@/lib/format";
@@ -219,14 +220,11 @@ function WhoField({
   return (
     <Field label={tr("Employee")} htmlFor={id} required error={missing ? tr("Choose the employee") : undefined}>
       <EmployeeSelect
+        {...staff}
         id={id}
         value={employee?.id || ""}
         label={tr("Employee")}
         emptyLabel="Choose an employee"
-        employees={staff.employees}
-        loading={staff.loading}
-        error={staff.error}
-        onSearch={staff.setTerm}
         selectedLabel={employee?.name}
         onChange={(e) => onChange(e ? { id: e.employee_id, name: e.full_name || "" } : null)}
       />
@@ -907,6 +905,11 @@ function CaseDialog({
               {query.close_note && <p className="hint">{query.close_note}</p>}
             </Block>
           )}
+          {query ? (
+            <RecordDetails kind="hr_query" id={query.hr_query_id} readWith={query} />
+          ) : (
+            <RecordDetails kind="hr_sanction" id={sanctionRow?.hr_sanction_id} readWith={sanctionRow} />
+          )}
         </div>
       )}
       {confirmNode}
@@ -949,20 +952,18 @@ export function DisciplinePage() {
   const [stage, setStage] = React.useState<Stage | null>(null);
   const [term, setTerm] = React.useState("");
   const [q, setQ] = React.useState("");
-  const [page, setPage] = React.useState(0);
   React.useEffect(() => {
     const t = setTimeout(() => setQ(term.trim()), 250);
     return () => clearTimeout(t);
   }, [term]);
-  React.useEffect(() => setPage(0), [view, stage, q]);
 
-  const cases = useListPaged<CaseRow>("/hr/discipline", {
-    page,
-    pageSize: 25,
-    view: stage ? "all" : view,
-    stage: stage || undefined,
-    q,
-  });
+  // What is open is read by what it waits for; the rest, the latest raised first.
+  const byStage = view === "open" && !stage;
+  const cases = useRegister<CaseRow>(
+    "/hr/discipline",
+    { view: stage ? "all" : view, stage: stage || undefined, q },
+    { opensBy: byStage ? "" : "-created_at", opensAs: byStage ? tr("By Stage") : undefined, pageSize: 25, bringForward: false },
+  );
   // `fresh`: an employee's answer arrives from My HR, so a cached count would
   // still say "Awaiting Answer" when HR comes back to the tab.
   const summary = useResource<Summary>(() => tenant("/hr/discipline/summary"), [], { fresh: true });
@@ -1033,11 +1034,14 @@ export function DisciplinePage() {
     {
       key: "due_at",
       label: tr("Answer By"),
+      sort: "due_at",
+      sortAs: "due",
       render: (r) => <span className="num">{r.due_at && r.kind === "QUERY" ? dateTimeFmt(r.due_at) : ""}</span>,
     },
     {
       key: "created_at",
       label: tr("Raised"),
+      sort: "created_at",
       render: (r) => <span className="num">{dateFmt(r.created_at)}</span>,
     },
   ];
@@ -1090,17 +1094,14 @@ export function DisciplinePage() {
         />
       </div>
       <DataList
+        {...cases.table}
         columns={columns}
-        rows={cases.rows}
-        error={cases.error}
-        loading={cases.loading}
         rowKey={(r) => `${r.kind}:${r.case_id}`}
         onRowClick={(r) =>
           r.kind === "QUERY" ? openCase("query", r.case_id) : openCase("sanction", r.case_id)
         }
         empty={{ title: view === "open" && !stage && !q ? tr("Nothing open") : tr("No cases match") }}
       />
-      <Pagination page={cases.page} pageSize={cases.pageSize} total={cases.total} onPageChange={setPage} />
 
       {creating && (
         <NewQueryDialog

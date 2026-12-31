@@ -504,7 +504,8 @@ async function applyApproved(c, { changeRequestId, actor = {} }) {
     );
     await audit(c, {
       actorUserId: actor.user_id || null, action: `${request.party_kind}.change_approved`, moduleKey: k.moduleKey,
-      entityRef: `party_change:${changeRequestId}`, isSensitive: true, after: { change_type: request.change_type, applied_ref: appliedRef },
+      entityRef: `party_change:${changeRequestId}`, partOf: `${request.party_kind.toLowerCase()}:${request.party_id}`,
+      isSensitive: true, after: { change_type: request.change_type, applied_ref: appliedRef },
     });
     return { approved: true, change_request_id: changeRequestId, change_type: request.change_type, applied };
   });
@@ -631,9 +632,9 @@ async function pendingFor(c, { kind, partyId, viewer = null }) {
             SELECT * FROM approval_task at
              WHERE at.entity_ref = 'party_change:' || pcr.change_request_id::text AND at.status = 'PENDING'
              ORDER BY at.created_at DESC LIMIT 1) t ON true
-       LEFT JOIN ${idp}app_user ru ON ru.user_id = pcr.requested_by
+       LEFT JOIN ${idp}person_seen ru ON ru.user_id = pcr.requested_by
        LEFT JOIN ${idp}role     ro ON ro.role_id = t.assigned_role_id
-       LEFT JOIN ${idp}app_user au ON au.user_id = t.assigned_user_id
+       LEFT JOIN ${idp}person_seen au ON au.user_id = t.assigned_user_id
       WHERE pcr.party_kind = $1 AND pcr.party_id = $2 AND pcr.status = 'PENDING'
       ORDER BY pcr.requested_at DESC`,
     [kind, partyId],

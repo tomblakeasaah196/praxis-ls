@@ -6,13 +6,13 @@
 import * as React from "react";
 import { RequestPaymentButton } from "@/features/costing/request-payment-button";
 import { menuName, tr } from "@/lib/i18n";
-import { ApiError } from "@/lib/api-client";
 import { dateFmt, money as moneyFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { useRegister } from "@/lib/use-register";
+import { DataList, type Column } from "@/components/data-list";
 import { DateField } from "@/components/ui/date-field";
-import { EmptyState, ErrorState } from "@/components/ui/states";
-import { SkeletonTable } from "@/components/ui/skeleton";
+import { RowActions } from "@/components/ui/row-actions";
+import { ErrorState } from "@/components/ui/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
@@ -204,7 +204,7 @@ function SubmitDeclarationForm({
     setBusy(true);
     setError(null);
     try {
-      await fin.submitDeclaration(String(declaration.declaration_id), {
+      await fin.submitDeclaration(declaration.tax_declaration_id, {
         filed_ref: filedRef || undefined,
       });
       onSubmitted();
@@ -254,37 +254,14 @@ function DeclarationsPanel() {
   // POST /tax/declarations is MOD-07 `create`, /:id/approve is `approve`,
   // /:id/submit is `edit`.
   const can = useCan("MOD-07");
-  const [rows, setRows] = React.useState<TaxDeclaration[] | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const [nonce, setNonce] = React.useState(0);
+  const returns = useRegister<TaxDeclaration>("/tax/declarations", {}, { opensBy: "-period_code" });
+  const { reload } = returns;
   const [fileOpen, setFileOpen] = React.useState(false);
   const [submitTarget, setSubmitTarget] = React.useState<TaxDeclaration | null>(
     null,
   );
   const [approvingId, setApprovingId] = React.useState<string | null>(null);
   const [rowError, setRowError] = React.useState<string | null>(null);
-  const reload = () => setNonce((n) => n + 1);
-
-  React.useEffect(() => {
-    let live = true;
-    setRows(null);
-    setError(null);
-    fin
-      .listDeclarations()
-      .then((d) => live && setRows(Array.isArray(d) ? d : []))
-      .catch((e) => {
-        if (!live) return;
-        if (e instanceof ApiError && e.status === 403)
-          setError("You don't have permission to view declarations.");
-        else
-          setError(
-            e instanceof ApiError ? e.message : "Failed to load declarations.",
-          );
-      });
-    return () => {
-      live = false;
-    };
-  }, [nonce]);
 
   async function approve(id: string) {
     setApprovingId(id);
@@ -298,6 +275,67 @@ function DeclarationsPanel() {
       setApprovingId(null);
     }
   }
+
+  const statusOf = (r: TaxDeclaration) => String(r.status ?? "").toUpperCase();
+  const columns: Column<TaxDeclaration>[] = [
+    {
+      key: "kind",
+      label: tr("Type"),
+      render: (r) => <span className="font-medium text-foreground">{String(r.kind ?? "—")}</span>,
+    },
+    { key: "period_code", label: tr("Period"), sort: "period_code" },
+    {
+      key: "amount_due",
+      label: tr("Amount"),
+      className: "num text-right",
+      render: (r) => moneyFmt(r.amount_due),
+    },
+    {
+      key: "due_on",
+      label: tr("Due"),
+      sort: "due_on",
+      sortAs: "due",
+      render: (r) => dateFmt(r.due_on as string | null),
+    },
+    { key: "status", label: tr("Status"), render: (r) => <DeclStatusPill status={statusOf(r)} /> },
+    {
+      key: "_a",
+      label: "",
+      render: (r) => {
+        const s = statusOf(r);
+        const id = r.tax_declaration_id;
+        return (
+          <RowActions>
+            {(s === "COMPUTED" || s === "DRAFT") && can("approve") && (
+              <Button size="sm" variant="outline" loading={approvingId === id} onClick={() => approve(id)}>
+                Approve
+              </Button>
+            )}
+            {s === "APPROVED" && can("edit") && (
+              <Button size="sm" onClick={() => setSubmitTarget(r)}>
+                Submit
+              </Button>
+            )}
+            {s === "FILED" && (
+              <span className="text-xs text-muted-foreground">
+                {r.filed_ref ? `filed · ${r.filed_ref}` : "filed"}
+              </span>
+            )}
+            {/* TRX-33: the tax is paid by a payment request; the
+                return turns PAID when Finance disburses it. */}
+            {(s === "APPROVED" || s === "FILED") && (
+              <RequestPaymentButton
+                sourceKind="TAX"
+                sourceId={id}
+                amount={Number(r.amount_due) > 0 ? Number(r.amount_due) : undefined}
+                onRequested={reload}
+              />
+            )}
+          </RowActions>
+        );
+      },
+    },
+  ];
 
   return (
     <div>
@@ -313,90 +351,15 @@ function DeclarationsPanel() {
         </div>
       )}
 
-      {error ? (
-        <ErrorState message={error} />
-      ) : rows === null ? (
-        <SkeletonTable />
-      ) : rows.length === 0 ? (
-        <EmptyState
-          title="No declarations yet"
-          hint="File a computed return to start the filing workflow."
-        />
-      ) : (
-        <Table>
-          <THead>
-            <TR>
-              <TH>{tr("Type")}</TH>
-              <TH>{tr("Period")}</TH>
-              <TH>{tr("Amount")}</TH>
-              <TH>{tr("Due")}</TH>
-              <TH>{tr("Status")}</TH>
-              <TH>{tr("Actions")}</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {rows.map((r) => {
-              const s = String(r.status ?? "").toUpperCase();
-              const id = String(r.declaration_id);
-              return (
-                <TR key={id}>
-                  <TD className="text-sm font-medium">
-                    {String(r.kind ?? "—")}
-                  </TD>
-                  <TD className="text-sm">{String(r.period_code ?? "—")}</TD>
-                  <TD className="num text-sm">
-                    {moneyFmt(r.amount as number | string | null)}
-                  </TD>
-                  <TD className="text-sm">
-                    {dateFmt(r.due_on as string | null)}
-                  </TD>
-                  <TD>
-                    <DeclStatusPill status={s} />
-                  </TD>
-                  <TD>
-                    <div className="flex gap-2">
-                      {(s === "COMPUTED" || s === "DRAFT") && can("approve") && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          loading={approvingId === id}
-                          onClick={() => approve(id)}
-                        >
-                          Approve
-                        </Button>
-                      )}
-                      {s === "APPROVED" && can("edit") && (
-                        <Button size="sm" onClick={() => setSubmitTarget(r)}>
-                          Submit
-                        </Button>
-                      )}
-                      {s === "FILED" && (
-                        <span className="text-xs text-muted-foreground">
-                          {r.filed_ref ? `filed · ${r.filed_ref}` : "filed"}
-                        </span>
-                      )}
-                      {/* TRX-33: the tax is paid by a payment request; the
-                          return turns PAID when Finance disburses it. */}
-                      {(s === "APPROVED" || s === "FILED") && (
-                        <RequestPaymentButton
-                          sourceKind="TAX"
-                          sourceId={id}
-                          amount={
-                            Number(r.amount_due ?? r.amount) > 0
-                              ? Number(r.amount_due ?? r.amount)
-                              : undefined
-                          }
-                          onRequested={reload}
-                        />
-                      )}
-                    </div>
-                  </TD>
-                </TR>
-              );
-            })}
-          </TBody>
-        </Table>
-      )}
+      <DataList
+        {...returns.table}
+        columns={columns}
+        rowKey={(r) => r.tax_declaration_id}
+        empty={{
+          title: "No declarations yet",
+          hint: "File a computed return to start the filing workflow.",
+        }}
+      />
 
       <FileDeclarationForm
         open={fileOpen}

@@ -11,7 +11,7 @@
  * that predates the server's guards is broken by visiting each id once. A
  * chart that silently drops somebody is worse than one with an odd root.
  */
-import type { OrgChart, OrgDepartment, OrgPerson } from "@/lib/org-chart-api";
+import type { OrgCeo, OrgChart, OrgDepartment, OrgPerson } from "@/lib/org-chart-api";
 
 export type DeptNode = OrgDepartment & {
   children: DeptNode[];
@@ -21,6 +21,8 @@ export type DeptNode = OrgDepartment & {
 };
 
 export type PersonNode = OrgPerson & {
+  /** Set for the other company's CEO: beside this company, not in it. */
+  company?: string | null;
   reports: PersonNode[];
   depth: number;
 };
@@ -30,6 +32,8 @@ export type OrgModel = {
   /** People whose department is not set (or not on the chart). */
   unplaced: OrgPerson[];
   people: PersonNode[];
+  /** The other company's CEO, for the top of the departments. */
+  ceos: PersonNode[];
   deptById: Map<string, OrgDepartment>;
   personById: Map<string, OrgPerson>;
 };
@@ -43,6 +47,22 @@ function firstVisit(seen: Set<string>, id: string): boolean {
 
 const byName = (a: { full_name: string }, b: { full_name: string }) =>
   a.full_name.localeCompare(b.full_name);
+
+/** The other company's CEO in the shape the chart draws a person. */
+const asPerson = (c: OrgCeo): OrgPerson & { company: string } => ({
+  ...c,
+  company: c.company ?? "",
+  staff_no: null,
+  status: "ACTIVE",
+  has_account: true,
+  scope_id: null,
+  reports_to: null,
+});
+
+/** Everybody somebody here may report to: the people, and the other company's CEO. */
+export function managersOf(chart: OrgChart | null | undefined): OrgPerson[] {
+  return [...(chart?.ceos ?? []).map(asPerson), ...(chart?.people ?? [])];
+}
 
 /**
  * The mark beside somebody who is on the chart and not at work (PEO-25):
@@ -70,7 +90,8 @@ export function buildOrgModel(chart: OrgChart | null | undefined): OrgModel {
   const departments = chart?.departments ?? [];
   const people = chart?.people ?? [];
   const deptById = new Map(departments.map((d) => [d.scope_id, d]));
-  const personById = new Map(people.map((p) => [p.employee_id, p]));
+  const ceos = (chart?.ceos ?? []).map(asPerson);
+  const personById = new Map(managersOf(chart).map((p) => [p.employee_id, p]));
 
   /* ── departments ── */
   const members = new Map<string, OrgPerson[]>();
@@ -105,7 +126,7 @@ export function buildOrgModel(chart: OrgChart | null | undefined): OrgModel {
 
   /* ── people ── */
   const pNodes = new Map<string, PersonNode>();
-  for (const p of people) pNodes.set(p.employee_id, { ...p, reports: [], depth: 0 });
+  for (const p of [...ceos, ...people]) pNodes.set(p.employee_id, { ...p, reports: [], depth: 0 });
   const pRoots: PersonNode[] = [];
   for (const n of pNodes.values()) {
     const boss = n.reports_to ? pNodes.get(n.reports_to) : undefined;
@@ -119,9 +140,10 @@ export function buildOrgModel(chart: OrgChart | null | undefined): OrgModel {
       .sort(byName)
       .map((n) => Object.assign(n, { depth, reports: shapeP(n.reports, depth + 1) }));
   // Somebody with reports sits before somebody without, so the chart opens on
-  // its managers rather than on an alphabetical row of everyone unplaced.
+  // its managers rather than on an alphabetical row of everyone unplaced. The
+  // other company's CEO is above them all.
   const peopleForest = shapeP(pRoots, 0).sort(
-    (a, b) => Number(b.reports.length > 0) - Number(a.reports.length > 0) || byName(a, b),
+    (a, b) => Number(b.company !== undefined) - Number(a.company !== undefined) || Number(b.reports.length > 0) - Number(a.reports.length > 0) || byName(a, b),
   );
   for (const n of pNodes.values()) if (!seenP.has(n.employee_id)) peopleForest.push(...shapeP([n], 0));
 
@@ -129,6 +151,7 @@ export function buildOrgModel(chart: OrgChart | null | undefined): OrgModel {
     departments: deptForest,
     unplaced: unplaced.sort(byName),
     people: peopleForest,
+    ceos: ceos.map((c) => ({ ...c, reports: [], depth: 0 })),
     deptById,
     personById,
   };

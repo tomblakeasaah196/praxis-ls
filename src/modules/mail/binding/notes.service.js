@@ -17,7 +17,7 @@ const list = (client, threadId) =>
   client.query(
     `SELECT n.*, u.full_name AS author_name
        FROM email_thread_note n
-       JOIN app_user u ON u.user_id = n.author_user_id
+       JOIN person_seen u ON u.user_id = n.author_user_id
       WHERE n.email_thread_id = $1 AND n.deleted_at IS NULL
       ORDER BY n.created_at`,
     [threadId],
@@ -86,4 +86,16 @@ async function create(client, { threadId, body, mentions = [], actor = {} }) {
 const threadHasNotesSql = (threadIdExpr) =>
   `EXISTS (SELECT 1 FROM email_thread_note n WHERE n.email_thread_id = ${threadIdExpr})`;
 
-module.exports = { list, create, mentionContext, threadHasNotesSql };
+/**
+ * Two conversations turned out to be one (a sent email filed twice, 16420):
+ * the notes of the one that goes, and the mentions in them, follow its emails.
+ */
+async function moveNotes(client, fromThreadId, toThreadId) {
+  await client.query("UPDATE email_thread_note SET email_thread_id = $2 WHERE email_thread_id = $1", [fromThreadId, toThreadId]);
+  await client.query(
+    "UPDATE mention SET context_ref = $2 WHERE context_ref = $1",
+    [`email_thread:${fromThreadId}`, `email_thread:${toThreadId}`],
+  );
+}
+
+module.exports = { list, create, mentionContext, threadHasNotesSql, moveNotes };

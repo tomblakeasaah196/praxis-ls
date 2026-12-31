@@ -111,10 +111,36 @@ describe("IndexRow", () => {
     expect(row.className).toContain("index-row-open");
   });
 
+  it("says when a person last changed the record, on a line under the name and the status", () => {
+    render(
+      <IndexRow selected onClick={vi.fn()} changedAt="2027-01-16T09:00:00Z" className="items-center justify-between">
+        <span className="truncate font-medium">Kribi Freight</span>
+        <span>Pending review</span>
+      </IndexRow>,
+    );
+    // The date's own spaces do not break, so a small screen never cuts it in two.
+    const row = screen.getByRole("button", { name: /Kribi Freight.*Pending review.*Updated 16\u00a0Jan\u00a02027/ });
+    const line = screen.getByText("Updated 16 Jan 2027");
+    // The line is the row's own: beside the name it ran under a long status.
+    expect(line.parentElement).toBe(row);
+    expect(screen.getByText("Kribi Freight").parentElement).toBe(screen.getByText("Pending review").parentElement);
+    expect(screen.getByText("Kribi Freight").parentElement).toHaveClass("flex", "items-center", "justify-between");
+    expect(row.className).toContain("index-row-open");
+  });
+
+  it("draws no line for a record that keeps no day", () => {
+    render(
+      <IndexRow selected={false} onClick={vi.fn()} changedAt={null}>
+        Kribi Freight
+      </IndexRow>,
+    );
+    expect(screen.getByRole("button")).toHaveTextContent(/^Kribi Freight$/);
+  });
+
   it("has no axe violations in either state", async () => {
     const { container } = render(
       <div>
-        <IndexRow selected onClick={vi.fn()}>
+        <IndexRow selected onClick={vi.fn()} changedAt="2027-01-16T09:00:00Z">
           A
         </IndexRow>
         <IndexRow selected={false} onClick={vi.fn()}>

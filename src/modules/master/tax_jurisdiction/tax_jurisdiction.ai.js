@@ -1,13 +1,14 @@
 "use strict";
 const service = require("./tax_jurisdiction.service");
 const validator = require("./tax_jurisdiction.validator");
+const { asks, idFrom, day, word } = require("../../../services/ai/read-facts");
 module.exports = {
   entity: "tax_jurisdiction", module_key: "MOD-07", screens: [],
   reads: [
     { key: "list_tax_jurisdictions", service: service.list, permission: { module: "MOD-07", action: "view" }, describe: "List tax jurisdictions." },
     { key: "get_tax_jurisdiction", service: service.get, permission: { module: "MOD-07", action: "view" }, describe: "Get a jurisdiction with its tax codes." },
-    { key: "list_tax_codes", service: service.listCodes, permission: { module: "MOD-07", action: "view" }, describe: "List tax codes under a jurisdiction." },
-    { key: "effective_tax_code", service: service.effectiveCode, permission: { module: "MOD-07", action: "view" }, describe: "Resolve the tax code effective at a date." },
+    { key: "list_tax_codes", service: (c, p) => service.listCodes(c, p.jurisdiction_id), schema: asks({ jurisdiction_id: idFrom("list_tax_jurisdictions") }), permission: { module: "MOD-07", action: "view" }, describe: "List tax codes under a jurisdiction." },
+    { key: "effective_tax_code", service: (c, p) => service.effectiveCode(c, { jurisdictionId: p.jurisdiction_id, code: p.code, date: p.date || null }), schema: asks({ jurisdiction_id: idFrom("list_tax_jurisdictions"), code: word("The tax code", { from: "list_tax_codes" }), date: day("The day it is wanted for, today when left out").optional() }), permission: { module: "MOD-07", action: "view" }, describe: "Resolve the tax code effective at a date." },
   ],
   writes: [
     { key: "create_tax_jurisdiction", service: (c, p, actor) => service.createJurisdiction(c, { countryCode: p.country_code, name: p.name, currency: p.currency, actor }), schema: validator.schemas.create, permission: { module: "MOD-07", action: "create" }, confirm: true, describe: "Create a tax jurisdiction." },

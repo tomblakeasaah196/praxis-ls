@@ -76,8 +76,6 @@ export function OrderRequest({ request, without, noRequest, problem, onRequest, 
         >
           <SearchSelect
             path="/purchase-orders/requests"
-            // The server searched the number, the reason, the department and the items.
-            narrow={false}
             value={request ? requestName(request) : null}
             label={tr("Purchase Request")}
             placeholder={tr("Search by number, reason or item…")}

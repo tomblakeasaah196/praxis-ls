@@ -202,7 +202,12 @@ platform's database, the second in the company's, and no route writes to the fir
 | | Reads and downloads | Adds, replaces, removes | Deletes for good |
 | --- | --- | --- | --- |
 | Included | everyone who can sign in, in every company | console, `reference.write` | console, unpublished only |
-| Added by Us | everyone who can sign in, in that company | Library `create` | Library `delete`, from the Trash |
+| Added by Us | everyone who can sign in, in that company | Library `create`: adds, and changes or removes what they added; Library `approve`: anybody's | Library `delete`, from the Trash |
+
+Every role may add (MOD-64 `create`), and what one person adds is read by the whole company, so a colleague
+cannot take it away. The server refuses it (`onlyTheirs`), and each document tells the screen `can_change`,
+so the buttons are not drawn either. Restoring from the Trash follows the same rule. A document whose
+author is no longer known is an approver's to change.
 
 No Library right is needed to read, so the tab is ungated and everyone has the Library in their menu.
 
@@ -250,25 +255,170 @@ from **Full Screen** on every PDF of the Library, where the small view stays as 
   more to fetch.
 - A connection that drops says so, with Try Again, and the pages come back by themselves when it returns.
 
+### Reading aloud
+
+**Listen**, in the reader's bar, reads from the top of the page and goes on to the next until it is stopped or
+the text ends. Over selected words, it reads only those. Code: `use-listen.ts` and `read-aloud.ts` in
+`client/src/components/reader/`, `client/src/components/ai/speech.ts` for the voice.
+
+- **The voice is the device's own**: free, with no server of ours asked. Some voices of Chrome and Edge send the words to their maker.
+  Only an Included text, a public law, may be read by one, and only when the device has no other for that language (`publicWords`,
+  given by Learning alone). A contract, a payslip, a CV or a company's own Learning document is read by a voice installed on the
+  device or not at all, and the person is told why. Without `publicWords` the reader keeps the words in.
+- **Each page is read in its own language**, from its own words; a page in both, sentence by sentence. A page too short to tell is
+  read in the file's language, the one whoever added it can correct.
+- **By sentences**, cut as Praxis AI cuts them (`packages/shared/text/sentences.js`), each lit on the page as it is said. The page
+  follows the voice as long as the reader has its last words in sight; whoever goes elsewhere is left there.
+- **What every page repeats is not read**: the running head, the foot, the page number.
+- **A scan** is read from the words we read on it. A page without any is passed over; after five in a row it stops and says so.
+- **Pause** remembers the sentence and says it again from its start: the browsers' own pause does not hold on a phone.
+- Closing the reader or changing the language of the text stops it. So does Listen on an answer of Praxis AI, and the other way round.
+
+### Chapters
+
+The PDF's own list is used when it has one. Most official PDFs have none, so the list is made from the
+headings printed in the text (`src/modules/vault/reference/reference.headings.js`; owner's tracker, APP-34).
+
+- **What is listed.** Livre, Titre, Chapitre, Section and their kin, in French and English, in their order and
+  level. The words are the text's own. When the name stands on the next line it is joined.
+- **What is left out.** The text's own table of contents, what the head of each page repeats, and a heading
+  named in a sentence ("au titre du chapitre 3"). In an English law, "Section 12" is an article.
+- **On a scan** a Roman I is read as a bar or a small l ("CHAPTER ||", "PART il"): it is put right when it can
+  be a number. A stamp over a heading gives the heading without its name. A table of contents that lost its
+  dots is known by its titles, which stand on other pages too.
+- **A doubtful list is none.** Headings follow one another: I, II, III. A level that mostly does not is left
+  out; when the rest does not either, or fewer than three are found, the reader says there is no list.
+- **When.** As the words are read; for a scan, once its last page is. A text read by an earlier release gets
+  its list as the worker starts (a company's own: the same night). Nothing is uploaded or published again.
+  A change of the rules moves `VERSION`, and every text is looked at again.
+- **Praxis AI** names the chapter a sentence stands in from the same list.
+
+Measured on 29/12/2026 on the 20 official texts: two have a list of their own, twelve get one (customs code 195
+headings, tax code 777 in French and 671 in English), and six are scans, which get theirs once read.
+
+### My Notes beside the page
+
+- **Where it stands.** From 1024 pixels wide, My Notes is a panel beside the page, in full screen too
+  (`client/src/features/notes/notes-beside.tsx`), and its window stands aside. Narrower, it is its own window
+  over the page, and on a phone the whole screen. It is always the same My Notes: the same note, open or
+  closed as it was.
+- **Add to My Notes.** Words selected on a page go under the note being written (the one left within the last
+  30 minutes, or a new one named after the document), between quotation marks of their language. A word cut at
+  the end of a line is whole again. It works on a scan too, with the words we read there.
+- **The way back.** The line keeps the document's name, the page and the address (`from` on the paragraph,
+  `cleanFrom` in `packages/shared/schemas/my-note.js`), and says "Customs Code, page 46" under it. A press
+  turns the open text to that page, or opens it from any screen. Only an address of the Library is kept. A
+  replaced edition still opens, marked Replaced: a note stays on the page it was written on.
+- **In TEST** the line keeps the name and the page, with nothing to press: there is one notebook, and a
+  document of TEST is not in LIVE.
+- **Tidy Up never touches such a line.** It is what is printed, so it stays word for word. The PDF of the
+  note, Send Note, the notes search and Praxis AI all say where it comes from.
+
+### Highlights
+
+- **Four colours**, beside Add to My Notes when words are selected. A press on a highlight brings the same bar
+  back, to change its colour or remove it (with Undo). They are listed in the Highlights tab beside Chapters.
+- **Seen by one person.** Every statement on `reading_highlight` (tenant 16350) is keyed on the caller, in
+  `reference.reading.js`. No role sees somebody else's. LIVE and TEST have their own.
+- **Kept by place, not by words**: the page and a box for each line, in ten-thousandths of the page. A file
+  never changes (another edition is another file), so they never move, on a scan too. A new edition starts
+  without any; the old one keeps its own.
+- One that covers others takes their place. A text deleted for good takes its highlights and reading places
+  with it (`reference.forget.js`), for Learning and for the Library's Trash.
+
+### Praxis AI finds the page
+
+A question in French or English opens the right page and shows the sentence that is on it (owner,
+29/12/2026). **It finds and it does not explain.** The sentence is cut out of the page word for word
+(`reference.find.js`); no model writes any of it, so a law cannot be misquoted.
+
+- **Where it is asked.** A line of a note that ends with a question mark has an Ask Praxis AI button under it
+  (`client/src/features/notes/ask-praxis.tsx`), and the assistant has the tool `find_in_learning`
+  (`reference.ai.js`), whose answer comes with the rule to quote, to link and to add nothing. From a note,
+  the text being read is asked first, and the others only when it says nothing. The answer is drawn beside the
+  note and never kept in it.
+- **What opens** is the page with the sentence lit on it: `&find=<words>` after the page in the address
+  (`pageLink` in `packages/shared/rules/reference.js`), which the reader looks for as if it had been typed.
+- **Passages.** When a page's words are read, they are cut into passages of a few sentences
+  (`reference.passages.js`), one per article where the text has articles; a list of contents gives none.
+  They are kept in `reference_passage` (platform 0157, tenant 16360): the place of the words, the terms they
+  are found by, and their meaning once it is learnt. Not in `ai_source`: the re-index of a deploy removes
+  from there what is not a document of the release, and would make it forget.
+- **By words always, by meaning when it can** (`reference.ranking.js`). Words need no vendor. Meaning is what
+  finds a French page for an English question. "Article 45" is found by its number, and asked how long or how
+  much, a sentence with a figure comes first. When nothing answers well enough, it says so.
+- **Each text in its own language.** Half of the laws exist in French only. The assistant gives the question in
+  both languages (`other_language`, written by the model that calls the tool, so it costs no other call). A
+  document is asked in the reader's language when it has that edition, and in the other when it has not; it
+  then counts as much as any. From a note the question comes in one language and meaning finds the other: a
+  page counts for less only when its document can also be read in the reader's.
+- **What is searched is what is on the shelf**: published files. Before a new edition replaces another its
+  passages are ready, and the old one's are deleted in the same step as Publish. `reference-learn` (at boot,
+  then every fifteen minutes) learns the Included texts on our account, once for every company. A company's
+  own are learnt with its AI memory (`ai-memory-refresh`), and only when `ai.vectorization` is on: off,
+  nothing of them is sent anywhere, and they are still found by their words.
+- **Four letters or the full name** (`reference.abbreviations.js`): SARL, SA, SAS, SNC, GIE, TVA, IS, IRPP and CNPS,
+  with their English ones, find what the law writes in full, and the other way round. A chapter called by
+  that name is looked into and comes first: in "Société à responsabilité limitée" the articles say "la
+  société". SA, SAS, IS and PIT are words too, so they are asked for in capitals.
+- **Hard to read, never quoted.** A page marked `unsure` is opened and not quoted, and so is a sentence that
+  holds one `doubtful` word (Scans, below).
+- **No figure from a scan.** A 6 read for an 8 looks as sure as the right one. On a page read from a picture, a
+  sentence with a figure or a date is not given: the page is opened, and the person is told to check it there
+  (`check_figures`). The number of the article it begins with is left out, not counted.
+
+### Ask to Read
+
+A manager asks people to read a text, or some of its pages, by a date (owner, 29/12/2026). Server:
+`reference.asks.js`; tables `reading_request` and `reading_request_person` (tenant 16370).
+
+- **Who may ask whom.** Whoever may create in Training & SOPs (MOD-18), and the CEO, ask anybody. A line manager and the
+  head of a department ask the people under them, however deep, and nobody else. It is worked out from the
+  records at each ask. The button shows only to somebody who has someone to ask.
+- **Each person gets a task** in My Workspace, in their own language, with a reminder the day before. It opens
+  the text at the first page asked for, with a line over it that says who asked and by when, and Mark as Read.
+  What is still to read is also at the top of Learning. A late one is chased like any other task.
+- **Read** is `read_at` on the person, never the task, which can be deleted. The two move together: Mark as
+  Read finishes the task, and a task ticked off by the person themselves marks the text as read. Somebody else
+  moving it on the board says nothing of what they read.
+- **The manager** sees who has read it beside the text and under Who Has Read, may stop asking, and gets one
+  bell when everybody has. Whoever may ask anybody sees every ask.
+- **Pages belong to one file**, so to one language. The whole text opens in the reader's own.
+- **A new edition asks nobody by itself.** Publish has a tick and a date, for a company's own and in the
+  console for an Included text. Ticked, everybody who had to read an earlier edition is asked to read the new one, whole,
+  by whoever asked them, once each. For an Included text the job `reference-ask-again` does it in every
+  company, and the nightly tidy does what it missed.
+
 ### Scans
 
 A scan becomes searchable by itself, on our own server, for free. Nobody is asked anything.
 
 - **Which pages.** When a file's words are read, a page with fewer than 25 characters of its own and a
-  picture on it is marked for reading (`src/services/pdf-words.js`). A page's own words are always
-  better, so in a mixed file only the pages without any are read. An empty page is left alone.
+  picture on it is marked for reading (`src/services/pdf-words.js`). So is one with under 200 characters
+  and pictures over half of it: some laws are published as a photo of each page under a typed heading. A
+  page's own words are always better, so in a mixed file only those pages are read. An empty page is left
+  alone. What a release learns to read is looked for as it starts, then every six hours.
 - **How** (`src/services/scan-page.js`). The page is drawn as a picture and read by `tesseract`, in French
-  and English, which comes with the worker's image. One page at a time, one thread, lowest priority. A
-  job reads five pages and asks for the next, so two scans take turns.
+  and English, which comes with the worker's image. One page at a time, one thread, lowest priority:
+  the limit is the processor time our host gives us, so a second page at once would slow the app before it
+  doubled anything (`SCAN_PAGES_AT_ONCE` in `src/jobs/workers.js` says what was measured). A job reads five
+  pages and asks for the next, so two scans take turns.
+- **What people already read goes first.** A published text's scan is read before the drafts, chosen again
+  after each five pages. A draft published while it waits goes with them.
 - **Each page is saved as it is read**, so a release or a restart goes on from the next one.
-- **The time left** is the pages left at the pace of the last ones, waits included. It is never a fixed
-  number: nothing is promised before the first page is done.
+- **The time left** is the pages left at the pace of the last ones, waits included. Before the
+  first page is done it is what a page took on the last five scans this server read, the shared texts
+  included. It is never a fixed number: a server that never read one says the time shows after the first page.
 - **Skip** stops it. The file still opens and is read as before, and Make It Searchable goes on from
   where it stopped.
 - **A page is judged by what was missed.** How sure the program says it is means nothing under a stamp:
   whole words are missing and the rest are "89% sure". So a page is judged by its share of doubtful words
-  and by the ink of its lines that no word covers. When either is high, the picture is cleaned and read
-  again, and the better of the two readings is kept word by word.
+  and by the ink of its lines that no word covers. When words are missing, or more
+  than 6% are doubtful, the picture is cleaned and read again, and the better of the two readings is kept
+  word by word. A few doubtful words are not worth a second reading: each keeps its mark.
+- **Under a watermark or a stamp the cleaned picture is read first.** They are on every page, so after a page
+  that needed cleaning the next one is read cleaned, most often once. One still over 8% doubtful, or with
+  words missing, gets the plain reading too.
 - **Praxis AI reads a page only when both tries failed.** It writes a mark where it cannot read a word,
   never a guess, and its answer is refused when it is not about the page we saw. An Included text is read
   once, on our account. A company's own counts in its AI budget (`learning.scan`); at the limit the page
@@ -281,8 +431,9 @@ A scan becomes searchable by itself, on our own server, for free. Nobody is aske
   with their places (`reference_page.places`), and the reader lays them unseen over the picture, to
   select, to copy, and to light up when found.
 
-Measured on 29/12/2026 on official scans, on a busy laptop: 9 to 24 seconds a page, 1 to 9% of words
-doubtful, no page bad enough for Praxis AI. No screen says OCR: it says searchable.
+Measured on 29/12/2026 on six official scans, on a busy laptop: 11 to 13 seconds a page, one or two
+readings, 1 to 9% of words doubtful. On 48 pages in a row a second reading of every page would find 1% more
+words, for two thirds more readings. A server whose host gives it less processor time takes two to three times as long. No screen says OCR: it says searchable.
 
 Rules: `packages/shared/rules/reference.js`. Server: `src/modules/vault/reference/`. Tests:
 `tests/integration/reference-library.test.js`.

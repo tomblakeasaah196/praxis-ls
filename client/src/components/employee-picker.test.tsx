@@ -101,7 +101,8 @@ describe("EmployeePicker in a Dialog", () => {
     const list = screen.getByRole("listbox");
     expect(screen.getByRole("dialog", { name: "New Task" }).contains(list)).toBe(false);
     let top = 0;
-    Object.defineProperty(list, "scrollTop", {
+    // The box around the list scrolls: it holds Load More as well.
+    Object.defineProperty(list.parentElement, "scrollTop", {
       configurable: true,
       get: () => top,
       set: (v: number) => {

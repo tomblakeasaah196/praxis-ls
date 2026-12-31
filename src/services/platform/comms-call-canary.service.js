@@ -17,6 +17,8 @@
  *   summary     a Gemini summary, then a FORCED DeepSeek one
  *   relay       a TURN allocation from the server, with a credential signed
  *               the way the API signs a caller's
+ *   group       the group call server makes a room, says it is there and
+ *               closes it (only where one is installed)
  *
  * and, per tenant and environment, the checks that spend no provider credit:
  * the database answers; no call is still ringing past its ring window or live
@@ -31,6 +33,8 @@
 const crypto = require("crypto");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
+const { SYSTEM } = require("../../shared/db/viewer");
+const { RINGS_TOO_LONG_SQL } = require("../../modules/smartcomm/smartcomm.call.vocab");
 
 const EVENT = "comms.call_canary";
 const QUEUE_MAX_MS = 60_000;
@@ -152,6 +156,22 @@ async function relayCheck() {
     : { ok: false, error: out.code === 401 ? "the relay refused the credential (401): TURN_CREDENTIAL_SECRET does not match the relay's" : out.error };
 }
 
+/**
+ * The group call server, from end to end for its half: it accepts our key
+ * pair, makes a room, lists it and closes it. No sound: that is the Group
+ * Calls step of Test Calls, which needs a device.
+ */
+async function groupServerCheck(room = require("../../modules/smartcomm/smartcomm.room.service")) {
+  const callId = `canary-${crypto.randomBytes(9).toString("base64url")}`;
+  await room.makeRoom({ callId, maxPeople: 1 });
+  try {
+    if (!(await room.rooms([callId])).length) return { ok: false, error: "the call server made a room and then did not list it" };
+    return { ok: true, detail: { rooms: (await room.rooms()).length - 1 } };
+  } finally {
+    await room.closeRoom(callId);
+  }
+}
+
 async function providerChecks() {
   const diag = require("../../modules/smartcomm/smartcomm.diagnostics.service");
   const ref = diag.referenceSet();
@@ -172,7 +192,7 @@ async function providerChecks() {
 async function tenantCheck(client) {
   const problems = [];
   const { rows } = await client.query(
-    `SELECT count(*) FILTER (WHERE status = 'RINGING' AND started_at < now() - interval '90 seconds')::int AS ringing,
+    `SELECT count(*) FILTER (WHERE ${RINGS_TOO_LONG_SQL})::int AS ringing,
             count(*) FILTER (WHERE status = 'IN_CALL' AND connected_at < now() - interval '32 minutes')::int AS live,
             count(*) FILTER (WHERE transcription_state = 'PROCESSING'
                               AND transcription_updated_at < now() - interval '${STUCK_PROCESSING}')::int AS processing
@@ -234,6 +254,7 @@ async function run({
   getQueue = null,
   providers = providerChecks,
   relay = relayCheck,
+  group = undefined,
   listTenants = null,
   withTenant = null,
   // The bell is no longer rung for this check; accepted and ignored so older callers still work.
@@ -255,9 +276,14 @@ async function run({
     checks.push({ key: "providers", label: "Transcription and summary providers", ok: false, ms: null, error: errText(err) });
   }
   checks.push(await timed("relay", "TURN relay allocation", relay));
+  // Not installed is not a fault: the line appears with the call server.
+  const groupServer = group === undefined
+    ? require("../../modules/smartcomm/smartcomm.room.service").configured() && groupServerCheck
+    : group;
+  if (groupServer) checks.push(await timed("group", "Group call server", () => groupServer()));
   const tenants = await tenantChecks({
     listTenants: listTenants || (() => registry.listActiveTenants()),
-    withTenant: withTenant || ((t, env, fn) => registry.withTenantConnection(t, env, fn)),
+    withTenant: withTenant || ((t, env, fn) => registry.withTenantConnection(t, env, fn, { viewer: SYSTEM })),
   });
 
   const status = checks.every((c) => c.ok) && tenants.every((t) => t.ok) ? "PASSED" : "FAILED";
@@ -307,4 +333,4 @@ async function latest({ platform = db(), days = 30 } = {}) {
   };
 }
 
-module.exports = { run, latest, queueCheck, signalCheck, scheduleCheck, relayCheck, tenantCheck, tenantChecks, summarise, EVENT };
+module.exports = { run, latest, queueCheck, signalCheck, scheduleCheck, relayCheck, groupServerCheck, tenantCheck, tenantChecks, summarise, EVENT };

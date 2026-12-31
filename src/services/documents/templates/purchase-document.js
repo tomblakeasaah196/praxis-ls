@@ -68,7 +68,7 @@ const purchaseOrder = p.paper(ORDER, (d, cfg, entity) => {
       [L("Paiement", "Payment"), paymentTerms(d, cfg)],
       [L("Échéance", "Due"), k.dateFmt(d.due_on)],
     ]),
-    p.priceTable(money, cfg),
+    p.priceTable(money, cfg, { complete: true }),
     ...totals(d, money, cfg, [
       [L(`Retenue à la source ${s.typedFigure(d.air_rate, 4, cfg)} %`, `Tax Withheld ${s.typedFigure(d.air_rate, 4, cfg)}%`), Number(d.air_rate) > 0 ? t.withholding : 0],
       [L("Acompte versé", "Advance Paid"), d.adv_paid],

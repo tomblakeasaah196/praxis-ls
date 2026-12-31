@@ -32,9 +32,11 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { tn, tr, tv } from "@/lib/i18n";
 import { forwardedText } from "./message-words";
+import { LoadMore } from "@/components/ui/load-more";
 import { cn } from "@/lib/cn";
-import { errMsg } from "@/lib/use-resource";
+import { useList } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
+import { pageUrl, useMorePages } from "@/lib/use-more-pages";
 import * as api from "@/lib/smartcomm-api";
 import { channelTitle } from "../channel-title";
 import type { Channel, CommMessage } from "@/lib/smartcomm-api";
@@ -60,41 +62,29 @@ function useFocusOnMount<T extends HTMLElement>() {
 
 export function ForwardDialog({
   message,
-  channels,
   currentChannelId,
   onClose,
   onForwarded,
 }: {
   message: CommMessage | null;
-  channels: Channel[];
   currentChannelId: string;
   onClose: () => void;
   onForwarded: () => void;
 }) {
   const toast = useToast();
   const [term, setTerm] = React.useState("");
-  const [selected, setSelected] = React.useState<string[]>([]);
+  /** The conversations themselves, not their ids: a failure names one a later search no longer shows. */
+  const [selected, setSelected] = React.useState<Channel[]>([]);
   const [busy, setBusy] = React.useState(false);
   const searchRef = useFocusOnMount<HTMLInputElement>();
-  /* A search goes to the server, across every conversation the reader is in
-     (audit K7): the list on screen is a page, and a conversation nobody has
-     scrolled to could not be forwarded to. Until it answers, the box filters
-     what is already loaded. */
+  /* The latest fifty conversations, fifty more on each press, and any other by
+     its name: the search goes to the server, across every conversation the
+     reader is in (audit K7). */
   const typed = term.trim();
   const q = useDebounced(typed, 300);
-  const [found, setFound] = React.useState<{ q: string; rows: Channel[] } | null>(null);
-  const [searchError, setSearchError] = React.useState<string | null>(null);
-  /** Every conversation shown so far, so a failure can still name it. */
-  const seen = React.useRef(new Map<string, Channel>());
-  React.useEffect(() => {
-    if (!message || !q) { setFound(null); setSearchError(null); return undefined; }
-    let alive = true;
-    api
-      .listChannels({ q })
-      .then((rows) => { if (alive) { setFound({ q, rows }); setSearchError(null); } })
-      .catch((e) => { if (alive) setSearchError(errMsg(e)); });
-    return () => { alive = false; };
-  }, [q, message]);
+  const url = message ? pageUrl("/smartcomm/channels", { q }) : null;
+  const first = useList<Channel>(url);
+  const pages = useMorePages(url, first.rows, { keyOf: (c) => c.group_id, keep: (c) => c.group_id !== currentChannelId });
 
   React.useEffect(() => {
     if (message) { setTerm(""); setSelected([]); }
@@ -102,13 +92,8 @@ export function ForwardDialog({
 
   if (!message) return null;
 
-  const matches = (c: Channel) => !typed || channelTitle(c).toLowerCase().includes(typed.toLowerCase());
-  const pool = new Map<string, Channel>();
-  for (const c of channels) if (matches(c)) pool.set(c.group_id, c);
-  if (found && found.q === typed) for (const c of found.rows) pool.set(c.group_id, c);
-  for (const c of pool.values()) seen.current.set(c.group_id, c);
-  const options = [...pool.values()].filter((c) => c.group_id !== currentChannelId);
-  const searching = !!typed && (q !== typed || !found || found.q !== typed) && !searchError;
+  const options = pages.rows;
+  const searching = first.loading || pages.loading || q !== typed;
 
   const attachments = forwardableAttachments(message);
   // A task's card is not carried along: whoever receives the forward was not
@@ -130,15 +115,15 @@ export function ForwardDialog({
     // worked in place and names the ones that did not — silently rolling all of
     // them back would be a worse answer for somebody forwarding to six channels.
     const failures: string[] = [];
-    for (const groupId of selected) {
+    for (const to of selected) {
       try {
         // Sequential on purpose: a burst of parallel posts to one tenant is
         // rate-limited, and six forwards arriving as one 429 is worse than six
         // that take a moment.
-        await api.postMessage(groupId, body, { attachments });
+        await api.postMessage(to.group_id, body, { attachments });
       } catch {
         /* @silent:network — collected and reported together below */
-        failures.push(channelTitle(seen.current.get(groupId)) || groupId);
+        failures.push(channelTitle(to));
       }
     }
     setBusy(false);
@@ -184,8 +169,8 @@ export function ForwardDialog({
         <div className="max-h-[300px] overflow-y-auto rounded-lg border border-border">
           {options.length === 0 ? (
             <p role="status" className="p-4 text-center text-sm text-muted-foreground">
-              {searchError
-                ? searchError
+              {first.error
+                ? first.error
                 : searching
                   ? tr("Searching…")
                   : typed
@@ -195,16 +180,14 @@ export function ForwardDialog({
           ) : (
             <ul className="divide-y divide-border">
               {options.map((c) => {
-                const on = selected.includes(c.group_id);
+                const on = selected.some((s) => s.group_id === c.group_id);
                 return (
                   <li key={c.group_id}>
                     <button
                       type="button"
                       aria-pressed={on}
                       onClick={() =>
-                        setSelected((s) =>
-                          s.includes(c.group_id) ? s.filter((x) => x !== c.group_id) : [...s, c.group_id],
-                        )
+                        setSelected((s) => (on ? s.filter((x) => x.group_id !== c.group_id) : [...s, c]))
                       }
                       className={cn(
                         "flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors",
@@ -226,6 +209,7 @@ export function ForwardDialog({
               })}
             </ul>
           )}
+          {options.length > 0 && <LoadMore pages={pages} />}
         </div>
       </div>
     </Dialog>

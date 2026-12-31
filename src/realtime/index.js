@@ -57,12 +57,37 @@ const userRoom = (slug, env, uid) => `t:${slug}:${env}:u:${uid}`;
  * `userRoom` above stays for what IS per environment: business notifications.
  */
 const commsUserRoom = (slug, uid) => `t:${slug}:comms:u:${uid}`;
+/**
+ * The room of ONE person on ONE call, for a page that holds the call's key and
+ * nothing else: Praxis was locked during the call, which ended the session
+ * (smartcomm.call.key.js). It hears what is said about that call and no other
+ * thing. A signed-in page is never in it: it has its comms room.
+ */
+const callKeyRoom = (slug, callId, userId) => `t:${slug}:call:${callId}:u:${userId}`;
+/** What a page holding only the key hears. */
+const CALL_KEY_EVENTS = new Set([
+  "call:offer", "call:answer", "call:ice", "call:ready", "call:rejoin", "call:mute",
+  "call:accepted", "call:ended", "call:declined", "call:cancelled", "call:no_answer",
+  "call:hold", "call:view", "call:moved", "call:recording",
+  "call:group_state", "call:group_notice", "call:group_ended",
+]);
+/** Of a group call it hears who is there by number: a locked screen shows no
+ *  name and no face, so none is sent to it. */
+const FOR_A_LOCKED_PAGE = {
+  "call:group_state": (p) => require("../modules/smartcomm/smartcomm.group-call.rules").nameless(p),
+  "call:group_notice": ({ call_id: callId, what, at }) => ({ call_id: callId, what, at }),
+};
+
 /** Chat and Calls live here, whatever the socket's own env (see above). */
 const COMMS_ENV = "live";
 
 /** The rooms every authenticated socket joins on connect. */
 function joinPersonalRooms(socket) {
-  const { tenantSlug, env, userId } = socket.data;
+  const { tenantSlug, env, userId, onlyCall } = socket.data;
+  if (onlyCall) {
+    socket.join(callKeyRoom(tenantSlug, onlyCall, userId));
+    return;
+  }
   if (!ENVS.has(env)) return;
   socket.join(mailRoom(tenantSlug, env));
   // Mail is live-only (mail.controller.js) and its bus publishes to the live
@@ -105,7 +130,9 @@ async function authenticate(socket, next) {
     } catch {
       return next(new Error("INVALID_TOKEN"));
     }
-    if (payload.typ && payload.typ !== "access") return next(new Error("INVALID_TOKEN"));
+    // The key to one call, from a page that Praxis locked (point 14h).
+    const callKey = payload.typ === "call" ? require("../modules/smartcomm/smartcomm.call.key").read(token) : null;
+    if (payload.typ && payload.typ !== "access" && !callKey) return next(new Error("INVALID_TOKEN"));
 
     // SEC-M4. The HANDSHAKE HEADER, never `auth.host`.
     //
@@ -136,8 +163,20 @@ async function authenticate(socket, next) {
     if (!tenant || tenant.status !== "LIVE") return next(new Error("TENANT_UNAVAILABLE"));
 
     // Identity is env-independent — resolve the user against the live schema.
-    const user = await registry.withTenantConnection(tenant, "live", (c) => identityCache.getAuthUser(c, payload.sub));
+    const user = await registry.withTenantConnection(tenant, "live", (c) => identityCache.getAuthUser(c, payload.sub), { viewer: payload.sub });
     if (!user || user.status !== "ACTIVE") return next(new Error("USER_INACTIVE"));
+
+    if (callKey) {
+      if (callKey.slug !== tenant.slug) return next(new Error("INVALID_TOKEN"));
+      const callRepo = require("../modules/smartcomm/smartcomm.call.repo");
+      const groupRepo = require("../modules/smartcomm/smartcomm.group-call.repo");
+      const mine = { callId: callKey.call, userId: user.user_id };
+      const live = await registry.withTenantConnection(tenant, COMMS_ENV, async (c) =>
+        (await callRepo.liveCounterpart(c, mine)) || groupRepo.onLiveGroup(c, mine), { viewer: user.user_id });
+      if (!live) return next(new Error("CALL_OVER"));
+      socket.data = { tenant, tenantSlug: tenant.slug, env: COMMS_ENV, userId: user.user_id, onlyCall: callKey.call };
+      return next();
+    }
 
     // The same rule as HTTP (middleware/tenant-context envFor), so a socket and
     // the page that opened it can never disagree about where they are.
@@ -227,11 +266,21 @@ function initSocket(httpServer) {
   }
 
   io.on("connection", (socket) => {
-    const { tenantSlug, userId, tenant } = socket.data;
+    const { tenantSlug, userId, tenant, onlyCall } = socket.data;
 
-    // APP-01: which build this server serves. Every app reconnects within
-    // seconds of a deploy (the old process is gone), so this is how an open
-    // app learns of a release without waiting for its five-minute poll. The
+    if (onlyCall) {
+      // The key opens this call's signals and nothing else: no chat, no
+      // presence, no mail, no rings.
+      joinPersonalRooms(socket);
+      attachCallSignals(socket);
+      return;
+    }
+
+    // APP-01: which build this server serves. An app that was on the process a
+    // deploy stopped connects again within a second or two, because that
+    // process closes its connections rather than telling them to go
+    // (shared/http/drain.js, step 2), so this is how an open app learns of a
+    // release without waiting for its five-minute poll. The
     // app compares it with its own and, when they differ, asks its service
     // worker to fetch the new build; the banner follows. Nothing reloads.
     const build = appBuild.currentBuild();
@@ -249,7 +298,10 @@ function initSocket(httpServer) {
         // Channels are live in both modes: membership is checked there and the
         // room is the live one, so a socket opened in TEST is in the same room
         // as its colleagues in LIVE.
-        const member = await registry.withTenantConnection(tenant, COMMS_ENV, (c) => repo.findMember(c, groupId, userId));
+        const member = await registry.withTenantConnection(tenant, COMMS_ENV, async (c) => {
+          await hearOnly(socket, c);
+          return repo.findMember(c, groupId, userId);
+        }, { viewer: userId });
         if (!member) return typeof ack === "function" && ack({ ok: false, error: "NOT_A_MEMBER" });
         socket.join(room(tenantSlug, COMMS_ENV, groupId));
         return typeof ack === "function" && ack({ ok: true });
@@ -266,7 +318,7 @@ function initSocket(httpServer) {
 
     // Ephemeral typing indicator — broadcast to others in the room, not persisted.
     socket.on("channel:typing", (groupId) =>
-      socket.to(room(tenantSlug, COMMS_ENV, groupId)).emit("channel:typing", { group_id: groupId, user_id: userId }),
+      socket.to(room(tenantSlug, COMMS_ENV, groupId)).except(deafRoom(tenantSlug, userId)).emit("channel:typing", { group_id: groupId, user_id: userId }),
     );
 
     attachCallSignals(socket);
@@ -274,6 +326,7 @@ function initSocket(httpServer) {
   });
 
   attachMailBridge();
+  announceServing(httpServer);
 
   // Error Command Center. A SEPARATE namespace, not another handler on `/`:
   // the connection handler above authenticates tenant users (typ="access",
@@ -281,7 +334,6 @@ function initSocket(httpServer) {
   // See realtime/platform-ns.js for why loosening those checks instead would
   // punch a hole in the tenant/platform boundary.
   try {
-    // eslint-disable-next-line global-require
     require("./platform-ns").initPlatformNamespace(io);
   } catch (err) {
     logger.warn({ err }, "platform error-feed namespace failed to attach — console falls back to polling");
@@ -303,8 +355,10 @@ function initSocket(httpServer) {
  *     reaches this socket (on whichever replica holds it) or after
  *     `cacheMs`, whichever is first;
  *   - an SDP is a string of at most 64 KB; a candidate is its four known
- *     fields, at most 2 KB, or null; a mute state is one boolean;
- *   - a token bucket per socket, shared by every call event.
+ *     fields, at most 2 KB, or null; a mute state is one boolean; the round of
+ *     a description is a whole number;
+ *   - a token bucket per socket, shared by every call event;
+ *   - what one side sent in an order arrives in that order.
  * A dropped signal gets no reply: an error would tell a prober there is a
  * call it is not in.
  */
@@ -323,6 +377,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function cleanSdp(sdp) {
   if (typeof sdp !== "string" || !sdp || Buffer.byteLength(sdp) > SIGNAL_LIMITS.sdpBytes) return undefined;
   return sdp;
+}
+
+/** `{ round }` for a whole number, else nothing: an old tab sends no round, and
+ *  its descriptions are taken as they are. */
+function roundOf(round) {
+  return Number.isInteger(round) && round >= 0 && round < 1e9 ? { round } : {};
 }
 
 /** null (end of candidates), the candidate's known fields, or undefined (drop). */
@@ -358,10 +418,11 @@ const asObject = (p) => (p && typeof p === "object" && !Array.isArray(p) ? p : {
 
 function attachCallSignals(socket) {
   // Calls are live in both modes: the socket's own env plays no part here.
-  const { tenant, tenantSlug, userId } = socket.data;
+  const { tenant, tenantSlug, userId, onlyCall } = socket.data;
   const env = COMMS_ENV;
   const allow = tokenBucket(SIGNAL_LIMITS);
-  const counterparts = new Map(); // callId → { userId, at }
+  const counterparts = new Map(); // callId → { at, other: Promise<user id | null> }
+  const mayAsk = (callId) => typeof callId === "string" && UUID.test(callId) && (!onlyCall || callId === onlyCall) && allow();
 
   if (typeof socket.onAnyOutgoing === "function") {
     socket.onAnyOutgoing((event, payload) => {
@@ -369,22 +430,35 @@ function attachCallSignals(socket) {
     });
   }
 
-  async function counterpartFor(callId) {
+  /**
+   * Who the other person is. The QUESTION is kept, not its answer: an offer and
+   * its candidates arrive together, and while each asked the database for itself
+   * a candidate could pass its offer on the way. It then belonged to nothing and
+   * was lost, on a new connection above all, which is when a call is trying to
+   * come back (point 14c).
+   */
+  function counterpartFor(callId) {
     const hit = counterparts.get(callId);
-    if (hit && Date.now() - hit.at < SIGNAL_LIMITS.cacheMs) return hit.userId;
+    if (hit && Date.now() - hit.at < SIGNAL_LIMITS.cacheMs) return hit.other;
     counterparts.delete(callId);
     const callRepo = require("../modules/smartcomm/smartcomm.call.repo");
-    const other = await registry.withTenantConnection(tenant, env, (c) =>
-      callRepo.liveCounterpart(c, { callId, userId }),
-    );
-    if (!other) return null;
+    const asked = {
+      at: Date.now(),
+      other: registry
+        .withTenantConnection(tenant, env, (c) => callRepo.liveCounterpart(c, { callId, userId }), { viewer: userId })
+        .then((row) => (row ? row.user_id : null)),
+    };
+    const forget = () => {
+      if (counterparts.get(callId) === asked) counterparts.delete(callId);
+    };
+    asked.other.then((other) => (other ? undefined : forget()), forget);
     if (counterparts.size >= SIGNAL_LIMITS.cacheEntries) counterparts.delete(counterparts.keys().next().value);
-    counterparts.set(callId, { userId: other.user_id, at: Date.now() });
-    return other.user_id;
+    counterparts.set(callId, asked);
+    return asked.other;
   }
 
   function relay(event, callId, extra) {
-    if (typeof callId !== "string" || !UUID.test(callId) || !allow()) return;
+    if (!mayAsk(callId)) return;
     counterpartFor(callId)
       .then((other) => {
         if (other) publishToCommsUser(tenantSlug, other, event, { call_id: callId, ...extra });
@@ -393,24 +467,30 @@ function attachCallSignals(socket) {
   }
 
   socket.on("call:offer", (p) => {
-    const { callId, sdp } = asObject(p);
+    const { callId, sdp, round } = asObject(p);
     const clean = cleanSdp(sdp);
-    if (clean !== undefined) relay("call:offer", callId, { sdp: clean });
+    if (clean !== undefined) relay("call:offer", callId, { sdp: clean, ...roundOf(round) });
   });
   socket.on("call:answer", (p) => {
-    const { callId, sdp } = asObject(p);
+    const { callId, sdp, round } = asObject(p);
     const clean = cleanSdp(sdp);
-    if (clean !== undefined) relay("call:answer", callId, { sdp: clean });
+    if (clean !== undefined) relay("call:answer", callId, { sdp: clean, ...roundOf(round) });
   });
   socket.on("call:ice", (p) => {
     const { callId, candidate } = asObject(p);
     const clean = cleanCandidate(candidate);
     if (clean !== undefined) relay("call:ice", callId, { candidate: clean });
   });
-  // PR-4 (E3): the callee's engine is listening; the caller re-sends its
-  // offer if it has no answer. No payload beyond the call id.
+  // PR-4 (E3): the callee's engine is listening, or asks for a new offer
+  // because its sound is gone: only the caller makes them (point 14a). No
+  // payload beyond the call id.
   socket.on("call:ready", (p) => {
     relay("call:ready", asObject(p).callId, {});
+  });
+  // This side is back on the call with a new connection, after a refresh, a
+  // crash or a change of device: the other side builds a new one too (point 15).
+  socket.on("call:rejoin", (p) => {
+    relay("call:rejoin", asObject(p).callId, {});
   });
   // The sender's microphone is muted or live, for the other party's call
   // screen. Relayed like every signal above: only a party to the live call,
@@ -428,7 +508,7 @@ function attachCallSignals(socket) {
     // stops no push and no other device (audit A12). Through the service,
     // which holds the rules (only the callee acks; the first ack counts).
     // A failure is swallowed: it costs a metric row, never the call.
-    if (typeof callId !== "string" || !UUID.test(callId) || !allow()) return;
+    if (!mayAsk(callId)) return;
     const callService = require("../modules/smartcomm/smartcomm.call.service");
     registry
       .withTenantConnection(tenant, env, (c) =>
@@ -437,12 +517,37 @@ function attachCallSignals(socket) {
           actor: { user_id: userId },
           channel: typeof channel === "string" ? channel : "socket",
         }),
+        { viewer: userId },
       )
       .catch(
         /* @silent:db — see above. */
         () => {},
       );
   });
+}
+
+/**
+ * This process is here to hear a call's "my sound is up" beats. The liveness
+ * check counts a call's silence only from when one was (field note FN-5), so
+ * that both API processes being down does not end the calls going on meanwhile.
+ */
+function announceServing(httpServer) {
+  const presence = require("../modules/smartcomm/smartcomm.presence");
+  // Taken once: a beat that looks it up again could do so after this module's
+  // test file has ended, and fail the next one.
+  const redis = require("../config/redis");
+  const say = async () => {
+    try {
+      await presence.markServing(redis.getClient());
+    } catch (err) {
+      logger.warn({ err }, "presence: could not say this process is serving");
+    }
+  };
+  void say();
+  const beat = setInterval(say, presence.PRESENCE.servingBeatMs);
+  beat.unref();
+  // Closed, it hears nobody any more.
+  if (typeof httpServer?.once === "function") httpServer.once("close", () => clearInterval(beat));
 }
 
 /**
@@ -479,7 +584,7 @@ function attachPresence(socket) {
 
   const contacts = () => presence.contactsFor(redis(), {
     ...who,
-    load: () => registry.withTenantConnection(tenant, env, (c) => callRepo.directContacts(c, userId)),
+    load: () => registry.withTenantConnection(tenant, env, (c) => callRepo.directContacts(c, userId), { viewer: userId }),
   });
 
   const announce = async (online) => {
@@ -490,7 +595,7 @@ function attachPresence(socket) {
 
   const flushLastSeen = async () => {
     if (!(await presence.claimLastSeenFlush(redis(), who))) return;
-    await registry.withTenantConnection(tenant, env, (c) => callRepo.touchPresence(c, userId));
+    await registry.withTenantConnection(tenant, env, (c) => callRepo.touchPresence(c, userId), { viewer: userId });
   };
 
   const warn = (what) => (err) => logger.warn({ err, userId }, `presence: ${what} failed`);
@@ -507,7 +612,7 @@ function attachPresence(socket) {
     await registry.withTenantConnection(tenant, env, (c) => receipts.deliverAll(c, {
       userId,
       publish: (groupId, event, payload) => publish(tenantSlug, env, groupId, event, payload),
-    }));
+    }), { viewer: userId });
   };
 
   const joined = (async () => {
@@ -542,15 +647,6 @@ function attachPresence(socket) {
       if (left > 0) return;
       await announce(false);
       await flushLastSeen();
-      // A call this user was in gets its liveness check (audit D1).
-      const callId = await presence.activeCall(redis(), who);
-      if (callId) {
-        const clock = require("../modules/smartcomm/smartcomm.call.clock");
-        const { LIVENESS_OFFLINE_S } = require("../modules/smartcomm/smartcomm.call.service");
-        await clock.scheduleLiveness({
-          callId, tenantMeta: tenant, env, atMs: Date.now() + LIVENESS_OFFLINE_S * 1000 + clock.GRACE_MS,
-        });
-      }
     }).catch(warn("disconnect"));
   });
 }
@@ -562,13 +658,13 @@ function attachPresence(socket) {
  * tries — if Redis comes up even briefly after boot, live `mail:new` resumes
  * (interval polling remains the safety net regardless).
  */
-function attachMailBridge(attempt = 0) {
+function attachMailBridge(attempt = 0, redis = require("../config/redis")) {
   let subscriber;
   try {
-    subscriber = require("../config/redis").getSubscriber();
+    subscriber = redis.getSubscriber();
   } catch {
     const delay = Math.min(500 * 2 ** Math.min(attempt, 5), 15000); // 500ms → 16s, capped
-    setTimeout(() => attachMailBridge(attempt + 1), delay);
+    setTimeout(() => attachMailBridge(attempt + 1, redis), delay).unref();
     return;
   }
   subscriber.on("error", () => { /* redis will retry via its own reconnect logic */ });
@@ -577,7 +673,11 @@ function attachMailBridge(attempt = 0) {
   subscriber.on("message", (channel, message) => {
     if (channel !== CHANNEL || !io) return;
     try {
-      const { slug, env, payload } = JSON.parse(message);
+      const { slug, env, payload, wall } = JSON.parse(message);
+      if (wall) {
+        rehear(slug).catch((err) => logger.warn({ err }, "realtime: who hears whom could not be read again"));
+        return;
+      }
       // Every replica receives the bus message and re-emits it, so each must
       // reach only its OWN sockets (io.local): through the redis adapter,
       // `io.to` sent one duplicate `mail:new` per replica (calls audit N2).
@@ -591,11 +691,75 @@ function attachMailBridge(attempt = 0) {
   logger.info("[mail-bus] realtime bridge attached");
 }
 
-/** Emit an event to everyone subscribed to a channel in one env. No-op if
- *  not initialised or without a valid env. */
-function publish(tenantSlug, env, groupId, event, payload) {
+/**
+ * The company wall, in a conversation both companies are in (ACC-09).
+ *
+ * What is sent there goes to one room, and some of its members may not see
+ * whoever sent it. So a socket also sits in one room per login its person may
+ * NOT see, and an event leaves out the rooms of everybody it names: its sender,
+ * the author of the words it quotes, the people who reacted. Somebody left out
+ * is not told live; their next read brings what they may see.
+ */
+const deafRoom = (tenantSlug, userId) => `${tenantSlug}:deaf:${userId}`;
+
+/** Put the socket in the rooms of the people hidden from it. Throws when that cannot be known. */
+async function hearOnly(socket, client) {
+  const { tenantSlug, userId } = socket.data;
+  const { rows } = await client.query("SELECT live.company_wall_strangers($1) AS ids", [userId]);
+  const want = new Set((rows[0].ids || []).map((id) => deafRoom(tenantSlug, id)));
+  for (const r of [...socket.rooms]) if (r.startsWith(deafRoom(tenantSlug, "")) && !want.has(r)) socket.leave(r);
+  if (want.size) socket.join([...want]);
+}
+
+/** Everybody an event names, from its own ids, however deep. */
+function named(value, out = new Set()) {
+  if (Array.isArray(value)) value.forEach((v) => named(v, out));
+  else if (value && typeof value === "object" && !(value instanceof Date)) {
+    for (const [k, v] of Object.entries(value)) {
+      if (typeof v === "string" && /(^|_)user_ids?$|_by$/.test(k)) out.add(v);
+      else if (Array.isArray(v) && /(^|_)(user_ids|users)$/.test(k) && v.every((id) => typeof id === "string")) v.forEach((id) => out.add(id));
+      else named(v, out);
+    }
+  }
+  return out;
+}
+
+/**
+ * The switch, a role or somebody's company changed: who hears whom is asked
+ * again for every open app of the tenant. A conversation they can no longer see
+ * is left. Every replica hears of it on the bus (mail-bus.js), from the worker too.
+ */
+async function rehear(tenantSlug) {
+  const repo = require("../modules/smartcomm/smartcomm.repo");
+  const { rooms } = io.of("/").adapter;
+  const here = [...ENVS].flatMap((env) => [...(rooms.get(mailRoom(tenantSlug, env)) || [])]);
+  for (const id of here) {
+    const socket = io.of("/").sockets.get(id);
+    if (!socket) continue;
+    const prefix = room(tenantSlug, COMMS_ENV, "");
+    const open = [...socket.rooms].filter((r) => r.startsWith(prefix));
+    if (!open.length) continue;
+    try {
+      await registry.withTenantConnection(socket.data.tenant, COMMS_ENV, async (c) => {
+        await hearOnly(socket, c);
+        for (const r of open) if (!(await repo.findMember(c, r.slice(prefix.length), socket.data.userId))) socket.leave(r);
+      }, { viewer: socket.data.userId });
+    } catch (err) {
+      // Not knowing is not hearing: it joins again, and asks again, when it reconnects.
+      logger.warn({ err }, "realtime: who hears whom could not be read again; the app is asked to reconnect");
+      socket.disconnect(true);
+    }
+  }
+}
+
+/** Emit an event to everyone subscribed to a channel in one env, but those who
+ *  may not see somebody it names, or `by`. No-op if not initialised or without
+ *  a valid env. */
+function publish(tenantSlug, env, groupId, event, payload, by = null) {
   if (!io || !tenantSlug || !groupId || !ENVS.has(env)) return;
-  io.to(room(tenantSlug, env, groupId)).emit(event, payload);
+  const deaf = [...named([payload, { by_user_ids: [].concat(by || []).filter(Boolean) }])].map((id) => deafRoom(tenantSlug, id));
+  const to = io.to(room(tenantSlug, env, groupId));
+  (deaf.length ? to.except(deaf) : to).emit(event, payload);
 }
 
 /**
@@ -634,14 +798,19 @@ function publishToUser(tenantSlug, env, userId, event, payload) {
 /**
  * Emit to ONE user's comms room (calls, presence, chat notifications), on
  * every app instance. Every socket of theirs is in it, LIVE or TEST: see
- * `commsUserRoom`. Best-effort, like `publishToUser`.
+ * `commsUserRoom`. A signal about a call goes to the page that holds only that
+ * call's key as well (`callKeyRoom`). Best-effort, like `publishToUser`.
  */
 function publishToCommsUser(tenantSlug, userId, event, payload) {
   if (!tenantSlug || !userId) return;
-  const target = commsUserRoom(tenantSlug, userId);
+  const target = [commsUserRoom(tenantSlug, userId)];
+  const locked = CALL_KEY_EVENTS.has(event) && payload && payload.call_id && callKeyRoom(tenantSlug, payload.call_id, userId);
+  const without = FOR_A_LOCKED_PAGE[event];
+  if (locked && !without) target.push(locked);
   try {
-    if (io) io.to(target).emit(event, payload);
-    else getEmitter().to(target).emit(event, payload);
+    const out = io || getEmitter();
+    out.to(target).emit(event, payload);
+    if (locked && without) out.to(locked).emit(event, without(payload));
   } catch (err) {
     logger.warn({ err, event }, "realtime: publish to comms user failed");
   }
@@ -650,8 +819,11 @@ function publishToCommsUser(tenantSlug, userId, event, payload) {
 module.exports = {
   initSocket,
   publish,
+  rehear,
+  hearOnly,
   publishToUser,
   publishToCommsUser,
+  callKeyRoom,
   COMMS_ENV,
   joinPersonalRooms,
   attachCallSignals,

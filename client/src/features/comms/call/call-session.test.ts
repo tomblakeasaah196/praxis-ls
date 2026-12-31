@@ -48,19 +48,23 @@ const W = vi.hoisted(() => {
   };
   const completes: Array<[string, unknown]> = [];
   const hits: Record<string, number> = {};
-  return { ME, THEM, ICE, handlers, calls, socket, row, api, completes, hits, acceptOpts: undefined as unknown, failure: undefined as unknown };
+  return { ME, THEM, ICE, handlers, calls, socket, row, api, completes, hits, failure: undefined as unknown };
 });
 
 vi.mock("@/lib/comms-socket", () => ({
   getCommsSocket: () => W.socket,
   disconnectCommsSocket: () => {},
+  commsSocketReady: async () => true,
+  onCommsSocketClosed: () => {},
+  closeCallLine: () => {},
+  renewCommsSocket: () => {},
 }));
 
 vi.mock("@/lib/smartcomm-api", async (importOriginal) => ({
   // The real module underneath, so the keep-alive uses the real URL helper.
   ...(await importOriginal<typeof import("@/lib/smartcomm-api")>()),
   dialCall: (id: string) => ((W.hits.dialCall = (W.hits.dialCall || 0) + 1), W.api.dialCall(id)),
-  acceptCall: (id: string, opts?: unknown) => ((W.hits.acceptCall = (W.hits.acceptCall || 0) + 1), (W.acceptOpts = opts), W.api.acceptCall(id)),
+  acceptCall: (id: string) => ((W.hits.acceptCall = (W.hits.acceptCall || 0) + 1), W.api.acceptCall(id)),
   declineCall: (id: string) => ((W.hits.declineCall = (W.hits.declineCall || 0) + 1), W.api.declineCall(id)),
   hangupCall: (id: string) => ((W.hits.hangupCall = (W.hits.hangupCall || 0) + 1), W.api.hangupCall(id)),
   reportCallFailure: (id: string, failure?: unknown) => (
@@ -69,6 +73,9 @@ vi.mock("@/lib/smartcomm-api", async (importOriginal) => ({
     W.api.reportCallFailure(id)
   ),
   getCall: (id: string) => W.api.getCall(id),
+  getCallState: async (id: string) => ({ call_id: id, status: "IN_CALL" }),
+  getCurrentCall: async () => null,
+  reportCallAlive: async () => ({ recorded: true, status: "IN_CALL" }),
   getRingingCalls: () => W.api.getRingingCalls(),
   getCallTurn: (id: string) => W.api.getCallTurn(id),
   completeCallRecording: async (id: string, body: unknown) => {
@@ -181,8 +188,8 @@ describe("call session", () => {
     expect(pcs[0].remoteDescription?.sdp).toBe("CALLER_OFFER");
     // The answer went out over the socket, with the engine's SDP.
     expect(emitted("call:answer")).toEqual([{ callId: "c1", sdp: pcs[0].localDescription!.sdp }]);
-    // …and the callee said it is listening (E3).
-    expect(emitted("call:ready")).toEqual([{ callId: "c1" }]);
+    // …and with the offer in hand there is nothing to ask for (E3).
+    expect(emitted("call:ready")).toEqual([]);
 
     // Media connects: the tab moves to in_call.
     act(() => pcs[0].setIceState("connected"));
@@ -250,7 +257,7 @@ describe("call session", () => {
     });
     expect(result.current.phase).toBe("outgoing");
     expect(result.current.peerName).toBe("Aïcha");
-    expect(emitted("call:offer")).toEqual([{ callId: "c1", sdp: pcs[0].offers[0] }]);
+    expect(emitted("call:offer")).toEqual([{ callId: "c1", sdp: pcs[0].offers[0], round: 1 }]);
   });
 
   it("a busy dial surfaces the translated error and returns to idle", async () => {
@@ -266,7 +273,7 @@ describe("call session", () => {
       await mod.dial("g1", "Aïcha");
     });
     expect(result.current.phase).toBe("idle");
-    expect(result.current.lastError).toBe("That person is already on a call");
+    expect(result.current.lastError).toBe("That person is on another call");
   });
 });
 
@@ -514,86 +521,27 @@ describe("the noise switch (PR-3)", () => {
 
 /* ── FN-1: the page going away ends the server row at once ───────────────── */
 
-describe("the page goes away mid-call (FN-1)", () => {
-  // Every `fresh()` in this file registers its own pagehide listener on
-  // window, and listeners outlive their test. A call id unique to each test
-  // lets the assertion tell THIS tab's report from the leftovers' — and the
-  // first test must end its call, or its listener stays armed for the whole
-  // rest of the file.
-
-  function pageHideAndCollect(callId: string) {
-    const fakeFetch = vi.fn(
-      async (_url: string | URL, _init?: RequestInit) => ({ status: 200 }),
-    );
-    const prevFetch = globalThis.fetch;
-    vi.stubGlobal("fetch", fakeFetch);
-    try {
-      act(() => {
-        window.dispatchEvent(new Event("pagehide"));
-      });
-    } finally {
-      // Restore exactly the previous state (possibly "no fetch") — unstubbing
-      // all globals here would drop beforeEach's RTCPeerConnection stub.
-      vi.stubGlobal("fetch", prevFetch);
-    }
-    return fakeFetch.mock.calls.filter(([url]) =>
-      String(url).includes(`/${callId}/hangup`),
-    );
-  }
-
-  it("an active call sends the keep-alive hang-up on pagehide", async () => {
+describe("the page goes away mid-call (FN-1; owner, 29/12/2026, point 15)", () => {
+  // It used to hang up. A browser cannot tell a refresh from a closed tab, so
+  // every refresh ended the call: the next page takes it up again now
+  // (call-return.test.ts), and the other side waits for up to thirty seconds.
+  it("nothing is ended, dialled or ringing", async () => {
     const mod = await fresh();
-    const PH_ID = "c-pagehide-active";
-    W.api.dialCall = async () => W.row({ call_id: PH_ID, ice: W.ICE });
     act(() => mod.wireCallSocket());
     const { result } = renderHook(() => mod.useCall());
+    const sent = vi.fn(async (_url: unknown) => new Response("{}"));
+    vi.stubGlobal("fetch", sent);
+    act(() => fire("call:ringing", { call_id: "c-ring", from: { user_id: W.THEM, name: "A" }, ring_timeout_s: 60 }));
+    act(() => void window.dispatchEvent(new Event("pagehide")));
+    expect(result.current.phase).toBe("incoming");
+    await act(async () => void (await mod.decline()));
 
-    await act(async () => {
-      await mod.dial("g1", "Aïcha");
-    });
+    await act(async () => void (await mod.dial("g1", "Aïcha")));
+    act(() => void window.dispatchEvent(new Event("pagehide")));
     expect(result.current.phase).toBe("outgoing");
-
-    const hangups = pageHideAndCollect(PH_ID);
-    expect(hangups.length).toBeGreaterThanOrEqual(1);
-    // A10: this was /api/tenant/comms/calls/…, a route that does not exist, so
-    // every closed tab left a 30-minute phantom call.
-    expect(String(hangups[0][0])).toBe(`/api/tenant/smartcomm/calls/${PH_ID}/hangup`);
-    const init = hangups[0][1] as RequestInit;
-    expect(init.method).toBe("POST");
-    // keepalive is the whole point: it is the only network call a dying page
-    // is owed, and without it the row is left to the 30-minute cap.
-    expect(init.keepalive).toBe(true);
-    // B9: the server decides how a call ended; the client sends no reason.
-    expect(init.body).toBe("{}");
-    const headers = new Headers(init.headers);
-    expect(headers.get("Content-Type")).toBe("application/json");
-    // The env header rides from the token store, whatever the session set it
-    // to — a keep-alive that dials the wrong schema would be a silent miss.
-    expect(headers.get("X-Praxis-Env")).toMatch(/^(live|sandbox)$/);
-
-    // Disarm this instance's listener for the rest of the file.
-    await act(async () => {
-      await mod.hangup();
-    });
-    expect(result.current.phase).toBe("ended");
-  });
-
-  it("an idle tab sends nothing when the page goes", async () => {
-    await fresh();
-    const hangups = pageHideAndCollect("c-pagehide-idle");
-    expect(hangups).toEqual([]);
-  });
-
-  it("a tab that is only ringing sends nothing: that would decline the call on every device (A12)", async () => {
-    const mod = await fresh();
-    const PH_ID = "c-pagehide-ringing";
-    act(() => mod.wireCallSocket());
-    act(() => fire("call:ringing", { call_id: PH_ID, from: { user_id: W.THEM, name: "A" }, ring_timeout_s: 60 }));
-    const hangups = pageHideAndCollect(PH_ID);
-    expect(hangups).toEqual([]);
-    await act(async () => {
-      await mod.decline();
-    });
+    expect(W.hits.hangupCall).toBeUndefined();
+    expect(sent.mock.calls.filter(([url]) => /call/.test(String(url)) && !/preferences/.test(String(url)))).toEqual([]);
+    await act(async () => void (await mod.hangup()));
   });
 });
 
@@ -690,7 +638,7 @@ describe("dial and answer open the mic first, and a double tap is one call (E6, 
     expect(pcs).toHaveLength(0);
   });
 
-  it("a refused microphone on answer leaves the call ringing for the person's other devices", async () => {
+  it("a refused microphone on answer leaves the call ringing, here and on the person's other devices", async () => {
     const mod = await fresh();
     (navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       Object.assign(new Error("denied"), { name: "NotAllowedError" }),
@@ -703,8 +651,8 @@ describe("dial and answer open the mic first, and a double tap is one call (E6, 
     });
     expect(W.hits.acceptCall).toBeUndefined();
     expect(W.hits.declineCall).toBeUndefined();
-    expect(result.current.phase).toBe("idle");
-    expect(result.current.lastError).toMatch(/Microphone blocked/);
+    expect(result.current.phase).toBe("incoming");
+    expect(result.current.answerError).toMatch(/Microphone blocked/);
   });
 
   it("an engine that fails after the accept reports the failure, so nobody is left IN_CALL", async () => {
@@ -755,7 +703,10 @@ describe("negotiation across the socket (E1–E3)", () => {
     act(() => fire("call:accepted", { call_id: "c1" }));
     expect(emitted("call:offer")).toHaveLength(1);
 
-    act(() => fire("call:ready", { call_id: "c1" }));
+    await act(async () => {
+      fire("call:ready", { call_id: "c1" });
+      await settle();
+    });
     expect(emitted("call:offer")).toHaveLength(2);
     expect(emitted("call:offer")[1]).toEqual(emitted("call:offer")[0]);
 
@@ -848,7 +799,7 @@ describe("rings on every device, and they stop everywhere (A12, A13, E8)", () =>
     act(() => mod.wireCallSocket());
     const { result } = renderHook(() => mod.useCall());
     act(() => fire("call:ringing_sent", { call_id: "c9", to: { user_id: W.THEM, name: "Aïcha" } }));
-    expect(result.current.elsewhere).toEqual({ callId: "c9", peerName: "Aïcha", status: "ringing" });
+    expect(result.current.elsewhere).toMatchObject({ callId: "c9", peerName: "Aïcha", status: "ringing" });
     act(() => fire("call:accepted", { call_id: "c9" }));
     expect(result.current.elsewhere?.status).toBe("in_call");
     act(() => fire("call:ended", { call_id: "c9", status: "ENDED", reason: "hangup" }));
@@ -1035,46 +986,6 @@ describe("the ringing read on a fresh load (A13)", () => {
   });
 });
 
-describe("answer without recording (PR-6, audit G5)", () => {
-  it("the callee's choice reaches the server, and this side neither records nor shows the banner", async () => {
-    const mod = await fresh();
-    act(() => mod.wireCallSocket());
-    await ringIn();
-    W.api.acceptCall = async () =>
-      W.row({ status: "IN_CALL", connected_at: new Date().toISOString(), ice: W.ICE, recording_enabled: false });
-    await act(async () => {
-      await mod.answer({ record: false });
-    });
-    expect(W.acceptOpts).toEqual({ record: false });
-    const { result } = renderHook(() => mod.useCall());
-    expect(result.current.recordingEnabled).toBe(false);
-  });
-
-  it("a plain answer asks for nothing special", async () => {
-    const mod = await fresh();
-    act(() => mod.wireCallSocket());
-    await ringIn();
-    await act(async () => {
-      await mod.answer();
-    });
-    expect(W.acceptOpts).toEqual({ record: undefined });
-  });
-
-  it("the caller learns from call:accepted that the callee declined the recording", async () => {
-    const mod = await fresh();
-    act(() => mod.wireCallSocket());
-    W.api.dialCall = async () => W.row({ ice: W.ICE, recording_enabled: true, caller_id: W.ME, callee_id: W.THEM });
-    await act(async () => {
-      await mod.dial("g1", "Bruno");
-    });
-    const { result } = renderHook(() => mod.useCall());
-    expect(result.current.recordingEnabled).toBe(true);
-    act(() => fire("call:accepted", { call_id: "c1", recording_enabled: false }));
-    expect(result.current.recordingEnabled).toBe(false);
-    expect(result.current.call?.recording_enabled).toBe(false);
-  });
-});
-
 /* ── The other side's microphone (call:mute) ─────────────────────────────── */
 
 /** A microphone whose one track is the SAME object every time it is asked
@@ -1128,6 +1039,26 @@ async function connectAsCallee(mod: Awaited<ReturnType<typeof fresh>>) {
   });
   return hook;
 }
+
+describe("a shared screen (call:screen)", () => {
+  it("the newest word counts, whichever way it came; another call's and an older one change nothing", async () => {
+    stubMedia([]);
+    const mod = await fresh();
+    const { result } = await connectAsCallee(mod);
+    const who = () => [result.current.call!.presenter_id ?? null, result.current.call!.people_rev ?? 0];
+    act(() => fire("call:screen", { call_id: "c1", presenter_id: "u-caller", people_rev: 2 }));
+    expect(who()).toEqual(["u-caller", 2]);
+    act(() => fire("call:screen", { call_id: "c1", presenter_id: null, people_rev: 1 }));
+    act(() => fire("call:screen", { call_id: "c9", presenter_id: null, people_rev: 9 }));
+    act(() => mod.screenIs("c1", undefined));
+    expect(who()).toEqual(["u-caller", 2]);
+    act(() => mod.screenIs("c1", { presenter_id: null, people_rev: 3 }));
+    expect(who()).toEqual([null, 3]);
+    await act(async () => {
+      await mod.hangup();
+    });
+  });
+});
 
 describe("the other side's microphone (call:mute)", () => {
   it("says where this microphone stands the moment media connects", async () => {
@@ -1286,16 +1217,11 @@ describe("the other side's microphone (call:mute)", () => {
     const { result } = await connectAsCallee(mod);
     W.calls.length = 0;
 
-    await act(async () => {
-      pcs[0].setIceState("disconnected");
-      await settle(3);
-    });
-    expect(result.current.recovering).toBe(true);
+    pcs[0].setSound(false);
+    await vi.waitFor(() => expect(result.current.recovering).toBe(true), { timeout: 5_000 });
     expect(emitted("call:mute")).toEqual([]);
-    await act(async () => {
-      pcs[0].setIceState("connected");
-      await settle(3);
-    });
+    pcs[0].setSound(true);
+    await vi.waitFor(() => expect(result.current.recovering).toBe(false), { timeout: 2_000 });
     expect(result.current.recovering).toBe(false);
     expect(emitted("call:mute")).toEqual([{ callId: "c1", muted: false, sync: true }]);
     await act(async () => {

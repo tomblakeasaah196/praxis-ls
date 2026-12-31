@@ -33,6 +33,7 @@
 import * as React from "react";
 import * as RadixPopover from "@radix-ui/react-popover";
 import { cn } from "@/lib/cn";
+import { useOnTop } from "@/components/ui/on-top";
 
 export function Popover({
   trigger,
@@ -64,10 +65,11 @@ export function Popover({
   sideOffset?: number;
   collisionPadding?: number;
 }) {
+  const onTop = useOnTop();
   return (
     <RadixPopover.Root open={open} onOpenChange={onOpenChange}>
       <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
-      <RadixPopover.Portal>
+      <RadixPopover.Portal container={onTop}>
         <RadixPopover.Content
           aria-label={label}
           align={align}

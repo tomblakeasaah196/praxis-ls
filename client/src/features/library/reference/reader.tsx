@@ -80,11 +80,17 @@ export function fileIn(doc: ReferenceDocument, fileId: string): { edition: Refer
   return null;
 }
 
-/** The text over the whole screen. Its address (`read`, and `page` in a link) opens it again, at that page. */
-export function ReadText({ doc, fileId, page, onFile, onClose }: {
+/** The text over the whole screen. Its address (`read`, and `page` in a link) opens it again, at that page; `find` lights a sentence on it. */
+export function ReadText({ doc, fileId, page, words: lit, notice, onAsk, onFile, onClose }: {
   doc: ReferenceDocument;
   fileId: string;
   page: number | null;
+  /** The sentence the link shows on that page. */
+  words?: string | null;
+  /** What they were asked to read of it, with Mark as Read. */
+  notice?: React.ReactNode;
+  /** Ask others to read it, for whoever may ask anybody: the page being read. */
+  onAsk?: (page: number) => void;
   /** The same text in its other language. */
   onFile: (fileId: string) => void;
   onClose: () => void;
@@ -114,22 +120,31 @@ export function ReadText({ doc, fileId, page, onFile, onClose }: {
       source={source}
       place={{ shelf: scope, id: file.file_id }}
       page={page}
+      words={lit}
+      language={file.language}
+      publicWords={scope === "included"}
+      notice={notice}
+      onAsk={edition.state === "published" ? onAsk : undefined}
       search={(q, signal) => readingApi.find(scope, file.file_id, q, signal)}
       noSearch={noSearch(file, left)}
       scanWords={words}
       onDownload={() => void referenceApi.download(doc, edition, file).catch((e) => toast.error(errMsg(e)))}
-      linkTo={(n) => `/library/learning?focus=${doc.document_id}&read=${file.file_id}&page=${n}`}
+      linkTo={(n) => rules.pageLink({ document_id: doc.document_id, file_id: file.file_id, page: n })}
       onClose={onClose}
     />
   );
 }
 
-export function ReferencePanel({ doc, onRead, actions }: {
+export function ReferencePanel({ doc, onRead, onAsk, actions, asked }: {
   doc: ReferenceDocument;
   /** Open one of its files over the whole screen. */
   onRead: (fileId: string) => void;
+  /** Ask others to read it, for whoever may. */
+  onAsk?: () => void;
   /** What whoever may add documents can do to one of the company's own. */
   actions?: React.ReactNode;
+  /** Who was asked to read it, for whoever asked. */
+  asked?: React.ReactNode;
 }) {
   const [lang, setLang] = React.useState<"fr" | "en">(() => screenLang());
   const toast = useToast();
@@ -163,6 +178,7 @@ export function ReferencePanel({ doc, onRead, actions }: {
           <Button variant="outline" onClick={() => void referenceApi.download(doc, edition, file).catch((e) => toast.error(errMsg(e)))}>
             {tr("Download")}
           </Button>
+          {onAsk && <Button variant="outline" onClick={onAsk}>{tr("Ask to Read")}</Button>}
           <LanguageSwitch files={live} value={lang} onChange={setLang} />
         </div>
       ) : null}
@@ -184,6 +200,8 @@ export function ReferencePanel({ doc, onRead, actions }: {
           <Detail label={tr("Languages")}>{languagesWords(live)}</Detail>
         </dl>
       ) : null}
+
+      {asked}
 
       {doc.earlier.length > 0 && (
         <section className="space-y-1">

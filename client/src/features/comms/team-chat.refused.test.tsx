@@ -30,7 +30,6 @@ vi.mock("@/lib/smartcomm-api", () => ({
   // The group's members, for @mentions: none in these fixtures.
   listMembers: () => [],
   listChannels: () => [{ group_id: "one", name: "Operations", kind: "GROUP", unread: 0 }],
-  listColleagues: () => [],
   getChannel: () => ({ group_id: "one", name: "Operations", kind: "GROUP" }),
   getThread: () => {
     if (fixture.threadError) throw Object.assign(new Error("refused"), { code: fixture.threadError });

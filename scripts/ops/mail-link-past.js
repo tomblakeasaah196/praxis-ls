@@ -19,6 +19,7 @@
 "use strict";
 
 const path = require("path");
+const { SYSTEM } = require("../../src/shared/db/viewer");
 require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 
 const binding = require("../../src/modules/mail/binding/binding.service");
@@ -83,7 +84,7 @@ async function main() {
     } finally {
       if (!apply) await client.query("ROLLBACK").catch(() => { /* @silent:expected the pinned wrapper ends its own transaction */ });
     }
-  });
+  }, { viewer: SYSTEM });
   process.exit(0);
 }
 

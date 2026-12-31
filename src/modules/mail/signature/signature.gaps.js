@@ -178,6 +178,88 @@ const SOURCES = {
     where: "Master data → Corporate entities → your entity → Contacts & addresses",
   },
 
+  // ── What a German company must print on every email (signature.statutory).
+  //    Asked for only where that law applies.
+  legal_form: {
+    label: "Legal form",
+    scope: "entity",
+    owner: "an administrator",
+    route: "/master/corporate-entities",
+    needs: "entityId",
+    edit: "entity",
+    row: "entityId",
+    field: "legal_form",
+    hint: "German law asks for it on every email. Opens the company's details with the legal form focused.",
+    where: "Master data → Corporate entities → your entity → Edit",
+  },
+  register_seat: {
+    label: "Town of the registered office",
+    scope: "entity",
+    owner: "an administrator",
+    route: "/master/corporate-entities/:entityId",
+    needs: "entityId",
+    tab: "Contacts & addresses",
+    edit: "addresses",
+    row: "seatId",
+    field: "city",
+    hint: "German law asks for it on every email. Opens the registered address with the town focused.",
+    where: "Master data → Corporate entities → your entity → Contacts & addresses",
+  },
+  register_court: {
+    label: "Register court",
+    scope: "entity",
+    owner: "an administrator",
+    route: "/master/corporate-entities/:entityId",
+    needs: "entityId",
+    tab: "Identity & registrations",
+    edit: "registrations",
+    row: "registerId",
+    field: "issuing_authority",
+    hint: "German law asks for it on every email. Opens the commercial register entry with the court focused.",
+    where: "Master data → Corporate entities → your entity → Identity & registrations",
+  },
+  register_number: {
+    label: "Commercial register number",
+    scope: "entity",
+    owner: "an administrator",
+    route: "/master/corporate-entities/:entityId",
+    needs: "entityId",
+    tab: "Identity & registrations",
+    edit: "registrations",
+    row: "registerId",
+    field: "number",
+    hint: "German law asks for it on every email. Opens the commercial register entry with the number focused.",
+    where: "Master data → Corporate entities → your entity → Identity & registrations",
+  },
+  directors: {
+    label: "Managing directors",
+    scope: "entity",
+    owner: "an administrator",
+    route: "/master/corporate-entities/:entityId",
+    needs: "entityId",
+    tab: "People & shareholding",
+    edit: "people",
+    row: "nobody",
+    field: "full_name",
+    hint: "German law asks for all of them on every email. Opens a new director with the name focused.",
+    where: "Master data → Corporate entities → your entity → People & shareholding",
+  },
+  director_first_name: {
+    label: "First name of a managing director",
+    scope: "entity",
+    owner: "an administrator",
+    route: "/master/corporate-entities/:entityId",
+    // The reader may not see that person (the company wall): then no link, never
+    // a form for a second one.
+    needs: "directorId",
+    tab: "People & shareholding",
+    edit: "people",
+    row: "directorId",
+    field: "full_name",
+    hint: "German law asks for one first name written out, not an initial. Opens the person with the name focused.",
+    where: "Master data → Corporate entities → your entity → People & shareholding",
+  },
+
   // ── Not a blank field, but the wrong company. See `gaps()`. ──
   entity_link: {
     label: "Your staff record names no company",
@@ -289,6 +371,9 @@ function gaps(model, can = {}, opts = {}) {
     employeeId: p.employee_id || null,
     addressId: co.address_id || null,
     templateId: opts.templateId || model.template_id || null,
+    seatId: (model.statutory && model.statutory.seat_id) || null,
+    registerId: (model.statutory && model.statutory.register_id) || null,
+    directorId: (model.statutory && model.statutory.director_id) || null,
   };
 
   const missing = [];
@@ -314,6 +399,7 @@ function gaps(model, can = {}, opts = {}) {
   add("website", !co.website);
   add("logo", !co.logo_data && !co.logo_url);
   add("motto", !co.motto);
+  for (const key of (model.statutory && model.statutory.missing) || []) add(key, true);
 
   return missing.map((key) => {
     const src = SOURCES[key];

@@ -1666,6 +1666,8 @@ async function moveCommsMorning(live, people, anchor) {
     `UPDATE comms_call SET ${["started_at", "connected_at", "ended_at", "created_at", "updated_at", "finalised_at"].map(by).join(", ")} WHERE group_id = ANY($1)`,
     [groups, secs],
   );
+  await live.query(`UPDATE comms_call_participant SET ${["state_at", "invited_at", "joined_at", "created_at"].map(by).join(", ")} WHERE call_id IN (${calls})`, [groups, secs]);
+  await live.query(`UPDATE comms_call_stay SET ${["in_room_at", "left_at", "created_at"].map(by).join(", ")} WHERE call_id IN (${calls})`, [groups, secs]);
   await live.query(`UPDATE comms_call_summary SET ${by("created_at")}, ${by("updated_at")} WHERE call_id IN (${calls})`, [groups, secs]);
   await live.query(`UPDATE comms_call_transcript SET ${by("created_at")} WHERE call_id IN (${calls})`, [groups, secs]);
   // The follow-up due "this morning" is due on the anchor's day.

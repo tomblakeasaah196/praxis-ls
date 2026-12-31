@@ -15,7 +15,7 @@ const handlers = new Map<string, Handler[]>();
 const fakeSocket = {
   connected: false,
   active: true,
-  io: { opts: {} as { transports?: string[] } },
+  io: { opts: {} as { transports?: string[] }, on: () => {} },
   on(event: string, fn: Handler) {
     handlers.set(event, [...(handlers.get(event) || []), fn]);
     return fakeSocket;
@@ -179,9 +179,11 @@ describe("a network that never answers a websocket", () => {
     attempt();
     expect(fakeSocket.io.opts.transports).toEqual(["polling", "websocket"]);
 
+    // A page has one socket, closed and opened again, so what it learnt stays.
     disconnectCommsSocket();
     getCommsSocket();
-    expect(ioMock.mock.calls[1][1]).toMatchObject({ transports: ["polling", "websocket"] });
+    expect(ioMock).toHaveBeenCalledTimes(1);
+    expect(fakeSocket.io.opts.transports).toEqual(["polling", "websocket"]);
   });
 
   it("gives a hidden tab the second way in too: it must still ring", async () => {

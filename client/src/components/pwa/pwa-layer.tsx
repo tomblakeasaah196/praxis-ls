@@ -14,6 +14,7 @@ import { OfflineIndicator } from "./offline-indicator";
 import { PushSync } from "./push-sync";
 import { PushEnrolmentBanner } from "./push-enrolment-banner";
 import { ConnectionWatcher } from "@/components/connection/connection-watcher";
+import { TopLayer } from "@/components/ui/top-layer";
 
 export function PwaLayer() {
   const { pathname } = useLocation();
@@ -32,7 +33,7 @@ export function PwaLayer() {
     );
   }
   return (
-    <>
+    <TopLayer rank={0}>
       {/* First: it installs the connection monitor and the outbox replay, which
           `OfflineIndicator` below then reads. Both installers are idempotent, so
           the order is for legibility rather than correctness. */}
@@ -52,6 +53,6 @@ export function PwaLayer() {
           not looking at the app. Renders nothing unless there is something to
           fix — see the file header for why it is never an unbidden prompt. */}
       <PushEnrolmentBanner />
-    </>
+    </TopLayer>
   );
 }

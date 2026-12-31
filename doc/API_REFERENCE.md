@@ -295,6 +295,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/platform/reference-library/files/:fileId` | — |
 | PATCH | `/api/platform/reference-library/files/:fileId` | — |
 | POST | `/api/platform/reference-library/files/:fileId/read` | — |
+| POST | `/api/platform/reference-library/files/:fileId/scan` | — |
 | POST | `/api/platform/reference-library/uploads/:uploadId/finish` | — |
 | PUT | `/api/platform/reference-library/uploads/:uploadId/pieces/:n` | — |
 
@@ -339,6 +340,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/platform/tenants/:slug` | — |
 | POST | `/api/platform/tenants/:slug/admin` | — |
 | PATCH | `/api/platform/tenants/:slug/capacity` | — |
+| GET | `/api/platform/tenants/:slug/company-wall` | — |
 | DELETE | `/api/platform/tenants/:slug/domains` | — |
 | PATCH | `/api/platform/tenants/:slug/domains` | — |
 | POST | `/api/platform/tenants/:slug/domains` | — |
@@ -1695,6 +1697,8 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/mail/senders` | — |
 | PATCH | `/api/tenant/mail/senders/:id` | — |
 | GET | `/api/tenant/mail/sent` | — |
+| GET | `/api/tenant/mail/server-drafts` | — |
+| POST | `/api/tenant/mail/server-drafts/:id/continue` | — |
 | GET | `/api/tenant/mail/settings/undo-window` | — |
 | PUT | `/api/tenant/mail/settings/undo-window` | — |
 | GET | `/api/tenant/mail/signature` | — |
@@ -2499,6 +2503,12 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/reconciliation/statements/preview` | — |
 | GET | `/api/tenant/reconciliation/workspace` | — |
 
+### `tenant/record-details`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/record-details/:kind/:id` | — |
+
 ### `tenant/reference`
 
 | Method | Path | Body validated |
@@ -2508,9 +2518,19 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/reference/:scope/files/:fileId` | — |
 | GET | `/api/tenant/reference/:scope/files/:fileId/find` | — |
 | GET | `/api/tenant/reference/:scope/files/:fileId/map` | — |
+| GET | `/api/tenant/reference/:scope/files/:fileId/pages/:page/words` | — |
+| POST | `/api/tenant/reference/ask` | — |
+| GET | `/api/tenant/reference/asks` | — |
+| POST | `/api/tenant/reference/asks` | — |
+| GET | `/api/tenant/reference/asks/:requestId` | — |
+| POST | `/api/tenant/reference/asks/:requestId/read` | — |
+| POST | `/api/tenant/reference/asks/:requestId/stop` | — |
+| GET | `/api/tenant/reference/asks/people` | — |
+| GET | `/api/tenant/reference/asks/to-read` | — |
 | POST | `/api/tenant/reference/own/` | — |
 | DELETE | `/api/tenant/reference/own/:documentId` | — |
 | PATCH | `/api/tenant/reference/own/:documentId` | — |
+| GET | `/api/tenant/reference/own/:documentId/asked` | — |
 | POST | `/api/tenant/reference/own/:documentId/editions` | — |
 | DELETE | `/api/tenant/reference/own/:documentId/forever` | — |
 | POST | `/api/tenant/reference/own/:documentId/restore` | — |
@@ -2522,12 +2542,16 @@ Every mounted route, grouped by path prefix.
 | DELETE | `/api/tenant/reference/own/files/:fileId` | — |
 | PATCH | `/api/tenant/reference/own/files/:fileId` | — |
 | POST | `/api/tenant/reference/own/files/:fileId/read` | — |
+| POST | `/api/tenant/reference/own/files/:fileId/scan` | — |
 | POST | `/api/tenant/reference/own/from-document` | — |
 | GET | `/api/tenant/reference/own/removed` | — |
 | POST | `/api/tenant/reference/own/uploads/:uploadId/finish` | — |
 | PUT | `/api/tenant/reference/own/uploads/:uploadId/pieces/:n` | — |
 | GET | `/api/tenant/reference/reading/:shelf/:itemId` | — |
 | PUT | `/api/tenant/reference/reading/:shelf/:itemId` | — |
+| POST | `/api/tenant/reference/reading/:shelf/:itemId/highlights` | — |
+| DELETE | `/api/tenant/reference/reading/highlights/:highlightId` | — |
+| PATCH | `/api/tenant/reference/reading/highlights/:highlightId` | — |
 
 ### `tenant/regie`
 
@@ -2795,22 +2819,40 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/smartcomm/calls/:id/accept` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/alive` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/decline` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/end` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/fail` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/hangup` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/hold` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/host` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/join` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/leave` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/live-log` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/lock` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/mute-all` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/people` | — |
+| DELETE | `/api/tenant/smartcomm/calls/:id/people/:userId` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/people/:userId/mute` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/record` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/recording` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/recording/:side/:part/rerun` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/recording/complete` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/rejoin` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/resume` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/show` | — |
 | GET | `/api/tenant/smartcomm/calls/:id/summary` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/discard` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/later` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/regenerate` | — |
 | POST | `/api/tenant/smartcomm/calls/:id/summary/send` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/switch` | — |
 | GET | `/api/tenant/smartcomm/calls/:id/transcript` | — |
 | GET | `/api/tenant/smartcomm/calls/:id/turn` | — |
+| POST | `/api/tenant/smartcomm/calls/:id/view` | — |
 | GET | `/api/tenant/smartcomm/calls/capabilities` | — |
 | GET | `/api/tenant/smartcomm/calls/company-settings` | — |
+| GET | `/api/tenant/smartcomm/calls/current` | — |
 | POST | `/api/tenant/smartcomm/calls/erase-user` | — |
+| POST | `/api/tenant/smartcomm/calls/group` | — |
 | GET | `/api/tenant/smartcomm/calls/processing` | — |
 | GET | `/api/tenant/smartcomm/calls/ringing` | — |
 | PUT | `/api/tenant/smartcomm/calls/screen` | — |
@@ -2860,11 +2902,25 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/smartcomm/diagnostics/runs/:id/ice` | — |
 | POST | `/api/tenant/smartcomm/diagnostics/runs/:id/parts` | — |
 | POST | `/api/tenant/smartcomm/diagnostics/runs/:id/ring` | — |
+| POST | `/api/tenant/smartcomm/diagnostics/runs/:id/room` | — |
 | POST | `/api/tenant/smartcomm/diagnostics/runs/:id/signal` | — |
 | PUT | `/api/tenant/smartcomm/diagnostics/runs/:id/steps/:key` | — |
 | GET | `/api/tenant/smartcomm/erp/:kind/:id` | — |
 | GET | `/api/tenant/smartcomm/erp/search` | — |
 | GET | `/api/tenant/smartcomm/files/:vaultId` | — |
+| GET | `/api/tenant/smartcomm/held-call/` | — |
+| POST | `/api/tenant/smartcomm/held-call/alive` | — |
+| POST | `/api/tenant/smartcomm/held-call/fail` | — |
+| POST | `/api/tenant/smartcomm/held-call/hangup` | — |
+| POST | `/api/tenant/smartcomm/held-call/hold` | — |
+| POST | `/api/tenant/smartcomm/held-call/join` | — |
+| POST | `/api/tenant/smartcomm/held-call/leave` | — |
+| POST | `/api/tenant/smartcomm/held-call/recording` | — |
+| POST | `/api/tenant/smartcomm/held-call/recording/complete` | — |
+| POST | `/api/tenant/smartcomm/held-call/rejoin` | — |
+| POST | `/api/tenant/smartcomm/held-call/resume` | — |
+| POST | `/api/tenant/smartcomm/held-call/show` | — |
+| POST | `/api/tenant/smartcomm/held-call/view` | — |
 | GET | `/api/tenant/smartcomm/links/image` | — |
 | POST | `/api/tenant/smartcomm/links/preview` | — |
 | GET | `/api/tenant/smartcomm/media/:mediaId` | — |

@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 type Handler = (...a: unknown[]) => void;
 const sockets: Array<{
   opts: { auth: (cb: (a: Record<string, unknown>) => void) => void };
-  io: { opts: { transports?: string[] } };
+  io: { opts: { transports?: string[] }; on: () => void };
   handlers: Record<string, Handler[]>;
   active: boolean;
   connected: boolean;
@@ -23,7 +23,7 @@ vi.mock("socket.io-client", () => ({
   io: (_url: string, opts: never) => {
     const s = {
       opts,
-      io: { opts: {} },
+      io: { opts: {}, on: () => {} },
       handlers: {} as Record<string, Handler[]>,
       active: false,
       connected: false,
@@ -47,11 +47,17 @@ vi.mock("./api-client", () => ({ tryRefresh: () => tryRefresh() }));
 const reportMock = vi.fn();
 vi.mock("./error-reporting", () => ({ reportClientError: (r: unknown) => reportMock(r) }));
 
-import { getCommsSocket, disconnectCommsSocket } from "./comms-socket";
-import { reportReachable } from "./connection";
-import { tokenStore } from "./token-store";
+// One socket for the life of a page, so every test is a page of its own.
+let getCommsSocket: typeof import("./comms-socket").getCommsSocket;
+let disconnectCommsSocket: typeof import("./comms-socket").disconnectCommsSocket;
+let reportReachable: typeof import("./connection").reportReachable;
+let tokenStore: typeof import("./token-store").tokenStore;
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules();
+  ({ getCommsSocket, disconnectCommsSocket } = await import("./comms-socket"));
+  ({ reportReachable } = await import("./connection"));
+  ({ tokenStore } = await import("./token-store"));
   vi.useFakeTimers();
   sockets.length = 0;
   tryRefresh.mockClear();

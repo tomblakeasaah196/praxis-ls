@@ -224,8 +224,8 @@ services:
       TURN_TLS_KEY: ${TURN_TLS_KEY:-}
       TURN_MIN_PORT: ${TURN_MIN_PORT:-49152}
       TURN_MAX_PORT: ${TURN_MAX_PORT:-65535}
-      TURN_USER_QUOTA: ${TURN_USER_QUOTA:-12}
-      TURN_TOTAL_QUOTA: ${TURN_TOTAL_QUOTA:-400}
+      TURN_USER_QUOTA: ${TURN_USER_QUOTA:-60}
+      TURN_TOTAL_QUOTA: ${TURN_TOTAL_QUOTA:-1200}
       TURN_MAX_BPS: ${TURN_MAX_BPS:-64000}
     healthcheck:
       # A real allocation with a credential signed like the API's, relaying to
@@ -241,6 +241,49 @@ services:
       timeout: 20s
       start_period: 10s
       retries: 2
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+
+  # ── The call server for group calls (doc/GROUP_CALLS_SERVER_SETUP.md) ─────
+  #
+  # Installed once by hand with scripts/group-calls-setup.sh, and replaced only
+  # by its --update: on a stop LiveKit waits for everyone to leave and Docker
+  # then kills it, so a deploy that touched it would cut live calls.
+  # scripts/deploy.sh must never name it (tests/unit/group-calls-deployment.test.js).
+  #
+  # It can run on another machine: SFU_INTERNAL_URL (how Praxis reaches it) and
+  # SFU_PUBLIC_URL (how a browser does) are the only two things that say where.
+  sfu:
+    # Pinned by digest, like the relay: it is a network boundary.
+    image: livekit/livekit-server:v1.14.1@sha256:d5156d09b1053fd51a11d4cb568031185813044ea6a93a19363705fa270b1b3c
+    container_name: praxis_sfu
+    profiles: ["group-calls"]
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes:
+      - ./docker/sfu/livekit.yaml:/etc/livekit.yaml:ro
+    environment:
+      # Empty values stop the call server itself, not compose: `:?` here would
+      # fail every `docker compose` command on a server without group calls.
+      NODE_IP: ${SFU_NODE_IP:-}
+      LIVEKIT_KEYS: "${SFU_API_KEY:-}: ${SFU_API_SECRET:-}"
+    # Its own network, joined by the API and the worker. Not on the default
+    # one, so it cannot reach Postgres or Redis.
+    networks: [sfu]
+    ports:
+      # Signalling, for nginx on this machine only.
+      - "127.0.0.1:7880:7880"
+      # Voice and picture, open to the world. Docker opens published ports past
+      # ufw; the hosting provider's own firewall, if any, is the one to change.
+      - "7882:7882/udp"
+      - "7881:7881/tcp"
+    # Voice before other work when the processor is full.
+    cpu_shares: 4096
+    mem_limit: 768m
+    stop_grace_period: 15s
     restart: unless-stopped
     logging:
       driver: json-file
@@ -513,6 +556,7 @@ services:
     # `unless-stopped`, not `always`: it will not resurrect a container you
     # deliberately stopped during an incident.
     restart: unless-stopped
+    networks: [default, sfu] # sfu: the call server for group calls
     # Graceful stop (src/shared/http/drain.js): running requests finish and new
     # ones go to the other api before the listener closes. Docker's 10 s
     # default killed it mid-drain; the process backstop is 17 s.
@@ -586,6 +630,7 @@ services:
     # `unless-stopped`, not `always`: it will not resurrect a container you
     # deliberately stopped during an incident.
     restart: unless-stopped
+    networks: [default, sfu] # sfu: the call server for group calls
     # Graceful stop (src/shared/http/drain.js): running requests finish and new
     # ones go to the other api before the listener closes. Docker's 10 s
     # default killed it mid-drain; the process backstop is 17 s.
@@ -651,6 +696,7 @@ services:
     # `unless-stopped`, not `always`: it will not resurrect a container you
     # deliberately stopped during an incident.
     restart: unless-stopped
+    networks: [default, sfu] # sfu: the call server for group calls
     # Fault c8cc52b5 (08/12/2026): Docker's default 10 s between SIGTERM and
     # the kill was shorter than a tenant's mail sync, so every deploy that
     # caught one killed it mid-read and the next worker reported it stalled.
@@ -692,3 +738,7 @@ services:
 volumes:
   praxis_pgdata:
   praxis_redisdata:
+
+networks:
+  # The call server's own network (service sfu). Nothing else lives on it.
+  sfu: {}

@@ -104,13 +104,14 @@ d("a quotation previewed before it is saved (real Postgres)", () => {
     // One family line by line, the other at one price: 431,001 instead of 275,000.
     const patch = {
       family_billing: { "custom:delivery here": "LINES", "custom:paperwork here": "PRICE" }, family_prices: { "custom:paperwork here": 431001 },
+      family_units: { "custom:paperwork here": { qty: 3, unit_price: 143667 } },
       family_order: shared.familyOrder.parse(["custom:delivery here", "custom:paperwork here"]),
     };
 
     const shown = await unsaved(q.quotation_id, { patch });
     expect(await state(q.quotation_id)).toEqual(before);
     // Typed: 431,001 for one family, 150,000 for the other. Stored: 180,000.
-    for (const figure of ["150000", "581001"]) expect(figuresOn(shown)).toContain(figure);
+    for (const figure of ["150000", "581001", "143667"]) expect(figuresOn(shown)).toContain(figure);
     expect(figuresOn(await stored(q.quotation_id))).toContain("180000");
     expect(figuresOn(await stored(q.quotation_id))).not.toContain("581001");
 

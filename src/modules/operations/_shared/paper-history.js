@@ -47,13 +47,13 @@ async function paperHistory(client, { prefix, id }) {
     `SELECT h.action, h.facts, h.at, COALESCE(h.actor_name, u.full_name) AS by
        FROM (
          SELECT action, after_json AS facts, created_at AS at, actor_user_id, actor_name_snapshot AS actor_name, ledger_id
-           FROM immutable_ledger
+           FROM ledger_seen
           WHERE entity_ref = $1 AND (split_part(action, '.', 1) = $2 OR (action = $3 AND actor_user_id IS NOT NULL))
          UNION ALL
          SELECT event_type_key::text, payload, created_at, NULL::uuid, NULL::text, 0
-           FROM event_log WHERE entity_ref = $1 AND event_type_key = $4
+           FROM event_seen WHERE entity_ref = $1 AND event_type_key = $4
        ) h
-       LEFT JOIN ${people}app_user u ON u.user_id = h.actor_user_id
+       LEFT JOIN ${people}person_seen u ON u.user_id = h.actor_user_id
       ORDER BY h.at DESC, h.ledger_id DESC
       LIMIT ${LIMIT}`,
     [`${prefix}:${id}`, prefix, OUR_SIGNATURE, `${prefix}.refused`],

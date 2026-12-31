@@ -1163,6 +1163,8 @@ export type FolderEmptied = {
   threads_deleted?: number;
   deleted: number;
   retained_archived: number;
+  /** Drafts thrown away in another program, taken off the Trash screen. */
+  old_drafts: number;
   failed: { email_thread_id: string; error: string }[];
 };
 /**
@@ -1240,6 +1242,55 @@ export type Draft = {
   updated_at?: string | null;
   /** Oversized message, image with no description — worth showing while there is still time. */
   warnings?: string[];
+  /** The draft of the mailbox it goes on from, when it was begun outside Praxis (MAI-33). */
+  continues?: DraftContinues | null;
+};
+
+/** What a Praxis draft goes on from: a draft in the mailbox itself. */
+export type DraftContinues = {
+  email_server_draft_id: string;
+  /** "Outlook", when the draft says so. */
+  written_in: string | null;
+  /** LIVE: in the mailbox's Drafts. TRASHED: thrown away there. GONE: no longer in it. */
+  status: "LIVE" | "TRASHED" | "GONE";
+  /** Saved again in that program after it was opened here. */
+  changed: boolean;
+  sent_at: string | null;
+  sent_by_name: string | null;
+  /** The text already ends with the program's own signature, so Praxis adds none. */
+  own_signature: boolean;
+};
+
+/** A draft in the mailbox that was written outside Praxis. One row for all its saves. */
+export type ServerDraft = {
+  email_server_draft_id: string;
+  email_connection_id: string;
+  mailbox_address: string;
+  subject: string | null;
+  to_address: string[];
+  cc_address: string[];
+  body_preview: string | null;
+  attachment_names: string[];
+  written_in: string | null;
+  saved_at: string | null;
+  status: "LIVE" | "TRASHED" | "GONE";
+  /** Sent from Praxis, though the mailbox still holds a newer save of it. */
+  sent_at: string | null;
+  sent_by_name: string | null;
+  /** Colleagues who opened it in Praxis to finish it. */
+  continued_by: string[];
+  versions: number;
+  may_send: boolean;
+};
+
+/** An outside draft opened in Praxis: the draft, and what the composer needs to draw it. */
+export type ContinuedDraft = {
+  draft: Draft;
+  /** The pictures in its text, by the id the text names them with, as data addresses. */
+  pictures: Record<string, string>;
+  /** How many of its files could not be brought along, and the names known. */
+  files_missing: number;
+  missing_names: string[];
 };
 
 export type MailAttachment = {
@@ -1303,12 +1354,24 @@ export type CommandResult = {
 
 /* Drafts */
 export const listDrafts = (threadId?: string) =>
-  tenant<Draft[]>(`/mail/drafts${qs({ thread_id: threadId })}`);
+  tenant<Draft[]>(`/mail/drafts${qs({ thread_id: threadId, limit: 200 })}`);
 export const getDraft = (id: string) => tenant<Draft>(`/mail/drafts/${id}`);
 export const saveDraft = (body: Partial<Draft> & { email_draft_id?: string }) =>
   tenant<Draft>("/mail/drafts", { method: "POST", body: body });
 export const discardDraft = (id: string) =>
   tenant<{ discarded: boolean }>(`/mail/drafts/${id}`, { method: "DELETE" });
+
+/** The mailbox's own drafts, written outside Praxis: the current ones, or the ones thrown away. */
+export const listServerDrafts = ({ status, connectionId }: { status: "LIVE" | "TRASHED"; connectionId?: string }) =>
+  tenant<ServerDraft[]>(`/mail/server-drafts${qs({ status, connection_id: connectionId })}`);
+
+/**
+ * Go on writing one in Praxis. Opened before, it is the same Praxis draft.
+ * `anyway` answers the warning about a colleague; `fresh` throws the reader's
+ * own copy away and takes the newest save from the mailbox.
+ */
+export const continueServerDraft = (id: string, body: { anyway?: boolean; fresh?: boolean } = {}) =>
+  tenant<ContinuedDraft>(`/mail/server-drafts/${id}/continue`, { method: "POST", body: body });
 
 /* Attachments */
 export const draftAttachments = (draftId: string) =>
@@ -1368,6 +1431,8 @@ export const sendMessage = (body: {
   undo_seconds?: number;
   idempotency_key?: string;
   sign_as?: SignAs;
+  /** The sender has read that a colleague sent it, or that it changed in Outlook, and sends it. */
+  send_anyway?: boolean;
 }) => tenant<QueuedSend>("/mail/send", { method: "POST", body: body });
 
 export const cancelSend = (queueId: string) =>
@@ -1380,13 +1445,13 @@ export const cancelSend = (queueId: string) =>
  * same queue id, same Message-ID, same attachments. 409 when the row is not
  * FAILED any more — another tab pressed it first, or the flusher picked it up.
  */
-export const retrySend = (queueId: string) =>
+export const retrySend = (queueId: string, body: { send_anyway?: boolean } = {}) =>
   tenant<{
     email_send_queue_id: string;
     status: OutboxEntry["status"];
     release_at: string;
     attempts: number;
-  }>(`/mail/send/${queueId}/retry`, { method: "POST" });
+  }>(`/mail/send/${queueId}/retry`, { method: "POST", body: body });
 
 /** One mailbox's unsent mail: each mailbox's Outbox lists its own (MBX-06). */
 export const listOutbox = (connectionId?: string) =>
@@ -1599,6 +1664,9 @@ export type SignatureCard = {
   width: number;
   height: number;
   language?: string;
+  /** What the law makes the company print under the signature, as text. Null for most countries. */
+  legal_line?: string | null;
+  legal_language?: string | null;
 };
 
 /** The card exactly as it will be rendered to PNG. See signature.service.cardPreview. */

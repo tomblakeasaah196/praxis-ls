@@ -4,6 +4,7 @@
  * messages, members, unread + pin.
  */
 import { tenant, uploadFile, tenantObjectUrl, tenantBlob, download } from "./api-client";
+import type { ChatGroupCall, GroupCallView, GroupRing } from "./group-call-api";
 
 export type ChannelKind =
   "DEPARTMENT" | "PROJECT" | "DOSSIER" | "DIRECT" | "CLIENT" | "AUDITOR";
@@ -262,10 +263,17 @@ export type GroupEvent = {
 /** A call, as the chat list and the thread need it: who rang whom, and how it ended. */
 export type ChatCall = {
   call_id: string;
+  /** Absent from an older server, which knows only calls of two people. */
+  kind?: "DIRECT" | "GROUP";
+  /** A group's: everybody who was asked, and when they came in, if they did. */
+  people?: { user_id: string; name: string | null; avatar_ref?: string | null; joined_at?: string | null }[];
   caller_id: string;
-  callee_id: string;
+  /** Null for a group: it is nobody's in particular. */
+  callee_id: string | null;
   status: "RINGING" | "IN_CALL" | "ENDED" | "NO_ANSWER" | "CANCELLED" | "DECLINED" | "BUSY" | "FAILED";
   duration_seconds?: number | null;
+  /** Why it ended: a lost connection reads differently from a hang-up. */
+  end_reason?: string | null;
   started_at: string;
   connected_at?: string | null;
   ended_at?: string | null;
@@ -296,6 +304,8 @@ export type Channel = {
   /** The newest call in this conversation, if any: the list previews it when
    *  it is newer than the last message ("Missed voice call"). */
   last_call?: ChatCall | null;
+  /** The group call going on here now, and this reader's own place in it. */
+  group_call?: ChatGroupCall | null;
   /** The newer of the last message and the last call: what the list sorts by. */
   last_activity_at?: string | null;
   /** Calls to the reader that nobody answered since they last read; also in `unread`. */
@@ -485,11 +495,11 @@ export type ThreadPage = {
  * thread opens a message it does not hold yet (16 Dec 2026).
  */
 export const getThread = (id: string, opts: { beforeId?: string | null; throughId?: string | null } = {}) => {
-  const p = new URLSearchParams();
+  // `app`: this page can draw a group call among the messages.
+  const p = new URLSearchParams({ app: String(CALL_APP) });
   if (opts.beforeId) p.set("before_id", opts.beforeId);
   if (opts.throughId) p.set("through_id", opts.throughId);
-  const qs = p.toString();
-  return tenant<ThreadPage>(`/smartcomm/channels/${id}/messages${qs ? `?${qs}` : ""}`);
+  return tenant<ThreadPage>(`/smartcomm/channels/${id}/messages?${p.toString()}`);
 };
 export const postMessage = (
   id: string,
@@ -744,15 +754,6 @@ export type PersonCard = {
 export const fetchPersonCard = (userId: string) =>
   tenant<PersonCard>(`/smartcomm/people/${encodeURIComponent(userId)}`);
 
-export const listColleagues = (opts: { q?: string; offset?: number; limit?: number } = {}) => {
-  const p = new URLSearchParams();
-  if (opts.q && opts.q.trim()) p.set("q", opts.q.trim());
-  if (opts.offset) p.set("offset", String(opts.offset));
-  if (opts.limit) p.set("limit", String(opts.limit));
-  const qs = p.toString();
-  return tenant<Colleague[]>(`/smartcomm/colleagues${qs ? `?${qs}` : ""}`);
-};
-
 /* ── The conversation menu (audit K4) and Group Info (16 Dec 2026) ───────────
  * Pin is the reader's own; there is no Mute. Leave is anyone's, in a group.
  * The photo, name, description and who is in it are for the group's owner and
@@ -831,7 +832,7 @@ export type CallStatus =
   | "ENDED" | "NO_ANSWER" | "CANCELLED" | "DECLINED" | "BUSY" | "FAILED";
 export type CallEndReason =
   | "hangup" | "declined" | "cancelled" | "no_answer" | "busy" | "max_duration" | "ice_failed"
-  | "disconnected";
+  | "disconnected" | "hold_timeout" | "became_group";
 
 export type IceServer = {
   urls: string | string[];
@@ -848,8 +849,20 @@ export type IceConfig = {
   expiresAt?: string | null;
 };
 
-export type Call = {
+/** Who is away from a call that is on hold, and since when; both null when it is
+ *  not. `at` is the server's time when it said so. */
+export type CallHoldState = {
+  caller_away_since?: string | null;
+  callee_away_since?: string | null;
+  at?: number;
+};
+
+export type Call = CallHoldState & {
   call_id: string;
+  /** A group is another shape: GroupCallView. */
+  kind?: "DIRECT";
+  /** The person called is on another call: this one waits (not a ring yet). */
+  waiting?: boolean;
   group_id: string;
   caller_id: string;
   callee_id: string;
@@ -866,17 +879,26 @@ export type Call = {
    *  False means: no recorder arms, no consent banner shows, because nothing is
    *  being recorded. Absent on the ring payload an older server sends. */
   recording_enabled?: boolean;
+  /** May this person choose: are they the caller, of a company that records
+   *  (G0)? With the dial, and with every read that takes a call up again. */
+  recording_available?: boolean;
+  /** When the caller turned the recording on during the call; empty when it was
+   *  on from the answer (G0). */
+  recording_on_at?: string | null;
   /** The tenant's RNNoise default (PR-3, §4.4). False means this tenant has
    *  switched the yard filter off for everyone; the per-user preference can
    *  still override it either way. Absent on a ring payload from an older
    *  server, which is why the client treats "absent" as "on". */
   noise_suppression?: boolean;
+  /** Who shares a screen in it (group-call-api.ts `showOnCall`); `people_rev` goes up
+   *  with every change. `screen_lost`: this person did, on the page before this one. */
+  presenter_id?: string | null;
+  people_rev?: number;
+  screen_lost?: boolean;
   /** Where the record pipeline is for this call (the row's own column). */
   transcription_state?: CallTranscriptState | null;
   /** The summary's status, when the call has one (list and detail reads). */
   draft_status?: CallSummaryDraft["draft_status"] | null;
-  /** The callee answered without recording (PR-6, audit G5). */
-  recording_declined_at?: string | null;
 };
 
 /** What this person's app may offer (PR-6, audit F10). */
@@ -889,6 +911,9 @@ export type CallCapabilities = {
   can_test?: boolean;
   /** The design of the call screen: one for the whole company. */
   call_screen?: CallScreen;
+  /** Group calls: null when the company has none, and nothing is said of them.
+   *  Not available while the call server is away. */
+  group?: { available: boolean; max_people: number } | null;
 };
 /** Route: both people and the line between them. Portrait: the other person, large. */
 export type CallScreen = "route" | "portrait";
@@ -931,43 +956,131 @@ export type CallErasure = { user_id: string; calls: number; audio_parts: number;
 export const eraseUserCallRecords = (userId: string) =>
   tenant<CallErasure>(`/smartcomm/calls/erase-user`, { method: "POST", body: { user_id: userId } });
 
+/**
+ * How new this page is (smartcomm.call.vocab APP_LEVELS on the server), said at
+ * the dial, at the answer, on a return, with every beat and with every read of
+ * calls. The server does not turn the recording on towards a page that would not
+ * hear of it (1), and gives a group call only to one that knows what it is, and
+ * records its own person's voice there (3). 4 draws a screen somebody shares in a
+ * group, 5 in a call of two as well: whoever shares reads who cannot see it.
+ */
+export const CALL_APP = 5;
+
 /** Dial on a DIRECT channel. The partner is resolved server-side; `ice` is
  *  the dialer's config for the engine to start collecting candidates. */
+/** What dial and accept answer with: the row, this side's ICE config, and the
+ *  key to this one call (below). */
+export type StartedCall = Call & {
+  ice: IceConfig;
+  call_key?: string | null;
+  /** Hold and Answer: the call that went on hold for this one. */
+  on_hold?: CallHoldState & { call_id: string };
+};
 export const dialCall = (groupId: string) =>
-  tenant<Call & { ice: IceConfig }>(`/smartcomm/calls`, { method: "POST", body: { group_id: groupId } });
+  tenant<StartedCall>(`/smartcomm/calls`, { method: "POST", body: { group_id: groupId, app: CALL_APP } });
 /** Accept carries the acceptor's own ICE config — the callee's engine starts
  *  at answer time and needs TURN creds in the same response. */
-export const acceptCall = (id: string, opts: { record?: boolean } = {}) =>
-  tenant<Call & { ice: IceConfig }>(`/smartcomm/calls/${id}/accept`, {
-    method: "POST",
-    // `record: false` answers without recording (PR-6, audit G5).
-    ...(opts.record === false ? { body: { record: false } } : {}),
+export const acceptCall = (id: string, opts: { hold?: boolean } = {}) =>
+  tenant<StartedCall>(`/smartcomm/calls/${id}/accept`, {
+    // `hold`: the call I am on goes on hold for this one.
+    method: "POST", body: { app: CALL_APP, ...(opts.hold ? { hold: true } : {}) },
   });
+/** What the server says about this call's recording. */
+export type CallRecordingState = { recording_enabled?: boolean; recording_on_at?: string | null };
+/** The caller's choice (G0): both ways while it rings, only on during the call. */
+export const setCallRecording = (id: string, on: boolean) =>
+  tenant<CallRecordingState & { call_id: string }>(`/smartcomm/calls/${id}/record`, { method: "POST", body: { on } });
 export const declineCall = (id: string) =>
   tenant<Call>(`/smartcomm/calls/${id}/decline`, { method: "POST" });
+
 /**
- * "My audio is still up" (field note FN-2). Sent over HTTP on purpose: the
- * server's liveness sweep reads socket presence, and the case this exists for
- * is a dead socket over a live media path — a corridor 4G handover, a phone
- * that backgrounded the tab, a socket replica that went away.
+ * The call's own routes (owner, 29/12/2026). Locking Praxis ends the session
+ * and wipes the page's tokens while two people go on talking, so dial and
+ * accept hand each side a signed key for that one call. With it a locked page
+ * can still end the call, say it is alive and send its recording. A device that
+ * has the key uses it signed in as well: one way, always the one that works.
  */
-export const reportCallAlive = (id: string) =>
-  tenant<{ recorded: boolean; status: string }>(`/smartcomm/calls/${id}/alive`, { method: "POST" });
-/** The hang-up route, shared with the keep-alive `fetch` a closing page sends
- *  (call-session.ts), so the two can never point at different URLs (audit A10). */
-export const callHangupPath = (id: string) => `/smartcomm/calls/${id}/hangup`;
-export const callHangupUrl = (id: string) => `/api/tenant${callHangupPath(id)}`;
-export const hangupCall = (id: string) =>
-  tenant<Call>(callHangupPath(id), { method: "POST" });
+export const HELD = "/smartcomm/held-call";
+export const byKey = (key: string) => ({ auth: false, headers: { Authorization: `Bearer ${key}` } });
+
+/** How the call stands now: the row, or from the key only its state. */
+export type CallState = Pick<Call, "call_id" | "status"> & Partial<Call>;
+export const getCallState = (id: string, key?: string | null): Promise<CallState> =>
+  key ? tenant<CallState>(HELD, byKey(key)) : (getCall(id) as Promise<Call>);
+
+/** The call I am on or that is ringing, from either end, on whichever device. */
+export type CurrentCall = Call & {
+  side: CallRecordSide;
+  since: string;
+  /** While it rings. */
+  ring_seconds_left?: number;
+  /** The other call I am on, which is on hold. */
+  held_call?: (Call & { side: CallRecordSide }) | null;
+  /** Somebody who waits for me while I am on this one. */
+  waiting_call?: (Call & { ring_seconds_left?: number }) | null;
+  /** The group this call is becoming (guide §3.7). */
+  group_call?: GroupCallView | null;
+};
+export const getCurrentCall = () => tenant<CurrentCall | GroupCallView | null>(`/smartcomm/calls/current?app=${CALL_APP}`);
+
+/**
+ * "My audio is still up" (field notes FN-2 and FN-5). It is the only thing the
+ * server judges a call by, so it goes over HTTP and not over the live
+ * connection, which may be the very thing that is down (a corridor 4G handover,
+ * a tab in the background, a server that went away). The answer says how the
+ * call stands: one that is over there is ended here, and a recording that was
+ * turned on while this page could not be told is told here.
+ */
+export const reportCallAlive = (id: string, key?: string | null) =>
+  tenant<CallHoldState & CallRecordingState & Pick<Call, "presenter_id" | "people_rev"> & { recorded: boolean; status: CallStatus }>(key ? `${HELD}/alive` : `/smartcomm/calls/${id}/alive`, {
+    method: "POST", body: { app: CALL_APP }, ...(key ? byKey(key) : {}),
+  });
+
+/**
+ * Taking a call up on this page: it was refreshed, or the call moves here from
+ * another device (owner, 29/12/2026). The answer holds what dial and accept gave
+ * the first page. `device` is this page; every other one of mine lets go.
+ */
+export type RejoinedCall = StartedCall & {
+  side: CallRecordSide;
+  /** How long ago it was answered, by the server's clock. */
+  elapsed_ms: number;
+  /** The highest part of my recording there, and the first number free for a
+   *  device that does not know its own. */
+  last_part: number;
+  next_part: number;
+};
+const onCall = (id: string, what: string, key?: string | null) => (key ? `${HELD}/${what}` : `/smartcomm/calls/${id}/${what}`);
+export const rejoinCall = (id: string, device: string, key?: string | null) =>
+  tenant<RejoinedCall>(onCall(id, "rejoin", key), { method: "POST", ...(key ? byKey(key) : {}), body: { device, app: CALL_APP } });
+
+/** My device lost its microphone, or (`them`) theirs did and their page is
+ *  frozen. `keepalive`: this page may be frozen a moment later. */
+export const holdCall = (id: string, of: "me" | "them", key?: string | null) =>
+  tenant<CallHoldState>(onCall(id, "hold", key), { method: "POST", keepalive: true, ...(key ? byKey(key) : {}), body: { of } });
+export const resumeCall = (id: string, key?: string | null) =>
+  tenant<CallHoldState>(onCall(id, "resume", key), { method: "POST", ...(key ? byKey(key) : {}) });
+/** A phone's page left the screen, or is back; `mic`: its microphone still works. */
+export const reportCallView = (id: string, view: { out: boolean; mic?: boolean }, key?: string | null) =>
+  tenant<CallHoldState>(onCall(id, "view", key), { method: "POST", keepalive: true, ...(key ? byKey(key) : {}), body: view });
+/** Go to the call that is on hold; the one I am on goes on hold instead. */
+export const switchCall = (id: string) =>
+  tenant<CallHoldState & { on_hold?: CallHoldState & { call_id: string } }>(`/smartcomm/calls/${id}/switch`, { method: "POST" });
+export const hangupCall = (id: string, key?: string | null) =>
+  tenant<Call>(onCall(id, "hangup", key), { method: "POST", ...(key ? byKey(key) : {}) });
 /**
  * The call failed on this device: ICE exhausted, or the engine could not start.
  * `reason` is what actually broke ("ice_failed", "NotReadableError: ..."), which
  * the server logs against the call (audit 08/12/2026: it used to get no body).
+ * `stage` says whether there ever was sound: the engine did not `start`, an
+ * answered call never got sound (`connect`), or it had sound and lost it
+ * (`media`). The first two are a failed call, the last one a lost one.
  */
-export type CallFailure = { reason: string; stage?: "start" | "media"; detail?: string };
-export const reportCallFailure = (id: string, failure: CallFailure = { reason: "ice_failed" }) =>
-  tenant<Call>(`/smartcomm/calls/${id}/fail`, {
+export type CallFailure = { reason: string; stage?: "start" | "connect" | "media"; detail?: string };
+export const reportCallFailure = (id: string, failure: CallFailure = { reason: "ice_failed" }, key?: string | null) =>
+  tenant<Call>(key ? `${HELD}/fail` : `/smartcomm/calls/${id}/fail`, {
     method: "POST",
+    ...(key ? byKey(key) : {}),
     body: {
       reason: failure.reason.slice(0, 120),
       stage: failure.stage,
@@ -980,8 +1093,8 @@ export type CallListRow = Call & {
   notified_at?: string | null;
   summary_update_available?: boolean | null;
 };
-export const listCalls = () => tenant<CallListRow[]>(`/smartcomm/calls`);
-export const getCall = (id: string) => tenant<Call>(`/smartcomm/calls/${id}`);
+export const listCalls = () => tenant<(CallListRow | GroupCallView)[]>(`/smartcomm/calls?app=${CALL_APP}`);
+export const getCall = (id: string) => tenant<Call | GroupCallView>(`/smartcomm/calls/${id}?app=${CALL_APP}`);
 
 /* ── The call record half (Smart Comms PR-2) ─────────────────────────────────
  * Recorded audio goes up in PARTS as they are cut (every 120 s, each a
@@ -991,6 +1104,10 @@ export const getCall = (id: string) => tenant<Call>(`/smartcomm/calls/${id}`);
  * false there is no recorder, no consent banner, and these routes 403.
  */
 export type CallRecordSide = "caller" | "callee";
+/** Whose voice it is, in any call: one of those two, or a person's seat in a group. */
+export type CallSpeaker = CallRecordSide | `p${number}`;
+/** One of the two of a call of two, and not a seat in a group. */
+export const isOneOfTwo = (side: CallSpeaker): side is CallRecordSide => side === "caller" || side === "callee";
 /** NO_RECORDING: nothing was recorded (recording off, no audio uploaded, or
  *  the call never connected). Terminal; shown as "Not recorded". */
 export type CallTranscriptState =
@@ -1000,8 +1117,17 @@ export type CallTranscriptState =
 export type CallTranscriptProvider = "groq" | "gemini" | "browser-live";
 export type CallProvenance = CallTranscriptProvider | "transcript-only";
 
-export type CallSummaryKeyPoint = { text: string; raised_by: CallRecordSide };
-export type CallSummaryFollowUp = { text: string; owner: CallRecordSide; due: string | null };
+/** In a group, null is nobody in particular. */
+export type CallSummaryKeyPoint = { text: string; raised_by: CallSpeaker | null };
+export type CallSummaryFollowUp = { text: string; owner: CallSpeaker | null; due: string | null };
+/** Somebody who was on a group call, and the side their words stand under. */
+export type CallVoice = { side: CallSpeaker; user_id: string; name: string | null };
+/** What became of one person's words in a group (`heardOf` on the server). */
+export type CallVoiceHeard = CallVoice & {
+  status: "SPOKE" | "SAID_NOTHING" | "NOT_RECORDED" | "NOT_TRANSCRIBED" | "PENDING" | "NOTHING_TO_RECORD" | "ERASED" | "DELETED";
+};
+/** KEPT: of a call that grew from one of two. It stays on the call's record. */
+export type CallSummaryStatus = "PENDING_REVIEW" | "SENT" | "DISCARDED" | "KEPT";
 
 export type CallSummaryDraft = {
   summary_id: string;
@@ -1010,7 +1136,7 @@ export type CallSummaryDraft = {
   follow_ups: CallSummaryFollowUp[];
   language: "en" | "fr";
   provenance: CallProvenance;
-  draft_status: "PENDING_REVIEW" | "SENT" | "DISCARDED";
+  draft_status: CallSummaryStatus;
   sent_message_id: string | null;
   update_available: boolean;
   update_message_id: string | null;
@@ -1020,7 +1146,7 @@ export type CallSummaryDraft = {
 /** A stretch of one side's recording with no transcript: a part that failed
  *  on both providers, is still pending, or never arrived. Seconds from the
  *  start of that side's recording. */
-export type CallTranscriptGap = { side: CallRecordSide; from_s: number; to_s: number; parts: number[] };
+export type CallTranscriptGap = { side: CallSpeaker; from_s: number; to_s: number; parts: number[] };
 
 /** A caller's draft waiting in a conversation (the pinned card). */
 export type PendingCallSummary = {
@@ -1047,11 +1173,13 @@ export type CallSummaryView = {
   transcription_reason: CallTranscriptReason | null;
   recording_enabled: boolean;
   is_caller: boolean;
+  /** A group's people. */
+  people?: CallVoice[];
   summary: CallSummaryDraft | null;
 };
 
 export type CallTranscriptSide = {
-  side: CallRecordSide;
+  side: CallSpeaker;
   label: string;
   name: string | null;
   provider: CallTranscriptProvider | null;
@@ -1068,7 +1196,7 @@ export type CallTranscriptSide = {
 
 /** One turn of a call read as a conversation (the server's `buildTurns`). */
 export type CallTranscriptTurn = {
-  side: CallRecordSide;
+  side: CallSpeaker;
   name: string | null;
   /** Seconds from the start of the call's recording to when the turn began. */
   at_s: number;
@@ -1094,7 +1222,7 @@ export type CallTranscriptView = {
   timed?: boolean;
   turns?: CallTranscriptTurn[];
   parts: {
-    side: CallRecordSide;
+    side: CallSpeaker;
     part_index: number;
     language: "en" | "fr";
     provider: CallTranscriptProvider;
@@ -1102,7 +1230,7 @@ export type CallTranscriptView = {
   }[];
   /** Every recorded part and where it stands. */
   recording?: {
-    side: CallRecordSide;
+    side: CallSpeaker;
     part_index: number;
     status: "PENDING" | "OK" | "FAILED";
     duration_seconds: number;
@@ -1110,6 +1238,10 @@ export type CallTranscriptView = {
     purged: boolean;
   }[];
   gaps?: CallTranscriptGap[];
+  /** Seconds into the call, when the recording was turned on during it (G0). */
+  recording_started_s?: number | null;
+  /** Everybody who was on a group, also those who are not in the text. */
+  people?: CallVoiceHeard[];
 };
 
 /** The card a chat reader sees for a posted call summary. Resolved on every
@@ -1122,7 +1254,7 @@ export type CallCard = {
   follow_ups: CallSummaryFollowUp[];
   language: "en" | "fr";
   provenance: CallProvenance;
-  draft_status: "PENDING_REVIEW" | "SENT" | "DISCARDED";
+  draft_status: CallSummaryStatus;
   update_available: boolean;
   duration_seconds: number | null;
   /** When the call was placed (CALL-05); older servers send none. */
@@ -1132,12 +1264,18 @@ export type CallCard = {
   transcription_state: CallTranscriptState | null;
   caller_name: string | null;
   callee_name: string | null;
+  kind?: "GROUP";
+  /** The people who were on a group. */
+  people?: CallVoice[];
+  /** May this reader open a group's transcript: the server's answer, for them alone.
+   *  Somebody the host took out was on it, and may not. */
+  may_read?: boolean;
 };
 
 // ── Test calls (calls audit PR-7, O5) ─────────────────────────────────────
 export type DiagStepKey =
   | "worker" | "schedules" | "signals" | "ring" | "microphone" | "audio"
-  | "connection" | "recording" | "transcription" | "summary" | "cleanup";
+  | "connection" | "recording" | "transcription" | "summary" | "cleanup" | "group_calls";
 export type DiagStatus = "pending" | "running" | "pass" | "warn" | "fail" | "skipped";
 export type DiagCheck = { label: string; ok: boolean; ms?: number | null; match?: number | null; error?: string | null; heard?: string };
 export type DiagStep = {
@@ -1184,6 +1322,9 @@ export const ackDiagSignal = (id: string, nonce: string) =>
 export const diagRing = (id: string, endpoint: string) =>
   tenant<{ nonce: string; result: TestRingResult }>(`${DIAG}/${id}/ring`, { method: "POST", body: { endpoint } });
 export const diagIce = (id: string) => tenant<IceConfig & { turnConfigured?: boolean }>(`${DIAG}/${id}/ice`);
+/** A room of this run's own on the call server for group calls. */
+export const diagRoom = (id: string) =>
+  tenant<{ url: string | null; pass: string; relay: RTCIceServer[] }>(`${DIAG}/${id}/room`, { method: "POST" });
 export const reportDiagStep = (id: string, key: DiagStepKey, result: DiagResult) =>
   tenant<DiagRun>(`${DIAG}/${id}/steps/${key}`, { method: "PUT", body: result });
 export const uploadDiagPart = (id: string, index: number, file: File) =>
@@ -1195,30 +1336,33 @@ export const uploadCallPart = (
   callId: string,
   file: File,
   fields: {
-    side: CallRecordSide;
+    side: CallSpeaker;
     part_index: number;
     part_count: number;
     duration_ms?: number;
+    /** When it began, in ms from the answer (in a group, from when the second
+     *  person came in): a hold or a return leaves time that nobody recorded, and
+     *  adding up lengths forgets it. */
+    started_ms?: number;
     language?: "en" | "fr";
   },
-  onProgress?: (percent: number) => void,
-  signal?: AbortSignal,
+  key?: string | null,
 ) =>
-  uploadFile<unknown>(`/tenant/smartcomm/calls/${callId}/recording`, file, {
+  uploadFile<unknown>(key ? `/tenant${HELD}/recording` : `/tenant/smartcomm/calls/${callId}/recording`, file, {
     field: "file",
     fields: { ...fields },
-    onProgress,
-    signal,
+    ...(key ? byKey(key) : {}),
   });
 
-/** This side has finished recording and made `parts` parts (0 is allowed). */
-export const completeCallRecording = (callId: string, body: { side: CallRecordSide; parts: number }) =>
-  tenant<{ call_id: string; side: CallRecordSide; parts: number; received: number }>(
-    `/smartcomm/calls/${callId}/recording/complete`,
-    { method: "POST", body },
+/** This side has finished recording and made `parts` parts (0 is allowed). In a
+ *  group it is said of each time the person came in (`stay`). */
+export const completeCallRecording = (callId: string, body: { side: CallSpeaker; parts: number; stay?: number }, key?: string | null) =>
+  tenant<{ call_id: string; side: CallSpeaker; parts: number; received: number }>(
+    key ? `${HELD}/recording/complete` : `/smartcomm/calls/${callId}/recording/complete`,
+    { method: "POST", body, ...(key ? byKey(key) : {}) },
   );
 /** An admin runs a failed part through Groq, then Gemini, once more. */
-export const rerunCallPart = (callId: string, side: CallRecordSide, part: number) =>
+export const rerunCallPart = (callId: string, side: CallSpeaker, part: number) =>
   tenant<{ call_id: string; side: CallRecordSide; part_index: number; status: string }>(
     `/smartcomm/calls/${callId}/recording/${side}/${part}/rerun`,
     { method: "POST" },
@@ -1263,9 +1407,11 @@ export type RingingCall = Call & {
   recording_enabled: boolean;
   noise_suppression: boolean;
 };
+/** A group that rings for me (lib/group-call-api.ts). */
+export type RingingGroup = GroupRing & { kind: "GROUP"; status: CallStatus; ring_seconds_left: number };
 /** Calls ringing for me now: read on connect, reconnect and return to the
  *  foreground, so an app opened mid-ring shows the ring. */
-export const getRingingCalls = () => tenant<RingingCall[]>(`/smartcomm/calls/ringing`);
+export const getRingingCalls = () => tenant<(RingingCall | RingingGroup)[]>(`/smartcomm/calls/ringing?app=${CALL_APP}`);
 
 /** What a test ring did (the push service's answer for this device). */
 export type TestRingResult = { sent: number; failed: number; total: number; pruned?: number; reason?: string };

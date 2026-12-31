@@ -32,6 +32,8 @@ export type AiFieldMeta = {
     /** A repeat rule, offered as the screens' Does Not Repeat / Daily / Weekly… */
     | "recurrence";
   ref?: string;
+  /** The card's own fields that say which record `ref` is a list of: a vacancy's applicants, its `vacancy_id`. */
+  of?: string[];
   options?: AiOption[];
   /** For `array` widgets: the fields of each repeatable row. */
   item_fields?: Record<string, AiFieldMeta>;
@@ -214,10 +216,13 @@ export const fetchAiHistory = (conversationId?: string) =>
  * LIMIT, so the rail can group on what it is given (`groupConversations`).
  * Archived threads are excluded unless asked for, because the archived section
  * is opened rarely and paying for it on every load is the wrong trade.
+ *
+ * All the server gives in one read: the rail searches in what it was given, so
+ * a chat left out of it is one its search says does not exist.
  */
 export const listAiConversations = (opts?: { includeArchived?: boolean }) =>
   tenant<AiConversationMeta[]>(
-    `/ai/conversations${opts?.includeArchived ? "?include_archived=true" : ""}`,
+    `/ai/conversations?limit=200${opts?.includeArchived ? "&include_archived=true" : ""}`,
   );
 
 /**
@@ -572,11 +577,24 @@ export const confirmAiAction = (
     body: payload ? { payload } : {},
   });
 
-/** Options for a reference dropdown, from an ai_enabled list-read (RBAC-scoped). */
-export const fetchActionOptions = (ref: string, q?: string) =>
-  tenant<AiOption[]>(
-    `/ai/options?ref=${encodeURIComponent(ref)}${q ? `&q=${encodeURIComponent(q)}` : ""}`,
-  );
+/**
+ * Where a card's field finds its choices: its list, and, when that list is of
+ * one record, what the card says of that record ("the applicants of THIS
+ * vacancy"). Null while the card does not say it yet.
+ */
+export function choicesPath(m: AiFieldMeta, card: Record<string, unknown>): string | null {
+  if (!m.ref) return null;
+  const facts: [string, string][] = [["ref", m.ref]];
+  for (const key of m.of ?? []) {
+    const said = card[key];
+    if (said === undefined || said === null || said === "") return null;
+    facts.push([key, String(said)]);
+  }
+  return `/ai/options?${facts.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&")}`;
+}
+
+/** The first page of a field's choices (`choicesPath`), from a list the person may open. */
+export const fetchActionOptions = (path: string) => tenant<AiOption[]>(path);
 
 export const confirmAiBatch = (batchId: string) =>
   tenant<{

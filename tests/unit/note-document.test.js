@@ -24,3 +24,9 @@ describe("the labels of a note", () => {
     for (const said of [en, text("fr")]) expect(said).toContain("Call the agent: Monday");
   });
 });
+
+it("names the document and the page under a sentence taken from one, in the language asked for", () => {
+  const quote = { type: "paragraph", attrs: { from: { name: "Customs <Code>", page: 46 } }, content: [{ type: "text", text: "The sentence" }] };
+  const html = note.toHtml({ ...NOTE, doc: { type: "doc", content: [quote] } }, { language: "en", time_zone: "Africa/Douala" });
+  expect(html).toContain('<p class="quote">The sentence<span class="src">Customs &lt;Code&gt; · page 46</span></p>');
+});

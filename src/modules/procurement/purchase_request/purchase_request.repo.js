@@ -1,6 +1,8 @@
 /** Purchase-request repository (MOD-62). All SQL lives here. */
 "use strict";
-const { insertOne, appendLine, getById, page } = require("../../../shared/db/query-helpers");
+const { insertOne, appendLine, getById, page, TOTAL_COL, figureCols, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { acrossTheWall } = require("../../../shared/db/viewer");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const insertPR = (client, data) => insertOne(client, "purchase_request", data);
 const getPR = (client, id) => getById(client, "purchase_request", "pr_id", id);
@@ -18,7 +20,7 @@ async function setDocNumber(client, id, docNumber) {
   return rows[0] || null;
 }
 /** The company a request is for: its requester's, else the main one. */
-async function companyOf(client, id) {
+const companyOf = acrossTheWall(async (client, id) => {
   const { rows } = await client.query(
     `SELECT e.entity_id FROM purchase_request pr
        JOIN app_user u ON u.user_id = pr.requested_by
@@ -27,7 +29,14 @@ async function companyOf(client, id) {
     [id],
   );
   return (rows[0] && rows[0].entity_id) || require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
-}
+});
+/** What Procurement › Purchase Requests counts above its list. */
+const FIGURES = {
+  approved: "COUNT(*) FILTER (WHERE status = 'APPROVED')",
+  submitted: "COUNT(*) FILTER (WHERE status = 'SUBMITTED')",
+};
+const ORDER = sortable("purchase_request", "purchase_request", { created_at: "created_at" });
+
 /**
  * `scopeIds` is the caller's scope closure (their organigramme nodes plus
  * everything beneath), or null when they have no assignment at all — in which
@@ -47,22 +56,26 @@ async function listPR(client, q = {}, scopeIds = null) {
     params.push(scopeIds);
     wh.push(`(scope_id IS NULL OR scope_id = ANY($${params.length}::uuid[]))`);
   }
+  const first = focusFirst(q, params, "pr_id");
   const { rows } = await client.query(
-    "SELECT *, doc_number AS ref FROM purchase_request WHERE " + wh.join(" AND ") + " ORDER BY created_at DESC LIMIT $1 OFFSET $2", params,
+    `SELECT *, doc_number AS ref, ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)} FROM purchase_request WHERE ${wh.join(" AND ")}
+      ORDER BY ${first}${ORDER.by(q, "created_at DESC")}, pr_id LIMIT $1 OFFSET $2`,
+    params,
   );
-  return rows;
+  return listed(rows, { limit, offset }, FIGURES);
 }
 /** The approved ones, the latest first: `id` for one of them, `q` reads the number, the reason, the department and the items. */
-async function listToOrder(client, { id = null, q = null, limit = null } = {}, scopeIds = null) {
+async function listToOrder(client, { id = null, q = null, limit = null, offset = 0 } = {}, scopeIds = null) {
+  const at = page({ limit: limit || 20, offset });
   const { rows } = await client.query(
     `SELECT pr.pr_id, pr.doc_number AS ref, pr.department, pr.justification, pr.created_at::date::text AS asked_on, u.full_name AS asked_by
-       FROM purchase_request pr LEFT JOIN app_user u ON u.user_id = pr.requested_by
+       FROM purchase_request pr LEFT JOIN person_seen u ON u.user_id = pr.requested_by
       WHERE pr.status = 'APPROVED' AND ($1::uuid IS NULL OR pr.pr_id = $1)
         AND ($2::uuid[] IS NULL OR pr.scope_id IS NULL OR pr.scope_id = ANY($2))
         AND ($3::text IS NULL OR strpos(search_fold(concat_ws(' ', pr.doc_number, pr.justification, pr.department, u.full_name,
               (SELECT string_agg(l.label, ' ') FROM purchase_request_line l WHERE l.pr_id = pr.pr_id))), search_fold($3)) > 0)
-      ORDER BY pr.created_at DESC LIMIT $4`,
-    [id, scopeIds, String(q || "").trim() || null, Math.min(Math.max(Number(limit) || 20, 1), 100)],
+      ORDER BY pr.created_at DESC, pr.pr_id LIMIT $4 OFFSET $5`,
+    [id, scopeIds, String(q || "").trim() || null, at.limit, at.offset],
   );
   return rows;
 }
@@ -82,7 +95,7 @@ async function listMine(client, userId, q = {}) {
             (SELECT COUNT(*)::int FROM purchase_request_line l WHERE l.pr_id = pr.pr_id) AS line_count
        FROM purchase_request pr
       WHERE ${wh.join(" AND ")}
-      ORDER BY pr.created_at DESC
+      ORDER BY pr.created_at DESC, pr.pr_id
       LIMIT $1 OFFSET $2`,
     params,
   );

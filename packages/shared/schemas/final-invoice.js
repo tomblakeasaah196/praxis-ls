@@ -15,7 +15,7 @@
  * something an operator can act on.
  */
 const { z } = require("zod");
-const { uuid, isoDate, requiredText, positiveAmount } = require("./common");
+const { uuid, isoDate, requiredText, positiveAmount, sort } = require("./common");
 
 /**
  * AN INVOICE LINE IS qty × unit_price, NOT A LUMP (§2.2).
@@ -123,6 +123,7 @@ const byFile = z.object({
   show: z.enum(FILES_SHOWN).optional(),
   client_id: uuid.optional(),
   dossier_id: uuid.optional(),
+  sort,
   limit: z.coerce.number().int().positive().optional(),
   offset: z.coerce.number().int().nonnegative().optional(),
   page: z.coerce.number().int().positive().optional(),

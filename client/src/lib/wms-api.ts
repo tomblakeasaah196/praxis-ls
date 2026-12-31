@@ -15,9 +15,16 @@ export type WarehouseLocation = {
   bin?: string | null;
   yard?: string | null;
   capacity_units?: number | string | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
 
-export type InventoryItem = {
+/** Where a list's row lies, sent with the row itself: a screen's own list of
+ *  locations is one page of them, and named no other. */
+export type OnSlot = Pick<WarehouseLocation, "zone" | "aisle" | "rack" | "bin" | "yard">;
+export const slotLabel = (r: OnSlot) => [r.zone, r.aisle, r.rack, r.bin, r.yard].filter(Boolean).join(" · ");
+
+export type InventoryItem = OnSlot & {
   inventory_item_id: string;
   sku?: string | null;
   description: string;
@@ -37,9 +44,22 @@ export type StockMovement = {
   to_location?: string | null;
   moved_at?: string | null;
   moved_by?: string | null;
-};
+} & { [part in keyof OnSlot as `from_${part}` | `to_${part}`]?: string | null };
 
-export const listInventory = () => tenant<InventoryItem[]>("/inventory");
+/** As many rows as the API sends in one answer. */
+const MOST = 200;
+/**
+ * Everything lying in one slot, page after page: a count sheet that stopped
+ * short would leave the rest uncounted and say nothing about it.
+ */
+export async function stockAt(locationId: string): Promise<InventoryItem[]> {
+  const all: InventoryItem[] = [];
+  for (;;) {
+    const page = await tenant<InventoryItem[]>(`/inventory?location_id=${locationId}&limit=${MOST}&offset=${all.length}`);
+    all.push(...page);
+    if (page.length < MOST) return all;
+  }
+}
 export const createInventory = (body: {
   description: string;
   sku?: string;
@@ -48,8 +68,7 @@ export const createInventory = (body: {
   location_id?: string;
   state?: string;
 }) => tenant<InventoryItem>("/inventory", { method: "POST", body });
-export const getMovements = (id: string) =>
-  tenant<StockMovement[]>(`/inventory/${id}/movements`);
+export const movementsPath = (id: string) => `/inventory/${id}/movements`;
 export const moveStock = (
   id: string,
   body: {
@@ -73,7 +92,7 @@ export type DiscrepancySummary = {
   absolute_variance: number;
   has_discrepancy: boolean;
 };
-export type CycleCount = {
+export type CycleCount = OnSlot & {
   cycle_count_id: string;
   /** Null on the ones made before they were numbered (SIG-08). */
   doc_number?: string | null;
@@ -82,7 +101,6 @@ export type CycleCount = {
   created_at?: string | null;
   discrepancy_summary?: DiscrepancySummary;
 };
-export const listCycleCounts = () => tenant<CycleCount[]>("/cycle-counts");
 export const createCycleCount = (body: {
   location_id: string;
   discrepancy: {
@@ -93,7 +111,7 @@ export const createCycleCount = (body: {
 }) => tenant<CycleCount>("/cycle-counts", { method: "POST", body });
 
 /* ── Inbound / GRN (receiving + QA) ── */
-export type GrnInbound = {
+export type GrnInbound = OnSlot & {
   grn_inbound_id: string;
   /** Null on the ones made before they were numbered (SIG-08). */
   doc_number?: string | null;
@@ -102,7 +120,7 @@ export type GrnInbound = {
   putaway_location?: string | null;
   created_at?: string | null;
 };
-export const listInbound = () => tenant<GrnInbound[]>("/inbound");
+export const INBOUND_PATH = "/inbound";
 export const createInbound = (body?: {
   dossier_id?: string;
   lines?: {
@@ -129,13 +147,17 @@ export type Equipment = {
   label: string;
   status: string; // AVAILABLE | IN_USE | MAINTENANCE | OUT_OF_SERVICE
   assigned_to?: string | null;
+  assigned_to_name?: string | null;
   location_id?: string | null;
   zone?: string | null;
   aisle?: string | null;
   rack?: string | null;
   bin?: string | null;
+  /** The day somebody last changed it: the grey line on its row. */
+  changed_at?: string | null;
 };
-export const listEquipment = () => tenant<Equipment[]>("/equipment");
+/** The allocation board shows every piece at once: as many as the API sends in one answer. */
+export const listEquipment = () => tenant<Equipment[]>("/equipment?limit=200");
 export const createEquipment = (body: {
   label: string;
   location_id?: string;
@@ -188,7 +210,7 @@ export const locationLabel = (l?: WarehouseLocation) =>
     ? l.code ||
       l.label ||
       l.name ||
-      [l.zone, l.aisle, l.rack, l.bin, l.yard].filter(Boolean).join(" · ") ||
+      slotLabel(l) ||
       l.location_id.slice(0, 8)
     : "—";
 
@@ -205,11 +227,13 @@ export type OutboundLine = {
   outbound_line_id: string;
   outbound_order_id: string;
   inventory_item_id?: string | null;
+  item_name?: string | null;
+  item_sku?: string | null;
   qty: number | string;
   picked: boolean;
   packed: boolean;
 };
-export const listOutbound = () => tenant<OutboundOrder[]>("/outbound");
+export const OUTBOUND_PATH = "/outbound";
 export const createOutbound = (body?: {
   dossier_id?: string;
   client_id?: string;

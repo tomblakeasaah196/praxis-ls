@@ -46,7 +46,10 @@ import {
 import { budgetWord, signed, varianceRule } from "./budget-words";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { useDossierRef, useDossierRefs, refOf } from "@/lib/use-dossier-refs";
+import { LoadMore } from "@/components/ui/load-more";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
+import { PICKER_PAGE, pageUrl, useMorePages } from "@/lib/use-more-pages";
+import { useRegister } from "@/lib/use-register";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { dateFmt, money, money0, num, percentFmt, todayISO } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
@@ -288,9 +291,10 @@ export function CostingPage() {
   );
   const qs = React.useMemo(() => JSON.stringify(query), [query]);
 
-  const list = useResource(() => api.listCostings(query), [qs]);
+  // `?focus=` is the record open over the list, so it stays where it is in it.
+  const list = useRegister<api.Costing>("/costings", query, { opensBy: "-created_at", bringForward: false });
   const kpis = useResource(() => api.costingKpis(query), [qs]);
-  const rows = list.data;
+  const rows = list.rows;
   const navigate = useNavigate();
   // E2E-23: the requests Sales is waiting on, counted here so they are seen
   // from the Costing tab too; the tile opens Costing Requests.
@@ -343,6 +347,7 @@ export function CostingPage() {
     {
       key: "date",
       label: trc("Raised", "costing"),
+      sort: "created_at",
       render: (r) => (r.created_at ? dateFmt(r.created_at) : ""),
     },
     {
@@ -438,10 +443,8 @@ export function CostingPage() {
       </div>
 
       <DataList
+        {...list.table}
         columns={columns}
-        rows={rows}
-        error={list.error}
-        loading={list.loading}
         rowKey={(r) => r.costing_id}
         onRowClick={openRecord}
         empty={{
@@ -562,11 +565,15 @@ export function CostTrackingPage() {
  * §3.4 — the master-ledger matrix: one row per file, categories as COLUMNS
  * derived from the dictionary (the legacy hardcoded 15 in PHP and matched by
  * array index — add a category there and you edit code; here you add a
- * dictionary item). TOTAL SPEND / TOTAL BALANCE close the row; Export ships
- * exactly what is on screen.
+ * dictionary item). TOTAL SPEND / TOTAL BALANCE close the row.
+ *
+ * Export ships every file, as the subtitle says: both held the fifty newest
+ * (30/12/2026). The grid draws them fifty at a time, because a file is a cell
+ * for each cost item and a thousand files at once would hold the page up.
  */
 function MatrixPanel() {
   const m = useResource(() => api.costMatrix(), []);
+  const [shown, setShown] = React.useState(PICKER_PAGE);
   const items = m.data?.items || [];
   const rows = m.data?.rows || [];
 
@@ -612,63 +619,68 @@ function MatrixPanel() {
           hint={tr("Record an actual cost against a file and the grid grows.")}
         />
       ) : (
-        <Table sticky maxHeight="480px" density="compact" freezeFirstColumn>
-          <THead>
-            <TR>
-              <TH>{tr("File")}</TH>
-              {items.map((it) => (
-                <TH
-                  key={it.dictionary_item_id ?? "OTHER"}
-                  className="text-right"
-                >
-                  {it.code}
-                </TH>
-              ))}
-              <TH className="text-right">{tr("Total Spend")}</TH>
-              <TH className="text-right">{tr("Advance")}</TH>
-              <TH className="text-right">{tr("Total Balance")}</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {rows.map((r) => (
-              <TR key={r.dossier_id}>
-                <TD>
-                  <span className="font-medium text-foreground">
-                    {r.ref || r.dossier_id.slice(0, 8)}
-                  </span>
-                  {r.client_name ? (
-                    <span className="ml-2 text-xs text-muted-foreground">
-                      {r.client_name}
-                    </span>
-                  ) : null}
-                </TD>
-                {items.map((it) => {
-                  const v = r.cells[it.dictionary_item_id ?? "OTHER"];
-                  return (
-                    <TD
-                      key={it.dictionary_item_id ?? "OTHER"}
-                      className="num text-right"
-                    >
-                      {v ? money0(v) : ""}
-                    </TD>
-                  );
-                })}
-                <TD className="num text-right font-semibold">
-                  {money0(r.total_spend)}
-                </TD>
-                <TD className="num text-right">{money0(r.advance_received)}</TD>
-                <TD
-                  className={cn(
-                    "num text-right font-semibold",
-                    r.total_balance > 0 && "text-[rgb(var(--warn))]",
-                  )}
-                >
-                  {money0(r.total_balance)}
-                </TD>
+        <>
+          <Table sticky maxHeight="480px" density="compact" freezeFirstColumn>
+            <THead>
+              <TR>
+                <TH>{tr("File")}</TH>
+                {items.map((it) => (
+                  <TH
+                    key={it.dictionary_item_id ?? "OTHER"}
+                    className="text-right"
+                  >
+                    {it.code}
+                  </TH>
+                ))}
+                <TH className="text-right">{tr("Total Spend")}</TH>
+                <TH className="text-right">{tr("Advance")}</TH>
+                <TH className="text-right">{tr("Total Balance")}</TH>
               </TR>
-            ))}
-          </TBody>
-        </Table>
+            </THead>
+            <TBody>
+              {rows.slice(0, shown).map((r) => (
+                <TR key={r.dossier_id}>
+                  <TD>
+                    <span className="font-medium text-foreground">
+                      {r.ref || r.dossier_id.slice(0, 8)}
+                    </span>
+                    {r.client_name ? (
+                      <span className="ml-2 text-xs text-muted-foreground">
+                        {r.client_name}
+                      </span>
+                    ) : null}
+                  </TD>
+                  {items.map((it) => {
+                    const v = r.cells[it.dictionary_item_id ?? "OTHER"];
+                    return (
+                      <TD
+                        key={it.dictionary_item_id ?? "OTHER"}
+                        className="num text-right"
+                      >
+                        {v ? money0(v) : ""}
+                      </TD>
+                    );
+                  })}
+                  <TD className="num text-right font-semibold">
+                    {money0(r.total_spend)}
+                  </TD>
+                  <TD className="num text-right">{money0(r.advance_received)}</TD>
+                  <TD
+                    className={cn(
+                      "num text-right font-semibold",
+                      r.total_balance > 0 && "text-[rgb(var(--warn))]",
+                    )}
+                  >
+                    {money0(r.total_balance)}
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+          <LoadMore
+            pages={{ more: rows.length > shown, loading: false, error: null, loadMore: () => setShown((n) => n + PICKER_PAGE) }}
+          />
+        </>
       )}
     </Panel>
   );
@@ -1178,10 +1190,10 @@ function AllocateModal({
  * disagreed; see doc/COST_TRACKING_LEGACY_COMPARISON.md §5.
  */
 function CostPortfolio() {
-  const rows = useResource<api.CostPortfolioRow[]>(
-    () => api.costPortfolio(),
-    [],
-  );
+  // The newest fifty files, then fifty more on each press: the tiles above count every one.
+  const url = pageUrl("/cost-tracking/portfolio");
+  const rows = useList<api.CostPortfolioRow>(url);
+  const files = useMorePages(url, rows.rows, { keyOf: (r) => r.dossier_id });
   const kpis = useResource<api.CostPortfolioKpis>(
     () => api.costPortfolioKpis(),
     [],
@@ -1267,7 +1279,7 @@ function CostPortfolio() {
       </KpiRow>
       <DataList
         columns={cols}
-        rows={rows.data}
+        rows={rows.rows && files.rows}
         error={rows.error || kpis.error}
         loading={rows.loading}
         rowKey={(r) => r.dossier_id}
@@ -1276,6 +1288,7 @@ function CostPortfolio() {
           hint: tr("Files appear here once they have an approved costing or a booked actual."),
         }}
       />
+      <LoadMore pages={files} />
     </>
   );
 }
@@ -1294,9 +1307,12 @@ export function CashRequestsPage() {
     const asked = params.get("stage") as api.CashRequestStage | null;
     return asked && api.CASH_REQUEST_STAGES.includes(asked) ? asked : "all";
   });
-  const { rows, error, loading, reload } = useList<api.CashRequest>(
-    stage === "all" ? "/cash-requests" : `/cash-requests?stage=${stage}`,
+  const list = useRegister<api.CashRequest>(
+    "/cash-requests",
+    { stage: stage === "all" ? undefined : stage },
+    { opensBy: "-created_at", bringForward: false },
   );
+  const { rows, reload } = list;
   // 12771 — the strip counted statuses in the browser, over whichever page it
   // had loaded, so "Approved: 3" meant three ON THIS PAGE and was simply wrong
   // past the first fifty rows. Its own endpoint now, over the same filter.
@@ -1429,7 +1445,7 @@ export function CashRequestsPage() {
       render: (r) => money(r.total_budget, r.currency || "XAF"),
     },
     // What is urgent, for whoever decides (BIL-09). Empty for a request a person typed.
-    { key: "due_on", label: tr("Due"), render: (r) => dateFmt(r.due_on) },
+    { key: "due_on", label: tr("Due"), sort: "due_on", sortAs: "due", render: (r) => dateFmt(r.due_on) },
     {
       key: "status",
       label: tr("Status"),
@@ -1514,10 +1530,8 @@ export function CashRequestsPage() {
         ]}
       />
       <DataList
+        {...list.table}
         columns={columns}
-        rows={rows}
-        error={error}
-        loading={loading}
         rowKey={(r) => r.cash_request_id}
         // The whole row opens the worksheet, exactly as the costing register
         // above does. The reference cell has been a link since 12771, but a
@@ -1600,7 +1614,7 @@ export function CashRequestsPage() {
  */
 export function RegiePage() {
   const can = useCan("MOD-49");
-  const { rows, error, loading, reload } = useList<api.Regie>("/regie");
+  const list = useRegister<api.Regie>("/regie", {}, { opensBy: "-issued_on" });
   // `error` and `loading` are destructured because DataList REQUIRES them —
   // they are not optional props. Passing the real ones (rather than nulls to
   // satisfy the compiler) means a failed watchlist fetch shows as an error
@@ -1618,7 +1632,7 @@ export function RegiePage() {
   const watchRows = watch || [];
 
   const refreshAll = () => {
-    reload();
+    list.reload();
     reloadWatch();
     advKpis.reload();
   };
@@ -1658,6 +1672,7 @@ export function RegiePage() {
     {
       key: "issued_on",
       label: trc("Issued", "advancedate"),
+      sort: "issued_on",
       render: (r) => dateFmt(r.issued_on || r.created_at),
     },
     {
@@ -1786,13 +1801,11 @@ export function RegiePage() {
       )}
 
       <DataList
+        {...list.table}
         columns={columns}
-        rows={rows}
-        error={error}
-        loading={loading}
         rowKey={(r) => r.regie_advance_id}
         onRowClick={(r) => setSelected(r.regie_advance_id)}
-        highlightRowKey={selected || undefined}
+        highlightRowKey={selected || list.focusId}
         empty={{
           title: tr("No advances"),
           hint: tr("A cash advance is paid out by disbursing a payment request marked as one."),

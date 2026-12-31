@@ -19,6 +19,8 @@ import {
   apiClientMock,
   authContextMock,
   fixtures,
+  many,
+  registerOf,
   renderScreen,
 } from "@/test/screen-harness";
 
@@ -881,5 +883,25 @@ describe("the Approvals Awaiting window", () => {
       },
     });
     expect(await screen.findByText("1 open task: Invoice · Probe SARL")).toBeInTheDocument();
+  });
+});
+
+describe("a window counts past the first fifty records (30/12/2026)", () => {
+  function Window({ id }: { id: "files_active" | "fleet_utilisation" | "journals_unposted" | "late_vs_eta" }) {
+    const { drill } = useKpiDrilldown(id, null);
+    return <p>{drill ? `${drill.badge.text}, first ${String(drill.rows[0]?.cells[0])}` : "loading"}</p>;
+  }
+  /** Eighty of what the window is about, all older than ninety it is not about. */
+  const register = (rows: (n: string) => Record<string, unknown>, others: (n: string) => Record<string, unknown>, narrow: string) =>
+    (path: string) => registerOf([...(path.includes(narrow) ? [] : many(90, others)), ...many(80, rows)])(path);
+
+  it.each([
+    ["files_active", "/operations", register((n) => ({ ref: `F-${n}`, status: "OPEN" }), (n) => ({ ref: `X-${n}`, status: "COMPLETED" }), "open=true"), "80 active, first F-001"],
+    ["late_vs_eta", "/operations", register((n) => ({ ref: `F-${n}`, status: "OPEN", eta: "2026-01-02" }), (n) => ({ ref: `X-${n}`, status: "COMPLETED" }), "open=true"), "80 late, first F-001"],
+    ["fleet_utilisation", "/vehicles", registerOf(many(80, (n) => ({ registration: `LT-${n}`, status: "ACTIVE" }))), "80 of 80 active, first LT-001"],
+    ["journals_unposted", "/journal-entries", register((n) => ({ entry_id: `e-${n}`, entry_no: Number(n), status: "draft" }), (n) => ({ entry_id: `v-${n}`, entry_no: 500 + Number(n), status: "validated" }), "status=draft"), "80 drafts, first 1"],
+  ] as const)("%s", async (id, path, answer, words) => {
+    renderScreen(<Window id={id} />, { routes: { [path]: answer } });
+    expect(await screen.findByText(words)).toBeInTheDocument();
   });
 });

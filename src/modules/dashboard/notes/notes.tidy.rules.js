@@ -12,7 +12,9 @@
  *                      rules Clean Up and Send uses, and a doubtful one stays
  *                      as it was typed. A short heading is all that is new;
  *   marks are kept     the star, the tick, the task, bold and links belong to
- *                      the line, and go where it goes.
+ *                      the line, and go where it goes;
+ *   a quote is whole   a sentence taken from a document stays as it is printed
+ *                      there, whatever the model made of it.
  *
  * PURE. No I/O.
  */
@@ -277,6 +279,7 @@ function settle(row, line) {
   const kindOf = (asked) => (line.kind === "heading" || line.kind === "todo" ? line.kind : asked || line.kind);
   const asTyped = (kind) => ({ words: [{ content: line.content, kind }], typed: true });
   const kind = kindOf(row.pieces[0].kind);
+  if (line.from) return { words: [{ content: line.content, kind: line.kind }], typed: false };
   const whole = row.pieces.map((p) => p.text).join(" ");
   const text = corrected(line.text, whole);
   if (text === null) return asTyped(kind);
@@ -355,8 +358,8 @@ function apply({ title, doc }, reply) {
       if (done.typed) asTyped += 1;
       const inside = open && open.n === parentOf(line, lines) ? open.item : null;
       done.words.forEach(({ content, kind }, i) => {
-        // The star and the task belong to the line, once.
-        const attrs = i === 0 ? { ...(line.starred ? { starred: true } : {}), ...(line.task ? { task: line.task } : {}) } : {};
+        // The star, the task and the document it came from belong to the line, once.
+        const attrs = i === 0 ? { ...(line.starred ? { starred: true } : {}), ...(line.task ? { task: line.task } : {}), ...(line.from ? { from: line.from } : {}) } : {};
         if (kind === "heading") {
           blocks.push({ type: "heading", attrs: { level: 2, ...attrs }, content });
           open = null;

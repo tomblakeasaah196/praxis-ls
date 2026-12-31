@@ -19,6 +19,11 @@
 jest.mock("../../src/modules/mail/mail/outbox.repo");
 jest.mock("../../src/modules/mail/mail/mail.repo");
 jest.mock("../../src/modules/mail/mail/thread.repo");
+// No draft here was begun outside Praxis; one that was is in
+// tests/integration/mail-server-drafts.test.js.
+jest.mock("../../src/modules/mail/mail/server-draft.repo", () => ({
+  continuations: jest.fn(async () => []), forSend: jest.fn(async () => null),
+}));
 jest.mock("../../src/modules/mail/mail/mailbox.service", () => ({
   checkSendAllowance: jest.fn(async () => ({ allowed: true })),
   recordSent: jest.fn(async () => ({})),
@@ -1019,5 +1024,53 @@ describe("no_signature", () => {
     expect(resolve).not.toHaveBeenCalled();
     const enqueued = repo.enqueue.mock.calls.at(-1)[1];
     expect(JSON.stringify(enqueued)).not.toContain("MY SIG");
+  });
+});
+
+/* ── What the law makes a German company print (MAI-38) ───────────────────── */
+
+describe("the company's legal line does not depend on the signature", () => {
+  const signatures = require("../../src/modules/mail/signature/signature.service");
+  const serverDrafts = require("../../src/modules/mail/mail/server-draft.service");
+  const db = (state) => ({ query: async () => ({ rows: state ? [{ state }] : [] }) });
+  const FACTS = { name: "Muster UG (haftungsbeschränkt)", seat: "Musterstadt", court: "Amtsgericht Musterstadt", number: "HRB 123456", directors: [{ name: "Anna Muster" }] };
+  const PRINTED = "Muster UG (haftungsbeschränkt), Musterstadt, Amtsgericht Musterstadt, HRB 123456, Anna Muster";
+  let resolve;
+  beforeEach(() => { resolve = jest.spyOn(signatures, "resolveFor").mockResolvedValue({ html: "<p>LAW</p>", text: "LAW", legal_facts: FACTS }); });
+  afterEach(() => jest.restoreAllMocks());
+  const sent = () => repo.enqueue.mock.calls.at(-1)[1].payload;
+
+  test("signatures switched off for the workspace: the line alone is asked for", async () => {
+    await outbox.send(db("off"), ME, BASE);
+    expect(resolve).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ legalOnly: true }));
+    expect(sent().text).toContain("LAW");
+  });
+
+  test("switched on: the whole signature, told what the message says so the line can speak its language", async () => {
+    await outbox.send(db("on"), ME, BASE);
+    expect(resolve.mock.calls[0][1]).not.toHaveProperty("legalOnly");
+    expect(resolve.mock.calls[0][1].writtenText).toContain("hello");
+  });
+
+  test("a paper that signs itself carries the line of the company whose paper it is", async () => {
+    await outbox.send(db("on"), ME, { ...BASE, no_signature: true, letter_entity_id: "de-1" });
+    expect(resolve).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ legalOnly: true, identity: { document: true, entity_id: "de-1" } }));
+    expect(sent().text).toContain("LAW");
+  });
+
+  test.each([["without it: added", "hello", true], ["with it already: not printed twice", PRINTED, false]])("a draft that ends with Outlook's own signature, %s", async (_n, words, added) => {
+    jest.spyOn(serverDrafts, "claim").mockResolvedValue({ hasOwnSignature: true });
+    repo.waitingForDraft = jest.fn(async () => null);
+    const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: words }] }] };
+    await outbox.send(db("on"), ME, { ...BASE, body_json: doc, email_draft_id: "d-1" });
+    expect(resolve).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ legalOnly: true }));
+    expect(sent().text.includes("LAW")).toBe(added);
+  });
+
+  test("the wire cannot name the company", () => {
+    const { send } = require("../../src/modules/mail/mail/mail.validator").schemas;
+    const refused = (body) => (send.safeParse(body).error?.issues || []).flatMap((i) => i.keys || []);
+    expect(refused({ sign_as: "TEAM" })).not.toContain("sign_as");
+    expect(refused({ letter_entity_id: "de-1", no_signature: true })).toEqual(expect.arrayContaining(["letter_entity_id", "no_signature"]));
   });
 });

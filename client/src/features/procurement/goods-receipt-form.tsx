@@ -12,13 +12,15 @@ import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
-import { ErrorState } from "@/components/ui/states";
+import { RecordSelect, type Register } from "@/components/record-select";
+import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { Textarea } from "@/components/ui/textarea";
 import { num, todayISO } from "@/lib/format";
 import { tr, trc, tv } from "@/lib/i18n";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
-import { useList, errMsg } from "@/lib/use-resource";
+import { useList, useResource, errMsg } from "@/lib/use-resource";
+import { pickedOf } from "@/lib/picked";
 import { isAwaited } from "./order-words";
 import { DeliveryNoteField } from "./receipt-delivery-note";
 import { useOrderDeliveryNotes } from "./shared";
@@ -46,25 +48,38 @@ function linesOf(po: api.PurchaseOrder | undefined): Line[] {
 
 const tooMany = (l: Line) => l.to_come !== null && Number(l.received) > l.to_come;
 
-export function GoodsReceiptForm({ poId = "", onClose, onSaved }: {
+/** Approved orders with something still to come. */
+const AWAITED: Register<api.PurchaseOrder> = {
+  path: "/purchase-orders?to_receive=1",
+  id: (p) => p.po_id,
+  name: (p) => p.ref || p.po_id.slice(0, 8),
+  under: (p) => [p.supplier_name, p.receipt?.state === "PART" ? tr("Partly Received") : null].filter(Boolean).join(" · "),
+  // Everything came on some that are still open: they wait for their payment.
+  keep: isAwaited,
+  label: () => tr("Purchase Order"),
+  placeholder: () => tr("Search by order or supplier…"),
+};
+
+export function GoodsReceiptForm({ from, onClose, onSaved }: {
   /** The order it was opened from. */
-  poId?: string;
+  from?: Pick<api.PurchaseOrder, "po_id" | "ref">;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { rows: orders } = useList<api.PurchaseOrder>("/purchase-orders?to_receive=1");
   const { rows: entities } = useList<Entity>("/entities");
-  const awaited = (orders ?? []).filter(isAwaited);
-  const [f, setF] = React.useState({ po_id: poId, entity_id: "", supplier_invoice_ref: "", date: todayISO(), note: "", delivery_note_id: "" });
+  const [order, setOrder] = React.useState(() => pickedOf(from?.po_id, from?.ref));
+  const orderId = order?.id ?? "";
+  // Read when it is chosen: what is still to come changes with every delivery, and a list may be older than the last one.
+  const { data: po, error: unread } = useResource(() => (orderId ? api.getPurchaseOrder(orderId) : Promise.resolve(null)), [orderId], { fresh: true });
+  const [f, setF] = React.useState({ entity_id: "", supplier_invoice_ref: "", date: todayISO(), note: "", delivery_note_id: "" });
   const set = (patch: Partial<typeof f>) => setF((s) => ({ ...s, ...patch }));
-  const { data: notes } = useOrderDeliveryNotes(f.po_id);
-  const po = awaited.find((p) => p.po_id === f.po_id);
+  const { data: notes } = useOrderDeliveryNotes(orderId);
   const [lines, setLines] = React.useState<Line[]>([]);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   // The order fills what is still to come, and its own company, which numbers the receipt. Filled again when
-  // another delivery changed what is to come (the list may be the one read before it), never over what was typed.
+  // another delivery changed what is to come, never over what was typed.
   const toCome = po && JSON.stringify([po.po_id, po.receipt?.items]);
   React.useEffect(() => {
     if (!po) return;
@@ -83,7 +98,7 @@ export function GoodsReceiptForm({ poId = "", onClose, onSaved }: {
     setError(null);
     try {
       await api.createGrn({
-        po_id: f.po_id,
+        po_id: orderId,
         entity_id: f.entity_id || undefined,
         supplier_invoice_ref: f.supplier_invoice_ref || undefined,
         date: f.date || undefined,
@@ -118,18 +133,15 @@ export function GoodsReceiptForm({ poId = "", onClose, onSaved }: {
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Purchase Order")} about={tr("Only approved orders with something still to come are listed.")} required>
-            <Select
-              value={f.po_id}
-              // A note is of one order's file: another order, another note.
-              onChange={(e) => set({ po_id: e.target.value, entity_id: "", delivery_note_id: "" })}
-            >
-              <option value="">—</option>
-              {awaited.map((p) => (
-                <option key={p.po_id} value={p.po_id}>
-                  {[p.ref || p.po_id.slice(0, 8), p.receipt?.state === "PART" ? tr("Partly Received") : null].filter(Boolean).join(", ")}
-                </option>
-              ))}
-            </Select>
+            <RecordSelect
+              of={AWAITED}
+              value={order}
+              onChange={(picked) => {
+                setOrder(picked);
+                // A note is of one order's file: another order, another note.
+                set({ entity_id: "", delivery_note_id: "" });
+              }}
+            />
           </Field>
           <Field label={tr("Entity")}>
             <Select value={f.entity_id} onChange={(e) => set({ entity_id: e.target.value })}>
@@ -149,7 +161,8 @@ export function GoodsReceiptForm({ poId = "", onClose, onSaved }: {
           </Field>
           {notes?.length ? <DeliveryNoteField notes={notes} value={f.delivery_note_id} onChange={(id) => set({ delivery_note_id: id })} /> : null}
         </div>
-        {f.po_id ? (
+        {unread ? <ErrorState message={unread} /> : orderId && !po ? <LoadingRow /> : null}
+        {po ? (
           <fieldset className="space-y-3">
             <legend className="micro mb-2">{tr("What Arrived")}</legend>
             {lines.map((l, i) => (
@@ -205,7 +218,7 @@ export function GoodsReceiptForm({ poId = "", onClose, onSaved }: {
         {error ? <ErrorState message={error} /> : null}
         <FormButtons
           busy={busy}
-          disabled={!f.po_id || busy || nothing || lines.some(tooMany)}
+          disabled={!po || busy || nothing || lines.some(tooMany)}
           onCancel={onClose}
           saveLabel={tr("Record Receipt")}
         />

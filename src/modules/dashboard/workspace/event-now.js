@@ -18,7 +18,7 @@ async function eventNow(client, userId) {
     `SELECT e.calendar_event_id, e.title, e.start_at, e.end_at, e.location,
             (SELECT COALESCE(array_agg(x.name ORDER BY x.is_organiser DESC, x.name), '{}') FROM (
                SELECT COALESCE(u.full_name, p.external_name) AS name, p.is_organiser
-                 FROM calendar_participant p LEFT JOIN app_user u ON u.user_id = p.user_id
+                 FROM calendar_participant p LEFT JOIN person_seen u ON u.user_id = p.user_id
                 WHERE p.calendar_event_id = e.calendar_event_id AND p.response_status <> 'DECLINED'
                   AND p.user_id IS DISTINCT FROM $1
                 LIMIT ${MOST_NAMED}) x WHERE x.name IS NOT NULL) AS people

@@ -73,8 +73,36 @@ A **bare service reference cannot conform**: its second parameter is
 `{ data, actor }` (or camelCase args), so the flat payload lands in the wrong
 slot and the actor is silently dropped — the audit filed these as C1–C3
 (`create_supplier` threw, `create_lead`/`create_opportunity` lost attribution).
-Reads are unaffected (they take `(client, payload)` and a read that depends on
-the caller receives `{ user_id, role_ids, is_ceo }` as a third argument).
+
+**The read contract** (`services/ai/read-facts.js`, whose head has the reason:
+39 of 353 reads lost on the way what they were asked with, and most said
+nothing). A read runs as `service(client, facts, caller)`:
+
+- **What it takes, it declares**: `schema: asks({ vacancy_id: idFrom("list_vacancies") })`.
+  The model is told it, it is checked before the service runs, and it is handed
+  over whole, so the manifest maps it to what the service takes:
+  `service: (c, p) => service.listApplicants(c, p.vacancy_id)`. An id names the
+  read it comes from. A page's own validator is reused with `withLists(…)`.
+- **What it does not say needs no `schema`**: a page with nothing to ask, a
+  `list_` whose filters its description names, a `get_` of one record by its id
+  (told and checked for it).
+- **Nothing said is dropped in silence.** A fact the read has no use for is
+  refused (`NOT_TAKEN`), and so is the answer of an undeclared list that never
+  looked at it. A question that does not say which record is refused too
+  (`WHICH_ONE`), and the assistant lists the choices and asks (`SYSTEM_RULES`).
+- **Whose things are read is the caller's own**, `callerId(caller)`
+  (`caller-scope.js`), never a `user_id` in the question: the model writes the
+  question. The caller, `{ user_id, role_ids, is_ceo }`, is the third argument.
+- **A figure of the books says what it covers** (`figures-cover.js`, `withCover`):
+  whose, and for which days.
+
+`tests/unit/ai-read-contract.test.js` holds every manifest to it, and
+`tests/integration/ai-reads-answer.test.js` asks every read on a real database.
+
+**A card's choices.** A field that names a record chooses from that record's
+list (`action-fields.js`), told the card's own fields when the list is of one
+record (`of`), and only for whoever may open the list; the few every form
+chooses from (`middleware/pick-list.js`) are open to all, cut to a name.
 
 **A self-gated read.** A read whose every result is already cut to its reader,
 and which every signed-in user may therefore call, declares

@@ -20,6 +20,8 @@ import { Select } from "@/components/ui/modal";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SectionTabs } from "@/components/ui/section-tabs";
+import { SortControl } from "@/components/list-order";
+import { useListOrder, type SortBy } from "@/lib/list-order";
 import { useListPaged, type PagedList } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { PAGE_SIZE, YEARS_BACK } from "./my-hr-paged-state";
@@ -67,6 +69,8 @@ export function PagedView<T>({
   emptyFiltered,
   action,
   onList,
+  opensBy,
+  also,
   children,
 }: {
   path: string;
@@ -81,6 +85,10 @@ export function PagedView<T>({
   action?: React.ReactNode;
   /** Hands the loaded list up, for a screen that must reload it. */
   onList?: (list: PagedList<T>) => void;
+  /** The order the list opens in, for one a reader can sort (lib/list-order.ts). */
+  opensBy?: string;
+  /** What its cards show and it sorts by. */
+  also?: SortBy[];
   children: (rows: T[]) => React.ReactNode;
 }) {
   const [term, setTerm] = React.useState("");
@@ -93,7 +101,8 @@ export function PagedView<T>({
   const extraKey = JSON.stringify(extra || {});
   React.useEffect(() => setPage(0), [q, year, extraKey]);
 
-  const list = useListPaged<T>(path, { page, pageSize: PAGE_SIZE, q, year: year || undefined, ...extra });
+  const { sort, ...order } = useListOrder(path, opensBy ?? "", { also, restart: () => setPage(0) });
+  const list = useListPaged<T>(path, { page, pageSize: PAGE_SIZE, q, year: year || undefined, ...extra, sort });
   React.useEffect(() => {
     onList?.(list);
   });
@@ -128,6 +137,7 @@ export function PagedView<T>({
                   ))}
                 </Select>
               )}
+              {opensBy && <SortControl order={order} />}
             </>
           )}
           {action && <div className="ml-auto">{action}</div>}

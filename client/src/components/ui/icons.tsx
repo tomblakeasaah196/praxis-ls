@@ -122,6 +122,13 @@ export const PlusIcon = (p: P) => (
     <path d="M12 5v14M5 12h14" />
   </svg>
 );
+/** One more person: somebody is added to a call. */
+export const AddPersonIcon = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="9" cy="8" r="4" />
+    <path d="M2 20c0-3.6 3-6 7-6 1.6 0 3 .4 4.2 1M18 13v6M15 16h6" />
+  </svg>
+);
 export const SearchIcon = (p: P) => (
   <svg {...base(p)}>
     <circle cx="11" cy="11" r="7" />
@@ -330,6 +337,25 @@ export const SpeakerIcon = (p: P) => (
 /** Hang-up — the same handset rotated 135°, the universal "end call" answer. */
 export const PhoneDownIcon = (p: P) => (
   <svg {...base(p)} style={{ transform: "rotate(135deg)", ...p.style }}>
+    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z" />
+  </svg>
+);
+/** Two bars — a call on hold. */
+export const PauseIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M9 5v14M15 5v14" />
+  </svg>
+);
+/** One up, one down — go to the other of two calls. */
+export const SwapCallsIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M7 20V4M3 8l4-4 4 4M17 4v16M21 16l-4 4-4-4" />
+  </svg>
+);
+/** A handset with an arrow coming in — go on with a call on this device. */
+export const PhoneHereIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M21 3l-6 6M15 4v5h5" />
     <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z" />
   </svg>
 );

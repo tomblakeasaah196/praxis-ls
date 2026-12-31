@@ -27,9 +27,19 @@ require("../shared/boot/shared-package-check").checkSharedPackage({
 const metrics = require("../shared/observability/metrics");
 const scheduleRun = require("../shared/observability/schedule-run");
 const requestContext = require("../config/request-context");
+const { SYSTEM } = require("../shared/db/viewer");
 const { report } = require("../shared/observability/error-reporter");
 const { initRedis, createConnection, closeRedis } = require("../config/redis");
 const stopping = require("./stopping");
+
+/**
+ * Pages of scans read at the same time: one (30/12/2026). A page takes a whole
+ * processor of the six we rent, and on the evening the first scans were read the time
+ * our host kept for itself went from 4 to 18%: a second page would raise that, and slow
+ * the app for everybody, before it doubled anything. To be looked at again after the
+ * launch. Two should then be two pages of ONE file: scan-page.js holds one PDF open.
+ */
+const SCAN_PAGES_AT_ONCE = 1;
 
 // name: BullMQ queue name; handler: async (job) => result; concurrency optional.
 const PROCESSORS = [
@@ -166,10 +176,12 @@ const PROCESSORS = [
   // The Learning library: the words of a PDF, read once after its upload. One
   // at a time: a code of laws is thirty megabytes in memory while it is read.
   { name: "reference-words", concurrency: 1, handler: require("./handlers/reference-words") },
-  // The pages of a scan, read so it can be searched: a few a job, the next job after it. One at a
-  // time and at low priority: it runs in the server's spare time, for minutes.
-  { name: "reference-scan", concurrency: 1, handler: require("./handlers/reference-scan") },
+  // The pages of a scan, read so it can be searched: a few a job, the next job after it, at the
+  // lowest priority: it runs in the server's spare time, for minutes.
+  { name: "reference-scan", concurrency: SCAN_PAGES_AT_ONCE, handler: require("./handlers/reference-scan") },
   { name: "reference-tidy", concurrency: 1, handler: require("./handlers/reference-tidy") },
+  { name: "reference-ask-again", concurrency: 1, handler: require("./handlers/reference-ask-again") },
+  { name: "reference-learn", concurrency: 1, handler: require("./handlers/reference-learn") },
   // Purge console (PRG-01 to PRG-04): quarantined files destroyed after 30 days, stale Approve links expired.
   { name: "purge-sweep", concurrency: 1, handler: require("./handlers/purge-sweep") },
   // Help Center search (doc/HELP_CENTER.md §8.3): the meaning index, embedded once per piece of Help text.
@@ -356,9 +368,13 @@ function startWorkers() {
 
         logger.info({ queue: p.name, job: job.name, id: job.id, tenant: tenantSlug, request_id: ctx && ctx.request_id }, "job start");
         try {
+          // Background work reads as the system, whoever set it off, and it says
+          // so here, once (the company wall, ACC-09). What it then WRITES to a
+          // person is that job's own business to keep on their side.
           const result = (ctx || tenantSlug)
             ? await requestContext.run(
                 {
+                  viewer: SYSTEM,
                   tenant: tenantSlug,
                   userId: ctx && ctx.user_id,
                   requestId: ctx && ctx.request_id,
@@ -369,7 +385,7 @@ function startWorkers() {
                 },
                 () => p.handler(job, token),
               )
-            : await p.handler(job, token);
+            : await requestContext.run({ viewer: SYSTEM }, () => p.handler(job, token));
           const ms = Date.now() - started;
           metrics.observe("praxis_job_duration_seconds", ms / 1000, { queue: p.name },
             "Background job duration in seconds.");
@@ -639,8 +655,15 @@ async function scheduleRecurring() {
   await enqueue("help-video-purge", "tick", {}, { repeat: { every: 6 * 60 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
 
   // The shared reference texts: the same for theirs, and a file whose words were never read is asked for
-  // again. A company's own are tidied with its Trash, nightly.
+  // again. At boot too, so what a release learns to read is read at once and not hours later, and a scan
+  // the release stopped goes on. A company's own are tidied with its Trash, nightly.
+  await enqueue("reference-tidy", "boot", {}, { removeOnComplete: true, removeOnFail: 50 });
   await enqueue("reference-tidy", "tick", {}, { repeat: { every: 6 * 60 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
+
+  // And what Praxis AI has not learnt of them yet: at boot (texts read by an earlier release) and
+  // every fifteen minutes. A tick with nothing new is two queries.
+  await enqueue("reference-learn", "boot", {}, { removeOnComplete: true, removeOnFail: 50 });
+  await enqueue("reference-learn", "tick", {}, { repeat: { every: 15 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
 
   // Purge console: a quarantine is kept 30 days and an Approve link 72 hours, so every six hours
   // keeps both promises within a quarter of a day. A pass with nothing due is three queries.

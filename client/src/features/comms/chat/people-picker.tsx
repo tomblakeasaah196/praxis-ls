@@ -6,7 +6,7 @@
  * The box used to be the first fifty colleagues by name, filtered in the
  * browser. Past the fiftieth, a person could not be found at all. The search
  * now goes to the server (`q`), which matches every active colleague by name or
- * email, and **Load More People** asks for a longer page.
+ * email, and Load More brings the next fifty (`lib/use-more-pages`).
  *
  * ── IT SAYS WHAT IT IS DOING (audit K12) ──────────────────────────────────
  *
@@ -20,17 +20,13 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LoadMore } from "@/components/ui/load-more";
 import { ErrorState, Spinner } from "@/components/ui/states";
-import { useResource } from "@/lib/use-resource";
+import { useList } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
-import * as api from "@/lib/smartcomm-api";
-
-/** A page, then a longer one. The server caps a page at 200; past that, the
- *  search finds anyone. */
-const PAGE = 50;
-const MAX = 200;
+import { pageUrl, useMorePages } from "@/lib/use-more-pages";
+import type * as api from "@/lib/smartcomm-api";
 
 export function PeoplePicker({
   selected,
@@ -47,14 +43,12 @@ export function PeoplePicker({
 }) {
   const [find, setFind] = React.useState("");
   const term = useDebounced(find.trim(), 250);
-  const [limit, setLimit] = React.useState(PAGE);
-  React.useEffect(() => setLimit(PAGE), [term]);
-  const people = useResource(() => api.listColleagues({ q: term, limit }), [term, limit]);
-  const skip = React.useMemo(() => new Set(exclude), [exclude]);
-  const rows = (people.data || []).filter((c) => !skip.has(c.user_id));
+  const url = pageUrl("/smartcomm/colleagues", { q: term });
+  const people = useList<api.Colleague>(url);
+  const pages = useMorePages(url, people.rows, { keyOf: (c) => c.user_id, keep: (c) => !exclude.includes(c.user_id) });
+  const rows = pages.rows;
   const chosen = new Set(selected.map((c) => c.user_id));
   const typing = find.trim() !== term;
-  const mayHaveMore = (people.data || []).length >= limit && limit < MAX;
 
   return (
     <div className="space-y-2">
@@ -65,7 +59,7 @@ export function PeoplePicker({
         aria-label={tr("Search colleagues")}
       />
       <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
-        {people.loading && !rows.length ? (
+        {(people.loading || pages.loading) && !rows.length ? (
           <p role="status" className="flex items-center justify-center gap-2 p-3 text-sm text-muted-foreground">
             <Spinner className="h-3.5 w-3.5" />
             {tr("Loading people…")}
@@ -92,19 +86,7 @@ export function PeoplePicker({
                 />
               </div>
             ))}
-            {mayHaveMore && (
-              <div className="flex justify-center pt-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  loading={people.loading}
-                  onClick={() => setLimit((n) => Math.min(n + PAGE, MAX))}
-                >
-                  {tr("Load More People")}
-                </Button>
-              </div>
-            )}
+            <LoadMore pages={pages} />
           </>
         )}
       </div>

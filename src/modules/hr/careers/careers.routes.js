@@ -25,6 +25,7 @@
 
 const express = require("express");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
+const { publicReader } = require("../../../middleware/public-reader");
 const { asyncHandler } = require("../../../utils/errors");
 const service = require("./careers.service");
 const validator = require("./careers.validator");
@@ -65,6 +66,8 @@ const alertLimiter = makeLimiter({ name: "careers-alert", max: 20, windowMs: 60 
 const documentLimiter = makeLimiter({ name: "careers-documents", max: 30, windowMs: 60 * 60 * 1000 });
 
 const router = express.Router();
+// Nobody is signed in here: the company wall is told so (ACC-09).
+router.use(publicReader);
 
 // PINNED, because the comment below says "live-only" and `req.tenantDb` does
 // not deliver that: it resolves the environment from the `X-Praxis-Env` header,

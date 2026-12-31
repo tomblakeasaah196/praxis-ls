@@ -7,6 +7,7 @@
 "use strict";
 
 const service = require("./candidate.service");
+const { asks, idFrom } = require("../../../services/ai/read-facts");
 
 module.exports = {
   entity: "applicant",
@@ -28,13 +29,15 @@ module.exports = {
     },
     {
       key: "candidate_timeline",
-      service: (c, p = {}) => service.timeline(c, { id: p.applicant_id || p.id }),
+      service: (c, p) => service.timeline(c, { id: p.applicant_id }),
+      schema: asks({ applicant_id: idFrom("list_candidates") }),
       permission: { module: "MOD-11", action: "view" },
       describe: "What has happened to one candidate, newest first: applied, stage moves, notes, interviews, feedback, documents.",
     },
     {
       key: "candidate_interviews",
-      service: (c, p = {}) => service.listInterviews(c, { id: p.applicant_id || p.id }),
+      service: (c, p) => service.listInterviews(c, { id: p.applicant_id }),
+      schema: asks({ applicant_id: idFrom("list_candidates") }),
       permission: { module: "MOD-11", action: "view" },
       describe: "A candidate's interviews and each panelist's verdict, rating and remarks.",
     },

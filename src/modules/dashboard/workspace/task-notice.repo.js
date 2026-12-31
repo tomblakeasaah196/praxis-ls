@@ -100,7 +100,7 @@ async function insertNote(client, { taskId, body, auto = null, createdBy = null 
 async function listNotes(client, taskId) {
   const { rows } = await client.query(
     `SELECT n.*, u.full_name AS created_by_name
-       FROM task_note n LEFT JOIN app_user u ON u.user_id = n.created_by
+       FROM task_note n LEFT JOIN person_seen u ON u.user_id = n.created_by
       WHERE n.task_id = $1 ORDER BY n.created_at, n.task_note_id LIMIT 200`,
     [taskId],
   );

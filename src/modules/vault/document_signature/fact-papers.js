@@ -83,8 +83,8 @@ const one = async (client, sql, params) => (await client.query(sql, params)).row
 const lastTask = (client, ref) => one(client, `
   SELECT t.status, t.note, t.acted_at AS at, COALESCE(NULLIF(btrim(e.signatory_name), ''), u.full_name) AS by
     FROM approval_task t
-    LEFT JOIN app_user u ON u.user_id = t.acted_by
-    LEFT JOIN employee e ON e.employee_id = u.employee_id
+    LEFT JOIN person_seen u ON u.user_id = t.acted_by
+    LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
    WHERE t.entity_ref = $1 AND t.status <> 'CANCELLED'
    ORDER BY (t.status = 'PENDING') DESC, t.created_at DESC, t.acted_at DESC NULLS LAST
    LIMIT 1`, [ref]);

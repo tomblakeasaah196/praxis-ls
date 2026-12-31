@@ -59,6 +59,8 @@ import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { onCallHere } from "@/lib/live-call";
 import { ArrowRightIcon, RefreshIcon } from "@/components/ui/icons";
 // `Env`, `asEnv`, `otherEnv` and `ENV_LABEL` live in ./env.ts — see the note
 // there. Only components (and one primitive constant) are exported from here,
@@ -201,6 +203,11 @@ export function EnvSwitchDialog({
         />
         <EnvBadge env={dest} size="md" />
       </div>
+      {!!to && onCallHere() && (
+        <Callout tone="info" className="mt-3">
+          {tr("You are on a call. It goes on after the switch. If you are sharing your screen, the sharing stops.")}
+        </Callout>
+      )}
     </Dialog>
   );
 }

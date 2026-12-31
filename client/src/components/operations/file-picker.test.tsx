@@ -119,21 +119,24 @@ describe("OperationsFilePicker — choosing a file", () => {
     expect(await screen.findByText(/Brasseries du Cameroun/)).toBeInTheDocument();
   });
 
-  // Audit item 3 (08/12/2026): the full-page count read "15 files — keep
-  // typing to narrow". No em dash in tenant copy: a colon, since the second
-  // half explains the first.
-  it("says a full page may hold more, with no em dash", async () => {
-    const page = Array.from({ length: 15 }, (_, i) => ({
+  // It read "15 files: keep typing to narrow", which said nothing of how many
+  // more and gave no way to see them (owner, 30/12/2026).
+  it("says when there are more than it shows, and brings them", async () => {
+    const page = Array.from({ length: 51 }, (_, i) => ({
       ...FILE,
       dossier_id: `11111111-1111-1111-1111-1111111111${String(i).padStart(2, "0")}`,
       ref: `SL-PAGE-${i}`,
     }));
-    fixtures.current = { routes: { "/operations": page } };
+    fixtures.current = { routes: { "/operations": (path: string) => page.slice(Number(new URLSearchParams(path.split("?")[1]).get("offset") ?? 0)) } };
     const user = userEvent.setup();
     renderPicker();
     await user.click(screen.getByRole("combobox"));
-    const note = await screen.findByText("15 files: keep typing to narrow");
-    expect(note.textContent).not.toMatch(/—/);
+    expect(await screen.findByText("50 operations files, and there are more")).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /SL-PAGE-50/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Load More" }));
+    expect(await screen.findByRole("option", { name: /SL-PAGE-50/ })).toBeInTheDocument();
+    expect(screen.getByText("51 operations files")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load More" })).toBeNull();
   });
 });
 
@@ -188,7 +191,8 @@ describe("OperationsFilePicker in a Dialog", () => {
     const list = screen.getByRole("listbox");
     expect(screen.getByRole("dialog", { name: "New Invoice" }).contains(list)).toBe(false);
     let top = 0;
-    Object.defineProperty(list, "scrollTop", {
+    // The box around the list scrolls: it holds Load More as well.
+    Object.defineProperty(list.parentElement, "scrollTop", {
       configurable: true,
       get: () => top,
       set: (v: number) => {

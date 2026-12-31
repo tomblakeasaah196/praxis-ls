@@ -41,7 +41,7 @@ const ref = (id) => "onboarding_checklist:" + id;
 
 /* ── Checklists ─────────────────────────────────────────────────────────── */
 
-const list = (client, q = {}) => repo.listChecklists(client, { status: q.status || null });
+const list = (client, q = {}) => repo.listChecklists(client, { status: q.status || null, sort: q.sort });
 
 /** One checklist with its items and the derived state a screen would otherwise
  *  recompute — and recompute differently from the completion guard. */

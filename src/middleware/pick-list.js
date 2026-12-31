@@ -94,11 +94,16 @@ const DICT_LINE = [
  *
  * `query`, when present, narrows the filters a non-holder may pass, so the
  * picker cannot be used to ask a question the module's own screen answers.
+ *
+ * `read`, when present, is the assistant's look-up of the same rows: a field of
+ * a card it prepares is a form's field, and chooses under the same rule
+ * (`openToForms`, assistant.service `options`).
  */
 const PICK_LISTS = Object.freeze({
   currencies: {
     module: "MOD-08",
     routes: ["GET /currencies"],
+    read: "list_currencies",
     shape: ["code", "name", "symbol", "decimals", "is_base", "is_active"],
     // Usage counts are the Currencies screen's figures, not a picker's.
     query: (q) => { delete q.usage; },
@@ -106,6 +111,7 @@ const PICK_LISTS = Object.freeze({
   "dictionary-lines": {
     module: "MOD-05",
     routes: ["GET /financial-dictionary", "GET /financial-dictionary/search"],
+    read: "list_dictionary_items",
     shape: [...DICT_LINE, { siblings: DICT_LINE }],
   },
   "dictionary-siblings": {
@@ -123,6 +129,7 @@ const PICK_LISTS = Object.freeze({
   accounts: {
     module: "MOD-06",
     routes: ["GET /chart-of-accounts"],
+    read: "list_accounts",
     // The Financial Dictionary's posting section picks a debit and a credit
     // account (services audit FD-06): a role that edits the dictionary without
     // Chart of Accounts got an empty picker. The code, the names, the class
@@ -134,11 +141,13 @@ const PICK_LISTS = Object.freeze({
   "tax-jurisdictions": {
     module: "MOD-07",
     routes: ["GET /tax-jurisdictions"],
+    read: "list_tax_jurisdictions",
     shape: ["jurisdiction_id", "country_code", "name", "currency", "is_active"],
   },
   "tax-codes": {
     module: "MOD-07",
     routes: ["GET /tax-jurisdictions/:id/codes"],
+    read: "list_tax_codes",
     // The rate is the law's, printed on every invoice; a VAT picker computes
     // with it. The posting accounts and bracket tables stay on the Tax Center.
     shape: [
@@ -149,12 +158,14 @@ const PICK_LISTS = Object.freeze({
   "rate-providers": {
     module: "MOD-84",
     routes: ["GET /rate-providers"],
+    read: "list_rate_providers",
     shape: ["rate_provider_id", "kind", "code", "name", "carrier_code", "country_code", "sort_order", "is_system", "is_active"],
   },
   entities: {
     module: "MOD-01",
     // The single read is the picker labelling the value a form already holds.
     routes: ["GET /entities", "GET /entities/:id"],
+    read: "list_entities",
     shape: ["entity_id", "code", "legal_name", "trading_name", "name", "parent_entity_id", "registration_status", "is_active"],
   },
   "party-document-types": {
@@ -174,11 +185,13 @@ const PICK_LISTS = Object.freeze({
   "service-types": {
     module: "MOD-79",
     routes: ["GET /service-types"],
+    read: "list_service_types",
     shape: ["service_type_id", "key", "name_fr", "name_en", "territory", "transport_mode", "is_system", "is_active"],
   },
   users: {
     module: "MOD-67",
     routes: ["GET /users"],
+    read: "list_users",
     // A colleague to pick: who they are, and nothing else. Not their email
     // (every picker labels a person by full_name, which is NOT NULL; email was
     // only ever a fallback that cannot fire), status, roles, sign-in history or
@@ -230,6 +243,11 @@ function cutBody(body, shape) {
   throw new AppError("PICK_LIST_SHAPE", "A pick-list answer was not a list", 500);
 }
 
+const BY_READ = new Map(Object.values(PICK_LISTS).filter((spec) => spec.read).map((spec) => [spec.read, spec]));
+
+/** The pick-list behind one of the assistant's look-ups, or null when only its module's people may choose from it. */
+const openToForms = (read) => BY_READ.get(read) || null;
+
 /**
  * The gate for a list read that forms also pick from. See the header.
  *
@@ -263,8 +281,11 @@ function pickList(name) {
     // A holder of the managing module: the list exactly as before.
     if (grants.some((g) => g[VIEW_COLUMN] === true)) return next();
 
-    // Everyone else signed in: the picker's fields, and only those.
+    // Everyone else signed in: the picker's fields, and only those. In the
+    // list's own order: "the last changed first" would tell the day the fields
+    // leave out.
     req.pick_list = name;
+    if (req.query) delete req.query.sort;
     if (spec.query && req.query) spec.query(req.query);
     metrics.inc("praxis_pick_list_reads_total", { list: name }, 1,
       "List reads answered with the picker fields, by list.");
@@ -279,4 +300,4 @@ function pickList(name) {
   return pickListCheck;
 }
 
-module.exports = { pickList, PICK_LISTS, cutBody, VIEW_COLUMN };
+module.exports = { pickList, PICK_LISTS, openToForms, cutBody, VIEW_COLUMN };

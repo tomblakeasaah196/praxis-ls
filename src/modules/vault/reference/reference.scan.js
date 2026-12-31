@@ -13,7 +13,8 @@
  *                  numbers than we did), and each doubtful word by itself
  *
  * Each page is saved as it is read, so a restart goes on from the next one. A job
- * takes a few pages and asks for the next job: two scans at once take turns.
+ * takes a few pages and asks for the next job: two scans at once take turns, and
+ * one people already read goes before a draft.
  */
 "use strict";
 const zlib = require("zlib");
@@ -21,6 +22,8 @@ const { logger } = require("../../../config/logger");
 const scanPage = require("../../../services/scan-page");
 const scanWords = require("../../../services/scan-words");
 const languages = require("./reference.language");
+const learning = require("./reference.learn");
+const contents = require("./reference.headings");
 
 /** Pages a job reads before the next scan has its turn: the file is fetched once for them. */
 const PAGES_A_JOB = 5;
@@ -78,7 +81,7 @@ function remember(fileId, clean) {
  * `done(db, file)` is told once, when the last page is read; `stopping()` ends the
  * job early when the worker is asked to stop.
  *
- * @returns {Promise<{ more: boolean, read: number, from?: number }>} `more`: pages are left, so ask for the next job, `from` there.
+ * @returns {Promise<{ more: boolean, read: number, from?: number, live?: boolean }>} `more`: pages are left, so ask for the next job, `from` there.
  */
 async function readPages({ repo, tx, withDb, fileId, fetchPdf, ask, done, stopping = () => false }) {
   let from = 0;
@@ -93,7 +96,9 @@ async function readPages({ repo, tx, withDb, fileId, fetchPdf, ask, done, stoppi
     if (!next) {
       const finished = await withDb((db) => tx(db, async (c) => {
         const found = languages.ofFile(await repo.pageLanguages(c, fileId));
-        return repo.finishScan(c, fileId, found);
+        const ended = await repo.finishScan(c, fileId, found);
+        if (ended) await contents.keepList(c, repo, fileId);
+        return ended;
       }));
       if (finished) await withDb((db) => done(db, { ...file, ...finished }));
       return { more: false, read };
@@ -102,7 +107,7 @@ async function readPages({ repo, tx, withDb, fileId, fetchPdf, ask, done, stoppi
       await withDb((db) => repo.setScan(db, fileId, "failed"));
       return { more: false, read };
     }
-    if (read >= PAGES_A_JOB || stopping()) return { more: true, from, read };
+    if (read >= PAGES_A_JOB || stopping()) return { more: true, from, read, live: file.live };
 
     const began = Date.now();
     let away = null; // storage that does not answer is tried again later; a page that cannot be read is marked
@@ -117,6 +122,7 @@ async function readPages({ repo, tx, withDb, fileId, fetchPdf, ask, done, stoppi
     remember(fileId, page.cleanFirst);
     await withDb((db) => tx(db, async (c) => {
       const kept = await repo.savePicture(c, fileId, next.page, { ...page, took: Date.now() - began });
+      if (kept) await learning.cut(c, repo, file, next.page, [{ page: next.page, words: page.text, language: page.language }]);
       if (!kept || kept.language) return;
       const called = (await repo.pageLanguages(c, fileId)).filter(Boolean);
       if (called.length >= ENOUGH_PAGES) await repo.languageSeen(c, fileId, languages.ofFile(called));

@@ -284,20 +284,33 @@ export function useRefreshList(path: string): () => void {
   }, [qc, path]);
 }
 
-export function useList<T = Record<string, unknown>>(path: string | null) {
+/** `/currencies?all=1` in another order: the order goes last, so what stands before it is the list. */
+const SORT_LAST = /[?&]sort=[^&]*$/;
+const inOrder = (path: string, sort: string) => `${path}${path.includes("?") ? "&" : "?"}sort=${encodeURIComponent(sort)}`;
+
+export function useList<T = Record<string, unknown>>(
+  path: string | null,
+  /** `sort`: what a reader sorted a whole list by (`useListOrder`), as `?sort=` takes it. */
+  { sort }: { sort?: string } = {},
+) {
   const qc = useQueryClient();
+  const url = path && sort ? inOrder(path, sort) : path;
   const q = useQuery({
-    queryKey: tenantKey(path ?? ""),
-    queryFn: () => tenant<T[]>(path as string),
-    enabled: !!path,
+    queryKey: tenantKey(url ?? ""),
+    queryFn: () => tenant<T[]>(url as string),
+    enabled: !!url,
     // The API returns a bare array; a non-array body means the endpoint changed
     // shape, and rendering a table off it would throw. Coerce, as before.
-    select: (d) => asList<T>(path, d),
+    select: (d) => asList<T>(url, d),
+    // The same list in another order keeps its rows until they come back sorted:
+    // a blank would close the record open beside it. Another list never does.
+    placeholderData: (was, before) =>
+      path && String(before?.queryKey[2] ?? "").replace(SORT_LAST, "") === path ? was : undefined,
   });
 
   const reload = React.useCallback(() => {
-    if (path) void qc.invalidateQueries({ queryKey: tenantKey(path) });
-  }, [qc, path]);
+    if (url) void qc.invalidateQueries({ queryKey: tenantKey(url) });
+  }, [qc, url]);
 
   // The ONE correct errMsg call on a hook error: q.error is a thrown ApiError,
   // not the formatted string. Callers receive the string — see the header.
@@ -371,6 +384,8 @@ export type PagedList<T> = {
   reload: () => void;
   /** Rows matching the filter across ALL pages, not just the loaded one. */
   total: number;
+  /** What the server counted over all of them for the tiles above the list, when it did. */
+  figures: Record<string, unknown> | null;
   /** ZERO-based, echoing the `page` param. */
   page: number;
   pageSize: number;
@@ -451,6 +466,7 @@ export function useListPaged<T = Record<string, unknown>>(
     loading: query.data === undefined && !error,
     reload,
     total,
+    figures: (query.data?.meta?.figures as Record<string, unknown> | undefined) ?? null,
     page: safePage,
     pageSize,
     pageCount: Math.max(1, Math.ceil(total / pageSize)),

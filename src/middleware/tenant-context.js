@@ -12,6 +12,7 @@ const { AppError } = require("../utils/errors");
 const { config } = require("../config/env");
 const { logger } = require("../config/logger");
 const { runAfterCommit, dropAfterCommit } = require("../shared/db/tx");
+const viewers = require("../shared/db/viewer");
 
 /**
  * How long one request may hold its tenant connection before it is reported as
@@ -185,7 +186,7 @@ function tenantContext(req, res, next) {
     if (lease) return Promise.resolve(lease);
     if (!acquiring) {
       acquiring = registry
-        .acquire(req.tenant, wantEnv)
+        .acquire(req.tenant, wantEnv, { viewer: ctx.viewer })
         .then((client) => {
           if (released) {
             client.release();
@@ -212,6 +213,9 @@ function tenantContext(req, res, next) {
       const client = await acquireLease(wantEnv);
       if (!client) return false;
     }
+    // Signed in since the connection was taken (a middleware before `auth` used
+    // it): the database is told who is reading before the next query.
+    if (!registry.POOLED && lease[viewers.VIEWER] !== ctx.viewer) await viewers.setViewer(lease, ctx.viewer);
     if (leaseEnv === wantEnv) return true;
     const client = lease;
     const schema =
@@ -247,7 +251,7 @@ function tenantContext(req, res, next) {
         new AppError("CLIENT_CLOSED_REQUEST", "The request was closed before its database connection was ready", 499),
       );
     }
-    return registry.withTenantConnection(req.tenant, wantEnv, fn);
+    return registry.withTenantConnection(req.tenant, wantEnv, fn, { viewer: ctx.viewer });
   }
 
   /**
@@ -319,7 +323,7 @@ function tenantContext(req, res, next) {
     lease = null;
     leaseWatch.stop();
     dropAfterCommit(client);
-    client.release();
+    viewers.release(client);
   }
 
   /**
@@ -389,7 +393,14 @@ function tenantContext(req, res, next) {
    */
   req.tenantDbIn = (wantEnv, fn) => withPinned(wantEnv === "sandbox" ? "sandbox" : "live", fn);
 
+  // The company wall (ACC-09): who reads. Nobody until `auth` names the person
+  // or the route says it has no reader (middleware/public-reader.js).
+  req.viewAs = (viewer) => {
+    ctx.viewer = viewers.normalise(viewer);
+  };
+
   const ctx = {
+    viewer: viewers.NOBODY,
     tenant: req.tenant.slug,
     userId: req.user ? req.user.user_id : null,
     // OBS-E3: the correlation id was minted by requestIdMiddleware and then

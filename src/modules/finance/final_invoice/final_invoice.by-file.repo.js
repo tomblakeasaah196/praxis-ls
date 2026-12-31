@@ -18,6 +18,7 @@ const { POSTED_SQL, netBilledSql, receivedSql, owedSql } = require("../../../sha
 const { keptSql } = require("../../../shared/finance/deposits.sql");
 const { requestPaidSql } = require("../../../shared/finance/entry-stands.sql");
 const { restSql } = require("../../../shared/finance/receipts.sql");
+const { sortable } = require("../../../shared/records/changed-at");
 
 const ISSUED = `(i.type = 'FINAL' AND i.status IN ${POSTED_SQL})`;
 const ACCEPTED = "q.status IN ('ACCEPTED', 'CONVERTED') AND q.superseded_at IS NULL";
@@ -83,13 +84,15 @@ function narrowed(q, params) {
   return wh.length ? `WHERE ${wh.join(" AND ")}` : "";
 }
 
+const ORDER = sortable("dossier", "f", { created_at: "f.created_at" });
+
 /** One page of files, the newest first, and how many the filter keeps. */
 async function listPaged(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const where = narrowed(q, params);
   const { rows } = await client.query(
-    `SELECT f.*, ${TOTAL_COL} FROM (${FILES}) f ${where} ORDER BY f.created_at DESC, f.dossier_id LIMIT $1 OFFSET $2`,
+    `SELECT f.*, ${ORDER.changed}, ${TOTAL_COL} FROM (${FILES}) f ${where} ORDER BY ${ORDER.by(q, "f.created_at DESC")}, f.dossier_id LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows);

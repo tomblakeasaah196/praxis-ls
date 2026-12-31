@@ -16,6 +16,7 @@ import * as React from "react";
 import { AmountInput } from "@/components/amount-input";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { OtherAmount } from "@/components/other-amount";
+import { ClientSelect } from "@/components/record-select";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { DateField } from "@/components/ui/date-field";
@@ -31,12 +32,14 @@ import * as fin from "@/lib/finance-api";
 import { dateFmt, money } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
+import { ALL_ACCOUNTS } from "@/lib/treasury-api";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useDossierRef } from "@/lib/use-dossier-refs";
 import { useExchange } from "@/lib/use-exchange";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
+import { pickedOf, type Picked } from "@/lib/picked";
 import { DepositCovers, DisbursementPart } from "./deposit-covers";
-import { useOptions, optionLabel, withChosen } from "./shared";
+import { useOptions, optionLabel } from "./shared";
 import { useDepositShare } from "./use-deposit-share";
 
 const NO_FILE = { id: "", clientId: "", entityId: "" };
@@ -58,7 +61,7 @@ const KIND_OF_METHOD: Record<PaidClaim["method"], string> = { BANK: "BANK", CHEQ
 /** What is known before anybody types. */
 type Start = {
   file?: { id: string; clientId: string; entityId: string };
-  client?: fin.Option | null;
+  client?: Picked;
   depositInvoiceId?: string;
   claim?: PaidClaim;
 };
@@ -104,7 +107,7 @@ function OnDepositInvoice({ id, ...rest }: Props & { id: string }) {
     <RecordWindow
       start={{
         file: { id: it.dossier_id, clientId: it.client_id, entityId: it.entity_id },
-        client: { id: it.client_id, label: it.client_name || "" },
+        client: pickedOf(it.client_id, it.client_name),
         depositInvoiceId: it.deposit_invoice_id,
       }}
       {...rest}
@@ -120,7 +123,7 @@ function OnClaim({ claim, ...rest }: Props & { claim: PaidClaim }) {
     <RecordWindow
       start={{
         claim,
-        client: { id: claim.client_id, label: claim.client_name || "" },
+        client: pickedOf(claim.client_id, claim.client_name),
         file: file ? { id: file.dossier_id, clientId: claim.client_id, entityId: String(file.entity_id || "") } : undefined,
       }}
       {...rest}
@@ -131,13 +134,11 @@ function OnClaim({ claim, ...rest }: Props & { claim: PaidClaim }) {
 function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
   const { claim } = start;
   const { opts: entities } = useOptions(fin.loadEntities, true);
-  const { opts: clients } = useOptions(fin.loadClients, true);
-  const { rows: treasury } = useList<fin.TreasuryAccount>("/treasury-accounts");
+  const { rows: treasury } = useList<fin.TreasuryAccount>(ALL_ACCOUNTS);
 
   const [entityId, setEntityId] = React.useState(start.file?.entityId || "");
-  const [clientId, setClientId] = React.useState(start.client?.id || "");
-  /** The chosen file's client, named even when the list does not reach it. */
-  const [fileClient, setFileClient] = React.useState<fin.Option | null>(start.client || null);
+  const [client, setClient] = React.useState<Picked>(start.client || null);
+  const clientId = client?.id ?? "";
   /** The file, with whose it is: choosing another client or company lets go of it. */
   const [file, setFile] = React.useState(start.file || NO_FILE);
   /** What was typed; until then the amount is what the client says, or what is left on the deposit invoice. */
@@ -266,20 +267,15 @@ function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
             </Select>
           </Field>
           <Field label={tr("Client")} required>
-            <Select
-              value={clientId}
-              onChange={(e) => {
-                setClientId(e.target.value);
-                if (file.clientId !== e.target.value) letGoOfFile();
+            <ClientSelect
+              value={client}
+              onChange={(picked) => {
+                setClient(picked);
+                if (file.clientId !== (picked?.id ?? "")) letGoOfFile();
               }}
-            >
-              <option value="">{tr("Select client…")}</option>
-              {withChosen(clients, fileClient).map((o) => (
-                <option key={o.id} value={o.id}>
-                  {optionLabel(o)}
-                </option>
-              ))}
-            </Select>
+              // Taken off, the files of every client can be searched again.
+              clearable
+            />
           </Field>
           <OperationsFilePicker
             required
@@ -292,10 +288,7 @@ function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
               setFile(its);
               setPickedInvoice(null);
               if (its.entityId) chooseEntity(its.entityId);
-              if (its.clientId) {
-                setFileClient({ id: its.clientId, label: String(picked.client_name || "") });
-                setClientId(its.clientId);
-              }
+              if (its.clientId) setClient(pickedOf(its.clientId, picked.client_name));
             }}
             onClear={letGoOfFile}
           />

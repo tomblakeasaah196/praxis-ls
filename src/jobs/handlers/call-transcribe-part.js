@@ -13,6 +13,10 @@
  * (smartcomm.call.gate) and, if that slot is in the future, waits for it as a
  * delayed job, once. A part the provider limiters cannot take yet waits the
  * same way. Waiting is not an attempt: no provider has been called.
+ *
+ * The part of a person in a group call is another matter (smartcomm.call.speech
+ * .js): it is listened to first, may wait for more of that person's voice, and
+ * asks for its company's turn only when there is something to send.
  */
 "use strict";
 
@@ -20,6 +24,9 @@ const { DelayedError } = require("bullmq");
 const registry = require("../../services/tenant/registry.service");
 const { withTenantSlot } = require("../tenant-db-slots");
 const pipeline = require("../../modules/smartcomm/smartcomm.call.pipeline.service");
+const speech = require("../../modules/smartcomm/smartcomm.call.speech");
+const { isSide } = require("../../modules/smartcomm/smartcomm.call.vocab");
+const { SIDES } = require("../../modules/smartcomm/smartcomm.call.sides");
 const gate = require("../../modules/smartcomm/smartcomm.call.gate");
 const signals = require("../../modules/smartcomm/smartcomm.call.signals");
 const { logger } = require("../../config/logger");
@@ -41,11 +48,12 @@ function redisOrNull() {
 
 module.exports = async function callTranscribePart(job, token) {
   const { callId, side, partIndex, tenantMeta, env = "live", origin = "upload", slotAt = null, queuedAt = null } = job.data || {};
-  if (!callId || !tenantMeta || !pipeline.SIDES.includes(side) || !(Number(partIndex) >= 1)
+  if (!callId || !tenantMeta || !isSide(side) || !(Number(partIndex) >= 1)
       || (env !== "live" && env !== "sandbox")) {
     throw new Error("call-transcribe-part requires callId, side, partIndex + a live or sandbox tenant");
   }
-  if (!slotAt) {
+  const ofTwo = SIDES.includes(side);
+  if (ofTwo && !slotAt) {
     const ms = await gate.reserveTenantSlot(redisOrNull(), { slug: tenantMeta.slug });
     if (ms > 0) await wait(job, token, ms, { slotAt: Date.now() + ms });
   }
@@ -53,16 +61,15 @@ module.exports = async function callTranscribePart(job, token) {
   const withDb = (fn) => withTenantSlot(tenantMeta.slug, () => registry.withTenantConnection(tenantMeta, env, fn));
   let result;
   try {
-    result = await pipeline.transcribePartJob({
-      withDb, callId, side, partIndex: Number(partIndex), tenantMeta, env, origin,
-    });
+    const part = { withDb, callId, side, partIndex: Number(partIndex), tenantMeta, env, origin };
+    result = ofTwo ? await pipeline.transcribePartJob(part) : await speech.groupPartJob({ ...part, slotAt });
   } catch (err) {
     await signals.partDone({ slug: tenantMeta.slug, env, jobId: job.id, queuedAt });
     throw err;
   }
   if (result && result.deferred) {
     logger.debug({ callId, side, partIndex, retryInMs: result.retryInMs }, "call-transcribe-part: provider limiters full, waiting");
-    await wait(job, token, result.retryInMs, { slotAt: slotAt || Date.now() });
+    await wait(job, token, result.retryInMs, { slotAt: ofTwo ? slotAt || Date.now() : result.slotAt });
   }
   await signals.partDone({ slug: tenantMeta.slug, env, jobId: job.id, queuedAt });
   logger.info({ callId, side, partIndex, env, origin, result }, "call-transcribe-part finished");

@@ -19,7 +19,7 @@
  *                       the button is disabled with the reason on any other.
  */
 const { z } = require("zod");
-const { uuid, isoDate } = require("./common");
+const { uuid, isoDate, sort } = require("./common");
 const { lineAmount, lineCost } = require("../rules/line-money");
 const { round, sumOf } = require("../rules/rounding");
 const { BASES: DEPOSIT_BASES } = require("../rules/deposit-asked");
@@ -160,6 +160,17 @@ const familyPrices = z
   .record(z.string().trim().min(1).max(160), z.number().nonnegative().max(1e13))
   .refine((m) => Object.keys(m).length <= 60, { message: "At most 60 families." });
 
+/**
+ * How many of each family, and the price for one typed with it:
+ * `{ "<family key>": { qty, unit_price } }`. `unit_price` is null while nobody
+ * typed one: another quantity then shares the same total, and after that it
+ * changes it (owner, 31/12/2026). It says how the total reads, on the worksheet
+ * and on the papers. Our costs, and the lines, keep their own quantities.
+ */
+const familyUnits = z
+  .record(z.string().trim().min(1).max(160), z.object({ qty: z.number().positive().max(1e9), unit_price: z.number().nonnegative().max(1e13).nullable().optional() }).strict())
+  .refine((m) => Object.keys(m).length <= 60, { message: "At most 60 families." });
+
 /** Why a family cannot be sold at one price, in the words its writer reads. */
 const FAMILY_PRICE_REFUSALS = Object.freeze({
   DIFFERENT_VAT: "These services have different VAT. Type a price on each.",
@@ -242,6 +253,55 @@ function holdFamilyPrices(lines, prices, { keyOf, vatOf, decimals }) {
   return { lines: out, refused };
 }
 
+/* ── how many, and at what price for one (owner, 31/12/2026) ─────────────── */
+
+const isAmount = (v) => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
+const comesTo = (unit, qty, amount, decimals) => round(unit * qty, decimals) === round(amount, decimals);
+
+/** The one quantity some lines all have, or null when they count different things. */
+function sharedQty(lines) {
+  const counts = new Set(lines.map((l) => Number(l.qty) || 1));
+  return counts.size === 1 ? [...counts][0] : null;
+}
+
+/**
+ * A family on one row: `{ qty, unit, exact }`, how many and at what price for
+ * one, for the screen and for every paper.
+ *
+ * The quantity is the one typed for the family (`typed.qty`), else the one its
+ * lines share: four containers of shipping, of port charges and of caution are
+ * four of the family. Lines that count different things (5 employees, 1 service
+ * fee) are one, at the family's total.
+ *
+ * The price for one is the one typed with it (`typed.unit_price`), else what the
+ * lines' own prices for one add up to (`line.unit`), else the amount shared over
+ * the quantity: the first of them that comes back to the amount. It keeps two
+ * decimals, as every price for one, so an amount can be out of reach (1,000.00
+ * for 3): `exact` is false, and a paper prints one, at the amount (`printedUnit`).
+ */
+function familyUnit(lines, amount, { typed = null, decimals }) {
+  const list = Array.isArray(lines) ? lines : [];
+  const common = sharedQty(list);
+  const own = Number(typed && typed.qty) > 0;
+  const qty = own ? Number(typed.qty) : common || 1;
+  if (qty === 1) return { qty, unit: round(amount, decimals), exact: true };
+  const candidates = [];
+  if (own && isAmount(typed.unit_price)) candidates.push(Number(typed.unit_price));
+  if (qty === common && list.every((l) => isAmount(l.unit))) {
+    candidates.push(round(list.reduce((sum, l) => sum + Number(l.unit), 0), 2));
+  }
+  const shared = round(amount / qty, 2);
+  candidates.push(shared);
+  const unit = candidates.find((u) => comesTo(u, qty, amount, decimals));
+  return unit === undefined ? { qty, unit: shared, exact: false } : { qty, unit, exact: true };
+}
+
+/** The same as a paper prints it: its quantity times its unit price is always its amount. */
+function printedUnit(lines, amount, opts) {
+  const { qty, unit, exact } = familyUnit(lines, amount, opts);
+  return exact ? { qty, unit } : { qty: 1, unit: round(amount, opts.decimals) };
+}
+
 /** Price, cost and what is left, from two sums. Percent is on the price, to one decimal; null with no price. */
 function marginOf(price, cost, decimals) {
   const p = round(price, decimals);
@@ -314,6 +374,7 @@ const documentFields = {
   payment_terms_days: z.number().int().min(0, "Payment days cannot be negative.").max(365, "At most 365 days.").nullable().optional(),
   family_billing: familyBilling.optional(),
   family_prices: familyPrices.optional(),
+  family_units: familyUnits.optional(),
 };
 
 /** A template's defaults for one section (the leanest builder: on/off, words per language). */
@@ -419,11 +480,12 @@ function hasItsFigure(v, ctx) {
 const askDeposit = z.object(depositFields).strict().superRefine(hasItsFigure);
 const aiAskDeposit = z.object({ ...depositFields, quotation_id: uuid }).strict().superRefine(hasItsFigure);
 
-/** Billing, Pro Formas: its search and its page. */
+/** Billing, Pro Formas: its search, its order and its page. */
 const proFormasQuery = z.object({
   q: z.string().trim().max(120).optional(),
   client_id: uuid.optional(),
   dossier_id: uuid.optional(),
+  sort,
   limit: z.coerce.number().int().positive().optional(),
   offset: z.coerce.number().int().nonnegative().optional(),
 });
@@ -467,6 +529,6 @@ module.exports = {
   section, sections, documentFields, templateSection, templateSections, template, templatePatch,
   send, revise, share, ACCEPTANCE_WAYS, recordAcceptance, aiRecordAcceptance, askDeposit, aiAskDeposit, proFormasQuery, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,
   FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, MAX_NOTES, familyBilling, familyPrices, termsSettings,
-  FAMILY_PRICE_REFUSALS, shareFamilyPrice, holdFamilyPrices,
+  FAMILY_PRICE_REFUSALS, shareFamilyPrice, holdFamilyPrices, familyUnits, familyUnit, printedUnit,
   marginOf, figuresOf, needsLossReason, LOSS_REASON_MIN, submitForApproval,
 };

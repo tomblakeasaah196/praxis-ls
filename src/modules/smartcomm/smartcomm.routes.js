@@ -23,6 +23,8 @@ const c = require("./smartcomm.controller");
 const v = require("./smartcomm.validator");
 const { singleFile } = require("../../shared/http/upload.middleware");
 const { makeLimiter } = require("../../shared/http/rate-limit");
+const { requireFeature } = require("../../middleware/feature-gate");
+const { callKeyAuth } = require("./smartcomm.call.key");
 
 const M = "MOD-64T";
 const view = requirePermission(M, "view");
@@ -31,13 +33,52 @@ const SETUP = "MOD-64S";
 const setupView = requirePermission(SETUP, "view");
 const setupCreate = requirePermission(SETUP, "create");
 const router = express.Router();
-router.use(authMiddleware);
-// A message the app wrote for its sender, and a task's own title on its card, are said in the reader's language.
-router.use(readerSteps);
 
 /** Rate limits here are per person, in their company. */
 const byUser = (name) => (req) => `${name}:${(req.tenant && req.tenant.slug) || "-"}:${(req.user && req.user.user_id) || req.ip}`;
 const MINUTE = 60 * 1000;
+/** Postgres reads a uuid written upper-case, without hyphens or in braces as the
+ *  same id; a limit counted per record must too, or each spelling gets its own. */
+const plainId = (id) => String(id).toLowerCase().replace(/[^0-9a-f]/g, "");
+// The in-call media beat (FN-2): one every 20 s per participant, so 3/min is
+// the honest rate. 12 leaves room for a retry and a second device without
+// letting a loop hammer Redis.
+const aliveLimiter = makeLimiter({ name: "call-alive", max: 12, windowMs: MINUTE, keyGenerator: byUser("alive") });
+
+// ── The call a page holds, by the call's own key (owner, 29/12/2026) ───────
+//
+// ABOVE the sign-in, on purpose: a locked page has no session, and it still
+// has to end its call, say it is alive and send its recording. Each route is
+// opened by a signed key for ONE call (smartcomm.call.key.js), which is given
+// out by dial and answer, both behind sign-in and the Calls rights. The call is
+// the key's: there is no id in these addresses. Ending a call is not behind the
+// `calls` feature: switching calls off must not take End Call away.
+const heldCall = express.Router();
+const heldLimiter = makeLimiter({ name: "call-held", max: 60, windowMs: MINUTE, keyGenerator: byUser("held") });
+heldCall.get("/", callKeyAuth, heldLimiter, c.heldCall);
+heldCall.post("/alive", callKeyAuth, aliveLimiter, v.callAlive, c.callAlive);
+heldCall.post("/hangup", callKeyAuth, v.callHangup, c.hangupCall);
+// A group call: leave it, and come back into it after a refresh. The key opens
+// `join` only to somebody who is still on the call.
+heldCall.post("/leave", callKeyAuth, v.groupLeave, c.leaveCall);
+heldCall.post("/join", callKeyAuth, heldLimiter, v.groupJoin, c.joinCall);
+// A window goes on being shown while Praxis is locked, and is stopped from there.
+heldCall.post("/show", callKeyAuth, heldLimiter, v.groupShow, c.showOnCall);
+heldCall.post("/screen", callKeyAuth, heldLimiter, c.callScreen);
+// A locked phone loses its microphone too, and a locked page can be refreshed.
+heldCall.post("/hold", callKeyAuth, heldLimiter, v.callHold, c.holdCall);
+heldCall.post("/resume", callKeyAuth, heldLimiter, c.resumeCall);
+heldCall.post("/view", callKeyAuth, heldLimiter, v.callView, c.callView);
+heldCall.post("/rejoin", callKeyAuth, heldLimiter, v.callRejoin, c.rejoinCall);
+heldCall.post("/fail", callKeyAuth, v.callFailed, c.callFailed);
+heldCall.post("/recording", callKeyAuth, requireFeature("call_recording"), singleFile("file"), v.callRecording, c.uploadCallRecording);
+heldCall.post("/recording/complete", callKeyAuth, requireFeature("call_recording"), v.callRecordingComplete, c.completeCallRecording);
+router.use("/held-call", heldCall);
+
+router.use(authMiddleware);
+// A message the app wrote for its sender, and a task's own title on its card, are said in the reader's language.
+router.use(readerSteps);
+
 const cleanUpLimiter = makeLimiter({ name: "chat-clean-up", max: 12, windowMs: MINUTE, keyGenerator: byUser("cleanup") });
 
 // outbound provider config (WhatsApp / email) — set + live test. Writes/tests
@@ -247,7 +288,6 @@ router.get("/messages/:messageId/info", view, c.messageInfo);
 // acknowledging a message — each of those is the user's own state in an
 // interaction they are part of, and the other participant only ever sees the
 // state change, never anything the actor wrote.
-const { requireFeature } = require("../../middleware/feature-gate");
 const callsOn = requireFeature("calls");
 /**
  * The RECORD flag (PR-2 decision row 2) on top of `calls`: calls can be live
@@ -264,26 +304,57 @@ const recordOn = requireFeature("call_recording");
  * limit, since only it knows who is being rung.
  */
 const dialLimiter = makeLimiter({ name: "call-dial", max: 8, windowMs: MINUTE, keyGenerator: byUser("dial") });
+// Each change while it rings replaces the notification on the other person's devices.
+const recordLimiter = makeLimiter({ name: "call-record", max: 20, windowMs: MINUTE, keyGenerator: byUser("record") });
 const turnLimiter = makeLimiter({ name: "call-turn", max: 30, windowMs: 10 * MINUTE, keyGenerator: byUser("turn") });
 const rerunLimiter = makeLimiter({ name: "call-part-rerun", max: 10, windowMs: 10 * MINUTE, keyGenerator: byUser("rerun") });
-// The in-call media beat (FN-2): one every 20 s per participant, so 3/min is
-// the honest rate. 12 leaves room for a retry and a second device without
-// letting a loop hammer Redis.
-const aliveLimiter = makeLimiter({ name: "call-alive", max: 12, windowMs: MINUTE, keyGenerator: byUser("alive") });
 // A test ring is a real, high-urgency push: a few per person are plenty.
 const testRingLimiter = makeLimiter({ name: "call-test-ring", max: 5, windowMs: 10 * MINUTE, keyGenerator: byUser("testring") });
 const regenerateLimiter = makeLimiter({
   name: "call-regenerate",
   max: 3,
   windowMs: 10 * MINUTE,
-  // Postgres reads a uuid written upper-case, without hyphens or in braces
-  // as the same id; the key must too, or each spelling gets its own budget.
-  keyGenerator: (req) => `regen:${(req.tenant && req.tenant.slug) || "-"}:${String(req.params.id).toLowerCase().replace(/[^0-9a-f]/g, "")}`,
+  keyGenerator: (req) => `regen:${(req.tenant && req.tenant.slug) || "-"}:${plainId(req.params.id)}`,
 });
+// A person going in and out of a call: far more than anybody needs, far less
+// than a loop would send.
+const holdLimiter = makeLimiter({ name: "call-hold", max: 60, windowMs: MINUTE, keyGenerator: byUser("hold") });
 const CALLS = "MOD-64V";
 const callView = requirePermission(CALLS, "view");
 const callCreate = requirePermission(CALLS, "create");
 router.post("/calls", callCreate, callsOn, dialLimiter, v.callCreate, c.createCall);
+
+// ── Group calls (16530; guide §3.8) ────────────────────────────────────────
+//
+// `group_calls` on top of `calls`: one-to-one calls work without it. Leaving,
+// saying no, and ending a call are not behind it, as End Call is not behind
+// `calls` for a page that is on one: a switch must not hold people on a call.
+const groupCallsOn = requireFeature("group_calls");
+/** One coming back after a cut can take many tries, and each is a new pass. */
+const joinLimiter = makeLimiter({ name: "call-join", max: 60, windowMs: 10 * MINUTE, keyGenerator: byUser("join") });
+const peopleLimiter = makeLimiter({ name: "call-people", max: 10, windowMs: MINUTE, keyGenerator: byUser("people") });
+/** Per call: two people who lead it one after the other share it. */
+const hostLimiter = makeLimiter({
+  name: "call-host", max: 60, windowMs: MINUTE,
+  keyGenerator: (req) => `callhost:${(req.tenant && req.tenant.slug) || "-"}:${plainId(req.params.id)}`,
+});
+router.post("/calls/group", callCreate, callsOn, groupCallsOn, dialLimiter, v.groupStart, c.startGroupCall);
+router.post("/calls/:id/join", callView, callsOn, groupCallsOn, joinLimiter, v.groupJoin, c.joinCall);
+router.post("/calls/:id/leave", callView, v.groupLeave, c.leaveCall);
+router.post("/calls/:id/people", callView, callsOn, groupCallsOn, peopleLimiter, v.groupPeople, c.addToCall);
+router.delete("/calls/:id/people/:userId", callView, callsOn, groupCallsOn, hostLimiter, c.removeFromCall);
+router.post("/calls/:id/people/:userId/mute", callView, callsOn, groupCallsOn, hostLimiter, c.muteOnCall);
+router.post("/calls/:id/mute-all", callView, callsOn, groupCallsOn, hostLimiter, c.muteAllOnCall);
+router.post("/calls/:id/lock", callView, callsOn, groupCallsOn, hostLimiter, v.groupLock, c.lockCall);
+router.post("/calls/:id/host", callView, callsOn, groupCallsOn, hostLimiter, v.groupHost, c.setCallHost);
+// Counted per person: two people who press at once are two people.
+const showLimiter = makeLimiter({ name: "call-show", max: 30, windowMs: MINUTE, keyGenerator: byUser("show") });
+/** Stopping is no more behind the switch than leaving is. */
+const toBegin = (gate) => (req, res, next) => (req.body.on ? gate(req, res, next) : next());
+router.post("/calls/:id/show", callView, showLimiter, v.groupShow, toBegin(callsOn), toBegin(groupCallsOn), c.showOnCall);
+// The way in to the picture in a call of two; one coming back takes many tries.
+router.post("/calls/:id/screen", callView, callsOn, groupCallsOn, joinLimiter, c.callScreen);
+router.post("/calls/:id/end", callView, hostLimiter, c.endCallForAll);
 
 // ── Test calls (PR-7, owner decision O5) ───────────────────────────────────
 //
@@ -299,12 +370,15 @@ router.get("/diagnostics/runs/:id", test, callsOn, c.diagGet);
 router.post("/diagnostics/runs/:id/signal", test, callsOn, v.diagSignal, c.diagSignal);
 router.post("/diagnostics/runs/:id/ring", test, callsOn, diagLimiter, v.diagRing, c.diagRing);
 router.get("/diagnostics/runs/:id/ice", test, callsOn, c.diagIce);
+router.post("/diagnostics/runs/:id/room", test, callsOn, diagLimiter, c.diagRoom);
 router.put("/diagnostics/runs/:id/steps/:key", test, callsOn, v.diagStep, c.diagStep);
 router.post("/diagnostics/runs/:id/parts", test, callsOn, singleFile("file"), v.diagPart, c.diagPart);
 router.post("/diagnostics/runs/:id/finish", test, callsOn, c.diagFinish);
-// PR-4. Declared before `/calls/:id`, which would otherwise read "ringing"
-// and "test-ring" as call ids.
+// PR-4. Declared before `/calls/:id`, which would otherwise read "ringing",
+// "current" and "test-ring" as call ids.
 router.get("/calls/ringing", callView, callsOn, c.listRingingCalls);
+// The call I am on, on whichever device (owner, 29/12/2026).
+router.get("/calls/current", callView, callsOn, c.currentCall);
 router.post("/calls/test-ring", callView, callsOn, testRingLimiter, v.callTestRing, c.testRing);
 // PR-6 (audit G2): who receives this tenant's call data, from the configured
 // vendors. Read by Settings → Calls. The companies are named to a settings
@@ -325,13 +399,23 @@ router.put("/calls/screen", requirePermission("MOD-70", "edit"), v.callScreen, c
 // PR-6 (audit G3): a settings admin erases one person's call records.
 router.post("/calls/erase-user", requirePermission("MOD-70", "edit"), v.callEraseUser, c.eraseUserCallRecords);
 router.post("/calls/:id/accept", callView, callsOn, v.callAccept, c.acceptCall);
+// The caller, and only the caller, decides whether the call is recorded (G0). Not
+// behind the recording feature: switched off, the service answers with a sentence.
+router.post("/calls/:id/record", callView, callsOn, recordLimiter, v.callRecord, c.recordCall);
 router.post("/calls/:id/decline", callView, callsOn, c.declineCall);
 router.post("/calls/:id/hangup", callView, callsOn, v.callHangup, c.hangupCall);
 // ICE exhausted — the engine gives up before the call ever connected.
 router.post("/calls/:id/fail", callView, callsOn, v.callFailed, c.callFailed);
 // FN-2. Deliberately NOT a socket event: this is what a browser sends when
 // its socket is the thing that died.
-router.post("/calls/:id/alive", callView, callsOn, aliveLimiter, c.callAlive);
+router.post("/calls/:id/alive", callView, callsOn, aliveLimiter, v.callAlive, c.callAlive);
+// Coming back after a refresh or on another device, on hold, and going from one
+// call to the other (owner, 29/12/2026). `view`, like every transition above.
+router.post("/calls/:id/rejoin", callView, callsOn, holdLimiter, v.callRejoin, c.rejoinCall);
+router.post("/calls/:id/hold", callView, callsOn, holdLimiter, v.callHold, c.holdCall);
+router.post("/calls/:id/resume", callView, callsOn, holdLimiter, c.resumeCall);
+router.post("/calls/:id/switch", callView, callsOn, holdLimiter, c.switchCall);
+router.post("/calls/:id/view", callView, callsOn, holdLimiter, v.callView, c.callView);
 router.get("/calls", callView, callsOn, c.listCalls);
 router.get("/calls/:id", callView, callsOn, c.getCall);
 // A refreshed TURN credential mid-call (the one minted at dial expires with

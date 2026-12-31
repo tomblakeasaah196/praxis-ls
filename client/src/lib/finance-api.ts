@@ -1,8 +1,9 @@
 /**
  * Finance write-path helpers + option loaders. Thin typed wrappers over the
  * tenant() client for the Phase 1 posting endpoints, plus the master-data
- * lookups the forms need as dropdowns (entities, clients, dictionary items,
- * postable accounts). Kept out of the page files so the forms stay declarative.
+ * lookups the forms need as dropdowns (entities, postable accounts). Kept out of
+ * the page files so the forms stay declarative. A list that can pass 50 rows is
+ * not a dropdown: its field searches it (`components/record-select`).
  */
 import { tenant, tenantWithProgress } from "@/lib/api-client";
 import type { BooksDay } from "@/lib/books-day";
@@ -16,24 +17,6 @@ export async function loadEntities(): Promise<Option[]> {
   return (rows || []).map((r) => ({
     id: String(r.entity_id),
     label: String(r.legal_name ?? r.code ?? r.entity_id),
-    extra: r.code ? String(r.code) : undefined,
-  }));
-}
-
-export async function loadClients(): Promise<Option[]> {
-  const rows = await tenant<Record<string, unknown>[]>("/clients");
-  return (rows || []).map((r) => ({
-    id: String(r.client_id),
-    label: String(r.name ?? r.client_id),
-    extra: r.ref ? String(r.ref) : undefined,
-  }));
-}
-
-export async function loadDictionaryItems(): Promise<Option[]> {
-  const rows = await tenant<Record<string, unknown>[]>("/financial-dictionary");
-  return (rows || []).map((r) => ({
-    id: String(r.dictionary_item_id),
-    label: String(r.label_fr ?? r.code ?? r.dictionary_item_id),
     extra: r.code ? String(r.code) : undefined,
   }));
 }
@@ -179,6 +162,7 @@ export type InvoiceDetail = {
   invoice_id: string;
   entity_id: string;
   client_id?: string | null;
+  client_name?: string | null;
   dossier_id?: string | null;
   status: string;
   /** `container_type_*` are joined from the registry on read (0663) — the id to
@@ -263,23 +247,18 @@ export const TAX_KINDS = [
 export type TaxKind = (typeof TAX_KINDS)[number];
 
 export type TaxDeclaration = {
-  declaration_id: string;
+  tax_declaration_id: string;
   entity_id?: string | null;
   kind: TaxKind | string;
   period_code: string;
   status: "DRAFT" | "COMPUTED" | "APPROVED" | "FILED" | string;
-  amount?: number | string | null;
+  amount_due?: number | string | null;
   due_on?: string | null;
   filed_ref?: string | null;
   filed_on?: string | null;
   created_at?: string | null;
   [k: string]: unknown;
 };
-
-export const listDeclarations = (entityId?: string) =>
-  tenant<TaxDeclaration[]>(
-    `/tax/declarations${entityId ? `?entity_id=${entityId}` : ""}`,
-  );
 
 export const getDeclaration = (id: string) =>
   tenant<TaxDeclaration>(`/tax/declarations/${id}`);
@@ -358,8 +337,6 @@ export type CreditNoteDetail = CreditNote & {
     container_type_fr?: string | null;
   }>;
 };
-
-export const listCreditNotes = () => tenant<CreditNote[]>("/credit-notes");
 
 export const getCreditNote = (id: string) =>
   tenant<CreditNoteDetail>(`/credit-notes/${id}`);
@@ -666,29 +643,6 @@ export type TrialBalance = {
 export const getTrialBalance = () =>
   tenant<TrialBalance>("/statements/trial-balance");
 
-export type InvoiceRow = {
-  invoice_id: string;
-  doc_number?: string | null;
-  client_id?: string | null;
-  dossier_id?: string | null;
-  total_ttc?: number | string | null;
-  payment_due_on?: string | null;
-  /** The day it is dated; for a draft, the day it was saved. */
-  invoice_date?: string | null;
-  /** What is left to pay, once it is posted. */
-  owed?: number | string | null;
-  status: string;
-};
-export const listInvoices = () => tenant<InvoiceRow[]>("/final-invoices");
-export type ProformaRow = {
-  advance_id: string;
-  client_id?: string | null;
-  amount?: number | string | null;
-  applied_amount?: number | string | null;
-  status?: string | null;
-  created_at?: string;
-};
-export const listProformas = () => tenant<ProformaRow[]>("/proformas/advances");
 export type JournalRow = {
   entry_id: string;
   entry_no?: number | null;
@@ -726,8 +680,6 @@ export type TreasuryAccount = {
   coa_code: string;
   currency?: string | null;
 };
-export const listTreasuryAccounts = () =>
-  tenant<TreasuryAccount[]>("/treasury-accounts");
 
 /** A line billed already on other invoices: `billed` there, of the `quoted` the client accepted. */
 export type BilledAgain = { line_no: number; label: string; quoted: number; billed: number; on: BilledOn[] };
@@ -835,7 +787,6 @@ export type AssetInput = {
   acquired_on: string;
 };
 
-export const listAssets = () => tenant<Asset[]>("/assets");
 export const getAsset = (id: string) => tenant<AssetDetail>(`/assets/${id}`);
 export const createAsset = (body: AssetInput) =>
   tenant<Asset>("/assets", { method: "POST", body });

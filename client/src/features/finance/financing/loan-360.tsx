@@ -22,6 +22,7 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
+import { RecordDetails } from "@/components/record-details";
 import * as api from "@/lib/financing-api";
 import { dateFmt, dateTimeFmt, money, num, percentFmt } from "@/lib/format";
 import { menuName, tn, tr, trc, tv } from "@/lib/i18n";
@@ -482,6 +483,7 @@ export function Loan360({ id, variant, onChanged, onRead }: { id: string; varian
           {takes(loan) === "LINE" && <DrawingsPanel loan={loan} />}
           {takes(loan) === "OVERDRAFT" && <OverdraftPanel loan={loan} />}
           <TermsTab loan={loan} />
+          <RecordDetails kind="debt_engagement" id={id} readWith={loan} />
         </div>
       )}
       {active === "payments" && <PaymentsTab loan={loan} onChanged={refresh} onEnter={live && isMoney(loan) ? () => setOpen("table") : undefined} />}

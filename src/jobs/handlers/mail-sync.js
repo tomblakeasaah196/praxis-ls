@@ -45,6 +45,8 @@ module.exports = async function mailSync(job) {
         slug: tenantMeta.slug, tenantMeta, env, stopRequested: stopping.isStopping,
       }));
     }
+    // Mail stored before 16420 in the mailboxes this run cannot read (MAI-33 to 35).
+    if (!stopping.isStopping()) await mail.putRightUnreached(c);
     return { connections: conns.length, results };
   });
 };

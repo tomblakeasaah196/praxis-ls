@@ -70,12 +70,14 @@
  */
 import * as React from "react";
 import { PageContainer } from "@/components/layout/page-container";
-import { PageHeader, DataList, type Column } from "@/components/data-list";
+import { PageHeader, DataList, sortsOf, type Column } from "@/components/data-list";
+import { SortControl } from "@/components/list-order";
 import { EmptyState } from "@/components/ui/states";
 import { Pagination } from "@/components/ui/pagination";
 import { BulkBar } from "@/components/ui/table-controls";
 import type { PageWidth } from "@/lib/layout";
 import type { Density } from "@/lib/density";
+import type { ListOrder } from "@/lib/list-order";
 import type { RowSelection } from "@/lib/use-row-selection";
 
 export type ListPageEmpty = {
@@ -113,6 +115,7 @@ export function ListPage<T extends Record<string, unknown>>({
   freezeFirstColumn,
   maxHeight,
   highlightRowKey,
+  order,
   children,
 }: {
   title: string;
@@ -173,6 +176,9 @@ export function ListPage<T extends Record<string, unknown>>({
   /** Forwarded to `DataList` — highlights the matching row and marks it with
    *  `data-row-key`. See `useFocusRow` for the `?focus=<id>` receiving side. */
   highlightRowKey?: string | null;
+  /** The order of a list the server sorts (`useListOrder`): the Sort menu takes
+   *  its place among the filters, and each row says when it was last changed. */
+  order?: ListOrder;
   /** Modals, drawers and anything else the screen owns. */
   children?: React.ReactNode;
 }) {
@@ -192,10 +198,23 @@ export function ListPage<T extends Record<string, unknown>>({
 
       {tabs}
       {kpis}
-      {toolbar && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          {toolbar}
+      {order ? (
+        // The filters keep their own rows; the Sort menu stays at the right of
+        // the first one, and goes under them on a phone.
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          {toolbar && (
+            <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center justify-between gap-3 sm:basis-0">
+              {toolbar}
+            </div>
+          )}
+          <SortControl order={order} columns={sortsOf(columns)} className="ml-auto" />
         </div>
+      ) : (
+        toolbar && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            {toolbar}
+          </div>
+        )
       )}
 
       {showFilteredEmpty ? (
@@ -219,6 +238,8 @@ export function ListPage<T extends Record<string, unknown>>({
           freezeFirstColumn={freezeFirstColumn}
           maxHeight={maxHeight}
           highlightRowKey={highlightRowKey}
+          order={order}
+          orderMenu={false}
         />
       )}
 
