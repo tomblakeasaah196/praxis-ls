@@ -34,7 +34,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { navT, sectionT, tv, tr } from "@/lib/i18n";
+import { inReaderLanguage, navT, sectionT, tv, tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
@@ -94,6 +94,14 @@ function ChevronRight(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
+type Translate = Parameters<typeof navT>[0];
+
+/** A step's own name, with the tab open on it: "Notifications · Preferences". */
+function stepName(t: Translate, entry: TrailEntry): string {
+  const label = (entry.context ? sectionT : navT)(t, entry.label);
+  return entry.tab ? `${label} · ${inReaderLanguage(entry.tab)}` : label;
+}
+
 /** "Files" with "Operations" above it — the two lines a trail row shows. */
 function EntryLines({ entry }: { entry: TrailEntry }) {
   const { t } = useTranslation();
@@ -104,7 +112,7 @@ function EntryLines({ entry }: { entry: TrailEntry }) {
           {navT(t, entry.context)}
         </span>
       )}
-      <span className="truncate leading-tight">{(entry.context ? sectionT : navT)(t, entry.label)}</span>
+      <span className="truncate leading-tight">{stepName(t, entry)}</span>
     </span>
   );
 }
@@ -134,7 +142,7 @@ function ArrowButton({
     if (enabled) onGo(direction);
   });
 
-  const place = target && [target.context ? navT(t, target.context) : "", (target.context ? sectionT : navT)(t, target.label)].filter(Boolean).join(" · ");
+  const place = target && [target.context ? navT(t, target.context) : "", stepName(t, target)].filter(Boolean).join(" · ");
   const tip = place
     ? tv("{{label}}: {{place}}", { label, place })
     : direction === -1
@@ -167,6 +175,9 @@ function ArrowButton({
         modal={false}
         align="start"
         label={label}
+        // Fifty steps are more than a screen holds: the nearest are in view and
+        // the rest scroll, inside whatever room the window leaves.
+        className="max-h-[min(36rem,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto"
         trigger={
           <span
             className="pointer-events-none absolute inset-0"

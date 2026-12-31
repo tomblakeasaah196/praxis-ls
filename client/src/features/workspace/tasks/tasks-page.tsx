@@ -41,6 +41,7 @@
  */
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
+import { tabStep } from "@/lib/pressed-tab";
 import { cn } from "@/lib/cn";
 import { pageShell } from "@/lib/layout";
 import { useIsWide } from "@/lib/use-media-query";
@@ -178,7 +179,7 @@ export function TasksPage() {
   const showList = React.useCallback(() => {
     const next = new URLSearchParams(params);
     next.set("view", "list");
-    setParams(next, { replace: true });
+    setParams(next, tabStep());
   }, [params, setParams]);
   // Memoised: the effect below depends on it, and a fresh array per render
   // would run that effect on every render.
@@ -267,9 +268,10 @@ export function TasksPage() {
   );
 
   function chooseView(next: "board" | "list") {
+    if (next === view) return;
     if (next === "list") params.set("view", "list");
     else params.delete("view");
-    setParams(params, { replace: true });
+    setParams(params, tabStep());
   }
 
   const closeTask = React.useCallback(() => setSelectedId(null), []);

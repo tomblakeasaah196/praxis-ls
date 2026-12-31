@@ -10,6 +10,7 @@
  */
 
 import * as React from "react";
+import { useUrlTab } from "@/lib/use-url-tab";
 import i18n, { tr, trc, tv, useLang } from "@/lib/i18n";
 import { roleName } from "@/lib/names";
 import { Segmented } from "@/components/ui/segmented";
@@ -408,9 +409,7 @@ function NewReviewForm({
 
 export function AuditPage() {
   const can = useCan("MOD-69");
-  const [tab, setTab] = React.useState<
-    "ledger" | "events" | "reviews" | "restores"
-  >("ledger");
+  const [tab, setTab] = useUrlTab(["ledger", "events", "reviews", "restores"] as const, "ledger");
   const actorName = useActorNames();
   const [q, setQ] = React.useState("");
 

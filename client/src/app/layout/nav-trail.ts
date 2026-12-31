@@ -19,7 +19,7 @@
  * is the record that makes both possible.
  *
  * IT DOES NOT REPLACE BROWSER HISTORY, AND THAT IS DELIBERATE. The arrows call
- * `navigate(±1)`, i.e. the real history stack. This file only OBSERVES that
+ * `navigate(delta)`, i.e. the real history stack. This file only OBSERVES that
  * stack and keeps a labelled shadow of it. A private stack that navigated by
  * pushing URLs would immediately disagree with the browser's own back button
  * and with the mouse's side buttons — two controls doing almost the same thing
@@ -33,8 +33,15 @@
  * goes missing after a deploy (lib/chunk-reload.ts). It is the one identifier
  * that means the same thing before and after the page is thrown away, which is
  * what lets a restored trail line back up with the stack it describes.
+ *
+ * It is also what makes an arrow open the page it names. The trail can have a
+ * gap (two quick presses, a page that never got as far as the screen), so one
+ * step in this list may be two on the real stack: the distance to travel is the
+ * difference of the two `idx`, never the distance between two rows here.
  */
 
+import { historyIndex, historyKey } from "@/lib/history-index";
+import { pressedTabOf, type PressedTab } from "@/lib/pressed-tab";
 import {
   AREAS,
   areaForPath,
@@ -47,22 +54,25 @@ import {
  * How many steps back the trail remembers.
  *
  * Not a technical ceiling — the browser's own stack is far deeper and
- * `navigate(-1)` would keep working past this. It is the number the hold-menu
- * can list without becoming a scrollable wall, and past which "where was I"
- * stops being a question anybody actually asks. Steps beyond it fall off the
- * oldest end; the arrows simply stop there rather than walking blind.
+ * `navigate(-1)` would keep working past this. It is the number past which
+ * "where was I" stops being a question anybody actually asks. Fifty and not
+ * twenty-five since a pressed tab is a step too; the hold-menu shows about
+ * twelve and scrolls. Steps beyond it fall off the oldest end; the arrows
+ * simply stop there rather than walking blind.
  */
-export const TRAIL_LIMIT = 25;
+export const TRAIL_LIMIT = 50;
 
 /** One place the user has stood. */
 export type TrailEntry = {
   /** `window.history.state.idx` — the stack position this entry occupies.
    *  Monotonic within a tab and restored by the browser across a reload. */
   idx: number;
-  /** `pathname + search`. What the hold-menu shows the user they will land on,
-   *  and what `sameScreen` compares to decide whether closing a record should
-   *  step back or rewrite the URL in place. */
+  /** `pathname + search`. What `behindOutside` reads to find the step a record
+   *  or a page is closed to. */
   url: string;
+  /** React Router's `location.key`: which entry this is, when two of them have
+   *  stood at the same `idx`. */
+  key?: string;
   /** The line shown in the hold-menu and the arrow's tooltip. Route-derived
    *  ("Files") until a screen names it better ("Dossier SLS-2481"). */
   label: string;
@@ -72,6 +82,8 @@ export type TrailEntry = {
    *  re-visit must not overwrite a record title with the route's generic label
    *  — see `applyLocation`. */
   titled?: boolean;
+  /** The tab open on it ("Preferences"), in the words of its strip. */
+  tab?: string;
 };
 
 /** The trail, and where in it the user is standing. `at` is an index into
@@ -82,6 +94,29 @@ export const EMPTY_TRAIL: Trail = { entries: [], at: -1 };
 
 /** React Router's `useNavigationType`, narrowed to what this module branches on. */
 export type NavKind = "PUSH" | "REPLACE" | "POP";
+
+/** The parameters a page keeps its tabs in, the inner strip last. */
+const TAB_PARAMS = ["tab", "view", "sub"] as const;
+
+const queryOf = (url: string) => new URLSearchParams(url.split("?")[1] ?? "");
+
+/** Which tabs an address opens, as one comparable text. */
+const tabsIn = (url: string) => {
+  const q = queryOf(url);
+  return TAB_PARAMS.map((p) => q.get(p) ?? "").join("|");
+};
+
+/**
+ * The tab an address names, for a step nobody pressed a tab to reach: a link
+ * straight to `?view=by-file`. The value is an English word or two, and
+ * `nav-arrows.tsx` puts it in the reader's language. The strip's own words
+ * take its place as soon as one of its tabs is pressed.
+ */
+function tabFromUrl(url: string): string | undefined {
+  const q = queryOf(url);
+  const value = TAB_PARAMS.map((p) => q.get(p)).filter(Boolean).pop();
+  return value && !isOpaque(value) ? value.split("-").map(sentence).join(" ") : undefined;
+}
 
 /**
  * Fold one location into the trail.
@@ -100,29 +135,85 @@ export type NavKind = "PUSH" | "REPLACE" | "POP";
  *       browser's own long-press menu skipping six entries. Splice it in by
  *       `idx` rather than resetting: everything either side of it is still on
  *       the real stack and still reachable.
+ *
+ * A REPLACE that lands FURTHER than where the user stood is a push nobody saw:
+ * replacing never moves, so something was pushed in between and rewritten before
+ * it was drawn. The browser dropped its forward entries then, and so do we.
  */
 export function applyLocation(
   trail: Trail,
   next: TrailEntry,
   kind: NavKind,
 ): Trail {
-  const held = trail.entries.findIndex((e) => e.idx === next.idx);
-
-  // Standing on an entry we already have. Keep the stored copy — a screen may
-  // have named it something the route could never derive — and just move the
-  // cursor. Without this, walking back through five dossiers would relabel
-  // every one of them "Files" on the way past.
-  if (held >= 0 && trail.entries[held].url === next.url) {
-    return { entries: trail.entries, at: held };
-  }
-
+  const here = trail.entries[trail.at];
+  const held = trail.entries.find((e) => e.idx === next.idx);
   const behind = trail.entries.filter((e) => e.idx < next.idx);
-  const ahead = trail.entries.filter((e) => e.idx > next.idx);
+  // The very entry we hold, whatever its kind says: a page keeps the kind it
+  // was opened with, so one stepped back to can still call itself a PUSH.
+  const revisited = !!next.key && held?.key === next.key;
+  const dropsAhead =
+    !revisited && (kind === "PUSH" || (kind === "REPLACE" && !!here && next.idx > here.idx));
+  const ahead = dropsAhead ? [] : trail.entries.filter((e) => e.idx > next.idx);
 
-  return cap({
-    entries: kind === "PUSH" ? [...behind, next] : [...behind, next, ...ahead],
-    at: behind.length,
-  });
+  // Standing on an entry we already have: keep the stored copy, and just move
+  // the cursor. A screen may have named it something the route could never
+  // derive, and without this, walking back through five dossiers would relabel
+  // every one of them "Files" on the way past. An entry rewritten in place (a
+  // filter, a search) keeps its tab while the address still opens that tab.
+  const entry: TrailEntry =
+    held?.url === next.url
+      ? { ...held, key: next.key, tab: next.tab ?? held.tab }
+      : {
+          ...next,
+          tab:
+            next.tab ??
+            (held && sameScreen(held.url, next.url) && tabsIn(held.url) === tabsIn(next.url)
+              ? held.tab
+              : tabFromUrl(next.url)),
+        };
+
+  return cap({ entries: [...behind, entry, ...ahead], at: behind.length });
+}
+
+/** One location, as the router showed it to the provider. */
+export type Visit = { entry: TrailEntry; kind: NavKind; pressed?: PressedTab };
+
+/**
+ * What the router is showing, as a visit, or null when the window has already
+ * moved on to a later entry: a page drawn late, after a second press. Its `idx`
+ * can no longer be read then, and the later page's must never be given to it.
+ */
+export function visitOf(
+  location: { pathname: string; search: string; key: string; state: unknown },
+  kind: NavKind,
+): Visit | null {
+  if (historyKey() !== location.key) return null;
+  const { label, context } = labelForPath(location.pathname);
+  const pressed = pressedTabOf(location.state);
+  return {
+    entry: {
+      idx: historyIndex() ?? 0,
+      url: location.pathname + location.search,
+      key: location.key,
+      label,
+      context,
+      tab: pressed?.to,
+    },
+    kind,
+    pressed,
+  };
+}
+
+/** Fold a visit in. A pressed tab also names the step it was pressed on, which
+ *  until then only had its page's name. */
+export function applyVisit(trail: Trail, { entry, kind, pressed }: Visit): Trail {
+  const here = trail.entries[trail.at];
+  if (kind === "PUSH" && pressed?.from && here && (!here.tab || here.tab === tabFromUrl(here.url))) {
+    const entries = trail.entries.slice();
+    entries[trail.at] = { ...here, tab: pressed.from };
+    trail = { entries, at: trail.at };
+  }
+  return applyLocation(trail, entry, kind);
 }
 
 /**
@@ -157,7 +248,8 @@ export function titleEntry(trail: Trail, label: string): Trail {
   return { entries, at: trail.at };
 }
 
-/** The entry `delta` steps away, or undefined if the trail does not reach. */
+/** The entry `delta` rows away, or undefined if the trail does not reach. Rows of
+ *  this list, not steps of the browser's: see the header on `idx`. */
 export function targetOf(trail: Trail, delta: number): TrailEntry | undefined {
   return trail.entries[trail.at + delta];
 }
@@ -187,12 +279,24 @@ export function stepsFrom(
   }
 }
 
-/** Two urls showing the same screen, ignoring query. Lets a record close by
- *  stepping BACK when the entry behind is the list it opened from, instead of
- *  pushing a second copy of that list onto the stack. */
+/** Two urls showing the same screen, ignoring query. */
 export function sameScreen(a: string, b: string): boolean {
   return a.split("?")[0] === b.split("?")[0];
 }
+
+/**
+ * The nearest step behind that is NOT inside what is being closed.
+ *
+ * Closing leaves in one press. Every tab pressed inside a record is a step, so
+ * "one step back" from its fifth tab is its fourth: the way out is the first
+ * step behind that `inside` says no to.
+ */
+export function behindOutside(trail: Trail, inside: (url: string) => boolean): TrailEntry | undefined {
+  return stepsFrom(trail, -1).find(({ entry }) => !inside(entry.url))?.entry;
+}
+
+/** True when `url` has `param` set: the address of an open record. */
+export const hasParam = (url: string, param: string): boolean => queryOf(url).has(param);
 
 /** A path segment that is an id rather than a word — uuid or a long opaque
  *  token. Never a useful label, so `prettify` skips over them. */
@@ -210,7 +314,12 @@ function prettify(pathname: string): string {
   const segs = pathname.split("/").filter((s) => s && !isOpaque(s));
   const last = segs[segs.length - 1];
   if (!last) return "Control Tower";
-  const words = last.replace(/-/g, " ");
+  return sentence(last);
+}
+
+/** "by-file" -> "By file". */
+function sentence(slug: string): string {
+  const words = slug.replace(/-/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -256,10 +365,42 @@ export const LABELLED_AREAS = AREAS;
  * restored trail still describes the stack it is sitting on. Gone when the tab
  * closes, which is correct: a stack the browser has thrown away must not leave
  * a forward arrow pointing at it.
+ *
+ * ONE PERSON'S, AND ONE STACK'S. The names in it are pages and records somebody
+ * read, so it is kept with who that was (`owner`) and never given to anybody
+ * else, whichever way their session ended; signing out empties it as well
+ * (`forgetTrail`, app/auth/auth-context.tsx). It is also kept with the document
+ * that wrote it (`doc`): a page opened from outside the router — an address
+ * typed in, `location.replace("/")` — starts counting its history at 0 again,
+ * and the old entries would sit "ahead" of it behind a lit Forward arrow that
+ * leads nowhere.
  */
 const STORE_KEY = "praxis.navTrail.v1";
 
-export function loadTrail(storage?: Storage): Trail {
+type Stored = Partial<Trail> & { owner?: string | null; doc?: number };
+
+/** Which load of the page this is. The same for every call until a reload. */
+const documentId = () => window.performance.timeOrigin;
+
+/**
+ * Is a trail written by an earlier document still about THIS history?
+ *
+ * After a reload, always. Otherwise only when the window stands on an entry the
+ * trail holds: Back from another site into the app, a tab the browser put away
+ * and brought back. A document opened afresh stands on an entry with no router
+ * key, which is what tells it from one that was brought back.
+ */
+function sameStack(entries: TrailEntry[]): boolean {
+  const [nav] = window.performance.getEntriesByType?.("navigation") ?? [];
+  const type = (nav as PerformanceNavigationTiming | undefined)?.type;
+  if (!type || type === "reload") return true;
+  const key = historyKey();
+  if (type === "navigate" && key === "default") return false;
+  const url = window.location.pathname + window.location.search;
+  return entries.some((e) => e.idx === historyIndex() && e.key === key && e.url === url);
+}
+
+export function loadTrail(owner: string | null = null, storage?: Storage): Trail {
   const s = storage ?? safeSession();
   if (!s) return EMPTY_TRAIL;
   let raw: string | null = null;
@@ -272,8 +413,9 @@ export function loadTrail(storage?: Storage): Trail {
   }
   if (!raw) return EMPTY_TRAIL;
   try {
-    const parsed = JSON.parse(raw) as Trail;
+    const parsed = JSON.parse(raw) as Stored;
     if (!parsed || !Array.isArray(parsed.entries)) return EMPTY_TRAIL;
+    if ((parsed.owner ?? null) !== owner) return EMPTY_TRAIL;
     // Validated rather than trusted: this is our own write, but it is also a
     // string any extension or an older build of the app could have left behind,
     // and a malformed entry would render an undefined label into the menu.
@@ -281,6 +423,7 @@ export function loadTrail(storage?: Storage): Trail {
       (e): e is TrailEntry =>
         !!e && typeof e.idx === "number" && typeof e.url === "string",
     );
+    if (parsed.doc !== documentId() && !sameStack(entries)) return EMPTY_TRAIL;
     const at = Math.min(Math.max(parsed.at ?? -1, -1), entries.length - 1);
     return { entries, at };
   } catch {
@@ -290,14 +433,25 @@ export function loadTrail(storage?: Storage): Trail {
   }
 }
 
-export function saveTrail(trail: Trail, storage?: Storage): void {
+export function saveTrail(trail: Trail, owner: string | null = null, storage?: Storage): void {
   const s = storage ?? safeSession();
   if (!s) return;
   try {
-    s.setItem(STORE_KEY, JSON.stringify(trail));
+    s.setItem(STORE_KEY, JSON.stringify({ ...trail, owner, doc: documentId() } satisfies Stored));
   } catch {
     /* @silent:storage — quota or a blocked store. The in-memory trail is
        unaffected; only its survival across a reload is lost */
+  }
+}
+
+/** Nobody's any more: signed out here or in another tab, or somebody else is
+ *  signing in. A locked screen keeps it, for the person who unlocks it. */
+export function forgetTrail(storage?: Storage): void {
+  try {
+    (storage ?? safeSession())?.removeItem(STORE_KEY);
+  } catch {
+    /* @silent:storage — a store that cannot be written holds nothing of ours,
+       and `loadTrail` checks whose list it is besides */
   }
 }
 

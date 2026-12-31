@@ -57,6 +57,8 @@ import { TrainingViews } from "./section-view-switch";
 import { STATUS_TONE, MODE_LABEL, sessionPath } from "./training-shared";
 import { useDepartmentByName } from "./use-department-by-name";
 import { useNavigate } from "react-router-dom";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { pressTab } from "@/lib/pressed-tab";
 
 const shell = pageShell.wide;
 
@@ -756,7 +758,11 @@ export function TrainingsPage() {
   const search = useDebounced(term.trim(), 300);
   const trainings = useRegister<api.Training>("/trainings", { q: search }, { opensBy: "-starts_at", pageSize: PAGE_SIZE, bringForward: false });
   const requirements = useResource(() => api.listTrainingRequirements(), []);
-  const [tab, setTab] = React.useState<"sessions" | "compliance">("sessions");
+  const [tab, setTab] = useUrlTab(["sessions", "compliance"] as const, "sessions");
+  const tabs = [
+    { value: "sessions" as const, label: tr("Sessions") },
+    { value: "compliance" as const, label: tr("Who Is Current") },
+  ];
   const [editing, setEditing] = React.useState<api.Training | null | undefined>(undefined);
   const navigate = useNavigate();
 
@@ -866,12 +872,16 @@ export function TrainingsPage() {
       ) : (
         <>
           <div className="mb-3 flex gap-2">
-            <button type="button" className={cn("chip", tab === "sessions" && "on")} onClick={() => setTab("sessions")}>
-              {tr("Sessions")}
-            </button>
-            <button type="button" className={cn("chip", tab === "compliance" && "on")} onClick={() => setTab("compliance")}>
-              {tr("Who Is Current")}
-            </button>
+            {tabs.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                className={cn("chip", tab === t.value && "on")}
+                onClick={() => pressTab(tabs, tab, t.value, () => setTab(t.value))}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
 
           {tab === "compliance" ? (

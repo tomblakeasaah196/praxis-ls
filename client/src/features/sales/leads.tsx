@@ -20,6 +20,7 @@
  */
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { tabStep } from "@/lib/pressed-tab";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
 import { useListOrder } from "@/lib/list-order";
@@ -176,6 +177,7 @@ export function LeadsPage() {
   };
 
   const setMode = (m: Mode) =>
+    m !== mode &&
     setParams(
       (prev) => {
         const p = new URLSearchParams(prev);
@@ -183,7 +185,7 @@ export function LeadsPage() {
         else p.delete("view");
         return p;
       },
-      { replace: true },
+      tabStep(),
     );
 
   // CRM-02: an empty view counts the others under the same filters, so it can

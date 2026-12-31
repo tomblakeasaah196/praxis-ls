@@ -4,6 +4,7 @@
  * review its maintenance, dispatch, compliance, fuel and incident history.
  */
 import { pageShell } from "@/lib/layout";
+import { useUrlTab } from "@/lib/use-url-tab";
 import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
@@ -129,7 +130,7 @@ function VehicleDetail({
   const can = useCan("MOD-39");
   const [vehicle, setVehicle] = React.useState(initial);
   React.useEffect(() => setVehicle(initial), [initial]);
-  const [tab, setTab] = React.useState<Tab>("Work orders");
+  const [tab, setTab] = useUrlTab<Tab>(TABS, "Work orders");
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 

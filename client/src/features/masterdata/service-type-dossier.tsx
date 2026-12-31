@@ -46,7 +46,7 @@ import {
 } from "./service-type-labels";
 import { stageLabel } from "@/lib/stage-name";
 import { ServiceStages } from "@/features/operations/service-stages";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useNavigationType } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { Stat } from "@/components/ui/stat";
@@ -1322,11 +1322,13 @@ export function ServiceTypeDossier({
   // now lives in `?tab=`, and resetting on mount would wipe the very param a
   // deep link or a reload arrived with.
   const prevId = React.useRef(serviceTypeId);
+  const arrivedBy = useNavigationType();
   React.useEffect(() => {
     if (prevId.current === serviceTypeId) return;
     prevId.current = serviceTypeId;
-    setTab("Overview");
-  }, [serviceTypeId, setTab]);
+    // Back and Forward land on the tab their step names, whichever service.
+    if (arrivedBy !== "POP") setTab("Overview", { replace: true });
+  }, [serviceTypeId, setTab, arrivedBy]);
 
   // If the flag is definitively OFF while the Website tab is open, fall back
   // to Overview. Strictly `false`, not falsy: while the probe is in flight
@@ -1334,8 +1336,8 @@ export function ServiceTypeDossier({
   // reload of that tab would bounce to Overview before the answer arrived.
   React.useEffect(() => {
     if (tab === "Website" && (websiteOn === false || !mayViewWebsite))
-      setTab("Overview");
-    if (!mayViewStages && STAGE_TABS.includes(tab)) setTab("Overview");
+      setTab("Overview", { replace: true });
+    if (!mayViewStages && STAGE_TABS.includes(tab)) setTab("Overview", { replace: true });
   }, [tab, websiteOn, mayViewWebsite, mayViewStages, setTab]);
 
   const reload = () => {

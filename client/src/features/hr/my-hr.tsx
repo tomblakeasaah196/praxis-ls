@@ -58,6 +58,7 @@ import { AttendanceHistory } from "./attendance-history";
 import { DEDUCTION_KIND_LABEL, periodLabel } from "./payroll-shared";
 import { KIND_LABEL } from "./contract-vocab";
 import { useSearchParams } from "react-router-dom";
+import { tabStep } from "@/lib/pressed-tab";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { Callout } from "@/components/ui/callout";
@@ -1309,6 +1310,7 @@ export function MyHrPage() {
   // as it was before either landed, so the second would put the old tab back.
   const setTab = React.useCallback(
     (next: MyHrTab) => {
+      if (next === tab) return;
       setParams(
         (prev) => {
           const p = new URLSearchParams(prev);
@@ -1318,10 +1320,10 @@ export function MyHrPage() {
           p.delete("field");
           return p;
         },
-        { replace: true },
+        tabStep(),
       );
     },
-    [setParams],
+    [setParams, tab],
   );
   const [answering, setAnswering] = React.useState<Query | null>(null);
   const [requestingLeave, setRequestingLeave] = React.useState(false);

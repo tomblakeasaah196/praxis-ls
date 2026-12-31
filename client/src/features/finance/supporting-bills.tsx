@@ -11,7 +11,8 @@
  * is on screen is always what the server would send.
  */
 import * as React from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { useLeavePage } from "@/app/layout/nav-trail-context";
 import { AccessLink } from "@/components/ui/access-link";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -43,7 +44,7 @@ type Window = "submit" | "edit" | "send" | "preview" | null;
 
 export function SupportingBillsPage() {
   const { id = "" } = useParams();
-  const navigate = useNavigate();
+  const leavePage = useLeavePage("/billing/invoices", [`/documents/FINAL_INVOICE/${id}`]);
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
   const can = useCan("MOD-51");
@@ -93,7 +94,7 @@ export function SupportingBillsPage() {
         <ErrorState
           message={error}
           action={
-            <Button variant="outline" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={() => navigate(-1)}>
+            <Button variant="outline" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={leavePage}>
               {tr("Back")}
             </Button>
           }
@@ -140,7 +141,7 @@ export function SupportingBillsPage() {
     <section className="w-full animate-fade-in">
       {confirmDialog}
       <header className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button variant="ghost" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={() => navigate(-1)}>
+        <Button variant="ghost" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={leavePage}>
           {tr("Back")}
         </Button>
         <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">

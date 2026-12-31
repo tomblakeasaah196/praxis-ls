@@ -30,6 +30,7 @@
  * same grant its route checks, and is not drawn for a role that lacks it.
  */
 import * as React from "react";
+import { useUrlTab } from "@/lib/use-url-tab";
 import { tr, tv, currentLocale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,7 +73,8 @@ import {
 } from "./organisation-model";
 import { shell } from "./shared";
 
-type View = "departments" | "people";
+const VIEW_TABS = ["departments", "people"] as const;
+type View = (typeof VIEW_TABS)[number];
 type Drag = { kind: "person" | "dept"; id: string } | null;
 /** A person dropped somewhere, waiting for a yes. `to` null: no department. */
 type Dropped = { personId: string; onto: "person" | "dept"; to: string | null } | null;
@@ -99,7 +101,7 @@ export function OrganisationPage() {
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
 
-  const [view, setView] = React.useState<View>("departments");
+  const [view, setView] = useUrlTab<View>(VIEW_TABS, "departments");
   const [q, setQ] = React.useState("");
   const [folded, setFolded] = React.useState<Set<string>>(() => new Set());
   const [openDept, setOpenDept] = React.useState<string | null>(null);

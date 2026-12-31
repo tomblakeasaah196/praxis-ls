@@ -222,7 +222,7 @@ export function LoansPage() {
               setQ("");
               setDirection("");
               setFacility("");
-              setView("open");
+              setView("open", { replace: true });
             }}
           >
             {tr("Clear Filters")}

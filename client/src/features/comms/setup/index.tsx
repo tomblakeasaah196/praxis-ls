@@ -204,7 +204,9 @@ export function CommsSetupPage() {
     const wanted = p.get("mail_tab");
     if (wanted === "mailboxes") setPendingTab("company");
     else if (wanted === "mine") setPendingTab("mine");
-    window.history.replaceState({}, "", window.location.pathname);
+    // With the state it has: the router's own `idx` and `key` are in it, and the
+    // back arrow counts its steps by them (app/layout/nav-trail.ts).
+    window.history.replaceState(window.history.state, "", window.location.pathname);
   }, []);
 
   // The consent link opens in a NEW tab: it is for the organisation's M365

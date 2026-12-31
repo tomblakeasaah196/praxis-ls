@@ -263,7 +263,10 @@ const LABEL_LENGTH = 60;
  * none for a label that is not in the dictionary as it stands (a name in it).
  */
 export function englishFor(label: string): readonly string[] {
-  if (screenLang() !== "fr") return [];
+  return screenLang() === "fr" ? englishBehind(label) : [];
+}
+
+function englishBehind(label: string): readonly string[] {
   if (!englishOf) {
     englishOf = new Map();
     const [words, english] = [fr.strings, en.strings] as Record<string, string>[];
@@ -274,6 +277,16 @@ export function englishFor(label: string): readonly string[] {
     }
   }
   return englishOf.get(label) ?? [];
+}
+
+/**
+ * A label kept from earlier, in the language of the screen NOW: the back
+ * arrow's list holds the words of a tab as they were pressed, and EN or FR may
+ * have been pressed since. A label the dictionary does not know stays as it is.
+ */
+export function inReaderLanguage(label: string): string {
+  if (screenLang() === "fr" || label in fr.strings) return tr(label);
+  return englishBehind(label)[0] ?? label;
 }
 
 /**

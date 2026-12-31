@@ -813,6 +813,18 @@ Four rules make it hold together:
 3. **Put the active tab in `useUrlTab()`.** The point of the route is that a
    colleague can be sent to one tab of one record. A `useState` tab passes every
    click-driven test and fails the only thing the route was for.
+
+   **A tab the person PRESSES is a step; a tab the app sets is not.** The setter
+   pushes, so the arrows of the left rail (and the browser's) walk back through
+   the tabs as they were opened. A default, a corrected address or a tab opened
+   to show a field passes `{ replace: true }`. A page that writes its own
+   parameters passes `tabStep()` from `lib/pressed-tab.ts` for its tabs and
+   `{ replace: true }` for filters, searches, dates, sorting and list pages.
+
+   So "one step back" from inside a record is often another of its tabs, and
+   nothing that CLOSES may call `navigate(-1)`. A record opened by a parameter
+   closes with `useRecordParam().close`, a page with `useLeavePage()`: both
+   leave in one press, however many tabs were opened.
 4. **The headline KPI band is `<KpiRow stack>`.** Two lines per tile — the
    figure, then what it is. A record's figures are money at full precision
    ("30,000,000.00 XAF"), five or six to a row, and the one-line layout spends

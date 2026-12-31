@@ -1061,6 +1061,12 @@ export function AppShell() {
       */}
           <a
             href="#main-content"
+            // Focus moves here rather than by the address: `#main-content` would be
+            // an entry of the history the router did not make, with no place in it.
+            onClick={(e) => {
+              e.preventDefault();
+              mainRef.current?.focus();
+            }}
             className="sr-only z-50 focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-foreground focus:shadow-[var(--shadow-l)] focus:outline-none focus:ring-2 focus:ring-ring"
           >
             {tr("Skip to main content")}

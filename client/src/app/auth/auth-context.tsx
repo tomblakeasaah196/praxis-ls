@@ -72,6 +72,7 @@ import { keepDeviceStorage } from "@/lib/device-memory";
 import { passkeyAssertion, signalPasskeyGone } from "@/lib/webauthn";
 import { queryClient } from "@/lib/query-client";
 import { onReconnect, probeNow, reportUnreachable } from "@/lib/connection";
+import { forgetTrail } from "@/app/layout/nav-trail";
 import { bindLanguageOwner, tr, tv, type Lang } from "@/lib/i18n";
 import { followAccount, followOtherWindows, languagePresses } from "@/lib/language-sync";
 
@@ -359,6 +360,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // the Help Center, true of every list). "Not you?" on the lock screen has
     // always started the next person from nothing, by reloading.
     queryClient.clear();
+    // Nor the names of the pages and records they had open (the back arrow's list).
+    forgetTrail();
     setUser(null);
     setPendingToken(null);
     setLockReason(null);
@@ -396,6 +399,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         persistUser(r.user);
         lastSessionStore.fromUser(r.user);
         followAccount(r.user);
+        forgetTrail();
         // Somebody else's session now: a call the last person left on ends.
         void endCallHere().finally(() => window.location.replace("/"));
         return false;
@@ -597,6 +601,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         if (lockedUser && me.user_id !== lockedUser.user_id) {
+          forgetTrail();
           window.location.replace("/");
           return;
         }
@@ -745,8 +750,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // no sign-out, however it ends, can make the device forget its person or
     // its passkey. Removing a passkey in My security is the only way off.
     clearSessionKeepDevice();
-    // And what this person's pages had loaded, as in becomeAnon.
+    // And what this person's pages had loaded, and their steps, as in becomeAnon.
     queryClient.clear();
+    forgetTrail();
     comings.current += 1;
     setUser(null);
     setLockReason(null);
@@ -771,6 +777,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     tokenStore.setLocked(false);
     sessionClock.clear();
     persistUser(null);
+    forgetTrail();
     // The next sign-in in this tab is for SOMEONE ELSE — a blank form, not the
     // previous person's greeting. The device does not forget that person: the
     // greeting and their passkey are still here ("Continue as …" goes back).
