@@ -7,6 +7,10 @@ const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql"
 const { eachInFrancs, ordersInFrancs } = require("../../../shared/finance/orders-in-francs");
 const { OPEN } = require("./purchase_order.rules");
 const { sortable } = require("../../../shared/records/changed-at");
+const { acrossTheWall } = require("../../../shared/db/viewer");
+
+const requestRepo = () => require("../purchase_request/purchase_request.repo");
+const companies = () => require("../../master/corporate_entity/corporate_entity.repo");
 
 const insertPO = (client, data) => insertOne(client, "purchase_order", data);
 /** With the number of the purchase request it comes from. */
@@ -16,6 +20,32 @@ async function getPO(client, id) {
   const { rows } = await client.query("SELECT doc_number FROM purchase_request WHERE pr_id = $1", [po.pr_id]);
   return { ...po, request_ref: rows[0] ? rows[0].doc_number : null };
 }
+/**
+ * What its page says beside it: its supplier as they are called now, the file it
+ * is for, and the company it is issued for. That one is fixed when it is issued.
+ * Before, it is the company of its file, or the one that asked for the purchase,
+ * or the group's main one.
+ */
+const aroundPO = acrossTheWall(async (client, po) => {
+  const { rows } = await client.query(
+    `SELECT s.supplier_id, s.name AS supplier_name, d.ref AS dossier_ref, d.entity_id AS file_entity
+       FROM purchase_order po
+       LEFT JOIN supplier_master s ON s.supplier_id = po.supplier_id
+       LEFT JOIN dossier_visible d ON d.dossier_id = po.dossier_id
+      WHERE po.po_id = $1`,
+    [po.po_id],
+  );
+  const r = rows[0] || {};
+  const companyId = po.entity_id || r.file_entity
+    || (po.pr_id ? await requestRepo().companyOf(client, po.pr_id) : await companies().mainEntityId(client));
+  const { rows: named } = companyId
+    ? await client.query("SELECT entity_id, legal_name AS name FROM corporate_entity WHERE entity_id = $1", [companyId]) : { rows: [] };
+  return {
+    supplier: r.supplier_id ? { supplier_id: r.supplier_id, name: r.supplier_name } : null,
+    dossier_ref: r.dossier_ref || null,
+    issues_for: named[0] || null,
+  };
+});
 /** Held until the caller commits: two payments, or a payment and a bill, never read the same balance. */
 async function lockPO(client, id) {
   const { rows } = await client.query("SELECT * FROM purchase_order WHERE po_id = $1 FOR UPDATE", [id]);
@@ -36,6 +66,8 @@ async function update(client, id, fields) {
 }
 /** What Procurement › Purchase Orders counts above its list. What they come to is added in francs, in listPO. */
 const FIGURES = {
+  drafts: "COUNT(*) FILTER (WHERE status = 'DRAFT')",
+  to_approve: "COUNT(*) FILTER (WHERE status = 'ISSUED_LOCKED')",
   approved: "COUNT(*) FILTER (WHERE status = 'APPROVED_LOCKED')",
   unlock_requested: "COUNT(*) FILTER (WHERE status = 'UNLOCK_REQUESTED')",
 };
@@ -137,4 +169,4 @@ async function postedInvoiceForPO(client, poId) {
   return rows[0] || null;
 }
 
-module.exports = { insertPO, getPO, insertItem, deleteItems, listItems, update, listPO, taxRateForItems, supplierSnapshot, lockPO, insertPayment, listPayments, postedInvoiceForPO };
+module.exports = { insertPO, getPO, aroundPO, insertItem, deleteItems, listItems, update, listPO, taxRateForItems, supplierSnapshot, lockPO, insertPayment, listPayments, postedInvoiceForPO };

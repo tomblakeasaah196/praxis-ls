@@ -4,8 +4,12 @@ const purchaseRequests = require("../purchase_request/purchase_request.service")
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendList } = require("../../../shared/http/paged");
 const { enqueueDocument } = require("../../../services/documents/generate");
+const { withApproval } = require("../../workflow/pending-approval");
 const signingProof = require("../../vault/document_signature/signing-proof.service");
 const actor = (req) => req.user || { user_id: null };
+
+/** The states in which somebody's answer is awaited: its approval, or the request to reopen it. */
+const WAITING = ["ISSUED_LOCKED", "UNLOCK_REQUESTED"];
 
 /** Header fields that flow through the body into the PO row (10720). */
 const HEADER_KEYS = ["currency", "delivery_on", "delivery_location", "payment_means", "pay_days", "bank_block", "air_rate", "adv_paid", "terms", "remarks"];
@@ -23,7 +27,8 @@ module.exports = {
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "Purchase order not found", 404);
-    res.json({ data: row });
+    // Whose turn it is while it waits, and whether that is the reader (APP-51).
+    res.json({ data: await withApproval(req, row, `purchase_order:${req.params.id}`, WAITING.includes(row.status)) });
   }),
   requests: asyncHandler(async (req, res) => {
     res.json({ data: await req.tenantDb((c) => purchaseRequests.toOrder(c, { q: req.query.q, limit: req.query.limit, offset: req.query.offset }, req.scope_ids ?? null)) });

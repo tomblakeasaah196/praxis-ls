@@ -376,6 +376,10 @@ const OperationFile360Page = lazyNamed(
 // The transit order and delivery note 360s, for the same reason: an OT number
 // and a delivery-note reference are what a broker, a client and a driver refer
 // to those documents by, so each has to be something you can send.
+const PurchaseOrder360Page = lazyNamed(
+  () => import("@/features/procurement/purchase-order-360"),
+  "PurchaseOrder360Page",
+);
 const TransitOrder360Page = lazyNamed(
   () => import("@/features/operations/transit-order-360"),
   "TransitOrder360Page",
@@ -987,6 +991,10 @@ export function App() {
                 element={<SubpathRedirect to="/payments/payables" idAs="focus" />}
               />
               <Route path="procurement" element={<ProcurementHub />} />
+              <Route
+                path="procurement/purchase-orders/:poId"
+                element={<PurchaseOrder360Page />}
+              />
               <Route path="procurement/:section" element={<ProcurementHub />} />
               {/* Mail conversion landing (§7.7) — see the note above the task one. */}
               <Route

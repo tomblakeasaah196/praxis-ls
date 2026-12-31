@@ -119,3 +119,21 @@ export function useRegister<T = Record<string, unknown>>(
     table: { rows: list.rows, error: list.error, loading: list.loading, pagination, highlightRowKey: focusId, order },
   };
 }
+
+/**
+ * The figures of a register whose tiles FILTER it: counted over every record the
+ * search matches, whichever tile is pressed. The list's own figures follow its
+ * filter, so with "Approved" on they would say there is no draft left.
+ *
+ * It asks for one row and reads what the server counted above it. `reload` of
+ * the register reads it again too: it is the same address.
+ *
+ * @example
+ * const orders = useRegister<PurchaseOrder>("/purchase-orders", { q, status }, { opensBy: "-created_at" });
+ * const all = useRegisterTotals("/purchase-orders", { q });
+ * <KpiTile label={tr("Drafts")} value={num(all.figure("drafts"))} onClick={…} active={status === "DRAFT"} />
+ */
+export function useRegisterTotals(path: string | null, filters: Record<string, string | number | undefined> = {}) {
+  const { total, figures } = useListPaged(path, { ...filters, page: 0, pageSize: 1 });
+  return { total, figure: (name: string) => Number(figures?.[name]) || 0 };
+}

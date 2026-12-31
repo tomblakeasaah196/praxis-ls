@@ -614,6 +614,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "costing.approved_locked": { text: "You approved a costing", kind: "approve" },
   "purchase_order.issued_locked": { text: "You issued a purchase order", kind: "create" },
   "purchase_order.approved_locked": { text: "You approved a purchase order", kind: "approve" },
+  "purchase_order.rejected": { text: "You refused a purchase order", kind: "reject" },
   "purchase_order.partial": { text: "You paid part of a purchase order", kind: "money" },
   "purchase_request.ordered": { text: "A purchase request was ordered", kind: "update" },
   "attendance.auto_closed": { text: "A missing clock-out was added automatically", kind: "update" },
