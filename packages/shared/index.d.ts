@@ -2925,7 +2925,7 @@ export declare namespace employeeLeaving {
   const endEmployment: z.ZodType<EndEmploymentInput, unknown>;
 }
 
-export type AccessLevel = "none" | "view" | "work" | "approve" | "full";
+export type AccessLevel = "none" | "view" | "work" | "pay" | "approve" | "full";
 export type AccessFlag =
   | "can_read" | "can_create" | "can_update" | "can_delete" | "can_approve"
   | "can_validate" | "can_disburse" | "can_export" | "can_test";
@@ -2948,6 +2948,11 @@ export type RoleUpdateInput = Partial<Omit<RoleCreateInput, "from_role_id">>;
 export declare namespace access {
   const FLAGS: ReadonlyArray<AccessFlag>;
   const LEVELS: ReadonlyArray<AccessLevel>;
+  /** Every level that can be given, Pay included. `LEVELS` is the ladder alone. */
+  const CHOICES: ReadonlyArray<AccessLevel>;
+  const PAY_MODULES: ReadonlyArray<string>;
+  /** Whether Pay may be given on all of these modules. */
+  function canPayOn(modules: ReadonlyArray<string>): boolean;
   const LEVEL_FLAGS: Readonly<Record<AccessLevel, ReadonlyArray<AccessFlag>>>;
   const LEVEL_LABEL: Readonly<Record<AccessLevel | "custom", string>>;
   const LEVEL_ABOUT: Readonly<Record<AccessLevel, string>>;
@@ -2956,7 +2961,7 @@ export declare namespace access {
   function flagsFor(level: AccessLevel): AccessFlags;
   /** The level a grant equals exactly, or "custom". A missing grant is "none". */
   function levelOf(grant: Partial<AccessFlags> | null | undefined): AccessLevel | "custom";
-  /** Position on the ladder; -1 for custom. */
+  /** Position on the ladder; -1 for pay and custom. */
   function rank(level: AccessLevel | "custom"): number;
   /** OR of several grants, the way the server combines a person's roles. */
   function union(grants: ReadonlyArray<Partial<AccessFlags> | null | undefined>): AccessFlags;

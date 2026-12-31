@@ -28,6 +28,9 @@ export const FAMILIES: { key: AccessFamily; label: string }[] = FAMILY_ORDER.map
 }));
 
 export const LEVELS = access.LEVELS;
+/** The ladder, and Pay beside it: what the Modules view offers where money leaves. */
+export const CHOICES = access.CHOICES;
+export const canPayOn = access.canPayOn;
 export const LEVEL_LABEL = access.LEVEL_LABEL;
 /** A level as the reader names it: "Work" is a kind of access here, not a job. */
 export const accessLevelName = (l: keyof typeof LEVEL_LABEL): string => trc(LEVEL_LABEL[l], "access");
