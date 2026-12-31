@@ -105,6 +105,9 @@ const base = {
     z.string().trim().length(3, "Use a 3-letter currency code.").toUpperCase(),
   ),
   default_language: language,
+  // The language papers, signing links and emails to this client are in (10766).
+  // Empty means nobody chose, and then it is English.
+  preferred_language: blankToUndefined(z.enum(["en", "fr"])),
   preferred_channel: optionalText,
   relationship_manager_user_id: blankToUndefined(uuid),
   // "Also notify" (tenant review 29 Sep 2026, D7): extra people told about
@@ -155,6 +158,7 @@ const CLEARABLE = [
   "industry",
   "website",
   "default_currency",
+  "preferred_language",
 ];
 const clearable = Object.fromEntries(CLEARABLE.map((k) => [k, base[k].nullable()]));
 

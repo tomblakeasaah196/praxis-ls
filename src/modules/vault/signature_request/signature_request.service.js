@@ -53,7 +53,7 @@ const { logger } = require("../../../config/logger");
 /** How long a signing link lives when the sender does not say. */
 const DEFAULT_EXPIRY_DAYS = 14;
 
-const lang = (v) => (String(v || "").toLowerCase().startsWith("en") ? "en" : "fr");
+const lang = (v) => (String(v || "").toLowerCase().startsWith("fr") ? "fr" : "en");
 
 // ───────────────────────────────────────────────────────────────────────────
 // Funnel level 3 — the sender's two booleans (§1.5(a), Q16)
@@ -72,7 +72,7 @@ const lang = (v) => (String(v || "").toLowerCase().startsWith("en") ? "en" : "fr
  * storing an input means re-deriving the answer at every read against a tenant
  * menu that may have changed underneath it.
  */
-async function resolveAllowedPresets(client, { docType, allowPaper = true, language = "fr" }) {
+async function resolveAllowedPresets(client, { docType, allowPaper = true, language = "en" }) {
   const menu = await presets.resolveMenu(client, { docType, language });
   let codes = menu.cards.map((c) => c.preset_code);
 
@@ -93,8 +93,9 @@ async function resolveAllowedPresets(client, { docType, allowPaper = true, langu
 // Creating a request
 // ───────────────────────────────────────────────────────────────────────────
 
-/** The one language this paper is asked for in, or null: each signer's own (LAN-02). */
-const fixedLanguage = (client, request) => require("./signature_request.mail").fixedLanguage(client, request);
+/** The language this person is asked in: the one rule (signature_request.language.js). */
+const languageOf = (client, request, party) =>
+  require("./signature_request.language").languageFor(client, { docType: request.doc_type, entityRef: request.entity_ref, party });
 
 /**
  * Create a chain over a document.
@@ -107,7 +108,7 @@ async function create(client, opts) {
   const {
     entityRef, docType, parties = [], message = null,
     allowPaper = true, expiresInDays = DEFAULT_EXPIRY_DAYS,
-    actor = {}, doc = null, language = "fr",
+    actor = {}, doc = null, language = "en",
   } = opts;
 
   if (!entityRef) throw new AppError("NO_ENTITY_REF", "entity_ref is required", 422);
@@ -126,10 +127,8 @@ async function create(client, opts) {
   await require("../document_signature/signed_paper.service").assertIssued(client, docType, String(entityRef).split(":").slice(1).join(":"), liveDoc);
   const { payload, hash, version } = canonical.build(docType, liveDoc);
 
-  const documentLanguage = parties.some((p) => !p.language)
-    ? (await require("./signature_request.mail").aboutDocument(client, entityRef)).language
-    : null;
-  const only = await fixedLanguage(client, { doc_type: docType, entity_ref: entityRef });
+  const askedIn = [];
+  for (const p of parties) askedIn.push(await languageOf(client, { doc_type: docType, entity_ref: entityRef }, p));
   const allowedPresets = await resolveAllowedPresets(client, {
     docType, allowPaper, language,
   });
@@ -214,9 +213,7 @@ async function create(client, opts) {
         full_name: p.full_name,
         party_role: p.party_role || null,
         email: p.email,
-        // Nothing held for this person: the document's own language, so an
-        // English contract is asked for, opened and signed in English.
-        language: only || p.language || documentLanguage,
+        language: askedIn[seq - 1],
         allowed_presets: allowedPresets,
         status: signedAlready ? "SIGNED" : "PENDING",
         ...(signedAlready ? { settled_at: signedAlready.signed_at } : {}),
@@ -266,7 +263,7 @@ function presentParty(p, language) {
   };
 }
 
-async function get(client, id, { language = "fr" } = {}) {
+async function get(client, id, { language = "en" } = {}) {
   const request = await repo.getRequest(client, id);
   if (!request) throw new AppError("NOT_FOUND", "Signature request not found", 404);
   const parties = await repo.listParties(client, id);
@@ -292,7 +289,7 @@ const list = (client, filters) => repo.listRequests(client, filters || {});
  * them a token would be theatre — so `dispatch` refuses while they are the next
  * one awaited, wherever they stand in the order.
  */
-async function dispatch(client, { id, actor = {}, language = "fr", sendEmail = null }) {
+async function dispatch(client, { id, actor = {}, language = "en", sendEmail = null }) {
   await repo.lockRequest(client, id);
   const request = await repo.getRequest(client, id);
   if (!request) throw new AppError("NOT_FOUND", "Signature request not found", 404);
@@ -345,10 +342,8 @@ async function dispatch(client, { id, actor = {}, language = "fr", sendEmail = n
 
   // The caller supplies the mailer so this stays testable without a transport.
   if (typeof sendEmail === "function") {
-    // One language allowed for this paper: whoever is asked is asked in it (LAN-02).
-    const only = await fixedLanguage(client, request);
-    const asked = only ? { ...party, language: only } : party;
-    await sendEmail({ party: asked, request, token, language: lang(asked.language || language) });
+    const theirs = await languageOf(client, request, party);
+    await sendEmail({ party: { ...party, language: theirs }, request, token, language: theirs });
   }
 
   // The plaintext token is returned ONCE, for the caller to put in a link. It
@@ -459,7 +454,7 @@ async function onAmendment(client, request, liveDoc, currentHash, asked = null) 
  * lock is what stops two simultaneous completions each enqueuing a
  * certificate.
  */
-async function advance(client, { request, party, actor = {}, sendEmail = null, language = "fr" }) {
+async function advance(client, { request, party, actor = {}, sendEmail = null, language = "en" }) {
   await repo.lockRequest(client, request.request_id);
 
   const remaining = await repo.nextPendingParty(client, request.request_id);
@@ -673,9 +668,7 @@ async function voidRequest(client, { id, reason = null, actor = {} }) {
  * party's `/complete` and a retried job can arrive together, and without it
  * both would see `certificate_doc_id IS NULL`.
  */
-async function generateCertificate(client, { id, origin = null, language: signedIn = "fr" }) {
-  // The certificate is a paper of its own, and follows its own family.
-  const language = (await paperLanguage.fixed(client, "SIGNATURE_CERTIFICATE")) || signedIn;
+async function generateCertificate(client, { id, origin = null, language: signedIn = null }) {
   await repo.lockRequest(client, id);
 
   const request = await repo.getRequest(client, id);
@@ -699,6 +692,10 @@ async function generateCertificate(client, { id, origin = null, language: signed
     repo.ledgerForRequest(client, request.entity_ref),
   ]);
 
+  // The certificate is a paper of its own, and follows its own family. Else the
+  // language it was signed in: what the reader chose, or what they were asked in.
+  const language = (await paperLanguage.fixed(client, "SIGNATURE_CERTIFICATE")) || signedIn
+    || (await languageOf(client, request, parties.find((p) => p.party_kind !== "ISSUER")));
   const templateSvc = require("../../documents/template/template.service");
   const entity = await entityForCertificate(client);
   const baseUrl = await verifyLink.baseUrl(client, { origin });
@@ -766,8 +763,7 @@ async function dueReminders(client) {
     for (const row of await repo.partiesDueReminder(client, d)) {
       if (seen.has(row.party_id)) continue;
       seen.add(row.party_id);
-      const only = await fixedLanguage(client, row);
-      out.push(only ? { ...row, language: only } : row);
+      out.push({ ...row, language: await languageOf(client, row, row) });
     }
   }
   return out;

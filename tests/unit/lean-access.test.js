@@ -65,7 +65,7 @@ describe("access levels", () => {
   });
 
   it("read back as themselves", () => {
-    for (const level of access.LEVELS) expect(access.levelOf(access.flagsFor(level))).toBe(level);
+    for (const level of access.CHOICES) expect(access.levelOf(access.flagsFor(level))).toBe(level);
   });
 
   it("are lossless over all 512 grants: a grant that reads as a level IS that level's ticks", () => {
@@ -76,7 +76,15 @@ describe("access levels", () => {
       named += 1;
       expect(access.flagsFor(level)).toEqual(g);
     }
-    expect(named).toBe(access.LEVELS.length);
+    expect(named).toBe(access.CHOICES.length);
+  });
+
+  it("give paying a level of its own, without approving or deleting (owner, 31/12/2026)", () => {
+    const pay = access.flagsFor("pay");
+    expect(pay).toMatchObject({ can_read: true, can_create: true, can_update: true, can_export: true, can_disburse: true });
+    expect(pay).toMatchObject({ can_approve: false, can_validate: false, can_delete: false, can_test: false });
+    expect(access.LEVELS).not.toContain("pay");
+    expect(access.rank("pay")).toBe(-1);
   });
 
   it("read a missing grant as No Access, and compare strictly the way rbac.js does", () => {
@@ -124,6 +132,15 @@ describe("the shared write shapes", () => {
     expect(access.roleLevel.safeParse({ role_id: id, level: "work" }).success).toBe(false);
     expect(access.roleLevel.safeParse({ role_id: id, level: "work", family: "transact", all: true }).success).toBe(false);
     expect(access.roleLevel.safeParse({ role_id: id, level: "admin", all: true }).success).toBe(false);
+  });
+  it("take Pay only where money leaves, never on a family or on everything", () => {
+    const pay = (target) => access.roleLevel.safeParse({ role_id: id, level: "pay", ...target }).success;
+    expect(pay({ modules: ["MOD-49"] })).toBe(true);
+    expect(pay({ modules: ["MOD-49", "MOD-82"] })).toBe(true);
+    expect(pay({ modules: ["MOD-49", "MOD-51"] })).toBe(false);
+    expect(pay({ family: "transact" })).toBe(false);
+    expect(pay({ all: true })).toBe(false);
+    expect(access.personLevel.safeParse({ level: "pay", modules: ["MOD-51"] }).success).toBe(false);
   });
   it("refuse a role code on create and on update", () => {
     expect(access.roleCreate.safeParse({ name: "Finance", code: "CEO" }).success).toBe(false);

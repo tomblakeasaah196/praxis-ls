@@ -14,13 +14,17 @@ import type { NavAccess } from "@/lib/nav-access";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import i18n from "@/lib/i18n";
 
-const h = vi.hoisted(() => ({ read: [] as string[], sent: [] as string[] }));
+const h = vi.hoisted(() => ({ read: [] as string[], sent: [] as string[], bodies: {} as Record<string, unknown> }));
 vi.mock("@/lib/api-client", async () => {
   const mock = await apiClientMock();
   const note = (path: string, method?: string) => (method ? h.sent : h.read).push(path);
   return {
     ...mock,
-    tenant: (path: string, opts?: { method?: string }) => (note(path, opts?.method), mock.tenant(path)),
+    tenant: (path: string, opts?: { method?: string; body?: unknown }) => {
+      note(path, opts?.method);
+      if (opts?.method) h.bodies[path] = opts.body;
+      return mock.tenant(path);
+    },
     tenantPaged: (path: string) => (note(path), mock.tenantPaged(path)),
   };
 });
@@ -150,6 +154,48 @@ describe("the window opens ready to send", () => {
     expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
     // Praxis AI is not on for this company: nothing says it is missing.
     expect(screen.queryByRole("button", { name: "Write With AI" })).toBeNull();
+  });
+});
+
+/** SIG-24, meeting of 31/12/2026: nobody had chosen a language, and an English client was written to in French. */
+describe("the language each person is asked in", () => {
+  const texts = { en: "Please read and sign this document.", fr: "Merci de lire et de signer ce document." };
+  const person = (n: number, name: string, asked_in: string, is_primary = false) => ({ source: "ON_FILE", source_ref: `client_contact:${n}`, full_name: name, party_role: null, email: `p${n}@example.test`, language: null, asked_in, is_primary });
+  const open = () =>
+    show(<SendForSignatureModal open entityRef={REF} docType="TRANSIT_ORDER" onClose={() => {}} onSent={() => {}} />, undefined, { request_id: "r-1", parties: [] } as never, {
+      "/signature-requests/candidates": {
+        counterparty: { party_id: "c", party_name: "Client Example", party_language: null, signatories: [person(1, "Peter Example", "en", true), person(2, "Paule Exemple", "fr")] },
+        internal: [], signed_by_us: true, message: { language: "en", text: texts.en, texts }, can_override: true, max_overrides: 1,
+      },
+    });
+  const message = () => screen.findByRole("textbox", { name: /Message to the Signatories/ });
+  const pick = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) => user.click(await screen.findByRole("checkbox", { name }));
+
+  it("is shown before it leaves, and is the one sent", async () => {
+    const user = userEvent.setup();
+    open();
+    expect(await message()).toHaveValue(texts.en);
+    expect(within(screen.getByRole("list")).getByText("English")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(h.bodies["/signature-requests"]).toMatchObject({ parties: [{ full_name: "Peter Example", language: "en" }] }));
+  });
+
+  it("the message we wrote follows the person it goes to", async () => {
+    const user = userEvent.setup();
+    open();
+    await message();
+    await pick(user, /Peter Example/);
+    await pick(user, /Paule Exemple/);
+    expect(await message()).toHaveValue(texts.fr);
+  });
+
+  it("the message somebody typed is left as typed", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.type(await message(), " Thank you.");
+    await pick(user, /Peter Example/);
+    await pick(user, /Paule Exemple/);
+    expect(await message()).toHaveValue(`${texts.en} Thank you.`);
   });
 });
 

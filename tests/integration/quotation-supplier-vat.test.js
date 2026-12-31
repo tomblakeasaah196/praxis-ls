@@ -12,7 +12,7 @@
  * margin and no VAT of ours on top (owner, 22/12/2026). In whole francs since
  * 24/12/2026 (E2E-83): the VAT on Port Charges is 855,663, not 855,662.50.
  *
- *   1. AT ZERO MARGIN a quotation is its costing's total, to the franc, and
+ *   1. AT ZERO MARGIN a quotation is its costing's total before our VAT, to the franc, and
  *      priced, it is above its cost by the margin on our own service alone.
  *   2. LOCKED AT COST: any other price is refused by the server, not hidden by
  *      a screen.
@@ -198,15 +198,15 @@ d("supplier VAT from the costing to the ledger (real Postgres)", () => {
     expect(await never()).toEqual(["#D106", "#D151"]);
   }));
 
-  test("at zero margin a quotation is its costing's total, and priced, it is above it by our own margin", () => isolated(async () => {
+  test("at zero margin a quotation is its costing's total and our VAT, and priced, it is above it by our own margin", () => isolated(async () => {
     const { costing } = await costed();
-    expect(Number(costing.total_ttc)).toBe(8341538);
+    expect(Number(costing.total_ttc)).toBe(8331913); // our 9,625 of VAT is the quotation's to add (16640)
 
     const before = await quotations.fromCostingPreview(c, { costingId: costing.costing_id });
     expect(before.totals).toEqual({ total_ht: 8331913, vat_total: 9625, total_ttc: 8341538 });
 
     const q = await quotations.createFromCosting(c, { costingId: costing.costing_id, actor });
-    expect(money(q)).toEqual({ ht: 8331913, ttc: Number(costing.total_ttc) });
+    expect(money(q)).toEqual({ ht: Number(costing.total_ttc), ttc: 8341538 });
     expect(q.lines.map((l) => [l.label, Number(l.unit_price), Number(l.unit_cost), l.supplier_vat_amount === null ? null : Number(l.supplier_vat_amount), l.tax_code_id])).toEqual([
       ["Agency Fees", 50000, 50000, null, vat],
       ["Port Charges", 4445000, 4445000, 855663, null],

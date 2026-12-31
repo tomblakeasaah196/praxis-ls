@@ -35,6 +35,8 @@ export type Client = {
   payment_terms_days?: number | null;
   credit_limit?: number | null;
   is_withholding_agent?: boolean;
+  /** The language papers, links and emails to this client are in. Empty: English. */
+  preferred_language?: "en" | "fr" | null;
   is_active: boolean;
   registration_status?: string | null;
   verification_status?: string | null;
@@ -80,6 +82,7 @@ export type ClientInput = {
   payment_terms_days?: number;
   credit_limit?: number;
   is_withholding_agent?: boolean;
+  preferred_language?: "en" | "fr";
   is_active?: boolean;
   /** Who is told about the client (tenant review 29 Sep 2026, D7) — logins,
    *  picked at creation; the service writes them through the audited door. */

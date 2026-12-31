@@ -50,21 +50,19 @@ const TYPE_40 = "40404040-4040-4040-4040-404040404040";
 /* ══════════════════ 1. Totals, and the upstream-VAT disclosure ══════════════ */
 
 describe("computeCosting", () => {
-  test("VAT comes from each line's own tax code, never a hardcoded rate", () => {
+  test("our own VAT is no cost, whatever rate a service is sold at (owner, 31/12/2026)", () => {
     const t = rules.computeCosting([
       { qty: 2, unit_cost: 100, tax_rate_percent: 19.25 },
       { qty: 1, unit_cost: 100, tax_rate_percent: 0 },
       { qty: 1, unit_cost: 100 },
     ]);
-    expect(t.total_ht).toBe(400);
-    expect(t.vat_total).toBe(39); // 38.50, in whole francs
-    expect(t.total_ttc).toBe(439);
+    expect(t).toMatchObject({ total_ht: 400, vat_total: 0, total_ttc: 400, recoverable_vat: 0, cash_budget: 400 });
   });
 
-  test("the VAT is rounded line by line, so the total is what the lines add up to; euros keep their cents", () => {
-    const line = { qty: 1, unit_cost: 475000, tax_rate_percent: 19.25 };
-    expect(rules.computeCosting([line, line]).vat_total).toBe(182876); // 91,438 twice, not 182,875
-    expect(costingRules.computeCosting([{ qty: 3, unit_cost: 0.35, tax_rate_percent: 19.25 }], 2)).toMatchObject({ total_ht: 1.05, vat_total: 0.2, total_ttc: 1.25 });
+  test("each amount is rounded on its line, so the total is what the lines add up to; euros keep their cents", () => {
+    const line = { qty: 3, unit_cost: 333.33, is_disbursement: true, upstream_vat_amount: 192.5 };
+    expect(rules.computeCosting([line, line])).toMatchObject({ total_ht: 2000, vat_total: 386, total_ttc: 2386 }); // 1,000 and 193, twice
+    expect(costingRules.computeCosting([{ ...line, qty: 1, unit_cost: 1.05, upstream_vat_amount: 0.2 }], 2)).toMatchObject({ total_ht: 1.05, vat_total: 0.2, total_ttc: 1.25 });
   });
 
   test("a disbursement is never taxed, whatever rate rides on the row", () => {
@@ -81,27 +79,24 @@ describe("computeCosting", () => {
   test("the Maersk case: net in HT, the supplier's VAT budgeted into the total (12768)", () => {
     // Maersk invoices demurrage 100,000 + 19,250 VAT. The net is the débours
     // cost (in HT); the 19,250 we hand the carrier is cash the budget must
-    // account for, so on this costing it counts toward the VAT and the TTC —
-    // marked (PT), and named by `upstream_vat_total` as the part that is the
-    // supplier's. (A costing is a budget, not a fiscal invoice.)
+    // account for, so it is in the planned cost. (A costing is a budget, not a
+    // fiscal invoice.)
     const t = rules.computeCosting([
       { qty: 1, unit_cost: 100000, is_disbursement: true, upstream_vat_amount: 19250 },
     ]);
     expect(t.total_ht).toBe(100000);
     expect(t.vat_total).toBe(19250);
     expect(t.total_ttc).toBe(119250);
-    // A memo now, inside vat_total: how much of the VAT is the supplier's on PT.
     expect(t.upstream_vat_total).toBe(19250);
+    // The client pays it back: there is nothing of it to recover.
+    expect(t).toMatchObject({ recoverable_vat: 0, cash_budget: 119250 });
   });
 
-  test("upstream VAT on a service line is ignored — it would be double counting", () => {
-    // Our own service VAT lives in the line's tax code. A number in this column
-    // on a service line is a caller mistake and must not reach a total.
+  test("a supplier's VAT on a cost of our own is cash to pay, and no cost: we recover it", () => {
     const t = rules.computeCosting([
-      { qty: 1, unit_cost: 1000, tax_rate_percent: 19.25, upstream_vat_amount: 500 },
+      { qty: 1, unit_cost: 1000, tax_rate_percent: 19.25, upstream_vat_amount: 193 },
     ]);
-    expect(t.upstream_vat_total).toBe(0);
-    expect(t.vat_total).toBe(193); // 192.50
+    expect(t).toMatchObject({ total_ht: 1000, vat_total: 0, upstream_vat_total: 0, total_ttc: 1000, recoverable_vat: 193, cash_budget: 1193 });
   });
 });
 
@@ -422,23 +417,16 @@ describe("suggest — nature and VAT come from the catalogue", () => {
   // As the company's VAT is read (src/shared/finance/sales-vat.js).
   const VAT = { registrations: 1, registered: 1, tax_code_id: "tc-std", code: "TVA_STD", rate_percent: 19.25, regime: "REEL" };
 
-  test("a service line starts with the VAT its own sale rule names (E2E-10)", async () => {
-    const c = stubClient({
-      items: [item({ sale_tax_code_id: "tc-exp", sale_tax_code: "TVA_EXPORT", sale_tax_rate_percent: "0.0000" })],
-      vat: VAT,
-    });
-    const [line] = flat(await suggest.build(c, { dossierId: DOSSIER }));
-    expect(line).toMatchObject({ tax_code_id: "tc-exp", tax_code: "TVA_EXPORT", tax_rate_percent: 0 });
-  });
+  test.each([["whose sale rule names a VAT", { sale_tax_code_id: "tc-exp" }], ["whose rule names none", {}]])(
+    "a service %s is offered with no VAT of ours: the quotation adds it", async (_name, sold) => {
+      const c = stubClient({ items: [item(sold)], vat: VAT });
+      const [line] = flat(await suggest.build(c, { dossierId: DOSSIER }));
+      expect(line.is_disbursement).toBe(false);
+      expect(Object.keys(line).filter((key) => key.startsWith("tax_"))).toEqual([]);
+    },
+  );
 
-  test("a service line whose rule names none gets the entity's VAT code", async () => {
-    const c = stubClient({ items: [item()], vat: VAT });
-    const [line] = flat(await suggest.build(c, { dossierId: DOSSIER }));
-    expect(line.tax_code_id).toBe("tc-std");
-    expect(line.tax_rate_percent).toBe(19.25);
-  });
-
-  test("a disbursement is offered NO VAT, whatever the entity's regime", async () => {
+  test("a disbursement is offered with none either", async () => {
     // Legacy's sample sheet charged 19.25% on customs duty because the box
     // defaulted to ticked. The catalogue knows better, so nothing is offered.
     const c = stubClient({
@@ -447,20 +435,14 @@ describe("suggest — nature and VAT come from the catalogue", () => {
     });
     const [line] = flat(await suggest.build(c, { dossierId: DOSSIER }));
     expect(line.is_disbursement).toBe(true);
-    expect(line.tax_code_id).toBeNull();
+    expect(Object.keys(line).filter((key) => key.startsWith("tax_"))).toEqual([]);
     // …and it is flagged for the upstream-VAT disclosure instead.
     expect(line.disbursement_vat_transparent).toBe(true);
   });
 
-  test("a FRANCHISE-regime entity is offered no VAT at all", async () => {
-    // Not even the code its charges name: a correct answer, not a failure, and
-    // the reason is surfaced.
-    const c = stubClient({
-      items: [item({ sale_tax_code_id: "tc-std", sale_tax_code: "TVA_STD", sale_tax_rate_percent: "19.2500" })],
-      vat: { ...VAT, regime: "FRANCHISE" },
-    });
+  test("what the company charges travels with them, FRANCHISE regime included", async () => {
+    const c = stubClient({ items: [item()], vat: { ...VAT, regime: "FRANCHISE" } });
     const out = await suggest.build(c, { dossierId: DOSSIER });
-    expect(flat(out)[0].tax_code_id).toBeNull();
     expect(out.defaults).toMatchObject({ tax_code_id: null, charges_vat: false, vat_regime: "FRANCHISE" });
   });
 });

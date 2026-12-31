@@ -8,6 +8,7 @@
 import { customsRegime, deliveryProof } from "@praxis/shared";
 import type { Tone } from "@/components/ui/pill";
 import { approvalTurn } from "@/lib/approval-state";
+import { dateFmt } from "@/lib/format";
 import { localName, tn, tr, tv } from "@/lib/i18n";
 import type { PaperKind, TransitOrder } from "@/lib/operations-api";
 
@@ -58,6 +59,7 @@ export const paperHint = (
     status: string;
     ref?: string | null;
     sent_at?: string | null;
+    out_for_signature?: { names: string; at: string } | null;
     file_closed?: boolean;
     awaits_our_signature?: boolean;
     client_refusal?: object | null;
@@ -74,6 +76,9 @@ export const paperHint = (
   if (paper.awaits_our_signature) return tr("Approved. It waits for our signature before it can go to the client.");
   // Numbered, so it was issued before: Correct This Paper brought it back.
   if (paper.status === "DRAFT" && paper.ref) return tr("Being corrected. It keeps its number, and is approved and signed again.");
+  // Asked to sign by a link of its own, without our email: they have it all the same.
+  if (paper.status === "ISSUED" && !paper.sent_at && paper.out_for_signature)
+    return tv("Sent to {{who}} for signature on {{date}}. Not signed yet.", { who: paper.out_for_signature.names, date: dateFmt(paper.out_for_signature.at) });
   if (paper.status === "ISSUED" && !paper.sent_at) return tr("Issued, but not sent to the client yet.");
   if (paper.proof === "MESSAGE") return tr("The client confirmed the delivery by message, and has not signed. Add the signed copy when it comes back.");
   if (paper.proof === "NONE") return tr("Delivered, but the client has not signed and there is no message from them. Add the signed copy when it comes back.");

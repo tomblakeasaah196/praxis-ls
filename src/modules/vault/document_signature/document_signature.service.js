@@ -65,7 +65,7 @@ const ASSURANCE_RANK = Object.freeze({
   SES: 1, AES_PASSWORD: 1.5, AES_PASSWORD_WINDOW: 1.5,
   AES_OTP: 2, AES_OTP_WINDOW: 2, AES_PASSKEY: 2, AES_PASSKEY_WINDOW: 2, WET: 2,
 });
-const methodWords = (level, lang) => (METHOD_WORDS[level] || METHOD_WORDS.SES)[lang === "en" ? "en" : "fr"];
+const methodWords = (level, lang) => (METHOD_WORDS[level] || METHOD_WORDS.SES)[lang === "fr" ? "fr" : "en"];
 
 /**
  * Resolve the live document in the shape canonical.js expects — the same shape
@@ -174,7 +174,7 @@ async function reasonWordsMap(client, language) {
  *   Passed in rather than looked up here because `present` is synchronous and
  *   is called once per row; one query per list, not one per signature.
  */
-function present(sig, status, { language = "fr", full = false, reasonWords = null } = {}) {
+function present(sig, status, { language = "en", full = false, reasonWords = null } = {}) {
   return {
     signature_id: sig.signature_id,
     entity_ref: sig.entity_ref,
@@ -226,7 +226,7 @@ function present(sig, status, { language = "fr", full = false, reasonWords = nul
 }
 
 /** Signatures on a document, each with its live status. */
-async function listByRef(client, entityRef, { language = "fr", doc = null } = {}) {
+async function listByRef(client, entityRef, { language = "en", doc = null } = {}) {
   if (!entityRef) throw new AppError("NO_ENTITY_REF", "entity_ref is required", 422);
   const rows = await repo.listByRef(client, entityRef);
   if (!rows.length) return [];
@@ -250,7 +250,7 @@ async function listByRef(client, entityRef, { language = "fr", doc = null } = {}
   return out;
 }
 
-async function get(client, id, { language = "fr", full = false } = {}) {
+async function get(client, id, { language = "en", full = false } = {}) {
   const sig = await repo.getById(client, id);
   if (!sig) throw new AppError("NOT_FOUND", "Signature not found", 404);
   let liveDoc = null;
@@ -266,7 +266,7 @@ async function get(client, id, { language = "fr", full = false } = {}) {
 const reasons = (client) => presets.reasons(client);
 
 /** The resolved card menu for a document (funnel levels 1–2). */
-async function menu(client, { docType, language = "fr" }) {
+async function menu(client, { docType, language = "en" }) {
   return presets.resolveMenu(client, { docType, language });
 }
 
@@ -281,7 +281,7 @@ async function signInternal(client, opts) {
   const {
     entityRef, docType, presetCode, signReason = null,
     markImageB64 = null, actor = {}, ip = null, userAgent = null,
-    language = "fr", doc = null, otpChallengeId = null,
+    language = "en", doc = null, otpChallengeId = null,
     // One live seal per step: re-signing a step supersedes the earlier seal
     // for it instead of printing beside it (14190). Opt-in, because other
     // documents can legitimately carry two parties signing for one reason.
@@ -646,7 +646,7 @@ const disownWords = (lang) => (lang === "en" ? DISOWN_WORDS.en : DISOWN_WORDS.fr
  * page. Their OWN full IP address: a person may see where their signature was
  * used from (§3.13 masks it for everyone else).
  */
-async function historyFor(client, { userId, language = "fr", limit = 100, offset = 0 }) {
+async function historyFor(client, { userId, language = "en", limit = 100, offset = 0 }) {
   const rows = await repo.listBySigner(client, { userId, limit, offset });
   const reasonWords = await reasonWordsMap(client, language);
   return rows.map((sig) => ({
@@ -663,7 +663,7 @@ async function historyFor(client, { userId, language = "fr", limit = 100, offset
  * anyone holding a PDF printed before this moment, rather than 404 — otherwise
  * the holder can claim the link is merely broken.
  */
-async function revoke(client, { id, reason, actor = {}, ip = null, language = "fr" }) {
+async function revoke(client, { id, reason, actor = {}, ip = null, language = "en" }) {
   if (!reason || !String(reason).trim()) {
     throw new AppError("NO_REASON", "A revocation reason is required", 422);
   }
@@ -707,7 +707,7 @@ const supersedeAll = (client, args) => require("./signed_paper.service").withdra
  * that renders forty full addresses by default is not that reveal, it is a
  * standing disclosure nobody asked for.
  */
-async function scans(client, signatureId, { language = "fr" } = {}) {
+async function scans(client, signatureId, { language = "en" } = {}) {
   const sig = await repo.getById(client, signatureId);
   if (!sig) throw new AppError("NOT_FOUND", "Signature not found", 404);
   const [rows, totals] = await Promise.all([

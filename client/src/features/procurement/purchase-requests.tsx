@@ -28,6 +28,8 @@ import { RowActions } from "@/components/ui/row-actions";
 import { useToast } from "@/components/ui/toast";
 import { num } from "@/lib/format";
 import * as api from "@/lib/procurement-api";
+import { recordPath } from "@/lib/record-360";
+import { PURCHASE_ORDERS_PATH } from "./order-words";
 import { shell, tone } from "./shared";
 import { isToOrder, partlyOrdered, prStanding } from "./purchase-request-model";
 import { PurchaseOrderForm } from "./purchase-order-form";
@@ -278,7 +280,7 @@ export function PurchaseRequestsPage() {
                 key={o.po_id}
                 whenDenied="text"
                 className="num font-medium text-primary-ink underline underline-offset-2"
-                to={`/procurement/purchase-orders?focus=${o.po_id}`}
+                to={recordPath(PURCHASE_ORDERS_PATH, o.po_id)}
               >
                 {o.ref || tr("Not yet numbered")}
               </AccessLink>

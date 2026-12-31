@@ -16,7 +16,8 @@
  * the send log would be the one piece of the evidence trail with no record.
  *
  * Bilingual, resolved from the PARTY's language and not the operator's: the
- * person reading it is the counterparty.
+ * person reading it is the counterparty (signature_request.language.js). Asked
+ * for without one, they are in English.
  */
 "use strict";
 
@@ -116,7 +117,7 @@ function greetingFor(party, request, lang, theirs = null) {
  * ability to sign as them.
  */
 function signingLinkEmail({ party, request, url, tenantName, language, brand = null, docNumber = null, theirs = null }) {
-  const lang = language === "en" ? "en" : "fr";
+  const lang = language === "fr" ? "fr" : "en";
   const doc = labelOf(request, lang);
   const who = tenantName || "";
   const message = String(request.message || "").trim();
@@ -149,7 +150,7 @@ const SIGNING_DOES = new Map(Object.entries({
  * it, and nothing has to be typed or waited for before Send.
  */
 function standardMessage({ docType, number = null, company = null, language }) {
-  const lang = language === "en" ? "en" : "fr";
+  const lang = language === "fr" ? "fr" : "en";
   const doc = [labelOf({ doc_type: docType }, lang), number].filter(Boolean).join(" ");
   return [
     t(company
@@ -271,7 +272,7 @@ async function senderOf(client, entityRef, tenantName = "") {
  * expecting it is told what to do (reply) rather than left to guess.
  */
 function otpEmail({ party, request, code, tenantName, language, docNumber = null, company = null, brand = null, markChange = false, theirs = null }) {
-  const lang = language === "en" ? "en" : "fr";
+  const lang = language === "fr" ? "fr" : "en";
   const type = labelOf(request, lang);
   const doc = docNumber ? `${type} ${docNumber}` : type;
   const who = company || tenantName || "";
@@ -347,7 +348,7 @@ function send(client, { to, subject, html, text, entityRef, documentVaultId = nu
  * who was not expecting any of this needs the sender named.
  */
 function reminderEmail({ party, request, url, tenantName, language, nudge, brand = null, docNumber = null, theirs = null }) {
-  const lang = language === "en" ? "en" : "fr";
+  const lang = language === "fr" ? "fr" : "en";
   const doc = labelOf(request, lang);
   const who = tenantName || "";
   return dressed({
@@ -373,4 +374,4 @@ function reminderEmail({ party, request, url, tenantName, language, nudge, brand
   }, { brand, company: who });
 }
 
-module.exports = { standardMessage, signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, fixedLanguage, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };
+module.exports = { standardMessage, signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, fixedLanguage, writtenIn, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };

@@ -15,6 +15,10 @@
 const { makeRepo } = require("../../../shared/crud/resource");
 const { insertOne, updateOne, getById, listComplete, page } = require("../../../shared/db/query-helpers");
 const { sortable } = require("../../../shared/records/changed-at");
+const { countByStatus } = require("../../../shared/records/status-counts");
+
+/** The states of a session, in order: what the totals above the list count. */
+const STATUSES = ["SCHEDULED", "LIVE", "DONE", "CANCELLED"];
 
 const base = makeRepo({
   table: "training",
@@ -61,10 +65,12 @@ async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [];
   const where = [];
-  if (q.status) { params.push(q.status); where.push(`t.status = $${params.length}`); }
   if (q.mode) { params.push(q.mode); where.push(`t.mode = $${params.length}`); }
   if (q.training_requirement_id) { params.push(q.training_requirement_id); where.push(`t.training_requirement_id = $${params.length}`); }
   if (q.q) { params.push(`%${q.q}%`); where.push(`t.title ILIKE $${params.length}`); }
+  // Counted before the status narrows it: each total stays true while another one is pressed.
+  const figures = await countByStatus(client, { column: "t.status", from: "training t", where: [...where], params: [...params], statuses: STATUSES });
+  if (q.status) { params.push(q.status); where.push(`t.status = $${params.length}`); }
   params.push(limit, offset);
   const { rows } = await client.query(
     `SELECT t.*,
@@ -91,6 +97,7 @@ async function list(client, q = {}) {
   rows.forEach((r) => delete r.total_count);
   Object.defineProperty(rows, "_total", { value: total, enumerable: false });
   Object.defineProperty(rows, "_page", { value: { limit, offset }, enumerable: false });
+  Object.defineProperty(rows, "_figures", { value: figures, enumerable: false });
   return rows;
 }
 

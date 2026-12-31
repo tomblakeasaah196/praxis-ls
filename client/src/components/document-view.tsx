@@ -113,6 +113,7 @@ const RECORD_ROUTE: Record<string, (id: string) => string> = {
   QUOTATION: (id) => `/sales/quotations/${id}`,
   PRO_FORMA: (id) => `/sales/quotations/${id}`,
   EXTRA_CHARGES: (id) => `/operations/files/${id}?tab=extra-charges`,
+  PURCHASE_ORDER: (id) => `/procurement/purchase-orders/${id}`,
 };
 
 /** The side panel's label for each fact key the server sends. */

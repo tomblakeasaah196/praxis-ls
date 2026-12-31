@@ -407,7 +407,7 @@ async function settleWetParty(client, { job, request, actor = {} }) {
   if (completed) {
     try {
       const requestService = require("../signature_request/signature_request.service");
-      await requestService.generateCertificate(client, { id: request.request_id, language: "fr" });
+      await requestService.generateCertificate(client, { id: request.request_id });
     } catch {
       /* @silent:storage — reconciliation is the legal act; the certificate is
          recoverable through POST /signature-requests/:id/certificate. */

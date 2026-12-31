@@ -17,5 +17,5 @@ module.exports = recordProvider({
   columns: ["po.doc_number", "po.supplier_name", "s.name"],
   select: "po.po_id AS id, po.doc_number AS ref, COALESCE(po.doc_number, s.name, po.supplier_name) AS title, COALESCE(s.name, po.supplier_name) AS sub, po.status AS status, po.total_ttc AS amount, po.currency AS currency",
   order: "po.created_at DESC",
-  url: (r) => `/procurement/purchase-orders?focus=${encodeURIComponent(r.id)}`,
+  url: (r) => `/procurement/purchase-orders/${encodeURIComponent(r.id)}`,
 });

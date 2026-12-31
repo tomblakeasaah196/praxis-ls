@@ -35,6 +35,9 @@ export type BoardRequest = {
   from_address: string | null;
   to_addresses: string[];
   document_type_ids: string[];
+  /** Papers asked for that have no type, described. */
+  other_documents: string[];
+  due_on: string | null;
   chase_count: number;
   last_sent_at: string;
   last_reply_at: string | null;
@@ -99,10 +102,24 @@ export type Waiver = {
   waived_by_name: string | null;
 };
 
+/** A document type this party can be asked for, and where it stands. */
+export type RequestableDocument = {
+  document_type_id: string;
+  name: string;
+  /** What is wrong with it: "Missing", "Expires in 12 days". */
+  problem: string | null;
+  requested: boolean;
+  /** A flag is open about it: ticked when the window opens. */
+  in_question: boolean;
+  on_file: { until: string | null; verified: boolean } | null;
+};
+
 export type RequestOptions = {
   party: { kind: "client" | "supplier"; party_id: string; name: string };
   language: "en" | "fr";
-  documents: { document_type_id: string; name: string; problem: string | null; requested: boolean }[];
+  documents: RequestableDocument[];
+  /** Who at this client is told by the portal. Empty: nobody. */
+  portal_people: { name: string | null; email: string }[];
   contacts: { contact_id: string | null; name: string; title: string | null; email: string; is_primary: boolean }[];
   mailboxes: { email_connection_id: string; email_address: string; display_name: string | null; kind: string; is_default: boolean }[];
   defaults: Record<"en" | "fr", { subject: string; intro: string }>;
@@ -138,8 +155,11 @@ export const requestOptions = (kind: string, partyId: string) =>
 export const sendRequest = (
   kind: string,
   partyId: string,
-  body: { document_type_ids: string[]; connection_id: string; to: string[]; cc: string[]; bcc?: string[]; conversation_id?: string | null; language: "en" | "fr"; subject?: string; intro?: string },
+  body: { document_type_ids: string[]; others?: string[]; due_on?: string; connection_id: string; to: string[]; cc: string[]; bcc?: string[]; conversation_id?: string | null; language: "en" | "fr"; subject?: string; intro?: string },
 ) => post<Queued & { request_id: string; portal_requests: number }>(`/compliance/parties/${kind}/${partyId}/requests`, body);
+/** Asked in the client portal alone, by somebody with no mailbox: refused when nobody there would be told. */
+export const requestOnPortal = (clientId: string, body: { items: ({ document_type_id: string } | { other: string })[]; note?: string; due_on?: string }) =>
+  post<unknown[]>(`/portal/clients/${encodeURIComponent(clientId)}/document-requests`, body);
 export const chase = (requestId: string) => post<Queued>(`/compliance/requests/${requestId}/chase`);
 export const approveReceived = (
   receivedId: string,

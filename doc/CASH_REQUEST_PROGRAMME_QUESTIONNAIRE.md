@@ -560,7 +560,14 @@ used **`budget_ttc`**. `cash_request` has **no currency column at all**.
 > Consequence to accept: the reconciliation shows Budget (TTC) for cash and Budget (HT) for margin.
 > Two labelled columns, one source.
 
-**Answer:**
+**Answer:** B, and since 31/12/2026 the owner has said what the budget counts. **This replaces the
+note above that `costing.total_ttc` is the cash a file needs.** Our own sales VAT is not a cost, so
+the costing no longer carries it (16640). `costing.total_ttc` is the planned cost: a service of ours
+before VAT, a charge paid for the client with its supplier's VAT. What payment requests draw on is
+the **cash budget**: the planned cost plus the VAT a supplier bills us on a service of ours, because
+the supplier is paid in full and we recover it (445x). `costing.service.budget()` answers both, line
+by line and in all: `budget` is the cash, `cost` the planned cost, `recoverable_vat` the difference
+(`costing.rules.cashBudget` for lines already in hand). See OHADA_KB §6.7.
 
 ---
 
@@ -1248,7 +1255,7 @@ decision the next engineer will re-litigate.
 | 5 | Approved-costing prerequisite | **A** — at submission. At creation the request declares whether it is against an operations file (then the file is **mandatory**) or an overhead (which behaves like an expense tracker). |
 | 6 | Costing amendment vs in-flight requests | **B**, with the model stated: **one budgetary line per file**. Port Charges 150 000, claimed 100 000 → 50 000 left. Amend to 200 000 → 100 000 left, claimable by another request. Amend to 95 000 → over budget, the reason shows the costing was reduced, and the 5 000 is reallocated or refunded **in reconciliation**. |
 | 7 | Débours in the ledger | **A** — **every line.** The ledger covers the whole sheet; the reconciliation grid is out of scope here (see Q18). |
-| 8 | Money unit and currency | **B** — TTC, currency picked from the costing at the start, rates from the daily FX cron. |
+| 8 | Money unit and currency | **B** — the cash budget (Q8, as replaced on 31/12/2026: no VAT of ours), currency picked from the costing at the start, rates from the daily FX cron. |
 | 9 | Worksheet route | **B** — mirror the costing sheet. |
 | 10 | Line seeding | **B** — lines arrive on file pick; overheads get the financial-dictionary picker instead. |
 | 11 | Line shape | **B** — qty × unit_cost + VAT, and a justification checkbox defaulted from the financial dictionary but overridable. |

@@ -94,6 +94,25 @@ describe("Edit Client", () => {
     expect(sent[0].body).toEqual({ phone: "+237677000000" });
   });
 
+  it("the language their papers go out in is chosen here, and can be taken back (SIG-24)", async () => {
+    const user = userEvent.setup();
+    const open = (row: object) => renderScreen(<ClientForm row={{ ...ROW, ...row } as api.Client} onClose={() => {}} onSaved={() => {}} />);
+    const first = open({});
+    const box = await screen.findByRole("combobox", { name: /^Language/ });
+    expect(box).toHaveTextContent("Not Chosen (English)");
+    await user.click(box);
+    await user.click(await screen.findByRole("option", { name: "French" }));
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(sent.map((s) => s.body)).toEqual([{ preferred_language: "fr" }]));
+    first.unmount();
+
+    open({ preferred_language: "fr" });
+    await user.click(await screen.findByRole("combobox", { name: /^Language/ }));
+    await user.click(await screen.findByRole("option", { name: "Not Chosen (English)" }));
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(sent[1]?.body).toEqual({ preferred_language: null }));
+  });
+
   it("has no Active tick: status belongs to Activate and Deactivate (F-03)", async () => {
     renderScreen(<ClientForm row={ROW} onClose={() => {}} onSaved={() => {}} />);
     await screen.findByDisplayValue("Acme");

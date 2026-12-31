@@ -650,7 +650,7 @@ module.exports = {
     const b = req.body;
     res.status(201).json({
       data: await req.tenantDb((c) =>
-        service.requestDocuments(c, { clientId: cid, items: b.items, note: b.note || null, dueOn: b.due_on || null, actor: staff(req) })),
+        service.requestDocuments(c, { clientId: cid, items: b.items, note: b.note || null, dueOn: b.due_on || null, mustReach: true, actor: staff(req) })),
     });
   }),
   staffRequestFile: asyncHandler(async (req, res) => {

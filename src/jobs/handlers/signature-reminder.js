@@ -44,8 +44,6 @@ module.exports = async function signatureReminder(job) {
 
     for (const row of due) {
       try {
-        const language = String(row.language || "fr").toLowerCase().startsWith("en") ? "en" : "fr";
-
         /*
          * A FRESH token, and the email says so.
          *
@@ -74,7 +72,8 @@ module.exports = async function signatureReminder(job) {
           brand: from.brand,
           docNumber: from.number,
           theirs: from.theirs,
-          language,
+          // Settled by the sweep: the language they were asked in (signature_request.language.js).
+          language: row.language,
           nudge: Number(row.reminder_count || 0) + 1,
         });
 

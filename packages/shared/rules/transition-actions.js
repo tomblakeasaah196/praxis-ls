@@ -48,13 +48,14 @@ const payrollStatus = Object.freeze({
 });
 
 /** MOD-60 `POST /purchase-orders/:id/transition`, field `to`. Issuing,
- *  closing and cancelling are procurement's own work; only APPROVED_LOCKED is a
- *  decision. An order is received by its goods receipts, never by hand. */
+ *  closing and cancelling are procurement's own work; approving it, or refusing
+ *  it back to DRAFT, is a decision. An order is received by its goods receipts, never by hand. */
 const purchaseOrderTransition = Object.freeze({
   ISSUED_LOCKED: "edit",
   CLOSED: "edit",
   CANCELLED: "edit",
   APPROVED_LOCKED: "approve",
+  DRAFT: "approve",
 });
 
 /** MOD-60 `POST /purchase-orders/:id/unlock`, field `action`. Asking is the

@@ -155,6 +155,17 @@ const schemas = {
     // Which names it takes is the list's own to say (insight.repo.js).
     sort: z.string().trim().max(64).optional(),
   }).strict(),
+  /** The writers' list: a page of it, what it looks for, and where a piece stands. No visitor asks this. */
+  registerQuery: z.object({
+    tag: z.string().trim().max(40).optional(),
+    kind: z.enum(KINDS).optional(),
+    sort: z.string().trim().max(64).optional(),
+    q: z.string().trim().max(200).optional(),
+    state: z.enum(["PUBLISHED", "SCHEDULED", "DRAFT"]).optional(),
+    focus: z.string().trim().max(64).optional(),
+    limit: z.coerce.number().int().min(1).max(200).optional(),
+    offset: z.coerce.number().int().min(0).optional(),
+  }).strict(),
   /**
    * The pin. `pinned_until` is an ISO date-time or null, and null is how a pin
    * is cleared — which is why the field is REQUIRED and nullable rather than
@@ -205,4 +216,5 @@ module.exports = {
   pin: mw("pin"),
   importFile: mw("importFile"),
   listQuery: mw("listQuery", "query"),
+  registerQuery: mw("registerQuery", "query"),
 };

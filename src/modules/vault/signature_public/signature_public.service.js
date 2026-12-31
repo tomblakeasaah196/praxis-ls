@@ -69,7 +69,7 @@ const TAKES_COMMENTS = new Set(["DELIVERY_NOTE"]);
  */
 const notFound = () => new AppError("NOT_FOUND", "This signing link is not valid.", 404);
 
-const langOf = (v) => (String(v || "").toLowerCase().startsWith("en") ? "en" : "fr");
+const langOf = (v) => (String(v || "").toLowerCase().startsWith("fr") ? "fr" : "en");
 
 /**
  * A doc type as a person would say it, from the template registry's own
@@ -123,10 +123,12 @@ async function resolveToken(client, token) {
   const request = await repo.getRequest(client, party.request_id);
   if (!request) throw notFound();
 
-  // One language allowed for this paper (LAN-02): the page, its emails and the
-  // document are in it, and the page offers no other.
-  const only = await mail.fixedLanguage(client, request);
-  return { party: only ? { ...party, language: only } : party, request, only };
+  // The language this person is asked in (signature_request.language.js): the
+  // page, its emails and the document are in it. `only` when the company allows
+  // this paper one language (LAN-02), and the page then offers no other.
+  const { language, fixed } = await require("../signature_request/signature_request.language")
+    .settle(client, { docType: request.doc_type, entityRef: request.entity_ref, party });
+  return { party: { ...party, language }, request, only: fixed };
 }
 
 /** A settled party gets a plain answer rather than the signing form. */
@@ -205,9 +207,8 @@ const menuOf = (cards = [], first = null) => ({ cards, default: first || null, b
 async function resolve(client, { token, lang = null, markViewed = true, env = "live" }) {
   const { party, request, only } = await resolveToken(client, token);
   const about = await mail.aboutDocument(client, request.entity_ref);
-  // The reader's own choice, else what is held for this signer, else the
-  // language the document itself is written in.
-  const language = langOf(only || lang || party.language || about.language);
+  // The reader's own choice, else the language they are asked in.
+  const language = langOf(only || lang || party.language);
 
   const settled = stateOf(party, request);
   const { signed, replaced } = settled === "SIGNED" ? await givenBy(client, { party, request }) : { signed: null, replaced: false };
@@ -327,7 +328,7 @@ async function sendOtp(client, { token, lang = null, tenantName = "" }) {
 
   const about = await mail.senderOf(client, request.entity_ref, tenantName);
   const { subject, html, text } = mail.otpEmail({
-    party, request, code, tenantName, language: langOf(only || lang || party.language || about.language),
+    party, request, code, tenantName, language: langOf(only || lang || party.language),
     docNumber: about.number, company: about.company, brand: about.brand, theirs: about.theirs,
   });
   await mail.send(client, {
@@ -416,10 +417,10 @@ async function complete(client, opts) {
   const {
     token, presetCode, signReason = null, markImageB64 = null, markSource = "DRAWN",
     fullName = null, partyRole = null, comments = null,
-    ip = null, userAgent = null, lang = "fr", sendEmail = null, origin = null,
+    ip = null, userAgent = null, lang = null, sendEmail = null, origin = null,
   } = opts;
   const { party, request, only } = await resolveToken(client, token);
-  const language = langOf(only || lang);
+  const language = langOf(only || lang || party.language);
   assertSignable(party, request);
 
   // RULE 3 — before anything else.
@@ -610,9 +611,9 @@ async function complete(client, opts) {
  * A decline does NOT cancel earlier signatures. They remain valid records of
  * what those parties attested to, and the verification portal keeps saying so.
  */
-async function declineSigning(client, { token, reasonCode, note = null, lang = "fr" }) {
+async function declineSigning(client, { token, reasonCode, note = null, lang = null }) {
   const { party, request, only } = await resolveToken(client, token);
-  const language = langOf(only || lang);
+  const language = langOf(only || lang || party.language);
   assertSignable(party, request);
 
   const allowed = await presets.reasons(client, { kind: "DECLINE" });
@@ -638,8 +639,8 @@ async function declineSigning(client, { token, reasonCode, note = null, lang = "
  * under the request's own lock, and kept on the request, so what the signer
  * reads is the file the signature is recorded against.
  *
- * In the language this person is asked in, where the document has none of its
- * own: a client written to in English opened a French transit order.
+ * In the language this person is asked in: a client written to in English
+ * opened a French transit order.
  */
 async function documentFor(client, { request, language = null, origin = null, env = "live" }) {
   if (request.document_vault_id) return request.document_vault_id;
