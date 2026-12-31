@@ -5,7 +5,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { useLocation } from "react-router-dom";
+import { apiClientMock, authContextMock, pageOf, renderScreen } from "@/test/screen-harness";
+import { rowOffers } from "@/test/register-row";
 import { MeetingRecorder, ScheduleForm, TrainingsPage } from "./trainings";
 import { MyTrainingsTab } from "./my-trainings";
 
@@ -41,6 +43,54 @@ describe("scheduling a session", () => {
       {},
     );
     expect(await screen.findByText("Give the start as well.")).toBeInTheDocument();
+  });
+});
+
+describe("the list of sessions", () => {
+  const SESSION = { training_id: "t1", title: "Forklift safety", status: "SCHEDULED", mode: "IN_PERSON", location: "Quay 3" };
+  const TOTALS = { all: 3, scheduled: 1, live: 1, done: 1, cancelled: 0 };
+  function Where() {
+    return <output aria-label="where">{useLocation().pathname}</output>;
+  }
+  const open = (asked: string[] = []) =>
+    renderScreen(<><TrainingsPage /><Where /></>, {
+      routes: {
+        "/trainings/requirements": [],
+        "/trainings": (path: string) => {
+          asked.push(path);
+          return pageOf([SESSION], TOTALS, 3);
+        },
+      },
+    });
+
+  it("opens the session when its row is pressed, and has no button of its own", async () => {
+    open();
+    const { open: opener, buttons } = await rowOffers("Forklift safety");
+    expect(buttons).toEqual([]);
+    await userEvent.click(opener);
+    expect(screen.getByLabelText("where")).toHaveTextContent("/hr/training/sessions/t1");
+  });
+
+  it("narrows to a total when it is pressed, and back when it is pressed again", async () => {
+    const asked: string[] = [];
+    open(asked);
+    const live = await screen.findByRole("button", { name: "Live: 1" });
+    expect(live).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(live);
+    await waitFor(() => expect(asked.at(-1)).toMatch(/status=LIVE/));
+    expect(screen.getByRole("button", { name: "Live: 1" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Live: 1" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Sessions: 3" })).toHaveAttribute("aria-pressed", "true"));
+  });
+
+  it("opens the session that was just scheduled", async () => {
+    m.create.mockResolvedValue({ ...SESSION, training_id: "t9" });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Schedule Training" }));
+    await userEvent.type(screen.getByRole("textbox", { name: /Title/ }), "First Aid");
+    await userEvent.type(screen.getByRole("textbox", { name: /Location/ }), "Quay 3");
+    await userEvent.click(screen.getByRole("button", { name: "Schedule" }));
+    await waitFor(() => expect(screen.getByLabelText("where")).toHaveTextContent("/hr/training/sessions/t9"));
   });
 });
 

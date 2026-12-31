@@ -26,13 +26,13 @@ describe("computeCosting", () => {
     { qty: 1, unit_cost: 8000000, is_disbursement: true },
   ];
 
-  it("totals are the legacy footer: Subtotal (HT) / VAT / Total Estimate", () => {
+  it("the footer: before VAT, the suppliers' VAT on what is paid for the client, the planned cost", () => {
     const t = computeCosting(lines, 0);
     expect(t.service_cost).toBe(2000000);
     expect(t.disbursement_total).toBe(8000000);
     expect(t.total_ht).toBe(10000000);
-    expect(t.vat_total).toBe(288750); // 1,500,000 × 19.25%
-    expect(t.total_ttc).toBe(10288750);
+    expect(t.vat_total).toBe(0); // 19.25 % of 1,500,000 is ours to charge: the quotation adds it (16640)
+    expect(t.total_ttc).toBe(10000000);
   });
 
   it("has NO margin or sell fields (§2.2 — margin is a pricing question)", () => {
@@ -47,18 +47,12 @@ describe("computeCosting", () => {
     }
   });
 
-  it("VAT applies per line from the line's own rate — nothing hardcoded", () => {
+  it("a supplier's VAT is a cost on what is paid for the client, and only cash on a cost of our own", () => {
     const t = computeCosting([
-      {
-        qty: 2,
-        unit_cost: 100000,
-        is_disbursement: false,
-        tax_rate_percent: 10,
-      },
-      { qty: 1, unit_cost: 50000, is_disbursement: false, tax_rate_percent: 5 },
+      { qty: 2, unit_cost: 100000, is_disbursement: false, upstream_vat_amount: 38500 },
+      { qty: 1, unit_cost: 50000, is_disbursement: true, upstream_vat_amount: 9625 },
     ], 0);
-    expect(t.vat_total).toBe(22500); // 200,000×10% + 50,000×5%
-    expect(t.total_ttc).toBe(272500);
+    expect(t).toMatchObject({ total_ht: 250000, vat_total: 9625, total_ttc: 259625, recoverable_vat: 38500, cash_budget: 298125 });
   });
 
   it("keeps total_cost for readers that summed the old shape", () => {

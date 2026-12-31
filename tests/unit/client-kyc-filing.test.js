@@ -194,6 +194,37 @@ describe("the accept fields are one rule, shared by the dialog and the API", () 
   });
 });
 
+describe("asked through the portal alone, somebody has to be told (31/12/2026)", () => {
+  const notify = require("../../src/modules/portal/portal_notify.service");
+  const { writes } = require("../../src/modules/portal/portal.ai");
+  const ask = { clientId: "cl-1", items: [{ document_type_id: "pt-rccm" }], mustReach: true };
+  let told;
+  beforeEach(() => {
+    mockRepo.clientIdentity = async () => ({ client_id: "cl-1", name: "GOUM" });
+    mockRepo.openRequestTypes = async () => new Set();
+    mockRepo.insertRequest = jest.fn(async () => ({ client_request_id: "rq-1" }));
+    mockRepo.requestById = async (_c, id) => ({ client_request_id: id, client_id: "cl-1", status: "OPEN" });
+    told = jest.spyOn(notify, "toldOf");
+  });
+  afterEach(() => told.mockRestore());
+
+  it("nobody at the client receives news of the portal: refused, and nothing is written", async () => {
+    told.mockResolvedValue([]);
+    const err = await rejection(svc.requestDocuments(c, ask));
+    expect(err).toMatchObject({ code: "NOBODY_TO_TELL", status: 409 });
+    expect(mockRepo.insertRequest).not.toHaveBeenCalled();
+    // The assistant asks the same way, so it cannot say "sent" either.
+    const tool = writes.find((w) => w.key === "request_client_documents");
+    expect((await rejection(tool.service(c, { client_id: "cl-1", items: ask.items }, { user_id: "u-1" }))).code).toBe("NOBODY_TO_TELL");
+  });
+
+  it("somebody does: it is asked as before", async () => {
+    told.mockResolvedValue([{ name: "Awa", email: "awa@example.test" }]);
+    expect(await svc.requestDocuments(c, ask)).toHaveLength(1);
+    expect(told).toHaveBeenCalledWith(c, { clientId: "cl-1", topic: "REQUESTS" });
+  });
+});
+
 describe("Request from client (D2)", () => {
   beforeEach(() => {
     mockRepo.clientIdentity = async () => ({ client_id: "cl-1", name: "GOUM" });

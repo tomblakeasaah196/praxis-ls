@@ -308,8 +308,8 @@ module.exports = {
     list: (c, q) => at("vault/document_vault/document_vault.service").listLibrary(c, { ceo: true, userId: NOBODY }, q),
   },
   "/insights": {
-    kind: "insight_article", sorts: ["published_at"], whole: true,
-    list: (c, q) => at("content/insight/insight.service").list(c, q),
+    kind: "insight_article", sorts: ["published_at"],
+    list: (c, q) => at("content/insight/insight.service").listPage(c, q),
   },
   "/users": {
     kind: "app_user", sorts: ["name", "last_login_at"],

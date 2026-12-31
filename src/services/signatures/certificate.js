@@ -39,7 +39,7 @@ const { maskIp, coarseUserAgent } = require("./mask");
 const { getSetting } = require("../../shared/config/settings");
 
 const t = (pair, lang) => (lang === "en" ? pair.en : pair.fr);
-const lang = (v) => (String(v || "").toLowerCase().startsWith("en") ? "en" : "fr");
+const lang = (v) => (String(v || "").toLowerCase().startsWith("fr") ? "fr" : "en");
 
 /** Both zones, always. A dispute across borders needs the offset stated. */
 function stamp(value, timezone, language = "en") {
@@ -84,7 +84,7 @@ function stamp(value, timezone, language = "en") {
  * a browser — which matters, because the assertion worth making about a
  * certificate is that a FIELD IS PRESENT, not that it is at a pixel.
  */
-async function build(client, { request, parties, signatures, otps, ledger, entity, language = "fr", baseUrl = "" }) {
+async function build(client, { request, parties, signatures, otps, ledger, entity, language = "en", baseUrl = "" }) {
   const L = lang(language);
   const timezone = await getSetting(client, "locale", "timezone", "Africa/Douala");
   const fullIp = await getSetting(client, "signature_policy", "certificate_full_ip", false);

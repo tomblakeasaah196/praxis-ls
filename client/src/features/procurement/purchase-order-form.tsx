@@ -55,7 +55,8 @@ export function PurchaseOrderForm({
   /** Make Order was pressed on this purchase request. */
   fromRequest?: string;
   onClose: () => void;
-  onSaved: () => void;
+  /** Given what was saved: a new order opens on its own page. */
+  onSaved: (saved: api.PurchaseOrder) => void;
 }) {
   const [supplier, setSupplier] = React.useState(() => pickedOf(initial?.supplier_id, initial?.supplier_name));
   const [f, setF] = React.useState(() => ({
@@ -185,16 +186,17 @@ export function PurchaseOrderForm({
     setBusy(true);
     setError(null);
     try {
+      let saved: api.PurchaseOrder;
       if (initial) {
         const body = payload();
         if (!itemsReady) delete body.items;
         // An emptied field is sent as its clear value (see purchaseOrderPatch).
-        await api.updatePurchaseOrder(initial.po_id, purchaseOrderPatch(initial, body));
+        saved = await api.updatePurchaseOrder(initial.po_id, purchaseOrderPatch(initial, body));
       } else {
-        await api.createPurchaseOrder(payload());
+        saved = await api.createPurchaseOrder(payload());
       }
-      onSaved();
       onClose();
+      onSaved(saved);
     } catch (err) {
       setError(errMsg(err));
     } finally {

@@ -7,6 +7,7 @@
     "add_itinerary_leg": "ajouter un tronçon à l'itinéraire",
     "add_meeting_note": "ajouter une note de réunion",
     "add_milestone_document": "joindre un document à un jalon",
+    "merge_employee_papers": "réunir les documents d'un employé enregistrés en double",
     "request_payment_loan_advance": "demander le décaissement d'un prêt accordé",
     "show_milestone_document": "montrer au client le document d'un jalon",
     "add_milestone_stage": "ajouter un jalon à un dossier",
@@ -1150,6 +1151,7 @@
     "posts_debit_account": "Compte débité",
     "pr_id": "Demande d'achat",
     "preferred_channel": "Moyen de contact préféré",
+    "preferred_language": "Langue préférée",
     "price_includes_vat": "Prix TVA comprise",
     "pricing_mode": "Mode de calcul du prix",
     "print_job_id": "Impression à signer",
@@ -1367,6 +1369,10 @@
     "yard_trigger": "Départ des frais de parc"
   },
   "choices": {
+    "preferred_language": {
+      "Fr": "Français",
+      "En": "Anglais"
+    },
     "proof": {
       "Client Message": "Message du client"
     },

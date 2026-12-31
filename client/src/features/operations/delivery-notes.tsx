@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { dateFmt, num } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { useRecordOpener } from "@/lib/record-360";
 import { useCan } from "@/lib/route-access";
@@ -81,6 +81,15 @@ export function DeliveryNotesPage() {
       sort: "delivery_date",
       className: "whitespace-nowrap",
       render: (r) => (r.delivery_date ? dateFmt(r.delivery_date) : ""),
+    },
+    {
+      key: "containers_delivered",
+      label: tr("Containers Delivered"),
+      className: "num whitespace-nowrap",
+      render: (r) =>
+        r.containers_delivered
+          ? tv("{{n}} of {{total}}", { n: num(r.containers_delivered.delivered), total: num(r.containers_delivered.total) })
+          : "",
     },
     {
       key: "received_by_name",

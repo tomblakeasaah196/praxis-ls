@@ -907,14 +907,9 @@ export function CostingSheet360({
                   size="sm"
                   variant="ghost"
                   onClick={() => {
-                    // A hand-added line is born with the company's VAT (12768).
                     setLines([
                       ...(lines || []),
-                      withVatDefault(
-                        { ...BLANK_LINE },
-                        defaultVat(vatCodes, c.sales_vat),
-                        decimalsOf(ccy),
-                      ),
+                      { ...BLANK_LINE },
                     ]);
                     setDirty(true);
                   }}
@@ -1041,6 +1036,14 @@ export function CostingSheet360({
           </Panel>
 
           <TotalsFooter totals={totals} currency={ccy} unpriced={toPrice(lines || []).length} />
+          {/* 16640: its paper was signed with our own VAT counted, and still says so. */}
+          {c.paper_totals && (
+            <Callout tone="info">
+              {tv("The approved paper of this costing says {{amount}}: it was signed when our own VAT was counted as a cost.", {
+                amount: money(c.paper_totals.total_ttc, ccy),
+              })}
+            </Callout>
+          )}
           <VatPanel lines={lines || []} currency={ccy} />
         </div>
 
@@ -1169,9 +1172,8 @@ export function CostingSheet360({
           onClose={() => setSuggesting(false)}
           onImport={(picked) => {
             // Tops up (Q2): only charges not already on the sheet arrive, and a
-            // line you have typed into is never touched. Each imported line is
-            // born with its default VAT (12768): rate mode for a débours, the
-            // VAT the server gave it for a service of ours.
+            // line you have typed into is never touched. A charge paid for the
+            // client is born with its supplier's VAT (12768).
             setLines([
               ...(lines || []),
               ...picked.map((s) =>

@@ -228,10 +228,21 @@ function transitOrderFrom(dossier, entity, regimes) {
  *
  * @param dossier    the row, as `dossierForPrefill` selects it
  * @param containers `dossier_container_unit` rows for that file
+ * ── GOODS IN CONTAINERS ARE NOT LISTED A SECOND TIME ───────────────────────
+ *
+ * On a file with containers the file's description, packages and weight are
+ * those of ALL of them. Copied as a cargo line they put the whole shipment on
+ * the note of 2 containers out of 4 (meeting of 31/12/2026). So no line is
+ * copied there: the note says what the goods are in its shipment block, and what
+ * each container weighs in its table. Other Cargo is for goods that travel
+ * beside the containers, and a person writes those.
+ *
  * @param lines      `dossier_container_line` rows (the GROUPED shape), with
  *                   their remaining quantity and type code
+ * @param hasContainers  whether the FILE has any, given on a note that is left
+ *                   with none: every one of them is on another note already
  */
-function deliveryNoteFrom(dossier, containers = [], lines = []) {
+function deliveryNoteFrom(dossier, containers = [], lines = [], { hasContainers = containers.length + lines.length > 0 } = {}) {
   if (!dossier) return { body: {}, inferred: [], from: [] };
   const body = { dossier_id: dossier.dossier_id };
   const from = [];
@@ -298,7 +309,8 @@ function deliveryNoteFrom(dossier, containers = [], lines = []) {
   }
 
   /*
-   * The cargo line, which on a non-container file is the WHOLE document.
+   * The cargo line, which on a non-container file is the WHOLE document, and on
+   * one with containers is not written at all (above).
    *
    * It used to be `{label, qty}` only, on the reasoning that a note is a receipt
    * for count rather than a customs description. That holds for a sea file whose
@@ -311,7 +323,7 @@ function deliveryNoteFrom(dossier, containers = [], lines = []) {
    * note in kilogrammes, because a receipt should not need a conversion to read.
    */
   const label = (dossier.commodity_desc || dossier.commodity || "").trim();
-  if (label) {
+  if (label && !hasContainers) {
     const line = { label: label.slice(0, 500) };
     // Same trap as the weight, and it was already here: `num(null)` is 0, so a
     // file with no package count produced a line reading "0". A delivery note

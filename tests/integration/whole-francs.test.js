@@ -199,8 +199,8 @@ d("amounts in whole francs (real Postgres)", () => {
         { dictionary_item_id: passedOn, label: "Port, per hour", qty: 2.5, unit_cost: 17777.77, is_disbursement: true, upstream_vat_rate_percent: 19.25 },
       ] }, actor,
     });
-    // 475,000 + 1,000 of ours with 91,438 + 193 of VAT, 333,333 + 44,444 for the client with their supplier's 64,167 + 8,555.
-    expect(Number(costing.total_ttc)).toBe(1018130);
+    // 475,000 + 1,000 of ours, 333,333 + 44,444 for the client with their supplier's 64,167 + 8,555. The quotation adds our 91,438 + 193 of VAT.
+    expect(Number(costing.total_ttc)).toBe(926499);
     await c.query("UPDATE costing SET status = 'APPROVED_LOCKED' WHERE costing_id = $1", [costing.costing_id]);
 
     const { quotation_id: id } = await svc.quotations.createFromCosting(c, { costingId: costing.costing_id, actor });
@@ -237,7 +237,7 @@ d("amounts in whole francs (real Postgres)", () => {
     const { tax_code_id: vat } = await one("SELECT tax_code_id FROM posting_rule WHERE dictionary_item_id = $1", [sold]);
     const port = (label, qty, unit_cost) => ({ dictionary_item_id: passedOn, label, qty, unit_cost, is_disbursement: true, upstream_vat_rate_percent: 19.25 });
     const fee = (label, unit_cost) => ({ dictionary_item_id: sold, label, qty: 1, unit_cost, is_disbursement: false, tax_code_id: vat });
-    // 125,000 with its 24,062.50 of VAT and the four like it, then our fees with 91,437.50 and 17,326.93.
+    // 125,000 with its 24,062.50 of VAT and the four like it, then our fees, sold with 91,437.50 and 17,326.93.
     const costing = await svc.costings.createDraft(c, {
       data: { dossier_id: dossierId, lines: [
         port("Clearance", 1, 125000), port("Documentation", 1, 45000), port("Port, 20ft", 3, 96500), port("Handling, 20ft", 3, 118750), port("Handling, 40ft", 2, 167300),
@@ -257,8 +257,8 @@ d("amounts in whole francs (real Postgres)", () => {
     const credited = await svc.credits.post(c, { creditNoteId: note.invoice_id, entryDate: today, actor });
     await checkLedger();
 
-    const [billed, back] = [2045569, 202965]; // 1,371,794 + 565,010 + 108,765, and 149,063 + 53,663 + 200 + 39
-    for (const [kind, recordId, total] of [["COSTING", costing.costing_id, billed], ["QUOTATION", id, billed], ["FINAL_INVOICE", invoiceId, billed], ["CREDIT_NOTE", note.invoice_id, back]]) {
+    const [billed, back] = [2045569, 202965]; // 1,371,794 + 565,010 + 108,765 (the costing: without that VAT of ours), and 149,063 + 53,663 + 200 + 39
+    for (const [kind, recordId, total] of [["COSTING", costing.costing_id, 1936804], ["QUOTATION", id, billed], ["FINAL_INVOICE", invoiceId, billed], ["CREDIT_NOTE", note.invoice_id, back]]) {
       const { data } = await svc.templates.loadRecord(c, kind, recordId);
       expect([kind, data.lines.map((l) => l.amount).filter((a) => !Number.isInteger(a))]).toEqual([kind, []]);
       for (const language of ["en", "fr"]) {

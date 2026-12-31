@@ -216,6 +216,7 @@ async function papers(client, employeeId) {
     state: result.state,
     items: result.items,
     to_check: result.to_check,
+    doubles: result.doubles,
     requests: (await repo.requests(client, employeeId)).map(requestView),
     // Where a request would go. An address, never the token: that is shown
     // once, in the answer to the request that minted it.
@@ -326,9 +327,42 @@ async function cancelRequest(client, { employeeId, requestId, actor = {} }) {
 const FIELD_WORDS = { expires_on: "expiry date" };
 
 /**
+ * One line instead of two: the one with the file takes what the other says, and
+ * the other leaves the record. The line with the file stays, because the file's
+ * own history and the request it answered name it.
+ */
+async function joinLines(client, { scan, paper, said = {}, more = {} }) {
+  await repo.setDocument(client, scan.document_id, { ...rules.joinFacts({ said, paper, scan }), ...more, updated_at: new Date() });
+  await repo.setDocument(client, paper.document_id, { is_active: false, updated_at: new Date() });
+}
+
+/** Papers listed twice, once with the file and once with the number and dates: one line each. */
+async function mergeDoubles(client, { employeeId, actor = {} }) {
+  const person = await repo.person(client, employeeId);
+  if (!person) throw notFound();
+  const found = rules.doublesOf(await repo.documents(client, employeeId), await repo.employeeTypes(client));
+  if (!found.length) throw new AppError("NOTHING_TO_MERGE", "No paper is listed twice any more", 409);
+  await atomically(client, async () => {
+    for (const d of found) {
+      await joinLines(client, { scan: await repo.document(client, d.document_id), paper: await repo.document(client, d.without_file_id) });
+    }
+  });
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: "employee.documents_merged", moduleKey: MODULE, entityRef: ref(employeeId),
+    after: { documents: found.map((d) => d.name) },
+  });
+  await syncQuietly(client, employeeId);
+  return papers(client, employeeId);
+}
+
+/**
  * Accept or reject a file the person sent. Accepting may complete the row
  * (number, dates); a type that lapses must carry its expiry by then, or the
  * renewal reminders have nothing to count down to.
+ *
+ * When HR had already recorded that paper and waited for its file, the scan
+ * completes it: one line, with the number and the dates that were there, unless
+ * HR types others now.
  */
 async function reviewDocument(client, { employeeId, documentId, decision, note = null, fields = {}, origin = null, actor = {} }, deps = {}) {
   const doc = await repo.document(client, documentId);
@@ -342,19 +376,23 @@ async function reviewDocument(client, { employeeId, documentId, decision, note =
     for (const k of ["document_number", "issued_on", "expires_on"]) {
       if (fields[k] !== undefined && fields[k] !== null && String(fields[k]).trim() !== "") patch[k] = String(fields[k]).trim();
     }
-    const expires = patch.expires_on || doc.expires_on;
+    const waits = rules.paperWaitingFor(await repo.documents(client, employeeId), doc, doc.document_type_code);
+    const paper = waits ? await repo.document(client, waits.document_id) : null;
+    const expires = rules.joinFacts({ said: patch, paper, scan: doc }).expires_on;
     if (doc.requires_expiry && !expires) {
       throw new AppError("ACCEPT_FIELDS_REQUIRED", `${doc.document_type_name || "This document"} is filed with its ${FIELD_WORDS.expires_on}. Add it to accept`, 422, { expires_on: ["Required for this document"] });
     }
     await atomically(client, async () => {
-      await repo.setDocument(client, documentId, {
-        ...patch, verification_status: "VERIFIED", scan_status: doc.vault_id ? "VERIFIED" : doc.scan_status,
-        verified_by: reviewer, verified_at: new Date(), rejection_reason: null, updated_at: new Date(),
-      });
+      const checked = {
+        verification_status: "VERIFIED", scan_status: doc.vault_id ? "VERIFIED" : doc.scan_status,
+        verified_by: reviewer, verified_at: new Date(), rejection_reason: null,
+      };
+      if (paper) await joinLines(client, { scan: doc, paper, said: patch, more: checked });
+      else await repo.setDocument(client, documentId, { ...patch, ...checked, updated_at: new Date() });
       if (doc.vault_id) await repo.setVaultReview(client, { docId: doc.vault_id, status: "VERIFIED", verifiedBy: reviewer });
       if (request) await repo.setRequest(client, request.request_id, { status: "ACCEPTED", reviewed_by: reviewer, reviewed_at: new Date(), review_note: null });
     });
-    await audit(client, { actorUserId: actor.user_id || null, action: "employee.document_accepted", moduleKey: MODULE, entityRef: ref(employeeId), after: { document_id: documentId, ...patch } });
+    await audit(client, { actorUserId: actor.user_id || null, action: "employee.document_accepted", moduleKey: MODULE, entityRef: ref(employeeId), after: { document_id: documentId, ...patch, ...(paper ? { completes: paper.document_id } : {}) } });
   } else if (decision === "REJECT") {
     const reason = String(note || "").trim();
     if (!reason) throw new AppError("REASON_REQUIRED", "Tell them what is wrong so they can send it again", 422, { note: ["Required"] });
@@ -638,6 +676,6 @@ const stateCounts = (client) => repo.stateCounts(client);
 module.exports = {
   LINK_DAYS, REMIND_EVERY_DAYS, MAX_REMINDERS, UPLOAD_MAX_BYTES, hashToken,
   sync, syncAll, syncQuietly, settings, saveSettings, papers, requestDocuments, newLink, cancelRequest,
-  reviewDocument, publicView, publicUpload, receive, compose, sendAsk, morning, stateCounts,
+  reviewDocument, mergeDoubles, publicView, publicUpload, receive, compose, sendAsk, morning, stateCounts,
   UPLOAD_TYPES, MY_DOCUMENTS_URL,
 };

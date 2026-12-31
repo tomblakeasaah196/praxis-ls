@@ -19,6 +19,7 @@ export const CLIENT_CLEARABLE = [
   "industry",
   "website",
   "default_currency",
+  "preferred_language",
 ] as const;
 
 /** What Edit Supplier may empty; a set of payment methods empties to `[]`. */

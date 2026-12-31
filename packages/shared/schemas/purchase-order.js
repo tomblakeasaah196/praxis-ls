@@ -17,7 +17,7 @@ const orderWithoutRequest = require("../rules/order-without-request");
 
 /** The longest reason somebody writes when an order has no request. */
 const NOTE_MAX = 200;
-/** The longest reason for closing an order with what arrived. */
+/** The longest reason for closing an order with what arrived, or for refusing it. */
 const REASON_MAX = 500;
 
 const id = z.string().guid();
@@ -70,12 +70,12 @@ const fields = {
   remarks: z.string().optional().nullable(),
 };
 
-/** What a person decides: it is received by its goods receipts, and paid by its payment requests. */
-const TO = Object.freeze(["ISSUED_LOCKED", "APPROVED_LOCKED", "CLOSED", "CANCELLED"]);
+/** What a person decides; DRAFT refuses an issued one. It is received by its goods receipts, and paid by its payment requests. */
+const TO = Object.freeze(["ISSUED_LOCKED", "APPROVED_LOCKED", "DRAFT", "CLOSED", "CANCELLED"]);
 
 const move = {
   to: z.enum(TO),
-  /** Why it is closed with what arrived. */
+  /** Why it is closed with what arrived, or why it is refused. */
   reason: z.string().max(REASON_MAX).optional().nullable(),
   entity_id: id.optional().nullable(),
   date: day.optional(),

@@ -5,7 +5,7 @@
  * The header (Edit, Verify, Deactivate / Activate, Discard draft, Block /
  * Unblock, convert), the duplicates panel (Merge), the pending changes card
  * (Approve / Reject), and every tab's own controls (+ Add, Copy from origin,
- * Request from client, Attach scan, Replace, Verify) were all offered to a
+ * Request from Client, Attach scan, Replace, Verify) were all offered to a
  * View-only role, which was then refused on the save.
  *
  * The grants, read off the routes (`client_master.routes.js`,
@@ -17,7 +17,7 @@
  *   + Add on any tab                               POST           `create`
  *   convert                                        `create` on the OTHER register
  *   Attach / Replace a scan                        `edit` here AND vault `create` (MOD-64)
- *   Request from client                            MOD-29 `edit`
+ *   Request from Client                            MOD-29 or MOD-65 `edit`
  *
  * A role that holds a grant must see exactly what it saw before, so each
  * control is also asserted PRESENT for its holder.
@@ -506,7 +506,7 @@ describe("Documents", () => {
     gone(
       /^\+ Add$/,
       /Copy from origin/i,
-      /Request from client/,
+      /Request from Client/,
       /Attach scan/,
       /^Replace$/,
       /^Verify$/,
@@ -534,14 +534,14 @@ describe("Documents", () => {
     expect(screen.queryByRole("columnheader", { name: "File" })).toBeNull();
   });
 
-  it("the holder sees + Add, Request from client, Attach scan, Replace and Verify", async () => {
+  it("the holder sees + Add, Request from Client, Attach scan, Replace and Verify", async () => {
     mount("Documents", {
       grants: { "MOD-03": ALL, "MOD-29": ["edit"], "MOD-64": ["create"] },
     });
     await screen.findByText("Tax Clearance");
     there(
       /^\+ Add$/,
-      /Request from client/,
+      /Request from Client/,
       /Attach scan/,
       /^Replace$/,
       /^Verify$/,
@@ -566,13 +566,21 @@ describe("Documents", () => {
     there(/^View$/, /^Verify$/);
   });
 
-  it("Request from client is MOD-29 `edit`, not the party's", async () => {
+  it("Request from Client is MOD-29 or MOD-65 `edit`, not the party's", async () => {
     mount("Documents", {
       grants: { "MOD-03": ALL, "MOD-29": [], "MOD-64": ["create"] },
     });
     await screen.findByText("Tax Clearance");
-    gone(/Request from client/);
+    gone(/Request from Client/);
     there(/^\+ Add$/);
+  });
+
+  it("whoever asks from the Compliance board asks from here too", async () => {
+    mount("Documents", {
+      grants: { "MOD-03": ["edit"], "MOD-29": [], "MOD-65": ["edit"] },
+    });
+    await screen.findByText("Tax Clearance");
+    there(/Request from Client/);
   });
 
   it("the Add Document form carries no file box without the right to attach", async () => {

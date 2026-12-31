@@ -18,8 +18,8 @@ const UUIDS = "::uuid[]";
 async function openRequestsFor(client, entityRefs) {
   if (!entityRefs.length) return [];
   const { rows } = await client.query(
-    `SELECT request_id, entity_ref, party_kind, party_id, document_type_ids, from_address::text AS from_address,
-            to_addresses, status, chase_count, last_sent_at, last_reply_at, created_at
+    `SELECT request_id, entity_ref, party_kind, party_id, document_type_ids, other_documents, due_on::text AS due_on,
+            from_address::text AS from_address, to_addresses, status, chase_count, last_sent_at, last_reply_at, created_at
        FROM compliance_doc_request
       WHERE entity_ref = ANY($1::text[]) AND status <> 'CLOSED'
       ORDER BY created_at DESC`,
@@ -58,8 +58,8 @@ async function portalSubmittedFor(client, clientIds) {
 /* ── the party being asked ───────────────────────────────────────────────── */
 
 const PARTY = {
-  client: { table: "client_master", pk: "client_id", contacts: "client_contact" },
-  supplier: { table: "supplier_master", pk: "supplier_id", contacts: "supplier_contact" },
+  client: { table: "client_master", pk: "client_id", contacts: "client_contact", documents: "client_document" },
+  supplier: { table: "supplier_master", pk: "supplier_id", contacts: "supplier_contact", documents: "supplier_document" },
 };
 
 async function party(client, kind, partyId) {
@@ -109,6 +109,63 @@ async function documentTypesByIds(client, ids) {
   return rows;
 }
 
+/** The newest document of each type on file with this party, and until when it is good. */
+async function onFile(client, kind, partyId) {
+  const p = PARTY[kind];
+  if (!p) return [];
+  const { rows } = await client.query(
+    `SELECT DISTINCT ON (d.document_type_id)
+            d.document_type_id, d.expires_on::text AS expires_on, d.verification_status
+       FROM ${p.documents} d
+      WHERE d.${p.pk} = $1 AND d.document_type_id IS NOT NULL AND d.verification_status <> 'REJECTED'
+        AND (d.expires_on IS NULL OR d.expires_on >= current_date)
+      ORDER BY d.document_type_id, d.updated_at DESC`,
+    [partyId],
+  );
+  return rows;
+}
+
+/**
+ * Of the types a request asked for, the ones settled since it was made: a file
+ * came in (by reply, by the portal or by hand), or somebody waived the paper.
+ */
+async function settledSince(client, { kind, partyId, entityRef, ids, since }) {
+  const p = PARTY[kind];
+  if (!p || !ids.length) return new Set();
+  const { rows } = await client.query(
+    `SELECT d.document_type_id FROM ${p.documents} d
+      WHERE d.${p.pk} = $1 AND d.document_type_id = ANY($2${UUIDS}) AND d.vault_id IS NOT NULL
+        AND d.verification_status <> 'REJECTED' AND d.updated_at > $3
+     UNION
+     SELECT w.document_type_id FROM compliance_waiver w
+      WHERE w.entity_ref = $4 AND w.document_type_id = ANY($2${UUIDS}) AND w.revoked_at IS NULL AND w.waived_at > $3`,
+    [partyId, ids, since, entityRef],
+  );
+  return new Set(rows.map((r) => r.document_type_id));
+}
+
+/** How many files that came back for this request were filed under a type it did not name. */
+async function filedAsOther(client, requestId) {
+  const { rows } = await client.query(
+    `SELECT count(*)::int AS n
+       FROM compliance_doc_received r JOIN compliance_doc_request q ON q.request_id = r.request_id
+      WHERE r.request_id = $1 AND r.status = 'APPROVED' AND NOT (r.document_type_id = ANY(q.document_type_ids))`,
+    [requestId],
+  );
+  return rows[0] ? rows[0].n : 0;
+}
+
+/** The described papers of a request that its client still has to send in the portal. */
+async function describedStillOpen(client, clientRequestIds) {
+  const { rows } = await client.query(
+    `SELECT title FROM client_request
+      WHERE client_request_id = ANY($1${UUIDS}) AND title IS NOT NULL AND status IN ('OPEN','REJECTED')
+      ORDER BY array_position($1${UUIDS}, client_request_id)`,
+    [clientRequestIds],
+  );
+  return rows.map((r) => r.title);
+}
+
 /** Whether anyone at this client has signed in to the portal: the email then says it can be used. */
 async function clientHasPortalUsers(client, clientId) {
   const { rows } = await client.query(
@@ -129,13 +186,15 @@ async function insertRequest(client, r) {
   const { rows } = await client.query(
     `INSERT INTO compliance_doc_request
        (entity_ref, party_kind, party_id, document_type_ids, email_connection_id, from_address,
-        to_addresses, cc_addresses, subject, language, note, message_ids, client_request_ids, requested_by)
-     VALUES ($1,$2,$3,$4${UUIDS},$5,$6,$7::text[],$8::text[],$9,$10,$11,$12::text[],$13${UUIDS},$14)
+        to_addresses, cc_addresses, subject, language, note, message_ids, client_request_ids, requested_by,
+        other_documents, due_on)
+     VALUES ($1,$2,$3,$4${UUIDS},$5,$6,$7::text[],$8::text[],$9,$10,$11,$12::text[],$13${UUIDS},$14,$15::text[],$16)
      RETURNING request_id`,
     [
       r.entity_ref, r.party_kind, r.party_id, r.document_type_ids, r.email_connection_id || null, r.from_address || null,
       r.to_addresses, r.cc_addresses || [], r.subject || null, r.language || null, r.note || null,
       r.message_ids || [], r.client_request_ids || [], r.requested_by || null,
+      r.other_documents || [], r.due_on || null,
     ],
   );
   return rows[0];
@@ -174,7 +233,8 @@ async function deleteUnsentRequest(client, id) {
 
 async function requestById(client, id) {
   const { rows } = await client.query(
-    `SELECT request_id, entity_ref, party_kind, party_id::text AS party_id, document_type_ids, email_connection_id,
+    `SELECT request_id, entity_ref, party_kind, party_id::text AS party_id, document_type_ids, other_documents,
+            due_on::text AS due_on, email_connection_id,
             from_address::text AS from_address, to_addresses, cc_addresses, subject, language, note,
             message_ids, client_request_ids, status, chase_count, last_sent_at, last_reply_at, requested_by, created_at
        FROM compliance_doc_request WHERE request_id = $1`,
@@ -316,36 +376,37 @@ async function verifyVault(client, { vaultId, partyKind, partyId, verifiedBy }) 
 /**
  * A portal request for the same document is answered by the approved email
  * attachment. Closed as CANCELLED with the reason, rather than left open for
- * the client to answer twice.
+ * the client to answer twice. A described paper ("Other") has no type to tell
+ * it from another one: only the first of this request's own is closed, or one
+ * lease filed would close every other paper anybody described.
  */
-async function closePortalRequestsFor(client, { clientId, documentTypeId, reviewedBy }) {
+async function closePortalRequestsFor(client, { clientId, documentTypeId, reviewedBy, clientRequestIds = [] }) {
   await client.query(
-    `UPDATE client_request
+    `UPDATE client_request w
         SET status = 'CANCELLED', review_note = 'Received by email', reviewed_by = $3, reviewed_at = now()
-      WHERE client_id = $1 AND dossier_id IS NULL AND party_document_type_id = $2 AND status IN ('OPEN','REJECTED')`,
-    [clientId, documentTypeId, reviewedBy],
+      WHERE w.client_id = $1 AND w.dossier_id IS NULL AND w.party_document_type_id = $2 AND w.status IN ('OPEN','REJECTED')
+        AND (w.title IS NULL OR w.client_request_id = (
+              SELECT o.client_request_id FROM client_request o
+               WHERE o.client_request_id = ANY($4${UUIDS}) AND o.title IS NOT NULL
+                 AND o.party_document_type_id = $2 AND o.status IN ('OPEN','REJECTED')
+               ORDER BY array_position($4${UUIDS}, o.client_request_id) LIMIT 1))`,
+    [clientId, documentTypeId, reviewedBy, clientRequestIds],
   );
 }
 
-/** A request with nothing left to answer closes itself. */
-async function closeIfDone(client, requestId) {
-  await client.query(
-    `UPDATE compliance_doc_request q
-        SET status = 'CLOSED', closed_at = now()
-      WHERE q.request_id = $1 AND q.status <> 'CLOSED'
-        AND NOT EXISTS (SELECT 1 FROM compliance_doc_received r WHERE r.request_id = q.request_id AND r.status = 'PENDING')
-        AND NOT EXISTS (
-          SELECT 1 FROM compliance_flag f
-           WHERE f.entity_ref = q.entity_ref AND f.resolved_at IS NULL
-             AND f.document_type_id = ANY(q.document_type_ids)
-             AND f.rule_key IN ('party.doc_missing','party.doc_expiring','party.doc_expired','party.doc_rejected'))`,
+/** Whether a file that came back for this request still waits for somebody to look at it. */
+async function hasPending(client, requestId) {
+  const { rows } = await client.query(
+    "SELECT 1 FROM compliance_doc_received WHERE request_id = $1 AND status = 'PENDING' LIMIT 1",
     [requestId],
   );
+  return rows.length > 0;
 }
 
 module.exports = {
   openRequestsFor, pendingReceivedFor, portalSubmittedFor,
   party, contacts, documentGaps, documentTypesByIds, clientHasPortalUsers,
+  onFile, settledSince, filedAsOther, describedStillOpen, hasPending,
   insertRequest, recordFirstSend, deleteUnsentRequest, requestById, addSent, closeRequest, requestAnswered, markAnswered, sentThread, bindThread,
-  messageAttachments, insertReceived, receivedById, decideReceived, verifyVault, closePortalRequestsFor, closeIfDone,
+  messageAttachments, insertReceived, receivedById, decideReceived, verifyVault, closePortalRequestsFor,
 };

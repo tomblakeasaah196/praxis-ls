@@ -15,6 +15,7 @@ const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const { asyncHandler } = require("../../../utils/errors");
+const { sendListOrPage } = require("../../../shared/http/paged");
 const service = require("./insight.service");
 const events = require("./insight.events");
 const v = require("./insight.validator");
@@ -29,9 +30,12 @@ router.use(authMiddleware);
 // One website, articles included, edited in LIVE from TEST or LIVE (D9).
 router.use(oneWebsite());
 
-router.get("/", requirePermission(MODULE, "view"), v.listQuery, asyncHandler(async (req, res) => {
-  const { tag, kind, sort } = req.validatedQuery;
-  res.json({ data: await req.tenantDb((c) => service.list(c, { tag: tag || null, kind: kind || null, sort })) });
+router.get("/", requirePermission(MODULE, "view"), v.registerQuery, asyncHandler(async (req, res) => {
+  const q = req.validatedQuery;
+  await sendListOrPage(req, res, {
+    whole: () => req.tenantDb((c) => service.list(c, { tag: q.tag || null, sort: q.sort })),
+    page: () => req.tenantDb((c) => service.listPage(c, q)),
+  });
 }));
 
 router.post("/", requirePermission(MODULE, "edit"), v.create, asyncHandler(async (req, res) => {

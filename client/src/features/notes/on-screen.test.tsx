@@ -22,6 +22,7 @@ describe("the record on screen", () => {
     [`/documents/FINAL_INVOICE/${ID}`, "?title=INV-1", `invoice:${ID}`],
     [`/documents/PURCHASE_ORDER/${ID}`, "", `purchase_order:${ID}`],
     ["/procurement/purchase-orders", `?focus=${ID}`, `purchase_order:${ID}`],
+    [`/procurement/purchase-orders/${ID}`, "", `purchase_order:${ID}`],
     ["/payments/payables", `?focus=${ID}`, `supplier_invoice:${ID}`],
     ["/workspace/calendar", `?event=${ID}`, `calendar_event:${ID}`],
   ])("%s%s", (path, search, ref) => expect(refAt(path, search)).toBe(ref));

@@ -77,6 +77,7 @@ const { OPEN_REQUEST } = require("./paper-signature");
 const template = () => require("../../documents/template/template.service");
 const signing = () => require("../../vault/signature_request/signature_request.service");
 const candidates = () => require("../../vault/signature_request/signature_request.candidates");
+const languageFor = (client, asked) => require("../../vault/signature_request/signature_request.language").languageFor(client, asked);
 const conversations = () => require("../../mail/mail/record-conversations");
 const sendFrom = () => require("../../mail/mail/send-from");
 
@@ -167,7 +168,6 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
   async function defaults(client, { id, may = false, actor = {}, mail = null }) {
     const row = await read(client, id);
     if (!row) throw notFound();
-    const printed = await data(client, id);
     const who = await people(client, id);
     const contacts = ((who && who.signatories) || []).map((c) => ({
       name: c.full_name, email: c.email, role: c.party_role, language: c.language ? upper(c.language) : null,
@@ -175,7 +175,8 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
     const to = row.sent_to || (contacts[0] && contacts[0].email) || "";
     const theirs = contacts.find((c) => same(c.email, to));
     const only = await paperLanguage.fixed(client, docType);
-    const language = (only && upper(only)) || (theirs && theirs.language) || upper(await template().documentLanguage(client, docType, printed, null));
+    // The person it goes to, the client, then English: never the company's own language for want of a choice.
+    const language = (only && upper(only)) || (theirs && theirs.language) || upper(await languageFor(client, { docType, entityRef: ref(id) }));
     const { subjectStyle } = await mailBrand(client);
     const subject = (lang) => words.subjectFor({ docType, status: row.status, proof: deliveryProof.proofOf(row), number: numberOf(row), language: lang, style: subjectStyle });
     const offer = await signingOffer(client, { id, row, may });
@@ -257,7 +258,7 @@ function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberO
       }
       const missing = await unsignedByUs(client, held, id);
       if (missing) throw missing;
-      if (!language) language = await template().documentLanguage(client, docType, await data(client, id), null);
+      if (!language) language = await languageFor(client, { docType, entityRef: ref(id) });
       return {
         row: held,
         sign: input.sign_online ? await askToSign(client, { id, row: held, input, language, origin, env, actor, may }) : null,

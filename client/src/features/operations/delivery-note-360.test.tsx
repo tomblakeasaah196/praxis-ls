@@ -130,7 +130,7 @@ describe("Delivery note 360 · the page", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Brasseries du Cameroun SA · File SBX-2026-0001 · Planned for 22 Aug 2026",
+        "Brasseries du Cameroun SA · File SBX-2026-0001 · Planned for 22 Aug 2026 · Delivered: 4 of 12 containers",
       ),
     ).toBeInTheDocument();
   });
@@ -149,6 +149,28 @@ describe("Delivery note 360 · the page", () => {
 
     await screen.findByRole("heading", { level: 1, name: "DN-2026-0231" });
     expect(screen.queryByText(/Containers Left/)).toBeNull();
+    expect(screen.queryByText(/Delivered: /)).toBeNull();
+  });
+
+  it("says when it was sent for signature and to whom, and not that nobody was sent it", async () => {
+    renderPage(undefined, {
+      [`/delivery-notes/${ID}`]: { ...NOTE, sent_at: null, out_for_signature: { names: "Awa Ndiaye", at: "2026-08-21T09:00:00Z" } },
+    });
+    expect(await screen.findByText("Sent to Awa Ndiaye for signature on 21 Aug 2026. Not signed yet.")).toBeInTheDocument();
+    expect(screen.queryByText("Issued, but not sent to the client yet.")).toBeNull();
+  });
+
+  it("still says so of one that went to nobody", async () => {
+    renderPage();
+    expect(await screen.findByText("Issued, but not sent to the client yet.")).toBeInTheDocument();
+  });
+
+  it("says what each container weighs, where the file knows", async () => {
+    renderPage(`/operations/delivery-notes/${ID}?tab=cargo`, {
+      [`/delivery-notes/${ID}`]: { ...NOTE, containers: [{ ...NOTE.containers[0], gross_weight_kg: "18250.000" }, NOTE.containers[1]] },
+    });
+    expect(await screen.findByText(/18,250 kg/)).toHaveTextContent("Seal SL-99812");
+    expect(screen.getAllByText(/ kg/)).toHaveLength(1);
   });
 
   it("shows who signed it for us and for the client, and what they noted, on every tab", async () => {
@@ -229,6 +251,18 @@ describe("Delivery notes list · how the 360 opens", () => {
       ),
     );
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says how many of the file's containers are delivered, and nothing on a file without any", async () => {
+    renderList(undefined, {
+      "/delivery-notes": [
+        { ...NOTE, containers_delivered: { delivered: 2, total: 4 } },
+        { ...NOTE, delivery_note_id: "dn-2", ref: "DN-2026-0232", containers_delivered: null },
+      ],
+    });
+    expect((await screen.findAllByText("Containers Delivered")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("2 of 4").length).toBeGreaterThan(0);
+    expect(screen.queryByText("0 of 0")).toBeNull();
   });
 
   it("exchanges a desktop ?focus= for the route, so old deep links land", async () => {

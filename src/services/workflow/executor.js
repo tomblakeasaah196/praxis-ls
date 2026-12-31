@@ -115,7 +115,9 @@ function createTask(client, wf, step, { entityRef, amountXaf, assignedUserId = n
  * WHO the requester is: the person the record is about where the record says
  * so (a leave request is about its employee, even when HR typed it), otherwise
  * the person who raised it (the first attributed actor on the record, the same
- * person maker-checker compares against).
+ * person maker-checker compares against). A record sent for the first time names
+ * nobody yet: its first task is the one being opened here. The caller's own word
+ * answers then (`requestedBy`).
  *
  * No manager, a manager with no active account, or a manager who IS the
  * requester: the step is SKIPPED and recorded as such, and the request moves to
@@ -138,12 +140,12 @@ async function one(client, sql, params) {
   }
 }
 
-async function lineManagerFor(client, entityRef) {
+async function lineManagerFor(client, entityRef, requestedBy = null) {
   const { identityPrefix } = require("../../shared/db/identity-schema");
   const repo = require("../../modules/notification/notification.repo");
   const id = await identityPrefix(client);
   const [type, recordId] = String(entityRef).split(":");
-  const maker = await repo.requesterFor(client, entityRef);
+  const maker = (await repo.requesterFor(client, entityRef)) || requestedBy;
 
   let employeeId = null;
   if (SUBJECT_EMPLOYEE[type] && recordId) {
@@ -198,7 +200,7 @@ const openNext = acrossTheWall(async (client, wf, steps, afterSeq, { entityRef, 
     let assignedUserId = null;
     let assignedRoleId;
     if (step.approver_kind === "LINE_MANAGER") {
-      const mgr = await lineManagerFor(client, entityRef);
+      const mgr = await lineManagerFor(client, entityRef, requestedBy);
       if (mgr.userId) {
         assignedUserId = mgr.userId;
         assignedRoleId = null;

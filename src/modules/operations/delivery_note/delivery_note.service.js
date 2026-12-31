@@ -301,9 +301,21 @@ async function get(client, id) {
   };
 }
 
+/**
+ * One page of the list. `containers_delivered` is how many of the containers of
+ * the note's FILE are delivered, by the count its page and its paper make
+ * (`rules.deliveryProgress`), or null on a file that has none.
+ */
 async function listPaged(client, q) {
   const found = await repo.listPaged(client, q);
-  return { ...found, rows: found.rows.map((row) => ({ ...row, proof: deliveryProof.proofOf(row) })) };
+  const counted = [...await repo.capturingContainers(client, [...new Set(found.rows.map((r) => r.dossier_id).filter(Boolean))])];
+  const files = await repo.progressForDossiers(client, counted);
+  const delivered = new Map([...files].map(([id, rows]) => [id, rules.deliveryProgress(rows)]));
+  const countOf = (id) => {
+    const p = delivered.get(id);
+    return p && p.total > 0 ? { delivered: p.delivered, total: p.total } : null;
+  };
+  return { ...found, rows: found.rows.map((row) => ({ ...row, proof: deliveryProof.proofOf(row), containers_delivered: countOf(row.dossier_id) })) };
 }
 /** The rows alone, for the assistant. */
 const list = async (client, q) => (await listPaged(client, q)).rows;
@@ -338,7 +350,7 @@ const summary = (client, q) => repo.statusCounts(client, q);
 async function prefill(client, { dossier_id }) {
   const found = await repo.dossierForPrefill(client, dossier_id);
   if (!found) throw new AppError("NOT_FOUND", "Operations file not found", 404);
-  const out = prefillShared.deliveryNoteFrom(found.dossier, found.containers, found.lines);
+  const out = prefillShared.deliveryNoteFrom(found.dossier, found.containers, found.lines, { hasContainers: found.hasContainers });
   const d = found.dossier;
   return {
     ...out,

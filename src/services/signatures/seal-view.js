@@ -27,7 +27,7 @@ const verifyLink = require("./verify-link");
 const { METHOD_WORDS } = require("./method-words");
 const { logger } = require("../../config/logger");
 
-const lang = (v) => (String(v || "").toLowerCase().startsWith("en") ? "en" : "fr");
+const lang = (v) => (String(v || "").toLowerCase().startsWith("fr") ? "fr" : "en");
 
 /**
  * The signing moment, in the tenant's zone with the zone NAMED.
@@ -97,7 +97,7 @@ function forParty(sig, entity) {
  *                            sandbox-signed document verifies from sandbox
  * @returns {Promise<object[]>} inputs for kit.sealBlock, in print order
  */
-async function build(client, signatures, { entity = {}, docRef = "", language = "fr", origin = null, env = "live" } = {}) {
+async function build(client, signatures, { entity = {}, docRef = "", language = "en", origin = null, env = "live" } = {}) {
   const rows = (Array.isArray(signatures) ? signatures : []).filter((r) => r && !r.revoked_at);
   if (!rows.length) return [];
   const L = lang(language);

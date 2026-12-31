@@ -11,12 +11,14 @@
 "use strict";
 
 const { formalGreeting } = require("../../../shared/text/greeting");
+const { kit } = require("../../../shared/notifications/mail/format");
 
 const WORDS = {
   en: {
     subject: (name) => `Documents needed: ${name}`,
     greeting: formalGreeting("en"),
     intro: "To keep your file with us complete, we need the following documents:",
+    due: (day) => `Please send them by ${day}.`,
     reply: "You can simply reply to this email with the documents attached.",
     portal: "You can also upload them in your client portal.",
     thanks: "Thank you.",
@@ -28,6 +30,7 @@ const WORDS = {
     subject: (name) => `Documents requis : ${name}`,
     greeting: formalGreeting("fr"),
     intro: "Afin de compléter votre dossier, nous avons besoin des documents suivants :",
+    due: (day) => `Merci de nous les faire parvenir avant le ${day}.`,
     reply: "Il vous suffit de répondre à cet e-mail en joignant les documents.",
     portal: "Vous pouvez aussi les déposer dans votre portail client.",
     thanks: "Merci.",
@@ -68,13 +71,16 @@ const defaultIntro = (language) => {
   return `${w.greeting}\n\n${w.intro}`;
 };
 
+/** "Please send them by 15 January 2027.", when a day was given. */
+const dueLine = (language, dueOn) => (dueOn ? [words(language).due(kit(lang(language)).day(dueOn, { year: "always" }))] : []);
+
 /**
- * A request: the intro (as typed, or the default), the list of documents, how
- * to answer, and thanks.
+ * A request: the intro (as typed, or the default), the list of documents, the
+ * day they are wanted by, how to answer, and thanks.
  */
-function requestEmail({ partyName, documents, language, intro = null, subject = null, portal = false }) {
+function requestEmail({ partyName, documents, language, intro = null, subject = null, portal = false, dueOn = null }) {
   const w = words(language);
-  const blocks = [...paragraphs(intro || defaultIntro(language)), documents.slice(), w.reply];
+  const blocks = [...paragraphs(intro || defaultIntro(language)), documents.slice(), ...dueLine(language, dueOn), w.reply];
   if (portal) blocks.push(w.portal);
   blocks.push(w.thanks);
   return { subject: subject || w.subject(partyName), ...render(blocks) };
