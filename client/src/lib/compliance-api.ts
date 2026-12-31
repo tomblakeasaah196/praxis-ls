@@ -4,6 +4,7 @@
  * src/modules/vault/compliance_flag/.
  */
 import { tenant } from "@/lib/api-client";
+import type { MailConversation } from "@/components/conversation-picker";
 
 export type FlagAction = "document" | "record";
 export type FlagArea = "documents" | "parties" | "staff" | "finance" | "signatures";
@@ -40,6 +41,8 @@ export type BoardRequest = {
   due_on: string | null;
   chase_count: number;
   last_sent_at: string;
+  /** Once a day: the moment Chase Again can be used, null when it can be now. */
+  chase_from?: string | null;
   last_reply_at: string | null;
   created_at: string;
 };
@@ -173,7 +176,25 @@ export const sendRequest = (
 /** Asked in the client portal alone, by somebody with no mailbox: refused when nobody there would be told. */
 export const requestOnPortal = (clientId: string, body: { items: ({ document_type_id: string } | { other: string })[]; note?: string; due_on?: string }) =>
   post<unknown[]>(`/portal/clients/${encodeURIComponent(clientId)}/document-requests`, body);
-export const chase = (requestId: string) => post<Queued>(`/compliance/requests/${requestId}/chase`);
+/** What the Chase Again window opens with: the request's own people, mailbox and conversation, and the words. */
+export type ChaseOptions = {
+  request_id: string;
+  party: { kind: "client" | "supplier"; party_id: string };
+  /** What is still outstanding, by name. */
+  documents: string[];
+  to: string[];
+  cc: string[];
+  contacts: RequestOptions["contacts"];
+  mailboxes: RequestOptions["mailboxes"];
+  mailbox: string | null;
+  /** The request's own, null when this person cannot answer in it. */
+  conversation: MailConversation | null;
+  subject: string;
+  message: string;
+};
+export type ChaseInput = { connection_id: string; to: string[]; cc: string[]; bcc?: string[]; conversation_id?: string; subject?: string; intro?: string };
+export const chaseOptions = (requestId: string) => tenant<ChaseOptions>(`/compliance/requests/${requestId}/chase`);
+export const chase = (requestId: string, body: ChaseInput) => post<Queued>(`/compliance/requests/${requestId}/chase`, body);
 export const approveReceived = (
   receivedId: string,
   body: { document_type_id: string; document?: { issued_on?: string; expires_on?: string; issuing_authority?: string } | null },

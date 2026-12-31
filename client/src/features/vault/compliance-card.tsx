@@ -23,15 +23,15 @@ import { useToast } from "@/components/ui/toast";
 import { VaultPreviewDialog } from "@/components/vault-preview-dialog";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
-import { fmtRelative } from "@/lib/format";
+import { dateTimeFmt, fmtRelative } from "@/lib/format";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import { documentTypeName } from "@/lib/names";
 import { serverWords } from "@/lib/server-words";
+import { ChaseDialog } from "./compliance-chase-dialog";
 import { flagDetail, flagTitle, recordTitle } from "./compliance-words";
 import { cn } from "@/lib/cn";
 import {
   approveReceived,
-  chase,
   sendBack,
   waive,
   type BoardCard,
@@ -307,27 +307,11 @@ function RequestLine({
   canChase: boolean;
   onChased: () => void;
 }) {
-  const toast = useToast();
-  const [busy, setBusy] = React.useState(false);
+  const [chasing, setChasing] = React.useState(false);
   const to = request.to_addresses.join(", ");
   const answered = request.status === "ANSWERED";
-
-  async function onChase() {
-    setBusy(true);
-    try {
-      const res = await chase(request.request_id);
-      toast.success(
-        res.test_mode
-          ? tr("Reminder recorded. TEST mode holds the email: nothing is delivered.")
-          : tv("Reminder sent to {{to}}.", { to }),
-      );
-      onChased();
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  // Once a day for a request, whoever presses (MAI-41).
+  const wait = request.chase_from && new Date(request.chase_from) > new Date() ? request.chase_from : null;
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-xs">
@@ -343,10 +327,14 @@ function RequestLine({
           ` ${tn(request.chase_count, "Chased once.", "Chased {{n}} times.")}`}
       </span>
       {canChase && !answered && (
-        <Button size="sm" variant="ghost" loading={busy} onClick={onChase}>
-          {tr("Chase Again")}
-        </Button>
+        <>
+          {wait && <span className="text-muted-foreground">{tv("Again from {{when}}", { when: dateTimeFmt(wait) })}</span>}
+          <Button size="sm" variant="ghost" disabled={Boolean(wait)} onClick={() => setChasing(true)}>
+            {tr("Chase Again")}
+          </Button>
+        </>
       )}
+      {chasing && <ChaseDialog requestId={request.request_id} onClose={() => setChasing(false)} onSent={onChased} />}
     </div>
   );
 }
