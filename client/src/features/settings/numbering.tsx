@@ -508,7 +508,7 @@ const DOC_NUMBER_MODULES: {
       { key: "MOD-38", label: "Stock Count Sheet" },
       { key: "MOD-42", label: "Trip Sheet" },
       { key: "MOD-41", label: "Work Order" },
-      { key: "MOD-49", label: "Cash Request / Régie Advance" },
+      { key: "MOD-49", label: "Payment Request / Cash Advance" },
       { key: "MOD-09", label: "Bank Reconciliation and Cash Count" },
       { key: "MOD-09-AUT", label: "Bank Letter" },
       { key: "MOD-82", label: "Treasury Transfer" },

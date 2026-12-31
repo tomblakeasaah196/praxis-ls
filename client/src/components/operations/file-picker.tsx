@@ -42,12 +42,18 @@
  * sites stay one line and cannot show a stale or wrong label, because there is
  * no second field to get out of step.
  *
+ * A file just picked is named from its own row, and any other through the list
+ * it was offered from (`path`): asking `/operations` answered "A file you
+ * cannot view" to somebody who may not open Operations and had just picked it
+ * (CST-20).
+ *
  * ── WHAT A ROW SHOWS, AND WHY EACH PART EARNS ITS PLACE ─────────────────────
  *
  *   reference     what the file is called everywhere else, so the pick is
  *                 verifiable against an email or a printed sheet
  *   client        which customer — the first thing anybody narrows by
- *   title         the short name the file was opened with ("Export of Beer")
+ *   title         the short name the file was opened with ("Export of Beer"),
+ *                 and the goods once they are described
  *   service       Sea Freight Export / Air Freight Import
  *   B/L or AWB    the transport reference, because that is what a client
  *                 quotes down the phone and what a driver has on his paperwork
@@ -132,7 +138,7 @@ export function OperationsFilePicker({
   /** What the file is for here, behind the ⓘ beside the label, as on `<Field about>`. */
   about?: string;
   /** A different source of files — e.g. an eligibility-filtered endpoint. It
-   *  must accept `q`, `limit` and `offset` and return dossier-shaped rows. */
+   *  must accept `q`, `ids`, `limit` and `offset` and return dossier-shaped rows. */
   path?: string;
   /** Narrow the list — e.g. to one entity, or to files that move goods. */
   filter?: (row: Dossier) => boolean;
@@ -169,10 +175,12 @@ export function OperationsFilePicker({
    * than twenty-three. `useList` is null-pathed when there is nothing to
    * resolve, so an empty picker costs no request at all.
    */
+  const [picked, setPicked] = React.useState<Dossier | null>(null);
+  const known = value && picked && str(picked.dossier_id) === value ? picked : null;
   const { rows: valueRows, loading: valueLoading } = useList<Dossier>(
-    value ? `/operations?ids=${encodeURIComponent(value)}&limit=1` : null,
+    value && !known ? `${path.split("?")[0]}?ids=${encodeURIComponent(value)}&limit=1` : null,
   );
-  const chosen = value ? (valueRows || [])[0] || null : null;
+  const chosen = value ? known || (valueRows || [])[0] || null : null;
 
   const searchPath = open ? pageUrl(path, { q: query }) : null;
   const { rows, loading, error: searchError } = useList<Dossier>(searchPath);
@@ -186,6 +194,7 @@ export function OperationsFilePicker({
   const { active } = cursor;
 
   function choose(row: Dossier) {
+    setPicked(row);
     onSelect(
       {
         dossier_id: str(row.dossier_id),
@@ -370,6 +379,7 @@ export function OperationsFilePicker({
                   // A file carries a B/L or a vessel/flight, never both, so
                   // there is nothing to disambiguate.
                   const transport = row.bl_mawb || row.vessel_flight;
+                  const what = [row.title, row.commodity_desc || row.commodity].filter(Boolean).map(str).join(" · ");
                   return (
                     <li key={str(row.dossier_id)} role="presentation">
                       <button
@@ -398,11 +408,7 @@ export function OperationsFilePicker({
                         {row.client_name && (
                           <span className="block truncate text-foreground">{str(row.client_name)}</span>
                         )}
-                        {row.title && (
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {str(row.title)}
-                          </span>
-                        )}
+                        {what && <span className="block truncate text-xs text-muted-foreground">{what}</span>}
                         {(service || transport) && (
                           <span className="block truncate text-xs text-muted-foreground">
                             {[service, transport].filter(Boolean).map(str).join(" · ")}

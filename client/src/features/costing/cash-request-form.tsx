@@ -14,17 +14,21 @@
  */
 import * as React from "react";
 import { Link } from "react-router-dom";
-import { tn, tr, trc, tv } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
 import { roleName } from "@/lib/names";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Callout } from "@/components/ui/callout";
+import { DraftBanner } from "@/components/ui/draft-banner";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { ErrorState } from "@/components/ui/states";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
-import { useList, useResource, errMsg } from "@/lib/use-resource";
+import { useList, errMsg } from "@/lib/use-resource";
+import { saveDraft, useFormDraft } from "@/lib/form-draft";
+import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { money } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
 import * as api from "@/lib/costing-api";
@@ -107,7 +111,7 @@ export function CostingGatePanel({
       <Callout tone="warn" title={tr("This file has no costing yet")}>
         <p className="mb-2">
           {tr(
-            "A cash request draws on an approved costing, so the file needs one before money can be released.",
+            "A payment request draws on an approved costing, so the file needs one before money can be released.",
           )}
         </p>
         {self ? (
@@ -259,12 +263,6 @@ export function CashRequestForm({
     full_name?: string | null;
     email?: string;
   }>(self ? null : "/costings/validators");
-  // My Requests: only the files the person works on, which is also all the
-  // server accepts (`/payment-requests/mine/files`).
-  const myFiles = useResource(
-    () => (self ? api.myRequestFiles() : Promise.resolve([] as api.MyFile[])),
-    [self],
-  );
   const [dossierId, setDossierId] = React.useState("");
   // 10720: the legacy cash request carried beneficiary + an OPS/OVH context —
   // OPS requires an operations file, OVH requires a cost centre + justification.
@@ -317,6 +315,49 @@ export function CashRequestForm({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  /*
+   * Nothing typed here is lost (CST-20): this browser keeps a copy, closing the
+   * window asks first, and the next New Payment Request offers it back.
+   */
+  const values = React.useMemo(
+    () => ({
+      category, dossierId, beneficiary, costCenter, overheadJustification, remarks, method,
+      // An account number never stays in a browser, as an IBAN does not (form-draft.ts).
+      details: Object.fromEntries(Object.entries(details).filter(([k]) => k !== "account_number")),
+    }),
+    [category, dossierId, beneficiary, costCenter, overheadJustification, remarks, method, details],
+  );
+  const typed =
+    category !== "OPS" ||
+    [dossierId, beneficiary, costCenter, overheadJustification, remarks, method, ...Object.values(details)].some((v) => v.trim() !== "");
+  const draftKey = `payment-request:new:${self ? "mine" : "finance"}`;
+  const draft = useFormDraft({ key: draftKey, values, label: tr("New Payment Request"), changed: typed });
+  const kept = tr("This request is not created yet. This browser keeps a copy and offers it when you press New Payment Request again.");
+  const leaveDialog = useLeaveGuard(typed && !busy, kept);
+  const [confirm, confirmUi] = useConfirm();
+
+  function restore() {
+    const v = draft.restore();
+    if (!v) return;
+    setCategory(v.category);
+    setDossierId(v.dossierId);
+    setBeneficiary(v.beneficiary);
+    setCostCenter(v.costCenter);
+    setOverheadJustification(v.overheadJustification);
+    setRemarks(v.remarks);
+    setMethod(v.method);
+    setDetails(v.details || {});
+  }
+
+  async function close() {
+    if (typed) {
+      if (!(await confirm(leaveQuestion(kept)))) return;
+      // The copy is written a moment after the last key: closing sooner lost that key.
+      saveDraft(draftKey, values, { label: tr("New Payment Request") });
+    }
+    onClose();
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -354,6 +395,7 @@ export function CashRequestForm({
           loadFailed = errMsg(err);
         }
       }
+      draft.clear();
       onCreated(created.cash_request_id, loadFailed);
       onClose();
     } catch (err) {
@@ -366,7 +408,7 @@ export function CashRequestForm({
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={() => void close()}
       size="lg"
       title={tr("New Payment Request")}
       description={
@@ -375,7 +417,12 @@ export function CashRequestForm({
           : tr("Request an advance against an operations file budget.")
       }
     >
+      {confirmUi}
+      {leaveDialog}
       <form className="space-y-4" onSubmit={submit}>
+        {draft.pending && (
+          <DraftBanner savedAt={draft.pending.savedAt} what={tr("payment request")} onRestore={restore} onDiscard={draft.discard} />
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Category")}>
             <Select
@@ -395,32 +442,17 @@ export function CashRequestForm({
           </Field>
           {category === "OPS" ? (
             <>
-              {self ? (
-                <Field
-                  label={tr("Operations File")}
-                  required
-                  about={tr("The files you own or have an open task on.")}
-                  error={myFiles.error || undefined}
-                >
-                  <Select value={dossierId} onChange={(e) => setDossierId(e.target.value)}>
-                    <option value="">
-                      {(myFiles.data || []).length ? trc("Choose a file", "dossier") : tr("No file of yours is open")}
-                    </option>
-                    {(myFiles.data || []).map((f) => (
-                      <option key={f.dossier_id} value={f.dossier_id}>
-                        {f.client_name ? `${f.ref} · ${f.client_name}` : f.ref}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              ) : (
-                <OperationsFilePicker
-                  label={tr("Operations file")}
-                  value={dossierId || null}
-                  onSelect={(picked) => setDossierId(picked.dossier_id)}
-                  onClear={() => setDossierId("")}
-                />
-              )}
+              {/* My Requests: only the files the person works on, which is also
+                  all the server accepts. */}
+              <OperationsFilePicker
+                label={self ? tr("Operations File") : tr("Operations file")}
+                required={self}
+                about={self ? tr("The files you own or have an open task on.") : undefined}
+                path={self ? api.MY_FILES : undefined}
+                value={dossierId || null}
+                onSelect={(picked) => setDossierId(picked.dossier_id)}
+                onClear={() => setDossierId("")}
+              />
               {/* The costing is RESOLVED from the file, never picked from a
                   list — see CostingGatePanel. */}
               <CostingGatePanel
@@ -534,7 +566,7 @@ export function CashRequestForm({
         <FormButtons
           busy={busy}
           disabled={busy}
-          onCancel={onClose}
+          onCancel={() => void close()}
           saveLabel={tr("Create & open worksheet")}
         />
       </form>

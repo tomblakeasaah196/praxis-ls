@@ -64,7 +64,7 @@ function disbursementState(requested, paid) {
 }
 
 function assertTransition(from, to) {
-  if (!NEXT[from] || !NEXT[from].includes(to)) throw new AppError("BAD_STATE", "This cash request cannot take that step from where it stands now. Open it again to see its status.", 422, { from, to });
+  if (!NEXT[from] || !NEXT[from].includes(to)) throw new AppError("BAD_STATE", "This payment request cannot take that step from where it stands now. Open it again to see its status.", 422, { from, to });
   return true;
 }
 

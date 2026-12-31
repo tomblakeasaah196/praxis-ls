@@ -39,17 +39,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { MeterGroup } from "@/components/ui/meter";
-import { EmptyState } from "@/components/ui/states";
+import { EmptyState, ErrorState } from "@/components/ui/states";
 import { ScreenError } from "@/components/connection/screen-error";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { DraftBanner } from "@/components/ui/draft-banner";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
 import { RecordDetails } from "@/components/record-details";
+import { useFormDraft } from "@/lib/form-draft";
 import { useDecimalsOf } from "@/lib/use-base-currency";
+import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { amount, money, num, dateFmt, todayISO } from "@/lib/format";
 import { tr, trc, trx, tv } from "@/lib/i18n";
@@ -389,6 +392,7 @@ function ReasonDialog({
   confirmLabel,
   destructive,
   busy,
+  error,
   onClose,
   onConfirm,
 }: {
@@ -398,6 +402,8 @@ function ReasonDialog({
   confirmLabel: string;
   destructive?: boolean;
   busy: boolean;
+  /** Why it was refused: the window stays, with what was typed. */
+  error?: string | null;
   onClose: () => void;
   onConfirm: (reason: string) => void;
 }) {
@@ -423,6 +429,7 @@ function ReasonDialog({
             placeholder={tr("What should the next person know?")}
           />
         </Field>
+        {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
             {tr("Cancel")}
@@ -443,15 +450,28 @@ function ReasonDialog({
 
 /* ── The body ──────────────────────────────────────────────────────────────── */
 
+/** Typed lines, against what the budget has left now. */
+const onBudget = (lines: LineDraft[], budget: api.CostingBudget | null) =>
+  lines.map((l) => {
+    const b = l.costing_line_id && budget?.lines.find((x) => x.costing_line_id === l.costing_line_id);
+    return b ? { ...l, remaining: Number(b.remaining), budget: Number(b.budget) } : l;
+  });
+
+const keptHere = () =>
+  tr("The lines you changed are not saved yet. This browser keeps a copy and offers it when you open the request again.");
+
 export function CashRequest360({
   id,
   variant = "page",
   onChanged,
+  onUnsaved,
   port = api.FINANCE_REQUESTS,
 }: {
   id: string;
   variant?: "page" | "modal";
   onChanged?: () => void;
+  /** Whether lines are typed and not saved, for the window around this. */
+  onUnsaved?: (unsaved: boolean) => void;
   /** Whose routes: Finance's (the default) or the requester's own (My Requests). */
   port?: api.CashRequestPort;
 }) {
@@ -476,6 +496,8 @@ export function CashRequest360({
 
   const [lines, setLines] = React.useState<LineDraft[] | null>(null);
   const [dirty, setDirty] = React.useState(false);
+  /** The request whose lines were typed over and are not saved. */
+  const edited = React.useRef<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [reasonFor, setReasonFor] = React.useState<
@@ -508,6 +530,13 @@ export function CashRequest360({
     const byLine = new Map(
       (budgetRes.data?.lines || []).map((b) => [b.costing_line_id, b]),
     );
+    // Read again while somebody types (a payment acknowledged, a setting
+    // changed): their lines stay, and only what the budget has left is new.
+    if (edited.current === id && isEditable(cr.status)) {
+      setLines((now) => onBudget(now || [], budgetRes.data));
+      return;
+    }
+    edited.current = null;
     setLines(
       (cr.lines || []).map((l) =>
         fromSaved(
@@ -517,7 +546,33 @@ export function CashRequest360({
       ),
     );
     setDirty(false);
-  }, [cr, budgetRes.data]);
+  }, [cr, budgetRes.data, id]);
+
+  /* Nothing typed on the lines is lost (CST-20), as on the costing sheet. */
+  const unsaved = Boolean(editable && dirty);
+  const draftValues = React.useMemo(() => ({ lines }), [lines]);
+  const draft = useFormDraft({
+    key: `payment-request:${id}`,
+    values: draftValues,
+    label: cr?.doc_number || tr("Payment Request"),
+    enabled: Boolean(editable && lines),
+    changed: unsaved,
+  });
+  const kept = draft.pending?.values.lines?.length ? draft.pending : null;
+  const leaveDialog = useLeaveGuard(unsaved, keptHere());
+  React.useEffect(() => onUnsaved?.(unsaved), [onUnsaved, unsaved]);
+
+  function change(next: LineDraft[]) {
+    edited.current = id;
+    setLines(next);
+    setDirty(true);
+  }
+  /** What is on screen is what is stored. */
+  function settled() {
+    edited.current = null;
+    setDirty(false);
+    draft.clear();
+  }
 
   const { reload } = res;
   const refresh = React.useCallback(() => {
@@ -585,15 +640,29 @@ export function CashRequest360({
   async function save() {
     if (!lines) return false;
     return act(
-      () =>
-        port.update(id, { lines: pickedLines(lines).map(toPayload) }),
+      async () => {
+        await port.update(id, { lines: pickedLines(lines).map(toPayload) });
+        settled();
+      },
       tr("Saved"),
     );
   }
 
   /** Seed the sheet from the budget, defaulted to what each line has LEFT. */
   async function importFromBudget() {
-    await act(() => port.importCosting(id), tr("Budget lines loaded"));
+    if (
+      (lines || []).length > 0 &&
+      !(await confirm({
+        title: tr("Load the budget again?"),
+        body: tr("The lines here are replaced by what each budget line has left. What you typed on them goes."),
+        confirmLabel: tr("Load From Budget"),
+      }))
+    )
+      return;
+    await act(async () => {
+      await port.importCosting(id);
+      settled();
+    }, tr("Budget lines loaded"));
   }
 
   /*
@@ -608,6 +677,12 @@ export function CashRequest360({
    */
   const loadFailed =
     (useLocation().state as { loadFailed?: string } | null)?.loadFailed || null;
+
+  /** Open the window that asks for a reason, without an earlier refusal in it. */
+  function askWhy(what: typeof reasonFor) {
+    setError(null);
+    setReasonFor(what);
+  }
 
   /** True when it is over its budget: it is then said why it cannot be approved. */
   async function overItsBudget() {
@@ -639,7 +714,7 @@ export function CashRequest360({
   async function submit() {
     if (dirty && !(await save())) return;
     if (overBudget) {
-      setReasonFor("OVER_BUDGET");
+      askWhy("OVER_BUDGET");
       return;
     }
     await act(
@@ -648,7 +723,8 @@ export function CashRequest360({
     );
   }
 
-  if (res.loading && !cr) return <SkeletonTable rows={6} cols={5} />;
+  // Until its lines are in, nothing says that it has none, or offers to load them again.
+  if (cr ? !lines : res.loading) return <SkeletonTable rows={6} cols={5} />;
   if (res.error)
     return (
       <ScreenError
@@ -661,7 +737,7 @@ export function CashRequest360({
     return (
       <EmptyState
         title={tr("Not found")}
-        hint={tr("This cash request could not be loaded.")}
+        hint={tr("This payment request could not be loaded.")}
       />
     );
 
@@ -684,17 +760,15 @@ export function CashRequest360({
             <Button
               variant="outline"
               disabled={busy}
-              onClick={() => {
-                setLines([...(lines || []), { ...BLANK_LINE }]);
-                setDirty(true);
-              }}
+              onClick={() => change([...(lines || []), { ...BLANK_LINE }])}
             >
               {tr("Add Line")}
             </Button>
           )}
-          {cr.costing_id && (
+          {/* Empty, the sheet offers it in its own middle. */}
+          {cr.costing_id && (lines || []).length > 0 && (
             <Button variant="outline" loading={busy} onClick={importFromBudget}>
-              {tr("Load from budget")}
+              {tr("Load From Budget")}
             </Button>
           )}
           <Button onClick={save} loading={busy} disabled={!dirty}>
@@ -727,7 +801,7 @@ export function CashRequest360({
             <Button
               variant="outline"
               loading={busy}
-              onClick={() => setReasonFor("REJECT")}
+              onClick={() => askWhy("REJECT")}
             >
               {tr("Reject")}
             </Button>
@@ -760,7 +834,7 @@ export function CashRequest360({
             <Button
               variant="outline"
               loading={busy}
-              onClick={() => setReasonFor("REJECT")}
+              onClick={() => askWhy("REJECT")}
             >
               {tr("Reject")}
             </Button>
@@ -791,7 +865,7 @@ export function CashRequest360({
         <Button
           variant="outline"
           loading={busy}
-          onClick={() => setReasonFor("CLOSE")}
+          onClick={() => askWhy("CLOSE")}
         >
           {tr("Settle at what was paid")}
         </Button>
@@ -801,7 +875,18 @@ export function CashRequest360({
 
   const body = (
     <div className="space-y-4">
-      {error && <ScreenError message={error} what={tr("This action")} />}
+      {error && !reasonFor && <ScreenError message={error} what={tr("This action")} />}
+      {kept && (
+        <DraftBanner
+          savedAt={kept.savedAt}
+          what={tr("payment request")}
+          onRestore={() => {
+            const v = draft.restore();
+            if (v?.lines) change(onBudget(v.lines, budgetRes.data));
+          }}
+          onDiscard={draft.discard}
+        />
+      )}
 
       {/* Why the request came back, and what to fix. */}
       {cr.rejection_reason && cr.status !== "REJECTED" && (
@@ -892,7 +977,7 @@ export function CashRequest360({
                 title={tr("No lines yet")}
                 hint={
                   cr.costing_id
-                    ? tr("Press Load from budget to bring in this file's approved costing, already defaulted to what each line has left.")
+                    ? tr("Press Load From Budget to bring in this file's approved costing, already defaulted to what each line has left.")
                     : editable
                       ? tr("Press Add Line and say what the money is for.")
                       : tr("This request has no linked costing.")
@@ -900,7 +985,7 @@ export function CashRequest360({
                 action={
                   editable && cr.costing_id ? (
                     <Button onClick={importFromBudget} loading={busy}>
-                      {tr("Load from budget")}
+                      {tr("Load From Budget")}
                     </Button>
                   ) : undefined
                 }
@@ -910,10 +995,7 @@ export function CashRequest360({
                 lines={lines || []}
                 currency={ccy}
                 readOnly={!editable}
-                onChange={(next) => {
-                  setLines(next);
-                  setDirty(true);
-                }}
+                onChange={change}
               />
             )}
           </Panel>
@@ -1012,13 +1094,16 @@ export function CashRequest360({
         confirmLabel={tr("Reject")}
         destructive
         busy={busy}
-        onClose={() => setReasonFor(null)}
+        error={error}
+        onClose={() => askWhy(null)}
         onConfirm={async (reason) => {
-          setReasonFor(null);
-          await act(
-            () => port.transition(id, "REJECTED", { reason }),
-            trc("Rejected", "request"),
-          );
+          if (
+            await act(
+              () => port.transition(id, "REJECTED", { reason }),
+              trc("Rejected", "request"),
+            )
+          )
+            setReasonFor(null);
         }}
       />
       <ReasonDialog
@@ -1029,16 +1114,19 @@ export function CashRequest360({
         )}
         confirmLabel={tr("Submit anyway")}
         busy={busy}
-        onClose={() => setReasonFor(null)}
+        error={error}
+        onClose={() => askWhy(null)}
         onConfirm={async (reason) => {
-          setReasonFor(null);
-          await act(
-            () =>
-              port.transition(id, "SUBMITTED", {
-                over_budget_reason: reason,
-              }),
-            tr("Submitted"),
-          );
+          if (
+            await act(
+              () =>
+                port.transition(id, "SUBMITTED", {
+                  over_budget_reason: reason,
+                }),
+              tr("Submitted"),
+            )
+          )
+            setReasonFor(null);
         }}
       />
       <ReasonDialog
@@ -1049,13 +1137,16 @@ export function CashRequest360({
         )}
         confirmLabel={tr("Settle")}
         busy={busy}
-        onClose={() => setReasonFor(null)}
+        error={error}
+        onClose={() => askWhy(null)}
         onConfirm={async (reason) => {
-          setReasonFor(null);
-          await act(
-            () => api.closeCashRequestBalance(id, reason),
-            tr("Settled"),
-          );
+          if (
+            await act(
+              () => api.closeCashRequestBalance(id, reason),
+              tr("Settled"),
+            )
+          )
+            setReasonFor(null);
         }}
       />
       {justifying && (
@@ -1067,6 +1158,7 @@ export function CashRequest360({
         />
       )}
       {confirmUi}
+      {leaveDialog}
       {signUi}
       {decideUi}
       {askUi}
@@ -1124,15 +1216,21 @@ export function CashRequest360Modal({
   onChanged?: () => void;
   port?: api.CashRequestPort;
 }) {
+  const [unsaved, setUnsaved] = React.useState(false);
+  const [confirm, confirmUi] = useConfirm();
+  const close = async () => {
+    if (!unsaved || (await confirm(leaveQuestion(keptHere())))) onClose();
+  };
   return (
     <RecordSheet
       open
-      onClose={onClose}
+      onClose={() => void close()}
       ownsHistory={false}
       eyebrow={tr("Payment Request")}
       title={reference || tr("Payment Request")}
     >
-      <CashRequest360 id={id} variant="modal" onChanged={onChanged} port={port} />
+      <CashRequest360 id={id} variant="modal" onChanged={onChanged} onUnsaved={setUnsaved} port={port} />
+      {confirmUi}
     </RecordSheet>
   );
 }
@@ -1144,7 +1242,7 @@ export function CashRequest360Page() {
     return (
       <EmptyState
         title={tr("Not found")}
-        hint={tr("No cash request id in the URL.")}
+        hint={tr("No payment request id in the URL.")}
       />
     );
   return <CashRequest360 id={cashRequestId} />;

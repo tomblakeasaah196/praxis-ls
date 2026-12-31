@@ -234,16 +234,6 @@ function RetireForm({
   onSaved: () => void;
   port: api.RegiePort;
 }) {
-  // The holder (My Requests) cannot search every file: they pick from the
-  // files they work on, the same list their payment requests offer.
-  const myFiles = useResource(
-    () => (port.self ? api.myRequestFiles() : Promise.resolve([] as api.MyFile[])),
-    [port],
-  );
-  // "/operations", not "/dossiers" — operations_file.routes.js:66 is the only
-  // module that serves dossiers, and every other call site in the client uses
-  // this path. "/dossiers" 404s, which would have left this picker permanently
-  // empty and made the RECEIPT path unusable.
   const open = declarable(advance, port.self);
   const decimals = useDecimalsOf()(advance.currency);
   const [f, setF] = React.useState({
@@ -365,31 +355,22 @@ function RetireForm({
               onChange={(v) => set("amount", v)}
             />
           </Field>
-          {f.kind === "RECEIPT" && !port.self && (
+          {f.kind === "RECEIPT" && (
             // The picker writes its own label: inside a Field it was drawn twice.
+            // The holder (My Requests) picks from the files they work on.
             <OperationsFilePicker
               label={tr("Operations File")}
-              about={tr("4731 is analytical: a receipt must say which operations file it belongs to.")}
+              about={
+                port.self
+                  ? tr("The file this money was spent on.")
+                  : tr("4731 is analytical: a receipt must say which operations file it belongs to.")
+              }
               required
+              path={port.self ? api.MY_FILES : undefined}
               value={f.dossier_id || null}
               onSelect={(picked) => set("dossier_id", picked.dossier_id)}
               onClear={() => set("dossier_id", "")}
             />
-          )}
-          {f.kind === "RECEIPT" && port.self && (
-            <Field label={tr("Operations File")} required about={tr("The file this money was spent on.")}>
-              <Select
-                value={f.dossier_id}
-                onChange={(e) => set("dossier_id", e.target.value)}
-              >
-                <option value="">{trc("Choose a file", "dossier")}</option>
-                {(myFiles.data || []).map((d) => (
-                  <option key={d.dossier_id} value={d.dossier_id}>
-                    {d.client_name ? `${d.ref} · ${d.client_name}` : d.ref}
-                  </option>
-                ))}
-              </Select>
-            </Field>
           )}
           {!port.self && (
             <Field label={tr("Date")} required>

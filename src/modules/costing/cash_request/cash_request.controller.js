@@ -68,7 +68,7 @@ module.exports = {
   // The KPI strip, over the same filter the page used — so "Approved: 3" means
   // three matching requests, not three on this page.
   kpis: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.kpis(c, req.query)) })),
-  get: asyncHandler(async (req, res) => { const r = await req.tenantDb((c) => service.get(c, req.params.id)); if (!r) throw new AppError("NOT_FOUND", "Cash request not found", 404); res.json({ data: (await withApproval(req, [r]))[0] }); }),
+  get: asyncHandler(async (req, res) => { const r = await req.tenantDb((c) => service.get(c, req.params.id)); if (!r) throw new AppError("NOT_FOUND", "Payment request not found", 404); res.json({ data: (await withApproval(req, [r]))[0] }); }),
   create: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.createDraft(c, { dossierId: b.dossier_id, costingId: b.costing_id, requestedBy: b.requested_by, lines: b.lines || [], beneficiary: b.beneficiary, category: b.category, costCenter: b.cost_center, overheadJustification: b.overhead_justification, remarks: b.remarks, disbursementMethod: b.disbursement_method, disbursementDetails: b.disbursement_details, currency: b.currency, exchangeRateToXaf: b.exchange_rate_to_xaf, isCashAdvance: b.is_cash_advance, actor: actor(req) }));

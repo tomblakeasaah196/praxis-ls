@@ -245,7 +245,8 @@ describe("a holder's own advance (RegieDetail with the My Requests port)", () =>
     await user.click(await screen.findByRole("button", { name: "Justify" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/^amount/i), "20000");
-    choose(within(dialog).getByLabelText(/^operations file/i), "d-7");
+    await user.click(within(dialog).getByLabelText(/^operations file/i));
+    await user.click(await screen.findByRole("option", { name: /OPS-2026-0007/ }));
     await user.upload(
       within(dialog).getByLabelText("Attach the receipt or invoice"),
       new File([new Uint8Array(512)], "taxi.pdf", { type: "application/pdf" }),
@@ -270,7 +271,8 @@ describe("a holder's own advance (RegieDetail with the My Requests port)", () =>
     await user.click(await screen.findByRole("button", { name: "Justify" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/^amount/i), "20000");
-    choose(within(dialog).getByLabelText(/^operations file/i), "d-7");
+    await user.click(within(dialog).getByLabelText(/^operations file/i));
+    await user.click(await screen.findByRole("option", { name: /OPS-2026-0007/ }));
     expect(within(dialog).getByRole("button", { name: "Submit for Checking" })).toBeDisabled();
   });
 

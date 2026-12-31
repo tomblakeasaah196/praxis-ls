@@ -156,7 +156,7 @@ describe("Financial Dictionary rail, services audit", () => {
     mount();
     await user.click(await screen.findByRole("button", { name: "Deactivate" }));
     expect(await screen.findByText("Deactivate this line?")).toBeInTheDocument();
-    expect(screen.getByText(/It is on 4 costing lines, 2 cash request lines, 3 invoice lines and 1 purchase order lines/)).toBeInTheDocument();
+    expect(screen.getByText(/It is on 4 costing lines, 2 payment request lines, 3 invoice lines and 1 purchase order lines/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Keep It Active" }));
     expect(patches).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "Deactivate" }));

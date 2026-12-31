@@ -1844,14 +1844,9 @@ export const unageRegie = (
  */
 const MINE = "/payment-requests/mine";
 
-/** An operations file the person works on: what a request of theirs may be for. */
-export type MyFile = {
-  dossier_id: string;
-  ref: string;
-  status: string;
-  client_name?: string | null;
-};
-export const myRequestFiles = () => tenant<MyFile[]>(`${MINE}/files`);
+/** The files the person works on, which is what a request of theirs may be for: given to
+ *  `<OperationsFilePicker path>`, searched and paged as `/operations` is. */
+export const MY_FILES = `${MINE}/files`;
 /** The person's own payment requests, newest first. */
 export const myRequests = () => tenant<CashRequest[]>(MINE);
 export const myRequestKpis = () =>

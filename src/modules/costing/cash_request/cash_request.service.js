@@ -542,15 +542,15 @@ async function checkProof(client, cr, lines) {
 function assertContext({ category, dossierId, costCenter, overheadJustification }) {
   const cat = (category || "OPS").toUpperCase();
   if (cat === "OPS") {
-    if (!dossierId) throw new AppError("OPS_CONTEXT_REQUIRED", "An operations file is required for an OPS cash request", 422);
+    if (!dossierId) throw new AppError("OPS_CONTEXT_REQUIRED", "An operations file is required for an OPS payment request", 422);
     return cat;
   }
   if (cat === "OVH") {
-    if (!costCenter) throw new AppError("COST_CENTER_REQUIRED", "Cost centre is required for an overhead cash request", 422);
-    if (!overheadJustification) throw new AppError("OVERHEAD_JUSTIFICATION_REQUIRED", "Justification is required for an overhead cash request", 422);
+    if (!costCenter) throw new AppError("COST_CENTER_REQUIRED", "Cost centre is required for an overhead payment request", 422);
+    if (!overheadJustification) throw new AppError("OVERHEAD_JUSTIFICATION_REQUIRED", "Justification is required for an overhead payment request", 422);
     return cat;
   }
-  throw new AppError("BAD_CATEGORY", "cash request category must be OPS or OVH", 422);
+  throw new AppError("BAD_CATEGORY", "A payment request is for an operations file or for overhead", 422);
 }
 
 async function createDraft(client, { dossierId = null, costingId = null, requestedBy = null, lines = [], beneficiary = null, category = null, costCenter = null, overheadJustification = null, remarks = null, disbursementMethod = null, disbursementDetails = null, currency = null, exchangeRateToXaf = null, isCashAdvance = null, sourceKind = null, sourceId = null, actor = {}, inTransaction = false }) {
@@ -597,8 +597,8 @@ async function createDraft(client, { dossierId = null, costingId = null, request
 
 async function updateDraft(client, { id, lines = null, patch = {}, actor: _actor = {} }) {
   const cr = await repo.getCR(client, id);
-  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
-  if (cr.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT cash request can be edited", 422);
+  if (!cr) throw new AppError("NOT_FOUND", "Payment request not found", 404);
+  if (cr.status !== "DRAFT") throw new AppError("LOCKED", "Only a draft payment request can be edited", 422);
   await require("../../vault/document_signature/signed_paper.service").assertEditable(client, "CASH_REQUEST", id);
   await client.query("BEGIN");
   try {
@@ -762,18 +762,18 @@ function claimFromBudgetLine(row) {
  */
 async function importCostingLines(client, { id, actor = {} }) {
   const cr = await repo.getCR(client, id);
-  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
-  if (cr.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT cash request can import costing lines", 422);
+  if (!cr) throw new AppError("NOT_FOUND", "Payment request not found", 404);
+  if (cr.status !== "DRAFT") throw new AppError("LOCKED", "Only a draft payment request can take its lines from the costing", 422);
   await require("../../vault/document_signature/signed_paper.service").assertEditable(client, "CASH_REQUEST", id);
-  if (!cr.costing_id) throw new AppError("NO_COSTING", "This cash request has no linked costing", 422);
+  if (!cr.costing_id) throw new AppError("NO_COSTING", "This payment request has no linked costing", 422);
 
   const ledger = await costingService.budget(client, cr.costing_id, { excludeCashRequestId: id });
   if (!ledger.can_fund) {
     throw new AppError(
       "COSTING_NOT_APPROVED",
       ledger.doc_number
-        ? `Costing ${ledger.doc_number} is not approved. Only an approved costing can fund a cash request. Approve it, or request an unlock to amend it first.`
-        : "The costing is not approved. Only an approved costing can fund a cash request.",
+        ? `Costing ${ledger.doc_number} is not approved. Only an approved costing can fund a payment request. Approve it, or request an unlock to amend it first.`
+        : "The costing is not approved. Only an approved costing can fund a payment request.",
       403,
       { costing_id: ledger.costing_id, doc_number: ledger.doc_number, status: ledger.status },
     );
@@ -851,7 +851,7 @@ async function assertFundable(client, cr, { stage, overBudgetReason = null } = {
 
   const lines = await repo.listLines(client, cr.cash_request_id);
   if (!lines.length) {
-    throw new AppError("NO_LINES", "A cash request needs at least one line", 422, where);
+    throw new AppError("NO_LINES", "A payment request needs at least one line", 422, where);
   }
 
   const unbudgeted = lines.filter((l) => !l.costing_line_id);
@@ -955,7 +955,7 @@ async function numberIfMissing(client, id) {
 
 async function transition(client, { id, to, entityId = null, date = null, reason = null, overBudgetReason = null, actor = {}, viaChain = false, proof = null, inTransaction = false }) {
   const cr = await repo.getCR(client, id);
-  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!cr) throw new AppError("NOT_FOUND", "Payment request not found", 404);
   assertTransition(cr.status, to);
   // §3.5 — a request Finance cannot pay out is not ready for Finance: the
   // disbursement method (and its conditional fields, validated when set) must
@@ -985,7 +985,7 @@ async function transition(client, { id, to, entityId = null, date = null, reason
   // Approving/rejecting directly while a chain is live would skip it (W4).
   // Before BEGIN so the refusal doesn't open and roll back a transaction.
   if (to === "VALIDATED" || to === "APPROVED" || to === "REJECTED") {
-    await assertNoPendingChain(client, ref(id), { viaChain, what: "cash request" });
+    await assertNoPendingChain(client, ref(id), { viaChain, what: "payment request" });
   }
   // Whoever asked for the money is not its last approver (D4); a chain checks
   // that itself. Refused before anything is signed. The CEO may, and that is
@@ -1184,7 +1184,7 @@ async function chainEvent(client, base, sourceKind) {
  */
 async function disburse(client, opts) {
   const peek = await repo.getCR(client, opts.id);
-  if (!peek) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!peek) throw new AppError("NOT_FOUND", "Payment request not found", 404);
   await client.query("BEGIN");
   let result;
   try {
@@ -1304,9 +1304,9 @@ async function disburseWithin(client, { id, amount = null, accountAmount = null,
   // total, both derive PARTIALLY_DISBURSED, and leave the cache understating
   // the cash actually issued.
   let cr = await repo.getCRForUpdate(client, id);
-  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!cr) throw new AppError("NOT_FOUND", "Payment request not found", 404);
   const requested = Number(cr.amount || 0);
-  if (!(requested > 0)) throw new AppError("BAD_AMOUNT", "cash request amount must be > 0 to disburse", 422);
+  if (!(requested > 0)) throw new AppError("BAD_AMOUNT", "A payment request needs an amount before it can be paid", 422);
 
   const alreadyPaid = await repo.paymentsTotal(client, id);
   const outstanding = round2(requested - alreadyPaid);
@@ -1543,7 +1543,7 @@ async function declaredOn(client, { advances }, kind = null) {
  */
 async function justify(client, { id, lines = [], entityId = null, entryDate = null, actor = {}, ip = null }) {
   const cr = await repo.getCR(client, id);
-  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!cr) throw new AppError("NOT_FOUND", "Payment request not found", 404);
   assertTransition(cr.status, "JUSTIFIED");
 
   const isOpsAdvance = !!cr.dossier_id;
@@ -1600,7 +1600,7 @@ async function justify(client, { id, lines = [], entityId = null, entryDate = nu
             debitLines: paidFor,
             amount: round2(paidFor.reduce((s, l) => s + l.amount, 0)),
             proofVaultId: proof ? proof.proof_vault_id : null,
-            memo: "Justified by cash request " + number,
+            memo: "Justified by payment request " + number,
             entityId, entryDate,
             sourceDocRef: ref(id),
             actor, ip,
@@ -1679,7 +1679,7 @@ async function assertProofsBelong(client, cr, held, lines) {
 
 async function submitJustification(client, { id, lines = [], actor = {}, ip = null }) {
   const cr = await repo.getCR(client, id);
-  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!cr) throw new AppError("NOT_FOUND", "Payment request not found", 404);
   assertTransition(cr.status, "JUSTIFIED");
   if (cr.justification_submitted_at) {
     throw new AppError("ALREADY_SUBMITTED", "Finance already has this justification. Wait for them to confirm it or send it back.", 409);
@@ -1740,7 +1740,7 @@ async function assertNotTheirOwn(cr, held, actor) {
 
 async function confirmJustification(client, { id, entityId = null, entryDate = null, actor = {}, ip = null }) {
   const cr = await repo.getCR(client, id);
-  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!cr) throw new AppError("NOT_FOUND", "Payment request not found", 404);
   if (!cr.justification_submitted_at) {
     throw new AppError("NOTHING_TO_CONFIRM", "No justification is waiting on this request.", 409);
   }
@@ -1762,7 +1762,7 @@ async function confirmJustification(client, { id, entityId = null, entryDate = n
 
 async function returnJustification(client, { id, reason, actor = {}, ip = null }) {
   const cr = await repo.getCR(client, id);
-  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!cr) throw new AppError("NOT_FOUND", "Payment request not found", 404);
   if (!cr.justification_submitted_at) {
     throw new AppError("NOTHING_TO_CONFIRM", "No justification is waiting on this request.", 409);
   }
@@ -1784,7 +1784,7 @@ async function returnJustification(client, { id, reason, actor = {}, ip = null }
  */
 async function attachReceipt(client, { id, file, slug, actor = {} }) {
   const cr = await repo.getCR(client, id);
-  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!cr) throw new AppError("NOT_FOUND", "Payment request not found", 404);
   if (!file) throw new AppError("BAD_FILE", "Choose the receipt to attach", 400);
   const vault = require("../../vault/document_vault/document_vault.service");
   const { COST_PROOF_TYPES, COST_PROOF_MAX_BYTES } = require("../../vault/document_vault/document_vault.types");
@@ -1825,7 +1825,7 @@ async function closeBalance(client, { id, reason = null, actor = {}, inTransacti
     throw new AppError("REASON_REQUIRED", "Say why the balance of this request is not being paid: it releases budget back to the file", 422);
   }
   const peek = await repo.getCR(client, id);
-  if (!peek) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!peek) throw new AppError("NOT_FOUND", "Payment request not found", 404);
   assertTransition(peek.status, "CLOSED_SHORT");
 
   if (!inTransaction) await client.query("BEGIN");
@@ -1880,7 +1880,7 @@ async function closeBalance(client, { id, reason = null, actor = {}, inTransacti
 async function acknowledgeReceipt(client, { id, paymentId, ackKind = "IN_APP", receivedBy = null, actor = {} }) {
   const payment = await repo.getPayment(client, paymentId);
   if (!payment || payment.cash_request_id !== id) {
-    throw new AppError("NOT_FOUND", "Payment not found on this cash request", 404);
+    throw new AppError("NOT_FOUND", "Payment not found on this payment request", 404);
   }
   if (payment.received_at) {
     throw new AppError("ALREADY_ACKNOWLEDGED", "This instalment has already been acknowledged", 409, {
@@ -2193,7 +2193,7 @@ async function raiseAfterTheFact(client, {
  */
 async function setCashAdvance(client, { id, isCashAdvance, actor = {} }) {
   const cr = await repo.getCR(client, id);
-  if (!cr) throw new AppError("NOT_FOUND", "Cash request not found", 404);
+  if (!cr) throw new AppError("NOT_FOUND", "Payment request not found", 404);
   rules.assertCashAdvanceEditable(cr.status);
   const updated = await repo.update(client, id, { is_cash_advance: isCashAdvance === true });
   await audit(client, {

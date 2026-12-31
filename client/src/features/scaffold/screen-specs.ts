@@ -353,7 +353,7 @@ export const SPECS: ScreenSpec[] = [
   {
     path: "costing/cash-requests",
     area: "Costing",
-    title: "Cash requests",
+    title: "Payment requests",
     purpose:
       "Disbursement requests with their own approval + justification cycle (issues a régie advance). §3.5: disbursement method (CASH/BANK/CHEQUE/MOMO) with its conditional fields, per-line VAT + Just.-req flag, TOTAL PAYABLE, and the voucher's VALIDATED BY / APPROVED BY / RECEIVED BY signature blocks.",
     module: "MOD-49",

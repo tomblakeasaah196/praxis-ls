@@ -347,7 +347,7 @@ describe("every Audit Log action reads as a sentence", () => {
     ]);
     expect(said("document_signature.amended", "quotation:1")).toEqual(["A document changed while it was being signed", "Document modifié pendant sa signature"]);
     expect(said("comms.call_closed", "comms_call:1")).toEqual(["A call did not go through", "Appel non abouti"]);
-    expect(said("cash_request.draft", "cash_request:1")).toEqual(["Sent a cash request back to draft", "Remise en brouillon d'une demande de décaissement"]);
+    expect(said("cash_request.draft", "cash_request:1")).toEqual(["Sent a payment request back to draft", "Remise en brouillon d'une demande de décaissement"]);
   });
 
   it("reads a state the system records without \"You\"", () => {

@@ -16,6 +16,7 @@
  *     ever chosen" — that reads as a bug in the form and invites the user to
  *     re-pick something that is already correct.
  */
+import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -146,6 +147,36 @@ describe("OperationsFilePicker — naming a value it was given", () => {
     expect(await screen.findByText(FILE.ref)).toBeInTheDocument();
     // The thing the clamped lists did instead.
     expect(screen.queryByText(/^11111111/)).not.toBeInTheDocument();
+  });
+
+  it("names a file just picked, and one from a list of its own, without asking Operations (CST-20)", async () => {
+    // Somebody who works on the file and may not open Operations.
+    const { ApiError } = await import("@/lib/api-client");
+    const refused = () => { throw new ApiError("FORBIDDEN", "Not yours to open", 403); };
+    fixtures.current = { routes: { "/operations": refused, "/payment-requests/mine/files": [FILE] } };
+    function Form({ start }: { start: string | null }) {
+      const [value, setValue] = React.useState<string | null>(start);
+      return <OperationsFilePicker path="/payment-requests/mine/files" value={value} onSelect={(f) => setValue(f.dossier_id)} onClear={() => setValue(null)} />;
+    }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // A draft brought back: only its id is known.
+    render(<QueryClientProvider client={qc}><Form start={FILE.dossier_id} /></QueryClientProvider>);
+    expect(await screen.findByText("SL-7Z3K9QW2M4XB-SM")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Change" }));
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: /SL-7Z3K9QW2M4XB-SM/ }));
+    expect(screen.getByText("SL-7Z3K9QW2M4XB-SM")).toBeInTheDocument();
+    expect(screen.queryByText("A file you cannot view")).not.toBeInTheDocument();
+  });
+
+  it("shows the B/L and the goods beside the client", async () => {
+    fixtures.current = { routes: { "/operations": [{ ...FILE, commodity_desc: "Bottled beer, 40 pallets" }] } };
+    renderPicker();
+    await userEvent.setup().click(screen.getByRole("combobox"));
+    const row = await screen.findByRole("option", { name: /SL-7Z3K9QW2M4XB-SM/ });
+    expect(row).toHaveTextContent("Export of Beer · Bottled beer, 40 pallets");
+    expect(row).toHaveTextContent("MAEU123456");
   });
 
   it("says so when an id resolves to nothing, rather than looking empty", async () => {
