@@ -364,7 +364,7 @@ const Schema = z.object({
    * `TURN_HOST` empty = no relay; STUN then comes from `STUN_URLS`, and with
    * both empty from Google's public server (owner decision, PR-3; logged
    * once). With `TURN_HOST` set, its port also serves STUN. Each
-   * credential is minted for one live call (`<expiry>:<call token>`, HMAC
+   * credential is one person's in one live call (`<expiry>:<token>`, HMAC
    * with TURN_CREDENTIAL_SECRET) and expires with the call's remaining time
    * plus a minute. See smartcomm.turn.service.js.
    *
@@ -416,8 +416,8 @@ const Schema = z.object({
   TURN_TLS_DIR: z.string().default(""),
   TURN_MIN_PORT: int(49152),
   TURN_MAX_PORT: int(65535),
-  TURN_USER_QUOTA: int(12),
-  TURN_TOTAL_QUOTA: int(400),
+  TURN_USER_QUOTA: int(60),
+  TURN_TOTAL_QUOTA: int(1200),
   TURN_MAX_BPS: int(64000),
 
   /**

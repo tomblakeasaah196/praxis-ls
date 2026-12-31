@@ -222,8 +222,8 @@ TURN_EXTERNAL_IP=<public IP, behind cloud NAT only>
 TURN_TLS_PORT=0                                  # 443 or 5349 with TURN_TLS_CERT / TURN_TLS_KEY
 TURN_MIN_PORT=49152
 TURN_MAX_PORT=65535
-TURN_USER_QUOTA=12
-TURN_TOTAL_QUOTA=400
+TURN_USER_QUOTA=60                               # per person: 5 at every attempt, see 5.5
+TURN_TOTAL_QUOTA=1200
 TURN_MAX_BPS=64000
 STUN_URLS=                                       # empty: TURN_HOST's STUN, else Google's (stopgap)
 TURN_TLS_DIR=                                    # host dir with a nobody-readable cert copy
@@ -928,13 +928,17 @@ PR-2; a PR-1 call is a normal call.)
 ### 5.5 TURN security
 
 (Rewritten by calls audit PR-3, C1–C3.) Credentials are minted only for a
-RINGING or IN_CALL call. The username is `<expiry>:<turn_token>`, a random
-token stored on the call row, so relay logs name the call and never a person;
-the TTL is the call's remaining allowance plus 60 s. `coturn` runs from
+RINGING or IN_CALL call. The username is `<expiry>:<turn_token>-1` for the caller
+and `-2` for the other: a random token stored on the call row, so relay logs name
+the call and the side and never a person; the TTL is the call's remaining
+allowance plus 60 s. Each side has a name of its own because coturn counts per
+name (`TURN_USER_QUOTA`): sharing one, 10 of 12 were taken by the first offer
+(5 a browser, measured 31/12/2026), and whoever came back after a cut found none
+left. `coturn` runs from
 `docker/coturn/docker-entrypoint.sh` with `use-auth-secret` and
 `static-auth-secret` (the API's `TURN_CREDENTIAL_SECRET`), denies private,
 loopback, link-local, CGNAT and ULA peers, has no TCP relay, and has
-per-credential and total quotas and a bandwidth cap. `scripts/turn-check.sh`
+per-person (60) and total (1200) quotas and a bandwidth cap. `scripts/turn-check.sh`
 proves allocation and the refusals on a deployed relay. **MUST NOT** ship a
 static `--user` in compose.
 

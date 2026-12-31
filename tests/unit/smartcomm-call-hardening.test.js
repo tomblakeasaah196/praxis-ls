@@ -163,30 +163,66 @@ describe("C2: TURN credentials are minted only for a live call, and name it", ()
       .rejects.toMatchObject({ status: 404 });
   });
 
-  test("the username is <expiry>:<the call's own random token>, and holds no user id", async () => {
+  test("the username is <expiry>:<the call's own random token>-<the side>, and holds no user id", async () => {
     const db = makeDb({ call: inCall(10) });
     const ice = await service.turnFor(db, { id: CALL, actor: { user_id: U1 } });
     const token = db.state.call.turn_token;
     expect(token).toMatch(/^[A-Za-z0-9_-]{16,}$/);
     for (const s of turnServers(ice)) {
-      expect(s.username).toMatch(new RegExp(`^\\d+:${token}$`));
+      expect(s.username).toMatch(new RegExp(`^\\d+:${token}-1$`));
       expect(s.username).not.toContain(U1);
       // coturn's REST scheme: HMAC-SHA1 over the WHOLE username, rebuilt here
       // from the expiry and the token rather than read back from it.
-      const label = `${Date.parse(ice.expiresAt) / 1000}:${token}`;
+      const label = `${Date.parse(ice.expiresAt) / 1000}:${token}-1`;
       expect(s.username).toBe(label);
       expect(s.credential).toBe(crypto.createHmac("sha1", "k").update(label).digest("base64"));
     }
   });
 
-  test("both participants get the call's one token; another call gets another", async () => {
-    const db = makeDb({ call: inCall(10) });
-    const a = await service.turnFor(db, { id: CALL, actor: { user_id: U1 } });
-    const b = await service.turnFor(db, { id: CALL, actor: { user_id: U2 } });
-    const tokenOf = (ice) => turnServers(ice)[0].username.split(":")[1];
-    expect(tokenOf(a)).toBe(tokenOf(b));
-    const other = makeDb({ call: inCall(10) });
-    expect(tokenOf(await service.turnFor(other, { id: CALL, actor: { user_id: U1 } }))).not.toBe(tokenOf(a));
+  // coturn counts places per name. Sharing the call's one name, whoever came back
+  // after a cut found them all taken, and the sound never returned (31/12/2026).
+  describe("each side signs with a name of its own", () => {
+    const nameOf = (ice) => {
+      const names = [...new Set(turnServers(ice).map((s) => s.username.replace(/^\d+:/, "")))];
+      expect(names).toHaveLength(1);
+      return names[0];
+    };
+
+    test("the two differ, both name the call, and another call gets others", async () => {
+      const db = makeDb({ call: inCall(10) });
+      const a = nameOf(await service.turnFor(db, { id: CALL, actor: { user_id: U1 } }));
+      const b = nameOf(await service.turnFor(db, { id: CALL, actor: { user_id: U2 } }));
+      expect([a, b]).toEqual([`${db.state.call.turn_token}-1`, `${db.state.call.turn_token}-2`]);
+      const other = makeDb({ call: inCall(10) });
+      expect(nameOf(await service.turnFor(other, { id: CALL, actor: { user_id: U1 } }))).not.toBe(a);
+    });
+
+    test("a refreshed pass keeps its person, whatever the other one asks for in between", async () => {
+      const db = makeDb({ call: ringing() });
+      const first = nameOf(await service.turnFor(db, { id: CALL, actor: { user_id: U2 } }));
+      await service.turnFor(db, { id: CALL, actor: { user_id: U1 } });
+      Object.assign(db.state.call, { status: "IN_CALL", connected_at: new Date().toISOString() });
+      expect(nameOf(await service.turnFor(db, { id: CALL, actor: { user_id: U2 } }))).toBe(first);
+    });
+
+    test("dialling gives the caller's, answering the other one's", async () => {
+      const dial = makeDb({ members: [{ group_id: G1, user_id: U1 }] });
+      const dialled = await inTenant(() => service.createCall(dial, { groupId: G1, actor: { user_id: U1 } }));
+      expect(nameOf(dialled.ice)).toBe(`${dial.state.call.turn_token}-1`);
+      const db = makeDb({ call: ringing({ turn_token: "tok-from-the-dial-aaaa" }) });
+      const answered = await inTenant(() => service.acceptCall(db, { id: CALL, actor: { user_id: U2 } }));
+      expect(nameOf(answered.ice)).toBe("tok-from-the-dial-aaaa-2");
+    });
+
+    test("a page that takes the call up again gets its person's", async () => {
+      for (const [who, name] of [[U1, "tok-from-the-dial-aaaa-1"], [U2, "tok-from-the-dial-aaaa-2"]]) {
+        const db = makeDb({ call: inCall(10, { turn_token: "tok-from-the-dial-aaaa" }) });
+        const { query } = db;
+        db.query = async (sql, params) => (/AS max_part/.test(sql) ? { rows: [{ bytes: 0, max_part: -1 }] } : query(sql, params));
+        const back = await inTenant(() => service.rejoin(db, { id: CALL, actor: { user_id: who }, device: "page-2" }));
+        expect(nameOf(back.ice)).toBe(name);
+      }
+    });
   });
 
   test("the TTL is the call's remaining allowance plus 60 s", async () => {
@@ -208,7 +244,7 @@ describe("C2: TURN credentials are minted only for a live call, and name it", ()
   test("the dial response carries a credential for the new call", async () => {
     const db = makeDb({ members: [{ group_id: G1, user_id: U1 }] });
     const out = await inTenant(() => service.createCall(db, { groupId: G1, actor: { user_id: U1 } }));
-    expect(turnServers(out.ice)[0].username).toMatch(new RegExp(`:${db.state.call.turn_token}$`));
+    expect(turnServers(out.ice)[0].username).toMatch(new RegExp(`:${db.state.call.turn_token}-1$`));
   });
 
   test("a callee who declines before the dial response lands does not turn the dial into a 404", async () => {
@@ -222,7 +258,7 @@ describe("C2: TURN credentials are minted only for a live call, and name it", ()
     const db = makeDb({ call: ringing({ turn_token: "tok-from-the-dial-aaaa" }) });
     db.state.afterTransition = (row) => { row.status = "ENDED"; };
     const out = await inTenant(() => service.acceptCall(db, { id: CALL, actor: { user_id: U2 } }));
-    expect(turnServers(out.ice)[0].username).toMatch(/:tok-from-the-dial-aaaa$/);
+    expect(turnServers(out.ice)[0].username).toMatch(/:tok-from-the-dial-aaaa-2$/);
   });
 
   test("the call row a client reads never carries the token", async () => {

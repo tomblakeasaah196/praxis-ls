@@ -5,7 +5,7 @@
  * ── THE PROBLEM THIS SOLVES ────────────────────────────────────────────────
  *
  * The secret has two readers that must agree. The API signs each call's
- * credential with it (`<expiry>:<call token>`, HMAC-SHA1); coturn verifies
+ * credential with it (`<expiry>:<token>`, HMAC-SHA1); coturn verifies
  * that signature with its own copy. A value only one of them can see puts the
  * two out of step and every credential is refused — the relay answers 401 and
  * no call connects, while everything else looks configured.

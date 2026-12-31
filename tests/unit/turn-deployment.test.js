@@ -196,8 +196,8 @@ describe("coturn entrypoint (C1: the relay cannot reach private networks)", () =
     expect(r.lines).toEqual(expect.arrayContaining([
       "no-tcp-relay",
       "no-multicast-peers",
-      "user-quota=12",
-      "total-quota=400",
+      "user-quota=60",
+      "total-quota=1200",
       "max-bps=64000",
     ]));
     expect(r.stdout).not.toMatch(/allow-loopback-peers/);
