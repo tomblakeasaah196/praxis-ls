@@ -408,6 +408,29 @@ describe("D4: the assistant and ⌘K read the same way", () => {
   });
 
   /**
+   * The same rule on the bank's papers (31/12/2026). Every route of Reconciliation
+   * has it; the assistant's look-ups and drafts there asked for the module only.
+   */
+  it("through the assistant, a statement, a reconciliation and a cash count are read by who keeps the books", async () => {
+    const reconciliation = require("../../src/modules/master/reconciliation/reconciliation.service");
+    const { buildExecutorMap } = require("../../src/services/ai/action-registrar");
+    const run = buildExecutorMap();
+    const id = "11111111-1111-4111-8111-111111111111";
+    const papers = { list_bank_statements: "listStatements", list_reconciliations: "listReconciliations", list_cash_counts: "listCashCounts", get_bank_statement: "getStatement" };
+    const asked = (key) => ({ client: fakeClient(), payload: key === "get_bank_statement" ? { statement_id: id } : { treasury_account_id: id } });
+    jest.spyOn(cache, "getGrants").mockImplementation(async (_c, { module }) => (module === "MOD-09" ? [{ can_read: true, can_update: false }] : []));
+    for (const [key, method] of Object.entries(papers)) {
+      const opened = jest.spyOn(reconciliation, method).mockResolvedValue([{ statement_id: id }]);
+      await expect(run[key]({ ...asked(key), user: { user_id: "u", role_ids: ["sales"], is_ceo: false } })).rejects.toMatchObject({ code: "TREASURY_READ_DENIED", status: 403 });
+      expect(opened).not.toHaveBeenCalled();
+      await run[key]({ ...asked(key), user: { user_id: "c", role_ids: [], is_ceo: true } });
+      expect(opened).toHaveBeenCalledTimes(1);
+      // Of no account, it would say there are none.
+      if (key !== "get_bank_statement") await expect(run[key]({ ...asked(key), payload: {}, user: { user_id: "c", role_ids: [], is_ceo: true } })).rejects.toMatchObject({ code: "WHICH_ONE" });
+    }
+  });
+
+  /**
    * The register sorts by the day an account was last changed (owner, 30/12/2026).
    * A picker is not told that day, and its order would tell it.
    */

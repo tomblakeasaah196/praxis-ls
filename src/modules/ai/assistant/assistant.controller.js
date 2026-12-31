@@ -257,6 +257,8 @@ const options = asyncHandler(async (req, res) => {
   const out = await req.tenantDb((client) =>
     service.options(client, {
       user: user(req), ref: req.query.ref, q: req.query.q, limit: Number(req.query.limit) || 100, offset: Number(req.query.offset) || 0,
+      // What the card says of the record its list is of; the service takes only what that list needs.
+      of: req.query,
     }),
   );
   res.json({ data: out });

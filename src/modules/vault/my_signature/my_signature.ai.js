@@ -1,6 +1,7 @@
 "use strict";
 
 const sigService = require("../document_signature/document_signature.service");
+const { asks, oneOf } = require("../../../services/ai/read-facts");
 
 /**
  * AI catalogue for My Signature (14800).
@@ -26,6 +27,7 @@ module.exports = {
         limit: Math.min(Number(args && args.limit) || 50, 200),
         offset: 0,
       }),
+      schema: asks({ lang: oneOf(["fr", "en"], "The language of its words, French when left out").optional() }),
       permission: { module: "MOD-64", action: "view" },
       describe: "The signatures the asking user made: document, type, time, status (valid, revoked, reported as not theirs), IP address and device.",
     },

@@ -14,6 +14,8 @@
 "use strict";
 
 const { INCOTERMS } = require("@praxis/shared/data/incoterms");
+const { dayFirst } = require("../../shared/date/day-first");
+const { openToForms } = require("../../middleware/pick-list");
 
 /**
  * Where a PERSON is picked from, best first.
@@ -48,6 +50,8 @@ const OVERRIDES = {
   treasury_account_id: "list_treasury_accounts",
   jurisdiction_id: "list_tax_jurisdictions",
   employee_id: "list_employees",
+  // The vacancy's own on a card that says which vacancy, else every candidate.
+  applicant_id: ["list_applicants", "list_candidates"],
 };
 
 const IRREGULAR_PLURAL = { entity: "entities" };
@@ -65,12 +69,28 @@ function isRefField(key) {
 }
 
 /**
- * The list-read that supplies options for a reference field, or null.
- * `availableReads` is the set of read action_keys that are ai_enabled for the
- * caller — the resolved read must be in it, else we return null (no picker).
+ * The lists a card may choose from, for one person: read key → the facts that
+ * list cannot do without. `mine` is what the person may run (tool-access.js);
+ * the few lists of `all` that every form may choose from are theirs too
+ * (middleware/pick-list.js), as on the screens.
  */
-function resolveRef(key, availableReads) {
-  const inSet = (k) => k && availableReads && availableReads.has(k);
+const choicesFrom = (mine, all = mine) =>
+  new Map([...mine, ...all.filter((t) => openToForms(t.action_key))]
+    .filter((t) => !t.is_write)
+    .map((t) => [t.action_key, (t.payload_schema && t.payload_schema.required) || []]));
+
+/** What a list has to be told before it answers: a vacancy's applicants, the vacancy. A plain Set of keys does not say. */
+const neededBy = (reads, list) => (reads && typeof reads.get === "function" && reads.get(list)) || [];
+
+/**
+ * The list-read that supplies options for a reference field, or null.
+ * `availableReads` holds the read action_keys that are ai_enabled for the
+ * caller (`choicesFrom`, or a Set of them) — the resolved read must be in it,
+ * else we return null (no picker). `card` is the form's own fields: a list that
+ * is of one record is offered only where the card says which.
+ */
+function resolveRef(key, availableReads, card = {}) {
+  const inSet = (k) => k && availableReads && availableReads.has(k) && neededBy(availableReads, k).every((need) => need !== key && need in card);
   if (OVERRIDES[key]) {
     const hit = [].concat(OVERRIDES[key]).find(inSet);
     if (hit) return hit;
@@ -120,7 +140,8 @@ function datePattern(pattern) {
 /**
  * Per-field UI hints for one action's payload schema. Widget is `select` for
  * enums (options carried inline) and for reference fields (options fetched from
- * `ref` via /ai/options), `number` for numeric fields, else `text`.
+ * `ref` via /ai/options, told the card's own `of` fields when the list is of one
+ * record), `number` for numeric fields, else `text`.
  */
 /**
  * Fields the card never draws. `force` books past a clash warning: it is offered
@@ -178,8 +199,9 @@ function buildFieldMeta(schema, availableReads) {
       const ref = availableReads && availableReads.has("list_currencies") ? "list_currencies" : null;
       meta[key] = ref ? { ...base, widget: "select", ref } : { ...base, widget: "text", maxLength: 3 };
     } else if (isRefField(key)) {
-      const ref = resolveRef(key, availableReads);
-      meta[key] = ref ? { ...base, widget: "select", ref } : { ...base, widget: "text" };
+      const ref = resolveRef(key, availableReads, schema.properties);
+      const of = neededBy(availableReads, ref);
+      meta[key] = ref ? { ...base, widget: "select", ref, ...(of.length ? { of } : {}) } : { ...base, widget: "text" };
     } else if (prop.format === "date" || prop.format === "date-time" || datePattern(prop.pattern)) {
       // A real date input, now that the schema says so. Previously every date
       // was a free-text box the user could type anything into — and the model's
@@ -201,36 +223,65 @@ function buildFieldMeta(schema, availableReads) {
   return meta;
 }
 
-// Preferred label columns, best first: a business name before a code/ref, and
-// only fall back to email/number when nothing more human exists. Many entities
-// use a qualified *_name (company_name, legal_name, supplier_name) rather than a
-// bare `name`, so those are matched too.
-const ID_KEYS = [
-  "name", "company_name", "legal_name", "supplier_name", "client_name", "full_name",
-  "display_name", "title", "label", "ref", "reference", "number", "doc_number", "code", "plate", "email",
-];
+/**
+ * How a record is named in a card's list, the first there is of each line.
+ *
+ * A client, a person or a company is its name, then its number. A paper is its
+ * number, what it is called and whose it is: a file used to be named by its
+ * client alone, so nine files of one client read the same and a search by number
+ * found nothing (the field searches what it shows). A record with neither, such
+ * as a payroll run, had only its id to show; it is whose it is, and which one
+ * (31/12/2026).
+ */
+const NAMES = ["name", "full_name", "legal_name"];
+const NUMBERS = ["doc_number", "ref", "reference", "public_ref", "number", "plate", "code"];
+const TITLES = ["company_name", "display_name", "title", "label", "subject", "item_name", "role_title"];
+const WHOSE = ["client_name", "supplier_name", "employee_name", "registration", "provider_name", "vacancy_title"];
+const WHICH = ["period_code", "work_date", "starts_on", "kind", "type", "effective_from"];
+const FAILING_THAT = ["entity_name", "email", "doc_type"];
+
+function nameOf(row, lang) {
+  const first = (keys) => {
+    const key = keys.find((k) => row[k] !== undefined && row[k] !== null && row[k] !== "" && (typeof row[k] !== "object" || row[k] instanceof Date));
+    return key ? row[key] : null;
+  };
+  // "INSURANCE" is a code and reads as a word; "DHL" is a name and is left alone.
+  const inWords = (v) => (v === null ? null : v instanceof Date || /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? dayFirst(v) : optionLabel(v));
+  const theirs = (k) => [`${k}_${lang === "fr" ? "fr" : "en"}`, `${k}_en`, `${k}_fr`];
+
+  const name = first([...theirs("name"), ...NAMES]);
+  let parts = [name, first(["ref"]), first(["vacancy_title"])];
+  if (name === null) {
+    parts = [first(NUMBERS), first([...theirs("label"), ...theirs("title"), ...TITLES])];
+    const whose = first(WHOSE);
+    if (parts.some((p) => p !== null)) parts.push(whose);
+    else parts = [whose, inWords(first(WHICH)), whose === null ? inWords(first(FAILING_THAT)) : null];
+  }
+  return [...new Set(parts.filter((p) => p !== null).map(String))].join(", ");
+}
 
 /**
- * Map raw read rows to {value, label} option pairs. Value = the row's id-like
- * field (a *_id column, or `id`); label = the first human-readable column
- * present, falling back to the value so an option is never blank.
+ * Map raw read rows to {value, label} option pairs. Value = the row's own id
+ * (`id`, or its first *_id column); label = `nameOf`, falling back to the value
+ * so an option is never blank.
  */
-function rowsToOptions(data, limit = 100) {
+function rowsToOptions(data, limit = 100, { lang = "en" } = {}) {
   const rows = Array.isArray(data) ? data : Array.isArray(data && data.rows) ? data.rows : Array.isArray(data && data.items) ? data.items : [];
   return rows.slice(0, limit).map((row) => {
     if (row === null || typeof row !== "object") return { value: row, label: String(row) };
-    // A table keyed by a CODE rather than an id (currency: 'XAF') is valued by
-    // its code, which is what the field stores; it used to come back as the
-    // whole row stringified.
-    const idKey =
-      Object.keys(row).find((k) => k.endsWith("_id")) ||
-      (row.id !== undefined ? "id" : row.code !== undefined ? "code" : null);
+    // A plain `id` first: a deposit invoice's row begins with its client's
+    // `client_id`, and choosing one sent the client in its place. A table keyed
+    // by a CODE rather than an id (currency: 'XAF', an account: 4111) begins with
+    // it, and is valued by it, which is what the field stores.
+    const keys = Object.keys(row);
+    const idKey = row.id !== undefined ? "id" : keys[0] === "code" ? "code" : keys.find((k) => k.endsWith("_id")) || (row.code !== undefined ? "code" : null);
     const value = idKey ? row[idKey] : row.value !== undefined ? row.value : JSON.stringify(row);
-    const labelKey = ID_KEYS.find((k) => row[k] !== undefined && row[k] !== null && row[k] !== "");
-    let label = labelKey ? String(row[labelKey]) : String(value);
-    if (idKey === "code" && labelKey && labelKey !== "code") label = `${row.code} (${label})`;
-    return { value, label };
+    if (idKey === "code") {
+      const name = nameOf({ ...row, code: null }, lang);
+      return { value, label: name ? `${row.code} (${name})` : String(row.code) };
+    }
+    return { value, label: nameOf(row, lang) || String(value) };
   });
 }
 
-module.exports = { HIDDEN, PEOPLE, buildFieldMeta, datePattern, optionLabel, resolveRef, rowsToOptions, isRefField };
+module.exports = { HIDDEN, PEOPLE, choicesFrom, buildFieldMeta, datePattern, optionLabel, resolveRef, rowsToOptions, isRefField };

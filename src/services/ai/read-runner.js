@@ -25,7 +25,7 @@
 "use strict";
 
 const { maskData, maskedPropsFor } = require("../../shared/rbac/field-mask");
-const { rowsOf, MAX_ROWS, PAGE_SIZE } = require("./datasets");
+const { rowsOf, MAX_ROWS, PAGE_SIZE, FULL_PAGES } = require("./datasets");
 
 /** Page lengths that mean "there may be more": a service's own clamp lands on one of these. */
 const ROUND_PAGES = new Set([20, 25, 50, 100, 200, 250, 500, 1000]);
@@ -38,6 +38,12 @@ const isPageable = (actionKey, payload) =>
   !(payload && (payload.limit !== undefined || payload.offset !== undefined || payload.page !== undefined));
 
 const dataOf = (out) => (out && out.data !== undefined ? out.data : out);
+/**
+ * What was said to the read and never looked at (action-registrar.readAdapter).
+ * Of no account when no row came back: a list with nothing in it has nothing for
+ * the client named either.
+ */
+const ignoredBy = (out, r) => (out && out.unused && !(r && !r.rows.length) ? { unused: out.unused, takes: out.takes || [] } : {});
 
 /**
  * The masked-field keys for this person, resolved on the live identity schema.
@@ -51,21 +57,25 @@ async function maskedKeysFor(client, user, onLive) {
 }
 
 /**
- * Run one read executor and return `{ data, complete, total }`, masked.
+ * Run one read executor and return `{ data, complete, total }`, masked, with
+ * `unused` and `takes` when it was told something it does not take.
  *
  * `fn` is the registry executor (`({ client, user, payload }) => { data }`).
  */
 async function runRead({ fn, client, user, payload = {}, actionKey, maskedKeys = [], maxRows = MAX_ROWS, budgetMs = PAGING_BUDGET_MS }) {
   const mask = (d) => maskData(d, maskedKeys);
   if (!isPageable(actionKey, payload)) {
-    const data = dataOf(await fn({ client, user, payload }));
+    const out = await fn({ client, user, payload });
+    const data = dataOf(out);
     const r = rowsOf(data);
-    return { data: mask(data), complete: true, total: r ? totalOf(r) : null };
+    const total = r ? totalOf(r) : null;
+    return { data: mask(data), complete: !r || isWhole(r.rows.length, total, payload), total, ...ignoredBy(out, r) };
   }
 
-  const first = dataOf(await fn({ client, user, payload: { ...payload, limit: PAGE_SIZE, offset: 0 } }));
+  const out = await fn({ client, user, payload: { ...payload, limit: PAGE_SIZE, offset: 0 } });
+  const first = dataOf(out);
   const r = rowsOf(first);
-  if (!r) return { data: mask(first), complete: true, total: null };
+  if (!r) return { data: mask(first), complete: true, total: null, ...ignoredBy(out, r) };
   const rows = r.rows.slice();
   const pageLen = rows.length;
   let complete = true;
@@ -85,7 +95,18 @@ async function runRead({ fn, client, user, payload = {}, actionKey, maskedKeys =
   }
   const kept = rows.slice(0, maxRows);
   const total = totalOf({ rows, total: r.total });
-  return { data: mask(kept), complete: complete && kept.length === rows.length, total };
+  return { data: mask(kept), complete: complete && kept.length === rows.length, total, ...ignoredBy(out, r) };
+}
+
+/**
+ * Is that all of them? A read that is not paged stops at the page its service
+ * cuts, or at the few the model asked for. Said, so "how many" is not answered
+ * with the length of a page.
+ */
+function isWhole(n, total, payload) {
+  if (total !== null) return n >= total;
+  const asked = Number(payload && payload.limit);
+  return !FULL_PAGES.has(n) && !(asked > 0 && n >= asked);
 }
 
 /** The true total a list reported (a `_total` window column or a wrapper count), or null. */

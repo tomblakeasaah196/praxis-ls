@@ -2782,16 +2782,24 @@ async function autoLink(client, args) {
 }
 
 /**
+ * Whose mail is read. HTTP sends no actor and names the signed-in person itself
+ * (`user_id`, set by the controller). Through the assistant the question is the
+ * model's, so a `user_id` in it is a claim, not a caller, and is not read.
+ */
+const readerOf = (userId, actor) => (actor ? actor.user_id : userId) || null;
+
+/**
  * Legacy flat message list, kept for the AI catalogue and the 360 timeline.
  *
  * `actor` is the third argument because that is what both AI adapters pass
- * (see action-registrar). It is the fallback for `q.user_id`, so this read is
- * scoped to the caller whether it arrives over HTTP or through the copilot —
- * `listThreads` applies both the mailbox-access and the visibility predicate,
- * and a null user id matches no mailbox, which is the fail-closed direction.
+ * (see action-registrar), and when there is one it is the ONLY word on whose
+ * mail this is (`readerOf`), so this read is scoped to the caller whether it
+ * arrives over HTTP or through the copilot. `listThreads` applies both the
+ * mailbox-access and the visibility predicate, and a null user id matches no
+ * mailbox, which is the fail-closed direction.
  */
 const listThread = (client, q = {}, actor = null) =>
-  threadRepo.listThreads(client, q.user_id || (actor && actor.user_id) || null, {
+  threadRepo.listThreads(client, readerOf(q.user_id, actor), {
     connectionId: q.connection_id, limit: q.limit, before: q.before,
   });
 const getMessage = (client, id, userId = null) => threadRepo.getMessage(client, userId, id);
@@ -2829,7 +2837,7 @@ const listAttachments = (client, id) => repo.listAttachments(client, id);
  */
 const clientTimeline = (client, { client_id, entity_ref, limit, user_id } = {}, actor = null) =>
   threadRepo.timelineByEntity(client, entity_ref || `client:${client_id}`, {
-    limit, userId: user_id || (actor && actor.user_id) || null,
+    limit, userId: readerOf(user_id, actor),
   });
 
 /** Manually attach a message to any entity (e.g. 'dossier:<id>' or 'client:<id>'). */

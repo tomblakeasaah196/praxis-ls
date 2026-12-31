@@ -14,6 +14,7 @@
 
 const service = require("./q_ticket.service");
 const validator = require("./q_ticket.validator");
+const { withLists } = require("../../../services/ai/read-facts");
 
 const MOD = "MOD-31";
 
@@ -25,7 +26,7 @@ module.exports = {
   reads: [
     { key: "list_q_tickets", service: service.list, permission: { module: MOD, action: "view" }, describe: "List client query tickets (filter by dossier, milestone or status)." },
     { key: "get_q_ticket", service: (c, p) => service.detail(c, { ticketId: p.q_ticket_id || p.id || p }), permission: { module: MOD, action: "view" }, describe: "Get one query ticket by id, with its reply thread." },
-    { key: "read_stage_questions", service: (c, p) => service.stageThread(c, { dossierId: p.dossier_id, milestoneId: p.milestone_instance_id }), schema: validator.schemas.aiStage, permission: { module: MOD, action: "view" }, describe: "Read what a client asked about one stage of a file from the portal, with our answers. Rows of list_q_tickets without a q_ticket_id are these." },
+    { key: "read_stage_questions", service: (c, p) => service.stageThread(c, { dossierId: p.dossier_id, milestoneId: p.milestone_instance_id }), schema: withLists(validator.schemas.aiStage, { dossier_id: "list_dossiers", milestone_instance_id: "dossier_milestones" }), permission: { module: MOD, action: "view" }, describe: "Read what a client asked about one stage of a file from the portal, with our answers. Rows of list_q_tickets without a q_ticket_id are these." },
   ],
 
   writes: [

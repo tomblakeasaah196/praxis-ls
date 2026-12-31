@@ -12,6 +12,7 @@
 
 const service = require("./onboarding.service");
 const validator = require("./onboarding.validator");
+const { asks, amount } = require("../../../services/ai/read-facts");
 
 const MOD = "MOD-16";
 
@@ -23,7 +24,7 @@ module.exports = {
   reads: [
     { key: "list_onboarding_checklists", service: service.list, permission: { module: MOD, action: "view" }, describe: "List onboarding checklists (filter by status)." },
     { key: "get_onboarding_checklist", service: service.get, permission: { module: MOD, action: "view" }, describe: "Get one onboarding checklist by id, with its items." },
-    { key: "outstanding_onboarding_items", service: service.outstanding, permission: { module: MOD, action: "view" }, describe: "Onboarding items still open, within the next `days` (default 14) — the chase list." },
+    { key: "outstanding_onboarding_items", service: service.outstanding, schema: asks({ days: amount("Due within how many days, 14 when left out").optional() }), permission: { module: MOD, action: "view" }, describe: "Onboarding items still open, within the next `days` (default 14) — the chase list." },
     { key: "list_onboarding_templates", service: service.listTemplates, permission: { module: MOD, action: "view" }, describe: "List onboarding templates (pass include_inactive to see retired ones)." },
   ],
 

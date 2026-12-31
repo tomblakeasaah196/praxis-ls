@@ -126,6 +126,7 @@ describe("who may read a record's details", () => {
     }
   });
 
+  // The first request here loads the whole app, which alone passes 15 seconds on a slow machine.
   it("nobody at all, for a module switched off for the company", async () => {
     const fleet = [...features.featureGates().get("MOD-39")].filter(Boolean);
     expect(fleet.length).toBeGreaterThan(0);
@@ -138,7 +139,7 @@ describe("who may read a record's details", () => {
       expect((await ask("vehicle")).status).toBe(403);
     }
     expect(readARecord()).toBe(false);
-  });
+  }, 60_000);
 
   /**
    * A module is off when all its routes sit behind features that are off

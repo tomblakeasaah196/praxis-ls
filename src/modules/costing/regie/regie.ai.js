@@ -18,7 +18,7 @@ module.exports = {
   reads: [
     { key: "list_regie_advances", service: service.list, permission: { module: "MOD-49", action: "view" }, describe: "List regie d'avances (cash advances). Filter by state, holder_user_id, or open=true." },
     { key: "get_regie_advance", service: service.get, permission: { module: "MOD-49", action: "view" }, describe: "Get one regie d'avance with its retirement ledger, open balance and available next states." },
-    { key: "regie_watchlist", service: service.watchlist, permission: { module: "MOD-49", action: "view" }, describe: "Advances at or near their policy window — the aging watchlist." },
+    { key: "regie_watchlist", service: (c) => service.watchlist(c), permission: { module: "MOD-49", action: "view" }, describe: "Advances at or near their policy window — the aging watchlist." },
     // NOTE: `service.mine` is deliberately NOT exposed here. The generic read
     // adapter (action-registrar.js:125) calls `service(client, payload)` and
     // passes no `user`, so the holder id would have to come from the model's

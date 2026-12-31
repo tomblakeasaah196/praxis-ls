@@ -257,6 +257,15 @@ describe("buildTrace", () => {
     expect(step).toMatch(/failed, permission denied/);
   });
 
+  it("says a read was asked with too little, or for what it cannot do, in a person's words", () => {
+    const said = (code) => src.buildTrace({ reads: [{ actionKey: "list_applicants", failed: true, code, error: "Nothing was read: this read needs vacancy_id" }] })[0];
+    expect(said("WHICH_ONE")).toBe("Read applicants: which one was not said");
+    expect(said("NOT_SAID")).toBe("Read applicants: something it needs was not said");
+    expect(said("NOT_TAKEN")).toBe("Read applicants: it cannot be narrowed that way");
+    expect(said("UNKNOWN_FILTER")).toBe("Read applicants: it cannot be narrowed that way");
+    for (const code of ["WHICH_ONE", "NOT_SAID", "NOT_TAKEN"]) expect(said(code)).not.toMatch(/vacancy_id/);
+  });
+
   it("records the anti-stall nudge, because it is part of how the answer happened", () => {
     const steps = src.buildTrace({
       nudged: true,

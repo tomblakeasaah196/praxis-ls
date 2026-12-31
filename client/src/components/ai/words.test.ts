@@ -71,6 +71,12 @@ describe("in French", () => {
     // two words finds its French too.
     expect(plain(stepWords("Read clients (from: 2026-12-01, to: 2026-12-31): 2 records"))).toBe("Lecture : clients (du 01/12/2026, au 31/12/2026), 2 résultats");
     expect(plain(stepWords("Read clients (sub family: PAYROLL): 2 records"))).toMatch(/sous-famille : /);
+    // Asked with too little, or for what it cannot do: not a failure.
+    expect(plain(stepWords("Read clients: which one was not said"))).toBe("Lecture non faite : clients, il fallait préciser de quoi il s'agit");
+    for (const why of ["which one was not said", "something it needs was not said", "it cannot be narrowed that way"]) {
+      expect(plain(stepWords(`Read clients: ${why}`))).toMatch(/^Lecture non faite : clients, /);
+      expect(stepWords(`Read clients: ${why}`)).not.toMatch(/said|narrowed/);
+    }
   });
 
   it("says why there is no answer, and leaves a real one as the assistant wrote it", () => {

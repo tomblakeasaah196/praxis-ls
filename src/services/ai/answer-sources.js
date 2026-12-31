@@ -268,6 +268,19 @@ function labelFor(screen, rows, names) {
 const hrefFor = (screen) => screen.route;
 
 /**
+ * A read asked with too little, or with something it does not take, gave no
+ * answer and is not a failure (read-facts.js; `UNKNOWN_FILTER` is the shared
+ * list's own word for it, shared/crud/resource.js). What it said is written for
+ * the model, with the names of its fields; this is the same fact for the person.
+ */
+const NOT_RUN = {
+  WHICH_ONE: "which one was not said",
+  NOT_SAID: "something it needs was not said",
+  NOT_TAKEN: "it cannot be narrowed that way",
+  UNKNOWN_FILTER: "it cannot be narrowed that way",
+};
+
+/**
  * The steps that produced this answer, in the order they happened.
  *
  * DERIVED, NEVER NARRATED. Asking a model to describe its own reasoning after
@@ -298,7 +311,7 @@ function buildTrace({ reads = [], writes = [], recalled = 0, nudged = false }) {
     const filters = filterPhrase(r.payload);
     const head = `Read ${what}${filters ? ` (${filters})` : ""}`;
     if (r.failed) {
-      steps.push(`${head}: failed, ${String(r.error || "unknown error").slice(0, 120)}`);
+      steps.push(`${head}: ${NOT_RUN[r.code] || `failed, ${String(r.error || "unknown error").slice(0, 120)}`}`);
       continue;
     }
     const rows = rowsOf(r.result);

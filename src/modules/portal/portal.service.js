@@ -149,6 +149,8 @@ async function clientDocumentDownload(client, { clientId, docId }) {
  */
 async function clientOnboarding(client, { clientId }) {
   if (!clientId) throw new AppError("CLIENT_REQUIRED", "client_id required", 422);
+  // Bringing the checklist in line writes its steps: only for a client there is.
+  if (!(await repo.isClient(client, clientId))) throw new AppError("NOT_FOUND", "That client was not found.", 404);
   await repo.syncOnboarding(client, clientId);
   const steps = await repo.onboardingSteps(client, clientId);
   const done = steps.filter((s) => s.done).length;

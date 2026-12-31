@@ -1,6 +1,7 @@
 "use strict";
 const service = require("./costing_request.service");
 const validator = require("./costing_request.validator");
+const { asks, idFrom } = require("../../../services/ai/read-facts");
 
 /**
  * Costing requests (ENG-04): Sales asks Operations to price a request; the
@@ -14,7 +15,7 @@ module.exports = {
   reads: [
     { key: "list_costing_requests", service: (c, p, actor) => service.list(c, p || {}, { userId: actor && actor.user_id }), permission: { module: "MOD-46", action: "view" }, describe: "The Costing Requests queue: requests Sales asked Operations to price. Filters: view (open = still to price, the default; mine = assigned to me; priced; all), q (company, request reference or title). Each row has the request (public_ref, service, route, cargo), the company, the deadline (due_at), who asked, who holds it (assigned_to_name, empty = the Operations team), the costing being priced and the status (OPEN, IN_PROGRESS, PRICED, CANCELLED). Returns rows, total and the four tiles (new, due_today, overdue, priced_this_week)." },
     { key: "get_costing_request", service: (c, p) => service.detail(c, p.costing_request_id || p.id || p), permission: { module: "MOD-46", action: "view" }, describe: "One costing request by costing_request_id, with its request, company, deadline, people, watchers and costing. file.facts is what Sales chose for the file (label and value) and replaces the request's own facts named in file.covers. documents lists the papers on the client's request by name." },
-    { key: "list_lead_costing_requests", service: (c, p) => service.forLead(c, p.lead_id), permission: { module: "MOD-20", action: "view" }, describe: "Every costing asked for on one company's requests (lead_id), newest first, with where each stands." },
+    { key: "list_lead_costing_requests", service: (c, p) => service.forLead(c, p.lead_id), schema: asks({ lead_id: idFrom("list_leads") }), permission: { module: "MOD-20", action: "view" }, describe: "Every costing asked for on one company's requests (lead_id), newest first, with where each stands." },
     { key: "who_can_price_costings", service: (c) => service.whoCanPrice(c), permission: { module: "MOD-20", action: "view" }, describe: "Who can price a costing request. officers lists the people it can be given to. When team_empty is true nobody on the Operations team can price, so a request needs a named person from officers, and can_grant names who can give someone the right." },
   ],
   writes: [

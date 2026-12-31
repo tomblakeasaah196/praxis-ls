@@ -13,6 +13,7 @@
 
 const service = require("./geo_place.service");
 const validator = require("./geo_place.validator");
+const { asks, word, flag } = require("../../../services/ai/read-facts");
 
 const MOD = "MOD-29";
 
@@ -23,7 +24,7 @@ module.exports = {
 
   reads: [
     { key: "list_geo_places", service: service.list, permission: { module: MOD, action: "view" }, describe: "List the tenant's known places (ports, borders, terminals, delivery points)." },
-    { key: "search_geo_places", service: (c, p) => service.search(c, p || {}), permission: { module: MOD, action: "view" }, describe: "Search places by name and country. `provider: true` also asks the geocoder for candidates that are not saved yet." },
+    { key: "search_geo_places", service: (c, p) => service.search(c, p || {}), schema: asks({ q: word("The place's name or code"), country: word("Its country, two letters").optional(), provider: flag("Also ask the geocoder for places that are not saved yet").optional() }), permission: { module: MOD, action: "view" }, describe: "Search places by name and country. `provider: true` also asks the geocoder for candidates that are not saved yet." },
   ],
 
   writes: [

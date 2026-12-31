@@ -1,6 +1,7 @@
 "use strict";
 const service = require("./workflow.service");
 const validator = require("./workflow.validator");
+const { asks, idFrom } = require("../../services/ai/read-facts");
 module.exports = {
   entity: "workflow", module_key: "MOD-67", screens: ["workflows", "approvals"],
   reads: [
@@ -8,7 +9,7 @@ module.exports = {
     { key: "list_approval_chains", service: (c) => service.approvalChains(c), permission: { module: "MOD-67", action: "view" }, describe: "Every approvable event with its approval chain: the steps in order (a role, or the requester's line manager), whether it is on, and events marked as needing no approval." },
     { key: "list_workflows", service: (c, p) => service.listWorkflows(c, p), permission: { module: "MOD-67", action: "view" }, describe: "List approval chains with their step counts." },
     { key: "get_workflow", service: (c, p) => service.getWorkflow(c, p.id || p.workflow_id || p), permission: { module: "MOD-67", action: "view" }, describe: "Get an approval chain with its steps (the tenant's approval hierarchy)." },
-    { key: "list_workflow_versions", service: (c, p) => service.listVersions(c, p.workflow_id || p.id || p), permission: { module: "MOD-67", action: "view" }, describe: "The saved versions of one approval chain, newest first: who changed it, when, and the steps each version had." },
+    { key: "list_workflow_versions", service: (c, p) => service.listVersions(c, p.workflow_id), schema: asks({ workflow_id: idFrom("list_workflows") }), permission: { module: "MOD-67", action: "view" }, describe: "The saved versions of one approval chain, newest first: who changed it, when, and the steps each version had." },
     { key: "list_approvals", service: (c, p) => service.listApprovals(c, p), permission: { module: "MOD-67", action: "view" }, describe: "Runtime approval-task queue." },
   ],
   writes: [

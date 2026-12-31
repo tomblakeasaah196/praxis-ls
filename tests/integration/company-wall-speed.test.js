@@ -128,7 +128,8 @@ d("The company wall over a lot of rows", () => {
     expect(vault.rows[0].n).toBe(expected);
     const newest = await ask(w.ann, NEWEST, [w.ann.user], schema);
     expect(newest.rows).toHaveLength(50);
-    expect({ count: count.most, vault: vault.most, newest: newest.most }).toEqual({ count: 1, vault: 1, newest: 1 });
+    // The vault has two rules (16610), and each asks once, however many papers there are.
+    expect({ count: count.most, vault: vault.most, newest: newest.most }).toEqual({ count: 1, vault: 2, newest: 1 });
   }, 120_000);
 
   it("is given the list for every kind of record the wall knows, and works out none for business alone", async () => {

@@ -41,7 +41,7 @@ const {
   MEANING_SEATS,
   NAME_REACH,
 } = require("../../src/services/ai/tool-selection");
-const { buildCatalogue } = require("../../src/services/ai/action-registrar");
+const { buildCatalogue, listsBehind } = require("../../src/services/ai/action-registrar");
 
 /** The assistant's whole catalogue, as a company with every module on holds it. */
 const CATALOGUE = buildCatalogue().filter((t) => t.ai_enabled);
@@ -355,6 +355,54 @@ describe("what the question names is offered, whatever the conversation was abou
     expect(
       selectTools(CATALOGUE, context, TOOL_LIMIT, { question: "" }),
     ).toEqual(selectTools(CATALOGUE, context, TOOL_LIMIT));
+  });
+});
+
+describe("a look-up is offered with the list its record is found in", () => {
+  // "Who applied?" is answered by asking which vacancy (owner, 31/12/2026), and
+  // `list_applicants` says "read list_vacancies first": the model must have it.
+  const lists = listsBehind();
+  const KEYS = new Set(CATALOGUE.map((t) => t.action_key));
+  const QUESTIONS = [
+    "Who applied?", "Who are the applicants for the vacancy?", "Who attended the training?", "How far is the file from its budget?",
+    "What is our result this year?", "Quel est notre résultat cette année ?", "Show me the trial balance of December",
+    "Quel est le taux de TVA au Cameroun ?", "What moved in the warehouse?", "Which papers are missing for the employee?",
+    "Combien nous doivent les clients ?", "Is this client over their credit limit?",
+  ];
+  const ask = (question, turn = {}) => selectTools(CATALOGUE, question, TOOL_LIMIT, { question, ...turn }).map((t) => t.action_key);
+  const lacking = (got) => got.filter((k) => (lists.get(k) || []).some((list) => KEYS.has(list) && !got.includes(list)));
+
+  it("guards itself: on the words alone, some come without it", () => {
+    expect(QUESTIONS.filter((q) => lacking(ask(q)).length).length).toBeGreaterThan(QUESTIONS.length / 2);
+  });
+
+  it.each(QUESTIONS)("%s", (question) => {
+    const [words, got] = [ask(question), ask(question, { lists })];
+    expect(lacking(got)).toEqual([]);
+    expect(got).toHaveLength(words.length);
+    expect(new Set(got).size).toBe(got.length);
+    // What the question names, and the core, keep their places.
+    const naming = [...namingWords(CATALOGUE, question, vocabulary())];
+    const named = (key) => naming.some((w) => key.split("_").some((part) => part === w || part === `${w}s`));
+    for (const key of words.filter((k) => CORE_TOOLS.has(k) || named(k))) expect(got).toContain(key);
+  });
+
+  // Asked as people ask it, in either language: on the words alone, with no ranking by meaning.
+  it.each([
+    ["Who applied?", "list_applicants"], ["Who applied for the job?", "list_applicants"], ["Qui a postulé ?", "list_applicants"], ["Montre-moi les candidats", "list_applicants"],
+    ["Who attended the training?", "list_attendees"], ["Quels sont les taux de TVA ?", "list_tax_codes"],
+    ["Did we make a profit this year?", "get_income_statement"], ["Quel est notre résultat cette année ?", "get_income_statement"],
+    ["Montre-moi les relevés bancaires", "list_bank_statements"], ["Show me the cash counts", "list_cash_counts"],
+    ["Qu'est-ce que j'ai dans mon agenda ?", "list_my_events"], ["Which files are over budget?", "cost_tracking_portfolio"], ["What did we pay yesterday?", "list_outflows"],
+  ])("%s is offered %s, and where to find its record", (question, key) => {
+    const got = ask(question, { lists });
+    expect(got).toEqual(expect.arrayContaining([key, ...(lists.get(key) || [])]));
+  });
+
+  it("a read's lists are those it says its ids come from", () => {
+    expect(lists.get("list_applicants")).toEqual(["list_vacancies"]);
+    expect(lists.get("list_tax_codes")).toEqual(["list_tax_jurisdictions"]);
+    expect(lists.get("get_vacancy")).toEqual(["list_vacancies"]);
   });
 });
 

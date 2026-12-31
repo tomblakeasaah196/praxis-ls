@@ -20,6 +20,7 @@
 const { TurnData, aggregate, select, labelOf, dayOf } = require("./datasets");
 const { humanCode } = require("./answer-visuals");
 const { runRead, maskedKeysFor, hiddenPropsFor } = require("./read-runner");
+const { isForTheModel } = require("./read-facts");
 const actionAuthz = require("./action-authz");
 const { AppError } = require("../../utils/errors");
 
@@ -27,6 +28,12 @@ const { AppError } = require("../../utils/errors");
 const EXPORT_CEILING = 25_000;
 /** Time allowed to page a long list for a download. */
 const EXPORT_BUDGET_MS = 90_000;
+
+/** An answer kept from before its read said what it takes may hold a question it no longer answers: said plainly, not in the model's words. */
+function asPerson(err) {
+  if (!isForTheModel(err)) return err;
+  return new AppError("NOT_FOUND", "This table was read in a way that is no longer used. Ask the question again, then download the new table.", 404);
+}
 
 /** Find the first array of records under key `path`, depth-first. */
 function findList(value, path, depth = 0) {
@@ -68,7 +75,8 @@ async function replayTable(client, { user, registry, table, onLive, ceiling = EX
   await actionAuthz.assertAllowed(client, user, def);
 
   const maskedKeys = await maskedKeysFor(client, user, onLive);
-  const got = await runRead({ fn, client, user, payload: spec.payload || {}, actionKey: spec.action_key, maskedKeys, maxRows: ceiling, budgetMs: EXPORT_BUDGET_MS });
+  const got = await runRead({ fn, client, user, payload: spec.payload || {}, actionKey: spec.action_key, maskedKeys, maxRows: ceiling, budgetMs: EXPORT_BUDGET_MS })
+    .catch((err) => { throw asPerson(err); });
   const data = new TurnData({ hiddenKeys: hiddenPropsFor(maskedKeys) });
   const source = spec.path ? findList(got.data, spec.path) || [] : got.data;
   let ds = data.add({ source: spec.action_key, label: spec.label || labelOf(spec.action_key), payload: spec.payload || {}, rows: Array.isArray(source) ? source : [], complete: got.complete });

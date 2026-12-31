@@ -36,12 +36,13 @@ import {
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import {
+  choicesPath,
   fetchActionOptions,
   type AiActionRun,
   type AiFieldMeta,
   type AiOption,
 } from "@/lib/ai-api";
-import { screenLang, tr, trc, trx, tn } from "@/lib/i18n";
+import { screenLang, tr, trc, trx, tn, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 import { fieldName, fieldsInWords } from "@/components/ai/words";
 
@@ -53,14 +54,27 @@ const inputCls =
 type Options = Record<string, AiOption[]>;
 type Loading = Record<string, boolean>;
 
-/** Every list-read referenced anywhere in the meta tree (top-level + array rows). */
-function collectRefs(meta: Record<string, AiFieldMeta>): string[] {
-  const out: string[] = [];
-  for (const m of Object.values(meta)) {
-    if (m.ref) out.push(m.ref);
-    if (m.item_fields) out.push(...collectRefs(m.item_fields));
-  }
-  return out;
+/** Every list the card chooses from as it stands, top-level fields and array rows, by where it is asked for. */
+function pathsIn(meta: Record<string, AiFieldMeta>, card: Record<string, unknown>): string[] {
+  return Object.entries(meta).flatMap(([key, m]) => {
+    if (m.item_fields) {
+      const { item_fields: fields } = m;
+      return (Array.isArray(card[key]) ? card[key] : []).flatMap((row: Record<string, unknown>) => pathsIn(fields, row));
+    }
+    return choicesPath(m, card) ?? [];
+  });
+}
+
+/** `card` with `key` changed, and what was chosen from the old record's list taken off: it is not in the new one's. */
+function changed(
+  meta: Record<string, AiFieldMeta>,
+  card: Record<string, unknown>,
+  key: string,
+  value: unknown,
+): Record<string, unknown> {
+  const next = { ...card, [key]: value };
+  if (value !== card[key]) for (const f of Object.keys(meta)) if (meta[f].of?.includes(key)) next[f] = "";
+  return next;
 }
 
 /** Coerce a form value to its typed shape for submission. */
@@ -121,29 +135,32 @@ function RepeatSelect({
 function Field({
   id,
   m,
+  meta,
+  card,
   value,
   onChange,
   options,
   loading,
+  onPick,
   error,
   anchor = null,
-  refLabel,
-  onRefLabel,
   onBlur,
 }: {
   id: string;
   m: AiFieldMeta;
+  /** The fields beside it and what they hold: which record its list is of. */
+  meta: Record<string, AiFieldMeta>;
+  card: Record<string, unknown>;
   value: unknown;
   onChange: (v: unknown) => void;
   options: Options;
   loading: Loading;
+  /** A record picked by search or Load More, past the first page: `options` is told its name. */
+  onPick: (path: string, picked: AiOption) => void;
   /** What is wrong with the value, printed under the control. */
   error?: string;
   /** The record's start, for a repeat rule's weekday. */
   anchor?: string | null;
-  /** The picked record's name, once the person has picked one by search. */
-  refLabel?: string;
-  onRefLabel?: (label: string) => void;
   /** Leaving a typed control checks it. A pick from a list cannot be malformed. */
   onBlur?: () => void;
 }) {
@@ -197,28 +214,31 @@ function Field({
     // A record: searched on the server as the person types, so client no. 101
     // can be found (the plain dropdown loaded the first 100 and stopped). The
     // first page, fetched when the card opens, names a value the model filled.
+    // A list of one record (a vacancy's applicants) waits for the card to say it.
     if (m.widget === "select" && m.ref) {
-      const ref = m.ref;
-      if (loading[ref])
+      const path = choicesPath(m, card);
+      if (path && loading[path])
         return (
           <div className="micro px-1 py-1.5 text-muted-foreground">
             {tr("Loading options…")}
           </div>
         );
-      const known = (options[ref] || []).find((o) => String(o.value) === str);
+      const known = path && options[path]?.find((o) => String(o.value) === str);
+      const first = path ? null : m.of?.find((k) => isEmpty(card[k]));
       return (
         <SearchSelect
           id={id}
-          path={`/ai/options?ref=${encodeURIComponent(ref)}`}
+          path={path ?? ""}
+          disabled={!path}
           label={m.label}
-          value={refLabel ?? (known ? known.label : str)}
-          placeholder={tr("Search…")}
+          value={known ? known.label : str}
+          placeholder={first ? tv("Choose this first: {{label}}", { label: meta[first]?.label ?? "" }) : tr("Search…")}
           getKey={(r) => String(r.value)}
           getLabel={(r) => String(r.label)}
           // Any of the assistant's reads can stand behind this, and some search by nothing.
           narrow
           onSelect={(r) => {
-            onRefLabel?.(String(r.label));
+            if (path) onPick(path, { value: r.value, label: String(r.label) });
             onChange(r.value);
           }}
         />
@@ -298,6 +318,7 @@ function ArrayField({
   setRows,
   options,
   loading,
+  onPick,
 }: {
   fieldKey: string;
   m: AiFieldMeta;
@@ -305,11 +326,12 @@ function ArrayField({
   setRows: (rows: Record<string, unknown>[]) => void;
   options: Options;
   loading: Loading;
+  onPick: (path: string, picked: AiOption) => void;
 }) {
   const itemFields = m.item_fields || {};
   const keys = Object.keys(itemFields);
   const setCell = (i: number, f: string, v: unknown) =>
-    setRows(rows.map((r, idx) => (idx === i ? { ...r, [f]: v } : r)));
+    setRows(rows.map((r, idx) => (idx === i ? changed(itemFields, r, f, v) : r)));
 
   return (
     <div>
@@ -325,10 +347,13 @@ function ArrayField({
                 key={f}
                 id={`${fieldKey}-${i}-${f}`}
                 m={itemFields[f]}
+                meta={itemFields}
+                card={row}
                 value={row[f]}
                 onChange={(v) => setCell(i, f, v)}
                 options={options}
                 loading={loading}
+                onPick={onPick}
               />
             ))}
             <button
@@ -383,7 +408,6 @@ export function ActionForm({
   }));
   const [options, setOptions] = React.useState<Options>({});
   const [loading, setLoading] = React.useState<Loading>({});
-  const [refLabels, setRefLabels] = React.useState<Record<string, string>>({});
   // What is wrong, by field. A draft the model got wrong arrives with its
   // problems already stored on the run; they are shown at once, because the
   // person did not type them and would otherwise not know where to look.
@@ -392,21 +416,26 @@ export function ActionForm({
   );
   const [refusal, setRefusal] = React.useState<Refusal | null>(null);
 
+  // The first page of each list, once: when the card opens, and for a list of one
+  // record when the card first names that record.
+  const paths = Array.from(new Set(pathsIn(meta, values))).join("\n");
+  const asked = React.useRef(new Set<string>());
   React.useEffect(() => {
-    const refs = Array.from(new Set(collectRefs(meta)));
-    for (const ref of refs) {
-      setLoading((s) => ({ ...s, [ref]: true }));
-      fetchActionOptions(ref)
-        .then((opts) => setOptions((s) => ({ ...s, [ref]: opts })))
-        .catch(() => setOptions((s) => ({ ...s, [ref]: [] })))
-        .finally(() => setLoading((s) => ({ ...s, [ref]: false })));
+    for (const path of paths.split("\n").filter((p) => p && !asked.current.has(p))) {
+      asked.current.add(path);
+      setLoading((s) => ({ ...s, [path]: true }));
+      fetchActionOptions(path)
+        .then((opts) => setOptions((s) => ({ ...s, [path]: opts })))
+        .catch(() => setOptions((s) => ({ ...s, [path]: [] })))
+        .finally(() => setLoading((s) => ({ ...s, [path]: false })));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [action.action_run_id]);
+  }, [paths]);
+  const onPick = (path: string, picked: AiOption) =>
+    setOptions((s) => ({ ...s, [path]: [...(s[path] ?? []), picked] }));
 
   // Changing a field clears its note at once: the person is fixing it.
   const setVal = (k: string, v: unknown) => {
-    setValues((s) => ({ ...s, [k]: v }));
+    setValues((s) => changed(meta, s, k, v));
     setNotes((n) => {
       if (!(k in n)) return n;
       const rest = { ...n };
@@ -493,6 +522,7 @@ export function ActionForm({
               setRows={(r) => setVal(f, r)}
               options={options}
               loading={loading}
+              onPick={onPick}
             />
           );
         }
@@ -502,14 +532,15 @@ export function ActionForm({
             onBlur={() => checkField(f)}
             id={`${action.action_run_id}-${f}`}
             m={m}
+            meta={meta}
+            card={values}
             value={values[f]}
             onChange={(v) => setVal(f, v)}
             options={options}
             loading={loading}
+            onPick={onPick}
             error={notes[f]}
             anchor={anchor}
-            refLabel={refLabels[f]}
-            onRefLabel={(l) => setRefLabels((s) => ({ ...s, [f]: l }))}
           />
         );
       })}

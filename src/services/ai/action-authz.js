@@ -283,4 +283,7 @@ function withoutOff(defs, off) {
   });
 }
 
-module.exports = { assertAllowed, allows, allowedOf, filterAllowed, withoutOff, parseRequirement, COLUMN, SIGNED_IN };
+/** Is the module `def` belongs to switched on for the company? */
+const isOn = async (client, def) => withoutOff([def], await featureModules.offModuleKeys(client)).length > 0;
+
+module.exports = { assertAllowed, allows, allowedOf, filterAllowed, withoutOff, isOn, parseRequirement, COLUMN, SIGNED_IN };

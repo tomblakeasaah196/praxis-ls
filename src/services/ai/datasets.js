@@ -39,6 +39,12 @@ const PAGE_SIZE = 200;
 /** Rows in a digest's sample, and the most `query_data` returns in one call. */
 const SAMPLE_ROWS = 15;
 const QUERY_MAX_ROWS = 50;
+/**
+ * As many rows as a page holds, and no count of all of them: there may be more.
+ * Only the lengths our services cut a page at, and none so short that a record's
+ * own lines often come to exactly that many.
+ */
+const FULL_PAGES = new Set([50, 100, 200, 250, 500, 1000]);
 /** Groups an aggregate returns in full; the rest are folded into one "Other" line. */
 const AGG_MAX_GROUPS = 60;
 /** A digest's ceiling in characters. Reached by dropping detail, never by cutting text. */
@@ -234,13 +240,13 @@ class TurnData {
     this.hidden = new Set(hiddenKeys);
   }
 
-  /** Register rows; returns the dataset. */
-  add({ source, label, payload = {}, rows, total = null, complete = true, parent = null, op = null, path = null }) {
+  /** Register rows; returns the dataset. `covers`: what its figures cover, in words, when the read says so (figures-cover.js). */
+  add({ source, label, payload = {}, rows, total = null, complete = true, parent = null, op = null, path = null, covers = null }) {
     const id = parent ? `${parent}a${(this.sets.get(parent).children += 1)}` : `d${(this.seq += 1)}`;
     const columns = columnsOf(rows);
     // `path`: for a list found INSIDE one record (a dossier's cost lines), the
     // key it sat under, so the list can be found again when it is re-read.
-    const ds = { id, source, label: label || source, payload, rows, total, complete, columns, children: 0, parent, op, path };
+    const ds = { id, source, label: label || source, payload, rows, total, complete, columns, children: 0, parent, op, path, covers };
     this.sets.set(id, ds);
     return ds;
   }
@@ -268,7 +274,8 @@ class TurnData {
   ingest({ source, label, payload = {}, data, complete = true, total = null }) {
     const r = rowsOf(data);
     if (r) {
-      const ds = this.add({ source, label, payload, rows: r.rows, total: total !== null ? total : r.total, complete });
+      const covers = isPlainObject(data) && typeof data.covers === "string" ? data.covers : null;
+      const ds = this.add({ source, label, payload, rows: r.rows, total: total !== null ? total : r.total, complete, covers });
       return { text: this.digest(ds), dataset: ds };
     }
     const compact = (value, depth, path, strMax, nestAt) => {
@@ -277,7 +284,7 @@ class TurnData {
       if (typeof value === "string") return value.length > strMax ? `${value.slice(0, strMax)}…` : value;
       if (Array.isArray(value)) {
         if (value.length > nestAt && value.every(isPlainObject)) {
-          const ds = this.add({ source, label: `${label || source}: ${labelOf(path || "rows")}`, payload, rows: value, complete: true, path: path || null });
+          const ds = this.add({ source, label: `${label || source}: ${labelOf(path || "rows")}`, payload, rows: value, complete: !FULL_PAGES.has(value.length), path: path || null });
           return { dataset: ds.id, rows: value.length, note: "A list; use query_data or aggregate_data on this dataset." };
         }
         return value.slice(0, 50).map((v) => compact(v, depth + 1, path, strMax, nestAt));
@@ -338,6 +345,7 @@ class TurnData {
     const build = () => ({
       dataset: ds.id,
       source: ds.label,
+      ...(ds.covers ? { covers: ds.covers } : {}),
       rows: ds.rows.length,
       ...(ds.total !== null && ds.total !== undefined ? { total: ds.total } : {}),
       complete: ds.complete,
@@ -609,6 +617,7 @@ module.exports = {
   MAX_ROWS,
   PAGE_SIZE,
   QUERY_MAX_ROWS,
+  FULL_PAGES,
   DIGEST_MAX_CHARS,
   OPS,
   METRIC_OPS,
