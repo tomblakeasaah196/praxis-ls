@@ -15,7 +15,7 @@ const handlers = new Map<string, Handler[]>();
 const fakeSocket = {
   connected: false,
   active: true,
-  io: { opts: {} as { transports?: string[] } },
+  io: { opts: {} as { transports?: string[] }, on: () => {} },
   on(event: string, fn: Handler) {
     handlers.set(event, [...(handlers.get(event) || []), fn]);
     return fakeSocket;
