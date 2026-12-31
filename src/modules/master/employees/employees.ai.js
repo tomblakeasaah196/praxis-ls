@@ -11,6 +11,7 @@ const papers = require("./employees.papers.service");
 const avatar = require("./employees.avatar");
 const lifecycle = require("./employees.lifecycle");
 const { z } = require("zod");
+const { asks, idFrom } = require("../../../services/ai/read-facts");
 
 // Employee papers (15280): the HTTP forms, with the ids the routes take from
 // their paths. One definition of a valid request, review and settings save.
@@ -25,13 +26,13 @@ module.exports = {
   reads: [
     { key: "list_employees", service: service.list, permission: { module: "MOD-02", action: "view" }, describe: "List employees (filter by entity, department, employment_type, driver, active, or text)." },
     { key: "get_employee", service: service.get, permission: { module: "MOD-02", action: "view" }, describe: "Get one employee by id, with corporate entity name." },
-    { key: "employee_roster", service: service.roster, permission: { module: "MOD-02", action: "view" }, describe: "Active-employee roster (payroll inputs: salary, CNPS, risk class)." },
-    { key: "employee_drivers", service: service.drivers, permission: { module: "MOD-02", action: "view" }, describe: "Active drivers, for fleet dispatch/incident assignment." },
+    { key: "employee_roster", service: service.roster, schema: asks({ entity_id: idFrom("list_entities").optional() }), permission: { module: "MOD-02", action: "view" }, describe: "Active-employee roster (payroll inputs: salary, CNPS, risk class)." },
+    { key: "employee_drivers", service: service.drivers, schema: asks({ entity_id: idFrom("list_entities").optional() }), permission: { module: "MOD-02", action: "view" }, describe: "Active drivers, for fleet dispatch/incident assignment." },
     { key: "employee_org_chart", service: (c) => orgchart.orgChart(c), permission: { module: "MOD-02", action: "view" }, describe: "The Organisation chart: every employee not terminated (with or without an app login), their department, their line manager (reports_to), each department's parent and head, and headcounts." },
-    { key: "employee_papers", service: (c, p) => papers.papers(c, p.employee_id), permission: { module: "MOD-02", action: "view" }, describe: "One employee's staff papers: state (COMPLETE / MISSING / TO_CHECK / EXPIRING), each must-have paper with its status (OK, EXPIRING, TO_CHECK, EXPIRED, REQUESTED, REJECTED, MISSING), the files they sent that wait for HR's check (to_check, with document_id), and every request made of them." },
+    { key: "employee_papers", service: (c, p) => papers.papers(c, p.employee_id), schema: asks({ employee_id: idFrom("list_employees") }), permission: { module: "MOD-02", action: "view" }, describe: "One employee's staff papers: state (COMPLETE / MISSING / TO_CHECK / EXPIRING), each must-have paper with its status (OK, EXPIRING, TO_CHECK, EXPIRED, REQUESTED, REJECTED, MISSING), the files they sent that wait for HR's check (to_check, with document_id), and every request made of them." },
     { key: "employee_papers_settings", service: (c) => papers.settings(c), permission: { module: "MOD-02", action: "view" }, describe: "The company's must-have staff papers: every staff document type, whether it is required (is_required) and of whom (employee_scope ALL, DRIVERS or FOREIGN)." },
     { key: "employee_papers_counts", service: (c) => papers.stateCounts(c), permission: { module: "MOD-02", action: "view" }, describe: "How many employees are in each papers state: COMPLETE, MISSING, TO_CHECK (they sent something HR has not checked) and EXPIRING (a must-have paper lapses within 30 days). list_employees takes papers=MISSING,TO_CHECK to name them." },
-    { key: "employee_references", service: service.references, permission: { module: "MOD-02", action: "view" }, describe: "Where an employee is referenced (delete-safety check)." },
+    { key: "employee_references", service: (c, p) => service.references(c, p.employee_id), schema: asks({ employee_id: idFrom("list_employees") }), permission: { module: "MOD-02", action: "view" }, describe: "Where an employee is referenced (delete-safety check)." },
   ],
   writes: [
     { key: "create_employee", service: (c, p, actor) => service.create(c, { data: p, actor }), schema: validator.schemas.create, permission: { module: "MOD-02", action: "create" }, confirm: true, describe: "Register a new employee (identity, CNPS, salary, bank block). Give hired_on, the start date: they are Active from that day and Pending before it." },

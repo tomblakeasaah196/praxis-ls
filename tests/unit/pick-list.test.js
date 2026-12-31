@@ -172,6 +172,12 @@ describe("the pick-list registry", () => {
     for (const spec of Object.values(PICK_LISTS)) expect(MODULE_NAMES[spec.module]).toBeTruthy();
   });
 
+  it("the assistant's look-up of a list's rows is a read of the same module", () => {
+    const { buildCatalogue } = require("../../src/services/ai/action-registrar");
+    const reads = new Map(buildCatalogue().filter((t) => !t.is_write).map((t) => [t.action_key, t.required_permission]));
+    for (const spec of Object.values(PICK_LISTS).filter((s) => s.read)) expect([spec.read, reads.get(spec.read)]).toEqual([spec.read, `${spec.module}:view`]);
+  });
+
   it("decides 'holder' on the same column requirePermission(module, 'view') reads", () => {
     expect(VIEW_COLUMN).toBe(ACTION_COLUMN.view);
   });

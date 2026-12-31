@@ -1,18 +1,26 @@
 "use strict";
 const service = require("./costing.service");
 const validator = require("./costing.validator");
+const { asks, idFrom, day, word, amount, oneOf, whichOne } = require("../../../services/ai/read-facts");
+
+/** A charge set is a file's, or a request's before there is a file. Without either there is nothing to price. */
+function suggested(client, p) {
+  if (!p.dossier_id && !p.quote_request_id) throw whichOne(["dossier_id"], { dossier_id: "list_dossiers" });
+  return service.suggestLines(client, p);
+}
+
 module.exports = {
   entity: "costing", module_key: "MOD-46", screens: [],
   reads: [
     { key: "list_costings", service: service.list, permission: { module: "MOD-46", action: "view" }, describe: "List operations file costings. Filters: dossier_id, status (SENT_BACK lists the drafts an approver sent back), currency, q (reference / file / client), from, to." },
     { key: "get_costing", service: service.get, permission: { module: "MOD-46", action: "view" }, describe: "Get a costing with lines + totals (HT / VAT / TTC), the amendment diff when it has been approved before and has since changed, every time an approver sent it back with the reason (`returns`), and the one still to answer (`sent_back`)." },
-    { key: "costing_kpis", service: service.kpis, permission: { module: "MOD-46", action: "view" }, describe: "Counts by status and money in XAF (TTC), over the same filter list_costings takes: total_ttc_xaf adds every costing whatever its status, approved_ttc_xaf only the approved ones." },
+    { key: "costing_kpis", service: service.kpis, schema: asks({ dossier_id: idFrom("list_dossiers").optional(), status: oneOf(validator.schemas.listQuery.shape.status.unwrap().options, "Costings in this status only").optional(), currency: word("One currency, its three letters", { max: 3 }).optional(), q: word("Part of a reference, a file number or a client's name").optional(), from: day("Written on or after this day").optional(), to: day("Written up to this day").optional() }), permission: { module: "MOD-46", action: "view" }, describe: "Counts by status and money in XAF (TTC), over the same filter list_costings takes: total_ttc_xaf adds every costing whatever its status, approved_ttc_xaf only the approved ones." },
     // Read-only by design: it returns a PROPOSAL. The assistant may show it and
     // may create a costing from what the person picks, but suggesting is not
     // choosing — which is why this is a read and not a write.
-    { key: "price_costing_line", service: service.priceLine, permission: { module: "MOD-46", action: "view" }, describe: "Price ONE dictionary item as a costing line, by the same cascade as suggest_costing_lines: the file's carrier rate (dossier_id), then the item's standard rate. Params: dictionary_item_id, dossier_id (optional), container_type_ref_id (optional), on_date (optional), currency + exchange_rate_to_xaf (optional — the costing's; the price is converted into it). Nothing is saved." },
-    { key: "costing_fx_rate", service: service.fxRate, permission: { module: "MOD-46", action: "view" }, describe: "The exchange rate a costing in `currency` defaults to: 1 <currency> = rate_to_xaf XAF, from the Currencies module on today or on_date. found=false when no quote is on file." },
-    { key: "suggest_costing_lines", service: service.suggestLines, permission: { module: "MOD-46", action: "view" }, describe: "The standard charge set for an operations file, from its service type's BASIC/ADVANCED/FULL tiers, priced against the file's carrier and expanded one line per container type. Nothing is saved." },
+    { key: "price_costing_line", service: service.priceLine, schema: asks({ dictionary_item_id: idFrom("list_dictionary_items"), dossier_id: idFrom("list_dossiers").optional(), container_type_ref_id: idFrom("list_expense_rates").optional(), on_date: day("The day of the price, today when left out").optional(), currency: word("The costing's currency, its three letters").optional(), exchange_rate_to_xaf: amount("What one unit of that currency is in XAF").optional() }), permission: { module: "MOD-46", action: "view" }, describe: "Price ONE dictionary item as a costing line, by the same cascade as suggest_costing_lines: the file's carrier rate (dossier_id), then the item's standard rate. Params: dictionary_item_id, dossier_id (optional), container_type_ref_id (optional), on_date (optional), currency + exchange_rate_to_xaf (optional — the costing's; the price is converted into it). Nothing is saved." },
+    { key: "costing_fx_rate", service: service.fxRate, schema: asks({ currency: word("The costing's currency, its three letters"), on_date: day("The day of the rate, today when left out").optional() }), permission: { module: "MOD-46", action: "view" }, describe: "The exchange rate a costing in `currency` defaults to: 1 <currency> = rate_to_xaf XAF, from the Currencies module on today or on_date. found=false when no quote is on file." },
+    { key: "suggest_costing_lines", service: suggested, schema: asks({ dossier_id: idFrom("list_dossiers").optional(), quote_request_id: idFrom("list_quote_requests").optional(), tier: oneOf(["BASIC", "ADVANCED", "FULL"], "How much of the service's charge set, all of it when left out").optional(), on_date: day("The day of the prices, today when left out").optional(), currency: word("The costing's currency, its three letters").optional() }), permission: { module: "MOD-46", action: "view" }, describe: "The standard charge set for an operations file (dossier_id), or for a quote request that has no file yet (quote_request_id), from its service type's BASIC/ADVANCED/FULL tiers, priced against the file's carrier and expanded one line per container type. Nothing is saved." },
   ],
   writes: [
     // Meeting 6, G1 — "Create quotation" on the costing sheet. The quotation

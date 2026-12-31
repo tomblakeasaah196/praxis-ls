@@ -174,6 +174,35 @@ describe("runRead: the whole list, as this person may see it", () => {
     expect(one).toHaveBeenCalledTimes(1);
     expect(pagedService.mock.calls[pagedService.mock.calls.length - 1][0].payload).toEqual({ limit: 10 });
   });
+
+  test("what was said and never looked at comes with the answer, unless the answer is that there is none", async () => {
+    const deaf = (rows) => async () => ({ data: rows, unused: ["client"], takes: ["client_id"] });
+    const ask = (rows, actionKey) => runRead({ fn: deaf(rows), client: {}, user: {}, payload: { client: "Ada" }, actionKey });
+    expect(await ask(staff(3), "list_employees")).toMatchObject({ unused: ["client"], takes: ["client_id"] });
+    expect(await ask({ kpis: 3 }, "employee_kpis")).toMatchObject({ unused: ["client"], takes: ["client_id"] });
+    expect(await ask([], "list_employees")).not.toHaveProperty("unused");
+    expect(await ask([], "employee_kpis")).not.toHaveProperty("unused");
+  });
+
+  test("a read that is not paged says when it may be a page: at a page's own length, or at the few asked for", async () => {
+    const whole = async (data, payload = {}, actionKey = "client_mail_timeline") => (await runRead({ fn: async () => ({ data }), client: {}, user: {}, payload, actionKey })).complete;
+    expect(await whole(staff(100))).toBe(false);
+    expect(await whole(staff(99))).toBe(true);
+    expect(await whole({ rows: staff(50), total: 50 })).toBe(true);
+    expect(await whole({ rows: staff(50), total: 120 })).toBe(false);
+    expect(await whole(staff(10), { limit: 10 }, "list_employees")).toBe(false);
+    expect(await whole(staff(7), { limit: 10 }, "list_employees")).toBe(true);
+    // A list inside one record, cut at a page, says so in its own digest.
+    const data = new D.TurnData();
+    data.ingest({ source: "get_client", label: "Client", data: { name: "Ada", letters: staff(100), files: staff(12) } });
+    expect(data.list().map((ds) => [ds.path, ds.complete])).toEqual([["letters", false], ["files", true]]);
+  });
+
+  test("what a figure covers is in its digest", () => {
+    const data = new D.TurnData();
+    const { text } = data.ingest({ source: "get_trial_balance", label: "Trial balance", data: { covers: "Alpha SARL, every date in the books", rows: staff(3) } });
+    expect(JSON.parse(text)).toMatchObject({ dataset: "d1", covers: "Alpha SARL, every date in the books", rows: 3 });
+  });
 });
 
 describe("Claude's strict-schema budget", () => {

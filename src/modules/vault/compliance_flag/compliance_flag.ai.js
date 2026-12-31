@@ -2,6 +2,8 @@
 const service = require("./compliance_flag.service");
 const requests = require("./compliance_request.service");
 const validator = require("./compliance_flag.validator");
+const labels = require("./compliance_flag.labels");
+const { asks, word, oneOf } = require("../../../services/ai/read-facts");
 const { z } = require("zod");
 
 const id = z.object({ id: z.string().guid() });
@@ -10,7 +12,7 @@ module.exports = {
   entity: "compliance_flag", module_key: "MOD-65", screens: [],
   reads: [
     { key: "list_compliance_flags", service: (c, p) => service.list(c, p), permission: { module: "MOD-65", action: "view" }, describe: "Open compliance flags (missing proofs, unmatched procurement, aged régie, débours tax, party documents)." },
-    { key: "compliance_board", service: (c, p) => service.board(c, p, { canSeeStaff: false }), permission: { module: "MOD-65", action: "view" }, describe: "Open compliance flags grouped by the client, supplier or record they are about, in plain words, with what was requested and what came back. Filters: area (documents, parties, finance, signatures), severity, q. Employees' papers are not listed here: read them with employee_papers, which Employees access gates." },
+    { key: "compliance_board", service: (c, p) => service.board(c, p, { canSeeStaff: false }), schema: asks({ area: oneOf(labels.AREAS.filter((a) => a !== "staff"), "One kind of flag only").optional(), severity: oneOf(Object.keys(labels.SEVERITY_RANK), "Flags of this gravity only").optional(), q: word("Part of the client's, supplier's or record's name").optional() }), permission: { module: "MOD-65", action: "view" }, describe: "Open compliance flags grouped by the client, supplier or record they are about, in plain words, with what was requested and what came back. Filters: area (documents, parties, finance, signatures), severity, q. Employees' papers are not listed here: read them with employee_papers, which Employees access gates." },
     { key: "compliance_rules", service: () => service.catalogue(), permission: { module: "MOD-65", action: "view" }, describe: "The compliance rule catalogue + severities." },
     { key: "compliance_waivers", service: (c, p) => service.waivers(c, p), permission: { module: "MOD-65", action: "view" }, describe: "Flags waived by a person, with who waived them and why." },
   ],

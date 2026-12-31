@@ -6,7 +6,12 @@
 const orchestrator = require("../../../services/ai/orchestrator.service");
 const repo = require("./assistant.repo");
 const { buildExecutorMap } = require("../../../services/ai/action-registrar");
-const { rowsToOptions } = require("../../../services/ai/action-fields");
+const { buildFieldMeta, choicesFrom, rowsToOptions } = require("../../../services/ai/action-fields");
+const { isForTheModel } = require("../../../services/ai/read-facts");
+const actionAuthz = require("../../../services/ai/action-authz");
+const toolAccess = require("../../../services/ai/tool-access");
+const { appLanguage } = require("../../../shared/notifications/mail/language");
+const { openToForms, cutBody } = require("../../../middleware/pick-list");
 const { AppError } = require("../../../utils/errors");
 
 // Executor map is auto-derived from every module manifest (reads) + the vetted
@@ -40,9 +45,17 @@ const confirm = (client, { user, actionRunId, payload, allowed }) =>
 
 /**
  * Options for an interactive form's reference dropdown. `ref` must be an
- * ai_enabled READ in the catalogue (so it respects the AI gate), and it runs
- * with the caller's client — the picker can never surface rows the user's RBAC
- * would hide. Rows are mapped to {value,label} for the select.
+ * ai_enabled READ in the catalogue (so it respects the AI gate). Rows are mapped
+ * to {value,label} for the select.
+ *
+ * WHO MAY CHOOSE is what it is on a screen's form: whoever holds the right the
+ * list is read with, and everybody, cut to a picker's fields, where the list is
+ * one every form chooses from (middleware/pick-list.js). The right to use Praxis
+ * AI is not the right to a list.
+ *
+ * `of` is what the card says of the record the list is of: a vacancy's
+ * applicants are asked for with its `vacancy_id` (action-fields.js). Only what
+ * the list needs is taken from it, and the list checks it.
  *
  * `offset` is the field's Load More. Some of these reads page and some give their
  * whole list whatever they are asked, so both are read from the start and cut
@@ -50,13 +63,17 @@ const confirm = (client, { user, actionRunId, payload, allowed }) =>
  * next rows, and one that does not gave more than it was asked for.
  */
 const ONE_READ = 200; // the most a list gives at once (query-helpers `page`)
-async function options(client, { user, ref, q, limit, offset }) {
+async function options(client, { user, ref, q, limit, offset, of = {} }) {
   if (!ref) throw new Error("ref is required");
   const { rows } = await client.query(
-    "SELECT 1 FROM ai_action_catalogue WHERE action_key=$1 AND is_write=false AND ai_enabled=true",
+    "SELECT action_key, required_permission, is_write FROM ai_action_catalogue WHERE action_key=$1 AND is_write=false AND ai_enabled=true",
     [ref],
   );
   if (!rows.length) throw new Error(`unknown or disabled options source: ${ref}`);
+  const [def] = rows;
+  const theirs = await actionAuthz.allows(client, user, def);
+  const open = !theirs && (await actionAuthz.isOn(client, def)) ? openToForms(ref) : null;
+  if (!theirs && !open) await actionAuthz.assertAllowed(client, user, def); // refuses, and logs it
   // Only an executor the manifests REGISTERED (see `executors`). The catalogue
   // lookup above would refuse an inherited name like `constructor` today, but
   // what a dispatch may call should not rest on the contents of a table.
@@ -67,8 +84,18 @@ async function options(client, { user, ref, q, limit, offset }) {
   const end = skip + size;
   const fromTheStart = !skip || end <= ONE_READ;
   const rowsAsked = fromTheStart ? { limit: end } : { limit: size, offset: skip };
-  const out = await fn({ client, user, payload: { ...rowsAsked, q: q || undefined } });
-  const found = rowsToOptions(out && out.data !== undefined ? out.data : out, Infinity);
+  const { needs = [], takes = null } = fn;
+  const itsRecord = Object.fromEntries(needs.map((k) => [k, of[k]]));
+  // A list that does not search is given whole, and the field searches it itself.
+  const searches = !takes || takes.includes("q");
+  const payload = { ...rowsAsked, ...itsRecord, ...(searches && q ? { q } : {}) };
+  if (open && open.query) open.query(payload);
+  const out = await fn({ client, user, payload }).catch((err) => {
+    throw isForTheModel(err) ? new AppError("NOT_FOUND", "The record this list is about was not recognised. Check it, then try again.", 404) : err;
+  });
+  const read = out && out.data !== undefined ? out.data : out;
+  const lang = await appLanguage(client, user && user.user_id);
+  const found = rowsToOptions(open ? cutBody(read, open.shape) : read, Infinity, { lang });
   return fromTheStart || found.length > size ? found.slice(skip, end) : found;
 }
 
@@ -101,10 +128,10 @@ async function history(client, { user, conversationId, limit }) {
 async function attachPendingActions(client, conversationId, user, messages) {
   const pending = await repo.listPendingActions(client, conversationId, user.user_id);
   if (!pending.length) return;
-  const { buildFieldMeta } = require("../../../services/ai/action-fields");
   const tools = await orchestrator.loadTools(client);
   const defs = new Map(tools.map((t) => [t.action_key, t]));
-  const reads = new Set(tools.filter((t) => !t.is_write).map((t) => t.action_key));
+  // The lists this person may choose from, as when the card was first drawn.
+  const reads = choicesFrom((await toolAccess.forPerson(client, user, tools)).mine, tools);
   const answers = messages.filter((m) => m.role === "assistant");
   for (const run of pending) {
     const def = defs.get(run.action_key);

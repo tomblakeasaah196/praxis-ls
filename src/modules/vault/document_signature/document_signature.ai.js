@@ -1,6 +1,7 @@
 "use strict";
 
 const service = require("./document_signature.service");
+const { asks, word } = require("../../../services/ai/read-facts");
 
 /**
  * AI catalogue (doc/AI_ARCHITECTURE.md): reads are free, writes are confirmed.
@@ -17,13 +18,15 @@ module.exports = {
   reads: [
     {
       key: "list_signatures",
-      service: (client, args) => service.listByRef(client, args && args.entity_ref),
+      service: (c, p) => service.listByRef(c, p.entity_ref),
+      schema: asks({ entity_ref: word("The document, as kind:id, such as contract:<its id>") }),
       permission: { module: "MOD-64", action: "view" },
       describe: "List signatures on a document, each with its live status (VALID / AMENDED / REVOKED / REPLACED by a corrected version).",
     },
     {
       key: "signature_menu",
-      service: (client, args) => service.menu(client, { docType: args && args.doc_type }),
+      service: (c, p) => service.menu(c, { docType: p.doc_type }),
+      schema: asks({ doc_type: word("The document type", { from: "list_document_templates" }) }),
       permission: { module: "MOD-64", action: "view" },
       describe: "The signature methods available for a document type.",
     },

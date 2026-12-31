@@ -2,6 +2,7 @@
 const { z } = require("zod");
 const service = require("./invoice_package.service");
 const { schemas } = require("./invoice_package.validator");
+const { asks, idFrom } = require("../../../services/ai/read-facts");
 
 const MODULE = "MOD-51";
 const INVOICE = { invoice_id: z.string().guid() };
@@ -16,6 +17,7 @@ module.exports = {
   reads: [
     {
       key: "get_invoice_supporting_bills", service: (c, p) => service.view(c, { invoiceId: p.invoice_id }),
+      schema: asks({ invoice_id: idFrom("list_final_invoices") }),
       permission: { module: MODULE, action: "view" },
       describe: "The supporting bills of one final invoice: for each charge, what is invoiced, its bills and their amounts, whether they come to the same (state MATCHED, MISMATCH, AMOUNT_MISSING, NO_BILL, EXPLAINED, NOT_NEEDED), what blocks it, where its approval stands, and what was sent to the client and when.",
     },

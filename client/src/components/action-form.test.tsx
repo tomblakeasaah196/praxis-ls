@@ -2,14 +2,19 @@
  * The confirm card's dates read day first (Praxis AI audit A29): the server marks a
  * date-time field `datetime`, and the card drew it as a plain box showing the ISO value.
  */
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { optionsOf } from "@/test/choose";
-import { ApiError } from "@/lib/api-client";
+import { optionsOf, pickRow } from "@/test/choose";
+import { ApiError, tenant } from "@/lib/api-client";
 import { ActionForm } from "./action-form";
-import type { AiActionRun } from "@/lib/ai-api";
+import { fetchActionOptions, type AiActionRun } from "@/lib/ai-api";
 
-vi.mock("@/lib/ai-api", () => ({
+vi.mock("@/lib/api-client", async (load) => ({
+  ...(await load<typeof import("@/lib/api-client")>()),
+  tenant: vi.fn().mockResolvedValue([]),
+}));
+vi.mock("@/lib/ai-api", async (load) => ({
+  ...(await load<typeof import("@/lib/ai-api")>()),
   fetchActionOptions: vi.fn().mockResolvedValue([]),
 }));
 
@@ -170,5 +175,80 @@ describe("ActionForm checks", () => {
       title: "Board review",
     });
     expect(onConfirm.mock.calls[0][0]).not.toHaveProperty("force");
+  });
+});
+
+/*
+ * A vacancy's applicants, a tax place's codes, an order's lines: a list of one
+ * record is asked for with that record, which the card says beside it. Asked
+ * without, it never answered, and the card showed the applicant's code
+ * (31/12/2026).
+ */
+describe("ActionForm choices of one record", () => {
+  const move: AiActionRun = {
+    action_run_id: "run-3",
+    action_key: "set_applicant_status",
+    payload: { vacancy_id: "v1", applicant_id: "a2", status: "SHORTLISTED" },
+    field_meta: {
+      vacancy_id: { label: "Vacancy", required: true, widget: "select", ref: "list_vacancies" },
+      applicant_id: { label: "Applicant", required: true, widget: "select", ref: "list_applicants", of: ["vacancy_id"] },
+    },
+  };
+  const lists: Record<string, { value: string; label: string }[]> = {
+    "/ai/options?ref=list_vacancies": [{ value: "v1", label: "Driver" }, { value: "v2", label: "Declarant" }],
+    "/ai/options?ref=list_applicants&vacancy_id=v1": [{ value: "a1", label: "Ama Ngono" }, { value: "a2", label: "Paul Etame" }],
+    "/ai/options?ref=list_applicants&vacancy_id=v2": [{ value: "a3", label: "Lucie Fru" }],
+  };
+  const answer = (path: string) => Promise.resolve(lists[path] ?? []);
+  beforeEach(() => {
+    vi.mocked(fetchActionOptions).mockReset().mockImplementation(answer);
+    vi.mocked(tenant).mockReset().mockImplementation((path: string) => answer(path.replace(/&(limit|offset|q)=[^&]*/g, "")));
+  });
+
+  it("asks for this vacancy's applicants, and shows the chosen one by name", async () => {
+    render(<ActionForm action={move} onConfirm={() => {}} />);
+    expect(await screen.findByRole("button", { name: "Applicant" })).toHaveTextContent("Paul Etame");
+    expect(vi.mocked(fetchActionOptions).mock.calls.map(([path]) => path).sort()).toEqual([
+      "/ai/options?ref=list_applicants&vacancy_id=v1",
+      "/ai/options?ref=list_vacancies",
+    ]);
+  });
+
+  it("waits for the vacancy, and says so", async () => {
+    render(<ActionForm action={{ ...move, payload: { status: "SHORTLISTED" } }} onConfirm={() => {}} />);
+    const applicant = await screen.findByRole("button", { name: "Applicant" });
+    expect(applicant).toBeDisabled();
+    expect(applicant).toHaveTextContent("Choose this first: Vacancy");
+    expect(fetchActionOptions).toHaveBeenCalledTimes(1);
+  });
+
+  it("another vacancy takes the applicant off, and offers its own", async () => {
+    const onConfirm = vi.fn();
+    render(<ActionForm action={move} onConfirm={onConfirm} />);
+    await pickRow(await screen.findByRole("button", { name: "Vacancy" }), "Declarant");
+    // The field takes the focus back a frame later, which closes any list opened sooner.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Vacancy" })).toHaveFocus());
+    const applicant = await screen.findByRole("button", { name: "Applicant" });
+    expect(applicant).not.toHaveTextContent("Paul Etame");
+    expect(screen.getByRole("button", { name: /confirm/i })).toBeDisabled();
+    await pickRow(applicant, "Lucie Fru");
+    fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
+    expect(onConfirm).toHaveBeenCalledWith({ vacancy_id: "v2", applicant_id: "a3", status: "SHORTLISTED" });
+  });
+
+  it("names a record picked past the first page, in a line as in a field", async () => {
+    const line = { client_id: { label: "Client", required: true, widget: "select", ref: "list_clients" } } as const;
+    lists["/ai/options?ref=list_clients"] = [];
+    render(
+      <ActionForm
+        action={{ action_run_id: "run-4", action_key: "plan", payload: { stops: [{}] }, field_meta: { ...line, stops: { label: "Stops", widget: "array", item_fields: line } } }}
+        onConfirm={() => {}}
+      />,
+    );
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Client" })).toHaveLength(2));
+    lists["/ai/options?ref=list_clients"] = [{ value: "c140", label: "Example Trading" }];
+    await pickRow(screen.getAllByRole("button", { name: "Client" })[1], "Example Trading");
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Client" })[1]).toHaveFocus());
+    expect(screen.getAllByRole("button", { name: "Client" }).map((b) => b.textContent)).toEqual(["Search…▾", "Example Trading▾"]);
   });
 });

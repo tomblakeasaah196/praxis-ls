@@ -140,12 +140,16 @@ export function stepWords(step: string): string {
   if (recalled) return tv("Knowledge base searched: {{n}} found", { n: recalled[1] });
   const proposed = /^Proposed (.+) for your confirmation$/.exec(step);
   if (proposed) return tv("Proposed: {{do}}, waiting for your confirmation", { do: actionWords(proposed[1].replace(/ /g, "_")) });
-  const read = /^Read (.+?)(?: \((.+)\))?: (?:(computed)|(nothing matched)|failed, (.+)|(\d+) records?)$/.exec(step);
+  const read =
+    /^Read (.+?)(?: \((.+)\))?: (?:(computed)|(nothing matched)|(which one was not said)|(something it needs was not said)|(it cannot be narrowed that way)|failed, (.+)|(\d+) records?)$/.exec(step);
   if (!read) return tr(step);
-  const [, what, filters, computed, nothing, failed, n] = read;
+  const [, what, filters, computed, nothing, whichOne, notSaid, notTaken, failed, n] = read;
   const head = `${readWords(what)}${filters ? ` (${filterWords(filters)})` : ""}`;
   if (computed) return tv("Read: {{what}}, worked out", { what: head });
   if (nothing) return tv("Read: {{what}}, nothing found", { what: head });
+  if (whichOne) return tv("Read: {{what}}, which one was not said", { what: head });
+  if (notSaid) return tv("Read: {{what}}, something it needs was not said", { what: head });
+  if (notTaken) return tv("Read: {{what}}, it cannot be narrowed that way", { what: head });
   if (failed) return tv("Read: {{what}}, not possible", { what: head });
   return tv(n === "1" ? "Read: {{what}}, 1 result" : "Read: {{what}}, {{n}} results", { what: head, n });
 }

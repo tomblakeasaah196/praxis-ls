@@ -26,4 +26,11 @@ async function scopeIdsFor(client, caller) {
 /** Wrap a `(client, query, scopeIds)` list as a manifest read. */
 const scopedList = (list) => async (client, query, caller) => list(client, query, await scopeIdsFor(client, caller));
 
-module.exports = { scopeIdsFor, scopedList };
+/**
+ * Who is asking, for a read of THEIR OWN things (their notifications, their
+ * mail). Always the caller the adapter passes, never a `user_id` in the
+ * question: the model writes the question, and it cannot say who is asking.
+ */
+const callerId = (caller) => (caller && caller.user_id) || null;
+
+module.exports = { scopeIdsFor, scopedList, callerId };

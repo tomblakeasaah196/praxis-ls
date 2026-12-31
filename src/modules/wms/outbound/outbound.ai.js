@@ -3,6 +3,7 @@
 
 const service = require("./outbound.service");
 const validator = require("./outbound.validator");
+const { asks, idFrom } = require("../../../services/ai/read-facts");
 
 module.exports = {
   entity: "outbound",
@@ -12,7 +13,7 @@ module.exports = {
   reads: [
     { key: "list_outbound", service: service.list, permission: { module: "MOD-36", action: "view" }, describe: "List outbound orders." },
     { key: "get_outbound", service: service.get, permission: { module: "MOD-36", action: "view" }, describe: "Get one outbound order by id." },
-    { key: "list_outbound_lines", service: service.listLines, permission: { module: "MOD-36", action: "view" }, describe: "List the lines of an outbound order." },
+    { key: "list_outbound_lines", service: (c, p) => service.listLines(c, p.outbound_order_id), schema: asks({ outbound_order_id: idFrom("list_outbound") }), permission: { module: "MOD-36", action: "view" }, describe: "List the lines of an outbound order." },
   ],
 
   writes: [

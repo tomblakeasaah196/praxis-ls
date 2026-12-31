@@ -59,6 +59,14 @@ describe("validatePayload — formats are enforced where the user can still fix 
     expect(validatePayload(SCHEMA, { company_name: "Camrail", owner_user_id: UUID })).toEqual([]);
   });
 
+  test("so do the ids the product plants itself, which every module's own rules accept", () => {
+    // The first tax jurisdiction's. The card offered it in its list, then refused it.
+    for (const id of ["11111111-1111-1111-1111-111111111111", "00000000-0000-0000-0000-000000000001"]) {
+      expect(validatePayload(SCHEMA, { company_name: "Camrail", owner_user_id: id })).toEqual([]);
+    }
+    expect(validatePayload(SCHEMA, { company_name: "Camrail", owner_user_id: "11111111-1111-1111-1111-11111111111" })).toHaveLength(1);
+  });
+
   test("the message never echoes the value back", () => {
     // These strings are stored on the action run and rendered in the panel. A
     // rejected value is routinely a client's email or tax id, so the error

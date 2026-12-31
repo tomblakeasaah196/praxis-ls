@@ -230,6 +230,21 @@ describe("the download reads the table again, with today's rights", () => {
     expect(out.rows.reduce((a, r) => a + r.count, 0)).toBe(612);
   });
 
+  test("a table kept from before its read said what it takes is refused in a person's words, not the model's", async () => {
+    const { visuals } = turn(ALL.slice(0, 10));
+    await visuals.run(call("show_table", { title: "Staff", dataset: "d1", columns: null, filters: null, sort_by: null, descending: null }), { canOpen: open });
+    const table = visuals.toJSON().tables[0];
+    for (const code of ["WHICH_ONE", "NOT_SAID", "NOT_TAKEN", "UNKNOWN_FILTER"]) {
+      const strict = { list_employees: async () => { throw Object.assign(new Error("Nothing was read: this read does not take client."), { code, status: 422 }); } };
+      await expect(replayTable(client, { user, registry: strict, table, onLive })).rejects.toMatchObject({ status: 404, message: expect.stringMatching(/^This table was read in a way that is no longer used\. Ask the question again/) });
+    }
+    const broken = { list_employees: async () => { throw new Error("connection lost"); } };
+    await expect(replayTable(client, { user, registry: broken, table, onLive })).rejects.toThrow("connection lost");
+    // What the read never looked at was never looked at then either: the file is the table as it was drawn.
+    const deaf = { list_employees: async (asked) => ({ ...(await registry.list_employees(asked)), unused: ["client"], takes: ["client_id"] }) };
+    expect((await replayTable(client, { user, registry: deaf, table, onLive })).total).toBe(612);
+  });
+
   test("a person who lost the read's permission gets a refusal, not a file", async () => {
     actionAuthz.assertAllowed.mockRejectedValueOnce(Object.assign(new Error("You do not have permission"), { status: 403 }));
     const { visuals } = turn(ALL.slice(0, 10));

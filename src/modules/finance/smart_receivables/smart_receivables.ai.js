@@ -1,13 +1,25 @@
 "use strict";
 const service = require("./smart_receivables.service");
 const validator = require("./smart_receivables.validator");
+const { asks, idFrom, day } = require("../../../services/ai/read-facts");
+const { coverOf } = require("../../../services/ai/figures-cover");
+const { companyToday } = require("../../../services/documents/numbering.service");
+
+/** What clients owe, by how late it is, with whose it is and on which day beside it. */
+async function ageing(client, p) {
+  const asOf = p.as_of || (await companyToday(client));
+  return {
+    covers: `${p.client_id ? "one client" : "every client"}, ${await coverOf(client, { as_of: asOf })}`,
+    ...(await service.ageing(client, { clientId: p.client_id, asOf })),
+  };
+}
 module.exports = {
   entity: "payment_receipt", module_key: "MOD-52", screens: [],
   reads: [
     { key: "list_receipts", service: service.list, permission: { module: "MOD-52", action: "view" }, describe: "List customer receipts. REVERSED: the money never arrived, so it pays no invoice." },
     { key: "get_receipt", service: service.get, permission: { module: "MOD-52", action: "view" }, describe: "Get a receipt with the invoices it pays, what is left of it, and the client's unpaid invoices it can still go to. A REVERSED one pays none: its invoices ask for the money again." },
-    { key: "receivables_ageing", service: service.ageing, permission: { module: "MOD-52", action: "view" }, describe: "Ageing report (0/1-30/31-60/61-90/90+)." },
-    { key: "receivables_reminders", service: service.reminders, permission: { module: "MOD-52", action: "view" }, describe: "Reminder plan: the late invoices, and under letters whom to write to (client, company, currency, total, days late) with the last reminder written to them and where its approval stands." },
+    { key: "receivables_ageing", service: ageing, schema: asks({ client_id: idFrom("list_clients").optional(), as_of: day("How things stood on that day, today when left out").optional() }), permission: { module: "MOD-52", action: "view" }, describe: "Ageing report (0/1-30/31-60/61-90/90+)." },
+    { key: "receivables_reminders", service: (c, p) => service.reminders(c, { asOf: p.as_of }), schema: asks({ as_of: day("Who was late on that day, today when left out").optional() }), permission: { module: "MOD-52", action: "view" }, describe: "Reminder plan: the late invoices, and under letters whom to write to (client, company, currency, total, days late) with the last reminder written to them and where its approval stands." },
   ],
   writes: [
     { key: "draft_receipt", service: (c, p, actor) => service.createDraft(c, { clientId: p.client_id, method: p.method, treasuryAccountId: p.treasury_account_id, amount: p.amount, accountAmount: p.account_amount, receivedOn: p.received_on, actor }), schema: validator.schemas.create, permission: { module: "MOD-52", action: "create" }, confirm: true, describe: "Record a DRAFT customer receipt. client_id is required: the money goes to that client's own account." },

@@ -2,6 +2,7 @@
 const service = require("./client_master.service");
 const validator = require("./client_master.validator");
 const accountManager = require("./account_manager.service");
+const { asks, idFrom, amount, word } = require("../../../services/ai/read-facts");
 module.exports = {
   entity: "client_master",
   module_key: "MOD-03",
@@ -9,8 +10,8 @@ module.exports = {
   reads: [
     { key: "list_clients", service: service.list, permission: { module: "MOD-03", action: "view" }, describe: "List clients." },
     { key: "get_client", service: service.get, permission: { module: "MOD-03", action: "view" }, describe: "Get a client by id." },
-    { key: "client_credit_check", service: service.creditCheck, permission: { module: "MOD-03", action: "view" }, describe: "KYC + credit availability for a client." },
-    { key: "find_account_manager_candidates", service: (c, p) => accountManager.candidates(c, { q: (p && p.q) || "", limit: p && p.limit }), permission: { module: "MOD-03", action: "edit" }, describe: "People who can be named a client's account manager — staff with an active login — searched by name or job title (q). Returns each one's account_user_id, the user_id set_client_account_manager takes." },
+    { key: "client_credit_check", service: (c, p) => service.creditCheck(c, { clientId: p.client_id, additionalAmount: p.additional_amount || 0 }), schema: asks({ client_id: idFrom("list_clients"), additional_amount: amount("A further amount they ask for on credit, to see whether it still fits").optional() }), permission: { module: "MOD-03", action: "view" }, describe: "KYC + credit availability for a client." },
+    { key: "find_account_manager_candidates", service: (c, p) => accountManager.candidates(c, { q: p.q || "", limit: p.limit }), schema: asks({ q: word("Part of a name, everyone when left out").optional() }), permission: { module: "MOD-03", action: "edit" }, describe: "People who can be named a client's account manager — staff with an active login — searched by name or job title (q). Returns each one's account_user_id, the user_id set_client_account_manager takes." },
     { key: "get_client_told_list", service: (c, p) => accountManager.told(c, { clientId: p && typeof p === "object" ? p.client_id : p }), permission: { module: "MOD-03", action: "view" }, describe: "Who is told about a client's activity (messages, documents, payment claims, quote requests): its account manager, the CEO-role users and the 'Also notify' people, each with whether they can still be reached, and whether alerts fall back to the Client inbox team because no reachable account manager is named." },
     { key: "get_client_account_manager", service: (c, id) => accountManager.get(c, { clientId: id && typeof id === "object" ? id.client_id : id }), permission: { module: "MOD-03", action: "view" }, describe: "Who looks after a client (their account manager): name, job title, and whether they can still be reached. The client's portal messages reach this person first." },
   ],

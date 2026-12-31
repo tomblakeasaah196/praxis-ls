@@ -1,14 +1,15 @@
 "use strict";
 const service = require("./proforma.service");
 const validator = require("./proforma.validator");
+const { asks, idFrom, withLists } = require("../../../services/ai/read-facts");
 module.exports = {
   entity: "advance",
   module_key: "MOD-50",
   screens: [],
   reads: [
-    { key: "get_advance", service: service.get, permission: { module: "MOD-50", action: "view" }, describe: "Get a customer advance by id. disbursement_amount, service_amount (its VAT included) and vat_amount say what it pays for, when its company counts VAT on its deposits." },
+    { key: "get_advance", service: (c, p) => service.get(c, p.advance_id), schema: asks({ advance_id: idFrom("list_deposit_invoices") }), permission: { module: "MOD-50", action: "view" }, describe: "Get a customer advance by id (a row of kind ADVANCE in list_deposit_invoices). disbursement_amount, service_amount (its VAT included) and vat_amount say what it pays for, when its company counts VAT on its deposits." },
     {
-      key: "get_deposit_cover", schema: validator.schemas.cover, permission: { module: "MOD-50", action: "view" },
+      key: "get_deposit_cover", schema: withLists(validator.schemas.cover, { entity_id: "list_entities", client_id: "list_clients", dossier_id: "list_dossiers", deposit_invoice_id: "list_deposit_invoices" }), permission: { module: "MOD-50", action: "view" },
       service: (c, p) => service.preview(c, { entityId: p.entity_id, clientId: p.client_id, dossierId: p.dossier_id, amount: p.amount, entryDate: p.entry_date, depositInvoiceId: p.deposit_invoice_id, disbursementPart: p.disbursement_part }),
       describe: "What a deposit of that amount, in francs, would pay for on an operations file, before it is recorded: the disbursements still to bill first, then the services with their VAT. deposit_invoice_id names the deposit invoice it would be paid on. counted is false for a company that does not count VAT on its deposits.",
     },

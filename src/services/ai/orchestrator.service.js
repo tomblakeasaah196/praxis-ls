@@ -13,13 +13,13 @@ const { redactExternal, redactForReasoning } = require("./redact");
 const governance = require("../../modules/ai/governance/governance.service");
 const convo = require("../../modules/ai/assistant/assistant.repo");
 const entityRepo = require("../../modules/master/corporate_entity/corporate_entity.repo");
-const { buildFieldMeta } = require("./action-fields");
+const { buildFieldMeta, choicesFrom } = require("./action-fields");
 const { logger } = require("../../config/logger");
 const health = require("./health.service");
 const actionAuthz = require("./action-authz");
 const toolAccess = require("./tool-access");
 const toolMeaning = require("./tool-meaning");
-const { selectTools, tokenize } = require("./tool-selection");
+const { selectTools, tokenize, TOOL_LIMIT } = require("./tool-selection");
 const featureModules = require("../../shared/http/feature-modules");
 const { buildSources, buildTrace } = require("./answer-sources");
 const { config } = require("../../config/env");
@@ -28,6 +28,7 @@ const { DATA_TOOLS, DATA_TOOL_NAMES, runDataTool } = require("./data-tools");
 const { AnswerVisuals, visualTools, onlyPresentation, PRESENTATION, LOOKUP } = require("./answer-visuals");
 const identityCache = require("../../shared/cache/identity-cache");
 const { runRead, maskedKeysFor, hiddenPropsFor } = require("./read-runner");
+const { notTaken } = require("./read-facts");
 const { captureIfOurs } = require("../../shared/observability/capture");
 const { appLanguage } = require("../../shared/notifications/mail/language");
 
@@ -788,6 +789,24 @@ const SYSTEM_RULES =
   "  or ask the user which record they mean — in plain language, naming the record, not the field. " +
   "• Leave an OPTIONAL id out entirely rather than filling it with a placeholder. An omitted " +
   "  optional field is correct; an invented one is a wrong record. " +
+  // ── WHICH ONE (owner, 31/12/2026: "Ask me which one") ─────────────────────
+  //
+  // "Who applied?" with three vacancies open. The read is refused without its
+  // vacancy (read-facts.js, `whichOne`), and these say what to do instead: look,
+  // answer at once when there is only one to mean, else name them and ask. The
+  // figures of the books are the other way round, as on their pages: no company
+  // named is all of them together, and `covers` (figures-cover.js) is said.
+  "WHICH ONE — when a question does not say which record, company, person, file or period it is about: " +
+  "• When the conversation, or the screen they are looking at, already says which, that is the one. " +
+  "• Otherwise read the list it belongs to, narrowed by whatever they did say. Only one fits: use it, answer at " +
+  "  once, and name it in the answer. None fits: say so. " +
+  "• Several fit: do NOT choose one, and do NOT answer for all of them as if they were one. Name them in plain " +
+  "  words, newest first, ten at most (say how many more there are), and ask in one short question which one they " +
+  "  mean. When suggest_follow_ups is offered, make its questions the first of those choices. " +
+  "• The figures of the books (a result, a balance, a trial balance, a ledger, cash, VAT, tax) are the exception: " +
+  "  with no company named, leave entity_id out and the figure is all companies together. A read whose answer " +
+  "  carries `covers` says whose figures they are and for which days: say both in the sentence that gives the " +
+  "  figure. When a company or a period was named, ask the read for it, and check that `covers` says the same. " +
   // ── DATA (tracker B-13, 3 Dec 2026) ──────────────────────────────────────
   //
   // A list read no longer arrives as raw rows cut at 6 000 characters (which is
@@ -941,7 +960,15 @@ async function toolsForPerson(client, user, { allowWrites = true } = {}) {
  */
 async function offerTools(mine, contextText, { vector, message }) {
   const near = vector ? await toolMeaning.nearest(vector, message) : null;
-  return selectTools(mine, contextText, undefined, { question: message, near });
+  const lists = mine.length > TOOL_LIMIT ? listsOfTheReads() : null;
+  return selectTools(mine, contextText, undefined, { question: message, near, lists });
+}
+
+/** The lists each read takes its records from. The manifests ship with the release, so they are read once. */
+let readLists = null;
+function listsOfTheReads() {
+  if (!readLists) readLists = require("./action-registrar").listsBehind();
+  return readLists;
 }
 
 /**
@@ -1132,7 +1159,7 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
 
   // Reads available to this caller — the set a reference field's picker may draw
   // from (buildFieldMeta only offers a picker whose read is in here).
-  const availableReads = new Set(tools.filter((t) => !t.is_write).map((t) => t.action_key));
+  const availableReads = choicesFrom(mine, tools);
 
   /**
    * WHAT COUNTS AS THE ANSWER, and what is merely the model thinking aloud.
@@ -1836,6 +1863,8 @@ async function executeRound(ctx, current) {
         content = JSON.stringify({ error: "This read is not available right now." });
       } else {
         const got = await runRead({ fn, client, user, payload, actionKey: def.action_key, maskedKeys });
+        // Asked for one client's files, it answered with everybody's: not an answer to this question.
+        if (got.unused) throw notTaken(got.unused, got.takes);
         step.result = got.data;
         content = data.ingest({
           source: def.action_key,
@@ -1849,6 +1878,7 @@ async function executeRound(ctx, current) {
     } catch (err) {
       step.failed = true;
       step.error = err.message;
+      step.code = err.code || null;
       content = JSON.stringify({ error: err.message });
       // Audit 08/12: a read that threw was handed to the model as {error} and
       // nothing else, so a broken read tool was invisible. A refusal (no grant,
@@ -2099,7 +2129,7 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
     }
   }
 
-  const availableReads = new Set(tools.filter((t) => !t.is_write).map((t) => t.action_key));
+  const availableReads = choicesFrom(mine, tools);
 
   /**
    * THE THREE CHANNELS, and why an answer needs more than one.

@@ -315,7 +315,14 @@ CI is not. Running one file is never a substitute for the suite.
   actor is dropped (audit C1–C3). `tests/unit/ai-write-contract.test.js` enforces
   this and ratchets `src/services/ai/write-contract-baseline.json` (the backlog of
   pre-contract writes) downward only — migrate a write, then delete its key from
-  that file. Reads are unaffected.
+  that file.
+- **An AI read says what it takes.** A read that needs a fact declares it,
+  `schema: asks({ client_id: idFrom("list_clients") })`, and maps it to what its
+  service takes. Without it the fact was lost and the answer was another
+  question's: one company's result was every company's. Whose things are read is
+  `callerId(caller)`, never a `user_id` in the question.
+  `tests/unit/ai-read-contract.test.js` and `tests/integration/ai-reads-answer.test.js`
+  hold every read to it; the rule is in `doc/AI_ARCHITECTURE.md` §2.
 - **A record keeps the day a person last changed it.** `audit()` (`shared/events/emit.js`)
   writes it with the line of the trail, in `record_change`; nothing else does. The registers
   show it in grey and sort by it (everybody who may open them), and a record's own page says

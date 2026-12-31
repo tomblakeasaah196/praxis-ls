@@ -6,6 +6,7 @@ const bonus = require("./attendance.bonus");
 const reconcile = require("./attendance.reconcile");
 const validator = require("./attendance.validator");
 const { z } = require("zod");
+const { asks, idFrom, ids, day, word, flag } = require("../../../services/ai/read-facts");
 
 module.exports = {
   entity: "attendance",
@@ -13,7 +14,20 @@ module.exports = {
   screens: ["attendance"],
 
   reads: [
-    { key: "list_attendance", service: service.list, permission: { module: "MOD-14", action: "view" }, describe: "List attendance logs (clock-in/out)." },
+    {
+      key: "list_attendance", service: service.list,
+      schema: asks({
+        employee_id: idFrom("list_employees").optional(),
+        employee_ids: ids("Several people, by the ids list_employees gives").optional(),
+        department: word("One department, as list_employees gives it").optional(),
+        date: day("One day only").optional(),
+        from: day("The first day").optional(),
+        to: day("The last day").optional(),
+        open: flag("Only the people still clocked in").optional(),
+        q: word("Part of a person's name").optional(),
+      }),
+      permission: { module: "MOD-14", action: "view" }, describe: "List attendance logs (clock-in/out), of one person or everybody, on one day or between two.",
+    },
     { key: "get_attendance", service: service.get, permission: { module: "MOD-14", action: "view" }, describe: "Get one attendance log by id." },
     {
       key: "list_held_punches",
@@ -42,6 +56,7 @@ module.exports = {
     {
       key: "get_attendance_bonus_month",
       service: (c, p, actor) => bonus.month(c, { month: p.month, actor }),
+      schema: asks({ month: word("The month, YYYY-MM") }),
       permission: { module: "MOD-14", action: "approve" },
       describe: "List who reached the attendance bonus in a month, with both percentages and whether the bonus is confirmed or paid. Confirming a name is done by a person, on Attendance, Bonus. Params: month (YYYY-MM).",
     },

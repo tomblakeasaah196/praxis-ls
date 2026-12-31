@@ -13,6 +13,7 @@ const service = require("./rate_provider.service");
 const validator = require("./rate_provider.validator");
 
 const { MODULE: MOD } = require("./rate_provider.events");
+const { asks, word, flag } = require("../../../services/ai/read-facts");
 
 module.exports = {
   entity: "rate_provider",
@@ -20,7 +21,11 @@ module.exports = {
   screens: [],
 
   reads: [
-    { key: "list_rate_providers", service: service.list, permission: { module: MOD, action: "view" }, describe: "List rate providers — the carriers and authorities expense rates are scoped to (filter by kind, country or active)." },
+    { key: "list_rate_providers", service: service.list, schema: asks({
+        kind: word("One kind of provider, as its rows write it (SHIPPING_LINE, TRUCKING, RAIL), or several with commas between").optional(),
+        active: flag("Only the ones in use, or only the ones that are not").optional(),
+        q: word("Part of a code or a name").optional(),
+      }), permission: { module: MOD, action: "view" }, describe: "List rate providers — the carriers and authorities expense rates are scoped to (filter by kind, active, or part of a name with q)." },
     { key: "get_rate_provider", service: service.get, permission: { module: MOD, action: "view" }, describe: "Get one rate provider by id." },
   ],
 
