@@ -6,9 +6,10 @@
  *   waive           Waive a flag: the reason is required, because a waiver is
  *                   a person deciding a gap is acceptable and the audit trail
  *                   is the whole point of it.
- *   documentRequest Request on a card: which documents, from which connected
- *                   mailbox, to whom (a contact on file or any address typed),
- *                   and the words of the email.
+ *   documentRequest Request on a card or on the client's Documents tab: which
+ *                   documents (types from the list, or "Other", described),
+ *                   by when, from which connected mailbox, to whom (a contact
+ *                   on file or any address typed), and the words of the email.
  *   chase           Chase again, in the same conversation.
  *   approveReceived Approve a file that came back by email, with the fields
  *                   its document type is filed with (clientPortal.acceptDocument).
@@ -18,8 +19,8 @@
  * be sent from, is the service's to decide.
  */
 const { z } = require("zod");
-const { uuid, blankToUndefined } = require("./common");
-const { acceptDocument } = require("./client-portal");
+const { uuid, blankToUndefined, optionalDate } = require("./common");
+const { acceptDocument, describedDocument } = require("./client-portal");
 
 const email = z.string().trim().toLowerCase().email("Not an email address.");
 
@@ -35,7 +36,10 @@ const LANGUAGES = ["en", "fr"];
 
 const documentRequest = z
   .object({
-    document_type_ids: z.array(uuid).min(1, "Pick at least one document.").max(20),
+    document_type_ids: z.array(uuid).max(20).optional().default([]),
+    // "Other: describe it": a paper that has no type yet, in the sender's words.
+    others: z.array(describedDocument).max(10).optional().default([]),
+    due_on: optionalDate,
     connection_id: uuid,
     to: z.array(email).min(1, "Add at least one recipient.").max(10),
     cc: z.array(email).max(10).optional().default([]),
@@ -46,7 +50,8 @@ const documentRequest = z
     subject: blankToUndefined(z.string().trim().max(200)),
     intro: blankToUndefined(z.string().trim().max(4000)),
   })
-  .strict();
+  .strict()
+  .refine((r) => r.document_type_ids.length + r.others.length > 0, { message: "Pick at least one document.", path: ["document_type_ids"] });
 
 const chase = z
   .object({

@@ -217,6 +217,8 @@ async function board(client, q = {}, { canSeeStaff = true } = {}) {
         from_address: r.from_address,
         to_addresses: r.to_addresses || [],
         document_type_ids: r.document_type_ids || [],
+        other_documents: r.other_documents || [],
+        due_on: r.due_on || null,
         chase_count: r.chase_count,
         last_sent_at: r.last_sent_at,
         last_reply_at: r.last_reply_at,
