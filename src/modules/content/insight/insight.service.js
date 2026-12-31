@@ -225,6 +225,9 @@ async function list(client, { tag = null, sort } = {}) {
   return repo.list(client, { publishedOnly: false, tag, sort });
 }
 
+/** One page of it, as Settings > Website > Insights reads it: searched, by kind and by state. */
+const listPage = (client, q) => repo.register(client, q);
+
 async function get(client, id) {
   const row = await repo.get(client, id);
   if (!row) throw new AppError("NOT_FOUND", "Article not found", 404);
@@ -826,7 +829,7 @@ module.exports = {
   listPublicAnnouncements, setPinned,
   publicAuthor, publicCard, publicArticle,
   listPublic, getPublic,
-  list, get, create, update, setPublished, remove,
+  list, listPage, get, create, update, setPublished, remove,
   setCover, removeCover,
   addGalleryImage, setGallery,
 };

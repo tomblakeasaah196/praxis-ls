@@ -1,8 +1,12 @@
 /**
- * Request Documents: one email to a client or supplier asking for what is
- * missing, sent from a mailbox the company has connected, to any address
- * (theirs on file or one typed in). A client also gets the same documents on
- * its portal. A reply with attachments comes back to the flag card to approve.
+ * Request Documents: one email to a client or supplier asking for its papers,
+ * sent from a mailbox the company has connected, to any address (theirs on file
+ * or one typed in). A client also gets the same documents on its portal. A
+ * reply with attachments comes back to approve.
+ *
+ * One window: a Compliance Flags card and "Request from Client" on a client's
+ * Documents tab open the same one (31/12/2026). The tab's own used to write in
+ * the portal only, and told nobody at a client who had never signed in to it.
  */
 import * as React from "react";
 import { compliance } from "@shared";
@@ -11,10 +15,7 @@ import { Field } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Segmented } from "@/components/ui/segmented";
-import { Callout } from "@/components/ui/callout";
-import { AccessLink } from "@/components/ui/access-link";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { LockedSubject, SenderFields, Sending } from "@/components/mail/email-sender";
@@ -23,15 +24,17 @@ import { conversationsPath } from "@/lib/mail-api-work";
 import { RecipientField } from "@/features/comms/inbox/composer/recipient-field";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { tr, tv } from "@/lib/i18n";
-import { documentTypeName } from "@/lib/names";
 import { useFamilyLanguage } from "@/lib/paper-languages";
 import { serverWords } from "@/lib/server-words";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanUseModule } from "@/lib/route-access";
 import {
   requestOptions,
   sendRequest,
   type RequestOptions,
 } from "@/lib/compliance-api";
+import { DocumentPicker } from "./compliance-request-picker";
+import { NobodyToTell, PortalRequestForm } from "./compliance-request-portal";
+import { useAsked } from "./use-asked";
 
 type Lang = "en" | "fr";
 
@@ -65,7 +68,11 @@ export function RequestDocumentsDialog({
   onClose: () => void;
   onSent: () => void;
 }) {
-  const opts = useResource(() => requestOptions(kind, partyId), [kind, partyId]);
+  // Read when it opens: where each document stands moves with every upload.
+  const opts = useResource(() => requestOptions(kind, partyId), [kind, partyId], { fresh: true });
+  // Asking on the portal is its own grant, and only a client has one.
+  const portalOn = useCanUseModule("MOD-29");
+  const mayPortal = useCan("MOD-29")("edit") && portalOn && kind === "client";
   return (
     <Dialog
       open
@@ -73,13 +80,19 @@ export function RequestDocumentsDialog({
       size="lg"
       title={tr("Request Documents")}
       description={tr(
-        "One email from a connected mailbox, to any address. A client also sees the request on its portal. Replies with attachments come back to the flag card for you to approve.",
+        "One email from a connected mailbox, to any address. A client also sees the request on its portal. Files sent in reply come back for you to approve.",
       )}
     >
       {opts.error ? (
         <ErrorState message={opts.error} />
       ) : !opts.data ? (
         <LoadingRow label={tr("Loading…")} />
+      ) : !opts.data.mailboxes.length ? (
+        mayPortal && opts.data.portal_people.length ? (
+          <PortalRequestForm options={opts.data} partyId={partyId} onlyTypeId={onlyTypeId} onClose={onClose} onSent={onSent} />
+        ) : (
+          <NobodyToTell client={kind === "client"} />
+        )
       ) : (
         <RequestForm
           options={opts.data}
@@ -138,13 +151,7 @@ function RequestForm({
     },
   });
   const joined = sender.conversation;
-  const [picked, setPicked] = React.useState<Set<string>>(() => {
-    if (onlyTypeId) return new Set([onlyTypeId]);
-    const fresh = options.documents.filter((d) => !d.requested);
-    return new Set(
-      (fresh.length ? fresh : options.documents).map((d) => d.document_type_id),
-    );
-  });
+  const asked = useAsked(options.documents, onlyTypeId);
   // With one language allowed the server opens in it, and there is no switch.
   const { only } = useFamilyLanguage("BUSINESS");
   const [language, setLanguage] = React.useState<Lang>(options.language);
@@ -168,15 +175,6 @@ function RequestForm({
     setLanguage(next);
   }
 
-  function toggle(id: string, on: boolean) {
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  }
-
   async function send() {
     setFailure(null);
     if (sender.unanswered) {
@@ -184,7 +182,9 @@ function RequestForm({
       return;
     }
     const body = {
-      document_type_ids: [...picked],
+      document_type_ids: [...asked.picked],
+      ...(asked.others.length ? { others: asked.others } : {}),
+      ...(asked.dueOn ? { due_on: asked.dueOn } : {}),
       connection_id: sender.mailbox,
       ...(joined ? { conversation_id: joined.conversation_id } : split(bcc).length ? { bcc: split(bcc) } : {}),
       to: split(to),
@@ -214,25 +214,6 @@ function RequestForm({
     } finally {
       setSending(false);
     }
-  }
-
-  if (!mailboxes.length) {
-    return (
-      <Callout
-        tone="warn"
-        title={tr("No mailbox to send from.")}
-        action={
-          <AccessLink
-            to="/comms/setup"
-            className="text-sm font-medium text-primary-ink underline-offset-2 hover:underline"
-          >
-            {tr("Connect a Mailbox")}
-          </AccessLink>
-        }
-      >
-        {tr("Connect one in Smart Comms, then come back to send the request.")}
-      </Callout>
-    );
   }
 
   const contactSuggestions = [
@@ -266,6 +247,9 @@ function RequestForm({
           extra={contactSuggestions}
           placeholder={tr("name@company.com")}
         />
+        {!options.contacts.length && !to ? (
+          <p className="mt-1 text-xs text-muted-foreground">{tr("No email on file for them yet: write the address here.")}</p>
+        ) : null}
         {errors.to && <p className="mt-1 text-xs text-destructive">{serverWords(errors.to)}</p>}
       </div>
 
@@ -288,36 +272,7 @@ function RequestForm({
         </Field>
       )}
 
-      <fieldset>
-        <legend className="mb-1.5 text-sm font-medium text-foreground">
-          {tr("Documents")}
-        </legend>
-        <div className="space-y-1.5 rounded-lg border border-border p-3">
-          {options.documents.map((d) => (
-            <Checkbox
-              key={d.document_type_id}
-              checked={picked.has(d.document_type_id)}
-              onCheckedChange={(on) => toggle(d.document_type_id, on)}
-              label={
-                <span className="flex flex-wrap items-center gap-2">
-                  <span>{documentTypeName(d.name)}</span>
-                  {d.problem && (
-                    <span className="text-xs text-muted-foreground">{serverWords(d.problem)}</span>
-                  )}
-                  {d.requested && (
-                    <span className="text-xs text-muted-foreground">
-                      {tr("Already requested")}
-                    </span>
-                  )}
-                </span>
-              }
-            />
-          ))}
-        </div>
-        {errors.document_type_ids && (
-          <p className="mt-1 text-xs text-destructive">{tr("Pick at least one document.")}</p>
-        )}
-      </fieldset>
+      <DocumentPicker documents={options.documents} asked={asked} errors={errors} />
 
       {!only && (
         <div className="flex items-center justify-between gap-3">
@@ -363,9 +318,9 @@ function RequestForm({
         <Button variant="outline" onClick={onClose} disabled={sending}>
           {tr("Cancel")}
         </Button>
-        <Button onClick={send} loading={sending} disabled={!picked.size}>
-          {picked.size > 1
-            ? tv("Request {{n}} Documents", { n: picked.size })
+        <Button onClick={send} loading={sending} disabled={!asked.count}>
+          {asked.count > 1
+            ? tv("Request {{n}} Documents", { n: asked.count })
             : tr("Send Request")}
         </Button>
       </div>
