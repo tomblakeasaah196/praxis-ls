@@ -14,7 +14,7 @@ const boxOf = (today) => (b) => ({
   qty: b.qty, no: b.label || null,
   ...(b.type_label || { en: "container", fr: "conteneur" }),
   leaves_on: b.until, left: Boolean(b.left_on) && b.left_on <= today, free_until: b.free_until,
-  charges: Object.fromEntries(Object.entries(b.charges).map(([code, c]) => [code, { amount: c.amount, days: c.days, starts_on: c.starts_on }])),
+  charges: Object.fromEntries(Object.entries(b.charges).map(([code, c]) => [code, { amount: c.amount, days: c.days, starts_on: c.starts_on, steps: c.steps }])),
 });
 
 /**

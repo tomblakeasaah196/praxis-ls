@@ -20,6 +20,7 @@ import type {
   QuotationFromCosting,
   QuotationApprovalState,
   QuotationFamilyMode,
+  QuotationFamilyUnits,
   QuotationLanguage,
   QuotationOutput,
   QuotationSectionInput,
@@ -296,6 +297,8 @@ export type Quotation = QuotationListRow & {
   family_billing: Record<string, QuotationFamilyMode> | null;
   /** The price typed for each family that prints as One Price, before VAT. */
   family_prices?: Record<string, number> | null;
+  /** How many of each family, and the price for one typed with it. */
+  family_units?: QuotationFamilyUnits | null;
   /** Where the draft stands with the Quotation approval chain. */
   approval_state: QuotationApprovalState | null;
   /** What its costing counted and nobody is billed, by name. Null when there is
@@ -360,11 +363,12 @@ export type QuotationPatch = {
   payment_terms_days?: number | null;
   family_billing?: Record<string, QuotationFamilyMode>;
   family_prices?: Record<string, number>;
+  family_units?: QuotationFamilyUnits;
   sections?: QuotationSectionInput[];
   lines?: Omit<QuotationLine, "quotation_line_id" | "client_heading_code" | "client_heading_fr" | "client_heading_en">[];
 };
 /** The draft as it would print were it saved now; the server keeps nothing. */
-export type UnsavedQuotation = Required<Pick<QuotationPatch, "lines" | "family_order" | "family_billing" | "family_prices">>;
+export type UnsavedQuotation = Required<Pick<QuotationPatch, "lines" | "family_order" | "family_billing" | "family_prices" | "family_units">>;
 export const previewUnsavedQuotation = (id: string, language: QuotationLanguage, body: UnsavedQuotation, signal?: AbortSignal) =>
   tenantBlobPost(`${at(id)}/preview`, { ...body, language }, signal);
 

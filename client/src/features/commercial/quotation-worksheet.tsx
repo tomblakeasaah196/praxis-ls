@@ -18,6 +18,11 @@
  * Margin     by family, large totals, and bars drawn from the lines on screen,
  *            so they move as a price is typed, before anything is saved.
  *
+ * How many, and at what price for one (owner, 31/12/2026): a family's row takes
+ * its quantity, its price for one or its total, and the other follows. VAT is a
+ * tick on a line and an amount on its family, and one reason says why a family
+ * has lines without it.
+ *
  * Everything here reads the page's lines in memory; nothing waits on the server.
  */
 import * as React from "react";
@@ -30,7 +35,7 @@ import { Pill } from "@/components/ui/pill";
 import { SearchSelect } from "@/components/ui/search-select";
 import { Stat } from "@/components/ui/stat";
 import { MeterGroup } from "@/components/ui/meter";
-import { ChevronIcon } from "@/components/ui/icons";
+import { CheckIcon, ChevronIcon } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Segmented } from "@/components/ui/segmented";
 import { FamilyPicker } from "@/components/client-families";
@@ -42,7 +47,7 @@ import { headingLabel, resolveHeading, type HeadingRef } from "@/lib/client-head
 import type { WorksheetView } from "@/lib/preferences";
 import { useShell } from "@/app/layout/shell-context";
 import { type TaxCode } from "@/lib/masterdata-api";
-import { asksVatReason, defaultVat, vatChoices, vatOfCharge, type CompanyVat } from "@/lib/vat";
+import { asksVatReason, defaultVat, hasVat, vatChoices, vatOfCharge, vatWhenTicked, type CompanyVat } from "@/lib/vat";
 import { startingRate } from "@/lib/supplier-vat";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { dictLabel } from "@/lib/dict-label";
@@ -55,16 +60,20 @@ import { blankLine, editLine, type QLine } from "./quotation-model";
 import { FamilyRows } from "./quotation-families";
 import {
   FAMILY_MODE_LABEL,
+  countFamily,
   familyBlocks,
   figuresOf,
   hasCost,
   modeOf,
   pct,
-  priceFamily,
+  priceTotal,
+  priceUnit,
   printFamily,
+  reasonOf,
   refusedIn,
   round2,
   settle,
+  unitOf,
   vatOf,
   type FamilyBlock,
   type Refusals,
@@ -76,6 +85,8 @@ import {
 /** Where the columns fit with every figure on one line. Below it, a card a line,
  *  as on the costing sheet: a price typed off-screen is a price nobody checks. */
 const COLUMNS_QUERY = "(min-width: 900px)";
+/** A family's row has more of them: its quantity, its unit cost and its unit price too. */
+const FAMILY_COLUMNS_QUERY = "(min-width: 1160px)";
 
 const VIEW_OPTIONS: { value: WorksheetView; label: string }[] = [
   { value: "FAMILY", label: "By Family" },
@@ -131,8 +142,9 @@ export function Worksheet({
   const changeLines = (next: (prev: QLine[]) => QLine[]) => change((s) => ({ ...s, lines: next(s.lines) }));
   const { prefs, setPrefs } = useShell();
   const view = prefs.quotationView ?? "FAMILY";
-  const wide = useMediaQuery(COLUMNS_QUERY, true);
+  const wide = useMediaQuery(view === "FAMILY" ? FAMILY_COLUMNS_QUERY : COLUMNS_QUERY, true);
   const keyOf = (l: QLine) => resolveHeading(l, registry).key;
+  const asks = (l: QLine) => asksVatReason(l, taxCodes, companyVat);
   const show = (key: string) => setOpen((now) => new Set(now).add(key));
 
   function setLine(i: number, patch: Partial<QLine>) {
@@ -140,6 +152,12 @@ export function Worksheet({
     const from = keyOf(lines[i]);
     const to = keyOf(editLine(lines[i], patch, starting));
     if (to !== from) show(to);
+    // A line that loses its VAT takes the reason its family already gives.
+    const after = editLine(lines[i], patch, starting);
+    if (asks(after) && !asks(lines[i]) && !after.vat_reason) {
+      const given = reasonOf(lines.filter((l) => keyOf(l) === to && asks(l)));
+      if (given) patch = { ...patch, vat_reason: given };
+    }
     change((s) => ({
       ...s,
       // A price typed on a line of a family whose own price was refused: it is
@@ -184,7 +202,9 @@ export function Worksheet({
     if (next !== sheet) onSheet(() => next);
     setAsked(no);
   }
-  const setPrice = (key: string, price: number) => take([{ key, out: (s) => priceFamily(s, key, price, rules) }]);
+  const setPrice = (key: string, price: number) => take([{ key, out: (s) => priceTotal(s, key, price, rules) }]);
+  const setUnit = (key: string, unit: number) => take([{ key, out: (s) => priceUnit(s, key, unit, rules) }]);
+  const setCount = (key: string, qty: number | null) => take([{ key, out: (s) => countFamily(s, key, qty, rules) }]);
   const setMode = (key: string, mode: QuotationFamilyMode) => take([{ key, out: (s) => printFamily(s, key, mode, rules) }]);
   // A family of what we pay for the client has no price of its own: its one total says the same.
   const setAll = (mode: QuotationFamilyMode) =>
@@ -202,19 +222,46 @@ export function Worksheet({
   const prints = (b: FamilyBlock) => (
     <FamilyPrints name={nameOf(b)} mode={modeFor(b)} priced={hasService(b)} readOnly={readOnly} onMode={(m) => setMode(b.heading.key, m)} />
   );
-  const price = (b: FamilyBlock) =>
+  const each = (b: FamilyBlock) => unitOf(b.rows.map((r) => r.line), (sheet.units || {})[b.heading.key] ?? null, decimals);
+  /** What a family's row lets one type; null where there is nothing of ours to price. */
+  const box = (b: FamilyBlock, label: string, now: number, places: number, onFigure: (typed: number) => void, more?: { onBlank?: () => void; least?: number }) =>
     readOnly || !hasService(b) ? null : (
-      <FamilyPrice
-        name={nameOf(b)}
-        now={prices[b.heading.key] ?? figuresOf(b.rows.map((r) => r.line), decimals).price}
-        decimals={decimals}
-        refused={refused[b.heading.key] !== undefined}
-        onPrice={(typed) => setPrice(b.heading.key, typed)}
-      />
+      <FamilyFigure label={tv(label, { name: nameOf(b) })} now={now} decimals={places} refused={refused[b.heading.key] !== undefined} onFigure={onFigure} {...more} />
     );
+  const price = (b: FamilyBlock) =>
+    box(b, "Price of {{name}}", prices[b.heading.key] ?? figuresOf(b.rows.map((r) => r.line), decimals).price, decimals, (typed) => setPrice(b.heading.key, typed));
+  const unit = (b: FamilyBlock) => box(b, "Unit price of {{name}}", each(b).unit, 2, (typed) => setUnit(b.heading.key, typed));
+  const count = (b: FamilyBlock) =>
+    box(b, "Quantity of {{name}}", each(b).qty, 4, (typed) => setCount(b.heading.key, typed), { least: 0.0001, onBlank: () => setCount(b.heading.key, null) });
+  /** The lines of a family that owe a reason for having no VAT, and the one they all give. */
+  const owing = (b: FamilyBlock) => (readOnly ? [] : b.rows.filter((r) => asks(r.line)));
+  const givesOne = (b: FamilyBlock) => reasonOf(owing(b).map((r) => r.line)) !== null;
   const note = (b: FamilyBlock) => {
     const why = refused[b.heading.key];
-    return why ? <p role="alert" className="text-xs font-normal text-bad">{tr(shared.FAMILY_PRICE_REFUSALS[why])}</p> : null;
+    const { qty, exact } = each(b);
+    const owed = owing(b);
+    const parts = [
+      why ? <p key="refused" role="alert" className="text-xs font-normal text-bad">{tr(shared.FAMILY_PRICE_REFUSALS[why])}</p> : null,
+      exact || readOnly ? null : (
+        <p key="inexact" className="text-xs font-normal text-muted-foreground">
+          {tv("No unit price times {{qty}} comes to this total, so it prints as 1. Type a unit price to change the total.", { qty: figure(qty) })}
+        </p>
+      ),
+      givesOne(b) ? (
+        <VatReasonField
+          key="reason"
+          className="max-w-xl font-normal"
+          name={nameOf(b)}
+          value={reasonOf(owed.map((r) => r.line))}
+          asked={reasonsAsked}
+          onChange={(vat_reason) => {
+            const at = new Set(owed.map((r) => r.index));
+            changeLines((ls) => ls.map((l, i) => (at.has(i) ? { ...l, vat_reason } : l)));
+          }}
+        />
+      ) : null,
+    ].filter(Boolean);
+    return parts.length > 0 ? <div className="space-y-1.5">{parts}</div> : null;
   };
   const move = (b: FamilyBlock) => {
     const at = blocks.indexOf(b);
@@ -227,6 +274,7 @@ export function Worksheet({
       wide={wide}
       readOnly={readOnly}
       total={total}
+      taxCodes={taxCodes}
       renderLine={(line, index) => (
         <LineRow
           key={index}
@@ -239,6 +287,7 @@ export function Worksheet({
           taxCodes={taxCodes}
           companyVat={companyVat}
           asked={reasonsAsked}
+          reasonAbove={givesOne(b)}
           registry={registry}
           customs={customs}
           onNew={askFamily}
@@ -289,7 +338,11 @@ export function Worksheet({
           wide={wide}
           open={open}
           onToggle={toggle}
+          each={each}
+          count={count}
+          unit={unit}
           price={price}
+          vat={(b) => vatOf(b.rows.map((r) => r.line), taxCodes, decimals)}
           prints={prints}
           note={note}
           move={move}
@@ -306,7 +359,7 @@ export function Worksheet({
                   {prints(b)}
                   {modeFor(b) === "PRICE" ? price(b) : null}
                 </span>
-                {refused[b.heading.key] ? <div className="basis-full">{note(b)}</div> : null}
+                {note(b) ? <div className="basis-full">{note(b)}</div> : null}
               </div>
               {linesOf(b, true)}
             </section>
@@ -330,8 +383,20 @@ function FamilyPrints({ name, mode, priced, readOnly, onMode }: { name: string; 
   );
 }
 
-/** The price of a family. Typing one sells the family at it, whatever it was sold at before. */
-function FamilyPrice({ name, now, decimals, refused, onPrice }: { name: string; now: number; decimals: number; refused: boolean; onPrice: (price: number) => void }) {
+/**
+ * A figure of a family: how many, the price for one, or its price. Typing a
+ * price sells the family at it, whatever it was sold at before. Left blank, or
+ * under `least`, it is what it was, or what `onBlank` makes it.
+ */
+function FamilyFigure({ label, now, decimals, refused, onFigure, onBlank, least = 0 }: {
+  label: string;
+  now: number;
+  decimals: number;
+  refused: boolean;
+  onFigure: (typed: number) => void;
+  onBlank?: () => void;
+  least?: number;
+}) {
   const [typed, setTyped] = React.useState(String(now));
   // A refused price stays in the box, marked, until something else is changed.
   React.useEffect(() => {
@@ -340,10 +405,12 @@ function FamilyPrice({ name, now, decimals, refused, onPrice }: { name: string; 
 
   function apply() {
     const target = typed.trim() === "" ? NaN : rounding.round(typed, decimals);
-    if (!Number.isFinite(target)) setTyped(String(now));
-    else if (target !== now) onPrice(target);
+    if (!Number.isFinite(target) || target < least) {
+      setTyped(String(now));
+      onBlank?.();
+    } else if (target !== now) onFigure(target);
   }
-  return <FigureBox ariaLabel={tv("Price of {{name}}", { name })} className="ml-auto h-8 w-36" value={typed} invalid={refused} onText={setTyped} onDone={apply} />;
+  return <FigureBox ariaLabel={label} className="ml-auto h-8 w-full min-w-0 px-2" value={typed} invalid={refused} onText={setTyped} onDone={apply} />;
 }
 
 function MoveFamily({ name, first, last, onMove }: { name: string; first: boolean; last: boolean; onMove: (step: -1 | 1) => void }) {
@@ -360,12 +427,13 @@ function MoveFamily({ name, first, last, onMove }: { name: string; first: boolea
 }
 
 /** A family's lines: a table where the columns fit, a card a line where they do not. `total` adds them up under it. */
-function FamilyLines({ block, currency, wide, readOnly, total, renderLine }: {
+function FamilyLines({ block, currency, wide, readOnly, total, taxCodes, renderLine }: {
   block: FamilyBlock;
   currency: string;
   wide: boolean;
   readOnly: boolean;
   total: boolean;
+  taxCodes: TaxCode[];
   renderLine: (line: QLine, index: number) => React.ReactNode;
 }) {
   // The sheet has one currency, said once: lines and sub-totals carry none.
@@ -373,6 +441,7 @@ function FamilyLines({ block, currency, wide, readOnly, total, renderLine }: {
   const name = headingLabel(block.heading);
   const decimals = useDecimalsOf()(currency);
   const f = figuresOf(block.rows.map((r) => r.line), decimals);
+  const vat = vatOf(block.rows.map((r) => r.line), taxCodes, decimals);
   const rows = block.rows.map((r) => renderLine(r.line, r.index));
   if (!wide)
     return (
@@ -387,6 +456,9 @@ function FamilyLines({ block, currency, wide, readOnly, total, renderLine }: {
             <p className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
               <span>
                 {tr("Cost")} <span className="num">{fig(f.cost)}</span>
+              </span>
+              <span>
+                {tr("VAT")} <span className="num">{fig(vat)}</span>
               </span>
               <MarginWords margin={f.margin} percent={f.percent} fig={fig} />
             </p>
@@ -404,6 +476,7 @@ function FamilyLines({ block, currency, wide, readOnly, total, renderLine }: {
             <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{tr("Unit Cost")}</th>
             <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{tr("Unit Price")}</th>
             <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{`${tr("Amount")} (${currency})`}</th>
+            <th scope="col" className="w-14 px-2 py-1.5 text-center font-medium">{tr("VAT")}</th>
             <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{tr("Margin")}</th>
             <th scope="col" className="w-16 px-2 py-1.5 text-right font-medium">%</th>
             {readOnly ? null : <th scope="col" className="w-28 px-3 py-1.5"><span className="sr-only">{tr("Details")}</span></th>}
@@ -418,6 +491,7 @@ function FamilyLines({ block, currency, wide, readOnly, total, renderLine }: {
               <td className="num px-2 py-1.5 text-right">{fig(f.cost)}</td>
               <td />
               <td className="num px-2 py-1.5 text-right">{fig(f.price)}</td>
+              <td className="num px-2 py-1.5 text-right">{fig(vat)}</td>
               <td className={`num px-2 py-1.5 text-right ${f.margin < 0 ? LOSS : ""}`}>{fig(f.margin)}</td>
               <td className="num px-2 py-1.5 text-right">{pct(f.percent)}</td>
               {readOnly ? null : <td />}
@@ -465,6 +539,7 @@ function LineRow({
   taxCodes,
   companyVat,
   asked,
+  reasonAbove,
   registry,
   customs,
   onNew,
@@ -482,6 +557,8 @@ function LineRow({
   taxCodes: TaxCode[];
   companyVat?: CompanyVat | null;
   asked: boolean;
+  /** Its family gives the reason for no VAT, once for all its lines. */
+  reasonAbove: boolean;
   registry: HeadingRef[];
   customs: string[];
   onNew: () => Promise<string | null>;
@@ -501,6 +578,7 @@ function LineRow({
   const marginCls = `num whitespace-nowrap px-2 py-1.5 text-right ${f.margin < 0 ? LOSS : "text-muted-foreground"}`;
   const box = l.container ? <Pill tone="blue">{l.container}</Pill> : null;
   const supplierVat = lineMoney.supplierVatOf(l, decimals);
+  const taxed = hasVat(l, taxCodes);
   const [open, setOpen] = React.useState(false);
   const detailsId = React.useId();
   if (readOnly) {
@@ -537,6 +615,10 @@ function LineRow({
         <td className="num whitespace-nowrap px-2 py-1.5 text-right text-muted-foreground">{costed ? fig(l.unit_cost) : ""}</td>
         <td className="num whitespace-nowrap px-2 py-1.5 text-right">{shares ? "" : fig(l.unit_price)}</td>
         <td className="num whitespace-nowrap px-2 py-1.5 text-right">{shares ? "" : fig(f.price)}</td>
+        <td className="px-2 py-1.5 text-center">
+          {taxed ? <CheckIcon aria-hidden className="mx-auto text-muted-foreground" /> : null}
+          <span className="sr-only">{taxed ? tr("VAT") : tr("No VAT")}</span>
+        </td>
         <td className={marginCls}>{earns ? fig(f.margin) : ""}</td>
         <td className="num px-2 py-1.5 text-right text-muted-foreground">{earns ? pct(f.percent) : ""}</td>
       </tr>
@@ -613,7 +695,7 @@ function LineRow({
   ) : (
     <Select
       value={l.tax_code_id ?? ""}
-      aria-label={tv("VAT on {{name}}", { name })}
+      aria-label={tv("VAT rate on {{name}}", { name })}
       onChange={(e) => onPatch({ tax_code_id: e.target.value || null })}
       className={wide ? "h-8 py-0 text-xs" : ""}
     >
@@ -629,6 +711,18 @@ function LineRow({
   // for the client carries its supplier's, which says its own amount.
   const vatFigure = l.is_disbursement ? null : <span className="num whitespace-nowrap text-xs text-foreground">{fig(vatOf([l], taxCodes, decimals))}</span>;
   const vatLabel = l.is_disbursement ? tr("Supplier VAT") : tr("VAT");
+  /* A tick, on every line and never opened for (owner, 31/12/2026). Another rate
+     than the charge's own is chosen in Details. */
+  const ticked = vatWhenTicked(l, taxCodes, companyVat);
+  const tick = (
+    <Checkbox
+      className={wide ? "justify-center" : "items-center"}
+      checked={taxed}
+      disabled={l.is_disbursement || (!taxed && !ticked)}
+      onCheckedChange={(on) => onPatch({ tax_code_id: on ? (ticked?.tax_code_id ?? null) : null })}
+      label={wide ? <span className="sr-only">{tv("VAT on {{name}}", { name })}</span> : <>{tr("VAT")} <span className="sr-only">{name}</span></>}
+    />
+  );
   const remove = (
     <Button size="sm" variant="ghost" className={wide ? "ml-auto" : "-ml-2"} aria-label={tv("Remove {{name}}", { name })} onClick={onRemove}>
       {tr("Remove")}
@@ -655,7 +749,7 @@ function LineRow({
           ) : null}
         </span>
       ) : null}
-      {asksVatReason(l, taxCodes, companyVat) ? (
+      {!reasonAbove && asksVatReason(l, taxCodes, companyVat) ? (
         <VatReasonField className="pt-1" name={name} value={l.vat_reason} asked={asked} onChange={(vat_reason) => onPatch({ vat_reason })} />
       ) : null}
     </>
@@ -671,7 +765,10 @@ function LineRow({
         </div>
         {notes}
         <div className="flex items-center justify-between gap-3">
-          {details}
+          <span className="flex items-center gap-3">
+            {details}
+            {tick}
+          </span>
           <span className="text-right">
             {shares ? null : <span className="num block font-semibold">{fig(f.price)}</span>}
             {earns ? (
@@ -708,13 +805,14 @@ function LineRow({
         <td className="num px-2 py-2 text-right text-muted-foreground">{costBeside ? cost : <span className={BESIDE_BOX}>{costed ? fig(l.unit_cost) : ""}</span>}</td>
         <td className="px-2 py-2">{price}</td>
         <td className="num px-2 py-2"><span className={BESIDE_BOX}>{shares ? "" : fig(f.price)}</span></td>
+        <td className="px-2 py-2"><span className="flex h-10 items-center justify-center">{tick}</span></td>
         <td className={`${marginCls} py-2`}><span className={BESIDE_BOX}>{earns ? fig(f.margin) : ""}</span></td>
         <td className="num px-2 py-2 text-muted-foreground"><span className={BESIDE_BOX}>{earns ? pct(f.percent) : ""}</span></td>
         <td className="px-1 py-2">{details}</td>
       </tr>
       {open ? (
         <tr id={detailsId}>
-          <td colSpan={8} className="px-3 pb-3">
+          <td colSpan={9} className="px-3 pb-3">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               {costBeside ? null : (
                 <span className="flex items-center gap-1">

@@ -98,7 +98,7 @@ describe("a figure box keeps its figure selected when the caret enters", () => {
   it("on the price of a quotation's family", () => {
     renderScreen(
       <Worksheet
-        sheet={{ lines: [{ ...line, qty: "1", unit_cost: "184800", unit_price: "184800" }] as unknown as SheetLines, familyOrder: null, billing: {}, prices: {} }}
+        sheet={{ lines: [{ ...line, qty: "1", unit_cost: "184800", unit_price: "184800" }] as unknown as SheetLines, familyOrder: null, billing: {}, prices: {}, units: {} }}
         onSheet={() => {}}
         registry={[]}
         currency="XAF"
