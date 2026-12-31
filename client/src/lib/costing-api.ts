@@ -39,6 +39,8 @@ export type CostingLine = {
    *  demurrage invoice). On a débours it is part of the planned cost; on a
    *  service of ours we recover it, so it is cash to pay and no cost (16640). */
   upstream_vat_amount?: number | null;
+  /** The company recovers no VAT: this one is part of the cost (16642). */
+  vat_not_recovered?: boolean;
   /** 12768 — the rate a débours was priced at (default TVA_STD 19.25). The
    *  amount above is derived from it; NULL means the amount was typed by hand
    *  or the supplier bills none. */

@@ -1685,7 +1685,7 @@ async function readRecord(client, docType, recordId, opts) {
         vat_total: Number(said.total_vat || 0),
         total_ttc: Number(said.total_ttc || 0),
         disbursement_total: lines.reduce((a, l) => a + (l.is_disbursement ? Number(l.qty) * Number(l.unit_cost) : 0), 0),
-        upstream_vat_total: lines.reduce((a, l) => a + (l.is_disbursement ? Number(l.upstream_vat_amount || 0) : 0), 0),
+        upstream_vat_total: lines.reduce((a, l) => a + (l.is_disbursement || l.vat_not_recovered ? Number(l.upstream_vat_amount || 0) : 0), 0),
       }
       : {
         total_ht: computed.total_ht,
@@ -1802,8 +1802,10 @@ async function readRecord(client, docType, recordId, opts) {
           tax: l.is_disbursement ? null : (l.tax_rate_percent !== null && l.tax_rate_percent !== undefined ? Number(l.tax_rate_percent) : null),
           is_disbursement: l.is_disbursement === true,
           // The VAT its supplier charges us, as an amount. What it does to the
-          // cost is the line's nature (costing.rules `lineAmounts`). A sheet signed
-          // before had it on a débours alone.
+          // cost is the line's nature (costing.rules `lineAmounts`), but for a
+          // company that recovers no VAT, whose lines say so (16642). A sheet
+          // signed before had it on a débours alone.
+          ...(l.vat_not_recovered && Number(l.upstream_vat_amount) > 0 ? { vat_in_cost: true } : {}),
           upstream_vat: (l.is_disbursement || !before) && l.upstream_vat_amount !== null && l.upstream_vat_amount !== undefined
             ? Number(l.upstream_vat_amount)
             : null,

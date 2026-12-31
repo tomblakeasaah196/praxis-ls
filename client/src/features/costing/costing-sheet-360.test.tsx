@@ -197,6 +197,15 @@ describe("the costing worksheet", () => {
     expect(screen.queryByText("Cash Budget")).not.toBeInTheDocument();
   });
 
+  it("a company that charges no VAT sees its suppliers' in the cost, and nothing to recover (16642)", async () => {
+    const hired = { ...DEMURRAGE, costing_line_id: "l-3", label: "Truck Hire", item_code: "#E001", is_disbursement: false };
+    renderSheet({ ...SHEET, lines: [OCEAN, hired], sales_vat: { charged: false, regime: "FRANCHISE", tax_code_id: null, rate_percent: null } });
+    expect((await screen.findByText("Supplier VAT in the Cost")).parentElement?.parentElement).toHaveTextContent(/19,250/);
+    expect(screen.getByText("Our own costs: in the cost")).toBeInTheDocument();
+    expect(screen.getAllByText(/1,119,250/).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/Recovered, not in the cost|Cash Budget|we recover/);
+  });
+
   it("says on what the suppliers charge that VAT, and which part is in the cost", async () => {
     renderSheet();
     await screen.findByText("CST-2026-0043");

@@ -62,7 +62,7 @@ async function propose(client, { costingId, lines, reason, actor = {} }) {
     await sheet().assertNoClaims(client, planLineWrites(now, lines).dropped);
 
     const decimals = await decimalsOf(client, costing.currency);
-    const kept = keptLines(await sheet().withSaleVat(client, costing, lines, now), decimals);
+    const kept = keptLines(await sheet().withCompanyVat(client, costing, lines, now), decimals);
     const diff = diffLines(snapshotLines(now, decimals), kept, decimals);
     const totals = computeCosting(kept, decimals);
     // The VAT we recover from a supplier is no cost, and still money to approve.

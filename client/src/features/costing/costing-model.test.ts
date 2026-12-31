@@ -98,6 +98,12 @@ describe("the planned cost of a sheet (16640), as the server adds it up", () => 
     });
   });
 
+  it("a company that recovers no VAT carries all of it in the cost (16642)", () => {
+    expect(computeTotals(LINES.map((l) => ({ ...l, vat_not_recovered: true })), 0)).toMatchObject({
+      total_ht: 230_000, vat_total: 34_650, total_ttc: 264_650, recoverable_vat: 0, cash_budget: 264_650,
+    });
+  });
+
   it("a supplier's VAT follows the sheet's currency on every line, by its rate or as typed", () => {
     const typed: LineDraft = { label: "Escort", qty: 1, unit_cost: 65_595.7, is_disbursement: false, vat_mode: "AMOUNT", upstream_vat_amount: 6_559.57 };
     const [, , truck, escort] = convertLines([...LINES, typed], 1, 655.957, 2);

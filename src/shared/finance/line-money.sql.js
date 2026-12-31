@@ -34,7 +34,9 @@ const billedSql = (alias) =>
  *
  *   paid for the client   nobody gives it back to us. It is part of the cost.
  *   our own service       we recover it (445x). It is money we pay the supplier,
- *                         and no cost.
+ *                         and no cost. A company that charges no VAT recovers
+ *                         none, and its lines say so (`vat_not_recovered`, 16642):
+ *                         for it, that VAT is part of the cost too.
  *
  * `cost` is THE planned cost, everywhere. `cash` is what it takes to pay the
  * suppliers in full, the budget a payment request draws on: the cost and the VAT
@@ -45,12 +47,13 @@ const billedSql = (alias) =>
  */
 const COSTING_NET = "ROUND(cl.qty * cl.unit_cost, cur.decimals)";
 const COSTING_SUPPLIER_VAT = "ROUND(COALESCE(cl.upstream_vat_amount, 0), cur.decimals)";
+const COSTING_VAT_IS_COST = "(cl.is_disbursement OR cl.vat_not_recovered)";
 const COSTING_CASH = `(${COSTING_NET} + ${COSTING_SUPPLIER_VAT})`;
 const COSTING_LINE = Object.freeze({
   net: COSTING_NET,
   vat: COSTING_SUPPLIER_VAT,
-  cost: `(${COSTING_NET} + CASE WHEN cl.is_disbursement THEN ${COSTING_SUPPLIER_VAT} ELSE 0 END)`,
-  recoverable: `(CASE WHEN cl.is_disbursement THEN 0 ELSE ${COSTING_SUPPLIER_VAT} END)`,
+  cost: `(${COSTING_NET} + CASE WHEN ${COSTING_VAT_IS_COST} THEN ${COSTING_SUPPLIER_VAT} ELSE 0 END)`,
+  recoverable: `(CASE WHEN ${COSTING_VAT_IS_COST} THEN 0 ELSE ${COSTING_SUPPLIER_VAT} END)`,
   cash: COSTING_CASH,
   ttc: COSTING_CASH,
 });
