@@ -7,6 +7,8 @@
     "add_itinerary_leg": "ajouter un tronçon à l'itinéraire",
     "add_meeting_note": "ajouter une note de réunion",
     "add_milestone_document": "joindre un document à un jalon",
+    "dismiss_client_paper_by_email": "écarter un fichier reçu par e-mail qui n'est pas un document du client",
+    "match_client_paper_by_email": "associer un fichier reçu par e-mail à un document du client",
     "request_payment_loan_advance": "demander le décaissement d'un prêt accordé",
     "show_milestone_document": "montrer au client le document d'un jalon",
     "add_milestone_stage": "ajouter un jalon à un dossier",
@@ -364,6 +366,7 @@
     "write_off_regie_advance": "passer une avance en perte"
   },
   "reads": {
+    "client papers by email": "fichiers envoyés par e-mail par un client",
     "find in learning": "la page d'un texte dans Apprendre",
     "loan payments due": "les échéances des emprunts et prêts",
     "loan repayment proposal": "le remboursement d'un emprunt, avant de le demander",

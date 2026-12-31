@@ -249,6 +249,8 @@ const SPECIALS_FR: Record<string, string> = {
   "compliance_flag.resolved": "Clôture d'une alerte de conformité",
   "compliance_flag.waived": "Dispense accordée pour une alerte de conformité",
   "compliance.document_sent_back": "Renvoi d'un document pour correction",
+  "client.email_paper_matched": "Association d'un fichier reçu par e-mail",
+  "client.email_paper_dismissed": "Fichier reçu par e-mail écarté",
   "contact_enquiry.routed_to_lead": "Transformation d'une demande de contact en prospect",
   "cycle_count.discrepancy_found": "Écart constaté lors d'un comptage",
   "document_signature.disowned.lockout": "Blocage de la signature après un désaveu",

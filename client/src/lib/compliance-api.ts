@@ -125,6 +125,19 @@ export type RequestOptions = {
   defaults: Record<"en" | "fr", { subject: string; intro: string }>;
 };
 
+/** A file a client sent by email, waiting to become one of its documents. */
+export type EmailPaper = {
+  email_attachment_id: string;
+  filename: string;
+  content_type: string | null;
+  size_bytes: number | null;
+  received_at: string;
+  answers_request: boolean;
+  suggested_document_type_id: string | null;
+  /** Null for a reader who may not open that email. */
+  email: { thread_id: string; from: string; from_address: string; subject: string | null } | null;
+};
+
 /** What a queued email answers: when it leaves, and whether TEST held it. */
 export type Queued = { release_at: string; undo_seconds: number; test_mode: boolean };
 
@@ -166,3 +179,17 @@ export const approveReceived = (
   body: { document_type_id: string; document?: { issued_on?: string; expires_on?: string; issuing_authority?: string } | null },
 ) => post<{ document_name: string }>(`/compliance/received/${receivedId}/approve`, body);
 export const sendBack = (receivedId: string, reason: string) => post<Queued>(`/compliance/received/${receivedId}/send-back`, { reason });
+
+/* "Received by Email" on a client's Documents tab. */
+export const emailPapersPath = (clientId: string) => `/compliance/parties/client/${encodeURIComponent(clientId)}/email-papers`;
+const emailPaperPath = (clientId: string, attachmentId: string) => `${emailPapersPath(clientId)}/${encodeURIComponent(attachmentId)}`;
+/** The file for the preview window, read on the client's own grant instead of the vault's. */
+export const emailPaperPreview = (clientId: string, p: EmailPaper) => ({
+  doc_id: p.email_attachment_id, title: p.filename, filename: p.filename, base: emailPaperPath(clientId, p.email_attachment_id),
+});
+export const matchEmailPaper = (
+  clientId: string,
+  attachmentId: string,
+  body: { document_type_id?: string; issued_on?: string; expires_on?: string; physical_ref?: string },
+) => post<{ document_id: string; document_name: string; completed: boolean }>(`${emailPaperPath(clientId, attachmentId)}/match`, body);
+export const dismissEmailPaper = (clientId: string, attachmentId: string) => post(`${emailPaperPath(clientId, attachmentId)}/dismiss`);

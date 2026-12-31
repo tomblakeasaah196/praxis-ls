@@ -2,12 +2,25 @@
 "use strict";
 const service = require("./compliance_flag.service");
 const requests = require("./compliance_request.service");
-const { asyncHandler } = require("../../../utils/errors");
+const emailPapers = require("./compliance_email_papers.service");
+const vaultPreview = require("../document_vault/document_vault.preview");
+const vault = require("../document_vault/document_vault.service");
+const { contentDisposition } = require("../../../shared/http/content-disposition");
+const { logger } = require("../../../config/logger");
+const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
 const { readPermissions } = require("../../../middleware/rbac");
 const actor = (req) => req.user || { user_id: null };
 // Staff flags name an employee: shown only to a reader who may open Employees.
 const seesStaff = async (req) => (await readPermissions(req, [["MOD-02", "view"]]))[0] === true;
+// Whose email a file came in is for a reader who has Mail at all; whether they
+// may open THAT email is asked row by row (compliance_email_papers.repo).
+const readsMail = async (req) => (await readPermissions(req, [["MOD-72", "view"]]))[0] === true;
+const paper = (req) => ({ clientId: req.params.partyId, attachmentId: req.params.attachmentId });
+/** Read from a client's page: written in the file's own activity, and never what fails the read. */
+const opened = (req, docId, action) =>
+  req.tenantDb((c) => vault.recordAccess(c, { docId, userId: req.user && req.user.user_id, action }))
+    .catch((err) => logger.warn({ err, doc_id: docId }, "[compliance] access not recorded"));
 // Mail is sent on identity storage and the request is recorded on the
 // request's own schema; the service runs each step on the right one.
 const dbs = (req) => ({ tenantDb: req.tenantDb, identityDb: req.identityDb });
@@ -52,6 +65,47 @@ module.exports = {
   })),
   approve: asyncHandler(async (req, res) => res.json({
     data: await req.tenantDb((c) => requests.approve(c, { receivedId: req.params.id, input: req.body, actor: actor(req) })),
+  })),
+  emailPapers: asyncHandler(async (req, res) => {
+    const mail = await readsMail(req);
+    res.json({ data: await req.tenantDb((c) => emailPapers.list(c, { clientId: req.params.partyId, actor: actor(req), readsMail: mail })) });
+  }),
+  emailPaperPreview: asyncHandler(async (req, res) => {
+    const { file, doc } = await req.tenantDb(async (c) => {
+      const found = await emailPapers.find(c, paper(req));
+      return { file: found, doc: await vaultPreview.loadDocument(c, found.vault_id) };
+    });
+    if (!doc) throw new AppError("NOT_FOUND", "That file was not found", 404);
+    // The same answer as the vault's own preview, which the preview window reads.
+    const out = await vaultPreview.previewDocument(doc, { slug: req.tenant && req.tenant.slug });
+    res.setHeader("X-Praxis-Preview", out.kind);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+    if (out.buffer) {
+      res.setHeader("Content-Type", out.kind === "pdf" ? "application/pdf" : out.contentType);
+      res.setHeader("Content-Disposition", contentDisposition(file.filename, { fallback: "document", inline: true }));
+      res.send(out.buffer);
+    } else {
+      res.json({ data: { kind: out.kind, html: out.html, truncated: out.truncated, reason: out.reason } });
+    }
+    await opened(req, file.vault_id, "OPENED");
+  }),
+  emailPaperDownload: asyncHandler(async (req, res) => {
+    const { file, buffer } = await req.tenantDb(async (c) => {
+      const found = await emailPapers.find(c, paper(req));
+      return { file: found, buffer: (await vault.fetchBytes(c, found.vault_id)).buffer };
+    });
+    res.setHeader("Content-Type", file.content_type || "application/octet-stream");
+    res.setHeader("Content-Disposition", contentDisposition(file.filename, { fallback: "attachment" }));
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(buffer);
+    await opened(req, file.vault_id, "DOWNLOADED");
+  }),
+  matchEmailPaper: asyncHandler(async (req, res) => res.status(201).json({
+    data: await req.tenantDb((c) => emailPapers.match(c, { ...paper(req), input: req.body, actor: actor(req) })),
+  })),
+  dismissEmailPaper: asyncHandler(async (req, res) => res.json({
+    data: await req.tenantDb((c) => emailPapers.dismiss(c, { ...paper(req), actor: actor(req) })),
   })),
   sendBack: asyncHandler(async (req, res) => res.status(202).json({
     data: await requests.sendBack(dbs(req), { receivedId: req.params.id, input: req.body, ...sendCtx(req) }),
