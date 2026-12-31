@@ -204,8 +204,8 @@ const listByDossier = (client, dossierId, q) => repo.listByDossier(client, dossi
  * replaces: add a dictionary item and the grid grows a column. Untagged
  * entries appear as one OTHER column rather than vanishing.
  *
- * `every` on the page, whose heading and whose export say "every file". The
- * assistant reads a page of it.
+ * `every` for the page, whose heading and whose export say "every file", and for
+ * the assistant, which is asked "which files are over budget" (31/12/2026).
  */
 async function matrix(client, q = {}, opts = {}) {
   const [rows, cells] = await Promise.all([

@@ -1,6 +1,7 @@
 "use strict";
 const service = require("./meeting.service");
 const validator = require("./meeting.validator");
+const { withLists } = require("../../../services/ai/read-facts");
 module.exports = {
   entity: "meeting", module_key: "MOD-21", screens: [],
   reads: [
@@ -9,7 +10,7 @@ module.exports = {
     { key: "get_meeting_discovery", service: (c, p) => service.discovery(c, p.meeting_id || p.id || p), permission: { module: "MOD-21", action: "view" }, describe: "Get the three client-discovery sections of a meeting, with their probing questions." },
     // The read F4 (proposal generation) makes: the client's own words, most
     // recent first, without having to know which meeting they were said at.
-    { key: "get_lead_discovery", service: (c, p) => service.latestDiscoveryFor(c, { leadId: p.lead_id }), permission: { module: "MOD-21", action: "view" }, schema: validator.schemas.aiDiscovery, describe: "Get the latest client-discovery set captured for a lead (by id)." },
+    { key: "get_lead_discovery", service: (c, p) => service.latestDiscoveryFor(c, { leadId: p.lead_id }), permission: { module: "MOD-21", action: "view" }, schema: withLists(validator.schemas.aiDiscovery, { lead_id: "list_leads" }), describe: "Get the latest client-discovery set captured for a lead (by id)." },
   ],
   writes: [
     { key: "schedule_meeting", service: (c, p, actor) => service.create(c, { data: p, actor }), schema: validator.schemas.create, permission: { module: "MOD-21", action: "create" }, confirm: true, describe: "Schedule a meeting." },

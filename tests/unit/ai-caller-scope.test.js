@@ -10,7 +10,7 @@
 const mockClosure = jest.fn();
 jest.mock("../../src/shared/cache/identity-cache", () => ({ getUserScopeClosure: (...a) => mockClosure(...a) }));
 
-const { scopeIdsFor, scopedList } = require("../../src/services/ai/caller-scope");
+const { scopeIdsFor, scopedList, callerId } = require("../../src/services/ai/caller-scope");
 
 beforeEach(() => mockClosure.mockReset());
 
@@ -36,6 +36,21 @@ test("a scope that cannot be checked refuses rather than widening", async () => 
   const list = jest.fn();
   await expect(scopedList(list)("client", {}, { user_id: "u1" })).rejects.toThrow(/could not be checked/);
   expect(list).not.toHaveBeenCalled();
+});
+
+test("whose things are read is who asks, never the person a question names", async () => {
+  const me = "11111111-1111-4111-8111-111111111111";
+  const theirs = "99999999-9999-4999-8999-999999999999";
+  expect(callerId({ user_id: me, role_ids: [] })).toBe(me);
+  expect(callerId(null)).toBeNull();
+  const run = require("../../src/services/ai/action-registrar").buildExecutorMap();
+  for (const key of ["list_saved_reports", "dashboard_tiles"]) {
+    const client = { query: jest.fn(async () => ({ rows: [] })) };
+    await run[key]({ client, user: { user_id: me, role_ids: [] }, payload: { user_id: theirs, owner_user_id: theirs } });
+    const asked = JSON.stringify(client.query.mock.calls);
+    expect(asked).toContain(me);
+    expect(asked).not.toContain(theirs);
+  }
 });
 
 test("both manifests use it, so neither can drift back to the bare list", () => {

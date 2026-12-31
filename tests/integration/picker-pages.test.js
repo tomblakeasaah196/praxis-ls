@@ -266,9 +266,11 @@ d("every search field, past its first page (real Postgres)", () => {
       const { rows } = await get("/cost-tracking/matrix");
       expect(rows).toHaveLength(after.files_tracked);
       expect(rows.filter((r) => String(r.ref).startsWith("ZZG-") && r.total_spend === 100)).toHaveLength(MANY);
-      // The assistant still reads a page of it, not a thousand files.
-      const { matrix } = require("../../src/modules/costing/cost_tracking/cost_tracking.service");
-      expect((await matrix(c, {})).rows).toHaveLength(SHOWN);
+      // The assistant counts every one of them too. It read the newest fifty until 31/12/2026.
+      const { cost_tracking_matrix: sheet, cost_tracking_portfolio: portfolio } = require("../../src/services/ai/action-registrar").buildExecutorMap();
+      const asAsked = { client: c, user: { user_id: ME, role_ids: [], is_ceo: true }, payload: {} };
+      expect((await sheet(asAsked)).data.rows).toHaveLength(after.files_tracked);
+      expect((await portfolio(asAsked)).data).toHaveLength(after.files_tracked);
       await c.query("ROLLBACK TO SAVEPOINT many");
     });
   });
@@ -332,26 +334,21 @@ d("every search field, past its first page (real Postgres)", () => {
     });
   });
 
-  /**
-   * Three of the assistant's lists are of one record (a vacancy's applicants, a
-   * tax place's codes, an order's lines) and answer nothing without it.
-   */
-  const OF_ONE_RECORD = new Set(["list_applicants", "list_tax_codes", "list_outbound_lines"]);
-
   test("the lists the assistant's forms choose from can each be asked for the next page", async () => {
     const { loadManifests, buildCatalogue } = require("../../src/services/ai/action-registrar");
-    const { buildFieldMeta } = require("../../src/services/ai/action-fields");
+    const { buildFieldMeta, choicesFrom } = require("../../src/services/ai/action-fields");
     const catalogue = buildCatalogue(loadManifests());
-    const reads = new Set(catalogue.filter((a) => !a.is_write && a.ai_enabled).map((a) => a.action_key));
+    const reads = choicesFrom(catalogue.filter((a) => a.ai_enabled));
     const refs = new Set();
     const look = (meta) => {
-      for (const m of Object.values(meta || {})) {
-        if (m && m.ref && !OF_ONE_RECORD.has(m.ref)) refs.add(m.ref);
-        if (m && typeof m === "object") for (const inner of [m.fields, m.item && m.item.fields]) if (inner) look(inner);
+      for (const m of Object.values(meta)) {
+        // A list of one record (a vacancy's applicants) is asked with it: ai-reads-answer.test.js.
+        if (m.ref && !m.of) refs.add(m.ref);
+        if (m.item_fields) look(m.item_fields);
       }
     };
     for (const a of catalogue) if (a.is_write) look(buildFieldMeta(a.payload_schema, reads));
-    expect(refs.size).toBeGreaterThan(20);
+    expect(refs.size).toBeGreaterThan(50);
 
     const wrong = [];
     for (const ref of refs) {

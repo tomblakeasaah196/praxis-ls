@@ -8,6 +8,7 @@
 "use strict";
 const service = require("./mail.service");
 const validator = require("./mail.validator");
+const { asks, idFrom } = require("../../../services/ai/read-facts");
 
 module.exports = {
   entity: "email_message",
@@ -22,13 +23,15 @@ module.exports = {
     {
       key: "list_mail_connections",
       service: (c, p, actor) => (actor && actor.user_id
-        ? service.listConnections(c, { ...(p || {}), ownerUserId: actor.user_id })
+        ? service.listConnections(c, { limit: p.limit, offset: p.offset, ownerUserId: actor.user_id })
         : Promise.resolve([])),
       permission: { module: "MOD-72", action: "view" },
       describe: "List the caller's own connected mailboxes (a person may have several; is_default marks the one mail is sent from by default) and their sync status.",
     },
-    { key: "list_mail_thread", service: service.listThread, permission: { module: "MOD-72", action: "view" }, describe: "List recent email (optionally filtered by connection_id) for reading or summarizing a thread." },
-    { key: "client_mail_timeline", service: service.clientTimeline, permission: { module: "MOD-72", action: "view" }, describe: "All email to/from a client (client_id) — the CRM mail timeline." },
+    // Whose mail is never the question's to say: the service takes it from the
+    // caller (`actor`), whatever `user_id` the model writes.
+    { key: "list_mail_thread", service: service.listThread, schema: asks({ connection_id: idFrom("list_mail_connections").optional() }), permission: { module: "MOD-72", action: "view" }, describe: "List recent email (optionally filtered by connection_id) for reading or summarizing a thread." },
+    { key: "client_mail_timeline", service: service.clientTimeline, schema: asks({ client_id: idFrom("list_clients") }), permission: { module: "MOD-72", action: "view" }, describe: "All email to/from a client (client_id) — the CRM mail timeline." },
   ],
   writes: [
     {

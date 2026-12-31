@@ -297,6 +297,8 @@ async function gettingStarted(client) {
 
 module.exports = {
   controlTowerOptions,
+  /** What each of its filters may be, for whoever offers them (dashboard.ai.js). */
+  CONTROL_TOWER: { mode: [...CT_MODES], layer: [...CT_LAYERS], verified: [...CT_VERIFICATIONS], date_field: [...CT_DATE_FIELDS] },
   gettingStarted,
   kpis: (client) => repo.kpis(client),
   bandIdentity,

@@ -16,18 +16,23 @@ const dossier = require("../../operations/operations_file/operations_file.servic
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
-// report_key -> { describe, run(client, params) }
+/** The books are one company's or every one's, between two days. */
+const OF_THE_BOOKS = ["entity_id", "from", "to"];
+
+// report_key -> { describe, takes, run(client, params) }. `takes`: what it can
+// be asked for, by the names the assistant asks with (report.ai.js). One asked
+// for anything else says so, rather than answer as if it had been narrowed.
 const REPORTS = {
-  income_statement: { describe: "OHADA Compte de résultat for a period.", run: (c, p) => statements.compteDeResultat(c, p) },
-  balance_sheet: { describe: "OHADA Bilan as of a date.", run: (c, p) => statements.bilan(c, p) },
-  trial_balance: { describe: "Trial balance for a period.", run: (c, p) => statements.trialBalance(c, p) },
-  cash_flow: { describe: "Cash flow statement (operating/investing/financing).", run: (c, p) => statements.cashFlow(c, p) },
-  receivables_ageing: { describe: "Customer receivables ageing buckets.", run: (c, p) => receivables.ageing(c, p) },
-  receivables_reminders: { describe: "Overdue invoices needing dunning.", run: (c, p) => receivables.reminders(c, p) },
-  dossier_360: { describe: "360° view of one dossier (needs dossier_id).", run: (c, p) => dossier.overview(c, p.dossier_id) },
-  cash_position: { describe: "Cash balance per treasury (class-5) account.", run: (c, p) => repo.cashPosition(c, p) },
-  procurement_spend: { describe: "PO + posted supplier-invoice spend for a period.", run: async (c, p) => repo.procurementSpend(c, await statements.byDays(c, p)) },
-  dossier_margin_portfolio: { describe: "Billed before VAT, actual cost and margin per operations file.", run: (c, p) => repo.dossierMarginPortfolio(c, p) },
+  income_statement: { describe: "OHADA Compte de résultat for a period.", takes: OF_THE_BOOKS, run: (c, p) => statements.compteDeResultat(c, p) },
+  balance_sheet: { describe: "OHADA Bilan as of a date.", takes: OF_THE_BOOKS, run: (c, p) => statements.bilan(c, p) },
+  trial_balance: { describe: "Trial balance for a period.", takes: OF_THE_BOOKS, run: (c, p) => statements.trialBalance(c, p) },
+  cash_flow: { describe: "Cash flow statement (operating/investing/financing).", takes: OF_THE_BOOKS, run: (c, p) => statements.cashFlow(c, p) },
+  receivables_ageing: { describe: "Customer receivables ageing buckets.", takes: ["client_id", "as_of"], run: (c, p) => receivables.ageing(c, p) },
+  receivables_reminders: { describe: "Overdue invoices needing dunning.", takes: ["as_of"], run: (c, p) => receivables.reminders(c, p) },
+  dossier_360: { describe: "360° view of one dossier (needs dossier_id).", takes: ["dossier_id"], run: (c, p) => dossier.overview(c, p.dossier_id) },
+  cash_position: { describe: "Cash balance per treasury (class-5) account.", takes: ["entity_id"], run: (c, p) => repo.cashPosition(c, p) },
+  procurement_spend: { describe: "PO + posted supplier-invoice spend for a period.", takes: OF_THE_BOOKS, run: async (c, p) => repo.procurementSpend(c, await statements.byDays(c, p)) },
+  dossier_margin_portfolio: { describe: "Billed before VAT, actual cost and margin per operations file.", takes: [], run: (c, p) => repo.dossierMarginPortfolio(c, p) },
 
   // ── G9: group read layer (PRD §13 / Settings §12) ─────────────────────────
   // A tenant with two entities has two sets of books and, until now, no group
@@ -37,14 +42,17 @@ const REPORTS = {
   // for the maths, with a group wrapper around it.
   consolidated_income_statement: {
     describe: "Consolidated Compte de résultat across a corporate group (parent + consolidating children).",
+    takes: OF_THE_BOOKS,
     run: (c, p) => consolidated(c, p, "income_statement", (a, b) => ({ charges: a.charges + b.charges, produits: a.produits + b.produits, hao_net: a.hao_net + b.hao_net, result: a.result + b.result })),
   },
   consolidated_balance_sheet: {
     describe: "Consolidated Bilan across a corporate group.",
+    takes: OF_THE_BOOKS,
     run: (c, p) => consolidated(c, p, "balance_sheet", (a, b) => ({ active: a.active + b.active, passif: a.passif + b.passif, result: a.result + b.result, balanced: Math.abs(a.active - a.passif) < 0.01 && Math.abs(b.active - b.passif) < 0.01 })),
   },
   consolidated_trial_balance: {
     describe: "Consolidated trial balance across a corporate group (accounts summed by code).",
+    takes: OF_THE_BOOKS,
     run: (c, p) => consolidated(c, p, "trial_balance", null, true),
   },
 };
@@ -100,7 +108,7 @@ async function consolidated(client, params, reportKey, combine, sumRows = false)
   return { period: params, members: members.map((m) => m.entity_id), ...out };
 }
 
-const catalogue = () => Object.entries(REPORTS).map(([key, r]) => ({ report_key: key, describe: r.describe }));
+const catalogue = () => Object.entries(REPORTS).map(([key, r]) => ({ report_key: key, describe: r.describe, takes: r.takes }));
 
 async function run(client, { reportKey, params = {} }) {
   const r = REPORTS[reportKey];

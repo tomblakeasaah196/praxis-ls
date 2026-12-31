@@ -36,6 +36,7 @@ const validator = require("./document_vault.validator");
 const library = require("./document_vault.library");
 const trash = require("./document_vault.trash");
 const { AppError } = require("../../../utils/errors");
+const { asks, idFrom, word, oneOf } = require("../../../services/ai/read-facts");
 
 /** One file to the Trash for the assistant, refused unless the caller may read it without identity grants. */
 async function removeForAssistant(c, p, actor) {
@@ -62,7 +63,15 @@ module.exports = {
   reads: [
     {
       key: "list_documents",
-      service: (c, p, actor) => service.listLibrary(c, library.ownOnly(actor), { ...(p || {}), tab: "documents" }),
+      service: (c, p, actor) => service.listLibrary(c, library.ownOnly(actor), { ...p, tab: "documents" }),
+      schema: asks({
+        q: word("Words of its name, number, party or type").optional(),
+        area: oneOf(library.AREA_KEYS, "One area of the Library").optional(),
+        doc_type: word("One document type").optional(),
+        dossier_id: idFrom("list_dossiers").optional(),
+        client_id: idFrom("list_clients").optional(),
+        entity_ref: word("The record it belongs to, as kind:id").optional(),
+      }),
       permission: { module: MOD, action: "view" },
       describe: "List documents the caller may read, named from their record (type, number, party). Filter by q (words), area, doc_type, dossier_id, client_id or entity_ref. Returns metadata, never bytes, and never what is in the Library Trash.",
     },

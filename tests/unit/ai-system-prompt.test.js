@@ -79,6 +79,18 @@ test("the company's zone is read from its first entity", async () => {
   spy.mockRestore();
 });
 
+// Owner, 31/12/2026: "Ask me which one". A look-up is refused without its record
+// (read-facts.js), and these are what the assistant does about it.
+test("a question that does not say which one is asked about, never guessed at", () => {
+  const { staticPrefix } = orch.buildSystemPrompt({ user: { display_name: "Ada" }, mode: "ask", hits: [] });
+  expect(staticPrefix).toMatch(/WHICH ONE/);
+  expect(staticPrefix).toMatch(/Only one fits: use it, answer at\s+once, and name it in the answer/);
+  expect(staticPrefix).toMatch(/Several fit: do NOT choose one, and do NOT answer for all of them/);
+  // The books are the other way round, as on their pages: nobody named is everybody, and it is said.
+  expect(staticPrefix).toMatch(/with no company named, leave entity_id out and the figure is all companies together/);
+  expect(staticPrefix).toMatch(/`covers` says whose figures they are and for which days: say both/);
+});
+
 // Help Center audit A2 (09/12/2026): the drawer showed "Viewing: Finance" and
 // sent nothing of it, so "what is overdue here?" was answered without knowing
 // where "here" was. The screen now travels with the question.

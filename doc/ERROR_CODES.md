@@ -700,11 +700,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_RENUMBERED` | 422 | — |
 | `NOT_REPRINTABLE` | 409 | — |
 | `NOT_REVERSIBLE` | 422 | — |
+| `NOT_SAID` | — | — |
 | `NOT_SENT` | 422 | — |
 | `NOT_SIGNABLE` | 422 | — |
 | `NOT_SIGNED` | 409 | — |
 | `NOT_SIGNED_OFF` | 422 | — |
 | `NOT_STORED` | 409 | — |
+| `NOT_TAKEN` | 422 | — |
 | `NOT_TENANT_CAUSED` | — | — |
 | `NOT_TO_TAKE` | 422 | — |
 | `NOT_TREASURY_CLASS` | 422 | — |
@@ -1309,6 +1311,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `WEBAUTHN_UNAVAILABLE` | 500 | — |
 | `WEBAUTHN_VERIFICATION_FAILED` | 400 | — |
 | `WEIGHTS_NOT_100` | 422 | — |
+| `WHICH_ONE` | — | — |
 | `WORK_EMAIL_MOVED` | — | — |
 | `WRONG_ACTION_FOR_STEP` | 422 | — |
 | `WRONG_AUDIENCE` | 401 | — |

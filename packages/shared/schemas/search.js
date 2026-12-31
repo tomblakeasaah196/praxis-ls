@@ -75,6 +75,8 @@ const SYNONYMS = Object.freeze([
   { key: "message", words: ["message", "messages", "chat", "inbox", "boite de reception", "conversation", "conversations"] },
   { key: "extra_charge", words: ["extra charge", "extra charges", "extra-charge simulation", "demurrage", "demurrages", "detention", "surestarie", "surestaries", "free time", "franchise", "yard occupancy", "encombrement", "reefer plugging", "branchement frigo", "magasinage", "charges additionnelles", "frais additionnels"] },
   { key: "warehouse", words: ["warehouse", "entrepot", "magasin", "stock", "inventory", "inventaire", "wms"] },
+  // A vacancy's candidates: "candidat Ngono" searches them for Ngono.
+  { key: "applicant", words: ["applicant", "applicants", "candidate", "candidates", "candidat", "candidats", "candidature", "candidatures", "job application", "job applications"] },
   { key: "leave", words: ["leave", "conge", "conges", "absence", "absences", "holiday", "vacation"] },
   // The Help Center (doc/HELP_CENTER.md §3): "help" or "how to" typed first
   // narrows ⌘K to the Help group, the way "facture 0042" narrows to invoices.

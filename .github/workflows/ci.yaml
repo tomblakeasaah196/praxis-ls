@@ -1138,6 +1138,22 @@ jobs:
             exit 1
           fi
 
+          # EVERY LOOK-UP OF PRAXIS AI BY NAME, for the same reason.
+          #
+          # On 31/12/2026 three of its lists had never once answered, and 39 of
+          # its 353 look-ups lost on the way what they were asked with, most of
+          # them in silence: one company's result was every company's. Nothing
+          # had ever asked them. ai-reads-answer is the suite that does, each
+          # one, the way the assistant does.
+          lookups=$(jq '[.testResults[]
+                         | select(.name | endswith("ai-reads-answer.test.js"))
+                         | .assertionResults[] | select(.status=="passed")] | length' /tmp/integration.json)
+          echo "ai-reads-answer: $lookups assertion(s)"
+          if [ "$lookups" -lt 35 ]; then
+            echo "::error::tests/integration/ai-reads-answer.test.js did not run (or shrank). It self-skips without DATABASE_URL, and it is the only thing that asks each of the assistant's look-ups on a real database."
+            exit 1
+          fi
+
   # The live copy on the ops server (doc/STANDBY.md) against EVERY real
   # migration. Logical replication carries rows, not schema: each schema change
   # reaches the copy only by being replayed from praxis_standby.ddl_log at its

@@ -9,6 +9,9 @@
  *   · a person is picked from find_assignees when Security's user list is not
  *     held, `force` is never drawn, and a repeat rule is a Repeats widget;
  *   · the AI's event Type is the calendar screen's own list.
+ *
+ * And 31/12/2026: a list that is of one record is offered on a card that says
+ * which, and asked with it; a record is chosen by its number and its name.
  */
 jest.mock("../../src/modules/ai/governance/governance.service", () => ({
   canUseFeature: jest.fn(async () => ({ allowed: true })),
@@ -16,9 +19,9 @@ jest.mock("../../src/modules/ai/governance/governance.service", () => ({
 jest.mock("../../src/services/ai/action-authz", () => ({ assertAllowed: jest.fn(async () => {}) }));
 
 const check = require("@praxis/shared/rules/ai-payload-check");
-const { buildFieldMeta, resolveRef, optionLabel } = require("../../src/services/ai/action-fields");
+const { buildFieldMeta, choicesFrom, resolveRef, rowsToOptions, optionLabel } = require("../../src/services/ai/action-fields");
 const { confirmAction } = require("../../src/services/ai/orchestrator.service");
-const { zodToJsonSchema } = require("../../src/services/ai/action-registrar");
+const { buildCatalogue, zodToJsonSchema } = require("../../src/services/ai/action-registrar");
 const { EVENT_TYPES } = require("@praxis/shared/rules/calendar-event-types");
 
 const schema = {
@@ -89,7 +92,6 @@ describe("the card's fields", () => {
   });
 
   test("a row keyed by a code is valued by its code", () => {
-    const { rowsToOptions } = require("../../src/services/ai/action-fields");
     expect(rowsToOptions([{ code: "XAF", name: "CFA franc", is_base: true }])).toEqual([{ value: "XAF", label: "XAF (CFA franc)" }]);
   });
 
@@ -105,6 +107,87 @@ describe("the card's fields", () => {
       const w = manifest.writes.find((x) => x.key === key);
       expect(zodToJsonSchema(w.schema).properties.event_type.enum).toEqual([...EVENT_TYPES]);
     }
+  });
+});
+
+describe("the lists a card chooses from", () => {
+  const catalogue = buildCatalogue().filter((t) => t.ai_enabled);
+  const schemaOf = (key) => catalogue.find((t) => t.action_key === key).payload_schema;
+  const card = (key, reads = choicesFrom(catalogue)) => buildFieldMeta(schemaOf(key), reads);
+
+  test("a list of one record is asked with the field that says which", () => {
+    expect(card("set_applicant_status").applicant_id).toMatchObject({ widget: "select", ref: "list_applicants", of: ["vacancy_id"] });
+    expect(card("withdraw_tax_code_version").tax_code_id).toMatchObject({ ref: "list_tax_codes", of: ["jurisdiction_id"] });
+    expect(card("set_outbound_line_flags").outbound_line_id).toMatchObject({ ref: "list_outbound_lines", of: ["outbound_order_id"] });
+  });
+
+  test("a card that does not say which is offered every candidate, not a list that cannot answer", () => {
+    for (const key of ["create_talent", "update_talent"]) {
+      expect(card(key).applicant_id).toMatchObject({ widget: "select", ref: "list_candidates" });
+      expect(card(key).applicant_id).not.toHaveProperty("of");
+    }
+    expect(resolveRef("applicant_id", new Map([["list_applicants", ["vacancy_id"]]]), { applicant_id: {} })).toBeNull();
+  });
+
+  test("on every card, what a list needs is a field beside it", () => {
+    const wrong = [];
+    const look = (where, fields, meta) => {
+      for (const [field, m] of Object.entries(meta)) {
+        if (m.item_fields) look(`${where}.${field}`, fields[field].items.properties, m.item_fields);
+        if (!m.ref) continue;
+        const needs = (schemaOf(m.ref) && schemaOf(m.ref).required) || [];
+        if (String(needs) !== String(m.of || [])) wrong.push(`${where}.${field}: ${m.ref} needs ${needs}, told ${m.of}`);
+        for (const k of needs) if (!(k in fields)) wrong.push(`${where}.${field}: ${m.ref} needs ${k}, which the card does not have`);
+      }
+    };
+    for (const t of catalogue) if (t.is_write && t.payload_schema) look(t.action_key, t.payload_schema.properties, card(t.action_key));
+    expect(wrong).toEqual([]);
+  });
+
+  test("a list the person may not open is not offered, but for those every form chooses from", () => {
+    const reads = choicesFrom(catalogue.filter((t) => t.action_key === "list_vacancies"), catalogue);
+    expect([...reads.keys()].sort()).toEqual([
+      "list_accounts", "list_currencies", "list_dictionary_items", "list_entities", "list_rate_providers",
+      "list_service_types", "list_tax_codes", "list_tax_jurisdictions", "list_users", "list_vacancies",
+    ]);
+    expect(card("set_applicant_status", reads)).toMatchObject({ vacancy_id: { ref: "list_vacancies" }, applicant_id: { widget: "text" } });
+  });
+});
+
+describe("what a choice is called", () => {
+  const label = (row, lang) => rowsToOptions([row], 1, { lang })[0].label;
+
+  test("a paper by its number, its title and whose it is, so files of one client read apart", () => {
+    expect(label({ dossier_id: "d1", ref: "SLS-2026-0004", title: "Moteurs", client_name: "Example Trading" })).toBe("SLS-2026-0004, Moteurs, Example Trading");
+    expect(label({ invoice_id: "i1", doc_number: "FAC-2026-0012", client_name: "Example Trading", status: "POSTED" })).toBe("FAC-2026-0012, Example Trading");
+    expect(label({ dossier_id: "d2", ref: "SLS-2026-0005", title: null, client_name: null })).toBe("SLS-2026-0005");
+  });
+
+  test("a client, a person or a company by its name, exactly as it is written", () => {
+    expect(label({ client_id: "c1", name: "Example Trading", ref: "CLT-0007" })).toBe("Example Trading, CLT-0007");
+    expect(label({ rate_provider_id: "p1", name: "DHL", kind: "COURIER" })).toBe("DHL");
+    expect(label({ applicant_id: "a1", full_name: "Ama Ngono", vacancy_title: "Driver" })).toBe("Ama Ngono, Driver");
+  });
+
+  test("in the reader's language, where it has one", () => {
+    const service = { service_type_id: "s1", key: "AIR_EXPORT", name_fr: "Fret Aérien Export", name_en: "Air Freight Export" };
+    expect(label(service, "fr")).toBe("Fret Aérien Export");
+    expect(label(service, "en")).toBe("Air Freight Export");
+    expect(label({ ...service, name_en: null }, "en")).toBe("Fret Aérien Export");
+  });
+
+  test("a record with neither name nor number by whose it is and which one, its codes in words and its days day first", () => {
+    expect(label({ compliance_id: "k1", registration: "LT 123 AB", kind: "ROAD_TAX" })).toBe("LT 123 AB, Road Tax");
+    expect(label({ attendance_id: "t1", employee_name: "Paul Etame", work_date: "2026-12-07" })).toBe("Paul Etame, 07/12/2026");
+  });
+
+  test("never an internal code while there is anything else, and the value is the record itself", () => {
+    // A deposit invoice's row begins with its client's id: choosing it sent the client.
+    expect(rowsToOptions([{ client_id: "c1", client_name: "Example Trading", id: "dep-1", doc_number: "ACP-2026-0003" }])).toEqual([
+      { value: "dep-1", label: "ACP-2026-0003, Example Trading" },
+    ]);
+    expect(rowsToOptions([{ code: "4111", label_fr: "Clients", parent_code: "411", entity_id: "e1" }], 1, { lang: "fr" })).toEqual([{ value: "4111", label: "4111 (Clients)" }]);
+    expect(rowsToOptions([{ odd_id: "o1", note: null }])).toEqual([{ value: "o1", label: "o1" }]);
   });
 });
 

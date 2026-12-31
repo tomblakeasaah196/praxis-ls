@@ -114,6 +114,11 @@ async function clientDocument(client, clientId, docId) {
 
 // ── Client onboarding command centre (PRD §11.1, migration 10706) ────────────
 
+async function isClient(client, clientId) {
+  const { rows } = await client.query("SELECT 1 FROM client_master WHERE client_id = $1", [clientId]);
+  return rows.length > 0;
+}
+
 async function onboardingSteps(client, clientId) {
   const { rows } = await client.query(
     `SELECT client_onboarding_step_id, step_key, label_en, label_fr,
@@ -529,7 +534,7 @@ async function clientInvoiceWithLines(client, { clientId, invoiceId }) {
 module.exports = {
   insertAccess, listAccess, activeFor, revoke, countClientGrants, setTeamRole, clientDossiers, clientDossierChain,
   clientInvoices, clientInvoiceWithLines, page, clientDocuments, clientDocument,
-  onboardingSteps, syncOnboarding, markOnboardingStep,
+  isClient, onboardingSteps, syncOnboarding, markOnboardingStep,
   onboardingTemplate, insertTemplateStep, updateTemplateStep, nextTemplateSort,
   portalSetting, savePortalSetting,
   clientGrants, clientGrant, liveClientGrantFor, updateClientGrant, carryPersonOver, updateAuditorGrant, auditorGrant, revokeClientGrant,
