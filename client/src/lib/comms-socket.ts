@@ -191,6 +191,31 @@ const HUNG_UP_RETRY_MS = 1_000;
 let hungUpTimer: ReturnType<typeof setTimeout> | undefined;
 
 /**
+ * How old a line is: since when it is up, or since when it is being opened.
+ * Nothing while neither is so: it is down and waits for its next try.
+ */
+const beganAt = new WeakMap<Socket, number>();
+const begins = (s: Socket) => void beganAt.set(s, Date.now());
+
+function watchAge(s: Socket): void {
+  begins(s);
+  s.on("connect", () => begins(s));
+  s.io.on("reconnect_attempt", () => begins(s));
+  s.io.on("error", () => beganAt.delete(s));
+  s.io.on("close", () => beganAt.delete(s));
+}
+
+function open(s: Socket): void {
+  s.connect();
+  begins(s);
+}
+
+function openAnew(s: Socket): void {
+  s.disconnect();
+  open(s);
+}
+
+/**
  * Connect NOW if the line is down, instead of at the next retry.
  *
  * socket.io's retries are up to 5 s apart, and a browser slows a hidden page's
@@ -213,19 +238,25 @@ export function reconnectCommsSocketNow(): void {
   lastNudge = now;
   if (mine) {
     clearTimeout(hungUpTimer);
-    socket!.disconnect().connect();
+    openAnew(socket!);
   }
-  if (calls) callLine!.disconnect().connect();
+  if (calls) openAnew(callLine!);
 }
 
 /**
  * Drop a line that says it is up and may not be, and open it again. After a
  * change of network a line can go on looking alive until the server's next beat
  * is missed, which is longer than a call has to find its sound again.
+ *
+ * `olderThanMs`: a younger one is left alone. At 500 ms each way a line needs 6 s
+ * to open, and was thrown away just before it was up or just after (31/12/2026).
  */
-export function renewCommsSocket(): void {
-  if (callLine) callLine.disconnect().connect();
-  else if (socket && !closedByUs && signedIn()) socket.disconnect().connect();
+export function renewCommsSocket(olderThanMs = 0): void {
+  const line = callLine ?? (socket && !closedByUs && signedIn() ? socket : null);
+  if (!line) return;
+  const began = beganAt.get(line);
+  if (began !== undefined && Date.now() - began < olderThanMs) return;
+  openAnew(line);
 }
 
 /* ── The line of one call, on a locked page (owner, 29/12/2026, 14h) ──────── */
@@ -245,6 +276,7 @@ export function openCallLine(key: string): Socket {
     transports: secondWay ? BOTH_WAYS : FIRST_WAY,
     auth: (cb) => cb({ token: key, env: "live", host: window.location.hostname }),
   });
+  watchAge(callLine);
   return callLine;
 }
 
@@ -321,7 +353,7 @@ export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {
   if (socket && closedByUs && signedIn()) {
     closedByUs = false;
     socket.sendBuffer = [];
-    socket.connect();
+    open(socket);
   }
   if (!socket) {
     const host = opts?.host || window.location.hostname;
@@ -339,7 +371,7 @@ export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {
       if (reason !== "io server disconnect") return;
       clearTimeout(hungUpTimer);
       hungUpTimer = setTimeout(() => {
-        if (!closedByUs && !s.connected && signedIn()) s.connect();
+        if (!closedByUs && !s.connected && signedIn()) open(s);
       }, HUNG_UP_RETRY_MS);
     });
     s.on("connect_error", (err: Error) => {
@@ -354,10 +386,11 @@ export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {
       clearTimeout(authRetryTimer);
       authRetryTimer = setTimeout(() => {
         void tryRefresh().then((ok) => {
-          if (!closedByUs && !s.connected && (ok || tokenStore.getAccess())) s.connect();
+          if (!closedByUs && !s.connected && (ok || tokenStore.getAccess())) open(s);
         });
       }, retryDelay(authRetries++));
     });
+    watchAge(s);
     socket = s;
     closedByUs = false;
   }

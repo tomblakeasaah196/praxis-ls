@@ -1758,12 +1758,14 @@ setting. Keep the current filter if GTCRN fails to start or falls behind.
    back muted; the person opens it.
 4. **Muting by the host is instant, opening is refused** by the call server
    itself (`remote unmute not enabled`). Leave it so.
-5. **The relay's limits are made for two voices.** `TURN_USER_QUOTA` is 12
-   connections per credential, and one-to-one calls use one credential per call:
-   give each participant their own `turn_token`, and teach `turnFor`, which knows
-   only the caller and the callee. `TURN_MAX_BPS` is 64,000 bytes a second (512
+5. **The relay's limits are counted per name.** `TURN_USER_QUOTA` is 60 places
+   per credential since 31/12/2026: a browser takes 5 at every attempt, and those
+   of a network that is gone stay booked. It was 12, and a call of two shared one
+   credential, so whoever came back after a cut found none left. Every participant
+   of a group has their own `turn_token`; in a call of two each side signs with its
+   own name made from the call's. `TURN_MAX_BPS` is 64,000 bytes a second (512
    kbit/s): eight voices just fit, a screen does not; the script of G1 raises it to
-   200,000. `TURN_TOTAL_QUOTA` is 400 for everybody: so the app enters the
+   200,000. `TURN_TOTAL_QUOTA` is 1200 for everybody: so the app enters the
    room **without** the relay first, and only tries with it when that fails,
    otherwise groups could use up the relay one-to-one calls need. The relay does
    reach the call server on the same machine (tested with our own
