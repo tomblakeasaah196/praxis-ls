@@ -55,6 +55,7 @@ import { startRingingTitle, stopRingingTitle } from "./call/ring-title";
 import { setOnline, useOnline, replaceOnline, lastSeenText } from "./presence";
 import { Button } from "@/components/ui/button";
 import { XIcon } from "@/components/ui/icons";
+import { TopLayer } from "@/components/ui/top-layer";
 import { useCallView, setCallView, useStripOnScreen } from "./call/call-view";
 import { CommsDrawer } from "./drawer/comms-drawer";
 
@@ -303,6 +304,8 @@ export function CommsLive() {
       {/* The Chat and Mail drawer (COMMS-02): in the shell, like the call
           surfaces, so it stays open across every page change. */}
       <CommsDrawer />
+      {/* From here on, nothing that others may see while this page is shown in a call. */}
+      <TopLayer rank={2}>
       {call.phase === "incoming" && !inThread && (
         <IncomingRing
           design={design}
@@ -415,6 +418,7 @@ export function CommsLive() {
           </Button>
         </div>
       )}
+      </TopLayer>
     </>
   );
 }

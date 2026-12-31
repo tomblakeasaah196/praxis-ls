@@ -14,8 +14,10 @@
  *     the first answer as the baseline, so every page load popped the newest
  *     three unread up as if new (found on the live site, 04/12/2026).
  *
- * One exception: a chat message in the conversation open on screen does not
- * pop up, as in WhatsApp (lib/open-conversation.ts).
+ * Two exceptions: a chat message in the conversation open on screen does not
+ * pop up, as in WhatsApp (lib/open-conversation.ts); and nothing does while this
+ * person shows a window in a call, where the others would read it
+ * (lib/window-shown.ts).
  *
  * The pop-up is small, says what arrived, and opens it. Only an INTERRUPT also
  * makes a sound: that is the user's own per-category choice resolved on the
@@ -31,6 +33,7 @@ import { alertOf } from "./server-words";
 import { useCanOpenRoute } from "./route-access";
 import { playOnce, tierFor } from "./notif-sound";
 import type { LiveNotification } from "./use-live-notifications";
+import { aWindowIsShown, listenForShownWindows } from "./window-shown";
 
 /** Fired when a notification pops up: the moment to offer alerts on this
  *  device (components/pwa/push-enrolment-banner.tsx). */
@@ -76,6 +79,8 @@ export function useNotificationPopups(
       if (isConversationOnScreen(n.link_url)) return;
       const tier = tierFor(n);
       playOnce(tier, id);
+      // Others may be looking at this very window: it waits in the bell.
+      if (aWindowIsShown()) return;
       // A preview, not the whole message: the pop-up points at the thing. A
       // colon, never a dash (CLAUDE.md rule six).
       // On one line there: a dot stands between the two an alert may have.
@@ -91,6 +96,8 @@ export function useNotificationPopups(
     },
     [toast],
   );
+
+  React.useEffect(listenForShownWindows, []);
 
   const last = React.useRef<number | null>(null);
   React.useEffect(() => {

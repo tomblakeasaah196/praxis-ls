@@ -5,7 +5,7 @@
  * the lock screen, which names nobody.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import type { CallScreen, ChannelMember } from "@/lib/smartcomm-api";
@@ -118,6 +118,43 @@ describe("the call screen of a group", () => {
     );
     return { ...h, actions, view };
   };
+
+  it.each(DESIGNS)("%s: beside a shared screen everybody is there in small, with what the host may do", async (design) => {
+    const faces = facesOf(call(7, {}, { 5: "RINGING" }), "u0", room(7, { u1: { lost: true }, u2: { muted: true }, u3: { quality: "poor" } }), OK);
+    const { actions, view } = stage({ design, faces, picture: <p>Their screen</p> });
+    expect(document.querySelector("[data-call-people=tiny]")!.children).toHaveLength(8);
+    expect(within(person(NAMES[1])).getAllByText("Reconnecting").length).toBeGreaterThan(0);
+    expect(within(person(NAMES[2])).getByText(/^Microphone muted/)).toBeTruthy();
+    expect(within(person(NAMES[3])).getByText(/Poor connection/)).toBeTruthy();
+    expect(within(person(NAMES[5])).getAllByText("Ringing").length).toBeGreaterThan(0);
+    await userEvent.click(within(person(NAMES[4])).getByRole("button", { name: `Options for ${NAMES[4]}` }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove from Call" }));
+    expect(actions.onRemove).toHaveBeenCalledWith("u4");
+    expect(await axe(view.container)).toHaveNoViolations();
+  });
+
+  it("on a phone the black cover comes over the faces, and never over a shared screen", () => {
+    vi.useFakeTimers();
+    const touch = vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: /coarse/.test(query), media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList);
+    const covered = () => screen.queryByRole("button", { name: "Show the Call Controls" }) !== null;
+    try {
+      const looks = stage({ picture: <p>Their screen</p> });
+      act(() => void vi.advanceTimersByTime(5 * 60_000));
+      expect(covered()).toBe(false);
+      looks.view.unmount();
+      stage();
+      act(() => void vi.advanceTimersByTime(5 * 60_000));
+      expect(covered()).toBe(true);
+    } finally {
+      touch.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("beside a large picture on a computer a few people keep their size", () => {
+    stage({ picture: <p>Their screen</p>, pictureAt: "beside" });
+    expect(document.querySelector("[data-call-people=tiny]")).toBeNull();
+  });
 
   it.each(DESIGNS)("%s: says who is on it, how long, and that it is not recorded", (design) => {
     stage({ design }, 8);

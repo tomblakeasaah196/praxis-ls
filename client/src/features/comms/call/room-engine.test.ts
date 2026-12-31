@@ -48,6 +48,7 @@ function start(more: Partial<RoomEvents> = {}): RoomEngine {
     onStream: () => {},
     onMutedByHost: () => log.push("muted by host"),
     onHeldBack: (held) => log.push(held ? "held" : "free"),
+    picture: { onPicture: () => {}, onPace: () => {}, onTakenBack: () => {}, looking: () => false },
     ...more,
   };
   return new RoomEngine("me", events);

@@ -27,6 +27,7 @@ import type { RoomFact } from "./group-view";
 import { callServerUrl, roomRtcConfig } from "./room-connect";
 import { bytesIn, levelOf, MyLine, readWord, sayWord, WORD_TOPIC, type Report, type Word } from "./room-line";
 import { RoomMic } from "./room-mic";
+import { RoomPicture, type PictureEvents } from "./room-picture";
 
 type Library = typeof import("livekit-client");
 let library: Library | null = null;
@@ -94,6 +95,8 @@ export type RoomEvents = {
   onMutedByHost: () => void;
   /** The right to speak was taken, or is back; the microphone stays muted. */
   onHeldBack: (held: boolean) => void;
+  /** A screen that is shown: theirs, and mine. */
+  picture: PictureEvents;
 };
 
 type Person = {
@@ -133,6 +136,7 @@ function copyOf(track: MediaStreamTrack): MediaStreamTrack {
 
 export class RoomEngine {
   readonly mic: RoomMic;
+  readonly picture: RoomPicture;
   /** The room we are in; null while there is none or another is being entered. */
   private room: Room | null = null;
   private entering: Room | null = null;
@@ -168,6 +172,7 @@ export class RoomEngine {
 
   constructor(private readonly me: string, private readonly d: RoomEvents) {
     this.mic = new RoomMic({ send: (track) => this.send(track), onNoise: d.onNoise, onStream: d.onStream });
+    this.picture = new RoomPicture(() => library!, d.picture);
     this.beat = setInterval(() => void this.look(), SOUND_CHECK_MS);
   }
 
@@ -260,6 +265,7 @@ export class RoomEngine {
     this.setRecovering(false);
     this.d.onAudioBlocked(!room.canPlaybackAudio);
     this.d.onIn();
+    this.picture.arrived(room);
     this.show();
     this.tell();
   }
@@ -277,6 +283,7 @@ export class RoomEngine {
     this.takeOver = null;
     const rooms = [this.room, this.entering];
     this.room = this.entering = this.sent = null;
+    this.picture.letGo();
     for (const p of this.people.values()) this.unhear(p);
     for (const room of rooms) if (room) void room.disconnect();
   }
@@ -306,6 +313,7 @@ export class RoomEngine {
     const { RoomEvent, DisconnectReason, Track } = library!;
     const ours = () => !this.over && (this.room === room || this.entering === room);
     const isMe = (p: Participant) => p === room.localParticipant;
+    this.picture.listen(room, ours);
     room
       .on(RoomEvent.TrackSubscribed, (track, _pub, who) => {
         if (ours() && track.kind === Track.Kind.Audio) this.hear(who.identity, track);
@@ -651,6 +659,7 @@ export class RoomEngine {
       this.lookAtLine([mine, ...theirs.values()], now);
       if (this.recovering) return;
       this.judge(now);
+      this.picture.hear(theirs, (id) => this.people.get(id), now);
       if (now - this.saidAt >= SAY_MS) this.measure(mine, theirs, now);
     } finally {
       this.looking = false;

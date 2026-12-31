@@ -8,9 +8,11 @@
  * acts once and removes its parameter.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { ToastProvider } from "@/components/ui/toast";
+import { liftTopLayer } from "@/components/ui/on-top";
+import { TopLayer } from "@/components/ui/top-layer";
 import { ClockDeepLink, ClockReminderWindow, type ReminderClock, windowFor } from "@/components/clock-reminder";
 
 function clock(patch: Partial<ReminderClock> = {}): ReminderClock {
@@ -73,6 +75,13 @@ describe("the clock-in window", () => {
       </ToastProvider>,
     );
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("while this page is shared in a call it opens outside the page, for its owner alone", () => {
+    act(() => liftTopLayer(true));
+    render(<ToastProvider><MemoryRouter><TopLayer rank={0}><ClockReminderWindow clock={out()} /></TopLayer></MemoryRouter></ToastProvider>);
+    expect(document.querySelector('[data-top-layer="0"]')!.contains(screen.getByRole("dialog"))).toBe(true);
+    act(() => liftTopLayer(false));
   });
 
   it("steps aside while the clock's own dialog is open", () => {

@@ -25,7 +25,7 @@ import { activity } from "@/lib/activity";
 import { reportFailure } from "@/lib/fault-capture";
 import {
   addToGroupCall, endAndJoinGroupCall, endGroupCall, groupCallAlive, joinGroupCall, leaveGroupCall, lockGroupCall, muteAllOnGroupCall, muteOnGroupCall,
-  removeFromGroupCall, setGroupCallHost, startGroupCall,
+  removeFromGroupCall, setGroupCallHost, showGroupCall, startGroupCall,
   type GroupCallAnswer, type GroupCallState, type GroupCallView, type GroupEnded, type GroupEntry, type GroupNotice, type GroupPerson,
   type GroupProgress, type GroupRing, type GroupStanding,
 } from "@/lib/group-call-api";
@@ -53,6 +53,7 @@ import { GroupRecording, NO_RECORDING, recordingKept, recordingSent, type GroupR
 import {
   changeWords, groupRingWords, isOnStage, nobodyAnswered, notRungWords, noticeWords, onItWith, placesLeft, type RoomFact,
 } from "./group-view";
+import { GroupShow } from "./group-show";
 import { HandOver } from "./hand-over";
 import { askNoiseWish, companyNoiseIs, noiseWanted, wishNoise } from "./noise-wish";
 import { directIsOn, endDirect, phaseIs, registerGroup } from "./one-call";
@@ -283,6 +284,7 @@ function heard(s: GroupCallState): void {
   set({ call: { ...s, ...recordingIn(before, s), channel_name: s.channel_name ?? before.channel_name, people } });
   if (!LIVE.has(s.status)) return void finish(s.call_id, s.end_reason ?? "ended");
   recordingIs(before.recording_enabled);
+  groupShow.heard(before, state.call!);
 
   const me = myUserId();
   for (const p of people) {
@@ -399,6 +401,7 @@ function onEnded(p: GroupEnded): void {
 function onNotice(n: GroupNotice): void {
   // On a locked screen the room says that the host muted this person, not who.
   if (state.call?.call_id !== n.call_id || tokenStore.isLocked()) return;
+  groupShow.noticed(n);
   const me = myUserId();
   if ((n.what === "muted" && n.who?.user_id === me) || n.what === "muted_all") {
     if (mutedTimer) clearTimeout(mutedTimer);
@@ -774,12 +777,14 @@ function eventsOf(callId: string): ConstructorParameters<typeof RoomEngine>[1] {
       if (!here()) return;
       set({ recovering });
       record();
+      if (!recovering) groupShow.back();
     },
     onStream: (stream) => {
       if (!here()) return;
       recording.follow(callId, stream);
       record();
     },
+    picture: groupShow.events,
     onOut: (why) => letGoBy(callId, why),
     onCut: (err) => here() && cutOff(callId, err),
     onAudioBlocked: (audioBlocked) => here() && set({ audioBlocked }),
@@ -806,7 +811,7 @@ function eventsOf(callId: string): ConstructorParameters<typeof RoomEngine>[1] {
 async function newPass(callId: string): Promise<RoomPass | null> {
   if (on?.callId !== callId) return null;
   try {
-    const entry = await joinGroupCall(callId, on.stay || null, on.key);
+    const entry = await joinGroupCall(callId, on.stay || null, on.key, ...(groupShow.holds ? [true] : []));
     if (on?.callId !== callId) return null;
     // An answer that took its time may be older than the last one.
     if (entry.stay >= on.stay) {
@@ -910,6 +915,7 @@ function letGo(): void {
   if (mutedTimer) clearTimeout(mutedTimer);
   mutedTimer = null;
   closeLockedLine();
+  groupShow.over();
   if (!it) return;
   recording.stop(it, state.call?.recording_enabled === true);
   it.watch?.stop();
@@ -1128,6 +1134,11 @@ export const chooseGroupRecording = (on: boolean): Promise<void> => recording.ch
 /** How loud everybody is right now, by person (call-voice.ts). */
 export const readGroupVoices = async (): Promise<Record<string, number>> => (on ? on.engine.levels() : {});
 
+/** A screen that is shown on this call: mine or theirs (group-show.ts). */
+export const groupShow = new GroupShow({
+  on: () => (state.phase === "in_call" ? on : null), call: () => state.call, recovering: () => state.recovering, heard: (s) => heard(s), say: (text) => say(text),
+});
+
 /* ── The host, and adding people ─────────────────────────────────────────── */
 
 /**
@@ -1164,6 +1175,8 @@ export const removeSomeone = (userId: string) => onCall(`remove ${userId}`, (id)
 export const makeHost = (userId: string) => onCall(`host ${userId}`, (id) => setGroupCallHost(id, userId));
 export const muteEveryone = () => onCall("mute-all", muteAllOnGroupCall);
 export const lockMicrophones = (locked: boolean) => onCall(`lock ${locked}`, (id) => lockGroupCall(id, locked));
+/** The host ends what somebody else shows. */
+export const stopTheirScreen = () => onCall("stop-screen", (id) => showGroupCall(id, { on: false, user_id: state.call!.presenter_id! }));
 export const clearGroupProblem = (): void => set({ problem: null });
 
 /** Add people to the group, or make a group of the call of two. True when done:
@@ -1305,6 +1318,8 @@ async function wasHere(theirs: GroupCallView): Promise<boolean> {
       },
       call: theirs, ready, muted: state.muted,
     });
+    // The browser gave the picture up with the page.
+    if (theirs.presenter_id === myUserId()) groupShow.refreshed();
   } catch (err) {
     if (!mine()) return true;
     // Not ended for that: one tap takes it up, here or on another device.
@@ -1447,6 +1462,7 @@ function wireGroupSocket(): void {
   pageWired = true;
   onCommsSocketClosed(() => {
     if (state.notice) set({ notice: null });
+    if (tokenStore.isLocked()) groupShow.locked();
     openLockedLine();
   });
   navigator.mediaDevices?.addEventListener?.("devicechange", () => void sound.refresh());

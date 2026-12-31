@@ -11,7 +11,7 @@
  * that one call (`/held-call`), as with two people.
  */
 import { tenant } from "./api-client";
-import type { AddToGroupCall, GroupCallHost, JoinGroupCall, LeaveGroupCall, LockGroupCall, StartGroupCall } from "./group-call-contract";
+import type { AddToGroupCall, GroupCallHost, JoinGroupCall, LeaveGroupCall, LockGroupCall, ShowOnGroupCall, StartGroupCall } from "./group-call-contract";
 import {
   CALL_APP, HELD, byKey, type CallStatus, type CallSummaryStatus, type CallTranscriptState, type IceConfig,
 } from "./smartcomm-api";
@@ -30,6 +30,8 @@ export type GroupPerson = {
   state: GroupPersonState;
   /** Their page has said from inside the room that it is there. */
   in_room: boolean;
+  /** False: their page is too old to draw a screen that is shown. */
+  sees_screen?: boolean;
   invited_by?: string | null;
   ring_ends_at?: string | null;
 };
@@ -132,7 +134,7 @@ export type GroupRing = {
 };
 
 /** One line for the people on a call. */
-export type GroupNoticeWhat = "added" | "removed" | "muted" | "muted_all" | "locked" | "unlocked" | "host";
+export type GroupNoticeWhat = "added" | "removed" | "muted" | "muted_all" | "locked" | "unlocked" | "host" | "show_stopped";
 export type GroupNotice = {
   call_id: string;
   what: GroupNoticeWhat;
@@ -174,7 +176,7 @@ export type GroupEnded = {
 
 const CALLS = "/smartcomm/calls";
 const say = <T,>(path: string, body: unknown = {}) => tenant<T>(path, { method: "POST", body });
-/** One of the four things a locked page can still say, by the call's own key. */
+/** One of the five things a locked page can still say, by the call's own key. */
 const byEither = <T,>(id: string, what: string, body: unknown, key?: string | null, more: { keepalive?: boolean } = {}) =>
   tenant<T>(key ? `${HELD}/${what}` : `${CALLS}/${id}/${what}`, {
     method: "POST", body, ...more, ...(key ? byKey(key) : {}),
@@ -186,8 +188,11 @@ export const startGroupCall = (groupId: string, ring: string[], record?: boolean
     app: CALL_APP, group_id: groupId, ring, ...(record === undefined ? {} : { record }),
   } satisfies StartGroupCall);
 /** Answer, join by the line, or come back: with `stay` when it is the same page. */
-export const joinGroupCall = (id: string, stay?: number | null, key?: string | null) =>
-  byEither<GroupEntry>(id, "join", { app: CALL_APP, ...(stay ? { stay } : {}) } satisfies JoinGroupCall, key);
+/** `showing`: this page still has the picture it was showing. */
+export const joinGroupCall = (id: string, stay?: number | null, key?: string | null, showing = false) =>
+  byEither<GroupEntry>(id, "join", {
+    app: CALL_APP, ...(stay ? { stay } : {}), ...(showing ? { showing } : {}),
+  } satisfies JoinGroupCall, key);
 /** End and Join: the call this person is on ends with the coming in. Refused, it
  *  goes on as if nothing had been asked. */
 export const endAndJoinGroupCall = (id: string) =>
@@ -212,3 +217,5 @@ export const muteAllOnGroupCall = (id: string) => say<{ call_id: string; muted: 
 export const lockGroupCall = (id: string, locked: boolean) => say<GroupCallAnswer>(`${CALLS}/${id}/lock`, { locked } satisfies LockGroupCall);
 export const setGroupCallHost = (id: string, userId: string) => say<GroupCallAnswer>(`${CALLS}/${id}/host`, { user_id: userId } satisfies GroupCallHost);
 export const endGroupCall = (id: string) => say<GroupCallAnswer>(`${CALLS}/${id}/end`);
+/** Show a screen, stop, or stop somebody else's as the host. */
+export const showGroupCall = (id: string, body: ShowOnGroupCall, key?: string | null) => byEither<GroupCallAnswer>(id, "show", body, key);

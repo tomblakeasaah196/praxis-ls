@@ -117,6 +117,7 @@ import { PageSkeleton } from "@/components/ui/skeleton";
 import { PullToRefresh } from "@/components/ui/pull-to-refresh";
 import { checkForUpdate } from "@/lib/pwa-update";
 import { LockIcon, XIcon } from "@/components/ui/icons";
+import { TopLayer } from "@/components/ui/top-layer";
 import { ActionErrorBanner } from "@/components/action-error-banner";
 import { AccessBanner } from "@/app/layout/access-banner";
 import { CallElsewhereLine } from "@/features/comms/call/call-elsewhere-line";
@@ -1399,11 +1400,13 @@ export function AppShell() {
           {/* Surfaces row-action failures reported via lib/action-error. Retrofit
           for screens whose handlers had no catch — see
           doc/PERMISSION_SWEEP_BACKLOG.md §C. */}
+          <TopLayer rank={0}>
           <ActionErrorBanner />
           {/* The GRANT half of live permission invalidation. Its counterpart — a
           revocation — never reaches a component: ShellProvider clears the local
           cache and hard-refreshes the moment it sees one. */}
           <AccessBanner />
+          </TopLayer>
           <CommandPalette
             open={paletteOpen}
             groups={visibleNav}

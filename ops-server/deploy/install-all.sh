@@ -194,10 +194,8 @@ cd "$EDGE"
 docker compose up -d
 if [ "$watch_changed" = 1 ] || [ "$key_changed" = 1 ]; then
   docker compose restart watch
-fi
-# A new key alone restarts the watch service too, and has no sum to write down.
-if [ "$watch_changed" = 1 ]; then
-  printf '%s\n' "$WATCH_SUM" > "$STATE/watch"
+  # Only a new key: the watch files are the ones already marked as installed.
+  [ "$watch_changed" = 0 ] || printf '%s\n' "$WATCH_SUM" > "$STATE/watch"
 fi
 if [ "$conf_changed" = 1 ]; then
   docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile

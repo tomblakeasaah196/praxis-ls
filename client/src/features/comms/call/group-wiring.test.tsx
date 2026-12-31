@@ -22,7 +22,9 @@ const F = vi.hoisted(() => ({
 }));
 const G = vi.hoisted(() => {
   const subs = new Set<() => void>();
+  const nobodyShows = { mine: null, busy: false, problem: null, lost: false, choosing: false, picture: null, pace: "full", forVoices: false, large: false };
   const store = {
+    show: { now: () => nobodyShows, subscribe: () => () => {}, looks: () => () => {} },
     state: {} as Record<string, unknown>,
     fns: {} as Record<string, ReturnType<typeof vi.fn>>,
     set(patch: Record<string, unknown>) {
@@ -53,6 +55,7 @@ vi.mock("./group-session", async () => {
   };
   return {
     ...G.fns,
+    groupShow: G.show, stopTheirScreen: async () => {},
     useGroupCall: () => use((s) => s), useGroupPart: use, groupCallNow: () => G.state, readGroupVoices: async () => ({}),
     clearGroupEnded: () => G.set({ ended: null }), clearGroupCut: () => G.set({ cut: null }), clearGroupRefused: () => G.set({ refused: null }),
     clearGroupProblem: () => G.set({ problem: null }), dismissInvite: () => G.set({ invite: null }),
