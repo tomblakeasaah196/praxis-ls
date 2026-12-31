@@ -224,8 +224,8 @@ services:
       TURN_TLS_KEY: ${TURN_TLS_KEY:-}
       TURN_MIN_PORT: ${TURN_MIN_PORT:-49152}
       TURN_MAX_PORT: ${TURN_MAX_PORT:-65535}
-      TURN_USER_QUOTA: ${TURN_USER_QUOTA:-12}
-      TURN_TOTAL_QUOTA: ${TURN_TOTAL_QUOTA:-400}
+      TURN_USER_QUOTA: ${TURN_USER_QUOTA:-60}
+      TURN_TOTAL_QUOTA: ${TURN_TOTAL_QUOTA:-1200}
       TURN_MAX_BPS: ${TURN_MAX_BPS:-64000}
     healthcheck:
       # A real allocation with a credential signed like the API's, relaying to

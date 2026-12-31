@@ -26,6 +26,8 @@ const { execFileSync, spawnSync } = require("child_process");
 const express = require("express");
 const request = require("supertest");
 
+const { record } = require("../helpers/spoken-tones");
+
 const mockHasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
 const mockState = { pool: null, objects: new Map(), jobs: [], vendorCalls: [], llmCalls: 0, failAudio: new Set(), said: {} };
 
@@ -633,5 +635,72 @@ d("a recorded call, end to end on a real schema (audit H1)", () => {
     // The draft's reader is told the same, and of nothing missing.
     const { data: draft } = (await as(caller).get(`/calls/${callId}/summary`)).body;
     expect(draft.gaps || []).toEqual([]);
+  });
+
+  /* The words nobody said (30/12/2026). The stand-in answers with sentences where
+     the recording is silent, as the real service does. */
+  const itHears = mockHasFfmpeg ? it : it.skip;
+  /** A call of a minute in which each side recorded one part: the sound, and what the service says is in it. */
+  async function minuteOf(sides) {
+    // The company's turns of the calls before this one are used up.
+    require("../../src/config/redis").__fake._reset();
+    await autoSend(true);
+    const callId = await newCall();
+    for (const [side, { said, answer = null, bytes = record({ seconds: 60, said }) }] of Object.entries(sides)) {
+      if (answer) mockState.said[`${side}_001`] = answer.map(([start, end, text]) => ({ start, end, text }));
+      const res = await upload(side === "caller" ? caller : callee, callId, side, 1, bytes, { started_ms: "0", duration_ms: "60000" });
+      expect(res.status).toBe(201);
+    }
+    await runJobs();
+    await as(caller).post(`/calls/${callId}/hangup`).send({});
+    for (const [side, who] of [["caller", caller], ["callee", callee]]) {
+      await as(who).post(`/calls/${callId}/recording/complete`).send({ side, parts: 1 });
+    }
+    await runJobs();
+    const { data } = (await as(callee).get(`/calls/${callId}/transcript`)).body;
+    return { callId, data, turns: (data.turns || []).map((t) => `${t.at_s} ${t.side}: ${t.text}`) };
+  }
+
+  itHears("a sentence in a long silence is left out, and a short 'Oui.' stays where it was said", async () => {
+    const { callId, data, turns } = await minuteOf({
+      caller: { said: [{ tone: 2, at: 3, for: 2 }], answer: [[3, 5, "Le camion est là ?"], [25, 27, "Thank you for watching!"], [45, 45.5, "you"]] },
+      callee: { said: [{ tone: 5, at: 8, for: 0.25, gain: 0.1 }], answer: [[0, 2, "Thank you."], [8, 8.3, "Oui."], [52, 53, "you"]] },
+    });
+    expect(turns).toEqual(["3 caller: Le camion est là ?", "8 callee: Oui."]);
+    expect(data).toMatchObject({ state: "CERTIFIED", certified: true, gaps: [] });
+    // The words the summary is written from are the same ones.
+    const { rows } = await q("SELECT side, text, segments FROM comms_call_transcript WHERE call_id = $1 ORDER BY side DESC", [callId]);
+    expect(rows.map((r) => [r.side, r.text, r.segments.length])).toEqual([["caller", "Le camion est là ?", 1], ["callee", "Oui.", 1]]);
+  });
+
+  itHears("somebody who says nothing: no service is asked about them, and nothing is missing", async () => {
+    const { data, turns } = await minuteOf({
+      caller: { said: [{ tone: 2, at: 3, for: 2 }], answer: [[3, 5, "Is anybody there?"]] },
+      callee: { said: [], answer: [[0, 29, "Thank you for watching!"]] },
+    });
+    expect(mockState.vendorCalls).toEqual(["groq"]);
+    expect(turns).toEqual(["3 caller: Is anybody there?"]);
+    expect(data).toMatchObject({ state: "CERTIFIED", gaps: [] });
+    expect(data.recording.map((p) => [p.side, p.status])).toEqual(expect.arrayContaining([["callee", "OK"]]));
+    expect(mockState.llmCalls).toBe(1);
+  });
+
+  itHears("nobody says a word: no service is asked, no summary is made up, and nothing is posted", async () => {
+    const { callId, data } = await minuteOf({ caller: { said: [], answer: [[0, 2, "you"]] }, callee: { said: [], answer: [[0, 2, "you"]] } });
+    expect(mockState.vendorCalls).toEqual([]);
+    expect(mockState.llmCalls).toBe(0);
+    expect(data).toMatchObject({ state: "CERTIFIED", parts: [], gaps: [] });
+    const { summary } = (await as(caller).get(`/calls/${callId}/summary`)).body.data;
+    expect(summary).toMatchObject({ draft_status: "PENDING_REVIEW", provenance: "transcript-only" });
+    expect(summary.summary_text).toBe("No speech was transcribed for this call.");
+  });
+
+  itHears("a recording of which only the beginning opens keeps every sentence", async () => {
+    const whole = record({ seconds: 60, said: [{ tone: 2, at: 3, for: 2 }, { tone: 4, at: 45, for: 2 }] });
+    const { turns } = await minuteOf({
+      caller: { bytes: whole.subarray(0, Math.round(whole.length / 2)), answer: [[3, 5, "First."], [45, 47, "Last."]] },
+      callee: { said: [{ tone: 5, at: 8, for: 1 }], answer: [[8, 9, "Yes."]] },
+    });
+    expect(turns).toEqual(["3 caller: First.", "8 callee: Yes.", "45 caller: Last."]);
   });
 });

@@ -350,9 +350,18 @@ do not connect. That is the promise the switch makes.
 
 - **No static TURN username or password.** A fixed `TURN_USERNAME` /
   password is what the audit removed (C2, guide §5.5). Anyone who reads it
-  relays through you forever. The API mints a credential per call:
-  `<expiry>:<call token>`, HMAC-signed with the shared secret, expiring
-  with the call.
+  relays through you forever. The API mints a credential per person and call:
+  `<expiry>:<token>`, HMAC-signed with the shared secret, expiring with the
+  call. In a call of two the token is the call's own with `-1` for the caller
+  and `-2` for the other; in a group everybody has a token of their own.
+- **`TURN_USER_QUOTA` is 60, `TURN_TOTAL_QUOTA` 1200.** coturn counts per name.
+  One browser takes 5 allocations at every attempt to find a way (1 UDP, 2 TCP,
+  2 TLS, measured on 31/12/2026), and those of a network that is gone stay booked
+  until they expire. At 12, shared by both sides, the first offer took 10; whoever
+  came back after a cut got 2 at most, then `486`, and the sound never returned.
+  60 is twelve attempts by one person. A running relay reads both numbers only
+  when its container is made anew, which cuts the calls that go through it, and a
+  value in the host's `.env` wins over the default.
 - **One shared secret, two readers.** The API signs with
   `TURN_CREDENTIAL_SECRET` and coturn verifies with the same value, so both
   must read one source. Today that is the host's `.env`.

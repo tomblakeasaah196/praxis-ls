@@ -222,8 +222,8 @@ TURN_EXTERNAL_IP=<public IP, behind cloud NAT only>
 TURN_TLS_PORT=0                                  # 443 or 5349 with TURN_TLS_CERT / TURN_TLS_KEY
 TURN_MIN_PORT=49152
 TURN_MAX_PORT=65535
-TURN_USER_QUOTA=12
-TURN_TOTAL_QUOTA=400
+TURN_USER_QUOTA=60                               # per person: 5 at every attempt, see 5.5
+TURN_TOTAL_QUOTA=1200
 TURN_MAX_BPS=64000
 STUN_URLS=                                       # empty: TURN_HOST's STUN, else Google's (stopgap)
 TURN_TLS_DIR=                                    # host dir with a nobody-readable cert copy
@@ -585,6 +585,8 @@ about a minute after hang-up whatever the call's length. Code:
    automatically. Each part's result is stored on its recording row and its
    words as a certified transcript row. No database connection is held while
    a provider works.
+   The server listens to the part first (30/12/2026, "The words nobody said"
+   below). Nobody speaks in it: it is finished, no provider is asked.
 4. Declare (POST /calls/:id/recording/complete { side, parts }). Each side
    says how many parts it made, 0 included, when its recorder stops.
 5. Finalise (`callfinal-<call>`), queued the moment both sides have declared
@@ -608,6 +610,45 @@ about a minute after hang-up whatever the call's length. Code:
    pinned above the composer (/comms?channel=<group>&summary=<call>, owner
    decision O3). A finalise started by the daily sweep never notifies.
 ```
+
+**The words nobody said (30/12/2026).** In a silence Whisper invents sentences:
+"Thank you for watching!", "you". A part of a call of two is still sent whole and
+at once, but the server listens to it as well (`smartcomm.call.voice.js`, with the
+`CAREFUL` ear) and `smartcomm.call.silence.js` leaves out a sentence that lies where
+nobody speaks.
+
+- **In doubt it stays**: it goes only when no voice is within 2 s of it, and no
+  voice in the 30 s around it is still without a sentence and long enough to be
+  these words. Whisper's times are mostly right to a second and sometimes wrong
+  by several, and it listens to 30 s at a time.
+- Everything stays when the part cannot be opened, or more than 3 s of it cannot,
+  and when the words have no times (Gemini gives none).
+- A part with no words has no transcript row. When nobody said a word on the whole
+  call, no model is asked for a summary: before, it made one up.
+- Measured on 60 short words ("oui", "ok", "allô", "it") in ten situations, with
+  invented sentences between them: 0 of 564 words lost, also with times that are
+  1.9 s wrong. Of the invented ones 419 of 420 go in a quiet room, an office, a loud
+  room and on mute. Beside a truck that reverses most stay (119 of 144), because its
+  beeper counts as a voice. The careful ear also hears a word that is as loud as the
+  noise around it, which a group's does not. Listening to two minutes takes under half
+  a second.
+- At a desk, 1,080 short words among key presses and mouse clicks: 0 are missed. Of 512
+  invented sentences between them 396 go. Nearly all that stay lie under fast typing
+  without a pause: the `pitch` of the careful ear is 0.8 and not 0.9 as in a group,
+  because at 0.9 it missed 5 words. A real word lost weighs more than a sentence nobody
+  said.
+- Counted on real calls of two (31/12/2026; 60 parts, 683 sentences, read only): 21
+  sentences would go and 662 stay. 650 touch a voice, 5 lie within 1 s of one, 6 within
+  2 s, 3 at 2 to 5 s, 2 at 5 to 10 s and 17 farther away. So the service's times are
+  good enough for a leeway of 2 s. The unclear ones were read by hand: one of the 21, a
+  single short word, may have been said. 2 parts are silent from end to end, and every
+  part could be opened whole.
+- **Not solved: a sentence in a third language**, Norwegian in an English part. The
+  request names no language, because naming one makes Whisper translate the other.
+  The answer names one language for the whole part and none for a sentence, so
+  nothing in it says which sentence is foreign. It is rare: 2 of the 683 sentences have
+  a letter that neither French nor English uses. Left as it is.
+- Transcripts from before are not touched.
 
 **Re-runs.** Finalise is idempotent: with nothing new since `finalised_at` it
 calls no provider and no LLM. A part that settles later (an admin's re-run)
@@ -710,9 +751,13 @@ parallel, not sequence:
    app's microphone when its screen goes dark, so on phones and tablets
    `call-awake.ts` holds the lock from dial or answer until the end, takes it
    again whenever the browser lets it go, and says once that the screen must stay
-   on where the lock is refused. Eight seconds without a touch cover the call
-   screen in black with a slider, so that a cheek presses nothing (audit E13,
-   field note FN-6). A looping audio element also runs while connected. The
+   on where the lock is refused. Without a touch the call screen covers itself
+   in black, with a slider, so that a cheek presses nothing (audit E13, field
+   note FN-6). How soon depends on where the sound plays, by the same list as the
+   sound button (`use-call-cover.ts`, 31/12/2026): 8 s on the earpiece, 20 s there
+   once somebody has slid it open in this call, 20 s where the browser does not say
+   (iPhone), 60 s on the loudspeaker or in a headset. A change of route starts the
+   new time and never opens a cover. A looping audio element also runs while connected. The
    remote `<audio playsinline autoplay>` element
    doubles as the media-session anchor so the OS treats the call as playing
    media (the same reason voice notes already use an `<audio>` element).
@@ -928,13 +973,17 @@ PR-2; a PR-1 call is a normal call.)
 ### 5.5 TURN security
 
 (Rewritten by calls audit PR-3, C1–C3.) Credentials are minted only for a
-RINGING or IN_CALL call. The username is `<expiry>:<turn_token>`, a random
-token stored on the call row, so relay logs name the call and never a person;
-the TTL is the call's remaining allowance plus 60 s. `coturn` runs from
+RINGING or IN_CALL call. The username is `<expiry>:<turn_token>-1` for the caller
+and `-2` for the other: a random token stored on the call row, so relay logs name
+the call and the side and never a person; the TTL is the call's remaining
+allowance plus 60 s. Each side has a name of its own because coturn counts per
+name (`TURN_USER_QUOTA`): sharing one, 10 of 12 were taken by the first offer
+(5 a browser, measured 31/12/2026), and whoever came back after a cut found none
+left. `coturn` runs from
 `docker/coturn/docker-entrypoint.sh` with `use-auth-secret` and
 `static-auth-secret` (the API's `TURN_CREDENTIAL_SECRET`), denies private,
 loopback, link-local, CGNAT and ULA peers, has no TCP relay, and has
-per-credential and total quotas and a bandwidth cap. `scripts/turn-check.sh`
+per-person (60) and total (1200) quotas and a bandwidth cap. `scripts/turn-check.sh`
 proves allocation and the refusals on a deployed relay. **MUST NOT** ship a
 static `--user` in compose.
 

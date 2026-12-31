@@ -5,7 +5,7 @@
  * the lock screen, which names nobody.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import type { CallScreen, ChannelMember } from "@/lib/smartcomm-api";
@@ -131,6 +131,24 @@ describe("the call screen of a group", () => {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Remove from Call" }));
     expect(actions.onRemove).toHaveBeenCalledWith("u4");
     expect(await axe(view.container)).toHaveNoViolations();
+  });
+
+  it("on a phone the black cover comes over the faces, and never over a shared screen", () => {
+    vi.useFakeTimers();
+    const touch = vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: /coarse/.test(query), media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList);
+    const covered = () => screen.queryByRole("button", { name: "Show the Call Controls" }) !== null;
+    try {
+      const looks = stage({ picture: <p>Their screen</p> });
+      act(() => void vi.advanceTimersByTime(5 * 60_000));
+      expect(covered()).toBe(false);
+      looks.view.unmount();
+      stage();
+      act(() => void vi.advanceTimersByTime(5 * 60_000));
+      expect(covered()).toBe(true);
+    } finally {
+      touch.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("beside a large picture on a computer a few people keep their size", () => {

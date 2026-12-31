@@ -198,6 +198,13 @@ export const RECOVERING_CHECK_MS = 5_000;
 /** Without sound for this long and not a word from the other side either: a live
  *  connection that is up may be a dead one that has not noticed. Opened again. */
 const QUIET_LINE_MS = 6_000;
+/** A live connection that is still opening has this long before it is opened
+ *  anew: at 500 ms each way it needs 6 s, with losses up to 11 (measured). */
+export const LINE_OPENS_IN_MS = 12_000;
+/** Less once the server has answered an ordinary question meanwhile. That takes
+ *  one way there and back at least, opening the line about five: an attempt that
+ *  is not up after eight such answers and 2 s went out into nothing. */
+const hangsAfter = (answerMs: number) => Math.min(LINE_OPENS_IN_MS, 2_000 + 8 * answerMs);
 /** The server has this long to say that they are away and not lost. */
 const THEY_ARE_AWAY_MS = 1_500;
 /** Coming back to a call, the server is asked again this often. */
@@ -487,9 +494,10 @@ function parkedIsOver(patch: { call?: Call | null; endedReason: EndedReason }): 
 /**
  * How does a call of mine stand? Over there means over here: the end is an
  * event, and an event sent while the live connection was away, or while this
- * page was locked, is simply gone (field note FN-5).
+ * page was locked, is simply gone (field note FN-5). Says whether the server
+ * answered.
  */
-async function checkCall(callId: string): Promise<void> {
+async function checkCall(callId: string): Promise<boolean> {
   const known = () => (holding() && state.call?.call_id === callId ? state.call : parked?.row.call_id === callId ? parked.row : null);
   let now: CallState;
   try {
@@ -499,18 +507,20 @@ async function checkCall(callId: string): Promise<void> {
     const over = err instanceof ApiError && (err.status === 404 || (err.status === 401 && keyOf(callId) !== null));
     if (over && known()) endHere(callId, { endedReason: "ended" });
     /* @silent:parse — no answer decides nothing; the next beat asks again. */
-    return;
+    return false;
   }
   const row = known();
-  if (!row) return;
+  if (!row) return true;
   if (now.status !== "IN_CALL" && now.status !== "RINGING") {
-    return endHere(callId, { call: { ...row, ...now }, endedReason: now.end_reason ?? "ended" });
+    endHere(callId, { call: { ...row, ...now }, endedReason: now.end_reason ?? "ended" });
+    return true;
   }
   // While the caller's own choice is on its way, it is newer than this.
   if (recordingWish?.callId !== callId) recordingIs(callId, now.recording_enabled, now.recording_on_at);
-  if (now.status !== "IN_CALL" || state.call?.call_id !== callId) return;
+  if (now.status !== "IN_CALL" || state.call?.call_id !== callId) return true;
   answered(now);
   applyHold(callId, now);
+  return true;
 }
 
 /** The other person has answered: the ring and its countdown are over, and
@@ -1641,15 +1651,22 @@ function makeEngine(
         } else set({ recovering });
         if (recovering) {
           void checkCall(callId);
-          recoveryCheckTimer = setInterval(() => {
+          const beat = setInterval(() => {
             // An attempt that went out into nothing, as the network came back,
-            // is waited for for 20 s: longer than the call has.
-            if (!theLine().connected) renewCommsSocket();
-            void checkCall(callId);
+            // is waited for for 20 s: longer than the call has. One that is only
+            // slow is left to finish; how quickly the server answers an ordinary
+            // question meanwhile tells the two apart.
+            if (!theLine().connected) renewCommsSocket(LINE_OPENS_IN_MS);
+            const asked = Date.now();
+            void checkCall(callId).then((said) => {
+              if (said && recoveryCheckTimer === beat && !theLine().connected) renewCommsSocket(hangsAfter(Date.now() - asked));
+            });
           }, RECOVERING_CHECK_MS);
+          recoveryCheckTimer = beat;
           const since = Date.now();
           quietLineTimer = setTimeout(() => {
-            if (heardAt < since && theLine().connected) renewCommsSocket();
+            // One that was opened since is no dead one: it has only just come up.
+            if (heardAt < since && theLine().connected) renewCommsSocket(Date.now() - since);
           }, QUIET_LINE_MS);
         }
         // Back after a drop: whatever was said about a microphone meanwhile

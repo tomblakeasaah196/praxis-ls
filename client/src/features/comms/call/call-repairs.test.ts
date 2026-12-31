@@ -39,6 +39,8 @@ const W = vi.hoisted(() => {
     line: null as ReturnType<typeof makeSocket> | null,
     lineKey: "",
     renewed: 0,
+    /** How old the line had to be, each time it was asked for anew. */
+    olderThan: [] as number[],
     api: {} as Record<string, (...a: unknown[]) => Promise<unknown>>,
     asked: [] as unknown[][],
     errors: [] as Array<{ name: string; message: string }>,
@@ -52,7 +54,7 @@ vi.mock("@/lib/comms-socket", () => ({
   onCommsSocketClosed: (fn: () => void) => { W.locked = fn; },
   openCallLine: (key: string) => { W.lineKey = key; return (W.line = W.makeSocket()); },
   closeCallLine: () => { W.line = null; },
-  renewCommsSocket: () => { W.renewed += 1; },
+  renewCommsSocket: (olderThan = 0) => { W.renewed += 1; W.olderThan.push(olderThan); },
 }));
 vi.mock("@/lib/error-reporting", async (real) => ({
   ...(await real<typeof import("@/lib/error-reporting")>()),
@@ -119,6 +121,7 @@ beforeEach(() => {
   W.socket = W.makeSocket();
   W.line = null;
   W.renewed = 0;
+  W.olderThan.length = 0;
   W.ready = async () => true;
   W.asked.length = 0;
   W.errors.length = 0;
@@ -660,6 +663,41 @@ describe("the live connection during a call", () => {
     W.renewed = 0;
     await wait(6_000);
     expect(W.renewed).toBe(0);
+  });
+
+  it("no sound and the line is still opening: a slow one is left to finish, one that hangs is not", async () => {
+    const s = await start();
+    await onACall(s);
+    // How long the server takes for an ordinary question; null, it never answers.
+    let takes: number | null = null;
+    W.api.getCallState = () => new Promise((done) => {
+      if (takes !== null) setTimeout(() => done({ call_id: "c1", status: "IN_CALL" }), takes);
+    });
+    pcs[0].setSound(false);
+    W.socket.connected = false;
+    await wait(4_000);
+    const named = async (answers: number | null) => {
+      takes = answers;
+      W.olderThan.length = 0;
+      await wait(10_000);
+      return [...new Set(W.olderThan)].sort((a, b) => a - b);
+    };
+    // Nothing gets through: nobody can tell, so it has all the time it may need.
+    expect(await named(null)).toEqual([12_000]);
+    // 500 ms each way: a question takes a second, the line six.
+    expect(await named(1_000)).toEqual([10_000, 12_000]);
+    // A quick network, and the line is still not up: it hangs.
+    expect(await named(50)).toEqual([2_400, 12_000]);
+  });
+
+  it("no sound and not a word: a line that came up since is not taken for a dead one", async () => {
+    const s = await start();
+    await onACall(s);
+    pcs[0].setSound(false);
+    await wait(4_000);
+    expect(s.now().recovering).toBe(true);
+    await wait(6_000);
+    expect(W.olderThan).toEqual([6_000]);
   });
 
   it("no sound, and the other side is heard: the line is well and is left alone", async () => {

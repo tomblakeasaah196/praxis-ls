@@ -106,7 +106,7 @@ device where the quirks live.
 | # | Script | A |
 | --- | --- | --- |
 | Q1 | Dial, and **force-quit the app while the mic permission prompt is still on screen**. Reopen the app and dial again. The mic prompt appears and the call connects — no silent, permanent loss of capture (WebKit bug 252465). | PENDING |
-| Q2 | Start a call, put the phone down and do not touch it for longer than its screen-sleep time. Since 29/12/2026 a call holds the screen on (field note FN-6): the screen stays lit, turns **black with the time and a slider** after 8 seconds, and **both sides still hear each other**. Press the black screen with a palm: nothing happens. Slide: the controls are back. Record the iOS version. | PENDING |
+| Q2 | Start a call, put the phone down and do not touch it for longer than its screen-sleep time. Since 29/12/2026 a call holds the screen on (field note FN-6): the screen stays lit, turns **black with the time and a slider** after 20 seconds (on an Android phone after 8 on the earpiece, and after 60 on the loudspeaker or in a headset), and **both sides still hear each other**. Press the black screen with a palm: nothing happens. Slide: the controls are back. Record the iOS version. | PENDING |
 | Q3 | Turn on Low Power Mode (some versions then refuse the lock) and start a call. Either the screen stays on as in Q2, or the call says once *"Keep the screen on during this call. When it goes dark, this phone stops the microphone."* Write down which. | PENDING |
 
 ---

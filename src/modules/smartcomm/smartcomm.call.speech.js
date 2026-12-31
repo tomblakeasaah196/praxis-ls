@@ -2,7 +2,7 @@
  * The parts of a group call, from sound to words (guide G4).
  *
  * A part of a call of two goes to the speech service as it is, and nothing here
- * touches it (`transcribePartJob`). In a group each person is silent most of the
+ * touches it but `voiceIn` (`transcribePartJob`). In a group each person is silent most of the
  * time, so a part is listened to first and only the voice in it is sent, together
  * with what the same person said in their other waiting parts:
  *
@@ -61,13 +61,18 @@ async function soundOf(part) {
 
 /* ── Listen ──────────────────────────────────────────────────────────────── */
 
-/** Where in a waiting part is a voice, or null when it could not be listened to.
- *  That says nothing about what is in it. */
-async function voiceIn(part) {
+/** Where in a waiting part is a voice, or null when it could not be listened to,
+ *  or not all but `unopenedSeconds` of it. That says nothing about what is in it. */
+async function voiceIn(part, { ear, unopenedSeconds = Infinity } = {}) {
   try {
-    return listen(await soundOf(part), RATE);
+    const samples = await soundOf(part);
+    const opened = samples.length / RATE;
+    if (Number(part.duration_seconds) - opened > unopenedSeconds) {
+      throw new Error(`only ${Math.round(opened)} of ${part.duration_seconds} seconds could be opened`);
+    }
+    return listen(samples, RATE, ear);
   } catch (err) {
-    logger.warn({ err, recording_id: part.recording_id }, "call: a part of a group could not be listened to; it goes whole");
+    logger.warn({ err, recording_id: part.recording_id }, "call: a part could not be listened to; it goes whole");
     return null;
   }
 }
@@ -429,4 +434,4 @@ async function store(client, { callId, side, call, parts, result, attempts }) {
   await repo.insertTranscriptRows(client, { callId, side, rows });
 }
 
-module.exports = { groupPartJob, GIVE_UP_MS };
+module.exports = { groupPartJob, voiceIn, GIVE_UP_MS };

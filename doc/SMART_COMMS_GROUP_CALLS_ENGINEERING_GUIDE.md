@@ -919,7 +919,7 @@ code with a fresh head.
 
 One-to-one calls, today's screens. No group code. **Auto-merge off.**
 
-> **BUILT 30/12/2026.** Migration `16520`. What differs from the text below:
+> **BUILT 30/12/2026.** Migration `16520`. **ON LIVE since 30/12/2026, 04:19 UTC.** What differs from the text below:
 >
 > - **"This call is not recorded." shows always**, also where the company has
 >   recording off: everyone sees whether a call is recorded, and no line at all is
@@ -1119,7 +1119,8 @@ work.
 
 `feat(comms): group calls on the server, behind a switch`
 
-> **BUILT 30/12/2026.** Migrations `16530` (tenant), `0161` (platform), seed `91994`.
+> **BUILT 30/12/2026.** Migrations `16530` (tenant), `0161` (platform), seed `91994`. **ON LIVE since
+> 30/12/2026, 08:59 UTC.**
 > The service is eight files, each with one job: `rules` (decides, reads nothing),
 > `turn` (one change under the locks, and what follows from it), `service` (what a
 > person does), `clock` (what happens when nobody does anything), `tell` and `ring`
@@ -1269,6 +1270,7 @@ the integration tests, with the call server replaced by a small stand-in.
 `feat(comms): group calls: start, join, add someone, host powers`
 
 > **BUILT 30/12/2026.** Everything is in `client/src/features/comms/call/`:
+> (**ON LIVE since 30/12/2026, 11:32 UTC**; the last points 16:15 UTC.)
 >
 > - `group-session.ts` is the state of the group on this device; `one-call.ts` holds one
 >   call at a time, whichever kind.
@@ -1395,7 +1397,8 @@ back in the room; one-to-one calls behave as before.
 
 **Auto-merge off:** it changes the pipeline one-to-one calls use.
 
-> **BUILT 30/12/2026, the server's part.** Migration `16540`. The pipeline is now
+> **BUILT 30/12/2026, the server's part.** Migration `16540`. **ON LIVE since 30/12/2026,
+> 19:46 UTC, and switched on for the first company 5 minutes later.** The pipeline is now
 > several files: `smartcomm.call.sides.js` (who the sides are, and their stays),
 > `smartcomm.call.transcript.js` (the words, put together), `smartcomm.call.echo.js`,
 > `smartcomm.call.voice.js` and `smartcomm.call.prompt.js`. What differs from the
@@ -1462,7 +1465,8 @@ back in the room; one-to-one calls behave as before.
 > person in a group), `smartcomm.call.voice.js` (where a voice is),
 > `smartcomm.call.clips.js` (what goes in one request, and every word back in its
 > place), `services/ai/speech-audio.service.js`. A part of a call of two is sent whole,
-> as before. What differs from the text below:
+> as before, and only what nobody said is left out of the answer
+> (`SMART_COMMS_CALLS_ENGINEERING_GUIDE.md` §4.5). What differs from the text below:
 >
 > - **The server listens, and not the recorder in the browser.** A browser slows the
 >   clock of a hidden tab, so a meter there would miss words, and nobody would know;
@@ -1659,6 +1663,76 @@ one-to-one transcripts are identical to before on the same recordings.
 
 `feat(comms): show a Praxis page or a window in a call`
 
+> **BUILT 31/12/2026, for group calls.** **ON LIVE since 31/12/2026, 09:30 UTC.** In a call of two it is a pull request of its own.
+>
+> | File (`client/src`) | What it does |
+> | --- | --- |
+> | `components/ui/on-top.ts`, `top-layer.tsx` | the browser's top layer: the call, the pop-ups, and whatever else comes by itself (clock-out question, errors, offline) stand outside the picture |
+> | `features/comms/call/screen-capture.ts` | the browser's own chooser, and the page limited to the page |
+> | `features/comms/call/group-show.ts` | who shares, and what is said of it |
+> | `features/comms/call/room-picture.ts` | my picture out, theirs in |
+> | `features/comms/call/picture-pace.ts` | the voices first |
+> | `features/comms/call/group-show-stage.tsx`, `-surfaces.tsx`, `-here.tsx` | what people see |
+> | `features/comms/call/pinch.ts`, `pinch-frame.tsx` | two fingers |
+>
+> Server: `smartcomm.group-call.show.js`, `POST /calls/:id/show`. What differs from the
+> text below:
+>
+> **Before anybody may share on a server:** `docker/sfu/livekit.yaml` has a `video:`
+> block that the call server reads when it starts. A deploy does not start it again:
+> run `scripts/group-calls-setup.sh --update`, which waits until no room is in use.
+> Without it sharing works, but on a weak line the voices lose up to a third for two
+> seconds, again and again.
+>
+> **What people see**
+>
+> - One verb everywhere: **Share** / Partager. The text below still says Show.
+> - A shared page brings the call down to its bar, and back to the view it had when it
+>   stops. A whole screen is refused with a sentence.
+> - Where the browser cannot limit the picture to the page, This Praxis Page is not
+>   offered, rather than shared with the call in it.
+> - While a page is shared, pop-ups stand at the left and are not in the picture. While
+>   another window is shared, they wait in the bell, in every tab.
+> - Computers have Full Screen. A press makes the picture large, Escape small again.
+> - On a small phone the faces beside a picture are small, four in a row. A phone turned
+>   on its side gives the picture all of it; the keys go after 4 s, and the touch that
+>   brings them back presses nothing.
+> - Every large picture says whether the call is recorded, because it covers the line
+>   that says it.
+> - Praxis locked: a shared page stops; another window goes on, with Stop Sharing on the
+>   lock. After a refresh: "Your screen is no longer shared", Share Again, Dismiss.
+> - A page from before this version cannot draw a picture: whoever shares reads whose,
+>   by name. A page that draws one is version 4 (`CALL_APP`).
+>
+> **The voices first, in three steps and not two:** sharp, small and slow (one a second),
+> paused. More than 3 % of a voice made up for more than 3 s is one step down, more than
+> 10 % at once. The 3 % of the text below took the picture away for one short moment of a
+> bad line.
+>
+> - Two sizes are sent: sharp (at most 800 kbit/s, 5 a second) and small (960 wide,
+>   150 kbit/s, 2 a second). Everybody begins with the small one. The sharp one comes when
+>   the line has shown that it carries 1.2 Mbit/s: after about 2 s on a computer, 10 s on
+>   a phone.
+> - The line is measured from the pages themselves: how long one took to come in. The
+>   middle one of many counts, not the average.
+>
+> **Traps**
+>
+> - LiveKit takes a size that sends nothing for 2 s for gone, and sends the other one
+>   whatever the viewer asked for. A still page sends nothing. Hence the `video:` block.
+> - Both sides of what is sent are even. The graphics card of a Windows computer refuses
+>   a picture with an odd side and does not say so.
+> - Of something that stands still the browser takes one picture a second at the most:
+>   when a share begins, and when somebody joins, it is asked four times a second for 3 s
+>   (`stir`).
+> - Tests: Chrome with a pretended microphone cannot leave the call out of the picture,
+>   so whoever shares gets their voice by script; a window off the screen is never
+>   painted by Windows and arrives white.
+>
+> **Known limits.** Whoever chooses in Another Window the very window Praxis is in shows
+> the call too: no browser says which window was chosen. **Not tested:** real phones, a
+> mobile network, the relay, and Safari or Firefox for the person who shares.
+
 - **This Praxis Page** first, **Another Window** second. Computers only; on other
   devices the button is absent, not refused.
 - Praxis's own page, tested recipe in §7.4: capture this tab, keep only
@@ -1758,12 +1832,14 @@ setting. Keep the current filter if GTCRN fails to start or falls behind.
    back muted; the person opens it.
 4. **Muting by the host is instant, opening is refused** by the call server
    itself (`remote unmute not enabled`). Leave it so.
-5. **The relay's limits are made for two voices.** `TURN_USER_QUOTA` is 12
-   connections per credential, and one-to-one calls use one credential per call:
-   give each participant their own `turn_token`, and teach `turnFor`, which knows
-   only the caller and the callee. `TURN_MAX_BPS` is 64,000 bytes a second (512
+5. **The relay's limits are counted per name.** `TURN_USER_QUOTA` is 60 places
+   per credential since 31/12/2026: a browser takes 5 at every attempt, and those
+   of a network that is gone stay booked. It was 12, and a call of two shared one
+   credential, so whoever came back after a cut found none left. Every participant
+   of a group has their own `turn_token`; in a call of two each side signs with its
+   own name made from the call's. `TURN_MAX_BPS` is 64,000 bytes a second (512
    kbit/s): eight voices just fit, a screen does not; the script of G1 raises it to
-   200,000. `TURN_TOTAL_QUOTA` is 400 for everybody: so the app enters the
+   200,000. `TURN_TOTAL_QUOTA` is 1200 for everybody: so the app enters the
    room **without** the relay first, and only tries with it when that fails,
    otherwise groups could use up the relay one-to-one calls need. The relay does
    reach the call server on the same machine (tested with our own
