@@ -96,9 +96,7 @@ export function RequestPaymentButton({
         principal_part: principalPart,
         interest_part: interestPart,
       });
-      toast.success(
-        `${tr("Payment request")} ${cr.doc_number || cr.ref || ""} ${tr("sent to Finance")}`.replace(/\s+/g, " ").trim(),
-      );
+      toast.success(tr("The payment request is sent for approval."));
       reload();
       onRequested?.(cr);
     } catch (err) {

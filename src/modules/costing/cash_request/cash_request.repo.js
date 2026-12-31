@@ -7,6 +7,7 @@ const { requestDueSql } = require("../../../shared/finance/request-due.sql");
 const { STAGES } = require("./cash_request.rules");
 const { sortable } = require("../../../shared/records/changed-at");
 const { paperOnSheetSql } = require("../../../shared/finance/cost-entry-sql");
+const { acrossTheWall } = require("../../../shared/db/viewer");
 
 const insertCR = (client, data) => insertOne(client, "cash_request", data);
 const getCR = (client, id) => getById(client, "cash_request", "cash_request_id", id);
@@ -35,6 +36,43 @@ async function getCRForUpdate(client, id) {
  */
 const holdSource = (client, { kind, id }) =>
   client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`payment_request:${kind}:${id}`]);
+
+/**
+ * The company of what asked for the money, by kind. Read here and not from the
+ * source's `describe`, which refuses to describe what is paid already. What is
+ * recorded after the fact has none: its account says whose money left.
+ */
+const LOAN_COMPANY = "SELECT entity_id FROM debt_engagement WHERE debt_engagement_id = $1";
+const SOURCE_COMPANY = Object.freeze({
+  SUPPLIER_INVOICE: "SELECT entity_id FROM supplier_invoice WHERE supplier_invoice_id = $1",
+  PURCHASE_ORDER: "SELECT entity_id FROM purchase_order WHERE po_id = $1",
+  PAYROLL: "SELECT entity_id FROM payroll_run WHERE payroll_run_id = $1",
+  SALARY_ADVANCE: "SELECT COALESCE(a.entity_id, (SELECT e.entity_id FROM employee e WHERE e.employee_id = a.employee_id)) AS entity_id FROM salary_advance a WHERE a.salary_advance_id = $1",
+  LOAN_REPAYMENT: LOAN_COMPANY,
+  LOAN_ADVANCE: LOAN_COMPANY,
+  LOAN_FEE: LOAN_COMPANY,
+  TAX: "SELECT entity_id FROM tax_declaration WHERE tax_declaration_id = $1",
+  CLIENT_REFUND: "SELECT entity_id FROM invoice WHERE invoice_id = $1",
+  DEPOSIT_REFUND: "SELECT COALESCE(je.entity_id, d.entity_id) AS entity_id FROM advance a LEFT JOIN dossier_visible d ON d.dossier_id = a.dossier_id LEFT JOIN journal_entry je ON je.entry_id = a.entry_id WHERE a.advance_id = $1",
+  ASSET_PURCHASE: "SELECT entity_id FROM asset WHERE asset_id = $1",
+});
+
+/**
+ * The companies a request can be numbered in: its file's, that of what asked for
+ * the money, that of the account it is paid from, and its requester's. Read
+ * across the company wall: the approver may be kept to another company, and only
+ * the number is made of it.
+ */
+const companiesOf = acrossTheWall(async (client, cr) => {
+  const { rows: [own] } = await client.query(
+    `SELECT (SELECT entity_id FROM dossier_visible WHERE dossier_id = $1) AS file,
+            (SELECT entity_id FROM treasury_account WHERE treasury_account_id = $2) AS account,
+            (SELECT entity_id FROM employee WHERE employee_id = (SELECT employee_id FROM app_user WHERE user_id = $3)) AS requester`,
+    [cr.dossier_id || null, cr.treasury_account_id || null, cr.requested_by || null],
+  );
+  const asked = cr.source_id && Object.hasOwn(SOURCE_COMPANY, cr.source_kind) ? SOURCE_COMPANY[cr.source_kind] : null;
+  return { ...own, source: asked ? ((await client.query(asked, [cr.source_id])).rows[0] || {}).entity_id || null : null };
+});
 
 /** Σ of the payment children — the source of truth for disbursed_amount. */
 async function paymentsTotal(client, id) {
@@ -185,6 +223,13 @@ function filterSql(q = {}, params = [], alias = "") {
 
 const ORDER = sortable("cash_request", "cr", { created_at: "cr.created_at", due_on: requestDueSql("cr") });
 
+/** The reference of the request's file, as this reader may see it. */
+const fileRef = async (client, dossierId) =>
+  (dossierId ? ((await client.query("SELECT ref FROM dossier_visible WHERE dossier_id = $1", [dossierId])).rows[0] || {}).ref || null : null);
+
+/** The reference of the file a request is for: what it is named by until it has its number. */
+const FILE_REF = "(SELECT d.ref FROM dossier_visible d WHERE d.dossier_id = cr.dossier_id) AS dossier_ref";
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -214,7 +259,7 @@ async function list(client, q = {}) {
             COALESCE((SELECT SUM(l.budget_amount)
                         FROM cash_request_line l
                        WHERE l.cash_request_id = cr.cash_request_id), 0) AS total_budget,
-            ${requestDueSql("cr")} AS due_on, ${ORDER.changed}, ${TOTAL_COL}
+            ${requestDueSql("cr")} AS due_on, ${FILE_REF}, ${ORDER.changed}, ${TOTAL_COL}
        FROM cash_request cr ${where}
       ORDER BY ${first}${ORDER.by(q, "cr.created_at DESC")}, cr.cash_request_id
       LIMIT $1 OFFSET $2`,
@@ -384,7 +429,7 @@ async function lastRejectionNote(client, entityRef) {
 module.exports = {
   lastRejectionNote, askedForSource, requestsForSource, paidForSource, dueOf, askedBills,
   insertCR, getCR, getCRForUpdate, paymentsTotal,
-  insertLine, updateLine, deleteLinesExcept, lineIdentities, linesWithPaperOnSheet, holdSource, chartAccounts, listLines,
+  insertLine, updateLine, deleteLinesExcept, lineIdentities, linesWithPaperOnSheet, holdSource, SOURCE_COMPANY, companiesOf, fileRef, chartAccounts, listLines,
   insertPayment, listPayments, getPayment, updatePayment,
   update, list, kpis, paymentOfEntry,
 };

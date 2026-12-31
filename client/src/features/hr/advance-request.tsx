@@ -479,7 +479,7 @@ export function AdvanceRequestQueue({
       // Approving also asks Finance to pay it out (PAY-06). Say which happened.
       const pay = out.payment;
       if (pay?.error) toast.error(tv("Approved, but the payment was not requested: {{why}}", { why: serverWords(pay.error) }));
-      else if (pay?.doc_number) toast.success(tv("Approved. Finance is asked to pay it: {{number}}.", { number: pay.doc_number }));
+      else if (pay?.cash_request_id) toast.success(tr("Approved. Finance is asked to pay it."));
       else toast.success(tr("Approved. The deduction is on the list below."));
       onChanged();
     } catch (err) {

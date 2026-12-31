@@ -53,6 +53,7 @@
 
 const { logger } = require("../../config/logger");
 const unnumbered = require("../records/unnumbered-paper");
+const { moneyText } = require("../text/figures");
 
 /** Who a quotation is for: its client, else the company that asked, else the lead. */
 const QUOTED_TO = "COALESCE(NULLIF(c.name, ''), NULLIF(q.requester_company, ''), NULLIF(l.company_name, ''), NULLIF(l.contact_name, ''))";
@@ -262,11 +263,15 @@ const REGISTRY = {
     party: `CASE WHEN t.doc_number IS NULL THEN COALESCE(d.ref, q.public_ref) ELSE COALESCE(${COSTED_FOR}, d.ref, q.public_ref) END`,
   },
   cash_request: {
-    noun: "Cash request",
-    from: "cash_request t",
+    // Numbered when it is approved. Until then: "Payment request for
+    // SLAS-OPS-2026-0001, 250,000 XAF", or who or what it pays when it has no file.
+    noun: "Payment request",
+    from: "cash_request t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id",
     pk: "t.cash_request_id",
     label: "t.doc_number",
-    party: "t.beneficiary",
+    draft: "'for ' || COALESCE(d.ref, NULLIF(t.beneficiary, ''), NULLIF(left(t.overhead_justification, 60), ''), 'the office')",
+    party: "CASE WHEN t.doc_number IS NOT NULL THEN t.beneficiary END",
+    unnumbered: { amount: "t.amount", currency: "t.currency" },
   },
   dossier_reconciliation: {
     noun: "Reconciliation",
@@ -429,6 +434,7 @@ function buildSql(entry) {
     `SELECT ${label}::text AS label, ` +
     `${entry.party ? `(${entry.party})::text` : "NULL::text"} AS party, ` +
     `${entry.who ? `(${entry.who})::text` : "NULL::text"} AS who ` +
+    (entry.unnumbered ? `, CASE WHEN (${entry.label}) IS NULL THEN ${entry.unnumbered.amount} END AS amount, ${entry.unnumbered.currency} AS currency ` : "") +
     `FROM ${entry.from} WHERE ${entry.pk} = $1 LIMIT 1`
   );
 }
@@ -481,7 +487,8 @@ async function resolve(client, entityRef) {
     const row = rows && rows[0];
     const label = row ? clean(row.label) : null;
     if (!label) return null;
-    return { noun: entry.noun, label, party: clean(row.party), who: clean(row.who) };
+    // How much, for a record that has no number to be told apart by.
+    return { noun: entry.noun, label, party: clean(row.party) || (Number(row.amount) > 0 ? moneyText(row.amount, row.currency) : null), who: clean(row.who) };
   });
 }
 

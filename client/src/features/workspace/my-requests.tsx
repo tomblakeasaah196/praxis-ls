@@ -47,7 +47,7 @@ import * as api from "@/lib/costing-api";
 import * as procurement from "@/lib/procurement-api";
 import { CashRequestForm } from "@/features/costing/cash-request-form";
 import { CashRequest360Modal } from "@/features/costing/cash-request-360";
-import { statusLabel, statusTone } from "@/features/costing/cash-request-model";
+import { requestName, statusLabel, statusTone } from "@/features/costing/cash-request-model";
 import { RegieDetail, WindowPill } from "@/features/costing/regie-detail";
 import { PrForm } from "@/features/procurement/purchase-requests";
 import { prStanding } from "@/features/procurement/purchase-request-model";
@@ -86,7 +86,7 @@ function PaymentRequests() {
     {
       key: "ref",
       label: tr("Reference"),
-      render: (r) => <span className="num">{r.doc_number || tr("Not yet numbered")}</span>,
+      render: (r) => <span className="num">{requestName(r)}</span>,
     },
     {
       key: "for",
@@ -146,7 +146,7 @@ function PaymentRequests() {
       {open && (
         <CashRequest360Modal
           id={open.cash_request_id}
-          reference={open.doc_number}
+          reference={requestName(open)}
           port={api.MY_REQUESTS}
           onClose={() => setOpen(null)}
           onChanged={reload}

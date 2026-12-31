@@ -67,8 +67,8 @@ module.exports = {
     const b = req.body;
     const proof = await signingProof.fromRequest(req);
     const data = await req.tenantDb((c) => service.transition(c, { id: req.params.id, to: b.to, entityId: b.entity_id, date: b.date, reason: b.reason, overBudgetReason: b.over_budget_reason, actor: actor(req), proof }));
-    // Submitting numbers + captures the request — mint its PDF then too.
-    if (data && b.to === "SUBMITTED") {
+    // Submitting captures the request and approving gives it its number: its PDF is made at both.
+    if (data && ["SUBMITTED", "APPROVED"].includes(b.to)) {
       enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "CASH_REQUEST", recordId: req.params.id });
     }
     // A payroll paid by its request: the payslips go out as they did when the

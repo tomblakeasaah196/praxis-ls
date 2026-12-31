@@ -40,6 +40,7 @@ import {
 import {
   CASH_REQUEST_BASE,
   categoryLabel,
+  requestName,
   statusLabel as cashStatusLabel,
   statusTone as cashStatusTone,
 } from "./cash-request-model";
@@ -1419,7 +1420,7 @@ export function CashRequestsPage() {
           className="num font-medium text-foreground underline-offset-2 hover:underline"
           to={`${CASH_REQUEST_BASE}/${r.cash_request_id}`}
         >
-          {r.doc_number || r.ref || tr("Not yet numbered")}
+          {requestName(r)}
         </Link>
       ),
     },

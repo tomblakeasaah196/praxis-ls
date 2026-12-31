@@ -752,13 +752,24 @@ const SIGNABLE = Object.freeze([...BUILDERS.keys()]);
 const isSignable = (docType) => typeof docType === "string" && BUILDERS.has(docType);
 
 /**
+ * A paper gets its number when it is approved (owner, 31/12/2026), so whoever
+ * signed on the way there signed it without one, and it had this in its place:
+ * `unnumbered`, from the loader. Being given its number is not a change to what
+ * they signed, and it is the only difference this looks past.
+ */
+const asSigned = (doc, signed) =>
+  (doc && doc.unnumbered && signed && signed.number && signed.number === doc.unnumbered.number
+    ? { ...doc, ...doc.unnumbered } : doc);
+
+/**
  * Build the canonical payload for a doc type.
  *
  * `version` exists so a signature stored under v1 keeps verifying after a v2
  * is introduced: pass the version from the signature row, not the current one,
  * and `signed`, the payload stored beside it (see `whole`).
  */
-function canonical(docType, doc, version = 1, signed = null) {
+function canonical(docType, record, version = 1, signed = null) {
+  const doc = asSigned(record, signed);
   // Map.get, inline — not a property read, and not behind a helper. See the
   // BUILDER_SOURCE docblock for why both of those matter.
   const builder = typeof docType === "string" ? BUILDERS.get(docType) : undefined;

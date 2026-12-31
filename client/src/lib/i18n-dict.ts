@@ -952,6 +952,11 @@ export const en = {
     "Cash request {{ref}}": "Cash request {{ref}}",
     "Cash request, second approval": "Cash request, second approval",
     "Cash request_record": "Cash request",
+    "Payment request_record": "Payment request",
+    "This request cannot be given its number: nothing says which company it is for. Set the company of the person who asked, on their employee record, then approve it again.":
+      "This request cannot be given its number: nothing says which company it is for. Set the company of the person who asked, on their employee record, then approve it again.",
+    "Payment request for {{who}}": "Payment request for {{who}}",
+    "the office": "the office",
     "Cash requests": "Cash requests",
     "Cash returned": "Cash returned",
     "Cash returned_advance": "Cash returned",
@@ -12997,7 +13002,7 @@ export const en = {
     "What the next payroll takes is not complete": "What the next payroll takes is not complete",
     "Approved, but the payment was not requested: {{why}}": "Approved, but the payment was not requested: {{why}}",
     "Approved, but your signature could not be put on it. Open it to sign it.": "Approved, but your signature could not be put on it. Open it to sign it.",
-    "Approved. Finance is asked to pay it: {{number}}.": "Approved. Finance is asked to pay it: {{number}}.",
+    "Approved. Finance is asked to pay it.": "Approved. Finance is asked to pay it.",
     "Approved. It is in the books.": "Approved. It is in the books.",
     "Approved. It waits for our signature before it can go to the client.": "Approved. It waits for our signature before it can go to the client.",
     "Approved. Record the day it is handed over: the lease runs from it.": "Approved. Record the day it is handed over: the lease runs from it.",
@@ -26481,6 +26486,11 @@ export const fr: Dict = {
     "Cash request {{ref}}": "Demande de décaissement {{ref}}",
     "Cash request, second approval": "Demande de décaissement, seconde approbation",
     "Cash request_record": "demande de décaissement",
+    "Payment request_record": "demande de décaissement",
+    "This request cannot be given its number: nothing says which company it is for. Set the company of the person who asked, on their employee record, then approve it again.":
+      "Cette demande ne peut pas recevoir son numéro : rien n'indique pour quelle société elle est faite. Indiquez la société de la personne qui a fait la demande, sur sa fiche d'employé, puis approuvez-la de nouveau.",
+    "Payment request for {{who}}": "Demande de décaissement pour {{who}}",
+    "the office": "le bureau",
     "Cash requests": "Demandes de décaissement",
     "Cash returned": "Argent rendu",
     "Cash returned_advance": "Argent rendu",
@@ -38503,8 +38513,7 @@ export const fr: Dict = {
     "Approved, but the payment was not requested: {{why}}":
       "Approuvée, mais le paiement n'a pas été demandé : {{why}}",
     "Approved, but your signature could not be put on it. Open it to sign it.": "Approuvé, mais votre signature n'a pas pu y être apposée. Ouvrez-le pour le signer.",
-    "Approved. Finance is asked to pay it: {{number}}.":
-      "Approuvée. Les Finances sont chargées de la payer : {{number}}.",
+    "Approved. Finance is asked to pay it.": "Approuvée. Les Finances sont chargées de la payer.",
     "Approved. It is in the books.": "Approuvé. C'est dans les comptes.",
     "Approved. It waits for our signature before it can go to the client.": "Approuvé. Il attend notre signature avant de partir chez le client.",
     "Approved. Record the day it is handed over: the lease runs from it.": "Approuvé. Enregistrez le jour de la remise du bien : le crédit-bail court à partir de ce jour.",

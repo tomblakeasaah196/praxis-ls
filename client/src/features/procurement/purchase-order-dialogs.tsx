@@ -85,8 +85,8 @@ export function RequestPaymentForm({ po, onClose, onDone }: DialogProps) {
     setBusy(true);
     setError(null);
     try {
-      const cr = await requestPayment({ source_kind: "PURCHASE_ORDER", source_id: po.po_id, amount: asked });
-      toast.success(tv("Payment request {{ref}} sent to Finance", { ref: cr.doc_number || cr.ref || "" }));
+      await requestPayment({ source_kind: "PURCHASE_ORDER", source_id: po.po_id, amount: asked });
+      toast.success(tr("The payment request is sent for approval."));
       onDone();
       onClose();
     } catch (err) {

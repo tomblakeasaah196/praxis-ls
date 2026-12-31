@@ -298,7 +298,10 @@ const why = (text: string): string | null => {
  */
 function named(text: string): string {
   const [, name = text, state] = /^([^]+), ([a-z][a-z_]+)$/.exec(text) ?? [];
-  const known = name.startsWith("for ") ? tv("for {{name}}", { name: containerWords(name.slice(4)) }) : name;
+  // A payment request says how much it is for as well: "for SLAS-OPS-2026-0001, 250,000 XAF".
+  const [, who = name.slice(4), sum] = /^for ([^]+), (-?[\d,.]+[ \u00a0][A-Z]{3})$/.exec(name) ?? [];
+  const known = name.startsWith("for ")
+    ? tv("for {{name}}", { name: [tr(containerWords(who)), sum && (figure(sum.replace("\u00a0", " ")) ?? sum)].filter(Boolean).join(", ") }) : name;
   return state ? `${known}, ${small(enumLabel(state.toUpperCase()))}` : known;
 }
 

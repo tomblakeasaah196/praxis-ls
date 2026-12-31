@@ -143,7 +143,16 @@ const REF_NUMBER = Object.freeze({
       'Draft supplier invoice')`,
   },
   deposit_invoice: { table: "deposit_invoice", pk: "deposit_invoice_id", col: "doc_number" },
-  cash_request: { table: "cash_request", pk: "cash_request_id", col: "doc_number" },
+  // Numbered when it is approved, so one that waits is named by its file and who it pays.
+  cash_request: {
+    table: "cash_request",
+    pk: "cash_request_id",
+    col: "doc_number",
+    from: "cash_request t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id",
+    label: `COALESCE(t.doc_number,
+      'Payment request for ' || NULLIF(CONCAT_WS(', ', d.ref, COALESCE(NULLIF(t.beneficiary, ''), NULLIF(left(t.overhead_justification, 60), ''))), ''),
+      'Payment request')`,
+  },
   // The papers of what has already happened, by the names they are approved under (SIG-08).
   payment_receipt: { table: "payment_receipt", pk: "receipt_id", col: "doc_number" },
   bank_authorisation: { table: "company_letter", pk: "letter_id", col: "doc_number" },
