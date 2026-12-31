@@ -9,6 +9,8 @@
 "use strict";
 
 const threads = require("../../mail/mail/thread.repo");
+const imageTrust = require("../../mail/mail/image-trust.service");
+const remoteImages = require("../../mail/mail/remote-image.service");
 const documentVault = require("../../vault/document_vault/document_vault.service");
 const { AppError } = require("../../../utils/errors");
 
@@ -43,7 +45,19 @@ const list = (mail, of, { userId, limit }) => threads.linkedThreads(mail, of, { 
 async function read(mail, of, threadId, { userId }) {
   const thread = await threads.linkedThread(mail, of, threadId, { userId });
   if (!thread) throw new AppError("NOT_FOUND", "This conversation is not linked to this lead.", 404);
-  return thread;
+  // Whose pictures load by themselves is Mail's rule, so one email looks the same in both places.
+  return imageTrust.annotate(mail, { user_id: userId }, thread);
+}
+
+/**
+ * One remote picture of an email linked to this lead (LED-13), fetched by our
+ * server: the sender learns neither who opened the lead nor from where. It must
+ * be one that email draws (remote-image.service).
+ */
+async function image(mail, of, messageId, url) {
+  const found = (await threads.linkedMessage(mail, of, messageId)) && (await remoteImages.imageFor(mail, messageId, url));
+  if (!found) throw new AppError("NOT_FOUND", "This picture is not available.", 404);
+  return found;
 }
 
 /** An attachment's bytes, for whoever may read the email it came with. */
@@ -54,4 +68,4 @@ async function attachment(mail, of, attachmentId) {
   return { ...file, buffer };
 }
 
-module.exports = { scope, list, read, attachment };
+module.exports = { scope, list, read, image, attachment };

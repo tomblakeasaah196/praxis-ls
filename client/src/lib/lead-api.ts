@@ -9,7 +9,7 @@
  * refuses.
  */
 import { lead as leadShape, quoteRequest } from "@shared";
-import { tenant, tenantDownload, tenantPaged } from "@/lib/api-client";
+import { tenant, tenantDownload, tenantObjectUrl, tenantPaged } from "@/lib/api-client";
 import { tr, trc } from "@/lib/i18n";
 
 /* ── shapes (src/modules/sales/lead, sales-360.service.js) ─────────────────── */
@@ -220,7 +220,11 @@ export type LeadMailMessage = {
   body_html?: string | null;
   body_text?: string | null;
   received_at: string;
-  attachments: { email_attachment_id: string; vault_id?: string | null; filename?: string | null; content_type?: string | null; size_bytes?: number | string | null }[];
+  attachments: { email_attachment_id: string; vault_id?: string | null; filename?: string | null; content_type?: string | null; size_bytes?: number | string | null; content_id?: string | null }[];
+  /** The pictures the text draws that came with the email: a signature's logo, a screenshot. */
+  inline_parts?: { email_attachment_id: string; filename?: string | null; content_id?: string | null }[];
+  /** Mail's own rule for this sender: `trusted` pictures show at once. */
+  image_trust?: { trusted: boolean; reason: string | null };
 };
 export type LeadMailDetail = Pick<LeadMailThread, "email_thread_id" | "subject" | "mailbox_address" | "can_open"> & {
   messages: LeadMailMessage[];
@@ -232,6 +236,12 @@ export const fetchLeadMail = (leadId: string, threadId: string) =>
 /** A file out of one of those emails, for whoever may read the email. */
 export const downloadLeadMailFile = (leadId: string, attachmentId: string, filename: string) =>
   tenantDownload(`/leads/${encodeURIComponent(leadId)}/mails/attachments/${encodeURIComponent(attachmentId)}`, filename);
+/** The same file as an object URL, for a picture the email draws. The caller revokes it. */
+export const leadMailPart = (leadId: string, attachmentId: string, signal?: AbortSignal) =>
+  tenantObjectUrl(`/leads/${encodeURIComponent(leadId)}/mails/attachments/${encodeURIComponent(attachmentId)}`, signal);
+/** One remote picture of one of those emails, fetched by our server, so the sender does not learn who opened it. */
+export const leadMailImage = (leadId: string, messageId: string, url: string, signal?: AbortSignal) =>
+  tenantObjectUrl(`/leads/${encodeURIComponent(leadId)}/mails/messages/${encodeURIComponent(messageId)}/remote-image?url=${encodeURIComponent(url)}`, signal);
 /** Put it on a request as one of its documents: the same file, not a copy. */
 export const fileMailOnRequest = (requestId: string, attachmentId: string) =>
   tenant(`/quote-requests/${encodeURIComponent(requestId)}/attachments/from-mail`, {
