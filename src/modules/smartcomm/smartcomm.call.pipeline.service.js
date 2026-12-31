@@ -12,6 +12,9 @@
  *             budget, and the shared provider limiters (smartcomm.call.gate):
  *             a full Groq limiter sends the part straight to Gemini, and
  *             with both full the part waits without calling anyone.
+ *             The part is listened to before it is sent. Nobody speaks in
+ *             it: no provider is asked. Of what one answers, the sentences
+ *             nobody said are left out (smartcomm.call.silence).
  *   complete  each side declares how many parts it made
  *             (`POST /calls/:id/recording/complete`).
  *   finalise  runs once both sides are declared and every declared part has a
@@ -55,6 +58,9 @@ const {
   FINALISE_DEADLINE_MS, PART_NOMINAL_SECONDS, NEVER_ARRIVED_MS, isPipelineEligible, finaliseReady, recordingStartS, transcriptGaps,
   unrecordedSides, clock, gapNote, buildAttributedTranscript, conversationText, partOffsets, buildTurns,
 } = require("./smartcomm.call.transcript");
+const { CAREFUL } = require("./smartcomm.call.voice");
+const { voiceIn } = require("./smartcomm.call.speech");
+const { withoutInvented } = require("./smartcomm.call.silence");
 const { summaryPrompt, DRAFT_LANGUAGES, MAX_PROMPT_TRANSCRIPT_CHARS } = require("./smartcomm.call.prompt");
 
 /** One part of mono Opus at ~32 kbps for 120 s is ~0.5 MB; 12 MB bounds
@@ -68,6 +74,9 @@ const UPLOAD_WINDOW_MS = 15 * 60 * 1000;
 const STALE_MINUTES = 10;
 /** Automatic runs of a part whose job never finished (not provider failures). */
 const PART_MAX_RUNS = 3;
+/** A part of which more than this could not be opened says nothing about who
+ *  speaks in it: all of it is sent, and all of the answer is kept. */
+const UNOPENED_SECONDS = 3;
 /** How often a person may re-run one failed part by hand. */
 const PART_MAX_MANUAL_RUNS = 3;
 /** Finalise runs a call may have before the sweep stops choosing it. */
@@ -623,8 +632,8 @@ async function groqVendor() {
 
 /**
  * The `call-transcribe-part` job body. `withDb(fn)` runs `fn` on a tenant
- * connection that is released when `fn` returns; the provider calls happen
- * between two of them, holding none.
+ * connection that is released when `fn` returns; the part is listened to and the
+ * providers are called between two of them, holding none.
  */
 async function transcribePartJob({ withDb, callId, side, partIndex, tenantMeta = null, env = "live", origin = "upload" }) {
   const read = await withDb(async (c) => {
@@ -656,9 +665,20 @@ async function transcribePartJob({ withDb, callId, side, partIndex, tenantMeta =
   }
 
   const { part, call, first } = read;
+  // Null: it could not be listened to, and is sent as it is.
+  const voice = await voiceIn(part, { ear: CAREFUL, unopenedSeconds: UNOPENED_SECONDS });
+  if (voice && !voice.length) {
+    return withDb(async (c) => {
+      const settled = await repo.setPartResult(c, { recordingId: part.recording_id, status: "OK", attempts: Number(part.attempts || 0) });
+      await finaliseIfReady(c, { callId, tenantMeta, env, origin });
+      return { skipped: settled ? "nothing_said" : "settled_meanwhile" };
+    });
+  }
   const vendor = await groqVendor();
   const outcome = await transcribePart({ part, vendor, first, tenant: { slug: tenantMeta && tenantMeta.slug, env } });
   const attempts = Number(part.attempts || 0) + outcome.attempts;
+  const words = outcome.ok ? withoutInvented(outcome.result, voice) : null;
+  const text = words ? String(words.text || "").trim() : "";
 
   return withDb(async (c) => {
     let result;
@@ -676,17 +696,21 @@ async function transcribePartJob({ withDb, callId, side, partIndex, tenantMeta =
         await repo.insertTranscriptRows(c, {
           callId,
           side,
-          rows: [{
+          // A part with no words has no row: an empty one would have a summary
+          // written of a call in which nothing was said.
+          rows: text ? [{
             partIndex,
-            text: String(outcome.result.text || "").trim(),
+            text,
             language,
             provider: outcome.result.provider,
             certified: true,
             // When each sentence was said (Groq's segments; Gemini gives none).
-            segments: outcome.result.segments || null,
-          }],
+            segments: words.segments || null,
+          }] : [],
         });
-        return { status: "OK", provider: outcome.result.provider, language };
+        return {
+          status: "OK", provider: outcome.result.provider, language, ...(words.leftOut ? { left_out: words.leftOut } : {}),
+        };
       });
       if (result.status === "OK") {
         // D9: the call pipeline bills the same `voice` line as voice notes.

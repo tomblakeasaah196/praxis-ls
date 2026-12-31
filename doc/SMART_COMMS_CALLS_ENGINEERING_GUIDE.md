@@ -585,6 +585,8 @@ about a minute after hang-up whatever the call's length. Code:
    automatically. Each part's result is stored on its recording row and its
    words as a certified transcript row. No database connection is held while
    a provider works.
+   The server listens to the part first (30/12/2026, "The words nobody said"
+   below). Nobody speaks in it: it is finished, no provider is asked.
 4. Declare (POST /calls/:id/recording/complete { side, parts }). Each side
    says how many parts it made, 0 included, when its recorder stops.
 5. Finalise (`callfinal-<call>`), queued the moment both sides have declared
@@ -608,6 +610,38 @@ about a minute after hang-up whatever the call's length. Code:
    pinned above the composer (/comms?channel=<group>&summary=<call>, owner
    decision O3). A finalise started by the daily sweep never notifies.
 ```
+
+**The words nobody said (30/12/2026).** In a silence Whisper invents sentences:
+"Thank you for watching!", "you". A part of a call of two is still sent whole and
+at once, but the server listens to it as well (`smartcomm.call.voice.js`, with the
+`CAREFUL` ear) and `smartcomm.call.silence.js` leaves out a sentence that lies where
+nobody speaks.
+
+- **In doubt it stays**: it goes only when no voice is within 2 s of it, and no
+  voice in the 30 s around it is still without a sentence and long enough to be
+  these words. Whisper's times are mostly right to a second and sometimes wrong
+  by several, and it listens to 30 s at a time.
+- Everything stays when the part cannot be opened, or more than 3 s of it cannot,
+  and when the words have no times (Gemini gives none).
+- A part with no words has no transcript row. When nobody said a word on the whole
+  call, no model is asked for a summary: before, it made one up.
+- Measured on 60 short words ("oui", "ok", "allô", "it") in ten situations, with
+  invented sentences between them: 0 of 564 words lost, also with times that are
+  1.9 s wrong. Of the invented ones 419 of 420 go in a quiet room, an office, a loud
+  room and on mute. Beside a truck that reverses most stay (119 of 144), because its
+  beeper counts as a voice. The careful ear also hears a word that is as loud as the
+  noise around it, which a group's does not. Listening to two minutes takes under half
+  a second.
+- At a desk, 1,080 short words among key presses and mouse clicks: 0 are missed. Of 512
+  invented sentences between them 396 go. Nearly all that stay lie under fast typing
+  without a pause: the `pitch` of the careful ear is 0.8 and not 0.9 as in a group,
+  because at 0.9 it missed 5 words. A real word lost weighs more than a sentence nobody
+  said.
+- **Not solved: a sentence in a third language**, Norwegian in an English part. The
+  request names no language, because naming one makes Whisper translate the other.
+  The answer names one language for the whole part and none for a sentence, so
+  nothing in it says which sentence is foreign.
+- Transcripts from before are not touched.
 
 **Re-runs.** Finalise is idempotent: with nothing new since `finalised_at` it
 calls no provider and no LLM. A part that settles later (an admin's re-run)

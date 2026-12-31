@@ -1462,7 +1462,8 @@ back in the room; one-to-one calls behave as before.
 > person in a group), `smartcomm.call.voice.js` (where a voice is),
 > `smartcomm.call.clips.js` (what goes in one request, and every word back in its
 > place), `services/ai/speech-audio.service.js`. A part of a call of two is sent whole,
-> as before. What differs from the text below:
+> as before, and only what nobody said is left out of the answer
+> (`SMART_COMMS_CALLS_ENGINEERING_GUIDE.md` §4.5). What differs from the text below:
 >
 > - **The server listens, and not the recorder in the browser.** A browser slows the
 >   clock of a hidden tab, so a meter there would miss words, and nobody would know;
