@@ -1663,7 +1663,7 @@ one-to-one transcripts are identical to before on the same recordings.
 
 `feat(comms): show a Praxis page or a window in a call`
 
-> **BUILT 31/12/2026, for group calls.** In a call of two it is a pull request of its own.
+> **BUILT 31/12/2026, for group calls.** **ON LIVE since 31/12/2026, 09:30 UTC.** In a call of two it is a pull request of its own.
 >
 > | File (`client/src`) | What it does |
 > | --- | --- |
