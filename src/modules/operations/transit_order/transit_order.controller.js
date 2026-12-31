@@ -3,7 +3,7 @@ const service = require("./transit_order.service");
 const sending = require("./transit_order.send");
 const { sendContext } = require("../_shared/paper-request");
 const { paperHistory } = require("../_shared/paper-history");
-const { pendingApprovalFor } = require("../../workflow/pending-approval");
+const { withApproval } = require("../../workflow/pending-approval");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
 
@@ -71,8 +71,7 @@ module.exports = {
     if (!row) throw new AppError("NOT_FOUND", "Transit order not found", 404);
     // Whose turn it is while it waits, and whether that is the reader (TRO-01).
     const waiting = row.status === "DRAFT" && row.approval_state === "PENDING";
-    const approval = waiting ? await pendingApprovalFor(req, `transit_order:${req.params.id}`) : null;
-    res.json({ data: { ...row, approval } });
+    res.json({ data: await withApproval(req, row, `transit_order:${req.params.id}`, waiting) });
   }),
 
   /** Who did what to it, and when. */

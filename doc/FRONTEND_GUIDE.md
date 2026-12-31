@@ -378,6 +378,7 @@ return `{ rows | data, error, loading, reload }`.
 | Sections of one record           | `<SectionTabs>`                                                                           | A `<nav>` of buttons bound to `?tab=` — the 360 strip. One scrollable row on a phone; `sticky` to pin it. §3.16.                                                |
 | The strip itself                 | `<ScrollStrip>`                                                                           | Layout only. `data-strip-active="true"` marks the tab; the strip centres it and fades the edges it can scroll towards. Any new tab bar goes inside this.        |
 | A row's off-screen actions       | `<MoreMenu>`                                                                              | The `⋯`. One or two actions stay visible on the row; the rest live here, destructive last. §8.1.                                                                |
+| The top of a worksheet: a costing, a quotation, an invoice, a request | `<WorksheetHeader>` + `<WorksheetActions>` (`components/worksheet`)                    | One main button (the next step for this reader, or Approve and Reject when it waits for them), View, one icon, and the `⋯`. Never a row of buttons drawn by hand. §3.20. |
 | A page header's other actions    | `<PageSettingsButton>` · `<PageActionsMenu>`                                              | The header is ONE main button, an icon-only gear and a `⋮` for the rest, so it fits a phone. An item's `count` shows on the `⋮` as a badge: a queue stays visible. No menu is drawn when the reader holds none of its items.|
 | A collection that is a table on a desktop and cards on a phone | `<ResponsiveList>` + `<RecordCard>`                                      | Only one branch mounts — never `hidden md:block` over both. §3.16.                                                                                              |
 | Menu                             | `<DropdownMenu>` (actions) · `<Popover>` (content)                                        | A panel with its own buttons is a Popover, not a menu.                                                                                                          |
@@ -1921,6 +1922,74 @@ are axe-tested. What that leaves to you:
 - **One `<h1>` per screen** — `PageHeader` renders it. Cards/panels default to `<h2>`.
   Don't skip levels.
 - **Test both themes.** If you only used tokens, dark mode already works. Check it anyway.
+
+### 3.20 The top of a worksheet: `<WorksheetHeader>` and `<WorksheetActions>`
+
+A worksheet is a record somebody works on until it is a paper: a costing, a quotation, a transit order, an
+invoice, a payment request. They all open the same way (owner, 31/12/2026), so a person who knows one knows them
+all. The transit order is the example: `features/operations/transit-order-actions.tsx` and `transit-order-360.tsx`.
+
+| Place | What stands there | Prop |
+| --- | --- | --- |
+| 1 | **One main button**: the next step for THIS reader. None while it is somebody else's turn | `next` |
+| 1, when it waits for the reader | **Approve** (or Validate) and **Reject**, answered on the page | `approval` |
+| 1, when it waits for somebody else | A quiet **Withdraw**, for whoever may take it back | `withdraw` |
+| 2 | **View**, the printed paper | `paper` |
+| 3 | **One icon**: the pencil, or the open padlock once it is locked | `change` |
+| 4 | `⋯`: everything else, then Print and History, then what cannot be taken back | `more`, `onHistory`, `destructive` |
+
+```tsx
+<WorksheetHeader
+  variant={variant}                       // "modal" in a sheet, whose title bar has the name already
+  title={costing.ref || tr("Draft Costing")}
+  pills={<CostingPills costing={costing} />}
+  meta={[costing.client_name, costing.dossier_ref]}
+  actions={
+    <WorksheetActions
+      menuLabel={tr("Costing actions")}
+      paper={{ docType: "COSTING", id, title: costing.ref || tr("Costing") }}
+      approval={costing.approval}
+      withdraw={can("create") ? { onSelect: withdraw } : null}
+      next={draft && can("create") ? { label: tr("Send for Approval"), onSelect: submit } : null}
+      change={mayEdit ? { kind: "edit", onSelect: edit } : mayUnlock ? { kind: "unlock", onSelect: askWhy } : null}
+      more={[can("create") && { label: tr("Send Again"), onSelect: send }]}
+      onHistory={() => setOpen("history")}
+      destructive={[mayCancel && { label: tr("Cancel Costing"), onSelect: cancel }]}
+      onChanged={reload}
+    >
+      {/* the record's own windows */}
+    </WorksheetActions>
+  }
+/>
+```
+
+**Moving a record onto it, in five steps.**
+
+1. **The server says whose turn it is.** In the controller's GET, one line:
+   `res.json({ data: await withApproval(req, row, "costing:" + row.costing_id, waiting) })`, from
+   `src/modules/workflow/pending-approval.js`. `waiting` is what the record knows of itself (sent for approval and
+   not decided); false asks the database nothing. A list uses `withApprovals`, which reads all its rows at once.
+   It replaces an `approval` the row already has: rename that one first.
+2. **The type.** `approval?: PendingApproval | null`, from `lib/approval-state.ts`.
+3. **Work out `next` as one `if` ladder**, in the order things happen, each step behind its grant (`useCan`,
+   `useCanMove`). Leave the approval out of it: the component draws that, and does not draw `next` meanwhile. A
+   step somebody else has to take is `quiet`. Something missing is a step too ("Complete the Order"), never a
+   dead button.
+4. **Everything else goes in `more`.** If a second button seems needed on the page, it is not the next step.
+5. **The page says whose turn it is** while the record waits: `approvalTurn(approval)` from `lib/approval-state.ts`
+   is the sentence, in the reader's language.
+
+Four things it does for you. It answers through `useDecideApproval`, so the reason for a rejection, the CEO's own
+item and the signature are asked as on the Approvals list. It says Validate on a step that validates, where the
+server refuses Approve. It reads the record again after an answer, refused or not. And while anything runs, no
+button can be pressed twice; pass `busy` for the record's own acts.
+
+- **A form with unsaved typing** gives `paper.beforeOpen`: save, then answer true. View and Print both wait for it,
+  because the paper is drawn from the saved record.
+- **No approval chain, and a route of its own that decides**: pass `onDecide`. Without it, an approval marked
+  `on_record` leaves the main place to `next`.
+- **Beside the document itself** (`*-on-document.tsx`): `beside`, and View and Print are gone.
+- **It checks no grant.** Hand it only what the reader may do, and null for the rest.
 
 ---
 

@@ -22,7 +22,7 @@
 import * as React from "react";
 import { useParams } from "react-router-dom";
 import { useTrailTitle } from "@/app/layout/nav-trail-context";
-import { Record360Card, Record360Header, Record360Page, Record360Rail } from "@/components/record-360";
+import { Record360Card, Record360Page, Record360Rail } from "@/components/record-360";
 import { Dialog } from "@/components/ui/dialog";
 import { Panel } from "@/components/ui/panel";
 import { SectionTabs } from "@/components/ui/section-tabs";
@@ -30,6 +30,7 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { RecordDetails } from "@/components/record-details";
+import { WorksheetHeader } from "@/components/worksheet";
 import { dateFmt, money, num } from "@/lib/format";
 import { currentLocale, localName, tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
@@ -234,28 +235,20 @@ export function TransitOrder360({
 
   return (
     <div className="space-y-5">
-      {variant === "page" ? (
-        <Record360Header
-          title={paperTitle("TRANSIT_ORDER", data)}
-          titleClassName={data.ref ? "num" : undefined}
-          pills={<PaperPills kind="TRANSIT_ORDER" paper={data} />}
-          meta={[
-            versionLine(data.paper),
-            data.client_name,
-            data.dossier_ref && tv("File {{ref}}", { ref: data.dossier_ref }),
-            regimeCodes(data),
-            data.departure_date && tv("Departs {{date}}", { date: dateFmt(data.departure_date) }),
-          ]}
-          actions={actions}
-        />
-      ) : (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <PaperPills kind="TRANSIT_ORDER" paper={data} />
-          </div>
-          {actions}
-        </div>
-      )}
+      <WorksheetHeader
+        variant={variant}
+        title={paperTitle("TRANSIT_ORDER", data)}
+        titleClassName={data.ref ? "num" : undefined}
+        pills={<PaperPills kind="TRANSIT_ORDER" paper={data} />}
+        meta={[
+          versionLine(data.paper),
+          data.client_name,
+          data.dossier_ref && tv("File {{ref}}", { ref: data.dossier_ref }),
+          regimeCodes(data),
+          data.departure_date && tv("Departs {{date}}", { date: dateFmt(data.departure_date) }),
+        ]}
+        actions={actions}
+      />
 
       <OrderStanding order={data} onCargo={tab === "cargo" ? undefined : () => setTab("cargo")} />
 

@@ -10,6 +10,7 @@
 
 const identityCache = require("../../shared/cache/identity-cache");
 const { identityPrefix } = require("../../shared/db/identity-schema");
+const { sameList } = require("../../shared/db/query-helpers");
 const repo = require("./workflow.repo");
 
 /**
@@ -78,4 +79,25 @@ async function pendingApprovalsFor(req, entityRefs) {
 /** The same for one record. Null when nothing waits. */
 const pendingApprovalFor = async (req, entityRef) => (await pendingApprovalsFor(req, [entityRef])).get(entityRef) || null;
 
-module.exports = { viewerOf, pendingApprovalFor, pendingApprovalsFor };
+/**
+ * A record for its own GET, with `approval` on it. One line in the controller:
+ *
+ *   const waiting = row.status === "DRAFT" && row.approval_state === "PENDING";
+ *   res.json({ data: await withApproval(req, row, `transit_order:${row.transit_order_id}`, waiting) });
+ *
+ * `waiting` false asks nothing and answers null; leave it out when the record
+ * cannot say. It replaces an `approval` the row already carries. The page hands
+ * it to `<WorksheetActions approval>` (FRONTEND_GUIDE §3.20).
+ */
+const withApproval = async (req, row, entityRef, waiting = true) => ({ ...row, approval: waiting ? await pendingApprovalFor(req, entityRef) : null });
+
+/**
+ * The same for every row of a list, read together: `refOf` names each row's
+ * entity_ref, `waits` says which can be waiting. The page keeps its total.
+ */
+async function withApprovals(req, rows, refOf, waits = () => true) {
+  const asked = await pendingApprovalsFor(req, rows.filter(waits).map(refOf));
+  return sameList(rows, rows.map((r) => ({ ...r, approval: (waits(r) && asked.get(refOf(r))) || null })));
+}
+
+module.exports = { viewerOf, pendingApprovalFor, pendingApprovalsFor, withApproval, withApprovals };
