@@ -130,7 +130,11 @@ const DETAIL = {
   grn: { prefix: "/documents/GRN/" },
   cycle_count_sheet: { prefix: "/documents/CYCLE_COUNT_SHEET/" },
   trip_sheet: { prefix: "/documents/TRIP_SHEET/" },
-  work_order: { prefix: "/documents/WORK_ORDER/" },
+  // On the page of the job itself since 01/2027 (APP-51): its approver reads and
+  // answers there, with the paper behind View. `FORMER` still knows the old address.
+  work_order: { prefix: "/fleet/work-orders/" },
+  outbound: { prefix: "/wms/outbound/" },
+  inventory: { prefix: "/wms/inventory/" },
   // My Workspace. The section is the canonical path; the record remains query
   // state because the task/event opens in a panel ON that section. The client
   // still accepts the legacy `?tab=` form through its compatibility adapter so
@@ -160,6 +164,12 @@ const SAME_RECORD = new Map([
   ["employment_contract", "hr_contract"],
   ["leave_request", "leave_allowance"],
 ]);
+
+/**
+ * Where a record was linked to before it had a page of its own. Nothing is sent
+ * there any more, but a link already in a chat or an alert still names the record.
+ */
+const FORMER = [["work_order", "/documents/WORK_ORDER/"]];
 
 /** The one place a detail URL is assembled. */
 function build(spec, id) {
@@ -288,7 +298,7 @@ const SECTION_BY_TYPE = new Map(Object.entries(SECTION));
  * `prefix` routes are matched on the leading segment because the id follows it;
  * `query` routes are matched on their exact list path.
  */
-const PATH_LOOKUPS = [...DETAIL_BY_TYPE.entries()].map(([type, spec]) => ({
+const PATH_LOOKUPS = [...DETAIL_BY_TYPE.entries(), ...FORMER.map(([type, prefix]) => [type, { prefix }])].map(([type, spec]) => ({
   type,
   spec,
   // Longest first, so `/costing/costings` can never be mistaken for

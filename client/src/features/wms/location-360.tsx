@@ -292,7 +292,7 @@ function LocationKpiDrill({
       ]}
       rows={(inventory.rows || []).map((i): KpiDetailRow => ({
         id: i.inventory_item_id,
-        href: `/wms/inventory?focus=${encodeURIComponent(i.inventory_item_id)}`,
+        href: `/wms/inventory/${encodeURIComponent(i.inventory_item_id)}`,
         cells: [
           <span key="k" className="num">
             {i.sku || "—"}

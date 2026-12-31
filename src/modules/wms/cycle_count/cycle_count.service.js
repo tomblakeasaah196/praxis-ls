@@ -60,6 +60,11 @@ module.exports = {
     const row = await repo.findById(client, id);
     return row ? { ...row, discrepancy_summary: summariseDiscrepancy(row.discrepancy) } : null;
   },
+  /** As its page shows it: its slot, who counted, and each thing counted by name. */
+  async read(client, id) {
+    const row = await repo.read(client, id);
+    return row ? { ...row, discrepancy_summary: summariseDiscrepancy(row.discrepancy) } : null;
+  },
 
   create: (client, args) => atomically(client, () => record(client, args)),
 

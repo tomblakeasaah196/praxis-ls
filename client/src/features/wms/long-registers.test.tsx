@@ -18,7 +18,7 @@ const h = vi.hoisted(() => ({ count: vi.fn(), move: vi.fn() }));
 vi.mock("@/lib/wms-api", async (original) => ({ ...(await original<object>()), createCycleCount: h.count, moveStock: h.move }));
 
 import { CycleCountsPage } from "./cycle-count";
-import { InventoryPage } from "./inventory";
+import { Inventory360 } from "./inventory-360";
 
 const show = (page: React.ReactElement, routes: Record<string, unknown>) =>
   renderScreen(
@@ -72,9 +72,9 @@ describe("the movements of a stock item", () => {
       journal = [move("901"), ...journal];
       return ITEM;
     });
-    show(<InventoryPage />, { "/inventory": [ITEM], "/inventory/i-1/movements": (path: string) => registerOf(journal)(path) });
-    fireEvent.click((await screen.findAllByRole("button", { name: "Manage" }))[0]);
-    const box = await screen.findByRole("dialog", { name: "CLI-001 · Malt pallets" });
+    show(<Inventory360 id="i-1" />, { "/inventory/i-1": ITEM, "/inventory/i-1/movements": (path: string) => registerOf(journal)(path) });
+    await screen.findByRole("heading", { level: 1, name: "CLI-001 · Malt pallets" });
+    const box = document.body;
     const quantities = () => within(box).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[2].textContent);
     await waitFor(() => expect(quantities()).toHaveLength(50));
     fireEvent.click(within(box).getByRole("button", { name: "Load More" }));
@@ -82,7 +82,7 @@ describe("the movements of a stock item", () => {
     expect(within(box).queryByRole("button", { name: "Load More" })).toBeNull();
 
     fireEvent.change(within(box).getByRole("spinbutton"), { target: { value: "5" } });
-    fireEvent.click(within(box).getByRole("button", { name: "Apply" }));
+    fireEvent.click(within(box).getByRole("button", { name: "Record the Movement" }));
     await waitFor(() => expect(quantities()[0]).toBe("901"));
     fireEvent.click(await within(box).findByRole("button", { name: "Load More" }));
     await waitFor(() => expect(quantities()).toHaveLength(71));

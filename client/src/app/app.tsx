@@ -244,6 +244,18 @@ const ControlHub = lazyNamed(
   () => import("@/features/control/hub"),
   "ControlHub",
 );
+const Outbound360Page = lazyNamed(
+  () => import("@/features/wms/outbound-360"),
+  "Outbound360Page",
+);
+const Inventory360Page = lazyNamed(
+  () => import("@/features/wms/inventory-360"),
+  "Inventory360Page",
+);
+const WorkOrder360Page = lazyNamed(
+  () => import("@/features/fleet/work-order-360"),
+  "WorkOrder360Page",
+);
 const FleetHub = lazyNamed(() => import("@/features/fleet/hub"), "FleetHub");
 const WarehouseHub = lazyNamed(
   () => import("@/features/wms/hub"),
@@ -701,9 +713,13 @@ export function App() {
               <Route path="security/:section" element={<SecurityMovedRedirect />} />
               {/* Fleet — one hub, deep-linkable tabs */}
               <Route path="fleet" element={<FleetHub />} />
+              {/* A record's own page, before the hub whose section it would read as. */}
+              <Route path="fleet/work-orders/:orderId" element={<WorkOrder360Page />} />
               <Route path="fleet/:section" element={<FleetHub />} />
               {/* Warehouse — one hub, deep-linkable tabs */}
               <Route path="wms" element={<WarehouseHub />} />
+              <Route path="wms/outbound/:orderId" element={<Outbound360Page />} />
+              <Route path="wms/inventory/:itemId" element={<Inventory360Page />} />
               <Route path="wms/:section" element={<WarehouseHub />} />
               {/* People & HR — one hub, deep-linkable tabs (old /hr/<screen> paths resolve) */}
               <Route path="hr" element={<HrHub />} />
