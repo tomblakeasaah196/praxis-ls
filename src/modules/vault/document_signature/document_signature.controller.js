@@ -7,7 +7,7 @@ const signingWindow = require("./signing-window.service");
 const mySignature = require("../my_signature/my_signature.service");
 const { asyncHandler } = require("../../../utils/errors");
 
-const lang = (req) => (req.validatedQuery && req.validatedQuery.lang) || req.query.lang || "fr";
+const lang = (req) => (req.validatedQuery && req.validatedQuery.lang) || req.query.lang || "en";
 
 module.exports = {
   list: asyncHandler(async (req, res) => {

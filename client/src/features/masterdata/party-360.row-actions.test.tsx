@@ -240,6 +240,20 @@ describe("Edit", () => {
     ]);
   });
 
+  it("a contact has a language of their own, or the company's (SIG-24)", async () => {
+    const user = userEvent.setup();
+    mount("Contacts");
+    const menu = await openMenu(user, "Contact Actions", 1);
+    await user.click(within(menu).getByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: /Edit Contact/ });
+    const box = within(dialog).getByRole("combobox", { name: /Language/ });
+    expect(box).toHaveTextContent("Same as the Company");
+    await user.click(box);
+    await user.click(await screen.findByRole("option", { name: "English" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(writes()).toEqual([["PATCH", "/clients/c1/contacts/k2", { language: "en" }]]));
+  });
+
   it("an address edit on a supplier goes to the supplier's route", async () => {
     const user = userEvent.setup();
     mount("Addresses", { kind: "supplier" });

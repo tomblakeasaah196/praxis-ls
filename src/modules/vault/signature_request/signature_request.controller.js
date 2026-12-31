@@ -9,7 +9,8 @@ const { told } = require("../../../shared/db/wall-words");
 const { originForSlug } = require("../../../services/signatures/verify-link");
 const { signUrl } = require("../../../services/signatures/sign-link");
 
-const lang = (req) => (req.validatedQuery && req.validatedQuery.lang) || (req.body && req.body.lang) || "fr";
+/** The words of our own screen. Who is asked to sign is written to in theirs (signature_request.language.js). */
+const lang = (req) => (req.validatedQuery && req.validatedQuery.lang) || (req.body && req.body.lang) || "en";
 
 /**
  * The address the platform gives this company, for one with no public website
@@ -112,11 +113,12 @@ module.exports = {
    * against the SIGNATURE (a renderer hiccup must not lose an act that has
    * legally happened), so this is where a missing certificate is recovered.
    * Idempotent on request_id, so pressing it twice returns the same doc_id and
-   * the same bytes.
+   * the same bytes. In the language it was signed in, not that of whoever
+   * presses the button.
    */
   certificate: asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => service.generateCertificate(c, {
-      id: req.params.id, origin: origin(req), language: lang(req),
+      id: req.params.id, origin: origin(req),
     }));
     res.json({ data });
   }),

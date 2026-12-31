@@ -32,6 +32,7 @@ import { useReadAgain, useResource, errMsg } from "@/lib/use-resource";
 import { money, moneyCompact, num, percentFmt, dateFmt, enumLabel, labelOf } from "@/lib/format";
 import { invoiceStatus } from "@/features/finance/shared";
 import { MERGED_RECORD } from "./merged-records";
+import { languageName, type SiteLang } from "@/lib/site-languages";
 import { clientCategoryName, countryName, documentTypeName, supplierCategoryName } from "@/lib/names";
 import { useIsCompact } from "@/lib/use-media-query";
 import { cn } from "@/lib/cn";
@@ -185,6 +186,8 @@ type FieldSpec = {
   options?: { value: string; label: string }[];
   /** Says an option's code in the reader's language, when its label is only the code. */
   say?: (code: string) => string;
+  /** What an empty select stands for, where it is not simply "nothing". */
+  none?: string;
   placeholder?: string;
 };
 
@@ -262,7 +265,7 @@ function AddModal({
                 value={(values[f.key] as string) || ""}
                 onChange={(e) => set(f.key, e.target.value)}
               >
-                <option value="">—</option>
+                <option value="">{f.none ? tr(f.none) : "—"}</option>
                 {(f.options || []).map((o) => (
                   <option key={o.value} value={o.value}>
                     {f.say ? f.say(o.value) : o.label}
@@ -321,6 +324,14 @@ const CONTACT_FIELDS: FieldSpec[] = [
     placeholder: "+237690000000",
   },
   { key: "timezone", label: "Timezone", type: "timezone" },
+  {
+    key: "language",
+    label: "Language",
+    type: "select",
+    options: ["en", "fr"].map((l) => ({ value: l, label: l })),
+    say: (l) => languageName(l as SiteLang),
+    none: "Same as the Company",
+  },
   { key: "is_primary", label: "Primary", type: "checkbox" },
 ];
 const ADDRESS_FIELDS: FieldSpec[] = [
@@ -375,7 +386,7 @@ const MASKED_BANK_KEYS = ["account_number", "iban", "swift_bic"] as const;
  *  form. The shared `*Update` schemas accept `null` for each (party-common.js
  *  `clearableOf`). A contact's name is required and is never on the list. */
 const CLEARABLE = {
-  contact: ["title", "email", "phone", "timezone"],
+  contact: ["title", "email", "phone", "timezone", "language"],
   address: ["line1", "city", "region", "postal_code", "country_code", "type"],
   bank: [
     "beneficiary_name",
@@ -2838,7 +2849,7 @@ export function PartyDossier({
                     />
                   </div>
                   <p className="mt-1 micro">
-                    {[c.title, c.email, c.phone, c.timezone]
+                    {[c.title, c.email, c.phone, c.timezone, c.language && languageName(c.language as SiteLang)]
                       .filter(Boolean)
                       .join(" · ") || "—"}
                   </p>

@@ -148,7 +148,7 @@ function assuranceWords(level, language) {
   return language === "en" ? pair.en : pair.fr;
 }
 
-async function resolveMenu(client, { docType, allowPaper = true, language = "fr" } = {}) {
+async function resolveMenu(client, { docType, allowPaper = true, language = "en" } = {}) {
   // Required lazily: document_vault.types requires utils/errors, and a top-level
   // cycle through this module would leave AppError undefined at load time.
   const { signaturePolicyFor } = require("../../modules/vault/document_vault/document_vault.types");

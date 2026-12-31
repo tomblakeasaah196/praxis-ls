@@ -391,6 +391,7 @@ type ClientBaseShape = {
   tax_residency_country: Blankable<string>;
   default_currency: Blankable<string>;
   default_language: Blankable<string>;
+  preferred_language: Blankable<"en" | "fr">;
   preferred_channel: Blankable<string>;
   relationship_manager_user_id: Blankable<string>;
   /** "Also notify" logins (D7), written through account_manager.setAlsoNotify. */
