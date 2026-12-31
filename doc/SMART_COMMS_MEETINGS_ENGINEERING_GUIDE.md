@@ -985,11 +985,13 @@ One-to-one and group calls, today's screens. **Auto-merge off.**
 6. **A long call sends more sound.** `CALL_AUDIO_DAILY_MINUTES` is 3,000 minutes a day and company.
    A group counts only the voice that is sent, a call of two both microphones whole: 240 minutes
    for two hours. Past the limit the words are simply missing (`over_budget`). Raise it to 12,000.
-   The plan at the first speech service (`GROQ_TRANSCRIBE_RPM`,
-   `GROQ_TRANSCRIBE_AUDIO_SECONDS_PER_HOUR` in `env.js`: the free one, two hours of sound an hour
-   for everybody) does not stop this chapter: when it is full a part goes to the second service at
-   once (`route` in `smartcomm.call.gate.js`) and waits only when both are full. **It does stop
-   M1:** ask the owner for the bigger one now.
+   **The plan at the first speech service** counts for all companies together. The free one
+   (30/12/2026): 10 requests a minute and 100 a day, half an hour of sound an hour and two hours a
+   day. Two people for two hours are four hours of sound. It does not stop this chapter: when it is
+   full a part goes to the second service at once (`route` in `smartcomm.call.gate.js`) and waits only
+   when both are full. **It does stop M1:** look at the plan of the key now, ask the owner for the
+   paid one if it is not there, and write its figures into `GROQ_TRANSCRIBE_RPM` and
+   `GROQ_TRANSCRIBE_AUDIO_SECONDS_PER_HOUR` (the group guide, "The three settings").
 7. **Two tests of today expect too much** and fail now and then on a busy machine, on today's schema
    as well. No fault is behind them (§8.7). Correct what they expect here, before one of them turns
    a pull request red at the wrong moment:
@@ -1021,9 +1023,9 @@ that. We need the best quality". It is judged by numbers, not by a look.
 > the words. Merge when the last column is the best one on all three groups. If a step makes it
 > worse, leave that step out and say so.
 >
-> **And the bigger plan at the first speech service is there** (M0, step 6). On the free one,
-> after two hours of sound in an hour, for everybody together, the first hearing is the second
-> service's: no times, no doubt, nothing to compare it with. And the second hearing finds no room.
+> **And the paid plan at the first speech service is there** (M0, step 6). On the free one, after
+> half an hour of sound in an hour, for everybody together, the first hearing is the second
+> service's: no times, no doubt, nothing to compare it with.
 
 1. Migration `call_words_checked` (§7.1).
 2. **The list of names.** `src/modules/smartcomm/smartcomm.call.names.js`, one pure function:
@@ -2702,10 +2704,11 @@ An estimate from the price lists of December 2026, not a bill:
 About one to two dollars for the longest meeting there can be. The sound sent is only what
 `voiceIn` finds somebody speaking in; a microphone that hums costs like one that talks.
 
-**The first speech service's plan is the narrow place.** The free one: two hours of sound an hour,
-twenty questions a minute, for everybody on the platform (`env.js`). One full meeting uses it up.
-What comes after it is heard by the second service instead, and what M1 is built on is missing: the
-times, the doubt, a second pair of ears. The bigger plan is a condition of M1.
+**The first speech service's plan is the narrow place.** The free one (its own page, 30/12/2026): 10
+requests a minute and 100 a day, half an hour of sound an hour and two hours a day, for everybody on
+the platform. One long call uses up the day. What comes after it is heard by the second service
+instead, and what M1 is built on is missing: the times, the doubt, a second pair of ears. The paid
+plan is a condition of M1.
 
 ### 8.7 The database
 
