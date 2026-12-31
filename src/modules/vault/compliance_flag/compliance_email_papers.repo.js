@@ -17,6 +17,19 @@ const REFS = `
   SELECT 'lead:' || l.lead_id::text FROM lead l LEFT JOIN lead main ON main.lead_id = l.merged_into_lead_id
    WHERE $1::uuid IN (l.client_id, main.client_id)`;
 
+/** This reader ($2) may open the conversation: its mailbox is theirs, or shared with them. */
+const OPENS = `(t.email_connection_id IN ${threads.accessible(2)} AND ${visibility.clause("$2")})`;
+
+/**
+ * Whose file it is to see (lead's review, 31/12/2026). An answer to one of our
+ * requests, and what came to a shared mailbox of the company, are for whoever
+ * may open the client. A file from somebody's own mailbox, or from a
+ * conversation kept private, is for a reader who may open that conversation.
+ */
+const SHOWN = `(r.received_id IS NOT NULL
+           OR (c.kind IN (${visibility.TEAM_KINDS.map((k) => `'${k}'`).join(", ")}) AND t.visibility <> 'PRIVATE')
+           OR ${OPENS})`;
+
 const COLUMNS = `email_attachment_id, vault_id, filename, content_type, size_bytes, received_at, from_address, from_name, subject,
               email_thread_id, received_id, request_id, suggested_document_type_id, asked_type_ids, can_open`;
 
@@ -29,10 +42,11 @@ const COLUMNS = `email_attachment_id, vault_id, filename, content_type, size_byt
  * quote request, and what a person said is not a document. One file sent several
  * times is listed once: the bytes decide, not the name.
  *
- * `can_open` says whether this reader may open the email itself; the service
- * takes who wrote and the subject off the row when they may not.
+ * `readerId` is the person, when they have the Mail right; nobody otherwise.
+ * `can_open` says whether they may open the email itself; the service takes who
+ * wrote and the subject off the row when they may not.
  */
-async function waiting(client, { clientId, userId = null, attachmentId = null }) {
+async function waiting(client, { clientId, readerId = null, attachmentId = null }) {
   const { rows } = await client.query(
     `WITH refs AS (${REFS}),
      found AS (
@@ -40,7 +54,7 @@ async function waiting(client, { clientId, userId = null, attachmentId = null })
               COALESCE(a.checksum_sha256, a.vault_id::text) AS bytes,
               m.received_at, m.from_address::text AS from_address, NULLIF(btrim(m.from_name), '') AS from_name, m.subject,
               t.email_thread_id, r.received_id, r.request_id, r.suggested_document_type_id, q.document_type_ids AS asked_type_ids,
-              (t.email_connection_id IN ${threads.accessible(2)} AND ${visibility.clause("$2")}) AS can_open
+              ${OPENS} AS can_open
          FROM email_attachment a
          JOIN email_message m ON m.email_message_id = a.email_message_id
          JOIN email_thread t ON t.email_thread_id = m.email_thread_id
@@ -51,6 +65,7 @@ async function waiting(client, { clientId, userId = null, attachmentId = null })
         WHERE ((q.party_kind = 'client' AND q.party_id = $1::uuid) OR t.entity_ref IN (SELECT ref FROM refs))
           AND m.direction = 'IN' AND ${threads.READABLE} AND NOT ${decorativeSql("a")}
           AND (r.received_id IS NULL OR r.status = 'PENDING')
+          AND ${SHOWN}
      )
      SELECT ${COLUMNS} FROM (
        SELECT DISTINCT ON (f.bytes) ${COLUMNS} FROM found f
@@ -68,7 +83,7 @@ async function waiting(client, { clientId, userId = null, attachmentId = null })
       WHERE ($3::uuid IS NULL OR one.email_attachment_id = $3::uuid)
       ORDER BY (one.received_id IS NOT NULL) DESC, one.received_at DESC, one.filename
       LIMIT 100`,
-    [clientId, userId, attachmentId],
+    [clientId, readerId, attachmentId],
   );
   return rows;
 }

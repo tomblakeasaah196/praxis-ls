@@ -9,7 +9,8 @@
  *   - the conversations of a lead become the client's when the client is made;
  *   - "Received by Email" lists the files of those conversations nobody has
  *     dealt with: not a signature's logo, not what we sent, not twice the same
- *     bytes. Who wrote is for a reader who may open the email;
+ *     bytes. Who wrote is for a reader who may open the email, and so is the
+ *     file itself when it is in somebody's own mailbox or a private conversation;
  *   - Match completes the document that waits for its file, else adds one, with
  *     or without dates, and settles the request; Not a Document takes the file
  *     off the list for good.
@@ -28,6 +29,7 @@ d("Received by Email, on a client's Documents tab", () => {
   let leadId;
   let entityId;
   let connectionId;
+  let sharedId;
   let userId;
   let stranger;
   let types;
@@ -39,22 +41,25 @@ d("Received by Email, on a client's Documents tab", () => {
   const vault = require("../../src/modules/vault/document_vault/document_vault.service");
   const leads = require("../../src/modules/sales/lead/lead.service");
   const one = async (sql, params) => (await c.query(sql, params)).rows[0];
-  const names = async (as = userId) => (await papers.list(c, { clientId, actor: { user_id: as }, readsMail: true })).map((p) => p.filename);
-  const paperOf = async (name) => (await papers.list(c, { clientId, actor: { user_id: userId }, readsMail: true })).find((p) => p.filename === name);
+  /** The owner of the mailbox, who has the Mail right. */
+  const reader = () => ({ actor: { user_id: userId }, readsMail: true });
+  const names = async (as = reader()) => (await papers.list(c, { clientId, ...as })).map((p) => p.filename);
+  const paperOf = async (name) => (await papers.list(c, { clientId, ...reader() })).find((p) => p.filename === name);
   let seq = 0;
 
-  const thread = async (entityRef = null) => (await one(
-    "INSERT INTO email_thread (email_connection_id, thread_key, subject, entity_ref, visibility) VALUES ($1, $2, 'Our papers', $3, 'PRIVATE') RETURNING email_thread_id",
-    [connectionId, `papers-${stamp}-${(seq += 1)}`, entityRef],
+  const thread = async (entityRef = null, { mailbox = connectionId, visibility = "PRIVATE" } = {}) => (await one(
+    "INSERT INTO email_thread (email_connection_id, thread_key, subject, entity_ref, visibility) VALUES ($1, $2, 'Our papers', $3, $4) RETURNING email_thread_id",
+    [mailbox, `papers-${stamp}-${(seq += 1)}`, entityRef, visibility],
   )).email_thread_id;
 
   /** One email, and its files stored as the mailbox sync stores them. */
   async function mail(threadId, files, { direction = "IN", messageId = null } = {}) {
     const m = await one(
       `INSERT INTO email_message (email_thread_id, email_connection_id, direction, folder, from_address, from_name, subject, message_id_header, external_message_id, received_at)
-       VALUES ($1, $2, $3, $4, 'awa@example.test', 'Awa Ngono', 'Our papers', $5::text, COALESCE($5::text, gen_random_uuid()::text), now() + ($6 || ' seconds')::interval)
+       SELECT email_thread_id, email_connection_id, $2, $3, 'awa@example.test', 'Awa Ngono', 'Our papers', $4::text, COALESCE($4::text, gen_random_uuid()::text), now() + ($5 || ' seconds')::interval
+         FROM email_thread WHERE email_thread_id = $1
        RETURNING email_message_id`,
-      [threadId, connectionId, direction, direction === "OUT" ? "SENT" : "INBOX", messageId, seq += 1],
+      [threadId, direction, direction === "OUT" ? "SENT" : "INBOX", messageId, seq += 1],
     );
     for (const f of files) {
       const buffer = Buffer.from(`%PDF-1.4\n% ${stamp} ${f.bytes || f.name}\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n`, "latin1");
@@ -77,12 +82,17 @@ d("Received by Email, on a client's Documents tab", () => {
     const { Pool } = require("pg");
     pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
     c = await pool.connect();
+    await c.query("BEGIN");
     const user = (n) => one("INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, $2, 'x') RETURNING user_id", [`${n}-${stamp}@example.test`, n]);
     userId = (await user("Reader")).user_id;
     stranger = (await user("Colleague")).user_id;
     connectionId = (await one(
       "INSERT INTO email_connection (email_address, owner_user_id, kind) VALUES ($1, $2, 'PERSONAL') RETURNING email_connection_id",
       [`papers-${stamp}@example.test`, userId],
+    )).email_connection_id;
+    sharedId = (await one(
+      "INSERT INTO email_connection (email_address, kind) VALUES ($1, 'SHARED') RETURNING email_connection_id",
+      [`office-${stamp}@example.test`],
     )).email_connection_id;
     entityId = (await one(
       "INSERT INTO corporate_entity (code, legal_name, country_code, doc_prefix) VALUES ($1, 'Papers trial', 'CM', $2) RETURNING entity_id",
@@ -97,24 +107,11 @@ d("Received by Email, on a client's Documents tab", () => {
     )).rows.map((r) => [r.code.split("_")[0], r.document_type_id]));
   });
 
+  // Everything here is undone together. A company left behind would stop a purchase
+  // request taking its number by itself, which it does while only one is active.
   afterAll(async () => {
     if (!c) return;
-    if (clientId) {
-      const ref = `client:${clientId}`;
-      await c.query("DELETE FROM compliance_doc_request WHERE entity_ref = $1", [ref]);
-      await c.query("DELETE FROM compliance_flag WHERE entity_ref = $1", [ref]);
-      await c.query("DELETE FROM portal_notify_outbox WHERE client_id = $1", [clientId]);
-      await c.query("DELETE FROM client_request WHERE client_id = $1", [clientId]);
-      await c.query("DELETE FROM client_document WHERE client_id = $1", [clientId]);
-      await c.query("UPDATE lead SET client_id = NULL WHERE client_id = $1", [clientId]);
-    }
-    const docs = (await c.query(
-      "SELECT a.vault_id FROM email_attachment a JOIN email_message m USING (email_message_id) WHERE m.email_connection_id = $1", [connectionId],
-    )).rows.map((r) => r.vault_id);
-    await c.query("DELETE FROM email_attachment WHERE email_message_id IN (SELECT email_message_id FROM email_message WHERE email_connection_id = $1)", [connectionId]);
-    await c.query("DELETE FROM email_connection WHERE email_connection_id = $1", [connectionId]);
-    await c.query("DELETE FROM document_vault WHERE doc_id = ANY($1::uuid[])", [docs]);
-    await c.query("DELETE FROM party_document_type WHERE document_type_id = ANY($1::uuid[])", [Object.values(types || {})]);
+    await c.query("ROLLBACK");
     c.release();
     await pool.end();
   });
@@ -144,11 +141,37 @@ d("Received by Email, on a client's Documents tab", () => {
     expect(lease.email).toEqual(expect.objectContaining({ from: "Awa Ngono", subject: "Our papers" }));
   });
 
-  test("whoever may not open the email sees the file, and nothing of the email", async () => {
-    const seen = async (as, readsMail) => (await papers.list(c, { clientId, actor: { user_id: as }, readsMail })).find((p) => p.filename === "lease.pdf");
-    expect((await seen(stranger, true)).email).toBeNull();
-    expect((await seen(userId, false)).email).toBeNull();
-    expect(JSON.stringify(await seen(stranger, true))).not.toMatch(/Awa|Our papers/);
+  test("a file in somebody's own mailbox is only for whoever may open that conversation, whatever they ask for", async () => {
+    const { email_attachment_id: attachmentId } = await paperOf("lease.pdf");
+    const own = { clientId, attachmentId, ...reader() };
+    expect((await papers.find(c, own)).filename).toBe("lease.pdf");
+    // A colleague who reads their own mail; the owner once the Mail right is gone; the assistant, which reads nobody's.
+    for (const as of [{ actor: { user_id: stranger }, readsMail: true }, { actor: { user_id: userId }, readsMail: false }, {}]) {
+      expect(await names(as)).toEqual([]);
+      const at = { ...as, clientId, attachmentId };
+      await expect(papers.find(c, at)).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+      await expect(papers.match(c, { ...at, input: { document_type_id: types.LEASE } })).rejects.toMatchObject({ code: "ALREADY_DECIDED" });
+      await expect(papers.dismiss(c, at)).rejects.toMatchObject({ code: "ALREADY_DECIDED" });
+    }
+    expect(await one("SELECT count(*)::int AS n FROM client_document WHERE client_id = $1", [clientId])).toEqual({ n: 0 });
+  });
+
+  test("a file in a shared mailbox is for whoever may open the client, without the email, unless its conversation is kept private", async () => {
+    const ref = `client:${clientId}`;
+    await mail(await thread(ref, { mailbox: sharedId, visibility: "TEAM" }), [{ name: "office lease.pdf" }]);
+    await mail(await thread(ref, { mailbox: sharedId, visibility: "PRIVATE" }), [{ name: "between us.pdf" }]);
+    // The same file also sits in the owner's mailbox: the shared copy is the one listed.
+    await mail(await thread(ref), [{ name: "office lease copy.pdf", bytes: "office lease.pdf" }]);
+    for (const as of [{ actor: { user_id: stranger }, readsMail: true }, { actor: { user_id: stranger }, readsMail: false }, {}]) {
+      const seen = await papers.list(c, { clientId, ...as });
+      expect(seen.map((p) => p.filename)).toEqual(["office lease.pdf"]);
+      expect(seen[0].email).toBeNull();
+      expect(JSON.stringify(seen)).not.toMatch(/Awa|Our papers/);
+      expect((await papers.find(c, { clientId, attachmentId: seen[0].email_attachment_id, ...as })).filename).toBe("office lease.pdf");
+    }
+    const [office] = await papers.list(c, { clientId, actor: { user_id: stranger } });
+    await papers.dismiss(c, { clientId, attachmentId: office.email_attachment_id, actor: { user_id: stranger } });
+    expect(await names({ actor: { user_id: stranger } })).toEqual([]);
   });
 
   test("an answer to a request sent through Gmail is recognised, and Match completes the document that waits for its file", async () => {
@@ -170,6 +193,8 @@ d("Received by Email, on a client's Documents tab", () => {
     expect(await intake.onInbound(c, { messageId: answer, threadId: t, inReplyTo: gmails, references: [gmails], from: "awa@example.test" }))
       .toEqual({ request_id: requestId, received: 1 });
 
+    // It answers our request: everybody who may open the client sees it, private mailbox or not.
+    expect(await names({ actor: { user_id: stranger } })).toEqual(["signed lease 2030.pdf"]);
     const paper = await paperOf("signed lease 2030.pdf");
     expect(paper).toEqual(expect.objectContaining({ answers_request: true, suggested_document_type_id: types.LEASE }));
     expect((await names())[0]).toBe("signed lease 2030.pdf");
@@ -188,17 +213,17 @@ d("Received by Email, on a client's Documents tab", () => {
 
   test("Match with no document waiting adds one, and Not a Document takes a file off the list for good", async () => {
     const own = await paperOf("ownership again.pdf");
-    const added = await papers.match(c, { clientId, attachmentId: own.email_attachment_id, input: { document_type_id: types.OWNERSHIP, expires_on: "2031-05-01" }, actor: {} });
+    const added = await papers.match(c, { clientId, attachmentId: own.email_attachment_id, input: { document_type_id: types.OWNERSHIP, expires_on: "2031-05-01" }, ...reader() });
     expect(added.completed).toBe(false);
     expect((await one("SELECT expires_on::text AS e FROM client_document WHERE document_id = $1", [added.document_id])).e).toBe("2031-05-01");
     expect(await names()).toEqual(["lease.pdf"]);
 
     const lease = await paperOf("lease.pdf");
-    await papers.dismiss(c, { clientId, attachmentId: lease.email_attachment_id, actor: {} });
+    await papers.dismiss(c, { clientId, attachmentId: lease.email_attachment_id, ...reader() });
     expect(await names()).toEqual([]);
     // The same bytes in a later email are not proposed again.
-    await mail((await one("SELECT email_thread_id FROM email_thread WHERE entity_ref = $1 LIMIT 1", [`client:${clientId}`])).email_thread_id, [{ name: "lease copy.pdf", bytes: "lease.pdf" }]);
+    await mail(await thread(`client:${clientId}`), [{ name: "lease copy.pdf", bytes: "lease.pdf" }]);
     expect(await names()).toEqual([]);
-    await expect(papers.dismiss(c, { clientId, attachmentId: lease.email_attachment_id, actor: {} })).rejects.toMatchObject({ code: "ALREADY_DECIDED" });
+    await expect(papers.dismiss(c, { clientId, attachmentId: lease.email_attachment_id, ...reader() })).rejects.toMatchObject({ code: "ALREADY_DECIDED" });
   });
 });

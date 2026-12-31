@@ -13,9 +13,12 @@
  *             is NOT checked by that: Verify stays a step of its own.
  *   dismiss   it is not one of the client's papers, and is not shown again.
  *
- * WHO SEES WHAT. Whoever may open the client sees the files. Who wrote, the
- * subject and the way to the email are only for a reader who may open that
- * email: the Mail right, and that mailbox.
+ * WHO SEES WHAT. Whoever may open the client sees what answered one of our
+ * requests and what came to a shared mailbox of the company. A file from
+ * somebody's own mailbox, or from a conversation kept private, is for a reader
+ * who may open that conversation, and so are who wrote, the subject and the way
+ * to the email: the Mail right, and that mailbox. The same rule holds to list a
+ * file, to open it, to match it and to dismiss it (`readerOf`).
  *
  * Mail lives in LIVE. A client in TEST has received nothing, and its list is
  * empty.
@@ -35,12 +38,14 @@ const { AppError } = require("../../../utils/errors");
 const partyCompliance = () => require("../../master/compliance/compliance.service");
 const nested = () => require("../../master/_shared/nested");
 
+/** Whose mail this request may read: the person's, when they have the Mail right. */
+const readerOf = ({ actor = {}, readsMail = false }) => (readsMail && actor.user_id) || null;
+
 const gone = () => new AppError("ALREADY_DECIDED", "This file has already been dealt with", 409);
 
 /** What the tab draws of one file. */
-function shown(row, types, readsMail) {
+function shown(row, types) {
   const asked = types.filter((t) => (row.asked_type_ids || []).map(String).includes(String(t.document_type_id)));
-  const opens = readsMail && row.can_open === true;
   return {
     email_attachment_id: row.email_attachment_id,
     filename: row.filename,
@@ -51,42 +56,42 @@ function shown(row, types, readsMail) {
     answers_request: Boolean(row.received_id),
     // An answer is one of what was asked; anything else, whatever its name says.
     suggested_document_type_id: row.suggested_document_type_id || suggestType(row.filename, asked.length > 1 ? asked : types),
-    email: opens
+    email: row.can_open === true
       ? { thread_id: row.email_thread_id, from: row.from_name || row.from_address, from_address: row.from_address, subject: row.subject }
       : null,
   };
 }
 
-async function list(c, { clientId, actor = {}, readsMail = false }) {
-  const rows = await repo.waiting(c, { clientId, userId: actor.user_id || null });
+async function list(c, { clientId, ...reading }) {
+  const rows = await repo.waiting(c, { clientId, readerId: readerOf(reading) });
   if (!rows.length) return [];
   const types = await repo.clientTypes(c);
-  return rows.map((r) => shown(r, types, readsMail));
+  return rows.map((r) => shown(r, types));
 }
 
-/** One file of the list, for whoever may open the client. */
-async function find(c, { clientId, attachmentId }) {
-  const [paper] = await repo.waiting(c, { clientId, attachmentId });
+/** One file of the list this reader is shown. */
+async function find(c, { clientId, attachmentId, ...reading }) {
+  const [paper] = await repo.waiting(c, { clientId, attachmentId, readerId: readerOf(reading) });
   if (!paper) throw new AppError("NOT_FOUND", "That file was not found", 404);
   return paper;
 }
 
 /** The file, held for this decision alone. */
-async function take(c, { clientId, attachmentId }) {
+async function take(c, { clientId, attachmentId, ...reading }) {
   await repo.lock(c, attachmentId);
-  const [paper] = await repo.waiting(c, { clientId, attachmentId });
+  const [paper] = await repo.waiting(c, { clientId, attachmentId, readerId: readerOf(reading) });
   if (!paper) throw gone();
   return paper;
 }
 
-async function match(c, { clientId, attachmentId, input, actor = {} }) {
+async function match(c, { clientId, attachmentId, input, actor = {}, readsMail = false }) {
   const [type] = await requestRepo.documentTypesByIds(c, [input.document_type_id]);
   if (!type || !["CLIENT", "BOTH"].includes(type.applies_to)) {
     throw new AppError("BAD_DOC_TYPE", "Pick a client document type from the list", 422);
   }
   const by = await resolveActorId(c, actor.user_id);
   return atomically(c, async () => {
-    const paper = await take(c, { clientId, attachmentId });
+    const paper = await take(c, { clientId, attachmentId, actor, readsMail });
     const documents = nested().partyResource("client", "documents");
     const data = {
       issued_on: input.issued_on || undefined, expires_on: input.expires_on || undefined,
@@ -120,10 +125,10 @@ async function match(c, { clientId, attachmentId, input, actor = {} }) {
   });
 }
 
-async function dismiss(c, { clientId, attachmentId, actor = {} }) {
+async function dismiss(c, { clientId, attachmentId, actor = {}, readsMail = false }) {
   const by = await resolveActorId(c, actor.user_id);
   return atomically(c, async () => {
-    const paper = await take(c, { clientId, attachmentId });
+    const paper = await take(c, { clientId, attachmentId, actor, readsMail });
     await repo.notPaper(c, { attachmentId, clientId, decidedBy: by });
     if (paper.received_id) {
       await decisions.settle(c, `compliance_received:${paper.received_id}`, { approved: false, actor, notifyRequester: false });

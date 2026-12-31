@@ -16,7 +16,10 @@ const seesStaff = async (req) => (await readPermissions(req, [["MOD-02", "view"]
 // Whose email a file came in is for a reader who has Mail at all; whether they
 // may open THAT email is asked row by row (compliance_email_papers.repo).
 const readsMail = async (req) => (await readPermissions(req, [["MOD-72", "view"]]))[0] === true;
-const paper = (req) => ({ clientId: req.params.partyId, attachmentId: req.params.attachmentId });
+/** The file asked for and who asks: what they may read of the mail decides what they are shown. */
+const paper = async (req) => ({
+  clientId: req.params.partyId, attachmentId: req.params.attachmentId, actor: actor(req), readsMail: await readsMail(req),
+});
 /** Read from a client's page: written in the file's own activity, and never what fails the read. */
 const opened = (req, docId, action) =>
   req.tenantDb((c) => vault.recordAccess(c, { docId, userId: req.user && req.user.user_id, action }))
@@ -67,12 +70,13 @@ module.exports = {
     data: await req.tenantDb((c) => requests.approve(c, { receivedId: req.params.id, input: req.body, actor: actor(req) })),
   })),
   emailPapers: asyncHandler(async (req, res) => {
-    const mail = await readsMail(req);
-    res.json({ data: await req.tenantDb((c) => emailPapers.list(c, { clientId: req.params.partyId, actor: actor(req), readsMail: mail })) });
+    const asked = await paper(req);
+    res.json({ data: await req.tenantDb((c) => emailPapers.list(c, asked)) });
   }),
   emailPaperPreview: asyncHandler(async (req, res) => {
+    const asked = await paper(req);
     const { file, doc } = await req.tenantDb(async (c) => {
-      const found = await emailPapers.find(c, paper(req));
+      const found = await emailPapers.find(c, asked);
       return { file: found, doc: await vaultPreview.loadDocument(c, found.vault_id) };
     });
     if (!doc) throw new AppError("NOT_FOUND", "That file was not found", 404);
@@ -91,8 +95,9 @@ module.exports = {
     await opened(req, file.vault_id, "OPENED");
   }),
   emailPaperDownload: asyncHandler(async (req, res) => {
+    const asked = await paper(req);
     const { file, buffer } = await req.tenantDb(async (c) => {
-      const found = await emailPapers.find(c, paper(req));
+      const found = await emailPapers.find(c, asked);
       return { file: found, buffer: (await vault.fetchBytes(c, found.vault_id)).buffer };
     });
     res.setHeader("Content-Type", file.content_type || "application/octet-stream");
@@ -101,12 +106,14 @@ module.exports = {
     res.send(buffer);
     await opened(req, file.vault_id, "DOWNLOADED");
   }),
-  matchEmailPaper: asyncHandler(async (req, res) => res.status(201).json({
-    data: await req.tenantDb((c) => emailPapers.match(c, { ...paper(req), input: req.body, actor: actor(req) })),
-  })),
-  dismissEmailPaper: asyncHandler(async (req, res) => res.json({
-    data: await req.tenantDb((c) => emailPapers.dismiss(c, { ...paper(req), actor: actor(req) })),
-  })),
+  matchEmailPaper: asyncHandler(async (req, res) => {
+    const asked = await paper(req);
+    res.status(201).json({ data: await req.tenantDb((c) => emailPapers.match(c, { ...asked, input: req.body })) });
+  }),
+  dismissEmailPaper: asyncHandler(async (req, res) => {
+    const asked = await paper(req);
+    res.json({ data: await req.tenantDb((c) => emailPapers.dismiss(c, asked)) });
+  }),
   sendBack: asyncHandler(async (req, res) => res.status(202).json({
     data: await requests.sendBack(dbs(req), { receivedId: req.params.id, input: req.body, ...sendCtx(req) }),
   })),
