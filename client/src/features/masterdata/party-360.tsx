@@ -59,6 +59,8 @@ import { PAYMENT_METHOD_LABEL } from "./party-labels";
 import { PendingChangesCard } from "./pending-changes-card";
 import { sentForApproval } from "./pending-changes";
 import { useUrlTab } from "@/lib/use-url-tab";
+import { activationRefusal, type ToPutRight } from "@/lib/activation-refusal";
+import { ActivationRefusal, PutRight } from "./activation-refusal";
 import { useRefreshEvent } from "@/lib/open-in-app";
 import { ClientPortalTab } from "@/features/portal/client-portal-staff";
 import { ClientChatPanel } from "@/features/portal/client-chat-panel";
@@ -1931,6 +1933,8 @@ export function PartyDossier({
   } | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  /** What Activate was refused for, each paper a link (D16). */
+  const [notYet, setNotYet] = React.useState<ToPutRight[] | null>(null);
   const [kpiOpen, setKpiOpen] = React.useState<
     ClientKpiKind | SupplierKpiKind | null
   >(null);
@@ -1960,6 +1964,7 @@ export function PartyDossier({
   // after the name was saved (filming 15/12/2026).
   React.useEffect(() => {
     setError(null);
+    setNotYet(null);
   }, [dossier.data]);
   async function act(
     fn: () => Promise<unknown>,
@@ -1967,11 +1972,14 @@ export function PartyDossier({
   ) {
     setBusy(true);
     setError(null);
+    setNotYet(null);
     try {
       const result = await fn();
       await changed(typeof ok === "function" ? ok(result) : ok);
     } catch (e) {
-      setError(errMsg(e));
+      const refused = activationRefusal(e);
+      if (refused) setNotYet(refused);
+      else setError(errMsg(e));
     } finally {
       setBusy(false);
     }
@@ -2020,6 +2028,11 @@ export function PartyDossier({
   );
   const papersMissing =
     p.compliance_state === "WARN" && missingPapers.length > 0;
+  // Required papers on file that nobody has checked (D16): what stands between
+  // a client and Active, said on its page whether it is live already or not.
+  const uncheckedPapers = (comp?.flags ?? []).filter(
+    (f) => f.rule_key === "party.doc_unchecked",
+  );
   const docTypeOptions = (docTypes.data || []).map((t) => ({
     value: t.document_type_id,
     label: documentTypeName(t.name),
@@ -2238,11 +2251,21 @@ export function PartyDossier({
                   <Pill tone="warn">{tr("Documents Missing")}</Pill>
                 </span>
               ) : (
-                p.compliance_state && (
+                p.compliance_state &&
+                !(p.compliance_state === "WARN" && uncheckedPapers.length > 0) && (
                   <Pill tone={STATE_TONE[p.compliance_state] || "mute"}>
                     {enumLabel(p.compliance_state, "compliance")}
                   </Pill>
                 )
+              )}
+              {uncheckedPapers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setTab("Documents")}
+                  title={uncheckedPapers.map((f) => serverWords(f.message)).join(", ")}
+                >
+                  <Pill tone="warn">{tr("Papers Not Checked Yet")}</Pill>
+                </button>
               )}
               {p.registration_status && (
                 <Pill tone={REG_TONE[p.registration_status] || "mute"}>
@@ -2397,6 +2420,9 @@ export function PartyDossier({
           <div className="mt-3">
             <ErrorState message={error} />
           </div>
+        )}
+        {notYet && (
+          <ActivationRefusal kind={kind} items={notYet} onDocuments={() => setTab("Documents")} />
         )}
       </div>
 
@@ -2572,10 +2598,13 @@ export function PartyDossier({
                             key={f.flag_id}
                             className="flex items-center gap-2 text-sm"
                           >
-                            <span className="text-muted-foreground">
-                              {serverWords(f.message) ||
-                                tr("A compliance check needs attention")}
-                            </span>
+                            <PutRight
+                              item={{
+                                message: f.message || tr("A compliance check needs attention"),
+                                paper: /^party\.(doc|scan)_/.test(f.rule_key),
+                              }}
+                              onDocuments={() => setTab("Documents")}
+                            />
                           </li>
                         ))}
                       </ul>
