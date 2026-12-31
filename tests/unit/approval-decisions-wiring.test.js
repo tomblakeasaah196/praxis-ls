@@ -22,9 +22,9 @@ const DECIDED_ON_THEIR_OWN_SCREEN = {
   "src/modules/hr/leave_allowance/leave_allowance.service.js": null,
   "src/modules/hr/attendance/attendance.service.js": null,
   "src/modules/master/reconciliation/reconciliation.service.js": null,
-  // costing.service.js left this list on 17/12/2026 (E2E-02): its own-screen
-  // decision was the validator's, and the validation step was retired. Its
-  // one remaining wait is the approval, listed by START_WITH_FALLBACK below.
+  // The costing's validation step was retired on 17/12/2026 (E2E-02); its
+  // approval is listed by START_WITH_FALLBACK below, and its unlocking here (CST-17).
+  "src/modules/costing/costing/costing.service.js": null,
   "src/modules/costing/dossier_reconciliation/dossier_reconciliation.service.js": null,
   "src/modules/finance/tax_declaration/tax_declaration.service.js": null,
   "src/modules/procurement/purchase_order/purchase_order.service.js": null,
@@ -54,7 +54,8 @@ const START_WITH_FALLBACK = [
 describe("every decision taken on its own screen is on the Approvals list", () => {
   test.each(Object.entries(DECIDED_ON_THEIR_OWN_SCREEN))("%s opens it and closes it", (file, closer) => {
     const src = read(file);
-    expect(src).toMatch(/decisions\.open\(/);
+    // `askToUnlock` is `open`, asked of the people of the paper's approval chain.
+    expect(src).toMatch(/decisions\.(open|askToUnlock)\(/);
     const closes = read(closer || file);
     expect(closes).toMatch(/decisions\.(settle|cancel)\(/);
   });

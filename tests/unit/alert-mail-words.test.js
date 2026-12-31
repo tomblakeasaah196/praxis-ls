@@ -32,6 +32,7 @@ const CHOSEN = {
   "src/shared/notifications/notify-note.js: key": ["record_note.added", "record_note.mentioned"],
   "src/services/workflow/notify-approvals.js: reminder": ["approval.reminder", "approval.pending"],
   "src/services/workflow/notify-approvals.js: approved": ["approval.approved", "approval.rejected"],
+  "src/services/workflow/notify-approvals.js: eventKey": ["transit_order.unlocked", "delivery_note.unlocked"],
   "src/services/workflow/notify-approvals.js: escalation": ["approval.overdue", "approval.reminder"],
 };
 
