@@ -38,6 +38,7 @@ const { assertOffered } = require("../../../shared/finance/retired-charges");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const fx = require("../../../shared/finance/foreign-currency");
 const { moneyText } = require("../../../shared/text/figures");
+const recordLabel = require("../../../shared/notifications/record-label");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 const shipmentRules = require("../../operations/shipment_details/shipment_details.rules");
 
@@ -262,7 +263,8 @@ async function assertNoClaims(client, dropping) {
   const byId = new Map(dropping.map((l) => [l.costing_line_id, l]));
   const named = claimed.map((c) => {
     const line = byId.get(c.costing_line_id);
-    return `${(line && line.label) || "line"} (${(c.doc_numbers || []).join(", ")})`;
+    const asked = (c.doc_numbers || []).join(", ");
+    return `${(line && line.label) || "line"}${asked ? ` (${asked})` : ""}`;
   });
   throw new AppError(
     "LINE_HAS_CLAIMS",
@@ -627,7 +629,7 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
 async function entityForCosting(client, costing) {
   if (costing.dossier_id) {
     const { rows } = await client.query("SELECT entity_id FROM dossier_visible WHERE dossier_id = $1", [costing.dossier_id]);
-    return (rows[0] && rows[0].entity_id) || null;
+    if (rows[0] && rows[0].entity_id) return rows[0].entity_id;
   }
   const source = costing.quote_request_id ? await repo.requestForCosting(client, costing.quote_request_id) : null;
   if (source && source.entity_id) return source.entity_id;
@@ -635,29 +637,30 @@ async function entityForCosting(client, costing) {
 }
 
 /**
- * Mint the sheet's reference, once, when it first leaves the author's desk.
+ * Approve the sheet and give it its number, in one go (owner, 31/12/2026, D1:
+ * every paper is numbered at its approval). A costing refused and sent again is
+ * still without one, so no number is spent on a paper nobody approved; until
+ * then it is named by who it is for ("Draft costing for Acme"). A number once
+ * given is kept for life: a sheet unlocked and approved again keeps its own, as
+ * does one numbered at its submission, before this rule.
  *
- * At create would burn a sequence number on every abandoned draft; at approval
- * would be too late for the validator, who needs something to refer to. First
- * submit is the moment it becomes a document other people talk about.
+ * The row is held, so two people approving at once give it one number.
  *
- * A file with no corporate entity cannot be numbered (`numbering.allocate`
- * requires one to scope the sequence). That is a data gap on the file, not a
- * reason to block a submission, so it is skipped and retried on the next
- * transition — the same call is guarded on `doc_number` being null.
+ * With no company to number it under (`numbering.allocate` requires one) the
+ * approval stands without a number: a gap in the file's data, not a reason to
+ * refuse the decision. Its next approval tries again.
  */
-async function ensureDocNumber(client, costing) {
-  if (costing.doc_number) return costing.doc_number;
-  const entityId = await entityForCosting(client, costing);
-  if (!entityId) {
-    logger.warn({ costing_id: costing.costing_id }, "costing submitted on a file with no corporate entity; reference not allocated");
-    return null;
+const approveNumbered = (client, before, patch) => atomically(client, async () => {
+  const id = before.costing_id;
+  const held = await version.lock(client, id);
+  if (held.status !== before.status) throw new AppError("LOCKED", ONLY_WAITING, 422);
+  if (!held.doc_number) {
+    const entityId = await entityForCosting(client, held);
+    if (entityId) patch.doc_number = (await numbering.allocate(client, { moduleKey: events.MODULE, entityId })).number;
+    else logger.warn({ costing_id: id }, "costing approved with no corporate entity to number it under; it has no reference");
   }
-  const allocated = await numbering.allocate(client, {
-    moduleKey: events.MODULE, entityId, date: new Date().toISOString().slice(0, 10),
-  });
-  return allocated.number;
-}
+  return repo.update(client, id, patch);
+});
 
 /**
  * The seal each transition applies (Q22, Q27).
@@ -727,6 +730,7 @@ const NEEDS_PROOF = new Set(["APPROVE"]);
  */
 const SUBMIT = new Set(["SUBMIT_VALIDATION", "SUBMIT_APPROVAL"]);
 const SUBMITTABLE = new Set(["DRAFT", "SUBMITTED_FOR_VALIDATION", "REJECTED"]);
+const ONLY_WAITING = "Only a costing waiting for approval can be approved or rejected.";
 /** The statuses a costing waits on somebody in, and so can be sent back from. */
 const AWAITING_STATUSES = new Set(["SUBMITTED_FOR_VALIDATION", "SUBMITTED_FOR_APPROVAL"]);
 
@@ -743,8 +747,8 @@ function rejectionReason(reason, viaChain) {
 
 /**
  * An approver sends the costing back: it returns to Draft, in its author's
- * hands, with its number, its lines and the reason. They correct it and submit
- * it again. Until 26/12/2026 a rejection ended the costing: no screen could
+ * hands, with its lines and the reason. They correct it and submit it again. It
+ * still has no number, unless it was approved once before. Until 26/12/2026 a rejection ended the costing: no screen could
  * open it again, and on a request nothing said so.
  *
  * The reason is kept on the decision. A chain has already written it on its own
@@ -889,7 +893,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
     // Decided only while it waits: one sent back is a draft again, and a draft
     // is submitted before anybody approves it.
     const waits = to === "APPROVE" ? before.status === "SUBMITTED_FOR_APPROVAL" : AWAITING_STATUSES.has(before.status);
-    if (!waits) throw new AppError("LOCKED", "Only a costing waiting for approval can be approved or rejected.", 422);
+    if (!waits) throw new AppError("LOCKED", ONLY_WAITING, 422);
     // Approving/rejecting directly while a chain is live would skip it (W4).
     await assertNoPendingChain(client, "costing:" + id, { viaChain, what: "costing" });
   }
@@ -928,10 +932,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
   const patch = { status };
   const now = new Date().toISOString();
 
-  // The reference, minted once, on the way out of the author's hands.
   if (SUBMIT.has(to)) {
-    const number = await ensureDocNumber(client, before);
-    if (number && !before.doc_number) patch.doc_number = number;
     // Submitted again, it is a new paper, in the figures of today (16640).
     patch.paper_totals = null;
     // Its budget and its approval limits are in francs: a rate nobody had when
@@ -952,7 +953,7 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
     patch.locked_at = now;
   }
 
-  const row = await repo.update(client, id, patch);
+  const row = to === "APPROVE" ? await approveNumbered(client, before, patch) : await repo.update(client, id, patch);
   // A costing the old flow left waiting for its validator: that task closes
   // here, before the chain opens, so the Approvals list does not keep asking
   // a validator for a step that no longer exists.
@@ -1406,6 +1407,13 @@ async function gate(client, { dossierId }) {
   };
 }
 
+/** What a reminder is headed with. It is numbered at its approval: one that waits for it goes by who it is for. */
+function nudgeTitle({ stage, number, who }) {
+  if (stage === "VALIDATION" && number) return `Costing ${number} is waiting for your validation`;
+  if (number) return `Costing ${number} is waiting for your approval`;
+  return who ? `Draft costing for ${who} is waiting for your approval` : "A costing is waiting for your approval";
+}
+
 /**
  * Chase whoever is holding this costing — three times a day, no more.
  *
@@ -1428,7 +1436,7 @@ async function nudge(client, { id, actor = {} }) {
   if (!stage) {
     throw new AppError(
       "NOT_PENDING",
-      `Costing ${costing.doc_number || ""} is ${costing.status}. There is nobody waiting to act on it.`.trim(),
+      `${costing.doc_number ? `Costing ${costing.doc_number}` : "This costing"} is ${costing.status}. There is nobody waiting to act on it.`,
       422,
       { status: costing.status },
     );
@@ -1462,15 +1470,14 @@ async function nudge(client, { id, actor = {} }) {
   }
 
   const ref = "costing:" + id;
-  const label = costing.doc_number || String(id).slice(0, 8);
+  const named = costing.doc_number ? null : await recordLabel.resolve(client, ref);
+  const who = named ? named.label.replace(/^for /, "") : "";
   await client.query("BEGIN");
   try {
     const notifications = require("../../notification/notification.service");
     await notifications.notifyMany(client, recipients, {
       eventTypeKey: events.NUDGED,
-      title: stage === "VALIDATION"
-        ? `Costing ${label} is waiting for your validation`
-        : `Costing ${label} is waiting for your approval`,
+      title: nudgeTitle({ stage, number: costing.doc_number, who }),
       // The AMOUNT is in the body deliberately: a recipient triaging a queue
       // decides what to open by what it costs, and a reminder that makes them
       // open the sheet to find out has spent its one chance at their attention.

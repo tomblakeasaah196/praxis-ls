@@ -71,6 +71,7 @@ import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { chargeRefusal, typePrices } from "@/lib/charge-refusal";
 import { amount, money, dateFmt, dateTimeFmt } from "@/lib/format";
 import { currentLocale, tr, trc, tv } from "@/lib/i18n";
+import { costingName } from "@/lib/record-label";
 import { readerName } from "@/lib/dict-label";
 import { currencies as ccyLib } from "@shared";
 import { listSalesTaxCodes } from "@/lib/masterdata-api";
@@ -281,6 +282,12 @@ const DRAFT_BYTES = 256 * 1024;
 const keptHere = () =>
   tr("The lines you changed are not saved yet. This browser keeps a copy and offers it when you open the costing again.");
 
+/** Whom a costing is for: its client, else the file or the request it prices. */
+function whoFor(c: api.Costing): string | null | undefined {
+  const priced = c.file || c.request;
+  return priced?.client_name || priced?.ref;
+}
+
 export function CostingSheet360({
   id,
   variant = "page",
@@ -392,7 +399,7 @@ export function CostingSheet360({
   const draft = useFormDraft({
     key: `costing:${id}`,
     values: draftValues,
-    label: c?.doc_number || tr("Costing sheet"),
+    label: c ? costingName(c.doc_number, whoFor(c)) : tr("Costing sheet"),
     enabled: Boolean(editable && lines),
     changed: unsaved,
     maxBytes: DRAFT_BYTES,
@@ -694,7 +701,7 @@ export function CostingSheet360({
       <DocButton
         docType="COSTING"
         id={c.costing_id}
-        title={c.doc_number || tr("Costing Sheet")}
+        title={costingName(c.doc_number, whoFor(c))}
         label={tr("Print / Preview")}
         beforeOpen={beforePreview}
       />
@@ -1313,7 +1320,7 @@ export function CostingSheet360({
   return (
     <div className="space-y-4">
       <Record360Header
-        title={c.doc_number || tr("Unnumbered Draft")}
+        title={costingName(c.doc_number, whoFor(c))}
         titleClassName="num"
         pills={pills}
         subtitle={priced ? pricedLink([priced.ref, priced.client_name].filter(Boolean).join(" · ")) : undefined}
@@ -1425,7 +1432,7 @@ export function CostingSheet360Modal({
       onClose={() => void close()}
       ownsHistory={false}
       eyebrow={tr("Costing")}
-      title={reference || tr("Unnumbered Draft")}
+      title={reference || tr("Costing Sheet")}
     >
       <CostingSheet360 id={id} variant="modal" onChanged={onChanged} onUnsaved={setUnsaved} />
       {confirmDialog}

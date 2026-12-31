@@ -4,6 +4,7 @@
  */
 import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
+import { costingName } from "@/lib/record-label";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/modal";
@@ -13,6 +14,10 @@ import { LeftOut } from "@/components/left-out";
 import { money } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { quotationFromCostingPreview, type FromCostingPreview } from "@/lib/quotation-api";
+
+/** A costing with no number yet, by who it is for. */
+const named = (r: Record<string, unknown>) =>
+  costingName(r.doc_number as string | null, (r.client_name ?? r.request_ref ?? r.dossier_ref) as string | null);
 
 /**
  * Import From Costing (§3.4): a validated or approved costing's lines replace
@@ -85,11 +90,11 @@ export function ImportCostingDialog({
             path="/costings"
             value={label}
             placeholder={tr("Search costings")}
-            getLabel={(r) => [r.doc_number, r.client_name ?? r.dossier_ref].filter(Boolean).join(" · ")}
+            getLabel={(r) => (r.doc_number ? [r.doc_number, r.client_name ?? r.dossier_ref].filter(Boolean).join(" · ") : named(r))}
             getKey={(r) => String(r.costing_id)}
             onSelect={(r) => {
               setCostingId(String(r.costing_id));
-              setLabel(String(r.doc_number || r.costing_id));
+              setLabel(named(r));
             }}
           />
         </Field>

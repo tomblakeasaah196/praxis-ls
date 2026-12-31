@@ -769,7 +769,9 @@ async function importCostingLines(client, { id, actor = {} }) {
   if (!ledger.can_fund) {
     throw new AppError(
       "COSTING_NOT_APPROVED",
-      `Costing ${ledger.doc_number || ""} is not approved. Only an approved costing can fund a cash request. Approve it, or request an unlock to amend it first.`.trim(),
+      ledger.doc_number
+        ? `Costing ${ledger.doc_number} is not approved. Only an approved costing can fund a cash request. Approve it, or request an unlock to amend it first.`
+        : "The costing is not approved. Only an approved costing can fund a cash request.",
       403,
       { costing_id: ledger.costing_id, doc_number: ledger.doc_number, status: ledger.status },
     );
@@ -838,7 +840,9 @@ async function assertFundable(client, cr, { stage, overBudgetReason = null } = {
   if (!ledger.can_fund) {
     throw new AppError(
       "COSTING_NOT_APPROVED",
-      `Costing ${ledger.doc_number || ""} is not approved. No cash can be raised against this file until its budget is approved.`.trim(),
+      ledger.doc_number
+        ? `Costing ${ledger.doc_number} is not approved. No cash can be raised against this file until its budget is approved.`
+        : "The costing is not approved. No cash can be raised against this file until its budget is approved.",
       403, where,
     );
   }

@@ -12,6 +12,7 @@ import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
 import { tr, trc, currentLocale } from "@/lib/i18n";
+import { costingName } from "@/lib/record-label";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -141,7 +142,7 @@ export function CostingRequestsPage() {
     {
       key: "costing",
       label: trc("Costing", "sheet"),
-      render: (r) => <span className="num">{r.costing_doc_number || (r.costing_id ? tr("Draft") : "")}</span>,
+      render: (r) => <span className="num">{r.costing_id ? costingName(r.costing_doc_number) : ""}</span>,
     },
     { key: "status", label: tr("Status"), render: (r) => <Pill tone={askTone(r)}>{askLabel(r)}</Pill> },
     {

@@ -37,6 +37,13 @@ export function recordLabel(label: string): string {
 export const containerWords = (text: string): string =>
   text.replace(/, (\d+) containers?$/, (_, n: string) => `, ${tn(Number(n), "{{n}} container", "{{n}} containers")}`);
 
+/**
+ * A costing by its number, or by who it is for until its approval gives it one
+ * (D1, 31/12/2026): "Draft costing for Probe SARL", as its alerts say it.
+ */
+export const costingName = (number?: string | null, who?: string | null): string =>
+  number || (who ? tv("Draft costing for {{who}}", { who }) : tr("Draft costing"));
+
 /** The papers approved under their own name, where that name is not how a person says it. */
 // @prose:keep the start of a line, before a number and a name
 const PAPER_KIND: Record<string, string> = {

@@ -26,6 +26,7 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import type { QuotationLanguage } from "@shared";
 import { lineMoney, quotation as shared, transitionActions } from "@praxis/shared";
 import { tr, trc, tv } from "@/lib/i18n";
+import { costingName } from "@/lib/record-label";
 import { pageShell } from "@/lib/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -689,7 +690,7 @@ function QuotationEditor({ id }: { id: string }) {
         ) : null}
         {q.costing ? (
           <AccessLink to={`/costing/costing/${q.costing.costing_id}`} whenDenied="text" className="text-primary-ink underline">
-            {`${trc("Costing", "sheet")} ${q.costing.doc_number || ""}`.trim()}
+            {q.costing.doc_number ? `${trc("Costing", "sheet")} ${q.costing.doc_number}` : costingName()}
           </AccessLink>
         ) : null}
         {q.valid_until ? <span>{`${tr("Valid until")} ${dateFmt(q.valid_until)}`}</span> : null}

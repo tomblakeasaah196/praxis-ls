@@ -1721,9 +1721,10 @@ async function readRecord(client, docType, recordId, opts) {
     return {
       entity_id: c.entity_id || null,
       data: {
-        number: c.doc_number || String(c.costing_id).slice(0, 8),
-        // `number` is what a seal covers. Before a costing is numbered that is a
-        // piece of its id, which no reader should see: the page says Draft.
+        // Numbered at its approval (D1, 31/12/2026): until then the page says
+        // Draft, and the seal of whoever submitted it covers no number. One that
+        // was approved without a number keeps the piece of its id its seals cover.
+        number: c.doc_number || (["APPROVED_LOCKED", "UNLOCK_REQUESTED"].includes(c.status) ? String(c.costing_id).slice(0, 8) : null),
         draft: !c.doc_number,
         date: c.created_at,
         status: c.status,
