@@ -123,8 +123,17 @@ describe("legacy — a number is burned once, at issue", () => {
   // DEL-02: a note made in December for 3 January was numbered 2027.
   it("numbers it in the year it is issued, not in that of its delivery", async () => {
     stubNote({ status: "DRAFT", approval_state: "APPROVED", delivery_date: "2099-01-03" });
-    await service.issue(fakeClient(), { id: DN, actor: {} });
-    expect(mockAllocate.mock.calls.at(-1)[1].date.slice(0, 4)).toBe(String(new Date().getFullYear()));
+    // The day is the company's: 23:30 UTC on 31 December is already 2027 in Douala.
+    // The clock is held, or this fails for one hour a year.
+    try {
+      for (const [now, date] of [["2026-12-31T22:30:00Z", "2026-12-31"], ["2026-12-31T23:30:00Z", "2027-01-01"]]) {
+        jest.useFakeTimers({ now: new Date(now), advanceTimers: true });
+        await service.issue(fakeClient(), { id: DN, actor: {} });
+        expect(mockAllocate.mock.calls.at(-1)[1].date).toBe(date);
+      }
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("refuses to re-issue, so a second number can never be burned", async () => {
