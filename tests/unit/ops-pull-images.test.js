@@ -41,7 +41,7 @@ docker() {
         echo "$DOCKER_SAYS" >&2
         return 1
       fi ;;
-    *" node -e "*createHmac*) printf 'a%.0s' {1..64} ;;
+    *" node -e "*createHmac*) printf "$PASS_KEY%.0s" {1..64} ;;
     "docker compose exec -T watch "*) echo 204 ;;
   esac
 }
@@ -70,12 +70,12 @@ function sandbox() {
   };
   const env = write("stand-ins.sh", STAND_INS);
   const calls = path.join(dir, "calls");
-  const run = (args, { fails = 0, says = LEASE } = {}) => {
+  const run = (args, { fails = 0, says = LEASE, passKey = "a" } = {}) => {
     fs.writeFileSync(calls, "");
     const r = spawnSync("bash", args, {
       encoding: "utf8",
       timeout: 50_000,
-      env: { ...process.env, BASH_ENV: env, CALLS: sh(calls), FAILS: String(fails), DOCKER_SAYS: says },
+      env: { ...process.env, BASH_ENV: env, CALLS: sh(calls), FAILS: String(fails), DOCKER_SAYS: says, PASS_KEY: passKey },
     });
     return { status: r.status, out: r.stdout, err: r.stderr, calls: fs.readFileSync(calls, "utf8").split("\n").filter(Boolean) };
   };
@@ -131,7 +131,7 @@ maybe("pull-images.sh", () => {
   });
 });
 
-maybe("install-all.sh with its downloads failing", () => {
+maybe("install-all.sh, run whole", () => {
   let box;
   let bundle;
   let ops;
@@ -194,6 +194,30 @@ maybe("install-all.sh with its downloads failing", () => {
     expect(again.calls).toEqual(expect.arrayContaining(["docker compose up -d", "docker compose restart watch"]));
     expect(again.calls.some((c) => /caddy reload/.test(c))).toBe(true);
     for (const f of ["edge/watch/watch.js", "edge/docker-compose.yml", "deploy-state/watch", "deploy-state/edge-conf"]) expect(has(f)).toBe(true);
+  });
+
+  // The run stopped on an unset variable after the restart, before the web
+  // server took its new settings, whenever the watch service's own files were
+  // the same as last time.
+  test("a replaced backup key restarts the watch service, and the run goes on to its end", () => {
+    const state = (part) => fs.readFileSync(path.join(ops, "deploy-state", part), "utf8");
+    expect(install().status).toBe(0);
+    const before = { watch: state("watch"), conf: state("edge-conf") };
+
+    box.write("bundle/edge/conf/Caddyfile", `${read("ops-server/edge/conf/Caddyfile")}\n# new\n`);
+    const r = install({ passKey: "b" });
+    expect({ status: r.status, err: r.status ? r.err : "" }).toEqual({ status: 0, err: "" });
+    expect(fs.readFileSync(path.join(ops, "edge/secrets/watch.key"), "utf8")).toBe("b".repeat(64));
+    expect(r.calls).toContain("docker compose restart watch");
+    expect(r.calls.some((c) => /caddy reload/.test(c))).toBe(true);
+    expect(r.out).toContain("== done: abc123");
+    expect(state("watch")).toBe(before.watch);
+    expect(state("edge-conf")).not.toBe(before.conf);
+
+    // The same key again: nothing to restart.
+    const again = install({ passKey: "b" });
+    expect(again.status).toBe(0);
+    expect(again.calls).not.toContain("docker compose restart watch");
   });
 });
 
