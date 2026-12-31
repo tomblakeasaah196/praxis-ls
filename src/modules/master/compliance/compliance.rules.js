@@ -53,7 +53,9 @@
  * allowed to exist — freight must move — but it raises WARN immediately and
  * ESCALATED once `scan_due_on` has passed, and it holds the party back from
  * VERIFIED: `can_verify` is false until every REQUIRED, applicable document type
- * has a document that is both scanned (`vault_id`) and `VERIFIED`.
+ * has a document that is scanned (`vault_id`), `VERIFIED` and not expired. A
+ * client is held back from ACTIVE by the same rule (D16, 31/12/2026): a paper
+ * nobody has checked raises `party.doc_unchecked`.
  */
 "use strict";
 
@@ -167,9 +169,9 @@ function stateForParty(flags, party) {
 /**
  * A LIVE party's onboarding gaps are amber, never red (live QA 08/12/2026).
  *
- * Activate does not check papers (only Verify does), so a client can go live
- * before its activation papers are in. The gap used to keep the type's own
- * severity, ESCALATED, and turn the client red "Escalated" while the 360
+ * A party can be live with a gap: one activated before D16 (31/12/2026), one
+ * opened through its application form, one whose paper was taken off since. The
+ * gap used to keep the type's own severity, ESCALATED, and turn the client red "Escalated" while the 360
  * listed nothing escalated: the gap is an onboarding flag, which the
  * Compliance card shows under "Required to activate" without a severity and
  * the transactional gate leaves out of its blocking list. So the state asked
@@ -220,20 +222,54 @@ const advisorySeverity = (severity) => {
   return ADVISORY_RANK[s] === undefined ? "WARN" : s;
 };
 
+/** What a paper can lack, the nearest to being right first, with the rule that
+ *  raises it and the words the page and the refusals share. */
+const PAPER_REASONS = {
+  unchecked: { rule: "party.doc_unchecked", say: (name) => `${name} not checked yet` },
+  no_file: { rule: "party.scan_pending", say: (name) => `${name} awaiting digital scan` },
+  expired: { rule: "party.doc_expired", say: (name) => `${name} expired` },
+  rejected: { rule: "party.doc_rejected", say: (name) => `${name} rejected` },
+  missing: { rule: "party.doc_missing", say: (name) => `Missing ${name}` },
+};
+const NEAREST_FIRST = Object.keys(PAPER_REASONS);
+
+/** What stops this paper from counting, or null when it is checked and in date. */
+function paperLacks(d, today) {
+  if (d.scan_status === "REJECTED" || d.verification_status === "REJECTED") return "rejected";
+  if (!d.vault_id) return "no_file";
+  const left = daysUntil(d.expires_on, today);
+  if (d.verification_status === "EXPIRED" || (left !== null && left < 0)) return "expired";
+  return d.verification_status === "VERIFIED" ? null : "unchecked";
+}
+
+/**
+ * The required papers that do not count yet: one line per ACTIVATION type with
+ * no paper that is checked and in date (owner, 31/12/2026, D16). Of several
+ * papers of a type, the one nearest to being right is named.
+ */
+function unmetPapers({ appliesTo, documents, docTypes, category, country, tier, today }) {
+  const t = parseDate(today) || new Date();
+  return activationTypes(docTypes, { appliesTo, category, country, tier }).flatMap((dt) => {
+    const found = (documents || [])
+      .filter((d) => d.document_type_id === dt.document_type_id)
+      .map((d) => ({ document_id: d.document_id || null, reason: paperLacks(d, t) }));
+    if (found.some((p) => !p.reason)) return [];
+    const nearest = found.sort((a, b) => NEAREST_FIRST.indexOf(a.reason) - NEAREST_FIRST.indexOf(b.reason))[0]
+      || { document_id: null, reason: "missing" };
+    const name = dt.name || "document";
+    return [{ document_type_id: dt.document_type_id, name, ...nearest, message: PAPER_REASONS[nearest.reason].say(name) }];
+  });
+}
+
 /**
  * Whether the party can reach VERIFIED / supplier AVL-APPROVED. False while any
- * ACTIVATION type lacks a scanned+verified document, or a screening hit is
- * open. This is the transactional gate the service consults before allowing a
- * verification transition (Hard Rule 9).
+ * ACTIVATION type lacks a scanned, verified document that is still in date, or a
+ * screening hit is open. This is the transactional gate the service consults
+ * before allowing a verification transition (Hard Rule 9).
  */
-function canVerify({ appliesTo, party, documents, docTypes, category, country, tier }) {
+function canVerify({ party, ...rest }) {
   if (party && (party.screen_status === "HIT" || party.screen_status === "SANCTIONS_HIT")) return false;
-  const need = activationTypes(docTypes, { appliesTo, category, country, tier });
-  return need.every((dt) =>
-    (documents || []).some(
-      (d) => d.document_type_id === dt.document_type_id && d.vault_id && d.verification_status === "VERIFIED",
-    ),
-  );
+  return unmetPapers(rest).length === 0;
 }
 
 /**
@@ -263,7 +299,11 @@ const withoutWaived = (flags, waivers) => (waivers && waivers.length ? flags.fil
  * It is resolved by the caller (the service owns the DB) and turned into
  * onboarding flags here so the checklist and the activation gate agree.
  *
- * @returns {{flags: Array<{rule_key,severity,message,onboarding}>, compliance_state: string, can_verify: boolean}}
+ * `papers` is what the required papers still lack, waived ones left out: what
+ * Activate refuses a client on (D16).
+ *
+ * @returns {{flags: Array<{rule_key,severity,message,onboarding}>, compliance_state: string, can_verify: boolean,
+ *   papers: Array<{document_type_id,name,document_id,reason,message}>}}
  */
 function evaluate({
   appliesTo, party = {}, documents = [], docTypes = [], banks = [], creditStatus = null,
@@ -333,6 +373,16 @@ function evaluate({
     }
   }
 
+  // A required paper nobody has checked (D16). A client's only: a supplier is
+  // activated on its papers being there, and approved on their being checked.
+  const need = { appliesTo, documents, docTypes, category: ctx.category, country: ctx.country, tier: ctx.tier, today: t };
+  const papers = unmetPapers(need);
+  if (appliesTo === "CLIENT") {
+    for (const p of papers.filter((x) => x.reason === "unchecked")) {
+      flags.push({ rule_key: PAPER_REASONS.unchecked.rule, document_type_id: p.document_type_id, severity: "WARN", message: p.message, onboarding: true });
+    }
+  }
+
   // Unverified bank accounts — BEC fraud control.
   for (const b of banks || []) {
     if (b.is_active !== false && !b.is_verified) {
@@ -365,7 +415,8 @@ function evaluate({
   return {
     flags: shown,
     compliance_state: stateForParty(shown, party),
-    can_verify: canVerify({ appliesTo, party, documents, docTypes, category: ctx.category, country: ctx.country, tier: ctx.tier }),
+    can_verify: canVerify({ party, ...need }),
+    papers: papers.filter((p) => !isWaived({ rule_key: PAPER_REASONS[p.reason].rule, document_type_id: p.document_type_id }, waivers)),
   };
 }
 
@@ -386,6 +437,7 @@ module.exports = {
   activationTypes,
   advisorySeverity,
   mandatoryTypes,
+  unmetPapers,
   canVerify,
   evaluate,
   isWaived,
