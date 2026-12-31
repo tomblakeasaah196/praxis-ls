@@ -125,6 +125,7 @@ export function CallOverlay({
   const wide = !!picture && pictureAt === "beside";
   const alone = !!picture && pictureAt === "alone";
   const over = alone || (!!picture && pictureAt === "over");
+  const small = !!picture && !wide && !adding;
 
   return (
     <section
@@ -147,7 +148,7 @@ export function CallOverlay({
       )}
       {/* `inert` as the browser reads it: React 18 passes only a string through. */}
       <div {...(cover.covered ? { inert: "" } : {})} className={cn("flex flex-1 flex-col gap-5", picture && "min-h-0 gap-3", wide && "md:w-[300px] md:self-end", alone && "justify-end")}>
-        <div className={cn("flex flex-1 flex-col md:flex-none", picture && !wide && "flex-none", over && "hidden")}>
+        <div className={cn("flex flex-1 flex-col md:flex-none", small && "flex-none", over && "hidden")}>
           <header className="flex min-h-8 items-center justify-between gap-3">
             {showsRecordingNotice(phase, recordingChoice)
               ? <RecordingNotice recorded={recordingEnabled} started={recordingStarted} />
@@ -171,7 +172,7 @@ export function CallOverlay({
           <div className={cn("my-auto md:my-0", adding && "hidden")}>
             <CallStage
               design={design}
-              small={!!picture && !wide}
+              small={small}
               me={me}
               peer={{ name: who, photo }}
               state={!live ? "ringing" : recovering || hold ? "broken" : "live"}
@@ -209,7 +210,8 @@ export function CallOverlay({
           </div>
         </div>
 
-        {!adding && picture}
+        {/* On a phone it takes the room that is free, and the keys stay under the thumb. */}
+        <div className={small && !over ? "flex flex-1 flex-col justify-center md:contents" : "contents"}>{!adding && picture}</div>
 
         <div className={alone ? cn("flex flex-none flex-col gap-3 empty:hidden", SPOKEN_OVER) : "contents"}>
         <RecordingChoice

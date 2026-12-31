@@ -216,6 +216,7 @@ export class GroupShow<C extends ShownCall = GroupCallState> {
   refreshed(): void {
     this.set({ lost: true });
   }
+  /** The two ways in, on the call's own screen, from wherever it is pressed. */
   showAgain(): void {
     if (!canShowPage()) return void this.show("window");
     this.set({ lost: false, choosing: true });

@@ -32,7 +32,7 @@ vi.mock("./screen-capture", async (real) => ({ ...(await real<object>()), canSho
 vi.mock("@/lib/use-media-query", async (real) => ({ ...(await real<object>()), useIsCompact: () => !H.wide, useIsTouch: () => !H.wide, useMediaQuery: () => false }));
 
 import { CallOverlay } from "./call-overlay";
-import { SharedLine, SharedOnLock, useSharedOnCall } from "./pair-show-here";
+import { SharedLine, SharedOnLock, ShareFromLine, useSharedOnCall } from "./pair-show-here";
 
 const NOTHING: ShowState = { mine: null, busy: false, problem: null, lost: false, choosing: false, picture: null, pace: "full", forVoices: false, large: false };
 const DESIGNS: CallScreen[] = ["route", "portrait"];
@@ -60,6 +60,19 @@ describe("Share Screen in a call of two", () => {
     await userEvent.click(key("This Praxis Page")!);
     expect(H.did.at(-1)).toEqual(["show", "page"]);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("is on the line in the conversation too, where a call of two begins, until somebody shares", async () => {
+    const line = <ShareFromLine call={{ phase: "in_call", hold: null }} />;
+    const { rerender } = render(line);
+    await userEvent.click(key("Share Screen")!);
+    expect(H.did).toEqual([["showAgain"]]);
+    H.presenter = "ama";
+    rerender(<ShareFromLine call={{ phase: "in_call", hold: null }} />);
+    expect(key("Share Screen")).toBeNull();
+    H.presenter = null;
+    rerender(<ShareFromLine call={{ phase: "in_call", hold: { me: true, them: false, since: 0 } }} />);
+    expect(key("Share Screen")).toBeNull();
   });
 
   it("is not there before the answer, on hold, or in a company without group calls", () => {

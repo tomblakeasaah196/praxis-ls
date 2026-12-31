@@ -35,7 +35,7 @@ import {
 import { usePageIsShown } from "./group-show";
 import { ShownLine } from "./group-show-surfaces";
 import { pairShow } from "./pair-show";
-import { SharedLine } from "./pair-show-here";
+import { SharedLine, ShareFromLine } from "./pair-show-here";
 import { countOn } from "./group-view";
 
 /** The strip for `groupId`'s call, or nothing when no call is on it. */
@@ -102,6 +102,7 @@ export function ThreadCallStrip({ groupId, running = null }: { groupId: string |
             {call.muted ? <MicOffIcon width={15} height={15} /> : <MicIcon width={15} height={15} />}
           </Button>
         )}
+        <ShareFromLine call={call} />
         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setCallView("full")}
           aria-label={tr("Open the Call")} icon={null}>
           <ExpandIcon width={15} height={15} />
