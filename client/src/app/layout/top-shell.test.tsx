@@ -639,6 +639,25 @@ describe("search and the environment control", () => {
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   });
 
+  it("leaves a call alone: the page that comes next takes it up again", async () => {
+    // Owner, 31/12/2026: a switch had taken him out of a group call.
+    const { registerLiveCall } = await import("@/lib/live-call");
+    const end = vi.fn(async () => {});
+    registerLiveCall({ on: () => true, end });
+    try {
+      const { container } = renderShell();
+      await userEvent.click(chipIn(container));
+      const confirm = await screen.findByRole("dialog", { name: "Switch to TEST?" });
+      expect(within(confirm).getByText(/You are on a call\. It goes on after the switch/)).toBeInTheDocument();
+      await userEvent.click(within(confirm).getByRole("button", { name: "Switch to TEST" }));
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(end).not.toHaveBeenCalled();
+      expect(localStorage.getItem("praxis.env")).toBe("sandbox");
+    } finally {
+      registerLiveCall({ on: () => false, end });
+    }
+  });
+
   it("asks in the other direction too — TEST back to LIVE is not a free action", async () => {
     localStorage.setItem("praxis.env", "sandbox");
     const { container } = renderShell();

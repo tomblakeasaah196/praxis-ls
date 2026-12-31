@@ -103,6 +103,8 @@ section and an older one differ, this one is right.**
    calls do it with `call-memory.ts` (what the device remembers, and a lock per call).
    Use the same file for a group: its side is `p<seat>`, and it also keeps the `stay`.
    It forgets a call after 40 minutes and a group can last 50: raise that.
+   The switch between TEST and LIVE is such a refresh and nothing more: it used to
+   end the call, and took the owner out of his own on 31/12/2026.
 9. **A locked page has a line of its own for its call** (`openCallLine`, `callKeyRoom`
    in `src/realtime/index.js`). It hears only the events of `CALL_KEY_EVENTS`: add
    `call:group_state`, `call:group_notice` and `call:group_ended`, each with a

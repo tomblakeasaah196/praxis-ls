@@ -1,7 +1,8 @@
 /**
  * NOTHING RELOADS THE PAGE DURING A CALL (owner, 29/12/2026). What nobody asked
  * for waits in silence until the call is over; what a person presses asks first,
- * because it ends the call.
+ * because it ends the call. The one exception is the Live/Test switch: it has to
+ * load the page anew, and the call comes back after it (owner, 31/12/2026).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -158,19 +159,22 @@ describe("a reload a person presses asks first, because it ends the call", () =>
     quiet.mockRestore();
   });
 
-  it("the Live/Test switch says so in the question it always asks", async () => {
+  it("the Live/Test switch says in the question it always asks that the call goes on", async () => {
     const call = await load();
     const { SwitchToLiveButton } = await import("@/app/layout/env-switcher");
     const onSwitch = vi.fn();
     render(<SwitchToLiveButton onSwitch={onSwitch} />);
     const button = screen.getByRole("button");
     await userEvent.click(button);
-    expect(screen.queryByText("You are on a call. Switching ends it.")).toBeNull();
+    expect(screen.queryByText(/You are on a call/)).toBeNull();
     await userEvent.keyboard("{Escape}");
     call.startCall();
     await userEvent.click(screen.getByRole("button"));
-    expect(await screen.findByText("You are on a call. Switching ends it.")).toBeInTheDocument();
+    expect(await screen.findByText("You are on a call. It goes on after the switch. If you are sharing your screen, the sharing stops.")).toBeInTheDocument();
     expect(onSwitch).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Switch to LIVE" }));
+    expect(onSwitch).toHaveBeenCalledWith("live");
+    expect(call.end).not.toHaveBeenCalled();
   });
 
   it("with no call on, none of them asks", async () => {

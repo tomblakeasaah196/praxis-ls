@@ -358,7 +358,10 @@ Call-specific strategy per chapter; the standing matrix:
   (`call:moved`) and the first device lets go.
 - **Nothing reloads the page during a call.** Automatic reloads wait until it is
   over (`activity.afterCall`); the ones a person presses ask first
-  (`useLeaveCall`).
+  (`useLeaveCall`). The switch between TEST and LIVE is the exception (owner,
+  31/12/2026): it has to load the page anew, a call is LIVE's in both modes, and
+  the page that comes next takes it up again. It ends no call; only a screen that
+  is being shared stops, and the switch's question says so.
 - Every transition is a DB write **then** a socket publish (the house
   service→publish pattern). No timer is in memory: the clock jobs are durable
   in Redis, and each re-derives its deadline from the `comms_call` row.

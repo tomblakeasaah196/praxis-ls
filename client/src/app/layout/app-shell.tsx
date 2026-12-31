@@ -125,7 +125,7 @@ import { RouteAccessGate } from "@/app/layout/route-access-gate";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { cn } from "@/lib/cn";
 import { useImageFallback } from "@/lib/use-image-fallback";
-import { endCallHere, onCallInAnyTab } from "@/lib/live-call";
+import { onCallInAnyTab } from "@/lib/live-call";
 import { useLeaveCall } from "@/lib/use-leave-call";
 import { useIsImmersive, useImmersiveViewport } from "@/lib/immersive";
 
@@ -987,6 +987,11 @@ export function AppShell() {
    * `EnvSwitchDialog` (env-switcher.tsx) says before anyone gets here. Every
    * control that can call this goes through that dialog, on every width.
    *
+   * A CALL IS NOT PART OF THAT COST (owner, 31/12/2026: a switch had taken him
+   * out of a group call). Calls are LIVE's in both modes (smartcomm.env.js), so
+   * the call is the same one on the other side, and the next document takes it
+   * up again as after any refresh. Nothing is ended here.
+   *
    * ── ORDER ──────────────────────────────────────────────────────────────────
    *
    *   1. Show the overlay FIRST, so the outgoing screen is covered for the
@@ -1008,12 +1013,9 @@ export function AppShell() {
    * an environment it will never get to show.
    */
   const ENV_RELOAD_DELAY_MS = 450;
-  async function switchEnv(next: Env) {
+  function switchEnv(next: Env) {
     if (next === env) return;
     setSwitchingTo(next);
-    // The dialog said so (env-switcher.tsx). While this session can still speak
-    // for the call, and before the choice below sends it to the other side.
-    await endCallHere();
     void qc.cancelQueries({ queryKey: [TENANT_KEY, env] });
     disconnectCommsSocket();
     tokenStore.setEnv(next);
