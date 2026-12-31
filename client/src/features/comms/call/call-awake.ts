@@ -44,6 +44,8 @@ let sentinel: Sentinel | null = null;
 let listening = false;
 /** Said once per call. */
 let told = false;
+/** Somebody has opened the cover of the call screen in this call. */
+let opened = false;
 let note = false;
 let noteTimer: ReturnType<typeof setTimeout> | undefined;
 const subs = new Set<() => void>();
@@ -113,6 +115,7 @@ export function syncCallAwake(phase: string): void {
   wanted = want;
   if (want) {
     told = false;
+    opened = false;
     if (!listening) {
       listening = true;
       document.addEventListener("visibilitychange", onVisible);
@@ -125,6 +128,13 @@ export function syncCallAwake(phase: string): void {
   sentinel = null;
   if (held) letGo(held);
 }
+
+/** Remembered here and not on the call screen, which goes away whenever the call
+ *  is made small, and is another one when a call of two becomes a group. */
+export function coverOpened(): void {
+  opened = true;
+}
+export const coverWasOpened = (): boolean => opened;
 
 /** Should the call screen say that this phone's screen must stay on? */
 export function useKeepScreenOnNote(): boolean {

@@ -137,8 +137,13 @@ const PROVIDER_WORDS = /overloaded|rate limit|too many requests|service unavaila
  * one short wait paused transcription at once and told the owner to check the
  * credit (fault 59d8520d, 17/12/2026). Links are not the provider's words, and
  * a rate limit is a wobble that counts toward a pause like any other.
+ *
+ * `blocked_api_access`: the monthly amount the owner set at Groq is reached. It
+ * comes as a 400, which read as a mistake in our own request, but it is a limit
+ * like the others: the next service takes over, until the first of the month
+ * (console.groq.com/docs/spend-limits).
  */
-const RATE_LIMITED = /rate[_ ]?limit|too many requests|try again in \d/i;
+const RATE_LIMITED = /rate[_ ]?limit|too many requests|try again in \d|blocked_api_access/i;
 const QUOTA_GONE = /credit balance|insufficient[_ ]quota|exceeded your current quota|account (?:is )?suspended/i;
 const LINKS = /\bhttps?:\/\/\S+/gi;
 const LIMIT_TODO = "Wait for the limit to reset, or raise the plan's limits at the provider.";

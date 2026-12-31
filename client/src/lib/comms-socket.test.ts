@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 type Handler = (...a: unknown[]) => void;
 const sockets: Array<{
   opts: { auth: (cb: (a: Record<string, unknown>) => void) => void };
-  io: { opts: { transports?: string[] } };
+  io: { opts: { transports?: string[] }; on: () => void };
   handlers: Record<string, Handler[]>;
   active: boolean;
   connected: boolean;
@@ -23,7 +23,7 @@ vi.mock("socket.io-client", () => ({
   io: (_url: string, opts: never) => {
     const s = {
       opts,
-      io: { opts: {} },
+      io: { opts: {}, on: () => {} },
       handlers: {} as Record<string, Handler[]>,
       active: false,
       connected: false,

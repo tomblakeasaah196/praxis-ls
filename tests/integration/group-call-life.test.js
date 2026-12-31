@@ -74,6 +74,14 @@ d("a group call, from the first ring to the end", () => {
       ]);
     });
 
+    it("gives the seats in the order people were ticked, whatever order the database has them in", async () => {
+      for (const ticked of [[bob, cat, dan], [dan, cat, bob], [cat, dan, bob]]) {
+        const a = await ann.start(chat, ticked);
+        expect(Object.keys(await w.states(a.callId))).toEqual(["Ann", ...ticked.map((p) => p.name)]);
+        await a.leave();
+      }
+    });
+
     it("needs nobody ticked: every member reads that a call is on, and joins from the conversation", async () => {
       const a = await ann.start(chat);
       expect(w.told("call:group_ringing")).toEqual([]);

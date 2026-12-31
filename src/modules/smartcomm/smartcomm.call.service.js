@@ -456,7 +456,7 @@ async function createCall(client, { groupId, actor, tenantMeta = null, env = "li
   // gather candidates while the callee's phone rings.
   return {
     ...publicCall(call),
-    ice: await iceFor(client, call, settings),
+    ice: await iceFor(client, call, actor.user_id, settings),
     call_key: keyFor(call, actor.user_id, tenantMeta),
     recording_enabled: recording,
     // Whether there is a choice to make at all: the caller's tick shows only then.
@@ -565,7 +565,7 @@ async function acceptCall(client, {
   const settings = await callSettings(client);
   return {
     ...publicCall(updated),
-    ice: await iceFor(client, updated, settings),
+    ice: await iceFor(client, updated, actor.user_id, settings),
     call_key: keyFor(updated, actor.user_id, tenantMeta),
     recording_enabled: recording,
     noise_suppression: settings.noise_suppression,
@@ -701,7 +701,7 @@ async function rejoin(client, { id, actor, device, app = 0, tenantMeta = null, e
     elapsed_ms: Math.max(0, Date.now() - new Date(call.connected_at).getTime()),
     last_part: maxPart,
     next_part: maxPart + 1 + PARTS_LEFT_FOR_THE_OTHER_DEVICE,
-    ice: await iceFor(client, call, settings),
+    ice: await iceFor(client, call, actor.user_id, settings),
     call_key: keyFor(call, actor.user_id, tenantMeta),
     ...(await recordingRead(client, call, side)),
     ...(await screens().cameBack(client, call, actor.user_id, { tenantMeta })),
@@ -1583,15 +1583,18 @@ function credentialTtl(call, now = Date.now()) {
   return Math.max(0, Math.ceil(remaining)) + 60;
 }
 
-/** ICE config for a call the caller of this function has just seen live
- *  (created, answered, or checked by turnFor). The token comes from the row;
- *  only a call dialled before 14060 has none, and gets one here. */
-async function iceFor(client, call, settings = null) {
-  const { newCallToken } = require("./smartcomm.turn.service");
-  const token = call.turn_token
+/** ICE config of ONE of the two, for a call the caller of this function has just
+ *  seen live (created, answered, or checked by turnFor). The token comes from
+ *  the row; only a call dialled before 14060 has none, and gets one here. Each
+ *  signs with a name of their own made from it (turn.service `sideToken`). */
+async function iceFor(client, call, userId, settings = null) {
+  const { newCallToken, sideToken } = require("./smartcomm.turn.service");
+  if (!isDirectOf(call, userId)) throw new AppError("NOT_FOUND", "Call not found", 404);
+  const shared = call.turn_token
     || await repo.ensureTurnToken(client, { callId: call.call_id, token: newCallToken() });
-  if (!token) throw new AppError("NOT_FOUND", "Call not found", 404);
+  if (!shared) throw new AppError("NOT_FOUND", "Call not found", 404);
   const { relay_only: relayOnly } = settings || await callSettings(client);
+  const token = sideToken(shared, holds.sideOf(call, userId));
   return iceForToken({ token, ttlSeconds: credentialTtl(call), relayOnly });
 }
 
@@ -1625,7 +1628,7 @@ async function turnFor(client, { id, actor }) {
       || (call.status !== "RINGING" && call.status !== "IN_CALL")) {
     throw new AppError("NOT_FOUND", "Call not found", 404);
   }
-  return iceFor(client, call);
+  return iceFor(client, call, actor.user_id);
 }
 
 /**

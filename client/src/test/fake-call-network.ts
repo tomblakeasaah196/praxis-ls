@@ -7,6 +7,7 @@
  *     the change carries nothing, however "connected" it still says it is;
  *   - a path exists only when both sides hold the SAME agreed pair of ICE
  *     credentials, each gathered at that side's present address;
+ *   - gathering takes time (`gather`), and starts over with every new offer;
  *   - the live connection drops with the network and is back a moment after it,
  *     and what was sent to somebody who was away is gone.
  *
@@ -27,9 +28,10 @@ const ufragOf = (sdp?: string) => /a=ice-ufrag:(\S+)/.exec(sdp ?? "")?.[1] ?? nu
 
 class NetworkedPeerConnection extends FakePeerConnection {
   /** The pair both descriptions last settled on, and where ours was gathered. */
-  agreed: { local: string; remote: string; at: number } | null = null;
+  agreed: { local: string; remote: string; at: number; from: number } | null = null;
   received = 0;
   private gatheredAt = 0;
+  private gatheredBy = 0;
 
   constructor(private readonly side: Side) {
     super();
@@ -37,7 +39,10 @@ class NetworkedPeerConnection extends FakePeerConnection {
   override async setLocalDescription(desc?: { type: "offer" | "answer" | "rollback"; sdp?: string }) {
     const before = ufragOf(this.localDescription?.sdp);
     await super.setLocalDescription(desc);
-    if (ufragOf(this.localDescription?.sdp) !== before) this.gatheredAt = this.side.address;
+    if (ufragOf(this.localDescription?.sdp) !== before) {
+      this.gatheredAt = this.side.address;
+      this.gatheredBy = Date.now() + this.side.net.gather;
+    }
     this.settle();
   }
   override async setRemoteDescription(desc: { type: "offer" | "answer"; sdp: string }) {
@@ -48,7 +53,7 @@ class NetworkedPeerConnection extends FakePeerConnection {
     if (this.signalingState !== "stable") return;
     const local = ufragOf(this.localDescription?.sdp);
     const remote = ufragOf(this.remoteDescription?.sdp);
-    if (local && remote) this.agreed = { local, remote, at: this.gatheredAt };
+    if (local && remote) this.agreed = { local, remote, at: this.gatheredAt, from: this.gatheredBy };
   }
   override getStats = async () =>
     new Map<string, unknown>([["in", { type: "inbound-rtp", kind: "audio", packetsReceived: this.received, packetsLost: 0 }]]);
@@ -67,7 +72,7 @@ export class Side {
   failed: string[] = [];
   connected = 0;
 
-  constructor(readonly name: SideName, private readonly net: FakeCallNetwork, resumed = false) {
+  constructor(readonly name: SideName, readonly net: FakeCallNetwork, resumed = false) {
     this.engine = this.build(resumed);
   }
   get pc(): NetworkedPeerConnection {
@@ -106,6 +111,8 @@ export class FakeCallNetwork {
   callee: Side;
   /** One way, in ms. */
   delay = 40;
+  /** How long a side takes to collect its addresses, in ms. */
+  gather = 0;
   /** How long after the network the live connection is back. */
   liveAfter = 300;
   /** Everything put on the wire, delivered or not. */
@@ -143,7 +150,8 @@ export class FakeCallNetwork {
     const b = this.callee.pc?.agreed;
     if (!a || !b || this.caller.pc.closed || this.callee.pc.closed) return false;
     return this.caller.up && this.callee.up && a.local === b.remote && a.remote === b.local
-      && a.at === this.caller.address && b.at === this.callee.address;
+      && a.at === this.caller.address && b.at === this.callee.address
+      && Date.now() >= Math.max(a.from, b.from);
   }
   private sound() {
     if (!this.path()) return this.notice();

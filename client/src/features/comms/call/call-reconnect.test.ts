@@ -8,9 +8,7 @@
  * simpler repairs failed a realistic test, so every rule has its own test here.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  CallEngine, GIVE_UP_MS, NO_SOUND_MS, REPAIR_EVERY_MS, REPAIR_GAP_MS, SOUND_CHECK_MS,
-} from "./call-engine";
+import { ANSWER_WAIT_MS, CallEngine, GIVE_UP_MS, NO_SOUND_MS, REPAIR_EVERY_MS, REPAIR_GAP_MS, SOUND_CHECK_MS } from "./call-engine";
 import { SoundWatch } from "./call-sound";
 import { FakePeerConnection } from "@/test/fake-peer-connection";
 import { FakeCallNetwork, fakeMicStream, type SideName } from "@/test/fake-call-network";
@@ -409,6 +407,125 @@ describe("f. while reconnecting", () => {
     await run(REPAIR_GAP_MS);
     expect(net.offers().length).toBe(before + 2);
     expect(net.offers().at(-1)!.at - at).toBe(REPAIR_GAP_MS);
+  });
+});
+
+/**
+ * A real call, 30/12/2026: the live connection was back after two seconds, the
+ * sound after fifteen to twenty. Both sides kept starting over, 800 ms apart, and
+ * on a slow line nothing was ever collected to the end.
+ */
+describe("f2. an attempt is left its time", () => {
+  /** Half a second to the other side and back, and four to collect addresses. */
+  async function talkingSlowly() {
+    await talking();
+    net.delay = 250;
+    net.gather = 4_000;
+    net.liveAfter = 1_500;
+  }
+  const offersSince = (at: number) => net.offers().filter((m) => m.at >= at).map((m) => m.at - at);
+
+  it.each(["caller", "callee"] as const)("a slow line, the %s gone for four seconds: the way is found with the first attempts", async (who) => {
+    await talkingSlowly();
+    net.lose(who);
+    await run(4_000);
+    const back = Date.now();
+    void net.restore(who);
+    await run(8_000);
+    expect(net.path()).toBe(true);
+    await run(10_000);
+    expect(offersSince(back).length).toBeLessThanOrEqual(2);
+    for (const s of [net.caller, net.callee]) {
+      expect(s.failed).toEqual([]);
+      expect(s.recovering.at(-1)).toMatchObject({ on: false });
+    }
+  });
+
+  it("answered, and it leads nowhere: the next one five seconds after the answer, not sooner and not later", async () => {
+    await talkingSlowly();
+    net.gather = 60_000;
+    const at = Date.now();
+    // The way is gone and both can still talk to Praxis: both notice, and both try.
+    net.caller.address += 1;
+    await run(18_000);
+    // Out and back is half a second.
+    const [first, second, third] = offersSince(at);
+    expect(first).toBeLessThanOrEqual(NO_SOUND_MS + SOUND_CHECK_MS);
+    for (const gap of [second - first, third - second]) {
+      expect(gap).toBeGreaterThanOrEqual(REPAIR_EVERY_MS + 500);
+      expect(gap).toBeLessThanOrEqual(REPAIR_EVERY_MS + 500 + 2 * SOUND_CHECK_MS);
+    }
+    expect(offersSince(at)).toHaveLength(3);
+  });
+
+  it("asked for while the offer was on its way: they have it, and no other is made", async () => {
+    await talkingSlowly();
+    net.gather = 0;
+    // So that the caller knows how long an answer takes here.
+    net.caller.engine.liveConnectionBack();
+    await run(3_000);
+    net.delay = 450;
+    net.caller.engine.liveConnectionBack();
+    await run(3_000);
+    const at = Date.now();
+    net.caller.engine.liveConnectionBack();
+    await run(100);
+    net.callee.engine.liveConnectionBack();
+    await run(4_000);
+    expect(offersSince(at)).toEqual([0]);
+    expect(net.path()).toBe(true);
+  });
+
+  it("asked for because the offer never arrived: another one, as soon as an answer would have been here", async () => {
+    await talkingSlowly();
+    net.gather = 0;
+    net.caller.engine.liveConnectionBack();
+    await run(3_000);
+    net.callee.live = false;
+    const at = Date.now();
+    net.caller.engine.liveConnectionBack();
+    await run(300);
+    net.callee.live = true;
+    net.callee.engine.liveConnectionBack();
+    await run(3_000);
+    expect(offersSince(at)).toEqual([0, REPAIR_GAP_MS]);
+    expect(net.path()).toBe(true);
+  });
+
+  it("an answer the outage held up does not count as a slow line: the next offer is not kept waiting for it", async () => {
+    await talkingSlowly();
+    net.gather = 0;
+    // One answer that took almost three seconds, as when the line falters under it.
+    net.delay = 1_400;
+    net.caller.engine.liveConnectionBack();
+    await run(6_000);
+    net.delay = 100;
+    net.callee.live = false;
+    const at = Date.now();
+    net.caller.engine.liveConnectionBack();
+    await run(200);
+    net.callee.live = true;
+    net.callee.engine.liveConnectionBack();
+    await run(6_000);
+    expect(offersSince(at)[1]).toBeLessThanOrEqual(ANSWER_WAIT_MS);
+    expect(net.path()).toBe(true);
+  });
+
+  it("something new does not wait for the answer to something old", async () => {
+    await talkingSlowly();
+    net.delay = 1_000;
+    net.gather = 0;
+    net.caller.engine.liveConnectionBack();
+    await run(6_000);
+    const at = Date.now();
+    net.callee.engine.liveConnectionBack();
+    await run(950);
+    net.caller.engine.liveConnectionBack();
+    // Their question arrives, and would wait for the answer; then my line is back.
+    await run(150);
+    net.caller.engine.liveConnectionBack();
+    await run(4_000);
+    expect(offersSince(at).slice(0, 2)).toEqual([950, 950 + REPAIR_GAP_MS]);
   });
 });
 

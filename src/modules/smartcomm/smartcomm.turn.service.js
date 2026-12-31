@@ -2,10 +2,13 @@
  * Smart Comms calls — the ICE configuration a call's browser gets: STUN, and
  * TURN credentials minted for one live call (calls audit C2, C12, C13).
  *
- * Credentials use coturn's REST scheme: username `<expiry>:<call token>`,
+ * Credentials use coturn's REST scheme: username `<expiry>:<token of one person
+ * in one call>`,
  * password base64(HMAC-SHA1(username)) under the shared secret coturn is
- * started with. The token is random and stored on the call row, so the relay's
- * logs name the call and never a person, and a credential dies with the call:
+ * started with. The token is random: a call of two keeps one on its row and each
+ * side signs with its own name made from it (`sideToken`); in a group everybody
+ * has their own. So the relay's logs name a call and a side and never a person,
+ * one person cannot use up the other's places, and a credential dies with the call:
  * its TTL is the call's remaining allowance plus a minute. The call service
  * decides WHETHER to mint (only for RINGING or IN_CALL); this file only how.
  *
@@ -40,6 +43,21 @@ function newCallToken() {
 }
 
 /**
+ * The name one side of a call of two signs with.
+ *
+ * coturn counts places per name (`user-quota`), and both used to share the
+ * call's: 10 of 12 were taken by the first offer (5 a browser, measured
+ * 31/12/2026). Whoever lost their network and came back while the old places
+ * were still held got none, and their sound never returned.
+ */
+const SIDE_MARK = Object.freeze({ caller: "1", callee: "2" });
+function sideToken(token, side) {
+  const mark = SIDE_MARK[side];
+  if (!token || !mark) throw new Error("a call of two has a caller and a callee");
+  return `${token}-${mark}`;
+}
+
+/**
  * coturn's REST scheme under neutral names: `label` is `<expiry>:<id>` (what
  * coturn calls the username) and `mac` the HMAC-SHA1 of it under the shared
  * secret (what it checks as the password). The platform check derives a TURN
@@ -69,7 +87,7 @@ function signedLabel({ id, ttlSeconds, now = Date.now(), secret }) {
 
 /** One credential for `token`, valid for `ttlSeconds` (at least a minute). */
 function turnCredential({ token, ttlSeconds, now = Date.now(), secret }) {
-  if (!token) throw new Error("a TURN credential needs the call's token");
+  if (!token) throw new Error("a TURN credential needs a token");
   const { label, mac, expiresAt } = signedLabel({ id: token, ttlSeconds, now, secret });
   return { username: label, password: mac, expiresAt };
 }
@@ -137,4 +155,4 @@ function usesGoogleStun(relay) {
   return !String((relay && relay.stunUrls) || "").trim() && !(relay && relay.host);
 }
 
-module.exports = { newCallToken, turnCredential, signedLabel, iceConfigFor, usesGoogleStun, turnConfigured };
+module.exports = { newCallToken, sideToken, turnCredential, signedLabel, iceConfigFor, usesGoogleStun, turnConfigured };

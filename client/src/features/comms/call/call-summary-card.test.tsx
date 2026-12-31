@@ -2,10 +2,11 @@
  * A posted call summary shows who does each follow-up (audit C14): the owner
  * was chosen in the draft and never shown.
  */
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { CallSummaryCardView } from "./call-summary-card";
-import type { CallCard } from "@/lib/smartcomm-api";
+import * as api from "@/lib/smartcomm-api";
+import type { CallCard, CallTranscriptView } from "@/lib/smartcomm-api";
 
 const card: CallCard = {
   call_id: "c1",
@@ -59,5 +60,33 @@ describe("the call summary card", () => {
   it("keeps the end day when an older server sends no start time", () => {
     render(<CallSummaryCardView card={{ ...card, started_at: undefined }} />);
     expect(screen.getByText(/^\d\d\/\d\d\/2026 · 5 min 12 s$/)).toBeTruthy();
+  });
+
+  describe("its transcript", () => {
+    afterEach(() => vi.restoreAllMocks());
+    const side = (name: "caller" | "callee", text: string | null, certified: boolean) => ({
+      side: name, label: name, name: null, provider: null, certified, text,
+      parts: text ? [{ part_index: 1, text, language: "en", provider: "groq", certified }] : [],
+    });
+    const open = async (sides: ReturnType<typeof side>[], certified: boolean) => {
+      vi.spyOn(api, "getCallTranscript").mockResolvedValue({
+        call_id: "c1", state: "CERTIFIED", certified, provenance: "groq", text: "", sides, parts: [], recording: [], gaps: [],
+      } as unknown as CallTranscriptView);
+      render(<CallSummaryCardView card={card} />);
+      fireEvent.click(screen.getByRole("button", { name: /transcript/i }));
+      await vi.waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    };
+
+    it("says so when nobody said a word, and doubts nothing about it", async () => {
+      await open([side("caller", null, false), side("callee", null, false)], false);
+      expect(screen.getByText("No words were transcribed for this call.")).toBeTruthy();
+      expect(screen.queryByText(/unverified/)).toBeNull();
+    });
+
+    it("still marks words that only a browser heard", async () => {
+      await open([side("caller", "Hello.", false), side("callee", null, false)], false);
+      expect(screen.getByText(/from the browser capture, unverified/)).toBeTruthy();
+      expect(screen.queryByText("No words were transcribed for this call.")).toBeNull();
+    });
   });
 });

@@ -184,6 +184,15 @@ describe("a rate limit is a wobble, never out of credit (fault 59d8520d)", () =>
     expect(health.isRateLimited(groq429())).toBe(true);
   });
 
+  test("the monthly amount set at Groq is a limit reached, not a mistake of ours (a 400)", () => {
+    const blocked = Object.assign(new Error("400 API access is blocked for this organization"), {
+      status: 400, code: "blocked_api_access", name: "BadRequestError",
+    });
+    expect(health.isRateLimited(blocked)).toBe(true);
+    expect(health.classify(blocked)).toBe("provider");
+    expect(health.classify(http(400, "file is too short"))).toBe("ours");
+  });
+
   test("a 429 that says the quota is gone is still out of credit", () => {
     expect(health.classify(http(429, "You exceeded your current quota, please check your plan and billing details"))).toBe("credit");
   });

@@ -181,6 +181,103 @@ describe("the live connection comes back", () => {
     network.close();
   });
 
+  describe("a call asks for the line anew, and says how old it has to be", () => {
+    /** A network in front of the server: every way through it takes `slow` ms,
+     *  and it can take a connection and carry nothing. */
+    async function through(n: Node) {
+      const net = { slow: 0, carries: true, taken: 0, lines: new Set<TcpSocket>() };
+      const server = createTcpServer((line) => {
+        net.taken += 1;
+        net.lines.add(line);
+        line.on("error", () => {});
+        if (!net.carries) return;
+        const on = connect(n.port, "127.0.0.1");
+        on.on("error", () => {});
+        const later = (to: TcpSocket) => (d: Buffer) => void setTimeout(() => to.writable && to.write(d), net.slow);
+        line.on("data", later(on)).on("close", () => on.destroy());
+        on.on("data", later(line)).on("close", () => line.destroy());
+      });
+      await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+      const { s } = page({ ...n, port: (server.address() as AddressInfo).port });
+      expect(await until(() => s.connected, 3000)).toBe(true);
+      const cut = async () => {
+        net.taken = 0;
+        net.lines.forEach((line) => line.destroy());
+        expect(await until(() => !s.connected, 1000)).toBe(true);
+        window.dispatchEvent(new Event("online"));
+        expect(await until(() => net.taken === 1, 1000)).toBe(true);
+      };
+      return { s, net, cut, close: () => { net.lines.forEach((line) => line.destroy()); server.close(); } };
+    }
+
+    it("one that is only slow is left to finish, however often it is asked", async () => {
+      const { s, net, cut, close } = await through(await start());
+      net.slow = 300;
+      await cut();
+      const asking = setInterval(() => lib.renewCommsSocket(12_000), 200);
+      const up = await until(() => s.connected, 4000);
+      // Just come up: that is no reason either.
+      await new Promise((r) => setTimeout(r, 500));
+      clearInterval(asking);
+      expect([up, s.connected]).toEqual([true, true]);
+      expect(net.taken).toBe(1);
+      close();
+    });
+
+    it("one that went out into nothing is replaced once it is old enough", async () => {
+      const { s, net, cut, close } = await through(await start());
+      net.carries = false;
+      await cut();
+      net.carries = true;
+      await new Promise((r) => setTimeout(r, 400));
+      lib.renewCommsSocket(12_000);
+      await new Promise((r) => setTimeout(r, 200));
+      expect([s.connected, net.taken]).toEqual([false, 1]);
+      lib.renewCommsSocket(500);
+      expect(await until(() => s.connected, 1000)).toBe(true);
+      expect(net.taken).toBe(2);
+      close();
+    });
+
+    it("one that waits for its next try is opened at once, whatever age was named", async () => {
+      const n = await start();
+      const { s } = page(n);
+      expect(await until(() => s.connected, 3000)).toBe(true);
+      s.io.reconnectionDelay(20_000);
+      s.io.reconnectionDelayMax(20_000);
+      await stop(n);
+      expect(await until(() => !s.connected, 1000)).toBe(true);
+      lib.renewCommsSocket(12_000);
+      await new Promise((r) => setTimeout(r, 300));
+      await start(n.port);
+      expect(await until(() => s.connected, 300)).toBe(false);
+      lib.renewCommsSocket(12_000);
+      expect(await until(() => s.connected, 1000)).toBe(true);
+    });
+
+    it("one that took long to open and has just come up is new, however early it was begun", async () => {
+      const { s, net, cut, close } = await through(await start());
+      net.slow = 300;
+      const from = Date.now();
+      await cut();
+      expect(await until(() => s.connected, 4000)).toBe(true);
+      expect(Date.now() - from).toBeGreaterThan(900);
+      lib.renewCommsSocket(600);
+      await new Promise((r) => setTimeout(r, 100));
+      expect([s.connected, net.taken]).toEqual([true, 1]);
+      close();
+    });
+
+    it("one that is up and older than the silence may be dead, and is opened anew", async () => {
+      const { s, net, close } = await through(await start());
+      await new Promise((r) => setTimeout(r, 300));
+      net.taken = 0;
+      lib.renewCommsSocket(200);
+      expect(await until(() => net.taken === 1 && s.connected, 2000)).toBe(true);
+      close();
+    });
+  });
+
   it("answers whether it is up, for a call about to depend on it", async () => {
     const n = await start();
     const { s } = page(n);
