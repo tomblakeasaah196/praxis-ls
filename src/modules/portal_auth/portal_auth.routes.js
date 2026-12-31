@@ -312,8 +312,10 @@ router.post("/clients/:clientId/people/:id", authMiddleware, PORTAL_CLIENT, CP_O
 router.post("/clients/:clientId/people/:id/invite", authMiddleware, PORTAL_CLIENT, CP_OR_ACCESS("edit"), v.empty, pc.staffPeopleResend);
 router.post("/clients/:clientId/people/:id/revoke", authMiddleware, PORTAL_CLIENT, CP_OR_ACCESS("edit"), v.empty, pc.staffPeopleRevoke);
 router.get("/clients/:clientId/onboarding", authMiddleware, PORTAL_CLIENT, CP("view"), pc.staffOnboarding);
-// "Request from client" on Client 360 › Documents (14260, D2): where each
-// client document type stands, and one portal request per type picked.
+// Asked in the client's portal ALONE (14260, D2): by somebody with no mailbox,
+// and refused when nobody at the client would be told. "Request from Client" on
+// Client 360 › Documents sends an email (compliance_flag.routes) and opens
+// these requests as well. `document-status` is read by tabs opened before.
 router.get("/clients/:clientId/document-status", authMiddleware, PORTAL_CLIENT, CP("view"), pc.staffDocumentStatus);
 router.post("/clients/:clientId/document-requests", authMiddleware, PORTAL_CLIENT, CP("edit"), body(clientPortal.documentRequests), pc.staffRequestDocuments);
 router.post("/clients/:clientId/onboarding/:stepKey", authMiddleware, PORTAL_CLIENT, CP("edit"), v.empty, pc.staffOnboardingToggle);

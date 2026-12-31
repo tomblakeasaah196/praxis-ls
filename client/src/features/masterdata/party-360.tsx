@@ -63,10 +63,8 @@ import { ClientPortalTab } from "@/features/portal/client-portal-staff";
 import { ClientChatPanel } from "@/features/portal/client-chat-panel";
 import { ClientQuoteRequestsTab } from "@/features/sales/client-quote-requests";
 import { AccountManagerCard } from "@/features/portal/account-manager";
-import {
-  ClientSentFiles,
-  RequestFromClientDialog,
-} from "@/features/portal/client-kyc";
+import { ClientSentFiles } from "@/features/portal/client-kyc";
+import { RequestDocumentsDialog } from "@/features/vault/compliance-request-dialog";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { ComposeIconButton as MailIconButton } from "@/features/comms/inbox/composer/compose-icon-button";
 import {
@@ -1880,7 +1878,7 @@ export function PartyDossier({
     | "owner"
   >(null);
   const [blocking, setBlocking] = React.useState(false);
-  // "Request from client" on Documents (tenant review 29 Sep 2026, D2).
+  // "Request from Client" on Documents.
   const [requesting, setRequesting] = React.useState(false);
   const [converting, setConverting] = React.useState(false);
   const [merging, setMerging] = React.useState<api.DedupeCandidate | null>(
@@ -2646,16 +2644,16 @@ export function PartyDossier({
           )}
           onAdd={canWrite("create") ? () => setAdding("document") : undefined}
           extra={
-            // The portal asks the client; the client portal's grant (MOD-29)
-            // is what the endpoint checks (POST /portal/clients/:id/document-requests
-            // is `edit`), so only a holder of that sees the button.
-            isClient && canClientPortal && canWrite("edit", "MOD-29") ? (
+            // An email, from the window Compliance Flags opens (31/12/2026). Its
+            // endpoint asks for either grant: the client portal's (MOD-29), as
+            // this button always did, or Compliance Flags' own (MOD-65).
+            isClient && (canWrite("edit", "MOD-29") || canWrite("edit", "MOD-65")) ? (
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => setRequesting(true)}
               >
-                {tr("Request from client")}
+                {tr("Request from Client")}
               </Button>
             ) : null
           }
@@ -3390,11 +3388,10 @@ export function PartyDossier({
           }}
         />
       )}
-      {isClient && canClientPortal ? (
-        <RequestFromClientDialog
-          open={requesting}
-          clientId={partyId}
-          types={docTypes.data || []}
+      {isClient && requesting ? (
+        <RequestDocumentsDialog
+          kind="client"
+          partyId={partyId}
           onClose={() => setRequesting(false)}
           onSent={reload}
         />
@@ -3672,7 +3669,7 @@ function Section({
   /** Absent when the reader may not create here: no "+ Add" is drawn. */
   onAdd?: () => void;
   onCopy?: () => void;
-  /** Another action beside "+ Add" — "Request from client" on Documents. */
+  /** Another action beside "+ Add": "Request from Client" on Documents. */
   extra?: React.ReactNode;
   children: React.ReactNode;
 }) {

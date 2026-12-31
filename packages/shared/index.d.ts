@@ -436,6 +436,8 @@ export declare namespace clientMaster {
  */
 export declare namespace clientPortal {
   type DocumentRequestItem = { document_type_id: string } | { other: string };
+  /** "Other: describe it". */
+  const describedDocument: z.ZodString;
   const documentRequestItem: z.ZodType<DocumentRequestItem>;
   const documentRequests: z.ZodType<
     { items: DocumentRequestItem[]; note?: string; due_on?: string }, { items: DocumentRequestItem[]; note?: string | null; due_on?: string | null }
@@ -481,6 +483,9 @@ export declare namespace compliance {
   const waive: z.ZodType<{ reason: string }, { reason: string }>;
   type DocumentRequest = {
     document_type_ids: string[];
+    /** Papers with no type yet, described by whoever asks. */
+    others: string[];
+    due_on?: string;
     connection_id: string;
     to: string[];
     cc: string[];

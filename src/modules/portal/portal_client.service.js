@@ -46,6 +46,8 @@ const { AppError } = require("../../utils/errors");
 const MODULE_OPS = "MOD-29";
 const MODULE_FINANCE = "MOD-52";
 const decisions = require("../../services/workflow/decisions");
+// Read when used: the sender reaches email, push and branding.
+const notify = () => require("./portal_notify.service");
 
 /**
  * What a client sent now waits on staff: on the Approvals list and in Awaiting
@@ -849,11 +851,19 @@ async function documentStatus(c, { clientId }) {
  * under OTHER when accepted and may be asked as often as needed. The client is
  * told exactly as for any request: one `client_request.created` per request,
  * which the portal sender batches into one email (notify-portal).
+ *
+ * The Documents tab asks by EMAIL since 31/12/2026 (compliance_request.service),
+ * and opens these as well. `mustReach` is for whoever asks through the portal
+ * ALONE (somebody with no mailbox, the assistant): when nobody at the client
+ * would be told, it is refused and nothing is written.
  */
-async function requestDocuments(c, { clientId, items = [], note = null, dueOn = null, actor = {} }) {
+async function requestDocuments(c, { clientId, items = [], note = null, dueOn = null, mustReach = false, actor = {} }) {
   const company = await repo.clientIdentity(c, clientId);
   if (!company) throw notFound("That client");
   if (!items.length) throw new AppError("VALIDATION_ERROR", "Pick at least one document", 422);
+  if (mustReach && !(await notify().toldOf(c, { clientId, topic: "REQUESTS" })).length) {
+    throw new AppError("NOBODY_TO_TELL", "Nobody at this client would be told: nobody there receives news from the client portal yet. Nothing was requested. Ask by email instead.", 409);
+  }
   const open = await repo.openRequestTypes(c, clientId);
   const other = await repo.clientDocumentTypeByCode(c, "OTHER");
   const seen = new Set();

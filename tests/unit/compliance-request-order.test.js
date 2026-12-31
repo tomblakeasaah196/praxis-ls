@@ -22,6 +22,7 @@ jest.mock("../../src/modules/vault/compliance_flag/compliance_request.repo", () 
   deleteUnsentRequest: jest.fn(async () => true),
   requestById: jest.fn(),
   documentGaps: jest.fn(async () => [{ document_type_id: "type-1", rule_key: "party.doc_missing", message: "" }]),
+  settledSince: jest.fn(async () => new Set()),
   addSent: jest.fn(),
   sentThread: jest.fn(async () => null),
 }));
