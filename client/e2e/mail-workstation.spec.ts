@@ -301,3 +301,63 @@ test.describe("Smart Mail on a phone", () => {
     expect(await hasHorizontalScroll(page)).toBe(false);
   });
 });
+
+/**
+ * AN ALERT OPENS ITS EMAIL WHERE THE EMAIL IS (owner, 31/12/2026).
+ *
+ * Pressed in the real bell with Mail already open, for an email far down the
+ * Inbox of a mailbox further down the column. That both are then IN SIGHT is a
+ * number only a browser has.
+ */
+test("an alert pressed in the bell goes to its email: mailbox, folder, row and reading pane", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 620 });
+  await openScreen(page, "/comms/mail", /^Mail$/);
+  const boxes = ["ops", "support", "claims", "billing", "info"].map((name) => ({
+    email_connection_id: `c-${name}`, email_address: `${name}@smartls.test`, status: "CONNECTED", kind: "SHARED",
+  }));
+  const at = (n: number) => new Date(Date.UTC(2026, 9, 7, 9, 0) - n * 3_600_000).toISOString();
+  const mail = (id: string, box: string, n: number) => ({
+    email_thread_id: id, email_connection_id: `c-${box}`, mailbox_address: `${box}@smartls.test`, thread_key: `<${id}>`,
+    subject: id === "wanted" ? "Website message MSG-7E9KNTH3" : `${box} email ${n}`, participants: ["client@example.com"],
+    message_count: 1, has_attachment: false, stream: "HUMAN", is_vip: false, entity_ref: null, last_message_at: at(n),
+    unread_count: 1, is_starred: false, preview: "Please confirm.", last_from: "client@example.com",
+  });
+  const store = [
+    ...Array.from({ length: 30 }, (_, n) => mail(`o${n}`, "ops", n)),
+    ...Array.from({ length: 30 }, (_, n) => mail(n === 24 ? "wanted" : `i${n}`, "info", n)),
+  ];
+  const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  await page.route("**/api/tenant/mail/mailboxes/mine", (r) => r.fulfill(json(boxes)));
+  await page.route("**/api/tenant/mail/threads**", (r) => {
+    const url = new URL(r.request().url());
+    const id = url.pathname.split("/threads/")[1]?.split("/")[0];
+    if (r.request().method() !== "GET") return r.fulfill(json({ email_thread_id: id, messages: 1, is_read: true, alerts: 1 }));
+    if (!id) return r.fulfill(json(store.filter((t) => t.email_connection_id === url.searchParams.get("connection_id"))));
+    const t = store.find((x) => x.email_thread_id === id)!;
+    return r.fulfill(json({
+      ...t,
+      messages: [{
+        email_message_id: `m-${id}`, direction: "IN", from_address: "client@example.com", to_address: [t.mailbox_address], cc_address: [],
+        folder: "INBOX", is_read: false, has_attachment: false, received_at: t.last_message_at, body_text: "Please confirm.", body_html: null,
+      }],
+    }));
+  });
+  await page.route("**/api/tenant/notifications", (r) => r.fulfill(json([{
+    notification_id: "n-1", title: "New email from client@example.com", body: "Website message MSG-7E9KNTH3",
+    link_url: "/comms/mail?thread=wanted", category: "comms", is_read: false, created_at: at(0),
+  }])));
+  await page.reload();
+  await page.locator(ROWS).first().waitFor();
+
+  await page.getByRole("button", { name: /^Notifications/ }).first().click();
+  await page.getByText("Website message MSG-7E9KNTH3").first().click();
+
+  const row = page.locator(ROWS).filter({ hasText: "MSG-7E9KNTH3" });
+  await expect(row).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("article").getByText("Please confirm.").first()).toBeVisible();
+  const folder = page.getByRole("navigation", { name: "Mail folders" }).locator('[aria-current="true"]');
+  await expect(folder).toHaveCount(1);
+  await expect(folder).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "info@smartls.test" })).toHaveAttribute("aria-expanded", "true");
+  expect(new URL(page.url()).search).toBe("");
+});

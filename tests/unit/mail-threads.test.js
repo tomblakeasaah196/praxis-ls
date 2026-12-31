@@ -17,6 +17,9 @@
 
 jest.mock("../../src/modules/mail/mail/thread.repo");
 jest.mock("../../src/modules/mail/mail/mail.repo");
+jest.mock("../../src/modules/mail/mail/outbox.repo");
+jest.mock("../../src/modules/mail/mail/server-draft.repo");
+jest.mock("../../src/modules/notification/notification.service", () => ({ markConversationRead: jest.fn(async () => 0) }));
 jest.mock("../../src/modules/mail/mail/access", () => ({
   assertCanRead: jest.fn(async () => true),
   roleFor: jest.fn(async () => "AGENT"),
@@ -28,6 +31,9 @@ jest.mock("../../src/shared/events/emit", () => ({
 
 const repo = require("../../src/modules/mail/mail/thread.repo");
 const mailRepo = require("../../src/modules/mail/mail/mail.repo");
+const outboxRepo = require("../../src/modules/mail/mail/outbox.repo");
+const serverDraftRepo = require("../../src/modules/mail/mail/server-draft.repo");
+const notifications = require("../../src/modules/notification/notification.service");
 const access = require("../../src/modules/mail/mail/access");
 const { emitEvent } = require("../../src/shared/events/emit");
 const service = require("../../src/modules/mail/mail/thread.service");
@@ -70,6 +76,9 @@ beforeEach(() => {
   repo.listThreads.mockResolvedValue([]);
   repo.listFolders.mockResolvedValue([]);
   repo.streamUnread.mockResolvedValue({ HUMAN: 0, SYSTEM: 0 });
+  outboxRepo.countDrafts.mockResolvedValue(0);
+  serverDraftRepo.count.mockResolvedValue(0);
+  notifications.markConversationRead.mockResolvedValue(0);
   access.assertCanRead.mockResolvedValue(true);
   access.roleFor.mockResolvedValue("AGENT");
   mailRepo.getConnection.mockResolvedValue({ email_connection_id: "conn-1", status: "CONNECTED" });
@@ -124,6 +133,21 @@ describe("read state is per user", () => {
     const res = await service.markRead({}, ME, "thr-1", true);
     expect(repo.setThreadRead).toHaveBeenCalledWith({}, "user-1", "thr-1", true);
     expect(res).toMatchObject({ email_thread_id: "thr-1", messages: 2, is_read: true });
+  });
+
+  test("the reader's alerts about it leave their bell, and only the ones that say it is unread", async () => {
+    notifications.markConversationRead.mockResolvedValue(2);
+    const res = await service.markRead({}, ME, "thr-1", true);
+    expect(notifications.markConversationRead).toHaveBeenCalledWith({}, {
+      userId: "user-1", link: "/comms/mail?thread=thr-1",
+      eventTypeKeys: ["email.thread.created", "email.thread.replied", "email.thread.assigned"],
+    });
+    expect(res.alerts).toBe(2);
+  });
+
+  test("marking unread puts nothing back in the bell and takes nothing out of it", async () => {
+    expect((await service.markRead({}, ME, "thr-1", false)).alerts).toBe(0);
+    expect(notifications.markConversationRead).not.toHaveBeenCalled();
   });
 
   test("marking read tells the mail server so the user's phone agrees", async () => {
@@ -292,6 +316,12 @@ describe("list and get", () => {
     expect(repo.listThreads).toHaveBeenCalledWith({}, "user-1", expect.objectContaining({ folder: "INBOX" }));
   });
 
+  test("one conversation can be asked for as its row; what is not an id is no filter at all", async () => {
+    const id = "0b9d8f52-6f1c-4d2e-9a57-3a1c2b4d5e6f";
+    expect(service.queryFrom({ thread_id: id }).threadId).toBe(id);
+    expect(service.queryFrom({ thread_id: "thr-1' OR 1=1" }).threadId).toBeUndefined();
+  });
+
   test("opening a conversation that is not yours is a 404, not a 403", async () => {
     // A 403 confirms the conversation exists. For mail, that is itself a leak.
     repo.getThread.mockResolvedValue(null);
@@ -304,8 +334,17 @@ describe("P1A-2: folder rail is mailbox-scoped", () => {
     access.roleFor.mockResolvedValue(null);
     repo.listFolders.mockResolvedValue([{ canonical: "INBOX" }]);
     const out = await service.folders({}, ME, "conn-secret");
-    expect(out).toEqual({ folders: [], streams: { HUMAN: 0, SYSTEM: 0 }, connection_id: null });
+    expect(out).toEqual({ folders: [], streams: { HUMAN: 0, SYSTEM: 0 }, drafts: 0, connection_id: null });
     expect(repo.listFolders).not.toHaveBeenCalled();
+    expect(serverDraftRepo.count).not.toHaveBeenCalled();
+  });
+
+  test("Drafts counts the caller's own drafts and the ones the mailbox holds", async () => {
+    outboxRepo.countDrafts.mockResolvedValue(2);
+    serverDraftRepo.count.mockResolvedValue(3);
+    expect((await service.folders({}, ME, "conn-1")).drafts).toBe(5);
+    expect(outboxRepo.countDrafts).toHaveBeenCalledWith({}, "user-1", "conn-1");
+    expect(serverDraftRepo.count).toHaveBeenCalledWith({}, "user-1", { connectionId: "conn-1" });
   });
 
   test("a mailbox the caller can open is listed", async () => {
@@ -343,6 +382,6 @@ describe("P1A-2: folder rail is mailbox-scoped", () => {
     repo.listFolders.mockResolvedValue([]);
     repo.streamUnread.mockResolvedValue({ HUMAN: 0, SYSTEM: 0 });
     const out = await service.folders({}, ME, undefined);
-    expect(out).toEqual({ folders: [], streams: { HUMAN: 0, SYSTEM: 0 }, connection_id: null });
+    expect(out).toEqual({ folders: [], streams: { HUMAN: 0, SYSTEM: 0 }, drafts: 0, connection_id: null });
   });
 });

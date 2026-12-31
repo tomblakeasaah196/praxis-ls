@@ -41,6 +41,9 @@
  * mail server's own DRAFTS folder is not a second row: its drafts are read with
  * the sync and drawn in this one, never as conversations.
  *
+ * Its number is how many there are, not how many are unread: a draft is always
+ * something left to finish (owner, 31/12/2026: the one folder that said nothing).
+ *
  * ── OUTBOX IS ALWAYS THERE (MAI-04, 22/12/2026) ─────────────────────────────
  *
  * It is where a scheduled send waits and where a refused one sits until
@@ -153,7 +156,7 @@ type Place = {
   patch: Partial<RailSelection>;
 };
 
-type Counts = { human: number; system: number; outboxWaiting: number };
+type Counts = { human: number; system: number; drafts: number; outboxWaiting: number };
 
 /** The places of one mailbox. `here`: is the open list one of this mailbox's? */
 function placesOf(folders: Folder[], counts: Counts, selection: RailSelection, here: boolean): Place[] {
@@ -179,6 +182,7 @@ function placesOf(folders: Folder[], counts: Counts, selection: RailSelection, h
     {
       key: "pending:DRAFTS",
       label: tr("Drafts"),
+      count: counts.drafts,
       active: here && selection.pending === "DRAFTS",
       patch: { pending: "DRAFTS" },
     },
@@ -252,7 +256,7 @@ function OpenMailbox({
   turn: number;
 }) {
   const own = useMailboxRail(connectionId, turn);
-  const counts = { human: unread.HUMAN, system: unread.SYSTEM, outboxWaiting: own.outboxWaiting };
+  const counts = { human: unread.HUMAN, system: unread.SYSTEM, drafts: own.drafts, outboxWaiting: own.outboxWaiting };
   return (
     <div id={id} className="space-y-0.5 pb-2 pl-3">
       {placesOf(own.folders, counts, selection, here).map((p) => (
@@ -343,6 +347,7 @@ export function FolderRail({
   onChange,
   humanUnread,
   systemUnread,
+  drafts = 0,
   outboxWaiting = 0,
   unread = null,
   isFolded = () => false,
@@ -360,6 +365,8 @@ export function FolderRail({
   onChange: (next: RailSelection) => void;
   humanUnread: number;
   systemUnread: number;
+  /** How many drafts the mailbox on screen holds. */
+  drafts?: number;
   /** Messages in the Outbox that have not gone yet. */
   outboxWaiting?: number;
   /** What is unread in every mailbox, from one request. Asked for only when there are two or more. */
@@ -391,7 +398,7 @@ export function FolderRail({
     });
   const goAllUnread = () => go({ all: true, folder: "INBOX", stream: "HUMAN" });
 
-  const counts = { human: humanUnread, system: systemUnread, outboxWaiting };
+  const counts = { human: humanUnread, system: systemUnread, drafts, outboxWaiting };
   const places = placesOf(folders, counts, selection, !selection.all);
   const notes = <FolderNotes folders={folders} known={foldersKnown && mailboxes.length > 0} />;
 

@@ -141,6 +141,28 @@ async function markAllRead(client, userId) {
 }
 
 /**
+ * One person has read a conversation: their own alerts that open it, or open one
+ * message in it, are read with it (owner, 31/12/2026: an email or a chat already
+ * read stayed in the bell count until its alert was pressed as well). Theirs
+ * only: a colleague who has not looked keeps the alert.
+ *
+ * An alert that asks for something is not answered by reading. A call summary
+ * still to be reviewed opens at `&summary=`, which is not matched here, and
+ * `eventTypeKeys` narrows it for a caller whose alerts share one address.
+ */
+async function markConversationRead(client, { userId, link, eventTypeKeys = null }) {
+  if (!userId || !link) return 0;
+  const { rowCount } = await client.query(
+    `UPDATE notification SET read_at = now()
+      WHERE user_id = $1 AND read_at IS NULL AND category = 'comms'
+        AND (link_url = $2 OR starts_with(link_url, $2 || '&message='))
+        AND ($3::text[] IS NULL OR event_type_key = ANY($3::text[]))`,
+    [userId, link, eventTypeKeys],
+  );
+  return rowCount || 0;
+}
+
+/**
  * What a chat message's alerts say, after the message itself changed. An alert
  * keeps its own copy of the text, so a message deleted from the conversation
  * stayed readable under the bell (25/12/2026: a password somebody had taken
@@ -634,7 +656,7 @@ async function answeredBy(client, { userIds, entityRef, answer }) {
 }
 
 module.exports = {
-  mine, summary, insertForUser, unreadCount, markRead, markAllRead, rewordMessageAlerts,
+  mine, summary, insertForUser, unreadCount, markRead, markAllRead, markConversationRead, rewordMessageAlerts,
   getPreferences, putPreferences, isChannelEnabled,
   preferencesFor, insertForUsers, activeEmailsFor, unreadCountsFor, frenchReaders,
   savePushSubscription, deletePushSubscription,

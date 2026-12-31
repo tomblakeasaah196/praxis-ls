@@ -76,6 +76,9 @@
 
 const { logger } = require("../../../config/logger");
 
+/** Where every alert about one conversation opens. */
+const threadLink = (threadId) => `/comms/mail?thread=${threadId}`;
+
 /** Longest body snippet we put in a notification. Two lines on a phone. */
 const SNIPPET_MAX = 140;
 /** Notification titles are truncated hard by every OS; this is past the fold. */
@@ -360,7 +363,7 @@ async function onInboundMessage(client, { conn, message, row, ctx = {} }) {
         // The tap target is the CONVERSATION, not the notifications list. A
         // push that lands on a generic inbox has made the user do the finding
         // twice.
-        url: `/comms/mail?thread=${row.thread_id}`,
+        url: threadLink(row.thread_id),
         // Collapse per THREAD, not per user. Twenty messages on one noisy
         // thread become one notification showing the latest; two messages on
         // two different threads stay two notifications. `renotify` keeps the
@@ -436,7 +439,8 @@ async function flushRun(client, { conn, ctx = {} } = {}) {
       about: { variant: "many", count: n, mailbox: state.label },
       entityRef: `email_connection:${conn.email_connection_id}`,
       category: "comms",
-      url: "/comms/mail",
+      // The mailbox it counts, not the reader's own.
+      url: `/comms/mail?mailbox=${conn.email_connection_id}`,
       // Collapse on the MAILBOX: a second run that also overflows should
       // replace this line rather than stack a second count beside it, because
       // the newer number already includes the older one.
@@ -475,7 +479,7 @@ async function onAssignment(client, { userId, threadId, subject, assignedBy = nu
       entityRef: `email_thread:${threadId}`,
       category: "comms",
       priority: "HIGH",
-      url: `/comms/mail?thread=${threadId}`,
+      url: threadLink(threadId),
       pushTag: `mail-assignment:${threadId}`,
       renotify: true,
       urgency: "high",
@@ -487,7 +491,19 @@ async function onAssignment(client, { userId, threadId, subject, assignedBy = nu
   };
 }
 
+/**
+ * This person has read the conversation: its alerts leave their bell, theirs
+ * alone (owner, 31/12/2026). Only what this file says about a conversation. A
+ * colleague who named them in a note, and a reminder to follow up, open at the
+ * same address and are about something else than the email being unread.
+ */
+const ABOUT_AN_EMAIL = ["email.thread.created", "email.thread.replied", "email.thread.assigned"];
+const clearAlerts = (client, { userId, threadId }) =>
+  require("../../notification/notification.service").markConversationRead(client, {
+    userId, link: threadLink(threadId), eventTypeKeys: ABOUT_AN_EMAIL,
+  });
+
 module.exports = {
-  onInboundMessage, onAssignment, flushRun, recipientsFor, compose, senderName, snippet,
+  onInboundMessage, onAssignment, clearAlerts, flushRun, recipientsFor, compose, senderName, snippet,
   previewMode, isFresh, FRESH_WINDOW_MS, PER_RUN_CAP,
 };

@@ -706,8 +706,9 @@ export const saveChannelDraft = (id: string, body: string) =>
 export const clearChannelDraft = (id: string) =>
   tenant<{ ok: boolean }>(`/smartcomm/channels/${id}/draft`, { method: "DELETE" });
 
+/** `alerts`: how many of the reader's alerts about the conversation left the bell with it. */
 export const markRead = (id: string) =>
-  tenant<{ ok: boolean }>(`/smartcomm/channels/${id}/read`, { method: "POST" });
+  tenant<{ ok: boolean; alerts?: number }>(`/smartcomm/channels/${id}/read`, { method: "POST" });
 /**
  * Colleagues, searched and paged on the server (audit K2): `q` matches a name
  * or an email across everyone, `offset` is the next page. The reader is never

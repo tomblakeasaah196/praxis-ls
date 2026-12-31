@@ -2,8 +2,9 @@
  * Drafts written outside Praxis (MAI-33, owner decisions of 29 Dec 2026).
  *
  *   · Shown in the Drafts folder only, one row each, the newest save.
- *   · Never in a conversation, a count, the answer clock or anything else that
- *     is about emails: they are not stored as emails at all.
+ *   · Counted in the number beside Drafts, as the reader's own are (31/12/2026).
+ *   · Never in a conversation, an unread count, the answer clock or anything
+ *     else that is about emails: they are not stored as emails at all.
  *   · Can be continued in Praxis, and sent from there. Only once that email has
  *     really left is the draft in the mailbox moved to the mailbox's Trash.
  *
@@ -224,6 +225,9 @@ async function list(client, actor, { status = "LIVE", connection_id: connectionI
     may_send: may.get(r.email_connection_id) === true,
   }));
 }
+
+/** How many `list` shows for this mailbox. */
+const count = (client, actor, connectionId) => repo.count(client, actor.user_id, { connectionId });
 
 const isGone = (err) => {
   const s = err && ((err.response && err.response.status) || err.status || err.statusCode);
@@ -564,6 +568,6 @@ async function settleWaiting(client, conn, resolve) {
 }
 
 module.exports = {
-  reconcile, keepOld, homeOf, list, open, withContinuation, claim, assertNotSent, withAnswer, settle, settleWaiting, earlierSave,
+  UUID, reconcile, keepOld, homeOf, list, count, open, withContinuation, claim, assertNotSent, withAnswer, settle, settleWaiting, earlierSave,
   known: repo.known, releaseExternal: repo.releaseExternal, clearOld: repo.clearOld,
 };

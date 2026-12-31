@@ -53,6 +53,7 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useResource } from "@/lib/use-resource";
 import { reportActionError } from "@/lib/action-error";
+import { useDraftsChanged } from "@/lib/drafts-changed";
 import { dateTimeFmt, fmtRelative } from "@/lib/format";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
@@ -81,21 +82,23 @@ import { useContinueDraft, type OpenDraft } from "./use-continue-draft";
 export function DraftList({
   onOpen,
   connectionId,
-  belongs = () => true,
 }: {
   onOpen: OpenDraft;
-  /** The mailbox on screen: its drafts written outside Praxis are listed too. */
+  /** The mailbox on screen: each has its own Drafts row. The server says what is in it, as it does for the row's number. */
   connectionId?: string;
-  /** Is it a draft of the mailbox on screen? With several mailboxes each has its own Drafts row. */
-  belongs?: (draft: api.Draft) => boolean;
 }) {
   // Discarding is DELETE /mail/drafts/:id, MOD-72 `edit`.
   const can = useCan("MOD-72");
-  const drafts = useResource(() => api.listDrafts(), []);
-  const outside = useResource(() => api.listServerDrafts({ status: "LIVE", connectionId }), [connectionId]);
+  // `fresh`: the row's number is counted each time, so the list is read each time.
+  const drafts = useResource(() => api.listDrafts(connectionId), [connectionId], { fresh: true });
+  const outside = useResource(() => api.listServerDrafts({ status: "LIVE", connectionId }), [connectionId], { fresh: true });
   const continuing = useContinueDraft(onOpen, outside.reload);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
+  useDraftsChanged(() => {
+    drafts.reload();
+    outside.reload();
+  });
 
   /* One begun in Outlook comes back with the pictures in its text, and says
      whether Outlook saved it again since. */
@@ -129,8 +132,6 @@ export function DraftList({
     setBusy(d.email_draft_id);
     try {
       await api.discardDraft(d.email_draft_id);
-      drafts.reload();
-      if (d.continues) outside.reload();
     } catch (err) {
       reportActionError(err);
     } finally {
@@ -140,7 +141,7 @@ export function DraftList({
 
   if (drafts.error) return <ErrorState message={drafts.error} />;
   const rows = [
-    ...(drafts.data || []).filter(belongs).map((own) => ({ at: own.updated_at || "", own, theirs: null })),
+    ...(drafts.data || []).map((own) => ({ at: own.updated_at || "", own, theirs: null })),
     ...(outside.data || []).map((theirs) => ({ at: theirs.saved_at || "", own: null, theirs })),
   ].sort((a, b) => Date.parse(b.at || "0") - Date.parse(a.at || "0"));
   const loading = drafts.loading || outside.loading;

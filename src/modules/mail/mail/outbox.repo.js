@@ -18,6 +18,7 @@
 
 const { getById } = require("../../../shared/db/query-helpers");
 const { outcome } = require("./set-aside");
+const threadRepo = require("./thread.repo");
 
 /* ── Drafts ───────────────────────────────────────────────────────────────── */
 
@@ -32,13 +33,30 @@ const getDraft = (client, userId, id) =>
     [id, userId],
   ).then((r) => r.rows[0] || null);
 
-const listDrafts = (client, userId, { threadId = null, limit = 50 } = {}) =>
+/**
+ * Whose Drafts row a draft is in: the mailbox it is written from. One whose
+ * mailbox was never chosen, or can no longer be opened, is in the person's own
+ * mailbox ($3), because it has to be somewhere they will look. The list and the
+ * number beside Drafts both ask here, so they cannot disagree.
+ */
+const inDraftsOf = () => `($2::uuid IS NULL OR email_connection_id = $2
+        OR ($3::boolean AND (email_connection_id IS NULL OR email_connection_id NOT IN ${threadRepo.accessible(1)})))`;
+const isOwnMailbox = async (client, userId, connectionId) =>
+  Boolean(connectionId) && (await threadRepo.defaultConnectionFor(client, userId)) === connectionId;
+
+const listDrafts = async (client, userId, { threadId = null, connectionId = null, limit = 50 } = {}) =>
   client.query(
     `SELECT ${DRAFT_COLS} FROM email_draft
-      WHERE user_id = $1 AND ($2::uuid IS NULL OR email_thread_id = $2)
-      ORDER BY updated_at DESC LIMIT $3`,
-    [userId, threadId, Math.min(Math.max(Number(limit) || 50, 1), 200)],
+      WHERE user_id = $1 AND ${inDraftsOf()} AND ($4::uuid IS NULL OR email_thread_id = $4)
+      ORDER BY updated_at DESC LIMIT $5`,
+    [userId, connectionId, await isOwnMailbox(client, userId, connectionId), threadId, Math.min(Math.max(Number(limit) || 50, 1), 200)],
   ).then((r) => r.rows);
+
+const countDrafts = async (client, userId, connectionId) =>
+  client.query(
+    `SELECT count(*)::int AS n FROM email_draft WHERE user_id = $1 AND ${inDraftsOf()}`,
+    [userId, connectionId, await isOwnMailbox(client, userId, connectionId)],
+  ).then((r) => r.rows[0].n);
 
 /**
  * The columns a draft update may touch, and the cast each needs.
@@ -444,7 +462,7 @@ const requeueStalled = (client, { stalledMinutes = 10, maxAttempts = 3 } = {}) =
   ).then((r) => r.rows.map((x) => x.email_send_queue_id));
 
 module.exports = {
-  getDraft, listDrafts, upsertDraft, deleteDraft,
+  getDraft, listDrafts, countDrafts, upsertDraft, deleteDraft,
   addAttachment, listDraftAttachments, attachmentsById, draftAttachmentBytes, removeDraftAttachment, attachToMessage,
   SUPERSEDED, enqueue, waitingForDraft, getQueued, listQueued, cancelForMailbox, cancel, retry, claimDue, claimOne, abandon, markSent, markAttemptFailed, requeueStalled,
   byId: (client, id) => getById(client, "email_send_queue", "email_send_queue_id", id),

@@ -1171,8 +1171,9 @@ const LOCATE_MAX = 300;
  * Message-ID can sit in two folders at once (a message sent to yourself is in
  * Sent and in Inbox), and following it would flip the row between them.
  *
- * Also carries the read state across, for a personal mailbox, and refreshes the
- * content of a draft that has since been sent.
+ * Also carries the read state across, for a personal mailbox (the alert about a
+ * conversation read to its end elsewhere leaves the bell with it), and refreshes
+ * the content of a draft that has since been sent.
  */
 async function followServer(client, conn, stored, m, { folder, providerPath }) {
   const moved = stored.folder !== folder || (providerPath && stored.provider_folder !== providerPath);
@@ -1190,7 +1191,9 @@ async function followServer(client, conn, stored, m, { folder, providerPath }) {
     });
     if (wasDraft) await threadRepo.refreshThreadCounts(client, stored.email_thread_id);
   }
-  if (m.isRead === true) await threadRepo.markReadForOwner(client, stored.email_message_id, conn.email_connection_id);
+  if (m.isRead === true && await threadRepo.markReadForOwner(client, stored.email_message_id, conn.email_connection_id)) {
+    await mailNotify.clearAlerts(client, { userId: conn.owner_user_id, threadId: stored.email_thread_id });
+  }
   return moved;
 }
 
