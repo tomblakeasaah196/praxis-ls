@@ -41,6 +41,7 @@ import {
 } from "./country-registration-fields";
 import { DedupeHint } from "./dedupe-hint";
 import { CLIENT_CLEARABLE, emptiedRegistrations } from "./clear-emptied";
+import { languageName } from "@/lib/site-languages";
 import { editPatch } from "@/lib/clear-on-edit";
 import { useResource } from "@/lib/use-resource";
 import { useRevealInvalid } from "@/lib/use-reveal-invalid";
@@ -95,6 +96,7 @@ export function ClientForm({
         row?.payment_terms_days != null ? String(row.payment_terms_days) : "",
       credit_limit: row?.credit_limit != null ? String(row.credit_limit) : "",
       is_withholding_agent: row?.is_withholding_agent ?? false,
+      preferred_language: (row?.preferred_language ?? "") as "" | "en" | "fr",
     }),
     [row],
   );
@@ -333,6 +335,23 @@ export function ClientForm({
                 value={String(field.value ?? "")}
                 placeholder="https://acme.cm"
               />
+            )}
+          </FormField>
+          <FormField
+            form={form}
+            name="preferred_language"
+            label={tr("Language")}
+            about={tr("Papers, signing links and emails to this client are in this language. A contact can have another one. Nothing chosen means English.")}
+          >
+            {(field) => (
+              <Select {...field} value={String(field.value ?? "")}>
+                <option value="">{tr("Not Chosen (English)")}</option>
+                {(["en", "fr"] as const).map((l) => (
+                  <option key={l} value={l}>
+                    {languageName(l)}
+                  </option>
+                ))}
+              </Select>
             )}
           </FormField>
 

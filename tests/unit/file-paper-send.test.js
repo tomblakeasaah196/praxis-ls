@@ -32,6 +32,7 @@ jest.mock("../../src/services/email.service", () => ({ send: jest.fn(async () =>
 jest.mock("../../src/services/mail-brand", () => ({ mailBrand: jest.fn(async () => ({ name: "Tenant", color: "#123456" })) }));
 jest.mock("../../src/modules/commercial/quotation/quotation.mail", () => ({ companyName: jest.fn(async () => "The Company Ltd") }));
 jest.mock("../../src/modules/vault/signature_request/signature_request.candidates", () => ({
+  COUNTERPARTY_SQL: new Map([["TRANSIT_ORDER", "SELECT 'en' AS party_language"], ["DELIVERY_NOTE", "SELECT 'en' AS party_language"]]),
   counterpartyFor: jest.fn(async () => ({
     party_name: "A client", party_language: "en",
     signatories: [

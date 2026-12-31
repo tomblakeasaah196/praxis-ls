@@ -39,6 +39,18 @@ async function signatures(client, entityRef) {
   return rows;
 }
 
+/** The person outside who signed it, as the request that asked them holds them; the latest, or null. */
+async function signedBy(client, entityRef) {
+  const { rows } = await client.query(
+    `SELECT p.source_ref, p.language
+       FROM signature_party p JOIN signature_request r ON r.request_id = p.request_id
+      WHERE r.entity_ref = $1 AND p.status = 'SIGNED' AND p.party_kind <> 'ISSUER'
+      ORDER BY p.settled_at DESC NULLS LAST LIMIT 1`,
+    [entityRef],
+  );
+  return rows[0] || null;
+}
+
 /** One column of the paper's own record (paper-rules `record`). */
 async function ofRecord(client, [table, pk], recordId, column) {
   const { rows } = await client.query(`SELECT ${ident(column)} AS value FROM ${ident(table)} WHERE ${ident(pk)} = $1`, [recordId]);
@@ -167,5 +179,5 @@ async function earlier(client, entityRef) {
 }
 
 module.exports = {
-  lock, held, signatures, reached, isDraft, fileOf, seal, retire, wasSent, unname, nameFile, openRequests, version, endVersion, endedSince, earlier,
+  lock, held, signatures, signedBy, reached, isDraft, fileOf, seal, retire, wasSent, unname, nameFile, openRequests, version, endVersion, endedSince, earlier,
 };

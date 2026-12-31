@@ -2347,10 +2347,10 @@ const SAMPLE_MARK = "SAMPLE";
 
 const signedPaper = () => require("../../vault/document_signature/signed_paper.service");
 
-/** The name and the language a paper's signed file goes under: the paper's own. */
-async function signedName(client, docType, recordId) {
+/** The name and the language a paper's signed file goes under: those it was signed in, else the paper's own. */
+async function signedName(client, docType, recordId, signedIn = null) {
   const rec = await loadRecord(client, docType, recordId);
-  const language = await documentLanguage(client, docType, rec);
+  const language = await documentLanguage(client, docType, rec, signedIn);
   return { language, filename: pdfFileName(docType, (rec && rec.data) || {}, language) };
 }
 
@@ -2369,7 +2369,7 @@ async function signedName(client, docType, recordId) {
 async function documentSheet(client, args) {
   const signed = await signedPaper().filed(client, args);
   if (!signed) return drawSheet(client, args);
-  return { html: null, pdf: signed.buffer, ...(await signedName(client, args.docType, args.recordId)), sample: false };
+  return { html: null, pdf: signed.buffer, ...(await signedName(client, args.docType, args.recordId, signed.language)), sample: false };
 }
 
 /** What `documentSheet` gave, as a PDF. */
@@ -2423,7 +2423,7 @@ async function drawSheet(client, { docType, entityId, recordId, origin = null, l
 async function generate(client, { docType, entityId, recordId, actor, origin = null, language = null, env = "live", variant = null, store = true }) {
   const signed = await signedPaper().filed(client, { docType, recordId, origin, env, actor });
   if (signed) {
-    const own = await signedName(client, docType, recordId);
+    const own = await signedName(client, docType, recordId, signed.language);
     // A copy that is kept nowhere may be a reading copy in another language.
     if (store || !language || language === own.language) {
       return {

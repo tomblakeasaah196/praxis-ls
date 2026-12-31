@@ -207,7 +207,7 @@ describe("who may be asked to sign", () => {
 
     test("a paper written in one language keeps it, whoever it goes to", async () => {
       const out = await candidates.list(connection({ about: { ...about, language: "EN" } }), { docType: "QUOTATION", entityRef: "quotation:1" });
-      expect(out.message).toEqual({ language: "en", text: "Please read and sign this document from Example Logistics: Quotation TRO-2027-0001. If something is not right, reply to this email before you sign." });
+      expect(out.message).toMatchObject({ language: "en", text: "Please read and sign this document from Example Logistics: Quotation TRO-2027-0001. If something is not right, reply to this email before you sign." });
     });
 
     test("where the company allows the paper one language, the message is in it, whoever it goes to (LAN-02)", async () => {

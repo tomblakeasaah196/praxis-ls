@@ -57,9 +57,8 @@ const chainMailer = (req, client) => async ({ party, request, token, language })
   const url = await signUrl(client, token, { origin: origin(req), env: envOf(req) });
   const from = await mail.senderOf(client, request.entity_ref, (req.tenant && req.tenant.name) || "");
   const { subject, html, text } = mail.signingLinkEmail({
-    // The next signer's own language, else the document's. `language` falls back
-    // to what the person who just signed was reading.
-    party, request, url, tenantName: from.company, language: party.language || from.language || language, brand: from.brand, docNumber: from.number, theirs: from.theirs,
+    // The next signer's own language, never what the person who just signed was reading.
+    party, request, url, tenantName: from.company, language, brand: from.brand, docNumber: from.number, theirs: from.theirs,
   });
   await mail.send(client, {
     to: party.email, subject, html, text,

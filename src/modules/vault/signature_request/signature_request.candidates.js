@@ -49,6 +49,9 @@
 "use strict";
 
 const { logger } = require("../../../config/logger");
+const { asLang } = require("../../mail/signature/language");
+
+const languages = () => require("./signature_request.language");
 
 /**
  * Whoever a quotation is for. A prospect's names a company row and no client
@@ -248,40 +251,48 @@ async function signedByUs(client, entityRef) {
 }
 
 /**
- * The message the window opens with, and its language: the paper's own where it
- * has one, else that of the person it goes to, which is the language they get
- * the paper and the email in.
+ * The message the window opens with, in the language of the first person it goes
+ * to (signature_request.language.js), and the same words in the other one, for a
+ * sender who then chooses somebody else. What the sender types is left as typed.
  */
 async function messageFor(client, { docType, entityRef, counterparty, tenantName }) {
   const mail = require("./signature_request.mail");
   try {
     const about = await mail.senderOf(client, entityRef, tenantName);
     const first = counterparty && (counterparty.signatories.find((s) => s.is_primary) || counterparty.signatories[0]);
-    // One language allowed for this paper (LAN-02): the message is in it, like the email that carries it.
-    const only = await mail.fixedLanguage(client, { doc_type: docType, entity_ref: entityRef });
-    const known = [only, about.language, first && first.language, counterparty && counterparty.party_language]
-      .map((l) => String(l || "").toLowerCase().slice(0, 2)).find((l) => l === "en" || l === "fr");
-    const language = known || String(await require("../../documents/template/template.service")
-      .documentLanguage(client, docType, { entity_id: about.entityId, data: {} })).toLowerCase().slice(0, 2);
-    return { language, text: mail.standardMessage({ docType, number: about.number, company: about.company, language }) };
+    const language = (first && first.asked_in) || (await languages().languageFor(client, { docType, entityRef }));
+    const say = (l) => mail.standardMessage({ docType, number: about.number, company: about.company, language: l });
+    return { language, text: say(language), texts: { en: say("en"), fr: say("fr") } };
   } catch (err) {
     logger.warn({ err: err && err.message, entity_ref: entityRef }, "signature candidates: no message could be prepared");
     return null;
   }
 }
 
+/** The language each of the client's people will be asked in, said before the link leaves. */
+async function withLanguages(client, { docType, entityRef, counterparty }) {
+  if (!counterparty) return null;
+  const { fixed, own } = await languages().ofPaper(client, { docType, entityRef });
+  const { DEFAULT } = languages();
+  return {
+    ...counterparty,
+    signatories: counterparty.signatories.map((s) => ({ ...s, asked_in: fixed || own || asLang(s.language) || DEFAULT })),
+  };
+}
+
 /**
  * Everyone this document could be sent to, split by side; whether our side has
  * signed; and the message it leaves with.
  *
- * @returns {Promise<{counterparty: object|null, internal: object[], signed_by_us: boolean, message: { language: string, text: string }|null, can_override: boolean}>}
+ * @returns {Promise<{counterparty: object|null, internal: object[], signed_by_us: boolean, message: { language: string, text: string, texts: { en: string, fr: string } }|null, can_override: boolean}>}
  */
 async function list(client, { docType, entityRef, tenantName = "" }) {
-  const [counterparty, internal, signedAlready] = await Promise.all([
+  const [found, internal, signedAlready] = await Promise.all([
     counterpartyFor(client, { docType, entityRef }),
     internalSignatories(client),
     signedByUs(client, entityRef),
   ]);
+  const counterparty = await withLanguages(client, { docType, entityRef, counterparty: found });
   return {
     counterparty,
     internal,
