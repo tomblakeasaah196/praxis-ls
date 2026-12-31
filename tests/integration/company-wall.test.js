@@ -679,7 +679,8 @@ d("The company wall", () => {
       expect((await read(w.sam))[0]).toContain(w.sue.name);
     });
 
-    // Every signature is drawn, about a second each: 12 of the usual 15 seconds on a good day.
+    // Nine signatures are drawn, about a second each on CI, and the first test of a run to draw one also
+    // waits for the browser to start (5 to 21 s measured). Jest runs the biggest files first: that can be this one.
     it("signs as the team alone in a mailbox ordinary people of both companies work in, and as before in every other", async () => {
       const { VIEWER } = require("../../src/shared/db/viewer");
       const signatures = require("../../src/modules/mail/signature/signature.service");
