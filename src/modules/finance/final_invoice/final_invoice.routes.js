@@ -27,6 +27,8 @@ router.get("/sales-vat", requirePermission(MODULE, "view"), controller.salesVat)
 router.get("/real-costs", requirePermission(MODULE, "view"), controller.realCosts);
 // What a file's other invoices bill already, charge by charge: `?dossier_id=&invoice_id=`.
 router.get("/already-billed", requirePermission(MODULE, "view"), controller.alreadyBilled);
+// What a new invoice on a file starts with: the lines its client accepted, less what is billed.
+router.get("/to-bill", requirePermission(MODULE, "view"), controller.toBill);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.get("/:id/totals", requirePermission(MODULE, "view"), controller.totals);
 router.post("/", requirePermission(MODULE, "create"), validator.createDraft, controller.create);

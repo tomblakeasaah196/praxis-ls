@@ -6,8 +6,6 @@
 import * as React from "react";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { tr, tv } from "@/lib/i18n";
-import { boxName } from "@/lib/container-types";
-import { lineName } from "@/lib/dict-label";
 import { amount, money, num, dateFmt } from "@/lib/format";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
@@ -27,7 +25,7 @@ import { chargeRefusal, pickCharge } from "@/lib/charge-refusal";
 import * as fin from "@/lib/finance-api";
 import type { InvoiceLineInput } from "@/lib/finance-api";
 import type { PackageBlocker } from "@/lib/invoice-package-api";
-import { NO_SUPPLIER_VAT, storedSupplierVat, supplierVatToSave } from "@/lib/supplier-vat";
+import { NO_SUPPLIER_VAT, supplierVatToSave } from "@/lib/supplier-vat";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { vatChoices } from "@/lib/vat";
 import {
@@ -39,9 +37,10 @@ import {
   blankInvLine,
 } from "./shared";
 import {
-  amountOf, asksReason, atRealCost, codeOf, totalsOf, useAlreadyBilled, useInvoiceVat, useRealCosts, vatAmountOf, vatOfHit, vatToSave,
+  amountOf, asksReason, atRealCost, codeOf, lineRead, totalsOf, useAlreadyBilled, useInvoiceVat, useRealCosts, vatAmountOf, vatOfHit, vatToSave,
   type InvoiceLine, type InvoiceVat,
 } from "./invoice-lines";
+import { AcceptedCharges } from "./accepted-charges";
 import { AlreadyBilled } from "./already-billed";
 import { papersNamed } from "./billed-on";
 import { BillsNotReady, FileNotReady, LineBills } from "./invoice-bills";
@@ -449,6 +448,7 @@ export function InvoiceDraftForm({
         </div>
 
         <FileNotReady dossierId={dossierId} why={notReady} />
+        <AcceptedCharges dossierId={dossierId} lines={lines} setLines={setLines} />
         <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} vat={vat} />
 
         <OffQuotation check={check} />
@@ -703,36 +703,7 @@ export function InvoiceEditForm({
         setHadClient(Boolean(inv.client_id));
         setDossierId(inv.dossier_id ? String(inv.dossier_id) : "");
         setHadFile(Boolean(inv.dossier_id));
-        const ls = (inv.lines || []).map((l) => ({
-          dictionary_item_id: l.dictionary_item_id
-            ? String(l.dictionary_item_id)
-            : "",
-          // The UNIT price and the quantity, read back as stored — not the
-          // extended line_ht, which a re-save turned into one unit at the total.
-          qty: l.qty !== undefined && l.qty !== null ? String(Number(l.qty)) : "1",
-          amount:
-            l.unit_price !== undefined && l.unit_price !== null
-              ? String(Number(l.unit_price))
-              : l.line_ht !== undefined && l.line_ht !== null
-                ? String(l.line_ht)
-                : "",
-          is_disbursement: !!l.is_disbursement,
-          ...(l.is_disbursement ? storedSupplierVat(l.supplier_vat_amount, { qty: l.qty ?? 1, unit_cost: l.unit_price }, decimalsRef.current) : NO_SUPPLIER_VAT),
-          // In the reader's language, as the quotation shows it.
-          label: lineName(l),
-          // Read back so a re-save does not silently strip the equipment tag
-          // off every line on the draft.
-          container_type_ref_id: l.container_type_ref_id
-            ? String(l.container_type_ref_id)
-            : undefined,
-          container_type_label: boxName(l) || undefined,
-          client_heading: l.client_heading ? String(l.client_heading) : null,
-          tax_code_id: l.tax_code_id ? String(l.tax_code_id) : typeof l.vat_reason === "string" ? null : undefined,
-          vat_reason: l.vat_reason,
-          sale_tax_code_id: l.sale_tax_code_id,
-          sale_tax_rate_percent: l.sale_tax_rate_percent,
-          line_ht: l.line_ht,
-        }));
+        const ls = (inv.lines || []).map((l) => lineRead(l, decimalsRef.current));
         setLines(ls.length ? ls : [blankInvLine()]);
       })
       .catch((e) => live && setError(errMsg(e)))
@@ -793,6 +764,7 @@ export function InvoiceEditForm({
             />
           </div>
 
+          <AcceptedCharges dossierId={dossierId} invoiceId={invoiceId} lines={lines} setLines={setLines} />
           <InvoiceLineRows lines={lines} setLines={setLines} dossierId={dossierId || null} invoiceId={invoiceId} vat={vat} />
 
           <OffQuotation check={check} />
