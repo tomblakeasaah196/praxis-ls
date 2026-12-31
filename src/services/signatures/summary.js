@@ -116,7 +116,7 @@ const MONTH_WORDS = {
 function monthWords(code, lang) {
   const [y, m] = str(code).split("-").map(Number);
   if (!y || !m || m < 1 || m > 12) return dash(code);
-  return `${MONTH_WORDS[lang === "en" ? "en" : "fr"][m - 1]} ${y}`;
+  return `${MONTH_WORDS[lang === "fr" ? "fr" : "en"][m - 1]} ${y}`;
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -394,7 +394,7 @@ const RESOLVERS = new Map(Object.entries({
       f("number", "Référence", "Reference", dash(p.number)),
       f("dossier_ref", "Dossier", "File", dash(p.dossier_ref)),
       f("status", "Statut", "Status", costingStatus(p.status, lang)),
-      f("total_ttc", "Total estimé (TTC)", "Total estimate (TTC)",
+      f("total_ttc", "Total", "Total",
         money(p.totals && p.totals.total_ttc, p.currency)),
       f("line_count", "Lignes", "Lines", count(p.lines)),
     ],
@@ -538,10 +538,10 @@ const hasSummary = (docType) => typeof docType === "string" && RESOLVERS.has(doc
  * whatever columns exist is exactly how a disclosure decision gets made by
  * accident."* The caller renders the verdict and the signer alone.
  */
-function summarise(docType, payload, language = "fr") {
+function summarise(docType, payload, language = "en") {
   const resolve = typeof docType === "string" ? RESOLVERS.get(docType) : undefined;
   if (typeof resolve !== "function") return null;
-  const lang = language === "en" ? "en" : "fr";
+  const lang = language === "fr" ? "fr" : "en";
   /*
    * The language is passed to the resolver as well as used below.
    *
@@ -573,8 +573,8 @@ function summarise(docType, payload, language = "fr") {
  * the key itself and never carries values, so a field added to a builder
  * without a label here fails closed rather than publishing itself.
  */
-function describeChanges(changes, { currency = "", language = "fr" } = {}) {
-  const lang = language === "en" ? "en" : "fr";
+function describeChanges(changes, { currency = "", language = "en" } = {}) {
+  const lang = language === "fr" ? "fr" : "en";
   const scalar = (v) => {
     if (v === null || v === undefined) return "—";
     if (typeof v === "number") return money(v, currency);

@@ -36,7 +36,7 @@ import { EmployeePicker } from "@/components/employee-picker";
 import { DepartmentSelect, type DepartmentValue } from "@/components/department-select";
 import { JobTitleSelect } from "@/components/job-title-select";
 import { Markdown } from "@/components/markdown";
-import { useConfirm } from "@/components/ui/use-confirm";
+import { useConfirm, type ConfirmOptions } from "@/components/ui/use-confirm";
 import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateTimeFmt, dateFmt, enumLabel, labelOf } from "@/lib/format";
@@ -606,6 +606,31 @@ function EndDialog({ t, onClose, onEnd }: { t: api.TrainingDetail; onClose: () =
 
 /* ── The page ───────────────────────────────────────────────────────────── */
 
+/** What each step asks before it acts: a session never changes state on one press. */
+function moveQuestion(to: string): ConfirmOptions {
+  if (to === "CANCELLED")
+    return {
+      title: tr("Cancel this session?"),
+      body: tr("Everybody booked is told and it leaves their calendar. The session can no longer be started, and nobody can pass it."),
+      confirmLabel: tr("Cancel the Session"),
+      cancelLabel: tr("Keep It"),
+      destructive: true,
+    };
+  if (to === "DONE")
+    return {
+      title: tr("End this session?"),
+      body: tr("It closes now, and nobody can be added or taken off afterwards. A person you did not tick stays not marked."),
+      confirmLabel: tr("End Session"),
+      cancelLabel: tr("Cancel"),
+    };
+  return {
+    title: tr("Start this session?"),
+    body: tr("It is live from now, and you can tick who came."),
+    confirmLabel: tr("Start Session"),
+    cancelLabel: tr("Cancel"),
+  };
+}
+
 export function TrainingSessionPage() {
   const { trainingId = "" } = useParams();
   const can = useCan("MOD-18");
@@ -634,16 +659,7 @@ export function TrainingSessionPage() {
 
   async function move(status: string) {
     if (status === "DONE" && t && !t.opened_at) return setEnding(true);
-    if (status === "CANCELLED") {
-      const ok = await confirm({
-        title: tr("Cancel this session?"),
-        body: tr("Everybody booked is told and it leaves their calendar. The session can no longer be started, and nobody can pass it."),
-        confirmLabel: tr("Cancel the Session"),
-        cancelLabel: tr("Keep It"),
-        destructive: true,
-      });
-      if (!ok) return;
-    }
+    if (!(await confirm(moveQuestion(status)))) return;
     setBusy(status);
     setError(null);
     try {

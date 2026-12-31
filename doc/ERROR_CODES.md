@@ -610,6 +610,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOBODY_CAN_PRICE` | 422 | — |
 | `NOBODY_SHOWS` | 409 | — |
 | `NOBODY_TO_REMIND` | — | — |
+| `NOBODY_TO_TELL` | 409 | — |
 | `NOTE_BLANK` | 422 | — |
 | `NOTE_CHANGED` | 409 | — |
 | `NOTE_LIMIT` | 409 | — |

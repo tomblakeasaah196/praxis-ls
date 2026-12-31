@@ -95,6 +95,22 @@ describe("a line manager step", () => {
     expect(notify.onTaskOpened).toHaveBeenCalledWith(db, expect.objectContaining({ userId: "u-mgr" }));
   });
 
+  // Found on 31/12/2026: a payment request starts its chain before its own event
+  // and its first task are written, so nothing on the record named who sent it.
+  // The step was skipped on the first submission and only worked on the second.
+  it("is asked on a first submission, when only the caller says who sent it", async () => {
+    const db = fakeDb({ steps: [LM(1), ROLE(2, "role-ceo")], maker: null });
+    await start(db, { eventTypeKey: "disbursal.requested", entityRef: "cash_request:c5", amountXaf: 50000, actorUserId: "u-req" });
+    expect(db.tasks).toHaveLength(1);
+    expect(db.tasks[0]).toMatchObject({ assigned_user_id: "u-mgr", requested_by: "u-req" });
+  });
+
+  it("is skipped on a first submission sent by the manager themself", async () => {
+    const db = fakeDb({ steps: [LM(1), ROLE(2, "role-ceo")], maker: null });
+    await start(db, { eventTypeKey: "disbursal.requested", entityRef: "cash_request:c6", amountXaf: 50000, actorUserId: "u-mgr" });
+    expect(db.tasks[0].note).toMatch(/line manager raised/);
+  });
+
   it("is skipped, with its reason, when the requester has no manager, and the next step opens", async () => {
     const db = fakeDb({ steps: [LM(1), ROLE(2, "role-ceo")], manager: null });
     await start(db, { eventTypeKey: "disbursal.requested", entityRef: "cash_request:c2", amountXaf: 50000 });

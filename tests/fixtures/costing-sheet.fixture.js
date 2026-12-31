@@ -96,7 +96,6 @@ function costing(n, { long = false, seals: withSeals = true, steps = 1, qrSvg = 
   const ht = lines.reduce((a, l) => a + l.amount, 0);
   const deb = lines.filter((l) => l.is_disbursement).reduce((a, l) => a + l.amount, 0);
   const up = lines.reduce((a, l) => a + (l.upstream_vat || 0), 0);
-  const vat = Math.round((ht - deb) * 0.1925) + up;
   return {
     number: "SBX-CST-2026-0001",
     date: "2026-09-03",
@@ -170,8 +169,8 @@ function costing(n, { long = false, seals: withSeals = true, steps = 1, qrSvg = 
     amendment: null,
     exchange_rate: 1,
     lines,
-    totals: { total_ht: ht, vat_total: vat, total_ttc: ht + vat, disbursement_total: deb, upstream_vat_total: up },
-    amount_in_words: ht + vat,
+    totals: { total_ht: ht, vat_total: up, total_ttc: ht + up, disbursement_total: deb, upstream_vat_total: up },
+    amount_in_words: ht + up,
     currency: "XAF",
     currency_decimals: 0,
     seals: withSeals ? seals(qrSvg, language) : [],

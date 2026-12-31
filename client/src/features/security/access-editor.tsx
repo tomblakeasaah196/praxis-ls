@@ -38,10 +38,12 @@ import { useToast } from "@/components/ui/toast";
 import { errMsg } from "@/lib/use-resource";
 import { cn } from "@/lib/cn";
 import {
+  CHOICES,
   FAMILIES,
   LEVELS,
   accessLevelName,
   LEVEL_ABOUT,
+  canPayOn,
   familyLevel,
   flagWords,
   moduleAbout,
@@ -56,6 +58,7 @@ const TONE: Record<LevelOrCustom | "mixed", Tone> = {
   none: "mute",
   view: "blue",
   work: "ok",
+  pay: "warn",
   approve: "warn",
   full: "orange",
   custom: "mute",
@@ -84,6 +87,7 @@ function LevelSelect({
   disabled,
   label,
   extra,
+  pays,
 }: {
   value: LevelOrCustom | "mixed";
   onChange: (level: AccessLevel) => void;
@@ -91,8 +95,11 @@ function LevelSelect({
   label: string;
   /** The level is what a person was given on top of their roles. */
   extra?: boolean;
+  /** Offer Pay: every module it would be written on pays money out. */
+  pays?: boolean;
 }) {
-  const known = (LEVELS as readonly string[]).includes(value);
+  const offered = pays ? CHOICES : LEVELS;
+  const known = (offered as readonly string[]).includes(value);
   return (
     <Select
       aria-label={label}
@@ -103,10 +110,10 @@ function LevelSelect({
     >
       {!known && (
         <option value="" disabled>
-          {value === "mixed" ? tr("Mixed") : tr("Custom")}
+          {value === "mixed" ? tr("Mixed") : levelWords(value as AccessLevel | "custom", extra)}
         </option>
       )}
-      {LEVELS.map((l) => (
+      {offered.map((l) => (
         <option key={l} value={l}>
           {levelWords(l, extra)}
         </option>
@@ -134,7 +141,11 @@ export function AccessEditor({
 }) {
   const [view, setView] = React.useState<"families" | "modules">("families");
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
-  const [bulk, setBulk] = React.useState<AccessLevel>("view");
+  const [chosen, setBulk] = React.useState<AccessLevel>("view");
+  // Pay is given only where money leaves: with another module ticked beside
+  // it, the choice falls back to what both can have.
+  const pays = canPayOn([...picked]);
+  const bulk: AccessLevel = chosen === "pay" && !pays ? "work" : chosen;
   const [busy, setBusy] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [confirm, confirmDialog] = useConfirm();
@@ -301,7 +312,7 @@ export function AccessEditor({
               <span className="text-sm font-medium">
                 {tv("{{n}} selected", { n: picked.size })}
               </span>
-              <LevelSelect extra={person} value={bulk} onChange={setBulk} label={tr("Level for the selected modules")} />
+              <LevelSelect extra={person} pays={pays} value={bulk} onChange={setBulk} label={tr("Level for the selected modules")} />
               <Button
                 size="sm"
                 disabled={!picked.size || busy}
@@ -312,7 +323,7 @@ export function AccessEditor({
                 {tr("Set Selected")}
               </Button>
               <InfoHint label={tr("About levels")}>
-                {LEVELS.map((l) => tv("{{label}}: {{value}}", { label: accessLevelName(l), value: tr(LEVEL_ABOUT[l]) })).join(" ")}
+                {CHOICES.map((l) => tv("{{label}}: {{value}}", { label: accessLevelName(l), value: tr(LEVEL_ABOUT[l]) })).join(" ")}
               </InfoHint>
             </div>
           )}

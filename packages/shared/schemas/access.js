@@ -46,8 +46,23 @@ const FLAGS = [
 
 const LEVELS = ["none", "view", "work", "approve", "full"];
 
+/**
+ * PAY IS BESIDE THE LADDER, NOT ON IT (owner, 31/12/2026). Whoever pays a
+ * request must not be the only one to approve it, and paying was only in Full,
+ * which also approves and deletes. So a cashier has a level of their own: Work,
+ * plus handing over the money, without Approve. It is offered only where money
+ * leaves (PAY_MODULES), and `rank` does not place it.
+ */
+const CHOICES = ["none", "view", "work", "pay", "approve", "full"];
+
+/** Where paying out is an action: payment requests, and treasury transfers. */
+const PAY_MODULES = ["MOD-49", "MOD-82"];
+const canPayOn = (modules) =>
+  Array.isArray(modules) && modules.length > 0 && modules.every((m) => PAY_MODULES.includes(String(m).toUpperCase()));
+
 const VIEW = ["can_read", "can_export"];
 const WORK = [...VIEW, "can_create", "can_update"];
+const PAY = [...WORK, "can_disburse"];
 const APPROVE = [...WORK, "can_approve", "can_validate"];
 const FULL = FLAGS.slice();
 
@@ -55,6 +70,7 @@ const LEVEL_FLAGS = {
   none: [],
   view: VIEW,
   work: WORK,
+  pay: PAY,
   approve: APPROVE,
   full: FULL,
 };
@@ -64,6 +80,7 @@ const LEVEL_LABEL = {
   none: "No Access",
   view: "View",
   work: "Work",
+  pay: "Pay",
   approve: "Approve",
   full: "Full",
   custom: "Custom",
@@ -74,6 +91,7 @@ const LEVEL_ABOUT = {
   none: "Cannot open it.",
   view: "Open, read and export.",
   work: "View, plus add and change.",
+  pay: "Work, plus paying out cash. Does not approve.",
   approve: "Work, plus approve and the finance visa.",
   full: "Everything, including delete, paying out cash and live tests.",
 };
@@ -93,14 +111,14 @@ function flagsFor(level) {
  */
 function levelOf(grant) {
   if (!grant) return "none";
-  for (const level of LEVELS) {
+  for (const level of CHOICES) {
     const want = LEVEL_FLAGS[level];
     if (FLAGS.every((f) => (grant[f] === true) === want.includes(f))) return level;
   }
   return "custom";
 }
 
-/** Position on the ladder; -1 for custom. */
+/** Position on the ladder; -1 for pay and custom, which are not on it. */
 function rank(level) {
   return LEVELS.indexOf(level);
 }
@@ -139,7 +157,7 @@ function roleCodeFromName(name, taken = []) {
 }
 
 const uuid = z.string().guid();
-const level = z.enum(LEVELS);
+const level = z.enum(CHOICES);
 const moduleKey = z
   .string()
   .trim()
@@ -161,12 +179,16 @@ const oneTarget = [
   (t) => [t.modules, t.family, t.all].filter((v) => v !== undefined).length === 1,
   { message: "give exactly one of modules, family or all" },
 ];
+const payWhereMoneyLeaves = [
+  (t) => t.level !== "pay" || canPayOn(t.modules),
+  { message: "Pay is for payment requests and treasury transfers only.", path: ["level"] },
+];
 
 /** PUT /permissions/level: set one role's level on a set of modules. */
-const roleLevel = z.object({ role_id: uuid, ...targetShape }).strict().refine(...oneTarget);
+const roleLevel = z.object({ role_id: uuid, ...targetShape }).strict().refine(...oneTarget).refine(...payWhereMoneyLeaves);
 
 /** PUT /users/:id/extras: the same write, on one person's own extras. */
-const personLevel = z.object(targetShape).strict().refine(...oneTarget);
+const personLevel = z.object(targetShape).strict().refine(...oneTarget).refine(...payWhereMoneyLeaves);
 
 /** POST /permissions/copy: replace one role's access with another's. */
 const copyRole = z.object({ from_role_id: uuid, to_role_id: uuid }).strict();
@@ -199,6 +221,9 @@ const roleUpdate = z
 module.exports = {
   FLAGS,
   LEVELS,
+  CHOICES,
+  PAY_MODULES,
+  canPayOn,
   LEVEL_FLAGS,
   LEVEL_LABEL,
   LEVEL_ABOUT,

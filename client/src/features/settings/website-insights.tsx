@@ -19,14 +19,13 @@
  * one was, which is to say not very. `WebsiteNav` makes pages and articles two
  * halves of one screen.
  *
- * ── PUBLISHING IS A ROW ACTION ────────────────────────────────────────────
+ * ── THE ROW OPENS THE ARTICLE, AND THAT IS ALL IT DOES ────────────────────
  *
- * Same rule as the pages screen, for the same reason: the API gives publishing
- * its own endpoint precisely so an ordinary field edit cannot flip it, and it
- * stamps who and when. A deliberate action with a sentence naming the outcome,
- * never a toggle somebody brushes past on the way to fixing a typo.
+ * Publish, Unpublish, Pin and Delete are on the article's own page (owner,
+ * 31/12/2026): website-insight-actions.tsx. Each still has its own endpoint and
+ * asks first, so an ordinary field edit cannot flip it.
  *
- * ── AND SO IS PINNING (13784, guide §6.4) ─────────────────────────────────
+ * ── WHAT A PIN IS (13784, guide §6.4) ─────────────────────────────────────
  *
  * An ANNOUNCEMENT is an article with `kind = 'announcement'` — the same editor,
  * the same publish verb, the same public URL, a different renderer. Pinning one
@@ -48,23 +47,20 @@ import { type Column } from "@/components/data-list";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
-import { RowActions } from "@/components/ui/row-actions";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Segmented } from "@/components/ui/segmented";
-import { Modal, ConfirmDialog, Field } from "@/components/ui/modal";
+import { Modal, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
 import { HubCrumb } from "@/components/tabbed-hub";
-import { useListOrder } from "@/lib/list-order";
-import { useList, useRefresh, errMsg } from "@/lib/use-resource";
+import { StatusTotals } from "@/components/status-totals";
+import { useRegister } from "@/lib/use-register";
+import { useDebounced } from "@/lib/use-debounced";
+import { useRefresh, errMsg } from "@/lib/use-resource";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/insights-api";
 import * as site from "@/lib/site-content-api";
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
-/* One copy, shared with the editor — which now pins too, so a writer who has
-   just made a piece an announcement does not have to come back here to put it
-   on the home page. See website-insight-pin.tsx. */
-import { PinDialog } from "./website-insight-pin";
 import { fmtDay } from "./website-insight-dates";
 import { useCan } from "@/lib/route-access";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
@@ -72,46 +68,26 @@ import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl } from "@/lib/image-compress";
 import { IMPORT_ACCEPT, coverKey, sortImportFiles } from "./website-insight-import";
 
-/** Publishing needs a slug and a body, and the server refuses without them.
- *  Saying so in the list is cheaper than a 422 the writer reads after pressing
- *  a button they expected to work. */
-const readyToPublish = (r: api.InsightArticle) =>
-  Boolean((r.slug_fr || r.slug_en) && (r.body_fr || r.body_en));
-
 /** The filter's three states. `all` is not a kind — it is the absence of the
  *  filter, which is why it cannot be typed as `InsightKind`. */
 type KindFilter = "all" | api.InsightKind;
 
 export function WebsiteInsightsPage() {
   const can = useCan("MOD-80");
-  const { sort, ...order } = useListOrder("/insights", "-published_at");
-  const { rows, error, loading } = useList<api.InsightArticle>("/insights", { sort });
   const refresh = useRefresh();
   const nav = useNavigate();
   const [creating, setCreating] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
-  const [publishing, setPublishing] = React.useState<api.InsightArticle | null>(null);
-  const [pinning, setPinning] = React.useState<api.InsightArticle | null>(null);
-  const [deleting, setDeleting] = React.useState<api.InsightArticle | null>(null);
-  /* Filtered HERE rather than by re-fetching with `?kind=`.
-     The server accepts the parameter — the settings list is a page of a few
-     dozen rows a tenant has written, so narrowing it is a local concern, and a
-     round trip per segment press would make the control feel like navigation.
-     The query parameter earns its keep for the PUBLIC read, where the row count
-     is unbounded. */
   const [kind, setKind] = React.useState<KindFilter>("all");
-
-  /* A row written before 13784 has no `kind` on it if it came from a cache;
-     the column's DEFAULT means the server always sends one, and treating a
-     missing value as `article` is what stops such a row vanishing from every
-     segment of the filter. */
-  const shown = React.useMemo(
-    () =>
-      (rows ?? []).filter((r) => kind === "all" || (r.kind || "article") === kind),
-    [rows, kind],
+  const [state, setState] = React.useState("");
+  const [term, setTerm] = React.useState("");
+  const q = useDebounced(term.trim(), 300);
+  // Searched, narrowed and counted by the server, a page at a time.
+  const list = useRegister<api.InsightArticle>(
+    "/insights",
+    { q, state, kind: kind === "all" ? "" : kind },
+    { opensBy: "-published_at" },
   );
-  const [busy, setBusy] = React.useState(false);
-  const [actionError, setActionError] = React.useState<string | null>(null);
   const [meta, setMeta] = React.useState<site.SiteMeta | null>(null);
 
   React.useEffect(() => {
@@ -127,22 +103,6 @@ export function WebsiteInsightsPage() {
       alive = false;
     };
   }, []);
-
-  async function run(fn: () => Promise<unknown>, done: () => void) {
-    setBusy(true);
-    setActionError(null);
-    try {
-      await fn();
-      refresh();
-      done();
-    } catch (err) {
-      // errMsg, never String(err): it turns the 403 into the permission
-      // sentence and the 422 into the field list the API actually sent.
-      setActionError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const columns: Column<api.InsightArticle>[] = [
     {
@@ -259,62 +219,6 @@ export function WebsiteInsightsPage() {
         return <span className="text-muted-foreground">—</span>;
       },
     },
-    {
-      key: "_a",
-      label: "",
-      // Edit, Publish, Pin and Delete are all `edit` on the website module
-      // (insight.routes.js); a reader gets no cell at all.
-      render: (r) =>
-        can("edit") ? (
-        <RowActions>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => nav(`/settings/website/articles/${r.insight_article_id}`)}
-          >
-            {tr("Edit")}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            // Disabled rather than hidden: a writer needs to know the button
-            // exists and what it is waiting for, which the title says.
-            disabled={!r.is_published && !readyToPublish(r)}
-            title={
-              !r.is_published && !readyToPublish(r)
-                ? tr("Give it an address and a body first.")
-                : undefined
-            }
-            onClick={() => setPublishing(r)}
-          >
-            {r.is_published ? tr("Unpublish") : tr("Publish")}
-          </Button>
-          {/* Offered only on an announcement, because only an announcement can
-              be pinned — the server refuses the rest, and a button that exists
-              to produce a 422 is a button that teaches people the screen is
-              unreliable. Disabled rather than hidden on an unpublished one, so
-              a writer can see the action and what it is waiting for. */}
-          {r.kind === "announcement" && (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!r.is_published && !api.isPinned(r)}
-              title={
-                !r.is_published && !api.isPinned(r)
-                  ? tr("Publish it first: the band only shows published announcements.")
-                  : undefined
-              }
-              onClick={() => setPinning(r)}
-            >
-              {api.isPinned(r) ? tr("Edit pin") : tr("Pin to home page")}
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" onClick={() => setDeleting(r)}>
-            {tr("Delete")}
-          </Button>
-        </RowActions>
-        ) : null,
-    },
   ];
 
   return (
@@ -335,18 +239,41 @@ export function WebsiteInsightsPage() {
           </div>
         )
       }
+      kpis={
+        <StatusTotals
+          of={list}
+          value={state}
+          onChange={setState}
+          totals={[
+            ["", tr("Everything")],
+            ["PUBLISHED", trc("Published", "state"), "ok"],
+            ["SCHEDULED", trc("Scheduled", "articles"), "info"],
+            ["DRAFT", tr("Drafts")],
+          ]}
+        />
+      }
       toolbar={
         <div className="flex w-full flex-col gap-3">
-          <Segmented<KindFilter>
-            label={tr("Show")}
-            value={kind}
-            onChange={setKind}
-            options={[
-              { value: "all", label: tr("Everything") },
-              { value: "article", label: tr("Articles") },
-              { value: "announcement", label: tr("Announcements") },
-            ]}
-          />
+          <div className="flex flex-wrap items-end gap-3">
+            <Input
+              type="search"
+              className="w-full sm:w-64"
+              aria-label={tr("Search articles")}
+              placeholder={tr("Search")}
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+            />
+            <Segmented<KindFilter>
+              label={tr("Show")}
+              value={kind}
+              onChange={setKind}
+              options={[
+                { value: "all", label: tr("Everything") },
+                { value: "article", label: tr("Articles") },
+                { value: "announcement", label: tr("Announcements") },
+              ]}
+            />
+          </div>
           {meta && !meta.website_enabled ? (
             <Callout className="w-full" tone="warn" title={tr("The public site is off")}>
               {tr("Articles can be written and published here, but nothing serves them until the website package is switched on for this workspace.")}
@@ -355,42 +282,35 @@ export function WebsiteInsightsPage() {
         </div>
       }
       columns={columns}
-      rows={shown}
-      error={error}
-      loading={loading}
-      order={order}
+      {...list.table}
       rowKey={(r) => r.insight_article_id}
       onRowClick={(r) => nav(`/settings/website/articles/${r.insight_article_id}`)}
-      empty={
-        /* Two different emptinesses. "Nothing written yet" and "nothing of this
-           kind" need different sentences, and offering "New article" to
-           somebody who has narrowed to Announcements and found none is an
-           offer to make the wrong thing. */
-        kind !== "all" && (rows ?? []).length
-          ? {
-              title:
-                kind === "announcement"
-                  ? tr("No announcements yet")
-                  : tr("No articles yet"),
-              hint:
-                kind === "announcement"
-                  ? tr("An announcement is an article with its kind set to Announcement: a partnership, a certification, a corridor opening. Pin one and it appears in the band under your home page's hero.")
-                  : tr("Everything here is currently an announcement. Clear the filter to see them."),
-              action: (
-                <Button variant="outline" onClick={() => setKind("all")}>
-                  {tr("Show everything")}
-                </Button>
-              ),
-            }
-          : {
-              title: tr("No articles yet"),
-              /* @prose:keep Insights is already linked from the public site. */
-              hint: tr("Insights is already in your site's navigation, so it is a live link."),
-              action: can("edit") ? (
-                <Button onClick={() => setCreating(true)}>{tr("New Article")}</Button>
-              ) : undefined,
-            }
-      }
+      filtered={!!q || !!state || kind !== "all"}
+      emptyFiltered={{
+        title: kind === "announcement" && !q && !state ? tr("No announcements yet") : tr("No article matches that"),
+        hint:
+          kind === "announcement" && !q && !state
+            ? tr("An announcement is an article with its kind set to Announcement: a partnership, a certification, a corridor opening. Pin one and it appears in the band under your home page's hero.")
+            : undefined,
+        action: (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setTerm("");
+              setState("");
+              setKind("all");
+            }}
+          >
+            {tr("Show everything")}
+          </Button>
+        ),
+      }}
+      empty={{
+        title: tr("No articles yet"),
+        /* @prose:keep Insights is already linked from the public site. */
+        hint: tr("Insights is already in your site's navigation, so it is a live link."),
+        action: can("edit") ? <Button onClick={() => setCreating(true)}>{tr("New Article")}</Button> : undefined,
+      }}
     >
       {creating && (
         <ArticleForm onClose={() => setCreating(false)} onSaved={refresh} />
@@ -400,78 +320,6 @@ export function WebsiteInsightsPage() {
         <ImportArticlesDialog onClose={() => setImporting(false)} onImported={refresh} />
       )}
 
-      <ConfirmDialog
-        open={!!publishing}
-        onClose={() => setPublishing(null)}
-        busy={busy}
-        title={
-          publishing?.is_published
-            ? tr("Take this article off the site?")
-            : tr("Publish this article?")
-        }
-        confirmLabel={
-          publishing?.is_published ? tr("Unpublish") : tr("Publish")
-        }
-        destructive={Boolean(publishing?.is_published)}
-        onConfirm={() =>
-          run(
-            () =>
-              api.publishInsight(
-                publishing!.insight_article_id,
-                !publishing!.is_published,
-              ),
-            () => setPublishing(null),
-          )
-        }
-        body={
-          <>
-            {publishing?.is_published
-              ? tr("It stays here as a draft and its address stops answering. Anyone holding the link gets a not-found.")
-              : publishing && publishing.published_at && new Date(publishing.published_at).getTime() > Date.now()
-                ? tv("Its date is still ahead, so it is scheduled: it appears on your site on {{date}}.", { date: fmtDay(publishing.published_at) })
-                : tr("It goes live at its address and appears on the Insights page of your site, under its date.")}
-            {actionError && <ErrorState message={actionError} />}
-          </>
-        }
-      />
-
-      {pinning && (
-        <PinDialog
-          row={pinning}
-          busy={busy}
-          error={actionError}
-          onClose={() => {
-            setPinning(null);
-            setActionError(null);
-          }}
-          onSubmit={(until) =>
-            run(() => api.pinInsight(pinning.insight_article_id, until), () =>
-              setPinning(null),
-            )
-          }
-        />
-      )}
-
-      <ConfirmDialog
-        open={!!deleting}
-        onClose={() => setDeleting(null)}
-        busy={busy}
-        destructive
-        title={tr("Delete this article?")}
-        confirmLabel={tr("Delete")}
-        onConfirm={() =>
-          run(
-            () => api.deleteInsight(deleting!.insight_article_id),
-            () => setDeleting(null),
-          )
-        }
-        body={
-          <>
-            {tr("The text goes with it and cannot be brought back. To take a published article off the site without losing it, unpublish it instead.")}
-            {actionError && <ErrorState message={actionError} />}
-          </>
-        }
-      />
     </ListPage>
     </WebsiteFrame>
   );

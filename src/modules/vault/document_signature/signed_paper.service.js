@@ -134,6 +134,20 @@ async function examine(client, { docType, recordId, old = false }) {
 }
 
 /**
+ * The language a paper signed by somebody outside is filed in: the one they were
+ * asked in, and so the one they read (signature_request.language.js). It was
+ * filed in the company's own, so a client who signed a transit order in English
+ * was sent back a French one. Null when only our own people signed it: it then
+ * prints as the company set it.
+ */
+async function languageOf(client, { docType, recordId }) {
+  const entityRef = rules.refOf(docType, recordId);
+  const party = await repo.signedBy(client, entityRef);
+  if (!party && !(await repo.signatures(client, entityRef)).some((s) => s.party === "EXTERNAL")) return null;
+  return require("../signature_request/signature_request.language").languageFor(client, { docType, entityRef, party });
+}
+
+/**
  * The signed file: filed now when the last person has signed and it is not yet.
  *
  * Can be run again: a paper already filed answers with the file it has.
@@ -156,7 +170,7 @@ async function file(client, { docType, recordId, origin = null, env = "live", ac
     // Drawn and stored before the lock is taken: it takes a second or two.
     const { drawPdf } = require("../../documents/template/template.service");
     const pdf = require("../../../services/pdf.service");
-    const buffer = await drawPdf(client, { docType, recordId, origin, env });
+    const buffer = await drawPdf(client, { docType, recordId, origin, env, language: await languageOf(client, { docType, recordId }) });
     const stored = await storage.put(buffer, { key: `documents/${docType}/${recordId}-signed-${Date.now()}.pdf`, contentType: "application/pdf" });
     made = { storagePath: stored.key, contentHash: pdf.contentHash(buffer) };
   }
@@ -210,7 +224,10 @@ async function filed(client, { docType, recordId, origin = null, env = "live", a
     if (stands === "OLD" ? asSigned(now) : now.file && now.file.sealed_at) row = now.file;
   }
   if (!row) return null;
-  return { doc_id: row.doc_id, key: row.storage_path, content_hash: row.content_hash, buffer: await storage.get(row.storage_path) };
+  return {
+    doc_id: row.doc_id, key: row.storage_path, content_hash: row.content_hash, buffer: await storage.get(row.storage_path),
+    language: await languageOf(client, { docType, recordId }),
+  };
 }
 
 /**
@@ -351,4 +368,4 @@ async function facts(client, docType, recordId, { signedOnPaper = false } = {}) 
   return { signed, asked: now.asked, locked: signed || now.asked, version, door: rules.doorOf(docType), earlier };
 }
 
-module.exports = { assertEditable, assertIssued, assertUnmoved, assertCopyInForce, printedBefore, isSigned, lock: repo.lock, file, filed, fileSoon, end, withdraw, oneWithdrawn, signedBefore, facts, examine };
+module.exports = { assertEditable, assertIssued, assertUnmoved, assertCopyInForce, printedBefore, isSigned, lock: repo.lock, languageOf, file, filed, fileSoon, end, withdraw, oneWithdrawn, signedBefore, facts, examine };

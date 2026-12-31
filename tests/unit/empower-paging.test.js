@@ -145,7 +145,33 @@ describe("hr_contract.repo listGroupsPage", () => {
 
   it("reports no engagements as a total of nothing", async () => {
     const out = await contracts.listGroupsPage(fake([]), { limit: "25" });
-    expect(out).toEqual({ total: 0, rows: [] });
+    expect(out).toEqual({ total: 0, rows: [], figures: { all: 0, draft: 0, issued: 0, signed: 0, ended: 0 } });
+  });
+
+  it("keeps the engagements whose latest term stands at a status, as a parameter", async () => {
+    const client = fake([]);
+    await contracts.listGroupsPage(client, { limit: "25", q: "cdi", status: "SIGNED" });
+    const { sql, params } = client.calls[0];
+    expect(params).toEqual([25, 0, "%cdi%", "SIGNED"]);
+    // On the heads, not on the terms: a signed term behind a draft renewal is not "signed" today.
+    expect(sql).toMatch(/FROM heads\s+WHERE status = \$4/);
+    expect(sql).not.toMatch(/SIGNED/);
+  });
+
+  it("counts every status under the search, whatever status is asked", async () => {
+    const client = {
+      calls: [],
+      query: jest.fn(async (sql, params) => {
+        client.calls.push({ sql, params });
+        return { rows: /GROUP BY 1/.test(sql) ? [{ status: "SIGNED", n: 3 }, { status: "DRAFT", n: 2 }] : [] };
+      }),
+    };
+    const out = await contracts.listGroupsPage(client, { limit: "25", q: "cdi", status: "DRAFT" });
+    expect(out.figures).toEqual({ all: 5, draft: 2, issued: 0, signed: 3, ended: 0 });
+    const counted = client.calls[1];
+    expect(counted.params).toEqual(["%cdi%"]);
+    expect(counted.sql).toMatch(/DISTINCT ON \(engagement_key\)/);
+    expect(counted.sql).toMatch(/hc\.kind ILIKE \$1/);
   });
 });
 

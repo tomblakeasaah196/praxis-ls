@@ -990,6 +990,18 @@ async function staffReach(c, { clientId }) {
   });
 }
 
+/**
+ * Who at a client hears about something new under this topic: they have signed
+ * in at least once, their access shows it, and the email or a phone is on. An
+ * empty list means nobody is told, whatever is written in the portal, and a
+ * screen that says "sent" would be saying so of nothing (31/12/2026).
+ */
+async function toldOf(c, { clientId, topic }) {
+  return (await staffReach(c, { clientId }))
+    .filter((p) => p.email_topics.includes(topic) || (p.devices > 0 && p.push_topics.includes(topic)))
+    .map((p) => ({ name: p.full_name, email: p.email }));
+}
+
 /* ── "Send by email" on a team message (tenant review 29 Sep 2026, D8) ──── */
 
 /** What a mail server reliably takes; past this a file goes as a portal link. */
@@ -1220,6 +1232,6 @@ async function messageDelivery(c, { clientId, thread, messages = [] }) {
 module.exports = {
   emailTeamMessage, recipientsFor, messageDelivery, compose, context, sendable, PUSH_ONLY, QUOTE_WORDS, stageOfEvent,
   settings, saveSettings, devices, subscribe, unsubscribe, rememberLanguage, test,
-  deliver, staffReach,
+  deliver, staffReach, toldOf,
   sees, topicsFor, TOPICS, DEFAULTS, COPY,
 };

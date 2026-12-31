@@ -3,7 +3,8 @@
  *
  * WHAT THESE PIN
  *
- *   - Mark Signed, End, Renew and Delete Draft ask first, everywhere (PEO-08).
+ *   - The row opens the contract and carries no button (owner, 31/12/2026);
+ *     the steps, and their questions, are contract-page.test.tsx's.
  *   - A step is offered only where the server takes it: Renew on a signed term
  *     that ends, Upload Signed once somebody has the paper (PEO-14, PEO-41).
  *   - A contract past its end says so in red until HR acts (PEO-15).
@@ -19,6 +20,7 @@ import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { rowOffers } from "@/test/register-row";
 
 const paged = vi.fn();
 /** The staff picker's search: who the server answers with. */
@@ -129,94 +131,43 @@ describe("what a contract is, and what it takes", () => {
   });
 });
 
-describe("the list asks before it acts (PEO-08)", () => {
-  it.each([
-    ["End", "SIGNED", "End Ada Second's contract?", "End Contract", () => expect(calls.setContractStatus).toHaveBeenCalledWith("c1", "ENDED")],
-    ["Mark Signed", "ISSUED", "Mark Ada Second's contract as signed?", "Mark Signed", () => expect(calls.setContractStatus).toHaveBeenCalledWith("c1", "SIGNED")],
-    ["Delete Draft", "DRAFT", "Delete the draft for Ada Second?", "Delete Draft", () => expect(calls.deleteContract).toHaveBeenCalledWith("c1")],
-  ])("%s", async (button, status, question, confirm, done) => {
+describe("the row opens the contract, and has no button of its own", () => {
+  it.each(["DRAFT", "ISSUED", "SIGNED", "ENDED"])("%s", async (status) => {
     const user = userEvent.setup();
-    list([C({ status })]);
-    await user.click(await (await table()).findByRole("button", { name: button }));
-    const ask = await screen.findByRole("dialog", { name: question });
-    expect(calls.setContractStatus).not.toHaveBeenCalled();
-    expect(calls.deleteContract).not.toHaveBeenCalled();
-    await user.click(within(ask).getByRole("button", { name: confirm }));
-    await waitFor(done);
+    list([C({ status, pdf_vault_id: "v1" })]);
+    const { open, buttons } = await rowOffers("Ada Second");
+    expect(buttons).toEqual([]);
+    await user.click(open);
+    expect(screen.getByLabelText("where").textContent).toBe("/hr/contracts/c1");
   });
 
-  it("does nothing when the answer is no", async () => {
+  it("shows the earlier terms without opening the contract", async () => {
     const user = userEvent.setup();
-    list([C({})]);
-    await user.click(await (await table()).findByRole("button", { name: "End" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
-    expect(calls.setContractStatus).not.toHaveBeenCalled();
-  });
-
-  it("Renew opens the renewal that is already there instead of making a second (PEO-09)", async () => {
-    const user = userEvent.setup();
-    calls.renewContract.mockResolvedValue({ ...C({ hr_contract_id: "c2", status: "DRAFT" }), already_renewed: true });
-    list([C({})]);
-    await user.click(await (await table()).findByRole("button", { name: "Renew" }));
-    await user.click(await screen.findByRole("button", { name: "Create the Renewal" }));
-    await waitFor(() => expect(screen.getByLabelText("where").textContent).toBe("/hr/contracts/c2"));
-    expect(await screen.findByText(/already has a renewal/)).toBeInTheDocument();
+    list([C({}), C({ hr_contract_id: "c0", status: "ENDED", effective_on: "2025-01-01" })]);
+    await user.click(await (await table()).findByRole("button", { name: "Show 1 earlier term" }));
+    expect(await (await table()).findByText("Earlier term")).toBeInTheDocument();
+    expect(screen.getByLabelText("where").textContent).toBe("/hr/contracts");
   });
 });
 
-describe("a deleted draft leaves the list at once (PPL-17)", () => {
-  const removeIt = async (user: ReturnType<typeof userEvent.setup>) => {
-    const button = await (await table()).findByRole("button", { name: "Delete Draft" });
-    // The list has been read once; the read after the delete is still on its way.
-    paged.mockImplementation(() => new Promise(() => {}));
-    await user.click(button);
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete Draft" }));
-  };
-
-  it("without waiting for the list to be read again", async () => {
+describe("the totals above the list", () => {
+  it("narrow it when they are pressed", async () => {
     const user = userEvent.setup();
-    list([C({ status: "DRAFT", doc_number: null }), C({ hr_contract_id: "c2", employee_id: "e2", employee_name: "Bea Third" })]);
-    await removeIt(user);
-    await waitFor(() => expect(screen.queryByText("Ada Second")).toBeNull());
-    expect((await screen.findAllByText("Bea Third")).length).toBeGreaterThan(0);
-  });
-
-  it("and says nothing is wrong when it was gone already", async () => {
-    const user = userEvent.setup();
-    const { ApiError } = await import("@/lib/api-client");
-    calls.deleteContract.mockRejectedValue(new ApiError("NOT_FOUND", "Contract not found", 404));
-    list([C({ status: "DRAFT", doc_number: null })]);
-    await removeIt(user);
-    await waitFor(() => expect(screen.queryByText("Ada Second")).toBeNull());
-    expect(screen.queryByText(/not found/i)).toBeNull();
-  });
-});
-
-describe("an Issue the server refuses names the box (PPL-18)", () => {
-  it("and opens the contract on it", async () => {
-    const user = userEvent.setup();
-    const { ApiError } = await import("@/lib/api-client");
-    calls.setContractStatus.mockRejectedValue(
-      new ApiError("CONTRACT_INCOMPLETE", "This contract cannot be issued yet: Classification is empty.", 422, {
-        review: [{ level: "error", code: "missing_field", message: "Classification is empty.", field: "job_category" }],
-      } as never),
-    );
-    list([C({ status: "DRAFT", doc_number: null })]);
-    await user.click(await (await table()).findByRole("button", { name: "Issue Contract" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Issue/ }));
-    const said = await screen.findByRole("alert");
-    expect(said).toHaveTextContent("This contract cannot be issued yet");
-    expect(said).toHaveTextContent("Classification is empty.");
-    await user.click(within(said).getByRole("button", { name: "Go to the Box" }));
-    await waitFor(() => expect(screen.getByLabelText("where").textContent).toBe("/hr/contracts/c1?field=job_category"));
+    paged.mockImplementation(async () => ({ ...reply([C({})]), meta: { figures: { all: 9, draft: 2, issued: 1, signed: 5, ended: 1 } } }));
+    renderScreen(<ContractsPage />, { routes: { "/contracts/lapsing": { probation: [], expiring: [] } }, path: "/hr/contracts" });
+    await user.click(await screen.findByRole("button", { name: "Drafts: 2" }));
+    await waitFor(() => expect(paged.mock.calls.at(-1)?.[0]).toMatch(/status=DRAFT/));
+    expect(screen.getByRole("button", { name: "Drafts: 2" })).toHaveAttribute("aria-pressed", "true");
+    // The others can still be read, and pressed.
+    expect(screen.getByRole("button", { name: "Signed: 5" })).toHaveAttribute("aria-pressed", "false");
   });
 });
 
 describe("the list says what each contract is", () => {
-  it("shows the number, and no Renew on a permanent contract", async () => {
-    list([C({ end_on: null })]);
+  it("shows the number, and that the signed paper is on file", async () => {
+    list([C({ pdf_vault_id: "v1" })]);
     expect(await (await table()).findByText("CTR-2026-0004")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Renew" })).toBeNull();
+    expect(await (await table()).findByText("Signed on file")).toBeInTheDocument();
   });
 
   it("says in red that a contract is past its end, in the list and at the top (PEO-15)", async () => {
@@ -233,12 +184,6 @@ describe("the list says what each contract is", () => {
     list([C({}), C({ hr_contract_id: "c2", status: "DRAFT", effective_on: null, doc_number: null })]);
     expect(await (await table()).findByRole("button", { name: "Show 1 draft" })).toBeInTheDocument();
     expect(screen.queryByText(/earlier term/)).toBeNull();
-  });
-
-  it("offers no document to somebody whose role does not show pay (PEO-07)", async () => {
-    list([C({ pay_hidden: true, gross_salary: null })]);
-    await (await table()).findByText("CTR-2026-0004");
-    expect(screen.queryByRole("button", { name: /^View/ })).toBeNull();
   });
 });
 

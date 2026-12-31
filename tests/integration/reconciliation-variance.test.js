@@ -79,9 +79,9 @@ d("variance over time", () => {
     for (const l of lines) {
       no += 1;
       const { costing_line_id: lineId } = await one(
-        `INSERT INTO costing_line (costing_id, label, qty, unit_cost, line_no, is_disbursement, upstream_vat_amount, tax_code_id)
-         VALUES ($1, 'Line', 1, $2, $3, $4, $5, $6) RETURNING costing_line_id`,
-        [costingId, l.cost, no, l.disbursement === true, l.upstreamVat ?? null, l.taxCodeId || null],
+        `INSERT INTO costing_line (costing_id, label, qty, unit_cost, line_no, is_disbursement, upstream_vat_amount)
+         VALUES ($1, 'Line', 1, $2, $3, $4, $5) RETURNING costing_line_id`,
+        [costingId, l.cost, no, l.disbursement === true, l.upstreamVat ?? null],
       );
       if (l.recorded !== undefined) {
         await c.query(
@@ -102,12 +102,10 @@ d("variance over time", () => {
   const mine = (report, key) => report[key].filter((f) => String(f.ref || "").startsWith(tag));
 
   test("a file reads the same in the report and on its own sheet", async () => {
-    const tax = await one("SELECT tax_code_id, rate_percent FROM tax_code WHERE rate_percent > 0 ORDER BY rate_percent DESC LIMIT 1");
-    const gross = (ht) => Math.round(ht * (1 + Number(tax.rate_percent) / 100) * 100) / 100;
     const file = await makeFile({
       quotes: [{ lines: [{ price: 900000 }, { price: 5000000, disbursement: true }] }],
       lines: [
-        { cost: 600000, taxCodeId: tax.tax_code_id, recorded: gross(700000) }, // 100 000 over
+        { cost: 600000, upstreamVat: 115500, recorded: 834750 }, // 700 000 and its supplier's VAT, which we recover: 100 000 over
         { cost: 300000, posted: [[320000], [20000, "reconciliation_reversal"]] }, // the ledger's 300 000
         { cost: 4000000, disbursement: true, upstreamVat: 770000, recorded: 9000000 }, // never in a margin
       ],

@@ -176,6 +176,7 @@ describe("TrainingSessionPage", () => {
     expect(screen.queryByText(/who joins/)).not.toBeInTheDocument();
     expect(screen.queryByText("No evidence")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "End Session" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "End Session" }));
     await waitFor(() => expect(status).toHaveBeenCalledWith("t1", "DONE"));
   });
 
@@ -187,6 +188,20 @@ describe("TrainingSessionPage", () => {
   });
 
   // HIR-48: ended without having been started, it wrote down this very minute.
+  it.each([
+    ["Start Session", { status: "SCHEDULED", opened_at: null }, "Start this session?", "LIVE"],
+    ["End Session", { status: "LIVE", opened_at: "2026-12-01T09:00:00Z" }, "End this session?", "DONE"],
+  ])("%s asks first, and does nothing on Cancel", async (button, over, question, to) => {
+    const user = userEvent.setup();
+    renderSession(over);
+    await user.click(await screen.findByRole("button", { name: button }));
+    await user.click(within(await screen.findByRole("dialog", { name: question })).getByRole("button", { name: "Cancel" }));
+    expect(status).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: button }));
+    await user.click(within(await screen.findByRole("dialog", { name: question })).getByRole("button", { name: button }));
+    await waitFor(() => expect(status).toHaveBeenCalledWith("t1", to));
+  });
+
   it("asks when it really ran if it was never started here", async () => {
     renderSession({ starts_at: "2024-12-16T08:00:00Z", ends_at: "2024-12-16T10:00:00Z", opened_at: null });
     await userEvent.click(await screen.findByRole("button", { name: "End Session" }));

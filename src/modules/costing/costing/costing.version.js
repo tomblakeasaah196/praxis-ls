@@ -34,13 +34,8 @@ const { AppError } = require("../../../utils/errors");
 const sheet = () => require("./costing.service");
 const refOf = (costingId) => "costing:" + costingId;
 
-/** What a line keeps: the columns written on it, and its VAT rate, which the totals need. */
-function keptLines(lines, decimals) {
-  return lines.map((l, i) => ({
-    ...sheet().lineFields(l, i + 1, decimals),
-    tax_rate_percent: l.tax_rate_percent ?? null,
-  }));
-}
+/** What a line keeps: the columns written on it. */
+const keptLines = (lines, decimals) => lines.map((l, i) => sheet().lineFields(l, i + 1, decimals));
 
 /** Approved, with nothing else asked of it. */
 function assertApproved(costing) {
@@ -66,10 +61,11 @@ async function propose(client, { costingId, lines, reason, actor = {} }) {
     await sheet().assertNoClaims(client, planLineWrites(now, lines).dropped);
 
     const decimals = await decimalsOf(client, costing.currency);
-    const kept = keptLines(lines, decimals);
+    const kept = keptLines(await sheet().withSaleVat(client, costing, lines, now), decimals);
     const diff = diffLines(snapshotLines(now, decimals), kept, decimals);
     const totals = computeCosting(kept, decimals);
-    if (!diff.has_changes && totals.total_ttc === Number(costing.total_ttc)) {
+    // The VAT we recover from a supplier is no cost, and still money to approve.
+    if (!diff.has_changes && totals.total_ttc === Number(costing.total_ttc) && totals.cash_budget === computeCosting(now, decimals).cash_budget) {
       throw new AppError("NOTHING_CHANGED", "The approved costing already says this.", 409);
     }
 

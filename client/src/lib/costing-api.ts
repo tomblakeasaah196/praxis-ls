@@ -23,9 +23,10 @@ export type CostingLine = {
   /** 15842: nobody has priced it yet, so `unit_cost` is a 0 that is no price. */
   price_missing?: boolean;
   is_disbursement?: boolean;
-  /** §3.3 — the per-line VAT toggle the legacy sheet had (save.php:84). */
+  /** The VAT we sell the service at. The quotation adds it; the costing neither
+   *  shows nor counts it, and no screen sends it (16640). */
   tax_code_id?: string | null;
-  /** Joined by the repo for totals — the line's own VAT rate. */
+  /** Its rate, joined by the repo. */
   tax_rate_percent?: number | null;
   container_type_ref_id?: string | null;
   container_type_code?: string | null;
@@ -34,14 +35,13 @@ export type CostingLine = {
   /** 12766 — the sheet's order. Lines used to read by uuid and reshuffle on
    *  every save; the server assigns this from the order lines are sent in. */
   line_no?: number;
-  /** 12766 — the supplier's own VAT inside a débours (the 19,250 in a 119,250
-   *  Maersk demurrage invoice). 12768: now BUDGETED into the sheet's VAT and
-   *  TTC (a costing is a cash budget, not a fiscal invoice), marked (PT). Only
-   *  ever set on a disbursement line. */
+  /** 12766 — the VAT the supplier bills us (the 19,250 in a 119,250 Maersk
+   *  demurrage invoice). On a débours it is part of the planned cost; on a
+   *  service of ours we recover it, so it is cash to pay and no cost (16640). */
   upstream_vat_amount?: number | null;
   /** 12768 — the rate a débours was priced at (default TVA_STD 19.25). The
    *  amount above is derived from it; NULL means the amount was typed by hand
-   *  or the line carries no VAT. Only ever set on a disbursement line. */
+   *  or the supplier bills none. */
   upstream_vat_rate_percent?: number | null;
   /** 15600 (E2E-10): the tax code that rate was picked as, so the sheet shows
    *  back exactly the code chosen ("No VAT" and TVA_EXPORT are both 0%).
@@ -91,7 +91,8 @@ export type Costing = {
   margin_percent?: number | null;
   total_cost?: number | null;
   total?: number | null;
-  /** HT / VAT / TTC — the whole footer (§2.2). Present on GET /costings/:id. */
+  /** The whole footer. `total_ttc` is the planned cost: a service before VAT, a
+   *  charge paid for the client with its supplier's VAT (16640). */
   totals?: {
     service_cost: number;
     disbursement_total: number;
@@ -99,9 +100,12 @@ export type Costing = {
     vat_total: number;
     total_ttc: number;
     total_cost: number;
-    /** A memo, now inside vat_total (12768): the part of the VAT that is the
-     *  supplier's own on débours (PT). See CostingLine. */
+    /** The suppliers' VAT on what is paid for the client, all of `vat_total`. */
     upstream_vat_total: number;
+    /** The suppliers' VAT on our own costs, which we recover: not in the cost. */
+    recoverable_vat: number;
+    /** What it takes to pay every supplier in full: the cost and that VAT. */
+    cash_budget: number;
     /** The sheet converted at its own stored rate; the only figure any
      *  cross-costing sum may use. */
     total_ttc_xaf: number;
@@ -139,6 +143,9 @@ export type Costing = {
   total_vat?: number | null;
   total_ttc?: number | null;
   total_ttc_xaf?: number | null;
+  /** 16640: the totals an older costing was signed with, our own VAT counted.
+   *  Its paper prints them; every screen shows the planned cost above. */
+  paper_totals?: { total_ht: number; total_vat: number; total_ttc: number } | null;
   /** 12766 — who actually did it, and when. `validator_id` is who the sheet was
    *  addressed TO; `validated_by` is who validated it, and they differ whenever
    *  somebody stands in. */
@@ -321,9 +328,6 @@ export type SuggestedLine = {
   is_disbursement: boolean;
   is_billable: boolean;
   disbursement_vat_transparent: boolean;
-  tax_code_id: string | null;
-  tax_code: string | null;
-  tax_rate_percent: number | null;
   tier: "BASIC" | "ADVANCED" | "FULL";
   sort_order: number;
   container_type_ref_id: string | null;
@@ -1131,7 +1135,11 @@ export type BudgetLine = {
   qty: number;
   unit_cost: number;
   net: number;
+  /** The supplier's VAT, and what of it we recover. */
   vat: number;
+  recoverable_vat?: number;
+  /** What the line costs, and the cash it takes: `cost` plus the VAT we recover. */
+  cost?: number;
   budget: number;
   committed: number;
   pending: number;
@@ -1153,6 +1161,8 @@ export type CostingBudget = {
   can_fund: boolean;
   lines: BudgetLine[];
   totals: {
+    cost?: number;
+    recoverable_vat?: number;
     budget: number;
     committed: number;
     pending: number;

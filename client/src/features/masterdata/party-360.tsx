@@ -32,6 +32,7 @@ import { useReadAgain, useResource, errMsg } from "@/lib/use-resource";
 import { money, moneyCompact, num, percentFmt, dateFmt, enumLabel, labelOf } from "@/lib/format";
 import { invoiceStatus } from "@/features/finance/shared";
 import { MERGED_RECORD } from "./merged-records";
+import { languageName, type SiteLang } from "@/lib/site-languages";
 import { clientCategoryName, countryName, documentTypeName, supplierCategoryName } from "@/lib/names";
 import { useIsCompact } from "@/lib/use-media-query";
 import { cn } from "@/lib/cn";
@@ -63,10 +64,8 @@ import { ClientPortalTab } from "@/features/portal/client-portal-staff";
 import { ClientChatPanel } from "@/features/portal/client-chat-panel";
 import { ClientQuoteRequestsTab } from "@/features/sales/client-quote-requests";
 import { AccountManagerCard } from "@/features/portal/account-manager";
-import {
-  ClientSentFiles,
-  RequestFromClientDialog,
-} from "@/features/portal/client-kyc";
+import { ClientSentFiles } from "@/features/portal/client-kyc";
+import { RequestDocumentsDialog } from "@/features/vault/compliance-request-dialog";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { ComposeIconButton as MailIconButton } from "@/features/comms/inbox/composer/compose-icon-button";
 import {
@@ -185,6 +184,8 @@ type FieldSpec = {
   options?: { value: string; label: string }[];
   /** Says an option's code in the reader's language, when its label is only the code. */
   say?: (code: string) => string;
+  /** What an empty select stands for, where it is not simply "nothing". */
+  none?: string;
   placeholder?: string;
 };
 
@@ -262,7 +263,7 @@ function AddModal({
                 value={(values[f.key] as string) || ""}
                 onChange={(e) => set(f.key, e.target.value)}
               >
-                <option value="">—</option>
+                <option value="">{f.none ? tr(f.none) : "—"}</option>
                 {(f.options || []).map((o) => (
                   <option key={o.value} value={o.value}>
                     {f.say ? f.say(o.value) : o.label}
@@ -321,6 +322,14 @@ const CONTACT_FIELDS: FieldSpec[] = [
     placeholder: "+237690000000",
   },
   { key: "timezone", label: "Timezone", type: "timezone" },
+  {
+    key: "language",
+    label: "Language",
+    type: "select",
+    options: ["en", "fr"].map((l) => ({ value: l, label: l })),
+    say: (l) => languageName(l as SiteLang),
+    none: "Same as the Company",
+  },
   { key: "is_primary", label: "Primary", type: "checkbox" },
 ];
 const ADDRESS_FIELDS: FieldSpec[] = [
@@ -375,7 +384,7 @@ const MASKED_BANK_KEYS = ["account_number", "iban", "swift_bic"] as const;
  *  form. The shared `*Update` schemas accept `null` for each (party-common.js
  *  `clearableOf`). A contact's name is required and is never on the list. */
 const CLEARABLE = {
-  contact: ["title", "email", "phone", "timezone"],
+  contact: ["title", "email", "phone", "timezone", "language"],
   address: ["line1", "city", "region", "postal_code", "country_code", "type"],
   bank: [
     "beneficiary_name",
@@ -1880,7 +1889,7 @@ export function PartyDossier({
     | "owner"
   >(null);
   const [blocking, setBlocking] = React.useState(false);
-  // "Request from client" on Documents (tenant review 29 Sep 2026, D2).
+  // "Request from Client" on Documents.
   const [requesting, setRequesting] = React.useState(false);
   const [converting, setConverting] = React.useState(false);
   const [merging, setMerging] = React.useState<api.DedupeCandidate | null>(
@@ -2646,16 +2655,16 @@ export function PartyDossier({
           )}
           onAdd={canWrite("create") ? () => setAdding("document") : undefined}
           extra={
-            // The portal asks the client; the client portal's grant (MOD-29)
-            // is what the endpoint checks (POST /portal/clients/:id/document-requests
-            // is `edit`), so only a holder of that sees the button.
-            isClient && canClientPortal && canWrite("edit", "MOD-29") ? (
+            // An email, from the window Compliance Flags opens (31/12/2026). Its
+            // endpoint asks for either grant: the client portal's (MOD-29), as
+            // this button always did, or Compliance Flags' own (MOD-65).
+            isClient && (canWrite("edit", "MOD-29") || canWrite("edit", "MOD-65")) ? (
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => setRequesting(true)}
               >
-                {tr("Request from client")}
+                {tr("Request from Client")}
               </Button>
             ) : null
           }
@@ -2838,7 +2847,7 @@ export function PartyDossier({
                     />
                   </div>
                   <p className="mt-1 micro">
-                    {[c.title, c.email, c.phone, c.timezone]
+                    {[c.title, c.email, c.phone, c.timezone, c.language && languageName(c.language as SiteLang)]
                       .filter(Boolean)
                       .join(" · ") || "—"}
                   </p>
@@ -3390,11 +3399,10 @@ export function PartyDossier({
           }}
         />
       )}
-      {isClient && canClientPortal ? (
-        <RequestFromClientDialog
-          open={requesting}
-          clientId={partyId}
-          types={docTypes.data || []}
+      {isClient && requesting ? (
+        <RequestDocumentsDialog
+          kind="client"
+          partyId={partyId}
           onClose={() => setRequesting(false)}
           onSent={reload}
         />
@@ -3672,7 +3680,7 @@ function Section({
   /** Absent when the reader may not create here: no "+ Add" is drawn. */
   onAdd?: () => void;
   onCopy?: () => void;
-  /** Another action beside "+ Add" — "Request from client" on Documents. */
+  /** Another action beside "+ Add": "Request from Client" on Documents. */
   extra?: React.ReactNode;
   children: React.ReactNode;
 }) {

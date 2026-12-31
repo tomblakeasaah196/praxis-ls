@@ -377,7 +377,7 @@ export function CostingPage() {
         eyebrow={<HubCrumb area="Costing" to="/costing" />}
         title={trc("Costing", "list")}
         description={tr(
-          "What each operations file will cost us: HT, VAT and TTC. Pricing lives in the quotation.",
+          "What each operations file will cost us. The price, and our VAT, are the quotation's.",
         )}
         action={
           can("create") && <Button onClick={() => setCreating(true)}>{tr("New Costing")}</Button>

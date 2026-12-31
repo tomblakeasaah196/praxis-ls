@@ -43,6 +43,7 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { DepartmentSelect } from "@/components/department-select";
 import { JobTitleSelect } from "@/components/job-title-select";
+import { StatusTotals } from "@/components/status-totals";
 import { useRegister } from "@/lib/use-register";
 import { useResource, errMsg, isFeatureDisabled } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
@@ -284,7 +285,7 @@ export function ScheduleForm({
   training?: api.Training | null;
   requirements: api.TrainingRequirement[];
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved: api.Training) => void;
 }) {
   const [f, setF] = React.useState({
     title: training?.title || "",
@@ -335,9 +336,8 @@ export function ScheduleForm({
       training_requirement_id: f.training_requirement_id || null,
     };
     try {
-      if (training) await api.updateTraining(training.training_id, body);
-      else await api.createTraining(body);
-      onSaved();
+      const saved = training ? await api.updateTraining(training.training_id, body) : await api.createTraining(body);
+      onSaved(saved);
       onClose();
     } catch (err) {
       setError(errMsg(err));
@@ -756,14 +756,15 @@ export function TrainingsPage() {
      list was the newest fifty, silently. */
   const [term, setTerm] = React.useState("");
   const search = useDebounced(term.trim(), 300);
-  const trainings = useRegister<api.Training>("/trainings", { q: search }, { opensBy: "-starts_at", pageSize: PAGE_SIZE, bringForward: false });
+  const [status, setStatus] = React.useState("");
+  const trainings = useRegister<api.Training>("/trainings", { q: search, status }, { opensBy: "-starts_at", pageSize: PAGE_SIZE, bringForward: false });
   const requirements = useResource(() => api.listTrainingRequirements(), []);
   const [tab, setTab] = useUrlTab(["sessions", "compliance"] as const, "sessions");
   const tabs = [
     { value: "sessions" as const, label: tr("Sessions") },
     { value: "compliance" as const, label: tr("Who Is Current") },
   ];
-  const [editing, setEditing] = React.useState<api.Training | null | undefined>(undefined);
+  const [creating, setCreating] = React.useState(false);
   const navigate = useNavigate();
 
   // THE dark-screen case. The backend has always sent the discriminator and the
@@ -818,29 +819,6 @@ export function TrainingsPage() {
       label: tr("Status"),
       render: (t) => <Pill tone={STATUS_TONE[t.status] || "mute"}>{enumLabel(t.status, "session")}</Pill>,
     },
-    {
-      key: "_a",
-      label: "",
-      render: (t) => (
-        <div className="flex justify-end gap-2">
-          {can("edit") && t.status === "SCHEDULED" && (
-            <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setEditing(t); }}>
-              {tr("Edit")}
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant={t.status === "LIVE" ? "default" : "outline"}
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(sessionPath(t.training_id));
-            }}
-          >
-            {t.status === "LIVE" ? tr("Open Live") : tr("Open")}
-          </Button>
-        </div>
-      ),
-    },
   ];
 
   return (
@@ -852,7 +830,7 @@ export function TrainingsPage() {
         eyebrow={<HubCrumb area="People & HR" to="/hr" />}
         title={tr("Training & SOPs")}
         description={tr("Schedule sessions, run them, and see who holds a current qualification.")}
-        action={can("create") && <Button onClick={() => setEditing(null)}>{tr("Schedule Training")}</Button>}
+        action={can("create") && <Button onClick={() => setCreating(true)}>{tr("Schedule Training")}</Button>}
       />
       <HubTabs />
       <TrainingViews />
@@ -887,9 +865,21 @@ export function TrainingsPage() {
           {tab === "compliance" ? (
             <CompliancePanel />
           ) : (
-            /* A session opens on its own page: its details and every
-               participant (owner, 4 Dec 2026). */
+            /* A session opens on its own page: its details, every participant
+               and every action (owner, 4 and 31 Dec 2026). The row has no button. */
             <div className="space-y-3">
+              <StatusTotals
+                of={trainings}
+                value={status}
+                onChange={setStatus}
+                totals={[
+                  ["", tr("Sessions")],
+                  ["SCHEDULED", trc("Scheduled", "sessions"), "info"],
+                  ["LIVE", trc("Live", "session"), "ok"],
+                  ["DONE", trc("Done", "sessions")],
+                  ["CANCELLED", trc("Cancelled", "sessions"), "bad"],
+                ]}
+              />
               <Input
                 className="max-w-xs"
                 value={term}
@@ -903,8 +893,8 @@ export function TrainingsPage() {
                 rowKey={(t) => t.training_id}
                 onRowClick={(t) => navigate(sessionPath(t.training_id))}
                 empty={{
-                  title: search ? tr("No session matches that") : tr("No trainings"),
-                  hint: search ? tr("Try a word from the title.") : tr("Schedule a session to get started."),
+                  title: search || status ? tr("No session matches that") : tr("No trainings"),
+                  hint: search ? tr("Try a word from the title.") : status ? undefined : tr("Schedule a session to get started."),
                 }}
               />
             </div>
@@ -912,14 +902,13 @@ export function TrainingsPage() {
         </>
       )}
 
-      {editing !== undefined && (
+      {creating && (
         <ScheduleForm
-          training={editing}
           requirements={requirements.data || []}
-          onClose={() => setEditing(undefined)}
-          onSaved={() => {
+          onClose={() => setCreating(false)}
+          onSaved={(saved) => {
             trainings.reload();
-            requirements.reload();
+            navigate(sessionPath(saved.training_id));
           }}
         />
       )}

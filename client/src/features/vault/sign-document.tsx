@@ -40,6 +40,7 @@ import { isGated } from "./shared";
 import { SignatureCardGrid, type SignatureMenu } from "./signature-cards";
 import { CHAIN_LABEL, STATUS_LABEL, statusTone, look } from "./signature-vocab";
 import { sendHint } from "./send-hint";
+import { languageName } from "@/lib/site-languages";
 import { AssistToolbar } from "@/features/comms/inbox/work/assist";
 import { useMailAi } from "@/features/comms/inbox/use-mail-ai";
 import { SparklesIcon } from "@/components/ui/icons";
@@ -369,8 +370,11 @@ type Candidate = {
   party_role: string | null;
   email: string;
   language: string | null;
+  /** The language this person is asked in, worked out by the server: theirs, the client's, else English. */
+  asked_in?: Lang;
   is_primary: boolean;
 };
+type Lang = "en" | "fr";
 type Candidates = {
   counterparty: {
     party_id: string;
@@ -381,8 +385,8 @@ type Candidates = {
   internal: Candidate[];
   /** Our side has signed: nobody of ours is left to ask. */
   signed_by_us?: boolean;
-  /** What the email says, ready to leave, in the language of the paper. */
-  message?: { language: string; text: string } | null;
+  /** What the email says, ready to leave: `text` in `language`, and the same words in each language. */
+  message?: { language: string; text: string; texts?: Record<Lang, string> } | null;
   max_overrides: number;
 };
 /** A party as the request will store it. `override_reason` only ever on an OVERRIDE. */
@@ -393,9 +397,20 @@ type PartyDraft = {
   full_name: string;
   party_role?: string;
   email: string;
-  language?: "fr" | "en";
+  language?: Lang;
   override_reason?: string;
 };
+
+/** Somebody on file, as a party. Our own people sign in the app and are written to by nobody. */
+const partyOf = (c: Candidate, kind: PartyDraft["party_kind"]): PartyDraft => ({
+  party_kind: kind,
+  source: "ON_FILE",
+  source_ref: c.source_ref,
+  full_name: c.full_name,
+  ...(c.party_role ? { party_role: c.party_role } : {}),
+  email: c.email,
+  ...(c.asked_in ? { language: c.asked_in } : {}),
+});
 
 /** The most the server keeps of the message. */
 const MESSAGE_MAX = 2000;
@@ -487,21 +502,7 @@ export function SendForSignatureModal({
         const primary =
           r.counterparty?.signatories.find((c) => c.is_primary) ||
           r.counterparty?.signatories[0];
-        if (primary) {
-          setParties([
-            {
-              party_kind: "COUNTERPARTY",
-              source: "ON_FILE",
-              source_ref: primary.source_ref,
-              full_name: primary.full_name,
-              ...(primary.party_role ? { party_role: primary.party_role } : {}),
-              email: primary.email,
-              ...(primary.language === "fr" || primary.language === "en"
-                ? { language: primary.language }
-                : {}),
-            },
-          ]);
-        }
+        if (primary) setParties([partyOf(primary, "COUNTERPARTY")]);
       } catch (e) {
         if (!cancelled) setError(errMsg(e));
       } finally {
@@ -520,22 +521,19 @@ export function SendForSignatureModal({
     setParties((prev) =>
       prev.some((p) => p.source_ref === c.source_ref)
         ? prev.filter((p) => p.source_ref !== c.source_ref)
-        : [
-            ...prev,
-            {
-              party_kind: kind,
-              source: "ON_FILE",
-              source_ref: c.source_ref,
-              full_name: c.full_name,
-              ...(c.party_role ? { party_role: c.party_role } : {}),
-              email: c.email,
-              ...(c.language === "fr" || c.language === "en"
-                ? { language: c.language }
-                : {}),
-            },
-          ],
+        : [...prev, partyOf(c, kind)],
     );
   }
+
+  // The ready-made message follows whoever is written to first. One the sender
+  // has touched is theirs: it is never put into another language for them.
+  const written = cands?.message;
+  const writtenTo = parties.find((p) => p.party_kind !== "ISSUER")?.language ?? (written?.language as Lang | undefined);
+  React.useEffect(() => {
+    const ready = written?.texts;
+    if (!ready || !writtenTo) return;
+    setMessage((now) => (Object.values(ready).includes(now) ? ready[writtenTo] : now));
+  }, [written, writtenTo]);
 
   function move(i: number, by: number) {
     setParties((prev) => {
@@ -694,6 +692,7 @@ export function SendForSignatureModal({
                       source: "OVERRIDE",
                       full_name: "",
                       email: "",
+                      language: writtenTo ?? "en",
                       override_reason: "",
                     })
                   }
@@ -726,15 +725,28 @@ export function SendForSignatureModal({
                     />
                   </Field>
                 </div>
-                <Field label={tr("Email")}>
-                  <Input
-                    type="email"
-                    value={manual.email}
-                    onChange={(e) =>
-                      setManual({ ...manual, email: e.target.value })
-                    }
-                  />
-                </Field>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Field label={tr("Email")}>
+                    <Input
+                      type="email"
+                      value={manual.email}
+                      onChange={(e) =>
+                        setManual({ ...manual, email: e.target.value })
+                      }
+                    />
+                  </Field>
+                  <Field label={tr("Language")}>
+                    <Select
+                      value={manual.language}
+                      onChange={(e) =>
+                        setManual({ ...manual, language: e.target.value as Lang })
+                      }
+                    >
+                      <option value="en">{languageName("en")}</option>
+                      <option value="fr">{languageName("fr")}</option>
+                    </Select>
+                  </Field>
+                </div>
                 <Field label={tr("Why Is This Address Not on File?")} required>
                   <Input
                     value={manual.override_reason || ""}
@@ -798,6 +810,9 @@ export function SendForSignatureModal({
                       {p.source === "OVERRIDE" ? (
                         <Pill tone="warn">{tr("Entered by hand")}</Pill>
                       ) : null}
+                      {p.party_kind !== "ISSUER" && p.language ? (
+                        <Pill tone="mute">{languageName(p.language)}</Pill>
+                      ) : null}
                       <Pill tone="mute">
                         {p.party_kind === "ISSUER" ? tr("Us") : tr("Client")}
                       </Pill>
@@ -852,7 +867,7 @@ export function SendForSignatureModal({
             <WriteWithAi
               text={message}
               onText={(text) => setMessage(text.slice(0, MESSAGE_MAX))}
-              language={cands?.message?.language}
+              language={writtenTo}
             />
 
             <div className="grid gap-2 sm:grid-cols-2">

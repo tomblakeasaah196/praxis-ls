@@ -56,15 +56,31 @@ describe("deliveryNoteFrom — grouped files", () => {
     });
   });
 
-  it("still prefills the cargo line from the file's commodity", () => {
-    const { body, from } = prefill.deliveryNoteFrom(
-      DOSSIER,
-      [],
-      [{ dossier_container_line_id: LINE_ID, container_type_code: "40HC", qty: 2 }],
-    );
+  /*
+   * A note for 2 of 4 containers listed the whole shipment under Other Cargo,
+   * quantity 8 (meeting of 31/12/2026). The goods are IN the containers: the
+   * shipment block says what they are, the container table what each weighs.
+   */
+  it("copies no cargo line when the file has containers, grouped or numbered", () => {
+    const grouped = prefill.deliveryNoteFrom(DOSSIER, [], [{ dossier_container_line_id: LINE_ID, container_type_code: "40HC", qty: 2 }]);
+    const numbered = prefill.deliveryNoteFrom(DOSSIER, [{ dossier_container_unit_id: UNIT_A, container_no: "MSKU1234567" }], []);
+    for (const { body, from } of [grouped, numbered]) {
+      expect(body.lines).toBeUndefined();
+      expect(from).toContain("containers");
+      expect(from).not.toContain("lines");
+    }
+  });
 
+  it("copies none either when every container of the file is already on another note", () => {
+    const { body } = prefill.deliveryNoteFrom(DOSSIER, [], [], { hasContainers: true });
+    expect(body.lines).toBeUndefined();
+    expect(body.containers).toBeUndefined();
+  });
+
+  it("still copies the cargo of a file that has no container", () => {
+    const { body, from } = prefill.deliveryNoteFrom(DOSSIER, [], []);
     expect(body.lines).toEqual([{ label: "Bagged rice", qty: 420 }]);
-    expect(from).toEqual(expect.arrayContaining(["lines", "containers"]));
+    expect(from).toContain("lines");
   });
 
   it("offers BOTH the grouped line and the per-box units of a mixed file", () => {
