@@ -7,8 +7,8 @@
  * bubble beside it.
  *
  * Only the pop-up and its sound are skipped. The notification row is still
- * written and the badge still reloads; the thread marks it read the moment it
- * is seen, as it does for any message.
+ * written and the badge still reloads; the thread reads it, and takes its alert
+ * out of the bell, the moment it is seen (`tryMarkRead` in team-chat.tsx).
  *
  * Module state, not context: the shell that pops notifications up and the
  * thread that is open are far apart in the tree, and there is one screen.

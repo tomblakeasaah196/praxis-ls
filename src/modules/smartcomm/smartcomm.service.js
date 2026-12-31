@@ -34,6 +34,8 @@ const { mentionDetect } = require("@praxis/shared");
 const { guarded } = require("../../shared/notifications/record-label");
 
 const gref = (id) => "comms_group:" + id;
+/** Where an alert about a conversation opens; its messages add `&message=`. */
+const conversationLink = (id) => `/comms?channel=${id}`;
 
 /** Push a live event to a channel's subscribers (best-effort; no-op if the
  *  socket server isn't running). Scoped to the ambient request's tenant. It is
@@ -575,7 +577,7 @@ function messageNotification({ groupId, m, body, attachments, title, titleFr, ev
     // Straight to the message, in the channel it was posted in: the chat page
     // reads `?channel=` and `&message=` (features/comms/team-chat.tsx) and
     // opens the thread on that message, however far back it is.
-    url: `/comms?channel=${groupId}&message=${m.message_id}`,
+    url: `${conversationLink(groupId)}&message=${m.message_id}`,
     // Collapse per CHANNEL: a fast back-and-forth in one channel becomes
     // one notification showing the latest message, while a message in a
     // different channel stays its own. `renotify` keeps the replacement
@@ -1071,6 +1073,10 @@ async function search(client, { actor, term }) {
  * The reader has SEEN the conversation. The client calls this only when the
  * thread is open, the tab is in front and the reader is at the bottom (owner
  * decision, 8 Dec 2026): calling it is the claim that they saw it.
+ *
+ * So their own alerts about it leave the bell as well (owner, 31/12/2026;
+ * `alerts`: how many did). A call summary they still have to review is not one
+ * of them: seeing the conversation does not send it.
  */
 async function markRead(client, { groupId, actor }) {
   await assertMember(client, groupId, actor.user_id);
@@ -1078,7 +1084,10 @@ async function markRead(client, { groupId, actor }) {
   rtPublish(groupId, "comms:read", { group_id: groupId, user_id: actor.user_id });
   // The senders' ticks turn, only when something they sent was actually unread.
   if (advanced) rtPublish(groupId, receipts.RECEIPT_EVENT, { group_id: groupId, user_id: actor.user_id, kind: "READ" });
-  return { ok: true };
+  const alerts = await require("../notification/notification.service").markConversationRead(client, {
+    userId: actor.user_id, link: conversationLink(groupId),
+  });
+  return { ok: true, alerts };
 }
 
 /**

@@ -127,7 +127,7 @@ jest.mock("../../src/modules/mail/mail/thread.repo", () => ({
   adoptLegacyCopy: jest.fn(async () => null),
   deleteThreadIfEmpty: jest.fn(async () => ({})),
   relocateMessage: jest.fn(async () => ({})),
-  markReadForOwner: jest.fn(async () => ({})),
+  markReadForOwner: jest.fn(async () => false),
   foldersByPath: jest.fn(async () => new Map()),
   externalIdsFor: jest.fn(async () => []),
   translateExternalIds: jest.fn(async () => 0),
@@ -618,6 +618,7 @@ test("linkEntity binds the CONVERSATION, not the one message it was called on", 
  */
 const { ImapSmtpProvider } = require("../../src/modules/mail/mail/providers/imapSmtp.provider");
 const mailNotify = require("../../src/modules/mail/mail/mail-notify.service");
+const cleared = jest.spyOn(mailNotify, "clearAlerts").mockResolvedValue(1);
 const mockLocate = jest.fn();
 const mockTranslate = jest.fn();
 const followingAdapter = (extra = {}) => ({
@@ -632,9 +633,23 @@ describe("a server that says where its mail is", () => {
   beforeEach(() => {
     ImapSmtpProvider.mockImplementation(() => followingAdapter());
     jest.spyOn(mailNotify, "onInboundMessage").mockResolvedValue(undefined);
+    cleared.mockClear();
   });
   afterAll(() => {
     ImapSmtpProvider.mockImplementation(() => followingAdapter({ locateMessage: undefined }));
+    cleared.mockRestore();
+  });
+
+  test("a conversation read to its end in Outlook takes its alert out of the owner's bell", async () => {
+    repo.getConnection.mockResolvedValue({ ...CONN, owner_user_id: "owner-1" });
+    threads.syncableFolders.mockResolvedValue([ARCHIVE]);
+    threads.findMessageByExternal.mockResolvedValueOnce({
+      email_message_id: "msg-1", email_thread_id: "thr-1", folder: "ARCHIVE", provider_folder: "Archive", direction: "IN",
+    });
+    threads.markReadForOwner.mockResolvedValueOnce(true);
+    mockFetchSince.mockResolvedValue({ messages: [inbound({ externalMessageId: "<a>", isRead: true })], nextCursor: {} });
+    await service.syncConnection(DB, "conn-1", {});
+    expect(cleared).toHaveBeenCalledWith(DB, { userId: "owner-1", threadId: "thr-1" });
   });
 
   test("a stored message seen in another folder is moved there, not stored twice", async () => {
@@ -657,6 +672,8 @@ describe("a server that says where its mail is", () => {
     expect(threads.adoptLegacyCopy).not.toHaveBeenCalled();
     // Read in Outlook is read here, for the owner of a personal mailbox.
     expect(threads.markReadForOwner).toHaveBeenCalledWith(DB, "msg-1", "conn-1");
+    // More of it is still unread, so the alert about it stays.
+    expect(cleared).not.toHaveBeenCalled();
   });
 
   test("IMAP is NOT followed: a Message-ID can sit in two folders at once", async () => {

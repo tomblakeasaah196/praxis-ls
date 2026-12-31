@@ -39,7 +39,6 @@ import { Link } from "react-router-dom";
 import { tr, tv, trc } from "@/lib/i18n";
 import { tenant, tenantObjectUrl, tenantDownload, uploadFile } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
-import { TENANT_KEY, queryClient } from "@/lib/query-client";
 import { useUpload } from "@/lib/use-upload";
 import { useFabFloor } from "@/lib/fab-floor";
 import { dateTimeFmt } from "@/lib/format";
@@ -58,6 +57,7 @@ import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { pasteFileFromEvent } from "@/components/ui/upload-paste";
 import { useToast } from "@/components/ui/toast";
 import { useCan, useCanUseModule } from "@/lib/route-access";
+import { alertsRead } from "@/lib/alerts-read";
 import { useRefreshEvent } from "@/lib/open-in-app";
 import { quotationHref } from "@/lib/quotation-api";
 import { VoiceRecorder, type Recording } from "@/features/comms/chat/voice-recorder";
@@ -510,7 +510,7 @@ export function ClientChatPanel({
         if (markRead && p.messages.some((m) => m.direction === "CLIENT")) {
           const read = await tenant<{ alerts?: number }>(`/portal/chat/read`, { method: "POST", body: { client_id: clientId, thread } });
           // The bell's notices about these messages went with them (POR-03).
-          if (read?.alerts) void queryClient.invalidateQueries({ queryKey: [TENANT_KEY, "unread-counts"] });
+          alertsRead(read);
           loadThreads();
           activity.current?.();
         }

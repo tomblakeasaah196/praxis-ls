@@ -28,6 +28,14 @@
  * do NOT: a move can fail on the mail server, and a conversation that appears to
  * leave a folder and then comes back is worse than one that takes a moment to
  * go. Anything that can genuinely be refused waits for the answer.
+ *
+ * ── AN ALERT OPENS ITS EMAIL WHERE THE EMAIL IS (owner, 31/12/2026) ─────────
+ *
+ * `?thread=<id>` on the page's address is an alert that was pressed: in the
+ * bell, on the phone or in a pop-up. The screen goes to that email's mailbox and
+ * folder, with no search or filter left on, marks its row, opens it and marks it
+ * read. It is read off the ROUTER's address each time one appears, because Mail
+ * is often open already when the next alert is pressed. See `arrive.ts`.
  */
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -45,11 +53,15 @@ import { canWriteFrom } from "./composer/can-write-from";
 import { useResource } from "@/lib/use-resource";
 import { getCommsSocket } from "@/lib/comms-socket";
 import { reportActionError } from "@/lib/action-error";
+import { alertsRead } from "@/lib/alerts-read";
+import { useDraftsChanged } from "@/lib/drafts-changed";
+import { bringIntoSight, scrollerOf } from "@/lib/in-sight";
 import * as api from "@/lib/mail-api";
 import { fetchMailPrefs, saveMailArrange, type MailArrange } from "@/lib/preferences";
 import { FolderRail, type RailSelection } from "./folder-rail";
 import { useFolds, useMailboxRail } from "./mailbox-rail";
 import { keepOpened } from "./keep-opened";
+import { askedIn, inboxOf, placeOf, withoutAsked, type Asked } from "./arrive";
 import { ThreadList } from "./thread-list";
 import { ThreadFilter } from "./thread-filter";
 import { NEWEST_FIRST, hasLetters } from "./arrange";
@@ -103,44 +115,34 @@ export function InboxPage() {
   // folders, one pane at a time.
   const { compact, inDrawer } = useCommsSurface();
   const isDesktop = useIsDesktop() && !compact;
-  /* `?thread=<id>` opens that conversation on arrival. This is what a push
-   * notification taps through to (server side: mail-notify.service.js builds
-   * `/comms/mail?thread=…`) — without it every mail alert landed on the folder
-   * list and made the reader find the message a second time. Read once, as the
-   * initial state, so navigating away inside the app doesn't get overridden by
-   * a stale query string, and stripped from the URL below so a refresh or a
-   * shared link doesn't keep re-opening it.
-   *
-   * In the drawer the browser's address belongs to the page underneath, so the
+  /* In the drawer the browser's address belongs to the page underneath, so the
    * open email is kept in the drawer's own address instead, as Chat keeps its
    * conversation: shrinking and enlarging comes back to the same email, and Open
    * Full Page opens it. */
   const at = useLocation();
-  const [openId, setOpenId] = React.useState<string | null>(() => {
-    if (inDrawer) return new URLSearchParams(at.search).get("thread");
-    if (typeof window === "undefined") return null;
-    try {
-      return new URLSearchParams(window.location.search).get("thread");
-    } catch {
-      return null;
-    }
-  });
+  const [openId, setOpenId] = React.useState<string | null>(() =>
+    inDrawer ? new URLSearchParams(at.search).get("thread") : null,
+  );
   /* `&followup=1`, from the 48-hour reminder (MAI-09): the conversation opens
    * with a reply started and the follow-up drafted, for the reader to send,
    * change or drop. Held by conversation, so opening another one clears it. */
-  const [followUp, setFollowUp] = React.useState<string | null>(() => {
-    if (typeof window === "undefined" || inDrawer) return null;
-    const at = new URLSearchParams(window.location.search);
-    return at.get("followup") === "1" ? at.get("thread") : null;
-  });
+  const [followUp, setFollowUp] = React.useState<string | null>(null);
+  /* What an alert asked for, until the screen has gone there; then the email it
+   * opened, whose row stays in the list. `asOf` is when it was pressed: what is
+   * read for it is read again, and not taken from a copy of a minute ago. */
+  const [arriving, setArriving] = React.useState<Asked | null>(null);
+  const [arrived, setArrived] = React.useState<string | null>(null);
+  const [asOf, setAsOf] = React.useState(0);
   React.useEffect(() => {
-    if (typeof window === "undefined" || inDrawer) return;
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has("thread")) return;
-    url.searchParams.delete("thread");
-    url.searchParams.delete("followup");
-    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-  }, [inDrawer]);
+    const asked = inDrawer ? null : askedIn(at.search);
+    if (!asked) return;
+    setAsOf(Date.now());
+    setOpenId(asked.thread);
+    setFollowUp(asked.followUp ? asked.thread : null);
+    setArriving(asked);
+    navigate({ search: withoutAsked(at.search), hash: at.hash }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inDrawer, at.search]);
   React.useEffect(() => {
     if (!inDrawer || new URLSearchParams(at.search).get("thread") === openId) return;
     navigate({ search: openId ? `?${new URLSearchParams({ thread: openId })}` : "" }, { replace: true });
@@ -216,6 +218,7 @@ export function InboxPage() {
     setTurn((n) => n + 1);
     unread.reload();
   };
+  useDraftsChanged(recount);
 
   /* The Filter control narrows the folder that is OPEN: its flag is sent WITH
    * the folder, not instead of it. It used to be a rail row that cut across
@@ -224,7 +227,7 @@ export function InboxPage() {
   /* The order, per folder and per person (MAI-03). What was chosen just now wins
    * over what was saved, so the list moves at once and not after the save. */
   const prefs = useResource(() => fetchMailPrefs(), []);
-  const { isFolded, fold } = useFolds(prefs.data?.folded, !prefs.loading, own);
+  const { isFolded, fold, show } = useFolds(prefs.data?.folded, !prefs.loading, own);
   const [arranged, setArranged] = React.useState<Partial<Record<string, MailArrange>>>({});
   const arrange = arranged[sel.folder] ?? prefs.data?.arrange?.[sel.folder] ?? NEWEST_FIRST;
   const [letter, setLetter] = React.useState<string | null>(null);
@@ -253,7 +256,7 @@ export function InboxPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [letters]);
 
-  /* Pressing All Unread again is opening it again: counted, because nothing else about the list changed. */
+  /* Pressing All Unread again is opening it again: noted, because nothing else about the list changed. */
   const [visit, setVisit] = React.useState(0);
   const threads = useResource(
     () =>
@@ -276,7 +279,21 @@ export function InboxPage() {
 
   const thread = useResource(
     () => (openId ? api.getThread(openId) : Promise.resolve(null)),
-    [openId],
+    [openId, asOf],
+  );
+
+  /* The email an alert opened may be further down the folder than the page of
+   * the list that was read. Its row is then asked for by itself and stands at
+   * the end, where it is in the order: the list holds everything before it. */
+  const beyond =
+    arrived && !all && !sel.pending && !sel.view && !applied && !letter
+      && threads.data && !threads.data.some((t) => t.email_thread_id === arrived)
+      ? arrived : null;
+  const lone = useResource(
+    () => (beyond
+      ? api.listThreads({ thread_id: beyond, connection_id: connectionId, folder: sel.folder, stream: sel.stream, limit: 1 })
+      : Promise.resolve([])),
+    [beyond, visit, connectionId, sel.folder, sel.stream],
   );
 
   /* Live refresh. The sync worker publishes `mail:new` when it ingests, and the
@@ -285,10 +302,11 @@ export function InboxPage() {
     setFlags({});
     setDraftsAt((n) => n + 1);
     threads.reload();
+    lone.reload();
     recount();
     if (openId) thread.reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threads, unread, thread, openId]);
+  }, [threads, lone, unread, thread, openId]);
   const reloadRef = React.useRef(reload);
   reloadRef.current = reload;
   React.useEffect(() => {
@@ -325,9 +343,45 @@ export function InboxPage() {
   React.useEffect(() => { hand.shown = listed; }, [hand, listed]);
 
   const rows = React.useMemo(
-    () => listed.map((t) => ({ ...t, ...(flags[t.email_thread_id] || {}) })),
-    [listed, flags],
+    () => [...listed, ...((beyond && lone.data) || [])].map((t) => ({ ...t, ...(flags[t.email_thread_id] || {}) })),
+    [listed, beyond, lone.data, flags],
   );
+
+  /* GO WHERE THE EMAIL IS, once it has been read and the mailboxes are known. One
+   * that was shared with the reader from a mailbox they are not in has no place
+   * in their column: it opens over the list they were on. */
+  React.useEffect(() => {
+    const opened = thread.data;
+    if (!arriving || !mailboxes.data) return;
+    if (arriving.thread && !thread.error && opened?.email_thread_id !== arriving.thread) return;
+    setArriving(null);
+    const place = arriving.thread ? opened && placeOf(opened) : arriving.mailbox && inboxOf(arriving.mailbox);
+    if (!place) return;
+    if (boxes.some((b) => b.email_connection_id === place.connectionId)) {
+      setSel(place);
+      setQuery("");
+      setApplied("");
+      setLetter(null);
+      setVisit(asOf);
+      setArrived(arriving.thread);
+      show(place.connectionId);
+    }
+    if (opened && arriving.thread) void markRead(arriving.thread, opened.messages.filter((m) => !m.is_read).length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arriving, mailboxes.data, thread.data, thread.error]);
+
+  /* Both of them in sight: its folder, in a column with several mailboxes open,
+   * and its row, in a list longer than the screen. */
+  const page = React.useRef<HTMLDivElement>(null);
+  const inList = arrived !== null && rows.some((t) => t.email_thread_id === arrived);
+  React.useEffect(() => {
+    const within = page.current;
+    if (!arrived || !within) return;
+    within.querySelectorAll<HTMLElement>('[aria-current="true"]').forEach((row) => {
+      const box = scrollerOf(row, within);
+      if (box) bringIntoSight(box, row);
+    });
+  }, [arrived, inList, visit]);
 
   const rail = (compact: boolean) => (
     <FolderRail
@@ -339,12 +393,14 @@ export function InboxPage() {
       onChange={(next) => {
         setSel(next);
         setOpenId(null);
+        setArrived(null);
         if (!next.all) return;
         setVisit((n) => n + 1);
         unread.reload();
       }}
       humanUnread={railOf.streams.HUMAN}
       systemUnread={railOf.streams.SYSTEM}
+      drafts={railOf.drafts}
       outboxWaiting={railOf.outboxWaiting}
       unread={unread.data}
       isFolded={isFolded}
@@ -384,22 +440,26 @@ export function InboxPage() {
     }
   }
 
-  async function open(id: string) {
+  /** Opening marks read, the way every mail client does. Optimistic, because a
+   *  row that stays bold after you clicked it looks like the click was lost. The
+   *  reader's alerts about it leave the bell with it, also when the email itself
+   *  was read before: a colleague may have handed it over since. */
+  async function markRead(id: string, unreadCount: number) {
+    if (unreadCount) optimistic(id, { unread_count: 0 });
+    try {
+      alertsRead(await api.setThreadRead(id, true));
+      if (unreadCount) recount();
+    } catch (err) {
+      if (!unreadCount) return; // @silent:storage only its alert is left, and it can be opened from there
+      optimistic(id, { unread_count: unreadCount });
+      reportActionError(err);
+    }
+  }
+
+  function open(id: string) {
     setOpenId(id);
     hand.opened.add(id);
-    // Opening marks read, the way every mail client does. Optimistic, because a
-    // row that stays bold after you clicked it looks like the click was lost.
-    const row = rows.find((t) => t.email_thread_id === id);
-    if (row && row.unread_count > 0) {
-      optimistic(id, { unread_count: 0 });
-      try {
-        await api.setThreadRead(id, true);
-        recount();
-      } catch (err) {
-        optimistic(id, { unread_count: row.unread_count });
-        reportActionError(err);
-      }
-    }
+    void markRead(id, rows.find((t) => t.email_thread_id === id)?.unread_count ?? 0);
   }
 
   async function bulk(op: api.BulkOp, folder?: api.MailFolder) {
@@ -426,6 +486,7 @@ export function InboxPage() {
     setNote(null);
     try {
       const res = await api.bulkThreads({ ids: [...selected], op, folder });
+      alertsRead(res);
       setBulkFailures(res.failed || []);
       // Chosen and acted on: a row that was only kept for its reader goes too.
       selected.forEach((id) => hand.opened.delete(id));
@@ -594,7 +655,7 @@ export function InboxPage() {
         openId && run(() => api.setThreadStream(openId, stream), openId)
       }
       onToggleRead={(read) =>
-        openId && run(() => api.setThreadRead(openId, read))
+        openId && run(() => api.setThreadRead(openId, read).then(alertsRead))
       }
       onDelete={
         openId && (sel.folder === "TRASH" || sel.folder === "SPAM")
@@ -631,7 +692,7 @@ export function InboxPage() {
     // `pb-20` below `lg`: the assistant's floating button sits over the bottom
     // right of a phone, and without room under the last conversation its time
     // and preview were unreachable behind it.
-    <div className={compact ? "flex flex-col gap-3" : "flex flex-col gap-3 pb-20 lg:min-h-0 lg:flex-1 lg:pb-0"}>
+    <div ref={page} className={compact ? "flex flex-col gap-3" : "flex flex-col gap-3 pb-20 lg:min-h-0 lg:flex-1 lg:pb-0"}>
       {confirmDialog}
       {/* The page's NAME, for anything that navigates by heading: a screen
           reader's heading list, the h1-per-page rule the layout gate asserts
@@ -764,8 +825,6 @@ export function InboxPage() {
                 key={draftsAt}
                 onOpen={resume}
                 connectionId={connectionId}
-                // One whose mailbox was never chosen, or can no longer be opened, is with the person's own.
-                belongs={(d) => (boxes.some((b) => b.email_connection_id === d.email_connection_id) ? d.email_connection_id : own) === mailboxId}
               />
             </div>
           )}
@@ -842,8 +901,9 @@ export function InboxPage() {
               connectionId={mailboxId}
               onClose={() => {
                 setComposeOpen(false);
-                // It is in Drafts now, where the mailbox's own was.
-                if (resuming?.continues) setDraftsAt((n) => n + 1);
+                // What was being written is in Drafts now, perhaps under another address.
+                setDraftsAt((n) => n + 1);
+                recount();
                 setResuming(null);
               }}
               onDiscarded={() => {

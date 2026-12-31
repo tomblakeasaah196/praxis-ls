@@ -165,8 +165,13 @@ async function saveDraft(client, actor, input = {}) {
 /* Each with what it continues, when it was started in another mail program. */
 const getDraft = async (client, actor, id) =>
   (await serverDrafts.withContinuation(client, actor, [await repo.getDraft(client, actor.user_id, id)]))[0] || null;
-const listDrafts = async (client, actor, q = {}) =>
-  serverDrafts.withContinuation(client, actor, await repo.listDrafts(client, actor.user_id, { threadId: q.thread_id, limit: q.limit }));
+async function listDrafts(client, actor, q = {}) {
+  if (q.connection_id && !serverDrafts.UUID.test(q.connection_id)) {
+    throw new AppError("VALIDATION_ERROR", "These drafts could not be listed. Choose the mailbox again.", 422);
+  }
+  const rows = await repo.listDrafts(client, actor.user_id, { threadId: q.thread_id, connectionId: q.connection_id || null, limit: q.limit });
+  return serverDrafts.withContinuation(client, actor, rows);
+}
 
 async function discardDraft(client, actor, id) {
   const gone = await repo.deleteDraft(client, actor.user_id, id);

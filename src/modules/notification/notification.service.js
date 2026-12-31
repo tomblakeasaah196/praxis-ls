@@ -538,8 +538,8 @@ async function enqueueDelivery(client, ctx, { recipients, notification }) {
  * app; with nothing better, the inbox IS the right landing.
  *
  * An explicit `url` from the producer always wins over the map. Mail knows to
- * send `/comms/mail?thread=…` — the query the inbox reads as its initial
- * selection — and no type-and-id mapping can derive that.
+ * send `/comms/mail?thread=…` — the inbox goes to that email, in its own
+ * mailbox and folder — and no type-and-id mapping can derive that.
  */
 function resolveDestination({ url, entityRef }) {
   const explicit = typeof url === "string" && url.trim() ? url.trim() : null;
@@ -1198,9 +1198,12 @@ async function unsubscribePush(client, actor, { endpoint }) {
  *  transaction, so a delete never leaves the text readable under the bell. */
 const rewordMessageAlerts = (client, words) => repo.rewordMessageAlerts(client, words);
 
+/** Somebody read a conversation (an email, a chat): their own alerts that open it are read with it. How many. */
+const markConversationRead = (client, read) => repo.markConversationRead(client, read);
+
 module.exports = {
   DEDUPE_MS, DEDUPE_TTL_S, shouldDedupe, claimDedupe, recentDedupe, claimEmailWindow, emailWindows,
   notifyMany, deliverOutbound, resolveTenantMeta,
-  mine, summary, notify, listCategories, unreadCount, markRead, markAllRead, rewordMessageAlerts, getPreferences, setPreferences,
+  mine, summary, notify, listCategories, unreadCount, markRead, markAllRead, rewordMessageAlerts, markConversationRead, getPreferences, setPreferences,
   pushPublicKey, subscribePush, unsubscribePush, rotatePush, pushDevices, sendPushTest, envOf,
 };

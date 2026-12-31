@@ -4,6 +4,7 @@
  * own verified identity; this surfaces what went out and its delivery state.
  */
 import { tenant, tenantWithProgress } from "./api-client";
+import { draftsChanged } from "./drafts-changed";
 // The workflow/security half of the mail API. Imported for the types the core
 // thread and message shapes reference; re-exported wholesale at the foot.
 import type { AuthVerdict, Visibility, WorkStatus } from "./mail-api-work";
@@ -1026,12 +1027,16 @@ export type BulkResult = {
   /** `delete` only: messages removed, and messages kept because they are sealed into the compliance archive. */
   deleted_messages?: number;
   retained_archived?: number;
+  /** `read` only: how many of the reader's alerts about them left the bell. */
+  alerts?: number;
 };
 
 export type ThreadQuery = {
   /** The search box, verbatim: `from:maersk has:attachment demurrage`. */
   q?: string;
   connection_id?: string;
+  /** One conversation, as the row it has in the list the rest describes. */
+  thread_id?: string;
   folder?: MailFolder;
   stream?: MailStream;
   entity_ref?: string;
@@ -1100,8 +1105,9 @@ export const getThread = (id: string) =>
     messages: (t.messages || []).map(normaliseMessage),
   }));
 
+/** `alerts`: how many of the reader's alerts about it left the bell with it. */
 export const setThreadRead = (id: string, on = true) =>
-  tenant<{ email_thread_id: string; messages: number; is_read: boolean }>(
+  tenant<{ email_thread_id: string; messages: number; is_read: boolean; alerts?: number }>(
     `/mail/threads/${id}/read`,
     { method: "POST", body: { on } },
   );
@@ -1187,6 +1193,8 @@ export const emptyFolder = (folder: "TRASH" | "SPAM", connectionId: string) =>
 export type FolderRailData = {
   folders: Folder[];
   streams: { HUMAN: number; SYSTEM: number };
+  /** How many drafts the Drafts row opens on: the caller's own, and the mailbox's written in Outlook or on a phone. */
+  drafts?: number;
   /**
    * Which mailbox the rail is describing. Echoed back because a call that names
    * no mailbox is answered for the caller's default one rather than with
@@ -1353,13 +1361,18 @@ export type CommandResult = {
 };
 
 /* Drafts */
-export const listDrafts = (threadId?: string) =>
-  tenant<Draft[]>(`/mail/drafts${qs({ thread_id: threadId, limit: 200 })}`);
+
+/** The caller's own drafts; with a mailbox, the ones its Drafts row holds (one with no mailbox is with their own). */
+export const listDrafts = (connectionId?: string) =>
+  tenant<Draft[]>(`/mail/drafts${qs({ connection_id: connectionId, limit: 200 })}`);
 export const getDraft = (id: string) => tenant<Draft>(`/mail/drafts/${id}`);
-export const saveDraft = (body: Partial<Draft> & { email_draft_id?: string }) =>
-  tenant<Draft>("/mail/drafts", { method: "POST", body: body });
+export const saveDraft = async (body: Partial<Draft> & { email_draft_id?: string }) => {
+  const saved = await tenant<Draft>("/mail/drafts", { method: "POST", body: body });
+  // The autosaves after the first one write the same draft.
+  return body.email_draft_id ? saved : draftsChanged(saved);
+};
 export const discardDraft = (id: string) =>
-  tenant<{ discarded: boolean }>(`/mail/drafts/${id}`, { method: "DELETE" });
+  tenant<{ discarded: boolean }>(`/mail/drafts/${id}`, { method: "DELETE" }).then(draftsChanged);
 
 /** The mailbox's own drafts, written outside Praxis: the current ones, or the ones thrown away. */
 export const listServerDrafts = ({ status, connectionId }: { status: "LIVE" | "TRASHED"; connectionId?: string }) =>

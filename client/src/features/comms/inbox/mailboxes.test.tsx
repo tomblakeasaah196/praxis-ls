@@ -120,7 +120,11 @@ function openMail() {
       },
       "/mail/threads": list,
       "/mail/threads/": one,
-      "/mail/drafts": drafts,
+      // As the server does: one with no mailbox is with the reader's own.
+      "/mail/drafts": (path: string) => {
+        const id = new URLSearchParams(path.split("?")[1]).get("connection_id");
+        return drafts.filter((d) => (d.email_connection_id ?? OWN) === id);
+      },
       "/me/preferences/mail": () => ({ arrange: null, folded }),
       "/mail/me": { can_view: true, mail_ai: false },
     },
