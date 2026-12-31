@@ -21,6 +21,7 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import type { ContractFieldDef, ContractFieldState } from "@/lib/hr-api";
+import { CurrencySelect } from "@/components/currency-select";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
@@ -98,17 +99,7 @@ function FieldInput({
             onFocus={onFocus}
             onChange={(e) => onChange(e.target.value)}
           />
-          <Select
-            aria-label={tr("Currency")}
-            className="w-24"
-            value={currency}
-            disabled={disabled}
-            onChange={(e) => onCurrency(e.target.value)}
-          >
-            <option value="XAF">XAF</option>
-            <option value="EUR">EUR</option>
-            <option value="USD">USD</option>
-          </Select>
+          <CurrencySelect aria-label={tr("Currency")} className="w-36 shrink-0" value={currency} allowEmpty={false} disabled={disabled} onChange={onCurrency} />
         </div>
       );
     case "probation": {
