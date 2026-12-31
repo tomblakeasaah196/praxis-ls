@@ -191,11 +191,11 @@ d("sharing a screen in a call of two", () => {
       await shows(ann, bob, id);
       await leftOver();
       expect(w.sfu.pictures(id)).toEqual([ann.id]);
-      const open = w.sfu.open.get(id);
+      const theRoom = w.sfu.open.get(id);
       await ann.ok.post(`/calls/${id}/hangup`);
       expect(w.sfu.inside(id)).toBeNull();
       // The call server did not hear of it: the job finds the room.
-      w.sfu.open.set(id, open);
+      w.sfu.open.set(id, theRoom);
       await leftOver();
       expect(w.sfu.inside(id)).toBeNull();
     });
