@@ -95,6 +95,8 @@ export type GroupStageProps = {
   /** `alone`, on a phone on its side: the keys have stepped aside. */
   aside?: boolean;
   share?: React.ReactNode;
+  /** The same in the options of the host. */
+  shareItem?: React.ReactNode;
   /** The host ends the picture of somebody else. */
   onStopScreen?: () => void;
 };
@@ -103,8 +105,8 @@ export type GroupStageProps = {
 const TOP_KEY = "h-10 w-10 text-muted-foreground md:h-8 md:w-8";
 
 /** What the host can do to everybody at once. */
-function HostMenu({ locked, onMuteAll, onLock, onEndForAll, onStopScreen }: {
-  locked: boolean; onMuteAll?: () => void; onLock?: (locked: boolean) => void; onEndForAll?: () => void; onStopScreen?: () => void;
+function HostMenu({ locked, shareItem, onMuteAll, onLock, onEndForAll, onStopScreen }: {
+  locked: boolean; shareItem?: React.ReactNode; onMuteAll?: () => void; onLock?: (locked: boolean) => void; onEndForAll?: () => void; onStopScreen?: () => void;
 }) {
   return (
     <DropdownMenu
@@ -115,6 +117,7 @@ function HostMenu({ locked, onMuteAll, onLock, onEndForAll, onStopScreen }: {
         </Button>
       }
     >
+      {shareItem}
       <DropdownItem onSelect={onMuteAll}>{tr("Mute Everyone")}</DropdownItem>
       {/* @access:open the host of this call, on their own call: POST /calls/:id/lock needs only the Calls view, and the server refuses anyone but the host. */}
       <DropdownItem onSelect={() => onLock?.(!locked)}>{locked ? tr("Unlock Microphones") : tr("Lock Microphones")}</DropdownItem>
@@ -130,7 +133,7 @@ export function GroupStage({
   recording, recovering = false, away = false, micNeedsTap = false, quality = null, notice = null, problem = null,
   audio, noise, audioBlocked = false, beside, actions, onAdd, adding, onChooseRecording, onMute, onLeave, onMinimise, onToggleNoise,
   onAudioRoute, onAudioOutput, onTapToHear, onTakeMicrophoneBack, onMuteAll, onLock, onEndForAll,
-  picture, pictureAt = "in", aside = false, share, onStopScreen,
+  picture, pictureAt = "in", aside = false, share, shareItem, onStopScreen,
 }: GroupStageProps) {
   const name = title || tr("Group Call");
   const live = elapsedS !== null && !entering;
@@ -196,7 +199,7 @@ export function GroupStage({
         <header className={cn("flex min-h-8 flex-none items-center justify-between gap-3", over && "hidden")}>
           {recording.said === null ? <span /> : <RecordingNotice group recorded={recording.said} started={recording.started} />}
           <span className="-mr-2 flex flex-none items-center gap-1">
-            {host && <HostMenu locked={locked} onMuteAll={onMuteAll} onLock={onLock} onEndForAll={() => void endForAll()} onStopScreen={onStopScreen} />}
+            {host && <HostMenu locked={locked} shareItem={shareItem} onMuteAll={onMuteAll} onLock={onLock} onEndForAll={() => void endForAll()} onStopScreen={onStopScreen} />}
             {onMinimise && (
               <Button variant="ghost" size="icon" className={TOP_KEY} onClick={onMinimise} aria-label={tr("Minimise Call")} icon={null}>
                 <MinimizeIcon width={16} height={16} />

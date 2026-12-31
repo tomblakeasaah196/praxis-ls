@@ -27,6 +27,7 @@ vi.mock("./call-session", () => ({ myUserId: () => "me" }));
 vi.mock("./screen-capture", async (real) => ({ ...(await real<object>()), canShow: () => H.can, canShowPage: () => H.can && H.page }));
 vi.mock("@/lib/use-media-query", async (real) => ({ ...(await real<object>()), useIsCompact: () => H.small, useIsTouch: () => H.lying, useMediaQuery: () => H.lying }));
 
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { useShownOnStage } from "./group-show-here";
 import { ShownLine, ShownOnLock } from "./group-show-surfaces";
 
@@ -78,11 +79,38 @@ describe("Share Screen", () => {
     expect(key("Share Screen")).toBeNull();
   });
 
+  it("is in the options of the call too: the same on a computer, and on a phone where one can", async () => {
+    const menu = async () => {
+      const { unmount } = render(<Stage />);
+      const open = render(<DropdownMenu trigger={<button type="button">Options</button>}>{at.shareItem}</DropdownMenu>);
+      await press("Options");
+      return () => { open.unmount(); unmount(); };
+    };
+    const item = () => screen.queryByRole("menuitem", { name: "Share Screen" });
+    let close = await menu();
+    await userEvent.click(item()!);
+    close();
+    H.page = false;
+    close = await menu();
+    await userEvent.click(item()!);
+    expect(H.did).toEqual([["choose", true], ["show", "window"]]);
+    close();
+    H.can = false;
+    close = await menu();
+    expect([item(), !!screen.getByText("Share your screen from a computer.")]).toEqual([null, true]);
+    close();
+    // While somebody shares, a computer has nothing to offer there.
+    H.can = true;
+    H.call = callOf("ama");
+    render(<Stage />);
+    expect(at.shareItem).toBeUndefined();
+  });
+
   it("says in the open what colleagues see of a window, whichever way leads to one", () => {
     H.show = { ...NOTHING, choosing: true };
     const { unmount } = render(<Stage />);
     const said = (name: string) => document.getElementById(key(name)!.getAttribute("aria-describedby")!)!.textContent;
-    expect(said("Another Window")).toBe("Colleagues see everything in that window.");
+    expect(said("Another Window")).toBe("Another Window: colleagues see everything in it.");
     unmount();
     H.show = { ...NOTHING };
     H.page = false;

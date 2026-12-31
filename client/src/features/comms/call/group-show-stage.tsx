@@ -12,6 +12,7 @@ import { tn, tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { DropdownItem, DropdownLabel } from "@/components/ui/dropdown-menu";
 import { MonitorIcon, StopIcon } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
 import { RecordingNotice } from "./call-parts";
@@ -61,7 +62,7 @@ export function ShareKey({ page, open, busy = false, problem = null, onOpen, onS
           <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
             <Button variant="outline" size="sm" className="h-10 min-w-0 px-2" onClick={() => onShow("page")} icon={null}>{tr("This Praxis Page")}</Button>
             <Button variant="outline" size="sm" className="h-10 min-w-0 px-2" aria-describedby={`${id}-window`} onClick={() => onShow("window")} icon={null}>{tr("Another Window")}</Button>
-            <p id={`${id}-window`} className="col-start-2 text-label text-muted-foreground">{tr("Colleagues see everything in that window.")}</p>
+            <p id={`${id}-window`} className="col-span-2 text-label text-muted-foreground">{tr("Another Window: colleagues see everything in it.")}</p>
           </div>
         </div>
       )}
@@ -78,6 +79,14 @@ export function ShareKey({ page, open, busy = false, problem = null, onOpen, onS
       {!page && <p id={`${id}-window`} className="text-center text-label text-muted-foreground">{tr("Colleagues see everything in the window you choose.")}</p>}
     </div>
   );
+}
+
+/** In the options of the call as well: that is where people look for it. A phone
+ *  cannot share, and says where one can. */
+export function ShareItem({ onShare }: { onShare?: () => void }) {
+  return onShare
+    ? <DropdownItem onSelect={onShare}>{tr("Share Screen")}</DropdownItem>
+    : <DropdownLabel className="py-2 text-label text-muted-foreground">{tr("Share your screen from a computer.")}</DropdownLabel>;
 }
 
 /** Some of them have a page that is too old to draw it. */

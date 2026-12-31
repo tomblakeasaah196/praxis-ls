@@ -5,7 +5,7 @@
  */
 import * as React from "react";
 import { useIsCompact, useIsTouch, useMediaQuery } from "@/lib/use-media-query";
-import { NotShownLine, ShareKey, ShowingLine } from "./group-show-stage";
+import { NotShownLine, ShareItem, ShareKey, ShowingLine } from "./group-show-stage";
 import { blindOf, theirsOf, useShown } from "./group-show";
 import { groupShow, stopTheirScreen, useGroupPart } from "./group-session";
 import { TheirScreen } from "./group-show-surfaces";
@@ -65,7 +65,7 @@ function useStepsAside(on: boolean, news: boolean): boolean {
 }
 
 /** What the call's own screen shows of it. `leads`: I am the host. */
-export function useShownOnStage(leads: boolean, ready: boolean): Pick<GroupStageProps, "picture" | "pictureAt" | "aside" | "share" | "onStopScreen"> {
+export function useShownOnStage(leads: boolean, ready: boolean): Pick<GroupStageProps, "picture" | "pictureAt" | "aside" | "share" | "shareItem" | "onStopScreen"> {
   const s = useShown(groupShow);
   const call = useGroupPart((g) => g.call);
   const small = useIsCompact();
@@ -74,22 +74,26 @@ export function useShownOnStage(leads: boolean, ready: boolean): Pick<GroupStage
   const lying = useMediaQuery("(orientation: landscape) and (max-height: 480px)") && touch;
   const aside = useStepsAside(!!theirs && s.large && lying, useGroupPart((g) => g.recording.started));
   const onStopScreen = theirs && leads ? () => void stopTheirScreen() : undefined;
+  const elsewhere = canShow() ? undefined : <ShareItem />;
   if (theirs) {
     const pictureAt = !s.large ? "in" : lying ? "alone" : small ? "over" : "beside";
     return {
       picture: <TheirScreen key={theirs.id} from={theirs.id} name={theirs.name} lying={lying} aside={aside} bare={pictureAt === "alone" || pictureAt === "over"} />,
       pictureAt,
       aside,
+      shareItem: elsewhere,
       onStopScreen,
     };
   }
   if (s.mine) return { share: <ShowingLine what={s.mine} blind={blindOf(call)} onStop={() => groupShow.stop()} /> };
-  if (!ready || !canShow()) return {};
+  if (!ready || elsewhere) return { shareItem: elsewhere };
   if (s.lost) return { share: <NotShownLine onAgain={() => groupShow.showAgain()} onDismiss={() => groupShow.dismiss()} /> };
+  const page = canShowPage();
   return {
+    shareItem: <ShareItem onShare={() => (page ? groupShow.choose(true) : void groupShow.show("window"))} />,
     share: (
       <ShareKey
-        page={canShowPage()}
+        page={page}
         open={s.choosing}
         busy={s.busy}
         problem={s.problem}
