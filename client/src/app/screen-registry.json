@@ -2748,6 +2748,16 @@
       "actions": []
     },
     {
+      "id": "proc_order_360",
+      "title": "Purchase Order",
+      "title_fr": "Bon de commande",
+      "route": "/procurement/purchase-orders/:poId",
+      "area": "procurement",
+      "module_key": "MOD-60",
+      "purpose": "One purchase order: where it stands, its next step, what was ordered, its terms, its payments and what arrived.",
+      "actions": []
+    },
+    {
       "id": "ops_transit_order_360",
       "title": "Transit Order 360",
       "title_fr": "Ordre de transit 360",

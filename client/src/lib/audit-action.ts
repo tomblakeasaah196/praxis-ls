@@ -490,6 +490,7 @@ const SPECIALS_FR: Record<string, string> = {
   "costing.version_rejected": "Nouvelle version d'un chiffrage refusée",
   "purchase_order.issued_locked": "Émission d'un bon de commande",
   "purchase_order.approved_locked": "Approbation d'un bon de commande",
+  "purchase_order.rejected": "Refus d'un bon de commande",
   "purchase_order.partial": "Paiement partiel d'un bon de commande",
   "purchase_order.unlock_requested": "Demande de déverrouillage d'un bon de commande",
   "purchase_order.unlock_denied": "Refus de déverrouiller un bon de commande",

@@ -135,7 +135,22 @@ export type PurchaseOrder = {
   closed_reason?: string | null;
   status: string;
   created_at?: string;
+  /* ── On one order, for its page (APP-51) ── */
+  /** The supplier as they are called now, and what the order prints is `supplier_name`. */
+  supplier?: { supplier_id: string; name: string | null } | null;
+  dossier_ref?: string | null;
+  /** The company it is issued for: its own once issued, else its file's or its request's. */
+  issues_for?: { entity_id: string; name: string | null } | null;
+  /** What the order allows next, whoever asks. The reader's grant is asked beside it. */
+  allowed_transitions?: OrderMove[];
+  allowed_unlock?: OrderUnlock[];
+  /** Why it came back, on a draft somebody refused. */
+  refusal?: { by: string | null; at: string | null; note: string | null } | null;
+  /** Whose answer it waits for. */
+  approval?: { approval_task_id: string; on_record: boolean; waits_for: string | null; may_decide: boolean; can_override: boolean } | null;
 };
+export type OrderMove = "ISSUED_LOCKED" | "APPROVED_LOCKED" | "DRAFT" | "CLOSED" | "CANCELLED";
+export type OrderUnlock = "REQUEST_UNLOCK" | "UNLOCK" | "DENY_UNLOCK";
 export type OrderMoney = {
   requested: number;
   paid: number;
@@ -196,8 +211,9 @@ export const updatePurchaseOrder = (id: string, body: PurchaseOrderPatch) =>
   });
 export const transitionPO = (
   id: string,
-  to: "ISSUED_LOCKED" | "APPROVED_LOCKED" | "CLOSED" | "CANCELLED",
-  // Approving signs the order: `proof` is who confirms it. Closing it says why (`reason`).
+  // DRAFT refuses an issued one: it goes back to be corrected.
+  to: OrderMove,
+  // Approving signs the order: `proof` is who confirms it. Closing or refusing it says why (`reason`).
   extra: { entity_id?: string; date?: string; reason?: string; proof?: SigningProof } = {},
 ) =>
   tenant<PurchaseOrder>(`/purchase-orders/${id}/transition`, {
@@ -207,7 +223,7 @@ export const transitionPO = (
 // 10721: the unlock loop. An order is paid by a payment request (costing-api requestPayment).
 export const unlockPurchaseOrder = (
   id: string,
-  body: { action: "REQUEST_UNLOCK" | "UNLOCK" | "DENY_UNLOCK"; reason?: string },
+  body: { action: OrderUnlock; reason?: string },
 ) =>
   tenant<PurchaseOrder>(`/purchase-orders/${id}/unlock`, {
     method: "POST",

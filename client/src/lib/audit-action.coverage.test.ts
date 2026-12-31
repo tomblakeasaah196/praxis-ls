@@ -90,7 +90,7 @@ const TEMPLATES: Array<[string, string]> = [
   ...each(["quotation"], ["sent", "accepted", "rejected", "expired", "converted"]),
   ...each(["cash_request"], ["draft", "submitted", "validated", "approved", "rejected", "partially_disbursed", "disbursed", "justified", "closed", "closed_short"]),
   ...each(["costing"], ["submitted_for_approval", "approved_locked", "rejected", "unlock_requested", "unlocked", "unlock_denied"]),
-  ...each(["purchase_order"], ["issued_locked", "approved_locked", "received", "partial", "paid", "cancelled", "closed", "unlock_requested", "unlocked", "unlock_denied"]),
+  ...each(["purchase_order"], ["issued_locked", "approved_locked", "rejected", "received", "partial", "paid", "cancelled", "closed", "unlock_requested", "unlocked", "unlock_denied"]),
   ...each(["purchase_request"], ["submitted", "approved", "rejected", "ordered"]),
   ...each(["client_request"], ["accepted", "rejected", "cancelled"]),
   ...each(["contact_enquiry"], ["read", "responded", "closed", "reopened"]),

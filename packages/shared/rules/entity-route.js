@@ -83,6 +83,8 @@ const DETAIL = {
   delivery_note: { prefix: "/operations/delivery-notes/" },
   costing: { prefix: "/costing/costing/" },
   cash_request: { prefix: "/payments/requests/" },
+  // The records whose list opened them from `?focus=` before each had a page (APP-51).
+  purchase_order: { prefix: "/procurement/purchase-orders/" },
   // The supporting bills of an invoice (16041), by the invoice they are of.
   invoice_package: { prefix: "/billing/supporting-bills/" },
   corporate_entity: { prefix: "/master/corporate-entities/" },
@@ -268,7 +270,7 @@ const SECTION = {
  * of `precision: "record"` holds.
  */
 const FOCUS = new Set([
-  "invoice", "final_invoice", "proforma", "purchase_order", "supplier_invoice",
+  "invoice", "final_invoice", "proforma", "supplier_invoice",
   "employee", "vehicle", "document_vault", "client", "supplier", "service_type",
   "contact_enquiry",
 ]);
