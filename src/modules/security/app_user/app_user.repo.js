@@ -328,6 +328,10 @@ async function getUserWithHash(client, id) {
 }
 const ORDER = sortable("app_user", "app_user", { name: "lower(full_name)", last_login_at: "last_login_at" });
 
+const PICKER_READS = ["full_name", "email"];
+const REGISTER_READS = [...PICKER_READS, "username"];
+const typed = (columns, at) => "(" + columns.map((col) => col + " ILIKE $" + at).join(" OR ") + ")";
+
 /**
  * Everybody with a login, A to Z.
  *
@@ -343,10 +347,10 @@ async function listUsersSafe(client, q = {}) {
   wh.push(q.archived ? "archived_at IS NOT NULL" : "archived_at IS NULL");
   if (q.status) { params.push(q.status); wh.push("status = $" + params.length); }
   if (q.new_email) wh.push(NEW_WORK_EMAIL + " IS NOT NULL");
+  if (q.with_2fa) wh.push("is_2fa_enabled");
   if (q.q) {
     params.push("%" + q.q + "%");
-    const read = ["full_name", "email", ...(q.register ? ["username"] : [])];
-    wh.push("(" + read.map((col) => col + " ILIKE $" + params.length).join(" OR ") + ")");
+    wh.push(typed(q.register ? REGISTER_READS : PICKER_READS, params.length));
   }
   // is_ceo: the Users screen does not offer a non-CEO what only a CEO may do
   // to a CEO (D1), so each row says whether it is one.
@@ -356,14 +360,21 @@ async function listUsersSafe(client, q = {}) {
     params,
   );
   const users = listed(rows, { limit, offset });
-  return q.register ? sameList(users, users, await userFigures(client)) : users;
+  return q.register ? sameList(users, users, await userFigures(client, q.q)) : users;
 }
-/** The counts above the Users screen: everybody not removed, whatever the filter or the search below them. */
-async function userFigures(client) {
+/**
+ * The totals above the Users screen, each one a filter: what was typed narrows
+ * them with the list, and which of them is pressed does not, so the others can
+ * still be pressed. People who were removed are counted under `archived` alone.
+ */
+async function userFigures(client, search) {
+  const here = (test) => "COUNT(*) FILTER (WHERE archived_at IS NULL AND " + test + ")::int AS ";
   const { rows } = await client.query(
-    "SELECT COUNT(*)::int AS people, COUNT(*) FILTER (WHERE status = 'ACTIVE')::int AS active, " +
-      "COUNT(*) FILTER (WHERE is_2fa_enabled)::int AS with_2fa, COUNT(" + NEW_WORK_EMAIL + ")::int AS new_email " +
-      "FROM app_user WHERE archived_at IS NULL",
+    "SELECT " + here("true") + "all, " + here("status = 'ACTIVE'") + "active, " + here("status = 'SUSPENDED'") + "suspended, " +
+      here("status = 'LOCKED'") + "locked, " + here("is_2fa_enabled") + "with_2fa, " + here(NEW_WORK_EMAIL + " IS NOT NULL") + "new_email, " +
+      "COUNT(*) FILTER (WHERE archived_at IS NOT NULL)::int AS archived FROM app_user" +
+      (search ? " WHERE " + typed(REGISTER_READS, 1) : ""),
+    search ? ["%" + search + "%"] : [],
   );
   return rows[0];
 }

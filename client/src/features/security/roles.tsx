@@ -20,7 +20,7 @@
 
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { roleName } from "@/lib/names";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,7 +34,9 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill } from "@/components/ui/pill";
 import { useList, errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
-import { RowActions } from "@/components/ui/row-actions";
+import { MoreMenu } from "@/components/ui/more-menu";
+import { DropdownItem } from "@/components/ui/dropdown-menu";
+import { StatusTotals } from "@/components/status-totals";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useCan } from "@/lib/route-access";
@@ -201,6 +203,7 @@ function RolePage({
   const [rows, setRows] = React.useState<AccessRow[] | null>(null);
   const [loadErr, setLoadErr] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const [copyFrom, setCopyFrom] = React.useState("");
   const ceo = isCeoRole(role);
 
@@ -253,6 +256,14 @@ function RolePage({
               <Button variant="outline" onClick={() => setEditing(true)}>
                 {tr("Edit Role")}
               </Button>
+            )}
+            {/* A starter role can be copied, never deleted. */}
+            {can("delete") && !role.is_system && (
+              <MoreMenu label={tv("Role Actions: {{name}}", { name: roleName(role.name) })}>
+                <DropdownItem destructive onSelect={() => setDeleting(true)}>
+                  {tr("Delete")}
+                </DropdownItem>
+              </MoreMenu>
             )}
           </div>
         }
@@ -332,6 +343,18 @@ function RolePage({
           onSaved={onChanged}
         />
       )}
+      {deleting && (
+        <ConfirmDelete
+          title={tr("Delete Role")}
+          what={roleName(role.name)}
+          path={`/roles/${role.role_id}`}
+          onClose={() => setDeleting(false)}
+          onDone={() => {
+            onChanged();
+            onBack();
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -341,7 +364,8 @@ export function RolesPage() {
   const [params, setParams] = useSearchParams();
   const { rows, error, loading, reload } = useList<Role>("/roles");
   const [creating, setCreating] = React.useState(false);
-  const [del, setDel] = React.useState<Role | null>(null);
+  const [q, setQ] = React.useState("");
+  const [origin, setOrigin] = React.useState("");
   const all = React.useMemo(() => rows || [], [rows]);
   const openId = params.get("role");
   const open = openId ? all.find((r) => r.role_id === openId) : null;
@@ -378,23 +402,21 @@ export function RolesPage() {
       render: (r) =>
         r.is_system ? <Pill tone="mute">{tr("Starter")}</Pill> : <Pill tone="ok">{tr("Yours")}</Pill>,
     },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => (
-        <RowActions>
-          <Button size="sm" variant="outline" onClick={() => openRole(r.role_id)}>
-            {tr("Open")}
-          </Button>
-          {can("delete") && !r.is_system && (
-            <Button size="sm" variant="outline" onClick={() => setDel(r)}>
-              {tr("Delete")}
-            </Button>
-          )}
-        </RowActions>
-      ),
-    },
   ];
+
+  // Every role is here (the server sends them whole, for the pickers), so the
+  // search and the totals are this screen's own.
+  const word = q.trim().toLowerCase();
+  const found = all.filter((r) =>
+    [r.name, roleName(r.name), r.description].some((t) => String(t || "").toLowerCase().includes(word)),
+  );
+  const isStarter = (r: Role) => Boolean(r.is_system);
+  const figures = {
+    all: found.length,
+    starter: found.filter(isStarter).length,
+    yours: found.filter((r) => !isStarter(r)).length,
+  };
+  const shown = found.filter((r) => !origin || isStarter(r) === (origin === "STARTER"));
 
   return (
     <section className={shell}>
@@ -406,14 +428,34 @@ export function RolesPage() {
       />
       <HubTabs />
       <LiveRolesNotice className="mb-4" />
+      <StatusTotals
+        of={{ figures: rows && figures }}
+        value={origin}
+        onChange={setOrigin}
+        totals={[
+          ["", tr("Roles")],
+          ["STARTER", trc("Starter", "roles")],
+          ["YOURS", trc("Yours", "roles")],
+        ]}
+      />
+      <div className="mb-3 flex justify-end">
+        <Input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          aria-label={tr("Search roles")}
+          placeholder={tr("Search roles")}
+          className="w-full max-w-xs"
+        />
+      </div>
       <DataList
         columns={columns}
-        rows={rows}
+        rows={rows && shown}
         error={error}
         loading={loading}
         rowKey={(r) => r.role_id}
         onRowClick={(r) => openRole(r.role_id)}
-        empty={{ title: tr("No roles yet") }}
+        empty={word || origin ? { title: tr("No role matches") } : { title: tr("No roles yet") }}
       />
       {creating && (
         <RoleForm
@@ -424,15 +466,6 @@ export function RolesPage() {
             reload();
             if (saved?.role_id) openRole(saved.role_id);
           }}
-        />
-      )}
-      {del && (
-        <ConfirmDelete
-          title={tr("Delete Role")}
-          what={roleName(del.name)}
-          path={`/roles/${del.role_id}`}
-          onClose={() => setDel(null)}
-          onDone={reload}
         />
       )}
     </section>
