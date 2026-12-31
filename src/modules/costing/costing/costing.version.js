@@ -212,4 +212,4 @@ function roundsInForce(row, tasks) {
 }
 
 module.exports = {
-  roundStart, roundsInForce, propose, decide, describe, waiting: repo.waiting, lastApproved: repo.lastApproved, assertApproved };
+  roundStart, roundsInForce, propose, decide, describe, lock: repo.lock, waiting: repo.waiting, lastApproved: repo.lastApproved, assertApproved };

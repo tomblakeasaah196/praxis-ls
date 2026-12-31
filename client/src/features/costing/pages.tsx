@@ -4,6 +4,7 @@
  */
 import { pageShell } from "@/lib/layout";
 import { tr, trc, tv } from "@/lib/i18n";
+import { costingName } from "@/lib/record-label";
 import { readerName } from "@/lib/dict-label";
 import * as React from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
@@ -324,7 +325,7 @@ export function CostingPage() {
       label: tr("Reference"),
       render: (r) => (
         <span className="num font-medium text-foreground">
-          {r.doc_number || tr("Unnumbered Draft")}
+          {costingName(r.doc_number, r.client_name || r.request_ref || r.dossier_ref)}
         </span>
       ),
     },
@@ -481,7 +482,7 @@ export function CostingPage() {
       {sheetId && (
         <CostingSheet360Modal
           id={sheetId}
-          reference={sheetRecord?.doc_number}
+          reference={sheetRecord && costingName(sheetRecord.doc_number, sheetRecord.client_name || sheetRecord.request_ref || sheetRecord.dossier_ref)}
           onClose={closeSheet}
           onChanged={() => {
             list.reload();

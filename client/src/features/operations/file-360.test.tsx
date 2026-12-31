@@ -489,6 +489,23 @@ describe("Operations File 360 · the page", () => {
       expect(screen.queryByText("APPROVED_LOCKED")).toBeNull();
     });
 
+    it("keeps the way to a sheet that waits for its approval, and so for its number", async () => {
+      const waits = { doc_number: null, status: "SUBMITTED_FOR_APPROVAL" };
+      renderScreen(<OperationFile360Page />, {
+        routes: {
+          ...routes,
+          [`/operations/${ID}/360`]: {
+            ...withCosting,
+            costing: { ...withCosting.costing, ...waits },
+            people: { ...withCosting.people, costing: { ...withCosting.people.costing, ...waits } },
+          },
+        },
+        path: `/operations/files/${ID}?tab=people`,
+        pattern: "/operations/files/:fileId",
+      });
+      expect(await screen.findByRole("link", { name: "Draft costing" })).toHaveAttribute("href", "/costing/costing/c-1");
+    });
+
     it("credits whoever actually validated, not only whoever was asked to", async () => {
       renderPeople();
       await screen.findByRole("link", { name: "CST-2026-0043" });

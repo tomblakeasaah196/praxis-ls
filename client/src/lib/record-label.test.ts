@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import i18n from "./i18n";
-import { recordKind, recordLabel, recordLine, saysItsKind, sourceDocument, type RecordFacts } from "./record-label";
+import { costingName, recordKind, recordLabel, recordLine, saysItsKind, sourceDocument, type RecordFacts } from "./record-label";
 
 const inFrench = () => i18n.changeLanguage("fr");
 afterEach(() => i18n.changeLanguage("en"));
@@ -25,6 +25,14 @@ describe("a record waiting for approval", () => {
     expect(recordLabel("Draft credit note for Probe SARL")).toBe("Avoir en brouillon pour Probe SARL");
     expect(recordLabel("Draft supplier invoice from Garage SARL, B-12")).toBe("Facture fournisseur en brouillon de Garage SARL, B-12");
     expect(recordLabel("Draft supplier invoice")).toBe("Facture fournisseur en brouillon");
+  });
+
+  it("a costing is its number, or who it is for until its approval gives it one", async () => {
+    expect(costingName("SLAS-CST-2026-0004", "Probe SARL")).toBe("SLAS-CST-2026-0004");
+    expect(costingName(null, "Probe SARL")).toBe("Draft costing for Probe SARL");
+    expect(costingName()).toBe("Draft costing");
+    await inFrench();
+    expect(costingName(null, "Probe SARL")).toBe("Chiffrage en brouillon pour Probe SARL");
   });
 
   it("says what it is once, whatever its name starts with", async () => {

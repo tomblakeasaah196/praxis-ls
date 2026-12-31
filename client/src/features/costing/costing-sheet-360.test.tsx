@@ -624,6 +624,29 @@ describe("on a phone, a costing opens as a full-screen sheet", () => {
     vi.unstubAllGlobals();
   });
 
+  it("one with no number yet goes by who it is for, in the list and on its sheet", async () => {
+    const user = userEvent.setup();
+    const waits = { doc_number: null, status: "SUBMITTED_FOR_APPROVAL" };
+    renderScreen(<CostingPage />, {
+      path: "/costing/costing",
+      pattern: "/costing/costing",
+      routes: {
+        "/costings/kpis": { total: 2 },
+        "/costings/validators": [],
+        "/costings": [
+          { costing_id: ID, client_name: "Example Services", currency: "XAF", total_ttc: 1_311_750, ...waits },
+          { costing_id: "c-asked", client_name: null, request_ref: "SQ-2026-0012", currency: "XAF", total_ttc: 1, ...waits },
+        ],
+        [`/costings/${ID}`]: { ...SHEET, ...waits },
+        ...TAX_ROUTES,
+        "/operations": [],
+      },
+    });
+    expect((await screen.findAllByText("Draft costing for SQ-2026-0012")).length).toBeGreaterThan(0);
+    await user.click(screen.getAllByText("Draft costing for Example Services")[0]);
+    expect(await screen.findByRole("dialog", { name: "Draft costing for Example Services" })).toBeInTheDocument();
+  });
+
   it("a tap opens the worksheet over the register", async () => {
     const user = userEvent.setup();
     renderScreen(<CostingPage />, {

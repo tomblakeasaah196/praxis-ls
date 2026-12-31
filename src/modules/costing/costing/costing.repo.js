@@ -56,7 +56,7 @@ async function claimsOnLines(client, lineIds = []) {
   const { rows } = await client.query(
     `SELECT crl.costing_line_id,
             COUNT(*)::int                                   AS claim_count,
-            ARRAY_AGG(DISTINCT COALESCE(cr.doc_number, LEFT(cr.cash_request_id::text, 8))) AS doc_numbers
+            ARRAY_REMOVE(ARRAY_AGG(DISTINCT cr.doc_number), NULL) AS doc_numbers
        FROM cash_request_line crl
        JOIN cash_request cr ON cr.cash_request_id = crl.cash_request_id
       WHERE crl.costing_line_id = ANY($1::uuid[])

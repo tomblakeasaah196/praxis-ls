@@ -76,6 +76,7 @@ const GOODS_RECEIVED = {
  *   label  the record (a reference, a name, a subject); null means "no label yet"
  *   draft  optional, what one that has no label yet is called after its noun:
  *          "for Acme", so the line reads "Transit order for Acme, SLAS-OPS-2026-0012"
+ *   unlabelled  optional, the noun of one that has no label yet: "Draft costing" for Acme
  *   party  optional, the other party
  *   who    optional, the person it concerns
  */
@@ -242,10 +243,12 @@ const REGISTRY = {
     label: "t.ref",
     party: "t.company_name",
   },
-  // On a file, or for a request that has no file yet. Numbered when it is first
-  // submitted; until then it is named by who it is for, as a quotation is.
+  // On a file, or for a request that has no file yet. Numbered when it is
+  // approved (D1, 31/12/2026): its approver is asked about a draft, named by who
+  // it is for, "Draft costing for Acme".
   costing: {
     noun: "Costing",
+    unlabelled: "Draft costing",
     from:
       "costing t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN client_master dc ON dc.client_id = d.client_id " +
       "LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id LEFT JOIN client_master c ON c.client_id = q.client_id " +
@@ -422,7 +425,7 @@ function buildSql(entry) {
   return (
     `SELECT ${label}::text AS label, ` +
     `${entry.party ? `(${entry.party})::text` : "NULL::text"} AS party, ` +
-    `${entry.who ? `(${entry.who})::text` : "NULL::text"} AS who ` +
+    `${entry.who ? `(${entry.who})::text` : "NULL::text"} AS who${entry.unlabelled ? `, (${entry.label}) IS NULL AS unlabelled` : ""} ` +
     `FROM ${entry.from} WHERE ${entry.pk} = $1 LIMIT 1`
   );
 }
@@ -475,7 +478,7 @@ async function resolve(client, entityRef) {
     const row = rows && rows[0];
     const label = row ? clean(row.label) : null;
     if (!label) return null;
-    return { noun: entry.noun, label, party: clean(row.party), who: clean(row.who) };
+    return { noun: row.unlabelled ? entry.unlabelled : entry.noun, label, party: clean(row.party), who: clean(row.who) };
   });
 }
 
