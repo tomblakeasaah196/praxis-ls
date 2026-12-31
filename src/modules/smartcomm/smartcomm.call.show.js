@@ -113,6 +113,8 @@ async function assertPlace({ call_id: callId }) {
 }
 const makeRoom = ({ call_id: callId }) => room.makeRoom({ callId, maxPeople: PLACES });
 
+const rightsOf = (call, userId) => room.rightsOf({ mics_locked: true, presenter_id: call.presenter_id }, { user_id: userId });
+
 /**
  * The way in for one of the two: a pass that sends a picture for whoever shows,
  * and nothing for the other. NEVER A MICROPHONE: their voices have their own way.
@@ -120,7 +122,7 @@ const makeRoom = ({ call_id: callId }) => room.makeRoom({ callId, maxPeople: PLA
  */
 async function wayIn(call, me) {
   const [pass, relay] = await Promise.all([
-    room.passFor({ callId: call.call_id, userId: me, rights: room.rightsOf({ mics_locked: true, presenter_id: call.presenter_id }, { user_id: me }) }),
+    room.passFor({ callId: call.call_id, userId: me, rights: rightsOf(call, me) }),
     call.turn_token
       ? calls().iceForToken({ token: `${call.turn_token}-s${holds.sideOf(call, me) === "caller" ? 1 : 2}`, ttlSeconds: calls().credentialTtl(call) })
       : null,
@@ -150,7 +152,7 @@ async function end(client, call, me, where) {
   const now = await repo.clearPresenter(client, { callId: call.call_id, userId: me });
   if (!now) return { call_id: call.call_id, ...stateOf((await repo.findCall(client, call.call_id)) || call) };
   tell(now, where);
-  await closeUnlessShown(client, now.call_id);
+  await closeUnlessShown(client, now.call_id, me);
   return { call_id: now.call_id, ...stateOf(now) };
 }
 
@@ -164,10 +166,21 @@ async function cameBack(client, call, me, where) {
   return { ...state, screen_lost: true };
 }
 
-/** The other one may have begun meanwhile, in the same room. */
-async function closeUnlessShown(client, callId) {
+/** The other one may have begun meanwhile, in the same room: then whoever stopped
+ *  may stay in it to look, and sends nothing any more. */
+async function closeUnlessShown(client, callId, me) {
   const now = await repo.findCall(client, callId);
   if (!isLive(now) || !now.presenter_id) void closeRoom(callId);
+  else if (now.presenter_id !== me) void onlyLooks(now, me);
+}
+
+/** Nobody waits for it, and it never rejects. */
+async function onlyLooks(call, userId) {
+  try {
+    await room.setRights({ callId: call.call_id, userId, rights: rightsOf(call, userId) });
+  } catch (err) {
+    logger.warn({ callId: call.call_id, code: err.code }, "call: the right to share was not taken back in the room, their page has stopped");
+  }
 }
 
 /**

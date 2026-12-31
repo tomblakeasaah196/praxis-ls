@@ -63,6 +63,7 @@ vi.mock("./room-engine", () => ({
 }));
 
 import { UNSEEN_MS, pairShow, usePairShow } from "./pair-show";
+import { VoiceBeside } from "./voice-beside";
 
 const call = () => H.state.call as { presenter_id: string | null; people_rev: number };
 const rev = () => call()?.people_rev ?? 0;
@@ -236,7 +237,7 @@ describe("looking at theirs", () => {
     expect(room().did).toEqual(["asks"]);
     expect(H.asked).toEqual([["screen", "c1", null]]);
     H.state = { ...H.state, peerMuted: true };
-    expect(await room().d.heardBeside()).toEqual({ from: "bob", report: "their voice", muted: true });
+    expect(await room().d.heardBeside()).toEqual({ from: "bob", report: "their voice", muted: true, voice: expect.any(VoiceBeside) });
     act(() => says(null));
     await wait(0);
     expect(room().did.at(-1)).toBe("leave");

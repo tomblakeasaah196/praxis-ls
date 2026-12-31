@@ -23,6 +23,7 @@ vi.mock("./noise-suppression", () => ({
 }));
 
 import { LINE_DEAD_MS, NO_WORD_MS, RoomEngine, TAKE_OVER_MS, type RoomEvents } from "./room-engine";
+import { VoiceBeside } from "./voice-beside";
 
 const PASS = { url: "wss://calls.test", pass: "p1", relay: { turnConfigured: true, iceServers: [{ urls: ["turn:relay.test"], username: "u", credential: "c" }] } };
 const wait = async (ms: number) => void (await vi.advanceTimersByTimeAsync(ms));
@@ -621,7 +622,7 @@ describe("a cut, and the return", () => {
 
 describe("a screen in a call of two: a picture, and no voice in the room", () => {
   const held = () => { rooms.rights = { canPublish: false, canPublishSources: [] }; };
-  const beside = () => ({ from: "ama", report: null, muted: false });
+  const beside = () => ({ from: "ama", report: null, muted: false, voice: new VoiceBeside() });
 
   it("goes in without ever asking for a microphone, and knows that the other one is there", async () => {
     held();
@@ -651,11 +652,11 @@ describe("a screen in a call of two: a picture, and no voice in the room", () =>
     engine.leave();
     engine = start({ heardBeside: async () => beside() });
     const heardOf: unknown[] = [];
-    engine.picture.hear = (theirs, who) => void heardOf.push([[...theirs.keys()], who("ama")]);
+    engine.picture.hear = (theirs, who, _now, voice) => void heardOf.push([[...theirs.keys()], who("ama"), voice instanceof VoiceBeside]);
     engine.enter(PASS);
     await wait(0);
     rooms.comes("ama", { mic: false });
     await wait(1_000);
-    expect(heardOf.at(-1)).toEqual([["ama"], { muted: false, quality: null }]);
+    expect(heardOf.at(-1)).toEqual([["ama"], { muted: false, quality: null }, true]);
   });
 });

@@ -115,6 +115,25 @@ d("sharing a screen in a call of two", () => {
     expect(w.sfu.inside(id)).toEqual([]);
   });
 
+  it("the other one shares while the first one's Stop is still on its way: the room stays, and only they may send in it", async () => {
+    const repo = require("../../src/modules/smartcomm/smartcomm.call.repo");
+    const id = await talking();
+    await shows(ann, bob, id);
+    const may = (who) => w.sfu.open.get(id).people.get(who.id).may;
+    expect([may(ann), may(bob)]).toEqual([[TrackSource.SCREEN_SHARE], []]);
+    const clear = repo.clearPresenter;
+    const between = jest.spyOn(repo, "clearPresenter").mockImplementationOnce(async (...a) => {
+      const now = await clear(...a);
+      w.sfu.enter((await bob.ok.post(`/calls/${id}/show`, { on: true })).pass);
+      return now;
+    });
+    // Committed before Bob presses, as two presses a moment apart are.
+    await ann.ok.post(`/calls/${id}/show`, { on: false });
+    between.mockRestore();
+    expect((await rowOf(id)).shows).toBe("Bob");
+    expect([may(ann), may(bob)]).toEqual([[], [TrackSource.SCREEN_SHARE]]);
+  });
+
   it("the room was closed a moment too late: the next way in makes it again", async () => {
     const id = await talking();
     const said = await press(ann, id);
@@ -161,6 +180,24 @@ d("sharing a screen in a call of two", () => {
       for (const page of w.pages.filter((p) => p.callId === id)) page.dies();
       await w.pass(200);
       expect([w.sfu.inside(id), await rowOf(id)]).toEqual([null, { status: "ENDED", kind: "DIRECT", shows: null }]);
+    });
+
+    it("the job that closes what is left over: not while somebody shares, and always once the call is over", async () => {
+      const registry = require("../../src/services/tenant/registry.service");
+      const { closeLeftOver } = require("../../src/modules/smartcomm/smartcomm.group-call.clock");
+      const meta = await registry.resolveBySlug(w.slug);
+      const leftOver = () => registry.withTenantConnection(meta, "live", (c) => closeLeftOver(c), { viewer: "system" });
+      const id = await talking();
+      await shows(ann, bob, id);
+      await leftOver();
+      expect(w.sfu.pictures(id)).toEqual([ann.id]);
+      const open = w.sfu.open.get(id);
+      await ann.ok.post(`/calls/${id}/hangup`);
+      expect(w.sfu.inside(id)).toBeNull();
+      // The call server did not hear of it: the job finds the room.
+      w.sfu.open.set(id, open);
+      await leftOver();
+      expect(w.sfu.inside(id)).toBeNull();
     });
 
     it("somebody is added: while it rings the picture stays, and it ends with the call of two", async () => {

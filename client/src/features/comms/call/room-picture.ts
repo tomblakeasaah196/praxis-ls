@@ -18,6 +18,7 @@ import type { Pace } from "./group-show-stage";
 import { BrokenVoices, LineSpeed, PicturePace, type Heard } from "./picture-pace";
 import { rowsOf, type Report } from "./room-line";
 import { MOST_PICTURES, stir } from "./screen-capture";
+import type { HeardBeside, VoiceBeside } from "./voice-beside";
 
 type Library = typeof import("livekit-client");
 
@@ -257,20 +258,25 @@ export class RoomPicture {
   /**
    * With what was heard of everybody. A voice that is broken at its own end does
    * not count, or one bad line would take the picture from all; that of whoever
-   * shows does: there, the picture is what fills the line.
+   * shows does: there, the picture is what fills the line. `beside`: the one voice
+   * of a call of two, which has a connection of its own.
    */
-  hear(theirs: Map<string, Report>, who: (id: string) => Voice, now: number): void {
+  hear(theirs: Map<string, Report>, who: (id: string) => Voice, now: number, beside?: VoiceBeside): void {
     if (this.sent) void this.fitAgain(this.sent);
     if (!this.theirs || !this.d.looking()) return;
     const voices = new Map<string, Heard>();
+    let one: HeardBeside | null = null;
     for (const [id, report] of theirs) {
       const p = who(id);
       if (!p || p.muted || (p.quality === "poor" && id !== this.theirs.from)) continue;
       const row = rowsOf(report).find((r) => r.type === "inbound-rtp");
       const all = Number(row?.totalSamplesReceived);
-      if (all > 0) voices.set(id, { all, made: Math.max(0, Number(row!.concealedSamples ?? 0) - Number(row!.silentConcealedSamples ?? 0)) });
+      if (!(all > 0)) continue;
+      one = { all, made: Math.max(0, Number(row!.concealedSamples ?? 0) - Number(row!.silentConcealedSamples ?? 0)), waited: Number(row!.jitterBufferDelay ?? 0), sounds: Number(row!.jitterBufferEmittedCount ?? 0) };
+      voices.set(id, one);
     }
-    this.pace.hear(this.voices.worst(voices, now), this.speed.now(), now);
+    const worst = this.voices.worst(voices, now);
+    this.pace.hear(beside && one ? beside.harmed(one, worst, this.pace.now, now) : worst, this.speed.now(), now);
     this.look();
     void this.seeSpeed(this.theirs.track);
   }

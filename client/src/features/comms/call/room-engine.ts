@@ -28,6 +28,7 @@ import { callServerUrl, roomRtcConfig } from "./room-connect";
 import { bytesIn, levelOf, MyLine, readWord, sayWord, WORD_TOPIC, type Report, type Word } from "./room-line";
 import { RoomMic } from "./room-mic";
 import { RoomPicture, type PictureEvents } from "./room-picture";
+import type { VoiceBeside } from "./voice-beside";
 
 type Library = typeof import("livekit-client");
 let library: Library | null = null;
@@ -99,7 +100,7 @@ export type RoomEvents = {
   picture: PictureEvents;
   /** A call of two shares a screen in here and is heard somewhere else: the picture
    *  gives way to that voice. */
-  heardBeside?: () => Promise<{ from: string; report: Report; muted: boolean } | null>;
+  heardBeside?: () => Promise<{ from: string; report: Report; muted: boolean; voice: VoiceBeside } | null>;
 };
 
 type Person = {
@@ -673,7 +674,7 @@ export class RoomEngine {
 
   private async hearBeside(now: number): Promise<void> {
     const it = await this.d.heardBeside!();
-    if (it) this.picture.hear(new Map([[it.from, it.report]]), () => ({ muted: it.muted, quality: null }), now);
+    if (it) this.picture.hear(new Map([[it.from, it.report]]), () => ({ muted: it.muted, quality: null }), now, it.voice);
   }
 
   private listenFor(theirs: Map<string, Report>, now: number): void {

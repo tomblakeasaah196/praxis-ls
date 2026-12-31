@@ -29,6 +29,7 @@ import { groupShow } from "./group-session";
 import { GroupShow, theirsOf, type OnCall, type ShownCall } from "./group-show";
 import type { Report } from "./room-line";
 import { ScreenRoom } from "./screen-room";
+import { VoiceBeside } from "./voice-beside";
 
 /** The other one is heard and is not in the room: they do not see it. */
 export const UNSEEN_MS = 15_000;
@@ -50,7 +51,7 @@ const otherIn = (call: Call): string => (call.caller_id === myUserId() ? call.ca
 const lockedKey = (callId: string) => (tokenStore.isLocked() ? keyOfCall(callId) : null);
 
 /** The call of two this page is on, once it was answered. */
-let on: (OnCall & { shown: ShownCall; lostAt: number }) | null = null;
+let on: (OnCall & { shown: ShownCall; lostAt: number; voice: VoiceBeside }) | null = null;
 let said: string | null = null;
 const listeners = new Set<() => void>();
 const subscribe = (fn: () => void) => {
@@ -69,7 +70,8 @@ const room = new ScreenRoom({
   heardBeside: async () => {
     const it = directCall();
     const call = it && callNow().call;
-    return call ? { from: otherIn(call), report: (await it.engine.report()) as Report, muted: callNow().peerMuted } : null;
+    const voice = on?.voice;
+    return call && voice ? { from: otherIn(call), report: (await it.engine.report()) as Report, muted: callNow().peerMuted, voice } : null;
   },
   picture: {
     onPicture: (p) => pairShow.events.onPicture(p),
@@ -144,7 +146,7 @@ function follow(): void {
   if (on && on.callId !== callId) letGo();
   if (!callId) return;
   if (!on) {
-    on = { callId, stay: 0, get key() { return keyOfCall(callId); }, engine: room, shown: { ...shownIn(s), presenter_id: null }, lostAt: 0 };
+    on = { callId, stay: 0, get key() { return keyOfCall(callId); }, engine: room, shown: { ...shownIn(s), presenter_id: null }, lostAt: 0, voice: new VoiceBeside() };
   }
   const before = on.shown;
   on.shown = shownIn(s);
