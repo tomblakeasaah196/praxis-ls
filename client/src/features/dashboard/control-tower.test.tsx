@@ -429,7 +429,7 @@ describe("KpiStrip", () => {
     // badge, so an all-time SUM shipped labelled month-to-date.
     const cards = bandCards({ slots: [bandSlot()], currency: "XAF" });
     expect(cards[0].badge).toBe("Locked");
-    expect(cards[0].hint).toBe("Locked final invoices, all periods");
+    expect(cards[0].hint).toBe("Locked invoices less credit notes, all periods");
     expect(cards[0].value).toBe("226.0");
   });
 

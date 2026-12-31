@@ -65,7 +65,8 @@ async function listPR(client, q = {}, scopeIds = null) {
   return listed(rows, { limit, offset }, FIGURES);
 }
 /** The approved ones, the latest first: `id` for one of them, `q` reads the number, the reason, the department and the items. */
-async function listToOrder(client, { id = null, q = null, limit = null } = {}, scopeIds = null) {
+async function listToOrder(client, { id = null, q = null, limit = null, offset = 0 } = {}, scopeIds = null) {
+  const at = page({ limit: limit || 20, offset });
   const { rows } = await client.query(
     `SELECT pr.pr_id, pr.doc_number AS ref, pr.department, pr.justification, pr.created_at::date::text AS asked_on, u.full_name AS asked_by
        FROM purchase_request pr LEFT JOIN person_seen u ON u.user_id = pr.requested_by
@@ -73,8 +74,8 @@ async function listToOrder(client, { id = null, q = null, limit = null } = {}, s
         AND ($2::uuid[] IS NULL OR pr.scope_id IS NULL OR pr.scope_id = ANY($2))
         AND ($3::text IS NULL OR strpos(search_fold(concat_ws(' ', pr.doc_number, pr.justification, pr.department, u.full_name,
               (SELECT string_agg(l.label, ' ') FROM purchase_request_line l WHERE l.pr_id = pr.pr_id))), search_fold($3)) > 0)
-      ORDER BY pr.created_at DESC LIMIT $4`,
-    [id, scopeIds, String(q || "").trim() || null, Math.min(Math.max(Number(limit) || 20, 1), 100)],
+      ORDER BY pr.created_at DESC, pr.pr_id LIMIT $4 OFFSET $5`,
+    [id, scopeIds, String(q || "").trim() || null, at.limit, at.offset],
   );
   return rows;
 }
@@ -94,7 +95,7 @@ async function listMine(client, userId, q = {}) {
             (SELECT COUNT(*)::int FROM purchase_request_line l WHERE l.pr_id = pr.pr_id) AS line_count
        FROM purchase_request pr
       WHERE ${wh.join(" AND ")}
-      ORDER BY pr.created_at DESC
+      ORDER BY pr.created_at DESC, pr.pr_id
       LIMIT $1 OFFSET $2`,
     params,
   );

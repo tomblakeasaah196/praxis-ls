@@ -27,7 +27,7 @@ import { act, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose, optionsOf } from "@/test/choose";
 
-import { apiClientMock, apiError, authContextMock, renderScreen } from "@/test/screen-harness";
+import { apiClientMock, apiError, authContextMock, many, registerOf, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
@@ -734,6 +734,35 @@ describe("the picture and the statement (PR 3)", () => {
         String(p).includes("/statement/send") && (o as { method?: string })?.method === "POST");
       expect(sendCall).toBeTruthy();
       expect(sendCall?.[1]).toMatchObject({ body: { target: "channel" } });
+    });
+    postSpy.mockRestore();
+  });
+
+  it("sends it to any one person: found by name, past the first fifty (30/12/2026)", async () => {
+    const user = userEvent.setup();
+    const people = [
+      ...many(60, (n) => ({ user_id: `u-${n}`, full_name: `Colleague ${n}`, email: `c${n}@example.test` })),
+      { user_id: "u-last", full_name: "Zenab Oumarou", email: "zenab@example.test" },
+    ];
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({ reconciliation_id: "r-1" }), { "/smartcomm/colleagues": registerOf(people) }),
+    });
+    await pickFile(user);
+    await screen.findByText("Port Charges");
+    const postSpy = vi.spyOn(apiClient, "tenant");
+    await user.click(screen.getByRole("button", { name: /send…/i }));
+    const box = await screen.findByRole("dialog", { name: "Send the Statement" });
+    await user.click(within(box).getByRole("radio", { name: /Direct message/ }));
+    // Nobody named yet, so there is nobody to send it to.
+    expect(within(box).getByRole("button", { name: /^send$/i })).toBeDisabled();
+    await user.click(within(box).getByRole("button", { name: "To" }));
+    await user.type(await screen.findByRole("combobox", { name: "To" }), "zenab");
+    await user.click(await screen.findByRole("option", { name: "Zenab Oumarou" }, { timeout: 2000 }));
+    await user.click(within(box).getByRole("button", { name: /^send$/i }));
+    await waitFor(() => {
+      const sendCall = postSpy.mock.calls.find(([p, o]) =>
+        String(p).includes("/statement/send") && (o as { method?: string })?.method === "POST");
+      expect(sendCall?.[1]).toMatchObject({ body: { target: "direct", user_id: "u-last" } });
     });
     postSpy.mockRestore();
   });

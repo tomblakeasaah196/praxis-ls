@@ -24,7 +24,6 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/finance-api", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  loadClients: async () => [],
   loadEntities: async () => [],
   getInvoice: async () => h.invoice,
   updateInvoiceDraft: h.save,

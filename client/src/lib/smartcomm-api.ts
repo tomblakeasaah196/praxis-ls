@@ -754,15 +754,6 @@ export type PersonCard = {
 export const fetchPersonCard = (userId: string) =>
   tenant<PersonCard>(`/smartcomm/people/${encodeURIComponent(userId)}`);
 
-export const listColleagues = (opts: { q?: string; offset?: number; limit?: number } = {}) => {
-  const p = new URLSearchParams();
-  if (opts.q && opts.q.trim()) p.set("q", opts.q.trim());
-  if (opts.offset) p.set("offset", String(opts.offset));
-  if (opts.limit) p.set("limit", String(opts.limit));
-  const qs = p.toString();
-  return tenant<Colleague[]>(`/smartcomm/colleagues${qs ? `?${qs}` : ""}`);
-};
-
 /* ── The conversation menu (audit K4) and Group Info (16 Dec 2026) ───────────
  * Pin is the reader's own; there is no Mute. Leave is anyone's, in a group.
  * The photo, name, description and who is in it are for the group's owner and

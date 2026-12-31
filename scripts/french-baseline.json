@@ -99,7 +99,6 @@
   "Cost",
   "Depreciate",
   "Dispose",
-  "Failed to load.",
   "Fixed-asset register — acquisition builds the monthly deprec… #28740ea1",
   "Method",
   "New asset",
@@ -108,7 +107,6 @@
   "Schedule",
   "Status",
   "Tag",
-  "You don't have permission to view this.",
   "columns.label in <DataList>"
  ],
  "client/src/features/finance/chart-of-accounts.tsx": [
@@ -161,7 +159,6 @@
   "Draft saved",
   "Entries",
   "Entry validated and posted",
-  "Failed to load.",
   "General ledger journal entries — balanced-or-rejected, rever… #7b42f7e6",
   "Mandatory — the ledger rejects entries without a source ref.",
   "Narrative (optional)",
@@ -186,8 +183,6 @@
   "Validated",
   "Ventes",
   "Why it's being reversed",
-  "You don't have permission to view this.",
-  "c.label",
   "reversal",
   "· Cr"
  ],
@@ -250,7 +245,6 @@
   "DGI-2026-…",
   "DRAFT",
   "Declarations / Filing",
-  "Failed to load declarations.",
   "File a computed return to start the filing workflow.",
   "File a return",
   "File return",
@@ -269,7 +263,6 @@
   "TVA Return",
   "Use YYYY or YYYY-MM",
   "YYYY or YYYY-MM",
-  "You don't have permission to view declarations.",
   "filed",
   "filed · ${…}",
   "tabs.label in <ReportTabs>"
@@ -280,7 +273,6 @@
   "Cancel",
   "Current: ${…}",
   "EXP_LABEL[…]",
-  "Expires",
   "Expires On",
   "Insurance and visite-technique expiry — renew before they lapse.",
   "KIND_LABEL[…]",
@@ -307,13 +299,11 @@
   "Check out",
   "Check out vehicle",
   "Driver",
-  "In",
   "New Dispatch",
   "New dispatch",
   "No dispatches",
   "Odometer (Km)",
   "Optional — driver time is costed here on return",
-  "Out",
   "Out at ${…}",
   "Status",
   "Trip sheet ${…}",
@@ -329,7 +319,6 @@
   "Current: ${…}",
   "Driver",
   "EXP_LABEL[…]",
-  "Expires",
   "Expires On",
   "Issued On",
   "Licences and certifications per driver — renew before they expire.",
@@ -347,12 +336,9 @@
   "cols.label in <DataList>"
  ],
  "client/src/features/fleet/fuel.tsx": [
-  "All vehicles",
   "Cancel",
   "Cost",
-  "Date",
   "Fills",
-  "Filter by vehicle",
   "Fuel cost",
   "Litres",
   "Log a fuel fill to start tracking consumption.",
@@ -426,7 +412,6 @@
   "Open a maintenance job against a vehicle.",
   "Open one to start logging maintenance.",
   "Open work order",
-  "Opened",
   "Part / Labour",
   "Part / labour",
   "Preventive",
@@ -541,76 +526,44 @@
   "filled in"
  ],
  "client/src/features/procurement/goods-received.tsx": [
-  "+ Add line",
-  "Confirm receipt against a purchase order — per line.",
   "GRN ${…}",
-  "Good / damaged…",
-  "Item",
-  "Item description",
   "Lines",
   "New GRN",
   "No goods received",
-  "Partial delivery? Shortage? Damage?",
   "Pending",
   "Purchase Order",
   "Receipt notes (GRN) against purchase orders.",
   "Receipts",
-  "Received",
-  "Received lines",
-  "Record GRN",
-  "Record goods received",
   "Record receipt when a PO is delivered.",
   "Ref",
   "Send to warehouse",
   "Sent",
   "Supplier Inv. Ref",
-  "Supplier Invoice Ref",
   "Warehouse",
   "columns.label in <DataList>"
  ],
  "client/src/features/procurement/purchase-orders.tsx": [
-  "+ Add item",
-  "Account Name",
-  "Account Number",
-  "Advance Paid",
   "Approve",
   "Asks an approver to reopen this PO for correction. It return… #2fa015f6",
-  "Bank",
-  "Cash",
   "Category",
-  "Cheque",
-  "Create PO",
-  "Delivery Location",
   "Deny",
-  "Douala HQ",
-  "Due",
-  "Edit Purchase Order",
   "Issue",
-  "Items",
   "Kept on the PO as the audit trail, whether or not the reques… #d9cbc0e2",
-  "MoMo Number",
-  "Mobile money",
   "Net Payable",
-  "Network",
   "New PO",
-  "New Purchase Order",
   "No purchase orders",
-  "Order goods/services from a supplier.",
   "Orders raised to suppliers.",
   "PO ${…}",
   "POs",
-  "Payment Means",
   "Raise a PO to a supplier.",
   "Ref",
   "Request unlock",
-  "Save changes",
   "Spend",
   "Status",
   "Supplier",
   "Total",
   "Unlock",
   "Unlock requests",
-  "WHT % (Air)",
   "columns.label in <DataList>"
  ],
  "client/src/features/public/secure-link-page.tsx": [
@@ -683,7 +636,6 @@
   "New Success Story",
   "New story",
   "No eligible files match this search.",
-  "No named client",
   "No stories match",
   "No success stories yet",
   "Only completed, financially pending and closed files are eligible.",
@@ -872,7 +824,6 @@
  "client/src/features/wms/cycle-count.tsx": [
   "${…} line${…} off",
   "Cancel",
-  "Choose a location…",
   "Count physical stock against the system and submit any variance.",
   "Count stock against the system by location; variances raise… #b9bcef81",
   "Counted",
@@ -936,7 +887,6 @@
   "QA_LABEL[…]",
   "Rec.",
   "Receive goods and clear them through QA before putaway.",
-  "Received",
   "Received items",
   "Reject",
   "cols.label in <DataList>"
@@ -959,7 +909,6 @@
   "New item",
   "No movements",
   "No stock",
-  "On Hand",
   "On hand ${…} ${…} · ${…}",
   "Opening Qty",
   "Palettes malt (client)",
@@ -1034,10 +983,7 @@
  "client/src/features/wms/outbound.tsx": [
   "Add Item",
   "Add line",
-  "Choose stock…",
   "Create an order to start picking.",
-  "Created",
-  "Dispatched",
   "Dispatched ${…}",
   "Item",
   "Mark packed",
@@ -1057,8 +1003,7 @@
   "Start picking",
   "Status",
   "cols.label in <DataList>",
-  "columns.label in <LineTable>",
-  "on hand"
+  "columns.label in <LineTable>"
  ],
  "client/src/features/workspace/analytics/analytics-page.tsx": [
   "Africa/Douala",
@@ -1852,7 +1797,6 @@
   "The payroll could not be posted: this company has no Payroll… #64c463e6",
   "The payroll could not be posted: this company's books are no… #d1a56c3e",
   "The payroll could not be posted: {{month}} is closed in the… #6735f967",
-  "The payroll of {{month}} was cancelled: {{why}}",
   "unknown key \"{{k}}\"",
   "{{month}} is before this company's books start on {{booksSta… #5ff3eb24"
  ],
@@ -2320,7 +2264,6 @@
  ],
  "src/modules/procurement/goods_received/goods_received.service.js": [
   "A GRN needs received lines before it can be sent to the warehouse",
-  "PO must be APPROVED_LOCKED before goods can be received (is… #a6a492c7",
   "This GRN has already been sent to the warehouse"
  ],
  "src/modules/procurement/purchase_order/purchase_order.rules.js": [
@@ -2560,10 +2503,6 @@
  "src/modules/wms/inventory/inventory.controller.js": [
   "Inventory item not found"
  ],
- "src/modules/wms/inventory/inventory.repo.js": [
-  "Cannot sort by \"{{col}}\". Sortable fields: {{sortable}}.",
-  "unsupported sort field \"{{col}}\""
- ],
  "src/modules/wms/inventory/inventory.service.js": [
   "Cannot move stock {{state}} → {{state2}}",
   "Move would drive qty below zero ({{qty_on_hand}} + {{delta}})"
@@ -2653,7 +2592,6 @@
   "No finance account configured for role \"{{role}}\""
  ],
  "src/shared/crud/resource.js": [
-  "Cannot sort by \"{{col}}\". Sortable fields: {{allowed}}.",
   "Filter {{b}} are not supported here. Available: none.",
   "Filter {{b}} are not supported here. Available: {{sort}}.",
   "Filter {{b}} is not supported here. Available: none.",
@@ -2661,9 +2599,7 @@
   "Filters {{b}} are not supported here. Available: none.",
   "Filters {{b}} are not supported here. Available: {{sort}}.",
   "Filters {{b}} is not supported here. Available: none.",
-  "Filters {{b}} is not supported here. Available: {{sort}}.",
-  "Sorting is not available on this resource.",
-  "unsupported sort field \"{{col}}\""
+  "Filters {{b}} is not supported here. Available: {{sort}}."
  ],
  "src/shared/db/query-helpers.js": [
   "\"{{value}}\" is not a valid column name",

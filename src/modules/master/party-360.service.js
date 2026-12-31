@@ -19,7 +19,7 @@ const supplierScorecard = require("./supplier_scorecard.service");
 const { maskBank } = require("./_shared/confidential");
 const { keptSql } = require("../../shared/finance/deposits.sql");
 const { AppError } = require("../../utils/errors");
-const { owedSql, supplierOwedSql, billFrancsSql } = require("../../shared/finance/invoice-owed.sql");
+const { owedSql, netBilledSql, invoiceDateSql, supplierOwedSql, billFrancsSql } = require("../../shared/finance/invoice-owed.sql");
 const { receiptStatusSql } = require("../../shared/finance/receipts.sql");
 
 const INVOICE_LOCKED = ["ISSUED_LOCKED", "APPROVED_LOCKED", "POSTED_LOCKED"];
@@ -190,12 +190,13 @@ async function clientKpis(c, partyId, party) {
      FROM rem`,
     [partyId, INVOICE_LOCKED],
   );
+  // What was billed this year less what was credited this year, each paper in the
+  // year of its own date: a credit note never lowered it (30/12/2026).
   const ytd = await one(
     c,
-    `SELECT COALESCE(SUM(total_ttc), 0) AS v FROM invoice
-      WHERE client_id = $1 AND type = 'FINAL' AND status = ANY($2)
-        AND date_part('year', created_at) = date_part('year', CURRENT_DATE)`,
-    [partyId, INVOICE_LOCKED],
+    `SELECT ${netBilledSql("i", "total_ttc")} AS v FROM invoice i
+      WHERE i.client_id = $1 AND date_part('year', ${invoiceDateSql("i")}) = date_part('year', CURRENT_DATE)`,
+    [partyId],
   );
   const wip = await one(c, "SELECT COUNT(*) AS n FROM dossier_visible WHERE client_id = $1 AND status NOT IN ('COMPLETED', 'CANCELLED')", [partyId]);
   const limit = party.credit_limit === null || party.credit_limit === undefined ? null : Number(party.credit_limit);
@@ -265,14 +266,13 @@ async function clientDossier(c, { partyId, canSeeFinancials = false, viewer = nu
     await compliance.glParity(c, { kind: "client", partyId }),
   ];
   // Operations files for the dossier's Operations tab: each dossier with its
-  // status, billed value (FINAL invoices), and milestone progress. The value
-  // and milestone sub-queries reuse the exact shapes the operations list
-  // renders (operations_file.repo.listPaged) so both screens agree on a
-  // dossier's number and current stage.
+  // status, billed value and milestone progress. The value is what the file's own
+  // page says it billed, credit notes taken off; the milestone sub-queries are the
+  // operations list's, so both screens agree on a dossier's current stage.
   const dossiers = (await c.query(
     "SELECT d.dossier_id, d.ref, d.title, d.status, d.created_at, " +
       "st.name_en AS service_name, st.name_fr AS service_name_fr, " +
-      "(SELECT COALESCE(SUM(total_ttc) FILTER (WHERE status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')), 0) FROM invoice WHERE dossier_id = d.dossier_id AND type = 'FINAL') AS value, " +
+      `(SELECT ${netBilledSql("i", "total_ttc")} FROM invoice i WHERE i.dossier_id = d.dossier_id) AS value, ` +
       "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id) AS milestone_total, " +
       "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status = 'DONE') AS milestone_done, " +
       "(SELECT mi.label FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status IN ('IN_PROGRESS','PENDING') ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone, " +
@@ -282,7 +282,11 @@ async function clientDossier(c, { partyId, canSeeFinancials = false, viewer = nu
       "WHERE d.client_id = $1 ORDER BY d.created_at DESC LIMIT 25",
     [partyId],
   )).rows;
-  const invoices = (await c.query("SELECT invoice_id, doc_number, type, total_ttc, status, payment_due_on, created_at FROM invoice WHERE client_id = $1 ORDER BY created_at DESC LIMIT 25", [partyId])).rows;
+  const invoices = (await c.query(
+    `SELECT i.invoice_id, i.doc_number, i.type, i.total_ttc, i.status, i.payment_due_on, i.created_at, ${invoiceDateSql("i")} AS invoice_date
+       FROM invoice i WHERE i.client_id = $1 ORDER BY i.created_at DESC LIMIT 25`,
+    [partyId],
+  )).rows;
   const receipts = (await c.query(`SELECT r.receipt_id, r.amount, r.method, r.received_on, ${receiptStatusSql("r")} AS status FROM payment_receipt r WHERE r.client_id = $1 ORDER BY r.received_on DESC LIMIT 25`, [partyId])).rows;
   const advances = (await c.query(`SELECT a.advance_id, ${keptSql("a")} AS amount, a.applied_amount, a.received_on FROM advance a WHERE a.client_id = $1 AND ${keptSql("a")} > 0 ORDER BY a.received_on DESC LIMIT 25`, [partyId])).rows;
 

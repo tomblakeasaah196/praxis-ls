@@ -28,6 +28,7 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { SearchSelect } from "@/components/ui/search-select";
 import { PageError } from "./shared";
 import { useCan } from "@/lib/route-access";
+import { ALL_ACCOUNTS } from "@/lib/treasury-api";
 
 const TREASURY_KINDS = ["BANK", "CASH", "MOMO"];
 
@@ -198,7 +199,7 @@ function NewAccountForm({
 export function BankAccountsPage() {
   const can = useCan("MOD-09");
   const reload = useRefresh();
-  const { rows, error } = useList("/treasury-accounts");
+  const { rows, error } = useList(ALL_ACCOUNTS);
   const { rows: entities } = useList("/entities");
   const [createOpen, setCreateOpen] = React.useState(false);
   const [rowBusy, setRowBusy] = React.useState<string | null>(null);

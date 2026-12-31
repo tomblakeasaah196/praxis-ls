@@ -33,6 +33,34 @@ test.each(["constructor", "toString", "hasOwnProperty", "__defineGetter__", "__p
   },
 );
 
+/** `n` clients, given as a list that pages gives them, or whole whatever is asked. */
+const clients = (n, { pages }) => async ({ payload: { limit = 50, offset = 0 } }) => {
+  const all = Array.from({ length: n }, (_, i) => ({ id: `c${i + 1}`, name: `Client ${i + 1}` }));
+  return pages ? all.slice(offset, offset + Math.min(limit, 200)) : all;
+};
+
+/** What the field reads: fifty and the next, then fifty further on each time (client/src/lib/use-more-pages.ts). */
+async function pressLoadMore() {
+  const shown = [];
+  for (let offset = 0; ; offset += 50) {
+    const page = await service.options(client, { user, ref: "list_clients", limit: 51, offset });
+    shown.push(...page.slice(0, 50).map((o) => o.value));
+    if (page.length <= 50) return shown;
+  }
+}
+
+test.each([
+  ["a list that pages", { pages: true }],
+  ["a list that is given whole", { pages: false }],
+])("Load More reaches every row once: %s", async (_what, how) => {
+  // On each side of a page, and of the 200 rows one read gives.
+  for (const n of [0, 1, 50, 51, 100, 101, 200, 201, 251, 430]) {
+    mockRead.mockImplementation(clients(n, how));
+    expect(await pressLoadMore()).toEqual(Array.from({ length: n }, (_, i) => `c${i + 1}`));
+  }
+  mockRead.mockImplementation(async () => [{ id: "a1", name: "Acme" }]);
+});
+
 test("a registered read still runs and maps to options", async () => {
   const out = await service.options(client, { user, ref: "list_clients", limit: 10 });
   expect(out).toEqual([{ value: "a1", label: "Acme" }]);

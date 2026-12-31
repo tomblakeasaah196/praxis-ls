@@ -324,9 +324,11 @@ const SUMMARY_SQL = `
       FROM extra_charge_simulation e JOIN dossier_visible d ON d.dossier_id = e.dossier_id
      WHERE d.service_type_id = $1 GROUP BY e.currency
   ),
-  -- Billed: locked FINALs only, matching moneyRollup exactly so the Commercial
-  -- tab and the header's "Billed" tile cannot disagree. raised_count counts every
-  -- FINAL whatever its status, which is what the block below lists.
+  -- The invoices' own subtotal, above their list: locked FINALs only. What was
+  -- billed is this less the credit notes below (netBilled in the service), which
+  -- moneyRollup says for the header's "Billed" tile, so the two cannot disagree.
+  -- raised_count counts every FINAL whatever its status, which is what the block
+  -- below lists.
   billed AS (
     SELECT i.currency,
            COUNT(*) FILTER (WHERE i.status IN ${LOCKED})::int AS invoice_count,

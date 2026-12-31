@@ -38,14 +38,14 @@ describe("SearchSelect query", () => {
     renderIt();
     fireEvent.click(screen.getByRole("button", { name: "Costing" }));
     await waitFor(() => expect(tenantMock).toHaveBeenCalled());
-    expect(tenantMock).toHaveBeenLastCalledWith("/costings?limit=20");
+    expect(tenantMock).toHaveBeenLastCalledWith("/costings?limit=51");
   });
 
   it("sends the trimmed search word once one is typed", async () => {
     renderIt();
     fireEvent.click(screen.getByRole("button", { name: "Costing" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Costing" }), { target: { value: "  CST 12 " } });
-    await waitFor(() => expect(tenantMock).toHaveBeenLastCalledWith("/costings?q=CST%2012&limit=20"));
+    await waitFor(() => expect(tenantMock).toHaveBeenLastCalledWith("/costings?q=CST%2012&limit=51"));
   });
 
   it("treats spaces alone as no search word", async () => {

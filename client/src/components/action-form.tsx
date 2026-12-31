@@ -215,6 +215,8 @@ function Field({
           placeholder={tr("Search…")}
           getKey={(r) => String(r.value)}
           getLabel={(r) => String(r.label)}
+          // Any of the assistant's reads can stand behind this, and some search by nothing.
+          narrow
           onSelect={(r) => {
             onRefLabel?.(String(r.label));
             onChange(r.value);

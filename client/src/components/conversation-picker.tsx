@@ -67,8 +67,6 @@ export function ConversationPicker({
       getKey={keyOf}
       getLabel={subjectOf}
       renderRow={(row) => <ConversationRow of={row as unknown as MailConversation} />}
-      // Found by what was written in it, not only by its subject.
-      narrow={false}
       noMatch={tr("No conversation found. Search by a name, a subject or a word.")}
       onSelect={(row) => onChange(row as unknown as MailConversation)}
       onClear={() => onChange(null)}

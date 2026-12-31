@@ -27,6 +27,7 @@
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
+import { ProcedureSelect } from "@/components/record-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -35,7 +36,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState, EmptyState } from "@/components/ui/states";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { useResource, errMsg } from "@/lib/use-resource";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { money, num } from "@/lib/format";
@@ -46,6 +47,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { HR_RULE_CLEARABLE } from "./clear-on-edit";
 import { withClears } from "@/lib/clear-on-edit";
+import { pickedOf, type Picked } from "@/lib/picked";
 
 const KIND_TONE: Record<string, Tone> = {
   LATENESS: "warn",
@@ -86,8 +88,6 @@ function effectOptions() {
   );
 }
 
-type SopDoc = { sop_document_id: string; title: string };
-
 /* ══ New rule ══════════════════════════════════════════════════════════════
  *
  * There was no way to add a house rule. `RuleEditor` only ever opened an
@@ -98,8 +98,7 @@ type SopDoc = { sop_document_id: string; title: string };
  *
  */
 function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  // Every procedure a rule can point at (200 is the ceiling of one read).
-  const { rows: sops } = useList<SopDoc>("/sops?limit=200&offset=0");
+  const [procedure, setProcedure] = React.useState<Picked>(null);
   const [f, setF] = React.useState({
     code: "",
     name: "",
@@ -110,7 +109,6 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     auto_query: false,
     query_severity: "WARNING",
     query_due_days: "2",
-    sop_document_id: "",
   });
   const set = (k: string, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
@@ -137,7 +135,7 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         auto_query: f.auto_query,
         query_severity: f.query_severity as api.HrRule["query_severity"],
         query_due_days: Number(f.query_due_days) || 0,
-        sop_document_id: f.sop_document_id || null,
+        sop_document_id: procedure?.id ?? null,
         // Created OFF, always. Turning a rule on is the moment the company
         // starts moving money, and that is a decision somebody takes after
         // reading it — never a side effect of filling in a form.
@@ -232,14 +230,7 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         </div>
 
         <Field label={tr("Procedure It Enforces")} about={tr("A deduction an employee can trace to the handbook is a rule; one they cannot is a surprise.")}>
-          <Select value={f.sop_document_id} onChange={(e) => set("sop_document_id", e.target.value)}>
-            <option value="">{tr("None yet")}</option>
-            {(sops || []).map((d) => (
-              <option key={d.sop_document_id} value={d.sop_document_id}>
-                {d.title}
-              </option>
-            ))}
-          </Select>
+          <ProcedureSelect placeholder={tr("None yet")} value={procedure} onChange={setProcedure} clearable />
         </Field>
 
         {error && <ErrorState message={error} />}
@@ -265,8 +256,7 @@ function RuleEditor({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  // Every procedure a rule can point at (200 is the ceiling of one read).
-  const { rows: sops } = useList<SopDoc>("/sops?limit=200&offset=0");
+  const [procedure, setProcedure] = React.useState(() => pickedOf(rule.sop_document_id, rule.sop_title));
   const [f, setF] = React.useState({
     name: rule.name,
     description: rule.description || "",
@@ -275,7 +265,6 @@ function RuleEditor({
     auto_query: rule.auto_query,
     query_severity: rule.query_severity,
     query_due_days: String(rule.query_due_days),
-    sop_document_id: rule.sop_document_id || "",
   });
   const [tiers, setTiers] = React.useState(rule.tiers || []);
   const [busy, setBusy] = React.useState(false);
@@ -297,9 +286,7 @@ function RuleEditor({
         auto_query: f.auto_query,
         query_severity: f.query_severity,
         query_due_days: Number(f.query_due_days) || 0,
-        // "" is the "no document" option; the column is nullable, and sending
-        // an empty string would fail the uuid check rather than clearing it.
-        sop_document_id: f.sop_document_id || null,
+        sop_document_id: procedure?.id ?? null,
         ...(isLateness ? { tiers } : {}),
       }, rule, HR_RULE_CLEARABLE));
       onSaved();
@@ -352,17 +339,7 @@ function RuleEditor({
             className="sm:col-span-2"
             about={tr("Shown beside every charge this rule makes.")}
           >
-            <Select
-              value={f.sop_document_id}
-              onChange={(e) => set("sop_document_id", e.target.value)}
-            >
-              <option value="">{tr("No document linked")}</option>
-              {(sops || []).map((s) => (
-                <option key={s.sop_document_id} value={s.sop_document_id}>
-                  {s.title}
-                </option>
-              ))}
-            </Select>
+            <ProcedureSelect placeholder={tr("No document linked")} value={procedure} onChange={setProcedure} clearable />
           </Field>
         </div>
 

@@ -24,7 +24,7 @@ module.exports = {
     res.status(201).json({ data: r });
   }),
   // §3.4 — the master-ledger matrix (columns derived from the dictionary).
-  matrix: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.matrix(c, req.query)) })),
+  matrix: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.matrix(c, req.query, { every: true })) })),
   advances: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.advances(c, req.params.dossierId)) })),
   allocate: asyncHandler(async (req, res) =>
     res.status(201).json({ data: await req.tenantDb((c) => service.allocateAdvance(c, { advanceId: req.params.advanceId, dictionaryItemId: req.body.dictionary_item_id, amount: req.body.amount, note: req.body.note, actor: actor(req) })) })),

@@ -22,8 +22,15 @@ module.exports = {
   insertLine: (client, data) => appendLine(client, "outbound_line", "outbound_order_id", data),
   getLine: (client, lineId) => getById(client, "outbound_line", "outbound_line_id", lineId),
   updateLine: (client, lineId, patch) => updateOne(client, "outbound_line", "outbound_line_id", lineId, patch),
+  /** Each with the stock it takes: the screen named it from its own list, which holds the first 50. */
   async listLines(client, orderId) {
-    const { rows } = await listComplete(client, "SELECT * FROM outbound_line WHERE outbound_order_id = $1 ORDER BY line_no NULLS FIRST, outbound_line_id", [orderId], { label: "Outbound lines", ceiling: 5000 });
+    const { rows } = await listComplete(client,
+      `SELECT l.*, i.description AS item_name, i.sku AS item_sku
+         FROM outbound_line l
+         LEFT JOIN inventory_item i ON i.inventory_item_id = l.inventory_item_id
+        WHERE l.outbound_order_id = $1
+        ORDER BY l.line_no NULLS FIRST, l.outbound_line_id`,
+      [orderId], { label: "Outbound lines", ceiling: 5000 });
     return rows;
   },
 };

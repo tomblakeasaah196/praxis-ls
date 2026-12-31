@@ -10,10 +10,12 @@
  * manager on the employee form was one of them.
  *
  * So the term goes to the server, which matches name, job title and CNPS
- * number, and `truncated` reports a full page rather than pretending it is the
- * whole roster.
+ * number, and the list shows the first 50 with Load More under them
+ * (`lib/use-more-pages`).
  */
 import * as React from "react";
+import { useDebounced } from "@/lib/use-debounced";
+import { pageUrl, useMorePages } from "@/lib/use-more-pages";
 import { useList } from "@/lib/use-resource";
 
 export type EmployeeOption = {
@@ -37,37 +39,29 @@ export const employeeAddress = (e: EmployeeOption) =>
 export const employeeHaystack = (e: EmployeeOption) =>
   `${e.full_name || ""} ${e.staff_no || ""} ${e.job_title || ""} ${e.department || ""} ${employeeAddress(e)}`.toLowerCase();
 
-/** One page of matches: enough to choose from, short enough to read. */
-const PAGE = 20;
-
 /**
- * The roster, searched on the SERVER.
+ * The roster, searched on the SERVER, as the props `EmployeeSelect` takes.
  *
  * For any field whose candidates are "anybody on staff". The endpoint matches
- * name, job title and CNPS number, and `truncated` says when the page came back
- * full — because the whole point of replacing the `<select>` was to stop a list
- * from quietly ending at fifty.
+ * name, job title and CNPS number.
+ *
+ * @example
+ * const staff = useEmployeeSearch();
+ * <EmployeeSelect {...staff} value={id} onChange={…} />
  */
 export function useEmployeeSearch() {
   const [term, setTerm] = React.useState("");
   // Debounced: a five-letter name is one request, not five. 250ms is below the
   // point at which typing starts to feel like waiting.
-  const [query, setQuery] = React.useState("");
-  React.useEffect(() => {
-    const t = setTimeout(() => setQuery(term.trim()), 250);
-    return () => clearTimeout(t);
-  }, [term]);
-
-  const path = `/employees?limit=${PAGE}${query ? `&q=${encodeURIComponent(query)}` : ""}`;
-  const { rows, loading, error } = useList<EmployeeOption>(path);
+  const url = pageUrl("/employees", { q: useDebounced(term.trim(), 250) });
+  const { rows, loading, error } = useList<EmployeeOption>(url);
+  const pages = useMorePages(url, rows, { keyOf: (e) => e.employee_id });
   return {
-    employees: rows || [],
+    employees: pages.rows,
     loading,
     error,
-    // Hand this straight to `EmployeeSelect`'s `onSearch`. Stable, so the
-    // effect that reports the term does not re-fire on every render.
-    setTerm: React.useCallback((t: string) => setTerm(t), []),
-    /** The page came back full, so there are almost certainly more behind it. */
-    truncated: (rows || []).length >= PAGE,
+    /** Told what is typed above the list. */
+    onSearch: setTerm,
+    pages,
   };
 }

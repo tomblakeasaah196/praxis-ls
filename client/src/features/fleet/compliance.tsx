@@ -14,7 +14,8 @@ import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useRegister } from "@/lib/use-register";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { VehicleSelect } from "@/components/record-select";
+import { errMsg } from "@/lib/use-resource";
 import {
   dateFmt,
   enumLabel,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { useCan } from "@/lib/route-access";
+import type { Picked } from "@/lib/picked";
 
 const shell = pageShell.wide;
 const EXP_TONE: Record<ExpiryLevel, Tone> = {
@@ -54,9 +56,8 @@ function NewComplianceForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const vehicles = useResource(() => api.listVehicles(), []);
+  const [vehicle, setVehicle] = React.useState<Picked>(null);
   const [f, setF] = React.useState({
-    vehicle_id: "",
     kind: "insurance",
     expires_on: "",
   });
@@ -65,11 +66,12 @@ function NewComplianceForm({
   const [error, setError] = React.useState<string | null>(null);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!vehicle) return;
     setBusy(true);
     setError(null);
     try {
       await api.createCompliance({
-        vehicle_id: f.vehicle_id,
+        vehicle_id: vehicle.id,
         kind: f.kind,
         expires_on: f.expires_on || undefined,
       });
@@ -90,17 +92,7 @@ function NewComplianceForm({
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Vehicle")} required>
-          <Select
-            value={f.vehicle_id}
-            onChange={(e) => set("vehicle_id", e.target.value)}
-          >
-            <option value="">—</option>
-            {(vehicles.data || []).map((v) => (
-              <option key={v.vehicle_id} value={v.vehicle_id}>
-                {v.registration || v.vehicle_id.slice(0, 8)}
-              </option>
-            ))}
-          </Select>
+          <VehicleSelect value={vehicle} onChange={setVehicle} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Kind")} required>
@@ -129,7 +121,7 @@ function NewComplianceForm({
           >
             Cancel
           </Button>
-          <Button type="submit" loading={busy} disabled={!f.vehicle_id || busy}>
+          <Button type="submit" loading={busy} disabled={!vehicle || busy}>
             Add record
           </Button>
         </div>

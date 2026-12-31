@@ -1,7 +1,7 @@
 /**
- * What opening a file and editing one both ask: the client, the service, the
- * person in charge, and the carrier added on the spot. One copy, so the two
- * cannot come to ask differently.
+ * What opening a file and editing one both ask: the service, the person in
+ * charge, and the carrier added on the spot. One copy, so the two cannot come
+ * to ask differently. The client is `ClientSelect` (`components/record-select`).
  */
 import * as React from "react";
 import { Callout } from "@/components/ui/callout";
@@ -12,33 +12,6 @@ import type * as api from "@/lib/operations-api";
 
 /** What `<Field>` clones onto its control: its label, its error, its ⓘ. */
 type FieldProps = React.AriaAttributes & { id?: string };
-
-export type PickedClient = { id: string; name: string } | null;
-
-export function ClientSelect({
-  value,
-  onChange,
-  clearable,
-  disabled,
-  ...field
-}: FieldProps & { value: PickedClient; onChange: (c: PickedClient) => void; clearable?: boolean; disabled?: boolean }) {
-  return (
-    <SearchSelect
-      path="/clients"
-      label={tr("Client")}
-      value={value?.name ?? null}
-      placeholder={tr("Search clients…")}
-      disabled={disabled}
-      getKey={(r) => String(r.client_id)}
-      getLabel={(r) => String(r.name || "")}
-      onSelect={(r) => onChange({ id: String(r.client_id), name: String(r.name || "") })}
-      onClear={clearable ? () => onChange(null) : undefined}
-      id={field.id}
-      aria-invalid={field["aria-invalid"]}
-      aria-describedby={field["aria-describedby"]}
-    />
-  );
-}
 
 export type PickedPerson = { id: string; name: string } | null;
 

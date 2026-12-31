@@ -121,7 +121,6 @@ export type PartyExtras = {
   merged_into_id?: string | null;
 };
 
-export const listClients = () => tenant<Client[]>("/clients");
 export const getClientCredit = (id: string) =>
   tenant<{
     credit_limit: number | null;
@@ -225,7 +224,6 @@ export type SupplierInput = {
   withholding_rate?: number;
   registration_status?: string;
 };
-export const listSuppliers = () => tenant<Supplier[]>("/suppliers");
 export const createSupplier = (body: SupplierInput) =>
   tenant<Supplier>("/suppliers", { method: "POST", body });
 export const updateSupplier = (id: string, body: Partial<SupplierInput>) =>
@@ -1183,7 +1181,6 @@ export type TreasuryInput = {
   momo_network?: string;
   momo_fee_account?: string;
 };
-export const listTreasury = () => tenant<Treasury[]>("/treasury-accounts");
 export const createTreasury = (body: TreasuryInput) =>
   tenant<Treasury>("/treasury-accounts", { method: "POST", body });
 export const updateTreasury = (id: string, body: Partial<TreasuryInput>) =>
@@ -2163,7 +2160,7 @@ export type TaxJurisdiction = {
   is_active?: boolean;
 };
 export const listTaxJurisdictions = () =>
-  tenant<TaxJurisdiction[]>("/tax-jurisdictions");
+  tenant<TaxJurisdiction[]>("/tax-jurisdictions?limit=200");
 
 /**
  * The sales-applicable VAT codes across every jurisdiction, deduped.
@@ -2203,7 +2200,7 @@ export const listSalesTaxCodes = (): Promise<SalesTaxCodes> =>
 export async function listVatTaxCodes(
   side: "sales" | "purchases",
 ): Promise<SalesTaxCodes> {
-  const jurs = await tenant<TaxJurisdiction[]>("/tax-jurisdictions");
+  const jurs = await tenant<TaxJurisdiction[]>("/tax-jurisdictions?limit=200");
   const perJur = await Promise.all(
     (jurs || []).map(async (j) => {
       try {
@@ -2275,13 +2272,15 @@ export type DocumentType = Registry & {
    *  null for no exemption. Seeded product data, not a tenant toggle. */
   exempt_outside_country?: string | null;
 };
-export const listClientTypes = () => tenant<ClientType[]>("/client-types");
+/* The company's own short lists, asked for whole: the server sends 50 unasked,
+   and there were 54 document types, of which Settings showed the first 50. */
+export const listClientTypes = () => tenant<ClientType[]>("/client-types?limit=200");
 export const createClientType = (body: { code: string; name: string }) =>
   tenant<ClientType>("/client-types", { method: "POST", body });
 export const updateClientType = (id: string, body: Partial<ClientType>) =>
   tenant<ClientType>(`/client-types/${id}`, { method: "PATCH", body });
 export const listSupplierTypes = () =>
-  tenant<SupplierType[]>("/supplier-types");
+  tenant<SupplierType[]>("/supplier-types?limit=200");
 export const createSupplierType = (body: { code: string; name: string }) =>
   tenant<SupplierType>("/supplier-types", { method: "POST", body });
 export const updateSupplierType = (id: string, body: Partial<SupplierType>) =>
@@ -2290,7 +2289,7 @@ export const listDocumentTypes = (
   appliesTo?: "CLIENT" | "SUPPLIER" | "ENTITY",
 ) =>
   tenant<DocumentType[]>(
-    `/party-document-types${appliesTo ? `?applies_to=${appliesTo}` : ""}`,
+    `/party-document-types?limit=200${appliesTo ? `&applies_to=${appliesTo}` : ""}`,
   );
 export const createDocumentType = (body: {
   code: string;
@@ -2598,6 +2597,8 @@ export type Client360 = {
     total_ttc: number;
     status?: string;
     payment_due_on?: string | null;
+    /** The day it was issued; the day a draft was first saved. */
+    invoice_date?: string | null;
   }[];
   receipts: Receipt[];
   advances: {

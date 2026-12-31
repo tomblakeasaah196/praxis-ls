@@ -18,8 +18,8 @@
  *
  * So this searches on the server (`/employees?q=`, matched against name, job
  * title and CNPS number) and never pretends to hold the whole roster. It shows
- * the first page of matches and says so — "keep typing to narrow" is honest
- * where a silently truncated dropdown is not.
+ * the first 50 matches and, under them, Load More for the next 50
+ * (`lib/use-more-pages`).
  *
  * ── POPOVER REFACTOR ───────────────────────────────────────────────────────
  *
@@ -43,7 +43,9 @@
 import * as React from "react";
 import * as RadixPopover from "@radix-ui/react-popover";
 import { Input } from "@/components/ui/input";
+import { LoadMore } from "@/components/ui/load-more";
 import { useList } from "@/lib/use-resource";
+import { pageUrl, useActiveRow, useMorePages } from "@/lib/use-more-pages";
 import { cn } from "@/lib/cn";
 import { useScrollWhenLocked } from "@/lib/use-scroll-when-locked";
 import { tr, tv } from "@/lib/i18n";
@@ -68,9 +70,6 @@ export type EmployeeHit = {
   email?: string | null;
   cnps_number?: string | null;
 };
-
-/** One page of matches. Enough to choose from, short enough to read. */
-const PAGE = 15;
 
 export function EmployeePicker({
   onPick,
@@ -97,8 +96,8 @@ export function EmployeePicker({
   /**
    * Where to search. `/employees` needs the employee master (MOD-02) and
    * returns the whole record; a screen whose users do not hold it passes a
-   * narrower read that answers `?q=&limit=` with the same row shape — the
-   * account manager picker's `/clients/account-manager-candidates`.
+   * narrower read that answers `?q=&limit=&offset=` with the same row shape —
+   * the account manager picker's `/clients/account-manager-candidates`.
    */
   source?: string;
   /** The label stays for a screen reader but is not drawn, when a heading
@@ -123,19 +122,23 @@ export function EmployeePicker({
     return () => clearTimeout(t);
   }, [term]);
 
-  const path = `${source}?active=true&limit=${PAGE}${query ? `&q=${encodeURIComponent(query)}` : ""}`;
+  const path = pageUrl(`${source}?active=true${requireAccount ? "&has_account=true" : ""}`, { q: query });
   const { rows, loading, error } = useList<EmployeeHit>(path);
-  const hits = (rows || []).filter(
-    (r) => !exclude?.has(r.employee_id) && (!requireAccount || Boolean(r.account_user_id)),
-  );
-  // The page came back full, so there are almost certainly more behind it.
-  const maybeMore = (rows || []).length >= PAGE;
+  const pages = useMorePages(open ? path : null, rows, {
+    keyOf: (r) => r.employee_id,
+    keep: (r) => !exclude?.has(r.employee_id) && (!requireAccount || Boolean(r.account_user_id)),
+  });
+  const hits = pages.rows;
+  const waiting = loading || (pages.loading && !hits.length);
+  const cursor = useActiveRow(hits.length, pages);
+  const rowId = (e: EmployeeHit) => `${listboxId}-${e.employee_id}`;
 
   const handlePick = (employee: EmployeeHit) => {
     onPick(employee);
     setTerm("");
     setQuery("");
     setOpen(false);
+    cursor.reset();
   };
 
   return (
@@ -169,6 +172,7 @@ export function EmployeePicker({
               aria-autocomplete="list"
               aria-required={required || undefined}
               aria-haspopup="listbox"
+              aria-activedescendant={open && hits[cursor.active] ? rowId(hits[cursor.active]) : undefined}
               onFocus={() => {
                 if (!disabled) setOpen(true);
               }}
@@ -179,10 +183,19 @@ export function EmployeePicker({
               }}
               onChange={(e) => {
                 setTerm(e.target.value);
+                cursor.reset();
                 if (!disabled) setOpen(true);
               }}
               onKeyDown={(e) => {
-                if (e.key === "Escape" && open) {
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  if (open) cursor.move(e.key === "ArrowDown" ? 1 : -1);
+                  else setOpen(true);
+                } else if (e.key === "Enter" && open && hits[cursor.active]) {
+                  // With nobody under the cursor, Enter belongs to the form.
+                  e.preventDefault();
+                  handlePick(hits[cursor.active]);
+                } else if (e.key === "Escape" && open) {
                   e.preventDefault();
                   setOpen(false);
                 }
@@ -224,65 +237,55 @@ export function EmployeePicker({
             {/* Fixed max-height with internal scroll — mirrors
                 smart-country-picker's max-h-64 overflow-auto pattern so the
                 dialog footer never moves as the roster grows. */}
-            <div
-              ref={listRef}
-              id={listboxId}
-              role="listbox"
-              aria-label={label}
-              className="max-h-64 overflow-auto p-1"
-            >
+            <div ref={listRef} className="max-h-64 overflow-auto p-1">
+              <ul id={listboxId} role="listbox" aria-label={label} className="m-0 list-none p-0">
+                {hits.map((e, i) => (
+                  <li key={e.employee_id} role="presentation">
+                    <button
+                      {...cursor.rowProps(i)}
+                      type="button"
+                      role="option"
+                      id={rowId(e)}
+                      aria-selected={i === cursor.active}
+                      disabled={disabled}
+                      onClick={() => handlePick(e)}
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left focus-visible:bg-muted focus-visible:outline-none",
+                        i === cursor.active ? "bg-muted" : "hover:bg-muted",
+                        disabled && "cursor-not-allowed opacity-50",
+                      )}
+                    >
+                      <span className="min-w-0 flex-1">
+                        {/* The name has the line to itself: beside the staff
+                            number it was cut in a narrow column, and the name
+                            is what tells two people apart. */}
+                        <span className="block truncate text-sm font-medium text-foreground" title={e.full_name || undefined}>
+                          {e.full_name || e.employee_id.slice(0, 8)}
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                          {[e.staff_no, e.job_title, e.department].filter(Boolean).join(" · ") ||
+                            tr("No job title on the record")}
+                        </span>
+                      </span>
+                      <span aria-hidden className="shrink-0 text-xs text-muted-foreground">
+                        ›
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
               {error ? (
                 <p className="px-3 py-4 text-sm text-[rgb(var(--bad))]">{error}</p>
-              ) : loading ? (
+              ) : waiting ? (
                 <p className="px-3 py-4 micro">{tr("Searching…")}</p>
+              ) : pages.more ? (
+                <LoadMore pages={pages} onPress={cursor.loadMore} />
               ) : hits.length === 0 ? (
                 <p className="px-3 py-4 micro">
                   {query ? tv("Nobody matches “{{q}}”.", { q: query }) : tr("No active employees.")}
                 </p>
-              ) : (
-                <ul className="m-0 list-none p-0">
-                  {hits.map((e) => (
-                    <li key={e.employee_id} role="presentation">
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={false}
-                        disabled={disabled}
-                        onClick={() => handlePick(e)}
-                        className={cn(
-                          "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none",
-                          disabled && "cursor-not-allowed opacity-50",
-                        )}
-                      >
-                        <span className="min-w-0 flex-1">
-                          {/* The name has the line to itself: beside the staff
-                              number it was cut in a narrow column, and the name
-                              is what tells two people apart. */}
-                          <span className="block truncate text-sm font-medium text-foreground" title={e.full_name || undefined}>
-                            {e.full_name || e.employee_id.slice(0, 8)}
-                          </span>
-                          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                            {[e.staff_no, e.job_title, e.department].filter(Boolean).join(" · ") ||
-                              tr("No job title on the record")}
-                          </span>
-                        </span>
-                        <span aria-hidden className="shrink-0 text-xs text-muted-foreground">
-                          ›
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              ) : null}
             </div>
-
-            {/* Honesty note — inside the popover so it never pushes the dialog
-                footer. Shown when the server page came back full. */}
-            {maybeMore && (
-              <div className="border-t bg-popover px-3 py-2 text-xs text-muted-foreground">
-                {tv("Showing the first {{n}} matches. Keep typing to narrow.", { n: PAGE })}
-              </div>
-            )}
           </RadixPopover.Content>
         </RadixPopover.Portal>
       </RadixPopover.Root>

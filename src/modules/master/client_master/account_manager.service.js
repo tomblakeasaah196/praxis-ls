@@ -24,6 +24,7 @@ const notifications = require("../../notification/notification.service");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
+const { page } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { acrossTheWall } = require("../../../shared/db/viewer");
 const { logger } = require("../../../config/logger");
@@ -140,9 +141,9 @@ async function set(c, { clientId, userId = null, actor = {} }) {
  * ACTIVE one — the same "oldest" the employee list picks, minus the logins an
  * alert could not reach.
  */
-async function candidates(c, { q = "", limit = 15 } = {}) {
+async function candidates(c, { q = "", limit = 15, offset = 0 } = {}) {
   const term = String(q || "").trim().slice(0, 80);
-  const n = Math.min(Math.max(Number(limit) || 15, 1), 50);
+  const at = page({ limit: limit || 15, offset });
   const { rows } = await c.query(
     `SELECT e.employee_id, e.full_name, e.job_title, e.department, u.user_id AS account_user_id
        FROM employee e
@@ -155,9 +156,9 @@ async function candidates(c, { q = "", limit = 15 } = {}) {
        ) u ON true
       WHERE e.is_active = true
         AND ($1 = '' OR e.full_name ILIKE '%' || $1 || '%' OR e.job_title ILIKE '%' || $1 || '%')
-      ORDER BY e.full_name ASC
-      LIMIT $2`,
-    [term, n],
+      ORDER BY e.full_name ASC, e.employee_id
+      LIMIT $2 OFFSET $3`,
+    [term, at.limit, at.offset],
   );
   return rows;
 }

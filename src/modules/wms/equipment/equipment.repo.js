@@ -1,6 +1,6 @@
 /**
  * WMS-equipment repository (MOD-37). Factory base + a bespoke joined/filtered
- * list (location slot, filter by status/location).
+ * list (location slot, who has it, filter by status/location).
  */
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
@@ -33,9 +33,10 @@ module.exports = {
     if (q.q) { params.push("%" + q.q + "%"); wh.push("we.label ILIKE $" + params.length); }
     const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
     const { rows } = await client.query(
-      `SELECT we.*, wl.zone, wl.aisle, wl.rack, wl.bin, ${ORDER.changed}, ${TOTAL_COL}
+      `SELECT we.*, wl.zone, wl.aisle, wl.rack, wl.bin, p.full_name AS assigned_to_name, ${ORDER.changed}, ${TOTAL_COL}
          FROM wms_equipment we
          LEFT JOIN warehouse_location wl ON wl.location_id = we.location_id
+         LEFT JOIN person_seen p ON p.user_id = we.assigned_to
          ${where}
         ORDER BY ${ORDER.by(q, "we.label")}, we.wms_equipment_id
         LIMIT $1 OFFSET $2`,

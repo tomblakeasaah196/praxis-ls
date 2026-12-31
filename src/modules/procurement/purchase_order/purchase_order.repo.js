@@ -54,6 +54,13 @@ async function listPO(client, q = {}) {
   const wh = ["1=1"];
   if (q.status) { filters.push(q.status); wh.push("status = $" + filters.length); }
   if (q.supplier_id) { filters.push(q.supplier_id); wh.push("supplier_id = $" + filters.length); }
+  // By its number or its supplier, as they are called now or as the paper prints them.
+  const words = String(q.q || "").trim();
+  if (words) {
+    filters.push(words);
+    wh.push(`strpos(search_fold(concat_ws(' ', doc_number, supplier_name,
+              (SELECT s.name FROM supplier_master s WHERE s.supplier_id = purchase_order.supplier_id))), search_fold($${filters.length})) > 0`);
+  }
   // The orders goods may still arrive on (BIL-13).
   if (String(q.to_receive || "") === "1") { filters.push(OPEN); wh.push("status = ANY($" + filters.length + ")"); }
   const where = wh.join(" AND ");

@@ -15,18 +15,18 @@ import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { DictionaryItemSelect } from "@/components/catalogue-select";
+import { SupplierSelect } from "@/components/record-select";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
-import { useList, errMsg } from "@/lib/use-resource";
-import type { Supplier } from "@/lib/masterdata-api";
+import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/procurement-api";
+import { pickedOf } from "@/lib/picked";
 import { OrderRequest } from "./order-request";
 import { reasonSaid } from "./order-words";
 import { purchaseOrderPatch } from "./purchase-order-model";
 
 const EMPTY_FORM = {
-  supplier_id: "",
   dossier_id: "",
   expense_category: "OPERATIONS",
   currency: "XAF",
@@ -57,15 +57,9 @@ export function PurchaseOrderForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { rows: suppliers } = useList<Supplier>("/suppliers");
-  const usableSuppliers = (suppliers || []).filter(
-    (s) => s.registration_status === "ACTIVE"
-      && s.verification_status === "VERIFIED"
-      && s.avl_status === "APPROVED",
-  );
+  const [supplier, setSupplier] = React.useState(() => pickedOf(initial?.supplier_id, initial?.supplier_name));
   const [f, setF] = React.useState(() => ({
     ...EMPTY_FORM,
-    supplier_id: initial?.supplier_id || "",
     dossier_id: initial?.dossier_id || "",
     expense_category: initial?.expense_category || "OPERATIONS",
     currency: initial?.currency || "XAF",
@@ -160,7 +154,7 @@ export function PurchaseOrderForm({
       pr_id: without ? null : (request?.pr_id ?? null),
       no_request_reason: without ? noRequest.reason : null,
       no_request_note: without ? noRequest.note.trim() || null : null,
-      supplier_id: f.supplier_id || undefined,
+      supplier_id: supplier?.id,
       dossier_id: f.dossier_id || undefined,
       expense_category: f.expense_category as api.PurchaseOrderInput["expense_category"],
       currency: f.currency || undefined,
@@ -231,18 +225,11 @@ export function PurchaseOrderForm({
           onNoRequest={setNoRequest}
         />
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label={tr("Supplier")}>
-            <Select
-              value={f.supplier_id}
-              onChange={(e) => set("supplier_id", e.target.value)}
-            >
-              <option value="">—</option>
-              {usableSuppliers.map((s) => (
-                <option key={s.supplier_id} value={s.supplier_id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+          <Field
+            label={tr("Supplier")}
+            about={tr("Only suppliers who are active, verified and approved are listed.")}
+          >
+            <SupplierSelect value={supplier} onChange={setSupplier} clearable />
           </Field>
           <OperationsFilePicker
             label={tr("Operations file")}
@@ -351,9 +338,10 @@ export function PurchaseOrderForm({
             {items.map((it, i) => (
               <div
                 key={i}
-                className="grid grid-cols-[1fr_80px_120px_auto] items-end gap-2"
+                className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 sm:grid-cols-[1fr_80px_120px_auto]"
               >
-                <Field label={tr("Item")}>
+                {/* On a phone the item has a row of its own, over its figures. */}
+                <Field label={tr("Item")} className="col-span-full sm:col-span-1">
                   <DictionaryItemSelect
                     value={it.dictionary_item_id}
                     valueLabel={it.label}

@@ -47,7 +47,6 @@ vi.mock("@/lib/masterdata-api", async (importOriginal) => ({
 }));
 vi.mock("@/lib/finance-api", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  loadClients: async () => [],
   loadEntities: async () => [],
   getInvoice: async () => h.invoice,
   getSalesVat: async () => h.company,

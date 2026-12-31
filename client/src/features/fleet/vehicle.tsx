@@ -23,7 +23,9 @@ import { PageHeader } from "@/components/data-list";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { RecordDetails } from "@/components/record-details";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { LoadMore } from "@/components/ui/load-more";
+import { useList, errMsg } from "@/lib/use-resource";
+import { countOf, pageUrl, useMorePages } from "@/lib/use-more-pages";
 import { usePartyRegister, REGISTER_PAGE_SIZE } from "@/features/masterdata/party-register";
 import { money, num, dateFmt, dateTimeFmt, enumLabel } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
@@ -108,6 +110,13 @@ const Td = ({ children, r }: { children?: React.ReactNode; r?: boolean }) => (
   <td className={`px-3 py-1.5 ${r ? "text-right num" : ""}`}>{children}</td>
 );
 
+/** One of a vehicle's lists: the latest fifty, and fifty more on each press of Load More. */
+function useHistory<T>(path: string, vehicleId: string, keyOf: (row: T) => string) {
+  const url = pageUrl(`${path}?vehicle_id=${encodeURIComponent(vehicleId)}`);
+  const first = useList<T>(url);
+  return useMorePages(url, first.rows, { keyOf });
+}
+
 function VehicleDetail({
   vehicle: initial,
   onChanged,
@@ -125,21 +134,13 @@ function VehicleDetail({
   const [error, setError] = React.useState<string | null>(null);
 
   const vid = vehicle.vehicle_id;
-  // Server-side per-vehicle filters so history is complete (not just the first
-  // page of a global list); refetches when the selected vehicle changes.
-  const wo = useResource(() => api.listWorkOrders(vid), [vid]);
-  const disp = useResource(() => api.listDispatch(vid), [vid]);
-  const comp = useResource(() => api.listVehicleCompliance(vid), [vid]);
-  const fuel = useResource(() => api.listFuel(vid), [vid]);
-  const inc = useResource(() => api.listIncidents(vid), [vid]);
-
-  const forVeh = <T extends { vehicle_id?: string | null }>(rows: T[] | null) =>
-    (rows || []).filter((r) => r.vehicle_id === vid);
-  const woRows = forVeh(wo.data),
-    dispRows = forVeh(disp.data),
-    compRows = forVeh(comp.data),
-    fuelRows = forVeh(fuel.data),
-    incRows = forVeh(inc.data);
+  // Asked of the server for this vehicle, so each history is its own and can
+  // be read to its end, not the vehicle's share of a page of everybody's.
+  const wo = useHistory<api.WorkOrder>("/work-orders", vid, (r) => r.work_order_id);
+  const disp = useHistory<api.Dispatch>("/dispatch", vid, (r) => r.fleet_dispatch_id);
+  const comp = useHistory<api.VehicleCompliance>("/vehicle-compliance", vid, (r) => r.compliance_id);
+  const fuel = useHistory<api.FuelLog>("/fuel", vid, (r) => r.fuel_log_id);
+  const inc = useHistory<api.Incident>("/incidents", vid, (r) => r.fleet_incident_id);
 
   async function toStatus(s: string) {
     setBusy(s);
@@ -154,13 +155,7 @@ function VehicleDetail({
     }
   }
 
-  const counts: Record<Tab, number> = {
-    "Work orders": woRows.length,
-    Dispatch: dispRows.length,
-    Compliance: compRows.length,
-    Fuel: fuelRows.length,
-    Incidents: incRows.length,
-  };
+  const lists = { "Work orders": wo, Dispatch: disp, Compliance: comp, Fuel: fuel, Incidents: inc } satisfies Record<Tab, unknown>;
 
   return (
     <div className="space-y-4">
@@ -213,12 +208,12 @@ function VehicleDetail({
         onChange={setTab}
         sticky
         className="mb-4"
-        tabs={TABS.map((t) => ({ value: t, label: t, count: counts[t] }))}
+        tabs={TABS.map((t) => ({ value: t, label: t, count: countOf(lists[t]) }))}
       />
 
       {tab === "Work orders" && (
         <MiniTable
-          empty={woRows.length === 0}
+          empty={wo.rows.length === 0}
           head={
             <>
               <Th>{tr("Kind")}</Th>
@@ -229,7 +224,7 @@ function VehicleDetail({
             </>
           }
         >
-          {woRows.map((r) => (
+          {wo.rows.map((r) => (
             <tr key={r.work_order_id}>
               <Td>{enumLabel(r.kind)}</Td>
               <Td>{r.description || "—"}</Td>
@@ -244,11 +239,9 @@ function VehicleDetail({
           ))}
         </MiniTable>
       )}
-      {tab === "Work orders" && <RecordDetails kind="vehicle" id={vehicle.vehicle_id} readWith={vehicle} />}
-
       {tab === "Dispatch" && (
         <MiniTable
-          empty={dispRows.length === 0}
+          empty={disp.rows.length === 0}
           head={
             <>
               <Th>{tr("Driver")}</Th>
@@ -259,7 +252,7 @@ function VehicleDetail({
             </>
           }
         >
-          {dispRows.map((r) => (
+          {disp.rows.map((r) => (
             <tr key={r.fleet_dispatch_id}>
               <Td>{r.driver_name || "—"}</Td>
               <Td>
@@ -278,7 +271,7 @@ function VehicleDetail({
       )}
       {tab === "Compliance" && (
         <MiniTable
-          empty={compRows.length === 0}
+          empty={comp.rows.length === 0}
           head={
             <>
               <Th>{tr("Kind")}</Th>
@@ -287,7 +280,7 @@ function VehicleDetail({
             </>
           }
         >
-          {compRows.map((r) => (
+          {comp.rows.map((r) => (
             <tr key={r.compliance_id}>
               <Td>{enumLabel(r.kind)}</Td>
               <Td>{dateFmt(r.expires_on)}</Td>
@@ -306,7 +299,7 @@ function VehicleDetail({
       )}
       {tab === "Fuel" && (
         <MiniTable
-          empty={fuelRows.length === 0}
+          empty={fuel.rows.length === 0}
           head={
             <>
               <Th>{tr("When")}</Th>
@@ -316,7 +309,7 @@ function VehicleDetail({
             </>
           }
         >
-          {fuelRows.map((r) => (
+          {fuel.rows.map((r) => (
             <tr key={r.fuel_log_id}>
               <Td>{dateFmt(r.created_at)}</Td>
               <Td r>{num(r.odometer)}</Td>
@@ -328,7 +321,7 @@ function VehicleDetail({
       )}
       {tab === "Incidents" && (
         <MiniTable
-          empty={incRows.length === 0}
+          empty={inc.rows.length === 0}
           head={
             <>
               <Th>{tr("When")}</Th>
@@ -338,7 +331,7 @@ function VehicleDetail({
             </>
           }
         >
-          {incRows.map((r) => (
+          {inc.rows.map((r) => (
             <tr key={r.fleet_incident_id}>
               <Td>{r.occurred_at ? dateTimeFmt(r.occurred_at) : "—"}</Td>
               <Td>
@@ -352,6 +345,8 @@ function VehicleDetail({
           ))}
         </MiniTable>
       )}
+      <LoadMore pages={lists[tab]} />
+      {tab === "Work orders" && <RecordDetails kind="vehicle" id={vehicle.vehicle_id} readWith={vehicle} />}
     </div>
   );
 }

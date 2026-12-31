@@ -23,7 +23,8 @@ import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
 import { tenant } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
-import { Modal, Field, Select } from "@/components/ui/modal";
+import { Modal, Field } from "@/components/ui/modal";
+import { UserSelect } from "@/components/record-select";
 import { Pill } from "@/components/ui/pill";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem } from "@/components/ui/dropdown-menu";
@@ -33,10 +34,11 @@ import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useCan } from "@/lib/route-access";
-import { useList, errMsg } from "@/lib/use-resource";
+import { errMsg } from "@/lib/use-resource";
 import { dateDmy, labelOf } from "@/lib/format";
 import { countryName } from "@/lib/names";
 import type * as api from "@/lib/masterdata-api";
+import { pickedOf } from "@/lib/picked";
 import { obligationLabel, periodLabel } from "./entity-labels";
 
 const generateObligations = (entityId: string) =>
@@ -92,17 +94,10 @@ function AssignDialog({
   onClose: () => void;
   onSave: (userId: string | null) => Promise<void>;
 }) {
-  const users = useList<{
-    user_id: string;
-    full_name?: string | null;
-    email?: string | null;
-  }>("/users?limit=200");
   // The route is MOD-01 `edit` (corporate_entity.routes.js). The dialog only
   // opens for an editor; asked again here so the button says so itself.
   const can = useCan("MOD-01");
-  const [userId, setUserId] = React.useState(
-    obligation.responsible_user_id ?? "",
-  );
+  const [person, setPerson] = React.useState(() => pickedOf(obligation.responsible_user_id, obligation.responsible_name));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   return (
@@ -119,14 +114,7 @@ function AssignDialog({
             "Who files this one. It overrides the person named on the tax registration, for this filing only.",
           )}
         >
-          <Select value={userId} onChange={(e) => setUserId(e.target.value)}>
-            <option value="">{tr("Nobody")}</option>
-            {(users.rows || []).map((u) => (
-              <option key={u.user_id} value={u.user_id}>
-                {u.full_name || u.email || u.user_id}
-              </option>
-            ))}
-          </Select>
+          <UserSelect label={tr("Responsible")} placeholder={tr("Nobody")} value={person} onChange={setPerson} clearable />
         </Field>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2">
@@ -140,7 +128,7 @@ function AssignDialog({
                 setBusy(true);
                 setError(null);
                 try {
-                  await onSave(userId || null);
+                  await onSave(person?.id ?? null);
                   onClose();
                 } catch (e) {
                   setError(errMsg(e));

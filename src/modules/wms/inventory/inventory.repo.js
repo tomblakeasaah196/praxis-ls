@@ -3,6 +3,9 @@ const { makeRepo } = require("../../../shared/crud/resource");
 const { insertOne, page, TOTAL_COL, listed, sameList } = require("../../../shared/db/query-helpers");
 const { sortable } = require("../../../shared/records/changed-at");
 
+/** What `?q=` reads: the code and what it is called, the two things its line shows. Many items have no code. */
+const SEARCHED = "concat_ws(' ', sku, description)";
+
 // inventory_item is the stock ledger head; stock_movement is its append-only
 // movement journal. All SQL lives here (CONVENTIONS: repo is the only data layer).
 const base = makeRepo({
@@ -10,7 +13,7 @@ const base = makeRepo({
   table: "inventory_item",
   pk: "inventory_item_id",
   activeColumn: null,
-  searchColumn: "sku",
+  searchColumn: SEARCHED,
   orderBy: "created_at DESC",
   // API F-29: explicit allow-list; anything else is refused, not interpolated.
   sortable: ["created_at", "sku", "qty_on_hand"],
@@ -38,8 +41,15 @@ async function withPlace(client, items) {
   return sameList(items, items.map((i) => ({ ...i, ...by.get(i.location_id) })));
 }
 
+/** The parts of a slot's name, under a prefix: `from_zone`, `from_aisle`… */
+const SLOT = ["zone", "aisle", "rack", "bin", "yard"];
+const slotOf = (alias, prefix) => SLOT.map((part) => `${alias}.${part} AS ${prefix}_${part}`).join(", ");
+
 module.exports = {
   ...base,
+
+  /** One stock line with the slot it lies in, as its list shows it. */
+  placed: async (client, item) => item && (await withPlace(client, [item]))[0],
 
   /**
    * The shared list, plus `?location_id=` — one slot's stock.
@@ -58,7 +68,7 @@ module.exports = {
     const wh = ["location_id = $3"];
     if (q.q) {
       params.push(`%${q.q}%`);
-      wh.push(`sku ILIKE $${params.length}`);
+      wh.push(`${SEARCHED} ILIKE $${params.length}`);
     }
     const { rows } = await client.query(
       // The id last: two items with the same quantity must not trade places
@@ -116,9 +126,17 @@ module.exports = {
   },
 
   insertMovement: (client, data) => insertOne(client, "stock_movement", data),
-  async listMovements(client, inventoryItemId, { limit = 50, offset = 0 } = {}) {
+  /** The newest first, each with the slot it left and the one it went to. */
+  async listMovements(client, inventoryItemId, q = {}) {
+    const { limit, offset } = page(q);
     const { rows } = await client.query(
-      "SELECT * FROM stock_movement WHERE inventory_item_id = $1 ORDER BY moved_at DESC LIMIT $2 OFFSET $3",
+      `SELECT m.*, ${slotOf("f", "from")}, ${slotOf("t", "to")}
+         FROM stock_movement m
+         LEFT JOIN warehouse_location f ON f.location_id = m.from_location
+         LEFT JOIN warehouse_location t ON t.location_id = m.to_location
+        WHERE m.inventory_item_id = $1
+        ORDER BY m.moved_at DESC, m.stock_movement_id
+        LIMIT $2 OFFSET $3`,
       [inventoryItemId, limit, offset],
     );
     return rows;

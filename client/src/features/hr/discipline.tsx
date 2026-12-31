@@ -220,14 +220,11 @@ function WhoField({
   return (
     <Field label={tr("Employee")} htmlFor={id} required error={missing ? tr("Choose the employee") : undefined}>
       <EmployeeSelect
+        {...staff}
         id={id}
         value={employee?.id || ""}
         label={tr("Employee")}
         emptyLabel="Choose an employee"
-        employees={staff.employees}
-        loading={staff.loading}
-        error={staff.error}
-        onSearch={staff.setTerm}
         selectedLabel={employee?.name}
         onChange={(e) => onChange(e ? { id: e.employee_id, name: e.full_name || "" } : null)}
       />

@@ -452,7 +452,7 @@ export function PurchaseOrdersPage() {
       />
       {signUi}
       {whyUi}
-      {receiving ? <GoodsReceiptForm poId={receiving.po_id} onClose={() => setReceiving(null)} onSaved={reload} /> : null}
+      {receiving ? <GoodsReceiptForm from={receiving} onClose={() => setReceiving(null)} onSaved={reload} /> : null}
       {open && <PurchaseOrderForm onClose={() => setOpen(false)} onSaved={reload} />}
       {editing && (
         <PurchaseOrderForm

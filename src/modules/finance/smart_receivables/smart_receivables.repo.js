@@ -203,9 +203,9 @@ async function openInvoices(client, { clientId = null, entityId = null, forUpdat
   }
 
   const { rows } = await client.query(
-    `SELECT i.invoice_id, i.doc_number, i.client_id, i.dossier_id, i.entity_id, i.currency, i.entry_id, i.total_ttc, i.payment_due_on, ${invoiceDateSql("i")} AS invoice_date, ` +
+    `SELECT i.invoice_id, i.doc_number, i.client_id, c.name AS client_name, i.dossier_id, i.entity_id, i.currency, i.entry_id, i.total_ttc, i.payment_due_on, ${invoiceDateSql("i")} AS invoice_date, ` +
       `  ${settledSql("i")} AS allocated, ${owedSql("i")} AS outstanding ` +
-      "FROM invoice i " +
+      "FROM invoice i LEFT JOIN client_master c ON c.client_id = i.client_id " +
       `WHERE i.type = 'FINAL' AND i.status IN ${POSTED_SQL} ` +
       `  AND ${owedSql("i")} > 0 ` +
       "  AND ($1::uuid IS NULL OR i.client_id = $1) AND ($2::uuid IS NULL OR i.entity_id = $2) " +

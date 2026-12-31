@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Modal, Field } from "@/components/ui/modal";
+import { RecordSelect, type Register } from "@/components/record-select";
 import { AmountInput } from "@/components/amount-input";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,12 +58,13 @@ import { lineName } from "@/lib/dict-label";
 import { serverWords } from "@/lib/server-words";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { uploadVaultFile } from "@/lib/masterdata-api";
-import { listColleagues } from "@/lib/smartcomm-api";
+import type { Colleague } from "@/lib/smartcomm-api";
 import * as api from "@/lib/costing-api";
 import { sendSigning } from "@/lib/signing-proof";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { roundedAmount } from "@/lib/amount";
 import { PROOF_ACCEPT, PROOF_MAX_BYTES } from "@/lib/cost-proof";
+import type { Picked } from "@/lib/picked";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { RecordDetails } from "@/components/record-details";
 
@@ -1265,6 +1267,15 @@ function ExportStatementModal({
   );
 }
 
+/** Everybody who can read a direct message, but the reader. */
+const COLLEAGUES: Register<Colleague> = {
+  path: "/smartcomm/colleagues",
+  id: (c) => c.user_id,
+  name: (c) => c.full_name || c.email,
+  label: () => tr("To"),
+  placeholder: () => tr("Pick a person…"),
+};
+
 /**
  * Post the statement into the file's Smart Comms conversation (Q19-C). The
  * in-house channel, never an email to the client: the vault attachment is a
@@ -1282,11 +1293,10 @@ function SendStatementModal({
 }) {
   const toast = useToast();
   const [target, setTarget] = React.useState<"channel" | "direct">("channel");
-  const [userId, setUserId] = React.useState("");
+  const [person, setPerson] = React.useState<Picked>(null);
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const colleagues = useResource(() => listColleagues(), []);
   // POST /reconciliation/:id/statement/send is `export` on MOD-76.
   const can = useCan("MOD-76");
 
@@ -1296,7 +1306,7 @@ function SendStatementModal({
     try {
       const out = await api.sendReconStatement(dossierId, {
         target,
-        user_id: target === "direct" ? userId : undefined,
+        user_id: target === "direct" ? person?.id : undefined,
         note: note.trim() || undefined,
       });
       toast.success(target === "direct" ? tr("Statement sent") : tr("Statement posted in the file's conversation"));
@@ -1351,16 +1361,7 @@ function SendStatementModal({
 
         {target === "direct" && (
           <Field label={tr("To")} required>
-            <Select
-              value={userId}
-              onChange={(e) => setUserId(e.target.value)}
-              disabled={colleagues.loading}
-            >
-              <option value="">{colleagues.loading ? tr("Loading…") : tr("Pick a person…")}</option>
-              {(colleagues.data || []).map((c) => (
-                <option key={c.user_id} value={c.user_id}>{c.full_name}</option>
-              ))}
-            </Select>
+            <RecordSelect of={COLLEAGUES} value={person} onChange={setPerson} />
           </Field>
         )}
 
@@ -1373,7 +1374,7 @@ function SendStatementModal({
             {tr("Cancel")}
           </Button>
           {can("export") && (
-            <Button onClick={send} loading={busy} disabled={busy || (target === "direct" && !userId)}>
+            <Button onClick={send} loading={busy} disabled={busy || (target === "direct" && !person)}>
               {tr("Send")}
             </Button>
           )}

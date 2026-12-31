@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
-import { choose } from "@/test/choose";
+import { choose, pickRow } from "@/test/choose";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
@@ -40,10 +40,16 @@ const item = (over = {}) => ({ dictionary_item_id: STRAPS, label: "Lashing Strap
 const order = (over = {}) => ({ po_id: "po-1", ref: "PO-1", status: "APPROVED_LOCKED", total_ttc: 100, currency: "XAF", entity_id: "ent-1", receipt: { state: "NONE", items: [item({ received: 0, to_come: 10 })] }, ...over });
 const PARTLY = order({ receipt: { state: "PART", items: [item(), item({ dictionary_item_id: TARPS, label: "Tarpaulins", ordered: 2, received: 2, to_come: 0 })] } });
 
-const orders = (rows: object[]) =>
+/** The register, and one of its orders read on its own: the receipt reads the one that is chosen. */
+const register = (rows: () => { po_id?: string }[]) => (path: string) => {
+  const one = path.match(/^\/purchase-orders\/([^/?]+)$/)?.[1];
+  return one ? rows().find((o) => o.po_id === one) : rows();
+};
+
+const orders = (rows: { po_id?: string }[]) =>
   renderScreen(<PurchaseOrdersPage />, {
     path: "/procurement/purchase-orders",
-    routes: { "/purchase-orders/requests/pr-1": REQUEST, "/purchase-orders/requests": [REQUEST], "/purchase-orders": rows, "/entities": [{ entity_id: "ent-1", code: "E1" }] },
+    routes: { "/purchase-orders/requests/pr-1": REQUEST, "/purchase-orders/requests": [REQUEST], "/purchase-orders": register(() => rows), "/entities": [{ entity_id: "ent-1", code: "E1" }] },
   });
 
 beforeEach(() => vi.clearAllMocks());
@@ -183,13 +189,12 @@ describe("Goods Received", () => {
     let rows = [order()];
     renderScreen(<GoodsReceivedPage />, {
       path: "/procurement/goods-received",
-      routes: { "/goods-received": [], "/purchase-orders": () => rows, "/entities": [] },
+      routes: { "/goods-received": [], "/purchase-orders": register(() => rows), "/entities": [] },
     });
     const record = async () => {
       await user.click((await screen.findAllByRole("button", { name: "New GRN" }))[0]);
       const box = await screen.findByRole("dialog", { name: "Record Goods Received" });
-      await user.click(within(box).getByRole("combobox", { name: /Purchase Order/ }));
-      await user.click(await screen.findByRole("option", { name: /PO-1/ }));
+      await pickRow(within(box).getByRole("button", { name: "Purchase Order" }), /PO-1/);
       return box;
     };
     let box = await record();
@@ -209,8 +214,8 @@ describe("Goods Received", () => {
     });
     await user.click((await screen.findAllByRole("button", { name: "New GRN" }))[0]);
     const box = await screen.findByRole("dialog", { name: "Record Goods Received" });
-    await user.click(within(box).getByRole("combobox", { name: /Purchase Order/ }));
-    expect(await screen.findByRole("option", { name: "PO-1, Partly Received" })).toBeInTheDocument();
+    await user.click(within(box).getByRole("button", { name: "Purchase Order" }));
+    expect(await screen.findByRole("option", { name: /PO-1.*Partly Received/ })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /PO-2/ })).toBeNull();
   });
 });

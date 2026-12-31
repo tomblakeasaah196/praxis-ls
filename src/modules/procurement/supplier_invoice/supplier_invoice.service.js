@@ -100,7 +100,7 @@ async function assertFileNamed(client, { dossierId, lines, then }) {
 }
 
 /** The approved orders a bill can be entered on, for the form that asks for one first. */
-const ordersToBill = (client, q = {}) => repo.ordersToBill(client, { statuses: BILLABLE_ORDERS, q: q.q, limit: q.limit });
+const ordersToBill = (client, q = {}) => repo.ordersToBill(client, { statuses: BILLABLE_ORDERS, q: q.q, limit: q.limit, offset: q.offset });
 
 /**
  * One of them with its lines as the bill's own: each charge with the account it
@@ -627,7 +627,7 @@ async function reverse(client, { supplierInvoiceId, reason = null, entryDate = n
 }
 
 async function get(client, id) {
-  const si = await repo.getSI(client, id);
+  const si = await repo.getNamed(client, id);
   if (!si) return null;
   // One entered before its lines carried their VAT has a single total: each line
   // shows the share it is posted with.

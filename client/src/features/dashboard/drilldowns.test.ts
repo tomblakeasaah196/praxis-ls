@@ -15,13 +15,15 @@ import {
   buildSlaDrill,
 } from "./drilldowns";
 
-const NAMES = { c1: "Bolloré Transport", c2: "Sonara" };
+const NAMES: Record<string, string> = { c1: "Bolloré Transport", c2: "Sonara" };
 
-const invoice = (client: string, ttc: number, status = "POSTED_LOCKED") => ({
+const invoice = (client: string, ttc: number, status = "POSTED_LOCKED", credited = 0) => ({
   type: "FINAL",
   status,
   client_id: client,
+  client_name: NAMES[client],
   total_ttc: ttc,
+  credited,
 });
 
 describe("buildRevenueDrill", () => {
@@ -34,7 +36,7 @@ describe("buildRevenueDrill", () => {
   it("counts only LOCKED final invoices", () => {
     const d = buildRevenueDrill(
       [...rows, invoice("c2", 999, "DRAFT")],
-      NAMES,
+      [],
       "XAF",
       null,
       4,
@@ -43,36 +45,52 @@ describe("buildRevenueDrill", () => {
   });
 
   it("ranks clients by value, biggest first", () => {
-    const d = buildRevenueDrill(rows, NAMES, "XAF", null, 3);
+    const d = buildRevenueDrill(rows, [], "XAF", null, 3);
     expect(d.rows[0].cells[0]).toBe("Bolloré Transport");
     expect(d.rows[1].cells[0]).toBe("Sonara");
+  });
+
+  it("takes the credit notes off, as the figure on the card does (30/12/2026)", () => {
+    // c1's first invoice was credited in full, and c2 was given 400,000 on no invoice.
+    const papers = [invoice("c1", 11_200_000, "POSTED_LOCKED", 11_200_000), invoice("c2", 6_400_000), invoice("c1", 2_400_000)];
+    const note = (over: object) => ({ type: "CREDIT_NOTE", status: "POSTED_LOCKED", client_id: "c2", client_name: NAMES.c2, total_ttc: 400_000, reverses_invoice_id: null, ...over });
+    const d = buildRevenueDrill(papers, [note({}), note({ status: "DRAFT" }), note({ client_id: "c1", total_ttc: 11_200_000, reverses_invoice_id: "x" })], "XAF", 8_400_000, 3);
+    expect(d.rows.map((r) => [r.cells[0], r.cells[1], String(r.cells[2]).replace(/\D/g, "")])).toEqual([
+      ["Sonara", "1", "6000000"],
+      ["Bolloré Transport", "2", "2400000"],
+    ]);
+  });
+
+  it("names a client by the invoice itself, whatever their place in the list of clients", () => {
+    const d = buildRevenueDrill([{ ...invoice("c99", 10), client_name: "The 51st Client" }, { ...invoice("", 5), client_name: null }], [], "XAF", null, 2);
+    expect(d.rows.map((r) => r.cells[0])).toEqual(["The 51st Client", "Unattributed"]);
   });
 
   it("uses the authoritative all-invoice total for the headline figure", () => {
     // The card's number is a SQL SUM over every locked invoice; the rows are one
     // API page. Showing the page's sum as "Revenue" would contradict the card.
-    const d = buildRevenueDrill(rows, NAMES, "XAF", 84_600_000, 3);
+    const d = buildRevenueDrill(rows, [], "XAF", 84_600_000, 3);
     expect(d.meta.find((m) => m.label === "Revenue")?.value).toContain("84");
   });
 
   it("states the basis when the ranking is over a sample", () => {
-    const d = buildRevenueDrill(rows, NAMES, "XAF", 84_600_000, 900);
+    const d = buildRevenueDrill(rows, [], "XAF", 84_600_000, 900);
     expect(d.note).toMatch(/Ranked over the 3 most recent invoices of 900/);
   });
 
   it("carries no note when the page IS the whole set", () => {
     expect(
-      buildRevenueDrill(rows, NAMES, "XAF", 20_000_000, 3).note,
+      buildRevenueDrill(rows, [], "XAF", 20_000_000, 3).note,
     ).toBeUndefined();
   });
 
   it("falls back to the scanned sum when the KPI is unavailable", () => {
-    const d = buildRevenueDrill(rows, NAMES, "XAF", null, 3);
+    const d = buildRevenueDrill(rows, [], "XAF", null, 3);
     expect(d.meta.find((m) => m.label === "Revenue")?.value).toContain("20");
   });
 
   it("offers an empty state, not an empty table, with no invoices", () => {
-    const d = buildRevenueDrill([], NAMES, "XAF", 0, 0);
+    const d = buildRevenueDrill([], [], "XAF", 0, 0);
     expect(d.rows).toHaveLength(0);
     expect(d.empty.title).toBe("No revenue posted yet");
   });
@@ -140,6 +158,7 @@ describe("buildOverdueDrill", () => {
         invoice_id: "i1",
         doc_number: "INV-0311",
         client_id: "c2",
+        client_name: "Sonara",
         outstanding: 6_400_000,
         days_overdue: 34,
       },
@@ -147,6 +166,7 @@ describe("buildOverdueDrill", () => {
         invoice_id: "i2",
         doc_number: "INV-0287",
         client_id: "c1",
+        client_name: "Bolloré Transport",
         outstanding: 4_800_000,
         days_overdue: 12,
       },
@@ -154,19 +174,17 @@ describe("buildOverdueDrill", () => {
   };
 
   it("escalates the tone past thirty days", () => {
-    const d = buildOverdueDrill(payload, NAMES, "XAF");
+    const d = buildOverdueDrill(payload, "XAF");
     expect(d.rows[0].cells[3]).toEqual({ text: "34 days", tone: "bad" });
     expect(d.rows[1].cells[3]).toEqual({ text: "12 days", tone: "warn" });
   });
 
-  it("resolves client ids to names", () => {
-    expect(buildOverdueDrill(payload, NAMES, "XAF").rows[0].cells[1]).toBe(
-      "Sonara",
-    );
+  it("names the client of each invoice", () => {
+    expect(buildOverdueDrill(payload, "XAF").rows[0].cells[1]).toBe("Sonara");
   });
 
   it("survives a null payload — the module may be off for this tenant", () => {
-    const d = buildOverdueDrill(null, NAMES, "XAF");
+    const d = buildOverdueDrill(null, "XAF");
     expect(d.rows).toHaveLength(0);
     expect(d.empty.title).toBe("Nothing past due");
   });

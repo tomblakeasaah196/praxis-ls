@@ -76,8 +76,6 @@ export type MyPurchaseRequest = PurchaseRequest & {
     unit_price?: number | string | null;
   }[];
 };
-export const listMyPurchaseRequests = () =>
-  tenant<MyPurchaseRequest[]>("/purchase-requests/mine");
 export const getMyPurchaseRequest = (id: string) =>
   tenant<MyPurchaseRequest>(`/purchase-requests/mine/${id}`);
 export const createMyPurchaseRequest = (body: Omit<PurchaseRequestInput, "requested_by">) =>
@@ -274,15 +272,6 @@ export const sendGrnToWarehouse = (id: string) =>
   });
 
 /* ── Supplier invoices(/supplier-invoices) ── */
-export type TreasuryAccount = {
-  treasury_account_id: string;
-  label?: string;
-  kind?: string;
-  coa_code?: string;
-  currency?: string;
-};
-export const listTreasuryAccounts = () =>
-  tenant<TreasuryAccount[]>("/treasury-accounts");
 export type SupplierInvoiceLine = {
   dictionary_item_id?: string | null;
   label?: string;

@@ -10,6 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError } from "@/lib/api-client";
 import { queryClient } from "@/lib/query-client";
 import type { Around } from "@/lib/notes-api";
+import { many, registerOf } from "@/test/screen-harness";
 
 const FILE = "0f8c1c9e-5a44-4d1c-9f0e-2b8a7c3d1e11";
 const EVENT = "1f8c1c9e-5a44-4d1c-9f0e-2b8a7c3d1e22";
@@ -23,11 +24,17 @@ const api = vi.hoisted(() => ({
   listMyNotes: vi.fn(), starredLines: vi.fn(), getNote: vi.fn(), saveNote: vi.fn(), starNote: vi.fn(), removeNote: vi.fn(), restoreNote: vi.fn(), eraseNote: vi.fn(),
   around: vi.fn(), noteTasks: vi.fn(), remindMe: vi.fn(), notePdf: vi.fn(), tidyNote: vi.fn(), keepTidied: vi.fn(), undoTidy: vi.fn(), transcribe: vi.fn(),
 }));
-const comms = vi.hoisted(() => ({ listChannels: vi.fn(), postMessage: vi.fn() }));
+const comms = vi.hoisted(() => ({ postMessage: vi.fn() }));
+/** The conversations the reader is in, answered page by page like the server. */
+const chats = vi.hoisted(() => ({ answer: (_: string): unknown => [] }));
 const mayI = vi.hoisted(() => ({ tasks: true, ai: true, no: "", open: (_: string) => true as boolean }));
 const saveBlob = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notes-api", () => api);
 vi.mock("@/lib/smartcomm-api", async (real) => ({ ...(await real<object>()), ...comms }));
+vi.mock("@/lib/api-client", async (real) => {
+  const mod = await real<typeof import("@/lib/api-client")>();
+  return { ...mod, tenant: async (path: string, ...rest: []) => (path.startsWith("/smartcomm/channels") ? chats.answer(path) : mod.tenant(path, ...rest)) };
+});
 vi.mock("@/lib/save-blob", async (real) => ({ ...(await real<object>()), saveBlob }));
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => ({ user: { user_id: "me" } }) }));
 vi.mock("@/components/ai-actions", async (real) => ({ ...(await real<object>()), useAiEnabled: () => mayI.ai }));
@@ -161,7 +168,7 @@ describe("a reminder", () => {
 
 describe("sending a note", () => {
   it("sends the starred lines alone, as they were changed, to one conversation", async () => {
-    comms.listChannels.mockResolvedValue([{ group_id: "g1", name: "Kribi Imports", kind: "GROUP" }]);
+    chats.answer = registerOf([{ group_id: "g1", name: "Kribi Imports", kind: "GROUP" }]);
     comms.postMessage.mockResolvedValue({});
     const win = await show("/operations", "n1");
     await menu(win, "Send Note…");
@@ -175,6 +182,22 @@ describe("sending a note", () => {
     await waitFor(() => expect(comms.postMessage).toHaveBeenCalledWith("g1", "Port visit\n\nPay the port today"));
     // The note itself is as it was.
     expect(api.saveNote).not.toHaveBeenCalled();
+  });
+
+  it("reaches every conversation, fifty at a time or by its name (30/12/2026)", async () => {
+    const asked: string[] = [];
+    chats.answer = registerOf(many(60, (n) => ({ group_id: `g-${n}`, name: `Group ${n}`, kind: "GROUP" })), asked);
+    const win = await show("/operations", "n1");
+    await menu(win, "Send Note…");
+    await userEvent.click(await screen.findByRole("button", { name: "Send in Chat" }));
+    await screen.findByRole("button", { name: "Send to Group 050" });
+    expect(screen.queryByRole("button", { name: "Send to Group 051" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Load More" }));
+    expect(await screen.findByRole("button", { name: "Send to Group 060" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load More" })).toBeNull();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search conversations" }), "058");
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Send to Group/ })).toHaveLength(1), { timeout: 2000 });
+    expect(asked.at(-1)).toBe("/smartcomm/channels?q=058&limit=51");
   });
 
   it("starts an email with the title and the words, for who has mail", async () => {

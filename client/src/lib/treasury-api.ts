@@ -33,7 +33,7 @@ export type TreasuryCategory = {
 };
 
 export const listCategories = () =>
-  tenant<TreasuryCategory[]>("/treasury-categories");
+  tenant<TreasuryCategory[]>("/treasury-categories?limit=200");
 
 export const createCategory = (body: {
   code: string;
@@ -153,6 +153,13 @@ export const listAccounts = (
 
 export const getAccount = (id: string) =>
   tenant<TreasuryAccountRich>(`/treasury-accounts/${id}`);
+
+/**
+ * Every account at once, for a form that offers those of one company or one
+ * kind: as many as the API sends in one answer. Asked with no limit it sends
+ * the first 50 of all the companies, and a form then offered none of another's.
+ */
+export const ALL_ACCOUNTS = "/treasury-accounts?limit=200";
 
 /** The chip counts, over the whole register rather than one page (T-02). */
 export type AccountSummary = { total: number; by_category: Record<string, number>; uncategorised: number };
