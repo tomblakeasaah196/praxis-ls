@@ -172,8 +172,7 @@ async function end(client, call, me, where) {
  */
 async function cameBack(client, call, me, where) {
   if (call.presenter_id !== me) return stateOf(call);
-  const { call_id: _id, ...state } = await end(client, call, me, where);
-  return { ...state, screen_lost: true };
+  return { ...stateOf(await end(client, call, me, where)), screen_lost: true };
 }
 
 /** The other one may have begun meanwhile, in the same room: then whoever stopped

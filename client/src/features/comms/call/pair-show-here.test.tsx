@@ -32,7 +32,8 @@ vi.mock("./screen-capture", async (real) => ({ ...(await real<object>()), canSho
 vi.mock("@/lib/use-media-query", async (real) => ({ ...(await real<object>()), useIsCompact: () => !H.wide, useIsTouch: () => !H.wide, useMediaQuery: () => false }));
 
 import { CallOverlay } from "./call-overlay";
-import { SharedLine, SharedOnLock, ShareFromLine, useSharedOnCall } from "./pair-show-here";
+import { SharedLine, SharedOnLock, ShareFromLine } from "./pair-show-here";
+import { useSharedOnCall } from "./pair-show-on-call";
 
 const NOTHING: ShowState = { mine: null, busy: false, problem: null, lost: false, choosing: false, picture: null, pace: "full", forVoices: false, large: false };
 const DESIGNS: CallScreen[] = ["route", "portrait"];

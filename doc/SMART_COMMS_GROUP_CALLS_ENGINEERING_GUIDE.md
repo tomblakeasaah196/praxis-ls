@@ -1793,7 +1793,7 @@ showing.
 > | `client/.../call/pair-show.ts` | follows the call of two, and says what it makes of a shared screen |
 > | `client/.../call/screen-room.ts` | the room of one picture: a `room-engine.ts` whose pass opens no microphone |
 > | `client/.../call/voice-beside.ts` | how much of the voice the picture harms |
-> | `client/.../call/pair-show-here.tsx` | what the two see. The rest is what a group has: `group-show*.tsx` |
+> | `client/.../call/pair-show-on-call.ts`, `pair-show-here.tsx` | what the two see. The rest is what a group has: `group-show*.tsx` |
 >
 > - **The call stays `DIRECT` in every column** (`kind`, `media`): one row, one line in the
 >   history, one transcript, one summary. No participant rows. `presenter_id` and
