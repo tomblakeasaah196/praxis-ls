@@ -75,6 +75,30 @@ describe("quoteStageForm (E2E-22)", () => {
   });
 });
 
+describe("where the goods start never blocks the ask (owner, 31/12/2026)", () => {
+  const { serviceForms } = require("../helpers/service-forms");
+  const required = (fields) =>
+    svc.quoteStageForm({ groups: [{ key: "all", fields }] }).groups.flatMap((g) => g.fields).filter((f) => f.is_required).map((f) => f.key);
+  const ORIGINS = ["pol", "origin_airport", "place_receipt"];
+
+  it.each(Object.entries(serviceForms()))("%s asks for its origin and does not require it", (_service, fields) => {
+    const before = fields.filter((f) => f.is_required).map((f) => f.key);
+    // Everything else the service requires is required still, in the same order.
+    expect(required(fields)).toEqual(before.filter((k) => !ORIGINS.includes(k)));
+    const shown = svc.quoteStageForm({ groups: [{ key: "all", fields }] }).groups.flatMap((g) => g.fields.map((f) => f.key));
+    for (const k of ORIGINS.filter((o) => fields.some((f) => f.key === o))) expect(shown).toContain(k);
+  });
+
+  it("follows a field the company made itself, by its role or by the column it fills", () => {
+    expect(required([
+      { key: "factory", facet_role: "ORIGIN", is_required: true },
+      { key: "supplier_door", facet_role: "COLLECTION", is_required: true },
+      { key: "loading_quay", facet_role: null, column_name: "pol", is_required: true },
+      { key: "seal", facet_role: null, column_name: null, is_required: true },
+    ])).toEqual(["seal"]);
+  });
+});
+
 describe("readableOption (E2E-31)", () => {
   it("writes an Incoterm the ICC's way, in brackets", () => {
     const o = svc.readableOption({ value: "DAP", label_en: "DAP — Delivered At Place", label_fr: "DAP — Rendu au lieu convenu" }, "en");

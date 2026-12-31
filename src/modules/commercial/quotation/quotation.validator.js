@@ -17,7 +17,7 @@ const schemas = {
   create: z.object({ entity_id: z.string().guid().optional().nullable(), ...header }),
   update: z.object({ entity_id: z.string().guid().optional().nullable(), ...header }),
   // What the worksheet saves, before it is saved: its lines and how its families print.
-  unsavedPreview: z.object({ lines: z.array(line), family_order: linkage.family_order, family_billing: shared.documentFields.family_billing, family_prices: shared.documentFields.family_prices, language: z.enum(shared.LANGUAGES).default("EN") }).strict(),
+  unsavedPreview: z.object({ lines: z.array(line), family_order: linkage.family_order, family_billing: shared.documentFields.family_billing, family_prices: shared.documentFields.family_prices, family_units: shared.documentFields.family_units, language: z.enum(shared.LANGUAGES).default("EN") }).strict(),
   transition: z.object({ to: z.enum(["SENT", "REJECTED", "EXPIRED"]), entity_id: z.string().guid().optional().nullable() }),
   // Record Acceptance (lean revamp §3.4): optionally who at the client said yes.
   accept: shared.recordAcceptance,

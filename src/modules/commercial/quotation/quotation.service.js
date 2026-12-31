@@ -314,6 +314,7 @@ async function createDraft(client, { data, actor = {} }) {
         : await quotationDoc.paymentDays(client, { client_id: clientId, lead_id: lead ? lead.lead_id : null }),
       family_billing: JSON.stringify(rules.normaliseFamilyBilling(data.family_billing)),
       family_prices: JSON.stringify(data.family_prices || {}),
+      family_units: JSON.stringify(data.family_units || {}),
     });
     // The sections: the template's, Your Needs from the request and discovery,
     // then whatever the caller wrote over them.
@@ -342,7 +343,7 @@ async function createDraft(client, { data, actor = {} }) {
 const PATCHABLE = [
   "client_id", "lead_id", "dossier_id", "costing_id", "currency", "quote_model", "margin_percent", "valid_until",
   "quote_request_id", "family_order", "title", "language", "default_output", "entity_id",
-  "notes", "terms", "payment_terms_days", "family_billing",
+  "notes", "terms", "payment_terms_days", "family_billing", "family_units",
 ];
 
 async function updateDraft(client, { id, patch = {}, lines = null, actor = {} }) {
@@ -361,6 +362,7 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
     for (const k of PATCHABLE) if (patch[k] !== undefined) fields[k] = patch[k];
     if (fields.family_order !== undefined) fields.family_order = fields.family_order ? JSON.stringify(normaliseFamilyOrder(fields.family_order)) : null;
     if (fields.family_billing !== undefined) fields.family_billing = JSON.stringify(rules.normaliseFamilyBilling(fields.family_billing));
+    if (fields.family_units !== undefined) fields.family_units = JSON.stringify(fields.family_units || {});
     // The standard terms follow a change of language while nobody has edited
     // them: a quotation switched to French reads the French standard text.
     if (fields.language && fields.language !== rules.languageOf(before) && fields.terms === undefined) {
@@ -692,9 +694,12 @@ async function convertToInvoice(client, quotation, actor = {}) {
   const inv = await finalInvoice.createDraftCore(client, {
     entityId: quotation.entity_id, clientId: quotation.client_id, dossierId: quotation.dossier_id, quotationId: quotation.quotation_id, lines: econLines, asAccepted: true, actor,
   });
-  // G2: and in the order the client accepted them.
-  if (quotation.family_order) {
-    await client.query("UPDATE invoice SET family_order = $2::jsonb WHERE invoice_id = $1", [inv.invoice_id, JSON.stringify(quotation.family_order)]);
+  // G2: and in the order the client accepted them, as many of each.
+  const units = await familyPrice.unitsInFrancs(client, quotation, lines);
+  if (quotation.family_order || units) {
+    await client.query("UPDATE invoice SET family_order = $2::jsonb, family_units = $3::jsonb WHERE invoice_id = $1", [
+      inv.invoice_id, quotation.family_order ? JSON.stringify(quotation.family_order) : null, units ? JSON.stringify(units) : null,
+    ]);
   }
   await repo.update(client, quotation.quotation_id, { status: "CONVERTED" });
   await emitEvent(client, { eventTypeKey: events.CONVERTED, moduleKey: events.MODULE, entityRef: ref(quotation.quotation_id), actorUserId: actor.user_id || null });

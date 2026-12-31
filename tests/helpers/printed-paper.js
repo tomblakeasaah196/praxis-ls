@@ -4,7 +4,7 @@
  * columns and what stands under them, never the data it was built from. So a
  * test can add the page up the way a client or a tax officer does.
  *
- *   rows   [{ label, qty, unit, vat, amount }], a family's heading left out
+ *   rows   [{ label, qty, unit, vat, amount }], with `ttc` where the page has it, a family's heading left out
  *   parts  [[words, amount]], what stands above the total
  *   total  the amount beside "Total"
  *   after  [[words, amount]], what stands under it (an advance, what is left)
@@ -24,12 +24,12 @@ function priceRows(html) {
   for (const [, table] of html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/g)) {
     const [head, ...body] = rowsOf(table);
     const at = (name) => (head ? head.cells.findIndex((c) => name.test(c.text)) : -1);
-    const col = { label: at(/^(Description|Désignation)/), qty: at(/^(Qty|Qté)/), unit: at(/^(Unit|P\.U\.|Prix unitaire)/), vat: at(/^(VAT|TVA)/), amount: at(/^(Amount|Montant)/) };
+    const col = { label: at(/^(Description|Désignation)/), qty: at(/^(Qty|Qté)/), unit: at(/^(Unit|P\.U\.|Prix unitaire)/), vat: at(/^(VAT|TVA)/), amount: at(/^(Amount|Montant|Total HT)/), ttc: at(/^Total TTC/) };
     if (col.label < 0 || col.amount < 0) continue;
     for (const { cells } of body) {
       if (!cells.length || cells.some((c) => c.wide)) continue;
       const read = (key) => (col[key] < 0 ? null : figure(cells[col[key]].text));
-      out.push({ label: cells[col.label].text, qty: read("qty"), unit: read("unit"), vat: read("vat"), amount: read("amount") });
+      out.push({ label: cells[col.label].text, qty: read("qty"), unit: read("unit"), vat: read("vat"), amount: read("amount"), ...(col.ttc < 0 ? {} : { ttc: read("ttc") }) });
     }
   }
   return out;

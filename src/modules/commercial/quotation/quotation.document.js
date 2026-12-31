@@ -152,6 +152,8 @@ async function extras(client, q, _variant = {}) {
     notes: q.notes || null,
     terms: q.terms || null,
     family_billing: q.family_billing && typeof q.family_billing === "object" ? q.family_billing : {},
+    // Absent while none was typed, as on a quotation signed before 16620.
+    ...(q.family_units && Object.keys(q.family_units).length ? { family_units: q.family_units } : {}),
     contact: who,
     payment_terms_days: days,
     exchange,
