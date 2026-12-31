@@ -20,6 +20,7 @@ describe("the sentence under a compliance flag", () => {
     expect(plain(flagDetail({ detail: receipt, charge }))).toBe(
       "Transport routier au kilomètre (45 000 XAF) exige toujours un reçu, et aucun n'est encore joint. Source attendue : prestataire.",
     );
+    expect(plain(flagDetail({ detail: "Printer paper (20,000\u00a0XAF) needs a receipt, and none is attached yet." }))).toBe("Printer paper (20 000 XAF) demande un reçu, et aucun n'est encore joint.");
     expect(plain(flagDetail({ detail: "A cost of 238,500\u00a0XAF has no supporting document." }))).toBe("Un coût de 238 500 XAF n'a pas de pièce justificative.");
     expect(plain(flagDetail({ detail: "Cash advance RGA-2026-0004 of 500,000\u00a0XAF is past its deadline and not accounted for." }))).toContain("RGA-2026-0004");
   });

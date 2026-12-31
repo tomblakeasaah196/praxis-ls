@@ -288,10 +288,10 @@ const PROOF_SOURCE = {
 function proofMessage(item, { amount, currency = "XAF" }) {
   const what = item.label_en || item.label_fr || item.code;
   const from = item.proof_source ? ` Expected source: ${PROOF_SOURCE.en[item.proof_source] || item.proof_source}.` : "";
-  const money = moneyText(amount, currency);
-  if (item.receipt_requirement === "ALWAYS_REQUIRED") return `${what} (${money}) always requires a receipt, and none is attached yet.${from}`;
-  if (item.requires_justification === true) return `${what} (${money}) requires a written justification, and none is attached yet.${from}`;
-  return `${what} (${money}) needs a receipt, and none is attached yet.${from}`;
+  if (item.receipt_requirement === "ALWAYS_REQUIRED") return `${what} (${moneyText(amount, currency)}) always requires a receipt, and none is attached yet.${from}`;
+  return item.requires_justification === true
+    ? `${what} (${moneyText(amount, currency)}) requires a written justification, and none is attached yet.${from}`
+    : `${what} (${moneyText(amount, currency)}) needs a receipt, and none is attached yet.${from}`;
 }
 
 /** The same sentence for a reader of French (WSP-03). */
