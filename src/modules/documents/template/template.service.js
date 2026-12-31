@@ -1587,11 +1587,13 @@ async function readRecord(client, docType, recordId, opts) {
    * totals as columns precisely so the stored figures are what prints; the
    * recompute stays only as the fallback for a pre-12766 row that has none.
    *
-   * DÉBOURS VAT IS BUDGETED (12768). A débours is re-billed at the supplier's
-   * net plus their VAT; that VAT is the operations officer's cash to spend, so
-   * on this BUDGET (not a fiscal invoice) it counts toward the VAT total and the
-   * TTC, shown per line as an amount and named in a remarks line. The stored
-   * total_vat already includes it.
+   * NO VAT OF OURS (16640). The sheet says the planned cost: a service before
+   * VAT, a débours with the VAT its supplier charges (12768), which is ours to
+   * spend. The VAT a supplier charges on a service of ours is recovered, so it is
+   * named apart, with the cash it takes to pay everybody.
+   *
+   * A sheet submitted before that keeps the figures it was signed with
+   * (`paper_totals`): `with_our_vat` prints it as it was, and its seals verify.
    */
   if (docType === "COSTING") {
     const { rows } = await client.query(
@@ -1671,16 +1673,17 @@ async function readRecord(client, docType, recordId, opts) {
     // rules at module load would force every test that mocks this service's
     // collaborators to know about them.
     const rules = require("../../costing/costing/costing.rules");
+    const decimals = await decimalsOf(client, c.currency);
+    const computed = rules.computeCosting(lines, decimals);
+    const before = c.status === "DRAFT" ? null : c.paper_totals || null;
     // 12766 persisted these. The recompute is the fallback for a row written
     // before it, never the preference — see the header.
-    const stored = c.total_ttc !== null && c.total_ttc !== undefined;
-    const decimals = await decimalsOf(client, c.currency);
-    const computed = stored ? null : rules.computeCosting(lines, decimals);
-    const totals = stored
+    const said = before || (c.total_ttc !== null && c.total_ttc !== undefined ? c : null);
+    const totals = said
       ? {
-        total_ht: Number(c.total_ht || 0),
-        vat_total: Number(c.total_vat || 0),
-        total_ttc: Number(c.total_ttc || 0),
+        total_ht: Number(said.total_ht || 0),
+        vat_total: Number(said.total_vat || 0),
+        total_ttc: Number(said.total_ttc || 0),
         disbursement_total: lines.reduce((a, l) => a + (l.is_disbursement ? Number(l.qty) * Number(l.unit_cost) : 0), 0),
         upstream_vat_total: lines.reduce((a, l) => a + (l.is_disbursement ? Number(l.upstream_vat_amount || 0) : 0), 0),
       }
@@ -1691,6 +1694,8 @@ async function readRecord(client, docType, recordId, opts) {
         disbursement_total: computed.disbursement_total,
         upstream_vat_total: computed.upstream_vat_total,
       };
+    // Beside the totals, never in the seal of a sheet that has none.
+    if (!before && computed.recoverable_vat > 0) Object.assign(totals, { recoverable_vat: computed.recoverable_vat, cash_budget: computed.cash_budget });
 
     // Best-effort, like every other derivation on this path: a sheet whose
     // snapshot cannot be read must still PRINT.
@@ -1790,17 +1795,21 @@ async function readRecord(client, docType, recordId, opts) {
           unit: Number(l.unit_cost),
           // Nobody has priced it yet (15842): the paper says so in the place of a 0.
           ...(l.price_missing ? { price_missing: true } : {}),
+          // The rate the service is sold at. The quotation adds it: it is printed
+          // only on a sheet signed when the costing did (`with_our_vat`), and it
+          // stays in the seal of every one.
           tax: l.is_disbursement ? null : (l.tax_rate_percent !== null && l.tax_rate_percent !== undefined ? Number(l.tax_rate_percent) : null),
           is_disbursement: l.is_disbursement === true,
-          // 12768: the supplier's VAT on a débours, now budgeted into the sheet's
-          // VAT total (the stored total_vat already includes it). Shown on the
-          // line as an amount; a remarks line explains it.
-          upstream_vat: l.is_disbursement && l.upstream_vat_amount !== null && l.upstream_vat_amount !== undefined
+          // The VAT its supplier charges us, as an amount. What it does to the
+          // cost is the line's nature (costing.rules `lineAmounts`). A sheet signed
+          // before had it on a débours alone.
+          upstream_vat: (l.is_disbursement || !before) && l.upstream_vat_amount !== null && l.upstream_vat_amount !== undefined
             ? Number(l.upstream_vat_amount)
             : null,
           amount: Number(l.qty) * Number(l.unit_cost),
         })),
         totals,
+        ...(before ? { with_our_vat: true } : {}),
         amount_in_words: totals.total_ttc,
         currency: c.currency,
         // The words are in the SHEET's currency, so its minor units decide

@@ -10,6 +10,19 @@ import { tr } from "@/lib/i18n";
 import type { PurchaseOrder } from "@/lib/procurement-api";
 import { tone } from "./shared";
 
+/** `/procurement/purchase-orders/<id>`: the base path, in one place. */
+export const PURCHASE_ORDERS_PATH = "/procurement/purchase-orders";
+
+/** What an order is called: its number, and before it has one, what it is. */
+export const orderTitle = (po?: Pick<PurchaseOrder, "ref"> | null) => po?.ref || tr("Draft Purchase Order");
+/** The supplier, as they are called now. */
+export const supplierOf = (po: PurchaseOrder) => po.supplier?.name || po.supplier_name || "";
+
+const CATEGORY: Record<string, string> = { OPERATIONS: "Operations", OVERHEAD: "Overhead" };
+export const categoryName = (v: string) => labelOf(CATEGORY, v);
+const MEANS: Record<string, string> = { BANK: "Bank", CASH: "Cash", MOBILE_MONEY: "Mobile money", CHEQUE: "Cheque" };
+export const meansName = (v: string) => labelOf(MEANS, v);
+
 /** The orders goods may still arrive on, as the server has them (purchase_order.rules OPEN). */
 const OPEN = ["APPROVED_LOCKED", "PARTIAL", "RECEIVED", "PAID"];
 export const isOpen = (po: PurchaseOrder) => OPEN.includes(po.status);

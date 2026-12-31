@@ -648,7 +648,7 @@ const RECORD_URLS = {
   deposit_invoice: (r) => `/billing/proformas?focus=${enc(r.ref_id)}`,
   quotation: (r) => `/sales/quotations?focus=${enc(r.ref_id)}`,
   pro_forma: (r) => `/sales/quotations/${enc(r.ref_id)}`,
-  purchase_order: (r) => `/procurement/purchase-orders?focus=${enc(r.ref_id)}`,
+  purchase_order: (r) => `/procurement/purchase-orders/${enc(r.ref_id)}`,
   supplier_invoice: (r) => `/payments/payables?focus=${enc(r.ref_id)}`,
   cash_request: (r) => `/payments/requests/${enc(r.ref_id)}`,
   costing: (r) => `/costing/costing/${enc(r.ref_id)}`,

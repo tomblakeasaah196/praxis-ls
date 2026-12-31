@@ -90,7 +90,7 @@ describe("one language per sheet", () => {
   test("English: no French word on the page", () => {
     const t = text(render(11, "en"));
     for (const w of FRENCH) expect(t).not.toContain(w);
-    for (const w of ["Description", "Subtotal, Before VAT", "Total Estimate, VAT Included (XAF)", "Approved", "Customs Clearance"]) expect(t).toContain(w);
+    for (const w of ["Description", "Subtotal, Before VAT", "Total Planned Cost (XAF)", "Approved", "Customs Clearance"]) expect(t).toContain(w);
   });
 
   test("French: no English word on the page — descriptions included", () => {

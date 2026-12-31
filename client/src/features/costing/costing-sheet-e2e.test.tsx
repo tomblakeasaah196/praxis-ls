@@ -122,9 +122,6 @@ const SUGGESTION = {
           is_disbursement: true,
           is_billable: true,
           disbursement_vat_transparent: true,
-          tax_code_id: null,
-          tax_code: null,
-          tax_rate_percent: null,
           tier: "BASIC",
           container_type_ref_id: null,
           container_type_code: null,
@@ -142,9 +139,6 @@ const SUGGESTION = {
           is_disbursement: false,
           is_billable: true,
           disbursement_vat_transparent: false,
-          tax_code_id: "tc-std",
-          tax_code: "TVA_STD",
-          tax_rate_percent: "19.2500",
           tier: "BASIC",
           container_type_ref_id: null,
           container_type_code: null,
@@ -177,7 +171,7 @@ const render = (sheet: Record<string, unknown> = SHEET) =>
 
 /** Wait until the tax codes have loaded into the line's VAT box. */
 const codesLoaded = async () =>
-  untilOffered(await screen.findByLabelText(/VAT code, Ocean Freight/), "VAT 0% (Exports)");
+  untilOffered(await screen.findByLabelText(/Supplier's VAT, Ocean Freight/), "VAT 19.25%");
 
 afterEach(() => {
   rec.calls.length = 0;
@@ -190,11 +184,12 @@ describe("E2E-01: a sheet saves straight after Suggest Charges", () => {
     render({ ...SHEET, lines: [] });
     await screen.findByText("CST-2026-0050");
     await user.click((await screen.findAllByRole("button", { name: "Suggest Charges" }))[0]);
-    // E2E-07: the dialog says the VAT each line WILL carry, worked out by the
-    // same rule the import uses, and no longer claims "No VAT offered".
+    // E2E-07: the dialog says the supplier's VAT a charge paid for the client WILL
+    // carry, worked out by the same rule the import uses. A service of ours says
+    // none: what it is sold at is the quotation's (16640).
     expect(await screen.findByText("Supplier VAT 19.25%")).toBeInTheDocument();
-    expect(screen.getByText("VAT 19.25%")).toBeInTheDocument();
-    expect(screen.queryByText(/No VAT offered/)).not.toBeInTheDocument();
+    expect(screen.queryByText("VAT 19.25%")).not.toBeInTheDocument();
+    expect(screen.queryByText(/No VAT/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Import 2 Lines" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -207,7 +202,9 @@ describe("E2E-01: a sheet saves straight after Suggest Charges", () => {
     expect(thc.upstream_vat_tax_code_id).toBe("tc-std");
     // Whole francs (E2E-83): 49,061.71 is not an amount anybody can pay.
     expect(thc.upstream_vat_amount).toBe(49_062);
+    expect(lines.find((l) => l.dictionary_item_id === "di-agency")).toMatchObject({ upstream_vat_amount: null, upstream_vat_rate_percent: null });
     for (const l of lines) {
+      expect(l).not.toHaveProperty("tax_code_id");
       expect(typeof l.qty).toBe("number");
       expect(typeof l.unit_cost).toBe("number");
     }
@@ -218,20 +215,20 @@ describe("E2E-10: the VAT shown back is the code chosen", () => {
   it("a disbursement saved with No VAT reloads as No VAT, not as an export", async () => {
     render();
     await codesLoaded();
-    expect(screen.getByLabelText(/VAT rate, Customs Duties/)).toHaveAttribute("value", "none");
+    expect(screen.getByLabelText(/Supplier's VAT, Customs Duties/)).toHaveAttribute("value", "none");
   });
 
   it("a disbursement saved at the export rate reloads at the export rate", async () => {
     render({ ...SHEET, lines: [OCEAN, { ...CUSTOMS, upstream_vat_tax_code_id: "tc-exp" }] });
     await codesLoaded();
-    expect(screen.getByLabelText(/VAT rate, Customs Duties/)).toHaveAttribute("value", "tc-exp");
+    expect(screen.getByLabelText(/Supplier's VAT, Customs Duties/)).toHaveAttribute("value", "tc-exp");
   });
 
   it("picking a code sends that code", async () => {
     const user = userEvent.setup();
     render();
     await codesLoaded();
-    choose(screen.getByLabelText(/VAT rate, Customs Duties/), "VAT 19.25%");
+    choose(screen.getByLabelText(/Supplier's VAT, Customs Duties/), "VAT 19.25%");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("Costing saved");
     const patch = rec.calls.find((c) => c.path === `/costings/${ID}` && c.opts?.method === "PATCH");
@@ -243,10 +240,9 @@ describe("E2E-10: the VAT shown back is the code chosen", () => {
   it("says the rate in words, and never shows the code behind it (E2E-07)", async () => {
     render();
     await codesLoaded();
-    // A service of ours: the rates it can be sold at. A supplier's zero rate is
-    // "No VAT", said once.
-    expect(optionsOf(screen.getByLabelText(/VAT code, Ocean Freight/))).toEqual(["No VAT", "VAT 19.25%", "VAT 0% (Exports)"]);
-    const rates = optionsOf(screen.getByLabelText(/VAT rate, Customs Duties/));
+    // The same box on every line: a supplier's zero rate is "No VAT", said once.
+    expect(optionsOf(screen.getByLabelText(/Supplier's VAT, Ocean Freight/))).toEqual(["No VAT", "VAT 19.25%", "Type the Amount"]);
+    const rates = optionsOf(screen.getByLabelText(/Supplier's VAT, Customs Duties/));
     expect(rates.slice(0, 2)).toEqual(["No VAT", "VAT 19.25%"]);
     expect(rates.join(" ")).not.toContain("TVA_");
     expect(document.body.textContent).not.toContain("TVA_");
@@ -256,17 +252,22 @@ describe("E2E-10: the VAT shown back is the code chosen", () => {
     render();
     await codesLoaded();
     const cell = (name: RegExp) => screen.getByLabelText(name).closest("td")!;
-    expect(cell(/VAT code, Ocean Freight/)).toHaveTextContent(/1,732,500$/);
-    expect(cell(/VAT rate, Customs Duties/)).toHaveTextContent(/Supplier VAT\s*0$/);
+    expect(cell(/Supplier's VAT, Customs Duties/)).toHaveTextContent(/Supplier VAT\s*0$/);
+    // Our own service, whose carrier bills us VAT: said, and recovered. It moves the cash, not the cost.
+    expect(cell(/Supplier's VAT, Ocean Freight/)).toHaveTextContent(/Supplier VAT\s*0$/);
+    choose(screen.getByLabelText(/Supplier's VAT, Ocean Freight/), "VAT 19.25%");
+    expect(cell(/Supplier's VAT, Ocean Freight/)).toHaveTextContent(/1,732,500\s*Recovered, not in the cost$/);
+    expect(screen.getByText(/Total 9,100,000 XAF/)).toBeInTheDocument();
+    expect(screen.getByText("Cash Budget").parentElement?.parentElement).toHaveTextContent(/10,832,500/);
   });
 
   it("an approved sheet shows one VAT column: an amount and its words on every line", async () => {
-    render({ ...SHEET, status: "APPROVED_LOCKED" });
+    render({ ...SHEET, status: "APPROVED_LOCKED", lines: [{ ...OCEAN, upstream_vat_amount: "1732500.00", upstream_vat_rate_percent: "19.2500" }, CUSTOMS] });
     await screen.findByText("Approved");
     const rows = await screen.findAllByRole("row");
     const ocean = rows.find((r) => within(r).queryByText("Ocean Freight"))!;
     const customs = rows.find((r) => within(r).queryByText("Customs Duties"))!;
-    await waitFor(() => expect(within(ocean).getByText("VAT 19.25%")).toBeInTheDocument());
+    await waitFor(() => expect(within(ocean).getByText("Supplier VAT 19.25%")).toBeInTheDocument());
     expect(within(ocean).getByText("1,732,500")).toBeInTheDocument();
     expect(within(customs).getByText("No VAT")).toBeInTheDocument();
     expect(within(customs).getAllByText("0").length).toBeGreaterThan(0);
@@ -346,12 +347,26 @@ describe("E2E-33: house number format, and a live total", () => {
     const user = userEvent.setup();
     render();
     await codesLoaded();
-    // 2 × 4,500,000 + 19.25% = 10,732,500; + 100,000 customs at No VAT.
-    expect(await screen.findByText(/Total 10,832,500 XAF/)).toBeInTheDocument();
+    // 2 × 4,500,000, before the VAT we sell it at; + 100,000 customs at No VAT.
+    expect(await screen.findByText(/Total 9,100,000 XAF/)).toBeInTheDocument();
     const qty = screen.getByLabelText(/Quantity, Ocean Freight/);
     await user.clear(qty);
     await user.type(qty, "3");
-    // 3 × 4,500,000 + 19.25% = 16,098,750; + 100,000.
-    expect(await screen.findByText(/Total 16,198,750 XAF/)).toBeInTheDocument();
+    // 3 × 4,500,000, + 100,000.
+    expect(await screen.findByText(/Total 13,600,000 XAF/)).toBeInTheDocument();
+  });
+});
+
+describe("a costing approved when our own VAT was a cost (16640)", () => {
+  it("shows its planned cost, and says what its signed paper says", async () => {
+    render({ ...SHEET, status: "APPROVED_LOCKED", paper_totals: { total_ht: 9_100_000, total_vat: 1_732_500, total_ttc: 10_832_500 } });
+    expect(await screen.findByText(/The approved paper of this costing says 10,832,500 XAF/)).toBeInTheDocument();
+    expect(screen.getByText(/Total 9,100,000 XAF/)).toBeInTheDocument();
+  });
+
+  it("says nothing on any other", async () => {
+    render({ ...SHEET, status: "APPROVED_LOCKED" });
+    await screen.findByText("Approved");
+    expect(screen.queryByText(/The approved paper of this costing says/)).not.toBeInTheDocument();
   });
 });

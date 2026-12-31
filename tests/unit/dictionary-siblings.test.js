@@ -190,9 +190,8 @@ describe("Suggest charges — one line per service, preset from the file", () =>
     expect(lines[0].dictionary_item_id).toBe("d153");
     expect(lines[0].is_disbursement).toBe(true);
     expect(lines[0].siblings.map((s) => s.mode)).toEqual(["billed", "own"]);
-    // Each way of billing carries its own VAT, so switching one switches both:
-    // a disbursement none, our own cost the company's rate (E2E-10).
-    expect(lines[0].siblings.map((s) => s.tax_code_id)).toEqual([null, "tc-std"]);
+    // Neither way of billing carries a VAT of ours: the quotation adds it (16640).
+    expect(lines[0].siblings.flatMap((s) => Object.keys(s).filter((key) => key.startsWith("tax_")))).toEqual([]);
     expect(out.file.fulfilment).toBe("billed");
   });
 

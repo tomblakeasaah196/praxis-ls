@@ -23,7 +23,9 @@ vi.mock("@/lib/procurement-api", async (original) => ({
   transitionPR: h.request,
 }));
 
+import { ApiError } from "@/lib/api-client";
 import { GoodsReceivedPage } from "./goods-received";
+import { PurchaseOrder360Page } from "./purchase-order-360";
 import { PurchaseOrdersPage } from "./purchase-orders";
 import { PurchaseRequestsPage } from "./purchase-requests";
 
@@ -44,6 +46,20 @@ const PARTLY = order({ receipt: { state: "PART", items: [item(), item({ dictiona
 const register = (rows: () => { po_id?: string }[]) => (path: string) => {
   const one = path.match(/^\/purchase-orders\/([^/?]+)$/)?.[1];
   return one ? rows().find((o) => o.po_id === one) : rows();
+};
+
+/** What an open order still allows (purchase_order.rules movesOf). */
+const OPEN_ORDER = { allowed_transitions: ["CLOSED"], allowed_unlock: [] };
+/** One order on its own page. */
+const page = (po: { po_id: string }) =>
+  renderScreen(<PurchaseOrder360Page />, {
+    path: `/procurement/purchase-orders/${po.po_id}`,
+    pattern: "/procurement/purchase-orders/:poId",
+    routes: { [`/purchase-orders/${po.po_id}`]: po, "/entities": [{ entity_id: "ent-1", code: "E1" }] },
+  });
+const more = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  await user.click(await screen.findByRole("button", { name: "Purchase order actions" }));
+  await user.click(await screen.findByRole("menuitem", { name }));
 };
 
 const orders = (rows: { po_id?: string }[]) =>
@@ -83,7 +99,7 @@ describe("what a purchase order comes from", () => {
       },
     });
     expect((await screen.findAllByText("Partly Ordered")).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("link", { name: "PO-9" })[0]).toHaveAttribute("href", "/procurement/purchase-orders?focus=po-9");
+    expect(screen.getAllByRole("link", { name: "PO-9" })[0]).toHaveAttribute("href", "/procurement/purchase-orders/po-9");
     await user.click(screen.getAllByRole("button", { name: "Make Order" })[0]);
     const box = await screen.findByRole("dialog", { name: "New Purchase Order" });
     await within(box).findByText(/PR-2026-0004/);
@@ -115,24 +131,24 @@ describe("what a purchase order comes from", () => {
 
 describe("an order received in part", () => {
   it("says so beside where it stands, and still offers to receive the rest", async () => {
-    orders([PARTLY]);
-    expect((await screen.findAllByText("Partly Received")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Approved").length).toBeGreaterThan(0);
+    page({ ...PARTLY, ...OPEN_ORDER });
+    expect(await screen.findByText("Partly Received")).toBeInTheDocument();
+    expect(screen.getByText("Approved")).toBeInTheDocument();
     // What is here cannot be ordered again: it is closed, not opened.
-    expect(screen.queryByRole("button", { name: "Request unlock" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Receive Goods" }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Request Unlock" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Receive Goods" })).toBeInTheDocument();
   });
 
-  it("paid before anything came, it says it is still awaited", async () => {
-    orders([order({ status: "PAID" })]);
-    expect((await screen.findAllByText("Not Received Yet")).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("button", { name: "Receive Goods" }).length).toBeGreaterThan(0);
+  it("is said on the list too, and one paid before anything came is still awaited", async () => {
+    orders([PARTLY, order({ po_id: "po-2", ref: "PO-2", status: "PAID" })]);
+    expect((await screen.findAllByText("Partly Received")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Not Received Yet").length).toBeGreaterThan(0);
   });
 
   it("starts the next delivery at what is still to come, and stops above it", async () => {
     const user = userEvent.setup();
-    orders([PARTLY]);
-    await user.click((await screen.findAllByRole("button", { name: "Receive Goods" }))[0]);
+    page({ ...PARTLY, ...OPEN_ORDER });
+    await user.click(await screen.findByRole("button", { name: "Receive Goods" }));
     const box = await screen.findByRole("dialog", { name: "Record Goods Received" });
     expect(await within(box).findByText("4 of 10 already here, 6 still to come")).toBeInTheDocument();
     expect(within(box).queryByText("Tarpaulins")).toBeNull();
@@ -151,8 +167,8 @@ describe("an order received in part", () => {
 
   it("is closed with what arrived, and only with a reason", async () => {
     const user = userEvent.setup();
-    orders([PARTLY]);
-    await user.click((await screen.findAllByRole("button", { name: "Close Order" }))[0]);
+    page({ ...PARTLY, ...OPEN_ORDER });
+    await more(user, "Close Order");
     const box = await screen.findByRole("dialog", { name: "Close PO-1 with What Arrived?" });
     const close = within(box).getByRole("button", { name: "Close Order" });
     expect(close).toBeDisabled();
@@ -161,25 +177,37 @@ describe("an order received in part", () => {
     await waitFor(() => expect(h.move).toHaveBeenCalledWith("po-1", "CLOSED", { reason: "The supplier stopped making them" }));
   });
 
+  it("keeps the reason when the server refuses it, and says why beside it", async () => {
+    const user = userEvent.setup();
+    h.move.mockRejectedValueOnce(new ApiError("INVALID_TRANSITION", "Somebody closed it already.", 422));
+    page({ ...PARTLY, ...OPEN_ORDER });
+    await more(user, "Close Order");
+    const box = await screen.findByRole("dialog", { name: "Close PO-1 with What Arrived?" });
+    await user.type(within(box).getByRole("textbox"), "The supplier stopped");
+    await user.click(within(box).getByRole("button", { name: "Close Order" }));
+    expect(await within(box).findByText("Somebody closed it already.")).toBeInTheDocument();
+    expect(within(box).getByRole("textbox")).toHaveValue("The supplier stopped");
+  });
+
   it("says a closing reason is too long before it is sent", async () => {
     const user = userEvent.setup();
-    orders([PARTLY]);
-    await user.click((await screen.findAllByRole("button", { name: "Close Order" }))[0]);
+    page({ ...PARTLY, ...OPEN_ORDER });
+    await more(user, "Close Order");
     const box = await screen.findByRole("dialog", { name: "Close PO-1 with What Arrived?" });
     await user.click(within(box).getByRole("textbox"));
     await user.paste("a".repeat(501));
-    await user.tab();
     expect(await within(box).findByText("At most 500 characters.")).toBeInTheDocument();
     expect(within(box).getByRole("button", { name: "Close Order" })).toBeDisabled();
     expect(h.move).not.toHaveBeenCalled();
   });
 
-  it("offers neither on an order everything came on, nor on a draft", async () => {
-    orders([order({ status: "RECEIVED", receipt: { state: "ALL", items: [item({ received: 10, to_come: 0 })] } }), order({ po_id: "po-3", ref: "PO-3", status: "DRAFT" })]);
-    await screen.findAllByText("PO-3");
-    expect(screen.queryByRole("button", { name: "Receive Goods" })).toBeNull();
+  it("offers neither on an order everything came on", async () => {
     // It closes by itself, once it is paid.
-    expect(screen.queryByRole("button", { name: "Close Order" })).toBeNull();
+    page(order({ status: "RECEIVED", receipt: { state: "ALL", items: [item({ received: 10, to_come: 0 })] }, ...OPEN_ORDER }));
+    await screen.findByRole("heading", { level: 1, name: "PO-1" });
+    expect(screen.queryByRole("button", { name: "Receive Goods" })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Purchase order actions" }));
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Print"]);
   });
 });
 
