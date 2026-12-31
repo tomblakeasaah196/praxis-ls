@@ -1025,6 +1025,9 @@ Q17's floor lands in `replaceLines` — the one function every writer of lines g
 the catalogue can only ever tighten the tick; and `justify` refuses to close a request with a
 receipt still owed (`PROOF_REQUIRED`).
 
+*Replaced on 31/12/2026:* the dictionary fills the tick in only where nobody has answered (an
+import), and a tick a person takes off stays off. The receipt is asked for once the money is paid.
+
 **Two defects the live-database run caught that no pure test could:** `costing` has no `revision`
 column (it is the count of `costing_approval_snapshot` rows), and `cash_request_line` was read
 `ORDER BY cash_request_line_id` — a uuid — so the voucher printed its lines in an arbitrary order

@@ -18939,7 +18939,7 @@ export const en = {
     "A cash advance: the holder justifies it with receipts or returns what was not spent.": "A cash advance: the holder justifies it with receipts or returns what was not spent.",
     "A cash request draws on an approved costing, so the file needs one before money can be released.": "A cash request draws on an approved costing, so the file needs one before money can be released.",
     "A cash request for this file cannot be funded until it is approved.": "A cash request for this file cannot be funded until it is approved.",
-    "A cash-request line uses a dictionary item that always requires a receipt (or a justification) and carries no supporting document (KB §Q4 — advisory).": "A cash-request line uses a dictionary item that always requires a receipt (or a justification) and carries no supporting document (KB §Q4 — advisory).",
+    "A line of a payment request was paid and must come back with a receipt, and none is attached yet.": "A line of a payment request was paid and must come back with a receipt, and none is attached yet.",
     "A cash request needs at least one line": "A cash request needs at least one line",
     "A certified conversation is kept and cannot be removed.": "A certified conversation is kept and cannot be removed.",
     "A certified copy of emails was looked up by its code": "A certified copy of emails was looked up by its code",
@@ -44280,7 +44280,8 @@ export const fr: Dict = {
     "A cash advance: the holder justifies it with receipts or returns what was not spent.": "Une avance à justifier : le bénéficiaire la justifie par des reçus ou rend ce qui n'a pas été dépensé.",
     "A cash request draws on an approved costing, so the file needs one before money can be released.": "Une demande puise dans un chiffrage approuvé : il en faut un au dossier avant que l'argent puisse être versé.",
     "A cash request for this file cannot be funded until it is approved.": "Une demande de décaissement pour ce dossier ne peut pas être financée tant que le chiffrage n'est pas approuvé.",
-    "A cash-request line uses a dictionary item that always requires a receipt (or a justification) and carries no supporting document (KB §Q4 — advisory).": "Une ligne de demande de décaissement utilise une ligne du catalogue qui exige un reçu ou une justification, mais n'a pas de justificatif.",
+    "A line of a payment request was paid and must come back with a receipt, and none is attached yet.":
+      "Une ligne de demande de paiement a été payée et doit revenir avec un reçu, et aucun n'est encore joint.",
     "A cash request needs at least one line": "Une demande de décaissement doit avoir au moins une ligne",
     "A certified conversation is kept and cannot be removed.": "Une conversation certifiée est conservée et ne peut pas être supprimée.",
     "A certified copy of emails was looked up by its code": "Une copie certifiée d'e-mails a été consultée à partir de son code",

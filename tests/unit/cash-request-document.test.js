@@ -267,28 +267,39 @@ describe("the justification tick reaches the paper", () => {
     expect(html).not.toMatch(/third party|‡/);
   });
 
-  test("the catalogue can only tighten the tick, never loosen it", async () => {
-    // Q17's floor. It inverts silently: swap the condition and every obliged
-    // line simply stops being obliged, with nothing anywhere to notice.
+  test("the dictionary answers only where nobody has", async () => {
+    // It inverts silently: swap the condition and either nothing is filled in,
+    // or the box a person unticked comes back.
+    const asked = [];
     const client = {
-      query: async () => ({
-        rows: [
+      query: async (_sql, [ids]) => ({
+        rows: asked.push(ids) && [
           { dictionary_item_id: "always", receipt_requirement: "ALWAYS_REQUIRED", requires_justification: false },
           { dictionary_item_id: "maybe", receipt_requirement: "CONDITIONALLY_REQUIRED", requires_justification: false },
         ],
       }),
     };
     const out = await service.applyCatalogueObligations(client, [
-      // Unticked by the user, but the catalogue always demands a receipt.
-      { dictionary_item_id: "always", justification_required: false },
+      // A line that says nothing takes the dictionary's answer.
+      { dictionary_item_id: "always" },
+      { dictionary_item_id: "always", justification_required: null },
       // "It depends" is not an obligation — a flag raised on a maybe is noise.
-      { dictionary_item_id: "maybe", justification_required: false },
-      // Ticked by hand on a maybe: the user may always be STRICTER.
+      { dictionary_item_id: "maybe" },
+      // Unticked by a person, though the dictionary always wants a receipt.
+      { dictionary_item_id: "always", justification_required: false },
+      // Ticked by a person on a maybe.
       { dictionary_item_id: "maybe", justification_required: true },
-      // No catalogue item at all — a free-typed line keeps what it was given.
+      // No charge of the dictionary: a free-typed line keeps what it was given.
       { dictionary_item_id: null, justification_required: true },
     ]);
-    expect(out.map((l) => l.justification_required)).toEqual([true, false, true, true]);
+    expect(out.map((l) => l.justification_required)).toEqual([true, true, false, false, true, true]);
+    expect(asked).toEqual([["always", "maybe"]]);
+  });
+
+  test("lines that all say yes or no are not looked up", async () => {
+    const client = { query: async () => { throw new Error("nothing to ask"); } };
+    const lines = [{ dictionary_item_id: "always", justification_required: false }, { dictionary_item_id: "maybe", justification_required: true }];
+    await expect(service.applyCatalogueObligations(client, lines)).resolves.toEqual(lines);
   });
 
   test("no dictionary items means no query and the lines come back untouched", async () => {

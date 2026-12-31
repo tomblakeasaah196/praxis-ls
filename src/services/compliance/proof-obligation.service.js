@@ -11,9 +11,14 @@
  * reads — and it ran on a schedule, so the person who could still walk back to
  * the counter and ask for the receipt heard about it days later, if at all.
  *
- * WHAT THIS DOES. When a cash-request line or a cost entry uses an obliged item
- * with no `proof_vault_id`, it raises a WARN compliance_flag AT THAT MOMENT and
+ * WHAT THIS DOES. When a cost entry uses an obliged item with no
+ * `proof_vault_id`, or a cash-request line that was ticked for a receipt is
+ * paid without one, it raises a WARN compliance_flag AT THAT MOMENT and
  * notifies the requester. That is the whole feature.
+ *
+ * WHO DECIDES. For a cost entry, the dictionary. For a cash-request line, its
+ * own tick (`required`): the dictionary fills it in on an import, and the
+ * person who raises the request has the last word (owner, 31/12/2026).
  *
  * ADVISORY. NOT A BLOCK. This is stated in three places because it is the design
  * decision most likely to be "improved" into a hard failure by someone reading
@@ -53,7 +58,7 @@ const RULE_KEYS = {
 const CATALOGUE = {
   [RULE_KEYS.cash_request_line]: {
     severity: "WARN",
-    describe: "A cash-request line uses a dictionary item that always requires a receipt (or a justification) and carries no supporting document (KB §Q4 — advisory).",
+    describe: "A line of a payment request was paid and must come back with a receipt, and none is attached yet.",
   },
   [RULE_KEYS.cost_entry]: {
     severity: "WARN",
@@ -180,7 +185,9 @@ async function notifyOwner(client, { userId, item, message, messageFr, entityRef
  * @param {object} input
  * @param {'cash_request_line'|'cost_entry'} input.kind
  * @param {string} input.entityRef       "cash_request_line:<id>" — what the flag points at
- * @param {string} input.dictionaryItemId
+ * @param {string|null} input.dictionaryItemId
+ * @param {boolean} [input.required]     the line's own answer, when it has one; the dictionary's otherwise
+ * @param {string} [input.label]         what the line is called, when the dictionary does not say
  * @param {string|null} input.proofVaultId
  * @param {string|null} input.requesterUserId  who owes the document
  * @param {number|null} input.amount
@@ -188,24 +195,21 @@ async function notifyOwner(client, { userId, item, message, messageFr, entityRef
  * @returns {Promise<{raised:boolean, cleared:number, notified:number, reasons:string[]}>}
  */
 async function check(client, input = {}) {
-  const { kind, entityRef, dictionaryItemId, proofVaultId = null, requesterUserId = null, amount = null, currency = "XAF" } = input;
+  const { kind, entityRef, dictionaryItemId, required = null, label = null, proofVaultId = null, requesterUserId = null, amount = null, currency = "XAF" } = input;
   const ruleKey = RULE_KEYS[kind];
   const out = { raised: false, cleared: 0, notified: 0, reasons: [] };
   if (!ruleKey || !entityRef) return out;
 
   try {
-    const item = await loadItem(client, dictionaryItemId);
+    const answered = typeof required === "boolean";
+    const item = (await loadItem(client, dictionaryItemId)) || (answered ? { dictionary_item_id: null, label_en: label, label_fr: label } : null);
     if (!item) return out;
 
     const obligation = rules.proofObligation(item);
     out.reasons = obligation.reasons;
-    if (!obligation.required) {
-      // No obligation: if a previous version of this line HAD one, the flag it
-      // raised is now wrong and must not linger.
-      out.cleared = await clearFor(client, ruleKey, entityRef);
-      return out;
-    }
-    if (!rules.missingProof(item, { proof_vault_id: proofVaultId })) {
+    // Nothing owed, or the paper is here: a reminder raised before is now wrong
+    // and must not linger.
+    if (!(answered ? required : obligation.required) || proofVaultId) {
       out.cleared = await clearFor(client, ruleKey, entityRef);
       return out;
     }
