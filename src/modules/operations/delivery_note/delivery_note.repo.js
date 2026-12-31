@@ -248,9 +248,16 @@ async function containersForDossier(client, dossierId, { excludeNoteId = null } 
  *   mixing them up reports a file as fully delivered the moment somebody types
  *   in its container numbers.
  */
-async function progressForDossier(client, dossierId) {
+const progressForDossier = async (client, dossierId) =>
+  (await progressForDossiers(client, [dossierId])).get(dossierId) || { units: [], lines: [] };
+
+/** The same for a page of files at once: file id → its `{ units, lines }`. A file with no container is not in it. */
+async function progressForDossiers(client, dossierIds) {
+  const out = new Map();
+  if (!dossierIds.length) return out;
   const { rows: units } = await client.query(
-    `SELECT u.dossier_container_unit_id AS id,
+    `SELECT u.dossier_id,
+            u.dossier_container_unit_id AS id,
             u.container_no,
             u.seal_no,
             ct.code AS container_type_code,
@@ -272,14 +279,15 @@ async function progressForDossier(client, dossierId) {
        LEFT JOIN delivery_note dn
          ON dn.delivery_note_id = dnc.delivery_note_id
         AND dn.status <> 'CANCELLED'
-      WHERE u.dossier_id = $1
-      GROUP BY u.dossier_container_unit_id, u.container_no, u.seal_no, ct.code, ct.extra
+      WHERE u.dossier_id = ANY($1::uuid[])
+      GROUP BY u.dossier_id, u.dossier_container_unit_id, u.container_no, u.seal_no, ct.code, ct.extra
       ORDER BY u.container_no NULLS LAST`,
-    [dossierId],
+    [dossierIds],
   );
 
   const { rows: lines } = await client.query(
-    `SELECT l.dossier_container_line_id AS id,
+    `SELECT l.dossier_id,
+            l.dossier_container_line_id AS id,
             ct.code AS container_type_code,
             ct.extra AS type_extra,
             l.qty,
@@ -297,13 +305,16 @@ async function progressForDossier(client, dossierId) {
        LEFT JOIN delivery_note dn
          ON dn.delivery_note_id = dnc.delivery_note_id
         AND dn.status <> 'CANCELLED'
-      WHERE l.dossier_id = $1
-      GROUP BY l.dossier_container_line_id, ct.code, ct.extra, l.qty, l.seq
+      WHERE l.dossier_id = ANY($1::uuid[])
+      GROUP BY l.dossier_id, l.dossier_container_line_id, ct.code, ct.extra, l.qty, l.seq
       ORDER BY l.seq, l.dossier_container_line_id`,
-    [dossierId],
+    [dossierIds],
   );
 
-  return { units, lines };
+  const of = (id) => out.get(id) || out.set(id, { units: [], lines: [] }).get(id);
+  for (const { dossier_id: id, ...unit } of units) of(id).units.push(unit);
+  for (const { dossier_id: id, ...line } of lines) of(id).lines.push(line);
+  return out;
 }
 
 /**
@@ -321,15 +332,19 @@ async function progressForDossier(client, dossierId) {
  * for the same reason every other read in this repo goes through
  * `dossier_visible`: a note cannot be raised against one anyway.
  */
-async function capturesContainers(client, dossierId) {
+const capturesContainers = async (client, dossierId) => (await capturingContainers(client, [dossierId])).has(dossierId);
+
+/** The same for a page of files at once: the ids of those that do. */
+async function capturingContainers(client, dossierIds) {
+  if (!dossierIds.length) return new Set();
   const { rows } = await client.query(
-    `SELECT st.captures_containers
+    `SELECT d.dossier_id
        FROM dossier_visible d
        JOIN service_type st ON st.service_type_id = d.service_type_id
-      WHERE d.dossier_id = $1`,
-    [dossierId],
+      WHERE d.dossier_id = ANY($1::uuid[]) AND st.captures_containers IS TRUE`,
+    [dossierIds],
   );
-  return rows[0] ? rows[0].captures_containers === true : false;
+  return new Set(rows.map((r) => r.dossier_id));
 }
 
 /** What the file's service is: whether its containers come through a port decides
@@ -606,6 +621,8 @@ async function dossierForPrefill(client, dossierId) {
     dossier: rows[0],
     containers,
     lines: lines.filter((l) => (Number(l.qty) || 0) > 0),
+    // Every box belongs to a line, one whose boxes all left included.
+    hasContainers: lines.length > 0,
   };
 }
 
@@ -660,7 +677,7 @@ module.exports = {
   insertDN, getDN, lockDN, getFull, isFiledWith, update, listPaged, statusCounts,
   insertLine, listLines, deleteLines,
   insertContainer, listContainers, deleteContainers, signedOnDossier, fileOfSummary,
-  containersForDossier, progressForDossier, capturesContainers, serviceOf, leftPort, backInPort, undelivered, deliveredUnits, sequenceOnDossier,
+  containersForDossier, progressForDossier, progressForDossiers, capturesContainers, capturingContainers, serviceOf, leftPort, backInPort, undelivered, deliveredUnits, sequenceOnDossier,
   unitsOnDossier, linesOnDossier,
   dossierBrief, dossierForPrefill, askedBy, refusalTold,
 };
