@@ -8,6 +8,8 @@ import { pageShell } from "@/lib/layout";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { pressTab } from "@/lib/pressed-tab";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
@@ -1053,7 +1055,10 @@ function Devices() {
  * its Waive button, and now carries the only-charged filter, the re-run and
  * the per-person correction too. One place for the past.
  */
-type AttendanceView = "day" | "history" | "map" | "bonus";
+const ATTENDANCE_TABS = ["day", "history", "map", "bonus"] as const;
+type AttendanceView = (typeof ATTENDANCE_TABS)[number];
+/** The query parameter, named once: `?view=bonus` is an address others link to. */
+const VIEW_PARAM = "view";
 
 const VIEWS: { key: AttendanceView; label: string }[] = [
   { key: "day", label: "Today" },
@@ -1103,15 +1108,11 @@ export function AttendancePage() {
    */
   // `?view=bonus&month=2026-12` is the way in from a payroll.
   const [params] = useSearchParams();
-  const asked = params.get("view") === "bonus";
-  const [view, setView] = React.useState<AttendanceView>(asked ? "bonus" : "day");
-  // Search leads here too, also from this very page.
-  React.useEffect(() => {
-    if (asked) setView("bonus");
-  }, [asked]);
+  const [view, setView] = useUrlTab<AttendanceView>(ATTENDANCE_TABS, "day", VIEW_PARAM);
   const can = useCan("MOD-14");
   const bonus = useResource(() => api.bonusRule(), []);
   const seesBonus = Boolean(bonus.data?.enabled) && can("approve");
+  const offered = [...VIEWS, ...(seesBonus ? [BONUS_VIEW] : [])];
   return (
     <section className={shell}>
       <PageHeader
@@ -1128,13 +1129,15 @@ export function AttendancePage() {
       <AttendanceCharges />
       {bonus.data && <AttendanceBonusRule rule={bonus.data} onChanged={bonus.reload} />}
       <div className="chips mb-4">
-        {[...VIEWS, ...(seesBonus ? [BONUS_VIEW] : [])].map((v) => (
+        {offered.map((v) => (
           <button
             key={v.key}
             type="button"
             className={`chip ${view === v.key ? "on" : ""}`}
             aria-pressed={view === v.key}
-            onClick={() => setView(v.key)}
+            onClick={() =>
+              pressTab(offered.map((o) => ({ value: o.key, label: tr(o.label) })), view, v.key, () => setView(v.key))
+            }
           >
             {tr(v.label)}
           </button>

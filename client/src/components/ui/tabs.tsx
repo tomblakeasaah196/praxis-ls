@@ -59,6 +59,7 @@
 import * as React from "react";
 import * as RadixTabs from "@radix-ui/react-tabs";
 import { cn } from "@/lib/cn";
+import { pressTab } from "@/lib/pressed-tab";
 import { ScrollStrip, TAB_TRIGGER, TabCount } from "@/components/ui/scroll-strip";
 
 export type TabItem = {
@@ -167,7 +168,7 @@ export function Tabs({
   return (
     <RadixTabs.Root
       value={value}
-      onValueChange={onValueChange}
+      onValueChange={(next) => pressTab(tabs, value, next, () => onValueChange(next))}
       // See the header: automatic activation would fetch every panel on the way
       // past it.
       activationMode="manual"

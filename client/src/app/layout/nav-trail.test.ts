@@ -13,12 +13,16 @@
  * `idx` in these tests is `window.history.state.idx` — React Router's own
  * monotonic stamp, and the thing the whole model is anchored on.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   EMPTY_TRAIL,
   TRAIL_LIMIT,
   applyLocation,
+  applyVisit,
+  behindOutside,
   canGo,
+  forgetTrail,
+  hasParam,
   labelForPath,
   loadTrail,
   sameScreen,
@@ -147,6 +151,85 @@ describe("applyLocation", () => {
   });
 });
 
+describe("applyLocation, told which entry it is", () => {
+  const at = (trail: Trail, idx: number, url: string, key: string, kind: NavKind) =>
+    applyLocation(trail, { idx, url, key, label: url }, kind);
+
+  it("never drops what is ahead of an entry it is only standing on again", () => {
+    let t = at(EMPTY_TRAIL, 0, "/a", "a", "POP");
+    t = at(t, 1, "/b", "b", "PUSH");
+    t = at(t, 2, "/c", "c", "PUSH");
+    t = at(t, 1, "/b", "b", "POP");
+    // A page keeps the kind it was opened with, and can be drawn again with it.
+    t = at(t, 1, "/b", "b", "PUSH");
+    expect(shape(t)).toBe("/a [/b] /c");
+  });
+
+  it("drops what is ahead when the same address is opened anew", () => {
+    let t = at(EMPTY_TRAIL, 0, "/a", "a", "POP");
+    t = at(t, 1, "/b", "b", "PUSH");
+    t = at(t, 2, "/c", "c", "PUSH");
+    t = at(t, 0, "/a", "a", "POP");
+    t = at(t, 1, "/b", "b2", "PUSH");
+    expect(shape(t)).toBe("/a [/b]");
+  });
+
+  it("reads a replace further along as the push it never saw", () => {
+    let t = at(EMPTY_TRAIL, 0, "/a", "a", "POP");
+    t = at(t, 1, "/b", "b", "PUSH");
+    t = at(t, 2, "/c", "c", "PUSH");
+    t = at(t, 0, "/a", "a", "POP");
+    // Pushed at 1 and rewritten there before it was drawn: /c is gone for good.
+    t = at(t, 1, "/d", "d", "REPLACE");
+    expect(shape(t)).toBe("/a [/d]");
+  });
+});
+
+describe("the tab open on a step", () => {
+  const press = (trail: Trail, idx: number, url: string, from: string, to: string) =>
+    applyVisit(trail, { entry: { idx, url, key: String(idx), label: "Page", tab: to }, kind: "PUSH", pressed: { from, to } });
+
+  it("names the pressed tab, and the one it was pressed on", () => {
+    let t = visit(EMPTY_TRAIL, 0, "/n", "POP", "Page");
+    t = press(t, 1, "/n?tab=preferences", "Inbox", "Preferences");
+    expect(t.entries.map((e) => e.tab)).toEqual(["Inbox", "Preferences"]);
+  });
+
+  it("does not rename an inner tab by the outer one pressed after it", () => {
+    let t = visit(EMPTY_TRAIL, 0, "/hr?tab=pay", "POP", "Page");
+    t = press(t, 1, "/hr?tab=pay&view=advances", "Payslips", "Salary Advances");
+    t = press(t, 2, "/hr?tab=leave", "Pay", "Leave");
+    expect(t.entries.map((e) => e.tab)).toEqual(["Payslips", "Salary Advances", "Leave"]);
+  });
+
+  it("reads it from the address when it came by a link", () => {
+    expect(visit(EMPTY_TRAIL, 0, "/billing/invoices?view=by-file").entries[0].tab).toBe("By File");
+    expect(visit(EMPTY_TRAIL, 0, "/billing/invoices?q=pay").entries[0].tab).toBeUndefined();
+  });
+
+  it("outlives a filter, and goes with the tab", () => {
+    let t = visit(EMPTY_TRAIL, 0, "/n", "POP", "Page");
+    t = press(t, 1, "/n?tab=x", "Inbox", "All Mail");
+    t = visit(t, 1, "/n?tab=x&q=customs", "REPLACE");
+    expect(t.entries[1].tab).toBe("All Mail");
+    t = visit(t, 1, "/n?q=customs", "REPLACE");
+    expect(t.entries[1].tab).toBeUndefined();
+  });
+});
+
+describe("behindOutside", () => {
+  it("is the list a record was opened from, past every tab inside it", () => {
+    let t = visit(EMPTY_TRAIL, 0, "/home");
+    t = visit(t, 1, "/files?tab=open");
+    t = visit(t, 2, "/files?tab=open&focus=1");
+    t = visit(t, 3, "/files?tab=money&focus=1");
+    t = visit(t, 4, "/files?tab=cargo&focus=1");
+    const inside = (url: string) => sameScreen(url, "/files") && hasParam(url, "focus");
+    expect(behindOutside(t, inside)?.idx).toBe(1);
+    expect(behindOutside(t, () => true)).toBeUndefined();
+  });
+});
+
 describe("stepsFrom", () => {
   it("lists each direction nearest first", () => {
     let t = visit(EMPTY_TRAIL, 0, "/a");
@@ -231,8 +314,8 @@ describe("session persistence", () => {
     const s = store();
     let t = visit(EMPTY_TRAIL, 0, "/a");
     t = visit(t, 1, "/b");
-    saveTrail(t, s);
-    expect(shape(loadTrail(s))).toBe(shape(t));
+    saveTrail(t, "me", s);
+    expect(shape(loadTrail("me", s))).toBe(shape(t));
   });
 
   it("starts empty on a store that throws", () => {
@@ -244,14 +327,14 @@ describe("session persistence", () => {
         throw new Error("blocked");
       },
     } as unknown as Storage;
-    expect(loadTrail(angry)).toEqual(EMPTY_TRAIL);
-    expect(() => saveTrail(EMPTY_TRAIL, angry)).not.toThrow();
+    expect(loadTrail("me", angry)).toEqual(EMPTY_TRAIL);
+    expect(() => saveTrail(EMPTY_TRAIL, "me", angry)).not.toThrow();
   });
 
   it("starts empty on a value it did not write", () => {
     const s = store();
     s.setItem("praxis.navTrail.v1", "{not json");
-    expect(loadTrail(s)).toEqual(EMPTY_TRAIL);
+    expect(loadTrail("me", s)).toEqual(EMPTY_TRAIL);
   });
 
   it("drops malformed entries rather than rendering them", () => {
@@ -260,10 +343,64 @@ describe("session persistence", () => {
       "praxis.navTrail.v1",
       JSON.stringify({ entries: [{ idx: 0, url: "/a" }, null, {}], at: 2 }),
     );
-    const t = loadTrail(s);
+    const t = loadTrail(null, s);
     expect(t.entries).toHaveLength(1);
     // `at` clamped to what actually survived — an out-of-range cursor would
     // otherwise make both arrows disagree with the list behind them.
     expect(t.at).toBe(0);
+  });
+
+  describe("whose it is, and of which history", () => {
+    const held = (): Trail => visit(visit(EMPTY_TRAIL, 0, "/a", "POP"), 1, "/b");
+    /** The trail as the next document reads it, opened the way `type` says. */
+    function nextDocument(type: string) {
+      vi.stubGlobal("performance", { timeOrigin: performance.timeOrigin + 1, getEntriesByType: () => [{ type }] });
+    }
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      window.history.replaceState(null, "", "/");
+    });
+
+    it("is never given to somebody else", () => {
+      const s = store();
+      saveTrail(held(), "ada", s);
+      expect(loadTrail("ben", s)).toEqual(EMPTY_TRAIL);
+      expect(loadTrail(null, s)).toEqual(EMPTY_TRAIL);
+      expect(shape(loadTrail("ada", s))).toBe("/a [/b]");
+    });
+
+    it("is gone once forgotten", () => {
+      const s = store();
+      saveTrail(held(), "ada", s);
+      forgetTrail(s);
+      expect(loadTrail("ada", s)).toEqual(EMPTY_TRAIL);
+    });
+
+    it("survives a reload", () => {
+      const s = store();
+      saveTrail(held(), "ada", s);
+      nextDocument("reload");
+      expect(shape(loadTrail("ada", s))).toBe("/a [/b]");
+    });
+
+    it("is dropped when the app is opened afresh in the same tab, where the count starts at 0 again", () => {
+      const s = store();
+      saveTrail(held(), "ada", s);
+      window.history.replaceState({ idx: 0 }, "", "/a");
+      nextDocument("navigate");
+      expect(loadTrail("ada", s)).toEqual(EMPTY_TRAIL);
+    });
+
+    it("is kept when the browser comes back to an entry it holds", () => {
+      const s = store();
+      let t = applyLocation(EMPTY_TRAIL, { idx: 0, url: "/a", key: "k0", label: "A" }, "POP");
+      t = applyLocation(t, { idx: 1, url: "/b", key: "k1", label: "B" }, "PUSH");
+      saveTrail(t, "ada", s);
+      window.history.replaceState({ idx: 1, key: "k1" }, "", "/b");
+      nextDocument("back_forward");
+      expect(shape(loadTrail("ada", s))).toBe("/a [/b]");
+      window.history.replaceState({ idx: 1, key: "other" }, "", "/b");
+      expect(loadTrail("ada", s)).toEqual(EMPTY_TRAIL);
+    });
   });
 });

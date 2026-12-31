@@ -24,6 +24,7 @@
  */
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { tabStep } from "@/lib/pressed-tab";
 import { pageShell } from "@/lib/layout";
 import { PageHeader } from "@/components/data-list";
 import { Panel } from "@/components/ui/panel";
@@ -155,9 +156,10 @@ export function CalendarPage() {
   }, [deepEventId, params, setParams]);
 
   function chooseView(next: View) {
+    if (next === view) return;
     if (next === "week") params.set("view", "week");
     else params.delete("view");
-    setParams(params, { replace: true });
+    setParams(params, tabStep());
   }
 
   function moveCursor(next: Date) {

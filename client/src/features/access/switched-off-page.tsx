@@ -8,6 +8,7 @@
  * which is the one thing the reader can act on.
  */
 import { Link } from "react-router-dom";
+import { useLeavePage } from "@/app/layout/nav-trail-context";
 import { Button } from "@/components/ui/button";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
@@ -16,6 +17,7 @@ import { describeModule } from "./describe-module";
 
 export function SwitchedOffPage({ moduleKey }: { moduleKey: string }) {
   const { title } = describeModule(moduleKey);
+  const leavePage = useLeavePage();
   return (
     <section className={pageShell.reading}>
       <div className="lux-card p-8">
@@ -29,7 +31,7 @@ export function SwitchedOffPage({ moduleKey }: { moduleKey: string }) {
           {tr("Praxis switches modules on and off. If you need this one, ask your administrator to contact Praxis.")}
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-2">
-          <Button variant="outline" icon={null} onClick={() => window.history.back()}>
+          <Button variant="outline" icon={null} onClick={leavePage}>
             {tr("Go Back")}
           </Button>
           <Link

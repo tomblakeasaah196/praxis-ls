@@ -15,6 +15,8 @@
  * `<Tabs>`, not routes, exactly as components/ui/tabs.tsx says.
  */
 import * as React from "react";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { pressTab } from "@/lib/pressed-tab";
 import { PageHeader } from "@/components/data-list";
 import { PageContainer } from "@/components/layout/page-container";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
@@ -35,6 +37,9 @@ import { isClosed } from "./use-file-moves";
 /** A file as this screen needs it: its client opens the questions on a stage. */
 type Picked = { id: string; clientId: string | null; closed: boolean };
 
+const MILESTONE_TABS = ["chain", "results", "services"] as const;
+type MilestoneTab = (typeof MILESTONE_TABS)[number];
+
 export function MilestonesPage() {
   // Adding, renaming, switching off and deleting an owner are three grants on
   // the same registry; with none of them there is nothing to do in its window.
@@ -42,7 +47,7 @@ export function MilestonesPage() {
   const mayManageOwners = can("create") || can("edit") || can("delete");
   const [file, setFile] = React.useState<Picked | null>(null);
   const [ownersOpen, setOwnersOpen] = React.useState(false);
-  const [tab, setTab] = React.useState("chain");
+  const [tab, setTab] = useUrlTab<MilestoneTab>(MILESTONE_TABS, "chain");
 
   /** Content is rendered by <TabsContent> below rather than carried here, so the
    *  strip can sit in a row of its own. */
@@ -69,7 +74,12 @@ export function MilestonesPage() {
       <MilestoneOwnersDialog open={ownersOpen} onClose={() => setOwnersOpen(false)} />
       <HubTabs />
 
-      <TabsRoot value={tab} onValueChange={setTab} activationMode="manual" className="flex min-h-0 flex-1 flex-col">
+      <TabsRoot
+        value={tab}
+        onValueChange={(v) => pressTab(tabs, tab, v, () => setTab(v as MilestoneTab))}
+        activationMode="manual"
+        className="flex min-h-0 flex-1 flex-col"
+      >
         {/*
           The picker and the tab strip share one row from `sm` up: one control
           line instead of two stacked bands. They stack on phones, where a select

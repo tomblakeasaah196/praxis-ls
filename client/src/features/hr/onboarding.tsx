@@ -30,6 +30,8 @@
  * mean leaving the checklist you were looking at to see the list it came from.
  */
 import * as React from "react";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { pressTab } from "@/lib/pressed-tab";
 import { tr, trc, tv } from "@/lib/i18n";
 import { Pagination } from "@/components/ui/pagination";
 import { SortControl, UpdatedOn } from "@/components/list-order";
@@ -721,7 +723,11 @@ export function OnboardingView() {
   });
   const board = useList<api.OnboardingChecklist>("/onboarding", { sort });
   const templates = useResource(() => api.listOnboardingTemplates(true), []);
-  const [tab, setTab] = React.useState<"checklists" | "templates">("checklists");
+  const [tab, setTab] = useUrlTab(["checklists", "templates"] as const, "checklists");
+  const tabs = [
+    { value: "checklists" as const, label: tr("Checklists") },
+    { value: "templates" as const, label: tr("Templates") },
+  ];
   const [creating, setCreating] = React.useState(false);
   const [newTemplate, setNewTemplate] = React.useState(false);
   const [openId, setOpenId] = React.useState<string | null>(null);
@@ -762,12 +768,16 @@ export function OnboardingView() {
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
-          <button type="button" className={cn("chip", tab === "checklists" && "on")} onClick={() => setTab("checklists")}>
-            {tr("Checklists")}
-          </button>
-          <button type="button" className={cn("chip", tab === "templates" && "on")} onClick={() => setTab("templates")}>
-            {tr("Templates")}
-          </button>
+          {tabs.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              className={cn("chip", tab === t.value && "on")}
+              onClick={() => pressTab(tabs, tab, t.value, () => setTab(t.value))}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
         <Input
           className="max-w-xs"

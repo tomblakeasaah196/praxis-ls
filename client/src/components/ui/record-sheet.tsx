@@ -44,6 +44,7 @@ import { keepOpenForNotices } from "@/lib/overlay";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { XIcon } from "@/components/ui/icons";
 import { PinnedRecordContext } from "@/components/ui/pinned-record";
+import { historyIndex } from "@/lib/history-index";
 import { tr } from "@/lib/i18n";
 
 /** The history step a sheet adds for itself when the page's selection is not
@@ -71,6 +72,14 @@ function useSheetStep(open: boolean, onClose: () => void, enabled: boolean) {
   const navigate = useNavigate();
   const marked = params.get(SHEET_PARAM) === "1";
   const phase = React.useRef<Phase>("idle");
+  /** Our step's place in the history. */
+  const own = React.useRef<number | null>(null);
+  /** Take our step off the stack, and every tab pressed inside the record since:
+   *  each is a step above ours, and ✕ closes in one press from any of them. */
+  const stepOut = React.useCallback(() => {
+    const now = historyIndex();
+    navigate(own.current === null || now === null ? -1 : Math.min(own.current - 1 - now, -1));
+  }, [navigate]);
   const onCloseRef = React.useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -97,6 +106,7 @@ function useSheetStep(open: boolean, onClose: () => void, enabled: boolean) {
     }
 
     if (open && marked) {
+      if (phase.current !== "pushed") own.current = historyIndex();
       phase.current = "pushed";
       return;
     }
@@ -108,8 +118,9 @@ function useSheetStep(open: boolean, onClose: () => void, enabled: boolean) {
         // was quicker than our own push reached the URL. Take the step back
         // off the stack either way, or Back would land on a sheet with
         // nothing in it.
+        if (phase.current === "pushing") own.current = historyIndex();
         phase.current = "idle";
-        navigate(-1);
+        stepOut();
       } else {
         // A step this page did not push — a reload with `?sheet=1` in the
         // address, or Back into a list whose selection did not survive. There
@@ -131,12 +142,12 @@ function useSheetStep(open: boolean, onClose: () => void, enabled: boolean) {
     // resetting here would read that landing as a stale step and leave a
     // duplicate list entry behind.
     if (phase.current !== "pushing") phase.current = "idle";
-  }, [enabled, open, marked, navigate, setParams]);
+  }, [enabled, open, marked, stepOut, setParams]);
 
   return React.useCallback(() => {
-    if (enabled && phase.current === "pushed" && marked) navigate(-1);
+    if (enabled && phase.current === "pushed" && marked) stepOut();
     else onCloseRef.current();
-  }, [enabled, marked, navigate]);
+  }, [enabled, marked, stepOut]);
 }
 
 /**

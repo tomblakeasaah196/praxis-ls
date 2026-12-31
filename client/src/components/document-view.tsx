@@ -31,7 +31,9 @@
  * brings the deposit it asks for, and keeps the Send above.
  */
 import * as React from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
+import { useLeavePage } from "@/app/layout/nav-trail-context";
+import { supportingBillsPath } from "@/features/finance/supporting-bills-words";
 import { withChunkReload } from "@/lib/chunk-reload";
 import { tr, tv, currentLocale, localName } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
@@ -312,7 +314,8 @@ type ComposePrefill = {
 
 export function DocumentPage() {
   const { docType = "", id = "" } = useParams();
-  const navigate = useNavigate();
+  // An invoice's supporting bills are its other tab: Back leaves both.
+  const leavePage = useLeavePage("/", docType === "FINAL_INVOICE" ? [supportingBillsPath(id)] : []);
   const [sp] = useSearchParams();
   const [sending, setSending] = React.useState(false);
   const toast = useToast();
@@ -454,7 +457,7 @@ export function DocumentPage() {
         <ErrorState
           message={tr("This document no longer exists, or the link to it is wrong.")}
           action={
-            <Button variant="outline" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={() => navigate(-1)}>
+            <Button variant="outline" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={leavePage}>
               {tr("Back")}
             </Button>
           }
@@ -467,7 +470,7 @@ export function DocumentPage() {
     <section className="w-full animate-fade-in">
       {/* On a phone the title has the row below Back, or its number is cut. */}
       <header className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <Button variant="ghost" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={() => navigate(-1)}>
+        <Button variant="ghost" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={leavePage}>
           {tr("Back")}
         </Button>
         <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">

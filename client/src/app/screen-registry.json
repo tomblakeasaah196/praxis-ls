@@ -3417,6 +3417,238 @@
   ],
   "tabs": [
     {
+      "id": "audit_ledger",
+      "source": "client/src/features/governance/audit.tsx",
+      "value": "ledger",
+      "title": "Audit: Log",
+      "title_fr": "Audit : journal",
+      "record_types": []
+    },
+    {
+      "id": "audit_events",
+      "source": "client/src/features/governance/audit.tsx",
+      "value": "events",
+      "title": "Audit: Security Events",
+      "title_fr": "Audit : événements de sécurité",
+      "record_types": []
+    },
+    {
+      "id": "audit_reviews",
+      "source": "client/src/features/governance/audit.tsx",
+      "value": "reviews",
+      "title": "Audit: Access Reviews",
+      "title_fr": "Audit : revues des accès",
+      "record_types": []
+    },
+    {
+      "id": "audit_restores",
+      "source": "client/src/features/governance/audit.tsx",
+      "value": "restores",
+      "title": "Audit: Restore Queue",
+      "title_fr": "Audit : éléments supprimés",
+      "record_types": []
+    },
+    {
+      "id": "compliance_flags",
+      "source": "client/src/features/vault/compliance-flags.tsx",
+      "value": "flags",
+      "title": "Compliance: Flags",
+      "title_fr": "Conformité : alertes",
+      "record_types": []
+    },
+    {
+      "id": "compliance_waived",
+      "source": "client/src/features/vault/compliance-flags.tsx",
+      "value": "waived",
+      "title": "Compliance: Waived Flags",
+      "title_fr": "Conformité : alertes levées",
+      "record_types": []
+    },
+    {
+      "id": "compliance_rules",
+      "source": "client/src/features/vault/compliance-flags.tsx",
+      "value": "rules",
+      "title": "Compliance: Rules",
+      "title_fr": "Conformité : règles",
+      "record_types": []
+    },
+    {
+      "id": "attendance_day",
+      "source": "client/src/features/hr/attendance.tsx",
+      "value": "day",
+      "title": "Attendance: Today",
+      "title_fr": "Présences : aujourd'hui",
+      "record_types": []
+    },
+    {
+      "id": "attendance_history",
+      "source": "client/src/features/hr/attendance.tsx",
+      "value": "history",
+      "title": "Attendance: History",
+      "title_fr": "Présences : historique",
+      "record_types": []
+    },
+    {
+      "id": "attendance_map",
+      "source": "client/src/features/hr/attendance.tsx",
+      "value": "map",
+      "title": "Attendance: Map",
+      "title_fr": "Présences : carte",
+      "record_types": []
+    },
+    {
+      "id": "attendance_bonus",
+      "source": "client/src/features/hr/attendance.tsx",
+      "value": "bonus",
+      "title": "Attendance: Bonus",
+      "title_fr": "Présences : prime d'assiduité",
+      "record_types": []
+    },
+    {
+      "id": "trainings_sessions",
+      "source": "client/src/features/hr/trainings.tsx",
+      "value": "sessions",
+      "title": "Trainings: Sessions",
+      "title_fr": "Formations : séances",
+      "record_types": []
+    },
+    {
+      "id": "trainings_compliance",
+      "source": "client/src/features/hr/trainings.tsx",
+      "value": "compliance",
+      "title": "Trainings: Who Is Current",
+      "title_fr": "Formations : qui est à jour",
+      "record_types": []
+    },
+    {
+      "id": "onboarding_checklists",
+      "source": "client/src/features/hr/onboarding.tsx",
+      "value": "checklists",
+      "title": "Onboarding: Checklists",
+      "title_fr": "Intégration : listes de contrôle",
+      "record_types": []
+    },
+    {
+      "id": "onboarding_templates",
+      "source": "client/src/features/hr/onboarding.tsx",
+      "value": "templates",
+      "title": "Onboarding: Templates",
+      "title_fr": "Intégration : modèles",
+      "record_types": []
+    },
+    {
+      "id": "organisation_departments",
+      "source": "client/src/features/hr/organisation.tsx",
+      "value": "departments",
+      "title": "Organisation: Departments",
+      "title_fr": "Organisation : départements",
+      "record_types": []
+    },
+    {
+      "id": "organisation_people",
+      "source": "client/src/features/hr/organisation.tsx",
+      "value": "people",
+      "title": "Organisation: Reporting Lines",
+      "title_fr": "Organisation : liens hiérarchiques",
+      "record_types": []
+    },
+    {
+      "id": "milestones_chain",
+      "source": "client/src/features/operations/milestones.tsx",
+      "value": "chain",
+      "title": "Milestones: One File",
+      "title_fr": "Jalons : un dossier",
+      "record_types": []
+    },
+    {
+      "id": "milestones_results",
+      "source": "client/src/features/operations/milestones.tsx",
+      "value": "results",
+      "title": "Milestones: Every File",
+      "title_fr": "Jalons : tous les dossiers",
+      "record_types": []
+    },
+    {
+      "id": "milestones_services",
+      "source": "client/src/features/operations/milestones.tsx",
+      "value": "services",
+      "title": "Milestones: Every Service",
+      "title_fr": "Jalons : chaque service",
+      "record_types": []
+    },
+    {
+      "id": "vehicle_work_orders",
+      "source": "client/src/features/fleet/vehicle.tsx",
+      "value": "Work orders",
+      "title": "Work Orders",
+      "title_fr": "Ordres de réparation",
+      "record_types": ["vehicle"]
+    },
+    {
+      "id": "vehicle_dispatch",
+      "source": "client/src/features/fleet/vehicle.tsx",
+      "value": "Dispatch",
+      "title": "Dispatch",
+      "title_fr": "Affectation des véhicules",
+      "record_types": ["vehicle"]
+    },
+    {
+      "id": "vehicle_compliance",
+      "source": "client/src/features/fleet/vehicle.tsx",
+      "value": "Compliance",
+      "title": "Compliance",
+      "title_fr": "Assurances et visites techniques",
+      "record_types": ["vehicle"]
+    },
+    {
+      "id": "vehicle_fuel",
+      "source": "client/src/features/fleet/vehicle.tsx",
+      "value": "Fuel",
+      "title": "Fuel",
+      "title_fr": "Carburant",
+      "record_types": ["vehicle"]
+    },
+    {
+      "id": "vehicle_incidents",
+      "source": "client/src/features/fleet/vehicle.tsx",
+      "value": "Incidents",
+      "title": "Incidents",
+      "title_fr": "Incidents",
+      "record_types": ["vehicle"]
+    },
+    {
+      "id": "documents_documents",
+      "source": "client/src/features/vault/documents.tsx",
+      "value": "documents",
+      "title": "Documents: All Documents",
+      "title_fr": "Documents : tous les documents",
+      "record_types": []
+    },
+    {
+      "id": "documents_recent",
+      "source": "client/src/features/vault/documents.tsx",
+      "value": "recent",
+      "title": "Documents: Recent",
+      "title_fr": "Documents : récents",
+      "record_types": []
+    },
+    {
+      "id": "documents_mail",
+      "source": "client/src/features/vault/documents.tsx",
+      "value": "mail",
+      "title": "Documents: Mail Attachments",
+      "title_fr": "Documents : pièces jointes",
+      "record_types": []
+    },
+    {
+      "id": "documents_activity",
+      "source": "client/src/features/vault/documents.tsx",
+      "value": "activity",
+      "title": "Documents: Activity",
+      "title_fr": "Documents : activité",
+      "record_types": []
+    },
+    {
       "id": "numbering_numbers",
       "source": "client/src/features/settings/numbering.tsx",
       "value": "numbers",

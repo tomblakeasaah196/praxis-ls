@@ -6,6 +6,7 @@
 import { useNavigate } from "react-router-dom";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { tr } from "@/lib/i18n";
+import { tabStep } from "@/lib/pressed-tab";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { supportingBillsPath } from "./supporting-bills-words";
 
@@ -21,8 +22,9 @@ export function InvoiceTabs({ invoiceId, value, count }: { invoiceId: string; va
     <SectionTabs<Side>
       label={tr("Invoice Views")}
       value={value}
-      // `replace`: Back leaves the invoice, whichever side was read last.
-      onChange={(side) => side !== value && navigate(paths[side], { replace: true })}
+      // A step, like any tab. Each page's own Back leaves the invoice from either
+      // side (`useLeavePage`).
+      onChange={(side) => side !== value && navigate(paths[side], tabStep())}
       tabs={[
         { value: "invoice", label: tr("Invoice") },
         { value: "bills", label: tr("Supporting Bills"), count },

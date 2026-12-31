@@ -41,6 +41,7 @@
  */
 import * as React from "react";
 import { Link } from "react-router-dom";
+import { useLeavePage } from "@/app/layout/nav-trail-context";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { pageShell } from "@/lib/layout";
@@ -60,6 +61,7 @@ export function NoAccessPage({
   hiddenFigure?: boolean;
 }) {
   const { title, about, screens } = hiddenFigure ? describeScreen(moduleKey, pathname) : describeModule(moduleKey, pathname);
+  const leavePage = useLeavePage();
   const [state, setState] = React.useState<
     "idle" | "sending" | "sent" | "failed"
   >("idle");
@@ -134,7 +136,7 @@ export function NoAccessPage({
           <Button
             variant="outline"
             icon={null}
-            onClick={() => window.history.back()}
+            onClick={leavePage}
           >
             {tr("Go Back")}
           </Button>

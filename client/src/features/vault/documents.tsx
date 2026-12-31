@@ -15,6 +15,8 @@
  */
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { pressTab } from "@/lib/pressed-tab";
 import { pageShell } from "@/lib/layout";
 import i18n, { tr, trc, tv } from "@/lib/i18n";
 import { dateFmt, dateTimeFmt, num } from "@/lib/format";
@@ -74,7 +76,8 @@ import { DocumentUploadDialog } from "./document-upload";
 
 const PAGE_SIZE = 25;
 
-type View = "documents" | "recent" | "mail" | "activity";
+const VIEW_TABS = ["documents", "recent", "mail", "activity"] as const;
+type View = (typeof VIEW_TABS)[number];
 const views = () => [
   { value: "documents", label: tr("Documents") },
   { value: "recent", label: tr("Recent") },
@@ -359,7 +362,19 @@ export function DocumentsPage() {
   const [confirm, confirmDialog] = useConfirm();
   const [ticked, setTicked] = React.useState<Map<string, LibraryRow>>(new Map());
   const [params, setParams] = useSearchParams();
-  const [view, setView] = React.useState<View>("documents");
+  const [asked, setView] = useUrlTab<View>(VIEW_TABS, "documents");
+  // The Activity view is the vault administrators': a link to it opens the
+  // documents for anybody else.
+  const view = asked === "activity" && !can("approve") ? "documents" : asked;
+  const viewOptions = can("approve") ? [...views(), activityView()] : views();
+  // The document open beside one view's list is not in the next one's, however
+  // the view was changed: a press, or the back arrow.
+  const viewShown = React.useRef(view);
+  React.useEffect(() => {
+    if (viewShown.current === view) return;
+    viewShown.current = view;
+    setSelected(null);
+  }, [view]);
   const mail = view === "mail";
   const activity = view === "activity";
   const [action, setAction] = React.useState("");
@@ -569,11 +584,8 @@ export function DocumentsPage() {
         <Chips
           label={tr("Document View")}
           value={view}
-          options={can("approve") ? [...views(), activityView()] : views()}
-          onChange={(v) => {
-            setView(v as View);
-            setSelected(null);
-          }}
+          options={viewOptions}
+          onChange={(v) => pressTab(viewOptions, view, v, () => setView(v as View))}
         />
         {activity ? (
           <Chips label={tr("Activity")} value={action} options={actionChips()} onChange={setAction} />

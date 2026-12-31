@@ -142,7 +142,13 @@ describe("scripts/new-screen.mjs", () => {
 
     // TYPECHECK. `tsc -b` covers src, so the generated file is in scope. This is
     // the assertion that catches a renamed prop on ListPage or a moved import.
-    await expect(runTool("typescript/bin/tsc", ["-b"])).resolves.toBeDefined();
+    //
+    // With a 4 GB heap, as in `npm run build`: checking the whole client takes
+    // 2.6 GB (31/12/2026), and Node's own limit on the runner is 2 GB, where tsc
+    // dies with SIGABRT on whichever change happens to come last.
+    await expect(
+      run("node", ["--max-old-space-size=4096", join("node_modules", "typescript/bin/tsc"), "-b"]),
+    ).resolves.toBeDefined();
 
     // LINT, including jsx-a11y at error — the scaffold must not ship a
     // violation for someone to inherit.

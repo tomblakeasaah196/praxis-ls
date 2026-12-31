@@ -34,6 +34,7 @@
  */
 import * as React from "react";
 import { ScrollStrip, TAB_TRIGGER, TabCount } from "@/components/ui/scroll-strip";
+import { pressTab } from "@/lib/pressed-tab";
 import type { PinnedRecord } from "@/components/ui/pinned-record";
 
 export type SectionTab<T extends string> = {
@@ -121,7 +122,7 @@ export function SectionTabs<T extends string>({
           <button
             key={t.value}
             type="button"
-            onClick={() => onChange(t.value)}
+            onClick={() => pressTab(tabs, value, t.value, () => onChange(t.value))}
             disabled={t.disabled}
             /* Both label spans are hidden from the accessibility tree, so the
                name has to be stated here — otherwise the button announces as

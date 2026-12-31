@@ -386,6 +386,54 @@ describe("the next person starts from nothing", () => {
     expect(JSON.parse(localStorage.getItem("praxis.user") ?? "{}").user_id).toBe(KOFI.user_id);
   });
 
+  describe("the steps the back arrow lists", () => {
+    const STEPS = "praxis.navTrail.v1";
+    beforeEach(() => sessionStorage.setItem(STEPS, "the pages and records Ama had open"));
+
+    it("go with a sign-out", async () => {
+      await bootSignedIn();
+      await act(async () => void (await api!.logout()));
+      expect(sessionStorage.getItem(STEPS)).toBeNull();
+    });
+
+    it("go when this person is signed out from another tab", async () => {
+      await bootSignedIn();
+      act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "praxis.user", newValue: null })));
+      await waitFor(() => expect(status()).toBe("anon"));
+      expect(sessionStorage.getItem(STEPS)).toBeNull();
+    });
+
+    it("stay behind a locked screen, and are there for the person who unlocks it", async () => {
+      await bootSignedIn();
+      await act(async () => void (await api!.lockNow()));
+      expect(status()).toBe("locked");
+      expect(sessionStorage.getItem(STEPS)).not.toBeNull();
+      tenant.mockImplementation(async (path: string) =>
+        path === "/auth/me" ? AMA : { access_token: "a2", refresh_token: "r2", user: AMA },
+      );
+      await act(async () => void (await api!.login(AMA.email, "pw")));
+      expect(status()).toBe("authed");
+      expect(sessionStorage.getItem(STEPS)).not.toBeNull();
+    });
+
+    it("go with 'Not you?'", async () => {
+      await bootSignedIn();
+      await act(async () => void (await api!.lockNow()));
+      act(() => api!.abandonLock());
+      expect(sessionStorage.getItem(STEPS)).toBeNull();
+    });
+
+    it("go when somebody else signs in at the locked screen", async () => {
+      await bootSignedIn();
+      await act(async () => void (await api!.lockNow()));
+      tenant.mockImplementation(async (path: string) =>
+        path === "/auth/me" ? KOFI : { access_token: "a2", refresh_token: "r2", user: KOFI },
+      );
+      await act(async () => void (await api!.login(KOFI.email, "pw")));
+      expect(sessionStorage.getItem(STEPS)).toBeNull();
+    });
+  });
+
   it("a lock keeps it, for the same person to come back to", async () => {
     await bootSignedIn();
     act(() => {
