@@ -10,30 +10,30 @@ import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { Stat } from "@/components/ui/stat";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal, Field, Select } from "@/components/ui/modal";
+import { Modal, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { VehicleSelect } from "@/components/record-select";
+import { errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
 import { money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { useCan } from "@/lib/route-access";
+import type { Picked } from "@/lib/picked";
 
 const shell = pageShell.wide;
 function LogFillForm({
-  vehicles,
   presetVehicle,
   onClose,
   onSaved,
 }: {
-  vehicles: api.Vehicle[];
-  presetVehicle: string;
+  presetVehicle: Picked;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const [vehicle, setVehicle] = React.useState(presetVehicle);
   const [f, setF] = React.useState({
-    vehicle_id: presetVehicle,
     odometer: "",
     litres: "",
     cost: "",
@@ -44,11 +44,12 @@ function LogFillForm({
   const [error, setError] = React.useState<string | null>(null);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!vehicle) return;
     setBusy(true);
     setError(null);
     try {
       await api.createFuel({
-        vehicle_id: f.vehicle_id,
+        vehicle_id: vehicle.id,
         odometer: f.odometer === "" ? undefined : Number(f.odometer),
         litres: f.litres === "" ? undefined : Number(f.litres),
         cost: f.cost === "" ? undefined : Number(f.cost),
@@ -71,17 +72,7 @@ function LogFillForm({
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Vehicle")} required>
-          <Select
-            value={f.vehicle_id}
-            onChange={(e) => set("vehicle_id", e.target.value)}
-          >
-            <option value="">—</option>
-            {vehicles.map((v) => (
-              <option key={v.vehicle_id} value={v.vehicle_id}>
-                {v.registration || v.vehicle_id.slice(0, 8)}
-              </option>
-            ))}
-          </Select>
+          <VehicleSelect value={vehicle} onChange={setVehicle} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Odometer (Km)">
@@ -132,7 +123,7 @@ function LogFillForm({
           >
             Cancel
           </Button>
-          <Button type="submit" loading={busy} disabled={!f.vehicle_id || busy}>
+          <Button type="submit" loading={busy} disabled={!vehicle || busy}>
             Log fill
           </Button>
         </div>
@@ -143,9 +134,8 @@ function LogFillForm({
 
 export function FuelLogPage() {
   const can = useCan("MOD-43");
-  const vehicles = useResource(() => api.listVehicles(), []);
-  const [veh, setVeh] = React.useState("");
-  const fills = useRegister<api.FuelLog>("/fuel", { vehicle_id: veh || undefined }, { opensBy: "-created_at" });
+  const [veh, setVeh] = React.useState<Picked>(null);
+  const fills = useRegister<api.FuelLog>("/fuel", { vehicle_id: veh?.id }, { opensBy: "-created_at" });
   const [logging, setLogging] = React.useState(false);
 
   // One vehicle's efficiency, counted by the server over every fill it has had.
@@ -207,18 +197,13 @@ export function FuelLogPage() {
       <HubTabs />
 
       <div className="mb-4 max-w-xs">
-        <Select
-          aria-label="Filter by vehicle"
+        <VehicleSelect
+          label={tr("Filter by vehicle")}
+          placeholder={tr("All vehicles")}
           value={veh}
-          onChange={(e) => setVeh(e.target.value)}
-        >
-          <option value="">All vehicles</option>
-          {(vehicles.data || []).map((v) => (
-            <option key={v.vehicle_id} value={v.vehicle_id}>
-              {v.registration || v.vehicle_id.slice(0, 8)}
-            </option>
-          ))}
-        </Select>
+          onChange={setVeh}
+          clearable
+        />
       </div>
 
       {veh && fills.rows && (
@@ -248,7 +233,6 @@ export function FuelLogPage() {
       />
       {logging && (
         <LogFillForm
-          vehicles={vehicles.data || []}
           presetVehicle={veh}
           onClose={() => setLogging(false)}
           onSaved={fills.reload}

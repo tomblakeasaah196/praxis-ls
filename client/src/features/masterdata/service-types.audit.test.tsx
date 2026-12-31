@@ -381,6 +381,25 @@ describe("ST-06 · Billed TTC follows finance visibility", () => {
     expect(screen.getByRole("columnheader", { name: "Billed TTC" })).toBeInTheDocument();
     expect(screen.getByText("Several currencies")).toBeInTheDocument();
   });
+
+  it("reads 0 on a file credited in full, and a dash on one that was never billed (30/12/2026)", async () => {
+    const [row] = dossier360(ST_ID).dossiers;
+    mountDossier(EDITOR, "Files", {
+      [`/service-types/${ST_ID}/360`]: dossier360(ST_ID, {
+        dossiers: [
+          { ...row, billed_ttc: 0, billed_currency: "XAF", billed_mixed: false },
+          { ...row, dossier_id: "never", ref: "OF-2026-0002-SM", billed_ttc: null, billed_currency: null, billed_mixed: false },
+        ],
+      }),
+    });
+    const billed = async (code: string) => {
+      const table = await screen.findByRole("table");
+      const at = within(table).getAllByRole("columnheader").findIndex((h) => h.textContent === "Billed TTC");
+      return within((await within(table).findByText(code)).closest("tr")!).getAllByRole("cell")[at];
+    };
+    expect(await billed("OF-2026-0001-SM")).toHaveTextContent(/^\D*0\D*$/);
+    expect(await billed("OF-2026-0002-SM")).toHaveTextContent(/^—$/);
+  });
 });
 
 describe("ST-07 · tabs are offered on their own grant", () => {

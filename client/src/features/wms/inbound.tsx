@@ -4,25 +4,26 @@
  * it. Once decided the GRN is terminal.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { Button } from "@/components/ui/button";
 import { DocButton } from "@/components/doc-button";
-import { Modal, Field, Select } from "@/components/ui/modal";
+import { Modal, Field } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
-import { InventoryItemSelect } from "@/components/catalogue-select";
+import { LocationSelect, StockItemSelect } from "@/components/record-select";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/wms-api";
 import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
+import type { Picked } from "@/lib/picked";
 
 const shell = pageShell.wide;
 const QA_TONE: Record<string, Tone> = {
@@ -39,16 +40,14 @@ const QA_LABEL: Record<string, string> = {
 /* QA pass — choose the putaway location the received goods slot into. */
 function PassModal({
   grn,
-  locations,
   onClose,
   onSaved,
 }: {
   grn: api.GrnInbound;
-  locations: api.WarehouseLocation[];
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [loc, setLoc] = React.useState("");
+  const [loc, setLoc] = React.useState<Picked>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   async function submit(e: React.FormEvent) {
@@ -56,7 +55,7 @@ function PassModal({
     setBusy(true);
     setError(null);
     try {
-      await api.setInboundQa(grn.grn_inbound_id, "PASSED", loc || undefined);
+      await api.setInboundQa(grn.grn_inbound_id, "PASSED", loc?.id);
       onSaved();
       onClose();
     } catch (err) {
@@ -74,14 +73,7 @@ function PassModal({
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label="Putaway Location">
-          <Select value={loc} onChange={(e) => setLoc(e.target.value)}>
-            <option value="">—</option>
-            {locations.map((l) => (
-              <option key={l.location_id} value={l.location_id}>
-                {api.locationLabel(l)}
-              </option>
-            ))}
-          </Select>
+          <LocationSelect label={tr("Putaway Location")} value={loc} onChange={setLoc} clearable />
         </Field>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
@@ -103,15 +95,13 @@ function PassModal({
 }
 
 type GrnLine = {
-  inventory_item_id: string;
-  item: string;
+  item: Picked;
   ordered: string;
   received: string;
   condition: string;
 };
 const blankGrnLine = (): GrnLine => ({
-  inventory_item_id: "",
-  item: "",
+  item: null,
   ordered: "",
   received: "",
   condition: "",
@@ -135,15 +125,17 @@ function NewGrnForm({
     setBusy(true);
     setError(null);
     try {
-      const rows = lines
-        .filter((l) => l.inventory_item_id)
-        .map((l) => ({
-          inventory_item_id: l.inventory_item_id,
-          item: l.item,
-          ordered: Number(l.ordered) || 0,
-          received: Number(l.received) || 0,
-          condition: l.condition || undefined,
-        }));
+      const rows = lines.flatMap(({ item, ...l }) =>
+        item
+          ? [{
+              inventory_item_id: item.id,
+              item: item.name,
+              ordered: Number(l.ordered) || 0,
+              received: Number(l.received) || 0,
+              condition: l.condition || undefined,
+            }]
+          : [],
+      );
       await api.createInbound({
         dossier_id: dossierId || undefined,
         lines: rows.length ? rows : undefined,
@@ -180,14 +172,12 @@ function NewGrnForm({
           {lines.map((l, i) => (
             <div
               key={i}
-              className="grid grid-cols-[1fr_70px_70px_90px_auto] items-center gap-2"
+              className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-2 sm:grid-cols-[1fr_70px_70px_90px_auto]"
             >
-              <InventoryItemSelect
-                value={l.inventory_item_id}
-                onPick={(id, label) =>
-                  setLine(i, { inventory_item_id: id, item: label })
-                }
-              />
+              {/* On a phone the item has a row of its own, over its figures. */}
+              <div className="col-span-full sm:col-span-1">
+                <StockItemSelect value={l.item} onChange={(item) => setLine(i, { item })} />
+              </div>
               <Input
                 type="number"
                 min="0"
@@ -215,9 +205,11 @@ function NewGrnForm({
                 type="button"
                 variant="ghost"
                 size="sm"
+                aria-label={tv("Remove line {{n}}", { n: i + 1 })}
+                // The only line is emptied: there is always one to fill in.
                 onClick={() =>
                   setLines((s) =>
-                    s.length > 1 ? s.filter((_, idx) => idx !== i) : s,
+                    s.length > 1 ? s.filter((_, idx) => idx !== i) : [blankGrnLine()],
                   )
                 }
               >
@@ -256,7 +248,6 @@ function NewGrnForm({
 export function InboundPage() {
   const can = useCan("MOD-33");
   const grns = useRegister<api.GrnInbound>(api.INBOUND_PATH, {}, { opensBy: "-created_at" });
-  const locs = useResource(() => api.listLocations(), []);
   const [creating, setCreating] = React.useState(false);
   const [passing, setPassing] = React.useState<api.GrnInbound | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -372,7 +363,6 @@ export function InboundPage() {
       {passing && (
         <PassModal
           grn={passing}
-          locations={locs.data || []}
           onClose={() => setPassing(null)}
           onSaved={grns.reload}
         />

@@ -163,8 +163,8 @@ async function reconcileDossier(client, { dossierId }) {
  * legacy computed its status in a view AND again in PHP, and the two disagreed
  * (doc/COST_TRACKING_LEGACY_COMPARISON.md §5). One definition, applied twice.
  */
-async function portfolio(client, q = {}) {
-  const rows = await repo.portfolio(client, q);
+async function portfolio(client, q = {}, opts = {}) {
+  const rows = await repo.portfolio(client, q, opts);
   return rows.map((r) => ({
     ...r,
     ...reconcile(r.budget, r.actual),
@@ -176,7 +176,8 @@ async function portfolio(client, q = {}) {
 /** Portfolio-wide KPIs — the legacy's view_cost_tracking_kpis, minus the
  *  status counters it derived from a column this system deliberately lacks. */
 async function portfolioKpis(client, q = {}) {
-  const rows = await portfolio(client, { ...q, limit: 1000 });
+  // It asked for 1000, and a page holds 200: past that, every total was short (30/12/2026).
+  const rows = await portfolio(client, q, { every: true });
   const sum = (f) => round2(rows.reduce((a, r) => a + Number(r[f] || 0), 0));
   const budget = sum("budget");
   const actual = sum("actual");
@@ -202,10 +203,13 @@ const listByDossier = (client, dossierId, q) => repo.listByDossier(client, dossi
  * fixed 15 PHP categories, matched by array index, is exactly what this
  * replaces: add a dictionary item and the grid grows a column. Untagged
  * entries appear as one OTHER column rather than vanishing.
+ *
+ * `every` on the page, whose heading and whose export say "every file". The
+ * assistant reads a page of it.
  */
-async function matrix(client, q = {}) {
+async function matrix(client, q = {}, opts = {}) {
   const [rows, cells] = await Promise.all([
-    portfolio(client, q),
+    portfolio(client, q, opts),
     repo.matrixCells(client, q),
   ]);
   const items = new Map();

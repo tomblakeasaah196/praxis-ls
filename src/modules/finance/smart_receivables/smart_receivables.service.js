@@ -242,6 +242,7 @@ async function overdue(client, { clientId = null, asOf = null } = {}) {
       invoice_id: i.invoice_id,
       doc_number: i.doc_number,
       client_id: i.client_id,
+      client_name: i.client_name || null,
       total_ttc: Number(i.total_ttc) || 0,
       allocated: Number(i.allocated) || 0,
       outstanding: Number(i.outstanding) || 0,

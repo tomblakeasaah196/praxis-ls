@@ -20,7 +20,7 @@ import { ErrorState } from "@/components/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
-import { ClientSelect } from "@/features/operations/file-form-parts";
+import { ClientSelect } from "@/components/record-select";
 import {
   chargeLabel, costingPreview, quoteExtraCharges, quoteFileExtraCharges, updateFileCosting,
   type CostingPreview, type Question,

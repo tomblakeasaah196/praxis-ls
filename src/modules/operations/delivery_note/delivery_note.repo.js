@@ -57,9 +57,14 @@ async function update(client, id, fields) {
 }
 
 const insertLine = (client, data) => appendLine(client, "delivery_note_line", "delivery_note_id", data);
+/** Each with the name of its stock item: what the line says may have been written over it. */
 const listLines = async (client, id) =>
   (await client.query(
-    "SELECT * FROM delivery_note_line WHERE delivery_note_id = $1 ORDER BY line_no NULLS FIRST, delivery_note_line_id",
+    `SELECT l.*, i.description AS stock_item_name
+       FROM delivery_note_line l
+       LEFT JOIN inventory_item i ON i.inventory_item_id = l.inventory_item_id
+      WHERE l.delivery_note_id = $1
+      ORDER BY l.line_no NULLS FIRST, l.delivery_note_line_id`,
     [id],
   )).rows;
 const deleteLines = (client, id) =>

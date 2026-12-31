@@ -130,8 +130,8 @@ async function withOrders(client, rows) {
 }
 
 /** The approved requests with something left to order, each with its lines and what is left of them, for the form that makes an order. */
-async function toOrder(client, { id = null, q = null, limit = null } = {}, scopeIds = null) {
-  const rows = await repo.listToOrder(client, { id, q, limit }, scopeIds);
+async function toOrder(client, { id = null, q = null, limit = null, offset = 0 } = {}, scopeIds = null) {
+  const rows = await repo.listToOrder(client, { id, q, limit, offset }, scopeIds);
   const by = await ordersOf(client, rows.map((r) => r.pr_id));
   return rows.map((r) => ({ ...r, lines: by.get(r.pr_id).lines, order_state: by.get(r.pr_id).state }));
 }

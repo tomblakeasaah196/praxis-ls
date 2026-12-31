@@ -89,7 +89,8 @@ async function heard(address, query) {
   const db = {
     query: async (sql) => {
       said.push(String(sql.text || sql));
-      return { rows: /^\s*SELECT\s+COUNT\(/i.test(said.at(-1)) ? [{ n: 0, total: 0 }] : [] };
+      // A total always answers one row, on an empty register too.
+      return { rows: /^\s*SELECT\s+(?:COUNT|SUM|COALESCE)\(/i.test(said.at(-1)) ? [{ n: 0, total: 0, billed: 0 }] : [] };
     },
   };
   const through = (fn) => fn(db);

@@ -8,7 +8,7 @@ import { menuName, tr } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal, Field, Select } from "@/components/ui/modal";
+import { Modal, Field } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader } from "@/components/data-list";
@@ -16,13 +16,15 @@ import { SortControl, UpdatedOn } from "@/components/list-order";
 import { TransitionButtons, type Transition } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useListOrder } from "@/lib/list-order";
-import { useResource, useList, errMsg } from "@/lib/use-resource";
+import { LocationSelect, UserSelect } from "@/components/record-select";
+import { useList, errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/wms-api";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { cn } from "@/lib/cn";
 import { reportActionError } from "@/lib/action-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCan, useCanMove } from "@/lib/route-access";
+import type { Picked } from "@/lib/picked";
 import { transitionActions } from "@praxis/shared";
 
 const shell = pageShell.wide;
@@ -40,20 +42,16 @@ const COL_TONE: Record<string, Tone> = {
   OUT_OF_SERVICE: "bad",
 };
 
-type Usr = { user_id: string; full_name?: string };
-
 function CheckoutModal({
   item,
-  users,
   onClose,
   onSaved,
 }: {
   item: api.Equipment;
-  users: Usr[];
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [user, setUser] = React.useState("");
+  const [user, setUser] = React.useState<Picked>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   async function submit(e: React.FormEvent) {
@@ -64,7 +62,7 @@ function CheckoutModal({
       await api.setEquipmentStatus(
         item.wms_equipment_id,
         "IN_USE",
-        user || undefined,
+        user?.id,
       );
       onSaved();
       onClose();
@@ -83,14 +81,7 @@ function CheckoutModal({
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label="Operator">
-          <Select value={user} onChange={(e) => setUser(e.target.value)}>
-            <option value="">—</option>
-            {users.map((u) => (
-              <option key={u.user_id} value={u.user_id}>
-                {u.full_name || u.user_id.slice(0, 8)}
-              </option>
-            ))}
-          </Select>
+          <UserSelect label={tr("Operator")} value={user} onChange={setUser} clearable />
         </Field>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
@@ -112,15 +103,14 @@ function CheckoutModal({
 }
 
 function NewEquipmentForm({
-  locations,
   onClose,
   onSaved,
 }: {
-  locations: api.WarehouseLocation[];
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [f, setF] = React.useState({ label: "", location_id: "" });
+  const [label, setLabel] = React.useState("");
+  const [location, setLocation] = React.useState<Picked>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   async function submit(e: React.FormEvent) {
@@ -129,8 +119,8 @@ function NewEquipmentForm({
     setError(null);
     try {
       await api.createEquipment({
-        label: f.label,
-        location_id: f.location_id || undefined,
+        label,
+        location_id: location?.id,
       });
       onSaved();
       onClose();
@@ -150,25 +140,13 @@ function NewEquipmentForm({
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Label")} required>
           <Input
-            value={f.label}
-            onChange={(e) => setF((s) => ({ ...s, label: e.target.value }))}
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
             placeholder="Forklift 3T"
           />
         </Field>
         <Field label={tr("Location")}>
-          <Select
-            value={f.location_id}
-            onChange={(e) =>
-              setF((s) => ({ ...s, location_id: e.target.value }))
-            }
-          >
-            <option value="">—</option>
-            {locations.map((l) => (
-              <option key={l.location_id} value={l.location_id}>
-                {api.locationLabel(l)}
-              </option>
-            ))}
-          </Select>
+          <LocationSelect value={location} onChange={setLocation} clearable />
         </Field>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
@@ -180,7 +158,7 @@ function NewEquipmentForm({
           >
             Cancel
           </Button>
-          <Button type="submit" loading={busy} disabled={!f.label || busy}>
+          <Button type="submit" loading={busy} disabled={!label || busy}>
             Add
           </Button>
         </div>
@@ -198,23 +176,14 @@ export function EquipmentPage() {
     also: [{ by: "name", label: tr("Name"), as: "name" }],
   });
   const equipment = useList<api.Equipment>("/equipment?limit=200", { sort });
-  const locs = useResource(() => api.listLocations(), []);
   // `?focus=<wms_equipment_id>` — a location 360's drill-in lands on that card:
   // scrolled into view (`[data-row-key]`) and ringed. The board has no detail
   // view to open; the card, with its actions, is the record.
   const { focusId } = useFocusRow(equipment.rows);
-  const { rows: users } = useList<Usr>("/users?limit=200");
   const [checkout, setCheckout] = React.useState<api.Equipment | null>(null);
   const [creating, setCreating] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
 
-  const userMap = React.useMemo(() => {
-    const m: Record<string, string> = {};
-    (users || []).forEach((u) => {
-      m[u.user_id] = u.full_name || u.user_id.slice(0, 8);
-    });
-    return m;
-  }, [users]);
   const slot = (e: api.Equipment) =>
     [e.zone, e.aisle, e.rack, e.bin].filter(Boolean).join(" · ");
 
@@ -339,7 +308,7 @@ export function EquipmentPage() {
                         </div>
                         <div className="mt-0.5 micro">
                           {e.status === "IN_USE" && e.assigned_to
-                            ? userMap[e.assigned_to] || "assigned"
+                            ? e.assigned_to_name || "assigned"
                             : slot(e) || "—"}
                         </div>
                         <UpdatedOn at={e.changed_at} className="mt-0.5" />
@@ -358,14 +327,12 @@ export function EquipmentPage() {
       {checkout && (
         <CheckoutModal
           item={checkout}
-          users={users || []}
           onClose={() => setCheckout(null)}
           onSaved={equipment.reload}
         />
       )}
       {creating && (
         <NewEquipmentForm
-          locations={locs.data || []}
           onClose={() => setCreating(false)}
           onSaved={equipment.reload}
         />

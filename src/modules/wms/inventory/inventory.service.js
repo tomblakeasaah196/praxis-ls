@@ -20,7 +20,7 @@ const base = makeService({ repo, moduleKey: events.MODULE, entity: "inventory", 
 
 module.exports = {
   ...base,
-  listMovements: (client, id) => repo.listMovements(client, id),
+  listMovements: (client, id, q) => repo.listMovements(client, id, q),
 
   async setState(client, { id, state, actor }) {
     const before = await repo.findById(client, id);
@@ -33,7 +33,7 @@ module.exports = {
     const entityRef = `inventory:${id}`;
     await emitEvent(client, { eventTypeKey: events.STATE_CHANGED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
     await audit(client, { actorUserId: actor.user_id, action: events.STATE_CHANGED, moduleKey: events.MODULE, entityRef, before, after: row });
-    return row;
+    return repo.placed(client, row);
   },
 
   /**
@@ -96,7 +96,7 @@ module.exports = {
       await emitEvent(client, { eventTypeKey: events.MOVED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
       await audit(client, { actorUserId: actor.user_id, action: events.MOVED, moduleKey: events.MODULE, entityRef, before, after: row });
 
-      return row;
+      return repo.placed(client, row);
     });
   },
 };

@@ -96,7 +96,7 @@ function businessFake({ missing = [], captured = {} } = {}) {
       }
       const rel = relOf(s);
       if (rel && !has(rel)) throw new Error(`relation "${rel}" does not exist`);
-      if (/SUM\(total_ttc\)/.test(s)) return { rows: [{ n: 0 }] }; // asserted zero
+      if (/total_ttc.* n FROM invoice i$/.test(s)) return { rows: [{ n: 0 }] }; // asserted zero
       if (/FILTER \(WHERE ata <= eta\)/.test(s)) return { rows: [{ value: 0, denominator: 0 }] };
       if (/FILTER \(WHERE status='ACTIVE'\)/.test(s)) return { rows: [{ value: 0, denominator: 0 }] };
       if (/count\(\*\) n/.test(s)) return { rows: [{ n: 0 }] };

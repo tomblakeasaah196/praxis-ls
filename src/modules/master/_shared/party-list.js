@@ -11,6 +11,10 @@
  *   order   name, then id: stable, so records created together (an import, the
  *           TEST data) no longer swap places on every load (X-02); or `?sort=`,
  *           by the day somebody last changed them (records/changed-at.js)
+ *   usable  `usable=1`, suppliers only: the ones an order may be given to and a
+ *           bill entered from, which are active, verified and approved. In the
+ *           query, not on the form: a form that kept the usable ones of the
+ *           first 50 offered none of the others (owner, 30/12/2026)
  *   merged  a merged duplicate (`merged_into_id` set) is history, not a record
  *           to work on: left out unless `include_merged=true` (A-06). It stays
  *           openable by id.
@@ -43,6 +47,9 @@ function build(spec, q = {}) {
   }
   if (q.active !== undefined) { params.push(q.active === "true" || q.active === true); wh.push(`is_active = $${params.length}`); }
   if (q.registration_status) { params.push(String(q.registration_status).toUpperCase()); wh.push(`registration_status = $${params.length}`); }
+  if (spec.table === "supplier_master" && String(q.usable || "") === "1") {
+    wh.push("registration_status = 'ACTIVE' AND verification_status = 'VERIFIED' AND avl_status = 'APPROVED'");
+  }
   if (!(q.include_merged === "true" || q.include_merged === true)) wh.push("merged_into_id IS NULL");
   return { params, where: wh.length ? `WHERE ${wh.join(" AND ")}` : "" };
 }

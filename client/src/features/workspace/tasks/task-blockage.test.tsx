@@ -30,6 +30,11 @@ const raiseMock = vi.fn();
 const resolveMock = vi.fn();
 const mockToast = vi.fn();
 const mockToastApi = { success: mockToast, error: mockToast, info: mockToast, dismiss: vi.fn() };
+/** Whether the reader may open the chat, where a group is told. */
+const mayOpen = vi.hoisted(() => ({ chat: true }));
+vi.mock("@/lib/route-access", () => ({
+  useCanOpenRoute: () => (path: string) => path !== "/comms" || mayOpen.chat,
+}));
 
 vi.mock("../hooks", () => ({
   useRaiseBlockage: () => ({ mutateAsync: raiseMock, isPending: false }),
@@ -37,9 +42,6 @@ vi.mock("../hooks", () => ({
 }));
 vi.mock("@/components/ui/toast", () => ({
   useToast: () => mockToastApi,
-}));
-vi.mock("@/lib/smartcomm-api", () => ({
-  listChannels: vi.fn(async () => []),
 }));
 // The reader. The server never tells them about their own hold.
 const ME = "u-me";
@@ -55,24 +57,34 @@ const LOOKUP = [
   { user_id: "u-9", full_name: "Grace Hopper" },
   { user_id: ME, full_name: "Test Operator" },
 ];
+/** The conversations the reader is in: nine groups, and one of two people. */
+const CHATS = [
+  { group_id: "d-1", name: "Grace Hopper", kind: "DIRECT" },
+  ...Array.from({ length: 9 }, (_, i) => ({ group_id: `g-${i + 1}`, name: `Group ${i + 1}`, kind: "DEPARTMENT" })),
+];
 vi.mock("@/components/ui/search-select", () => ({
   SearchSelect: ({
+    path,
     label,
     filter,
     onSelect,
   }: {
+    path: string;
     label?: string;
     filter?: (row: Record<string, unknown>) => boolean;
     onSelect: (row: Record<string, unknown>) => void;
   }) => (
     <ul aria-label={label}>
-      {LOOKUP.filter((r) => (filter ? filter(r) : true)).map((r) => (
-        <li key={r.user_id}>
-          <button type="button" onClick={() => onSelect(r)}>
-            {`Pick ${r.full_name}`}
-          </button>
-        </li>
-      ))}
+      {(path === "/smartcomm/channels" ? CHATS : LOOKUP).filter((r) => (filter ? filter(r) : true)).map((r) => {
+        const name = "group_id" in r ? r.name : r.full_name;
+        return (
+          <li key={name}>
+            <button type="button" onClick={() => onSelect(r)}>
+              {`Pick ${name}`}
+            </button>
+          </li>
+        );
+      })}
     </ul>
   ),
 }));
@@ -106,6 +118,7 @@ const hold = (over = {}) => ({
 });
 
 beforeEach(() => {
+  mayOpen.chat = true;
   raiseMock.mockReset();
   resolveMock.mockReset();
   mockToast.mockReset();
@@ -190,6 +203,33 @@ describe("telling someone about a hold", () => {
     await user.click(screen.getByRole("button", { name: /Register Blockage/i }));
     await waitFor(() => expect(raiseMock).toHaveBeenCalledTimes(1));
     expect(raiseMock.mock.calls[0][0].notifyUserIds).toBeUndefined();
+  });
+});
+
+describe("telling a group about a hold", () => {
+  it("offers every group the reader is in, never a conversation of two, and none twice", async () => {
+    const user = userEvent.setup();
+    render(<BlockageSection task={task()} />);
+    await user.click(screen.getByRole("button", { name: /^Add Blockage$/i }));
+    const picker = screen.getByRole("list", { name: "Add Channel" });
+    // It offered the first eight, so somebody in nine could not tell the ninth.
+    expect(within(picker).getAllByRole("button")).toHaveLength(9);
+    expect(within(picker).queryByRole("button", { name: "Pick Grace Hopper" })).toBe(null);
+    await user.click(within(picker).getByRole("button", { name: "Pick Group 9" }));
+    expect(within(picker).queryByRole("button", { name: "Pick Group 9" })).toBe(null);
+    await user.type(screen.getByLabelText("Blockage note"), "held at customs");
+    await user.click(screen.getByRole("button", { name: /Register Blockage/i }));
+    await waitFor(() => expect(raiseMock).toHaveBeenCalledTimes(1));
+    expect(raiseMock.mock.calls[0][0].channelIds).toEqual(["g-9"]);
+  });
+
+  it("is not offered to somebody who cannot open the chat", async () => {
+    mayOpen.chat = false;
+    const user = userEvent.setup();
+    render(<BlockageSection task={task()} />);
+    await user.click(screen.getByRole("button", { name: /^Add Blockage$/i }));
+    expect(screen.getByRole("list", { name: "Add Person" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Add Channel" })).toBe(null);
   });
 });
 

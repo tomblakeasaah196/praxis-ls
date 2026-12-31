@@ -1536,7 +1536,7 @@ export function TaxJurisdictionsPage() {
       { by: "name", label: tr("Name"), as: "name" },
     ],
   });
-  const { rows, error, loading } = useList<JurisdictionRow>("/tax-jurisdictions", { sort });
+  const { rows, error, loading } = useList<JurisdictionRow>("/tax-jurisdictions?limit=200", { sort });
   const [createOpen, setCreateOpen] = React.useState(false);
   const [q, setQ] = React.useState("");
 

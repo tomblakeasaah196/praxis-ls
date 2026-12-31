@@ -118,17 +118,13 @@ export function NewContractForm({
         {!person && (
           <Field label={tr("Employee")} required>
             <EmployeeSelect
+              {...staff}
               value={f.employee_id}
               onChange={(e) =>
                 setF((s) => ({ ...s, employee_id: e?.employee_id || "", effective_on: null, amends_contract_id: "" }))
               }
-              employees={staff.employees}
-              loading={staff.loading}
-              error={staff.error}
-              onSearch={staff.setTerm}
               emptyLabel={tr("Choose a Person")}
               searchPlaceholder={tr("Search name, matricule or job title…")}
-              note={staff.truncated ? tr("Only the first matches are shown. Type more of the name.") : undefined}
               label={tr("Employee")}
             />
           </Field>

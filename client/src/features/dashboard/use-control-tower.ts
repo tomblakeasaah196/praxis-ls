@@ -58,7 +58,6 @@ import {
   buildLeaveDrill,
   buildPayrollDrill,
   buildVacanciesDrill,
-  type ClientNames,
   type Drill,
   type KpiId,
 } from "./drilldowns";
@@ -379,15 +378,17 @@ export function useKpiDrilldown(
   // test, or a half-refreshed client still holds the four old ids, and a
   // drill answering under both names is cheaper than a migration note.
   const is = (...keys: string[]) => id !== null && keys.includes(id);
-  const needsClients = is("revenue", "overdue", "receivables_overdue");
 
   const invoices = useListPaged<Row>(
     is("revenue") ? "/final-invoices" : null,
     { pageSize: REVENUE_SCAN },
   );
-  const clients = useList<Row>(needsClients ? "/clients" : null);
-  const dossiers = useList<Row>(is("sla", "sla_on_time", "files_active") ? "/operations" : null);
-  const vehicles = useList<Row>(is("fleet", "fleet_utilisation") ? "/vehicles" : null);
+  const creditNotes = useListPaged<Row>(is("revenue") ? "/credit-notes" : null, { pageSize: REVENUE_SCAN });
+  const dossiers = useListPaged<Row>(
+    is("sla", "sla_on_time", "files_active") ? "/operations" : null,
+    { pageSize: REVENUE_SCAN, open: is("files_active") ? "true" : undefined },
+  );
+  const vehicles = useListPaged<Row>(is("fleet", "fleet_utilisation") ? "/vehicles" : null, { pageSize: REVENUE_SCAN });
   const overdue = useQuery({
     ...tolerant<OverduePayload>("/receivables/overdue"),
     enabled: is("overdue", "receivables_overdue"),
@@ -401,12 +402,12 @@ export function useKpiDrilldown(
   const approvals = useList<Row>(is("approvals_awaiting") ? "/approvals?status=PENDING" : null);
   const flags = useList<Row>(is("compliance_open") ? "/compliance" : null);
   const proformas = useListPaged<Row>(is("proformas_open") ? "/proformas" : null, { pageSize: REVENUE_SCAN });
-  const journals = useList<Row>(is("journals_unposted") ? "/journal-entries" : null);
+  const journals = useListPaged<Row>(is("journals_unposted") ? "/journal-entries" : null, { pageSize: REVENUE_SCAN, status: "draft" });
   // PR-2 — Operations, Fleet & Warehouse. Each through the module's own list
   // (or its one aggregate read), each disabled unless its card is open. NOT
   // `tolerant`: a 403 must surface as the permission message, per the fleet
   // lesson above — an empty table here would read as "all clear".
-  const lateFiles = useListPaged<Row>(is("late_vs_eta") ? "/operations" : null, { pageSize: REVENUE_SCAN });
+  const lateFiles = useListPaged<Row>(is("late_vs_eta") ? "/operations" : null, { pageSize: REVENUE_SCAN, open: "true" });
   const attribution = useQuery({
     queryKey: tenantKey("/milestones/attribution"),
     queryFn: () => tenant<{ by_tier?: Row[]; by_stage?: Row[] }>("/milestones/attribution"),
@@ -482,14 +483,6 @@ export function useKpiDrilldown(
     enabled: is("payroll_run_state") && !!payrollInFlight,
   });
 
-  const clientNames = React.useMemo<ClientNames>(() => {
-    const m: ClientNames = {};
-    (clients.rows || []).forEach((c) => {
-      m[str(c.client_id)] = str(c.name);
-    });
-    return m;
-  }, [clients.rows]);
-
   // The window is all words: written again when the reader changes language.
   const lang = screenLang();
   return React.useMemo(() => {
@@ -498,14 +491,14 @@ export function useKpiDrilldown(
 
     switch (id) {
       case "revenue": {
-        const error = invoices.error || clients.error;
+        const error = invoices.error || creditNotes.error;
         if (error) return { drill: null, loading: false, error };
-        if (invoices.loading || clients.loading)
+        if (invoices.loading || creditNotes.loading)
           return { drill: null, loading: true, error: null };
         return {
           drill: buildRevenueDrill(
             invoices.rows,
-            clientNames,
+            creditNotes.rows,
             currency,
             kpis?.revenue ?? null,
             invoices.total,
@@ -528,12 +521,10 @@ export function useKpiDrilldown(
       }
       case "overdue":
       case "receivables_overdue": {
-        if (clients.error)
-          return { drill: null, loading: false, error: clients.error };
-        if (clients.loading || overdue.isPending)
+        if (overdue.isPending)
           return { drill: null, loading: true, error: null };
         return {
-          drill: buildOverdueDrill(overdue.data ?? null, clientNames, currency),
+          drill: buildOverdueDrill(overdue.data ?? null, currency),
           loading: false,
           error: null,
         };
@@ -783,9 +774,9 @@ export function useKpiDrilldown(
     invoices.error,
     invoices.loading,
     invoices.total,
-    clients.error,
-    clients.loading,
-    clientNames,
+    creditNotes.rows,
+    creditNotes.error,
+    creditNotes.loading,
     dossiers.rows,
     dossiers.error,
     dossiers.loading,

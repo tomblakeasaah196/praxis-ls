@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { choose, untilOffered } from "@/test/choose";
+import { pickRow } from "@/test/choose";
 
 import {
   apiClientMock,
@@ -134,9 +134,7 @@ describe("Filing Calendar · D8", () => {
     const { calls } = mount(true);
     await user.click(within(rowOf("Nov 2026")).getByRole("button", { name: "Assign" }));
     const dialog = await screen.findByRole("dialog", { name: /assign filing/i });
-    const select = within(dialog).getByRole("combobox");
-    await untilOffered(select, "Ebo Manga");
-    choose(select, "u1");
+    await pickRow(within(dialog).getByRole("button", { name: "Responsible" }), "Ebo Manga");
     await user.click(within(dialog).getByRole("button", { name: "Assign" }));
     await waitFor(() =>
       expect(calls).toEqual([

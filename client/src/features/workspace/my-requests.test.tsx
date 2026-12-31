@@ -13,7 +13,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose } from "@/test/choose";
 
-import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { apiClientMock, authContextMock, many, registerOf, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => {
   const mock = await apiClientMock();
@@ -313,6 +313,19 @@ describe("a holder's own advance (RegieDetail with the My Requests port)", () =>
 
 describe("My Requests: purchase", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("lists every purchase request the person ever made, fifty at a time (30/12/2026)", async () => {
+    const user = userEvent.setup();
+    renderScreen(<MyRequestsPage />, {
+      path: "/workspace/my-requests?tab=purchase",
+      routes: { "/purchase-requests/mine": registerOf(many(54, (n) => ({ pr_id: `pr-${n}`, status: "APPROVED", justification: `Request ${n}`, line_count: 1, total: 1000 }))) },
+    });
+    expect((await screen.findAllByText("Request 050")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Request 051")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Load More" }));
+    expect((await screen.findAllByText("Request 054")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Load More" })).toBeNull();
+  });
 
   it("lists and submits the person's own purchase request through /purchase-requests/mine", async () => {
     const user = userEvent.setup();

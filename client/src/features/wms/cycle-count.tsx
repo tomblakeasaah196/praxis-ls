@@ -9,7 +9,8 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { DocButton } from "@/components/doc-button";
 import { Input } from "@/components/ui/input";
-import { Modal, Field, Select } from "@/components/ui/modal";
+import { Modal, Field } from "@/components/ui/modal";
+import { LocationSelect } from "@/components/record-select";
 import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -20,50 +21,40 @@ import { useRegister } from "@/lib/use-register";
 import { num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/wms-api";
 import { useCan } from "@/lib/route-access";
+import type { Picked } from "@/lib/picked";
 
 const shell = pageShell.wide;
 
 function CountSheet({
-  locations,
   onClose,
   onSaved,
 }: {
-  locations: api.WarehouseLocation[];
   onClose: () => void;
   onSaved: () => void;
 }) {
   const can = useCan("MOD-38");
-  const inv = useResource(() => api.listInventory(), []);
-  const [locationId, setLocationId] = React.useState("");
+  const [location, setLocation] = React.useState<Picked>(null);
+  const locationId = location?.id;
+  const inv = useResource(() => (locationId ? api.stockAt(locationId) : Promise.resolve([])), [locationId], { fresh: true });
+  /** What was typed, by item. A line nobody touched counts as what is expected there. */
   const [counts, setCounts] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const items = React.useMemo(
-    () => (inv.data || []).filter((i) => i.location_id === locationId),
-    [inv.data, locationId],
-  );
-  React.useEffect(() => {
-    const c: Record<string, string> = {};
-    items.forEach((i) => {
-      c[i.inventory_item_id] = String(i.qty_on_hand);
-    });
-    setCounts(c);
-  }, [locationId, inv.data]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const varianceOf = (i: api.InventoryItem) =>
-    Number(counts[i.inventory_item_id] ?? i.qty_on_hand) -
-    Number(i.qty_on_hand);
+  const items = inv.data || [];
+  const countedOf = (i: api.InventoryItem) => counts[i.inventory_item_id] ?? String(i.qty_on_hand);
+  const varianceOf = (i: api.InventoryItem) => Number(countedOf(i)) - Number(i.qty_on_hand);
   const offCount = items.filter((i) => varianceOf(i) !== 0).length;
 
   async function submit() {
+    if (!locationId) return;
     setBusy(true);
     setError(null);
     try {
       const discrepancy = items.map((i) => ({
         inventory_item_id: i.inventory_item_id,
         expected: Number(i.qty_on_hand),
-        counted: Number(counts[i.inventory_item_id] ?? i.qty_on_hand),
+        counted: Number(countedOf(i)),
       }));
       await api.createCycleCount({ location_id: locationId, discrepancy });
       onSaved();
@@ -87,17 +78,13 @@ function CountSheet({
     >
       <div className="space-y-4">
         <Field label={tr("Location")} required>
-          <Select
-            value={locationId}
-            onChange={(e) => setLocationId(e.target.value)}
-          >
-            <option value="">Choose a location…</option>
-            {locations.map((l) => (
-              <option key={l.location_id} value={l.location_id}>
-                {api.locationLabel(l)}
-              </option>
-            ))}
-          </Select>
+          <LocationSelect
+            value={location}
+            onChange={(picked) => {
+              setLocation(picked);
+              setCounts({});
+            }}
+          />
         </Field>
 
         {!locationId ? (
@@ -106,6 +93,8 @@ function CountSheet({
           </div>
         ) : inv.loading ? (
           <div className="py-4 text-center micro">Loading stock…</div>
+        ) : inv.error ? (
+          <ErrorState message={inv.error} />
         ) : items.length === 0 ? (
           <div className="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
             No stock recorded at this location.
@@ -143,7 +132,7 @@ function CountSheet({
                     <Input
                       type="number"
                       className="num ml-auto w-24 text-right"
-                      value={counts[i.inventory_item_id] ?? ""}
+                      value={countedOf(i)}
                       onChange={(e) =>
                         setCounts((s) => ({
                           ...s,
@@ -202,7 +191,6 @@ function CountSheet({
 export function CycleCountsPage() {
   const can = useCan("MOD-38");
   const counts = useRegister<api.CycleCount>(api.CYCLE_COUNTS_PATH, {}, { opensBy: "-created_at" });
-  const locs = useResource(() => api.listLocations(), []);
   const [open, setOpen] = React.useState(false);
 
   const cols: Column<api.CycleCount>[] = [
@@ -280,11 +268,7 @@ export function CycleCountsPage() {
         }}
       />
       {open && (
-        <CountSheet
-          locations={locs.data || []}
-          onClose={() => setOpen(false)}
-          onSaved={counts.reload}
-        />
+        <CountSheet onClose={() => setOpen(false)} onSaved={counts.reload} />
       )}
     </section>
   );

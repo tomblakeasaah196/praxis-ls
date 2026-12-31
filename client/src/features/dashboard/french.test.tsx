@@ -39,10 +39,10 @@ const ROW = {
 const rows = (...over: object[]) => over.map((o, i) => ({ ...ROW, ...o, id: `x${i}` }));
 
 const PANELS: Record<string, () => Drill> = {
-  revenue: () => d.buildRevenueDrill(rows({ status: "FINAL_LOCKED", type: "FINAL" }), {}, "XAF", 10, 900),
-  "revenue, one": () => d.buildRevenueDrill(rows({ status: "FINAL_LOCKED", type: "FINAL" }), { c1: "N1" }, "XAF", 10, 1),
+  revenue: () => d.buildRevenueDrill(rows({ status: "FINAL_LOCKED", type: "FINAL", client_name: "" }), [], "XAF", 10, 900),
+  "revenue, one": () => d.buildRevenueDrill(rows({ status: "FINAL_LOCKED", type: "FINAL" }), [], "XAF", 10, 1),
   sla: () => d.buildSlaDrill(rows({ ata: day(-1) }, { ata: day(-8) }, { ata: day(-9) })),
-  overdue: () => d.buildOverdueDrill({ total: 10, count: 1, clients: 1, invoices: rows({}) }, {}, "XAF"),
+  overdue: () => d.buildOverdueDrill({ total: 10, count: 1, clients: 1, invoices: rows({}) }, "XAF"),
   fleet: () => d.buildFleetDrill(rows({ status: "ACTIVE" }, { status: "MAINTENANCE" }, { status: "RETIRED" })),
   files: () => d.buildFilesActiveDrill(rows({ status: "OPEN" }, { status: "IN_PROGRESS" })),
   places: () => d.buildNeedsLocationDrill(rows({ status: "OPEN" }, { status: "ON_HOLD" })),

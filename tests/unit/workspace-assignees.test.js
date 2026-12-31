@@ -149,13 +149,13 @@ describe("repo.listAssignees: active logins, id and name only", () => {
 });
 
 describe("service.listAssignees: a page, never a roster", () => {
-  it("defaults to 20 and caps an asked-for limit at 50", async () => {
+  it("defaults to 20 and caps an asked-for limit at a page and the next name", async () => {
     const spy = jest.spyOn(repo, "listAssignees").mockResolvedValue([]);
     await service.listAssignees({}, {});
     expect(spy).toHaveBeenLastCalledWith({}, { q: null, limit: 20, offset: 0 });
     await service.listAssignees({}, { q: "  awa ", limit: 200, offset: 10 });
     expect(spy).toHaveBeenLastCalledWith({}, { q: "awa", limit: service.ASSIGNEE_LIMIT_MAX, offset: 10 });
-    expect(service.ASSIGNEE_LIMIT_MAX).toBe(50);
+    expect(service.ASSIGNEE_LIMIT_MAX).toBe(51);
   });
 
   it("is the same read the AI uses to name an assignee", async () => {

@@ -44,10 +44,22 @@ export type StockMovement = {
   to_location?: string | null;
   moved_at?: string | null;
   moved_by?: string | null;
-};
+} & { [part in keyof OnSlot as `from_${part}` | `to_${part}`]?: string | null };
 
-/** For a picker. A screen that lists stock reads INVENTORY_PATH a page at a time. */
-export const listInventory = () => tenant<InventoryItem[]>("/inventory");
+/** As many rows as the API sends in one answer. */
+const MOST = 200;
+/**
+ * Everything lying in one slot, page after page: a count sheet that stopped
+ * short would leave the rest uncounted and say nothing about it.
+ */
+export async function stockAt(locationId: string): Promise<InventoryItem[]> {
+  const all: InventoryItem[] = [];
+  for (;;) {
+    const page = await tenant<InventoryItem[]>(`/inventory?location_id=${locationId}&limit=${MOST}&offset=${all.length}`);
+    all.push(...page);
+    if (page.length < MOST) return all;
+  }
+}
 export const createInventory = (body: {
   description: string;
   sku?: string;
@@ -56,8 +68,7 @@ export const createInventory = (body: {
   location_id?: string;
   state?: string;
 }) => tenant<InventoryItem>("/inventory", { method: "POST", body });
-export const getMovements = (id: string) =>
-  tenant<StockMovement[]>(`/inventory/${id}/movements`);
+export const movementsPath = (id: string) => `/inventory/${id}/movements`;
 export const moveStock = (
   id: string,
   body: {
@@ -136,6 +147,7 @@ export type Equipment = {
   label: string;
   status: string; // AVAILABLE | IN_USE | MAINTENANCE | OUT_OF_SERVICE
   assigned_to?: string | null;
+  assigned_to_name?: string | null;
   location_id?: string | null;
   zone?: string | null;
   aisle?: string | null;
@@ -215,6 +227,8 @@ export type OutboundLine = {
   outbound_line_id: string;
   outbound_order_id: string;
   inventory_item_id?: string | null;
+  item_name?: string | null;
+  item_sku?: string | null;
   qty: number | string;
   picked: boolean;
   packed: boolean;

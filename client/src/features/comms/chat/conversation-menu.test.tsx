@@ -34,7 +34,6 @@ vi.mock("@/lib/smartcomm-api", () => ({
   listMembers: vi.fn(async () => []),
   addMember: vi.fn(async () => ({})),
   removeMember: vi.fn(async () => ({})),
-  listColleagues: vi.fn(async () => []),
 }));
 
 import * as api from "@/lib/smartcomm-api";

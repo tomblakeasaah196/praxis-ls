@@ -804,7 +804,7 @@ async function overview(client, id) {
       total_ttc: cp ? Number(cp.total_ttc || 0) : null,
     },
     costs: { actual_cost: actualCost, gl_entries: agg.actual.entries },
-    invoicing: { count: agg.invoices.count, invoiced_ttc: Number(agg.invoices.invoiced_ttc || 0), billed_ttc: billed, outstanding: Number(agg.outstanding.outstanding || 0) },
+    invoicing: { count: agg.invoices.count, billed_ttc: billed, outstanding: Number(agg.outstanding.outstanding || 0) },
     money,
     people,
     milestones: milestoneCounts,

@@ -26,7 +26,8 @@ import { useSearchParams } from "react-router-dom";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { pageShell } from "@/lib/layout";
 import { tr, trc } from "@/lib/i18n";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { useList, useResource, errMsg } from "@/lib/use-resource";
+import { pageUrl, useMorePages } from "@/lib/use-more-pages";
 import { money, num, dateFmt } from "@/lib/format";
 import { heldTotal } from "@/lib/held-total";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
+import { LoadMore } from "@/components/ui/load-more";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -311,7 +313,9 @@ function PurchaseDetail({
 }
 
 function PurchaseRequests() {
-  const list = useResource(() => procurement.listMyPurchaseRequests(), []);
+  const url = pageUrl("/purchase-requests/mine");
+  const list = useList<procurement.MyPurchaseRequest>(url);
+  const mine = useMorePages(url, list.rows, { keyOf: (r) => r.pr_id });
   const [creating, setCreating] = React.useState(false);
   const [open, setOpen] = React.useState<string | null>(null);
 
@@ -344,7 +348,7 @@ function PurchaseRequests() {
       </div>
       <DataList
         columns={columns}
-        rows={list.data || null}
+        rows={list.rows && mine.rows}
         error={list.error}
         loading={list.loading}
         rowKey={(r) => r.pr_id}
@@ -354,6 +358,7 @@ function PurchaseRequests() {
           hint: tr("Ask for something to be bought. Procurement approves it and raises the order."),
         }}
       />
+      <LoadMore pages={mine} />
       {creating && (
         <PrForm
           create={procurement.createMyPurchaseRequest}

@@ -73,8 +73,12 @@ vi.mock("@/lib/smartcomm-api", async (orig) => ({
   listMembers: async () => S.members,
   getChannel: async () => ({ group_id: "g1", name: "Operations", kind: "DEPARTMENT" }),
   getCall: async () => S.call,
-  listColleagues: async () => ["Berthe Ewane", "Chi Fon", "Daniel Etoga"].map((full_name, i) => ({ user_id: ["berthe", "chi", "daniel"][i], full_name, email: null, avatar_ref: null })),
 }));
+vi.mock("@/lib/api-client", async (orig) => {
+  const mod = await orig<typeof import("@/lib/api-client")>();
+  const people = ["Berthe Ewane", "Chi Fon", "Daniel Etoga"].map((full_name, i) => ({ user_id: ["berthe", "chi", "daniel"][i], full_name, email: null, avatar_ref: null }));
+  return { ...mod, tenant: async (path: string, ...rest: []) => (path.startsWith("/smartcomm/colleagues") ? people : mod.tenant(path, ...rest)) };
+});
 vi.mock("@/app/auth/auth-context", () => ({ useAuth: () => S.auth }));
 vi.mock("@/app/branding/branding-context", () => ({ useBranding: () => ({ branding: { name: "Acme", logoUrl: null } }) }));
 vi.mock("@/features/auth/sign-in-panel", () => ({ SignInPanel: () => null }));

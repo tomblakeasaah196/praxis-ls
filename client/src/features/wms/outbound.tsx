@@ -8,7 +8,8 @@ import { tr } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal, Field, Select } from "@/components/ui/modal";
+import { Modal, Field } from "@/components/ui/modal";
+import { StockItemSelect } from "@/components/record-select";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -26,6 +27,7 @@ import { num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/wms-api";
 import { reportActionError } from "@/lib/action-error";
 import { useCan, useCanMove } from "@/lib/route-access";
+import type { Picked } from "@/lib/picked";
 import { transitionActions } from "@praxis/shared";
 
 const shell = pageShell.wide;
@@ -80,14 +82,10 @@ function Toggle({
 
 function OrderDetail({
   order: initial,
-  invMap,
-  inventory,
   onClose,
   onChanged,
 }: {
   order: api.OutboundOrder;
-  invMap: Record<string, string>;
-  inventory: api.InventoryItem[];
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -101,7 +99,7 @@ function OrderDetail({
   );
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [addItem, setAddItem] = React.useState("");
+  const [addItem, setAddItem] = React.useState<Picked>(null);
   const [addQty, setAddQty] = React.useState("1");
   const canEditLines = ["CREATED", "PICKING"].includes(order.status);
 
@@ -140,10 +138,10 @@ function OrderDetail({
     setError(null);
     try {
       await api.addOutboundLine(order.outbound_order_id, {
-        inventory_item_id: addItem,
+        inventory_item_id: addItem.id,
         qty: Number(addQty) || 1,
       });
-      setAddItem("");
+      setAddItem(null);
       setAddQty("1");
       lines.reload();
     } catch (e) {
@@ -198,11 +196,7 @@ function OrderDetail({
           columns={[
             {
               label: "Item",
-              render: (l) =>
-                l.inventory_item_id
-                  ? invMap[l.inventory_item_id] ||
-                    l.inventory_item_id.slice(0, 8)
-                  : "—",
+              render: (l) => l.item_name || l.inventory_item_id?.slice(0, 8) || "—",
             },
             {
               label: "Qty",
@@ -246,18 +240,7 @@ function OrderDetail({
             className="grid gap-3 rounded-lg border bg-muted/30 p-4 sm:grid-cols-[1fr_120px_auto] sm:items-end"
           >
             <Field label="Add Item">
-              <Select
-                value={addItem}
-                onChange={(e) => setAddItem(e.target.value)}
-              >
-                <option value="">Choose stock…</option>
-                {inventory.map((i) => (
-                  <option key={i.inventory_item_id} value={i.inventory_item_id}>
-                    {i.description}
-                    {i.sku ? ` (${i.sku})` : ""} · {num(i.qty_on_hand)} on hand
-                  </option>
-                ))}
-              </Select>
+              <StockItemSelect value={addItem} onChange={setAddItem} />
             </Field>
             <Field label={tr("Qty")}>
               <Input
@@ -283,16 +266,8 @@ function OrderDetail({
 export function OutboundPage() {
   const can = useCan("MOD-36");
   const orders = useRegister<api.OutboundOrder>(api.OUTBOUND_PATH, {}, { opensBy: "-created_at" });
-  const inv = useResource(() => api.listInventory(), []);
   const [view, setView] = React.useState<api.OutboundOrder | null>(null);
   const [creating, setCreating] = React.useState(false);
-  const invMap = React.useMemo(() => {
-    const m: Record<string, string> = {};
-    (inv.data || []).forEach((i) => {
-      m[i.inventory_item_id] = i.description;
-    });
-    return m;
-  }, [inv.data]);
 
   async function newOrder() {
     setCreating(true);
@@ -381,8 +356,6 @@ export function OutboundPage() {
       {view && (
         <OrderDetail
           order={view}
-          invMap={invMap}
-          inventory={inv.data || []}
           onClose={() => setView(null)}
           onChanged={orders.reload}
         />
