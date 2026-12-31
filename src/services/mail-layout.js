@@ -84,9 +84,32 @@ function esc(s) {
     .replace(/"/g, "&quot;");
 }
 
-/** One paragraph; a line break typed in it stays one. */
+/** What a person typed, as they typed it: the empty lines at either end go, everything between stays. */
+const typedText = (text) =>
+  String(text ?? "").replace(/\r\n?/g, "\n").split("\n").map((l) => l.trimEnd()).join("\n").replace(/^\n+|\n+$/g, "");
+
+/**
+ * The same words as paragraphs. AN EMPTY LINE TYPED STAYS AN EMPTY LINE
+ * (MAI-39), drawn as the Mail composer draws one: a paragraph of its own with
+ * nothing in it. Lines typed one under the other are one paragraph. Escaped
+ * here; `style` is what each paragraph wears, `after` the space under the last.
+ */
+function typedHtml(text, { style = "", after = 0 } = {}) {
+  const blocks = [];
+  for (const line of typedText(text).split("\n")) {
+    const last = blocks[blocks.length - 1];
+    if (!line) blocks.push(null);
+    else if (last) last.push(line);
+    else blocks.push([line]);
+  }
+  return blocks
+    .map((b, i) => `<p style="margin:0 0 ${i === blocks.length - 1 ? after : 0}px${style ? `;${style}` : ""}">${b ? b.map(esc).join("<br>") : "&nbsp;"}</p>`)
+    .join("");
+}
+
+/** One paragraph, or the several a person typed. */
 const para = (text, { size = 16, color = C.body, after = 16 } = {}) =>
-  `<p style="margin:0 0 ${after}px;font-family:${FONT};font-size:${size}px;line-height:1.6;color:${color}">${esc(text).replace(/\r?\n/g, "<br>")}</p>`;
+  typedHtml(text, { after, style: `font-family:${FONT};font-size:${size}px;line-height:1.6;color:${color}` });
 
 /* ── the company's look (owner decision D7, audit X-01) ──────────────────── */
 
@@ -435,4 +458,4 @@ function systemMailText({
   ].filter(some).join("\n\n");
 }
 
-module.exports = { systemMailHtml, systemMailText, SIGNATURE_SLOT, SIGNATURE_WIDTH, esc, look };
+module.exports = { systemMailHtml, systemMailText, typedHtml, typedText, SIGNATURE_SLOT, SIGNATURE_WIDTH, esc, look };

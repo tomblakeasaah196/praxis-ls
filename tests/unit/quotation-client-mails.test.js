@@ -82,7 +82,7 @@ describe("the quotation's own email", () => {
   test("the sender's own words replace ours, and a greeting is never said twice", () => {
     const typed = words.covering({ ...QUOTE, language: "EN", message: "Please find our offer.\nThe rate holds until Friday." });
     expect(typed.lead).toEqual(["Dear Sir or Madam,", "Please find our offer.\nThe rate holds until Friday."]);
-    expect(words.covering({ ...QUOTE, language: "FR", message: "Bonjour Marie,\n\nVoici notre offre." }).lead).toEqual(["Bonjour Marie,", "Voici notre offre."]);
+    expect(words.covering({ ...QUOTE, language: "FR", message: "Bonjour Marie,\n\nVoici notre offre." }).lead).toEqual(["Bonjour Marie,\n\nVoici notre offre."]);
     expect(words.covering({ ...QUOTE, language: "EN", message: "Dear Ms Nguema, our offer is attached." }).lead).toHaveLength(1);
     // "Highlights" is not "Hi".
     expect(words.covering({ ...QUOTE, language: "EN", message: "Highlights of our offer below." }).lead).toHaveLength(2);

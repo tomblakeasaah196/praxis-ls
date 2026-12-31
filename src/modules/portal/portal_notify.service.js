@@ -46,7 +46,7 @@ const storage = require("../../services/storage.service");
 const { audit, resolveActorId } = require("../../shared/events/emit");
 const { greetingTo, opensWithGreeting } = require("../../shared/text/greeting");
 const { kit } = require("../../shared/notifications/mail/format");
-const { systemMailHtml, systemMailText } = require("../../services/mail-layout");
+const { systemMailHtml, systemMailText, typedText } = require("../../services/mail-layout");
 const { AppError } = require("../../utils/errors");
 const { onlyLanguage } = require("../site/site_settings/site_switches");
 
@@ -765,13 +765,12 @@ function compose({ ctx, lang, mail, link, body = null, name = null }) {
   const w = COPY[lang];
   // By name when we have it, unless the colleague's own message already greets.
   const greeting = opensWithGreeting(body) ? null : greetingTo(lang, name);
-  const said = body ? String(body).split(/\n{2,}/).map((p) => p.trim()) : [];
   const words = {
     lang,
     heading: mail.heading,
     reference: mail.reference || "",
     preheader: mail.preheader || "",
-    lead: [greeting, ...said, ...(mail.lead || [])].filter(Boolean),
+    lead: [greeting, typedText(body), ...(mail.lead || [])].filter(Boolean),
     hero: mail.hero || null,
     facts: (mail.facts || []).filter((f) => f && f.value),
     entries: mail.entries && mail.entries.length ? { items: mail.entries, more: mail.more || "" } : null,
