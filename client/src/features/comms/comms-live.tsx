@@ -51,6 +51,10 @@ import { groupIsHere } from "./call/group-here";
 import { ringTitle, useGroupNews } from "./call/group-news";
 import { groupCallNow, leaveGroup, useGroupPart } from "./call/group-session";
 import { GroupStartDialog } from "./call/group-start";
+import { usePageIsShown } from "./call/group-show";
+import { pairShow, usePairShow } from "./call/pair-show";
+import { SharedLine } from "./call/pair-show-here";
+import { useSharedOnCall } from "./call/pair-show-on-call";
 import { startRingingTitle, stopRingingTitle } from "./call/ring-title";
 import { setOnline, useOnline, replaceOnline, lastSeenText } from "./presence";
 import { Button } from "@/components/ui/button";
@@ -88,7 +92,9 @@ export function CommsLive() {
   const peerOnline = useOnline(peerId);
   // PR-6 (O4): the call's own conversation, while it is on screen, shows the
   // ring banner / live strip itself (thread-call-strip.tsx).
-  const inThread = useStripOnScreen(call.call?.group_id);
+  // Not in a page that the other one looks at: nothing of the call is in it.
+  const pageShown = usePageIsShown(pairShow);
+  const inThread = useStripOnScreen(call.call?.group_id) && !pageShown;
   // Full call screen, docked bar, or — in the call's own conversation — the
   // thread strip alone (call-view.ts). A new call starts at "auto".
   const view = useCallView();
@@ -114,6 +120,8 @@ export function CommsLive() {
     : lastSeenText(peer.lastSeenAt) || tr("Not online right now");
   const voices = useCallVoices(livePhase === "in_call" && showFull);
   const { onAdd, adding } = useAddSomeone(call);
+  const shared = useSharedOnCall(call);
+  usePairShow();
   useGroupNews();
 
   /* ── Socket boot: connect, wire presence + calls, start the beat ─────── */
@@ -339,6 +347,7 @@ export function CommsLive() {
           onHangup={() => void hangup()}
           onExpand={() => setCallView("full")}
           onOpenConversation={call.call ? () => navigateRef.current(`/comms?channel=${call.call?.group_id}`) : undefined}
+          shared={<SharedLine />}
         />
       )}
       {livePhase && showFull && (
@@ -378,6 +387,7 @@ export function CommsLive() {
           onToggleNoise={(on) => void setNoise(on)}
           onAdd={onAdd}
           adding={adding}
+          {...shared}
         />
       )}
       {/* A group call: its ring, its screen or its bar. Two rings are never on

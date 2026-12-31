@@ -58,12 +58,14 @@ type Props = {
   /** A group call: how many people are on it, whether the host holds the
    *  microphones, and what is said under the row. */
   group?: { people: number; status: string; held?: boolean; note?: string | null; beside?: React.ReactNode };
+  /** A screen that is shared in a call of two (pair-show-here.tsx). */
+  shared?: React.ReactNode;
 };
 
 export function ActiveCallBar({
   design, name, photo, phase, elapsedS, muted, peerMuted = false, hold = null, recovering = false, micNeedsTap = false, peerBusy = false,
   recordingEnabled = false, recordingStarted = false,
-  onMute, onHangup, onExpand, onSmaller, takeFocus = false, onOpenConversation, group,
+  onMute, onHangup, onExpand, onSmaller, takeFocus = false, onOpenConversation, group, shared,
 }: Props) {
   const box = React.useRef<HTMLElement>(null);
   useToastFloor(box);
@@ -136,6 +138,7 @@ export function ActiveCallBar({
       ) : (
         <>
           <HoldLine hold={phase === "in_call" ? hold : null} name={name} needsTap={micNeedsTap} />
+          {shared}
           <OtherCallLines />
         </>
       )}

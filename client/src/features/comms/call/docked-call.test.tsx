@@ -9,8 +9,9 @@ import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-const S = vi.hoisted(() => ({ needsMe: false }));
+const S = vi.hoisted(() => ({ needsMe: false, ofTwo: null as null | { presenter_id: string | null; people: { user_id: string; name: string; state: "JOINED" }[] } }));
 vi.mock("./call-needs-me", () => ({ useNeedsMe: () => S.needsMe }));
+vi.mock("./pair-show", () => ({ usePairCall: () => S.ofTwo }));
 
 import { DockedCall, READ_MS } from "./docked-call";
 
@@ -33,6 +34,7 @@ const device = (phone: boolean) => vi.stubGlobal("matchMedia", (query: string) =
 beforeEach(() => {
   localStorage.clear();
   S.needsMe = false;
+  S.ofTwo = null;
   for (const key of Object.values(keys)) key.mockClear();
   device(false);
 });
@@ -110,6 +112,18 @@ describe("what a minimised call does not hide", () => {
     act(() => { vi.advanceTimersByTime(100); });
     expect(small()).not.toBeNull();
     view.rerender(tree({ recordingEnabled: true, recordingStarted: false, elapsedS: 80 }));
+    expect(small()).not.toBeNull();
+  });
+
+  it("the other one of a call of two begins to share: the bar opens to say it, and goes again", () => {
+    vi.useFakeTimers();
+    const people = [{ user_id: "amina", name: "Amina", state: "JOINED" as const }];
+    S.ofTwo = { presenter_id: null, people };
+    const view = render(tree());
+    S.ofTwo = { presenter_id: "amina", people };
+    view.rerender(tree({ shared: <p>Amina is sharing a screen</p> }));
+    expect(bar()).toHaveTextContent("Amina is sharing a screen");
+    act(() => { vi.advanceTimersByTime(READ_MS); });
     expect(small()).not.toBeNull();
   });
 

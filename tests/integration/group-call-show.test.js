@@ -247,7 +247,7 @@ d("showing a screen in a group call", () => {
     const { id } = await three();
     w.sfu.up = false;
     const no = await press(bob, id);
-    expect(no).toMatchObject({ status: 503, code: "SCREEN_NOT_SHOWN" });
+    expect(no).toMatchObject({ status: 424, code: "SCREEN_NOT_SHOWN" });
     expect(no.error.message).toBe("Your screen could not be shared. Try again.");
     expect([await presenter(id), read(cat)]).toEqual([null, null]);
     w.sfu.up = true;
@@ -279,11 +279,6 @@ d("showing a screen in a group call", () => {
       expect(await press(zoe, id)).toMatchObject({ status: 404, code: "NOT_FOUND" });
       expect(await press(dan, id)).toMatchObject({ status: 409, code: "NOT_ON_THIS_CALL" });
       expect(await presenter(id)).toBeNull();
-    });
-
-    it("a call of two is not this one's business", async () => {
-      const two = await w.talking(ann, bob);
-      expect(await press(ann, two)).toMatchObject({ status: 404, code: "NOT_FOUND" });
     });
 
     it("a locked page can stop its picture, begins none, and reads no name", async () => {

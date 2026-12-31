@@ -29,6 +29,7 @@ import { useNeedsMe } from "./call-needs-me";
 import { useCall } from "./call-session";
 import { useGroupPart } from "./group-session";
 import { theirsOf } from "./group-show";
+import { usePairCall } from "./pair-show";
 import { fmtClock } from "./call-time";
 
 type Props = Omit<React.ComponentProps<typeof ActiveCallBar>, "onSmaller" | "takeFocus">;
@@ -63,7 +64,9 @@ function keep(key: string, value: unknown): void {
 
 /** What has to be read when it comes. */
 function useNews({ recordingEnabled, recordingStarted, hold, group }: Props): string[] {
-  const theirs = useGroupPart((s) => (group ? theirsOf(s.call)?.id ?? null : null));
+  const inGroup = useGroupPart((s) => s.call);
+  const ofTwo = usePairCall();
+  const theirs = theirsOf(group ? inGroup : ofTwo)?.id;
   const { calledMeanwhile } = useCall();
   return [
     recordingEnabled && recordingStarted ? "recorded" : "",

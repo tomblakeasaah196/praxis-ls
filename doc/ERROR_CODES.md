@@ -225,6 +225,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CALL_MOVED_ON` | 409 | — |
 | `CALL_NOT_RECORDED` | 409 | — |
 | `CALL_NOT_STARTED` | 409 | — |
+| `CALL_ON_HOLD` | 409 | — |
 | `CALL_RECORD_CLOSED` | — | — |
 | `CALL_REMOVED` | 403 | — |
 | `CALL_STILL_AWAY` | 409 | — |
@@ -443,7 +444,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `GOOGLE_GRANT_EXPIRED` | 401 | — |
 | `GOOGLE_REDIRECT_MISMATCH` | 502 | — |
 | `GROUP_CALLS_FULL` | 409 | — |
-| `GROUP_CALLS_UNAVAILABLE` | 503 | — |
+| `GROUP_CALLS_UNAVAILABLE` | 424 | — |
 | `GROUP_CALL_RUNNING` | 409 | — |
 | `GROUP_OWNER` | 422 | — |
 | `GUARDRAIL_BLOCKED` | 422 | — |
@@ -607,6 +608,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NEXT_STEP_REQUIRED` | — | — |
 | `NOBODY_APPROVES` | — | — |
 | `NOBODY_CAN_PRICE` | 422 | — |
+| `NOBODY_SHOWS` | 409 | — |
 | `NOBODY_TO_REMIND` | — | — |
 | `NOTE_BLANK` | 422 | — |
 | `NOTE_CHANGED` | 409 | — |
@@ -717,6 +719,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_YOURS_TO_CONFIRM` | 403 | — |
 | `NOT_YOURS_TO_DECIDE` | — | — |
 | `NOT_YOUR_FILE` | 403 | — |
+| `NOT_YOUR_SCREEN` | 403 | — |
 | `NOT_YOUR_SIDE` | 403 | — |
 | `NOT_YOUR_SIGNATURE` | 403 | — |
 | `NOT_YOUR_TEAM` | 403 | — |
@@ -1128,7 +1131,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SCOPE_CYCLE` | 422 | — |
 | `SCOPE_FORBIDDEN` | 403 | — |
 | `SCORING_UNAVAILABLE` | 502 | — |
-| `SCREEN_NOT_SHOWN` | 503 | — |
+| `SCREEN_NOT_SHOWN` | 424 | — |
 | `SECTION_AUTOMATIC` | 422 | — |
 | `SELF_ACCESS_CHANGE` | 403 | — |
 | `SELF_APPROVAL` | — | — |

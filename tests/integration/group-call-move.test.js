@@ -239,10 +239,10 @@ d("a call of two people becomes a group", () => {
   it("the call server goes away before the move: their call was never at risk", async () => {
     const { two, id } = await growing();
     w.sfu.up = false;
-    expect(await cat.post(`/calls/${id}/join`, { app: 3 })).toMatchObject({ status: 503, code: "GROUP_CALLS_UNAVAILABLE" });
+    expect(await cat.post(`/calls/${id}/join`, { app: 3 })).toMatchObject({ status: 424, code: "GROUP_CALLS_UNAVAILABLE" });
     await w.pass(65);
     expect(await status(two)).toEqual(["IN_CALL", null]);
     expect((await status(id))[0]).toBe("NO_ANSWER");
-    expect(await add(ann, two, [dan])).toMatchObject({ status: 503, code: "GROUP_CALLS_UNAVAILABLE" });
+    expect(await add(ann, two, [dan])).toMatchObject({ status: 424, code: "GROUP_CALLS_UNAVAILABLE" });
   });
 });

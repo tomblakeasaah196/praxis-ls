@@ -21,7 +21,7 @@ const S = vi.hoisted(() => ({
 }));
 
 vi.mock("./call-session", () => ({
-  useCall: () => S.state,
+  useCall: () => S.state, callNow: () => S.state, onCallChange: () => () => {},
   answer: async () => {}, decline: async () => {}, hangup: () => S.hangup(), setMuted: (m: boolean) => S.setMuted(m),
   endElsewhere: () => S.endElsewhere(), endCallAndSettle: () => S.endCallAndSettle(),
   holdAndAnswer: () => S.holdAndAnswer(), switchCalls: () => S.switchCalls(), continueHere: () => S.continueHere(),
@@ -42,7 +42,7 @@ vi.mock("@/features/auth/sign-in-panel", () => ({
 }));
 vi.mock("@/lib/comms-socket", () => ({
   getCommsSocket: () => ({ connected: true, on: vi.fn(), off: vi.fn(), emit: vi.fn() }),
-  disconnectCommsSocket: () => {},
+  disconnectCommsSocket: () => {}, onCommsSocketClosed: () => {},
 }));
 vi.mock("./call-ring-prompt", () => ({ CallRingPrompt: () => null }));
 vi.mock("../drawer/comms-drawer", () => ({ CommsDrawer: () => null }));

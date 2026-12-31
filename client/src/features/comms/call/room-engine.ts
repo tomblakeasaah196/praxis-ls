@@ -28,6 +28,7 @@ import { callServerUrl, roomRtcConfig } from "./room-connect";
 import { bytesIn, levelOf, MyLine, readWord, sayWord, WORD_TOPIC, type Report, type Word } from "./room-line";
 import { RoomMic } from "./room-mic";
 import { RoomPicture, type PictureEvents } from "./room-picture";
+import type { VoiceBeside } from "./voice-beside";
 
 type Library = typeof import("livekit-client");
 let library: Library | null = null;
@@ -97,6 +98,9 @@ export type RoomEvents = {
   onHeldBack: (held: boolean) => void;
   /** A screen that is shown: theirs, and mine. */
   picture: PictureEvents;
+  /** A call of two shares a screen in here and is heard somewhere else: the picture
+   *  gives way to that voice. */
+  heardBeside?: () => Promise<{ from: string; report: Report; muted: boolean; voice: VoiceBeside } | null>;
 };
 
 type Person = {
@@ -656,14 +660,21 @@ export class RoomEngine {
       await Promise.all([...this.people].map(async ([id, p]) => void theirs.set(id, await reportOf(p.track))));
       if (this.room !== room) return;
       this.listenFor(theirs, now);
-      this.lookAtLine([mine, ...theirs.values()], now);
+      // Without a voice in here, the picture tells whether the line is there.
+      this.lookAtLine([mine, ...theirs.values(), this.d.heardBeside ? await this.picture.report() : null], now);
       if (this.recovering) return;
       this.judge(now);
-      this.picture.hear(theirs, (id) => this.people.get(id), now);
+      if (!this.d.heardBeside) this.picture.hear(theirs, (id) => this.people.get(id), now);
+      else await this.hearBeside(now);
       if (now - this.saidAt >= SAY_MS) this.measure(mine, theirs, now);
     } finally {
       this.looking = false;
     }
+  }
+
+  private async hearBeside(now: number): Promise<void> {
+    const it = await this.d.heardBeside!();
+    if (it) this.picture.hear(new Map([[it.from, it.report]]), () => ({ muted: it.muted, quality: null }), now, it.voice);
   }
 
   private listenFor(theirs: Map<string, Report>, now: number): void {

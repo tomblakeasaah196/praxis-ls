@@ -60,6 +60,7 @@ const withAddress = (req, entry) => {
   const plain = config.NODE_ENV !== "production" && !req.secure;
   return { ...entry, url: entry.url || `${plain ? "ws" : "wss"}://${req.get("host")}/sfu` };
 };
+const withWayIn = (req, answer) => (answer.pass ? withAddress(req, answer) : answer);
 const A = (fn) => asyncHandler(async (req, res) => res.json({ data: await commsDb(req, (c) => fn(c, req)) }));
 const C = (fn) => asyncHandler(async (req, res) => res.status(201).json({ data: await commsDb(req, (c) => fn(c, req)) }));
 const ENV_A = (fn) => asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => fn(c, req)) }));
@@ -508,9 +509,11 @@ module.exports = {
   muteAllOnCall: A((c, req) => groups.muteAll(c, onCall(req))),
   lockCall: A((c, req) => groups.lock(c, { ...onCall(req), locked: req.body.locked })),
   setCallHost: A((c, req) => groups.setHost(c, { ...onCall(req), userId: req.body.user_id || null, next: req.body.next })),
-  showOnCall: A((c, req) => require("./smartcomm.group-call.show").show(c, {
+  // A call of two answers with the way in to its room as well: it has none before.
+  showOnCall: A(async (c, req) => withWayIn(req, await require("./smartcomm.group-call.show").show(c, {
     ...onCall(req), on: req.body.on, userId: req.body.user_id || null, stay: req.body.stay ?? null, locked: !!req.heldCall,
-  })),
+  }))),
+  callScreen: A(async (c, req) => withWayIn(req, await require("./smartcomm.call.show").enter(c, { ...onCall(req), locked: !!req.heldCall }))),
   endCallForAll: A((c, req) => groups.endForAll(c, onCall(req))),
   // The outside companies are named to whoever administers settings; everyone
   // else is told that outside services do it (owner, 26/12/2026).

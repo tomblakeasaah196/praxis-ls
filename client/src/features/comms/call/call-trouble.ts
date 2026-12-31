@@ -31,10 +31,11 @@ export function micErrText(err: unknown): string {
 /** Why a call cannot start or be answered right now, when it is this device. */
 export const notConnectedText = () => tr("Praxis is not connected. Check your connection and try again.");
 
-/** The server did not decide this: the network, a gateway, a fault, "not now". */
+/** The server did not decide this: the network, a gateway, a fault, "not now", or
+ *  the call server it had to ask is away (424, smartcomm.room.service.js). */
 export function undecided(err: unknown): boolean {
   const status = err instanceof ApiError ? err.status : 0;
-  return status === 0 || status === 401 || status === 408 || status === 429 || status >= 500;
+  return status === 0 || status === 401 || status === 408 || status === 424 || status === 429 || status >= 500;
 }
 
 export const codeOf = (err: unknown): string | undefined => (err instanceof ApiError ? err.code : undefined);

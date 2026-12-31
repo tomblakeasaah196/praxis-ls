@@ -890,6 +890,11 @@ export type Call = CallHoldState & {
    *  still override it either way. Absent on a ring payload from an older
    *  server, which is why the client treats "absent" as "on". */
   noise_suppression?: boolean;
+  /** Who shares a screen in it (group-call-api.ts `showOnCall`); `people_rev` goes up
+   *  with every change. `screen_lost`: this person did, on the page before this one. */
+  presenter_id?: string | null;
+  people_rev?: number;
+  screen_lost?: boolean;
   /** Where the record pipeline is for this call (the row's own column). */
   transcription_state?: CallTranscriptState | null;
   /** The summary's status, when the call has one (list and detail reads). */
@@ -956,10 +961,10 @@ export const eraseUserCallRecords = (userId: string) =>
  * the dial, at the answer, on a return, with every beat and with every read of
  * calls. The server does not turn the recording on towards a page that would not
  * hear of it (1), and gives a group call only to one that knows what it is, and
- * records its own person's voice there (3). 4 draws a screen somebody shares:
- * whoever shares reads who cannot see it.
+ * records its own person's voice there (3). 4 draws a screen somebody shares in a
+ * group, 5 in a call of two as well: whoever shares reads who cannot see it.
  */
-export const CALL_APP = 4;
+export const CALL_APP = 5;
 
 /** Dial on a DIRECT channel. The partner is resolved server-side; `ice` is
  *  the dialer's config for the engine to start collecting candidates. */
@@ -1027,7 +1032,7 @@ export const getCurrentCall = () => tenant<CurrentCall | GroupCallView | null>(`
  * turned on while this page could not be told is told here.
  */
 export const reportCallAlive = (id: string, key?: string | null) =>
-  tenant<CallHoldState & CallRecordingState & { recorded: boolean; status: CallStatus }>(key ? `${HELD}/alive` : `/smartcomm/calls/${id}/alive`, {
+  tenant<CallHoldState & CallRecordingState & Pick<Call, "presenter_id" | "people_rev"> & { recorded: boolean; status: CallStatus }>(key ? `${HELD}/alive` : `/smartcomm/calls/${id}/alive`, {
     method: "POST", body: { app: CALL_APP }, ...(key ? byKey(key) : {}),
   });
 

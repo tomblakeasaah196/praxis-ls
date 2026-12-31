@@ -7,11 +7,12 @@
 import { useCall } from "./call-session";
 import { groupShow, useGroupPart } from "./group-session";
 import { useShown } from "./group-show";
+import { pairShow } from "./pair-show";
 import { canShow } from "./screen-capture";
 
 export function useNeedsMe(group: boolean): boolean {
   const { phase, waitingCaller, parked, hold, micNeedsTap } = useCall();
-  const { mine, lost } = useShown(groupShow);
+  const { mine, lost } = useShown(group ? groupShow : pairShow);
   const asks = useGroupPart((s) => !!s.invite || (s.phase === "growing" && !!s.cut) || (group && (s.micNeedsTap || s.audioBlocked)));
   if (asks || mine || (lost && canShow())) return true;
   return !group && phase === "in_call" && ((!!waitingCaller && !parked) || (!!hold?.me && micNeedsTap));

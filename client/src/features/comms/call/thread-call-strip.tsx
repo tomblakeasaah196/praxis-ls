@@ -34,6 +34,8 @@ import {
 } from "./group-session";
 import { usePageIsShown } from "./group-show";
 import { ShownLine } from "./group-show-surfaces";
+import { pairShow } from "./pair-show";
+import { SharedLine, ShareFromLine } from "./pair-show-here";
 import { countOn } from "./group-view";
 
 /** The strip for `groupId`'s call, or nothing when no call is on it. */
@@ -44,6 +46,7 @@ export function ThreadCallStrip({ groupId, running = null }: { groupId: string |
   const live = !!groupId && call.call?.group_id === groupId && !grouped
     && call.phase !== "idle" && call.phase !== "ended";
   const view = useCallView();
+  const pageShown = usePageIsShown(pairShow);
   React.useLayoutEffect(() => (groupId ? stripOnScreen(groupId) : undefined), [groupId]);
   if (!live) return groupId ? <GroupStrip groupId={groupId} running={running} /> : null;
   const who = call.peerName || tr("Someone");
@@ -76,8 +79,9 @@ export function ThreadCallStrip({ groupId, running = null }: { groupId: string |
     );
   }
 
-  // The full call screen is open: it carries the controls.
-  if (view === "full") return null;
+  // The full call screen is open: it carries the controls. Nor in a page that the
+  // other one looks at: the bar has them meanwhile.
+  if (view === "full" || pageShown) return null;
   const status = call.phase === "in_call"
     ? fmtClock(call.elapsedS)
     : call.phase === "connecting" ? tr("Connecting…") : call.peerBusy ? tr("On another call…") : tr("Calling…");
@@ -98,6 +102,7 @@ export function ThreadCallStrip({ groupId, running = null }: { groupId: string |
             {call.muted ? <MicOffIcon width={15} height={15} /> : <MicIcon width={15} height={15} />}
           </Button>
         )}
+        <ShareFromLine call={call} />
         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setCallView("full")}
           aria-label={tr("Open the Call")} icon={null}>
           <ExpandIcon width={15} height={15} />
@@ -123,6 +128,7 @@ export function ThreadCallStrip({ groupId, running = null }: { groupId: string |
       <PeerMutedLine muted={call.peerMuted === true && call.phase === "in_call"} />
       <ReconnectingLine on={call.phase === "in_call" && call.recovering && !call.hold} />
       <HoldLine hold={call.phase === "in_call" ? call.hold : null} name={call.peerName} needsTap={call.micNeedsTap} />
+      <SharedLine />
       <OtherCallLines />
       <KeepScreenOnNote />
     </section>

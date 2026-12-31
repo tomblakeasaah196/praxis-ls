@@ -53,7 +53,7 @@ describe("is there a call server", () => {
     expect(await room.healthy()).toBe(false);
     expect(await room.answering()).toBe(false);
     expect(mockApi.listRooms).not.toHaveBeenCalled();
-    await expect(room.makeRoom({ callId: CALL })).rejects.toMatchObject({ code: "GROUP_CALLS_UNAVAILABLE", status: 503 });
+    await expect(room.makeRoom({ callId: CALL })).rejects.toMatchObject({ code: "GROUP_CALLS_UNAVAILABLE", status: 424 });
   });
 
   test("a placeholder secret counts as none", () => {
@@ -96,7 +96,7 @@ describe("is there a call server", () => {
   test("a failure says one plain thing, without the server's own words", async () => {
     mockApi.createRoom.mockRejectedValue(new Error("connect ECONNREFUSED 172.18.0.9:7880"));
     const err = await room.makeRoom({ callId: CALL }).catch((e) => e);
-    expect(err).toMatchObject({ code: "GROUP_CALLS_UNAVAILABLE", status: 503 });
+    expect(err).toMatchObject({ code: "GROUP_CALLS_UNAVAILABLE", status: 424 });
     expect(err.message).not.toMatch(/ECONN|172\./);
   });
 
@@ -109,7 +109,7 @@ describe("is there a call server", () => {
       ["updateParticipant", () => room.setRights({ callId: CALL, userId: "u", rights: { canPublish: false } })],
     ]) {
       mockApi[method].mockRejectedValueOnce(wrongAddress);
-      await expect(order()).rejects.toMatchObject({ code: "GROUP_CALLS_UNAVAILABLE", status: 503 });
+      await expect(order()).rejects.toMatchObject({ code: "GROUP_CALLS_UNAVAILABLE", status: 424 });
     }
   });
 

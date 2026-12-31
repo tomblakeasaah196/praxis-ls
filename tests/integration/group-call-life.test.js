@@ -104,7 +104,7 @@ d("a group call, from the first ring to the end", () => {
 
     it("rings nobody when the call server is away, or full", async () => {
       w.sfu.up = false;
-      expect(await ann.post("/calls/group", { app: 3, group_id: chat, ring: [bob.id] })).toMatchObject({ status: 503, code: "GROUP_CALLS_UNAVAILABLE" });
+      expect(await ann.post("/calls/group", { app: 3, group_id: chat, ring: [bob.id] })).toMatchObject({ status: 424, code: "GROUP_CALLS_UNAVAILABLE" });
       w.sfu.up = true;
       for (let i = 0; i < 20; i += 1) await w.sfu.service.makeRoom({ callId: `other-${i}`, maxPeople: 8 });
       expect(await ann.post("/calls/group", { app: 3, group_id: chat, ring: [bob.id] })).toMatchObject({ status: 409, code: "GROUP_CALLS_FULL" });

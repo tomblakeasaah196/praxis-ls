@@ -219,3 +219,12 @@ export const setGroupCallHost = (id: string, userId: string) => say<GroupCallAns
 export const endGroupCall = (id: string) => say<GroupCallAnswer>(`${CALLS}/${id}/end`);
 /** Show a screen, stop, or stop somebody else's as the host. */
 export const showGroupCall = (id: string, body: ShowOnGroupCall, key?: string | null) => byEither<GroupCallAnswer>(id, "show", body, key);
+
+/** Who shares a screen in a call of two; the highest `people_rev` is the newest. */
+export type ScreenState = { call_id: string; presenter_id: string | null; people_rev: number };
+/** With it the way in to the room of the picture, which is there only while one is
+ *  shared: their voices have their own way (`screen-room.ts`). */
+export type ScreenEntry = ScreenState & Pick<GroupEntry, "url" | "pass" | "relay">;
+export const showOnCall = (id: string, on: boolean, key?: string | null) =>
+  byEither<ScreenState & Partial<ScreenEntry>>(id, "show", { on } satisfies ShowOnGroupCall, key);
+export const screenOfCall = (id: string, key?: string | null) => byEither<ScreenEntry>(id, "screen", {}, key);
