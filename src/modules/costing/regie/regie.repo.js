@@ -1,5 +1,5 @@
 "use strict";
-const { insertOne, getById, updateOne, page, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, updateOne, page, TOTAL_COL, listed, focusFirst, likeText } = require("../../../shared/db/query-helpers");
 const { sortable } = require("../../../shared/records/changed-at");
 
 /**
@@ -41,27 +41,68 @@ async function getForUpdate(client, id) {
   return rows[0] || null;
 }
 
-const ORDER = sortable("regie_advance", "regie_advance", { issued_on: "issued_on" });
+/**
+ * Who holds an advance, and the payment request and file its cash was for. A
+ * request paid in parts is several advances: the payment names its own, and a
+ * request paid before payments had rows is named by the request itself.
+ */
+const ABOUT = `
+  LEFT JOIN person_seen holder ON holder.user_id = regie_advance.holder_user_id
+  LEFT JOIN cash_request request ON request.cash_request_id = COALESCE(
+    (SELECT p.cash_request_id FROM cash_request_payment p WHERE p.regie_advance_id = regie_advance.regie_advance_id LIMIT 1),
+    (SELECT r.cash_request_id FROM cash_request r WHERE r.regie_advance_id = regie_advance.regie_advance_id LIMIT 1))
+  LEFT JOIN dossier_visible file ON file.dossier_id = request.dossier_id`;
+const ABOUT_COLS = `holder.full_name AS holder_name, request.cash_request_id, request.doc_number AS request_number,
+  request.dossier_id AS dossier_id, file.ref AS dossier_ref`;
+
+/** The same for one advance, on its own page. */
+async function about(client, id) {
+  const { rows } = await client.query(`SELECT ${ABOUT_COLS} FROM regie_advance ${ABOUT} WHERE regie_advance.regie_advance_id = $1`, [id]);
+  return rows[0] || {};
+}
+
+/*
+ * The totals above the list, each of which narrows it. The same questions
+ * `rules.advanceKpis` asks when it counts them, so a total and its rows agree.
+ */
+const STILL_OPEN = "(regie_advance.amount - regie_advance.justified_amount - regie_advance.returned_amount) > 0 AND regie_advance.state <> 'JUSTIFIED'";
+const DAYS_LEFT = "(regie_advance.policy_window_days - (?::date - regie_advance.issued_on::date))";
+const STAGE_SQL = {
+  open: STILL_OPEN,
+  overdue: `${STILL_OPEN} AND (regie_advance.state = 'AGED_UNJUSTIFIED' OR ${DAYS_LEFT} < 0)`,
+  "due-week": `${STILL_OPEN} AND regie_advance.state <> 'AGED_UNJUSTIFIED' AND ${DAYS_LEFT} BETWEEN 0 AND 7`,
+  "to-check": "EXISTS (SELECT 1 FROM regie_claim c WHERE c.regie_advance_id = regie_advance.regie_advance_id AND c.status = 'PENDING')",
+};
+
+const ORDER = sortable("regie_advance", "regie_advance", { issued_on: "regie_advance.issued_on" });
 
 /** The advances by the day the cash was handed over, the newest first. */
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const wh = [];
-  if (q.state) { params.push(q.state); wh.push("state = $" + params.length); }
+  if (q.state) { params.push(q.state); wh.push("regie_advance.state = $" + params.length); }
   if (q.holder_user_id) { params.push(q.holder_user_id); wh.push("holder_user_id = $" + params.length); }
   // `open=true` — the watchlist / "my advances" filter. Expressed against the
   // stored totals so the database does the arithmetic, matching openBalance().
   if (q.open === "true" || q.open === true) {
-    wh.push("(amount - justified_amount - returned_amount) > 0");
+    wh.push("(regie_advance.amount - regie_advance.justified_amount - regie_advance.returned_amount) > 0");
+  }
+  const ask = (sql, v) => { params.push(v); wh.push(sql.replaceAll("?", "$" + params.length)); };
+  if (STAGE_SQL[q.stage]) {
+    if (STAGE_SQL[q.stage].includes("?")) ask(STAGE_SQL[q.stage], q.today || new Date().toISOString().slice(0, 10));
+    else wh.push(STAGE_SQL[q.stage]);
+  }
+  if (q.q && String(q.q).trim()) {
+    ask("(regie_advance.doc_number ILIKE ? OR holder.full_name ILIKE ? OR request.doc_number ILIKE ? OR file.ref ILIKE ?)", likeText(q.q));
   }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
-  const first = focusFirst(q, params, "regie_advance_id");
+  const first = focusFirst(q, params, "regie_advance.regie_advance_id");
   // `pending_claims` (15570): what the holder declared and Finance has not yet
   // checked, so the register can say which advances are waiting on Finance.
   const { rows } = await client.query(
     "SELECT regie_advance.*, (SELECT COUNT(*)::int FROM regie_claim c WHERE c.regie_advance_id = regie_advance.regie_advance_id AND c.status = 'PENDING') AS pending_claims, "
-      + `${ORDER.changed}, ${TOTAL_COL} FROM regie_advance ${where} ORDER BY ${first}${ORDER.by(q, "issued_on DESC, created_at DESC")}, regie_advance_id LIMIT $1 OFFSET $2`,
+      + `${ABOUT_COLS}, ${ORDER.changed}, ${TOTAL_COL} FROM regie_advance ${ABOUT} ${where} ORDER BY ${first}${ORDER.by(q, "regie_advance.issued_on DESC, regie_advance.created_at DESC")}, regie_advance.regie_advance_id LIMIT $1 OFFSET $2`,
     params,
   );
   return listed(rows, { limit, offset });
@@ -86,7 +127,8 @@ const insertRetirement = (client, data) =>
 /** Every retirement of one advance, oldest first — the detail view's ledger. */
 async function listRetirements(client, advanceId) {
   const { rows } = await client.query(
-    "SELECT * FROM regie_retirement WHERE regie_advance_id = $1 ORDER BY retired_on, created_at",
+    `SELECT r.*, f.ref AS dossier_ref FROM regie_retirement r LEFT JOIN dossier_visible f ON f.dossier_id = r.dossier_id
+      WHERE r.regie_advance_id = $1 ORDER BY r.retired_on, r.created_at`,
     [advanceId],
   );
   return rows;
@@ -130,7 +172,7 @@ async function decideClaim(client, claimId, { status, decided_by, decision_reaso
 }
 
 module.exports = {
-  insertAdvance, get, getForUpdate, list, listAgeable, setState,
+  insertAdvance, get, about, getForUpdate, list, listAgeable, setState,
   insertRetirement, listRetirements,
   insertClaim, listClaims, getClaimForUpdate, decideClaim,
   ADVANCE_WRITABLE, RETIREMENT_WRITABLE,

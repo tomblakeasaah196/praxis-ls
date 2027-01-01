@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as apiClient from "@/lib/api-client";
+import { behindDots } from "@/test/behind-dots";
 import { choose } from "@/test/choose";
 import { renderScreen } from "@/test/screen-harness";
 import * as api from "@/lib/costing-api";
@@ -128,6 +129,18 @@ describe("the lines of a payment request", () => {
     spy.mockRestore();
   });
 
+  it("leaves out of what is available what the supplier already invoiced, and names that invoice", async () => {
+    const control = {
+      costing_id: "c-1", costing_doc_number: "CST-2027-0001", costing_status: "APPROVED_LOCKED", can_fund: true, currency: "XAF", budget_total: 80000, committed_elsewhere: 0,
+      invoiced: [{ costing_line_id: "cl-1", label: "Terminal charges", bill: "SIN-2027-0001", amount: 70000 }],
+      remaining_before: 10000, claimed_here: 50000, remaining_after: -40000, unbudgeted_line_count: 0, breaches: [], is_over_budget: false,
+    };
+    renderScreen(<CashRequest360 id="cr-1" port={api.MY_REQUESTS} />, { path: "/workspace/requests/cr-1", routes: { "/payment-requests/mine/cr-1/budget": BUDGET, ...routes, "/payment-requests/mine/cr-1": { ...DRAFT, budget_control: control } } });
+    expect((await screen.findByText(/on supplier invoice SIN-2027-0001/)).textContent!.replace(/\s/g, " ")).toBe("Terminal charges: 70,000 XAF on supplier invoice SIN-2027-0001");
+    const row = (await amount()).closest("tr")!;
+    await waitFor(() => expect(row.textContent!.replace(/\s/g, " ")).toContain("10,000 XAF"));
+  });
+
   it("asks before its window closes with lines not saved", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
@@ -143,7 +156,7 @@ describe("the lines of a payment request", () => {
   it("asks before the budget replaces lines, and offers it once on an empty request", async () => {
     const user = userEvent.setup();
     const full = page();
-    await user.click(await screen.findByRole("button", { name: "Load From Budget" }));
+    await behindDots(user, "Payment request actions", "Load From Budget");
     expect(await screen.findByText("Load the budget again?")).toBeInTheDocument();
     full.unmount();
 

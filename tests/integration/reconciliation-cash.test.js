@@ -28,7 +28,9 @@
  *  10. BEFORE ANY MONEY MOVED there is nothing to reconcile, and nothing is written.
  *  11. A SUPPLIER'S INVOICE is for a budget line (INV-61). On one a payment request
  *      covers it is the proof of what was paid, and its VAT is deducted at the
- *      settlement; Payables refuses it. Never both.
+ *      settlement; Payables refuses it. Never both. The other way round, a line
+ *      already invoiced there is not asked for in cash.
+ *  12. THE LISTS are searched by what a row shows, and each total opens its rows.
  *
  * Everything happens inside one transaction that is rolled back. Runs only with
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID (an entity
@@ -479,6 +481,80 @@ d("settling the cash of an operations file (real Postgres)", () => {
     const late = await entered(file, truck, 40000);
     await paid(file, truck, [40000], { isCashAdvance: false, from: bank });
     await expect(svc.bills.post(c, { supplierInvoiceId: late.supplier_invoice_id, entryDate: today, actor })).rejects.toMatchObject({ code: "BILL_LINE_COVERED" });
+  }));
+
+  test("a line its supplier already invoiced in Payables is not asked for in cash", () => isolated(async () => {
+    const file = await newFile();
+    const bill = await entered(file, truck, 25000);
+    const ask = async (amount) => {
+      const line = file.lineOf(truck);
+      const { cash_request_id: id } = await svc.requests.createDraft(c, {
+        dossierId: file.dossierId, costingId: file.costingId, category: "OPS", beneficiary: "A. Holder", disbursementMethod: "CASH", isCashAdvance: true, actor,
+        lines: [{ costing_line_id: line.costing_line_id, dictionary_item_id: truck, label: line.label, qty: 1, unit_cost: amount, is_disbursement: true }],
+      });
+      return { id, send: (more = {}) => svc.requests.transition(c, { id, to: "SUBMITTED", entityId: ENTITY, actor, ...more }) };
+    };
+
+    // A draft owes nothing: the cash may still be asked first.
+    await c.query("SAVEPOINT draft");
+    await (await ask(40000)).send();
+    await c.query("ROLLBACK TO SAVEPOINT draft");
+
+    // 40 000 in the budget and 25 000 invoiced: 15 000 is left to ask for. No reason opens the rest.
+    await posted(bill);
+    const tooMuch = await ask(20000);
+    await expect(tooMuch.send()).rejects.toMatchObject({ code: "LINE_ALREADY_BILLED", status: 409, details: { left: 15000 } });
+    await expect(tooMuch.send({ overBudgetReason: "The truck waits" })).rejects.toMatchObject({ code: "LINE_ALREADY_BILLED", message: expect.stringContaining("only") });
+    await (await ask(15000)).send();
+    // The page says so before anybody is refused.
+    const { doc_number: number } = await one("SELECT doc_number FROM supplier_invoice WHERE supplier_invoice_id = $1", [bill.supplier_invoice_id]);
+    const { budget_control: said } = await svc.requests.get(c, tooMuch.id);
+    expect(said.invoiced).toEqual([{ costing_line_id: file.lineOf(truck).costing_line_id, label: file.lineOf(truck).label, bill: number, amount: 25000 }]);
+    expect(said.remaining_before).toBe(said.budget_total - said.committed_elsewhere - 25000);
+
+    // Loaded from the budget, the line comes with what the invoice leaves of it.
+    const loaded = await newFile();
+    await posted(await entered(loaded, truck, 40000));
+    await posted(await entered(loaded, port, 10000));
+    const { cash_request_id: id } = await svc.requests.createDraft(c, { dossierId: loaded.dossierId, costingId: loaded.costingId, category: "OPS", beneficiary: "A. Holder", disbursementMethod: "CASH", lines: [], actor });
+    const { lines } = await svc.requests.importCostingLines(c, { id, actor });
+    expect(lines.map((l) => [l.label, Number(l.budget_amount)])).toEqual([["Gate pass", 30000], ["Port", 49625]]);
+
+    // A reversed invoice takes nothing.
+    await c.query("UPDATE supplier_invoice SET status = 'REVERSED' WHERE supplier_invoice_id = $1", [bill.supplier_invoice_id]);
+    await (await ask(25000)).send();
+  }));
+
+  test("the two lists are searched by what a row shows, and each total opens its own rows", () => isolated(async () => {
+    const file = await newFile();
+    const { user_id: holder } = await one("INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, $2, 'x') RETURNING user_id", [`holder-${Date.now()}@example.test`, `Holder Example ${tag}`]);
+    const id = await paid(file, pass, [10000, 20000], { isCashAdvance: true, from: till });
+    await c.query("UPDATE regie_advance SET holder_user_id = $2 WHERE regie_advance_id IN (SELECT regie_advance_id FROM cash_request_payment WHERE cash_request_id = $1)", [id, holder]);
+    const { ref: fileRef } = await one("SELECT ref FROM dossier WHERE dossier_id = $1", [file.dossierId]);
+    const { doc_number: number } = await svc.requests.get(c, id);
+
+    const found = async (q) => (await svc.requests.list(c, { q })).map((r) => r.cash_request_id);
+    for (const q of [fileRef, number, number.toLowerCase()]) expect(await found(q)).toEqual([id]);
+    expect(await found("100%")).toEqual([]);
+    const counted = await svc.requests.kpis(c, { q: fileRef });
+    expect([counted.total, counted.advances, counted.to_approve]).toEqual([1, 1, 0]);
+
+    const advances = async (ask) => (await svc.advances.list(c, { today, ...ask })).map((r) => r.regie_advance_id);
+    const both = await advances({ q: fileRef });
+    expect(both).toHaveLength(2);
+    for (const q of [`holder example ${tag}`, number]) expect((await advances({ q })).sort()).toEqual([...both].sort());
+    const [first] = await svc.advances.list(c, { q: fileRef });
+    expect(first).toMatchObject({ holder_name: `Holder Example ${tag}`, request_number: number, cash_request_id: id, dossier_ref: fileRef });
+    expect(await svc.advances.get(c, first.regie_advance_id)).toMatchObject({ holder_name: `Holder Example ${tag}`, request_number: number, dossier_ref: fileRef, open_balance: first.open_balance });
+
+    // One is past its days, the other has a week: each total counts the rows it opens.
+    await c.query("UPDATE regie_advance SET issued_on = $2::date - 40, policy_window_days = 30 WHERE regie_advance_id = $1", [both[0], today]);
+    await c.query("UPDATE regie_advance SET issued_on = $2::date, policy_window_days = 5 WHERE regie_advance_id = $1", [both[1], today]);
+    const totals = await svc.advances.kpis(c, { today });
+    for (const [stage, count] of [["open", totals.held_count], ["overdue", totals.overdue_count], ["due-week", totals.due_this_week_count], ["to-check", totals.to_check_count]])
+      expect([stage, (await advances({ stage, limit: 200 })).length]).toEqual([stage, count]);
+    expect(await advances({ stage: "overdue", q: fileRef })).toEqual([both[0]]);
+    expect(await advances({ stage: "due-week", q: fileRef })).toEqual([both[1]]);
   }));
 
   test("Cost Tracking says what was paid out before anything is settled, and agrees with the file's page", () => isolated(async () => {

@@ -263,19 +263,24 @@ function paymentShares(lines, { before = 0, pay, decimals }) {
  * for, and is this request inside it?" has to be answerable without leaving the
  * screen. Pure, so the same numbers can be rendered on the worksheet, printed
  * on the voucher and asserted in a test.
+ *
+ * `invoiced`: what suppliers already invoiced in Payables on these lines. It is
+ * not left to ask for here (INV-61), and no amendment of the costing frees it:
+ * it lowers what is available, and is no breach.
  */
-function budgetControl({ lines = [], ledger = [], costing = null, decimals }) {
+function budgetControl({ lines = [], ledger = [], invoiced = [], costing = null, decimals }) {
   const breaches = budgetBreaches(lines, ledger, decimals);
   const claimed = round2(lines.reduce((s, l) => s + lineClaim(l, decimals), 0));
   const budgetTotal = round2(ledger.reduce((s, r) => s + Number(r.budget || 0), 0));
   const committed = round2(ledger.reduce((s, r) => s + Number(r.committed || 0), 0));
-  const remaining = round2(budgetTotal - committed);
+  const remaining = round2(budgetTotal - committed - invoiced.reduce((s, l) => s + l.amount, 0));
   return {
     costing_id: costing ? costing.costing_id : null,
     costing_doc_number: costing ? costing.doc_number || null : null,
     costing_status: costing ? costing.status : null,
     budget_total: budgetTotal,
     committed_elsewhere: committed,
+    invoiced,
     remaining_before: remaining,
     claimed_here: claimed,
     remaining_after: round2(remaining - claimed),

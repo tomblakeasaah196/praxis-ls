@@ -29,7 +29,6 @@ import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { useList, errMsg } from "@/lib/use-resource";
 import { saveDraft, useFormDraft } from "@/lib/form-draft";
 import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
-import { money } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
 import * as api from "@/lib/costing-api";
 import { COSTING_BASE } from "./costing-model";
@@ -136,9 +135,8 @@ export function CostingGatePanel({
   if (gate.can_fund) {
     return (
       <Callout tone="ok" title={named(tr("Budget approved"))}>
-        {c.total_ttc !== null
-          ? tv("This file's costing is approved for {{amount}}. Its lines load into the worksheet.", { amount: money(c.total_ttc, c.currency || "XAF") })
-          : tr("Its lines load into the worksheet.")}
+        {/* No figure: the planned cost leaves out the VAT of our suppliers, and what may be asked for, on the next page, has it. */}
+        {tr("Its lines load into the worksheet.")}
       </Callout>
     );
   }
@@ -567,7 +565,7 @@ export function CashRequestForm({
           busy={busy}
           disabled={busy}
           onCancel={() => void close()}
-          saveLabel={tr("Create & open worksheet")}
+          saveLabel={tr("Create and Open")}
         />
       </form>
     </Modal>

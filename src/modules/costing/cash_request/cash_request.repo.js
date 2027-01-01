@@ -1,6 +1,6 @@
 /** Cash-request repository (MOD-49). Header, lines, payments. All SQL lives here. */
 "use strict";
-const { insertOne, getById, page, updateOne, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, listed, focusFirst, likeText } = require("../../../shared/db/query-helpers");
 const { cameBackSql } = require("../../../shared/finance/entry-stands.sql");
 const { supplierOwedSql } = require("../../../shared/finance/invoice-owed.sql");
 const { requestDueSql } = require("../../../shared/finance/request-due.sql");
@@ -122,6 +122,27 @@ async function chartAccounts(client, codes) {
   return rows;
 }
 
+/**
+ * What suppliers invoiced in Payables on these budget lines, with its VAT, in the
+ * costing's own currency, and one of those invoices to name. Only what is in the
+ * books: a draft and a reversed one owe nothing.
+ */
+async function billedOn(client, lineIds) {
+  const { rows } = await client.query(
+    `SELECT l.costing_line_id,
+            ROUND(SUM((l.qty * l.unit_price + COALESCE(l.vat_amount, 0)) * COALESCE(si.fx_rate, 1)) / COALESCE(NULLIF(MAX(c.exchange_rate_to_xaf), 0), 1), 2)::float8 AS billed,
+            (array_agg(si.doc_number ORDER BY si.created_at))[1] AS bill
+       FROM supplier_invoice_line l
+       JOIN supplier_invoice si ON si.supplier_invoice_id = l.supplier_invoice_id AND si.status <> ALL('{DRAFT,MATCHED,REVERSED}')
+       JOIN costing_line cl ON cl.costing_line_id = l.costing_line_id
+       JOIN costing c ON c.costing_id = cl.costing_id
+      WHERE l.costing_line_id = ANY($1::uuid[])
+      GROUP BY l.costing_line_id`,
+    [lineIds],
+  );
+  return new Map(rows.map((r) => [r.costing_line_id, r]));
+}
+
 /** Drop the lines a save did not keep. `keepIds` may be empty (all go). */
 async function deleteLinesExcept(client, id, keepIds = []) {
   await client.query(
@@ -202,7 +223,15 @@ async function update(client, id, fields) {
 function filterSql(q = {}, params = [], alias = "") {
   const col = (c) => (alias ? alias + "." : "") + c;
   const wh = [];
-  const add = (sql, v) => { params.push(v); wh.push(sql.replace("?", "$" + params.length)); };
+  const add = (sql, v) => { params.push(v); wh.push(sql.replaceAll("?", "$" + params.length)); };
+  // By number, beneficiary, file, or what an overhead request is for: what a row
+  // shows is what finds it. Named in full, because the file's own query inside
+  // has a `dossier_id` too.
+  if (q.q && String(q.q).trim()) {
+    const own = (c) => `${alias || "cash_request"}.${c}`;
+    add(`(${own("doc_number")} ILIKE ? OR ${own("beneficiary")} ILIKE ? OR ${own("overhead_justification")} ILIKE ?
+      OR EXISTS (SELECT 1 FROM dossier_visible f WHERE f.dossier_id = ${own("dossier_id")} AND f.ref ILIKE ?))`, likeText(q.q));
+  }
   if (q.status) add(col("status") + " = ?", q.status);
   // My Requests (TRX-71): the session's own requests. Set by the /mine
   // service from the token, never read from a query string there.
@@ -295,6 +324,10 @@ async function kpis(client, q = {}) {
       // 15570: justifications the requester submitted, waiting for Finance.
       "COUNT(*) FILTER (WHERE status IN ('DISBURSED','CLOSED_SHORT') AND justification_submitted_at IS NOT NULL)::int AS to_check, " +
       "COUNT(*) FILTER (WHERE status = 'REJECTED')::int AS rejected, " +
+      // The stage "advances" of the list: cash a person holds and has not accounted for.
+      "COUNT(*) FILTER (WHERE status IN ('PARTIALLY_DISBURSED','DISBURSED','CLOSED_SHORT') AND is_cash_advance)::int AS advances, " +
+      "COALESCE(SUM(amount_xaf) FILTER (WHERE status = 'SUBMITTED'), 0) AS to_validate_xaf, " +
+      "COALESCE(SUM(amount_xaf) FILTER (WHERE status = 'VALIDATED'), 0) AS to_approve_xaf, " +
       // In francs: what each payment was worth the day the money left (15850),
       // and for one recorded before, its request's own rate.
       "COALESCE(SUM(COALESCE((SELECT SUM(COALESCE(p.amount_xaf, p.amount * cash_request.exchange_rate_to_xaf)) FROM cash_request_payment p " +
@@ -320,7 +353,8 @@ async function kpis(client, q = {}) {
     total: n("total"), draft: n("draft"), to_validate: n("to_validate"),
     to_approve: n("to_approve"), to_disburse: n("to_disburse"),
     partially_disbursed: n("partially_disbursed"), disbursed: n("disbursed"),
-    justified: n("justified"), rejected: n("rejected"), to_check: n("to_check"),
+    justified: n("justified"), rejected: n("rejected"), to_check: n("to_check"), advances: n("advances"),
+    to_validate_xaf: n("to_validate_xaf"), to_approve_xaf: n("to_approve_xaf"),
     disbursed_total_xaf: n("disbursed_total_xaf"),
     outstanding_xaf: n("outstanding_xaf"),
     waiting_approval_xaf: n("waiting_approval_xaf"),
@@ -429,7 +463,7 @@ async function lastRejectionNote(client, entityRef) {
 module.exports = {
   lastRejectionNote, askedForSource, requestsForSource, paidForSource, dueOf, askedBills,
   insertCR, getCR, getCRForUpdate, paymentsTotal,
-  insertLine, updateLine, deleteLinesExcept, lineIdentities, linesWithPaperOnSheet, holdSource, SOURCE_COMPANY, companiesOf, fileRef, chartAccounts, listLines,
+  insertLine, updateLine, deleteLinesExcept, lineIdentities, linesWithPaperOnSheet, billedOn, holdSource, SOURCE_COMPANY, companiesOf, fileRef, chartAccounts, listLines,
   insertPayment, listPayments, getPayment, updatePayment,
   update, list, kpis, paymentOfEntry,
 };

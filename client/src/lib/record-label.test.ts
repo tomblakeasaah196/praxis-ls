@@ -77,7 +77,7 @@ describe("a record waiting for approval", () => {
 describe("the document behind a ledger entry", () => {
   it("is its kind and its number, and never an id", async () => {
     expect(sourceDocument("treasury_transfer:TR-0002")).toBe("Treasury transfer TR-0002");
-    expect(sourceDocument("cash_request:0752aa10-1c1f-4a3e-9d6b-2f0f6f0e9a11")).toBe("Cash request");
+    expect(sourceDocument("cash_request:0752aa10-1c1f-4a3e-9d6b-2f0f6f0e9a11")).toBe("Payment request");
     await inFrench();
     expect(sourceDocument("treasury_transfer:TR-0002")).toBe("Virement interne TR-0002");
     expect(sourceDocument("cash_request:0752aa10-1c1f-4a3e-9d6b-2f0f6f0e9a11")).toBe("Demande de décaissement");
@@ -179,7 +179,7 @@ describe("a money record waiting for approval", () => {
       ["cash_count:x", { who: "Caisse", on: "2026-12-05" }, "Cash count · Caisse | 05 Dec 2026", "Comptage de caisse · Caisse | 05 déc. 2026"],
       ["tax_declaration:x", { number: "TVA 2026-11", who: "Probe SARL" }, "Tax declaration TVA 2026-11 · Probe SARL", "Déclaration fiscale TVA 2026-11 · Probe SARL"],
       ["regie_advance:x", { who: "Awa Ndiaye" }, "Regie advance · Awa Ndiaye", "Avance à justifier · Awa Ndiaye"],
-      ["cash_request:x", { number: "CR-7", who: "Awa Ndiaye" }, "Cash request CR-7 · Awa Ndiaye", "Demande de décaissement CR-7 · Awa Ndiaye"],
+      ["cash_request:x", { number: "CR-7", who: "Awa Ndiaye" }, "Payment request CR-7 · Awa Ndiaye", "Demande de décaissement CR-7 · Awa Ndiaye"],
       ["purchase_order:x", { number: "PO-3", who: "Port Autonome" }, "Purchase order PO-3 · Port Autonome", "Bon de commande PO-3 · Port Autonome"],
       ["purchase_request:x", { number: "PR-3", who: "Operations" }, "Purchase request PR-3 · Operations", "Demande d'achat PR-3 · Operations"],
       ["dossier_reconciliation:x", { number: "OPS-9", who: "Probe SARL" }, "Dossier reconciliation OPS-9 · Probe SARL", "Rapprochement OPS-9 · Probe SARL"],

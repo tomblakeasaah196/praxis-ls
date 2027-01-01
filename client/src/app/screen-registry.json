@@ -2864,6 +2864,16 @@
       "actions": []
     },
     {
+      "id": "costing_cash_advance_360",
+      "title": "Cash Advance 360",
+      "title_fr": "Avance à justifier 360",
+      "route": "/payments/advances/:regieAdvanceId",
+      "area": "payments",
+      "module_key": "MOD-49",
+      "purpose": "One cash advance: who holds it, what is accounted for, receipts to check, cash returned.",
+      "actions": []
+    },
+    {
       "id": "master_entity_360",
       "title": "Corporate Entity 360",
       "title_fr": "Entité 360",

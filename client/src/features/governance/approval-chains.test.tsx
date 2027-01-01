@@ -124,7 +124,7 @@ describe("finding one of them", () => {
   it("a total shows its own events, and pressed again shows them all", async () => {
     const user = userEvent.setup();
     view();
-    await screen.findAllByText("Cash request");
+    await screen.findAllByText("Payment request");
     expect(listed()).toEqual([true, true, true]);
     await user.click(screen.getByRole("button", { name: "Chains On: 1" }));
     expect(listed()).toEqual([true, false, false]);
@@ -139,7 +139,7 @@ describe("finding one of them", () => {
   it("the search reads the chain, its event and who answers it, and the totals stay whole", async () => {
     const user = userEvent.setup();
     view();
-    await screen.findAllByText("Cash request");
+    await screen.findAllByText("Payment request");
     const box = screen.getByRole("searchbox", { name: "Search approval chains" });
     await user.type(box, "ceo");
     await waitFor(() => expect(listed()).toEqual([true, false, false]));
@@ -157,7 +157,7 @@ describe("finding one of them", () => {
 describe("Approval Chains", () => {
   it("lists every approvable event: a chain, one with no chain yet, and one that needs no approval", async () => {
     view();
-    expect((await screen.findAllByText("Cash request")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Payment request")).length).toBeGreaterThan(0);
     // Nothing opens by itself: an event with no chain has no workflow id either.
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getAllByText("Starts when: Cash request raised").length).toBeGreaterThan(0);
@@ -173,7 +173,7 @@ describe("Approval Chains", () => {
   it("saves the whole list in the order on screen, after a reorder", async () => {
     const user = userEvent.setup();
     view();
-    await user.click((await screen.findAllByText("Cash request"))[0]);
+    await user.click((await screen.findAllByText("Payment request"))[0]);
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByRole("button", { name: "Move step 2 up" });
     await user.click(within(dialog).getByRole("button", { name: "Move step 2 up" }));
@@ -188,7 +188,7 @@ describe("Approval Chains", () => {
   it("asks before removing a step, and the steps after it close the gap", async () => {
     const user = userEvent.setup();
     view();
-    await user.click((await screen.findAllByText("Cash request"))[0]);
+    await user.click((await screen.findAllByText("Payment request"))[0]);
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByRole("button", { name: "Remove step 1" }));
     expect(await screen.findByText("Remove step 1?")).toBeInTheDocument();
@@ -203,7 +203,7 @@ describe("Approval Chains", () => {
   it("offers the requester's line manager as who decides a step", async () => {
     const user = userEvent.setup();
     view();
-    await user.click((await screen.findAllByText("Cash request"))[0]);
+    await user.click((await screen.findAllByText("Payment request"))[0]);
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByRole("button", { name: "Add Step" }));
     const pickers = within(dialog).getAllByLabelText(/Who Decides/);
@@ -218,7 +218,7 @@ describe("Approval Chains", () => {
   it("shows the chain's history of versions, newest first", async () => {
     const user = userEvent.setup();
     view();
-    await user.click((await screen.findAllByText("Cash request"))[0]);
+    await user.click((await screen.findAllByText("Payment request"))[0]);
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByRole("radio", { name: /History/ }));
     expect(await within(dialog).findByText("Version 2")).toBeInTheDocument();
@@ -232,7 +232,7 @@ describe("Approval Chains", () => {
   it("warns on a step whose role cannot decide, and asks before saving it", async () => {
     const user = userEvent.setup();
     view();
-    await user.click((await screen.findAllByText("Cash request"))[0]);
+    await user.click((await screen.findAllByText("Payment request"))[0]);
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByRole("button", { name: "Add Step" }));
     const pickers = within(dialog).getAllByLabelText(/Who Decides/);
@@ -263,7 +263,7 @@ describe("Approval Chains", () => {
     });
     const user = userEvent.setup();
     view();
-    await user.click((await screen.findAllByText("Cash request"))[0]);
+    await user.click((await screen.findAllByText("Payment request"))[0]);
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText(/Nobody holds the Signing Authority this step requires/)).toBeInTheDocument();
     const authority = within(dialog).getByRole("combobox", { name: "Authority Required" }) as HTMLButtonElement;
@@ -279,7 +279,7 @@ describe("Approval Chains", () => {
   it("says that an event switched to Needs No Approval goes through unchecked, before it does", async () => {
     const user = userEvent.setup();
     view();
-    await screen.findAllByText("Cash request");
+    await screen.findAllByText("Payment request");
     await user.click(screen.getAllByRole("button", { name: "Needs No Approval" })[0]);
     expect(
       await screen.findByText(/From now on, Cash request raised goes through with nobody checking it/),

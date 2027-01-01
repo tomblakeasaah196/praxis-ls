@@ -74,7 +74,7 @@ describe("the day a payment request is due", () => {
 
   it("is on the approvals list, after whom it pays", () => {
     const facts = { number: "REG-9", who: "Example Stationer", amount: "119250", currency: "XAF", due: "2027-03-14" };
-    expect(recordLine("cash_request:9", facts, 119250)).toEqual({ title: "Cash request REG-9 · Example Stationer", amount: "", day: "Due 14 Mar 2027" });
+    expect(recordLine("cash_request:9", facts, 119250)).toEqual({ title: "Payment request REG-9 · Example Stationer", amount: "", day: "Due 14 Mar 2027" });
   });
 });
 

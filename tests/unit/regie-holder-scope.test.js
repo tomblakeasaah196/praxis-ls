@@ -183,7 +183,7 @@ describe("service.mine", () => {
     // open=true is expressed in SQL against the stored totals, so the database
     // does the same arithmetic openBalance() does.
     expect(listCall.text).toMatch(
-      /\(amount - justified_amount - returned_amount\) > 0/,
+      /\(regie_advance\.amount - regie_advance\.justified_amount - regie_advance\.returned_amount\) > 0/,
     );
   });
 

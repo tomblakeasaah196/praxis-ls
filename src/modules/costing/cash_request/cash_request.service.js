@@ -779,11 +779,11 @@ async function importCostingLines(client, { id, actor = {} }) {
     );
   }
 
-  const claimable = ledger.lines.filter((r) => Number(r.remaining) > 0);
+  const claimable = (await lessBilled(client, ledger.lines)).filter((r) => Number(r.remaining) > 0);
   if (!claimable.length) {
     throw new AppError(
       "BUDGET_EXHAUSTED",
-      `Every line of costing ${ledger.doc_number || ""} is fully claimed. Request an unlock and amend the budget to raise more cash against this file.`.trim(),
+      `Every line of costing ${ledger.doc_number || ""} is already asked for, or invoiced in Payables. Request an unlock and amend the budget to raise more cash against this file.`.trim(),
       422,
       { costing_id: ledger.costing_id, doc_number: ledger.doc_number, totals: ledger.totals },
     );
@@ -802,6 +802,42 @@ async function importCostingLines(client, { id, actor = {} }) {
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
+/** The budget lines, each with what its supplier's invoices leave of it. */
+async function lessBilled(client, budget) {
+  const billed = await repo.billedOn(client, budget.map((l) => l.costing_line_id));
+  return budget.map((l) => {
+    const b = billed.get(l.costing_line_id);
+    return b ? { ...l, remaining: round2(Math.max(0, Number(l.remaining || 0) - b.billed)), bill: b.bill, billed: b.billed } : l;
+  });
+}
+
+/** Whole sentences, each with its French. */
+function billedWords({ label, bill }, left) {
+  if (!left) return `"${label}" is already on supplier invoice ${bill} in Payables.`;
+  return `"${label}" is already on supplier invoice ${bill} in Payables, and only ${left} of its budget is left to ask for here.`;
+}
+
+/**
+ * A line its supplier already invoiced is paid from that invoice, never a second
+ * time in cash (INV-61). Payables refuses an invoice for a line this screen asks
+ * money for (`assertNotCovered`); this is the same rule read from the other side.
+ * An invoice still in draft owes nobody anything, and stops nobody.
+ */
+async function assertNotBilled(client, lines, budget, { currency, decimals }) {
+  const billed = (await lessBilled(client, budget)).filter((l) => l.billed > 0);
+  if (!billed.length) return;
+  const ids = new Set(billed.map((l) => l.costing_line_id));
+  const [over] = budgetBreaches(lines.filter((l) => ids.has(l.costing_line_id)), billed, decimals);
+  if (!over) return;
+  const line = billed.find((l) => l.costing_line_id === over.costing_line_id);
+  throw new AppError(
+    "LINE_ALREADY_BILLED",
+    `${billedWords(line, over.remaining > 0 ? moneyText(over.remaining, currency) : null)} Ask for its payment from the invoice instead, or take the line off this request.`,
+    409,
+    { costing_line_id: line.costing_line_id, label: line.label, bill: line.bill, left: over.remaining },
+  );
+}
+
 /**
  * THE BUDGET GATES (owner decisions Q3, Q4, Q5) — everything that stands
  * between a request and the money, checked in one place so a route, the AI and
@@ -818,6 +854,9 @@ async function importCostingLines(client, { id, actor = {} }) {
  *       written reason — the reason tells the approver to go and amend the
  *       sheet — and may not be APPROVED. The refusal carries the costing's id
  *       and reference so the screen can offer the unlock in one click.
+ *
+ *   INV-61  A line its supplier already invoiced is paid from that invoice:
+ *       refused at SUBMIT, whatever reason is given.
  *
  * An overhead request has no costing and none of this applies to it; it is
  * governed by its cost centre and its written justification instead.
@@ -864,7 +903,9 @@ async function assertFundable(client, cr, { stage, overBudgetReason = null } = {
     );
   }
 
-  const breaches = budgetBreaches(lines, ledger.lines, await decimalsSettling(client, cr.currency, cr.amount));
+  const decimals = await decimalsSettling(client, cr.currency, cr.amount);
+  if (stage === "SUBMIT") await assertNotBilled(client, lines, ledger.lines, { currency: cr.currency, decimals });
+  const breaches = budgetBreaches(lines, ledger.lines, decimals);
   if (breaches.length) {
     // At approval this is a refusal; at submission a written reason is enough,
     // because the reason is what tells the approver the sheet needs amending.
@@ -2253,8 +2294,10 @@ async function budgetControlFor(client, cr) {
   if (String(cr.category || "OPS").toUpperCase() !== "OPS" || !cr.costing_id) return null;
   try {
     const ledger = await costingService.budget(client, cr.costing_id, { excludeCashRequestId: cr.cash_request_id });
+    const invoiced = (await lessBilled(client, ledger.lines)).filter((l) => l.billed > 0)
+      .map((l) => ({ costing_line_id: l.costing_line_id, label: l.label, bill: l.bill, amount: l.billed }));
     return {
-      ...budgetControl({ lines: cr.lines, ledger: ledger.lines, costing: ledger, decimals: await decimalsSettling(client, cr.currency, cr.amount) }),
+      ...budgetControl({ lines: cr.lines, ledger: ledger.lines, invoiced, costing: ledger, decimals: await decimalsSettling(client, cr.currency, cr.amount) }),
       can_fund: ledger.can_fund,
       currency: ledger.currency,
     };

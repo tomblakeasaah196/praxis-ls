@@ -27,22 +27,16 @@
 import * as React from "react";
 import { useParams, useLocation } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
-import { Record360Page, Record360Header } from "@/components/record-360";
+import { Record360Page } from "@/components/record-360";
 import { RecordSheet, SHEET_ACTIONS } from "@/components/ui/record-sheet";
-import { useSigningProof } from "@/components/signing/use-signing-proof";
-import { useDecideApproval, type DecideAction } from "@/features/governance/use-decide-approval";
-import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { Field } from "@/components/ui/modal";
-import { Textarea } from "@/components/ui/textarea";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { MeterGroup } from "@/components/ui/meter";
-import { EmptyState, ErrorState } from "@/components/ui/states";
+import { EmptyState } from "@/components/ui/states";
 import { ScreenError } from "@/components/connection/screen-error";
 import { SkeletonTable } from "@/components/ui/skeleton";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { DraftBanner } from "@/components/ui/draft-banner";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
@@ -50,16 +44,17 @@ import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vaul
 import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
 import { RecordDetails } from "@/components/record-details";
+import { WorksheetHeader } from "@/components/worksheet";
 import { useFormDraft } from "@/lib/form-draft";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { amount, money, num, dateFmt, todayISO } from "@/lib/format";
+import { money, num, dateFmt, todayISO } from "@/lib/format";
 import { tr, trc, trx, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 import * as api from "@/lib/costing-api";
+import { CashRequestButtons } from "./cash-request-buttons";
 import { CashLineGrid, CashTotalsFooter } from "./cash-request-lines";
-import { ReconcileFile, JustifyForm, WaitingStepActions } from "./cash-request-actions";
 import { COSTING_BASE, statusLabel as costingStatusLabel } from "./costing-model";
 import {
   CASH_REQUEST_BASE,
@@ -77,8 +72,7 @@ import {
   BLANK_LINE,
   type LineDraft,
 } from "./cash-request-model";
-import { useCan, useCanMove } from "@/lib/route-access";
-import { transitionActions } from "@praxis/shared";
+import { useRequestMoves } from "./use-request-moves";
 
 /* ── The budget banner ─────────────────────────────────────────────────────── */
 
@@ -92,7 +86,7 @@ import { transitionActions } from "@praxis/shared";
  * amend it" is one click rather than a hunt through another module.
  */
 function BudgetBanner({ control }: { control: api.BudgetControl }) {
-  const ref = control.costing_doc_number || tr("the costing");
+  const ref = control.costing_doc_number || tr("The costing");
   const link = control.costing_id ? (
     <AccessLink
       className="underline underline-offset-2"
@@ -153,6 +147,7 @@ function BudgetBanner({ control }: { control: api.BudgetControl }) {
 /** The four numbers a validator and an approver need, in one block. */
 function BudgetControlPanel({ control }: { control: api.BudgetControl }) {
   const ccy = control.currency || "XAF";
+  const invoiced = control.invoiced ?? [];
   const row = (label: string, value: number, tone?: string) => (
     <div className="flex items-baseline justify-between gap-3">
       <span className="micro">{label}</span>
@@ -166,6 +161,7 @@ function BudgetControlPanel({ control }: { control: api.BudgetControl }) {
       <div className="space-y-1.5">
         {row(tr("Budget on this file"), control.budget_total)}
         {row(tr("Committed by other requests"), control.committed_elsewhere)}
+        {invoiced.length > 0 && row(tr("Invoiced by suppliers"), invoiced.reduce((s, l) => s + l.amount, 0))}
         {row(tr("Available to this request"), control.remaining_before)}
         {row(tr("Claimed here"), control.claimed_here)}
         {row(
@@ -176,6 +172,15 @@ function BudgetControlPanel({ control }: { control: api.BudgetControl }) {
             : undefined,
         )}
       </div>
+      {invoiced.length > 0 && (
+        <ul className="mt-3 space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
+          {invoiced.map((l) => (
+            <li key={l.costing_line_id}>
+              {tv("{{line}}: {{amount}} on supplier invoice {{ref}}", { line: l.label || "—", amount: money(l.amount, ccy), ref: l.bill })}
+            </li>
+          ))}
+        </ul>
+      )}
       {control.is_over_budget && (
         <ul className="mt-3 space-y-1 border-t border-border pt-2">
           {control.breaches.map((b) => (
@@ -293,167 +298,70 @@ function PaymentsPanel({
       {rows.length === 0 ? (
         <p className="micro mt-3">{tr("Nothing has been paid out yet.")}</p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
-          <Table>
-            <THead>
-              <TR>
-                <TH>{tr("Paid on")}</TH>
-                <TH className="text-right">{tr("Amount")}</TH>
-                <TH className="text-right">{tr("Balance")}</TH>
-                <TH>{trc("Received", "date")}</TH>
-                <TH />
-              </TR>
-            </THead>
-            <TBody>
-              {rows.map((p) => (
-                <TR key={p.cash_request_payment_id}>
-                  <TD className="num">{dateFmt(p.paid_on)}</TD>
-                  {/* The currency is in the three figures above: repeated in
-                      each cell, it pushed the date received out of the panel. */}
-                  <TD className="num whitespace-nowrap text-right tabular-nums">
-                    {amount(p.amount, currency)}
-                    {p.account_amount != null && p.account_currency && p.account_currency !== currency && (
-                      <span className="micro block" title={p.account_label || undefined}>
-                        {money(p.account_amount, p.account_currency)}
-                      </span>
-                    )}
-                  </TD>
-                  {/* Running, not final: a request paid in tranches is read to
-                      answer "how much is left", and nobody should have to
-                      subtract down a column to find out. Same figure the
-                      printed receipt for this instalment carries. */}
-                  <TD className="num whitespace-nowrap text-right tabular-nums">
-                    {amount(p.balance, currency)}
-                  </TD>
-                  <TD>
-                    {p.received_at ? (
-                      <span className="micro">
-                        {dateFmt(p.received_at)}
-                        {p.received_ack_kind === "WET_SCAN"
-                          ? ` · ${tr("signed on paper")}`
-                          : ""}
-                      </span>
-                    ) : (
-                      <Pill tone="warn">{tr("Not acknowledged")}</Pill>
-                    )}
-                  </TD>
-                  <TD>
-                    <div className="flex items-center justify-end gap-2">
-                      {!p.received_at && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          loading={busy}
-                          onClick={() =>
-                            onAcknowledge(p.cash_request_payment_id)
-                          }
-                        >
-                          {tr("Acknowledge receipt")}
-                        </Button>
-                      )}
-                      {/* Every instalment has its own receipt (owner Q16 C) —
-                          the request's details, the approval date, what was
-                          paid and what is still to run, signed by the person
-                          who released it and the person who took it. */}
-                      {!self && (
-                        <DocButton
-                          docType="CASH_PAYMENT_RECEIPT"
-                          id={p.cash_request_payment_id}
-                          title={p.receipt_number}
-                          label={tr("Receipt")}
-                        />
-                      )}
-                    </div>
-                  </TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        </div>
+        // A list and not a table: in this narrow panel the columns ran off the
+        // right edge, and with them the two buttons.
+        <ul className="mt-3 divide-y divide-border border-t border-border">
+          {rows.map((p) => (
+            <li key={p.cash_request_payment_id} className="space-y-1.5 py-3 last:pb-0">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="num text-sm">{dateFmt(p.paid_on)}</span>
+                <span className="num text-right text-sm font-medium tabular-nums">
+                  {money(p.amount, currency)}
+                  {p.account_amount != null && p.account_currency && p.account_currency !== currency && (
+                    <span className="micro block" title={p.account_label || undefined}>
+                      {money(p.account_amount, p.account_currency)}
+                    </span>
+                  )}
+                </span>
+              </div>
+              {/* Running, not final: a request paid in parts is read to answer
+                  "how much is left". The same figure as on this payment's receipt. */}
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span className="micro num">{tv("Left after it: {{amount}}", { amount: money(p.balance, currency) })}</span>
+                {p.received_at ? (
+                  <span className="micro">
+                    {trc("Received", "date")} {dateFmt(p.received_at)}
+                    {p.received_ack_kind === "WET_SCAN" ? ` · ${tr("signed on paper")}` : ""}
+                  </span>
+                ) : (
+                  <Pill tone="warn">{tr("Not acknowledged")}</Pill>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                {!p.received_at && (
+                  <Button size="sm" variant="outline" loading={busy} onClick={() => onAcknowledge(p.cash_request_payment_id)}>
+                    {tr("Acknowledge receipt")}
+                  </Button>
+                )}
+                {/* Every payment has its own receipt (owner Q16 C): what was paid
+                    and what is still to run, signed by who gave it and who took it. */}
+                {!self && (
+                  <DocButton docType="CASH_PAYMENT_RECEIPT" id={p.cash_request_payment_id} title={p.receipt_number} label={tr("Receipt")} />
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </Panel>
   );
 }
 
-/* ── A reason, asked properly ──────────────────────────────────────────────── */
-
-/**
- * Three of this document's acts need a written reason — rejecting, claiming
- * over budget, and settling a request short — and the server refuses without
- * one. Asked in a `<Dialog>` with a real `<Field>`, never through a browser
- * prompt: a native dialog is drawn by the browser, so it discards the tenant's
- * branding at the exact moment the product asks them to explain themselves
- * (CLAUDE.md, FRONTEND_GUIDE §3.10).
- */
-function ReasonDialog({
-  open,
-  title,
-  description,
-  confirmLabel,
-  destructive,
-  busy,
-  error,
-  onClose,
-  onConfirm,
-}: {
-  open: boolean;
-  title: string;
-  description: string;
-  confirmLabel: string;
-  destructive?: boolean;
-  busy: boolean;
-  /** Why it was refused: the window stays, with what was typed. */
-  error?: string | null;
-  onClose: () => void;
-  onConfirm: (reason: string) => void;
-}) {
-  const [reason, setReason] = React.useState("");
-  React.useEffect(() => {
-    if (open) setReason("");
-  }, [open]);
-  if (!open) return null;
-  return (
-    <Dialog open onClose={onClose} title={title} description={description}>
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (reason.trim()) onConfirm(reason.trim());
-        }}
-      >
-        <Field label={tr("Reason")} required>
-          <Textarea
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            rows={3}
-            placeholder={tr("What should the next person know?")}
-          />
-        </Field>
-        {error && <ErrorState message={error} />}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {tr("Cancel")}
-          </Button>
-          <Button
-            type="submit"
-            loading={busy}
-            disabled={!reason.trim()}
-            variant={destructive ? "destructive" : "default"}
-          >
-            {confirmLabel}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
-
 /* ── The body ──────────────────────────────────────────────────────────────── */
 
+type BudgetLines = api.CostingBudget["lines"];
+
+/** What is left to ask for on each budget line: what its supplier already invoiced is paid from the invoice. */
+const leftToAsk = (lines: BudgetLines = [], invoiced: api.BudgetControl["invoiced"] = []): BudgetLines =>
+  lines.map((b) => {
+    const billed = invoiced.find((x) => x.costing_line_id === b.costing_line_id)?.amount ?? 0;
+    return billed ? { ...b, remaining: Math.max(0, Number(b.remaining) - billed) } : b;
+  });
+
 /** Typed lines, against what the budget has left now. */
-const onBudget = (lines: LineDraft[], budget: api.CostingBudget | null) =>
+const onBudget = (lines: LineDraft[], budget: BudgetLines) =>
   lines.map((l) => {
-    const b = l.costing_line_id && budget?.lines.find((x) => x.costing_line_id === l.costing_line_id);
+    const b = l.costing_line_id && budget.find((x) => x.costing_line_id === l.costing_line_id);
     return b ? { ...l, remaining: Number(b.remaining), budget: Number(b.budget) } : l;
   });
 
@@ -477,22 +385,10 @@ export function CashRequest360({
 }) {
   const res = useResource(() => port.get(id), [id, port]);
   const cr = res.data;
-  // Four people act on one request: the requester (`edit`), finance
-  // (`validate`), a manager (`approve`) and the cashier (`disburse`). Each is
-  // offered only their own step. The map is the one the route mounts.
-  //
-  // My Requests (TRX-71) is the requester's own door and needs no MOD-49
-  // grant, so it offers exactly what /payment-requests/mine accepts: submit a
-  // draft, reopen a rejected one, acknowledge a payment, justify an overhead
-  // advance. None of Finance's decisions.
+  // My Requests (TRX-71) is the requester's own door and needs no MOD-49 grant:
+  // it offers what /payment-requests/mine accepts, and none of Finance's decisions.
   const self = port.self;
-  const grantCan = useCan("MOD-49");
-  const grantMove = useCanMove("MOD-49", transitionActions.cashRequestTransition);
-  const can: typeof grantCan = self ? () => false : grantCan;
-  const mayMove: typeof grantMove = self
-    ? (to) => to === "SUBMITTED" || to === "DRAFT"
-    : grantMove;
-  const [justifying, setJustifying] = React.useState(false);
+  const may = useRequestMoves(cr, self);
 
   const [lines, setLines] = React.useState<LineDraft[] | null>(null);
   const [dirty, setDirty] = React.useState(false);
@@ -500,18 +396,12 @@ export function CashRequest360({
   const edited = React.useRef<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [reasonFor, setReasonFor] = React.useState<
-    null | "REJECT" | "OVER_BUDGET" | "CLOSE"
-  >(null);
-
   const [confirm, confirmUi] = useConfirm();
   const [ask, askUi] = usePrompt();
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
-  const [confirmSign, signUi] = useSigningProof();
-  const [decide, decideUi] = useDecideApproval();
   const toast = useToast();
 
-  const editable = isEditable(cr?.status);
+  const editable = may.edit;
   const control = cr?.budget_control || null;
 
   /*
@@ -525,15 +415,16 @@ export function CashRequest360({
     [cr?.costing_id, id, port],
   );
 
+  const invoiced = cr?.budget_control?.invoiced;
+  const budget = React.useMemo(() => leftToAsk(budgetRes.data?.lines, invoiced), [budgetRes.data, invoiced]);
+
   React.useEffect(() => {
     if (!cr) return;
-    const byLine = new Map(
-      (budgetRes.data?.lines || []).map((b) => [b.costing_line_id, b]),
-    );
+    const byLine = new Map(budget.map((b) => [b.costing_line_id, b]));
     // Read again while somebody types (a payment acknowledged, a setting
     // changed): their lines stay, and only what the budget has left is new.
     if (edited.current === id && isEditable(cr.status)) {
-      setLines((now) => onBudget(now || [], budgetRes.data));
+      setLines((now) => onBudget(now || [], budget));
       return;
     }
     edited.current = null;
@@ -546,7 +437,7 @@ export function CashRequest360({
       ),
     );
     setDirty(false);
-  }, [cr, budgetRes.data, id]);
+  }, [cr, budget, id]);
 
   /* Nothing typed on the lines is lost (CST-20), as on the costing sheet. */
   const unsaved = Boolean(editable && dirty);
@@ -588,7 +479,6 @@ export function CashRequest360({
   const totals = (!(editable && lines) && cr?.totals) || computeTotals(lines || [], decimals);
   const overBudget = (lines || []).some((l) => isOverBudget(l, decimals));
 
-  /** Run one action, surfacing its refusal rather than swallowing it. */
   const submitted = !!cr?.justification_submitted_at && ["DISBURSED", "CLOSED_SHORT"].includes(cr?.status || "");
   const receipts = (cr?.lines || []).filter((l) => l.proof_vault_id);
 
@@ -621,6 +511,7 @@ export function CashRequest360({
     await act(() => api.returnCashRequestJustification(id, reason), tr("Sent back"));
   }
 
+  /** Run one action, surfacing its refusal rather than swallowing it. */
   async function act(fn: () => Promise<unknown>, success: string) {
     setBusy(true);
     setError(null);
@@ -678,51 +569,6 @@ export function CashRequest360({
   const loadFailed =
     (useLocation().state as { loadFailed?: string } | null)?.loadFailed || null;
 
-  /** Open the window that asks for a reason, without an earlier refusal in it. */
-  function askWhy(what: typeof reasonFor) {
-    setError(null);
-    setReasonFor(what);
-  }
-
-  /** True when it is over its budget: it is then said why it cannot be approved. */
-  async function overItsBudget() {
-    if (!control?.is_over_budget) return false;
-    await confirm({
-      title: tr("This request is over budget"),
-      body: tr(
-        "It cannot be approved until the costing is unlocked and amended. Open the costing to request an unlock.",
-      ),
-      confirmLabel: tr("I understand"),
-    });
-    return true;
-  }
-
-  /** The step of its approval chain that waits is answered here as in Approvals. */
-  async function answer(step: api.WaitingStep, action: DecideAction) {
-    if (action !== "reject" && cr?.status === "VALIDATED" && (await overItsBudget())) return;
-    setBusy(true);
-    setError(null);
-    try {
-      if (await decide(step, action)) refresh();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submit() {
-    if (dirty && !(await save())) return;
-    if (overBudget) {
-      askWhy("OVER_BUDGET");
-      return;
-    }
-    await act(
-      () => port.transition(id, "SUBMITTED"),
-      tr("Submitted"),
-    );
-  }
-
   // Until its lines are in, nothing says that it has none, or offers to load them again.
   if (cr ? !lines : res.loading) return <SkeletonTable rows={6} cols={5} />;
   if (res.error)
@@ -741,152 +587,32 @@ export function CashRequest360({
       />
     );
 
-  const step = !self && ["SUBMITTED", "VALIDATED"].includes(cr.status) ? cr.approval : null;
   const actions = (
-    <div className="flex flex-wrap items-center gap-2">
-      {!self && (
-        <DocButton
-          docType="CASH_REQUEST"
-          id={cr.cash_request_id}
-          title={requestName(cr)}
-          label={tr("Print / Preview")}
-        />
-      )}
-      {editable && (
-        <>
-          {/* A request with no costing (an overhead one) is typed line by
-              line: there is nothing to load, so a blank line to fill in. */}
-          {!cr.costing_id && (
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => change([...(lines || []), { ...BLANK_LINE }])}
-            >
-              {tr("Add Line")}
-            </Button>
-          )}
-          {/* Empty, the sheet offers it in its own middle. */}
-          {cr.costing_id && (lines || []).length > 0 && (
-            <Button variant="outline" loading={busy} onClick={importFromBudget}>
-              {tr("Load From Budget")}
-            </Button>
-          )}
-          <Button onClick={save} loading={busy} disabled={!dirty}>
-            {tr("Save")}
-          </Button>
-          {mayMove("SUBMITTED") && (
-            <Button variant="outline" loading={busy} onClick={submit}>
-              {tr("Submit")}
-            </Button>
-          )}
-        </>
-      )}
-      {step && <WaitingStepActions step={step} busy={busy} onDecide={(action) => answer(step, action)} />}
-      {cr.status === "SUBMITTED" && !step && (
-        <>
-          {mayMove("VALIDATED") && (
-            <Button
-              loading={busy}
-              onClick={() =>
-                act(
-                  () => port.transition(id, "VALIDATED"),
-                  tr("Validated"),
-                )
-              }
-            >
-              {tr("Validate")}
-            </Button>
-          )}
-          {mayMove("REJECTED") && (
-            <Button
-              variant="outline"
-              loading={busy}
-              onClick={() => askWhy("REJECT")}
-            >
-              {tr("Reject")}
-            </Button>
-          )}
-        </>
-      )}
-      {cr.status === "VALIDATED" && !step && (
-        <>
-          {mayMove("APPROVED") && cr.barred !== "APPROVE" && (
-          <Button
-            loading={busy}
-            onClick={async () => {
-              if (await overItsBudget()) return;
-              // Approving is signing: the approver's fingerprint or face.
-              const proof = await confirmSign({
-                entityRef: `cash_request:${id}`,
-                docType: "CASH_REQUEST",
-              });
-              if (!proof) return;
-              await act(
-                () => port.transition(id, "APPROVED", { proof }),
-                trc("Approved", "request"),
-              );
-            }}
-          >
-            {tr("Approve")}
-          </Button>
-          )}
-          {mayMove("REJECTED") && (
-            <Button
-              variant="outline"
-              loading={busy}
-              onClick={() => askWhy("REJECT")}
-            >
-              {tr("Reject")}
-            </Button>
-          )}
-        </>
-      )}
-      {cr.status === "REJECTED" && mayMove("DRAFT") && (
-        <Button
-          variant="outline"
-          loading={busy}
-          onClick={() =>
-            act(() => port.transition(id, "DRAFT"), trc("Reopened", "request"))
-          }
-        >
-          {tr("Reopen and correct")}
-        </Button>
-      )}
-      {/* The holder accounts for an overhead advance (TRX-73). An operations
-          file's advance is settled on its Budget Reconciliation instead. */}
-      {self && cr.status === "DISBURSED" && !cr.dossier_id && !cr.justification_submitted_at && (
-        <Button loading={busy} onClick={() => setJustifying(true)}>
-          {cr.justification_returned_at ? tr("Justify Again") : tr("Justify")}
-        </Button>
-      )}
-      {cr.status === "DISBURSED" && cr.dossier_id && <ReconcileFile dossierId={cr.dossier_id} />}
-      {/* Settling short is a decision: POST /:id/close-balance asks `approve`. */}
-      {cr.status === "PARTIALLY_DISBURSED" && can("approve") && (
-        <Button
-          variant="outline"
-          loading={busy}
-          onClick={() => askWhy("CLOSE")}
-        >
-          {tr("Settle at what was paid")}
-        </Button>
-      )}
-    </div>
+    <CashRequestButtons
+      request={cr}
+      may={may}
+      port={port}
+      lines={{ count: (lines || []).length, unsaved, overBudget, total: totals.total_payable, save, saving: busy, load: () => void importFromBudget() }}
+      onChanged={refresh}
+    />
   );
 
   const body = (
     <div className="space-y-4">
-      {error && !reasonFor && <ScreenError message={error} what={tr("This action")} />}
+      {error && <ScreenError message={error} what={tr("This action")} />}
       {kept && (
         <DraftBanner
           savedAt={kept.savedAt}
           what={tr("payment request")}
           onRestore={() => {
             const v = draft.restore();
-            if (v?.lines) change(onBudget(v.lines, budgetRes.data));
+            if (v?.lines) change(onBudget(v.lines, budget));
           }}
           onDiscard={draft.discard}
         />
       )}
+
+      {may.turn && <p className="text-sm text-muted-foreground">{may.turn}</p>}
 
       {/* Why the request came back, and what to fix. */}
       {cr.rejection_reason && cr.status !== "REJECTED" && (
@@ -913,7 +639,7 @@ export function CashRequest360({
           tone="warn"
           title={tr("Justification to check")}
           action={
-            can("validate") && (
+            may.check && (
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" loading={busy} onClick={() => void confirmJustification()}>
                   {tr("Confirm Justification")}
@@ -971,7 +697,17 @@ export function CashRequest360({
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
-          <Panel title={tr("What the Money Is For")}>
+          <Panel
+            title={tr("What the Money Is For")}
+            action={
+              // A request with no costing (an overhead one) is typed line by line.
+              editable && !cr.costing_id ? (
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => change([...(lines || []), { ...BLANK_LINE }])}>
+                  {tr("Add Line")}
+                </Button>
+              ) : undefined
+            }
+          >
             {(lines || []).length === 0 ? (
               <EmptyState
                 title={tr("No lines yet")}
@@ -1043,7 +779,7 @@ export function CashRequest360({
                 <span className="flex items-center gap-2 text-sm text-foreground">
                   {cr.is_cash_advance === false ? tr("No") : tr("Yes")}
                   {/* TRX-31: Finance may change it before approval, never after. */}
-                  {["DRAFT", "SUBMITTED", "VALIDATED"].includes(cr.status) && can("validate") && (
+                  {may.advance && (
                     <Button
                       size="sm"
                       variant="ghost"
@@ -1085,118 +821,33 @@ export function CashRequest360({
         </div>
       </div>
 
-      <ReasonDialog
-        open={reasonFor === "REJECT"}
-        title={tr("Reject this request")}
-        description={tr(
-          "The requester needs to know what to fix. A rejection with no reason is a status they cannot act on.",
-        )}
-        confirmLabel={tr("Reject")}
-        destructive
-        busy={busy}
-        error={error}
-        onClose={() => askWhy(null)}
-        onConfirm={async (reason) => {
-          if (
-            await act(
-              () => port.transition(id, "REJECTED", { reason }),
-              trc("Rejected", "request"),
-            )
-          )
-            setReasonFor(null);
-        }}
-      />
-      <ReasonDialog
-        open={reasonFor === "OVER_BUDGET"}
-        title={tr("This claims more than the budget has left")}
-        description={tr(
-          "Say why. It can be submitted with a reason, but it cannot be approved until the costing is unlocked and amended.",
-        )}
-        confirmLabel={tr("Submit anyway")}
-        busy={busy}
-        error={error}
-        onClose={() => askWhy(null)}
-        onConfirm={async (reason) => {
-          if (
-            await act(
-              () =>
-                port.transition(id, "SUBMITTED", {
-                  over_budget_reason: reason,
-                }),
-              tr("Submitted"),
-            )
-          )
-            setReasonFor(null);
-        }}
-      />
-      <ReasonDialog
-        open={reasonFor === "CLOSE"}
-        title={tr("Settle this request at what was paid")}
-        description={tr(
-          "The balance will not be paid, and the unspent commitment returns to the file's budget.",
-        )}
-        confirmLabel={tr("Settle")}
-        busy={busy}
-        error={error}
-        onClose={() => askWhy(null)}
-        onConfirm={async (reason) => {
-          if (
-            await act(
-              () => api.closeCashRequestBalance(id, reason),
-              tr("Settled"),
-            )
-          )
-            setReasonFor(null);
-        }}
-      />
-      {justifying && (
-        <JustifyForm
-          request={cr}
-          port={port}
-          onClose={() => setJustifying(false)}
-          onSaved={refresh}
-        />
-      )}
       {confirmUi}
       {leaveDialog}
-      {signUi}
-      {decideUi}
       {askUi}
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </div>
   );
 
-  // A phone: the sheet's actions pinned to the bottom, within thumb reach —
-  // the costing sheet's grammar, so the two worksheets behave alike.
+  const head = {
+    title: requestName(cr),
+    titleClassName: "num",
+    pills: <Pill tone={statusTone(cr.status)}>{statusLabel(cr.status)}</Pill>,
+    meta: [cr.beneficiary, categoryLabel(cr.category || "OPS"), tv("{{amount}} requested", { amount: money(totals.total_payable, ccy) })],
+  };
+  // A phone: the buttons pinned to the bottom, within thumb reach, as on the
+  // costing sheet, so the two worksheets behave alike.
   if (variant === "modal")
     return (
-      <>
+      <div className="space-y-4">
+        <WorksheetHeader variant="modal" {...head} />
         {body}
-        <div className={SHEET_ACTIONS}>
-          {actions}
-        </div>
-      </>
+        <div className={SHEET_ACTIONS}>{actions}</div>
+      </div>
     );
 
   return (
-    <Record360Page
-      basePath={CASH_REQUEST_BASE}
-      backLabel={tr("Payment Requests")}
-      id={id}
-    >
-      <Record360Header
-        title={requestName(cr)}
-        titleClassName="num"
-        pills={
-          <Pill tone={statusTone(cr.status)}>{statusLabel(cr.status)}</Pill>
-        }
-        meta={[
-          cr.beneficiary,
-          categoryLabel(cr.category || "OPS"),
-          tv("{{amount}} requested", { amount: money(totals.total_payable, ccy) }),
-        ]}
-        actions={actions}
-      />
+    <Record360Page basePath={CASH_REQUEST_BASE} backLabel={tr("Payment Requests")} id={id}>
+      <WorksheetHeader {...head} actions={actions} />
       {body}
     </Record360Page>
   );

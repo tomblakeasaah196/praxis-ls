@@ -1390,16 +1390,7 @@ export type CashRequest = {
    * The step of its approval chain that waits: the answer goes to that step
    * (INV-42). Null with no chain: it is validated and approved on the request.
    */
-  approval?: WaitingStep | null;
-};
-
-export type WaitingStep = {
-  approval_task_id: string;
-  /** What a yes is called at this step. */
-  decision: "validate" | "approve";
-  waits_for: string | null;
-  may_decide: boolean;
-  can_override: boolean;
+  approval?: PendingApproval | null;
 };
 
 /**
@@ -1419,6 +1410,8 @@ export type BudgetControl = {
   currency?: string;
   budget_total: number;
   committed_elsewhere: number;
+  /** Already on a supplier's invoice in Payables, so not left to ask for here. */
+  invoiced?: { costing_line_id: string; label: string | null; bill: string; amount: number }[];
   remaining_before: number;
   claimed_here: number;
   remaining_after: number;
@@ -1516,6 +1509,9 @@ export type CashRequestDetail = CashRequest & {
   payments?: CashPayment[];
   /** 12771 — the budgetary control block. Null for an overhead request. */
   budget_control?: BudgetControl | null;
+  /** The reader may approve, and may pay: each is a right and the Signing Authority together. */
+  may_sign?: boolean;
+  may_pay?: boolean;
   /** The record this request pays, when a source raised it (TRX-30). */
   source?: { kind: string; id: string | null; label: string } | null;
 };
@@ -1655,17 +1651,20 @@ export const updateCashRequest = (
 
 /** The KPI strip, over the same filter the page used — so "Approved: 3" means
  *  three matching requests, not three on this page. */
-export const cashRequestKpis = () =>
+export const cashRequestKpis = (q = "") =>
   tenant<{
     total: number; draft: number; to_validate: number; to_approve: number;
     to_disburse: number; partially_disbursed: number; disbursed: number;
     justified: number; rejected: number;
     /** 15570: justifications waiting for Finance to check. */
     to_check?: number;
+    /** Paid as a cash advance and not accounted for. */
+    advances?: number;
+    to_validate_xaf?: number; to_approve_xaf?: number;
     disbursed_total_xaf: number; outstanding_xaf: number;
     /** TRX-37: the Finance queue's three figures. */
     waiting_approval_xaf?: number; approved_not_paid_xaf?: number; paid_this_month_xaf?: number;
-  }>("/cash-requests/kpis");
+  }>(`/cash-requests/kpis${q ? `?q=${encodeURIComponent(q)}` : ""}`);
 
 /** The Finance queue's stage tabs (TRX-37); `advances` still waits on receipts,
  *  and `to-check` (15570) holds justifications a requester submitted. */
@@ -1712,6 +1711,16 @@ export type Regie = {
   returned_amount?: number | null;
   /** 15570: what the holder declared and Finance has not yet checked. */
   pending_claims?: number | null;
+  holder_name?: string | null;
+  /** The payment request its cash was paid on, and that request's file. */
+  cash_request_id?: string | null;
+  request_number?: string | null;
+  dossier_id?: string | null;
+  dossier_ref?: string | null;
+  /** What is not accounted for yet, and the days left to do it. */
+  open_balance?: number;
+  days_to_window?: number;
+  is_aged?: boolean;
 };
 
 /** 15570: a receipt or returned cash the holder declared. PENDING posts
@@ -1746,6 +1755,7 @@ export type RegieRetirement = {
   regie_advance_id: string;
   kind: RegieRetirementKind;
   dossier_id?: string | null;
+  dossier_ref?: string | null;
   amount: number;
   proof_vault_id?: string | null;
   entry_id?: string | null;
@@ -1769,20 +1779,13 @@ export type RegieRetirementKind = "RECEIPT" | "CASH_RETURN" | "WRITE_OFF";
 export type RegieDetail = Regie & {
   retirements?: RegieRetirement[];
   claims?: RegieClaim[];
-  open_balance?: number;
   amount_xaf?: number;
-  days_to_window?: number;
-  is_aged?: boolean;
   is_due_soon?: boolean;
   next?: string[];
 };
 
 /** A watchlist row: open, and at or near its own policy window. */
-export type RegieWatch = Regie & {
-  open_balance?: number;
-  days_to_window?: number;
-  is_aged?: boolean;
-};
+export type RegieWatch = Regie;
 
 /** Body of `POST /regie/:id/retire`. `dossier_id` is required for a RECEIPT
  *  (4731 is `requires_analytic`); the server refines the same rule. */
@@ -1833,6 +1836,10 @@ export type RegieKpis = {
   due_this_week_count: number;
   /** 15570: declarations from holders, waiting for Finance. */
   claims_to_check?: number;
+  /** How many advances each total opens: every one, the open ones, those with something to check. */
+  total?: number;
+  held_count?: number;
+  to_check_count?: number;
 };
 export const regieKpis = () => tenant<RegieKpis>("/regie/kpis");
 
