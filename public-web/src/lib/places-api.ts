@@ -58,6 +58,9 @@ export const searchPlaces = (
     signal: opts.signal,
   });
 
+/** A place this client's goods went to before (portal only). Sent by its name alone. */
+export type KnownPlace = { name: string; formatted?: string | null };
+
 /** What travels back to the intake endpoint. Deliberately not the coordinates. */
 export type PlacePick =
   | { provider_place_id: string; query: string; country?: string }

@@ -23,6 +23,7 @@ export const CLEARABLE_HEADER = [
   "contact_person",
   "address",
   "phone",
+  "gate_note",
   "delivery_date",
 ] as const;
 

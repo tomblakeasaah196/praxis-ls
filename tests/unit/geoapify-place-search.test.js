@@ -160,6 +160,7 @@ describe("normalising what comes back", () => {
       formatted: "Zone Industrielle Bassa, Douala, Cameroon",
       country: "CM",
       region: "Littoral",
+      city: null,
       latitude: 4.0311,
       longitude: 9.7085,
       kind: "ADDRESS",

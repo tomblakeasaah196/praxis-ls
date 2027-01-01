@@ -9,6 +9,7 @@
  */
 
 import * as React from "react";
+import { DoorPicker } from "@/components/operations/door-picker";
 import { tr, trc, tv } from "@/lib/i18n";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { Button } from "@/components/ui/button";
@@ -258,7 +259,7 @@ export function PurchaseOrderForm({
             <DateField value={f.delivery_on} onChange={(iso) => set("delivery_on", iso)} />
           </Field>
           <Field label={tr("Delivery Location")}>
-            <Input value={f.delivery_location} onChange={(e) => set("delivery_location", e.target.value)} />
+            <DoorPicker value={f.delivery_location || null} label={tr("Delivery Location")} onSelect={({ name }) => set("delivery_location", name)} onClear={() => set("delivery_location", "")} />
           </Field>
           <Field label={tr("Payment Means")}>
             <Select

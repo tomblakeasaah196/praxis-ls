@@ -38,7 +38,10 @@ import { Pill } from "@/components/ui/pill";
 import { Segmented } from "@/components/ui/segmented";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useOptionalToast } from "@/components/ui/toast";
+import { DoorContactFields } from "@/components/operations/door-contact";
+import { DoorPicker } from "@/components/operations/door-picker";
 import { PlacePicker } from "@/components/operations/place-picker";
+import { useDoorContacts } from "@/components/operations/use-door-places";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
@@ -458,6 +461,9 @@ function AddLeg({
   const [to, setTo] = React.useState<End>(null);
   const [mode, setMode] = React.useState<api.LegMode>("LAND");
   const [date, setDate] = React.useState<string | null>(null);
+  // The end the truck goes to: where the goods are collected, or delivered.
+  const doorAt = position === "before" ? from : to;
+  const doors = useDoorContacts({ dossierId });
   // Theirs is what differs from what was filled in for them.
   const given = joining(position);
   useTyped(from?.name !== given.from?.name || to?.name !== given.to?.name || mode !== "LAND" || !!date);
@@ -493,6 +499,9 @@ function AddLeg({
         mode,
         planned_departure: date,
       });
+      await doors
+        .save(dossierId, [doorAt?.name])
+        .catch(() => toast?.error(tr("The driver's details were not saved. Open the file and add them again.")));
       onAdded(rows);
       toast?.success(tr("Leg added"));
     } catch (e) {
@@ -521,22 +530,42 @@ function AddLeg({
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label={tr("From")} error={fieldError("origin")}>
-          <PlacePicker
-            key={`from-${position}`}
-            value={from?.name || null}
-            label={tr("From")}
-            canCreate={canCreatePlace}
-            onSelect={({ name, place }) => setFrom({ name, id: place.geo_place_id })}
-          />
+          {position === "before" ? (
+            <DoorPicker
+              key="from-before"
+              value={from?.name || null}
+              label={tr("From")}
+              dossierId={dossierId}
+              onSelect={({ name, point }) => setFrom({ name, id: point?.geo_place_id ?? null })}
+            />
+          ) : (
+            <PlacePicker
+              key="from-after"
+              value={from?.name || null}
+              label={tr("From")}
+              canCreate={canCreatePlace}
+              onSelect={({ name, place }) => setFrom({ name, id: place.geo_place_id })}
+            />
+          )}
         </Field>
         <Field label={tr("To")} error={fieldError("destination")}>
-          <PlacePicker
-            key={`to-${position}`}
-            value={to?.name || null}
-            label={tr("To")}
-            canCreate={canCreatePlace}
-            onSelect={({ name, place }) => setTo({ name, id: place.geo_place_id })}
-          />
+          {position === "after" ? (
+            <DoorPicker
+              key="to-after"
+              value={to?.name || null}
+              label={tr("To")}
+              dossierId={dossierId}
+              onSelect={({ name, point }) => setTo({ name, id: point?.geo_place_id ?? null })}
+            />
+          ) : (
+            <PlacePicker
+              key="to-before"
+              value={to?.name || null}
+              label={tr("To")}
+              canCreate={canCreatePlace}
+              onSelect={({ name, place }) => setTo({ name, id: place.geo_place_id })}
+            />
+          )}
         </Field>
         <Field label={tr("Mode")}>
           <Select value={mode} onChange={(e) => setMode(e.target.value as api.LegMode)}>
@@ -554,6 +583,7 @@ function AddLeg({
           />
         </Field>
       </div>
+      {doorAt?.name ? <DoorContactFields name={doorAt.name} contacts={doors} disabled={busy} /> : null}
       {error && <ErrorState message={error} />}
       <div className="flex items-center gap-2">
         <Button size="sm" loading={busy} onClick={add}>

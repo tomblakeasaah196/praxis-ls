@@ -25,6 +25,7 @@ const WORDS = {
   client_bank_account: ["client bank account", "client bank accounts"],
   client_beneficial_owner: ["client owner on file", "client owners on file"],
   client_contact: ["contact", "contacts"],
+  client_place: ["place of collection or delivery", "places of collection or delivery"],
   party_signatory: ["authorised signatory", "authorised signatories"],
   client_document: ["client document", "client documents"],
   client_email_not_paper: ["emailed file marked not a document", "emailed files marked not a document"],

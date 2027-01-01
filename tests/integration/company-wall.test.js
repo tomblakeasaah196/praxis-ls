@@ -257,7 +257,7 @@ d("The company wall", () => {
       // or is in charge of them. Looked at one by one, 29/12/2026.
       "who did it": `
       access_review advance_allocation ai_budget_period ai_feature_flag ai_vendor_credential attachment_extraction bank_statement cash_request_payment
-      client_application client_application_form client_bank_account client_document client_email_not_paper client_onboarding_step client_onboarding_template client_request
+      client_application client_application_form client_bank_account client_document client_email_not_paper client_place client_onboarding_step client_onboarding_template client_request
       close_checklist company_letter compliance_doc_received compliance_doc_request compliance_waiver corporate_entity costing costing_approval_snapshot
       costing_request costing_version cycle_count debt_change debt_charge debt_file_share debt_party debt_rate_change debt_reminder delivery_note
       deposit_invoice dictionary_item dictionary_item_bin_event dictionary_posting_review dossier dossier_extra_charge dossier_reconciliation
@@ -293,6 +293,7 @@ d("The company wall", () => {
         "treasury_account_signatory.email", "treasury_account_signatory.full_name", "treasury_account_signatory.phone", "workflow_version.changed_by_name"],
       "a client, a supplier, a lead or a visitor": ["careers_alert.email", "client_application.signatory_email", "client_application.signatory_name",
         "client_beneficial_owner.full_name", "client_contact.email", "client_contact.phone", "client_master.email", "client_master.phone", "client_message.author_email",
+        "client_place.contact_name", "client_place.contact_phone",
         "client_request.answered_by_email", "contact_enquiry.email", "contact_enquiry.phone", "debt_party.contact_name", "debt_party.email", "debt_party.phone",
         "dossier.delivery_contact_name", "dossier.delivery_contact_phone", "dossier.pickup_contact_name", "dossier.pickup_contact_phone",
         "lead.contact_name", "lead.email", "lead.phone", "party_signatory.email", "party_signatory.full_name", "party_signatory.phone", "payment_proof.submitted_by_email", "portal_access.invited_by_email", "portal_access.subject_email",

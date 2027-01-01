@@ -296,6 +296,7 @@ export function RequestCostingDialog({
                 groups={form.data.form.groups}
                 values={values}
                 errors={fieldErrors}
+                clientId={form.data.client_id}
                 onChange={(key, value) => {
                   setTyped((t) => ({ ...t, [requestId]: { ...(t[requestId] || {}), [key]: value } }));
                   clear(key);

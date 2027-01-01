@@ -16,7 +16,7 @@ const lang = (req) => (req.query && req.query.lang === "fr" ? "fr" : "en");
 const patchOf = (b) => {
   const out = {};
   const keys = [
-    "dossier_id", "entity_id", "consignee", "city_zone", "contact_person",
+    "dossier_id", "entity_id", "consignee", "city_zone", "contact_person", "gate_note",
     "address", "phone", "delivery_date", "reservations",
   ];
   for (const k of keys) if (b[k] !== undefined) out[k] = b[k];
@@ -86,7 +86,7 @@ module.exports = {
     const b = req.body;
     const data = await req.tenantDb((c) => service.create(c, {
       entityId: b.entity_id, dossierId: b.dossier_id, consignee: b.consignee,
-      cityZone: b.city_zone, contactPerson: b.contact_person,
+      cityZone: b.city_zone, contactPerson: b.contact_person, gateNote: b.gate_note,
       address: b.address, phone: b.phone, deliveryDate: b.delivery_date,
       lines: b.lines, containers: b.containers, actor: actor(req),
     }));

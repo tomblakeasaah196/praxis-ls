@@ -125,3 +125,22 @@
   stroke: var(--card);
   stroke-width: 2;
 }
+
+/* PinMap: one place, its height set by whoever draws it, and the pin that is moved. */
+.geo-map.geo-map--pin {
+  height: 100%;
+}
+.geo-drop span {
+  position: absolute;
+  inset: 0 3px 6px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 3px solid var(--card);
+  background: var(--primary);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.4);
+}
+.geo-drop:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 9999px;
+}

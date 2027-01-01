@@ -121,7 +121,7 @@ async function data(client, id) {
       party: {
         name: dn.consignee || dn.client_name || "",
         // The address is the point of the document; a city alone is routing.
-        lines: [dn.address, dn.city_zone, dn.contact_person, dn.phone].filter(Boolean),
+        lines: [dn.address, dn.city_zone, dn.contact_person, dn.phone, dn.gate_note].filter(Boolean),
       },
       // Where the goods go, without the person who takes them: the email's own
       // line. A town already written in the address is not said again.

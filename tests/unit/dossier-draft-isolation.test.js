@@ -42,6 +42,10 @@ const SRC = path.join(ROOT, "src");
  * belongs on the view.
  */
 const ALLOW_BASE_TABLE = {
+  "modules/operations/door_place/door_place.repo.js":
+    "Who the driver asks for at the places of ONE known file, read and written " +
+    "by its id. The creation wizard asks for them while the file is a draft. " +
+    "The client's places are listed from `dossier_visible`.",
   "services/platform/purge/types.js":
     "The purge console (PRG-01). A Praxis admin finds a record to DELETE for " +
     "good, and a half-finished draft file is exactly the kind of thing a tenant " +

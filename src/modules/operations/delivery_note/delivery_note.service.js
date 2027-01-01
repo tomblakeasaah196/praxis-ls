@@ -41,6 +41,7 @@ const { todayOf } = require("../../dashboard/workspace/workspace.time");
 const { filePaper, deliveryProof } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { appLanguage } = require("../../../shared/notifications/mail/language");
+const doorPlaces = require("../door_place/door_place.service");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 
@@ -371,7 +372,8 @@ const summary = (client, q) => repo.statusCounts(client, q);
 async function prefill(client, { dossier_id }) {
   const found = await repo.dossierForPrefill(client, dossier_id);
   if (!found) throw new AppError("NOT_FOUND", "Operations file not found", 404);
-  const out = prefillShared.deliveryNoteFrom(found.dossier, found.containers, found.lines, { hasContainers: found.hasContainers });
+  const door = await doorPlaces.contactAt(client, { dossierId: dossier_id, name: found.dossier.place_delivery });
+  const out = prefillShared.deliveryNoteFrom(found.dossier, found.containers, found.lines, { hasContainers: found.hasContainers, door });
   const d = found.dossier;
   return {
     ...out,
@@ -439,6 +441,14 @@ async function allDelivered(client, { dossierId }) {
 
 /* ── writes ─────────────────────────────────────────────────────────────── */
 
+const DOOR_FIELDS = ["city_zone", "contact_person", "phone", "gate_note"];
+
+/** Who the driver asks for, said on a note: kept for the client's next delivery there, when nothing was. */
+const learnDoor = (client, dn, actor) => doorPlaces.learn(client, {
+  dossierId: dn.dossier_id, name: dn.city_zone, actor,
+  contact: { contact_name: dn.contact_person, contact_phone: dn.phone, gate_note: dn.gate_note },
+});
+
 /**
  * Create a DRAFT. No number is allocated here.
  *
@@ -449,7 +459,7 @@ async function allDelivered(client, { dossierId }) {
  */
 async function create(client, {
   entityId = null, dossierId = null, consignee = null, cityZone = null, contactPerson = null,
-  address = null, phone = null, deliveryDate = null, lines = [], containers = [], actor = {},
+  address = null, phone = null, gateNote = null, deliveryDate = null, lines = [], containers = [], actor = {},
 }) {
   let entity = entityId;
   if (dossierId) {
@@ -468,7 +478,7 @@ async function create(client, {
   const id = await atomically(client, async () => {
     const dn = await repo.insertDN(client, {
       dossier_id: dossierId, entity_id: entity, consignee, city_zone: cityZone,
-      contact_person: contactPerson, address, phone, delivery_date: deliveryDate,
+      contact_person: contactPerson, address, phone, gate_note: gateNote, delivery_date: deliveryDate,
       status: "DRAFT",
       created_by: await resolveActorId(client, actor.user_id),
     });
@@ -479,6 +489,7 @@ async function create(client, {
       }
       await replaceContainers(client, { id: dn.delivery_note_id, dossierId, containers });
     }
+    await learnDoor(client, dn, actor);
     await emitEvent(client, {
       eventTypeKey: events.CREATED, moduleKey: events.MODULE,
       entityRef: ref(dn.delivery_note_id), actorUserId: actor.user_id || null,
@@ -515,12 +526,13 @@ async function update(client, { id, patch = {}, lines = null, containers = null,
     const fields = {};
     const copy = [
       "dossier_id", "entity_id", "consignee", "city_zone", "contact_person",
-      "address", "phone", "delivery_date", "reservations",
+      "address", "phone", "gate_note", "delivery_date", "reservations",
     ];
     for (const k of copy) if (patch[k] !== undefined) fields[k] = patch[k];
     // The CEO let the goods of one file through, not of another.
     if (before.let_through_at && fields.dossier_id !== undefined && fields.dossier_id !== before.dossier_id) Object.assign(fields, NOT_LET_THROUGH);
     const after = Object.keys(fields).length ? await repo.update(client, id, fields) : before;
+    if (DOOR_FIELDS.some((k) => fields[k])) await learnDoor(client, after, actor);
     if (lines) await replaceLines(client, id, lines);
     if (containers) {
       const dossierId = fields.dossier_id || before.dossier_id;

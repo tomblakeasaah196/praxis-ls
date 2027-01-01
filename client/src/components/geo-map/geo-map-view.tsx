@@ -22,6 +22,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./geo-map.css";
 import { screenLang, tr } from "@/lib/i18n";
+import { ATTRIBUTION } from "./attribution";
 import type { GeoMapProps, GeoPin, GeoTone } from "./geo-map";
 
 /** Pins nearer than this many pixels are grouped. */
@@ -29,12 +30,6 @@ const CELL = 48;
 const MAX_ZOOM = 19;
 /** A single spot opens at street level, not at country level. */
 const SINGLE_ZOOM = 16;
-
-// @french:keep the credit line the map providers ask for, word for word
-const ATTRIBUTION =
-  'Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a> | ' +
-  '<a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> ' +
-  '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>';
 
 /** The worst tone in a group: an off-site punch must not hide in a green dot. */
 function groupTone(pins: GeoPin[]): GeoTone {

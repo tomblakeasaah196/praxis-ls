@@ -65,6 +65,8 @@ const serviceScope = require("./rules/service-scope");
 const quoteEngine = require("./rules/quote-engine");
 const placeSearch = require("./rules/place-search");
 const quotePorts = require("./rules/quote-ports");
+const doorPlace = require("./rules/door-place");
+const doorPlaceSchemas = require("./schemas/door-place");
 const emailDomain = require("./rules/email-domain");
 const printedLogo = require("./rules/printed-logo");
 const systemEmail = require("./rules/system-email");
@@ -327,6 +329,10 @@ exports.serviceScope = serviceScope;
 exports.quoteEngine = quoteEngine;
 exports.placeSearch = placeSearch;
 exports.quotePorts = quotePorts;
+// A place of collection or delivery: which fields ask for one, and what is never
+// offered there. The API, the file forms and the website read the same answer.
+exports.doorPlace = doorPlace;
+exports.doorPlaceSchemas = doorPlaceSchemas;
 // Which office a client of the portal asks for, as a region (27/12/2026): the
 // API offers and refuses by it, and the request panel names the choice.
 exports.officeRegion = officeRegion;

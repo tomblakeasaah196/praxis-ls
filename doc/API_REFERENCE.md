@@ -1074,6 +1074,16 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/documents/tiles` | — |
 | GET | `/api/tenant/documents/types` | — |
 
+### `tenant/door-places`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/door-places/` | — |
+| POST | `/api/tenant/door-places/confirm` | — |
+| PUT | `/api/tenant/door-places/files/:dossierId` | — |
+| POST | `/api/tenant/door-places/pin` | — |
+| GET | `/api/tenant/door-places/search` | — |
+
 ### `tenant/drivers`
 
 | Method | Path | Body validated |

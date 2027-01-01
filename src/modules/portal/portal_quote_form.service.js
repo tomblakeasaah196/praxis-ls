@@ -31,6 +31,7 @@ const webRepo = require("../operations/service_type_web/service_type_web.repo");
 const websiteService = require("../operations/service_type_web/website-service");
 const { groupServices } = require("../operations/service_type_web_public/service_type_web_public.service");
 const entities = require("../master/corporate_entity/corporate_entity.repo");
+const doorPlaces = require("../operations/door_place/door_place.service");
 const repo = require("./portal.repo");
 const { incoterms, officeRegion, quotePorts } = require("@praxis/shared");
 const { atomically } = require("../../shared/db/tx");
@@ -79,6 +80,8 @@ async function form(client, { clientId, user = {} }) {
     port_must_pick: await portMustBePicked(client),
     // The region and its name. Which company that is stays with us.
     offices: (await offices(client)).map(({ region, name_en, name_fr }) => ({ region, name_en, name_fr })),
+    // Where their goods were collected and delivered before, by name alone.
+    places: await doorPlaces.namesFor(client, clientId),
   };
 }
 
@@ -129,8 +132,13 @@ async function send(client, { clientId, data, user = {}, language = null }) {
   const isRoute = shape === "ROUTE";
   const portKind = isRoute && routed ? quotePorts.kindOfCard(routed.asked.card) : null;
   await requestPorts.assertPicked(client, { kind: portKind, data });
-  const pin = (end, kind = null) =>
-    (isRoute && data[`${end}_location`] ? intake.resolvePlace(client, data[`${end}_place`], end, kind) : null);
+  const pin = async (end, kind = null) => {
+    const named = isRoute && data[`${end}_location`];
+    if (!named) return null;
+    const picked = await intake.resolvePlace(client, data[`${end}_place`], end, kind);
+    // One of their own places is sent by its name, and looked up among theirs only.
+    return picked || (kind ? null : doorPlaces.ownPoint(client, { clientId, name: named }));
+  };
   const originPlaceId = await pin("origin", portKind);
   const destinationPlaceId = await pin("destination", portKind);
   const deliveryPlaceId = await pin("delivery");

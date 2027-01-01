@@ -15,6 +15,7 @@
  *     instead of a frozen screen.
  */
 
+import type { KnownPlace } from "@/lib/places-api";
 import type { DocumentKind, HinterlandDirection, QuoteCard, QuoteFlow, QuoteService } from "./quote-scope";
 import type { QuoteFormService } from "./services-api";
 import type { OriginAnswer, OriginAsked } from "./origin";
@@ -823,6 +824,8 @@ export type PortalQuoteForm = {
   port_must_pick: boolean;
   /** The offices to choose from, by region. Empty when the company is in one region only: nothing is asked. */
   offices: { region: string; name_en: string; name_fr: string }[];
+  /** Where their goods were collected and delivered before, the latest first. */
+  places?: KnownPlace[];
 };
 export const portalQuoteForm = () => portalApi<PortalQuoteForm>("/client/quote-form");
 

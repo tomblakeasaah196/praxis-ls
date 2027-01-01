@@ -234,7 +234,10 @@ describe("opening a movement file", () => {
    * this gate and 0676's conversion, and stayed a free-text box on the commonest
    * file in the system.
    */
-  test("a collection address is gated — it is where the itinerary starts", async () => {
+  // Owner, 31/12/2026: a yard behind a mill has no address any map knows, and the
+  // truck still goes there. Where the goods are collected or delivered is kept as
+  // typed; only the ports below it stay strict.
+  test("a collection address is kept as typed, and the file opens", async () => {
     const c = fakeClient({
       fields: [
         field({
@@ -245,16 +248,14 @@ describe("opening a movement file", () => {
         }),
       ],
     });
-    await expect(
-      apply(c, { place_receipt: "the yard behind the mill" }),
-    ).rejects.toMatchObject({
-      code: "UNVERIFIED_PLACE",
-    });
+    const { patch } = await apply(c, { place_receipt: "the yard behind the mill" });
+    expect(patch.place_receipt).toBe("the yard behind the mill");
   });
 
-  test("a delivery address is gated, and names itself in the refusal", async () => {
+  test("a delivery address is kept beside a port that is refused", async () => {
     const c = fakeClient({
       fields: [
+        field(),
         field({
           key: "place_delivery",
           facet_role: "FINAL_DELIVERY",
@@ -263,11 +264,9 @@ describe("opening a movement file", () => {
         }),
       ],
     });
-    const err = await apply(c, { place_delivery: "Yaonde" }).catch((e) => e);
+    const err = await apply(c, { pol: "Doula", place_delivery: "Derrière le marché" }).catch((e) => e);
     expect(err.code).toBe("UNVERIFIED_PLACE");
-    expect(err.message).toContain("Place of delivery");
-    expect(err.message).toContain("Yaonde");
-    expect(err.details.place_delivery).toHaveLength(1);
+    expect(Object.keys(err.details)).toEqual(["pol"]);
   });
 
   test("the delivery DATE is not place-checked — it is a date, not a place", async () => {

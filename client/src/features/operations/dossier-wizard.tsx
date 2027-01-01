@@ -64,6 +64,7 @@ import { DossierDocuments, type AttachedDoc } from "./dossier-documents";
 import {
   aboutInCharge, InChargeSelect, NoFormYet, ServiceTypeSelect, type PickedPerson,
 } from "./file-form-parts";
+import { doorNames, useDoorContacts } from "@/components/operations/use-door-places";
 import { useNewCarrier } from "./use-new-carrier";
 import { WizardEquipment } from "./wizard-equipment";
 
@@ -100,6 +101,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
   /** Continue was pressed on this step with something missing: mark it. */
   const [tried, setTried] = React.useState(false);
   const [refused, setRefused] = React.useState<Record<string, string[]>>({});
+  const doors = useDoorContacts({ clientId: client?.id, dossierId: draft?.id });
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -237,6 +239,10 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
       // the places captured above.
       const row = await api.promoteDossier(draft.id, { details: answersFor(asked, values) });
       toast.success(tv("Operations file {{ref}} created.", { ref: row.ref }));
+      // The file is open by now: a contact that could not be saved is said, and it stands.
+      await doors
+        .save(row.dossier_id, doorNames(asked?.groups, values))
+        .catch(() => toast.error(tr("The driver's details were not saved. Open the file and add them again.")));
       onCreated(row);
       onClose();
     } catch (err) {
@@ -386,6 +392,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
                       // Already answered in step 1: asking twice is how the two come
                       // to disagree.
                       omitKeys={carrier ? [carrier.key] : undefined}
+                      doors={doors}
                       // What Marks & Numbers is read from: the containers added in the
                       // next step, for somebody who comes back, else the package count.
                       equipment={{ enabled: asked.containers?.enabled === true, lines: boxes }}

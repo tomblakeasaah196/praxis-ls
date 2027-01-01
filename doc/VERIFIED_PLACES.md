@@ -105,10 +105,11 @@ something nobody confirmed.
 `shipment_details.assertPlacesVerified` runs when `enforceRequired` is true —
 that is, when a file is being **opened**, and only then.
 
-- Scoped by `facet_role` — `ORIGIN`, `DESTINATION`, `ROUTE_VIA`,
-  `CUSTODY_LOCATION`, and the two door-leg roles `COLLECTION` and `FINAL_DELIVERY`
-  (0678) — not by field key, so a tenant's own origin field is covered and a
-  renamed one stays covered.
+- Scoped by `facet_role` (`ORIGIN`, `DESTINATION`, `ROUTE_VIA`,
+  `CUSTODY_LOCATION`), not by field key, so a tenant's own origin field is covered
+  and a renamed one stays covered.
+- **Never the place of collection or of delivery** (16750): see "Where goods are
+  collected and delivered". Those are kept as typed.
 - A **local** lookup, never a geocode. Opening a file must not depend on a third
   party being up.
 - Editing an existing file is never blocked. A value typed in 2024 must not stand
@@ -240,9 +241,10 @@ suite fails if fewer than 98% are found or if any in Cameroon or CEMAC is not.
 | ------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Website and portal quote, sea service                                     | Seaports only                                            |
 | Website and portal quote, air service                                     | Airports only                                            |
-| Website and portal, delivery and collection address, any other service    | The map search, as before                                |
+| Website and portal, delivery and collection address, any other service    | The map search without ports; on the portal, the client's own places first |
 | Operations file and Request Costing, sea and air services                 | What `ref_kind` says (15744): seaports, or airports      |
-| Rail stations, Project Cargo's two ends, places of receipt and delivery   | Any kind of place                                        |
+| Rail stations, Project Cargo's two ends                                   | Any kind of place                                        |
+| Every place of collection or delivery, staff side                         | `DoorPicker`: the client's places, then the map, never a port |
 
 `ref_kind` narrows what a field offers. It never refuses a place a file already
 names: an inland terminal chosen before 15744 stays on its file.
@@ -261,6 +263,39 @@ Two rules, and one setting between them: `website_messages.quote_ports`,
   (`PORT_NOT_PICKED`) before anything is stored for it.
 
 It stays off while a name nobody has tested is found less than 98 times in 100.
+
+## Where goods are collected and delivered (16750)
+
+A supplier's warehouse or a client's yard is not a port, and until 16750 it was
+asked for with the port picker. The Douala seaport carries the other name
+"Bonabéri" (15741), so typing it found the port exactly, and an exact match hid
+the worldwide search. Nobody could say "Bonabéri".
+
+`DoorPicker` (`client/src/components/operations/door-picker.tsx`) replaces it on
+every such field: the operations file, a leg before or after the route, the quote
+request, Request Costing, the delivery note and the purchase order. Owner's rules
+of 31/12/2026:
+
+- **The client's own places first**, before anything is typed (`client_place`).
+  Every save of a file, leg or note adds to them. A purchase order has no client,
+  so it has the map alone.
+- **Then the map** (Geoapify), asked when the typing rests. Seaports and airports
+  are never in the answer.
+- **A town or a district is enough, and so are words no map knows.** Nothing is
+  refused and nothing is marked. Words alone are only not drawn on the Control
+  Tower, until somebody pins them.
+- **Place on the Map**: click the spot, name it. The pin of a place can be moved
+  to the exact gate. Two places of one name in different spots stay two: the
+  second is named after where it is.
+- **Who the driver asks for** (contact, phone, gate or landmark) is kept with the
+  client's place and filled in next time. A change stays on the file
+  (`dossier.place_contacts`) unless the person ticks that the place has changed
+  too. The delivery note prints it. It is never sent to the website, the portal or
+  somebody who only writes purchase orders.
+
+What counts as such a field is one rule, `doorPlace.isDoorField`
+(`packages/shared/rules/door-place.js`), read by the server and the browser.
+The routes are `/door-places` (`src/modules/operations/door_place/`).
 
 ## Migrations
 

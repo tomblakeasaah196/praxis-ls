@@ -19,6 +19,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ClientSelect } from "@/components/record-select";
 import { Field, Select } from "@/components/ui/modal";
+import { doorNames, useDoorContacts } from "@/components/operations/use-door-places";
+import { useToast } from "@/components/ui/toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { focusFirstInvalid } from "@/lib/focus-first-invalid";
@@ -71,6 +73,8 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
   const [displays, setDisplays] = React.useState<DetailDisplays>(() => displaysFromDetails(held.groups));
   const [tried, setTried] = React.useState(false);
   const [refused, setRefused] = React.useState<Record<string, string[]>>({});
+  const doors = useDoorContacts({ clientId: client?.id, dossierId: row.dossier_id });
+  const toast = useToast();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -97,7 +101,7 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
   const [openedState] = React.useState(state);
   const now = JSON.stringify(state);
   const [opened] = React.useState(now);
-  const dirty = now !== opened && !busy;
+  const dirty = (now !== opened || doors.dirty) && !busy;
 
   const problems = answerProblems(asked, values);
   async function submit(e: React.FormEvent) {
@@ -112,11 +116,15 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
       { ...state, values: answersFor(asked, values) },
       { ...openedState, values: answersFor(asked, openedState.values) },
     );
-    if (!Object.keys(body).length) return onClose();
+    if (!Object.keys(body).length && !doors.dirty) return onClose();
     setBusy(true);
     setError(null);
     try {
-      await api.updateDossier(row.dossier_id, body);
+      if (Object.keys(body).length) await api.updateDossier(row.dossier_id, body);
+      // The file is saved by now: a contact that could not be is said, and it stands.
+      await doors
+        .save(row.dossier_id, doorNames(asked?.groups, values))
+        .catch(() => toast.error(tr("The driver's details were not saved. Open the file and add them again.")));
       onSaved();
       onClose();
     } catch (err) {
@@ -208,6 +216,7 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
               disabled={busy}
               // What Marks & Numbers is read from. The containers belong to the
               // file, so they still count after its service type is changed.
+              doors={doors}
               equipment={{ enabled: asked.containers?.enabled === true, lines: held.containers?.lines }}
             />
           ) : null}

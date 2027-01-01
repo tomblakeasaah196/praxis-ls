@@ -1006,6 +1006,20 @@ that shows one record, and the panel beside a paper.
 A new kind of record gets its card in the same change, or its reason in
 `client/src/components/record-details-places.test.ts`.
 
+#### A port, or a place goods are collected from or delivered to
+
+Two questions, two pickers, both in `client/src/components/operations/`:
+
+- **`<PlacePicker>`** for a port, an airport, a station or a town on the route. It
+  takes a place the catalogue holds.
+- **`<DoorPicker>`** for where a truck loads or unloads. Pass `clientId` or
+  `dossierId` and that client's places come first. It never offers a port, and it
+  keeps any words typed. `<DoorContactFields>` with `useDoorContacts()` goes under
+  it on a file, for who the driver asks for.
+
+Never ask for an address with a plain `<Input>`. The rules are in
+[VERIFIED_PLACES.md](VERIFIED_PLACES.md).
+
 ---
 
 ### 3.13 Uploads — the engine, never a bare input

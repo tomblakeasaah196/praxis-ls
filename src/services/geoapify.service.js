@@ -132,9 +132,14 @@ function normaliseCandidate(hit) {
     formatted: text(hit.formatted, 500),
     country: hit.country_code ? String(hit.country_code).slice(0, 2).toUpperCase() : null,
     region: text(hit.state || hit.county, 120),
+    // The town a quarter or a street is in: "Bonabéri" alone does not say Douala.
+    city: text(hit.city || hit.town || hit.village, 120),
     latitude: lat,
     longitude: lon,
-    kind: (resultType && KIND_BY_RESULT_TYPE[resultType.toLowerCase()]) || "OTHER",
+    // OpenStreetMap files an airport under a category of its own.
+    kind: /^airport/i.test(String(hit.category || ""))
+      ? "AIRPORT"
+      : (resultType && KIND_BY_RESULT_TYPE[resultType.toLowerCase()]) || "OTHER",
     result_type: resultType,
     confidence: Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : null,
   };
@@ -179,7 +184,8 @@ function placeLine(r) {
   return line || r.formatted || null;
 }
 
-async function reverseGeocode(lat, lng) {
+/** What the geocoder says stands at a point, as it says it, or null. */
+async function reverseRaw(lat, lng) {
   const apiKey = await resolveKey();
   if (!apiKey) return null;
   const latNum = Number(lat);
@@ -198,11 +204,27 @@ async function reverseGeocode(lat, lng) {
     });
     // format=json shape, and the default GeoJSON shape in case the format
     // param is dropped.
-    return placeLine(data?.results?.[0] || data?.features?.[0]?.properties || null);
+    return data?.results?.[0] || data?.features?.[0]?.properties || null;
   } catch (err) {
     logger.warn({ provider: describeError(err) }, "[geoapify] reverse geocode failed");
     return null;
   }
+}
+
+const reverseGeocode = async (lat, lng) => placeLine(await reverseRaw(lat, lng));
+
+/** The address of a pin somebody put on the map: what stands there, its quarter, its country. */
+async function describePoint(lat, lng) {
+  const r = await reverseRaw(lat, lng);
+  if (!r) return null;
+  const text = (v, max) => (v ? String(v).slice(0, max) : null);
+  return {
+    // Street and town, as a clock-in reads it. Never the shop next door.
+    formatted: text([placeLine(r), r.country].filter(Boolean).join(", "), 500),
+    area: text(r.suburb || r.district || r.city || r.town || r.village || r.county, 120),
+    region: text(r.state || r.county, 120),
+    country: r.country_code ? String(r.country_code).slice(0, 2).toUpperCase() : null,
+  };
 }
 
 /**
@@ -377,6 +399,7 @@ module.exports = {
   hasKey,
   fetchTile,
   reverseGeocode,
+  describePoint,
   placeLine,
   forwardGeocode,
   searchPlaces,

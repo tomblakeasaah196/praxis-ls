@@ -242,7 +242,7 @@ function transitOrderFrom(dossier, entity, regimes) {
  * @param hasContainers  whether the FILE has any, given on a note that is left
  *                   with none: every one of them is on another note already
  */
-function deliveryNoteFrom(dossier, containers = [], lines = [], { hasContainers = containers.length + lines.length > 0 } = {}) {
+function deliveryNoteFrom(dossier, containers = [], lines = [], { hasContainers = containers.length + lines.length > 0, door = null } = {}) {
   if (!dossier) return { body: {}, inferred: [], from: [] };
   const body = { dossier_id: dossier.dossier_id };
   const from = [];
@@ -286,13 +286,20 @@ function deliveryNoteFrom(dossier, containers = [], lines = [], { hasContainers 
     body.consignee = String(dossier.client_name).slice(0, 200);
     inferred.push("consignee");
   }
-  // The person a driver rings at the gate, from the client's primary contact.
+  // Who the driver asks for there, as somebody said it for this place. Taken whole:
+  // the foreman's name beside the head office's phone would reach nobody.
+  if (door) {
+    for (const [key, value] of [["contact_person", door.contact_name], ["phone", door.contact_phone], ["gate_note", door.gate_note]]) {
+      if (value) { body[key] = value; from.push(key); }
+    }
+  }
+  // Or the person a driver rings at the gate, from the client's primary contact.
   // Same standing as the consignee: a real answer to check, not a fact.
-  if (dossier.contact_name) {
+  if (!door && dossier.contact_name) {
     body.contact_person = String(dossier.contact_name).slice(0, 200);
     inferred.push("contact_person");
   }
-  if (dossier.contact_phone) {
+  if (!door && dossier.contact_phone) {
     body.phone = String(dossier.contact_phone).slice(0, 40);
     inferred.push("phone");
   }

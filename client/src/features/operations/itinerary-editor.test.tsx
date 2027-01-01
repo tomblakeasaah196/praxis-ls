@@ -47,6 +47,7 @@ vi.mock("@/lib/route-access", async () => ({
   useCan: (module: string) => () => module !== "MOD-84",
 }));
 
+import { forgetDoors } from "@/lib/door-places-api";
 import { ItineraryEditor } from "./itinerary-editor";
 
 const place = (id: string, name: string) => ({
@@ -70,6 +71,13 @@ const search = {
     message: null,
     results: [],
   },
+};
+
+/** Where goods were delivered for this client before, and who was there. */
+const BERTOUA = {
+  key: "bertoua", name: "Bertoua",
+  point: { geo_place_id: "gp-bertoua", formatted: null, region: null, country: "CM", kind: "CITY", source: "CATALOGUE", latitude: 4.5, longitude: 13.6 },
+  contact: { contact_name: "Paul", contact_phone: null, gate_note: null },
 };
 
 const leg = (over: Record<string, unknown> = {}) => ({
@@ -113,6 +121,9 @@ function renderEditor(legs: unknown[] = [leg()], closed = false) {
     routes: {
       "/operations/d-1/itinerary": legs,
       "/geo-places": search,
+      "/door-places": { client_id: "c-1", places: [BERTOUA], file_contacts: {}, tile_url: null },
+      "/door-places/search": { places: [{ key: "ningbo", name: "Ningbo", point: null }], tile_url: null, map: { status: "NOT_REQUESTED", message: null, results: [] } },
+      "/door-places/files/d-1": { file_contacts: {} },
       "/rate-providers": [],
     },
   };
@@ -131,6 +142,7 @@ async function pick(user: ReturnType<typeof userEvent.setup>, field: string, ter
 
 beforeEach(() => {
   calls.length = 0;
+  forgetDoors();
 });
 
 describe("the route from the file", () => {
@@ -212,6 +224,24 @@ describe("adding a leg", () => {
       position: "before",
       origin: "Ningbo",
       destination: "Nhava Sheva",
+    });
+  });
+
+  it("says who the driver asks for where the goods go, and saves it with the leg", async () => {
+    const user = userEvent.setup();
+    renderEditor([leg()]);
+    await screen.findByText("Nhava Sheva → Douala");
+    await user.click(screen.getByRole("button", { name: "Add Leg" }));
+    await pick(user, "To", "ber", /Bertoua/);
+    const who = await screen.findByRole("textbox", { name: "Contact" });
+    expect(who).toHaveValue("Paul");
+    await user.type(screen.getByRole("textbox", { name: "Gate or Landmark" }), "Blue gate");
+    fixtures.current.routes!["/operations/d-1/itinerary/legs"] = [leg()];
+    await user.click(screen.getByRole("button", { name: "Add Leg" }));
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    expect(writes()[1]).toEqual({
+      path: "/door-places/files/d-1", method: "PUT",
+      body: { places: [{ name: "Bertoua", contact_name: "Paul", contact_phone: null, gate_note: "Blue gate" }] },
     });
   });
 

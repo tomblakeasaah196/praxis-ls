@@ -2998,6 +2998,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/door-places/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/door-places/search": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/drivers/": {
       "auth": true,
       "rbac": true,
@@ -10703,6 +10715,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/door-places/confirm": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/door-places/pin": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/drivers/": {
       "auth": true,
       "rbac": true,
@@ -15372,6 +15396,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/document-templates/:docType/config": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/door-places/files/:dossierId": {
       "auth": true,
       "rbac": true,
       "validated": false,

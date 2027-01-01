@@ -669,6 +669,8 @@ export type DeliveryNote = PaperTrail & {
   consignee?: string | null;
   city_zone?: string | null;
   contact_person?: string | null;
+  /** The gate or a landmark, for the driver. */
+  gate_note?: string | null;
   /** Where the goods actually went. `city_zone` is a routing bucket, not this. */
   address?: string | null;
   phone?: string | null;
@@ -717,6 +719,8 @@ export type DeliveryNoteInput = {
   consignee?: string | null;
   city_zone?: string | null;
   contact_person?: string | null;
+  /** The gate or a landmark, for the driver. */
+  gate_note?: string | null;
   address?: string | null;
   phone?: string | null;
   /** ISO `YYYY-MM-DD`. */

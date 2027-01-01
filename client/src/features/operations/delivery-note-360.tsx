@@ -95,8 +95,9 @@ function DetailsTab({ note, countable, onJump }: { note: api.DeliveryNote; count
           <Fact label={tr("Planned Date")} value={note.delivery_date ? dateFmt(note.delivery_date) : null} />
           <Fact label={tr("Contact")} value={note.contact_person} />
           <Fact label={tr("Phone")} value={note.phone} />
+          <Fact label={tr("Gate or Landmark")} value={note.gate_note} />
           <Fact wide label={tr("Delivery Address")} value={note.address} />
-          <Fact label={tr("Town or Area")} value={note.city_zone} />
+          <Fact label={tr("Place of Delivery")} value={note.city_zone} />
         </dl>
       </Panel>
 
