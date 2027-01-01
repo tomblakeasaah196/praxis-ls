@@ -1,6 +1,7 @@
 "use strict";
 
 const { z } = require("zod");
+const { partySignatory } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 /**
@@ -60,6 +61,8 @@ const create = z
      */
     allow_paper: z.boolean().optional(),
     expires_in_days: z.number().int().min(1).max(365).optional(),
+    /** Who may sign it for the client, named here when nobody was listed yet (SIG-23). */
+    signatory: partySignatory.named.optional(),
     lang: z.enum(["fr", "en"]).optional(),
   })
   .strict()

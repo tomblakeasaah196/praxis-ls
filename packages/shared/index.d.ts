@@ -2700,7 +2700,32 @@ export type QuotationSendInput = {
   language?: "EN" | "FR";
   entity_id?: string | null;
   follow_up?: boolean;
+  /** Who may accept it for the client, when nobody is listed for its quotations yet. */
+  signatory?: NamedSignatory;
 };
+
+/** Who may sign for a client or a lead (schemas/party-signatory.js). */
+export type PartySignatoryPaper = "QUOTATION" | "TRANSIT_ORDER" | "DELIVERY_NOTE" | "OTHER";
+export type NamedSignatory = { full_name: string; role?: string | null; email: string };
+export type PartySignatoryInput = {
+  full_name: string;
+  role?: string;
+  email: string;
+  phone?: string;
+  /** None: every paper. */
+  papers?: PartySignatoryPaper[];
+};
+export type PartySignatoryPatch = Partial<
+  Omit<PartySignatoryInput, "role" | "phone"> & { role: string | null; phone: string | null; is_active: boolean }
+>;
+export declare namespace partySignatory {
+  const PAPERS: readonly PartySignatoryPaper[];
+  /** The kind a document type belongs to; anything not named is `OTHER`. */
+  function paperOf(docType: string): PartySignatoryPaper;
+  const create: z.ZodType<PartySignatoryInput, unknown>;
+  const update: z.ZodType<PartySignatoryPatch, unknown>;
+  const named: z.ZodType<NamedSignatory, unknown>;
+}
 
 /** Send to Client on a transit order or a delivery note (schemas/file-paper.js). */
 export type FilePaperSendInput = {
@@ -2716,6 +2741,8 @@ export type FilePaperSendInput = {
   sign_online?: boolean;
   /** Send it as a reply in this conversation, under its subject and from its mailbox. */
   conversation_id?: string | null;
+  /** Who may sign it for the client, when nobody is listed for this kind of paper yet. */
+  signatory?: NamedSignatory;
 };
 export declare namespace filePaper {
   /** Where a draft stands with its chain; null = not asked yet. */
@@ -2734,7 +2761,7 @@ export type InvoiceBillInput = { dictionary_item_id: string; doc_id: string; amo
 export type InvoiceBillUploadInput = { dictionary_item_id: string; amount?: number | null; note?: string | null };
 export type InvoiceBillChange = { dictionary_item_id: string; included?: boolean; amount?: number | null; note?: string | null };
 export type InvoiceBillReasonInput = { dictionary_item_id: string; reason: string | null };
-export type InvoicePackageSendInput = Omit<FilePaperSendInput, "sign_online">;
+export type InvoicePackageSendInput = Omit<FilePaperSendInput, "sign_online" | "signatory">;
 export declare namespace invoicePackage {
   /** The shortest reason that says something to the person who approves it. */
   const REASON_MIN: number;
@@ -3327,9 +3354,14 @@ export type ShipmentStartAnswers = {
   pickup_contact_phone?: string;
   delivery_contact_name?: string;
   delivery_contact_phone?: string;
+  /** Where the goods leave from, asked only when nobody knew it (OPS-13). */
+  origin_port?: string;
+  origin_place_id?: string;
+  origin_unknown?: true;
 };
 export declare namespace shipmentStart {
   const FIELDS: readonly (keyof ShipmentStartAnswers)[];
+  const ORIGIN_FIELDS: readonly (keyof ShipmentStartAnswers)[];
   const answers: z.ZodType<ShipmentStartAnswers, ShipmentStartAnswers>;
   function answeredAny(v: Record<string, unknown> | null | undefined): boolean;
 }

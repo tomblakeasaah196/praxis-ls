@@ -143,7 +143,7 @@ async function issue(repo, client, { partyId = null, userId = null, entityRef, c
     // minted for the email while the ROW's counters carry over.
     const code = mintCode();
     const otp = await repo.resendOtp(client, {
-      otpId: existing.otp_id, codeHash: hashCode(code), expiresAt: minutesFromNow(OTP.TTL_MINUTES),
+      otpId: existing.otp_id, codeHash: hashCode(code), expiresAt: minutesFromNow(OTP.TTL_MINUTES), sentTo,
     });
     return { otp, code, resent: true };
   }

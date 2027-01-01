@@ -29,6 +29,7 @@
 
 const { nested } = require("./helpers/nested-transaction");
 const { noBrowser } = require("./helpers/no-browser");
+const { listedSignatory } = require("./helpers/listed-signatory");
 const approvalChain = require("./helpers/approval-chain");
 const { settled, explained } = require("./helpers/settled-file");
 
@@ -111,7 +112,7 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
   /** Approved as the chain leaves it (it has its own suite), then sent. */
   async function send(id) {
     await c.query("UPDATE quotation SET approval_state = 'APPROVED' WHERE quotation_id = $1 AND status = 'DRAFT'", [id]);
-    return sending.send(c, { id, input: { to: "buyer@client.test", subject: "Your quotation", message: "Here it is.", follow_up: false }, actor, origin: "https://tenant.test", env: "live" });
+    return sending.send(c, { id, input: { to: "buyer@client.test", subject: "Your quotation", message: "Here it is.", follow_up: false, signatory: listedSignatory() }, actor, origin: "https://tenant.test", env: "live" });
   }
   async function invoiced(id) {
     await quotations.accept(c, { id, actor });

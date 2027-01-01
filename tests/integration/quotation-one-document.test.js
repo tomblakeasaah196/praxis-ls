@@ -37,6 +37,7 @@ const d = hasDb ? describe : describe.skip;
 const MIGRATIONS = path.resolve(__dirname, "..", "..", "migrations", "tenant");
 const { restoreRetiredSalesShapes } = require("./helpers/retired-sales-shapes");
 const { noBrowser } = require("./helpers/no-browser");
+const { listedSignatory } = require("./helpers/listed-signatory");
 const sqlOf = (name) => fs.readFileSync(path.join(MIGRATIONS, name), "utf8");
 const uid = () => crypto.randomUUID();
 const tag = () => crypto.randomBytes(3).toString("hex");
@@ -266,7 +267,7 @@ d("Sales lean revamp PR 4: quotations absorb proposals (real Postgres)", () => {
     const send = async (id, extra = {}) => {
       await c.query("UPDATE quotation SET approval_state = 'APPROVED' WHERE quotation_id = $1 AND status = 'DRAFT'", [id]);
       return sending.send(c, {
-        id, input: { to: `buyer-${tag()}@prospect.test`, subject: "Your quotation", message: "Here it is.", ...extra }, actor, origin: "https://tenant.test", env: "live",
+        id, input: { to: `buyer-${tag()}@prospect.test`, subject: "Your quotation", message: "Here it is.", signatory: listedSignatory(), ...extra }, actor, origin: "https://tenant.test", env: "live",
       });
     };
 

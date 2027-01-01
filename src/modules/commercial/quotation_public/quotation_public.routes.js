@@ -67,8 +67,8 @@ router.post("/:token/accept/start", answerLimit, body(shared.linkAcceptStart), a
   res.json({ data: await live(req, (c) => s.startAccept(c, { token: req.params.token, fullName: req.body.full_name, role: req.body.role || null, lang: lang(req) || "EN", tenantName: tenantName(req) })) });
 }));
 
-router.post("/:token/accept/resend", answerLimit, body(shared.revise), asyncHandler(async (req, res) => {
-  res.json({ data: await live(req, (c) => s.resendCode(c, { token: req.params.token, lang: lang(req) || "EN", tenantName: tenantName(req) })) });
+router.post("/:token/accept/resend", answerLimit, body(shared.linkResend), asyncHandler(async (req, res) => {
+  res.json({ data: await live(req, (c) => s.resendCode(c, { token: req.params.token, fullName: req.body.full_name || null, lang: lang(req) || "EN", tenantName: tenantName(req) })) });
 }));
 
 /** The code and the mark, as signature_public.complete takes them. */

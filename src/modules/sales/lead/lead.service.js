@@ -940,6 +940,8 @@ async function makeClient(client, { id, clientData = {}, actor = {}, strict = tr
     const clientId = created.client_id || created.id;
     const row = await repo.update(client, id, { client_id: clientId });
     await client.query("UPDATE quote_request SET client_id = $2, updated_at = now() WHERE lead_id = $1 AND client_id IS NULL", [id, clientId]);
+    // The people who may sign for it sign for the client now (16670).
+    await require("../../master/party_signatory/party_signatory.service").moveToClient(client, { leadId: id, clientId });
     // Its conversations: what the company writes and sends from now on is the
     // client's, and so is what it wrote before (31/12/2026). The lead's own
     // Emails tab reads both (lead.mail.js).

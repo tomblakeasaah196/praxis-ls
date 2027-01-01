@@ -30,6 +30,8 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/field";
 import { DateField } from "@/components/ui/date-field";
+import { OriginQuestion } from "@/components/ui/origin-question";
+import { NO_ORIGIN, originAnswer, type OriginAsked } from "@/lib/origin";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState, EmptyState } from "@/components/state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -271,14 +273,18 @@ function QuotationView({
         ) : null}
         {q.signature ? <SignedCard sig={q.signature} /> : null}
         {d.status === "REJECTED" && d.decline_reason ? <p className="text-sm text-muted-foreground">{d.decline_reason}</p> : null}
-        {starting ? (
+        {/* Asked on a later visit too, for as long as nobody knows where the goods leave from. */}
+        {starting || q.asks_origin ? (
           <Card padded>
             <ShipmentStep
               token={token}
               lang={q.language}
+              origin={q.asks_origin || null}
               onDone={(sent) => {
                 setStarting(false);
-                if (sent) setSaid(t("site.quotation.ship.sent"));
+                if (!sent) return;
+                setSaid(t("site.quotation.ship.sent"));
+                onChanged((was) => ({ ...was, asks_origin: null }));
               }}
             />
           </Card>
@@ -347,6 +353,7 @@ function useAnswerError() {
         const words = t(key);
         return { message: words === key ? t("site.quotation.otp.OTP_INVALID") : words, codeProblem: true, stale: false };
       }
+      if (code === "NOT_AUTHORISED_SIGNATORY") return { message: t("site.quotation.notListed"), codeProblem: false, stale: false };
       if (code === "SIGNING_UNAVAILABLE") return { message: t("site.quotation.signingUnavailable"), codeProblem: false, stale: false };
       if (code === "QUOTATION_ANSWERED") return { message: t("site.quotation.answeredAlready"), codeProblem: false, stale: true };
       if (code === "QUOTATION_EXPIRED" || (e instanceof PublicApiError && e.isNotFound))
@@ -474,7 +481,7 @@ function AcceptFlow({
 
   const resend = () =>
     run(async () => {
-      await resendCode(token, lang);
+      await resendCode(token, lang, who.full_name);
       setNote(t("site.quotation.resent"));
     });
 
@@ -598,12 +605,27 @@ function AcceptFlow({
 /**
  * After accepting: three optional questions that start the operations file
  * (E2E-37, owner answer 12). When the cargo is ready, and a name and a phone
- * at pickup and at delivery. Skip is always there, and the acceptance stands
- * whatever happens here: a failed send says so and still lets them go on.
+ * at pickup and at delivery. The acceptance stands whatever happens here: a
+ * failed send says so and lets them try again.
+ *
+ * With `origin`, one more question comes first and wants an answer: where the
+ * goods leave from (OPS-13). "I do not know it yet" is one, so there is no Skip.
  */
-function ShipmentStep({ token, lang, onDone }: { token: string; lang: PublicQuotation["language"]; onDone: (sent: boolean) => void }) {
+function ShipmentStep({
+  token,
+  lang,
+  origin,
+  onDone,
+}: {
+  token: string;
+  lang: PublicQuotation["language"];
+  origin: OriginAsked | null;
+  onDone: (sent: boolean) => void;
+}) {
   const { t } = useTranslation();
-  const [v, setV] = React.useState<Required<ShipmentAnswers>>({
+  const [from, setFrom] = React.useState(NO_ORIGIN);
+  const [missing, setMissing] = React.useState(false);
+  const [v, setV] = React.useState({
     cargo_ready_date: "",
     pickup_contact_name: "",
     pickup_contact_phone: "",
@@ -613,10 +635,16 @@ function ShipmentStep({ token, lang, onDone }: { token: string; lang: PublicQuot
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const set = (k: keyof ShipmentAnswers) => (e: React.ChangeEvent<HTMLInputElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
-  const given = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()]).filter(([, x]) => x !== "")) as ShipmentAnswers;
+  const leaves = origin ? originAnswer(from) : null;
+  const given: ShipmentAnswers = { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()]).filter(([, x]) => x !== "")), ...leaves };
   const any = Object.keys(given).length > 0;
 
   async function send() {
+    if (origin && !leaves) {
+      setMissing(true);
+      document.getElementById("ship-origin")?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -633,8 +661,9 @@ function ShipmentStep({ token, lang, onDone }: { token: string; lang: PublicQuot
     <div className="grid gap-4">
       <div>
         <h3 className="font-semibold tracking-tight">{t("site.quotation.ship.title")}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{t("site.quotation.ship.body")}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{origin ? t("site.quotation.ship.bodyAsked") : t("site.quotation.ship.body")}</p>
       </div>
+      {origin ? <OriginQuestion id="ship-origin" asked={origin} value={from} onChange={setFrom} missing={missing} /> : null}
       <div className="grid gap-1.5 sm:max-w-xs">
         <label htmlFor="ship-ready" className="field-label">{t("site.quotation.ship.ready")}</label>
         <DateField
@@ -654,12 +683,14 @@ function ShipmentStep({ token, lang, onDone }: { token: string; lang: PublicQuot
         </fieldset>
       ))}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => void send()} disabled={!any || busy} loading={busy}>
+        <Button onClick={() => void send()} disabled={(!any && !origin) || busy} loading={busy}>
           {t("site.quotation.ship.send")}
         </Button>
-        <Button variant="ghost" onClick={() => onDone(false)} disabled={busy}>
-          {t("site.quotation.ship.skip")}
-        </Button>
+        {origin ? null : (
+          <Button variant="ghost" onClick={() => onDone(false)} disabled={busy}>
+            {t("site.quotation.ship.skip")}
+          </Button>
+        )}
       </div>
       {error ? (
         <p role="alert" className="text-sm font-medium text-[rgb(var(--bad))]">

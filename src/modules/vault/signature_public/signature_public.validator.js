@@ -26,7 +26,11 @@ const query = z.object({
   e: z.enum(["sandbox", "live"]).optional(),
 });
 
-const otpBody = z.object({ lang: z.enum(["fr", "en"]).optional() }).strict();
+/** Their name comes with the request for a code: it says whose address on the list the code goes to (SIG-23). */
+const otpBody = z.object({
+  lang: z.enum(["fr", "en"]).optional(),
+  full_name: z.string().trim().min(1).max(200).optional(),
+}).strict();
 
 const verifyBody = z
   .object({

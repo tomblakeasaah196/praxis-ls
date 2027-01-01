@@ -11,6 +11,7 @@ import { parseAmount } from "./lib/numbers";
 import { errorText } from "./ui/kit";
 import { en, fr } from "./portal-copy";
 import { en as steps } from "@/components/quote/quote-steps-copy";
+import { en as port } from "@/components/ui/port-copy";
 
 import { PLATE_GROUND_FLOOR, SCRIM_DOOR_VEIL, SCRIM_DOOR_WASH, SCRIM_FLOOR } from "@/components/site/hero-scrim";
 
@@ -1067,12 +1068,16 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     await findByText(note);
   });
 
-  it("accepts by signing — the code, then the stamp — against the quotation's own endpoints", async () => {
+  it("accepts by signing — who, the code, then the stamp — against the quotation's own endpoints", async () => {
     const completed: unknown[] = [];
+    const started: unknown[] = [];
     stubApi(
       true,
       offerRoutes({
-        [`/portal/client/quotations/${Q}/sign`]: () => [200, { data: SIGN_START }],
+        [`/portal/client/quotations/${Q}/sign`]: (init?: RequestInit) => {
+          started.push(JSON.parse(String(init?.body)));
+          return started.length === 1 ? [403, { error: { code: "NOT_AUTHORISED_SIGNATORY", message: "x" } }] : [200, { data: SIGN_START }];
+        },
         [`/portal/client/quotations/${Q}/sign/complete`]: (init?: RequestInit) => {
           completed.push(JSON.parse(String(init?.body)));
           return [200, { data: { accepted: true, signature: null } }];
@@ -1080,11 +1085,17 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
       }),
     );
     sessionStorage.setItem("praxis.portal.token", "tok");
-    const { findByText, findByRole, getByRole, getByLabelText } = await mount(`/portal/quotations/${Q}`);
+    const { findByText, findByRole, findByLabelText, getByRole, getByLabelText } = await mount(`/portal/quotations/${Q}`);
     await findByText("Port charges");
     fireEvent.click(getByRole("button", { name: en.answer.acceptSign }));
+    // Only somebody their company named signs (SIG-23): refused, the sheet stays on the name.
+    fireEvent.change(await findByLabelText(en.answer.sign.name), { target: { value: "Somebody Else" } });
+    fireEvent.click(getByRole("button", { name: en.answer.sign.sendCode }));
+    await findByText(en.err.NOT_AUTHORISED_SIGNATORY);
+    fireEvent.change(getByLabelText(en.answer.sign.name), { target: { value: "Marie Nguema" } });
+    fireEvent.click(getByRole("button", { name: en.answer.sign.sendCode }));
     await findByText(en.answer.sign.sentTo.replace("{{email}}", "m***@acme.cm"));
-    expect(calls).toContain(`POST /portal/client/quotations/${Q}/sign`);
+    expect(started).toEqual([{ full_name: "Somebody Else" }, { full_name: "Marie Nguema" }]);
     fireEvent.change(getByLabelText(en.signin.digit.replace("{{n}}", "1")), { target: { value: "123456" } });
     fireEvent.click(getByRole("button", { name: en.common.next }));
     // Signing a quotation says it accepts THIS quotation.
@@ -1092,6 +1103,33 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     fireEvent.click(await findByRole("button", { name: en.answer.sign.submit }));
     await waitFor(() => expect(completed).toHaveLength(1));
     expect(completed[0]).toMatchObject({ code: "123456", preset_code: "STAMP", full_name: "Marie Nguema" });
+  });
+
+  it("once accepted, asks where the goods leave from while nobody knows it, and takes not known yet (OPS-13)", async () => {
+    const answers: unknown[] = [];
+    const quotation = { ...DETAIL.quotation, status: "ACCEPTED" };
+    stubApi(
+      true,
+      offerRoutes({
+        [`/portal/client/quotations/${Q}`]: () => [200, {
+          data: { ...DETAIL, quotation, asks_origin: answers.length ? null : { label: "Origin Rail Station", kind: null } },
+        }],
+        [`/portal/client/quotations/${Q}/shipment`]: (init?: RequestInit) => {
+          answers.push(JSON.parse(String(init?.body)));
+          return [200, { data: { saved: true } }];
+        },
+      }),
+    );
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText, findByLabelText, getByRole, queryByText } = await mount(`/portal/quotations/${Q}`);
+    await findByText(en.offer.originTitle);
+    fireEvent.click(getByRole("button", { name: en.offer.originSend }));
+    await findByText(port.unanswered);
+    expect(answers).toEqual([]);
+    fireEvent.click(await findByLabelText(port.unknown));
+    fireEvent.click(getByRole("button", { name: en.offer.originSend }));
+    await waitFor(() => expect(queryByText(en.offer.originTitle)).toBeNull());
+    expect(answers).toEqual([{ origin_unknown: true }]);
   });
 
   it("asks about the quotation in the chat, with the quotation as a chip on the first message only", async () => {

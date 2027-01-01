@@ -615,6 +615,31 @@ async function answerFrom(client, { id, role, value, actor = {} }) {
 }
 
 /**
+ * Where the goods leave from, as the client said it when accepting (OPS-13): the
+ * port, or that they do not know it yet, which the task to complete the file then
+ * says. Only while the file has none: whoever named one since knows better.
+ */
+async function originFromClient(client, { id, port = null, placeId = null, actor = {} }) {
+  const entry = { actorUserId: actor.user_id || null, outsider: !actor.user_id, moduleKey: events.MODULE, entityRef: "dossier:" + id };
+  const file = await atomically(client, async () => {
+    const before = await repo.getForUpdate(client, id);
+    if (!before || isTerminal(before.status) || before.pol_place_id || String(before.pol || "").trim()) return null;
+    if (!port) {
+      await audit(client, { ...entry, action: "dossier.origin_unknown", after: { origin_unknown: true } });
+      return before;
+    }
+    const after = await repo.update(client, id, { pol: port, pol_place_id: placeId });
+    await audit(client, { ...entry, action: events.UPDATED, before, after });
+    return after;
+  });
+  if (!file) return null;
+  const placed = port ? await resolvePlaces(client, file) : file;
+  if (port) await itinerary.sync(client, id);
+  await toComplete.settle(client, { file: placed, actor });
+  return placed;
+}
+
+/**
  * What is still open on a file, for the window that closes it (15758).
  *
  * @param mayApprove may this person close a file whose milestones are not done?
@@ -837,7 +862,7 @@ const inChargeCandidates = (client, q) => inCharge.candidates(client, q);
 /** The file's vault documents, for screens that must show what is attached. */
 const listDocuments = (client, id) => repo.vaultDocuments(client, id);
 module.exports = {
-  create, update, answerFrom, transition, closingCheck, get, list, listPaged, overview, listDocuments, inChargeCandidates,
+  create, update, answerFrom, originFromClient, transition, closingCheck, get, list, listPaged, overview, listDocuments, inChargeCandidates,
   // The creation wizard's lifecycle: open a draft, fill it in, promote it.
   // `create` stays for every caller that opens a file in one shot — the AI
   // path, the sales→operations handoff, imports.

@@ -645,6 +645,42 @@ describe("Send to Client", () => {
     expect(await screen.findByText("Sent to office@client.example.")).toBeInTheDocument();
   });
 
+  /** SIG-23: only somebody the client named may sign, so a paper nobody could sign does not leave. */
+  it("asks who may sign when nobody is listed, filled in from the contact, and lists them", async () => {
+    const user = userEvent.setup();
+    const signatories = { needed: true, company: "Acme", people: [] };
+    order({}, OPERATIONS, { ...routes, "/transit-orders/to-1/send-defaults": { ...DEFAULTS, signatories } });
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    const ask = await within(box).findByRole("region", { name: "Who May Sign" });
+    // The company's own address: a company does not sign, so its name is not offered as a person's.
+    await user.click(within(box).getByRole("button", { name: "Acme" }));
+    expect(within(ask).getByRole("textbox", { name: /Full Name/ })).toHaveValue("");
+    expect(within(ask).getByRole("textbox", { name: /Their Email/ })).toHaveValue("office@client.example");
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    expect(ask).toHaveTextContent("Their full name is required.");
+    expect(h.calls).toHaveLength(0);
+
+    await user.click(within(box).getByRole("button", { name: /Hervé Kamga/ }));
+    expect(within(ask).getByRole("textbox", { name: /Full Name/ })).toHaveValue("Hervé Kamga");
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body.signatory).toMatchObject({ full_name: "Hervé Kamga", email: "h.kamga@client.example" });
+  });
+
+  it("says who may sign when somebody is listed, and names nobody unless asked to", async () => {
+    const user = userEvent.setup();
+    const signatories = { needed: false, company: "Acme", people: [{ signatory_id: "s-1", full_name: "Awa Example", role: "Manager", email: "awa@client.example" }] };
+    order({}, OPERATIONS, { ...routes, "/transit-orders/to-1/send-defaults": { ...DEFAULTS, signatories } });
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    expect(await within(box).findByText(/Awa Example · Manager/)).toBeInTheDocument();
+    expect(within(box).queryByRole("textbox", { name: /Their Email/ })).toBeNull();
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body).not.toHaveProperty("signatory");
+  });
+
   it("asks nobody we do not know to sign online", async () => {
     const user = userEvent.setup();
     order({}, OPERATIONS, routes);

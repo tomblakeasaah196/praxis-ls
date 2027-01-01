@@ -10,7 +10,7 @@
  * Activity, Schedule Meeting, Request Costing, Request Documents, New
  * Quotation, Edit, Make Client, Archive). No avatar: a company has no picture,
  * and initials alone only take room. The tabs are everything that points
- * at the company (Activity, Requests, Quotations, Details).
+ * at the company (Activity, Emails, Requests, Quotations, Signatories, Details).
  *
  * A lead comes in, and it is worked from here to the win: documents asked for
  * and filed, costing asked of Operations (ENG-04) and quoted from, the win
@@ -88,6 +88,7 @@ import { quotationHref } from "@/lib/quotation-api";
 import { CLIENT_TYPE_LABEL } from "./lead-capture";
 import { NewMessageDialog } from "@/features/comms/inbox/composer/new-message";
 import { MailsTab } from "./lead-mails";
+import { SignatoriesTab } from "@/features/masterdata/signatories-tab";
 import { CreateQuotationDialog } from "@/features/costing/create-quotation";
 import { RequestCostingDialog } from "./request-costing-dialog";
 import { RequestDocumentsDialog } from "./request-documents-dialog";
@@ -103,7 +104,7 @@ import {
 } from "@/lib/costing-request-api";
 
 /** The five tabs (§3.2, and Emails since LED-03). Their values are the `?tab=` a link can carry. */
-export const LEAD_TABS = ["Activity", "Emails", "Requests", "Quotations", "Details"] as const;
+export const LEAD_TABS = ["Activity", "Emails", "Requests", "Quotations", "Signatories", "Details"] as const;
 type LeadTab = (typeof LEAD_TABS)[number];
 
 type Dialogs =
@@ -694,6 +695,12 @@ export function LeadRecordView({
     [lead0],
   );
 
+  /** The company's one contact, as somebody to copy from. */
+  const signers = React.useMemo(
+    () => (lead0?.contact_name ? [{ name: lead0.contact_name, email: lead0.email, phone: lead0.phone }] : []),
+    [lead0],
+  );
+
   const reload = React.useCallback(() => {
     res.reload();
     asksRes.reload();
@@ -892,6 +899,7 @@ export function LeadRecordView({
           ...(canSeeQuotes
             ? [{ value: "Quotations" as const, label: tr("Quotations"), count: d.counts.quotations }]
             : []),
+          { value: "Signatories", label: tr("Signatories") },
           { value: "Details", label: tr("Details") },
         ]}
       />
@@ -910,6 +918,8 @@ export function LeadRecordView({
         <RequestsTab d={d} asks={asks} onOpen={openRequest} />
       ) : tab === "Quotations" ? (
         <QuotationsTab d={d} />
+      ) : tab === "Signatories" ? (
+        <SignatoriesTab party="lead" id={l.lead_id} contacts={signers} canEdit={canEdit} />
       ) : (
         <DetailsTab d={d} canEdit={canEdit} onEdit={() => setDialog("edit")} />
       )}

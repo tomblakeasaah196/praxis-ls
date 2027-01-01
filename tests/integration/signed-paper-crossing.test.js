@@ -63,6 +63,7 @@ d("a paper signed and corrected at the same moment (SIG-01)", () => {
   });
   const ask = (id) => requests.create(b, {
     entityRef: refOf(id), docType: TYPE, actor: user,
+    signatory: { full_name: "Their Signatory", email: `client.${tag}@example.test`.toLowerCase() },
     parties: [{ party_kind: "COUNTERPARTY", source: "OVERRIDE", override_reason: "On the phone", full_name: "Their Signatory", email: `client.${tag}@example.test`.toLowerCase(), language: "en" }],
   });
   // The client has not signed it yet: it is unlocked to be corrected.

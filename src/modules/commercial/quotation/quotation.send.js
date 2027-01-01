@@ -22,6 +22,13 @@
  * arrived. In the TEST environment the engine withholds the mail and the
  * answer says `delivered: false`, never that it was delivered.
  *
+ * ── WHO MAY ACCEPT IT (SIG-23) ──────────────────────────────────────────────
+ *
+ * Only somebody the client told us may sign. When nobody is listed for its
+ * quotations, the window asks for one before it leaves, and `signatory` is them;
+ * without one it is refused and the quotation stays as it was. A quotation sent
+ * before the rule is accepted as it was, until it is sent again.
+ *
  * ── FROM WHICH ADDRESS, IN WHICH CONVERSATION (MAIL-1, MAIL-2) ──────────────
  *
  * The sender chooses the mailbox it leaves from; the window opens on the
@@ -58,6 +65,7 @@ const { numberedSubject } = require("@praxis/shared").paperSubjects;
 
 // Read when used: mail reaches back into the modules that send.
 const conversations = () => require("../../mail/mail/record-conversations");
+const signatories = require("../../master/party_signatory/party_signatory.service");
 
 const ref = (id) => "quotation:" + id;
 const service = () => require("./quotation.service");
@@ -153,6 +161,7 @@ async function defaults(client, { id, actor = {}, mail = null }) {
   const { q, contacts, addresses } = await about(client, id);
   return {
     contacts,
+    signatories: await signatories.forSending(client, { docType: "QUOTATION", entityRef: ref(id) }),
     from: await require("../../mail/mail/send-from").choices(client, { mail, actor, sendPoint: "quotation.sent", entityId: q.entity_id || null, prefer: "SALES" }),
     conversation: mail ? {
       suggested: q.dossier_id ? await mail((m) => conversations().suggested(m, { actor, file: `dossier:${q.dossier_id}`, addresses })) : null,
@@ -215,6 +224,7 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
     }
     // Our signature covers who it is for, its dates and its rate: signed, it goes out again as it is.
     const asItIs = firstSend || Boolean((await service().signature.read(client, id)).ours);
+    const listed = await signatories.ensure(client, { docType: "QUOTATION", entityRef: ref(id), named: input.signatory || null, actor });
     let q = firstSend ? await service().issue(client, { before, entityId: input.entity_id || null, actor }) : before;
     // The subject names the quotation (E2E-25): a draft has no number until
     // this send gives it one, so the number joins the subject here.
@@ -225,6 +235,7 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
       sent_to: input.to,
       sent_cc: input.cc && input.cc.length ? input.cc : null,
       sent_subject: subject,
+      requires_signatory: Boolean(listed),
       // Sent again, it goes out as the records read today (`issue` did it the first time).
       ...(firstSend ? {} : { sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id) }),
       ...(asItIs ? {} : {

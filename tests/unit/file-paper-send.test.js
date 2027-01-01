@@ -59,6 +59,9 @@ jest.mock("../../src/modules/mail/mail/record-conversations", () => ({
 
 jest.mock("../../src/modules/mail/mail/send-from", () => ({ choices: jest.fn(async () => ({ mailboxes: [], company: "ops@company.test", selected: null })) }));
 
+const mockSignatories = { forSending: jest.fn(async () => ({ needed: false, company: "A client", people: [] })) };
+jest.mock("../../src/modules/master/party_signatory/party_signatory.service", () => mockSignatories);
+
 const { paperSend } = require("../../src/modules/operations/_shared/paper-send");
 const { emitEvent } = require("../../src/shared/events/emit");
 const email = require("../../src/services/email.service");
@@ -180,6 +183,12 @@ describe("signing online from the email", () => {
     expect(mail.text).toContain("Vérifier et signer");
   });
 
+  test("whoever the window named to sign goes with the request (SIG-23)", async () => {
+    const signatory = { full_name: "Paul Director", role: "Director", email: "paul@client.test" };
+    await send({ signatory });
+    expect(signing.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ signatory }));
+  });
+
   test("a paper sent from TEST carries a link that opens in TEST (SIG-04)", async () => {
     await send({}, { env: "sandbox" });
     expect(email.send.mock.calls[0][1].html).toContain("/sign/a%20token%2Fwith%2Bsigns?e=sandbox");
@@ -295,6 +304,14 @@ describe("what the dialog opens on", () => {
       subject: { EN: "Transit order // Signature required", FR: "Ordre de transit // Signature requise" },
       sign_online: { available: true, reason: null },
     });
+  });
+
+  test("who may sign it for the client, and whether the window must ask for one first (SIG-23)", async () => {
+    mockSignatories.forSending.mockResolvedValueOnce({ needed: true, company: "A client", people: [] });
+    await expect(paper().defaults(client(), { id: ID, may: true })).resolves.toMatchObject({ signatories: { needed: true, company: "A client" } });
+    expect(mockSignatories.forSending).toHaveBeenCalledWith(expect.anything(), { docType: "TRANSIT_ORDER", entityRef: `transit_order:${ID}` });
+    // Nobody is asked to sign online: there is nobody to name.
+    await expect(paper().defaults(client(), { id: ID })).resolves.toMatchObject({ signatories: null });
   });
 
   test("sent before: the same person again", async () => {

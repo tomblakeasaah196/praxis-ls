@@ -122,7 +122,7 @@ schemas.aiSignedCopy = schemas.signedCopy.extend({ delivery_note_id: z.string().
 schemas.aiApproval = z.object({ delivery_note_id: z.string().guid() });
 schemas.aiUnlock = filePaper.unlock.extend({ delivery_note_id: z.string().guid() });
 // The assistant sends the note; asking the client to sign is a person's to tick.
-schemas.aiSend = filePaper.send.omit({ sign_online: true, bcc: true, from_connection_id: true, conversation_id: true }).extend({ delivery_note_id: z.string().guid() });
+schemas.aiSend = filePaper.send.omit({ sign_online: true, signatory: true, bcc: true, from_connection_id: true, conversation_id: true }).extend({ delivery_note_id: z.string().guid() });
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);

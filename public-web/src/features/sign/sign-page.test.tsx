@@ -123,10 +123,55 @@ describe("signing from the link", () => {
     expect(screen.getByText("A4B7-K92M-XQ1P").getAttribute("href")).toBe("/v/A4B7K92MXQ1P");
     const sent = calls.filter((c) => c.method === "POST").map((c) => [c.path.replace(`${BASE}/`, ""), c.body]);
     expect(sent).toEqual([
-      ["otp", {}],
+      ["otp", { full_name: "Marie Test" }],
       ["verify", { code: "123456" }],
       ["complete", { preset_code: "STAMP", full_name: "Marie Test", party_role: "Finance", lang: "en" }],
     ]);
+  });
+
+  /** SIG-23: only somebody the company named signs, with a code sent to that person. */
+  describe("where the company named who may sign", () => {
+    const LISTED = { full_name: "Marie Test", party_role: "Finance", email_masked: "m••••@client.test", listed_only: true };
+    const refused = { error: { code: "NOT_AUTHORISED_SIGNATORY", message: "Not on the list." } };
+    const nameIt = async (name: string) => fireEvent.change(await screen.findByLabelText(new RegExp(L(en.name))), { target: { value: name } });
+    const post = (calls: { method: string; path: string; body?: unknown }[], path: string) => calls.filter((c) => c.path === `${BASE}/${path}`).map((c) => c.body);
+
+    it("sends the code to the person typed, and says where; the address the paper went to is not named", async () => {
+      const calls = stub({
+        [`GET ${BASE}`]: [[200, READ({ signer: LISTED })]],
+        [`POST ${BASE}/otp`]: [[200, { sent_to: "p••••@client.test", expires_at: "2099-01-01T00:00:00Z", resends_remaining: 3, verified_at: null }]],
+      });
+      open();
+      expect(await screen.findByText(en.codeGoesListed)).toBeTruthy();
+      expect(screen.queryByText(/m••••@client.test/)).toBeNull();
+      await nameIt("Paul Director");
+      fireEvent.click(screen.getByRole("button", { name: L(en.sendCode) }));
+      expect(await screen.findByText("We sent a 6-digit code to p••••@client.test.")).toBeTruthy();
+      expect(post(calls, "otp")).toEqual([{ full_name: "Paul Director" }]);
+    });
+
+    it("refuses anybody else in plain words, and stays on their name", async () => {
+      stub({ [`GET ${BASE}`]: [[200, READ({ signer: LISTED })]], [`POST ${BASE}/otp`]: [[403, refused]] });
+      open();
+      await nameIt("Somebody Else");
+      fireEvent.click(screen.getByRole("button", { name: L(en.sendCode) }));
+      expect((await screen.findByRole("alert")).textContent).toBe(en.notListed);
+      expect(screen.getByRole("button", { name: L(en.sendCode) })).toBeTruthy();
+    });
+
+    it("asks for another code when the name changes, even after one was accepted", async () => {
+      const calls = stub({
+        [`GET ${BASE}`]: [[200, READ({ signer: LISTED, otp: { sent_to: "m••••@client.test", expires_at: "2099-01-01T00:00:00Z", resends_remaining: 3, verified_at: "2026-12-26T09:00:00Z" } })]],
+        [`POST ${BASE}/otp`]: [[200, { sent_to: "p••••@client.test", expires_at: "2099-01-01T00:00:00Z", resends_remaining: 3, verified_at: null }]],
+      });
+      open();
+      expect(await screen.findByRole("button", { name: L(en.next) })).toBeTruthy();
+      await nameIt("Paul Director");
+      expect(screen.queryByRole("button", { name: L(en.next) })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: L(en.sendCode) }));
+      expect(await screen.findByText("We sent a 6-digit code to p••••@client.test.")).toBeTruthy();
+      expect(post(calls, "otp")).toEqual([{ full_name: "Paul Director" }]);
+    });
   });
 
   /** DEL-05: the paper has a space for them, so the page has one too. */
