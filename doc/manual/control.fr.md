@@ -45,7 +45,7 @@ Overview compte ce qui demande votre attention, et chaque chiffre ouvre l'onglet
 | **Open Compliance Flags** (« Alertes de conformité ouvertes ») | Les problèmes trouvés par les contrôles de conformité et que personne n'a traités ([Alertes de conformité](#ctl-flags)) |
 | **Documents** | Les documents de votre Library, et combien sont arrivés ce mois-ci |
 | **AI Spend This Month** (« Dépense IA ce mois-ci ») | Ce que l'IA Praxis a coûté ce mois-ci, et le budget auquel elle s'arrête ([AI Control](#ctl-ai)) |
-| **Recent Documents** (« Documents récents ») | Les derniers documents classés. Appuyez sur l'un d'eux pour le lire |
+| **Recent Documents** (« Documents récents ») | Les derniers documents que vous avez ouverts dans la bibliothèque. Appuyez sur l'un d'eux pour le lire. Le message **Nothing uploaded yet.** (« Rien n'a encore été importé. ») veut dire que vous n'en avez ouvert aucun |
 
 Vous voyez les chiffres de ce que vous pouvez ouvrir : une personne qui ne peut pas ouvrir Approvals n'a pas
 **Approvals Waiting**.
@@ -70,7 +70,7 @@ modification ([Confirmer une modification](#ai-confirm)). Cette section décrit 
 |---|---|
 | **Pending** (« En attente »), **To Validate** (« À valider »), **To Approve** (« À approuver ») | Combien attendent, et combien à chaque type d'étape. Appuyez sur l'un d'eux pour ne voir que celles-là |
 | Le champ de recherche | Trouve une demande par son numéro, son client ou la personne qui l'a faite |
-| **Item** (« Élément ») | Ce qui attend : la fiche et la modification, par exemple une demande de congé avec ses dates. Une facture, une facture fournisseur ou une autre pièce d'argent dit à qui elle se rapporte, son numéro et sa date ; une facture, de client ou de fournisseur, dit aussi son dossier. Un document qui reçoit son numéro à l'approbation n'en a pas encore : il est désigné par son client, son fournisseur ou son dossier, par exemple *Payment request for SLS-OPS-2026-0012* |
+| **Item** (« Élément ») | Ce qui attend : la fiche et la modification, par exemple une demande de congé avec ses dates. Une facture, une facture fournisseur ou une autre pièce d'argent dit à qui elle se rapporte, son numéro et sa date ; une facture, de client ou de fournisseur, dit aussi son dossier. Une facture qui diffère de son devis dit pourquoi en dessous : *Differs from the quotation: …* (« Diffère du devis : … »). Un document qui reçoit son numéro à l'approbation n'en a pas encore : il est désigné par son client, son fournisseur ou son dossier, par exemple *Payment request for SLS-OPS-2026-0012* |
 | **Approval Chain** (« Circuit d'approbation ») | Le circuit sur lequel elle se trouve ([Circuits d'approbation](#ctl-chains)), et en dessous l'étape atteinte : **Validate** (« Valider ») ou **Approve** (« Approuver »), et son numéro. **Line Manager** (« Responsable hiérarchique ») quand elle attend le responsable du demandeur, **You, as Line Manager** (« Vous, comme responsable hiérarchique ») quand c'est vous. **On Its Screen** (« À décider sur la fiche ») quand elle se décide sur son propre écran |
 | **Raised By** (« Demandé par ») | Qui a demandé. **You** (« Vous ») quand c'est vous |
 | **Amount · XAF** (« Montant · XAF ») | Son montant, quand elle en a un |
@@ -98,7 +98,7 @@ propre demande.
 
    | Élément | Ce qu'il montre |
    |---|---|
-   | **Details** (« Détails ») | Les informations de la fiche : son client ou son fournisseur, son dossier, son montant, ses dates. Pour une demande de congé, les jours demandés et le solde |
+   | **Details** (« Détails ») | Les informations de la fiche : son client ou son fournisseur, son dossier, son montant, ses dates. Pour une facture qui diffère de son devis, **Why It Differs from the Quotation** (« Pourquoi elle diffère du devis »). Pour une demande de congé, les jours demandés et le solde |
    | **This Request** (« Cette demande ») | Qui a demandé, depuis quand, le circuit d'approbation et l'étape |
    | **Refused Before** (« Déjà refusé ») | La demande a été refusée puis renvoyée : qui l'a refusée, quand et pourquoi |
    | **Changed Since It Was Refused** (« Modifié depuis le refus ») | Ce que son auteur a corrigé dans un chiffrage depuis ce refus |
@@ -796,7 +796,7 @@ le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter �
 1: Les demandes qui attendent une décision
 2: Les problèmes trouvés par les contrôles
 3: Ce que l'IA Praxis a coûté
-4: Les derniers documents classés
+4: Les derniers documents que vous avez ouverts
 ```
 
 ```legend ctl-approvals

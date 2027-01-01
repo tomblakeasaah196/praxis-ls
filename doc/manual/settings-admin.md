@@ -591,9 +591,9 @@ open: /settings/numbering?tab=signatures
 as: josiane
 device: desktop
 marks:
-  1: tab "Signatures" | The signature boxes of every paper
-  2: text "Our Signature" | Your company's box
-  3: text "Others Who Sign" | The client's or the supplier's box
+  1: button "Signatures" | The signature boxes of every paper
+  2: :text("Our Signature"):visible | Your company's box
+  3: :text("Others Who Sign"):visible | The client's or the supplier's box
 ```
 
 ```shot set-templates

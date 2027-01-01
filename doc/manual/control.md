@@ -50,7 +50,7 @@ Overview counts what wants attention, and each figure opens the tab it counts.
 | **Open Compliance Flags** | Problems the compliance checks found and nobody has dealt with ([Compliance Flags](#ctl-flags)) |
 | **Documents** | The documents in your Library, and how many arrived this month |
 | **AI Spend This Month** | What Praxis AI cost this month, and the budget it stops at ([AI Control](#ctl-ai)) |
-| **Recent Documents** | The last documents filed. Press one to read it |
+| **Recent Documents** | The last documents you opened in the Library. Press one to read it. **Nothing uploaded yet.** there means you have opened none |
 
 You see the figures for what you can open: someone who cannot open Approvals has no **Approvals
 Waiting**.
@@ -74,7 +74,7 @@ Deciding one is explained where you meet it: from **Awaiting Me** on your day
 |---|---|
 | **Pending**, **To Validate**, **To Approve** | How many wait, and how many at each kind of step. Press one to see only those |
 | The search box | Finds a request by its number, its client or who asked |
-| **Item** | What waits: the record and the change, such as a leave request with its dates. An invoice, a supplier's bill or another record of money says whose it is, its number and its day; an invoice or a bill also says its operations file. A paper that gets its number at its approval has none yet: it goes by its client, its supplier or its file, such as *Payment request for SLS-OPS-2026-0012* |
+| **Item** | What waits: the record and the change, such as a leave request with its dates. An invoice, a supplier's bill or another record of money says whose it is, its number and its day; an invoice or a bill also says its operations file. An invoice that differs from its quotation says why under it: *Differs from the quotation: …*. A paper that gets its number at its approval has none yet: it goes by its client, its supplier or its file, such as *Payment request for SLS-OPS-2026-0012* |
 | **Approval Chain** | The chain it is on ([Approval Chains](#ctl-chains)), and under it the step it has reached: **Validate** or **Approve**, and its number. **Line Manager** when it waits for the requester's manager, **You, as Line Manager** when that is you. **On Its Screen** when it is decided on its own screen |
 | **Raised By** | Who asked. **You** when it was you |
 | **Amount · XAF** | Its amount, when it has one |
@@ -102,7 +102,7 @@ item.
 
    | Part | What it shows |
    |---|---|
-   | **Details** | The facts of the record: its client or supplier, its file, its amount, its dates. For a leave request, the days asked for and the balance |
+   | **Details** | The facts of the record: its client or supplier, its file, its amount, its dates. For an invoice that differs from its quotation, **Why It Differs from the Quotation**. For a leave request, the days asked for and the balance |
    | **This Request** | Who asked, since when, the approval chain and the step |
    | **Refused Before** | It was refused and sent again: who refused it, when and why |
    | **Changed Since It Was Refused** | What its author corrected in a costing since that refusal |
@@ -752,14 +752,19 @@ asks first, and **Set Budget and Stop** confirms.
 
 ```shot ctl-overview
 open: /control/overview
-as: patrick
-env: live
+as: josiane
 device: desktop
+do:
+  - click: button "Open Library"
+  - wait: css=button[aria-label="Zoom In"]:not([disabled])
+  - click: [aria-label^="Back"]
+  - wait: text "Recent Documents"
+  - wait: 2000
 marks:
   1: text "Approvals Waiting" | Requests waiting for a decision
   2: text "Open Compliance Flags" | Problems found by the checks
   3: text "AI Spend This Month" | What Praxis AI cost
-  4: text "Recent Documents" | The last documents filed
+  4: text "Recent Documents" | The last documents you opened
 ```
 
 ```shot ctl-approvals
@@ -777,11 +782,12 @@ marks:
 ```shot ctl-approval-review
 open: /control/approvals
 as: patrick
-device: both
+device: desktop
 do:
-  - click: :text("Transit order for")
+  - click: :text("Transit order for"):visible
   - wait: dialog
-  - wait: 9000
+  - wait: css=button[aria-label="Zoom In"]:not([disabled])
+  - wait: 1500
 crop: modal
 marks:
   1: text "This Request" | Who asked, and the step
@@ -848,7 +854,7 @@ marks:
   1: button "New User" | Add a person
   2: text "Archived" | People removed
   3: searchbox "Search name or email…" | Finds a person
-  4: text "Serge Ndzana" | Press a person to open their page
+  4: text "Brice Mbarga" | Press a person to open their page
 ```
 
 ```shot ctl-user-new

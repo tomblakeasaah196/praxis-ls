@@ -69,7 +69,7 @@ choisissez ouvert à côté de la liste.
 | **Upload Documents** (« Importer des documents ») | Classe de nouveaux documents ([Importer des documents](#lib-upload)) |
 
 Un document est nommé d'après sa fiche : son type, son numéro et à qui il appartient, par exemple
-*Business Licence / RCCM RC/DLA/1948/B/0012 · Brasseries du Cameroun SA*. Un fichier classé dans la seule
+*Business Licence / RCCM RC/DLA/2016/B/0417 · Brasseries Mont Fébé SA*. Un fichier classé dans la seule
 bibliothèque garde le titre qu'on lui a donné.
 
 Un document ouvert depuis Ctrl+K, une notification ou l'IA Praxis s'ouvre ici, même s'il n'est pas sur la page

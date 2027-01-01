@@ -66,7 +66,7 @@ Documents lists the documents you may open, newest first, with the one you pick 
 | **Upload Documents** | Files new documents ([Upload Documents](#lib-upload)) |
 
 A document is named from its record: its type, its number and who it belongs to, such as *Business
-Licence / RCCM RC/DLA/1948/B/0012 · Brasseries du Cameroun SA*. A file filed on the Library alone keeps
+Licence / RCCM RC/DLA/2016/B/0417 · Brasseries Mont Fébé SA*. A file filed on the Library alone keeps
 the title it was given.
 
 A document from Ctrl+K, a notification or Praxis AI opens here, even when it is not on the page of the list
@@ -481,7 +481,7 @@ device: desktop
 do:
   - fill: textbox "Search name, number or party" = RC/DLA/1948
   - wait: 1500
-  - click: text "Business Licence / RCCM RC/DLA/1948/B/0012 · Brasseries du Cameroun SA"
+  - click: text "Business Licence / RCCM RC/DLA/1948/B/0012 · Brasseries Mont Fébé SA"
   - wait: 1500
 crop: viewport
 marks:
@@ -499,6 +499,7 @@ do:
   - fill: textbox "Search name, number or party" = Port Tariff 2027
   - wait: 1500
   - click: text "Port Tariff 2027"
+  - wait: css=button[aria-label="Zoom In"]:not([disabled])
   - wait: 1500
   - scroll: text "Versions"
 crop: viewport
@@ -512,7 +513,8 @@ do:
   - fill: textbox "Search name, number or party" = Port Tariff 2027
   - wait: 1500
   - click: text "Port Tariff 2027"
-  - wait: 2500
+  - wait: css=button[aria-label="Zoom In"]:not([disabled])
+  - wait: 1500
   - click: button "Full Screen"
   - wait: 3000
 crop: viewport
@@ -558,7 +560,7 @@ device: desktop
 do:
   - fill: textbox "Search name, number or party" = RC/DLA/1948
   - wait: 1500
-  - click: text "Business Licence / RCCM RC/DLA/1948/B/0012 · Brasseries du Cameroun SA"
+  - click: text "Business Licence / RCCM RC/DLA/1948/B/0012 · Brasseries Mont Fébé SA"
   - wait: 1000
   - click: button "Remove"
   - wait: dialog
@@ -585,7 +587,7 @@ as: josiane
 marks:
   1: searchbox "Search the Trash" | Find a removed document
   2: button "Restore" | Put it back where it was
-  3: text "Days Left" | Before it is deleted for good
+  3: text=/^\d+ days$/ >> visible=true | Before it is deleted for good
 ```
 
 ```shot lib-trash-accountant
