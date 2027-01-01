@@ -29,39 +29,35 @@ const REFRESH_KEY = "praxis.refresh";
 /** Written by builds before the two-hour ceiling; read once to clean it up. */
 const LEGACY_PERSIST_KEY = "praxis.refresh.persist";
 const ENV_KEY = "praxis.env"; // 'live' | 'sandbox' (X-Praxis-Env)
+const WINDOW_ENV_KEY = "praxis.env.window"; // the same, for this window alone
 
 let accessToken: string | null = null;
 let locked = false;
 
 /**
- * TEST or LIVE is ONE key shared by every window of this origin: Chrome tabs
- * and the installed app (PWA) alike. Live QA-7, 08/12/2026: the owner switched
- * the PWA to LIVE while a Chrome tab sat on TEST, and the Chrome tab went on
- * showing its TEST banner while every request it sent read the shared key and
- * went to LIVE. A save there would have written LIVE data from a screen that
- * said TEST.
+ * TEST or LIVE belongs to the WINDOW. Two places hold it:
  *
- * A window's environment is the one it is SHOWING. The `storage` event fires
- * only in the OTHER windows of the origin, so when it reports a change to the
- * key this window pins the value it was using (the event's `oldValue`) and
- * keeps sending that, then says so through `ENV_ELSEWHERE_EVENT` so the shell
- * can tell the person. A new window, or this one after a reload, opens in the
- * last environment chosen anywhere, as before. This window's own switch
- * (`setEnv`, then a reload) clears the pin.
+ *   · `praxis.env.window` in sessionStorage: what THIS window shows. The browser
+ *     keeps it through a reload, an app update and a tab it put to sleep, and
+ *     gives every new window an empty one (a duplicated tab is a copy of the
+ *     window, and keeps what it showed).
+ *   · `praxis.env` in localStorage: the last one chosen anywhere, shared by
+ *     every window of this origin, Chrome tabs and the installed app alike. It
+ *     only decides what a NEW window opens in.
+ *
+ * Live QA-7, 08/12/2026: the owner switched the PWA to LIVE while a Chrome tab
+ * sat on TEST, and the Chrome tab went on showing its TEST banner while every
+ * request it sent read the shared key and went to LIVE. The window was then
+ * held to its own in memory, which the next reload lost: after an update, a
+ * window that had been on TEST came back on LIVE without a word (APP-23). So it
+ * is written down for the window as soon as the page starts, not only when
+ * somebody presses the switch: a sleeping tab never hears of the other's switch.
+ *
+ * The `storage` event fires only in the OTHER windows of the origin. This one
+ * says so through `ENV_ELSEWHERE_EVENT`, and changes nothing else.
  */
-let pinnedEnv: string | null = null;
+let windowEnv: string | null = null;
 export const ENV_ELSEWHERE_EVENT = "praxis:env-changed-elsewhere";
-if (typeof window !== "undefined") {
-  window.addEventListener("storage", (e: StorageEvent) => {
-    if (e.key !== ENV_KEY || e.storageArea !== window.localStorage) return;
-    const ours = pinnedEnv ?? (e.oldValue || "live");
-    const theirs = e.newValue || "live";
-    pinnedEnv = ours;
-    if (theirs !== ours) {
-      window.dispatchEvent(new CustomEvent(ENV_ELSEWHERE_EVENT, { detail: { ours, theirs } }));
-    }
-  });
-}
 
 function safe<T>(fn: () => T, fallback: T): T {
   try {
@@ -70,6 +66,34 @@ function safe<T>(fn: () => T, fallback: T): T {
     /* @silent:storage — private mode / blocked storage; behave as empty. */
     return fallback;
   }
+}
+
+/** What this window shows, settled once: its own from before a reload, or the
+    last one chosen anywhere when it is new. */
+function settleEnv(): string {
+  const env =
+    safe(() => sessionStorage.getItem(WINDOW_ENV_KEY), null) ||
+    safe(() => localStorage.getItem(ENV_KEY), null) ||
+    "live";
+  keepEnv(env);
+  return env;
+}
+
+function keepEnv(env: string): void {
+  windowEnv = env;
+  safe(() => sessionStorage.setItem(WINDOW_ENV_KEY, env), undefined);
+}
+
+if (typeof window !== "undefined") {
+  settleEnv();
+  window.addEventListener("storage", (e: StorageEvent) => {
+    if (e.key !== ENV_KEY || e.storageArea !== window.localStorage) return;
+    const ours = tokenStore.getEnv();
+    const theirs = e.newValue || "live";
+    if (theirs !== ours) {
+      window.dispatchEvent(new CustomEvent(ENV_ELSEWHERE_EVENT, { detail: { ours, theirs } }));
+    }
+  });
 }
 
 export const tokenStore = {
@@ -115,10 +139,16 @@ export const tokenStore = {
     locked = v;
   },
 
-  getEnv: () => pinnedEnv ?? (safe(() => localStorage.getItem(ENV_KEY), null) || "live"),
+  getEnv: (): string => windowEnv ?? settleEnv(),
   setEnv: (e: string) => {
-    pinnedEnv = null;
+    keepEnv(e);
     safe(() => localStorage.setItem(ENV_KEY, e), undefined);
+  },
+  /** Signed out, here or from another window: the next sign-in here starts as a new window
+      would. A lock never calls this, and the person comes back where they were. */
+  forgetEnv: () => {
+    windowEnv = null;
+    safe(() => sessionStorage.removeItem(WINDOW_ENV_KEY), undefined);
   },
 
   clear: () => {

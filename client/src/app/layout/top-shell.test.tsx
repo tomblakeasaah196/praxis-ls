@@ -76,6 +76,7 @@ vi.mock("@/app/branding/branding-context", async () => {
 import { AppShell } from "./app-shell";
 import i18n from "@/lib/i18n";
 import { searchKeys } from "@/lib/keys";
+import { tokenStore } from "@/lib/token-store";
 
 /** Selectors the `.wco` no-drag rule in index.css covers. Kept in step with it
  *  deliberately: if someone narrows the CSS, this list is where they will see
@@ -514,11 +515,12 @@ describe("search and the environment control", () => {
   const originalLocation = window.location;
 
   beforeEach(() => {
-    // `tokenStore` reads the environment out of localStorage when the shell
-    // mounts, and these tests write it. Without this, whichever test switched
-    // last decides which environment the next one starts in — and half of them
-    // are about which direction the switch goes.
+    // `tokenStore` keeps this window's environment, and these tests switch it.
+    // Without this, whichever test switched last decides which environment the
+    // next one starts in — and half of them are about which direction the
+    // switch goes.
     localStorage.clear();
+    tokenStore.forgetEnv();
     // jsdom's `location.reload` is "not implemented" and throws. The switch
     // ends in a reload, so it is replaced with a spy — the same shape
     // nav-refresh.test.tsx uses — and put back after each test.
@@ -659,7 +661,7 @@ describe("search and the environment control", () => {
   });
 
   it("asks in the other direction too — TEST back to LIVE is not a free action", async () => {
-    localStorage.setItem("praxis.env", "sandbox");
+    tokenStore.setEnv("sandbox");
     const { container } = renderShell();
     expect(chipIn(container)).toHaveTextContent("TEST");
 
@@ -699,7 +701,7 @@ describe("search and the environment control", () => {
   it("routes the sandbox banner's way out through the same dialog", async () => {
     // The banner used to call `switchEnv("live")` straight from its onClick, so
     // a phone had two routes between environments and only one of them asked.
-    localStorage.setItem("praxis.env", "sandbox");
+    tokenStore.setEnv("sandbox");
     renderShell();
 
     await userEvent.click(screen.getByRole("button", { name: "Switch to live" }));
