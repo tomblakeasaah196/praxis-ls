@@ -516,7 +516,14 @@ function ReasonModal({
         {told && <Callout tone="warn">{tr("Write the reason, or correct the amount, to go on.")}</Callout>}
         {owes && (
           <Field label={tr("Reason")} required>
-            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
+            <Textarea
+              // The window opens by itself, and its first stop would be the ⓘ beside the title.
+              // eslint-disable-next-line jsx-a11y/no-autofocus
+              autoFocus
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              rows={3}
+            />
           </Field>
         )}
         {owes && candidates.length > 1 && (
@@ -745,6 +752,7 @@ function FileSheet() {
   const [toExplain, setToExplain] = React.useState<{ id: string; asked: boolean }[]>([]);
   const [keeping, setKeeping] = React.useState<Record<string, Keeping | undefined>>({});
   const [ask, askUi] = usePrompt();
+  const [confirm, confirmUi] = useConfirm();
   const [rejectOpen, setRejectOpen] = React.useState(false);
   const [settleOpen, setSettleOpen] = React.useState(false);
   const [fullViewOpen, setFullViewOpen] = React.useState(false);
@@ -889,6 +897,26 @@ function FileSheet() {
       const { [id]: _drop, ...rest } = d;
       return rest;
     });
+  }
+
+  /** It leaves their hands here, so the two figures Finance will look at are said first. */
+  async function submit() {
+    const send = () => run(() => api.submitReconciliation(dossierId));
+    // Something is missing: the server says what, and there is nothing to agree to yet.
+    if (s?.blockers?.length || unaccounted.length) return void (await send());
+    const grade = s?.grades.accountability;
+    const figures = { spent: money(live.actual, currency), left: money(live.outstanding, currency), cash: money(grade?.amount ?? 0, currency) };
+    const ok = await confirm({
+      title: tr("Send this reconciliation to Finance?"),
+      body:
+        grade?.key === "UNCONFIRMED"
+          ? tv("{{spent}} was spent. {{cash}} of it is cash paid out that nobody confirmed line by line: sending the sheet confirms it. The figures are locked until Finance settles the file or sends it back.", figures)
+          : live.outstanding > 0
+          ? tv("{{spent}} was spent, and {{left}} is still to be handed back. The figures are locked until Finance settles the file or sends it back.", figures)
+          : tv("{{spent}} was spent, and all the cash is accounted for. The figures are locked until Finance settles the file or sends it back.", figures),
+      confirmLabel: tr("Submit to Finance"),
+    });
+    if (ok) await send();
   }
 
   /** One day for every line that cost something, asked once. */
@@ -1060,7 +1088,7 @@ function FileSheet() {
                 busy={busy}
                 next={
                   editable
-                    ? { label: tr("Submit to Finance"), onSelect: () => void run(() => api.submitReconciliation(dossierId)), loading: busy }
+                    ? { label: tr("Submit to Finance"), onSelect: () => void submit(), loading: busy }
                     : s.status === "SUBMITTED" && can("validate")
                       ? { label: tr("Settle"), onSelect: () => openAfresh(setSettleOpen), loading: busy }
                       : null
@@ -1350,6 +1378,7 @@ function FileSheet() {
         />
       )}
       {askUi}
+      {confirmUi}
       {rejectOpen && (
         <SendBackModal
           busy={busy}
