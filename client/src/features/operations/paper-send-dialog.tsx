@@ -11,7 +11,7 @@
 import * as React from "react";
 import { filePaper, type FilePaperSendInput } from "@shared";
 import { ContactPicks } from "@/components/mail/contact-picks";
-import { Recipients, Sending, SenderFields } from "@/components/mail/email-sender";
+import { Recipients, SenderFields, Sending, SendRefused } from "@/components/mail/email-sender";
 import { chooseConversation, NO_CHOICE, useRecipients, useSender } from "@/components/mail/use-email-sender";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -202,7 +202,7 @@ function SendForm({
             {tr("The document moves on as if the email had left, so you can try the next steps.")}
           </Callout>
         ) : null}
-        <SenderFields sender={sender} path={conversations} error={errors.conversation_id} disabled={busy} />
+        <SenderFields sender={sender} path={conversations} errors={errors} disabled={busy} />
         <ContactPicks
           contacts={defaults.contacts}
           chosen={contact}
@@ -232,7 +232,7 @@ function SendForm({
         {online?.reason === "UNDER_WAY" ? (
           <Callout tone="info">{tr("This order is already out for signature with several people. Their links keep working.")}</Callout>
         ) : null}
-        {errors.form ? <ErrorState message={errors.form} /> : null}
+        <SendRefused message={errors.form} />
         <Sending on={busy} />
       </div>
     </Dialog>

@@ -12,7 +12,7 @@ import { Field } from "@/components/ui/modal";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
-import { Recipients, SenderFields, Sending } from "@/components/mail/email-sender";
+import { Recipients, SenderFields, Sending, SendRefused } from "@/components/mail/email-sender";
 import { chooseConversation, useRecipients, useSender } from "@/components/mail/use-email-sender";
 import { parseAddresses } from "@/features/comms/inbox/composer/addresses";
 import { chase, chaseOptions, type ChaseInput, type ChaseOptions } from "@/lib/compliance-api";
@@ -105,8 +105,7 @@ function ChaseForm({ options, onClose, onSent }: { options: ChaseOptions; onClos
 
   return (
     <div className="space-y-4">
-      {failure && <ErrorState message={failure} />}
-      <SenderFields sender={sender} attachable={mayWrite} path={conversationsPath(`${options.party.kind}:${options.party.party_id}`)} error={errors.conversation_id} />
+      <SenderFields sender={sender} attachable={mayWrite} path={conversationsPath(`${options.party.kind}:${options.party.party_id}`)} errors={errors} />
       <Recipients
         many
         sender={sender}
@@ -119,6 +118,7 @@ function ChaseForm({ options, onClose, onSent }: { options: ChaseOptions; onClos
       <Field label={tr("Message")} about={tr("The list of documents and the reply instructions are added under your message.")} error={errors.intro}>
         <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={5} />
       </Field>
+      <SendRefused message={failure} />
       <Sending on={sending} />
       <div className="flex justify-end gap-2 pt-1">
         <Button variant="outline" onClick={onClose} disabled={sending}>

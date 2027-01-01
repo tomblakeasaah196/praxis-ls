@@ -41,6 +41,7 @@ import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import { AccessLink } from "@/components/ui/access-link";
+import { SendRefused } from "@/components/mail/email-sender";
 import { LoadedEmailWindow, type EmailWindowHandle } from "@/components/mail/loaded-email-window";
 import { Callout } from "@/components/ui/callout";
 import { RecordDetails } from "@/components/record-details";
@@ -285,7 +286,7 @@ export function ManageEnquiryModal({
       }
     >
       <div className="space-y-5">
-        {error && <ErrorState message={error} />}
+        <SendRefused message={error} />
         {notice && (
           <p className="rounded-lg bg-[rgb(var(--ok)_/_0.08)] px-3 py-2 text-sm text-[rgb(var(--ok))]">{notice}</p>
         )}

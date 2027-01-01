@@ -27,7 +27,7 @@ export function EmailWindowFields({
   if (email.offers === "NONE") return null;
   return (
     <>
-      <SenderFields sender={sender} path={conversationsPath(refs, first ? [first] : [], email.offers === "ALONE")} error={errors.conversation_id} disabled={disabled} />
+      <SenderFields sender={sender} path={conversationsPath(refs, first ? [first] : [], email.offers === "ALONE")} errors={errors} disabled={disabled} />
       <Recipients
         sender={sender}
         people={people}

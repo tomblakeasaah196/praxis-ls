@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Segmented } from "@/components/ui/segmented";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
-import { LockedSubject, SenderFields, Sending } from "@/components/mail/email-sender";
+import { LockedSubject, SenderFields, Sending, SendRefused } from "@/components/mail/email-sender";
 import { answered, chooseConversation, useSender } from "@/components/mail/use-email-sender";
 import { conversationsPath } from "@/lib/mail-api-work";
 import { RecipientField } from "@/features/comms/inbox/composer/recipient-field";
@@ -217,20 +217,21 @@ function RequestForm({
 
   return (
     <div className="space-y-4">
-      {failure && <ErrorState message={failure} />}
-
       <SenderFields
         sender={sender}
         attachable={mayWrite}
         path={conversationsPath(`${kind}:${partyId}`)}
-        error={errors.conversation_id}
+        errors={errors}
       />
-      {errors.connection_id && <p className="text-xs text-destructive">{serverWords(errors.connection_id)}</p>}
+      {errors.connection_id && <p data-invalid="" className="text-xs text-destructive">{serverWords(errors.connection_id)}</p>}
 
-      <div>
-        <label htmlFor={`${uid}-to`} className="mb-1.5 block text-sm font-medium text-foreground">
-          {tr("To")}
-        </label>
+      <Field
+        className="min-w-0"
+        label={tr("To")}
+        htmlFor={`${uid}-to`}
+        hint={!options.contacts.length && !to ? tr("No email on file for them yet: write the address here.") : undefined}
+        error={errors.to}
+      >
         <RecipientField
           id={`${uid}-to`}
           value={to}
@@ -238,24 +239,11 @@ function RequestForm({
           extra={contactSuggestions}
           placeholder={tr("name@company.com")}
         />
-        {!options.contacts.length && !to ? (
-          <p className="mt-1 text-xs text-muted-foreground">{tr("No email on file for them yet: write the address here.")}</p>
-        ) : null}
-        {errors.to && <p className="mt-1 text-xs text-destructive">{serverWords(errors.to)}</p>}
-      </div>
+      </Field>
 
-      <div>
-        <label htmlFor={`${uid}-cc`} className="mb-1.5 block text-sm font-medium text-foreground">
-          {tr("Cc")}
-        </label>
-        <RecipientField
-          id={`${uid}-cc`}
-          value={cc}
-          onChange={setCc}
-          extra={contactSuggestions}
-        />
-        {errors.cc && <p className="mt-1 text-xs text-destructive">{serverWords(errors.cc)}</p>}
-      </div>
+      <Field className="min-w-0" label={tr("Cc")} htmlFor={`${uid}-cc`} error={errors.cc}>
+        <RecipientField id={`${uid}-cc`} value={cc} onChange={setCc} extra={contactSuggestions} />
+      </Field>
 
       {sender.attach ? null : (
         <Field label={tr("Bcc")} htmlFor={`${uid}-bcc`} about={tr("Hidden from everyone else on the email.")} error={errors.bcc}>
@@ -304,6 +292,7 @@ function RequestForm({
         />
       </Field>
 
+      <SendRefused message={failure} />
       <Sending on={sending} />
       <div className="flex justify-end gap-2 pt-1">
         <Button variant="outline" onClick={onClose} disabled={sending}>
