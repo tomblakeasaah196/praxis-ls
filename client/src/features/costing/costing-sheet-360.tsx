@@ -92,13 +92,12 @@ import {
   stateTone,
   toPayload,
   toPrice,
-  unchangedWords,
   withVatDefault,
   type LineDraft,
 } from "./costing-model";
 import { SuggestDialog } from "./costing-suggest";
 import { stoppedWords } from "@/lib/costing-request-api";
-import { ChangedLines, Corrected, VersionChanges } from "./costing-changes";
+import { Corrected, VersionChanges } from "./costing-changes";
 import { CostingActions } from "./costing-actions";
 import { costingStep, costingTurn, useCostingApproval } from "./use-costing-approval";
 import { useCan } from "@/lib/route-access";
@@ -123,20 +122,7 @@ function AmendmentBlock({ a, currency }: { a: api.CostingAmendment; currency: st
       <p className="micro mb-2">
         {tv("Revision {{n}}, approved {{date}}", { n: a.since_revision, date: dateFmt(a.approved_at) })}
       </p>
-      <ChangedLines a={a} currency={currency} />
-      <div className="mt-2 flex flex-wrap items-baseline gap-3 border-t pt-2">
-        <span className="micro">{unchangedWords(a.unchanged_count)}</span>
-        <span className="num text-sm text-foreground">
-          {money(a.before_ht, currency)} → {money(a.after_ht, currency)}
-        </span>
-        <span className="num text-sm font-medium">
-          {a.delta_ht >= 0 ? "+" : ""}
-          {money(a.delta_ht, currency)}
-          {a.delta_percent != null
-            ? ` (${a.delta_percent > 0 ? "+" : ""}${a.delta_percent}%)`
-            : ""}
-        </span>
-      </div>
+      <VersionChanges next={{ ...a, currency }} />
     </Panel>
   );
 }
@@ -714,7 +700,7 @@ export function CostingSheet360({
           </Callout>
           <Panel
             title={tr("New Version")}
-            about={tr("Compared with the costing in use. The total is its planned cost. The amount of a line is before VAT.")}
+            about={tr("Compared with the costing approved before. The total is its planned cost. The amount of a line is before VAT.")}
           >
             <p className="mb-1 text-sm text-foreground">{next.reason}</p>
             <p className="micro mb-2">

@@ -33,6 +33,9 @@ const LEG = { itinerary_leg_id: "leg-1", leg_type: "PICKUP", mode: "ROAD", sourc
 const HISTORY = [
   { what: "MILESTONE_OFF", by: "Awa Ndongo", at: "2027-01-01T09:00:00Z", note: "Not asked for", stage: { en: "Customs inspection", fr: "Visite douanière" } },
   { what: "FILE_OPENED", by: "Awa Ndongo", at: "2026-12-30T09:00:00Z", note: null, stage: null },
+  // From an accepted quotation: the app did it, and the answer was the client's.
+  { what: "CONTAINERS", by: null, at: "2026-12-29T09:00:00Z", note: null, stage: null },
+  { what: "CLIENT_ANSWERED", by: null, at: "2026-12-28T09:00:00Z", note: null, stage: null },
 ];
 
 const ALL = ["read", "create", "edit", "approve", "delete"];
@@ -123,6 +126,8 @@ describe("the buttons of an operations file", () => {
     expect(lines.map((li) => li.textContent)).toEqual([
       expect.stringMatching(/^Milestone taken off, not needed · Customs inspectionNot asked forAwa Ndongo, /),
       expect.stringMatching(/^File openedAwa Ndongo, /),
+      expect.stringMatching(/^Containers changedSystem, /),
+      expect.stringMatching(/^Shipment details given at acceptance\d/),
     ]);
   });
 });

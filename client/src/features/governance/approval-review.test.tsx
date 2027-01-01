@@ -60,11 +60,13 @@ const task = (id: string, over: Partial<ReviewedApproval> = {}): ReviewedApprova
 
 let tasks: Record<string, ReviewedApproval>;
 let act: (id: string, body: Record<string, unknown>) => unknown;
+let applyOptions: { has_signature: boolean } | null;
 const sent = () => tenant.mock.calls.filter(([p]) => String(p).endsWith("/act")).map(([p, o]) => [p, o.body]);
 
 beforeEach(() => {
   tasks = { t1: task("t1"), t2: task("t2"), t3: task("t3") };
   act = () => ({ completed: true, approved: true });
+  applyOptions = null;
   tenant.mockReset();
   tenant.mockImplementation(async (path: string, opts?: { body?: Record<string, unknown> }) => {
     const [, id, what] = /^\/approvals\/([^/]+)\/(review|act)$/.exec(path) || [];
@@ -74,6 +76,7 @@ beforeEach(() => {
     }
     if (what === "act") return act(id, opts?.body || {});
     if (path.startsWith("/signatures/proof")) return { open: false };
+    if (path.startsWith("/my-signature/apply-options")) return applyOptions;
     return null;
   });
   pdf.mockReset().mockResolvedValue(new Blob(["%PDF"]));
@@ -404,6 +407,20 @@ describe("Review: deciding", () => {
     await user.type(screen.getByLabelText("Password"), "s3cret{Enter}");
     expect(await screen.findByText("Approved and signed.")).toBeInTheDocument();
     expect(sent().map(([, body]) => body)).toEqual([{ action: "approve", note: undefined }, { action: "approve", note: undefined, proof: { password: "s3cret" } }]);
+  });
+
+  // The page's own Approve said nothing of it (SIG-26): the paper went out with a name and no signature.
+  it("says once it is signed that only the name is on it, to somebody with no signature image", async () => {
+    act = (_id, body) => {
+      if (!body.proof) throw new ApiError("SIGNING_PROOF_REQUIRED", "Confirm", 428, { doc_type: "TRANSIT_ORDER", entity_ref: "transit_order:o1" } as never);
+      return { completed: true, approved: true, dispatch: { result: { signed: true } } };
+    };
+    applyOptions = { has_signature: false };
+    const user = open("t1");
+    await press(user, "Approve");
+    await user.type(await screen.findByLabelText("Password"), "s3cret{Enter}");
+    expect(await screen.findByText("You have no signature image: only your name is printed on this paper.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add My Signature" })).toBeInTheDocument();
   });
 
   // Seen while filming Leave: the record still reads as waiting after a first

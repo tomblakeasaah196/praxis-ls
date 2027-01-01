@@ -102,12 +102,19 @@ function unaccountedView(r) {
  * the very end, when settling. What a holder already declared with its receipt
  * needs no other.
  */
-async function cashWithoutReceipt(client, { dossierId, lines }) {
+async function cashWithoutReceipt(client, { lines, requests }) {
   const spent = lines.reduce((s, l) => s + rules.spentFromAdvance(l), 0);
-  if (!(spent > 0) || !(await regie.policy(client)).requireProofForReceipt) return false;
-  const requests = await repo.cashRequestsForDossier(client, { dossierId });
-  return requests.length > 0 && spent - requests.reduce((s, r) => s + r.justified, 0) > 0.005;
+  if (!requests.length || !(spent - requests.reduce((s, r) => s + r.justified, 0) > 0.005)) return false;
+  return (await regie.policy(client)).requireProofForReceipt;
 }
+
+/** What the sheet says less of than the books hold, with the two figures. Word for word the screen's own: one French for both. */
+const underBooksWords = (u, money) =>
+  `${money(u.justified)} of payment request ${u.cash_request_ref} is already justified in the books, and this sheet now accounts for ${money(u.accounted)} of it.`;
+/** And the two ways out there are: a till that holds more than the books is put right by its count. */
+const waysOut = (u, money) =>
+  "What is in the books cannot be taken back here. "
+  + `If the ${money(u.missing)} missing was spent on another line, add it there. If it came back in cash, put the amount back on its line and hand the cash to Finance: it goes into the books with the next cash count of the till.`;
 
 /**
  * The sheet for an operations file: header, grid, totals, grades, documents.
@@ -169,6 +176,7 @@ async function sheetFor(client, { dossierId }) {
   const byLine = new Map();
   for (const d of documents) {
     if (!byLine.has(d.costing_line_id)) byLine.set(d.costing_line_id, []);
+    d.name = rules.proofName(d);
     byLine.get(d.costing_line_id).push(d);
   }
   for (const l of lines) l.documents = byLine.get(l.costing_line_id) || [];
@@ -181,7 +189,10 @@ async function sheetFor(client, { dossierId }) {
     dossierId, rateToXaf: header ? header.exchange_rate_to_xaf : costing.exchange_rate_to_xaf,
   });
   const summary = rules.summarise(lines, { quotedHt, sent: !!header && header.status !== "OPEN" });
-  const receiptMissing = !documents.length && await cashWithoutReceipt(client, { dossierId, lines });
+  const settledAlready = !!header && header.status === "SETTLED";
+  const requests = settledAlready && documents.length ? [] : await repo.cashRequestsForDossier(client, { dossierId });
+  const receiptMissing = !documents.length && await cashWithoutReceipt(client, { lines, requests });
+  const underBooks = settledAlready ? [] : rules.underBooks(lines, requests);
 
   return {
     dossier_id: dossierId,
@@ -208,7 +219,8 @@ async function sheetFor(client, { dossierId }) {
     unaccounted,
     allowance,
     receipt_missing: receiptMissing,
-    blockers: rules.submissionBlockers(lines, { receiptMissing }),
+    under_books: underBooks,
+    blockers: rules.submissionBlockers(lines, { receiptMissing, underBooks }),
     ...summary,
   };
 }
@@ -661,6 +673,8 @@ async function submit(client, { dossierId, note = null, actor = {}, ip = null })
     if (proofs) parts.push(proofs === 1 ? "1 line needs a supporting document." : `${proofs} lines need a supporting document.`);
     if (days) parts.push(days === 1 ? "1 line needs the day its money left." : `${days} lines need the day their money left.`);
     if (receipt) parts.push("Attach at least one receipt for the cash that was spent.");
+    const money = (n) => moneyText(n, sheet.currency);
+    for (const u of sheet.under_books) parts.push(underBooksWords(u, money), waysOut(u, money));
     throw new AppError("SUBMISSION_BLOCKED", parts.join(" "), 422, { blockers: sheet.blockers });
   }
 
@@ -731,14 +745,17 @@ async function settleAdvances(client, { sheet, header, dossierId, entityId, deci
   // prior settlement — there is no leg to post: retireCore has NO un-retire path
   // (assertRetirable refuses amount <= 0, and retirementLines only ever posts
   // Dr expense / Cr 581). Skipping it silently left 581 over-retired, so refuse
-  // and roll the whole settlement back; Finance corrects the advance directly
-  // (query it — KB §6.8 step 5) before settling lower.
+  // and roll the whole settlement back. Operations is told of what was spent on
+  // the line and at Submit (`rules.underBooks`); this is for what reached the
+  // books since, and for the cash handed back, which is typed here.
   const short = requests.find((r) => r.missing.spent > 0.005 || r.missing.back > 0.005);
   if (short) {
     const said = { spent: rules.round2(short.justified - short.missing.spent), back: rules.round2(short.returned - short.missing.back) };
     throw new AppError(
       "REGIE_OVER_RETIRED",
-      `The advance of payment request ${short.ref} already has ${money(short.justified)} justified and ${money(short.returned)} handed back. This sheet now says ${money(said.spent)} and ${money(said.back)}, which is less. Correct the advance first, then settle the file.`,
+      short.missing.spent > 0.005
+        ? `${underBooksWords({ justified: short.justified, cash_request_ref: short.ref, accounted: said.spent }, money)} Send the sheet back to Operations, who correct the line.`
+        : `${money(short.returned)} of payment request ${short.ref} was already handed back, and this sheet now says ${money(said.back)}. Type at least what was already handed back.`,
       422,
       {
         regie_advance_id: short.advances[0].regie_advance_id, cash_request_ref: short.ref || null,

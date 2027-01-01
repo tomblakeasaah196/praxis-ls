@@ -15,7 +15,7 @@ require("../../shared/db/pg-date-types");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
 const { guardPool, kindOf } = require("../../shared/db/db-outage");
-const { runAfterCommit, dropAfterCommit } = require("../../shared/db/tx");
+const { runAfterCommit, runUndone, dropAfterCommit } = require("../../shared/db/tx");
 const dbCredentials = require("./db-credential.service");
 const viewers = require("../../shared/db/viewer");
 const { AppError } = require("../../utils/errors");
@@ -802,9 +802,14 @@ async function withTenantConnection(meta, env, fn, { viewer } = {}) {
   const pin = POOLED ? client[NEEDS_PIN] : null;
   try {
     if (!pin) {
-      const out = await fn(client);
-      await runAfterCommit(client);
-      return out;
+      try {
+        const out = await fn(client);
+        await runAfterCommit(client);
+        return out;
+      } catch (err) {
+        await runUndone(client);
+        throw err;
+      }
     }
 
     // WS-S1 — the pooled sandbox path (and any tenant whose role predates the

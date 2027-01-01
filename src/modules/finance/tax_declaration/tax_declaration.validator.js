@@ -19,7 +19,7 @@ const bodySchemas = {
   file: z.object({
     entity_id: z.string().guid().optional(),
     kind: z.enum(KINDS),
-    period_code: z.string().regex(/^\d{4}(-\d{2})?$/),
+    period_code: z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/),
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     due_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),

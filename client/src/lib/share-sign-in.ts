@@ -64,12 +64,12 @@ export function whatsappUrl(phone: string | null | undefined, text: string): str
   return `https://wa.me/${n || ""}?text=${encodeURIComponent(text)}`;
 }
 
-/** The link carries an email and nothing else: no token, no code, no session. */
+/** The link carries an email and the person's language, and nothing else: no token, no code, no session. */
 export function isSafeSignInUrl(url: string): boolean {
   try {
     const u = new URL(url);
     if (!/\/portal\/login$/.test(u.pathname)) return false;
-    return [...u.searchParams.keys()].every((k) => k === "email");
+    return [...u.searchParams.keys()].every((k) => k === "email" || k === "lang");
   } catch {
     return false;
   }

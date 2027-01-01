@@ -35,6 +35,7 @@
 
 const crypto = require("crypto");
 const { AppError } = require("../../utils/errors");
+const { evenIfUndone } = require("../../shared/db/tx");
 
 /** §6.4. Named rather than inlined, because these are the numbers a reviewer checks. */
 const OTP = Object.freeze({
@@ -180,6 +181,9 @@ async function issue(repo, client, { partyId = null, userId = null, entityRef, c
  * it before they draw, and it comes with the signature too (SIG-35); the pages
  * of a copy signed by hand go up one file at a time under one code (SIG-33).
  * It is sent each time, and a wrong one still counts against the same five.
+ *
+ * ⚠ A WRONG CODE COUNTS WHATEVER BECOMES OF THE REST. Most papers are approved
+ * and signed in one transaction, which the refusal below takes back.
  */
 async function verify(repo, client, { partyId = null, userId = null, entityRef, contentHash, code, again = false }) {
   const row = await repo.latestOtp(client, { partyId, userId });
@@ -203,12 +207,12 @@ async function verify(repo, client, { partyId = null, userId = null, entityRef, 
   // to one document AND one payload. A caller that looked up the wrong request
   // cannot talk this into passing.
   if (row.entity_ref !== entityRef || row.content_hash !== contentHash) {
-    await repo.bumpOtpAttempt(client, row.otp_id);
+    await evenIfUndone(client, () => repo.bumpOtpAttempt(client, row.otp_id));
     throw new AppError("OTP_INVALID", "That code is not valid for this document.", 422);
   }
 
   if (!digestsMatch(row.code_hash, hashCode(code))) {
-    const after = await repo.bumpOtpAttempt(client, row.otp_id);
+    const after = await evenIfUndone(client, () => repo.bumpOtpAttempt(client, row.otp_id));
     const left = Math.max(0, OTP.MAX_ATTEMPTS - (after ? after.attempts : OTP.MAX_ATTEMPTS));
     throw new AppError("OTP_INVALID", "That code is not correct.", 422, { attempts_remaining: left });
   }

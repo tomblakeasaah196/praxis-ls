@@ -319,6 +319,20 @@ d("a costing sent back by its approver (real Postgres)", () => {
     expect(await approval(id)).toEqual([{ signer_user_id: boss.user_id, assurance_level: "AES_PASSKEY" }]);
   }));
 
+  test("the payment request window knows it came back, until it is submitted again", () => isolated(async () => {
+    const { id } = await submitted();
+    const { client_id: client } = await one("INSERT INTO client_master (name) VALUES ($1) RETURNING client_id", [`Client ${tag}`]);
+    const { dossier_id: file } = await one("INSERT INTO dossier (ref, entity_id, client_id, status) VALUES ($1, $2, $3, 'OPEN') RETURNING dossier_id", [`SB-${tag}`, ENTITY, client]);
+    await c.query("UPDATE costing SET dossier_id = $2 WHERE costing_id = $1", [id, file]);
+    const window = async () => (await costings.gate(c, { dossierId: file })).costing;
+    expect(await window()).toMatchObject({ status: "SUBMITTED_FOR_APPROVAL", sent_back_at: null });
+    await move(id, "REJECT", boss, { reason: WHY });
+    expect(await window()).toMatchObject({ status: "DRAFT", sent_back_at: expect.anything() });
+    await anHourLater(id);
+    await move(id, "SUBMIT_APPROVAL");
+    expect(await window()).toMatchObject({ status: "SUBMITTED_FOR_APPROVAL", sent_back_at: null });
+  }));
+
   test("who prepares a costing and approves it too submits it, then approves it", () => isolated(async () => {
     const { request, ask } = await askedRequest();
     const start = async (askId) => {

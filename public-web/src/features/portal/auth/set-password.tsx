@@ -13,6 +13,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { portalAccept, portalMe } from "@/lib/portal-api";
 import { portalSession } from "@/lib/portal-session";
 import { firstNameOf } from "../lib/portal-context";
+import { useLinkLanguage } from "../lib/link-language";
 import { SignInFrame } from "./sign-in";
 import { PasswordField, Switch, errorText, Busy } from "../ui/kit";
 import { CheckIcon, AlertIcon } from "../ui/icons";
@@ -30,6 +31,7 @@ export function SetPasswordPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const token = params.get("token") || "";
+  useLinkLanguage(params.get("lang"));
   const [password, setPassword] = React.useState("");
   const [confirm, setConfirm] = React.useState("");
   const [trust, setTrust] = React.useState(

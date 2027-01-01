@@ -196,7 +196,7 @@ function Changes({ changes }: { changes: ApprovalChanges }) {
       title={changes.version ? tv("Changed in Version {{n}}", { n: changes.version }) : tr("What Changed")}
       about={
         changes.costing
-          ? tr("Compared with the costing in use. The total is its planned cost. The amount of a line is before VAT.")
+          ? tr("Compared with the costing approved before. The total is its planned cost. The amount of a line is before VAT.")
           : changes.amount && tr("Compared with the version before. The amounts are before tax.")
       }
     >

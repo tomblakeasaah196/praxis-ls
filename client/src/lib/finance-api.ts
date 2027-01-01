@@ -13,7 +13,13 @@ import type { PaperApproval } from "@/lib/document-api";
 import type { CompanyVat } from "@/lib/vat";
 
 /* ── option loaders (id + display) ── */
-export type Option = { id: string; label: string; extra?: string };
+export type Option = {
+  id: string;
+  label: string;
+  extra?: string;
+  /** A company that is closed: its past is still chosen, and it does not count among the ones there are. */
+  closed?: boolean;
+};
 
 export async function loadEntities(): Promise<Option[]> {
   const rows = await tenant<Record<string, unknown>[]>("/entities");
@@ -21,6 +27,7 @@ export async function loadEntities(): Promise<Option[]> {
     id: String(r.entity_id),
     label: String(r.legal_name ?? r.code ?? r.entity_id),
     extra: r.code ? String(r.code) : undefined,
+    closed: r.is_active === false,
   }));
 }
 
@@ -329,6 +336,8 @@ export type TaxDeclaration = {
   payment_request_id?: string | null;
   /** What no payment request asks for yet: nothing until it is approved, and once it is paid. */
   left_to_request?: number | string;
+  /** Another return that covers the same tax and period, both made before that was refused. No company: it is for every one. */
+  also_in?: { tax_declaration_id: string; status: string; entity_id: string | null; company_name: string | null } | null;
   [k: string]: unknown;
 };
 

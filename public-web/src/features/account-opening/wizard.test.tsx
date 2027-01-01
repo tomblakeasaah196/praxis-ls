@@ -209,6 +209,40 @@ it("asks the company's own questions and sends their answers with the form they 
   expect(put.body.answers).toMatchObject({ extra: { q_volume1: "40", q_bonded1: true } });
 });
 
+it("takes what was said of a wrong code off the page with the next step", async () => {
+  const whole = { ...APPLICATION, documents: [...APPLICATION.documents, { id: "d1", kind: "REGISTER_EXTRACT", name: "rccm.pdf", size: 1000 }] };
+  const OTP = { status: 422, body: { error: { code: "OTP_INVALID", message: "no" } } };
+  Object.assign(replies, {
+    [`GET ${TOKEN}`]: () => ({ status: 200, body: { data: whole } }),
+    [`PUT ${TOKEN}`]: () => ({ status: 200, body: { data: whole } }),
+    "POST start": () => ({ status: 200, body: { data: { signer: { full_name: "Ada Mballa", email_masked: "a***@example.cm" }, cards: [{ preset_code: "STAMP" }] } } }),
+    "POST resend": () => ({ status: 200, body: { data: {} } }),
+    "POST complete": () => OTP,
+  });
+  await openForm();
+  await screen.findByLabelText(new RegExp(en.company.legalName));
+  await press(en.steps.review);
+  await press(en.review.send);
+  const type = async () => {
+    const boxes = await screen.findAllByLabelText(/^Digit/);
+    fireEvent.change(boxes[0], { target: { value: "111111" } });
+    await press(`^${en.next}$`);
+  };
+  await type();
+  await press(en.sign.sign);
+  expect(await screen.findByRole("alert")).toHaveTextContent(en.sign.otp.OTP_INVALID);
+  // A new code: what was said of the last one is gone, and the new one is said.
+  await press(en.sign.resend);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent(en.sign.resent);
+  await type();
+  expect(screen.queryByText(en.sign.resent)).not.toBeInTheDocument();
+  await press(en.sign.sign);
+  await screen.findByRole("alert");
+  await type();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
 it("takes the country's calling code alone for a phone left blank", async () => {
   const bare = structuredClone(APPLICATION);
   bare.answers.company.phone = "+237 ";

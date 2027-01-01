@@ -35,11 +35,13 @@ describe("a costing", () => {
     expect(mockVersion.describe).toHaveBeenCalledWith(client, sheet, inUse, 0);
   });
   test("opened again and changed in place is compared with the sheet last approved", async () => {
-    mockCosting.get.mockResolvedValue({ status: "SUBMITTED_FOR_APPROVAL", currency: "EUR" });
+    // Its planned cost, as the top of its page says it, and not the sum before tax (CST-18).
+    mockCosting.get.mockResolvedValue({ status: "SUBMITTED_FOR_APPROVAL", currency: "EUR", total_ttc: "11.50" });
     mockCosting.listLines.mockResolvedValue([cost("Freight", 1, 10.5)]);
-    mockCosting.latestSnapshot.mockResolvedValue({ lines: [cost("Freight", 1, 9.25)].map((l) => ({ ...l, amount: 9.25 })) });
+    mockCosting.latestSnapshot.mockResolvedValue({ total_ttc: "10.25", lines: [cost("Freight", 1, 9.25)].map((l) => ({ ...l, amount: 9.25 })) });
     const r = await changesOf(client, "costing:c1", "COSTING");
-    expect(r).toMatchObject({ amount: { from: 9.25, to: 10.5, currency: "EUR" }, lines: [{ what: "CHANGED", from: 9.25, to: 10.5 }] });
+    expect(r).toMatchObject({ costing: { currency: "EUR", total: { from: 10.25, to: 11.5 }, changed: [{ label: "Freight", was_amount: 9.25, amount: 10.5 }], unchanged_count: 0 } });
+    expect(r.amount).toBeUndefined();
     expect(r.shown).toBeUndefined();
   });
   test("seen for the first time has nothing to compare", async () => {

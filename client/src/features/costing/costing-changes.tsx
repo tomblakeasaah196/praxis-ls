@@ -76,8 +76,8 @@ function PlannedCost({ total, currency, was, children }: Pick<api.CostingMoves, 
   );
 }
 
-/** What the next version of an approved costing changes: its page and the Review window. */
-export function VersionChanges({ next: { total, currency, ...a } }: { next: api.CostingMoves }) {
+/** What moved since a costing was approved, in the sheet opened again or in its next version: its page and the Review window. */
+export function VersionChanges({ next: { total, currency, ...a } }: { next: Omit<api.CostingMoves, "changed"> & { changed: Line[] } }) {
   const by = total.to - total.from;
   return (
     <div className="space-y-2 text-sm">

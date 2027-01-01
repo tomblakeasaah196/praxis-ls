@@ -927,12 +927,12 @@ async function assertFundable(client, cr, { stage, overBudgetReason = null } = {
   return { ledger, breaches };
 }
 
-/** Nobody else asks for this money until the transaction ends (INV-59). A bill and its order are held as one. */
+/** Nobody else asks for this money until the transaction ends (INV-59). A bill and its order are held as one, and so are the returns of one tax and period. */
 const holdMoneyOf = async (client, { kind, src, sourceId }) =>
   repo.holdSource(client, (src.sharedWith && (await src.sharedWith(client, sourceId))) || { kind, id: sourceId });
 
-/** The sources a request is raised for as a whole: a bill, a payroll, an order. */
-const ASKED_AS_A_WHOLE = ["SUPPLIER_INVOICE", "PAYROLL", "PURCHASE_ORDER"];
+/** The sources a request is raised for as a whole: a bill, a payroll, an order, a tax return. */
+const ASKED_AS_A_WHOLE = ["SUPPLIER_INVOICE", "PAYROLL", "PURCHASE_ORDER", "TAX"];
 
 /**
  * A refused request opens again only while its source still owes that money and
@@ -943,11 +943,13 @@ async function assertStillOwed(client, cr) {
   if (!cr.source_id || !ASKED_AS_A_WHOLE.includes(cr.source_kind)) return;
   const src = sources.SOURCES[cr.source_kind];
   await holdMoneyOf(client, { kind: cr.source_kind, src, sourceId: cr.source_id });
+  if (src.assertPaidOnce) await src.assertPaidOnce(client, cr.source_id);
   const asked = await repo.askedForSource(client, cr.source_kind, cr.source_id);
   let owed = 0;
   let others = asked.asked;
   try {
-    const d = await src.describe(client, cr.source_id, { asked });
+    // `amount`: a tax with no amount of its own (a patente) owes what was typed.
+    const d = await src.describe(client, cr.source_id, { asked, amount: cr.amount });
     owed = round2(Number(d.total) - Number(d.paid_outside || 0));
     others = round2(others + Number(d.asked_elsewhere || 0));
   } catch (err) {
@@ -2008,6 +2010,7 @@ async function requestPayment(client, { sourceKind, sourceId, inTransaction = fa
 /** What `requestPayment` does once nobody else is asking for the same money, inside its transaction. */
 async function raiseRequest(client, { kind, src, sourceId, amount = null, principalPart = null, interestPart = null, part = null, requestedBy = null, actor = {} }) {
   if (src.beforeAsked) await atomically(client, () => src.beforeAsked(client, { sourceId, actor }));
+  if (src.assertPaidOnce) await src.assertPaidOnce(client, sourceId);
   // The request is theirs: `requestedBy` when it was prepared for them.
   const asker = requestedBy ? { user_id: requestedBy } : actor;
   const asked = await repo.askedForSource(client, kind, sourceId, { lessReversed: !!src.onReversed });

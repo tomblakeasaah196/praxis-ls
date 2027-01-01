@@ -475,8 +475,9 @@ async function sendInviteEmail(client, { to, name = null, token, origin, purpose
   // app_user row, so the staff reset screen would reject them confusingly.
   // `/portal`, the external portal's own prefix (the staff grant screen lives
   // at `/control/portal-access`, so there is no overlap).
-  const link = token ? `${base}/portal/set-password?token=${encodeURIComponent(token)}` : `${base}/portal/login?email=${encodeURIComponent(to)}`;
   const { brand, lang } = await writtenFor(client, { email: to, language, origin: base, tenantName });
+  // The page opens in the language of the email, and the code it sends follows the page (POR-19).
+  const link = `${token ? `${base}/portal/set-password?token=${encodeURIComponent(token)}` : `${base}/portal/login?email=${encodeURIComponent(to)}`}&lang=${lang}`;
   const fr = lang === "fr";
   const mail = {
     to,

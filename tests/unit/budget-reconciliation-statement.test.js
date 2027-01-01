@@ -49,6 +49,7 @@ jest.mock("../../src/modules/smartcomm/smartcomm.service", () => ({
 const registry = require("../../src/services/documents/templates/registry");
 const pdf = require("../../src/services/pdf.service");
 const smartcomm = require("../../src/modules/smartcomm/smartcomm.service");
+const template = require("../../src/modules/documents/template/template.service");
 const statement = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.statement");
 const service = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.service");
 
@@ -139,7 +140,7 @@ describe("statementData — one model, two renderings", () => {
     expect(line.variance_reason).toContain("Network outage");
     // The note, when the uploader wrote one — "3 documents" is a number,
     // "Port invoice" is a thing.
-    expect(line.proofs).toEqual(["Port invoice"]);
+    expect(line.proofs).toEqual([{ fr: "Port invoice", en: "Port invoice" }]);
     // Money stays NUMERIC: the xlsx must sum what the PDF prints.
     expect(typeof line.budget_ttc).toBe("number");
     expect(typeof line.actual_ttc).toBe("number");
@@ -192,10 +193,71 @@ describe("statementData — one model, two renderings", () => {
     expect(said.get("Not in the books: no payment request covers it")).toBe("169250");
   });
 
-  it("falls back to the storage file name when the uploader wrote no note", async () => {
-    const c = fakeClient({ docs: [{ ...proofDocs[0], note: null }] });
-    const data = await statement.statementData(c, { dossierId: DOSSIER });
-    expect(data.lines[0].proofs).toEqual(["proof-scnn-1.pdf"]);
+  /** The company's papers are in English and its workbooks in French: an English reader got a French workbook (01/01/2027). */
+  it("the spreadsheet speaks the language of the paper, with day-first dates and the files by their own names", async () => {
+    const sent = [{ ...proofDocs[0], note: null, original_name: "port-invoice.pdf", storage_path: "vault/doc_9a15c0.pdf", uploaded_at: new Date("2027-01-01T08:00:00Z") }];
+    const open = async (language, docs = sent) => {
+      template.resolveCfg.mockResolvedValueOnce({ cfg: { language, watermark: null }, entity: {} });
+      const c = fakeClient({ docs });
+      const query = c.query.bind(c);
+      const company = language === "en" ? "fr" : "en";
+      c.query = async (sql, params) => (/FROM corporate_entity/.test(sql) ? { rows: [{ entity_id: UUID(99), legal_name: "Exemple SA", default_language: company }] } : query(sql, params));
+      const { buffer } = await statement.statementXlsx(c, { dossierId: DOSSIER });
+      const book = new (require("exceljs").Workbook)();
+      await book.xlsx.load(buffer);
+      const cells = (name) => {
+        const rows = [];
+        book.getWorksheet(name).eachRow((r) => rows.push(r.values.slice(1)));
+        return rows;
+      };
+      return { tabs: book.worksheets.map((w) => w.name), cells, sheet: (name) => book.getWorksheet(name) };
+    };
+    const en = await open("en");
+    expect(en.tabs).toEqual(expect.arrayContaining(["Summary", "Reconciliation", "Proofs"]));
+    expect(en.cells("Summary")).toContainEqual(["Status", "To settle"]);
+    expect(en.cells("Reconciliation").flat().filter((v) => /TTC/.test(v))).toEqual([]);
+    const [head, proof] = en.cells("Proofs").slice(-2);
+    expect(head).toEqual(["Line", "Document", "Uploaded by", "Uploaded on", "Status"]);
+    expect(proof).toEqual(["PORT_CHARGES · Port Charges", "port-invoice.pdf", "Jean Mballa", new Date("2027-01-01T00:00:00Z"), "Verified"]);
+    expect(en.sheet("Proofs").lastRow.getCell(4).numFmt).toBe("dd/mm/yyyy");
+    expect(en.sheet("Reconciliation").getColumn(6).values.filter((v) => v instanceof Date)).toEqual([new Date("2026-09-02T00:00:00Z")]);
+
+    const bill = { ...sent[0], original_name: null, doc_type: "SUPPLIER_INVOICE", bill_number: "F-89", bill_supplier: "Transit Exemple" };
+    const fr = await open("fr", [bill]);
+    expect(fr.cells("Justificatifs").at(-1)[1]).toBe("Facture fournisseur F-89, Transit Exemple");
+    expect(fr.cells("Rapprochement").flat()).toContain("Facture fournisseur F-89, Transit Exemple");
+    expect(fr.tabs).toEqual(expect.arrayContaining(["Synthèse", "Rapprochement", "Justificatifs"]));
+    expect(fr.cells("Justificatifs").at(-1).at(-1)).toBe("Vérifié");
+  });
+
+  it("names a proof as a person would, on both papers, and never by a name of the machine", async () => {
+    const bill = { note: null, original_name: null, doc_type: "SUPPLIER_INVOICE", storage_path: "pending://supplier_invoice:2c6120b5-edf8-4000-8000-000000000001" };
+    const cases = [
+      [{ original_name: "port-invoice.pdf" }, "Port invoice", "Port invoice"],
+      [{ note: null, original_name: "port-invoice.pdf" }, "port-invoice.pdf", "port-invoice.pdf"],
+      // A supplier's invoice, whether said with the proof or our own copy of the bill.
+      [{ supplier_id: UUID(90), supplier_name: "Transit Exemple", supplier_ref: "F-88" }, "Supplier invoice F-88, Transit Exemple", "Facture fournisseur F-88, Transit Exemple"],
+      [{ ...bill, bill_number: "F-89", bill_supplier: "Transit Exemple" }, "Supplier invoice F-89, Transit Exemple", "Facture fournisseur F-89, Transit Exemple"],
+      [{ ...bill, note: "supplier_invoice:2c6120b5-edf8-4000-8000-000000000001" }, "Supplier invoice", "Facture fournisseur"],
+      // A name that is only a code says what kind of paper it is.
+      [{ note: null, original_name: "doc_5b8b39e928c15612.png" }, "Receipt", "Reçu"],
+      [{ note: null, original_name: "5B8B39E9-28C1-4612-9000-0123456789AB.jpg" }, "Receipt", "Reçu"],
+      [{ note: null }, "Receipt", "Reçu"],
+      [{ note: null, doc_type: "WAYBILL_SCAN" }, "Supporting document", "Justificatif"],
+      // A number is a name: it may be the one printed on the paper.
+      [{ note: null, original_name: "FA2027010100012345.pdf" }, "FA2027010100012345.pdf", "FA2027010100012345.pdf"],
+      [{ note: null, original_name: "2027010100012345.pdf" }, "2027010100012345.pdf", "2027010100012345.pdf"],
+      [{ note: null, original_name: "IMG_20270101_101500.jpg" }, "IMG_20270101_101500.jpg", "IMG_20270101_101500.jpg"],
+    ];
+    const tpl = jest.requireActual("../../src/services/documents/templates/reconciliation-document");
+    for (const [doc, en, fr] of cases) {
+      const data = await statement.statementData(fakeClient({ docs: [{ ...proofDocs[0], ...doc }] }), { dossierId: DOSSIER });
+      expect(data.lines[0].proofs).toEqual([{ en, fr }]);
+      expect(data.lines[0].documents[0].label).toEqual({ en, fr });
+      expect(JSON.stringify(data)).not.toMatch(/2c6120b5|5b8b39e9|scnn/i);
+      expect(tpl.statement(data, { language: "fr" }, {}, null)).toContain(`Justificatifs : ${fr}`);
+      expect(tpl.statement(data, { language: "en" }, {}, null)).toContain(`Proofs: ${en}`);
+    }
   });
 
   it("is the paper of the round that was settled, and a new one once the file is opened again", async () => {

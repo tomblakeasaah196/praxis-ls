@@ -34,6 +34,8 @@ const { logger } = require("../../config/logger");
 const DEPTH = Symbol.for("praxis.tx.depth");
 /** Work waiting for the open transaction to commit (`afterCommit`). */
 const AFTER = Symbol.for("praxis.tx.after");
+/** What is done again if the open transaction is taken back (`evenIfUndone`). */
+const AGAIN = Symbol.for("praxis.tx.again");
 
 /**
  * Run `fn` atomically on `client`.
@@ -111,6 +113,7 @@ async function atomically(client, fn) {
     } catch {
       /* @silent:teardown connection already gone; the original error is the useful one */
     }
+    await runUndone(client);
     throw err;
   } finally {
     // Always clear. A pooled client is reused by the next request, and a stale
@@ -147,6 +150,42 @@ async function runOne(fn) {
     await fn();
   } catch (err) {
     logger.error({ err }, "[tx] work after the commit failed; what was saved stays saved");
+  }
+}
+
+/**
+ * Do `fn` now, and once more if the transaction it is in is taken back.
+ *
+ * For a count that must stand when everything beside it does not: a wrong
+ * signing code refuses the approval it came with, and the refusal took its own
+ * count back with the rest, so five wrong codes were never five. Postgres is
+ * asked what became of that transaction, so it is done once, never twice.
+ *
+ * `fn` must reach this connection only, and be right when done alone.
+ */
+async function evenIfUndone(client, fn) {
+  const out = await fn();
+  if (client && typeof client.query === "function" && ((client[DEPTH] || 0) > 0 || (await inForeignTransaction(client)))) {
+    const { rows } = (await client.query("SELECT txid_current()::text AS id")) || {};
+    if (rows && rows[0]) (client[AGAIN] ||= []).push({ id: rows[0].id, fn });
+  }
+  return out;
+}
+
+/**
+ * Do again what a transaction took back. `atomically` calls it after its own
+ * ROLLBACK, and whoever lent the connection after a refusal, for a transaction
+ * opened by hand. Never throws: the refusal is what the caller must hear.
+ */
+async function runUndone(client) {
+  if (!client || !client[AGAIN] || (await inForeignTransaction(client))) return;
+  const waiting = client[AGAIN];
+  client[AGAIN] = null;
+  for (const { id, fn } of waiting) {
+    await runOne(async () => {
+      const { rows } = await client.query("SELECT txid_status($1::text::bigint) AS became", [id]);
+      if (rows[0].became === "aborted") await fn();
+    });
   }
 }
 
@@ -193,7 +232,7 @@ async function runAfterCommit(client) {
 
 /** Drop what is waiting: the connection is going back to the pool. */
 function dropAfterCommit(client) {
-  if (client) client[AFTER] = null;
+  if (client) client[AFTER] = client[AGAIN] = null;
 }
 
 /** True when `client` is inside a transaction opened through this helper. */
@@ -201,4 +240,4 @@ function inTransaction(client) {
   return (client && client[DEPTH] > 0) || false;
 }
 
-module.exports = { atomically, rehearse, inTransaction, afterCommit, runAfterCommit, dropAfterCommit, DEPTH };
+module.exports = { atomically, rehearse, inTransaction, afterCommit, runAfterCommit, evenIfUndone, runUndone, dropAfterCommit, DEPTH };

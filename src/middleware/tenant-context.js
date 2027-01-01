@@ -11,7 +11,7 @@ const registry = require("../services/tenant/registry.service");
 const { AppError } = require("../utils/errors");
 const { config } = require("../config/env");
 const { logger } = require("../config/logger");
-const { runAfterCommit, dropAfterCommit } = require("../shared/db/tx");
+const { runAfterCommit, runUndone, dropAfterCommit } = require("../shared/db/tx");
 const viewers = require("../shared/db/viewer");
 
 /**
@@ -302,6 +302,10 @@ function tenantContext(req, res, next) {
         // What waited for a transaction this call opened by hand (shared/db/tx.js).
         await runAfterCommit(client);
         return out;
+      } catch (err) {
+        // And what counts although that transaction was taken back: a wrong code.
+        await runUndone(client);
+        throw err;
       } finally {
         // Only when this call actually moved the pin, and only while the lease is
         // still ours — a handler that released mid-flight has nothing to restore.

@@ -1411,6 +1411,13 @@ function ReviewAndSign({
     }
   }
 
+  /** What was said about the last press goes with the next step. */
+  function goTo(next: Phase, say: string | null = null) {
+    setError(null);
+    setNote(say);
+    setPhase(next);
+  }
+
   async function pickStamp(files: FileList | null) {
     const f = files && files[0];
     if (!f) return;
@@ -1441,7 +1448,7 @@ function ReviewAndSign({
               inputClassName="field h-14 w-full px-0 text-center font-mono text-2xl font-semibold"
             />
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => setPhase("mark")} disabled={code.length !== 6}>
+              <Button onClick={() => goTo("mark")} disabled={code.length !== 6}>
                 {w("next")}
               </Button>
               <Button
@@ -1449,7 +1456,7 @@ function ReviewAndSign({
                 onClick={() =>
                   token &&
                   void resendCode(token)
-                    .then(() => setNote(w("sign.resent")))
+                    .then(() => goTo("code", w("sign.resent")))
                     .catch((e) => setError(explain(e)))
                 }
               >

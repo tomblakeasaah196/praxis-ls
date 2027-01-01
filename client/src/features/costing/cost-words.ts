@@ -6,7 +6,7 @@
 import { localName, tr, tv } from "@/lib/i18n";
 import { lineName, readerName } from "@/lib/dict-label";
 import { money } from "@/lib/format";
-import type { CostOrigin, NotInBooks, ReconLine } from "@/lib/costing-api";
+import type { CostOrigin, NotInBooks, ReconDocument, ReconLine, ReconUnderBooks } from "@/lib/costing-api";
 
 /** The kinds the server writes by itself. Anything else was typed by a person
  *  and is shown as typed. */
@@ -56,3 +56,15 @@ export const notInBooks = ({ spent_above_cash: above = 0, spent_unpaid: unpaid =
   above: above > 0 ? tv("{{amount}} spent above the cash given, paid by the officer.", { amount: money(above, currency) }) : "",
   unpaid: unpaid > 0 ? tv("{{amount}} does not go into the books: no payment request covers it.", { amount: money(unpaid, currency) }) : "",
 });
+
+/** A proof on a line, called what the statement calls it. */
+export const proofName = (d: ReconDocument) =>
+  localName(d.name?.en, d.name?.fr) || d.note || d.original_name || tr("Supporting document");
+
+/** A sheet that accounts for less than the books hold, with the two figures, and the two ways out there are. Word for word the server's: one French for both. */
+export const underBooks = (u: ReconUnderBooks, currency: string) =>
+  tv("{{justified}} of payment request {{ref}} is already justified in the books, and this sheet now accounts for {{accounted}} of it.", {
+    justified: money(u.justified, currency), ref: u.cash_request_ref ?? "", accounted: money(u.accounted, currency),
+  });
+export const waysOut = (u: ReconUnderBooks, currency: string) =>
+  `${tr("What is in the books cannot be taken back here.")} ${tv("If the {{amount}} missing was spent on another line, add it there.", { amount: money(u.missing, currency) })} ${tr("If it came back in cash, put the amount back on its line and hand the cash to Finance: it goes into the books with the next cash count of the till.")}`;

@@ -1258,6 +1258,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `TASK_CLOSED` | 409 | — |
 | `TASK_TAKEN` | 409 | — |
 | `TAX_CODE_UNMAPPED` | 422 | — |
+| `TAX_IN_ANOTHER_RETURN` | — | — |
 | `TEMPLATE_IS_DEFAULT` | 409 | — |
 | `TEMPLATE_NOT_FOUND` | 422 | — |
 | `TENANT_MISMATCH` | 400 | — |

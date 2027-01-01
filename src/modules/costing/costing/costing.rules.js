@@ -360,6 +360,9 @@ function diffLines(before = [], after = [], decimals) {
   };
 }
 
+/** The planned cost a costing was last approved with, and the one it has now: one total everywhere (CST-18). */
+const totalSince = (snapshot, costing) => ({ from: num(snapshot.total_ttc), to: num(costing.total_ttc) });
+
 /**
  * The lifecycle, in words a person reads.
  *
@@ -586,6 +589,6 @@ function approvedBy(tasks = []) {
 module.exports = {
   approvalBoxes, lastRun, returnsOf, versionsRejected, sentBack, approvedBy,
   computeCosting, cashBudget, lineAmounts, lineTtc, summariseBudget, reconcile, toXaf,
-  snapshotLines, diffLines, markLines, listChanges, sinceRefused, lineKey, planLineWrites, statusWords,
+  snapshotLines, diffLines, totalSince, markLines, listChanges, sinceRefused, lineKey, planLineWrites, statusWords,
   NUDGE_STAGE, NUDGE_DAILY_LIMIT,
 };

@@ -84,13 +84,12 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
     variance_reason: l.variance_reason,
     spent_on: l.spent_on,
     justification_required: l.justification_required,
-    // The proofs are named, not just counted. Names come from the uploader's
-    // note when there is one, from the vault's original filename otherwise,
-    // because "3 documents" is a number and "port-invoice.pdf" is a thing.
-    proofs: (l.documents || []).map((d) => d.note || nameOf(d.storage_path) || "document"),
+    // The proofs are named, not just counted, because "3 documents" is a number
+    // and "port-invoice.pdf" is a thing.
+    proofs: (l.documents || []).map((d) => d.name),
     documents: (l.documents || []).map((d) => ({
       doc_id: d.doc_id,
-      label: d.note || nameOf(d.storage_path) || "document",
+      label: d.name,
       uploaded_by: d.uploaded_by_name || null,
       uploaded_at: d.uploaded_at || null,
       doc_status: d.doc_status || null,
@@ -200,8 +199,13 @@ async function record(client, reconciliationId) {
   return { entity_id: data.entity_id, data };
 }
 
-const nameOf = (storagePath) =>
-  storagePath ? String(storagePath).split("/").pop().split("?")[0] : null;
+/** What the vault says of a proof, in its library's own words. */
+const PROOF_STATUS = {
+  PENDING: { fr: "À vérifier", en: "Pending" },
+  VERIFIED: { fr: "Vérifié", en: "Verified" },
+  REJECTED: { fr: "Rejeté", en: "Rejected" },
+  ARCHIVED: { fr: "Archivé", en: "Archived" },
+};
 
 const wordsFor = (status) => ({
   OPEN: { fr: "Ouvert", en: "Open" },
@@ -259,25 +263,26 @@ async function statementPdf(client, { dossierId, actor = {}, language = null, or
  */
 async function statementXlsx(client, { dossierId, registrationNumbers = false } = {}) {
   const data = await statementData(client, { dossierId });
-  // Language is the ENTITY's, resolved inside the context — the workbook is a
-  // controlled document of the file's tenant, and its language was chosen the
-  // day the entity was configured, not per-download. `registrationNumbers`
+  // The language of the PDF beside it, by the same answer (the one language the
+  // company allows for these papers, else the Studio's, else the entity's): in
+  // the entity's alone, an English reader got a French workbook. `registrationNumbers`
   // (PR-04) is the requester's MOD-01 view grant, resolved by the controller:
   // the xlsx cover is an export, so its RCCM/NIU lines obey the tax boundary.
-  const ctx = await spreadsheet.resolveContext(client, { entityId: data.entity_id, registrationNumbers });
-  const fr = ctx.language === "fr";
+  const { cfg } = await templateSvc.resolveCfg(client, DOC, data.entity_id, null, {});
+  const language = cfg.language === "fr" ? "fr" : "en";
+  const ctx = { ...(await spreadsheet.resolveContext(client, { entityId: data.entity_id, registrationNumbers })), language };
+  const fr = language === "fr";
   const H = (f, e) => (fr ? f : e);
-  const day = (v) => (v ? String(v).slice(0, 10).split("-").reverse().join("/") : "");
 
   const lines = {
-    name: fr ? "Réconciliation" : "Reconciliation",
+    name: fr ? "Rapprochement" : "Reconciliation",
     columns: [
       { key: "line", header: H("Ligne", "Line") },
-      { key: "budget_ttc", header: H("Budget (TTC)", "Budget (TTC)"), format: "money", currency: data.currency },
+      { key: "budget_ttc", header: H("Budget (TTC)", "Budget (VAT Included)"), format: "money", currency: data.currency },
       { key: "disbursed", header: H("Décaissé", "Disbursed"), format: "money", currency: data.currency },
-      { key: "actual_ttc", header: H("Réel (TTC)", "Actual (TTC)"), format: "money", currency: data.currency },
+      { key: "actual_ttc", header: H("Réel (TTC)", "Actual (VAT Included)"), format: "money", currency: data.currency },
       { key: "variance", header: H("Écart", "Variance"), format: "money", currency: data.currency },
-      { key: "spent_on", header: H("Dépensé le", "Spent on") },
+      { key: "spent_on", header: H("Dépensé le", "Spent on"), format: "date" },
       { key: "reason", header: H("Raison de l'écart", "Variance reason"), width: 42 },
       { key: "proofs", header: H("Justificatifs", "Proof documents"), width: 42 },
     ],
@@ -287,12 +292,12 @@ async function statementXlsx(client, { dossierId, registrationNumbers = false } 
       disbursed: l.disbursed,
       actual_ttc: l.actual_ttc,
       variance: l.variance,
-      spent_on: day(l.spent_on),
+      spent_on: l.spent_on || null,
       reason: l.variance_reason || "",
-      proofs: l.proofs.join("; "),
+      proofs: l.proofs.map((name) => H(name.fr, name.en)).join("; "),
     })),
     totals: {
-      line: ctx.language === "fr" ? "Total" : "Total",
+      line: "Total",
       budget_ttc: data.totals.budget_ttc,
       disbursed: data.totals.disbursed,
       actual_ttc: data.totals.actual_ttc,
@@ -306,16 +311,16 @@ async function statementXlsx(client, { dossierId, registrationNumbers = false } 
       { key: "line", header: H("Ligne", "Line") },
       { key: "document", header: H("Document", "Document") },
       { key: "uploaded_by", header: H("Déposé par", "Uploaded by") },
-      { key: "uploaded_at", header: H("Déposé le", "Uploaded on") },
+      { key: "uploaded_at", header: H("Déposé le", "Uploaded on"), format: "date" },
       { key: "status", header: H("Statut", "Status") },
     ],
     rows: data.lines.flatMap((l) =>
       l.documents.map((d) => ({
         line: [l.item_code ? `${l.item_code} · ` : "", l.label].join(""),
-        document: d.label,
+        document: H(d.label.fr, d.label.en),
         uploaded_by: d.uploaded_by || "",
-        uploaded_at: day(d.uploaded_at),
-        status: d.doc_status || "",
+        uploaded_at: d.uploaded_at || null,
+        status: PROOF_STATUS[d.doc_status] ? H(PROOF_STATUS[d.doc_status].fr, PROOF_STATUS[d.doc_status].en) : "",
       })),
     ),
   };

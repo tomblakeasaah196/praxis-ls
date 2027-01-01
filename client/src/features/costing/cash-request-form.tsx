@@ -49,7 +49,8 @@ import { PaymentMethodFields } from "./payment-method";
  *   no costing        → create one (the one deep link, because a costing is a
  *                       worksheet and not something to conjure from a dialog)
  *   DRAFT             → submit it for approval, here (no validator since
- *                       E2E-02, owner 17/12/2026)
+ *                       E2E-02, owner 17/12/2026); one that came back says so
+ *                       and opens, because it is corrected on its worksheet
  *   awaiting someone  → remind them, here — three times a day, no more
  *   APPROVED_LOCKED   → nothing to do; say so and get out of the way
  */
@@ -155,18 +156,23 @@ export function CostingGatePanel({
     );
   }
 
-  /* ── 3. A draft nobody has submitted ────────────────────────────────── */
+  /* ── 3. A draft nobody has submitted, or one an approver sent back ───── */
   if (c.status === "DRAFT") {
     return (
       <Callout
         tone="warn"
-        title={named(tr("The costing is still a draft"))}
+        title={named(c.sent_back_at ? tr("The costing was sent back for correction") : tr("The costing is still a draft"))}
       >
         <p className="mb-2">
-          {tr(
-            "It has to be approved before this request can be funded. You can submit it for approval from here.",
-          )}
+          {c.sent_back_at
+            ? tr("It has to be corrected and approved before this request can be funded. Once it is corrected, you can submit it again from here.")
+            : tr("It has to be approved before this request can be funded. You can submit it for approval from here.")}
         </p>
+        {c.sent_back_at && (
+          <Link className="mr-3 underline underline-offset-2" to={`${COSTING_BASE}/${c.costing_id}`}>
+            {tr("Open the Costing")}
+          </Link>
+        )}
         <Button
           type="button"
           size="sm"

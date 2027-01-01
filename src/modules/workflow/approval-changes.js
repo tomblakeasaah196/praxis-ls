@@ -12,9 +12,9 @@
  *   lines     what was added, changed and removed, each { what, label, from, to }
  *   unchanged how many lines did not move
  *
- *   costing   the next version of a costing, in place of the three above: what its
- *             own page says of it (costing.version.js `describe`), with the planned
- *             cost before and now
+ *   costing   what changes in a costing, in place of the three above, as its own
+ *             page says it, with the planned cost before and now: its next version
+ *             (costing.version.js `describe`), or the sheet opened again
  *
  * A costing opened again and changed in place is compared with the lines it was
  * approved with, by its own rule (costing.rules `diffLines`), so this and its page
@@ -24,7 +24,7 @@
 "use strict";
 
 const { decimalsOf } = require("../../shared/finance/currency-decimals");
-const { diffLines, snapshotLines } = require("../costing/costing/costing.rules");
+const { diffLines, snapshotLines, totalSince } = require("../costing/costing/costing.rules");
 const costings = require("../costing/costing/costing.repo");
 const { describe, sinceRefusal } = require("../costing/costing/costing.version");
 const quotations = require("../commercial/quotation/quotation.repo");
@@ -53,16 +53,18 @@ function compared(before, after, { currency, decimals }) {
 async function ofCosting(client, id) {
   const sheet = await costings.get(client, id);
   if (!sheet) return null;
-  const shape = { currency: sheet.currency, decimals: await decimalsOf(client, sheet.currency) };
+  const decimals = await decimalsOf(client, sheet.currency);
   const lines = await costings.listLines(client, id);
-  const next = await describe(client, sheet, lines, shape.decimals);
+  const next = await describe(client, sheet, lines, decimals);
   if (next) {
     const { currency, total, added, changed, removed, unchanged_count } = next;
     return { reason: next.reason, by: next.requested_by, at: next.requested_at, shown: "IN_FORCE", costing: { currency, total, added, changed, removed, unchanged_count } };
   }
   // Opened again and changed in place: against the sheet as it was last approved.
   const last = await costings.latestSnapshot(client, id);
-  return last ? compared(last.lines || [], lines, shape) : null;
+  if (!last) return null;
+  const { has_changes: moved, added, changed, removed, unchanged_count } = diffLines(last.lines || [], lines, decimals);
+  return moved ? { costing: { currency: sheet.currency, total: totalSince(last, sheet), added, changed, removed, unchanged_count } } : null;
 }
 
 /** A sale line in the words the comparison reads. */

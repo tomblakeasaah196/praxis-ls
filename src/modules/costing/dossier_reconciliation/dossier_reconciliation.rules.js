@@ -21,6 +21,7 @@
 "use strict";
 
 const { rounding: { round } } = require("@praxis/shared");
+const { TYPE_WORDS } = require("../../../services/documents/templates/document-facts");
 
 /** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -260,6 +261,30 @@ function cashByRequest(lines, requests) {
 }
 
 /**
+ * Where the sheet accounts for less than the books already hold: a line lowered
+ * after a settlement, or after its holder's own receipts. Nothing takes a receipt
+ * back out of an advance, and only Settle said so (01/01/2027). Per request, with
+ * the lines that were lowered, else those its cash paid for. Cash handed back is
+ * not here: Finance types it when they settle.
+ */
+function underBooks(lines, requests) {
+  const lowered = lines.filter((l) => num(l.settled_ttc) > 0 && round2(num(l.actual_ttc) - num(l.recorded_ttc) - num(l.settled_ttc)) < 0);
+  return cashByRequest(lines, requests).requests.filter((r) => r.missing.spent > 0.005).map((r) => {
+    const paidFor = new Set((r.paid || []).filter((p) => num(p.paid) > 0).map((p) => p.costing_line_id));
+    const its = (among) => among.filter((l) => paidFor.has(l.costing_line_id));
+    const on = [its(lowered), lowered, its(lines)].find((some) => some.length) || [];
+    return {
+      cash_request_id: r.cash_request_id,
+      cash_request_ref: r.ref || null,
+      justified: r.justified,
+      accounted: round2(r.justified - r.missing.spent),
+      missing: r.missing.spent,
+      costing_line_ids: on.map((l) => l.costing_line_id),
+    };
+  });
+}
+
+/**
  * A request's cash over its instalments, the oldest closed first: what was spent
  * of each, then what was handed back. `left` stays open on that advance, and its
  * holder still answers for it.
@@ -477,8 +502,17 @@ function pct(value, base) {
  * reasons should be told that once, not handed a 422 five times in a row. The
  * caller turns this into a single error whose detail names every line.
  */
-function submissionBlockers(lines, { receiptMissing = false } = {}) {
+function submissionBlockers(lines, { receiptMissing = false, underBooks: under = [] } = {}) {
   const blockers = [];
+  for (const u of under) {
+    const line = lines.find((l) => l.costing_line_id === u.costing_line_ids[0]);
+    blockers.push({
+      costing_line_id: line ? line.costing_line_id : null,
+      label: line ? line.label : null,
+      kind: "BOOKS",
+      detail: `accounts for ${u.missing} less than the books already hold`,
+    });
+  }
   for (const l of lines) {
     if (l.reason_missing) {
       blockers.push({
@@ -657,8 +691,39 @@ function varianceGroups(files = [], { keyOf, nameOf }) {
     .sort((a, b) => num(a.actual_margin_percent) - num(b.actual_margin_percent) || b.quoted - a.quoted);
 }
 
+const PAPER = { en: "Supporting document", fr: "Justificatif" };
+const KINDS = { ...TYPE_WORDS, COST_PROOF: { en: "Receipt", fr: "Reçu" } };
+/** Written by a machine: a record's reference, a UUID (photos from an iPhone), the vault's own "doc_5b8b39e9…", a hash. A number alone may be the one printed on the paper. */
+const UUID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+const MACHINE_NAME = [new RegExp(`^(?:[a-z_]+[:_-])?${UUID}$`, "i"), /^doc_[0-9a-f]{12,}$/i, /^(?=.*\d)(?=.*[a-f])[0-9a-f]{16,}$/];
+const isMachineName = (name) => {
+  const bare = name.replace(/\.[a-z0-9]{2,5}$/i, "");
+  return MACHINE_NAME.some((shape) => shape.test(bare));
+};
+
+/**
+ * What a proof is called on the sheet, the statement and its Excel, in both
+ * languages: a supplier's invoice by its number and whose it is, else what
+ * somebody wrote about it, else the name of the file they sent, else its kind.
+ * Never where the vault keeps it: our copy of a supplier's invoice printed as
+ * "supplier_invoice:2c6120b5-…" (seen on a statement, 01/01/2027).
+ */
+function proofName(d) {
+  const number = d.supplier_ref || d.bill_number;
+  const whose = d.supplier_name || d.bill_supplier;
+  if (number || whose) {
+    const named = (word) => [[word, number].filter(Boolean).join(" "), whose].filter(Boolean).join(", ");
+    return { en: named(TYPE_WORDS.SUPPLIER_INVOICE.en), fr: named(TYPE_WORDS.SUPPLIER_INVOICE.fr) };
+  }
+  const given = [d.note, d.title, d.original_name].map((name) => String(name || "").trim()).find((name) => name && !isMachineName(name));
+  if (given) return { en: given, fr: given };
+  const kind = { en: d.doc_type_name_en || d.doc_type_name_fr, fr: d.doc_type_name_fr || d.doc_type_name_en };
+  return kind.en ? kind : KINDS[d.doc_type] || PAPER;
+}
+
 module.exports = {
+  proofName,
   causeOf, fileVariance, varianceTotals, varianceByMonth, varianceGroups,
   DEFAULT_ALLOWANCE, allowanceFrom, reasonRequired,
-  lineView, summarise, submissionBlockers, spentFromAdvance, notInBooks, cashByRequest, overInstalments, carriedFor, hasInvoice, invoicedVat, fileMoney, vatOnCash, vatDue, sameVat, vatToMove, actualHt, pct, round2, inFrancs, receiptSplit,
+  lineView, summarise, submissionBlockers, spentFromAdvance, notInBooks, cashByRequest, underBooks, overInstalments, carriedFor, hasInvoice, invoicedVat, fileMoney, vatOnCash, vatDue, sameVat, vatToMove, actualHt, pct, round2, inFrancs, receiptSplit,
 };

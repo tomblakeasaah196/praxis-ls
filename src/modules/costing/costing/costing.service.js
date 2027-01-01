@@ -17,7 +17,7 @@ const { rounding: { round, percentOf } } = require("@praxis/shared");
 const repo = require("./costing.repo");
 const events = require("./costing.events");
 const {
-  computeCosting, lineAmounts, toXaf, snapshotLines, diffLines, planLineWrites, summariseBudget,
+  computeCosting, lineAmounts, toXaf, snapshotLines, diffLines, totalSince, planLineWrites, summariseBudget,
   statusWords, approvalBoxes, returnsOf, versionsRejected, sentBack, approvedBy, NUDGE_STAGE, NUDGE_DAILY_LIMIT,
 } = require("./costing.rules");
 const suggest = require("./costing.suggest");
@@ -370,9 +370,9 @@ async function replaceLines(client, { costing_id: costingId, currency: code }, a
  * What an older paper said (`paper_totals`, 16640) ends here: these are new
  * figures, and the next paper says them.
  */
-async function persistTotals(client, { costing_id: costingId, currency }, exchangeRateToXaf) {
+async function persistTotals(client, { costing_id: costingId, currency: sheetCurrency }, exchangeRateToXaf) {
   const lines = await repo.listLines(client, costingId);
-  const totals = computeCosting(lines, await decimalsOf(client, currency));
+  const totals = computeCosting(lines, await decimalsOf(client, sheetCurrency));
   await repo.update(client, costingId, {
     total_ht: totals.total_ht,
     total_vat: totals.vat_total,
@@ -1194,7 +1194,7 @@ async function get(client, id, { lang = "en" } = {}) {
   if (snapshot) {
     const diff = diffLines(snapshot.lines || [], lines, decimals);
     costing.amendment = diff.has_changes
-      ? { ...diff, since_revision: snapshot.revision, approved_at: snapshot.approved_at }
+      ? { ...diff, total: totalSince(snapshot, costing), since_revision: snapshot.revision, approved_at: snapshot.approved_at }
       : null;
   } else {
     costing.amendment = null;
@@ -1376,6 +1376,8 @@ async function gate(client, { dossierId }) {
       costing_id: row.costing_id,
       doc_number: row.doc_number,
       status: row.status,
+      // An approver sent it back and nobody has sent it again: its status alone says Draft.
+      sent_back_at: row.sent_back_at || null,
       // A PAIR, never a joined string — the rule every projection here follows.
       status_words: statusWords(row.status),
       total_ttc: row.total_ttc === null || row.total_ttc === undefined ? null : Number(row.total_ttc),

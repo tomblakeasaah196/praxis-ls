@@ -11,6 +11,7 @@ const URL_OK = "https://smartls.praxis-ls.com/portal/login?email=elisha%40goum.c
 describe("the sign-in link", () => {
   it("is the sign-in page with an email, and nothing that signs anyone in", () => {
     expect(isSafeSignInUrl(URL_OK)).toBe(true);
+    expect(isSafeSignInUrl(`${URL_OK}&lang=fr`)).toBe(true);
     expect(isSafeSignInUrl("https://smartls.praxis-ls.com/portal/set-password?token=abc")).toBe(false);
     expect(isSafeSignInUrl(`${URL_OK}&token=abc`)).toBe(false);
     expect(isSafeSignInUrl("not a url")).toBe(false);

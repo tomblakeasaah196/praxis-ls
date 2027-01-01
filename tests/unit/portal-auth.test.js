@@ -510,12 +510,19 @@ describe("portal auth (TC-C10)", () => {
         expect(last().text).toMatch(/set-password\?token=[a-f0-9]{64}/);
       });
 
+      it("to somebody who reads French: every link opens the portal in French, and its codes follow the page (POR-19)", async () => {
+        await svc.inviteUser(client, { ...asked, language: "fr", window: { ctx, choice: {}, into: null } });
+        expect(last().text).toMatch(/set-password\?token=[a-f0-9]{64}&lang=fr/);
+        await svc.inviteUser(client, { ...asked, language: "fr", window: { ctx, choice: { cc: ["boss@acme.example"] }, into: null } });
+        expect(last().text).toContain("/portal/login?email=invitee%40acme.example&lang=fr");
+      });
+
       it("with somebody in copy: no password link, the sign-in page with a code to their own address", async () => {
         const out = await svc.inviteUser(client, { ...asked, window: { ctx, choice: { cc: ["boss@acme.example"] }, into: null } });
         expect(out.emailed).toBe(true);
         expect(last()).toMatchObject({ to: "invitee@acme.example", cc: ["boss@acme.example"], subject: "Your access to Acme Freight" });
         expect(last().text + last().html).not.toMatch(/token=|set-password/);
-        expect(last().text).toContain("https://portal.example/portal/login?email=invitee%40acme.example");
+        expect(last().text).toContain("https://portal.example/portal/login?email=invitee%40acme.example&lang=en");
         expect(last().text).toContain("We email a code to your own address, and you are signed in.");
         // They are invited, and the invitation does not run out: it has no link that could.
         expect(mockCalls.createInvite.at(-1)).toMatchObject({ purpose: "INVITE", expiresAt: "infinity" });

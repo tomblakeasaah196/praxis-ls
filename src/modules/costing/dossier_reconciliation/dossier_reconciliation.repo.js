@@ -669,13 +669,20 @@ async function documentsFor(client, reconciliationId) {
     `SELECT d.recon_document_id, d.line_id, d.doc_id, d.note, d.amount, d.uploaded_by, d.uploaded_at,
             di.supplier_id, s.name AS supplier_name, di.supplier_ref, di.invoice_date::text AS invoice_date, di.vat_amount,
             rl.costing_line_id,
-            v.doc_type, v.original_name, v.storage_path, v.status AS doc_status, v.content_hash,
+            v.doc_type, v.title, v.original_name, v.storage_path, v.status AS doc_status, v.content_hash,
+            kind.name_en AS doc_type_name_en, kind.name_fr AS doc_type_name_fr,
+            COALESCE(NULLIF(bill.supplier_ref, ''), bill.doc_number) AS bill_number, biller.name AS bill_supplier,
             u.full_name AS uploaded_by_name
        FROM dossier_reconciliation_document d
        JOIN dossier_reconciliation_line rl ON rl.line_id = d.line_id
        JOIN document_vault v ON v.doc_id = d.doc_id
        LEFT JOIN dossier_reconciliation_document_invoice di ON di.recon_document_id = d.recon_document_id
        LEFT JOIN supplier_master s ON s.supplier_id = di.supplier_id
+       LEFT JOIN dictionary_ref kind ON kind.ref_id = v.doc_type_ref_id
+       -- Our own copy of a supplier's invoice is filed under the record, and has no name of its own.
+       LEFT JOIN supplier_invoice bill ON bill.supplier_invoice_id =
+         substring(v.entity_ref FROM '^supplier_invoice:([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})')::uuid
+       LEFT JOIN supplier_master biller ON biller.supplier_id = bill.supplier_id
        LEFT JOIN person_seen u ON u.user_id = d.uploaded_by
       WHERE rl.reconciliation_id = $1
       ORDER BY d.uploaded_at`,
