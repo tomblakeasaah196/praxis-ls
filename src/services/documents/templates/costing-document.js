@@ -173,9 +173,11 @@ function build(data, cfg, entity, verify) {
   const amountOf = (l) => (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0));
   const [ht, vat] = addUp([t.total_ht, t.vat_total], t.total_ttc, decimals);
   const printed = rowsReaching(lines, ht, decimals);
-  const vats = addUp(lines.map((l) => (l.is_disbursement ? Number(l.upstream_vat) || 0 : old ? (amountOf(l) * (Number(l.tax) || 0)) / 100 : 0)), vat, decimals);
-  /** The VAT a supplier charges on a service of ours: we get it back, so it is said beside the cost and is not in it. */
-  const recovered = (l) => (!old && !l.is_disbursement && Number(l.upstream_vat) > 0 ? Number(l.upstream_vat) : 0);
+  const vats = addUp(lines.map((l) => (l.is_disbursement || l.vat_in_cost ? Number(l.upstream_vat) || 0 : old ? (amountOf(l) * (Number(l.tax) || 0)) / 100 : 0)), vat, decimals);
+  /** The VAT a supplier charges on a service of ours: we get it back, so it is said beside the cost and is not in it.
+      A company that charges no VAT gets none back (`vat_in_cost`): it is in the cost like a débours's. */
+  const recovered = (l) => (!old && !l.is_disbursement && !l.vat_in_cost && Number(l.upstream_vat) > 0 ? Number(l.upstream_vat) : 0);
+  const inCost = lines.some((l) => l.vat_in_cost);
   const passedOn = (values) => lines.reduce((sum, l, i) => (l.is_disbursement ? sum + values[i] : sum), 0);
   /** "of which …, 420 000", under the figure it is a part of. */
   const part = (known, label, values) => (Number(known) > 0 ? `${plain(label, lang)}${lang === "fr" ? " : " : ": "}${s.fig(figure(passedOn(values)))}` : null);
@@ -211,7 +213,7 @@ function build(data, cfg, entity, verify) {
         [L("Sous-total HT", "Subtotal, Before VAT"), figure(ht), part(t.disbursement_total, L("dont débours, au coût", "of which disbursements, at cost"), printed.map((l) => l.amount))],
         old
           ? [L("TVA", "VAT"), figure(vat), part(t.upstream_vat_total, L("dont TVA fournisseur sur débours", "of which supplier VAT on disbursements"), vats)]
-          : [L("TVA fournisseur sur débours", "Supplier VAT on Disbursements"), figure(vat)],
+          : [inCost ? L("TVA fournisseur dans le coût", "Supplier VAT in the Cost") : L("TVA fournisseur sur débours", "Supplier VAT on Disbursements"), figure(vat)],
       ], {
         label: inUnit(old ? L("Total estimé TTC", "Total Estimate, VAT Included") : L("Coût prévu total", "Total Planned Cost")), value: figure(t.total_ttc),
         words: inWords(data.amount_in_words, data, ccy, cfg, "Arrêté le présent chiffrage à la somme de"), note: rate,

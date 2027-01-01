@@ -67,6 +67,7 @@ const ASKED_BY = "COALESCE(NULLIF(qc.name, ''), NULLIF(q.requester_company, ''),
 /* ── rows of facts ────────────────────────────────────────────────────────── */
 
 const FILE_FACT = (r) => [["File", "Dossier"], [r.file, r.client].filter(has).join(", ")];
+const draftCosting = (who, k) => k.say(["Draft costing", "Chiffrage en brouillon"]) + (has(who) ? k.say([` for ${who}`, ` pour ${who}`]) : "");
 const lane = (r) => [r.pol, r.pod].filter(has).join(" → ");
 
 /** "Guangzhou, China" drawn as a place over its country. */
@@ -347,11 +348,15 @@ const REGISTRY = {
       "LEFT JOIN lead l ON l.lead_id = q.lead_id LEFT JOIN costing_version v ON v.costing_id = t.costing_id AND v.status = 'PENDING'",
     pk: "t.costing_id",
     cols: { ref: "t.doc_number", ...FILE_COLS, total: "COALESCE(v.total_ttc, t.total_ttc)", next: short("v.reason"), currency: "t.currency", quote: "q.public_ref", company: ASKED_BY, unlock: short("NULLIF(t.unlock_reason, '')") },
-    card: (r, k, about) => ({
-      reference: r.ref, client: r.client || r.company, amount: k.money(r.total, r.currency),
-      hero: amountHero(k.say(["Total", "Total"]), k.money(r.total, r.currency)),
-      facts: [FILE_FACT(r), [["Quote request", "Demande de devis"], r.quote], [["Route", "Trajet"], lane(r)], unlocking(about) && [["Why unlock it", "Motif du déverrouillage"], r.unlock], [["New version", "Nouvelle version"], r.next]],
-    }),
+    card: (r, k, about) => {
+      // Numbered at its approval: until then it goes by who it is for.
+      const name = r.ref ? "" : draftCosting(r.client || r.company || r.quote || r.file, k);
+      return {
+        reference: r.ref || name, client: r.client || r.company, amount: k.money(r.total, r.currency), ...(name ? { line: name } : {}),
+        hero: amountHero(k.say(["Total", "Total"]), k.money(r.total, r.currency)),
+        facts: [FILE_FACT(r), [["Quote request", "Demande de devis"], r.quote], [["Route", "Trajet"], lane(r)], unlocking(about) && [["Why unlock it", "Motif du déverrouillage"], r.unlock], [["New version", "Nouvelle version"], r.next]],
+      };
+    },
   },
   costing_request: {
     a: ["a costing request", "une demande de coûts", "la demande de coûts"], f: true,

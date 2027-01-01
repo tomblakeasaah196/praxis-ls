@@ -324,7 +324,7 @@ describe("DocumentPage shows the real document", () => {
     expect(title.parentElement).toHaveTextContent(/^Draft Costing$/);
     expect(screen.getByText("Example Client SA")).toBeInTheDocument();
     const details = screen.getByRole("complementary", { name: "Document Details" });
-    expect(within(details).getByText("It gets its number once it is submitted for approval.")).toBeInTheDocument();
+    expect(within(details).getByText("It gets its number once it is approved.")).toBeInTheDocument();
     expect(within(details).getByText("DEMO-REQ-2026-0004")).toBeInTheDocument();
   });
 

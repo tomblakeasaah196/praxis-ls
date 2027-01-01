@@ -175,7 +175,7 @@ const REF_NUMBER = Object.freeze({
       LEFT JOIN client_master cm ON cm.client_id = d.client_id`,
     label: `'Budget reconciliation of ' || NULLIF(CONCAT_WS(', ', d.ref, NULLIF(cm.name, '')), '')`,
   },
-  // A costing is numbered at its first submit, so a draft has no number yet.
+  // A costing is numbered at its approval, so one that waits has no number yet.
   // It reads "Draft costing for <company>" rather than a fragment of its id
   // ("Costing b9ed1e9e", end-to-end test of 17/12/2026, E2E-24).
   costing: {

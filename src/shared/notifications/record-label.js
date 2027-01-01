@@ -80,6 +80,7 @@ const GOODS_RECEIVED = {
  *          "for Acme", so the line reads "Quotation for Acme, SLAS-SQ-2026-0012"
  *   name   optional, `{ en, fr }`: the whole name of one that has no label yet,
  *          for a page that shows the record without its noun
+ *   unlabelled  optional, the noun of one that has no label yet: "Draft costing" for Acme
  *   party  optional, the other party
  *   who    optional, the person it concerns
  */
@@ -249,10 +250,12 @@ const REGISTRY = {
     label: "t.ref",
     party: "t.company_name",
   },
-  // On a file, or for a request that has no file yet. Numbered when it is first
-  // submitted; until then it is named by who it is for, as a quotation is.
+  // On a file, or for a request that has no file yet. Numbered when it is
+  // approved (D1, 31/12/2026): its approver is asked about a draft, named by who
+  // it is for, "Draft costing for Acme".
   costing: {
     noun: "Costing",
+    unlabelled: "Draft costing",
     from:
       "costing t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN client_master dc ON dc.client_id = d.client_id " +
       "LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id LEFT JOIN client_master c ON c.client_id = q.client_id " +
@@ -260,6 +263,10 @@ const REGISTRY = {
     pk: "t.costing_id",
     label: "t.doc_number",
     draft: `'for ' || ${COSTED_FOR}`,
+    name: {
+      en: `COALESCE('Draft costing for ' || ${COSTED_FOR}, 'Draft costing')`,
+      fr: `COALESCE('Chiffrage en brouillon pour ' || ${COSTED_FOR}, 'Chiffrage en brouillon')`,
+    },
     party: `CASE WHEN t.doc_number IS NULL THEN COALESCE(d.ref, q.public_ref) ELSE COALESCE(${COSTED_FOR}, d.ref, q.public_ref) END`,
   },
   cash_request: {
@@ -433,7 +440,7 @@ function buildSql(entry) {
   return (
     `SELECT ${label}::text AS label, ` +
     `${entry.party ? `(${entry.party})::text` : "NULL::text"} AS party, ` +
-    `${entry.who ? `(${entry.who})::text` : "NULL::text"} AS who ` +
+    `${entry.who ? `(${entry.who})::text` : "NULL::text"} AS who${entry.unlabelled ? `, (${entry.label}) IS NULL AS unlabelled` : ""} ` +
     (entry.unnumbered ? `, CASE WHEN (${entry.label}) IS NULL THEN ${entry.unnumbered.amount} END AS amount, ${entry.unnumbered.currency} AS currency ` : "") +
     `FROM ${entry.from} WHERE ${entry.pk} = $1 LIMIT 1`
   );
@@ -487,8 +494,13 @@ async function resolve(client, entityRef) {
     const row = rows && rows[0];
     const label = row ? clean(row.label) : null;
     if (!label) return null;
-    // How much, for a record that has no number to be told apart by.
-    return { noun: entry.noun, label, party: clean(row.party) || (Number(row.amount) > 0 ? moneyText(row.amount, row.currency) : null), who: clean(row.who) };
+    return {
+      noun: row.unlabelled ? entry.unlabelled : entry.noun,
+      label,
+      // How much, for a record that has no number to be told apart by.
+      party: clean(row.party) || (Number(row.amount) > 0 ? moneyText(row.amount, row.currency) : null),
+      who: clean(row.who),
+    };
   });
 }
 

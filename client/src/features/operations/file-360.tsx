@@ -67,6 +67,7 @@ import { fileStatusLabel } from "@/features/masterdata/service-type-labels";
 import { stageName } from "@/features/workspace/labels";
 import { dateFmt, money, num, percentFmt } from "@/lib/format";
 import { currentLocale, tr, trc, tv } from "@/lib/i18n";
+import { costingName } from "@/lib/record-label";
 import * as api from "@/lib/operations-api";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { useCloseGuard } from "@/lib/use-close-guard";
@@ -527,14 +528,14 @@ function PeopleTab({
         >
           {costing ? (
             <>
-              {costing.doc_number &&
+              {(costing.doc_number || costing.costing_id) &&
                 (costing.costing_id ? (
                   <AccessLink
                     className="num inline-block text-sm font-medium text-primary-ink underline underline-offset-2"
                     whenDenied="text"
                     to={`/costing/costing/${costing.costing_id}`}
                   >
-                    {costing.doc_number}
+                    {costingName(costing.doc_number)}
                   </AccessLink>
                 ) : (
                   <span className="num text-sm">{costing.doc_number}</span>

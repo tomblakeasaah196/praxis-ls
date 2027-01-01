@@ -11,7 +11,7 @@ const { quotation: sharedQuotation } = require("@praxis/shared");
 //
 // `tax_code_id` is the VAT a service is SOLD at. No screen sends it any more and
 // it adds nothing to a costing: the quotation reads it. Left out, the line keeps
-// what it has, or takes its charge's own (service `withSaleVat`).
+// what it has, or takes its charge's own (service `withCompanyVat`).
 //
 // `upstream_vat_amount` (12766) is the VAT a SUPPLIER charges us on the line: the
 // 19,250 in a 119,250 Maersk demurrage invoice. On a charge paid for the client
