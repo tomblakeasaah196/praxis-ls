@@ -25,6 +25,9 @@
  *    `ck_sig_external_verified` in 10771 — so a future endpoint cannot get it
  *    wrong either.
  *
+ *    A REFUSAL IS AN ANSWER TOO (SIG-30): `/decline` takes the name and the code
+ *    in the same call. The link is also in the mailbox of everybody in copy.
+ *
  * 3. `/complete` RE-DERIVES THE CANONICAL HASH (§1.3(a)). Mismatch → 409
  *    DOCUMENT_AMENDED, the request moves to AMENDED, every signed party is
  *    notified, a compliance flag is raised. This is what stops party B signing
@@ -37,6 +40,7 @@
  */
 "use strict";
 
+const crypto = require("crypto");
 const requestService = require("../signature_request/signature_request.service");
 const repo = require("../signature_request/signature_request.repo");
 const mail = require("../signature_request/signature_request.mail");
@@ -309,7 +313,8 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
     // The copy they sent back: we are checking it, or we could not use it and why (SIG-27).
     copy: onPaper ? await copies().standing(client, party.party_id) : null,
     decline_reasons: declineReasons,
-    otp: otp.present(challenge),
+    // A code sent to refuse is not one to sign with: the page asks for another.
+    otp: otp.present(challenge && challenge.content_hash === boundTo(request) ? challenge : null),
   };
 }
 
@@ -328,35 +333,61 @@ const listedPerson = (client, { party, request, fullName }) =>
 
 /** A code is somebody's: with no name typed there is nobody to send it to, whatever the page let through. */
 function assertNamed(fullName) {
-  if (String(fullName || "").trim().length < 2) throw new AppError("NAME_REQUIRED", "Enter your full name first. The code is for the person who signs.", 422);
+  if (String(fullName || "").trim().length < 2) throw new AppError("NAME_REQUIRED", "Enter your full name first. The code is for the person who answers.", 422);
 }
 
 /**
- * Send or resend the code.
+ * What a code is tied to. One sent to sign is tied to the contents, as it
+ * always was; one sent to refuse is tied to refusing those contents, so neither
+ * can be used for the other: its email told the reader what it does.
+ */
+const boundTo = (request, purpose = "sign") => (purpose === "decline"
+  ? crypto.createHash("sha256").update(`decline:${request.content_hash}`).digest("hex")
+  : request.content_hash);
+
+/**
+ * Who refuses, and the one address their code goes to. Somebody on the list
+ * answers from their own address there. Anybody else answers from the address
+ * this was sent to, which is the party's and never that of a person in copy:
+ * saying no commits nobody, so they are not turned away for not being listed.
+ */
+async function whoRefuses(client, { party, request, fullName }) {
+  assertNamed(fullName);
+  const person = needsListed(party, request)
+    ? await signatories.listed(client, { docType: request.doc_type, entityRef: request.entity_ref, fullName })
+    : null;
+  return { person, full_name: person ? person.full_name : String(fullName).trim().slice(0, 200), email: person ? person.email : party.email };
+}
+
+/**
+ * Send or resend the code, to sign or to refuse (`purpose`).
  *
  * The address comes from the list of signatories, or from the PARTY ROW where
  * there is no list; never from the caller. The code is bound to the request's
  * snapshotted `content_hash`, so it verifies one payload and cannot be replayed
  * against another document in the same window.
  */
-async function sendOtp(client, { token, lang = null, tenantName = "", fullName = null }) {
+async function sendOtp(client, { token, lang = null, tenantName = "", fullName = null, purpose = "sign" }) {
   const { party: asked, request, only } = await resolveToken(client, token);
   assertSignable(asked, request);
   assertNamed(fullName);
-  const person = await listedPerson(client, { party: asked, request, fullName });
+  const refusing = purpose === "decline";
+  const person = refusing
+    ? await whoRefuses(client, { party: asked, request, fullName })
+    : await listedPerson(client, { party: asked, request, fullName });
   const party = person ? { ...asked, full_name: person.full_name, email: person.email } : asked;
 
   const { code, otp: row, resent } = await otp.issue(repo, client, {
     partyId: party.party_id,
     entityRef: request.entity_ref,
-    contentHash: request.content_hash,
+    contentHash: boundTo(request, purpose),
     sentTo: party.email,
   });
 
   const about = await mail.senderOf(client, request.entity_ref, tenantName);
   const { subject, html, text } = mail.otpEmail({
     party, request, code, tenantName, language: langOf(only || lang || party.language),
-    docNumber: about.number, company: about.company, brand: about.brand, theirs: about.theirs,
+    docNumber: about.number, company: about.company, brand: about.brand, theirs: about.theirs, refusing,
   });
   await mail.send(client, {
     to: party.email, subject, html, text,
@@ -366,7 +397,7 @@ async function sendOtp(client, { token, lang = null, tenantName = "", fullName =
   await audit(client, {
     actorUserId: null, action: "document_signature.otp_sent", moduleKey: events.MODULE,
     entityRef: request.entity_ref,
-    after: { request_id: request.request_id, party_id: party.party_id, otp_id: row.otp_id, resent },
+    after: { request_id: request.request_id, party_id: party.party_id, otp_id: row.otp_id, resent, ...(refusing ? { purpose } : {}) },
   });
 
   return otp.present(row);
@@ -549,10 +580,7 @@ async function complete(client, opts) {
     const done = await repo.settleParty(client, party.party_id, "SIGNED", {
       ...(comments ? { signer_note: comments } : {}),
       // Who signed, where it said who was asked. The address the link went to stays in the audit trail (`sent_to`).
-      ...(person ? {
-        full_name: signerName, party_role: signerRole, email: person.email,
-        source: "ON_FILE", source_ref: `party_signatory:${person.signatory_id}`, override_by_user_id: null, override_reason: null,
-      } : {}),
+      ...(person ? requestService.answeredBy(person, signerRole) : {}),
     });
     if (!done) throw new AppError("ALREADY_SETTLED", "This party has already responded.", 409);
     // They had asked for a copy to sign by hand: nobody waits for it any more.
@@ -651,8 +679,13 @@ async function complete(client, opts) {
  *
  * A decline does NOT cancel earlier signatures. They remain valid records of
  * what those parties attested to, and the verification portal keeps saying so.
+ *
+ * RULE 2 HOLDS HERE (SIG-30). It took the link alone, and the link is also in
+ * the mailbox of everybody in copy: one of them refused a paper in the client's
+ * name. The name and the code come in this call and are checked in it, never
+ * "a code was typed on this link earlier", which whoever opens it next inherits.
  */
-async function declineSigning(client, { token, reasonCode, note = null, lang = null }) {
+async function declineSigning(client, { token, reasonCode, note = null, fullName = null, code = null, lang = null, ip = null, userAgent = null }) {
   const { party, request, only } = await resolveToken(client, token);
   const language = langOf(only || lang || party.language);
   assertSignable(party, request);
@@ -667,8 +700,18 @@ async function declineSigning(client, { token, reasonCode, note = null, lang = n
   const label = language === "en" ? chosen.label_en : chosen.label_fr;
   const reason = note ? `${label}: ${String(note).slice(0, 400)}` : label;
 
-  await requestService.decline(client, { request, party, reason });
-  return { declined: true, reason };
+  const who = await whoRefuses(client, { party, request, fullName });
+  if (!code) throw new AppError("OTP_REQUIRED", "To refuse, we check it is you, as for a signature. Enter the code we emailed you.", 403, { party_id: party.party_id });
+  const sent = await repo.latestOtp(client, { partyId: party.party_id });
+  if (sent && String(sent.sent_to).toLowerCase() !== String(who.email).toLowerCase()) {
+    throw new AppError("OTP_REQUIRED", "That code was sent to somebody else. Ask for a new code in your own name.", 403, { party_id: party.party_id });
+  }
+  const proof = await otp.verify(repo, client, {
+    partyId: party.party_id, entityRef: request.entity_ref, contentHash: boundTo(request, "decline"), code,
+  });
+
+  await requestService.decline(client, { request, party, reason, by: who, proof: { otp_id: proof.otp_id, sent_to: who.email, user_agent: userAgent }, ip });
+  return { declined: true, reason, by: { name: who.full_name, email: who.email } };
 }
 
 /**
@@ -727,7 +770,8 @@ async function signedSheet(client, { request, party, origin = null, env = "live"
     logger.warn({ err: err && err.message, request_id: request.request_id }, "a signed paper could not be read for its signer: they get the file they were sent");
     return null;
   }
-  if (!doc || canonical.hash(docType, doc, request.payload_version) !== request.content_hash) return null;
+  const asked = await repo.requestPayload(client, request.request_id);
+  if (!doc || canonical.hash(docType, doc, request.payload_version, asked) !== request.content_hash) return null;
   const templateSvc = require("../../documents/template/template.service");
   const sheet = await templateSvc.documentSheet(client, {
     docType, recordId: String(entityRef).split(":").slice(1).join(":"), origin, language: party.language, env,

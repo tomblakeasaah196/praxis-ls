@@ -15,12 +15,6 @@
 
 export const en = {
   title: "Quotation",
-  pages: {
-    page: "Quotation, page {{n}} of {{total}}",
-    loading: "Preparing the quotation.",
-    failed: "The quotation cannot be shown here right now. Try again, or download the PDF.",
-    more: "The rest of this quotation is in the PDF.",
-  },
   total: "Total, VAT included",
   contact: "Your Contact",
   version: "Version {{n}}",
@@ -48,7 +42,7 @@ export const en = {
   declined: "Declined. The team will be in touch.",
   answeredAlready: "This quotation has already been answered.",
   expired: "This quotation is no longer valid. Ask your contact for an updated one.",
-  signingUnavailable: "Online signing is not available right now. To accept this quotation, reply to the email it came with and the team will help you.",
+  signingUnavailable: "Online signing is not available right now. To answer this quotation, reply to the email it came with and the team will help you.",
   ship: {
     title: "Start Your Shipment",
     body: "Optional. Tell us what you know now and your file starts with it. You can skip this.",
@@ -70,12 +64,6 @@ export const en = {
 
 export const fr = {
   title: "Devis",
-  pages: {
-    page: "Devis, page {{n}} sur {{total}}",
-    loading: "Préparation du devis.",
-    failed: "Le devis ne peut pas s’afficher ici pour le moment. Réessayez, ou téléchargez le PDF.",
-    more: "La suite de ce devis est dans le PDF.",
-  },
   total: "Total TTC",
   contact: "Votre contact",
   version: "Version {{n}}",
@@ -103,7 +91,7 @@ export const fr = {
   declined: "Refusé. L’équipe va vous recontacter.",
   answeredAlready: "Ce devis a déjà reçu une réponse.",
   expired: "Ce devis n’est plus valable. Demandez-en un nouveau à votre contact.",
-  signingUnavailable: "La signature en ligne n’est pas disponible pour le moment. Pour accepter ce devis, répondez à l’e-mail qui l’accompagnait et l’équipe vous aidera.",
+  signingUnavailable: "La signature en ligne n’est pas disponible pour le moment. Pour répondre à ce devis, répondez à l’e-mail qui l’accompagnait et l’équipe vous aidera.",
   ship: {
     title: "Lancer votre expédition",
     body: "Facultatif. Indiquez ce que vous savez déjà et votre dossier démarre avec. Vous pouvez passer cette étape.",

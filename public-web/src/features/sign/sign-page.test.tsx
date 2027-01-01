@@ -113,7 +113,7 @@ describe("signing from the link", () => {
     expect(screen.getByText("TRO-2026-0001")).toBeTruthy();
     expect(screen.getByText(L("Requested by Test Forwarding"))).toBeTruthy();
     expect(screen.getByText("Please sign today.")).toBeTruthy();
-    expect(await screen.findByRole("img", { name: "Document to sign, page 1 of 1" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "Document, page 1 of 1" })).toBeTruthy();
     // One way to sign: no question about how, and none greyed out.
     expect(screen.queryByText(L(en.how))).toBeNull();
     expect(screen.queryByLabelText(/password/i)).toBeNull();
@@ -356,14 +356,33 @@ describe("signing from the link", () => {
     expect(screen.queryByRole("button", { name: L(en.paperOnline) })).toBeNull();
   });
 
-  it("declines with a reason", async () => {
-    const calls = stub({ [`GET ${BASE}`]: [[200, READ()], [200, READ({ state: "DECLINED" })]], [`POST ${BASE}/decline`]: [[200, { declined: true }]] });
+  it("declines with a reason, and the code emailed to whoever refuses (SIG-30)", async () => {
+    const calls = stub({
+      [`GET ${BASE}`]: [[200, READ()], [200, READ({ state: "DECLINED" })]],
+      [`POST ${BASE}/otp`]: [[200, { sent_to: "d••••@client.test" }]],
+      [`POST ${BASE}/decline`]: [[200, { declined: true }]],
+    });
     open();
     fireEvent.click(await screen.findByRole("button", { name: L(en.decline) }));
+    expect(screen.queryByRole("button", { name: L(en.declineSend) })).toBeNull();
+    expect(screen.getByText(en.declineCheck)).toBeTruthy();
     fireEvent.click(screen.getByLabelText("The terms are wrong"));
+    fireEvent.click(screen.getByRole("button", { name: L(en.sendCode) }));
+    await screen.findByText("We sent a 6-digit code to d••••@client.test.");
+    // Sent again on a press, and said.
+    fireEvent.click(screen.getByRole("button", { name: L(en.resend) }));
+    await screen.findByText(en.resent);
+    typeCode("123456");
+    // Unlike signing, the last digit is not the answer: a refusal is pressed.
+    expect(calls.some((c) => c.path.endsWith("/decline"))).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: L(en.declineSend) }));
     expect(await screen.findByText(en.declined)).toBeTruthy();
-    expect(calls.find((c) => c.path.endsWith("/decline"))?.body).toEqual({ reason_code: "WRONG_TERMS", lang: "en" });
+    const name = READ().signer.full_name;
+    expect(calls.filter((c) => c.method === "POST").map((c) => [c.path.replace(`${BASE}/`, ""), c.body])).toEqual([
+      ["otp", { full_name: name, purpose: "decline" }],
+      ["otp", { full_name: name, purpose: "decline" }],
+      ["decline", { reason_code: "WRONG_TERMS", full_name: name, code: "123456", lang: "en" }],
+    ]);
   });
 });
 

@@ -97,7 +97,7 @@ module.exports = {
 
   sendOtp: asyncHandler(async (req, res) => {
     const tenantName = (req.tenant && req.tenant.name) || "";
-    const data = await within(req, (c) => service.sendOtp(c, { token: token(req), lang: lang(req), tenantName, fullName: req.body.full_name || null }));
+    const data = await within(req, (c) => service.sendOtp(c, { token: token(req), lang: lang(req), tenantName, fullName: req.body.full_name || null, purpose: req.body.purpose }));
     res.json({ data });
   }),
 
@@ -130,10 +130,11 @@ module.exports = {
   }),
 
   decline: asyncHandler(async (req, res) => {
-    const data = await within(req, (c) => service.declineSigning(c, {
-      token: token(req), reasonCode: req.body.reason_code, note: req.body.note || null, lang: lang(req),
+    const b = req.body;
+    const out = await within(req, (c) => service.declineSigning(c, {
+      token: token(req), reasonCode: b.reason_code, note: b.note || null, fullName: b.full_name || null, code: b.code || null, lang: lang(req), ...wire(req),
     }));
-    res.json({ data });
+    res.json({ data: { declined: true, reason: out.reason } });
   }),
 
   /** The copy they signed by hand, sent back from the page: one file a request. */

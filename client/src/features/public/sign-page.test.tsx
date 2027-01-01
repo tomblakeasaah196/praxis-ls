@@ -7,8 +7,9 @@
  * nowhere else, and it reaches the API in the drawn mark's exact contract.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { renderScreen } from "@/test/screen-harness";
+import { choose } from "@/test/choose";
 import { SignPage } from "./sign-page";
 import { markFromPicture, MARK_MAX_CHARS } from "./mark-picture";
 import { findSheet } from "@/test/pdf-pages";
@@ -82,6 +83,40 @@ describe("the name before the code", () => {
     expect(screen.queryByText(words)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: send }));
     await waitFor(() => expect(sent).toEqual([{ path: "/public/sign/tok/otp", body: { lang, full_name: "Test Signer" } }]));
+  });
+});
+
+/* Anybody in copy of the email holds the link: refusing takes the name and the
+   emailed code, as signing does (SIG-30). */
+describe("refusing is proved like a signature", () => {
+  it.each([
+    ["en", "Decline to sign", "Reason", "To refuse, we check it is you, as for a signature.", "Send me a code", "Six-digit code", "Confirm decline"],
+    ["fr", "Refuser de signer", "Motif du refus", "Pour refuser, nous vérifions que c'est bien vous, comme pour une signature.", "Recevoir mon code", "Code à six chiffres", "Confirmer le refus"],
+  ] as const)("sends nothing but a code until the code is typed (%s)", async (lang, open, reason, check, send, codeLabel, confirm) => {
+    renderScreen(<SignPage />, {
+      path: "/sign/tok",
+      pattern: "/sign/:token",
+      routes: {
+        "/public/sign/tok": { ...payload(lang), decline_reasons: [{ reason_code: "WRONG_TERMS", label: "The terms" }] } as never,
+        "/public/sign/tok/otp": { sent_to: "t••••@example.test" } as never,
+        "/public/sign/tok/decline": { declined: true } as never,
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: open }));
+    const form = within(screen.getByText(check).closest("section") as HTMLElement);
+    expect(form.queryByRole("button", { name: confirm })).toBeNull();
+    choose(form.getByRole("combobox", { name: new RegExp(`^${reason}`) }), "The terms");
+    fireEvent.click(form.getByRole("button", { name: send }));
+    await form.findByText("t••••@example.test");
+    const refuse = form.getByRole("button", { name: confirm });
+    expect(refuse).toBeDisabled();
+    fireEvent.paste(form.getByLabelText(new RegExp(`^${codeLabel}`)), { clipboardData: { getData: () => "123456" } });
+    fireEvent.click(refuse);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent).toEqual([
+      { path: "/public/sign/tok/otp", body: { lang, full_name: "Test Signer", purpose: "decline" } },
+      { path: "/public/sign/tok/decline", body: { reason_code: "WRONG_TERMS", note: undefined, full_name: "Test Signer", code: "123456", lang } },
+    ]);
   });
 });
 

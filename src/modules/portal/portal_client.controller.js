@@ -456,12 +456,22 @@ module.exports = {
       clientId: clientId(req), quotationId: uuidOf(req.params.id, "id"), lang: langOf(req), origin: originOf(req), env: req.env || "live",
     })));
   }),
+  quotationDeclineStart: asyncHandler(async (req, res) => {
+    res.json({
+      data: await req.tenantDb((c) =>
+        quotations.startDecline(c, {
+          clientId: clientId(req), quotationId: uuidOf(req.params.id, "id"), me: signerOf(req),
+          grantId: req.portal.grant && req.portal.grant.portal_access_id, lang: langOf(req), tenantName: tenantNameOf(req),
+        })),
+    });
+  }),
   quotationDecline: asyncHandler(async (req, res) => {
     res.json({
       data: await req.tenantDb((c) =>
         quotations.decline(c, {
           clientId: clientId(req), quotationId: uuidOf(req.params.id, "id"), me: signerOf(req),
-          reasonCode: req.body.reason_code, note: req.body.note || null, lang: langOf(req),
+          code: req.body.code || null, reasonCode: req.body.reason_code, note: req.body.note || null,
+          ip: ipOf(req), userAgent: uaOf(req), lang: langOf(req),
         })),
     });
   }),

@@ -11,7 +11,7 @@ import type { LabelKeys } from "@/lib/label-case";
 export const LABEL_KEYS: LabelKeys = {
   "portal": "brandFallback",
   "portal.account": { not: "deviceOut forgetBody nameBody nameSaved" },
-  "portal.answer": { not: "acceptBody sign.about sign.resent sign.rolePlaceholder sign.sentTo sign.whoHint" },
+  "portal.answer": { not: "acceptBody declineCheck sign.about sign.resent sign.rolePlaceholder sign.sentTo sign.whoHint" },
   "portal.ask": { not: "quick.faster quick.needMe quick.other quick.when sent" },
   "portal.audit": { not: "noMatch none searchHint" },
   "portal.auditorChat": "ask attachment formerStaff searchPeople title",

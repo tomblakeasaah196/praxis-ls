@@ -144,6 +144,8 @@ async function issue(repo, client, { partyId = null, userId = null, entityRef, c
     const code = mintCode();
     const otp = await repo.resendOtp(client, {
       otpId: existing.otp_id, codeHash: hashCode(code), expiresAt: minutesFromNow(OTP.TTL_MINUTES), sentTo,
+      // A party's code may now answer another question (to refuse, not to sign).
+      ...(partyId ? { contentHash } : {}),
     });
     return { otp, code, resent: true };
   }

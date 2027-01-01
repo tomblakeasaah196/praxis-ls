@@ -31,6 +31,8 @@ const query = z.object({
 const otpBody = z.object({
   lang: z.enum(["fr", "en"]).optional(),
   full_name: z.string().trim().max(200).optional(),
+  /** What the code is for: to sign (not said), or to refuse (SIG-30). */
+  purpose: z.enum(["sign", "decline"]).optional(),
 }).strict();
 
 const verifyBody = z
@@ -62,8 +64,11 @@ const completeBody = z
   })
   .strict();
 
+/** Who refuses and their code, as for a signature (SIG-30). Left out, the service refuses in words the page can show. */
 const declineBody = z
   .object({
+    full_name: z.string().trim().max(200).optional(),
+    code: z.string().regex(/^[0-9]{6}$/, "The code is six digits").optional(),
     reason_code: z.string().min(1).max(64),
     /** Optional free text APPENDED to a chosen reason, never instead of one. */
     note: z.string().max(400).optional(),

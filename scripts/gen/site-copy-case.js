@@ -185,7 +185,7 @@ const CASES = {
       "sign.signedBy", "sign.verify", "sign.who", "sign.sendCode",
     ],
     PROSE: [
-      "acceptBody", "sign.whoHint", "sign.sentTo", "sign.resent", "sign.rolePlaceholder",
+      "acceptBody", "declineCheck", "sign.whoHint", "sign.sentTo", "sign.resent", "sign.rolePlaceholder",
       "sign.about",
     ],
   },
@@ -711,7 +711,7 @@ const CASES = {
       "ship.phone", "ship.calendar", "ship.send", "ship.skip",
     ],
     PROSE: [
-      "pages.page", "pages.loading", "pages.failed", "pages.more", "ship.sent",
+      "ship.sent",
       "agree", "confirmBody", "accepted",
       "declined", "answeredAlready", "expired",
       "unavailable", "unavailableHint", "signingUnavailable",
@@ -725,7 +725,7 @@ const CASES = {
       "resend", "draw", "clear", "cancel", "decline", "declineTitle", "declineNote", "signedBy", "verify",
     ],
     PROSE: [
-      "nameFirst", "codeSent", "resent", "notListed", "failed", "otp.OTP_INVALID", "otp.OTP_EXPIRED", "otp.OTP_EXHAUSTED",
+      "pages.page", "pages.loading", "pages.failed", "pages.more", "nameFirst", "codeSent", "resent", "declineCheck", "notListed", "failed", "otp.OTP_INVALID", "otp.OTP_EXPIRED", "otp.OTP_EXHAUSTED",
       "otp.OTP_NOT_ISSUED", "otp.OTP_COOLDOWN", "otp.OTP_REQUIRED",
     ],
   },
@@ -739,7 +739,7 @@ const CASES = {
       "declineSend", "copyTitle", "copyChoose", "copyMore",
     ],
     PROSE: [
-      "pages.page", "pages.loading", "pages.failed", "pages.more", "test", "nameHint", "commentsHint",
+      "test", "nameHint", "commentsHint",
       "codeGoes", "codeGoesListed", "padWait", "padFailed", "pictureType", "pictureFailed", "agree",
       "paperBody", "paperChosen", "copyTypes", "copyReceived", "copyRefused", "signed", "signedNote", "declined", "amended", "closed",
       "noWay", "unavailable", "unavailableHint",

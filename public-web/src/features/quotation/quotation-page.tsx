@@ -5,7 +5,13 @@ import { useTranslation } from "react-i18next";
    before anything here renders. */
 import "@/components/signing/signing-i18n";
 import "./quotation-i18n";
+import { DeclineFlow } from "@/components/signing/decline-flow";
 import { useNameFirst } from "@/components/signing/name-first";
+import { PaperPage, useSpeaks, type PaperLang } from "@/components/signing/paper-page";
+import { SignedBy, StampPreview } from "@/components/signing/signed-by";
+import { SigningCode } from "@/components/signing/signing-code";
+import { useRefusal, useStep } from "@/components/signing/use-step";
+import { NameBox, RoleBox } from "@/components/signing/who";
 import {
   getQuotation,
   getQuotationPages,
@@ -15,6 +21,7 @@ import {
   completeAccept,
   confirmAccept,
   declineQuotation,
+  startDecline,
   sendShipmentAnswers,
   type PublicQuotation,
   type ShipmentAnswers,
@@ -24,28 +31,26 @@ import {
   type SigningStart,
 } from "@/lib/quotation-api";
 import { PublicApiError, messageFor } from "@/lib/api";
-import { useBranding } from "@/app/branding";
-import i18n, { detectLang, getLang, setLang, tStatic } from "@/lib/i18n";
+import { getLang, setLang, tStatic } from "@/lib/i18n";
 import { dateFmt, money } from "@/lib/format";
-import { BrandGlyph, DownloadIcon, DocumentIcon, ShieldIcon, CheckIcon, CloseIcon } from "@/components/ui/icons";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { CheckIcon } from "@/components/ui/icons";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input, Textarea } from "@/components/ui/field";
+import { Input } from "@/components/ui/field";
 import { DateField } from "@/components/ui/date-field";
 import { OriginQuestion } from "@/components/ui/origin-question";
 import { NO_ORIGIN, originAnswer, type OriginAsked } from "@/lib/origin";
 import { Pill, type Tone } from "@/components/ui/pill";
-import { ErrorState, EmptyState } from "@/components/state";
-import { Skeleton } from "@/components/ui/skeleton";
 import { DocumentPages, useDocumentPagesWords } from "@/components/document-pages";
-import "./quotation.css";
 import { useDocumentMeta } from "@/lib/use-document-meta";
-/* The two pieces the portal signs with, reused rather than copied: the six
-   boxes for the emailed code and the drawn-signature pad. They take the
-   page's own words and the site's look as props, so the portal's dictionary
-   and stylesheet stay in the portal's chunk. */
-import { CodeInput } from "@/features/portal/ui/code-input";
+/* The pad the portal signs with, reused rather than copied, as the six boxes of
+   the emailed code are (signing-code.tsx). It takes the page's own words and the
+   site's look as props, so the portal's dictionary and stylesheet stay in the
+   portal's chunk. */
 import { SignaturePad } from "@/features/portal/ui/signature-pad";
+
+/** The quotation's language as the site writes it. */
+const spoken = (l: QuotationLang): PaperLang => (l === "FR" ? "fr" : "en");
 
 /**
  * `/q/:token`: a quotation sent to one recipient, the public link of the lean
@@ -66,7 +71,7 @@ import { SignaturePad } from "@/features/portal/ui/signature-pad";
  * quotation was sent to, then a stamp or a drawn mark (the signature
  * programme). Where the tenant offers no e-signature, a named, confirmed
  * accept stands in, and is never called a signature. Decline: a reason from
- * the list and a line. Anything but SENT and in date reads as what it is,
+ * the list, a line, and the same name and code (SIG-30). Anything but SENT and in date reads as what it is,
  * with no buttons. An answer shows at once, before the page reads itself again.
  *
  * ── THE TOKEN IS THE CREDENTIAL ────────────────────────────────────────────
@@ -75,18 +80,17 @@ import { SignaturePad } from "@/features/portal/ui/signature-pad";
  * same calm page: ask your contact for an updated link. No sign-in prompt.
  */
 export function QuotationPage() {
-  const { t, i18n: current } = useTranslation();
+  const { t } = useTranslation();
   const { token: raw = "" } = useParams();
   const token = decodeURIComponent(raw);
-  const [params, setParams] = useSearchParams();
-  const { branding } = useBranding();
+  const [params] = useSearchParams();
 
   // `?lang=` is the reader asking for the other language of THIS document;
   // without it, the site's. The server decides what it can produce.
   const asked = params.get("lang");
   const requested: QuotationLang = String(asked || getLang()).toUpperCase() === "FR" ? "FR" : "EN";
   React.useEffect(() => {
-    if (asked) setLang(requested === "FR" ? "fr" : "en");
+    if (asked) setLang(spoken(requested));
   }, [asked, requested]);
 
   const [state, setState] = React.useState<
@@ -117,98 +121,24 @@ export function QuotationPage() {
   }, [token, requested, nonce]);
 
   const q = state.kind === "found" ? state.q : null;
-  const lang = q ? q.language : requested;
-  const speaks = q ? (q.language === "FR" ? "fr" : "en") : null;
-  React.useEffect(() => {
-    if (speaks && getLang() !== speaks) void i18n.changeLanguage(speaks);
-  }, [speaks, current.language]);
-  React.useEffect(() => () => void i18n.changeLanguage(detectLang()), []);
-  const languages = q ? q.languages.filter((l) => l === "EN" || l === "FR") : [];
+  const lang = spoken(q ? q.language : requested);
+  useSpeaks(q && lang);
+  const languages = q ? q.languages.map(spoken) : [];
   useDocumentMeta({
     title: q ? [q.quotation.title, q.quotation.doc_number].filter(Boolean).join(" · ") || t("site.quotation.title") : t("site.quotation.title"),
   });
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="no-print border-b border-border">
-        <div className="wrap">
-          <div className="quotation-frame flex items-center justify-between gap-4 py-3.5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              {branding.logoUrl ? (
-                <img src={branding.logoUrl} alt={branding.name || ""} className="quotation-logo" />
-              ) : (
-                <>
-                  <BrandGlyph name={branding.name || "Praxis"} size={26} />
-                  <span className="truncate font-display text-sm font-semibold tracking-tight">{branding.name || "Praxis"}</span>
-                </>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              {languages.length > 1 ? (
-                <div
-                  role="group"
-                  aria-label={t("site.signing.langSwitch")}
-                  className="flex items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-border p-0.5"
-                >
-                  {languages.map((l) => (
-                    <button
-                      key={l}
-                      type="button"
-                      aria-pressed={lang === l}
-                      onClick={() => {
-                        // The URL is the state: a forwarded link opens in the
-                        // language the sender and the reader agreed on.
-                        const next = new URLSearchParams(params);
-                        next.set("lang", l);
-                        setParams(next);
-                        setLang(l === "FR" ? "fr" : "en");
-                      }}
-                      className="h-8 rounded-[calc(var(--radius)-4px)] px-2.5 text-xs font-semibold data-[on=true]:bg-accent"
-                      data-on={lang === l}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-              {q ? (
-                <ButtonLink
-                  href={quotationPdfUrl(token, q.language)}
-                  size="sm"
-                  aria-label={t("site.signing.download")}
-                  className="inline-flex items-center gap-2 whitespace-nowrap"
-                >
-                  <DownloadIcon size={15} />
-                  {/* "Télécharger le PDF" wraps beside the logo on a phone. */}
-                  <span className="sm:hidden" aria-hidden="true">PDF</span>
-                  <span className="hidden sm:inline" aria-hidden="true">{t("site.signing.download")}</span>
-                </ButtonLink>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="wrap py-8 md:py-12">
-        <div className="quotation-frame">
-          {state.kind === "loading" ? (
-            <div className="space-y-4">
-              <Skeleton className="h-10 w-2/3" />
-              <Skeleton className="h-4 w-1/3" />
-              <Skeleton className="desk-sheet desk-wait" />
-            </div>
-          ) : state.kind === "error" ? (
-            <ErrorState message={state.message} />
-          ) : !q ? (
-            <Card padded>
-              <EmptyState title={t("site.quotation.unavailable")} hint={t("site.quotation.unavailableHint")} icon={<DocumentIcon size={22} />} />
-            </Card>
-          ) : (
-            <QuotationView q={q} token={token} onChanged={changed} />
-          )}
-        </div>
-      </main>
-    </div>
+    <PaperPage
+      languages={languages}
+      lang={lang}
+      pdf={q && quotationPdfUrl(token, q.language)}
+      loading={state.kind === "loading"}
+      error={state.kind === "error" ? state.message : null}
+      missing={{ title: t("site.quotation.unavailable"), hint: t("site.quotation.unavailableHint") }}
+    >
+      {q ? <QuotationView q={q} token={token} onChanged={changed} /> : null}
+    </PaperPage>
   );
 }
 
@@ -224,7 +154,7 @@ function QuotationView({
   onChanged: (now?: (q: PublicQuotation) => PublicQuotation) => void;
 }) {
   const { t } = useTranslation();
-  const words = useDocumentPagesWords("site.quotation");
+  const words = useDocumentPagesWords();
   const d = q.quotation;
   const side = React.useRef<HTMLElement>(null);
   const [said, setSaid] = React.useState<string | null>(null);
@@ -284,7 +214,11 @@ function QuotationView({
             {said}
           </p>
         ) : null}
-        {q.signature ? <SignedCard sig={q.signature} /> : null}
+        {q.signature ? (
+          <Card padded>
+            <SignedBy name={q.signature.signer_name} role={q.signature.signer_role} at={q.signature.signed_at} code={q.signature.verify_code} />
+          </Card>
+        ) : null}
         {d.status === "REJECTED" && d.decline_reason ? <p className="text-sm text-muted-foreground">{d.decline_reason}</p> : null}
         {/* Asked on a later visit too, for as long as nobody knows where the goods leave from. */}
         {starting || q.asks_origin ? (
@@ -335,46 +269,19 @@ function ContactCard({ contact }: { contact: NonNullable<PublicQuotation["quotat
   );
 }
 
-/** "Signed by Marie Nguema, Finance · 18 Nov 2026", and the code that verifies it. */
-function SignedCard({ sig }: { sig: QuotationSignature }) {
-  const { t } = useTranslation();
-  return (
-    <Card padded className="flex items-start gap-3">
-      <ShieldIcon size={20} className="mt-0.5 shrink-0 text-primary-ink" />
-      <div className="min-w-0">
-        <p className="font-semibold">{t("site.signing.signedBy", { name: sig.signer_name })}</p>
-        <p className="text-sm text-muted-foreground">{[sig.signer_role, dateFmt(sig.signed_at)].filter(Boolean).join(" · ")}</p>
-        {sig.verify_code ? (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("site.signing.verify")} <span className="font-mono font-semibold text-foreground">{sig.verify_code}</span>
-          </p>
-        ) : null}
-      </div>
-    </Card>
-  );
-}
-
+/** After these the offer is no longer open: read it again. */
+const MOVED_ON = /^(QUOTATION_|NOT_FOUND)/;
+/** Refusals the page words itself, by the key of `site` that says it. */
+const OWN_WORDS: Record<string, string> = {
+  NOT_AUTHORISED_SIGNATORY: "signing.notListed",
+  SIGNING_UNAVAILABLE: "quotation.signingUnavailable",
+  QUOTATION_ANSWERED: "quotation.answeredAlready",
+  QUOTATION_EXPIRED: "quotation.expired",
+  NOT_FOUND: "quotation.expired",
+};
+const ownWords = (why: string) => OWN_WORDS[why];
 /** A failed answer, in the page's words: a code problem, an answer that came first, or the generic one. */
-function useAnswerError() {
-  const { t } = useTranslation();
-  return React.useCallback(
-    (e: unknown): { message: string; codeProblem: boolean; stale: boolean } => {
-      const code = e instanceof PublicApiError ? e.code : "";
-      if (/^OTP_/.test(code)) {
-        const key = `site.signing.otp.${code}`;
-        const words = t(key);
-        return { message: words === key ? t("site.signing.otp.OTP_INVALID") : words, codeProblem: true, stale: false };
-      }
-      if (code === "NOT_AUTHORISED_SIGNATORY") return { message: t("site.signing.notListed"), codeProblem: false, stale: false };
-      if (code === "SIGNING_UNAVAILABLE") return { message: t("site.quotation.signingUnavailable"), codeProblem: false, stale: false };
-      if (code === "QUOTATION_ANSWERED") return { message: t("site.quotation.answeredAlready"), codeProblem: false, stale: true };
-      if (code === "QUOTATION_EXPIRED" || (e instanceof PublicApiError && e.isNotFound))
-        return { message: t("site.quotation.expired"), codeProblem: false, stale: true };
-      return { message: messageFor(e, t("site.signing.failed")), codeProblem: false, stale: false };
-    },
-    [t],
-  );
-}
+const useAnswerError = () => useRefusal(ownWords, MOVED_ON);
 
 function Answer({
   q,
@@ -390,25 +297,23 @@ function Answer({
   onStale: () => void;
 }) {
   const { t } = useTranslation();
+  const explain = useAnswerError();
   const [mode, setMode] = React.useState<"accept" | "decline" | null>(null);
   return (
     <Card padded className="grid gap-4">
       <h2 className="text-title font-semibold tracking-tight">{t("site.quotation.answer")}</h2>
       {/* E2E-04: the tenant signs online but this server cannot right now. Said
-          plainly, with what to do instead, and no Accept that would fail. */}
+          plainly, with what to do instead, and no button that would fail. */}
       {q.signing.unavailable ? (
         <p role="status" className="st-warn rounded-[var(--radius)] px-4 py-3 text-sm">
           {t("site.quotation.signingUnavailable")}
         </p>
-      ) : null}
-      {mode === null ? (
+      ) : mode === null ? (
         <div className="flex flex-wrap gap-2">
-          {q.signing.unavailable ? null : (
-            <Button onClick={() => setMode("accept")}>
-              <CheckIcon size={18} />
-              {t("site.quotation.accept")}
-            </Button>
-          )}
+          <Button onClick={() => setMode("accept")}>
+            <CheckIcon size={18} />
+            {t("site.quotation.accept")}
+          </Button>
           <Button variant="outline" onClick={() => setMode("decline")}>
             {t("site.signing.decline")}
           </Button>
@@ -416,7 +321,16 @@ function Answer({
       ) : mode === "accept" ? (
         <AcceptFlow q={q} token={token} onCancel={() => setMode(null)} onDone={onAccepted} onStale={onStale} />
       ) : (
-        <DeclineFlow q={q} token={token} onCancel={() => setMode(null)} onDone={onDeclined} onStale={onStale} />
+        <DeclineFlow
+          reasons={q.decline_reasons}
+          send={t("site.quotation.declineSend")}
+          ask={q.signing.available ? async (name) => (await startDecline(token, q.language, name)).sent_to : undefined}
+          decline={(answer) => declineQuotation(token, q.language, answer)}
+          explain={explain}
+          onDone={onDeclined}
+          onStale={onStale}
+          onCancel={() => setMode(null)}
+        />
       )}
     </Card>
   );
@@ -451,31 +365,14 @@ function AcceptFlow({
   const offer: SignCard[] = start && start.cards.length ? start.cards : q.signing.cards;
   const [card, setCard] = React.useState<SignCard["preset_code"]>(offer[0]?.preset_code || "STAMP");
   const [mark, setMark] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [note, setNote] = React.useState<string | null>(null);
 
   const who = { full_name: name.trim(), role: role.trim() || null };
   const nameFirst = useNameFirst(name);
 
-  async function run(fn: () => Promise<void>) {
-    setBusy(true);
-    setError(null);
-    setNote(null);
-    try {
-      await fn();
-    } catch (e) {
-      const why = explain(e);
-      setError(why.message);
-      if (why.codeProblem) {
-        setCode("");
-        setStep("code");
-      }
-      if (why.stale) onStale();
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { busy, run, setNote, says } = useStep(explain, onStale, () => {
+    setCode("");
+    setStep("code");
+  });
 
   const begin = () =>
     run(async () => {
@@ -514,16 +411,8 @@ function AcceptFlow({
         <>
           {/* Beside the paper the column is narrow: a whole name needs its full width. */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-            <Input {...nameFirst.field} label={t("site.signing.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" required />
-            {/* No example in the box (E2E-35): a placeholder is a format hint,
-                and "Finance Manager" read as an answer already given. */}
-            <Input
-              label={t("site.signing.role")}
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              maxLength={120}
-              autoComplete="organization-title"
-            />
+            <NameBox field={nameFirst.field} value={name} onChange={setName} />
+            <RoleBox value={role} onChange={setRole} />
           </div>
           {!signs ? <p className="text-sm text-muted-foreground">{t("site.quotation.confirmBody")}</p> : null}
           <div className="flex flex-wrap gap-2">
@@ -537,15 +426,11 @@ function AcceptFlow({
         </>
       ) : step === "code" ? (
         <>
-          {start ? <p className="text-sm">{t("site.signing.codeSent", { email: start.signer.email_masked })}</p> : null}
-          <CodeInput
+          <SigningCode
+            sentTo={start?.signer.email_masked || ""}
             value={code}
             onChange={setCode}
             disabled={busy}
-            label={t("site.signing.codeLabel")}
-            digitLabel={(n) => t("site.signing.digit", { n })}
-            className="grid max-w-sm grid-cols-6 gap-2"
-            inputClassName="field h-14 w-full px-0 text-center font-mono text-2xl font-semibold"
           />
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setStep("mark")} disabled={code.length !== 6 || busy}>
@@ -583,11 +468,7 @@ function AcceptFlow({
               />
             </div>
           ) : (
-            <div className="max-w-sm rounded-[var(--radius)] border border-border px-4 py-3" aria-hidden="true">
-              <span className="block font-semibold">{who.full_name}</span>
-              {who.role ? <span className="block text-sm text-muted-foreground">{who.role}</span> : null}
-              <span className="mt-1 block text-xs text-muted-foreground">{dateFmt(new Date())}</span>
-            </div>
+            <StampPreview name={who.full_name} role={role.trim()} />
           )}
           <p className="text-sm text-muted-foreground">{t("site.quotation.agree")}</p>
           <div className="flex flex-wrap gap-2">
@@ -601,16 +482,7 @@ function AcceptFlow({
           </div>
         </>
       )}
-      {note ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {note}
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="text-sm font-medium text-[rgb(var(--bad))]">
-          {error}
-        </p>
-      ) : null}
+      {says}
     </div>
   );
 }
@@ -704,73 +576,6 @@ function ShipmentStep({
             {t("site.quotation.ship.skip")}
           </Button>
         )}
-      </div>
-      {error ? (
-        <p role="alert" className="text-sm font-medium text-[rgb(var(--bad))]">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-/** Decline: a reason from the list, and a line if they want. */
-function DeclineFlow({
-  q,
-  token,
-  onCancel,
-  onDone,
-  onStale,
-}: {
-  q: PublicQuotation;
-  token: string;
-  onCancel: () => void;
-  onDone: () => void;
-  onStale: () => void;
-}) {
-  const { t } = useTranslation();
-  const explain = useAnswerError();
-  const [reason, setReason] = React.useState<string | null>(null);
-  const [note, setNote] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  async function send() {
-    if (!reason) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await declineQuotation(token, q.language, { reason_code: reason, note: note.trim() || null });
-      onDone();
-    } catch (e) {
-      const why = explain(e);
-      setError(why.message);
-      if (why.stale) onStale();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="grid gap-4">
-      <fieldset className="grid gap-2">
-        <legend className="field-label">{t("site.signing.declineTitle")}</legend>
-        {q.decline_reasons.map((r) => (
-          <label key={r.reason_code} className="flex cursor-pointer items-center gap-2.5 text-sm">
-            <input type="radio" name="decline-reason" value={r.reason_code} checked={reason === r.reason_code} onChange={() => setReason(r.reason_code)} />
-            {r.label}
-          </label>
-        ))}
-      </fieldset>
-      <Textarea label={t("site.signing.declineNote")} value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={400} />
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => void send()} disabled={!reason || busy} loading={busy}>
-          <CloseIcon size={18} />
-          {t("site.quotation.declineSend")}
-        </Button>
-        <Button variant="ghost" onClick={onCancel} disabled={busy}>
-          {t("site.signing.cancel")}
-        </Button>
       </div>
       {error ? (
         <p role="alert" className="text-sm font-medium text-[rgb(var(--bad))]">

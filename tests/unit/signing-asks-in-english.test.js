@@ -136,7 +136,8 @@ describe("every step asks it", () => {
   test("declining", async () => {
     const declined = jest.spyOn(requestRepo, "settleParty").mockResolvedValue({ ...party, status: "DECLINED" });
     jest.spyOn(requestRepo, "transitionRequest").mockResolvedValue(request);
-    const out = await page.declineSigning(db(), { token: TOKEN, reasonCode: "R", lang: null });
+    jest.spyOn(otp, "verify").mockResolvedValue({ otp_id: "o1" });
+    const out = await page.declineSigning(db(), { token: TOKEN, reasonCode: "R", fullName: "Ama Example", code: "123456", lang: null });
     expect(out.reason).toBe("Wrong amount");
     expect(declined).toHaveBeenCalledTimes(1);
   });

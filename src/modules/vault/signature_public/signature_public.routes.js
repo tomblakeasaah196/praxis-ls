@@ -73,7 +73,7 @@ router.get("/:token/print", drawLimit, validator.params, controller.print);
 router.post("/:token/otp", otpLimit, validator.params, validator.otpBody, controller.sendOtp);
 router.post("/:token/verify", otpLimit, validator.params, validator.verifyBody, controller.verifyOtp);
 router.post("/:token/complete", pageLimit, validator.params, validator.completeBody, controller.complete);
-router.post("/:token/decline", pageLimit, validator.params, validator.declineBody, controller.decline);
+router.post("/:token/decline", otpLimit, validator.params, validator.declineBody, controller.decline);
 // The copy they signed by hand (SIG-27). MULTIPART: `singleFile` before the body's validator, which it fills.
 router.post("/:token/scan", copyLimit, validator.params, singleFile("file"), validator.scanBody, controller.scan);
 

@@ -10,6 +10,13 @@
 
 export const en = {
   langSwitch: "Language",
+  /* The paper on the screen, whichever it is. */
+  pages: {
+    page: "Document, page {{n}} of {{total}}",
+    loading: "Preparing the document.",
+    failed: "The document cannot be shown here right now. Try again, or download the PDF.",
+    more: "The rest of this document is in the PDF.",
+  },
   download: "Download PDF",
   name: "Your name",
   nameFirst: "Enter your full name first.",
@@ -18,7 +25,7 @@ export const en = {
   sendCode: "Send Me a Code",
   next: "Next",
   codeSent: "We sent a 6-digit code to {{email}}.",
-  codeLabel: "Signing code",
+  codeLabel: "Your code",
   digit: "Digit {{n}}",
   resend: "Send a New Code",
   resent: "A new code is on its way.",
@@ -29,6 +36,7 @@ export const en = {
   decline: "Decline",
   declineTitle: "Why are you declining?",
   declineNote: "Anything to add? (optional)",
+  declineCheck: "To refuse, we check it is you, as for a signature.",
   signedBy: "Signed by {{name}}",
   verify: "Verification code",
   failed: "That did not go through. Try again in a moment.",
@@ -44,6 +52,12 @@ export const en = {
 
 export const fr = {
   langSwitch: "Langue",
+  pages: {
+    page: "Document, page {{n}} sur {{total}}",
+    loading: "Préparation du document.",
+    failed: "Le document ne peut pas s’afficher ici pour le moment. Réessayez, ou téléchargez le PDF.",
+    more: "La suite de ce document est dans le PDF.",
+  },
   download: "Télécharger le PDF",
   name: "Votre nom",
   nameFirst: "Saisissez d’abord votre nom complet.",
@@ -52,7 +66,7 @@ export const fr = {
   sendCode: "M’envoyer un code",
   next: "Suivant",
   codeSent: "Nous avons envoyé un code à 6 chiffres à {{email}}.",
-  codeLabel: "Code de signature",
+  codeLabel: "Votre code",
   digit: "Chiffre {{n}}",
   resend: "Renvoyer un code",
   resent: "Un nouveau code est en route.",
@@ -63,6 +77,7 @@ export const fr = {
   decline: "Refuser",
   declineTitle: "Pourquoi refusez-vous ?",
   declineNote: "Autre chose à ajouter ? (facultatif)",
+  declineCheck: "Pour refuser, nous vérifions que c’est bien vous, comme pour une signature.",
   signedBy: "Signé par {{name}}",
   verify: "Code de vérification",
   failed: "Cela n’a pas abouti. Réessayez dans un instant.",

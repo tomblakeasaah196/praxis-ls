@@ -312,14 +312,39 @@ async function shipment(c, { clientId, quotationId, me, answers, ip = null }) {
   return { saved: out.saved };
 }
 
-/** Decline with a reason from the controlled list; an open signing request is declined with it. */
-async function decline(c, { clientId, quotationId, me, reasonCode, note = null, lang = "en" }) {
+/**
+ * Who refuses, with the address a name that is not on the list answers from:
+ * the one the quotation was sent to (SIG-30). A quotation sent before the list
+ * is refused from the signed-in person's own, as it is accepted.
+ */
+async function refuserOf(c, row, me) {
+  const to = row.requires_signatory === true ? await require("../commercial/quotation_public/quotation_public.service").recipientOf(c, row) : null;
+  return { ...me, email: to || me.email };
+}
+
+/** Decline, step 1, where accepting is signing: the code. Asked again, it is sent again. */
+async function startDecline(c, { clientId, quotationId, me, grantId = null, lang = "en", tenantName = "" }) {
+  const row = await owned(c, { clientId, quotationId });
+  assertOpen(row);
+  const who = await refuserOf(c, row, me);
+  return kit().startDecline(c, {
+    row, id: quotationId, me: who, grantId, lang: langOf(lang), tenantName,
+    sourceRef: who.email === me.email ? null : `quotation_sent_to:${quotationId}`,
+  });
+}
+
+/**
+ * Decline with a reason from the controlled list, proved as accepting is: the
+ * code where accepting is signing, the list alone where it is not. The signing
+ * request is declined with it.
+ */
+async function decline(c, { clientId, quotationId, me, code = null, reasonCode, note = null, ip = null, userAgent = null, lang = "en" }) {
   const row = await owned(c, { clientId, quotationId });
   assertOpen(row);
   const chosen = await chosenReason(c, reasonCode);
-  await kit().declineOpen(c, { id: quotationId, me, reasonCode, note, lang: langOf(lang) });
+  const by = await kit().decline(c, { row, id: quotationId, me: await refuserOf(c, row, me), code, reasonCode, note, ip, userAgent, lang: langOf(lang) });
   const reason = `${langOf(lang) === "fr" ? chosen.label_fr : chosen.label_en}${note ? `: ${String(note).slice(0, 400)}` : ""}`;
-  await quotationService.decline(c, { id: quotationId, reasonCode, reason, by: { name: me.full_name || null, email: me.email || null } });
+  await quotationService.decline(c, { id: quotationId, reasonCode, reason, by });
   return { declined: true };
 }
 
@@ -337,4 +362,4 @@ async function forRequest(c, { clientId, quoteRequestId, lang = "en" }) {
   return rows.map((r) => cardOf(r, lang));
 }
 
-module.exports = { list, get, pdf, startSigning, resendCode, completeSigning, accept, decline, shipment, pendingCount, forRequest, VISIBLE, shownStatus, sender };
+module.exports = { list, get, pdf, startSigning, resendCode, completeSigning, accept, startDecline, decline, shipment, pendingCount, forRequest, VISIBLE, shownStatus, sender };
