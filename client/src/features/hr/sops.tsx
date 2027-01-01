@@ -510,7 +510,8 @@ export function SopDocumentModal({
   return (
     <Modal
       open
-      onClose={() => void leaveText(onClose)}
+      onClose={onClose}
+      dirty={(draft && draft.md !== draft.from) || undefined}
       size="xl"
       title={sop.title || tr("Procedure")}
       description={[

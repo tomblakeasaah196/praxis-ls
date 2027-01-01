@@ -245,6 +245,8 @@ function SimulationWindow({
   const asked = questionOf(draft);
   const wrong = wrongIn(draft);
   const key = asked.success ? JSON.stringify(asked.data) : null;
+  /** What "Save and Continue" kept: the window stays open with nothing left to save. */
+  const [kept, setKept] = React.useState<string | null>(null);
   const settled = useDebounced(key, 300);
   const preview = useQuery({
     queryKey: [TENANT_KEY, "extra-charge-preview", settled],
@@ -331,6 +333,7 @@ function SimulationWindow({
     try {
       const row = same && saved ? await updateSimulation(saved.extra_charge_simulation_id, asked.data) : await createSimulation(asked.data);
       onSaved();
+      setKept(JSON.stringify(asked.data));
       return row.extra_charge_simulation_id;
     } catch (e) {
       setProblem(errMsg(e));
@@ -343,6 +346,7 @@ function SimulationWindow({
     <Dialog
       open
       onClose={onClose}
+      dirty={kept !== null && kept === key ? false : undefined}
       size="wide"
       title={saved ? tr("Saved Simulation") : tr("New Simulation")}
       footer={

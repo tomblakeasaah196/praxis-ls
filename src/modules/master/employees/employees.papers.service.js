@@ -42,6 +42,8 @@ const paperLanguage = require("../../../services/documents/paper-language");
 const { languageOf } = require("../../../shared/notifications/mail/language");
 const emailWindow = require("../../mail/mail/email-window");
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const MODULE = events.MODULE;
 const ref = (id) => `employee:${id}`;
 /** The send point these emails leave from. */
@@ -243,6 +245,13 @@ const requestView = (r) => ({
   submitted_at: r.submitted_at || null,
   reviewed_at: r.reviewed_at || null,
 });
+
+/** The file behind one of this person's papers. Another person's paper is not found. */
+async function vaultIdOf(client, { employeeId, documentId }, gone = () => new AppError("NOT_FOUND", "That document is not on this record", 404)) {
+  const d = UUID.test(String(documentId || "")) ? await repo.document(client, documentId) : null;
+  if (!d || d.employee_id !== employeeId || !d.vault_id) throw gone();
+  return d.vault_id;
+}
 
 /* ── asking ──────────────────────────────────────────────────────────────── */
 
@@ -705,6 +714,6 @@ const stateCounts = (client) => repo.stateCounts(client);
 module.exports = {
   LINK_DAYS, REMIND_EVERY_DAYS, MAX_REMINDERS, UPLOAD_MAX_BYTES, hashToken,
   sync, syncAll, syncQuietly, settings, saveSettings, papers, requestDocuments, requestOptions, newLink, cancelRequest,
-  reviewDocument, mergeDoubles, publicView, publicUpload, receive, compose, sendAsk, morning, stateCounts,
+  reviewDocument, mergeDoubles, vaultIdOf, publicView, publicUpload, receive, compose, sendAsk, morning, stateCounts,
   UPLOAD_TYPES, MY_DOCUMENTS_URL,
 };

@@ -184,7 +184,8 @@ module.exports = {
   /** What the "Send for Signature" question shows before anything is sent (PEO-13, 27, 39). */
   sendOptions: asyncHandler(async (req, res) => {
     const ctx = await sendContext(req);
-    const data = await req.tenantDb((c) => require("./hr_contract.send").sendOptions(c, req.params.id, ctx));
+    const offers = await emailWindow.offersFor(req, { docType: signing.DOC_TYPE });
+    const data = await req.tenantDb((c) => require("./hr_contract.send").sendOptions(c, req.params.id, { ctx, offers }));
     if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
     res.json({ data });
   }),
@@ -200,7 +201,7 @@ module.exports = {
     const choice = req.body.mail || null;
     const ctx = await sendContext(req);
     // Asked before the earlier link is replaced: a mailbox that is no longer theirs costs the person nothing.
-    const into = await emailWindow.chosen({ ctx, choice });
+    const into = await emailWindow.chosen({ ctx, choice, offers: await emailWindow.offersFor(req, { docType: signing.DOC_TYPE }) });
     const data = await req.tenantDb(async (c) => {
       await c.query("BEGIN");
       try {

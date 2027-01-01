@@ -46,7 +46,6 @@ import { tr, tv } from "@/lib/i18n";
 import { emitRefresh, useRefreshEvent } from "@/lib/open-in-app";
 import { useCan } from "@/lib/route-access";
 import { stageLabel } from "@/lib/stage-name";
-import { useCloseGuard } from "@/lib/use-close-guard";
 import { useListOrder } from "@/lib/list-order";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
 
@@ -130,7 +129,6 @@ function TicketThread({
   const [busy, setBusy] = React.useState<"reply" | "resolve" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const formRef = React.useRef<HTMLFormElement>(null);
-  const [close, closeDialog] = useCloseGuard(!!body.trim(), onClose);
 
   async function run(step: "reply" | "resolve", act: () => Promise<unknown>) {
     setBusy(step);
@@ -165,7 +163,7 @@ function TicketThread({
   return (
     <Dialog
       open
-      onClose={close}
+      onClose={onClose}
       size="lg"
       title={t?.subject || tr("Client Query")}
       headerRight={t ? <StatusPill status={t.status} /> : null}
@@ -244,7 +242,6 @@ function TicketThread({
         </form>
       )}
       {t && <RecordDetails kind="q_ticket" id={ticketId} readWith={data.data} className="mt-4" />}
-      {closeDialog}
     </Dialog>
   );
 }
@@ -264,7 +261,6 @@ function StageQuestion({ row, onChanged, onClose }: { row: QTicket; onChanged: (
   const [error, setError] = React.useState<string | null>(null);
   const [emailing, setEmailing] = React.useState<Message | null>(null);
   const formRef = React.useRef<HTMLFormElement>(null);
-  const [close, closeDialog] = useCloseGuard(!!body.trim(), onClose);
 
   // Opening the questions is reading them: the client sees "seen".
   const loaded = !!data.data;
@@ -301,7 +297,7 @@ function StageQuestion({ row, onChanged, onClose }: { row: QTicket; onChanged: (
   return (
     <Dialog
       open
-      onClose={close}
+      onClose={onClose}
       size="lg"
       title={stageOf(row)}
       headerRight={<StatusPill status={(t || row).status} />}
@@ -341,7 +337,6 @@ function StageQuestion({ row, onChanged, onClose }: { row: QTicket; onChanged: (
         </form>
       )}
       <SendByEmailDialog message={emailing} onClose={() => setEmailing(null)} onSent={data.reload} />
-      {closeDialog}
     </Dialog>
   );
 }
@@ -363,7 +358,6 @@ function LogQueryDialog({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const formRef = React.useRef<HTMLFormElement>(null);
-  const [close, closeDialog] = useCloseGuard(!!subject || !!body || !!from, onClose);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -395,7 +389,7 @@ function LogQueryDialog({
   return (
     <Dialog
       open
-      onClose={close}
+      onClose={onClose}
       title={tr("Log a Client Query")}
       description={tr("For a question that came by phone or email: on the file, the next person to open it sees the question and its answer.")}
     >
@@ -420,9 +414,8 @@ function LogQueryDialog({
           <Textarea value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} rows={3} />
         </Field>
         {error && <ErrorState message={error} />}
-        <FormButtons busy={busy} onCancel={close} saveLabel={tr("Log Query")} />
+        <FormButtons busy={busy} onCancel={onClose} saveLabel={tr("Log Query")} />
       </form>
-      {closeDialog}
     </Dialog>
   );
 }

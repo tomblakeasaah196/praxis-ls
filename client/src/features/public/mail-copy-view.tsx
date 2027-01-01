@@ -19,6 +19,7 @@ type Check = { state: "ok" | "warn" | "info"; text: string };
 
 export type MailCopyPayload = {
   kind: "mail_copy";
+  language?: "fr" | "en";
   status: "ISSUED" | "WITHDRAWN";
   words: Record<string, string>;
   lines: Line[];

@@ -93,7 +93,7 @@ describe("K7/K8: forwarding", () => {
     forward([...groups, OPS]);
     await screen.findByRole("button", { name: /Group 050/ });
     expect(screen.queryByRole("button", { name: /Douala ops/ })).toBeNull();
-    await userEvent.type(screen.getByRole("textbox", { name: "Search conversations" }), "douala");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search conversations" }), "douala");
     expect(await screen.findByRole("button", { name: /Douala ops/ }, { timeout: 2000 })).toBeInTheDocument();
     expect(asked.at(-1)).toBe("/smartcomm/channels?q=douala&limit=51");
   });
@@ -104,7 +104,7 @@ describe("K7/K8: forwarding", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Douala ops/ }));
     expect(screen.queryByRole("button", { name: "Load More" })).toBeNull();
     // Chosen, then searched away: it is still one of the two.
-    await userEvent.type(screen.getByRole("textbox", { name: "Search conversations" }), "Group 003");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search conversations" }), "Group 003");
     await waitFor(() => expect(screen.queryByRole("button", { name: /Douala ops/ })).toBeNull(), { timeout: 2000 });
     await userEvent.click(await screen.findByRole("button", { name: /Group 003/ }));
     vi.mocked(api.postMessage).mockImplementation(async (to: string) => {

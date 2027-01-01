@@ -24,9 +24,10 @@ export function EmailWindowFields({
 }) {
   const { people, sender, errors } = email;
   const [first] = React.useState(people.to);
+  if (email.offers === "NONE") return null;
   return (
     <>
-      <SenderFields sender={sender} path={conversationsPath(refs, first ? [first] : [])} error={errors.conversation_id} disabled={disabled} />
+      <SenderFields sender={sender} path={conversationsPath(refs, first ? [first] : [], email.offers === "ALONE")} error={errors.conversation_id} disabled={disabled} />
       <Recipients
         sender={sender}
         people={people}

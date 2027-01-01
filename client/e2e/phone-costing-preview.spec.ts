@@ -1,5 +1,5 @@
 /**
- * A costing on a phone: open it, Print / preview, Back — in a real browser.
+ * A costing on a phone: open it, View, Back — in a real browser.
  *
  * ── THE REPORTS THIS GATE EXISTS FOR ───────────────────────────────────────
  *
@@ -13,7 +13,7 @@
  *      jsdom half is `src/lib/record-360.test.tsx`.
  *
  *   2. "The draft preview was empty." The document page renders the SAVED
- *      costing, and Print / preview left a worksheet with unsaved lines
+ *      costing, and View (Print / preview then) left a worksheet with unsaved lines
  *      without a word — so the preview had none of them. It now saves first.
  *
  * WHY COUNT NAVIGATIONS rather than look at the screen: the loop's frames are
@@ -135,6 +135,10 @@ async function openCosting(page: Page) {
   await expect(page.getByRole("dialog")).toBeVisible();
 }
 
+/** The paper, from the sheet's own row of actions. */
+const viewIt = (page: Page) =>
+  page.getByRole("dialog").getByRole("button", { name: "View", exact: true }).click();
+
 const navLog = (page: Page) =>
   page.evaluate(() => (window as unknown as { __nav: string[] }).__nav.slice());
 
@@ -156,11 +160,11 @@ test.describe("a costing on a phone", () => {
   test.use(PHONE);
 
   for (const how of ["gesture", "button"] as const) {
-    test(`Back (${how}) from Print / preview lands on the sheet, once`, async ({
+    test(`Back (${how}) from View lands on the sheet, once`, async ({
       page,
     }) => {
       await openCosting(page);
-      await page.getByRole("button", { name: "Print / preview" }).click();
+      await viewIt(page);
       await expect(page.getByRole("button", { name: "Back", exact: true })).toBeVisible();
 
       expect(await backAndSettle(page, how)).toEqual([
@@ -174,7 +178,7 @@ test.describe("a costing on a phone", () => {
     await openCosting(page);
     // exact: the field's ⓘ is named "About Remarks".
     await page.getByLabel("Remarks", { exact: true }).fill("Priced the ocean leg.");
-    await page.getByRole("button", { name: "Print / preview" }).click();
+    await viewIt(page);
 
     await expect(
       page.getByText("Save your changes before previewing?"),

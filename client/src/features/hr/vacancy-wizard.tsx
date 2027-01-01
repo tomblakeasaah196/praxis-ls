@@ -61,7 +61,6 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { VoiceInput } from "@/components/voice-input";
 import { useResource, errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/hr-api";
-import { useConfirm } from "@/components/ui/use-confirm";
 
 /** Where a `salary` question's two bounds land in the answers. The drafting
  *  service reads these keys by name, so they are a contract, not a convention. */
@@ -87,7 +86,6 @@ export function VacancyWizard({
   const [i, setI] = React.useState(0);
   const [thinking, setThinking] = React.useState(false);
   const [drafting, setDrafting] = React.useState(false);
-  const [confirm, confirmDialog] = useConfirm();
   const [error, setError] = React.useState<string | null>(null);
 
   const base = React.useMemo(
@@ -192,40 +190,18 @@ export function VacancyWizard({
     }
   }
 
-  /** Answers are only in the browser until the draft is saved, so leaving
-   *  mid-interview throws them away and should say so. */
-  async function close() {
-    if (Object.keys(answers).length && !drafting) {
-      const ok = await confirm({
-        title: tr("Leave the interview?"),
-        body: tr("Your answers haven't been saved yet. You'd start again from the first question."),
-        confirmLabel: tr("Leave Without Saving"),
-        cancelLabel: tr("Stay Here"),
-        destructive: true,
-      });
-      if (!ok) return;
-    }
-    onClose();
-  }
-
   const busy = thinking || drafting;
 
   return (
     <Modal
       open
-      // `close` is async now (it may await a confirmation); the returned
-      // promise is intentionally not awaited here — Modal's onClose is void.
-      onClose={() => void close()}
+      onClose={onClose}
+      // Answers are only in the browser until the draft is saved.
+      dirty={(Object.keys(answers).length > 0 && !drafting) || undefined}
       title={tr("New Vacancy")}
       description={tr("Answer a few questions, typed or spoken, and AI writes the advert.")}
       size="lg"
     >
-      {/* Rendered INSIDE the wizard, but Radix portals it to the body and it
-          carries a higher stacking order, so the "leave the interview?" question
-          sits above the interview rather than behind it. The dialog.tsx header
-          warns against nesting dialogs generally; this is the exception it
-          names — a confirmation ABOUT closing the one underneath. */}
-      {confirmDialog}
       {start.error ? (
         <ErrorState
           message={start.error}

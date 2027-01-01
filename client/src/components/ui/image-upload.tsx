@@ -30,6 +30,7 @@ import { fileSizeFmt } from "@/lib/format";
 import { tr, trc, tv } from "@/lib/i18n";
 import { UploadIcon, ClipboardIcon } from "@/components/ui/icons";
 import { UploadProgress } from "@/components/ui/upload-progress";
+import { useHoldWindow } from "@/lib/typed-window";
 import { useUpload, type UploadItem } from "@/lib/use-upload";
 import type { UploadProfile } from "@/lib/image-compress";
 import {
@@ -157,6 +158,8 @@ export function UploadList<T>({
   onRetry: (id: string) => void;
   className?: string;
 }) {
+  // Until it is sent, a chosen file goes with the window it was chosen in.
+  useHoldWindow(items.some((item) => item.state !== "success"));
   if (!items.length) return null;
   return (
     <ul className={cn("space-y-2", className)}>
