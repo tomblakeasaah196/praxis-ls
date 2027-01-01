@@ -1860,9 +1860,9 @@ what was actually proved.
 | --- | --- | --- |
 | `GET` | `/public/sign/:token` | The document summary, the party's identity, and **the resolved menu** |
 | `POST` | `/public/sign/:token/otp` | Send (or resend) the code |
-| `POST` | `/public/sign/:token/verify` | Verify the code |
-| `POST` | `/public/sign/:token/complete` | Submit the chosen preset + its mark |
-| `POST` | `/public/sign/:token/decline` | Decline, with a reason |
+| `POST` | `/public/sign/:token/verify` | Check the code as it is typed, before the mark is drawn |
+| `POST` | `/public/sign/:token/complete` | Submit the chosen preset + its mark, **with the code** |
+| `POST` | `/public/sign/:token/decline` | Decline, with a reason, a name and the code |
 | `GET` | `/public/sign/:token/document` | Stream the PDF being signed |
 
 **The menu is the point.** `GET /public/sign/:token` returns the party's `allowed_presets` resolved
@@ -1871,9 +1871,11 @@ signer picks. Cards for presets whose PR has not shipped, or whose flag is off, 
 with a reason** rather than being hidden — a counterparty who was told "you can sign by hand" should
 see why that option is greyed out, not wonder whether the page is broken.
 
-Per Q1, every completion path passes through verification: `STAMP` and `DRAWN` both require a
-verified OTP before `/complete` will accept, with **no threshold and no setting that disables it**
-(§1.5(b); the `ck_sig_external_verified` constraint in §4.2 enforces it below the service layer). `CERTIFIED` hands off to the provider (PR-4), which
+Per Q1, every completion path passes through verification: `STAMP` and `DRAWN` both send the code
+with the signature, and `/complete` checks it there (SIG-35: the same record, the same five attempts,
+ten minutes to type it and thirty more to sign). The page keeps it in memory, so it is typed once;
+opened again, it asks for a new one, and `GET /public/sign/:token` names only a code still to be
+typed. There is **no threshold and no setting that disables it** (§1.5(b); the `ck_sig_external_verified` constraint in §4.2 enforces it below the service layer). `CERTIFIED` hands off to the provider (PR-4), which
 does its own identity check. `PRINT_SIGN` issues a print job (PR-5) and settles out of band.
 
 > **MUST.** `/complete` re-derives the canonical hash and compares it to

@@ -583,6 +583,10 @@ async function signResend(client, { token, tenantName = "" }) {
  * application is SUBMITTED and the client is made (`afterSigned`).
  */
 async function signComplete(client, opts) {
+  const app = await byFollow(client, opts.token);
+  if (!rules.EDITABLE.has(app.status)) throw new AppError("APPLICATION_LOCKED", "This application is already signed.", 409);
+  // Before the transaction: a wrong code is counted even though nothing else is kept (SIG-35).
+  await kit().check(client, { id: app.client_application_id, me: signerOf(app), code: opts.code, ip: opts.ip, userAgent: opts.userAgent });
   // The signature and the submission are one fact: neither commits without the other.
   return atomically(client, () => signCompleteIn(client, opts));
 }

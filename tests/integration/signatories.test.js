@@ -216,7 +216,7 @@ d("who may sign for a client (SIG-23, real Postgres)", () => {
     await signing.sendOtp(c, { token: first.token, fullName: DIRECTOR.full_name });
     await signing.verifyOtp(c, { token: first.token, code: sent[0].code });
     const on = [];
-    await signing.complete(c, { token: first.token, presetCode: "STAMP", fullName: DIRECTOR.full_name, sendEmail: async (m) => { on.push(m.party.email); } });
+    await signing.complete(c, { token: first.token, code: sent[0].code, presetCode: "STAMP", fullName: DIRECTOR.full_name, sendEmail: async (m) => { on.push(m.party.email); } });
     expect((await c.query("SELECT status FROM signature_party WHERE request_id = $1 ORDER BY sequence_no", [other.request_id])).rows).toEqual([{ status: "SIGNED" }, { status: "SENT" }]);
     expect(on).toEqual([second.email]);
     await later();
@@ -234,7 +234,7 @@ d("who may sign for a client (SIG-23, real Postgres)", () => {
     await signing.sendOtp(c, { token, fullName: DIRECTOR.full_name });
     expect(sent.map((m) => m.to)).toEqual([DIRECTOR.email]);
     await signing.verifyOtp(c, { token, code: sent[0].code });
-    await signing.complete(c, { token, presetCode: "STAMP", fullName: DIRECTOR.full_name });
+    await signing.complete(c, { token, code: sent[0].code, presetCode: "STAMP", fullName: DIRECTOR.full_name });
     expect(await one("SELECT full_name, email::text AS email, source, status FROM signature_party WHERE request_id = $1", [request.request_id]))
       .toEqual({ full_name: DIRECTOR.full_name, email: DIRECTOR.email, source: "ON_FILE", status: "SIGNED" });
     // Opened again, the link says who signed: they are found by the address that signed.

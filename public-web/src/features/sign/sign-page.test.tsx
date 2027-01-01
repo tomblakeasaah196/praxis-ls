@@ -74,6 +74,12 @@ const open = (path = "/sign/tok123") =>
     </MemoryRouter>,
   );
 const typeCode = (code: string) => fireEvent.change(screen.getByLabelText(L("Digit 1")), { target: { value: code } });
+/** Asks for the code and types it: the sixth digit checks it, and the mark comes next. */
+const sendAndType = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: L(en.sendCode) }));
+  await screen.findByText(/We sent a 6-digit code/);
+  typeCode("123456");
+};
 
 afterEach(() => {
   cleanup();
@@ -130,8 +136,45 @@ describe("signing from the link", () => {
     expect(sent).toEqual([
       ["otp", { full_name: "Marie Test" }],
       ["verify", { code: "123456" }],
-      ["complete", { preset_code: "STAMP", full_name: "Marie Test", party_role: "Finance", lang: "en" }],
+      ["complete", { code: "123456", preset_code: "STAMP", full_name: "Marie Test", party_role: "Finance", lang: "en" }],
     ]);
+  });
+
+  it("keeps the code it was given: back to the name and on again, it is not asked for twice (SIG-35)", async () => {
+    const calls = stub({
+      [`GET ${BASE}`]: [[200, READ()], [200, SIGNED]],
+      [`POST ${BASE}/otp`]: [[200, {}]],
+      [`POST ${BASE}/verify`]: [[200, {}]],
+      [`POST ${BASE}/complete`]: [[201, { signed: true }]],
+    });
+    open();
+    await sendAndType();
+    await screen.findByRole("button", { name: L(en.sign) });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(await screen.findByRole("button", { name: L(en.next) }));
+    fireEvent.click(await screen.findByRole("button", { name: L(en.sign) }));
+    expect(await screen.findByText(en.signed)).toBeTruthy();
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.path.replace(`${BASE}/`, ""))).toEqual(["otp", "verify", "complete"]);
+    expect(calls.find((c) => c.path.endsWith("/complete"))?.body).toMatchObject({ code: "123456" });
+  });
+
+  it("a code that ran out before they signed is asked for again, in words, and the new one signs (SIG-35)", async () => {
+    const calls = stub({
+      [`GET ${BASE}`]: [[200, READ()], [200, SIGNED]],
+      [`POST ${BASE}/otp`]: [[200, {}]],
+      [`POST ${BASE}/verify`]: [[200, {}]],
+      [`POST ${BASE}/complete`]: [[410, { error: { code: "OTP_EXPIRED", message: "late" } }], [201, { signed: true }]],
+    });
+    open();
+    await sendAndType();
+    fireEvent.click(await screen.findByRole("button", { name: L(en.sign) }));
+    expect((await screen.findByRole("alert")).textContent).toBe(en.otp.OTP_EXPIRED);
+    fireEvent.click(screen.getByRole("button", { name: L(en.resend) }));
+    await screen.findByText(en.resent);
+    typeCode("654321");
+    fireEvent.click(await screen.findByRole("button", { name: L(en.sign) }));
+    expect(await screen.findByText(en.signed)).toBeTruthy();
+    expect(calls.filter((c) => c.path.endsWith("/complete")).map((c) => (c.body as { code: string }).code)).toEqual(["123456", "654321"]);
   });
 
   it("with the name left empty it asks for it, sends no code, and goes to the box", async () => {
@@ -157,7 +200,7 @@ describe("signing from the link", () => {
     it("sends the code to the person typed, and says where; the address the paper went to is not named", async () => {
       const calls = stub({
         [`GET ${BASE}`]: [[200, READ({ signer: LISTED })]],
-        [`POST ${BASE}/otp`]: [[200, { sent_to: "p••••@client.test", expires_at: "2099-01-01T00:00:00Z", resends_remaining: 3, verified_at: null }]],
+        [`POST ${BASE}/otp`]: [[200, { sent_to: "p••••@client.test", expires_at: "2099-01-01T00:00:00Z", resends_remaining: 3 }]],
       });
       open();
       expect(await screen.findByText(en.codeGoesListed)).toBeTruthy();
@@ -179,28 +222,34 @@ describe("signing from the link", () => {
 
     it("asks for another code when the name changes, even after one was accepted", async () => {
       const calls = stub({
-        [`GET ${BASE}`]: [[200, READ({ signer: LISTED, otp: { sent_to: "m••••@client.test", expires_at: "2099-01-01T00:00:00Z", resends_remaining: 3, verified_at: "2026-12-26T09:00:00Z" } })]],
-        [`POST ${BASE}/otp`]: [[200, { sent_to: "p••••@client.test", expires_at: "2099-01-01T00:00:00Z", resends_remaining: 3, verified_at: null }]],
+        [`GET ${BASE}`]: [[200, READ({ signer: LISTED })]],
+        [`POST ${BASE}/otp`]: ["m", "p"].map((who) => [200, { sent_to: `${who}••••@client.test`, expires_at: "2099-01-01T00:00:00Z", resends_remaining: 3 }]),
+        [`POST ${BASE}/verify`]: [[200, {}]],
       });
       open();
+      await sendAndType();
+      await screen.findByRole("button", { name: L(en.sign) });
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
       expect(await screen.findByRole("button", { name: L(en.next) })).toBeTruthy();
       await nameIt("Paul Director");
       expect(screen.queryByRole("button", { name: L(en.next) })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: L(en.sendCode) }));
       expect(await screen.findByText("We sent a 6-digit code to p••••@client.test.")).toBeTruthy();
-      expect(post(calls, "otp")).toEqual([{ full_name: "Paul Director" }]);
+      expect(post(calls, "otp")).toEqual([{ full_name: "Marie Test" }, { full_name: "Paul Director" }]);
     });
   });
 
   /** DEL-05: the paper has a space for them, so the page has one too. */
   it("takes the comments of a paper that prints them, and asks for none on another", async () => {
     const signing = (over: Record<string, unknown>) => stub({
-      [`GET ${BASE}`]: [[200, READ({ otp: { expires_at: "2099-01-01T00:00:00Z", resends_remaining: 3, verified_at: "2026-12-26T09:00:00Z" }, ...over })], [200, SIGNED]],
+      [`GET ${BASE}`]: [[200, READ(over)], [200, SIGNED]],
+      [`POST ${BASE}/otp`]: [[200, {}]],
+      [`POST ${BASE}/verify`]: [[200, {}]],
       [`POST ${BASE}/complete`]: [[201, { signed: true }]],
     });
     const calls = signing({ takes_comments: true });
     open();
-    fireEvent.click(await screen.findByRole("button", { name: L(en.next) }));
+    await sendAndType();
     fireEvent.change(await screen.findByLabelText(L(en.comments)), { target: { value: " One carton torn " } });
     fireEvent.click(screen.getByRole("button", { name: L(en.sign) }));
     expect(await screen.findByText(en.signed)).toBeTruthy();
@@ -208,7 +257,7 @@ describe("signing from the link", () => {
     cleanup();
     signing({});
     open();
-    fireEvent.click(await screen.findByRole("button", { name: L(en.next) }));
+    await sendAndType();
     await screen.findByRole("button", { name: L(en.sign) });
     expect(screen.queryByLabelText(L(en.comments))).toBeNull();
   });
@@ -222,11 +271,11 @@ describe("signing from the link", () => {
     expect(ways.every((w) => !(w as HTMLInputElement).disabled)).toBe(true);
   });
 
-  it("asks for a code again when it is wrong, in words", async () => {
+  it("asks for a code again when it is wrong, in words that go once one is accepted", async () => {
     stub({
       [`GET ${BASE}`]: [[200, READ()]],
       [`POST ${BASE}/otp`]: [[200, {}]],
-      [`POST ${BASE}/verify`]: [[422, { error: { code: "OTP_INVALID", message: "nope" } }]],
+      [`POST ${BASE}/verify`]: [[422, { error: { code: "OTP_INVALID", message: "nope" } }], [200, {}]],
     });
     open();
     fireEvent.click(await screen.findByRole("button", { name: L(en.sendCode) }));
@@ -234,10 +283,13 @@ describe("signing from the link", () => {
     typeCode("999999");
     expect((await screen.findByRole("alert")).textContent).toBe(en.otp.OTP_INVALID);
     expect((screen.getByLabelText(L("Digit 1")) as HTMLInputElement).value).toBe("");
+    typeCode("123456");
+    expect(await screen.findByRole("button", { name: L(en.sign) })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("does not send a second code to somebody who opens the page again", async () => {
-    const calls = stub({ [`GET ${BASE}`]: [[200, READ({ otp: { expires_at: "2099-01-01T00:00:00Z", resends_remaining: 2, verified_at: null } })]] });
+    const calls = stub({ [`GET ${BASE}`]: [[200, READ({ otp: { expires_at: "2099-01-01T00:00:00Z", resends_remaining: 2 } })]] });
     open();
     fireEvent.click(await screen.findByRole("button", { name: L(en.haveCode) }));
     expect(screen.getByLabelText(L("Digit 1"))).toBeTruthy();
@@ -415,11 +467,6 @@ describe("signing from the link", () => {
 });
 
 describe("the signature area, fetched while the code is typed", () => {
-  const sendAndType = async () => {
-    fireEvent.click(await screen.findByRole("button", { name: L(en.sendCode) }));
-    await screen.findByText(/We sent a 6-digit code/);
-    typeCode("123456");
-  };
   const routes = {
     [`GET ${BASE}`]: [[200, READ({ menu: { cards: [DRAWN], default: "DRAWN" } })]] as Reply[],
     [`POST ${BASE}/otp`]: [[200, {}]] as Reply[],

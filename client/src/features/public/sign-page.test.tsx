@@ -225,6 +225,23 @@ it("checks all six digits as the last one is typed", async () => {
   await waitFor(() => expect(sent.filter((x) => x.path.endsWith("/verify"))).toEqual([{ path: "/public/sign/tok/verify", body: { code: "482913" } }]));
 });
 
+it("signs with the code it was given, and opened again asks for one (SIG-35)", async () => {
+  const live = { sent_to: "t••••@example.test", expires_at: "2099-01-01T00:00:00Z", attempts_remaining: 5 };
+  const { unmount } = render({ ...payload("en", "STAMP"), otp: live } as never);
+  const boxes = (await screen.findByRole("group", { name: "One-time code" })).querySelectorAll("input");
+  const sign = () => screen.getByRole("button", { name: "Sign the document" });
+  expect(sign()).toBeDisabled();
+  [..."482913"].forEach((digit, i) => fireEvent.change(boxes[i], { target: { value: digit } }));
+  await waitFor(() => expect(sign()).toBeEnabled());
+  fireEvent.click(sign());
+  await waitFor(() => expect(sent.find((x) => x.path.endsWith("/complete"))?.body).toMatchObject({ code: "482913", preset_code: "STAMP" }));
+  unmount();
+
+  render(payload("en", "STAMP"));
+  expect(await screen.findByRole("button", { name: "Send me a code" })).toBeInTheDocument();
+  expect(sign()).toBeDisabled();
+});
+
 /* SIG-04: links sent before 26/12/2026 carry this address. */
 describe("a link already sent, opened here", () => {
   it("waiting: the person can sign", async () => {

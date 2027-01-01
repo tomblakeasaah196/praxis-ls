@@ -19,6 +19,8 @@
 
 process.env.JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || "test-access-secret-0123456789";
 
+const { nested } = require("./helpers/nested-transaction");
+
 const hasDb = !!process.env.DATABASE_URL;
 const d = hasDb ? describe : describe.skip;
 
@@ -242,6 +244,23 @@ d("the Account Opening Form a company edited", () => {
     expect(old.form.fields["payment.iban"].on).toBe(true);
     expect(old.extras).toEqual([]);
     expect(service.missingPapers(await repo.get(c, three.id), [])).toEqual(["REGISTER_EXTRACT", "REPRESENTATIVE_ID"]);
+  });
+
+  test("its code comes with the signature: a wrong one counts, and five end it (SIG-35)", async () => {
+    process.env.SIGNATURE_TOKEN_PEPPER = process.env.SIGNATURE_TOKEN_PEPPER || "p".repeat(40);
+    await c.query("INSERT INTO feature_state (feature_key, state, source) VALUES ('signatures.external', 'on', 'default') ON CONFLICT (feature_key) DO UPDATE SET state = 'on'");
+    let code = null;
+    const mail = jest.spyOn(require("../../src/modules/vault/signature_request/signature_request.mail"), "send")
+      .mockImplementation(async (_c, m) => { code = (String(m.text).match(/^\d{6}$/m) || [])[0]; });
+    const six = await apply(6, token);
+    for (const kind of service.missingPapers(six.row, [])) await attach(six.id, kind);
+    const own = nested(c, { alone: true });
+    await service.signStart(own, { token: six.follow });
+    mail.mockRestore();
+    const sign = (typed) => service.signComplete(own, { token: six.follow, code: typed, presetCode: "STAMP" }).then(() => "WENT THROUGH", (e) => e.code);
+    for (let n = 0; n < 5; n += 1) expect(await sign(code === "000000" ? "111111" : "000000")).toBe("OTP_INVALID");
+    expect(await sign(code)).toBe("OTP_EXHAUSTED");
+    expect((await repo.get(c, six.id)).status).toBe("AWAITING_SIGNATURE");
   });
 
   test("somebody who finished on another application is not chased about the first", async () => {

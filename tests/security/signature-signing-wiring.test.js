@@ -113,7 +113,7 @@ describe("§6.4 — the OTP's limits are the numbers the guide states", () => {
     });
   });
 
-  test("a code is used once, and only the pages of a signed copy may use it again, for half an hour (SIG-33)", async () => {
+  test("a code is used once; it comes again with the signature it was typed for, and with the pages of a signed copy, for half an hour (SIG-33, SIG-35)", async () => {
     const sent = { entity_ref: "transit_order:1", content_hash: "h", attempts: 0, expires_at: new Date(Date.now() - 1000) };
     const usedFor = async (minutes, more, typed = "123456") => {
       const row = { otp_id: "o", ...sent, code_hash: otp.hashCode("123456"), verified_at: new Date(Date.now() - minutes * 60_000) };
@@ -124,12 +124,12 @@ describe("§6.4 — the OTP's limits are the numbers the guide states", () => {
     };
     expect(await usedFor(1, {})).toEqual(["OTP_NOT_ISSUED", 0]);
     expect(await usedFor(29, { again: true })).toEqual(["accepted", 0]);
-    expect(await usedFor(31, { again: true })).toEqual(["OTP_NOT_ISSUED", 0]);
+    expect(await usedFor(31, { again: true })).toEqual(["OTP_EXPIRED", 0]);
     // A wrong one still counts against the same five, and so does another contents' code.
     expect(await usedFor(1, { again: true }, "654321")).toEqual(["OTP_INVALID", 1]);
     expect(await usedFor(1, { again: true, contentHash: "other" })).toEqual(["OTP_INVALID", 1]);
     const callers = read("src/modules/vault/signature_public/signature_public.service.js").match(/again: true/g);
-    expect(callers).toHaveLength(1);
+    expect(callers).toHaveLength(2);
   });
 
   test("the caps are in the database too, so a service bug cannot exceed them", () => {
@@ -206,11 +206,17 @@ describe("§6.6 — what makes the public signing routes safe to leave open", ()
 });
 
 describe("§6.6 — completion cannot bypass verification", () => {
-  test("/complete refuses without a verified challenge bound to THIS payload", () => {
+  test("/complete takes the code itself, checked there against THIS payload (SIG-35)", () => {
     const src = code(publicService);
-    expect(src).toMatch(/challenge\.verified_at/);
-    expect(src).toMatch(/challenge\.content_hash === request\.content_hash/);
-    expect(src).toMatch(/OTP_REQUIRED/);
+    const complete = src.slice(src.indexOf("async function complete("), src.indexOf("async function proved("));
+    expect(complete).toMatch(/if \(!code\) \{\s*throw new AppError\(\s*"OTP_REQUIRED"/);
+    expect(complete).toMatch(/await codeToSign\(client, \{ party, request, code, again: true/);
+    // What the record says of an earlier call proves nothing about this one.
+    expect(complete).not.toMatch(/verified_at|latestOtp/);
+    const check = src.slice(src.indexOf("async function codeToSign("), src.indexOf("async function cleanUploadedMark("));
+    expect(check).toMatch(/otp\.verify\(repo, client, \{[^}]*contentHash: request\.content_hash,\s*code,/);
+    // And the page is told only of a code still to be typed.
+    expect(src).toMatch(/otp: otp\.present\(challenge && !challenge\.verified_at && /);
   });
 
   test("the database says so as well", () => {
@@ -257,7 +263,7 @@ describe("§6.6 — completion cannot bypass verification", () => {
     expect(wetAt).toBeLessThan(otpAt);
   });
 
-  test("the digital cards still require the verified code bound to this payload", () => {
+  test("the digital cards still require the code bound to this payload", () => {
     // STAMP and DRAWN verify an OTP first, with no threshold and no setting
     // that disables it. The requirement must sit AFTER the paper branch.
     const src = code(publicService);

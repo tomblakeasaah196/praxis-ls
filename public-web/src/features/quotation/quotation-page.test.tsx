@@ -329,7 +329,7 @@ describe("the public quotation page", () => {
     });
   });
 
-  it("sends a wrong code back to the code step with the reason", async () => {
+  it("sends a wrong code back to the code step with the reason, which goes with the next code", async () => {
     stub({
       [`GET ${BASE}`]: [[200, READ()]],
       [`POST ${BASE}/accept/start`]: () => [200, { signer: { full_name: "M", email_masked: "m***@acme.cm" }, cards: [], otp: null }],
@@ -343,7 +343,10 @@ describe("the public quotation page", () => {
     fireEvent.click(screen.getByRole("button", { name: L(en.next) }));
     fireEvent.click(screen.getByRole("button", { name: L(en.sign) }));
     expect((await screen.findByRole("alert")).textContent).toBe(en.otp.OTP_INVALID);
-    expect(screen.getByRole("button", { name: L(en.next) })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(L(en.digit.replace("{{n}}", "1"))), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: L(en.next) }));
+    expect(await screen.findByRole("button", { name: L(en.sign) })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("says plainly when online signing is down, and offers no answer that would fail (E2E-04)", async () => {
