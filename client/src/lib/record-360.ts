@@ -105,7 +105,7 @@ export function useRecordOpener<T>(
   const isDesktop = useIsDesktop();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { id: focusId, record, open, close } = useRecordParam(rows, idOf);
+  const { id: focusId, record, open, close } = useRecordParam(rows, idOf, { inside: INSIDE });
   const focusParam = params.get("focus");
   const inside = insideRecord(params);
 

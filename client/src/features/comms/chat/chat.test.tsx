@@ -53,6 +53,29 @@ describe("ErpCardView — the restricted state is a render, not an error", () =>
     expect(screen.getByText(/1[,\s]?250[,\s]?000/)).toBeInTheDocument();
   });
 
+  /** OPS-19: a card read "Posted locked", where the registers say "Posted". */
+  it("says where the record stands, and its lock apart, in words", () => {
+    const { rerender } = inRouter(<ErpCardView card={FULL} />);
+    expect(screen.getByText("Posted")).toBeInTheDocument();
+    expect(screen.getByText("Locked")).toBeInTheDocument();
+    expect(screen.queryByText(/posted locked/i)).toBeNull();
+    const again = (card: Partial<ErpCard>) => rerender(<MemoryRouter><ErpCardView card={{ ...FULL, ...card }} /></MemoryRouter>);
+    again({ kind: "PURCHASE_ORDER", status: "APPROVED_LOCKED", amount: null, date: null });
+    expect(screen.getByText("Approved")).toBeInTheDocument();
+    expect(screen.getByText("Locked")).toBeInTheDocument();
+    again({ status: "DRAFT" });
+    expect(screen.queryByText("Locked")).toBeNull();
+    again({ status: "POSTED_LOCKED", redacted: true });
+    expect(screen.queryByText("Locked")).toBeNull();
+  });
+
+  it("does not colour an inactive client as an active one", () => {
+    const { rerender } = inRouter(<ErpCardView card={{ ...FULL, kind: "CLIENT", status: "ACTIVE" }} />);
+    const active = screen.getByText("Active").className;
+    rerender(<MemoryRouter><ErpCardView card={{ ...FULL, kind: "CLIENT", status: "INACTIVE" }} /></MemoryRouter>);
+    expect(screen.getByText("Inactive").className).not.toBe(active);
+  });
+
   it("renders the date day-first, never month-first", () => {
     // 26 August, not 8 August. A US-configured workstation renders
     // toLocaleDateString() month-first and the reader silently misreads it —
