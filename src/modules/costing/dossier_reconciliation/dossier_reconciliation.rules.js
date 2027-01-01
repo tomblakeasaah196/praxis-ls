@@ -21,6 +21,7 @@
 "use strict";
 
 const { rounding: { round } } = require("@praxis/shared");
+const { TYPE_WORDS } = require("../../../services/documents/templates/document-facts");
 
 /** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -690,7 +691,38 @@ function varianceGroups(files = [], { keyOf, nameOf }) {
     .sort((a, b) => num(a.actual_margin_percent) - num(b.actual_margin_percent) || b.quoted - a.quoted);
 }
 
+const PAPER = { en: "Supporting document", fr: "Justificatif" };
+const KINDS = { ...TYPE_WORDS, COST_PROOF: { en: "Receipt", fr: "Reçu" } };
+/** Written by a machine: a record's reference, a UUID (photos from an iPhone), the vault's own "doc_5b8b39e9…", a hash. A number alone may be the one printed on the paper. */
+const UUID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+const MACHINE_NAME = [new RegExp(`^(?:[a-z_]+[:_-])?${UUID}$`, "i"), /^doc_[0-9a-f]{12,}$/i, /^(?=.*\d)(?=.*[a-f])[0-9a-f]{16,}$/];
+const isMachineName = (name) => {
+  const bare = name.replace(/\.[a-z0-9]{2,5}$/i, "");
+  return MACHINE_NAME.some((shape) => shape.test(bare));
+};
+
+/**
+ * What a proof is called on the sheet, the statement and its Excel, in both
+ * languages: a supplier's invoice by its number and whose it is, else what
+ * somebody wrote about it, else the name of the file they sent, else its kind.
+ * Never where the vault keeps it: our copy of a supplier's invoice printed as
+ * "supplier_invoice:2c6120b5-…" (seen on a statement, 01/01/2027).
+ */
+function proofName(d) {
+  const number = d.supplier_ref || d.bill_number;
+  const whose = d.supplier_name || d.bill_supplier;
+  if (number || whose) {
+    const named = (word) => [[word, number].filter(Boolean).join(" "), whose].filter(Boolean).join(", ");
+    return { en: named(TYPE_WORDS.SUPPLIER_INVOICE.en), fr: named(TYPE_WORDS.SUPPLIER_INVOICE.fr) };
+  }
+  const given = [d.note, d.title, d.original_name].map((name) => String(name || "").trim()).find((name) => name && !isMachineName(name));
+  if (given) return { en: given, fr: given };
+  const kind = { en: d.doc_type_name_en || d.doc_type_name_fr, fr: d.doc_type_name_fr || d.doc_type_name_en };
+  return kind.en ? kind : KINDS[d.doc_type] || PAPER;
+}
+
 module.exports = {
+  proofName,
   causeOf, fileVariance, varianceTotals, varianceByMonth, varianceGroups,
   DEFAULT_ALLOWANCE, allowanceFrom, reasonRequired,
   lineView, summarise, submissionBlockers, spentFromAdvance, notInBooks, cashByRequest, underBooks, overInstalments, carriedFor, hasInvoice, invoicedVat, fileMoney, vatOnCash, vatDue, sameVat, vatToMove, actualHt, pct, round2, inFrancs, receiptSplit,

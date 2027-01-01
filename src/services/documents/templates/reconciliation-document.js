@@ -33,7 +33,7 @@ const statement = p.paper(TITLE, (d, cfg) => {
   const why = (l) => [
     l.variance_reason,
     (l.proofs || []).length
-      ? `${p.pick(L("Justificatifs :", "Proofs:"), cfg)} ${l.proofs.join(" · ")}`
+      ? `${p.pick(L("Justificatifs :", "Proofs:"), cfg)} ${l.proofs.map((name) => (typeof name === "string" ? name : p.pick(name, cfg))).join(" · ")}`
       : l.justification_required && Number(l.actual_ttc) > 0 ? p.pick(L("Justificatif manquant", "Proof missing"), cfg) : null,
   ].filter(has).join("\n");
   return [

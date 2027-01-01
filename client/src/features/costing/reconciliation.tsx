@@ -41,7 +41,7 @@ import { FullViewDrawer, GradesStrip } from "./reconciliation-full-view";
 import { VarianceOverTime } from "./reconciliation-variance";
 import { useReconView } from "./reconciliation-views";
 import { StatementWindow } from "./reconciliation-statement";
-import { budgetLineName, costName, costPaper, notInBooks, recordedBy, underBooks, waysOut } from "./cost-words";
+import { budgetLineName, costName, costPaper, notInBooks, proofName, recordedBy, underBooks, waysOut } from "./cost-words";
 import { budgetWord, signed, varianceRule } from "./budget-words";
 import { Panel } from "@/components/ui/panel";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -323,12 +323,12 @@ function LineModal({
                     onClick={() =>
                       setPreview({
                         doc_id: d.doc_id,
-                        title: d.note || d.original_name || tr("Supporting document"),
+                        title: proofName(d),
                       })
                     }
                   >
                     <span className="block truncate text-foreground hover:underline">
-                      {d.supplier_id ? [d.supplier_name, d.supplier_ref].filter(Boolean).join(" · ") : d.note || d.original_name || tr("Supporting document")}
+                      {d.supplier_id ? [d.supplier_name, d.supplier_ref].filter(Boolean).join(" · ") : proofName(d)}
                     </span>
                     <span className="micro">
                       {[d.amount === null || d.amount === undefined ? null : money(d.amount, currency), Number(d.vat_amount) > 0 ? tv("VAT {{amount}}", { amount: money(d.vat_amount, currency) }) : null, cell(d.uploaded_by_name ?? ""), dateFmt(d.uploaded_at)].filter(Boolean).join(" · ")}

@@ -176,6 +176,7 @@ async function sheetFor(client, { dossierId }) {
   const byLine = new Map();
   for (const d of documents) {
     if (!byLine.has(d.costing_line_id)) byLine.set(d.costing_line_id, []);
+    d.name = rules.proofName(d);
     byLine.get(d.costing_line_id).push(d);
   }
   for (const l of lines) l.documents = byLine.get(l.costing_line_id) || [];

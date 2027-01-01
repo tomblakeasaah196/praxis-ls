@@ -826,6 +826,8 @@ export type ReconDocument = {
   /** The file's own name, when it was uploaded from a device. */
   original_name?: string | null;
   note?: string | null;
+  /** What to call it, as the statement and its Excel do. Never a name of the machine. */
+  name?: { en: string; fr: string } | null;
   /** What it proves of the line, in the sheet's currency. Null when nobody typed it. */
   amount?: number | string | null;
   /** A supplier's invoice, and not a receipt: whose, its number, its date and the VAT it shows for the line. */
