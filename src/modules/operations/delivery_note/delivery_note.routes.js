@@ -54,6 +54,9 @@ router.post("/:id/withdraw-approval", requirePermission(MODULE, "create"), valid
 // Approved, it is locked; opening it again is a correction, so it is `edit`. Its
 // new approval is the check on it.
 router.post("/:id/unlock", requirePermission(MODULE, "edit"), validator.unlock, controller.unlock);
+// Lets it leave before the steps of its file are done, with a reason. The grant is
+// the approver's; the service asks for the CEO on top of it.
+router.post("/:id/let-through", requirePermission(MODULE, "approve"), validator.letThrough, controller.letThrough);
 router.get("/:id/send-defaults", requirePermission(MODULE, "create"), controller.sendDefaults);
 router.get("/:id/conversations", requirePermission(MODULE, "create"), controller.conversations);
 router.post("/:id/send", requirePermission(MODULE, "create"), validator.send, controller.send);

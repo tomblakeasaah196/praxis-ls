@@ -5,6 +5,7 @@
  */
 
 const { IN_APPROVALS: newVersion } = require("../../costing/costing/costing.version.repo");
+const unnumbered = require("../../../shared/records/unnumbered-paper");
 
 /** Awaiting Me lists every approval waiting on the person (owner, 10/12/2026),
  *  not the newest fifty. The bound only protects the page from a runaway. */
@@ -182,19 +183,16 @@ const REF_NUMBER = Object.freeze({
       'Draft costing')`,
   },
   dossier: { table: "dossier", pk: "dossier_id", col: "ref" },
-  // The two papers of a file are numbered when they are issued, which is after
-  // their approval: "Draft transit order for <client>, <file>". The file is in
-  // it because one client can have several waiting at once.
+  // The two papers of a file are numbered when they are approved: until then
+  // "Delivery note for <file>, 2 containers", as their alerts say it.
   transit_order: {
     table: "transit_order",
     pk: "transit_order_id",
     col: "ot_number",
     from: `transit_order t
       LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
-      LEFT JOIN client_master cm ON cm.client_id = d.client_id`,
-    label: `COALESCE(t.ot_number,
-      'Draft transit order for ' || NULLIF(CONCAT_WS(', ', NULLIF(cm.name, ''), d.ref), ''),
-      'Draft transit order')`,
+      LEFT JOIN client_master c ON c.client_id = d.client_id`,
+    label: `COALESCE(t.ot_number, ${unnumbered.nameOf("transit_order")})`,
   },
   delivery_note: {
     table: "delivery_note",
@@ -202,10 +200,8 @@ const REF_NUMBER = Object.freeze({
     col: "doc_number",
     from: `delivery_note t
       LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
-      LEFT JOIN client_master cm ON cm.client_id = d.client_id`,
-    label: `COALESCE(t.doc_number,
-      'Draft delivery note for ' || NULLIF(CONCAT_WS(', ', COALESCE(NULLIF(cm.name, ''), NULLIF(t.consignee, '')), d.ref), ''),
-      'Draft delivery note')`,
+      LEFT JOIN client_master c ON c.client_id = d.client_id`,
+    label: `COALESCE(t.doc_number, ${unnumbered.nameOf("delivery_note")})`,
   },
 });
 

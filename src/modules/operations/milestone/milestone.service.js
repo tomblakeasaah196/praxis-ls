@@ -173,7 +173,7 @@ async function assertOwnersExist(client, stages = []) {
 /** Every save writes new stages, so the first one says which list a person is looking at. */
 const listKey = (stages) => (stages.length ? stages[0].stage_id : null);
 
-const words = (s) => ({ code: s.code, label_fr: s.label_fr, label_en: s.label_en || null, weight: Number(s.weight) });
+const words = (s) => ({ code: s.code, label_fr: s.label_fr, label_en: s.label_en || null, weight: Number(s.weight), is_before_goods_leave: !!s.is_before_goods_leave });
 
 /**
  * Save the stages a service opens its files with (owner, 26/12/2026: "we just go
@@ -182,7 +182,8 @@ const words = (s) => ({ code: s.code, label_fr: s.label_fr, label_en: s.label_en
  * The list that shipped stays as it was, so a company can always go back to it: the
  * first change gives the service its own list, and every later one changes that.
  * Files already open keep their stages. A corrected name reaches them, except where
- * somebody renamed the stage on the file itself.
+ * somebody renamed the stage on the file itself, and so does whether a stage must be
+ * done before the goods leave (16701).
  *
  * @param {string|null} [seen] the first stage of the list the person had on screen:
  *   when somebody else saved meanwhile, they are told rather than overwriting it.
@@ -211,6 +212,8 @@ async function saveStages(client, { serviceTypeId, stages, seen, actor = {} }) {
       await repo.deactivateOthers(client, serviceTypeId, list.milestone_template_id);
     }
     const days = stageDays(next, before, await repo.usualDuration(client, serviceTypeId));
+    // Left out by a caller that does not know it, it stays as it was: nothing unlocks by accident.
+    const leaves = (s) => !!(s.is_before_goods_leave ?? before.find((b) => b.code === s.code)?.is_before_goods_leave);
     await repo.replaceStages(client, list.milestone_template_id, next.map((s, i) => ({
       stage_seq: i + 1,
       code: s.code, label_fr: s.label_fr, label_en: s.label_en || null,
@@ -223,6 +226,7 @@ async function saveStages(client, { serviceTypeId, stages, seen, actor = {} }) {
       is_clearance_start: !!s.is_clearance_start,
       is_clearance_end: !!s.is_clearance_end,
       is_optional: !!s.is_optional,
+      is_before_goods_leave: leaves(s),
       chain_segment: s.chain_segment || "MAIN",
       cadence: s.cadence || null,
       required_evidence_doc_type: s.required_evidence_doc_type || null,
@@ -235,6 +239,7 @@ async function saveStages(client, { serviceTypeId, stages, seen, actor = {} }) {
       if (was && (was.label_fr !== s.label_fr || (was.label_en || null) !== (s.label_en || null))) {
         renamed += await repo.renameOpenInstances(client, { serviceTypeId, code: s.code, was, now: s });
       }
+      if (was && !!was.is_before_goods_leave !== leaves(s)) await repo.markOpenInstances(client, { serviceTypeId, code: s.code, before: leaves(s) });
     }
     const after = await repo.stages(client, list.milestone_template_id);
     await audit(client, {
@@ -346,6 +351,7 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
         is_target_lock: !!s.is_target_lock,
         is_client_visible: s.is_client_visible !== false,
         is_optional: !!s.is_optional,
+        is_before_goods_leave: !!s.is_before_goods_leave,
         chain_segment: s.chain_segment || "MAIN",
         cadence: s.cadence || null,
         required_evidence_doc_type: s.required_evidence_doc_type || null,
@@ -940,6 +946,9 @@ async function putStageBack(client, { instanceId, actor = {} }) {
 
 const takenOff = (client, dossierId) => repo.takenOff(client, dossierId);
 
+/** What a file has still to do before its goods leave: a delivery note waits for it (16701). */
+const leftBeforeGoodsLeave = (client, dossierId) => repo.leftBeforeGoodsLeave(client, dossierId);
+
 const listTemplates = (client, q) => repo.listTemplates(client, q);
 const listByDossier = (client, dossierId) => repo.listByDossier(client, dossierId);
 
@@ -1331,7 +1340,7 @@ const alertRoles = (client) => repo.rolesWithPeople(client);
 
 module.exports = {
   alertRoles,
-  saveStages, instantiate, dropUnstartedChain, applyToOpenFiles, advance, completeWithFile, addDocument, showDocument, reopen, addStage, saveNote, saveFreeDays, moveStage, editStage, takeStageOff, putStageBack, takenOff, recalculate, updatePublicDetails,
+  saveStages, instantiate, dropUnstartedChain, applyToOpenFiles, advance, completeWithFile, addDocument, showDocument, reopen, addStage, saveNote, saveFreeDays, moveStage, editStage, takeStageOff, putStageBack, takenOff, leftBeforeGoodsLeave, recalculate, updatePublicDetails,
   commitment, changeCommittedDate, moveCommitment,
   listTemplates, listByDossier, chain, listDocuments, listAssumptions, listSystemDefault, saveAssumptions, attribution, results,
   resolveTarget, resolveCalendar, resolvePolicy,

@@ -225,7 +225,7 @@ describe("Financial dictionary — Spend tab", () => {
     // sentence through rather than rewriting it, so assert on that sentence and
     // on the fact that the empty state is absent.
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("No permission for MOD-12.read");
+    expect(alert.textContent).toContain("You do not have the right to do this in People & HR: Contracts. Ask an administrator.");
     expect(screen.queryByText(/No spend in this period/)).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
   });

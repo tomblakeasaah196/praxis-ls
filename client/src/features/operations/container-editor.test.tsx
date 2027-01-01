@@ -154,7 +154,9 @@ describe("adding containers", () => {
 
 describe("what is wrong is said beside the box it is about", () => {
   it("a line with no type, and a number that is not one", async () => {
-    const { user } = await open(file({ container_no: "MSKU12" }));
+    const { user } = await open(file());
+    await user.clear(number());
+    await user.type(number(), "MSKU12");
     await user.click(screen.getByRole("button", { name: "Add Line" }));
     expect(screen.queryByText("Choose a container type.")).toBeNull();
     await save(user);
@@ -181,9 +183,24 @@ describe("what is wrong is said beside the box it is about", () => {
     expect(within(second).getByText("Enter a temperature.")).toBeTruthy();
   });
 
+  /** OPS-15: six digits were let through. */
+  it("asks for the seventh digit of a new number, and lets one the file already has be", async () => {
+    const { user } = await open(file({ container_no: "MSKU123456" }));
+    await user.click(screen.getByRole("button", { name: "Add Container Number" }));
+    await user.type(number(1), "MSKU765432");
+    await save(user);
+    expect(screen.getAllByText(/four letters and seven digits/)).toHaveLength(1);
+    expect(putDossierContainers).not.toHaveBeenCalled();
+    await user.clear(number(1));
+    await user.type(number(1), "CSQU3054383");
+    await save(user);
+    await waitFor(() => expect(putDossierContainers).toHaveBeenCalled());
+    expect(sent()[0].units.map((u: { container_no: string }) => u.container_no)).toEqual(["MSKU123456", "CSQU3054383"]);
+  });
+
   it("warns of a last digit that does not fit, and saves it all the same", async () => {
     const { user } = await open(file({ container_no: "MSKU1234567" }));
-    expect(screen.getByText(/The last digit does not fit this number/)).toBeTruthy();
+    expect(screen.getByText(/^Check this number/)).toBeTruthy();
     await save(user);
     await waitFor(() => expect(putDossierContainers).toHaveBeenCalled());
   });

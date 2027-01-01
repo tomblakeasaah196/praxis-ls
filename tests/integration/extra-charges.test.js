@@ -309,10 +309,10 @@ d("extra charges on a sea import (15870)", () => {
         const id = await openFile();
         await addBoxes(id, 1);
         const before = await service.estimateFile(c, id);
-        expect(before).toMatchObject({ editable: true, gate_out_passed: false, plan: { zone: null, leave_on: null, return_days: null, free_port_days: null, free_empty_days: null } });
+        expect(before).toMatchObject({ editable: true, gate_out_passed: false, plan: { zone: null, leave_on: null, return_days: null, discount_percent: null, free_port_days: null, free_empty_days: null } });
 
-        const after = await service.saveOnFile(c, id, { zone: "TD", leave_on: day(6), return_days: 40, free_port_days: 30, free_empty_days: 3 });
-        expect(after.plan).toEqual({ zone: "TD", leave_on: day(6), return_days: 40, free_port_days: 30, free_empty_days: 3 });
+        const after = await service.saveOnFile(c, id, { zone: "TD", leave_on: day(6), return_days: 40, discount_percent: 12.5, free_port_days: 30, free_empty_days: 3 });
+        expect(after.plan).toEqual({ zone: "TD", leave_on: day(6), return_days: 40, discount_percent: 12.5, free_port_days: 30, free_empty_days: 3 });
         expect(after.result).toMatchObject({ zone: "TD", leave_on: day(6), free_time: { agreed_port: 30, agreed_empty: 3 } });
         expect(after.result.estimate).not.toContain("DESTINATION");
         expect(after.result.charges.find((x) => x.code === "DETENTION").days).toBe(37);
@@ -326,7 +326,7 @@ d("extra charges on a sea import (15870)", () => {
         await addBoxes(id, 1);
         await service.saveOnFile(c, id, { leave_on: day(6), return_days: 4, free_port_days: 21 });
         const r = await service.saveOnFile(c, id, { free_port_days: null, leave_on: day(9) });
-        expect(r.plan).toEqual({ zone: null, leave_on: day(9), return_days: 4, free_port_days: null, free_empty_days: null });
+        expect(r.plan).toEqual({ zone: null, leave_on: day(9), return_days: 4, discount_percent: null, free_port_days: null, free_empty_days: null });
         const { details_json: details } = await one("SELECT details_json FROM dossier WHERE dossier_id = $1", [id]);
         expect(details).not.toHaveProperty("free_time_port_days");
       });

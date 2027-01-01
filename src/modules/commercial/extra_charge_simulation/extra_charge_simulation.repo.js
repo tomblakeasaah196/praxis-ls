@@ -225,20 +225,20 @@ async function fileFacts(client, dossierId) {
 /** One save at a time on one file. */
 const lockFile = (client, dossierId) => client.query("SELECT 1 FROM dossier WHERE dossier_id = $1 FOR UPDATE", [dossierId]);
 
-/** What somebody saved for the file's extra charges (15871), or null. */
+/** What somebody saved for the file's extra charges (15871, its discount 16641), or null. */
 async function filePlan(client, dossierId) {
-  const { rows } = await client.query("SELECT zone_code, leave_on, return_days FROM dossier_extra_charge WHERE dossier_id = $1", [dossierId]);
+  const { rows } = await client.query("SELECT zone_code, leave_on, return_days, discount_percent FROM dossier_extra_charge WHERE dossier_id = $1", [dossierId]);
   return rows[0] || null;
 }
 
-async function saveFilePlan(client, dossierId, { zone_code: zone, leave_on: leaveOn, return_days: returnDays, updated_by: by }) {
+async function saveFilePlan(client, dossierId, { zone_code: zone, leave_on: leaveOn, return_days: returnDays, discount_percent: discount, updated_by: by }) {
   await client.query(
-    `INSERT INTO dossier_extra_charge (dossier_id, zone_code, leave_on, return_days, updated_by)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO dossier_extra_charge (dossier_id, zone_code, leave_on, return_days, discount_percent, updated_by)
+     VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (dossier_id) DO UPDATE
        SET zone_code = EXCLUDED.zone_code, leave_on = EXCLUDED.leave_on, return_days = EXCLUDED.return_days,
-           updated_by = EXCLUDED.updated_by, updated_at = now()`,
-    [dossierId, zone, leaveOn, returnDays, by],
+           discount_percent = EXCLUDED.discount_percent, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+    [dossierId, zone, leaveOn, returnDays, discount, by],
   );
 }
 

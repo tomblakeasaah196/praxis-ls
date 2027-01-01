@@ -177,7 +177,7 @@ describe("ERP references resolve against the READER, not the sender", () => {
     expect(card.ref).toBe("INV-2026-0041");
     expect(card.amount).toBe(1250000);
     expect(card.currency).toBe("XAF");
-    expect(card.url).toBe("/billing/invoices/inv-1");
+    expect(card.url).toBe("/billing/invoices?focus=inv-1");
   });
 
   it("gives a reader without the right the reference and NO amount", async () => {
@@ -228,6 +228,50 @@ describe("ERP references resolve against the READER, not the sender", () => {
     // row that turns into "restricted" on send is a worse answer than no row.
     const rows = await erp.search(client, { term: "INV", allow: new Set() });
     expect(rows).toEqual([]);
+  });
+
+  // Owner, 31/12/2026: five kinds were offered out of about thirty, and a click on
+  // a client, an invoice or a purchase order landed on Home.
+  it("offers every kind the app's search knows, to whoever may view it", () => {
+    const kinds = (...modules) => erp.kindsFor(new Set(modules)).map((k) => k.kind);
+    expect(erp.KINDS).toEqual(expect.arrayContaining(["COSTING", "QUOTATION", "TRANSIT_ORDER", "DELIVERY_NOTE", "CASH_REQUEST", "SUPPLIER", "LEAD"]));
+    expect(kinds("MOD-30", "MOD-46")).toEqual(["COSTING", "COSTING_REQUEST", "TRANSIT_ORDER"]);
+    expect(kinds("MOD-50")).toEqual(expect.arrayContaining(["INVOICE", "DEPOSIT_INVOICE"]));
+    expect(kinds()).toEqual([]);
+    // Each with its name in both languages.
+    for (const k of erp.kindsFor(new Set(erp.ALL_MODULES))) expect([k.label.en, k.label.fr].every(Boolean)).toBe(true);
+    // Not those whose rows are open reader by reader: a card asks for the module alone.
+    expect(erp.KINDS).not.toEqual(expect.arrayContaining(["DOCUMENT"]));
+    expect(erp.KINDS).not.toEqual(expect.arrayContaining(["TREASURY_ACCOUNT"]));
+  });
+
+  it("has a name for one record of each kind, on its card", () => {
+    const card = require("fs").readFileSync(require.resolve("../../client/src/features/comms/chat/erp-card.tsx"), "utf8");
+    const names = card.slice(card.indexOf("const KIND_LABEL"), card.indexOf("export const kindName"));
+    expect(erp.KINDS.filter((k) => !names.includes(`  ${k}: "`))).toEqual([]);
+  });
+
+  it("opens each record where the app's search opens it", async () => {
+    const at = async (kind, row = {}) => {
+      const c = { query: async () => ({ rows: [{ id: "r-1", party_id: "p-1", lead_id: "l-1", ...row }] }) };
+      return (await erp.resolve(c, { kind, id: "r-1", allow: new Set(erp.ALL_MODULES) })).url;
+    };
+    const screens = require("../../client/src/app/screen-registry.json").screens.map((s) => s.route.replace(/:[^/]+/g, "x"));
+    for (const kind of erp.KINDS) {
+      const page = (await at(kind)).split("?")[0];
+      expect([kind, screens.includes(page.replace(/\/[a-z]-1$/, "/x"))]).toEqual([kind, true]);
+    }
+    expect(await at("CLIENT")).toBe("/master/clients?focus=r-1");
+    expect(await at("INVOICE", { type: "CREDIT_NOTE" })).toBe("/billing/credit-notes");
+  });
+
+  it("shows a costing's card to who may view costings, and never reads it for the others", async () => {
+    const query = jest.fn(async () => ({ rows: [{ id: "k-1", ref: "CST-1", title: "CST-1", sub: "F-1 · Acme", status: "APPROVED", amount: "5000", currency: "XAF" }] }));
+    const ask = (...modules) => erp.resolve({ query }, { kind: "COSTING", id: "k-1", label: "CST-1", allow: new Set(modules) });
+    expect(await ask("MOD-46")).toMatchObject({ redacted: false, title: "CST-1", subtitle: "F-1 · Acme", amount: 5000, url: "/costing/costing/k-1" });
+    query.mockClear();
+    expect(await ask("MOD-51")).toMatchObject({ redacted: true, ref: "CST-1", amount: null, url: null });
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("refuses a search term too short to mean anything", async () => {
@@ -417,7 +461,6 @@ describe("CodeQL findings — a URL is not a trusted lookup key", () => {
   it("does not dispatch through the prototype for a made-up kind", async () => {
     const client = { query: async () => ({ rows: [] }) };
     for (const kind of ["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"]) {
-      // eslint-disable-next-line no-await-in-loop -- five cheap assertions, order irrelevant
       const card = await erp.resolve(client, { kind, id: "x", label: "L", allow: new Set(["MOD-51"]) });
       expect(card.redacted).toBe(true);
       expect(card.ref).toBe("L");

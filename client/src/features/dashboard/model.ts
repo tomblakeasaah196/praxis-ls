@@ -16,7 +16,7 @@ import { dateFmt, enumLabel } from "@/lib/format";
 import { currentLocale, localName, tr } from "@/lib/i18n";
 import { stageLabel } from "@/lib/stage-name";
 import type { Tone } from "@/components/ui/pill";
-import { routeLabel } from "@/features/operations/shared";
+import { originMissingLabel, routeLabel } from "@/features/operations/shared";
 
 export type Row = Record<string, unknown>;
 
@@ -463,6 +463,8 @@ export type ActivityRecord = {
   eta: string;
   /** Why it is here: no route at all, or a route we cannot trust yet. */
   reason: "activity" | "needs-location";
+  /** What to say when the place the goods leave from is not on the file at all. */
+  missing: string | null;
   /** A verified facility, when the file names one — so it can still get a pin. */
   facility: Waypoint | null;
 };
@@ -478,9 +480,9 @@ export function toActivityRecords(rawShipments: Row[]): ActivityRecord[] {
     // On the map already and nothing unresolved about it — not an exception.
     if (hasRoute && !needsLocation) return;
     if (isMovement && !needsLocation && !hasRoute) {
-      // A movement file with no endpoints named at all. The server does not call
-      // that "needs location" (nothing was typed to verify), but an operator
-      // looking for what is missing wants to see it.
+      // A movement file with no endpoints named at all, of a service whose form
+      // does not ask for them: the server does not call that "needs location",
+      // but an operator looking for what is missing wants to see it.
       out.push(activityOf(s, i, "needs-location", legs));
       return;
     }
@@ -515,6 +517,7 @@ function activityOf(
     dossierId: str(s.dossier_id) || str(s.ref) || `row-${i}`,
     ref: mapped.ref,
     serviceName: serviceNameOf(s),
+    missing: s.origin_missing === true ? originMissingLabel(str(s.service_key)) : null,
     status: mapped.status,
     tone: mapped.tone,
     stage: mapped.stage,

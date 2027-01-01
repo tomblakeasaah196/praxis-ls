@@ -93,4 +93,60 @@ describe("the extra charges estimate", () => {
     expect(apart).toMatch(/if the last containers leave the port on 08\/08\/2026.*not end on the same day for every container: the first ends on 30\/07\/2026\./s);
     expect(apart).not.toMatch(/Free time runs until|[{}[\]]/);
   });
+
+  // Ten per cent of the demurrage alone: 215 430 of 425 030.
+  const discounted = { discount: { percent: 10, amount: 21543, vat: 4147 }, totals: { vat_total: 77671, total_ttc: 481158 } };
+
+  test.each([
+    ["en", /Container|Demurrage/, "Estimated discount (10%) On demurrage -21 543 -4 147 -25 690", "Total Before VAT 403 487", "VAT 19.25% 77 671", "481 158", "Subject to the agreement of the shipping line"],
+    ["fr", /Surestaries/, "Remise estimée (10 %) Sur les surestaries -21 543 -4 147 -25 690", "Total HT 403 487", "TVA 19,25 % 77 671", "481 158", "Sous réserve de l'accord de la compagnie maritime"],
+  ])("prints an estimated discount under the charges, then the total with it (%s)", (language, charge, line, before, vat, total, subject) => {
+    const page = read(EXTRA_CHARGES, language, discounted);
+    expect(page).toMatch(charge);
+    // The charges stay at their full price: the discount is a line of its own.
+    expect(page).toContain("215 430 41 470 256 900");
+    for (const said of [line, before, vat, total, subject]) expect(page).toContain(said);
+    expect(page.indexOf(line)).toBeGreaterThan(page.indexOf("200 000"));
+    expect(page.indexOf(subject)).toBeGreaterThan(page.indexOf(before));
+  });
+
+  test("the columns of the page add up to its totals with the discount", () => {
+    const html = EXTRA_CHARGES.build({ ...EXTRA_CHARGES.sampleData, ...discounted }, { ...kit.defaults(), language: "en" }, { legal_name: "Notre Société SARL" }, null);
+    // The last three cells of each row of the table: before VAT, VAT, with VAT.
+    const rows = [...html.match(/<tbody>[\s\S]*?<\/tbody>/)[0].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(([, row]) =>
+      [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].slice(-3).map(([, cell]) => Number(cell.replace(/<[^>]*>|[\s\u00a0\u202f]/g, ""))));
+    expect(rows).toHaveLength(4);
+    expect([0, 1, 2].map((i) => rows.reduce((n, r) => n + r[i], 0))).toEqual([403487, 77671, 481158]);
+  });
+
+  test("says of what the discount is only when other charges are beside it", () => {
+    const only = withBoxes(box("40' HC", {}, { DEMURRAGE: due("2026-07-31", 9, 215430) }));
+    expect(read(EXTRA_CHARGES, "en", { ...only, discount: discounted.discount, totals: { vat_total: 37323, total_ttc: 231210 } })).toMatch(/Estimated discount \(10%\) -21 543/);
+    const both = withBoxes(box("40' HC", {}, { DEMURRAGE: due("2026-07-31", 9, 215430), STORAGE: due("2026-08-05", 4, 9600), DETENTION: due("2026-08-12", 3, 60000) }));
+    expect(read(EXTRA_CHARGES, "en", { ...both, ...discounted })).toContain("On demurrage and detention");
+  });
+
+  test("a page with no discount says nothing of one, on the paper or in the email", () => {
+    for (const language of ["en", "fr"]) {
+      expect(read(EXTRA_CHARGES, language)).not.toMatch(/discount|remise|subject to|sous réserve/i);
+      expect(registry.emailCopy("EXTRA_CHARGES", EXTRA_CHARGES.sampleData, { language }).body).not.toMatch(/discount|remise|subject to|sous réserve|[{}[\]]/i);
+    }
+  });
+
+  test.each([
+    ["en", "481 158 XAF with VAT, after an estimated discount of 10%, subject to the agreement of the shipping line."],
+    ["fr", "481 158 XAF TTC, après une remise estimée de 10 %, sous réserve de l'accord de la compagnie maritime."],
+  ])("the email says the discount beside the total it is already off (%s)", (language, said) => {
+    const { body } = registry.emailCopy("EXTRA_CHARGES", { ...EXTRA_CHARGES.sampleData, ...discounted }, { language });
+    expect(body.replace(/[\s\u00a0\u202f]+/g, " ")).toContain(said);
+  });
+
+  test("a file of many dates with a discount still stays on one page", () => {
+    const boxes = Array.from({ length: 22 }, (_, i) => box("40' HC", { no: `MSKU${1000000 + i}`, free_until: `2026-12-${String(i + 1).padStart(2, "0")}` },
+      { DEMURRAGE: due(`2026-12-${String(i + 2).padStart(2, "0")}`, 40 - i, 10000) }));
+    const full = withBoxes(...boxes);
+    const page = read(EXTRA_CHARGES, "en", { ...full, discount: { percent: 10, amount: 22000, vat: 4235 }, totals: { vat_total: 38115, total_ttc: 236115 } });
+    expect(page).toContain("Estimated discount (10%)");
+    expect(page).toContain("Page 1 / 1");
+  });
 });

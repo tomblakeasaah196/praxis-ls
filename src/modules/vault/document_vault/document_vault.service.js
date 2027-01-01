@@ -92,6 +92,14 @@ const ZIP_BACKED = new Set([
 // here turns a wrong status into a clean 422 instead of a raw 23514 from Postgres
 // (which is how issuers passing "DRAFT" used to surface).
 const VALID_STATUS = new Set(["PENDING", "VERIFIED", "REJECTED", "ARCHIVED"]);
+/**
+ * The two contexts a file has (0340): operations or overhead. Several screens
+ * give words of their own here ("Payment request receipt"), which the database
+ * refused, and the whole file with them. Such a file has no context; what it is,
+ * is its `docType` and the record it is on.
+ */
+const FILE_CONTEXTS = new Set(["OPS", "OVH"]);
+const contextOf = (given) => (FILE_CONTEXTS.has(given) ? given : null);
 
 /** True once a real stored object backs the row (not the pending placeholder). */
 const hasBytes = (storagePath) => Boolean(storagePath) && !String(storagePath).startsWith("pending://");
@@ -138,7 +146,7 @@ async function capture(client, opts) {
   // trail that ad-hoc uploads (createDocument) already record.
   const row = await repo.insert(client, {
     entity_ref: entityRef, doc_type: docType, storage_path: path, content_hash: contentHash,
-    file_context: fileContext, folder_ref: folderRef, dossier_id: dossierId, ...(effStatus ? { status: effStatus } : {}),
+    file_context: contextOf(fileContext), folder_ref: folderRef, dossier_id: dossierId, ...(effStatus ? { status: effStatus } : {}),
     ...(replaces ? { replaces_doc_id: replaces } : {}),
   });
   await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: "document_vault:" + row.doc_id, actorUserId: actor.user_id || null });
@@ -520,7 +528,7 @@ async function createDocument(client, opts) {
   const row = await repo.insert(client, {
     entity_ref: entityRef, doc_type: docType, storage_path: key, content_hash: contentHash,
     ...(kept || {}),
-    file_context: fileContext, folder_ref: folderRef, dossier_id: dossierId, status,
+    file_context: contextOf(fileContext), folder_ref: folderRef, dossier_id: dossierId, status,
     // 0669: the typed filing. `doc_type` (text) stays populated from the
     // registry code so every existing reader keeps working.
     doc_type_ref_id: docTypeRefId, client_id: clientId,

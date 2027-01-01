@@ -14,11 +14,21 @@ import { tr, tv } from "@/lib/i18n";
 import type { DeliveryNote, DeliveryProgress } from "@/lib/operations-api";
 import { noteSignatures, noteStep } from "./delivery-note-model";
 import { containersLeft } from "./containers-left";
+import { StepsLeft } from "./delivery-note-steps";
 import { PaperCallouts } from "./paper-approval";
 import { PaperSignatures } from "./paper-signatures";
 import { paperHint } from "./paper-words";
 
-export function NoteStanding({ note, progress }: { note: DeliveryNote; /** The containers of its file, where it has any. */ progress?: DeliveryProgress | null }) {
+export function NoteStanding({
+  note,
+  progress,
+  onChanged,
+}: {
+  note: DeliveryNote;
+  /** The containers of its file, where it has any. */
+  progress?: DeliveryProgress | null;
+  onChanged: () => void;
+}) {
   const step = noteStep(note);
   const counted = progress && progress.captures_containers && progress.total > 0 ? progress : null;
   return (
@@ -44,6 +54,7 @@ export function NoteStanding({ note, progress }: { note: DeliveryNote; /** The c
         ) : null}
       </Card>
 
+      <StepsLeft note={note} onChanged={onChanged} />
       {/* Waiting for approval is said in the sentence above, with whose turn it is. */}
       {note.approval_state === "PENDING" ? null : <PaperCallouts paper={note} blockers={note.issue_blockers || []} />}
       {note.status === "CANCELLED" && note.cancel_reason ? (

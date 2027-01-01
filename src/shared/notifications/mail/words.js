@@ -401,11 +401,11 @@ const WORDS = {
     },
   },
   "delivery_note.created": {
-    head: [["A delivery note was drafted for {client}", "Un bon de livraison est préparé pour {client}"], ["A delivery note was drafted", "Un bon de livraison est préparé"]],
+    head: [["{A} was drafted", "{A} est préparé"], ["A delivery note was drafted", "Un bon de livraison est préparé"]],
     lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
   },
   "transit_order.created": {
-    head: [["A transit order was drafted for {client}", "Un ordre de transit est préparé pour {client}"], ["A transit order was drafted", "Un ordre de transit est préparé"]],
+    head: [["{A} was drafted", "{A} est préparé"], ["A transit order was drafted", "Un ordre de transit est préparé"]],
     lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
   },
   // To whoever approved it last (notify-approvals.js, onReopened).

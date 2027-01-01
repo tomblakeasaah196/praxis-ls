@@ -68,13 +68,16 @@ async function onInbound(client, { messageId, threadId = null, inReplyTo = null,
       const notifications = require("../../notification/notification.service");
       const party = await repo.party(client, req.party_kind, req.party_id);
       const name = party ? party.name || party.legal_name : "A party";
+      // A client's files wait on its own page, for whoever keeps its papers;
+      // a supplier's only on Compliance Flags.
+      const onPage = req.party_kind === "client" && party;
       await notifications.notifyMany(client, [req.requested_by], {
         eventTypeKey: events.DOCS_RECEIVED,
         title: `${name} sent ${received === 1 ? "a document" : `${received} documents`}`,
-        body: "Review and approve them on Compliance Flags.",
+        body: onPage ? "Match them on the client's Documents tab." : "Review and approve them on Compliance Flags.",
         about: { person: party ? name : null, count: received },
         entityRef: req.entity_ref,
-        url: "/control/compliance-flags",
+        url: onPage ? `/master/clients?focus=${req.party_id}&tab=Documents` : "/control/compliance-flags",
         category: "compliance",
       });
     }
