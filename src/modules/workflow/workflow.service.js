@@ -15,6 +15,7 @@ const M = events.MODULE;
 
 const executor = require("../../services/workflow/executor");
 const onApproved = require("../../services/workflow/on-approved");
+const { withoutChain } = require("../../services/workflow/without-chain");
 const approverSigns = require("../vault/document_signature/approver-signs");
 const { atomically } = require("../../shared/db/tx");
 const { logger } = require("../../config/logger");
@@ -122,6 +123,10 @@ module.exports = {
    *                     person holds, since a step that requires one nobody
    *                     holds waits for the CEO.
    * A line manager step always has its decider, so it needs neither.
+   *
+   * `without_chain` says what becomes of the record while the chain is missing,
+   * empty or off (`no_chain`) and once it needs no approval (`not_needed`), so
+   * the screen never promises more than the record's own code does (ACC-13).
    */
   async approvalChains(client) {
     const chains = await repo.approvalChains(client);
@@ -132,6 +137,8 @@ module.exports = {
         ? null
         : [...new Set([...deciders.ceo, ...(deciders.byModule.get(String(c.module_key)) || [])])];
       c.capabilities_held = held;
+      // As a key, so `check-response-contract` can see that the API sends it.
+      Object.assign(c, { without_chain: withoutChain(c.event_type_key) });
     }
     return chains;
   },
