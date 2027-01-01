@@ -50,6 +50,7 @@ router.patch("/enquiries/:id", requirePermission(MODULE, "edit"), validator.upda
 // Opening the drawer marks NEW -> READ. `edit` rather than `view`: it writes.
 router.post("/enquiries/:id/read", requirePermission(MODULE, "edit"), controller.markRead);
 router.post("/enquiries/:id/transition", validator.transition, requireTransitionPermission(MODULE, TRANSITION_ACTION), controller.transition);
+router.get("/enquiries/:id/reply-window", requirePermission(MODULE, "edit"), controller.replyWindow);
 router.post("/enquiries/:id/respond", requirePermission(MODULE, "edit"), validator.respond, controller.respond);
 // 14623: a file for a reply, uploaded before the reply is sent (multipart).
 router.post("/enquiries/:id/reply-attachments", requirePermission(MODULE, "edit"), singleFile("file"), controller.stageReplyAttachment);

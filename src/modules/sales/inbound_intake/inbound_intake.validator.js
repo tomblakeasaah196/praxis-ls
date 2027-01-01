@@ -1,5 +1,6 @@
 "use strict";
 const { z } = require("zod");
+const { emailWindow } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const { STATUSES, ENQUIRY_TYPES } = require("./inbound_intake.rules");
 
@@ -53,6 +54,8 @@ const schemas = {
     subject: text255,
     // 14623: files uploaded first to /enquiries/:id/reply-attachments.
     attachment_doc_ids: z.array(z.string().uuid()).max(10).optional(),
+    // What was chosen at the top of the email window: From, the copies, the conversation, the subject.
+    mail: emailWindow.choice.optional(),
   }),
 
   /** The pre-F9 body `{to_lead, close}`. */

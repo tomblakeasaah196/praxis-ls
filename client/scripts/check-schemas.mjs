@@ -268,6 +268,10 @@ const ALLOW_LOCAL_SCHEMA = {
     + "`@praxis/shared` emailWindow.choice, the same for every window that "
     + "writes to somebody outside. The contract's own shapes (terms, clauses, "
     + "templates, signing) have never been shared and are still declared here.",
+  "src/modules/sales/inbound_intake/inbound_intake.validator.js":
+    "Partly migrated (MAI-40). The choices of the email window are "
+    + "`@praxis/shared` emailWindow.choice. The website message's own shapes "
+    + "have never been shared and are still declared here.",
   "src/modules/portal_auth/portal_auth.validator.js":
     "Partly migrated (meeting 6, PR 2). The portal's quote request and its "
     + "document upload are `@praxis/shared` quoteRequest.portalCreate / "

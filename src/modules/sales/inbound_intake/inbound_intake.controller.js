@@ -3,6 +3,8 @@
 const service = require("./inbound_intake.service");
 const rules = require("./inbound_intake.rules");
 const { asyncHandler } = require("../../../utils/errors");
+const { windowOf } = require("../../mail/mail/email-window.http");
+const { sendContext } = require("../../operations/_shared/paper-request");
 const actor = (req) => req.user || { user_id: null };
 
 /** The export's columns, in the order an operator expects to read them. */
@@ -62,13 +64,23 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => service.transition(c, { id: req.params.id, to: req.body.to, actor: actor(req) })) }),
   ),
 
+  /** What the top of the reply's email window opens on: From, the conversation, the subject. */
+  replyWindow: asyncHandler(async (req, res) => {
+    const ctx = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => service.replyWindow(c, { id: req.params.id, ctx })) });
+  }),
+
   /**
    * Send the reply. Returns the enquiry AND the settled attempt, so the drawer
    * can show what went out rather than just a green tick.
    */
-  respond: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.respond(c, { id: req.params.id, body: req.body.body, subject: req.body.subject || null, attachmentDocIds: req.body.attachment_doc_ids || [], actor: actor(req) })) }),
-  ),
+  respond: asyncHandler(async (req, res) => {
+    const window = await windowOf(req);
+    const b = req.body;
+    res.json({ data: await req.tenantDb((c) => service.respond(c, {
+      id: req.params.id, body: b.body, subject: b.subject || null, attachmentDocIds: b.attachment_doc_ids || [], actor: actor(req), window,
+    })) });
+  }),
 
   triage: asyncHandler(async (req, res) => {
     const b = req.body;

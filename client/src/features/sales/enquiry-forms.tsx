@@ -41,6 +41,7 @@ import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import { AccessLink } from "@/components/ui/access-link";
+import { LoadedEmailWindow, type EmailWindowHandle } from "@/components/mail/loaded-email-window";
 import { Callout } from "@/components/ui/callout";
 import { RecordDetails } from "@/components/record-details";
 import { useDuplicateCheck } from "./lead-capture";
@@ -110,7 +111,8 @@ export function ManageEnquiryModal({
   const [type, setType] = React.useState("GENERAL_ENQUIRY");
   const [notes, setNotes] = React.useState("");
   const [reply, setReply] = React.useState("");
-  const [subject, setSubject] = React.useState("");
+  /** The top of the email the reply leaves in (MAI-40). */
+  const mail = React.useRef<EmailWindowHandle>(null);
   /* Files on the reply (14623): picked, previewed and compressed now, uploaded
      on Send. Profile "document": a scan is never tonally corrected. */
   const upload = useUpload<{ doc_id: string }>({
@@ -147,7 +149,6 @@ export function ManageEnquiryModal({
       if (!fill) return;
       setType(String(row?.enquiry_type || "GENERAL_ENQUIRY"));
       setNotes(String(row?.internal_notes || ""));
-      setSubject(`Re: ${row?.subject ? String(row.subject) : "your enquiry"}`);
     } catch (e) {
       if (current.current === id) setError(errMsg(e));
     }
@@ -220,6 +221,8 @@ export function ManageEnquiryModal({
    *  case where the operator most needs their words back — SMTP refusing the
    *  recipient must not also delete what they wrote. */
   const sendReply = async () => {
+    const choice = mail.current ? mail.current.choice() : {};
+    if (!choice) return;
     // Files go up first (14623), then the reply names them. A file that failed
     // to upload stops the send, so nobody receives a reply missing its rate sheet.
     const staged = upload.items.length ? await upload.start() : { ok: true as const, results: [] as { doc_id: string }[] };
@@ -232,7 +235,7 @@ export function ManageEnquiryModal({
       "reply",
       () => tenant(`/intake/enquiries/${id}/respond`, {
         method: "POST",
-        body: { body: reply, subject, ...(docIds.length ? { attachment_doc_ids: docIds } : {}) },
+        body: { body: reply, ...(Object.keys(choice).length ? { mail: choice } : {}), ...(docIds.length ? { attachment_doc_ids: docIds } : {}) },
       }),
       "Reply sent. The enquiry is now marked responded.",
     );
@@ -381,10 +384,17 @@ export function ManageEnquiryModal({
               <Field label={tr("To")}>
                 <Input value={String(detail.email)} readOnly disabled />
               </Field>
-              <Field label={tr("Subject")}>
-                <Input value={subject} disabled={closed} onChange={(e) => setSubject(e.target.value)} />
-              </Field>
-              <Field label={tr("Message")} about={tr("Sent from your company's support address.")} hint={`${num(reply.length)} / ${num(BODY_MAX)}`}>
+              {mayEdit && !closed && (
+                <LoadedEmailWindow
+                  key={id}
+                  ref={mail}
+                  path={`/intake/enquiries/${id}/reply-window`}
+                  to={String(detail.email)}
+                  refs={detail.lead_id ? `lead:${detail.lead_id}` : ""}
+                  disabled={busy === "reply"}
+                />
+              )}
+              <Field label={tr("Message")} hint={`${num(reply.length)} / ${num(BODY_MAX)}`}>
                 <Textarea
                   rows={6}
                   value={reply}
