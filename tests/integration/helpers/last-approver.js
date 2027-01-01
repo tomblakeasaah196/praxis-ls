@@ -41,6 +41,19 @@ module.exports = (connection, bench) => {
     body: password ? { proof: { password } } : {}, user: { user_id: who.user_id }, identityDb: (fn) => fn(connection()),
   });
 
+  /**
+   * The same with their fingerprint, given on the paper as it is now: what the
+   * identity side hands over once the device has answered (verifyPasskey).
+   */
+  async function fingerprint(docType, recordId, who = person) {
+    const entityRef = `${docType.toLowerCase()}:${recordId}`;
+    const hash = await at("vault/document_signature/signing-proof.service").currentHash(connection(), { docType, entityRef });
+    return {
+      ...(await confirms(null, who)),
+      proof: { passkey: { method: "PASSKEY", user_id: String(who.user_id), credential_id: `key-${bench.tag}`, entity_ref: entityRef, content_hash: hash } },
+    };
+  }
+
   /** A refusal ends the transaction it happens in: this puts the case back where it was. */
   async function refused(attempt, expected) {
     await connection().query("SAVEPOINT refused");
@@ -67,10 +80,10 @@ module.exports = (connection, bench) => {
   }
 
   /** Signed by the boss alone, and the code at the foot is the one the check page answers to. */
-  async function assertCode(docType, recordId) {
+  async function assertCode(docType, recordId, { assurance = "AES_PASSWORD" } = {}) {
     const [seal, ...others] = await signed(`${docType.toLowerCase()}:${recordId}`);
     expect(others).toEqual([]);
-    expect(seal).toMatchObject({ status: "VALID", party: "INTERNAL", assurance_level: "AES_PASSWORD", signer_name: name, signer_role: job });
+    expect(seal).toMatchObject({ status: "VALID", party: "INTERNAL", assurance_level: assurance, signer_name: name, signer_role: job });
     const page = await printed(docType, recordId);
     // By name, never the whole page in a failure's message.
     const missing = [seal.verify_code, name, job].filter((t) => !page.toLowerCase().includes(t.toLowerCase()));
@@ -80,5 +93,5 @@ module.exports = (connection, bench) => {
     return { seal, page, said: Object.fromEntries(seen.as_signed.fields.map((f) => [f.key, f.value])) };
   }
 
-  return { PASSWORD, person, colleague, hired, confirms, refused, passed, signed, printed, assertCode, hasCode };
+  return { PASSWORD, person, colleague, hired, confirms, fingerprint, refused, passed, signed, printed, assertCode, hasCode };
 };

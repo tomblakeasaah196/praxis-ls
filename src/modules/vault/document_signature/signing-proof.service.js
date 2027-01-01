@@ -101,7 +101,7 @@ async function currentHash(client, { docType, entityRef, doc = null }) {
     live = rec && rec.data;
   }
   if (!live) throw new AppError("NOT_FOUND", "Document not found", 404, { entity_ref: entityRef });
-  return canonical.build(docType, live).hash;
+  return canonical.build(docType, require("./fact-papers").beforeItsApproval(docType, live)).hash;
 }
 
 /**

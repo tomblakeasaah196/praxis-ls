@@ -215,6 +215,18 @@ async function onto(client, docType, id, record) {
   return { ...record, data: { ...record.data, approval: { state: approval.state }, ...approved } };
 }
 
+/** What the decision itself writes on the paper (`onto`). */
+const DECIDED = new Set(["approval", "approved_by_name", "approved_at"]);
+
+/**
+ * The paper as its approver reads it, whatever has been decided since. They
+ * confirm it is them while it still waits, and that is checked once the
+ * decision is written: what the decision itself says is no change to the paper.
+ */
+function beforeItsApproval(docType, data) {
+  return PAPERS.has(docType) ? Object.fromEntries(Object.entries(data).filter(([key]) => !DECIDED.has(key))) : data;
+}
+
 /** Why it is not signed, nor sent, while its approver has not answered. Null when nothing stands in the way. */
 const refusal = (approval) => (isUnapproved(approval)
   ? new AppError("PAPER_NOT_APPROVED", "This paper is not approved yet.", 409, { state: approval.state })
@@ -225,4 +237,4 @@ for (const docType of PAPERS.keys()) {
   onApproved.register(docType.toLowerCase(), async () => ({ paper: docType }), { atomic: true });
 }
 
-module.exports = { PAPERS, lastTask, isUnapproved, standing, mayBeSigned, ask, askAgain, assertChangeable, changes, onto, refusal };
+module.exports = { PAPERS, lastTask, isUnapproved, standing, mayBeSigned, ask, askAgain, assertChangeable, changes, onto, beforeItsApproval, refusal };

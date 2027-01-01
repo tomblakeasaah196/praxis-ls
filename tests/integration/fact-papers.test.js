@@ -33,9 +33,9 @@ d("the papers of what has already happened (real Postgres)", () => {
   let slot;
 
   /** Press Approve or Reject on what waits for this paper. */
-  async function decide(ref, action, { password = PASSWORD, note = null } = {}) {
+  async function decide(ref, action, { password = PASSWORD, note = null, confirmed = null } = {}) {
     const { approval_task_id: approvalTaskId } = await waiting(ref);
-    const out = await at("workflow/workflow.service").actApproval(c, { approvalTaskId, action, note, actor: { ...boss.person, is_ceo: true }, ...(await confirms(password)) });
+    const out = await at("workflow/workflow.service").actApproval(c, { approvalTaskId, action, note, actor: { ...boss.person, is_ceo: true }, ...(confirmed || (await confirms(password))) });
     await boss.passed(ref);
     return out;
   }
@@ -131,7 +131,24 @@ d("the papers of what has already happened (real Postgres)", () => {
       expect(after).not.toMatch(NOT_APPROVED);
       expect(public_).toMatchObject(said);
     }));
+
+    // The fingerprint is given on the paper that waits, and checked once its
+    // approval is written. That is no change to the paper (01/01/2027).
+    test("its approver confirms with their fingerprint", isolated(async () => {
+      const id = await make();
+      const confirmed = await boss.fingerprint(type, id);
+      expect((await decide(refOf(type, id), "approve", { confirmed })).dispatch.result.signed).toBe(true);
+      await assertCode(type, id, { assurance: "AES_PASSKEY" });
+    }));
   });
+
+  test("a paper corrected while its approver was confirming is refused, and still waits", isolated(async () => {
+    const id = await goods();
+    const confirmed = await boss.fingerprint("GOODS_RECEIVED", id);
+    await c.query("UPDATE goods_received_line SET received = 3 WHERE grn_id = $1", [id]);
+    await refused(() => decide(refOf("GOODS_RECEIVED", id), "approve", { confirmed }), { code: "SIGNING_PROOF_STALE" });
+    expect(await waiting(refOf("GOODS_RECEIVED", id))).toBeTruthy();
+  }));
 
   test("a receipt refused stays in the books, says so, and is asked again", isolated(async () => {
     const id = await receipt();
