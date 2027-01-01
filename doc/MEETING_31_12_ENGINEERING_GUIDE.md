@@ -227,7 +227,7 @@ Model: `client/src/features/operations/transit-order-360.tsx` and `transit-order
 | Control | Approval Chains | Set Up Chain, Needs No Approval, Needs Approval | Opens the chain (pop-up) | Set Up Chain, where there is none | Nothing | `features/governance/approval-chains.tsx` |
 | Support | Support & Feedback | Rate the Fix | Opens the ticket (pop-up) | None | Nothing: Rate the Fix is in the pop-up | `features/support/support-page.tsx` |
 | Accounting | Chart of Accounts | Edit | Opens the account form (pop-up) | None | Nothing: Edit opens the same form | `features/finance/chart-of-accounts.tsx` |
-| Control | Approvals | Open, or Validate, Approve, Reject | Opens the record to decide | Validate, or Approve | Nothing | `features/governance/approvals.tsx` |
+| Control | Approvals | Open, or Validate, Approve, Reject | Opens the Review window (D10): the paper, its facts, Validate or Approve, and Reject | Review, for every kind of paper | Nothing | `features/governance/approvals.tsx` |
 | Accounting | Tax Center (Declarations) | Approve, Submit, Request Payment | Nothing | Approve, then Submit | Nothing | `features/finance/tax-center.tsx` |
 | Fleet | Incidents | Start review, Close | Nothing | Start Review, then Close | Nothing | `features/fleet/incidents.tsx` |
 | Warehouse | Equipment | Check out, Return, Maint., Available, Retire, Restore | Nothing | The next step only | Nothing | `features/wms/equipment.tsx` |

@@ -41,6 +41,7 @@ import {
 } from "./areas";
 import { moduleForRoute } from "@/app/screen-registry";
 import type { NavAccess } from "@/lib/nav-access";
+import { opensToDecide } from "@/lib/route-access";
 import { PraxisMark } from "@/components/ai/icons";
 import {
   AREA_ICON,
@@ -184,7 +185,7 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
     area.sections.filter((s) => {
       const route = sectionRoute(area, s);
       const mod = moduleForRoute(route);
-      return (!mod || verbOf.has(mod)) && sectionOffered(access, route);
+      return (!mod || verbOf.has(mod) || opensToDecide(access, route)) && sectionOffered(access, route);
     });
   // An area that lands on one of its tabs lands on the first one this person
   // has when that tab is not theirs: Library opens on Documents, and on
@@ -212,10 +213,14 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
     // An area open to everyone (the Help Center) has nothing to vote with and
     // says where it sits instead. It is offered only when that family is in this
     // person's catalogue at all, so it never opens a family on its own; the
-    // Library, where everyone has Learning, then goes under their first one.
+    // Library, where everyone has Learning, then goes under their first one. So
+    // does Control for an approver who holds none of its modules: they have
+    // Approvals there, and it is under Configure for everybody else.
     if (votes.size === 0) {
-      if (!area.family) continue;
-      const home = rank.has(area.family) ? area.family : (FOR_EVERYONE.has(area.key) && access.groups[0]);
+      const decides = area.sections.some((s) => opensToDecide(access, sectionRoute(area, s)));
+      const wanted = area.family ?? (decides ? "configure" : undefined);
+      if (!wanted) continue;
+      const home = rank.has(wanted) ? wanted : ((decides || FOR_EVERYONE.has(area.key)) && access.groups[0]);
       if (!home) continue;
       families.set(home, [...(families.get(home) ?? []), placed(area)]);
       continue;

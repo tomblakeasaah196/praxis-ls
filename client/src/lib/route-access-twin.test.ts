@@ -55,6 +55,9 @@ const ROLES: Record<string, NavAccess> = {
   "treasury keeper": role(["MOD-09"], { actions: { "MOD-09": ["edit"] } }),
   // Field Visibility: a page that is one hidden figure closes, its module's others do not.
   "sales, margins hidden": role(["MOD-27", "MOD-28"], { hiddenFields: ["dossier.margin"] }),
+  // APP-52: whoever has something to decide opens the approvals queue and its hub.
+  "accountant who validates payment requests": role(["MOD-49"], { decides: true }),
+  "approver, security switched off": role(["MOD-49"], { decides: true, off: ["MOD-67"] }),
   // Decision D3: a module switched off for the company closes for everyone.
   "ceo, fleet switched off": role([], { isCeo: true, off: ["MOD-39", "MOD-40", "MOD-42", "MOD-43", "MOD-44", "MOD-45"] }),
   "every module, operations switched off": role(allModules, { off: ["MOD-29", "MOD-31"] }),

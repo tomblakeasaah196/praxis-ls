@@ -53,6 +53,13 @@ export type NavAccess = {
   byGroup: Record<string, string[]>;
   /** The CEO bypass the enforcement path applies, so the shell agrees with it. */
   isCeo: boolean;
+  /**
+   * Something comes to this person to be approved, whatever module it belongs
+   * to. It opens Control, Approvals to an approver who holds nothing in Security
+   * & Access (`opensToDecide` in route-access.ts). Absent (an older API, an older
+   * cached record) the page is offered by its module alone, as before.
+   */
+  decides?: boolean;
   version: string;
   /**
    * Modules switched off for the whole ORGANISATION, which no role opens, the
@@ -141,6 +148,7 @@ export function coerceNavAccess(raw: unknown): NavAccess {
         ? a.byGroup
         : {},
     isCeo: Boolean(a.isCeo),
+    ...(a.decides === true ? { decides: true } : {}),
     version: typeof a.version === "string" ? a.version : "",
     ...coerceActions(a.actions),
     ...(Array.isArray(a.off) && a.off.length

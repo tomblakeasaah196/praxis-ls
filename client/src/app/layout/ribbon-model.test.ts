@@ -270,6 +270,19 @@ describe("an area lands under exactly one verb", () => {
     expect(library({ configure: ["MOD-64"] })).toMatchObject({ to: "/library/documents" });
   });
 
+  /** APP-52: an approver finds Control with Approvals alone, and keeps what else they hold there. */
+  it("gives Control to somebody with something to decide, with Approvals in it", () => {
+    const control = (byGroup: Record<string, string[]>, decides = true) => {
+      const family = buildRibbon({ ...grant(byGroup), decides }).find((f) => f.areas.some((a) => a.area.key === "control"));
+      const found = family?.areas.find((a) => a.area.key === "control");
+      return found && { family: family!.key, sections: found.sections.map((x) => x.key) };
+    };
+    expect(control({ transact: ["MOD-49"], configure: ["MOD-03"] })).toEqual({ family: "configure", sections: ["approvals"] });
+    expect(control({ transact: ["MOD-49"] })).toEqual({ family: "transact", sections: ["approvals"] });
+    expect(control({ configure: ["MOD-65"] })).toEqual({ family: "configure", sections: ["approvals", "compliance-flags"] });
+    expect(control({ transact: ["MOD-49"], configure: ["MOD-03"] }, false)).toBeUndefined();
+  });
+
   it("returns nothing for a user with nothing", () => {
     expect(buildRibbon(grant({}))).toEqual([]);
   });

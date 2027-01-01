@@ -58,6 +58,14 @@ describe("fetchNavAccess", () => {
     expect(typeof out.version).toBe("string");
   });
 
+  it("keeps that the reader decides something, and reads an older answer as unsaid", async () => {
+    const answer = { modules: ["MOD-49"], groups: ["transact"], byGroup: { transact: ["MOD-49"] }, isCeo: false, version: "a" };
+    response.current = { ...answer, decides: true };
+    await expect(fetchNavAccess()).resolves.toEqual({ ...answer, decides: true });
+    response.current = { ...answer, decides: "yes" };
+    await expect(fetchNavAccess()).resolves.toEqual(answer);
+  });
+
   it("resolves an unusable body to no access, not to full access", async () => {
     // Falling open would offer every destination and 403 on each click.
     response.current = null;

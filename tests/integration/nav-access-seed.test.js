@@ -81,7 +81,7 @@ d("the shell's access answer holds every module the database grants", () => {
     );
 
   const answerFor = (role) =>
-    service().navAccess(c, { user_id: "nav-access-seed", role_ids: [role.role_id], is_ceo: role.code === "CEO" });
+    service().navAccess(c, { user_id: "00000000-0000-4000-8000-00000000beef", role_ids: [role.role_id], is_ceo: role.code === "CEO" });
 
   test("the CI tenant seeds the roles this test is about", () => {
     const codes = roles.map((r) => r.code);

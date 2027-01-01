@@ -112,7 +112,14 @@ const aiAddStep = z
 const aiReplaceSteps = replaceSteps.extend({ workflow_id: z.string().guid() });
 const aiSetApprovalNeeded = setApprovalNeeded.extend({ event_type_key: z.string().min(1) });
 
+/** An address that names no approval is answered like one that is not the reader's. */
+const approvalId = (req, _res, next) => {
+  if (!z.string().guid().safeParse(req.params.id).success) throw new AppError("NOT_FOUND", "This approval is not waiting for you.", 404);
+  return next();
+};
+
 module.exports = {
+  approvalId,
   registerEventType: check(registerEventType),
   createWorkflow: check(createWorkflow),
   updateWorkflow: check(updateWorkflow),

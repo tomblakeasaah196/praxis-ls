@@ -458,6 +458,7 @@ Every mounted route, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/approvals` | — |
 | POST | `/api/tenant/approvals/:id/act` | — |
+| GET | `/api/tenant/approvals/:id/review` | — |
 
 ### `tenant/assets`
 
@@ -775,6 +776,10 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/clients/:id/registrations` | — |
 | DELETE | `/api/tenant/clients/:id/registrations/:childId` | — |
 | PATCH | `/api/tenant/clients/:id/registrations/:childId` | — |
+| GET | `/api/tenant/clients/:id/signatories` | — |
+| POST | `/api/tenant/clients/:id/signatories` | — |
+| DELETE | `/api/tenant/clients/:id/signatories/:itemId` | — |
+| PATCH | `/api/tenant/clients/:id/signatories/:itemId` | — |
 | GET | `/api/tenant/clients/:id/told` | — |
 | POST | `/api/tenant/clients/:id/unblock` | — |
 | POST | `/api/tenant/clients/:id/verify` | — |
@@ -1552,6 +1557,10 @@ Every mounted route, grouped by path prefix.
 | PUT | `/api/tenant/leads/:id/next-step` | — |
 | POST | `/api/tenant/leads/:id/next-step/done` | — |
 | POST | `/api/tenant/leads/:id/reopen` | — |
+| GET | `/api/tenant/leads/:id/signatories` | — |
+| POST | `/api/tenant/leads/:id/signatories` | — |
+| DELETE | `/api/tenant/leads/:id/signatories/:itemId` | — |
+| PATCH | `/api/tenant/leads/:id/signatories/:itemId` | — |
 | POST | `/api/tenant/leads/clients/:clientId/row` | — |
 | GET | `/api/tenant/leads/duplicates` | — |
 
@@ -2195,6 +2204,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/portal/client/quotations/:id/accept` | — |
 | POST | `/api/tenant/portal/client/quotations/:id/decline` | — |
 | GET | `/api/tenant/portal/client/quotations/:id/pdf` | — |
+| POST | `/api/tenant/portal/client/quotations/:id/shipment` | — |
 | POST | `/api/tenant/portal/client/quotations/:id/sign` | — |
 | POST | `/api/tenant/portal/client/quotations/:id/sign/complete` | — |
 | POST | `/api/tenant/portal/client/quotations/:id/sign/resend` | — |

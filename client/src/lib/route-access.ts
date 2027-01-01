@@ -224,6 +224,23 @@ const WIDER_READ: { prefix: string; also: (access: NavAccess) => boolean }[] = [
   { prefix: "/treasury/reconciliation", also: treasuryReader },
 ];
 
+/**
+ * Does this address open because its reader has decisions to take (APP-52)? The
+ * approvals queue is registered with Security & Access, and an approver holds
+ * nothing there; its API needs a session and answers each person their own. The
+ * hub the page is in opens with it. The server twin has the same rule
+ * (`@praxis/shared` routeAccess).
+ */
+export function opensToDecide(access: NavAccess, pathname: string): boolean {
+  if (access.decides !== true) return false;
+  const path = pathname.split("?")[0].split("#")[0].replace(/\/+$/, "");
+  return routeAccess.FOR_DECIDERS.some((page) => {
+    if (isSwitchedOffPath(access, page)) return false;
+    if (path === page || path.startsWith(page + "/")) return true;
+    return page.startsWith(path + "/") && moduleForPath(path) === undefined;
+  });
+}
+
 /** Case-insensitive: `modules` is upper-cased by the server, but a cached record
  *  or a test fixture may not be, and a casing mismatch here would hide half the
  *  app from someone who can see all of it. */
@@ -233,6 +250,7 @@ export function canOpenRoute(access: NavAccess, pathname: string): boolean {
   // Switched off for the whole organisation: nobody opens it, the CEO included.
   if (isSwitchedOffPath(access, pathname)) return false;
   if (access.isCeo) return true;
+  if (opensToDecide(access, pathname)) return true;
   const held = new Set(access.modules.map((k) => String(k).toUpperCase()));
   if (!wanted.some((m) => held.has(m.toUpperCase()))) return false;
   const path = pathname.split("?")[0].split("#")[0].replace(/\/+$/, "");

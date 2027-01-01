@@ -53,6 +53,16 @@ describe("the no-access page", () => {
     expect(document.body.textContent).not.toContain("—");
   });
 
+  it("names the page alone to a reader who opens another page of its module (APP-52)", () => {
+    render(
+      <MemoryRouter>
+        <NoAccessPage moduleKey="MOD-67" pathname="/control/approval-chains" partly />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Approval Chains is not part of your access/);
+    expect(document.body.textContent).not.toMatch(/It covers/);
+  });
+
   it("says a page's figures are hidden from the role, not that the role lacks the module", () => {
     render(
       <MemoryRouter>
