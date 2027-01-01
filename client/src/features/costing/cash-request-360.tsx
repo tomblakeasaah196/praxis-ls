@@ -216,7 +216,7 @@ function BudgetControlPanel({ control }: { control: api.BudgetControl }) {
   );
 }
 
-/* ── The payments table ────────────────────────────────────────────────────── */
+/* ── The payments ────────────────────────────────────────────────────── */
 
 /**
  * Every instalment, and who took it.
