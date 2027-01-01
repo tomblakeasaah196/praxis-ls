@@ -296,6 +296,19 @@ async function open(client, { dossierId, actorUserId, currency, rate }) {
   return rows[0] || forDossier(client, dossierId);
 }
 
+/**
+ * Is there anything to reconcile yet: cash given on a payment request of the
+ * file, or a cost recorded on it (a supplier's invoice, or any other)?
+ */
+async function moneyMoved(client, dossierId) {
+  const { rows } = await client.query(
+    `SELECT EXISTS (SELECT 1 FROM cash_request WHERE dossier_id = $1 AND (status = ANY($2::text[]) OR disbursed_amount > 0))
+         OR EXISTS (SELECT 1 FROM cost_entry WHERE dossier_id = $1) AS moved`,
+    [dossierId, PAID_STATUSES],
+  );
+  return rows[0].moved === true;
+}
+
 async function setStatus(client, id, { sql, params = [] }) {
   const { rows } = await client.query(
     `UPDATE dossier_reconciliation SET ${sql} WHERE reconciliation_id = $1 RETURNING *`,
@@ -355,12 +368,13 @@ async function gridFor(client, { dossierId, reconciliationId }) {
             COALESCE(post.posted, 0)                      AS posted,
             COALESCE(post.posted_ttc, 0)                  AS posted_ttc,
             COALESCE(post.recorded_ttc, 0)                AS recorded_ttc,
+            COALESCE(post.settled_net, 0)                 AS settled_net,
             paid.paid_on,
             COALESCE(just.justification_required, false)  AS justification_required,
             rl.line_id, rl.actual_ttc, rl.actual_source, rl.spent_on,
             rl.variance_reason, rl.reason_group_id, rl.returned_amount,
-            rl.updated_at, rl.updated_by,
-            COALESCE(docs.document_count, 0)              AS document_count
+            rl.updated_at, rl.updated_by, rl.vat_recovered, rl.vat_booked,
+            COALESCE(docs.document_count, 0)              AS document_count, docs.invoice_vat
        FROM costing_line cl
        JOIN costing c            ON c.costing_id = cl.costing_id
        ${costingRepo.currencyJoin("c")}
@@ -378,7 +392,8 @@ async function gridFor(client, { dossierId, reconciliationId }) {
        LEFT JOIN LATERAL (
          SELECT COALESCE(${CARRIED_SQL}, 0) AS posted,
                 ROUND(COALESCE(${CARRIED_SQL}, 0) * ${CARRIED_TO_TTC} / NULLIF(c.exchange_rate_to_xaf, 0), cur.decimals) AS posted_ttc,
-                ROUND(COALESCE(SUM(${signedAmountSql("ce")}) FILTER (WHERE ${RECORDED}), 0) * ${CARRIED_TO_TTC} / NULLIF(c.exchange_rate_to_xaf, 0), cur.decimals) AS recorded_ttc
+                ROUND(COALESCE(SUM(${signedAmountSql("ce")}) FILTER (WHERE ${RECORDED}), 0) * ${CARRIED_TO_TTC} / NULLIF(c.exchange_rate_to_xaf, 0), cur.decimals) AS recorded_ttc,
+                ROUND(COALESCE(SUM(${signedAmountSql("ce")}) FILTER (WHERE NOT (${RECORDED})), 0) / NULLIF(c.exchange_rate_to_xaf, 0), cur.decimals) AS settled_net
            FROM cost_entry ce
           WHERE ce.costing_line_id = cl.costing_line_id
             AND ce.dossier_id = c.dossier_id
@@ -392,8 +407,9 @@ async function gridFor(client, { dossierId, reconciliationId }) {
        LEFT JOIN dossier_reconciliation_line rl
               ON rl.reconciliation_id = $2 AND rl.costing_line_id = cl.costing_line_id
        LEFT JOIN LATERAL (
-         SELECT count(*)::int AS document_count
+         SELECT count(*)::int AS document_count, SUM(COALESCE(di.vat_amount, 0)) FILTER (WHERE di.recon_document_id IS NOT NULL) AS invoice_vat
            FROM dossier_reconciliation_document d
+           LEFT JOIN dossier_reconciliation_document_invoice di ON di.recon_document_id = d.recon_document_id
           WHERE d.line_id = rl.line_id
        ) docs ON TRUE
       WHERE c.dossier_id = $1 AND c.status = 'APPROVED_LOCKED'
@@ -509,6 +525,63 @@ async function applyReasonToLines(client, { reconciliationId, costingLineIds, re
   return rows;
 }
 
+/** What a settlement took off a line's cost as VAT, and what is now on the VAT account for it (16651). */
+async function keepVat(client, { reconciliationId, costingLineId, recovered, booked }) {
+  await client.query(
+    `INSERT INTO dossier_reconciliation_line (reconciliation_id, costing_line_id, vat_recovered, vat_booked)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (reconciliation_id, costing_line_id) WHERE costing_line_id IS NOT NULL DO UPDATE SET vat_recovered = $3, vat_booked = $4`,
+    [reconciliationId, costingLineId, recovered, booked],
+  );
+}
+
+/**
+ * The VAT already put on the VAT account when a request paid these lines straight
+ * from an account, in francs: only a line that carried its own VAT did. `lines`:
+ * budget line → francs.
+ */
+async function vatPaidOn(client, costingLineIds) {
+  const { rows } = await client.query(
+    `SELECT crl.costing_line_id,
+            SUM(ROUND(${costingRepo.CLAIM_SQL} * ${costingRepo.PAID_RATIO_SQL} * crl.vat_percent / (100 + crl.vat_percent) * COALESCE(c.exchange_rate_to_xaf, 1))) AS francs
+       FROM cash_request_line crl
+       JOIN cash_request cr ON cr.cash_request_id = crl.cash_request_id
+       JOIN costing_line cl ON cl.costing_line_id = crl.costing_line_id
+       JOIN costing c ON c.costing_id = cl.costing_id
+       ${costingRepo.currencyJoin("c")}
+      WHERE crl.costing_line_id = ANY($1::uuid[]) AND crl.vat_percent > 0 AND NOT cr.is_cash_advance AND NOT crl.is_disbursement
+        AND cr.status = ANY($2::text[])
+      GROUP BY crl.costing_line_id`,
+    [costingLineIds, costingRepo.COMMITTING_STATUSES],
+  );
+  return new Map(rows.map((r) => [r.costing_line_id, Number(r.francs) || 0]));
+}
+
+/** The account a payment made straight from an account debited for this charge of the file: the one its VAT is taken from. */
+async function paidAccount(client, { dossierId, dictionaryItemId }) {
+  const { rows } = await client.query(
+    `SELECT jl.account_code FROM cash_request cr
+       JOIN cash_request_payment p ON p.cash_request_id = cr.cash_request_id
+       JOIN journal_line jl ON jl.entry_id = p.entry_id
+      WHERE cr.dossier_id = $1 AND NOT cr.is_cash_advance AND jl.dossier_id = $1 AND jl.dictionary_item_id = $2 AND jl.debit > 0
+      ORDER BY p.paid_on DESC LIMIT 1`,
+    [dossierId, dictionaryItemId],
+  );
+  return rows[0] ? rows[0].account_code : null;
+}
+
+/** One day for several lines: what each was paid and why stays as it is. */
+async function setDayOnLines(client, { reconciliationId, costingLineIds, spentOn, actorUserId }) {
+  await client.query(
+    `INSERT INTO dossier_reconciliation_line
+       (reconciliation_id, costing_line_id, spent_on, updated_by, updated_at)
+     SELECT $1, id, $3::date, $4, now() FROM unnest($2::uuid[]) AS id
+     ON CONFLICT (reconciliation_id, costing_line_id) WHERE costing_line_id IS NOT NULL DO UPDATE SET
+       spent_on = $3::date, updated_by = $4, updated_at = now()`,
+    [reconciliationId, costingLineIds, spentOn, actorUserId],
+  );
+}
+
 /* ═════════════════════════ Documents ═════════════════════════════════════ */
 
 /**
@@ -516,13 +589,20 @@ async function applyReasonToLines(client, { reconciliationId, costingLineIds, re
  * one day, the second covers two, and both belong. ON CONFLICT DO NOTHING so
  * attaching the same document twice is a no-op rather than a 23505.
  */
-async function attachDocument(client, { lineId, docId, note, amount = null, actorUserId }) {
+async function attachDocument(client, { lineId, docId, note, amount = null, invoice = null, actorUserId }) {
+  const { supplier_id: supplierId = null, supplier_ref: supplierRef = null, invoice_date: date = null, vat_amount: vat = null } = invoice || {};
   const { rows } = await client.query(
-    `INSERT INTO dossier_reconciliation_document (line_id, doc_id, note, amount, uploaded_by)
-     VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (line_id, doc_id) DO NOTHING
-     RETURNING *`,
-    [lineId, docId, note || null, amount, actorUserId],
+    `WITH paper AS (
+       INSERT INTO dossier_reconciliation_document (line_id, doc_id, note, amount, uploaded_by)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (line_id, doc_id) DO NOTHING
+       RETURNING *
+     ), bill AS (
+       INSERT INTO dossier_reconciliation_document_invoice (recon_document_id, supplier_id, supplier_ref, invoice_date, vat_amount)
+       SELECT recon_document_id, $6::uuid, $7::text, $8::date, $9::numeric FROM paper WHERE $6::uuid IS NOT NULL
+     )
+     SELECT * FROM paper`,
+    [lineId, docId, note || null, amount, actorUserId, supplierId, supplierRef, date, vat],
   );
   return rows[0] || null;
 }
@@ -540,12 +620,15 @@ async function detachDocument(client, { lineId, docId }) {
 async function documentsFor(client, reconciliationId) {
   const { rows } = await client.query(
     `SELECT d.recon_document_id, d.line_id, d.doc_id, d.note, d.amount, d.uploaded_by, d.uploaded_at,
+            di.supplier_id, s.name AS supplier_name, di.supplier_ref, di.invoice_date::text AS invoice_date, di.vat_amount,
             rl.costing_line_id,
             v.doc_type, v.original_name, v.storage_path, v.status AS doc_status, v.content_hash,
             u.full_name AS uploaded_by_name
        FROM dossier_reconciliation_document d
        JOIN dossier_reconciliation_line rl ON rl.line_id = d.line_id
        JOIN document_vault v ON v.doc_id = d.doc_id
+       LEFT JOIN dossier_reconciliation_document_invoice di ON di.recon_document_id = d.recon_document_id
+       LEFT JOIN supplier_master s ON s.supplier_id = di.supplier_id
        LEFT JOIN person_seen u ON u.user_id = d.uploaded_by
       WHERE rl.reconciliation_id = $1
       ORDER BY d.uploaded_at`,
@@ -803,7 +886,7 @@ module.exports = {
   acceptedQuotations, settledFiles,
   get, forDossier, open, setStatus,
   gridFor, approvedCosting,
-  upsertLine, clearLineFields, lineFor, costingLineOnDossier, applyReasonToLines,
+  upsertLine, clearLineFields, lineFor, costingLineOnDossier, applyReasonToLines, setDayOnLines, keepVat, vatPaidOn, paidAccount, moneyMoved,
   attachDocument, detachDocument, documentsFor,
   insertSettlement, settlements, stampDossier, bindSettlementStatement,
   receiptsOwed,

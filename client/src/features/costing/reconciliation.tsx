@@ -19,14 +19,14 @@
 import { pageShell } from "@/lib/layout";
 import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Modal, Field } from "@/components/ui/modal";
-import { RecordSelect, type Register } from "@/components/record-select";
+import { RecordSelect, SupplierSelect, type Register } from "@/components/record-select";
 import { AmountInput } from "@/components/amount-input";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,10 +50,13 @@ import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { useUpload } from "@/lib/use-upload";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { usePrompt } from "@/components/ui/use-prompt";
+import { WorksheetActions } from "@/components/worksheet";
+import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { Select } from "@/components/ui/select";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
-import { cell, dateFmt, money } from "@/lib/format";
+import { cell, dateFmt, money, todayISO } from "@/lib/format";
 import { lineName } from "@/lib/dict-label";
 import { serverWords } from "@/lib/server-words";
 import { useDecimalsOf } from "@/lib/use-base-currency";
@@ -94,6 +97,7 @@ function LineModal({
   line,
   currency,
   editable,
+  given,
   onClose,
   onChanged,
 }: {
@@ -101,6 +105,8 @@ function LineModal({
   line: api.ReconLine;
   currency: string;
   editable: boolean;
+  /** The supplier's invoice somebody had begun to enter in Payables for this line. */
+  given?: api.InvoiceToAttach;
   onClose: () => void;
   onChanged: (sheet: api.ReconSheet) => void;
 }) {
@@ -113,6 +119,11 @@ function LineModal({
   /** What each picked file proves, by its place in the list. Read as it is sent. */
   const [amounts, setAmounts] = React.useState<Record<string, string>>({});
   const decimals = useDecimalsOf()(currency);
+  /** A supplier's invoice says whose it is and its VAT; a receipt does not. Asked, or its VAT would be lost in silence. */
+  const [kind, setKind] = React.useState<"" | "invoice" | "receipt">(given ? "invoice" : "");
+  const [supplier, setSupplier] = React.useState<Picked>(given?.supplier ?? null);
+  const [inv, setInv] = React.useState({ ref: given?.supplier_ref ?? "", day: given?.invoice_date ?? "", vat: given?.vat ?? "" });
+  const kindSaid = kind === "receipt" || (kind === "invoice" && !!supplier && !!inv.ref.trim());
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
 
   /**
@@ -133,18 +144,25 @@ function LineModal({
         { dossier_id: dossierId, doc_type: "COST_PROOF", original_name: file.name },
         { onProgress: ctx.onProgress, signal: ctx.signal },
       );
-      const typed = roundedAmount(amounts[ctx.id] ?? "", decimals).trim();
+      const typed = roundedAmount(amounts[ctx.id] ?? given?.amount ?? "", decimals).trim();
       return { doc_id, amount: typed === "" ? null : Number(typed) };
     },
     onAllComplete: async (docs) => {
       try {
         let sheet: api.ReconSheet | null = null;
-        for (const d of docs) {
-          sheet = await api.attachReconDocument(dossierId, line.costing_line_id, d.doc_id, note || undefined, d.amount);
+        for (const [i, d] of docs.entries()) {
+          // Several files of one invoice: its number and its VAT count once.
+          const invoice = kind === "invoice" && supplier && i === 0
+            ? { supplier_id: supplier.id, supplier_ref: inv.ref.trim(), invoice_date: inv.day || null, vat_amount: Number(inv.vat || 0) }
+            : undefined;
+          sheet = await api.attachReconDocument(dossierId, line.costing_line_id, d.doc_id, note || undefined, d.amount, invoice);
         }
         upload.reset();
         setNote("");
         setAmounts({});
+        setKind("");
+        setSupplier(null);
+        setInv({ ref: "", day: "", vat: "" });
         if (sheet) onChanged(sheet);
         toast.success(tr("Proof attached"));
       } catch (e) {
@@ -152,6 +170,21 @@ function LineModal({
       }
     },
   });
+
+  /*
+   * A document chosen and not attached, or a day not saved, was lost without a
+   * word when the window closed (click test, 01/01/2027).
+   */
+  const waiting = upload.items.length > 0;
+  const dayTyped = spentOn !== (line.spent_on || "");
+  const notKept = waiting
+    ? tr("The document you chose is not attached to this line yet. Closing leaves it out.")
+    : tr("The day you chose is not saved yet. Closing leaves it out.");
+  const leaveDialog = useLeaveGuard(editable && (waiting || dayTyped), notKept);
+  async function close() {
+    if (editable && (waiting || dayTyped) && !(await confirm({ ...leaveQuestion(notKept), destructive: true }))) return;
+    onClose();
+  }
 
   async function saveDate() {
     setBusy(true);
@@ -190,7 +223,25 @@ function LineModal({
   }
 
   return (
-    <Modal open size="lg" onClose={onClose} title={budgetLineName(line)} description={tr("What this line allowed, what was paid out on it, and the documents that prove it.")}>
+    <Modal
+      open
+      size="lg"
+      onClose={() => void close()}
+      title={budgetLineName(line)}
+      description={tr("What this line allowed, what was paid out on it, and the documents that prove it.")}
+      footer={
+        <>
+          <Button variant="outline" onClick={() => void close()}>
+            {tr("Close")}
+          </Button>
+          {editable && waiting && (
+            <Button onClick={upload.start} loading={upload.busy} disabled={!kindSaid}>
+              {tr("Upload and Attach")}
+            </Button>
+          )}
+        </>
+      }
+    >
       <div className="space-y-5">
         <KpiRow stack>
           <KpiTile label={tr("Budget")} value={money(line.budget_ttc, currency)} hint={tr("VAT included")} />
@@ -271,10 +322,10 @@ function LineModal({
                     }
                   >
                     <span className="block truncate text-foreground hover:underline">
-                      {d.note || d.original_name || tr("Supporting document")}
+                      {d.supplier_id ? [d.supplier_name, d.supplier_ref].filter(Boolean).join(" · ") : d.note || d.original_name || tr("Supporting document")}
                     </span>
                     <span className="micro">
-                      {[d.amount === null || d.amount === undefined ? null : money(d.amount, currency), cell(d.uploaded_by_name ?? ""), dateFmt(d.uploaded_at)].filter(Boolean).join(" · ")}
+                      {[d.amount === null || d.amount === undefined ? null : money(d.amount, currency), Number(d.vat_amount) > 0 ? tv("VAT {{amount}}", { amount: money(d.vat_amount, currency) }) : null, cell(d.uploaded_by_name ?? ""), dateFmt(d.uploaded_at)].filter(Boolean).join(" · ")}
                     </span>
                   </button>
                   {editable && (
@@ -304,6 +355,39 @@ function LineModal({
                 hint={tr("PDF, image, Word or Excel, up to 15 MB each. You can add others later.")}
               />
               <UploadList items={upload.items} onRemove={upload.remove} onRetry={upload.retry} />
+              {given && !waiting && <Callout tone="info">{tr("The invoice you were entering is filled in below. Choose its file, then attach it.")}</Callout>}
+              {(waiting || given) && (
+                <>
+                  <Field label={tr("What This Is")} required className="sm:max-w-xs">
+                    <Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+                      <option value="">{tr("Choose…")}</option>
+                      <option value="invoice">{tr("Supplier's Invoice")}</option>
+                      <option value="receipt">{tr("Receipt or Other Paper")}</option>
+                    </Select>
+                  </Field>
+                  {kind === "invoice" && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field label={tr("Supplier")} required>
+                        <SupplierSelect value={supplier} onChange={setSupplier} />
+                      </Field>
+                      <Field label={tr("Supplier's Invoice Number")} required>
+                        <Input value={inv.ref} onChange={(e) => setInv((v) => ({ ...v, ref: e.target.value }))} />
+                      </Field>
+                      <Field label={tr("Invoice Date")}>
+                        <DateField value={inv.day} onChange={(day) => setInv((v) => ({ ...v, day }))} />
+                      </Field>
+                      {!line.is_disbursement && (
+                        <Field
+                          label={tr("VAT on This Line")}
+                          about={tr("The VAT the invoice shows for this line. It is deducted when Finance settles the file. Leave it empty when the invoice has none.")}
+                        >
+                          <AmountInput className="num text-right" value={inv.vat} onChange={(vat) => setInv((v) => ({ ...v, vat }))} decimals={decimals} />
+                        </Field>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
               {upload.items.length > 0 && (
                 <>
                   {upload.items.map((item) => (
@@ -315,7 +399,7 @@ function LineModal({
                     >
                       <AmountInput
                         className="num text-right"
-                        value={amounts[item.id] ?? ""}
+                        value={amounts[item.id] ?? given?.amount ?? ""}
                         onChange={(typed) => setAmounts((all) => ({ ...all, [item.id]: typed }))}
                         decimals={decimals}
                       />
@@ -324,9 +408,6 @@ function LineModal({
                   <Field label={tr("What This Document Is")} hint={tr("Optional. For example: demurrage, days 1 and 2.")}>
                     <Input value={note} onChange={(e) => setNote(e.target.value)} />
                   </Field>
-                  <Button onClick={upload.start} loading={upload.busy}>
-                    {tr("Upload and Attach")}
-                  </Button>
                 </>
               )}
             </div>
@@ -334,13 +415,9 @@ function LineModal({
         </div>
 
         {error && <ErrorState message={error} />}
-        <div className="flex justify-end pt-2">
-          <Button variant="outline" onClick={onClose}>
-            {tr("Close")}
-          </Button>
-        </div>
       </div>
       {confirmEl}
+      {leaveDialog}
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </Modal>
   );
@@ -352,23 +429,37 @@ function LineModal({
  * A customs network outage holds a container an extra day and demurrage, port
  * storage and yard occupancy all move together. That is one sentence, typed
  * once, applied to the lines it explains.
+ *
+ * `asked`: it opened by itself, because the figure just typed goes over the
+ * budget by more than the company allows (owner, 31/12/2026). It then closes on a
+ * reason, or on a figure that needs none: the one typed may be the mistake.
  */
 function ReasonModal({
   dossierId,
   lines,
   currency,
+  decimals,
+  allowance,
   seed,
+  asked,
   onClose,
   onChanged,
 }: {
   dossierId: string;
   lines: api.ReconLine[];
   currency: string;
+  decimals: number;
+  allowance: number;
   seed: api.ReconLine;
+  asked: boolean;
   onClose: () => void;
   onChanged: (sheet: api.ReconSheet) => void;
 }) {
   const [reason, setReason] = React.useState(seed.variance_reason || "");
+  const [spent, setSpent] = React.useState(String(seed.actual_ttc));
+  const [told, setTold] = React.useState(false);
+  const over = Math.round((Number(spent || 0) - seed.budget_ttc) * 100) / 100;
+  const owes = !asked || over > allowance;
   const [picked, setPicked] = React.useState<string[]>([seed.costing_line_id]);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -385,7 +476,10 @@ function ReasonModal({
     setBusy(true);
     setError(null);
     try {
-      onChanged(await api.applyReconReason(dossierId, reason, picked));
+      if (asked && Number(spent || 0) !== seed.actual_ttc) {
+        onChanged(await api.patchReconLine(dossierId, seed.costing_line_id, { actual_ttc: Number(spent || 0) }));
+      }
+      if (owes) onChanged(await api.applyReconReason(dossierId, reason, picked));
       onClose();
     } catch (e) {
       setError(errMsg(e));
@@ -397,15 +491,35 @@ function ReasonModal({
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={asked ? () => setTold(true) : onClose}
+      dismissible={!asked}
       title={tr("Why did this cost more than budgeted?")}
       description={tr("One cause often moves several lines. Write it once and tick the lines it explains.")}
     >
       <div className="space-y-4">
-        <Field label={tr("Reason")} required>
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
-        </Field>
-        {candidates.length > 1 && (
+        {asked && (
+          <>
+            <p className="text-sm text-foreground">
+              {over > 0
+                ? tv("{{line}} is {{amount}} over its budget of {{budget}}.", {
+                    line: budgetLineName(seed),
+                    amount: money(over, currency),
+                    budget: money(seed.budget_ttc, currency),
+                  })
+                : tv("{{line}} is within its budget of {{budget}}.", { line: budgetLineName(seed), budget: money(seed.budget_ttc, currency) })}
+            </p>
+            <Field label={tr("Actual")} hint={tr("Typed by mistake? Correct it here.")} className="sm:max-w-xs">
+              <AmountInput className="num text-right" value={spent} onChange={setSpent} decimals={decimals} />
+            </Field>
+          </>
+        )}
+        {told && <Callout tone="warn">{tr("Write the reason, or correct the amount, to go on.")}</Callout>}
+        {owes && (
+          <Field label={tr("Reason")} required>
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
+          </Field>
+        )}
+        {owes && candidates.length > 1 && (
           <Field label={tr("Lines This Explains")}>
             <ul className="space-y-1">
               {candidates.map((l) => (
@@ -427,11 +541,13 @@ function ReasonModal({
         )}
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={onClose} disabled={busy}>
-            {tr("Cancel")}
-          </Button>
-          <Button onClick={save} loading={busy} disabled={reason.trim().length < 3 || !picked.length}>
-            {tr("Save Reason")}
+          {!asked && (
+            <Button variant="outline" onClick={onClose} disabled={busy}>
+              {tr("Cancel")}
+            </Button>
+          )}
+          <Button onClick={save} loading={busy} disabled={owes && (reason.trim().length < 3 || !picked.length)}>
+            {owes ? tr("Save Reason") : tr("Save")}
           </Button>
         </div>
       </div>
@@ -441,8 +557,11 @@ function ReasonModal({
 
 /* ═════════════════════════════ The grid row ══════════════════════════════ */
 
+type Keeping = "saving" | "saved" | "failed";
+
 function LineRow({
   line,
+  kept,
   editable,
   currency,
   decimals,
@@ -454,6 +573,8 @@ function LineRow({
   onReason,
 }: {
   line: api.ReconLine;
+  /** Whether the figure typed here has reached the server. */
+  kept: Keeping | undefined;
   editable: boolean;
   currency: string;
   decimals: number;
@@ -487,6 +608,7 @@ function LineRow({
             localName(line.container_type_en, line.container_type_fr) || line.container_type_code,
             line.is_disbursement ? tr("disbursement") : "",
             unconfirmed ? tr("not confirmed") : "",
+            line.spent_on && line.actual_ttc > 0 ? tv("paid {{date}}", { date: dateFmt(line.spent_on) }) : "",
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -507,7 +629,12 @@ function LineRow({
         ) : (
           <span className="num whitespace-nowrap tabular-nums">{money(line.actual_ttc, currency)}</span>
         )}
-        {can("edit") && unconfirmed && draft === undefined && (
+        {kept && (
+          <span role="status" className={`micro mt-1 block ${kept === "failed" ? "text-[rgb(var(--bad))]" : kept === "saved" ? "text-[rgb(var(--ok))]" : ""}`}>
+            {kept === "saved" ? tr("Saved") : kept === "failed" ? tr("Not saved") : tr("Saving…")}
+          </span>
+        )}
+        {can("edit") && unconfirmed && draft === undefined && !kept && (
           <button
             type="button"
             className="micro mt-1 text-primary-ink underline"
@@ -544,7 +671,7 @@ function LineRow({
       <td className="py-2 text-sm">
         {line.variance_reason ? (
           <button type="button" className="text-left text-muted-foreground hover:text-primary-ink" onClick={onReason}>
-            <span className="line-clamp-2">{cell(line.variance_reason)}</span>
+            <span className="micro line-clamp-3">{cell(line.variance_reason)}</span>
           </button>
         ) : line.reason_required ? (
           <Button size="sm" variant="outline" onClick={onReason} disabled={!editable}>
@@ -598,6 +725,9 @@ function FileSheet() {
    * not reopen it and a later pick does not inherit it.
    */
   const [params, setParams] = useSearchParams();
+  // Read once: taking the line off the address drops it.
+  const location = useLocation();
+  const [given, setGiven] = React.useState(() => (location.state as { invoice?: api.InvoiceToAttach } | null)?.invoice);
   const [dossierId, setDossierId] = React.useState(() => params.get("dossier") || "");
   const wantedLine = params.get("line");
   /*
@@ -611,7 +741,10 @@ function FileSheet() {
   const [busy, setBusy] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [openLine, setOpenLine] = React.useState<string | null>(null);
-  const [reasonLine, setReasonLine] = React.useState<string | null>(null);
+  /** The lines whose reason is asked, one after the other. `asked`: the page opened it, on a figure just typed. */
+  const [toExplain, setToExplain] = React.useState<{ id: string; asked: boolean }[]>([]);
+  const [keeping, setKeeping] = React.useState<Record<string, Keeping | undefined>>({});
+  const [ask, askUi] = usePrompt();
   const [rejectOpen, setRejectOpen] = React.useState(false);
   const [settleOpen, setSettleOpen] = React.useState(false);
   const [fullViewOpen, setFullViewOpen] = React.useState(false);
@@ -623,6 +756,7 @@ function FileSheet() {
   // MOD-76: `edit` prepares and submits, `validate` is Finance's settle or
   // send back, `export` renders and sends the statement.
   const can = useCan("MOD-76");
+  const canSet = useCan("MOD-70");
   const [confirmSign, signUi] = useSigningProof();
 
   /**
@@ -667,7 +801,7 @@ function FileSheet() {
   // Memoised because the live footer's useMemo depends on it — a fresh []
   // every render would re-foot the sheet on every keystroke anywhere on it.
   const lines = React.useMemo(() => s?.lines ?? [], [s]);
-  const editable = s?.status === "OPEN" && s?.can_reconcile === true;
+  const editable = s?.status === "OPEN" && s?.can_reconcile === true && !s.nothing_paid && can("edit");
 
   /**
    * §8.1 (owner decision B) — the Unaccounted spend tray.
@@ -708,17 +842,17 @@ function FileSheet() {
     };
   }, [lines, drafts, s]);
 
-  /** `null` from `fn`: they backed out of confirming it, and nothing was done. */
+  /** `null` from `fn`: they backed out of confirming it, and nothing was done. Answers the sheet, or null. */
   async function run(fn: () => Promise<api.ReconSheet | null>) {
     setBusy(true);
     setActionError(null);
     try {
       const sheet = await fn();
       if (sheet) apply(sheet);
-      return Boolean(sheet);
+      return sheet;
     } catch (e) {
       setActionError(errMsg(e));
-      return false;
+      return null;
     } finally {
       setBusy(false);
     }
@@ -730,16 +864,69 @@ function FileSheet() {
     setOpen(true);
   };
 
+  /** A figure on its way to the server says so beside itself, and one over the budget is explained at once. */
+  async function saveActual(line: api.ReconLine, value: number) {
+    const id = line.costing_line_id;
+    const now = (state: Keeping) => setKeeping((k) => ({ ...k, [id]: state }));
+    now("saving");
+    const next = await run(() => api.patchReconLine(dossierId, id, { actual_ttc: value }));
+    now(next ? "saved" : "failed");
+    if (next?.lines.find((l) => l.costing_line_id === id)?.reason_missing) {
+      setToExplain((q) => (q.some((x) => x.id === id) ? q : [...q, { id, asked: true }]));
+    }
+    return next;
+  }
+
   async function commitLine(line: api.ReconLine) {
-    const draft = drafts[line.costing_line_id];
-    if (draft === undefined) return;
-    const value = Number(draft || 0);
+    const id = line.costing_line_id;
+    const typed = drafts[id];
+    if (typed === undefined) return;
+    const value = Number(typed || 0);
+    // Refused, the figure stays as it was typed: leaving the box tries it again.
+    if ((value !== line.actual_ttc || line.actual_source === "DERIVED") && !(await saveActual(line, value))) return;
     setDrafts((d) => {
-      const { [line.costing_line_id]: _drop, ...rest } = d;
+      if (d[id] !== typed) return d; // typed again while it was being saved
+      const { [id]: _drop, ...rest } = d;
       return rest;
     });
-    if (value === line.actual_ttc && line.actual_source !== "DERIVED") return;
-    await run(() => api.patchReconLine(dossierId, line.costing_line_id, { actual_ttc: value }));
+  }
+
+  /** One day for every line that cost something, asked once. */
+  async function sameDay() {
+    const paid = lines.map((l) => l.spent_on || "").filter(Boolean).sort();
+    const day = await ask({
+      title: tr("Same Day for All Lines"),
+      description: tr("Every line that cost something gets this day. A day already given to a line is replaced."),
+      label: tr("Day the Money Left"),
+      type: "date",
+      defaultValue: paid[paid.length - 1] || todayISO(),
+      validate: (v) => (v ? null : tr("Choose the day.")),
+      confirmLabel: tr("Use This Day"),
+    });
+    if (day && (await run(() => api.setReconDay(dossierId, day)))) toast.success(tr("Saved"));
+  }
+
+  /** The company's own amount, in francs: above it, a line over its budget needs a reason. */
+  async function setAllowance() {
+    setActionError(null);
+    try {
+      const rules = (await api.getReconciliationRules())?.value || {};
+      const typed = await ask({
+        title: tr("Overspend Allowance"),
+        description: tr("How far over its budget a line may go before somebody has to explain it. It counts for every file."),
+        label: tr("Amount in Francs"),
+        type: "number",
+        defaultValue: String(rules.overspend_allowance_amount ?? 1000),
+        validate: (v) => (v.trim() !== "" && Number(v) >= 0 ? null : tr("Type an amount, or 0 to ask for a reason every time.")),
+        confirmLabel: tr("Save"),
+      });
+      if (typed === null) return;
+      await api.putReconciliationRules({ ...rules, overspend_allowance_amount: Number(typed) });
+      toast.success(tr("Saved"));
+      sheet.reload();
+    } catch (e) {
+      setActionError(errMsg(e));
+    }
   }
 
   /** Map one unaccounted entry to the picked budget line. The server returns
@@ -782,7 +969,9 @@ function FileSheet() {
   };
 
   const current = lines.find((l) => l.costing_line_id === openLine) || null;
-  const reasonSeed = lines.find((l) => l.costing_line_id === reasonLine) || null;
+  // One explained with another line's reason, or put right since, is not asked again.
+  const explain = toExplain.find((x) => !x.asked || lines.some((l) => l.costing_line_id === x.id && l.reason_missing)) || null;
+  const reasonSeed = lines.find((l) => l.costing_line_id === explain?.id) || null;
 
   return (
     <>
@@ -793,11 +982,15 @@ function FileSheet() {
             value={dossierId || null}
             onSelect={(file) => {
               setDrafts({});
+              setKeeping({});
+              setToExplain([]);
               forgetDeepLink();
               setDossierId(file.dossier_id);
             }}
             onClear={() => {
               setDrafts({});
+              setKeeping({});
+              setToExplain([]);
               forgetDeepLink();
               setDossierId("");
             }}
@@ -830,7 +1023,23 @@ function FileSheet() {
         />
       ) : (
         <div className="space-y-4">
+          {s.nothing_paid && (
+            <Callout
+              tone="bad"
+              title={tr("Cash has not yet been disbursed for this file, so you cannot reconcile.")}
+              action={
+                canOpen("/payments/requests") && (
+                  <Button size="sm" variant="outline" onClick={() => navigate("/payments/requests")}>
+                    {tr("Payment Requests")}
+                  </Button>
+                )
+              }
+            >
+              {tr("This page opens once cash is given on a payment request, or a supplier's invoice or another cost is recorded on the file.")}
+            </Callout>
+          )}
           <Panel
+            className={s.nothing_paid ? "opacity-60" : undefined}
             title={
               <span className="flex flex-wrap items-center gap-2">
                 {tr("Budget and Actual")}
@@ -845,53 +1054,25 @@ function FileSheet() {
                 : tr("Prepared by Operations, settled by Finance.")
             }
             action={
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setFullViewOpen(true)}
-                >
-                  {tr("Full View")}
-                </Button>
-                {can("export") && (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => setExportOpen(true)}
-                    >
-                      {tr("Statement…")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => setSendOpen(true)}
-                    >
-                      {tr("Send…")}
-                    </Button>
-                  </>
-                )}
-                {s.status === "OPEN" && can("edit") && (
-                  <Button
-                    loading={busy}
-                    onClick={() => run(() => api.submitReconciliation(dossierId))}
-                  >
-                    {tr("Submit to Finance")}
-                  </Button>
-                )}
-                {s.status === "SUBMITTED" && can("validate") && (
-                  <>
-                    <Button loading={busy} onClick={() => openAfresh(setSettleOpen)}>
-                      {tr("Settle")}
-                    </Button>
-                    <Button variant="outline" disabled={busy} onClick={() => openAfresh(setRejectOpen)}>
-                      {tr("Send Back")}
-                    </Button>
-                  </>
-                )}
-              </div>
+              <WorksheetActions
+                menuLabel={tr("Reconciliation actions")}
+                onChanged={sheet.reload}
+                busy={busy}
+                next={
+                  editable
+                    ? { label: tr("Submit to Finance"), onSelect: () => void run(() => api.submitReconciliation(dossierId)), loading: busy }
+                    : s.status === "SUBMITTED" && can("validate")
+                      ? { label: tr("Settle"), onSelect: () => openAfresh(setSettleOpen), loading: busy }
+                      : null
+                }
+                more={[
+                  s.status === "SUBMITTED" && can("validate") && { label: tr("Send Back"), onSelect: () => openAfresh(setRejectOpen) },
+                  { label: tr("Full View"), onSelect: () => setFullViewOpen(true) },
+                  can("export") && { label: tr("Statement…"), onSelect: () => setExportOpen(true) },
+                  can("export") && { label: tr("Send…"), onSelect: () => setSendOpen(true) },
+                  canSet("edit") && { label: tr("Overspend Allowance…"), onSelect: () => void setAllowance() },
+                ]}
+              />
             }
           >
             {/* Why the sheet is on this desk again, before its figures. */}
@@ -1052,7 +1233,7 @@ function FileSheet() {
                           {tr("Put on This Line")}
                         </Button>
                       </div>
-                    ) : (
+                    ) : s.status === "OPEN" ? null : (
                       <span className="micro text-muted-foreground">
                         {s.status === "SETTLED"
                           ? tr("Settled. It reopens when the facts change.")
@@ -1066,8 +1247,16 @@ function FileSheet() {
           )}
 
           <Panel
+            className={s.nothing_paid ? "opacity-60" : undefined}
             title={tr("Lines")}
             about={tr("Every line of the approved costing, disbursements included. Type what was really spent: the totals follow.")}
+            action={
+              editable && (
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => void sameDay()}>
+                  {tr("Same Day for All Lines")}
+                </Button>
+              )
+            }
           >
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -1091,11 +1280,15 @@ function FileSheet() {
                       currency={currency}
                       decimals={decimals}
                       draft={drafts[l.costing_line_id]}
-                      onDraft={(v) => setDrafts((d) => ({ ...d, [l.costing_line_id]: v }))}
+                      kept={keeping[l.costing_line_id]}
+                      onDraft={(v) => {
+                        setDrafts((d) => ({ ...d, [l.costing_line_id]: v }));
+                        setKeeping((k) => ({ ...k, [l.costing_line_id]: undefined }));
+                      }}
                       onCommit={() => commitLine(l)}
-                      onConfirm={() => void run(() => api.patchReconLine(dossierId, l.costing_line_id, { actual_ttc: l.actual_ttc }))}
+                      onConfirm={() => void saveActual(l, l.actual_ttc)}
                       onOpen={() => setOpenLine(l.costing_line_id)}
-                      onReason={() => setReasonLine(l.costing_line_id)}
+                      onReason={() => setToExplain([{ id: l.costing_line_id, asked: false }])}
                     />
                   ))}
                 </tbody>
@@ -1134,7 +1327,11 @@ function FileSheet() {
           line={current}
           currency={currency}
           editable={editable}
-          onClose={() => setOpenLine(null)}
+          given={given?.costing_line_id === current.costing_line_id ? given : undefined}
+          onClose={() => {
+            setOpenLine(null);
+            setGiven(undefined);
+          }}
           onChanged={apply}
         />
       )}
@@ -1143,11 +1340,16 @@ function FileSheet() {
           dossierId={dossierId}
           lines={lines}
           currency={currency}
+          decimals={decimals}
+          allowance={s?.allowance.amount ?? 0}
+          key={reasonSeed.costing_line_id}
           seed={reasonSeed}
-          onClose={() => setReasonLine(null)}
+          asked={explain?.asked === true}
+          onClose={() => setToExplain((q) => q.filter((x) => x.id !== reasonSeed.costing_line_id))}
           onChanged={apply}
         />
       )}
+      {askUi}
       {rejectOpen && (
         <SendBackModal
           busy={busy}

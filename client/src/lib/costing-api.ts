@@ -776,6 +776,12 @@ export type ReconDocument = {
   note?: string | null;
   /** What it proves of the line, in the sheet's currency. Null when nobody typed it. */
   amount?: number | string | null;
+  /** A supplier's invoice, and not a receipt: whose, its number, its date and the VAT it shows for the line. */
+  supplier_id?: string | null;
+  supplier_name?: string | null;
+  supplier_ref?: string | null;
+  invoice_date?: string | null;
+  vat_amount?: number | string | null;
   doc_type?: string | null;
   doc_status?: string | null;
   uploaded_by?: string | null;
@@ -863,6 +869,8 @@ export type ReconSheet = {
    *  reconcile against, and `blocked_reason` says so in words. */
   can_reconcile: boolean;
   blocked_reason: string | null;
+  /** No cash was given and no cost recorded on the file, and nobody started the sheet: it is read, not written. */
+  nothing_paid?: boolean;
   lines: ReconLine[];
   documents?: ReconDocument[];
   settlements?: Array<{
@@ -875,7 +883,8 @@ export type ReconSheet = {
   unaccounted?: ReconUnaccounted[];
   /** Cash was spent, and no document on the sheet shows it. */
   receipt_missing?: boolean;
-  allowance: { amount: number; percent: number };
+  /** How far over its budget a line may go without a reason, in the currency of the sheet. */
+  allowance: { amount: number };
   blockers?: ReconBlocker[];
   totals: ReconTotals;
   grades: ReconGrades;
@@ -939,6 +948,26 @@ export const applyReconReason = (
     body: { reason, costing_line_ids: costingLineIds },
   });
 
+/** One day for every line that cost something. */
+export const setReconDay = (dossierId: string, day: string) =>
+  tenant<ReconSheet>(`${RECON}/${dossierId}/day`, { method: "POST", body: { spent_on: day } });
+
+/** How far over its budget a line may go before it needs a reason, in francs: the company's own rule. */
+type ReconciliationRules = { overspend_allowance_amount?: number } & Record<string, unknown>;
+export const getReconciliationRules = () => tenant<{ value?: ReconciliationRules } | null>("/settings/finance/reconciliation");
+export const putReconciliationRules = (value: ReconciliationRules) =>
+  tenant<unknown>("/settings/finance/reconciliation", { method: "PUT", body: { value } });
+
+export type ProofInvoice = { supplier_id: string; supplier_ref: string; invoice_date?: string | null; vat_amount?: number | null };
+/** A supplier's invoice typed in Payables for a line already paid for, on its way to that line (INV-61). */
+export type InvoiceToAttach = {
+  costing_line_id: string;
+  supplier: { id: string; name: string };
+  supplier_ref: string;
+  invoice_date: string;
+  amount: string;
+  vat: string;
+};
 export const attachReconDocument = (
   dossierId: string,
   costingLineId: string,
@@ -946,10 +975,11 @@ export const attachReconDocument = (
   note?: string,
   /** What this document proves of the line, in the sheet's currency. */
   amount?: number | null,
+  invoice?: ProofInvoice,
 ) =>
   tenant<ReconSheet>(`${RECON}/${dossierId}/lines/${costingLineId}/documents`, {
     method: "POST",
-    body: { doc_id: docId, note, amount },
+    body: { doc_id: docId, note, amount, ...(invoice ? { invoice } : {}) },
   });
 
 export const detachReconDocument = (

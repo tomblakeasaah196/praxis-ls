@@ -31,7 +31,7 @@ async function insertBillCosts(client, { entryId, billRef }) {
        JOIN journal_entry je ON je.entry_id = jl.entry_id
       WHERE jl.entry_id = $1 AND jl.dossier_id IS NOT NULL AND jl.debit > 0
       ORDER BY jl.line_no
-     RETURNING cost_entry_id, amount`,
+     RETURNING cost_entry_id, amount, dictionary_item_id`,
     [entryId, billRef],
   );
   return rows;

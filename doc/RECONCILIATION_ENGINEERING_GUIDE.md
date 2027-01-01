@@ -432,17 +432,22 @@ that closed the file.
 
 **Naming (Q13).** "Tolerance" and "threshold" are engineering words. On screen it is the
 **Overspend allowance**, with the sub-line *"How far over budget a line may go before someone has to
-explain it."* Set in the module's Configuration tab by anyone holding `approve` on MOD-76.
+explain it."* Set from the three dots of the reconciliation by anyone who may change the company's
+settings (`edit` on MOD-70).
 
 ```js
-const { overspend_allowance_amount: floor, overspend_allowance_percent: pct } =
+const { overspend_allowance_amount: francs } =
   (await getSetting(client, "finance", "reconciliation", {})) || {};
 
-reason_required(line) ⟺ overspend > floor  AND  overspend > budget × pct / 100
+reason_required(line) ⟺ overspend > francs ÷ the sheet's rate to the franc
 ```
 
-Both must be exceeded (questionnaire Q13's argument: 2% of a 2 500 000 customs line is 50 000 and
-must be explained; 2% of a 5 000 line is 100 and must not be).
+An amount, whatever the size of the line (owner, 31/12/2026). Until then a share of the budget had
+to be exceeded too (questionnaire Q13), so 40 000 over on a 2 500 000 customs line went unexplained.
+`overspend_allowance_percent` may still be in the setting and is read by nothing.
+
+The reason is asked the moment the figure is saved: the window closes on a reason, or on a
+corrected figure that needs none.
 
 **Apply-to-many (Q12).** One network outage at customs holds a container an extra day and four lines
 move together. The reason is written once:

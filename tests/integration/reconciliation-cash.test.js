@@ -25,6 +25,10 @@
  *      till are in francs (E2E-95).
  *   9. CASH STILL MISSING does not stop Finance, who is told before settling who
  *      holds how much of it, and what nobody answers for.
+ *  10. BEFORE ANY MONEY MOVED there is nothing to reconcile, and nothing is written.
+ *  11. A SUPPLIER'S INVOICE is for a budget line (INV-61). On one a payment request
+ *      covers it is the proof of what was paid, and its VAT is deducted at the
+ *      settlement; Payables refuses it. Never both.
  *
  * Everything happens inside one transaction that is rolled back. Runs only with
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID (an entity
@@ -34,6 +38,7 @@
 
 const { nested } = require("./helpers/nested-transaction");
 const { noBrowser } = require("./helpers/no-browser");
+const rules = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.rules");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
@@ -118,19 +123,25 @@ d("settling the cash of an operations file (real Postgres)", () => {
     return id;
   }
 
-  /** The supplier's bill for the port, posted, and the cost it puts on the file. */
+  const newSupplier = async () => (await one(
+    `INSERT INTO supplier_master (name, legal_name, entity_id, registration_status, verification_status, avl_status)
+     VALUES ($1, $1, $2, 'ACTIVE', 'VERIFIED', 'APPROVED') RETURNING supplier_id`,
+    [`Example Supplies ${tag}${Math.random()}`, ENTITY],
+  )).supplier_id;
+  /** A supplier's invoice typed in Payables for one charge of the file. */
+  const entered = async (file, item, price, { vat = 0, supplierRef = null, supplierId = null, ...line } = {}) => svc.bills.createDraft(c, {
+    entityId: ENTITY, supplierId: supplierId || (await newSupplier()), dossierId: file.dossierId, noPoReason: "CARRIER_CREDIT", dueOn: today, invoiceDate: today, supplierRef, actor,
+    lines: [{ dictionary_item_id: item, label: "Billed", qty: 1, unit_price: price, vat_amount: vat, ...line }],
+  });
+  /** Posted, with the cost it puts on the file. */
+  async function posted({ supplier_invoice_id: id }) {
+    await svc.bills.post(c, { supplierInvoiceId: id, entryDate: today, actor });
+    await svc.costsIn.run(c, { entity_ref: `supplier_invoice:${id}` });
+  }
+
+  /** The supplier's bill for the port, posted for no budget line, and the cost it leaves for a person to place. */
   async function portBill(file) {
-    const { supplier_id: supplierId } = await one(
-      `INSERT INTO supplier_master (name, legal_name, entity_id, registration_status, verification_status, avl_status)
-       VALUES ($1, $1, $2, 'ACTIVE', 'VERIFIED', 'APPROVED') RETURNING supplier_id`,
-      [`Example Supplies ${tag}${Math.random()}`, ENTITY],
-    );
-    const draft = await svc.bills.createDraft(c, {
-      entityId: ENTITY, supplierId, dossierId: file.dossierId, noPoReason: "CARRIER_CREDIT", dueOn: today, actor,
-      lines: [{ dictionary_item_id: port, label: "Port", qty: 1, unit_price: 50000, vat_amount: 9625 }],
-    });
-    const { supplier_invoice: bill } = await svc.bills.post(c, { supplierInvoiceId: draft.supplier_invoice_id, entryDate: today, actor });
-    await svc.costsIn.run(c, { entity_ref: `supplier_invoice:${bill.supplier_invoice_id}` });
+    await posted(await entered(file, port, 50000, { vat: 9625, not_budgeted: true }));
     const { unaccounted } = await svc.sheet.sheetFor(c, file.step);
     return unaccounted[0].cost_entry_id;
   }
@@ -215,6 +226,27 @@ d("settling the cash of an operations file (real Postgres)", () => {
     }
     if (pool) await pool.end();
   });
+
+  test("nothing is written before money moves; then one day goes on every line that cost something", () => isolated(async () => {
+    const file = await newFile();
+    const { costing_line_id: passLine } = file.lineOf(pass);
+    const write = () => svc.sheet.patchLine(c, { ...file.step, costingLineId: passLine, fields: { actual_ttc: 25000 } });
+    expect((await svc.sheet.sheetFor(c, file.step)).nothing_paid).toBe(true);
+    await expect(write()).rejects.toMatchObject({ code: "NOTHING_PAID_YET" });
+    expect((await svc.sheet.sheetFor(c, file.step)).reconciliation_id).toBeNull();
+
+    // A supplier's bill alone is something to reconcile.
+    const billed = await newFile();
+    await portBill(billed);
+    expect((await svc.sheet.sheetFor(c, billed.step)).nothing_paid).toBe(false);
+
+    await paid(file, pass, [30000], { isCashAdvance: true, from: till });
+    await write();
+    const sheet = await svc.sheet.sameDay(c, { ...file.step, spentOn: "2026-12-30" });
+    const day = (item) => sheet.lines.find((l) => l.dictionary_item_id === item).spent_on;
+    expect(String(day(pass))).toContain("2026-12-30");
+    expect(day(truck)).toBeNull();
+  }));
 
   test("the holder answers for the cash alone, and what comes back is in the till", () => isolated(async () => {
     const file = await newFile();
@@ -390,6 +422,8 @@ d("settling the cash of an operations file (real Postgres)", () => {
     await needsReceipt(truck);
     const finance = await one("INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, 'Finance', 'x') RETURNING user_id", [`recon-finance-${Date.now()}@example.test`]);
     const file = await newFile();
+    // Money left for another line: nobody asked for this one's.
+    await paid(file, pass, [30000], { isCashAdvance: false, from: bank });
     const settleAt = async (amount) => {
       await svc.sheet.patchLine(c, { ...file.step, costingLineId: file.lineOf(truck).costing_line_id, fields: { actual_ttc: amount, spent_on: today } });
       await svc.sheet.submit(c, file.step);
@@ -425,8 +459,103 @@ d("settling the cash of an operations file (real Postgres)", () => {
     expect(actualOf(await putOn(cashOnly, port, late))).toBe(64625);
   }));
 
+  test("a supplier's invoice is for a budget line, and Payables refuses one a payment request covers", () => isolated(async () => {
+    const file = await newFile();
+    await posted(await entered(file, port, 50000, { vat: 9625 }));
+    const sheet = await svc.sheet.sheetFor(c, file.step);
+    expect([sheet.unaccounted, sheet.lines.find((l) => l.dictionary_item_id === port).recorded_ttc]).toEqual([[], 59625]);
+
+    // 20,000 of the 30,000 budgeted went out in cash: 10,000 is left for an invoice.
+    const request = await paid(file, pass, [20000], { isCashAdvance: true, from: till });
+    const { doc_number: number } = await one("SELECT doc_number FROM cash_request WHERE cash_request_id = $1", [request]);
+    const refused = await entered(file, pass, 15000).catch((e) => e);
+    expect(refused).toMatchObject({ code: "BILL_LINE_COVERED", status: 409, details: { cash_request_id: request, cash_given: true, left: 10000, costing_line_id: file.lineOf(pass).costing_line_id } });
+    expect(refused.message.replace(/\s/g, " ")).toContain(`is already covered by payment request ${number}, and only 10,000 XAF of its budget is left to invoice here`);
+    const rest = await entered(file, pass, 10000);
+    await expect(entered(file, pass, 500)).rejects.toMatchObject({ code: "BILL_LINE_COVERED" });
+    await expect(svc.bills.updateDraft(c, { supplierInvoiceId: rest.supplier_invoice_id, lines: [{ dictionary_item_id: pass, label: "Billed", qty: 1, unit_price: 12000 }], actor })).rejects.toMatchObject({ code: "BILL_LINE_COVERED" });
+
+    // Asked for in cash after the invoice was typed: it is refused when it is posted.
+    const late = await entered(file, truck, 40000);
+    await paid(file, truck, [40000], { isCashAdvance: false, from: bank });
+    await expect(svc.bills.post(c, { supplierInvoiceId: late.supplier_invoice_id, entryDate: today, actor })).rejects.toMatchObject({ code: "BILL_LINE_COVERED" });
+  }));
+
+  test("a charge the costing does not hold is said to be in no budget, and waits for a person", () => isolated(async () => {
+    const file = await newFile();
+    const other = await charge("Extra", "EXPENSE", ["6051", null]);
+    await expect(entered(file, other, 7000)).rejects.toMatchObject({ code: "COSTING_LINE_REQUIRED" });
+    await posted(await entered(file, other, 7000, { not_budgeted: true }));
+    expect((await svc.sheet.sheetFor(c, file.step)).unaccounted).toEqual([expect.objectContaining({ dictionary_item_id: other, amount: 7000 })]);
+  }));
+
+  test("a budget line its costing has since dropped reads as none on the invoice", () => isolated(async () => {
+    const file = await newFile();
+    const { supplier_invoice_id: id } = await entered(file, truck, 1000);
+    const { listLines } = require("../../src/modules/procurement/supplier_invoice/supplier_invoice.repo");
+    expect((await listLines(c, id)).map((l) => l.costing_line_id)).toEqual([file.lineOf(truck).costing_line_id]);
+    await c.query("UPDATE supplier_invoice_line SET costing_line_id = gen_random_uuid() WHERE supplier_invoice_id = $1", [id]);
+    expect((await listLines(c, id)).map((l) => l.costing_line_id)).toEqual([null]);
+  }));
+
+  /* 30,000 paid, and the supplier's invoice shows 4,843 of VAT in it. */
+  test.each([["straight from an account", false], ["by a cash advance", true]])("the VAT of a supplier's invoice attached to what was paid %s is deducted once, and given back when it is taken off", (_how, isCashAdvance) => isolated(async () => {
+    const file = await newFile();
+    await paid(file, pass, [30000], { isCashAdvance, from: isCashAdvance ? till : bank });
+    const costingLineId = file.lineOf(pass).costing_line_id;
+    const supplierId = await newSupplier();
+    const { doc_id: docId } = await one(
+      "INSERT INTO document_vault (storage_path, doc_type, status, dossier_id) VALUES ('test://invoice', 'COST_PROOF', 'VERIFIED', $1) RETURNING doc_id", [file.dossierId]);
+    const start = [await balance("6051"), await balance("4452")];
+    const moved = async () => [rules.round2((await balance("6051")) - start[0]), rules.round2((await balance("4452")) - start[1])];
+    const carried = async () => Number((await one("SELECT SUM(CASE WHEN category = 'reconciliation_reversal' THEN -amount ELSE amount END) AS n FROM cost_entry WHERE dossier_id = $1", [file.dossierId])).n);
+    const settleIt = async () => { await svc.sheet.submit(c, file.step); await svc.sheet.settle(c, file.step); };
+    const again = async () => { await svc.sheet.reopen(c, { ...file.step, reason: "Opened again" }); };
+
+    await svc.sheet.attachDocument(c, { ...file.step, costingLineId, docId, amount: 30000, invoice: { supplier_id: supplierId, supplier_ref: `F-${tag}`, invoice_date: today, vat_amount: 4843 } });
+    await settleIt();
+    // A direct payment had put the 30,000 on the cost: its VAT leaves it.
+    expect(await moved()).toEqual(isCashAdvance ? [25157, 4843] : [-4843, 4843]);
+    expect(await carried()).toBe(25157);
+
+    await again();
+    const line = (await svc.sheet.sheetFor(c, file.step)).lines.find((l) => l.costing_line_id === costingLineId);
+    expect([line.actual_ttc, line.posted_ttc]).toEqual([30000, 30000]);
+    await settleIt();
+    expect([await moved(), await carried()]).toEqual([isCashAdvance ? [25157, 4843] : [-4843, 4843], 25157]);
+
+    // Not their invoice after all: the VAT was never ours to deduct.
+    await again();
+    await svc.sheet.detachDocument(c, { ...file.step, costingLineId, docId });
+    await receiptOn(file, pass);
+    await settleIt();
+    expect([await moved(), await carried()]).toEqual([isCashAdvance ? [30000, 0] : [0, 0], 30000]);
+  }));
+
+  test("one supplier's invoice is the proof of a payment, or owed in Payables, never both", () => isolated(async () => {
+    const file = await newFile();
+    await paid(file, pass, [30000], { isCashAdvance: false, from: bank });
+    const supplierId = await newSupplier();
+    const attach = async (supplierRef, more = {}) => {
+      const { doc_id: docId } = await one("INSERT INTO document_vault (storage_path, doc_type, status, dossier_id) VALUES ('test://invoice', 'COST_PROOF', 'VERIFIED', $1) RETURNING doc_id", [file.dossierId]);
+      return svc.sheet.attachDocument(c, { ...file.step, costingLineId: file.lineOf(pass).costing_line_id, docId, invoice: { supplier_id: supplierId, supplier_ref: supplierRef, invoice_date: today, ...more } });
+    };
+    await entered(file, port, 50000, { supplierId, supplierRef: "INV 77" });
+    await expect(attach("inv77")).rejects.toMatchObject({ code: "INVOICE_IN_PAYABLES" });
+    const { documents } = await attach("INV 78", { vat_amount: 0 });
+    expect(documents).toEqual([expect.objectContaining({ supplier_id: supplierId, supplier_ref: "INV 78", invoice_date: today })]);
+    await expect(entered(file, truck, 100, { supplierId, supplierRef: "INV-78".replace("-", " ") })).rejects.toMatchObject({ code: "BILL_ALREADY_A_PROOF" });
+
+    // The supplier was there twice, and the two are made one: the proof goes along.
+    const kept = await newSupplier();
+    await require("../../src/modules/master/party_merge/party_merge.service").executeMerge(c, { kind: "supplier", survivorId: kept, loserId: supplierId, actor });
+    expect((await svc.sheet.sheetFor(c, file.step)).documents).toEqual([expect.objectContaining({ supplier_id: kept, supplier_ref: "INV 78" })]);
+    await expect(entered(file, truck, 100, { supplierId: kept, supplierRef: "INV 78" })).rejects.toMatchObject({ code: "BILL_ALREADY_A_PROOF" });
+  }));
+
   test("a day nobody knows is asked for before the sheet leaves Operations", () => isolated(async () => {
     const file = await newFile();
+    await paid(file, truck, [40000], { isCashAdvance: false, from: bank }); // its day is known
     await type(file, pass, 5000);
     const refused = await svc.sheet.submit(c, file.step).catch((e) => e);
     expect(refused).toMatchObject({ code: "SUBMISSION_BLOCKED", message: "1 line needs the day its money left." });

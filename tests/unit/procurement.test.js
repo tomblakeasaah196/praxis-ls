@@ -162,6 +162,47 @@ describe("three-way match — PR ↔ PO ↔ GRN ↔ invoice (10720)", () => {
   });
 });
 
+/* INV-61: on an operations file the cash is asked first and the supplier's invoice proves it. */
+describe("the budget line a supplier invoice line is for", () => {
+  const budget = [
+    { costing_line_id: "haulage", dictionary_item_id: "H", budget_ttc: "400000", asked: "300000", billed: "0", exchange_rate_to_xaf: "1" },
+    { costing_line_id: "port-20", dictionary_item_id: "P", budget_ttc: "90000", asked: "0", billed: "0", exchange_rate_to_xaf: "1" },
+    { costing_line_id: "port-40", dictionary_item_id: "P", budget_ttc: "90000", asked: "90000", billed: "0", exchange_rate_to_xaf: "1" },
+  ];
+  const named = (line) => si.withBudgetLines([line], budget)[0];
+
+  test("is the one it names, else the only one of its charge; otherwise somebody says it", () => {
+    expect(named({ dictionary_item_id: "H" })).toMatchObject({ costing_line_id: "haulage", not_budgeted: false });
+    expect(named({ dictionary_item_id: "P", costing_line_id: "port-40" })).toMatchObject({ costing_line_id: "port-40" });
+    expect(() => named({ dictionary_item_id: "P", label: "Port" })).toThrow('Say which budget line of the file "Port" is for, or that it was not budgeted.');
+    expect(() => named({ label: "Written by hand" })).toThrow(expect.objectContaining({ code: "COSTING_LINE_REQUIRED" }));
+    expect(named({ dictionary_item_id: "H", not_budgeted: true })).toMatchObject({ costing_line_id: null, not_budgeted: true });
+    expect(() => named({ costing_line_id: "of-another-file" })).toThrow(expect.objectContaining({ code: "COSTING_LINE_NOT_ON_FILE" }));
+  });
+
+  test("is not asked when the file has no approved costing", () => {
+    expect(si.withBudgetLines([{ dictionary_item_id: "H", costing_line_id: "old" }], [])).toEqual([{ dictionary_item_id: "H", costing_line_id: null, not_budgeted: false }]);
+  });
+
+  test("a line a payment request covers can be invoiced for what is left of it, VAT included", () => {
+    const covered = (amounts, more = {}) => si.coveredLine({ lines: amounts.map((unit_price) => ({ costing_line_id: "haulage", qty: 1, unit_price })), vats: amounts.map(() => 0), budget, decimals: 0, ...more });
+    expect(covered([100000])).toBeNull();
+    expect(covered([100002])).toMatchObject({ left: 100000, line: { costing_line_id: "haulage" } });
+    // Two lines of one bill for the same budget line are one amount.
+    expect(covered([60000, 60000])).toMatchObject({ left: 100000 });
+    expect(covered([90000], { vats: [17325] })).toMatchObject({ left: 100000 });
+    // What other bills took is no longer left; and a bill in euros is compared in francs.
+    expect(covered([100000], { budget: [{ ...budget[0], billed: "50000" }] })).toMatchObject({ left: 50000 });
+    expect(covered([200], { rate: 655.957, decimals: 2 })).toMatchObject({ left: 100000 });
+    expect(covered([150], { rate: 655.957, decimals: 2 })).toBeNull();
+  });
+
+  test("a line no request covers is free: over its budget, the reconciliation asks why", () => {
+    const lines = [{ costing_line_id: "port-20", qty: 1, unit_price: 500000 }, { costing_line_id: null, qty: 1, unit_price: 500000 }];
+    expect(si.coveredLine({ lines, vats: [0, 0], budget, decimals: 0 })).toBeNull();
+  });
+});
+
 describe("supplier invoice posting lines balance", () => {
   test("Dr expense + VAT, Cr supplier net of WHT + WHT", () => {
     const built = si.buildPostingLines({

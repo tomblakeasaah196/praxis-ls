@@ -12,6 +12,7 @@
  * is none (BIL-06).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
@@ -33,8 +34,8 @@ vi.mock("@/lib/procurement-api", async (importOriginal) => ({
 
 import { SupplierInvoicesPage } from "./supplier-invoices";
 
-const accessWith = (actions: string[]) =>
-  ({ modules: ["MOD-61"], groups: [], byGroup: {}, isCeo: false, version: "v", actions: { "MOD-61": actions } }) as unknown as NavAccess;
+const accessWith = (actions: string[], more: Record<string, string[]> = {}) =>
+  ({ modules: ["MOD-61", ...Object.keys(more)], groups: [], byGroup: {}, isCeo: false, version: "v", actions: { "MOD-61": actions, ...more } }) as unknown as NavAccess;
 
 const ACCOUNTS = [
   { code: "6131", label_en: "Third-party road transport", label_fr: "Transport routier tiers", class: 6, requires_analytic: true },
@@ -77,6 +78,8 @@ const ROUTES: Record<string, RouteFixture> = {
       expense_account: "6131", account_label_en: "Third-party road transport", account_label_fr: "Transport routier tiers", requires_analytic: true,
     }],
   },
+  // A file with no approved costing has no budget line to name.
+  "/supplier-invoices/budget-lines": [],
   "/tax-jurisdictions": [{ jurisdiction_id: "cm", country_code: "CM" }],
   "/tax-jurisdictions/cm/codes": [{ tax_code_id: "std", code: "TVA_STD", kind: "VAT", rate_percent: "19.25", applies_to: "sales" }],
   "/entities": [{ entity_id: "ent-1", legal_name: "Demo Freight SARL", code: "DEMO" }],
@@ -190,6 +193,90 @@ const saved = async (user: ReturnType<typeof userEvent.setup>, form: ReturnType<
   await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
   return h.create.mock.calls[0][0];
 };
+
+/** INV-61: on an operations file the cash is asked first, and the supplier's invoice proves it. */
+describe("a bill on an operations file", () => {
+  const BUDGET = { container_type_code: null, container_type_en: null, container_type_fr: null, currency: "XAF", billed: 0, asked: 0, cash_request_id: null, cash_request_ref: null };
+  const haulage = { ...BUDGET, costing_line_id: "line-haulage", label: "Road Haulage", dictionary_item_id: HAULAGE, item_label_en: "Road Haulage", item_label_fr: "Transport routier", budget_ttc: 400000, left: 400000 };
+  const port = { ...BUDGET, costing_line_id: "line-port", label: "Port Charges", dictionary_item_id: PORT, item_label_en: "Port Charges", item_label_fr: "Frais portuaires", budget_ttc: 90000, left: 90000 };
+  const COVERED = { costing_line_id: "line-haulage", label: "Road Haulage", cash_request_id: "req-1", cash_request_ref: "DEMO-REG-2027-0001", cash_given: true, left: 100000, currency: "XAF" };
+  const Landed = () => {
+    const at = useLocation();
+    return <output>{JSON.stringify({ to: at.pathname + at.search, state: at.state })}</output>;
+  };
+  const showWith = (budget: unknown[], access: Record<string, string[]> = { "MOD-76": ["view", "edit"], "MOD-49": ["view"] }) =>
+    renderScreen(
+      <ShellContext.Provider value={{ access: accessWith(["view", "create", "edit", "approve"], access), ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {} }}>
+        <Routes>
+          <Route path="/" element={<SupplierInvoicesPage />} />
+          <Route path="*" element={<Landed />} />
+        </Routes>
+      </ShellContext.Provider>,
+      { routes: { ...ROUTES, "/supplier-invoices/budget-lines": budget } },
+    );
+  const filled = async (user: ReturnType<typeof userEvent.setup>) => {
+    const form = await openNew(user);
+    await user.click(form.getByRole("button", { name: "Purchase Order" }));
+    await user.click(await screen.findByRole("option", { name: /DEMO-PO-2026-0003/ }));
+    await form.findByRole("combobox", { name: /^Budget Line/ });
+    return form;
+  };
+
+  it("names the budget line of its charge by itself, and another one when somebody says so", async () => {
+    const user = userEvent.setup();
+    showWith([haulage, port]);
+    const form = await filled(user);
+    const line = form.getByRole("combobox", { name: /^Budget Line/ });
+    expect(line).toHaveTextContent("Road Haulage");
+    choose(line, "Not in the Budget");
+    expect((await saved(user, form)).lines).toEqual([expect.objectContaining({ not_budgeted: true })]);
+    await user.click(await screen.findByRole("button", { name: "New Invoice" }));
+  });
+
+  it("asks which one when two budget lines are for the same charge", async () => {
+    const user = userEvent.setup();
+    showWith([haulage, { ...haulage, costing_line_id: "line-haulage-2", container_type_code: "40HC" }]);
+    const form = await filled(user);
+    expect(form.getByRole("button", { name: "Create Draft" })).toBeDisabled();
+    choose(form.getByRole("combobox", { name: /^Budget Line/ }), "Road Haulage · 40HC");
+    expect((await saved(user, form)).lines).toEqual([expect.objectContaining({ costing_line_id: "line-haulage-2" })]);
+  });
+
+  it("refused on a line a payment request covers, it goes to that payment with what was typed", async () => {
+    const user = userEvent.setup();
+    h.create.mockRejectedValueOnce(new ApiError("BILL_LINE_COVERED", "The server's own words.", 409, COVERED as never));
+    showWith([{ ...haulage, asked: 300000, left: 100000, cash_request_ref: "DEMO-REG-2027-0001" }]);
+    const form = await filled(user);
+    expect(form.getByText(/^Covered in part by payment request DEMO-REG-2027-0001: 100,000.* is left to invoice here\.$/)).toBeInTheDocument();
+    await user.type(form.getByLabelText("Supplier's Invoice Number"), "F-12");
+    await saved(user, form);
+    expect(await form.findByText("A Payment Request Already Covers This")).toBeInTheDocument();
+    await user.click(form.getByRole("button", { name: "Attach It to That Request" }));
+    expect(JSON.parse((await screen.findByRole("status")).textContent || "")).toEqual({
+      to: "/costing/reconciliation?dossier=file-1&line=line-haulage",
+      state: { invoice: { costing_line_id: "line-haulage", supplier: { id: "sup-1", name: "Example Haulage" }, supplier_ref: "F-12", invoice_date: todayISO(), amount: "357750", vat: "57750" } },
+    });
+  });
+
+  it("offers only what the reader can do, and the request itself while it is not paid", async () => {
+    const user = userEvent.setup();
+    h.create.mockRejectedValueOnce(new ApiError("BILL_LINE_COVERED", "The server's own words.", 409, COVERED as never));
+    const { unmount } = showWith([haulage], {});
+    const form = await filled(user);
+    await saved(user, form);
+    expect(await form.findByText("A Payment Request Already Covers This")).toBeInTheDocument();
+    expect(form.queryByRole("button", { name: "Attach It to That Request" })).toBeNull();
+    unmount();
+
+    h.create.mockReset().mockRejectedValueOnce(new ApiError("BILL_LINE_COVERED", "The server's own words.", 409, { ...COVERED, cash_given: false, cash_request_ref: null, left: 0 } as never));
+    showWith([haulage]);
+    const again = await filled(user);
+    await saved(user, again);
+    expect(await again.findByText(/is covered by a payment request that is not approved yet\..*Once it is paid, attach this invoice to it/)).toBeInTheDocument();
+    await user.click(again.getByRole("button", { name: "Open the Payment Request" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("/payments/requests/req-1");
+  });
+});
 
 /** BIL-06: the server took a purchase order, and no screen ever asked for one. */
 describe("a bill and its purchase order", () => {
