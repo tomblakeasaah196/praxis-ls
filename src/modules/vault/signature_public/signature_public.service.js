@@ -52,16 +52,15 @@ const sigService = require("../document_signature/document_signature.service");
 const signatories = require("../../master/party_signatory/party_signatory.service");
 const canonical = require("../../../services/signatures/canonical");
 const tokens = require("../../../services/signatures/tokens");
+const copies = () => require("../signature_wet/signed_copy.service");
 const presets = require("../../../services/signatures/presets");
 const otp = require("../../../services/signatures/otp");
 const summary = require("../../../services/signatures/summary");
+const { takesComments } = require("../../../services/signatures/paper-rules");
 const { atomically } = require("../../../shared/db/tx");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
-
-/** The papers that print what the client noted as they signed (DEL-05). */
-const TAKES_COMMENTS = new Set(["DELIVERY_NOTE"]);
 
 /**
  * One answer for every way a link can fail to resolve.
@@ -247,6 +246,7 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
   }
 
   const challenge = await repo.latestOtp(client, { partyId: party.party_id });
+  const onPaper = state === "OPEN" && Boolean(await wetRepo.openJobForParty(client, party.party_id));
 
   /*
    * The decline vocabulary travels WITH the page.
@@ -302,10 +302,12 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
     },
     as_requested: asRequested,
     // A paper with a space for their comments: the page has one too.
-    takes_comments: TAKES_COMMENTS.has(request.doc_type),
+    takes_comments: takesComments(request.doc_type),
     menu,
     // They chose to sign on paper, and that copy is not back: the page says so.
-    paper: state === "OPEN" && Boolean(await wetRepo.openJobForParty(client, party.party_id)),
+    paper: onPaper,
+    // The copy they sent back: we are checking it, or we could not use it and why (SIG-27).
+    copy: onPaper ? await copies().standing(client, party.party_id) : null,
     decline_reasons: declineReasons,
     otp: otp.present(challenge),
   };
@@ -449,7 +451,7 @@ async function complete(client, opts) {
   const { payload, hash, version } = canonical.build(request.doc_type, liveDoc, asked ? request.payload_version : null, asked);
 
   // Words a paper has nowhere to print are refused, not lost.
-  if (comments && !TAKES_COMMENTS.has(request.doc_type)) {
+  if (comments && !takesComments(request.doc_type)) {
     throw new AppError("COMMENTS_NOT_KEPT", "This document has no space for comments. Write to the sender instead.", 422);
   }
 
@@ -548,8 +550,7 @@ async function complete(client, opts) {
     });
     if (!done) throw new AppError("ALREADY_SETTLED", "This party has already responded.", 409);
     // They had asked for a copy to sign by hand: nobody waits for it any more.
-    const copy = await wetRepo.openJobForParty(client, party.party_id);
-    if (copy) await wetRepo.transitionJob(client, copy.print_job_id, "VOIDED", ["ISSUED", "PRINTED"]);
+    await copies().putAway(client, party.party_id);
     const signature = await sigRepo.insert(client, {
       entity_ref: request.entity_ref,
       doc_type: request.doc_type,
@@ -745,8 +746,24 @@ async function printCopy(client, { request, party, origin = null, env = "live" }
   });
 }
 
+/**
+ * The copy they signed by hand, sent back from this page (SIG-27): one file at a
+ * time, a scan or a photo. It is kept and we are told; nothing is signed until
+ * one of us has looked at it.
+ */
+async function sendCopy(client, { token, file, slug }) {
+  const { party, request } = await resolveToken(client, token);
+  assertSignable(party, request);
+  const job = await wetRepo.openJobForParty(client, party.party_id);
+  if (!job) throw new AppError("NOT_ON_PAPER", "Choose to sign on paper first, then send the signed copy here.", 409);
+  if (!file) throw new AppError("BAD_FILE", "Choose the scan or the photo of the signed copy.", 400);
+  await requestService.assertUnamended(client, request);
+  await copies().receive(client, { job, party, request, file, slug });
+  return { received: true };
+}
+
 module.exports = {
-  resolve, sendOtp, verifyOtp, complete, declineSigning, documentFor, signedSheet, printCopy, stateOf,
+  resolve, sendOtp, verifyOtp, complete, declineSigning, sendCopy, documentFor, signedSheet, printCopy, stateOf,
   resolveToken, assertSignable, langOf,
   cleanUploadedMark,
 };

@@ -250,7 +250,7 @@ export function TransitOrder360({
         actions={actions}
       />
 
-      <OrderStanding order={data} onCargo={tab === "cargo" ? undefined : () => setTab("cargo")} />
+      <OrderStanding order={data} onCargo={tab === "cargo" ? undefined : () => setTab("cargo")} onChanged={refresh} />
 
       <SectionTabs
         label={tr("Transit order sections")}

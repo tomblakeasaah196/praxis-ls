@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { sharedDeep } from "./config/shared-deep";
+import { preloadWhatIsNew } from "./config/preload-what-is-new";
 
 /**
  * Dev proxy: the app calls `/api/*` and `/media/*`, Vite forwards to the Node
@@ -33,13 +34,14 @@ const ALLOWED_HOSTS = (process.env.VITE_ALLOWED_HOSTS || "")
 const TENANT_HOST = process.env.VITE_TENANT_HOST || "smartls.praxisls.com";
 /** `@praxis/shared/<module>` by deep path — see config/shared-deep.ts. */
 const shared = sharedDeep(__dirname);
+const preload = preloadWhatIsNew();
 
 export default defineConfig({
   // Mounted at the ROOT of the tenant host and served for /public/* and
   // /portal/* only (see the note on the mount in src/server.js), so asset URLs
   // stay absolute-from-root. A build copied to a subpath would need base set.
   base: "/",
-  plugins: [react()],
+  plugins: [react(), preload.plugin],
   resolve: { alias: { "@": path.resolve(__dirname, "src"), ...shared.alias } },
   optimizeDeps: { include: shared.optimizeInclude },
   server: {
@@ -100,12 +102,7 @@ export default defineConfig({
      * tests/unit/public-web-mount.test.js reads both files and pins them together.
      */
     assetsDir: "public-assets",
-    // A part fetched later names what to fetch beside it. The entry and the vendor
-    // bucket are on every page already: naming them again only made each part longer.
-    modulePreload: {
-      resolveDependencies: (_file, deps, { hostType }) =>
-        hostType === "js" ? deps.filter((d) => !/\/(index|vendor)-[^/]+\.js$/.test(d)) : deps,
-    },
+    modulePreload: preload.modulePreload,
     commonjsOptions: { include: shared.commonjsInclude },
     rollupOptions: {
       onwarn(warning, warn) {

@@ -127,6 +127,51 @@ async function listQueue(client, { limit = 100 } = {}) {
   return rows;
 }
 
+/**
+ * A copy its signer sent back from the signing page (SIG-27) names who sent it.
+ * One of ours that brought a scan in does not.
+ */
+const FROM_SIGNER = "signature_party:";
+const fromSigner = (partyId) => `${FROM_SIGNER}${partyId}`;
+const signerOf = (row) => (row && String(row.source_ref || "").startsWith(FROM_SIGNER) ? row.source_ref.slice(FROM_SIGNER.length) : null);
+
+/** The files of one printed copy, sent back by its signer and not answered yet. */
+async function waitingCopies(client, jobId) {
+  const { rows } = await client.query(
+    `SELECT ${INGEST_COLS} FROM signature_ingest
+      WHERE print_job_id = $1 AND match_status = 'REVIEW' AND source_ref LIKE '${FROM_SIGNER}%'
+      ORDER BY created_at, ingest_id`,
+    [jobId],
+  );
+  return rows;
+}
+
+/** The last file this signer sent back, whatever became of it. */
+async function lastCopy(client, partyId) {
+  const { rows } = await client.query(
+    `SELECT ${INGEST_COLS} FROM signature_ingest WHERE source_ref = $1 ORDER BY (match_status = 'REVIEW') DESC, created_at DESC LIMIT 1`,
+    [fromSigner(partyId)],
+  );
+  return rows[0] || null;
+}
+
+/** What we made of the files of a copy, on the files themselves. */
+async function reviewFiles(client, docIds, { status, by = null }) {
+  await client.query(
+    "UPDATE document_vault SET status = $2, verified_by = $3, updated_at = now() WHERE doc_id = ANY($1::uuid[])",
+    [docIds, status, status === "VERIFIED" ? by : null],
+  );
+}
+
+/** The papers that belong to an operations file. Any other is filed on itself. */
+const ON_A_FILE = new Map([["transit_order", "transit_order_id"], ["delivery_note", "delivery_note_id"], ["invoice", "invoice_id"]]);
+async function fileOfPaper(client, entityRef) {
+  const [table, id] = String(entityRef || "").split(":");
+  if (!ON_A_FILE.has(table)) return null;
+  const { rows } = await client.query(`SELECT dossier_id FROM ${table} WHERE ${ON_A_FILE.get(table)} = $1`, [id]);
+  return rows[0] ? rows[0].dossier_id : null;
+}
+
 async function hasReconciledScan(client, jobId) {
   // The signature arm is intentionally request-wide. Reprints share the same
   // signing party/request; if one copy has already been reconciled, another
@@ -167,5 +212,6 @@ async function unreconciled(client, days) {
 module.exports = {
   insertJob, getJob, getJobByCode, openJobForParty, openJobForEntity, latestReprintNo, markPrinted, transitionJob,
   insertIngest, lockIngest, lockJob, getIngest, updateIngest, listQueue, hasReconciledScan,
+  fromSigner, signerOf, waitingCopies, lastCopy, reviewFiles, fileOfPaper,
   unreconciled,
 };

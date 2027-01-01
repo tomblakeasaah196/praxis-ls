@@ -298,8 +298,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONTRACT_TEXT_FROZEN` | 422 | — |
 | `CONVERSATION_ELSEWHERE` | 422 | — |
 | `CONVERSATION_GONE` | — | — |
+| `COPY_ANSWERED` | 409 | — |
 | `COPY_EMAILS_GONE` | 409 | — |
 | `COPY_EMAIL_NOT_IN_CONVERSATION` | 422 | — |
+| `COPY_FULL` | — | — |
 | `COPY_NOT_READY` | 409 | — |
 | `COPY_NOT_RETRYABLE` | 409 | — |
 | `COPY_NOT_WITHDRAWABLE` | 409 | — |
@@ -690,6 +692,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_NUMBERED` | — | — |
 | `NOT_ON_FILE` | 422 | — |
 | `NOT_ON_ORDER` | — | — |
+| `NOT_ON_PAPER` | — | — |
 | `NOT_ON_THE_CALL_NOW` | 409 | — |
 | `NOT_ON_THIS_CALL` | 409 | — |
 | `NOT_ON_THIS_FILE` | 409 | — |

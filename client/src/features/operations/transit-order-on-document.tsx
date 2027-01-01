@@ -29,7 +29,7 @@ export default function TransitOrderOnDocument({ id, onChanged }: { id: string; 
   return (
     <div className="flex flex-col gap-4">
       <OrderActions order={order} beside onEdit={(unlock) => setEditing({ unlock })} onChanged={refresh} />
-      <OrderStanding order={order} />
+      <OrderStanding order={order} onChanged={refresh} />
       {editing ? <TransitForm row={order} unlock={editing.unlock} onClose={() => setEditing(null)} onSaved={refresh} /> : null}
     </div>
   );

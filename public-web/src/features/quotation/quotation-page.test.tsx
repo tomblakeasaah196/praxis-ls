@@ -2,9 +2,14 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QuotationPage } from "@/features/quotation/quotation-page";
-import { en, fr } from "@/features/quotation/quotation-copy";
+import { en as ownEn, fr as ownFr } from "@/features/quotation/quotation-copy";
+import { en as sharedEn, fr as sharedFr } from "@/components/signing/signing-copy";
 import { en as port } from "@/components/ui/port-copy";
 import { setLang } from "@/lib/i18n";
+
+/** The page's own words, and those the two links share. */
+const en = { ...sharedEn, ...ownEn };
+const fr = { ...sharedFr, ...ownFr };
 
 /**
  * The public quotation link `/q/<token>` (Sales lean revamp PR 6, guide §3.4

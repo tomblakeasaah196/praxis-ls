@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Card } from "@/components/ui/card";
 import { StepBar } from "@/components/ui/workflow";
+import { ReturnedCopyOnRecord } from "@/features/vault/returned-copy";
 import { money } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type { TransitOrder } from "@/lib/operations-api";
@@ -17,7 +18,7 @@ import { PaperSignatures } from "./paper-signatures";
 import { paperHint } from "./paper-words";
 import { cargoMismatch, orderStep } from "./transit-order-model";
 
-export function OrderStanding({ order, onCargo }: { order: TransitOrder; /** Opens the cargo, where there is one to open. */ onCargo?: () => void }) {
+export function OrderStanding({ order, onCargo, onChanged }: { order: TransitOrder; /** Opens the cargo, where there is one to open. */ onCargo?: () => void; onChanged: () => void }) {
   const step = orderStep(order);
   return (
     <div className="space-y-4">
@@ -61,6 +62,7 @@ export function OrderStanding({ order, onCargo }: { order: TransitOrder; /** Ope
           })}
         </Callout>
       ) : null}
+      <ReturnedCopyOnRecord entityRef={`transit_order:${order.transit_order_id}`} asked={Boolean(order.out_for_signature)} onChanged={onChanged} />
       <PaperSignatures order={order} />
     </div>
   );

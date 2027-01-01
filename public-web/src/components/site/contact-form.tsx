@@ -9,8 +9,8 @@ import { UploadList } from "@/components/ui/upload-list";
 import { DocumentIcon } from "@/components/ui/icons";
 import type { HumanState } from "@/components/site/human-check";
 import { withChunkReload } from "@/lib/report";
-import { sendContactEnquiry } from "@/lib/intake-upload";
-import { useIntake } from "@/lib/use-intake";
+import { contactEnquiries, type ContactEnquiry } from "@/lib/intake-api";
+import { sendIntake, useIntake } from "@/lib/use-intake";
 import { useUpload } from "@/lib/use-upload";
 
 /** The bot check, loaded apart so the contact page's first paint stays inside
@@ -97,8 +97,9 @@ export function ContactForm({
 
   const intake = useIntake<{ received: boolean; reference: string }>({
     send: (body, startedAt) =>
-      sendContactEnquiry(
-        body as Parameters<typeof sendContactEnquiry>[0],
+      sendIntake(
+        contactEnquiries,
+        body as ContactEnquiry,
         startedAt,
         (pct) => upload.setProgress(pct),
       ),

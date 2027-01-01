@@ -34,6 +34,16 @@ const reject = body(z.object({
   reason: z.string().min(1).max(500).optional().nullable(),
 }).strict());
 
+/** What the client wrote by hand on a paper that prints it. The same limit as online (signature_public). */
+const confirmCopy = body(z.object({
+  comments: z.string().trim().max(1000, "This text is too long.").optional().nullable(),
+}).strict());
+
+/** The client reads it: a copy is never refused without saying why. */
+const refuseCopy = body(z.object({
+  reason: z.string().trim().min(3, "Say what is wrong with the copy.").max(400, "This text is too long."),
+}).strict());
+
 const listQueryShape = z.object({
   limit: z.coerce.number().int().min(1).max(500).optional(),
 }).strict();
@@ -47,4 +57,4 @@ const schemas = {
   aiPrinted: z.object({ print_job_id: z.string().guid() }),
 };
 
-module.exports = { issue, ingest, decode, bind, reject, listQuery, empty, schemas };
+module.exports = { issue, ingest, decode, bind, reject, confirmCopy, refuseCopy, listQuery, empty, schemas };
