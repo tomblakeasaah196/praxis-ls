@@ -18,6 +18,7 @@
  * fields: the starter roles are the templates.
  */
 
+import { useListFilters } from "@/lib/use-list-filters";
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { tr, trc, tv } from "@/lib/i18n";
@@ -34,9 +35,9 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill } from "@/components/ui/pill";
 import { useList, errMsg } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
-import { MoreMenu } from "@/components/ui/more-menu";
-import { DropdownItem } from "@/components/ui/dropdown-menu";
-import { StatusTotals } from "@/components/status-totals";
+import { WorksheetActions } from "@/components/worksheet/worksheet-actions";
+import { StateTiles } from "@/components/state-tiles";
+import { SearchField } from "@/components/ui/search-field";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useCan } from "@/lib/route-access";
@@ -248,23 +249,17 @@ function RolePage({
         title={roleName(role.name)}
         description={role.description || undefined}
         action={
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={onBack}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={onBack}>
               {tr("All Roles")}
             </Button>
-            {can("edit") && !ceo && (
-              <Button variant="outline" onClick={() => setEditing(true)}>
-                {tr("Edit Role")}
-              </Button>
-            )}
-            {/* A starter role can be copied, never deleted. */}
-            {can("delete") && !role.is_system && (
-              <MoreMenu label={tv("Role Actions: {{name}}", { name: roleName(role.name) })}>
-                <DropdownItem destructive onSelect={() => setDeleting(true)}>
-                  {tr("Delete")}
-                </DropdownItem>
-              </MoreMenu>
-            )}
+            <WorksheetActions
+              menuLabel={tv("Role Actions: {{name}}", { name: roleName(role.name) })}
+              change={can("edit") && !ceo ? { kind: "edit", label: tr("Edit Role"), onSelect: () => setEditing(true) } : null}
+              // A starter role can be copied, never deleted.
+              destructive={[can("delete") && !role.is_system && { label: tr("Delete"), onSelect: () => setDeleting(true) }]}
+              onChanged={load}
+            />
           </div>
         }
       />
@@ -364,8 +359,8 @@ export function RolesPage() {
   const [params, setParams] = useSearchParams();
   const { rows, error, loading, reload } = useList<Role>("/roles");
   const [creating, setCreating] = React.useState(false);
-  const [q, setQ] = React.useState("");
-  const [origin, setOrigin] = React.useState("");
+  const find = useListFilters(["origin"]);
+  const { q, origin } = find.asked;
   const all = React.useMemo(() => rows || [], [rows]);
   const openId = params.get("role");
   const open = openId ? all.find((r) => r.role_id === openId) : null;
@@ -406,16 +401,11 @@ export function RolesPage() {
 
   // Every role is here (the server sends them whole, for the pickers), so the
   // search and the totals are this screen's own.
-  const word = q.trim().toLowerCase();
+  const word = q.toLowerCase();
   const found = all.filter((r) =>
     [r.name, roleName(r.name), r.description].some((t) => String(t || "").toLowerCase().includes(word)),
   );
   const isStarter = (r: Role) => Boolean(r.is_system);
-  const figures = {
-    all: found.length,
-    starter: found.filter(isStarter).length,
-    yours: found.filter((r) => !isStarter(r)).length,
-  };
   const shown = found.filter((r) => !origin || isStarter(r) === (origin === "STARTER"));
 
   return (
@@ -428,26 +418,16 @@ export function RolesPage() {
       />
       <HubTabs />
       <LiveRolesNotice className="mb-4" />
-      <StatusTotals
-        of={{ figures: rows && figures }}
+      <StateTiles
         value={origin}
-        onChange={setOrigin}
-        totals={[
-          ["", tr("Roles")],
-          ["STARTER", trc("Starter", "roles")],
-          ["YOURS", trc("Yours", "roles")],
+        onPick={(picked) => find.set("origin", picked)}
+        tiles={[
+          { value: "", label: tr("Roles"), count: found.length },
+          { value: "STARTER", label: trc("Starter", "roles"), count: found.filter(isStarter).length },
+          { value: "YOURS", label: trc("Yours", "roles"), count: found.filter((r) => !isStarter(r)).length },
         ]}
       />
-      <div className="mb-3 flex justify-end">
-        <Input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          aria-label={tr("Search roles")}
-          placeholder={tr("Search roles")}
-          className="w-full max-w-xs"
-        />
-      </div>
+      <SearchField {...find.search} label={tr("Search roles")} placeholder={tr("Search roles")} className="mb-3 sm:max-w-sm" />
       <DataList
         columns={columns}
         rows={rows && shown}
@@ -455,7 +435,7 @@ export function RolesPage() {
         loading={loading}
         rowKey={(r) => r.role_id}
         onRowClick={(r) => openRole(r.role_id)}
-        empty={word || origin ? { title: tr("No role matches") } : { title: tr("No roles yet") }}
+        empty={find.narrowed ? { title: tr("No role matches") } : { title: tr("No roles yet") }}
       />
       {creating && (
         <RoleForm

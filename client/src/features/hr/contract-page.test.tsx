@@ -147,13 +147,41 @@ describe("ContractPage", () => {
     expect(screen.getByText("Calculated")).toBeInTheDocument();
     expect(screen.getByText("Missing")).toBeInTheDocument();
     expect(screen.getByText("The job title is missing.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Issue Contract/ })).toBeDisabled();
     // The contract's own pages, beside the editor.
     expect(await findSheet({ name: "Contract Preview, Page 2 of 2" })).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
     // Opening is not a change: nothing is written back until something is typed.
     await new Promise((r) => setTimeout(r, 1100));
     expect(updateContract).not.toHaveBeenCalled();
+  });
+
+  it("names what is missing when Issue is pressed too early, and asks the server nothing", async () => {
+    const user = userEvent.setup();
+    setContractStatus.mockClear();
+    open();
+    await user.click(await screen.findByRole("button", { name: "Issue Contract" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The job title is missing.");
+    await waitFor(() => expect(screen.getByRole("textbox", { name: /Job Title/ })).toHaveFocus());
+    expect(setContractStatus).not.toHaveBeenCalled();
+  });
+
+  it("has one main button, the company's signature, and the rest behind the dots", async () => {
+    const user = userEvent.setup();
+    open({
+      "/contracts/c1/workspace": at({ status: "ISSUED" }),
+      "/contracts/c1/send-to-sign": { external_signing: true, addresses: [{ email: "a@example.test", where: ["WORK"] }] },
+    });
+    expect(await screen.findByRole("button", { name: "Sign for the Company" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send for Signature" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Contract actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Send for Signature" })).toHaveAttribute("data-disabled");
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Send for Signature", "Mark Signed", "Print", "End Contract"]);
+  });
+
+  it("offers the renewal of a term that is over as the next step", async () => {
+    open({ "/contracts/c1/workspace": at({ status: "SIGNED", end_on: "2026-01-31" }) });
+    expect(await screen.findByRole("button", { name: "Renew" })).toBeInTheDocument();
   });
 
   it("saves a typed job title to its column, not to fields", async () => {
@@ -190,7 +218,7 @@ describe("ContractPage", () => {
       }),
     });
     expect(await screen.findByRole("heading", { level: 1, name: "Employment Contract" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Open PDF/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "View" })).toBeNull();
     expect(screen.queryByTitle("Contract Preview")).toBeNull();
     expect(screen.queryByText(/250,000/)).toBeNull();
   });
@@ -229,7 +257,7 @@ describe("ContractPage", () => {
   it("deletes a draft after asking, and writes nothing back to it (PEO-10)", async () => {
     const user = userEvent.setup();
     open();
-    await user.click(await screen.findByRole("button", { name: "More Actions" }));
+    await user.click(await screen.findByRole("button", { name: "Contract actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete Draft" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete Draft" }));
     await waitFor(() => expect(deleteContract).toHaveBeenCalledWith("c1"));
@@ -244,7 +272,7 @@ describe("ContractPage", () => {
     setContractStatus.mockClear();
     open({ "/contracts/c1/workspace": at({ status }) });
     const press = async (answer: string) => {
-      await user.click(await screen.findByRole("button", { name: "More Actions" }));
+      await user.click(await screen.findByRole("button", { name: "Contract actions" }));
       await user.click(await screen.findByRole("menuitem", { name: item }));
       await user.click(within(await screen.findByRole("dialog", { name: question })).getByRole("button", { name: answer }));
     };
@@ -261,7 +289,7 @@ describe("ContractPage", () => {
       routes: { ...routes, "/contracts/c1/workspace": at({ status: "SIGNED", end_on: "2099-12-31" }), "/contracts/c2/workspace": at({ hr_contract_id: "c2" }) },
       path: "/hr/contracts/c1",
     });
-    await user.click(await screen.findByRole("button", { name: "More Actions" }));
+    await user.click(await screen.findByRole("button", { name: "Contract actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Renew" }));
     expect(renewContract).not.toHaveBeenCalled();
     await user.click(await screen.findByRole("button", { name: "Create the Renewal" }));
@@ -272,7 +300,7 @@ describe("ContractPage", () => {
   it("offers no Renew on a permanent contract", async () => {
     const user = userEvent.setup();
     open({ "/contracts/c1/workspace": at({ status: "SIGNED", end_on: null }) });
-    await user.click(await screen.findByRole("button", { name: "More Actions" }));
+    await user.click(await screen.findByRole("button", { name: "Contract actions" }));
     expect(await screen.findByRole("menuitem", { name: "End Contract" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Renew" })).toBeNull();
   });
@@ -283,7 +311,7 @@ describe("ContractPage", () => {
       const user = userEvent.setup();
       deleteContract.mockImplementationOnce(answer as never);
       const { unmount } = renderScreen(<Screens />, { routes, path: "/hr/contracts/c1" });
-      await user.click(await screen.findByRole("button", { name: "More Actions" }));
+      await user.click(await screen.findByRole("button", { name: "Contract actions" }));
       await user.click(await screen.findByRole("menuitem", { name: "Delete Draft" }));
       await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete Draft" }));
       expect(await screen.findByText("/hr/employees?view=contracts")).toBeInTheDocument();

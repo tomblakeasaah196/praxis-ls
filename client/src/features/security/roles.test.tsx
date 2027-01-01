@@ -65,8 +65,8 @@ describe("the list of roles", () => {
     expect(names()).toEqual(["Operations"]);
     await u.click(screen.getByRole("button", { name: "Roles: 2" }));
     await u.type(screen.getByRole("searchbox", { name: "Search roles" }), "receives");
+    expect(await screen.findByRole("button", { name: "Roles: 1" })).toBeInTheDocument();
     expect(names()).toEqual(["Dock Team"]);
-    expect(screen.getByRole("button", { name: "Roles: 1" })).toBeInTheDocument();
   });
 });
 

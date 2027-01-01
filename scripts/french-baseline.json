@@ -348,12 +348,6 @@
   "Vehicle list width",
   "Vehicle sections"
  ],
- "client/src/features/fleet/work-orders.tsx": [
-  "New Work Order",
-  "No work orders",
-  "Open one to start logging maintenance.",
-  "What needs doing"
- ],
  "client/src/features/help/guide-body.tsx": [
   "${…}:"
  ],
@@ -450,20 +444,7 @@
   "filled in"
  ],
  "client/src/features/procurement/goods-received.tsx": [
-  "GRN ${…}",
-  "Lines",
-  "New GRN",
-  "No goods received",
-  "Pending",
-  "Purchase Order",
-  "Receipt notes (GRN) against purchase orders.",
-  "Receipts",
-  "Record receipt when a PO is delivered.",
-  "Ref",
-  "Send to warehouse",
-  "Sent",
-  "Supplier Inv. Ref",
-  "Warehouse"
+  "No goods received"
  ],
  "client/src/features/procurement/purchase-orders.tsx": [
   "No purchase orders"
@@ -1318,7 +1299,6 @@
   "one of {{WINDOWS}}"
  ],
  "src/modules/commercial/quotation_public/quotation_public.service.js": [
-  "Accept the quotation first",
   "This link is not valid",
   "This quotation cannot be accepted online. Reply to the email… #82194621",
   "This quotation has already been answered",
@@ -1531,7 +1511,6 @@
  ],
  "src/modules/hr/onboarding/onboarding.service.js": [
   "One step is already done on this checklist, so it is kept as… #e29ea816",
-  "Still outstanding: {{b}}",
   "This checklist is already cancelled.",
   "This checklist is complete, so it cannot be cancelled.",
   "This checklist was not raised from a template, so its dates… #e0b4744e",

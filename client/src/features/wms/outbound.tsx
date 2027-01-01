@@ -3,18 +3,18 @@
  * own page (`outbound-360.tsx`), where it is picked, packed and dispatched
  * (APP-51, owner 31/12/2026).
  */
-import { pageShell } from "@/lib/layout";
 import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
-import { PageHeader, DataList, type Column } from "@/components/data-list";
+import type { Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { RecordSheet } from "@/components/record-sheet";
-import { RegisterSearch } from "@/components/register-search";
-import { StatusTotals } from "@/components/status-totals";
+import { ListPage } from "@/components/list-page";
+import { StateTiles } from "@/components/state-tiles";
+import { SearchField } from "@/components/ui/search-field";
 import { useRegister } from "@/lib/use-register";
-import { useNarrowed } from "@/lib/use-narrowed";
+import { useListFilters } from "@/lib/use-list-filters";
 import { useRecordOpener } from "@/lib/record-360";
 import { dateFmt, enumLabel, num } from "@/lib/format";
 import * as api from "@/lib/wms-api";
@@ -25,8 +25,8 @@ import { OUTBOUND_LIST, OUTBOUND_TONE, outboundRef, outboundTitle } from "./outb
 
 export function OutboundPage() {
   const can = useCan("MOD-36");
-  const by = useNarrowed();
-  const orders = useRegister<api.OutboundOrder>(api.OUTBOUND_PATH, { q: by.q, status: by.status }, { opensBy: "-created_at" });
+  const find = useListFilters(["status"]);
+  const orders = useRegister<api.OutboundOrder>(api.OUTBOUND_PATH, find.asked, { opensBy: "-created_at", bringForward: false, pageInAddress: true });
   const { openRecord, sheetId, sheetRecord, closeSheet } = useRecordOpener(OUTBOUND_LIST, orders.rows, (o) => o.outbound_order_id);
   const [creating, setCreating] = React.useState(false);
 
@@ -59,51 +59,50 @@ export function OutboundPage() {
   ];
 
   return (
-    <section className={pageShell.wide}>
-      <PageHeader
-        eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
-        title={tr("Outbound")}
-        description={tr("Pick, pack and dispatch the orders that leave the warehouse.")}
-        action={
-          can("create") && (
-            <Button onClick={() => void newOrder()} loading={creating}>
-              {tr("New Order")}
-            </Button>
-          )
-        }
-      />
-      <HubTabs />
-      <StatusTotals
-        of={orders}
-        value={by.status}
-        onChange={by.setStatus}
-        totals={[
-          ["", trc("Orders", "warehouse")],
-          ["CREATED", enumLabel("CREATED")],
-          ["PICKING", enumLabel("PICKING"), "info"],
-          ["PACKED", enumLabel("PACKED"), "warn"],
-          ["DISPATCHED", enumLabel("DISPATCHED"), "ok"],
-          ["CANCELLED", enumLabel("CANCELLED"), "bad"],
-        ]}
-      />
-      <RegisterSearch by={by} label={tr("Search outbound orders")} />
-      <DataList
-        {...orders.table}
-        columns={cols}
-        rowKey={(o) => o.outbound_order_id}
-        onRowClick={openRecord}
-        empty={
-          by.on
-            ? { title: tr("No outbound order matches that") }
-            : { title: tr("No outbound orders"), hint: tr("Create an order to start picking.") }
-        }
-      />
+    <ListPage<api.OutboundOrder>
+      eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
+      title={tr("Outbound")}
+      description={tr("Pick, pack and dispatch the orders that leave the warehouse.")}
+      action={
+        can("create") && (
+          <Button onClick={() => void newOrder()} loading={creating}>
+            {tr("New Order")}
+          </Button>
+        )
+      }
+      tabs={<HubTabs />}
+      kpis={
+        <StateTiles
+          value={find.asked.status}
+          onPick={(state) => find.set("status", state)}
+          tiles={[
+            { value: "", label: trc("Orders", "warehouse"), count: orders.figure("all") },
+            { value: "CREATED", label: enumLabel("CREATED"), count: orders.figure("created") },
+            { value: "PICKING", label: enumLabel("PICKING"), count: orders.figure("picking"), tone: "info" },
+            { value: "PACKED", label: enumLabel("PACKED"), count: orders.figure("packed"), tone: "warn" },
+            { value: "DISPATCHED", label: enumLabel("DISPATCHED"), count: orders.figure("dispatched"), tone: "ok" },
+            { value: "CANCELLED", label: enumLabel("CANCELLED"), count: orders.figure("cancelled"), tone: "bad" },
+          ]}
+        />
+      }
+      toolbar={<SearchField {...find.search} label={tr("Search outbound orders")} placeholder={tr("Search by client, file or goods…")} className="sm:max-w-sm" />}
+      {...orders.table}
+      columns={cols}
+      rowKey={(o) => o.outbound_order_id}
+      onRowClick={openRecord}
+      empty={{ title: tr("No outbound orders"), hint: tr("Create an order to start picking.") }}
+      filtered={find.narrowed}
+      emptyFiltered={{
+        title: tr("No Matching Outbound Orders"),
+        action: <Button variant="outline" onClick={find.clear}>{tr("Clear Filters")}</Button>,
+      }}
+    >
       {sheetId ? (
         <RecordSheet title={sheetRecord ? outboundTitle(sheetRecord) : tr("Outbound Order")} onClose={closeSheet}>
           {(named) => <Outbound360 id={sheetId} variant="modal" onNamed={named} onChanged={orders.reload} />}
         </RecordSheet>
       ) : null}
-    </section>
+    </ListPage>
   );
 }
 

@@ -38,6 +38,7 @@ import { JobTitleSelect } from "@/components/job-title-select";
 import { Markdown } from "@/components/markdown";
 import { useConfirm, type ConfirmOptions } from "@/components/ui/use-confirm";
 import { RecordDetails } from "@/components/record-details";
+import { WorksheetActions, type WorksheetStep } from "@/components/worksheet/worksheet-actions";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateTimeFmt, dateFmt, enumLabel, labelOf } from "@/lib/format";
 import { normTitle } from "@/lib/job-titles";
@@ -699,6 +700,14 @@ export function TrainingSessionPage() {
 
   const canEdit = can("edit");
   const live = t.status === "LIVE";
+  const planned = t.status === "SCHEDULED";
+  const start: WorksheetStep | null =
+    planned && mayMove("LIVE") ? { label: tr("Start Session"), onSelect: () => void move("LIVE"), loading: busy === "LIVE" } : null;
+  const end: WorksheetStep | null =
+    (planned || live) && mayMove("DONE") ? { label: tr("End Session"), onSelect: () => void move("DONE"), loading: busy === "DONE" } : null;
+  // Its time is past and nobody started it here: it is ended, with the times it really ran.
+  const over = planned && !!t.ends_at && new Date(t.ends_at).getTime() < Date.now();
+  const [next, other] = over && end ? [end, start] : [start || end, start && end];
   return (
     <section className={`${pageShell.wide} space-y-4 pb-10`}>
       {back}
@@ -708,26 +717,15 @@ export function TrainingSessionPage() {
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone={STATUS_TONE[t.status] || "mute"}>{enumLabel(t.status, "session")}</Pill>
-            {t.status === "SCHEDULED" && mayMove("LIVE") && (
-              <Button loading={busy === "LIVE"} disabled={!!busy} onClick={() => move("LIVE")}>
-                {tr("Start Session")}
-              </Button>
-            )}
-            {(t.status === "SCHEDULED" || live) && mayMove("DONE") && (
-              <Button variant={live ? "default" : "outline"} loading={busy === "DONE"} disabled={!!busy} onClick={() => move("DONE")}>
-                {tr("End Session")}
-              </Button>
-            )}
-            {canEdit && t.status === "SCHEDULED" && (
-              <Button variant="outline" onClick={() => setEditing(true)}>
-                {tr("Edit")}
-              </Button>
-            )}
-            {(t.status === "SCHEDULED" || live) && mayMove("CANCELLED") && (
-              <Button variant="ghost" loading={busy === "CANCELLED"} disabled={!!busy} onClick={() => move("CANCELLED")}>
-                {tr("Cancel Session")}
-              </Button>
-            )}
+            <WorksheetActions
+              menuLabel={tr("Session actions")}
+              next={next}
+              change={canEdit && planned ? { kind: "edit", onSelect: () => setEditing(true) } : null}
+              more={[other]}
+              destructive={[(planned || live) && mayMove("CANCELLED") && { label: tr("Cancel Session"), onSelect: () => void move("CANCELLED") }]}
+              busy={!!busy}
+              onChanged={() => void session.reload()}
+            />
           </div>
         }
       />

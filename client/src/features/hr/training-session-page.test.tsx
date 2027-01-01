@@ -189,7 +189,7 @@ describe("TrainingSessionPage", () => {
 
   // HIR-48: ended without having been started, it wrote down this very minute.
   it.each([
-    ["Start Session", { status: "SCHEDULED", opened_at: null }, "Start this session?", "LIVE"],
+    ["Start Session", { status: "SCHEDULED", opened_at: null, starts_at: "2099-01-10T08:00:00Z", ends_at: "2099-01-10T10:00:00Z" }, "Start this session?", "LIVE"],
     ["End Session", { status: "LIVE", opened_at: "2026-12-01T09:00:00Z" }, "End this session?", "DONE"],
   ])("%s asks first, and does nothing on Cancel", async (button, over, question, to) => {
     const user = userEvent.setup();
@@ -200,6 +200,19 @@ describe("TrainingSessionPage", () => {
     await user.click(screen.getByRole("button", { name: button }));
     await user.click(within(await screen.findByRole("dialog", { name: question })).getByRole("button", { name: button }));
     await waitFor(() => expect(status).toHaveBeenCalledWith("t1", to));
+  });
+
+  it("has one main button: Start before its time, End once it is over, the other behind the dots", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderSession({ status: "SCHEDULED", opened_at: null, starts_at: "2099-01-10T08:00:00Z", ends_at: "2099-01-10T10:00:00Z" });
+    expect(await screen.findByRole("button", { name: "Start Session" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "End Session" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Session actions" }));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["End Session", "Cancel Session"]);
+    unmount();
+    renderSession({ status: "SCHEDULED", opened_at: null, starts_at: "2024-12-16T08:00:00Z", ends_at: "2024-12-16T10:00:00Z" });
+    expect(await screen.findByRole("button", { name: "End Session" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start Session" })).toBeNull();
   });
 
   it("asks when it really ran if it was never started here", async () => {

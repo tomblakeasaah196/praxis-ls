@@ -4,14 +4,14 @@
  *
  * Publish is the next step of a draft, so it is the page's main button until
  * something is typed: then Save is, because publishing sends what was SAVED and
- * not what is in the boxes. Unpublish and Delete are behind the three dots. The
- * server decides who may (`edit` on MOD-80) exactly as it did from the list.
+ * not what is in the boxes. Pressed too early it says what it waits for.
+ * Unpublish and Delete are behind the three dots. The server decides who may
+ * (`edit` on MOD-80) exactly as it did from the list.
  */
 import * as React from "react";
-import { Button } from "@/components/ui/button";
-import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
-import { MoreMenu } from "@/components/ui/more-menu";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { useToast } from "@/components/ui/toast";
+import { WorksheetActions } from "@/components/worksheet/worksheet-actions";
 import { errMsg, useRefresh } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { tr, tv } from "@/lib/i18n";
@@ -37,6 +37,7 @@ export function ArticleActions({
   onError: (message: string | null) => void;
 }) {
   const can = useCan("MOD-80");
+  const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = React.useState(false);
   const refresh = useRefresh();
@@ -63,6 +64,7 @@ export function ArticleActions({
   }
 
   async function publish(on: boolean) {
+    if (on && waits) return toast.info(waits);
     const ahead = article.published_at && new Date(article.published_at).getTime() > Date.now();
     const ok = await confirm({
       title: on ? tr("Publish this article?") : tr("Take this article off the site?"),
@@ -91,33 +93,16 @@ export function ArticleActions({
 
   if (!can("edit")) return null;
   return (
-    <>
-      {!live && (
-        // Disabled rather than hidden: a writer needs to know the button
-        // exists and what it is waiting for, which the title says.
-        <Button
-          variant={dirty ? "outline" : "default"}
-          loading={busy}
-          disabled={busy || !!waits}
-          title={waits}
-          onClick={() => void publish(true)}
-        >
-          {tr("Publish")}
-        </Button>
-      )}
-      <MoreMenu label={tr("More Actions")} disabled={busy}>
-        {live && (
-          <>
-            <DropdownItem onSelect={() => void publish(false)}>{tr("Unpublish")}</DropdownItem>
-            <DropdownSeparator />
-          </>
-        )}
-        {/* The server refuses to delete what is on the site: unpublish it first. */}
-        <DropdownItem destructive disabled={live} onSelect={() => void remove()}>
-          {tr("Delete")}
-        </DropdownItem>
-      </MoreMenu>
+    <WorksheetActions
+      menuLabel={tr("Article actions")}
+      next={live ? null : { label: tr("Publish"), onSelect: () => void publish(true), quiet: dirty, loading: busy }}
+      more={[live && { label: tr("Unpublish"), onSelect: () => void publish(false) }]}
+      // The server refuses to delete what is on the site: unpublish it first.
+      destructive={[{ label: tr("Delete"), onSelect: () => void remove(), disabled: live }]}
+      busy={busy}
+      onChanged={onChanged}
+    >
       {confirmDialog}
-    </>
+    </WorksheetActions>
   );
 }
