@@ -216,9 +216,10 @@ const CASES = {
       "status.CONVERTED", "switchRequests", "switchQuotations", "back", "details",
       "service", "route", "incoterm", "validUntil", "paymentTerms", "onReceipt",
       "request", "file", "pricing", "ttc", "download", "ask",
-      "acceptTitle", "declineSend",
+      "acceptTitle", "declineSend", "originTitle", "originSend",
     ],
     PROSE: [
+      "originBody", "originSent",
       "sub", "noneHint", "awaiting", "daysAfterInvoice", "accepted", "declined",
       "declinedTitle", "signAgree",
     ],
@@ -716,7 +717,7 @@ const CASES = {
       "declined", "failed", "answeredAlready", "expired", "otp.OTP_INVALID",
       "otp.OTP_EXPIRED", "otp.OTP_EXHAUSTED", "otp.OTP_NOT_ISSUED", "otp.OTP_COOLDOWN",
       "otp.OTP_REQUIRED", "unavailable", "unavailableHint", "signingUnavailable",
-      "ship.body", "ship.datePlaceholder",
+      "ship.body", "ship.bodyAsked", "ship.datePlaceholder",
     ],
   },
   "site.sign": {

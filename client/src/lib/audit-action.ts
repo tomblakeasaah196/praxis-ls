@@ -287,6 +287,7 @@ const SPECIALS_FR: Record<string, string> = {
   "dossier.in_charge": "Désignation du responsable d'un dossier",
   "dossier.report": "Téléchargement du rapport d'un dossier",
   "dossier.shipment_start": "Report des réponses d'expédition du client sur un dossier",
+  "dossier.origin_unknown": "Le client ne sait pas encore d'où part la marchandise",
   "regie.write_off": "Passage en perte d'une avance à justifier",
   "sop.new_version": "Nouvelle version d'une procédure",
   "vacancy.deleted_permanently": "Suppression définitive d'une offre d'emploi",
