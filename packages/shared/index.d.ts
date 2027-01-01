@@ -990,6 +990,7 @@ export declare namespace extraCharge {
     zone?: string | null;
     leave_on?: string | null;
     return_days?: number | null;
+    discount_percent?: number | null;
     free_port_days?: number | null;
     free_empty_days?: number | null;
   };

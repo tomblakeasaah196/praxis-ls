@@ -247,7 +247,15 @@ describe("tax and discount", () => {
   test("a discount is tried on what the shipping line bills, and nothing else", () => {
     const r = run({ discountPercent: 30, returnDays: 6 });
     const byLine = charge(r, "DEMURRAGE").amount + charge(r, "DETENTION").amount;
-    expect(r.discount).toEqual({ percent: 30, on: byLine, amount: Math.round(byLine * 0.3), total: r.total - Math.round(byLine * 0.3) });
+    expect(r.discount).toEqual({ percent: 30, on: byLine, amount: Math.round(byLine * 0.3), total: r.total - Math.round(byLine * 0.3), vat: expect.any(Number), total_with_vat: expect.any(Number) });
+  });
+
+  test("what is left to pay has its VAT counted after the discount", () => {
+    const { discount: d, vat } = run({ discountPercent: 30, returnDays: 6 });
+    expect(d.vat).toBe(Math.round(d.total * 0.1925));
+    expect(d.vat).toBeLessThan(vat);
+    expect(d.total_with_vat).toBe(d.total + d.vat);
+    expect(run({ discountPercent: 0 }).discount).toBeNull();
   });
 });
 
