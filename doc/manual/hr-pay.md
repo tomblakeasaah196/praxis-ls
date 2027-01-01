@@ -164,10 +164,12 @@ Employee** their record.
 ### Approve or Reject {#pay-approve needs="MOD-17 approve"}
 
 1. Open the payroll. It reads **Submitted**.
-2. Press **Approve**, or press **Reject** and then **Reject Run**.
+2. Press **Approve**, or press **Reject** and then **Reject Run**. With an approval chain, a first step may read
+   **Validate**, and **Reject** asks for the reason: write it, then press **Reject Request**.
 
 Only the person whose turn it is sees the two buttons. Everybody else reads who the payroll waits for. The
-payroll is in [Approvals](#ctl-approvals) too, and can be answered from there.
+payroll is in [Approvals](#ctl-approvals) too. With a chain it can be answered there. With no chain,
+**Open to Answer** brings you back to this page.
 
 - With no approval chain, anybody who may approve payroll can answer, except whoever submitted it. Only the
   CEO may do both.
@@ -262,7 +264,7 @@ What you can do depends on one question: has anybody been paid?
 | Where it stands | What to do |
 |---|---|
 | **Open** or **Computed** | Correct the salary, the attendance or the deduction, then press **Recompute** |
-| **Submitted** or **Approved** | Reject it, correct, and start the month again |
+| **Submitted** or **Approved** | [Reject it](#pay-approve), correct, then start the month again. If it went back to **Computed**, press **Recompute** |
 | **Validated**, nothing paid | [Cancel it and run it again](#pay-cancel) |
 | **Paid** | [Correct the person's next payslip](#pay-correct). A payslip that was paid is never changed |
 
@@ -396,7 +398,8 @@ Press the deduction in the list to open it.
 - To stop it for a time, press the three dots, then **Pause**. Press **Resume** there when it should go on.
 - To stop it for good, press the three dots, then **Cancel Deduction**, and write the reason. What was
   taken stays taken. If the person already had the money, they keep what is left.
-- To add the signed agreement or the court order later, add the scan under **Evidence**, then press **Save**.
+- To add the signed agreement or the court order later, choose the **Legal Basis**, add the scan under
+  **Evidence**, then press **Save**.
 - If you gave the money yourself, outside Praxis, press the three dots, then **Mark as Paid Out**, and give the
   day.
 
@@ -406,7 +409,7 @@ A change after the payroll was computed asks for a **Recompute**.
 
 | Message | What it means | What to do |
 |---|---|---|
-| No signed instrument on file | The deduction has no agreement and no court order | Open the deduction and add the paper under **Evidence**, or go on knowing it can be challenged |
+| No signed instrument on file | The deduction has no agreement and no court order | Open the deduction, choose its **Legal Basis** and add the paper under **Evidence**, or go on knowing it can be challenged |
 | These instalments never clear the deduction. | The amount each month is too small for the months given | Raise one of them |
 | The employee has not signed this request yet | Their signature is missing, so it cannot be approved | Ask them to sign it in My HR |
 | A payment request *number* already covers this advance. Marking it as paid outside would pay it twice. | Finance has been asked | Let Finance pay it |
@@ -535,7 +538,7 @@ submitted the review are told at once, and it reads **Disputed**.
    ![Answering a disagreement](shot:pay-dispute)
 2. Read what they wrote.
 3. If they are right, correct the rating in the table first.
-4. Write **Your Answer**, then press **Answer and Finalise**.
+4. Write **Your Answer**, press **Answer and Finalise**, then **Send the Answer**.
 
 The review becomes **Finalised**, and the person reads your answer in My HR. You answer once, so discuss it
 with them before you write.

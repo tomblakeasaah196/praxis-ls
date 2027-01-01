@@ -174,10 +174,13 @@ document, et **Open Employee** (« Ouvrir l'employé ») sa fiche.
 
 1. Ouvrez la paie. Elle indique **Submitted**.
 2. Appuyez sur **Approve** (« Approuver »), ou sur **Reject** (« Rejeter ») puis sur **Reject Run**
-   (« Rejeter la paie »).
+   (« Rejeter la paie »). Avec un circuit d'approbation, une première étape peut indiquer **Validate**
+   (« Valider »), et **Reject** demande le motif : écrivez-le, puis appuyez sur **Reject Request** (« Rejeter la
+   demande »).
 
 Seule la personne dont c'est le tour voit les deux boutons. Les autres lisent qui la paie attend. La paie est
-aussi dans [Approbations](#ctl-approvals), et on peut y répondre.
+aussi dans [Approbations](#ctl-approvals). Avec un circuit, on peut y répondre. Sans circuit, **Open to
+Answer** (« Ouvrir pour répondre ») vous ramène à cette page.
 
 - Sans circuit d'approbation, toute personne qui peut approuver la paie peut répondre, sauf celle qui l'a
   soumise. Seul le directeur général peut faire les deux.
@@ -426,8 +429,8 @@ Appuyez sur la retenue dans la liste pour l'ouvrir.
 - Pour l'arrêter définitivement, appuyez sur les trois points, puis sur **Cancel Deduction** (« Annuler la
   retenue »), et écrivez le motif. Ce qui a été pris reste pris. Si la personne avait déjà l'argent, elle
   garde ce qui reste.
-- Pour ajouter plus tard l'accord signé ou la décision de justice, ajoutez le scan sous **Evidence**
-  (« Preuves »), puis appuyez sur **Save**.
+- Pour ajouter plus tard l'accord signé ou la décision de justice, choisissez le **Legal Basis**
+  (« Fondement juridique »), ajoutez le scan sous **Evidence** (« Preuves »), puis appuyez sur **Save**.
 - Si vous avez remis l'argent vous-même, hors de Praxis, appuyez sur les trois points, puis sur **Mark as
   Paid Out** (« Marquer comme versée »), et donnez le jour.
 
@@ -437,7 +440,7 @@ Un changement après le calcul de la paie demande un **Recompute** (« Recalcule
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No signed instrument on file (« Aucun acte signé au dossier ») | La retenue n'a ni accord ni décision de justice | Ouvrez la retenue et ajoutez le document sous **Evidence**, ou continuez en sachant qu'elle peut être contestée |
+| No signed instrument on file (« Aucun acte signé au dossier ») | La retenue n'a ni accord ni décision de justice | Ouvrez la retenue, choisissez son **Legal Basis** et ajoutez le document sous **Evidence**, ou continuez en sachant qu'elle peut être contestée |
 | These instalments never clear the deduction. (« Ces échéances ne soldent jamais la retenue. ») | Le montant mensuel est trop petit pour le nombre de mois | Augmentez l'un des deux |
 | The employee has not signed this request yet (« L'employé n'a pas encore signé cette demande ») | Il manque sa signature, donc elle ne peut pas être approuvée | Demandez-lui de signer dans Mon dossier RH |
 | A payment request *number* already covers this advance. Marking it as paid outside would pay it twice. | Les Finances ont été sollicitées | Laissez les Finances payer |
@@ -581,8 +584,8 @@ d'accord. Les RH et la personne qui a soumis l'évaluation sont informés aussit
    ![La réponse à un désaccord](shot:pay-dispute)
 2. Lisez ce que la personne a écrit.
 3. Si elle a raison, corrigez d'abord la note dans le tableau.
-4. Écrivez **Your Answer** (« Votre réponse »), puis appuyez sur **Answer and Finalise** (« Répondre et
-   finaliser »).
+4. Écrivez **Your Answer** (« Votre réponse »), appuyez sur **Answer and Finalise** (« Répondre et
+   finaliser »), puis sur **Send the Answer** (« Envoyer la réponse »).
 
 L'évaluation devient **Finalised** (« Finalisée »), et la personne lit votre réponse dans Mon dossier RH. Vous
 répondez une seule fois : parlez-en avec elle avant d'écrire.
@@ -636,7 +639,7 @@ modèle par poste. Appuyez sur **Templates** (« Modèles ») sur l'écran des �
 | Le nom d'un modèle | Par exemple *Accountant* (« Comptable ») |
 | **Default** (« Par défaut ») | Le modèle par défaut de l'entreprise : les indicateurs de toute personne dont le poste n'a pas de modèle, ou qui n'a pas d'intitulé de poste. Chaque entreprise en a un, nommé *Company Default* (« Modèle de l'entreprise ») tant que vous ne le renommez pas |
 | L'intitulé de poste | Le poste auquel le modèle s'applique |
-| **From the Role Library** (« De la bibliothèque des postes »), **Drafted by AI** (« Proposé par l'IA »), **Built In** (« Fourni ») | D'où vient le modèle. Sans aucune de ces mentions, quelqu'un de votre entreprise l'a écrit |
+| **From the Role Library** (« De la bibliothèque des postes »), **Drafted by AI** (« Proposé par l'IA »), **Built In** (« Prédéfini ») | D'où vient le modèle. Sans aucune de ces mentions, quelqu'un de votre entreprise l'a écrit |
 | Les indicateurs | Chaque indicateur, et son objectif avec son unité, par exemple *Books closed after month end (5 days)* |
 | Le nombre de postes sans modèle | Les intitulés de poste de votre personnel qui n'ont pas encore de modèle, avec **Fill Now** (« Compléter maintenant ») |
 

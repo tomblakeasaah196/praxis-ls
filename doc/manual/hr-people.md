@@ -297,7 +297,7 @@ again. To stop asking, press **Stop Asking** on the paper.
 1. Filter the list by Papers to Check, and open the person. On **Documents**, the paper reads **To Check**.
 2. Press **View** to read it.
 3. Press **Accept**. **View the File** shows it again. Type its **Document Number**, and **Expires On** when
-   it has an expiry date. It becomes **On File**.
+   it has an expiry date, then press **Accept** again. It becomes **On File**.
 4. If it is not right, press **Reject**, write **What Is Wrong**, then **Send Back**. They are told why and
    asked again.
 
@@ -452,7 +452,8 @@ A clause marked **Statutory** follows the Labour Code. Praxis warns you when you
    here, and the contract takes its number. Pressed too early, it names each empty box and opens the first.
 2. {needs="MOD-12 approve"} Press **Sign for the Company**. Praxis asks you to prove it is you, as for any
    signature. The company signs before the person, and the contract carries your signature and the company
-   seal: a note tells you before you sign if you hold neither. **Open My Signature** is where you set yours up.
+   seal: when either is missing, a note says which, and you cannot sign until you have both. **Open My Signature** is
+   where you set yours up.
    ![The Signing tab of an issued contract](shot:people-contract-signing)
 3. The person signs in one of three ways:
    - In **My HR**, when they have a login ([Contracts](#ws-my-hr-contracts)).
@@ -540,7 +541,7 @@ be given to a department.
 | **Departments**, **Reporting Lines** | The chart by department, or by who reports to whom |
 | The search box | Finds a person, a post or a department, and goes to it |
 | **Expand All**, **Collapse All** | Opens or closes every branch |
-| **Download PDF** | The chart on one page, to print or send. When your companies are kept apart, pick the company to print |
+| **Download PDF** | The chart on one page, to print or send. A CEO whose companies are kept apart picks the company to print |
 | **Add Department** | Adds one. Only for people who may change departments |
 | A department's box | Its name, its head, and the people in it |
 | **No Department** | People whose record names no department |
@@ -548,8 +549,8 @@ be given to a department.
 Press a person for a card with their status, manager, direct reports and whether they have a login. Press
 a department for its code, its head, what it sits under and its people.
 
-When your company group keeps its companies apart, each person sees their own company only, and the other
-company's CEO is at the top of the chart with the name of that company.
+When your company group keeps its companies apart, a CEO sees them all. Everybody else sees their own company
+only, with the other company's CEO at the top of the chart and the name of that company.
 
 [Watch: the organisation chart](video:emp1-your-people@05:34)
 
@@ -568,7 +569,7 @@ Their next leave request goes to the new manager. One already sent stays with th
 ### Add or Change a Department {#people-org-department needs="MOD-67 edit"}
 
 1. {needs="MOD-67 create"} Press **Add Department**. Give its name; the code is suggested. **Sits Under** is
-   the department above it. When your companies are kept apart, pick its **Company**, or **Every Company**.
+   the department above it. A CEO whose companies are kept apart also picks its **Company**, or **Every Company**.
 2. To change one, press it, then **Rename**, **Set Head** or **Move Department**. The window says what
    follows: who may see the department's records, and who approves for it.
 3. {needs="MOD-67 delete"} To take one away, press **Remove Department**. It must be empty first.

@@ -87,7 +87,7 @@ Who may decide a request:
 
 - the person the step names: the requester's line manager, for a **Line Manager** step;
 - for a step that names a role, someone who holds that role and may approve on that kind of record.
-  On clients, suppliers and your own companies, holding the role is enough;
+  On clients, suppliers, your own companies and treasury accounts, holding the role is enough;
 - the CEO, always.
 
 Nobody decides their own request. The CEO may, and Praxis records it as a CEO decision on their own
@@ -96,13 +96,14 @@ item.
 ### Review a Request {#ctl-approval-review}
 
 1. Open [Control · Approvals](/control/approvals) and press **Review** on the row. The window shows the paper
-   as it prints, its facts beside it, and the decision at the bottom.
+   as it prints, its facts beside it, and the decision at the bottom. A request with no paper, such as a leave
+   request, shows its facts alone.
    ![A request opened to be decided](shot:ctl-approval-review)
 2. Read the paper, then what stands beside it:
 
    | Part | What it shows |
    |---|---|
-   | **Details** | The facts of the record: its client or supplier, its file, its amount, its dates. For an invoice that differs from its quotation, **Why It Differs from the Quotation**. For a leave request, the days asked for and the balance |
+   | **Details** | The facts of the record: its client or supplier, its file, its amount, its dates. For an invoice that differs from its quotation, the reason, under **Difference from the Quotation**. For a leave request, the days asked for and the balance |
    | **This Request** | Who asked, since when, the approval chain and the step |
    | **Refused Before** | It was refused and sent again: who refused it, when and why |
    | **Changed Since It Was Refused** | What its author corrected in a costing since that refusal |
@@ -114,7 +115,7 @@ item.
 4. The next request opens by itself. At the bottom, *2 of 5* says where you are, and **Previous Approval**
    and **Next Approval**, the two arrows, move between them without deciding.
 
-After your answer, a message says which step is done and who decides next.
+When another step follows your answer, a message says which step is done and who decides next.
 
 A request decided on its own screen, such as a salary advance, has **Open to Answer** in place of the
 decision: it opens that screen.
@@ -145,7 +146,6 @@ rejection.
 | Your role may read this request. Another role answers it. | The step is another role's | Leave it to them |
 | The Paper Is Not Shown | You may decide, but your access does not include the paper | Ask for access to that paper, or decide on the facts |
 | You raised this. Approve it as CEO? | You are the CEO and the request is yours | **Approve as CEO**, or **Leave It** |
-| You raised this change, so someone else must approve it. | It is your own request | Leave it to your approver |
 | Say why this is rejected. | **Reason for Rejection** is empty | Write the reason: the requester reads it |
 | Approved and signed. | The paper is approved and carries your signature | Nothing |
 | Approved, but your signature could not be put on it. Open it to sign it. | The paper is approved, without your signature | Open its record and sign it there |
@@ -311,7 +311,8 @@ The severities, worst first: **Hard Block**, **Escalated**, **Red**, **Soft Bloc
      missing. **Request by Email**, in the menu of one problem, asks for that document alone;
    - **Open**, for anything else, such as a date to correct.
 3. To ask by email, check who it goes to, tick the **Documents** you need, set **Due by (Optional)** if there is a date,
-   read the message, and press **Send Request**. They reply to the email, and what they send comes back to
+   read the message, and press **Send Request**. With several documents, the button says how many, such as
+   *Request 3 Documents*. They reply to the email, and what they send comes back to
    the card, with **Approve** or **Send Back** for each file. With no answer, **Chase Again** writes a reminder
    to read before it goes, once a day at most.
 4. The flag closes at the next check once the problem is gone. Press **Run Checks** to check now.
@@ -582,7 +583,7 @@ client portal, and auditors, to your Audit Log.
 | **All Logins**, **Clients**, **Auditors** | How many of each. Press one to see only those |
 | The search box | Finds a person by their name, their email or their client |
 | **Person** | Their name and email |
-| **Portal** | **Client** and which client, or **Auditor** |
+| **Portal** | The client whose portal they open, or **Auditor** |
 | **Sign-In** | When they last signed in, **Invitation Sent**, **No Sign-In Yet**, or **Access Ended** once their last day has passed |
 | **Access Ends** | The last day they may sign in |
 | The ⋮ | **Resend Invitation**, which asks for their name first when it is missing, **Remove Access**, and for an auditor **Read Conversations** |

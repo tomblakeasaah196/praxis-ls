@@ -121,7 +121,7 @@ manque. **Fill Them In** (« Les compléter ») ouvre le formulaire. Quand il ne
    | **Reports To** (« Rend compte à ») | Son responsable, qui décide en premier de ses congés |
    | **Start Date** (« Date de début ») | Son premier jour, `04/01/2027`. S'il est à venir, la personne reste **Pending** jusque-là |
    | **Probation (Months)** (« Période d'essai (mois) ») | La durée de la période d'essai |
-   | **Working Hours** (« Heures ouvrées ») | Les jours et les heures où elle est attendue. La grille s'ouvre du lundi au vendredi, de `09:00` à `17:00` : saisissez les siennes. Le rappel de pointage arrive au début de chaque journée, et les retards se comptent à partir de là. Un jour non coché n'est jamais en retard ni absent |
+   | **Working Hours** (« Horaires de travail ») | Les jours et les heures où elle est attendue. La grille s'ouvre du lundi au vendredi, de `09:00` à `17:00` : saisissez les siennes. Le rappel de pointage arrive au début de chaque journée, et les retards se comptent à partir de là. Un jour non coché n'est jamais en retard ni absent |
    | **This person drives** (« Cette personne conduit ») | Son permis de conduire devient obligatoire, avec son numéro et ses dates |
    | **Base Salary (Monthly)** (« Salaire de base (mensuel) ») | Avant les indemnités |
    | **Paid By** (« Payé par ») | Virement, Mobile Money, espèces ou chèque, puis le compte ou le numéro |
@@ -146,7 +146,7 @@ vous n'en donnez pas une.
    Injury Rate (%)** (« Taux CNPS accidents du travail (%) »).
 3. Modifiez ce qu'il faut et enregistrez.
 
-De nouvelles **Working Hours** (« Heures ouvrées ») comptent dès aujourd'hui : les jours déjà arrêtés ne
+De nouvelles **Working Hours** (« Horaires de travail ») comptent dès aujourd'hui : les jours déjà arrêtés ne
 changent pas. Une personne sans heures enregistrées est attendue à l'ouverture de votre société.
 
 Le nom change aussi dans Users (« Utilisateurs ») et dans la messagerie. Un nouvel **Work Email** (« E-mail
@@ -321,7 +321,7 @@ Asking** (« Ne plus demander ») sur sa ligne.
    Check**.
 2. Appuyez sur **View** (« Voir ») pour le lire.
 3. Appuyez sur **Accept** (« Accepter »). **View the File** (« Voir le fichier ») le montre encore. Saisissez son **Document Number** (« Numéro du document »), et
-   **Expires On** (« Expire le ») s'il a une date d'expiration. Il passe à **On File**.
+   **Expires On** (« Expire le ») s'il a une date d'expiration, puis appuyez de nouveau sur **Accept**. Il passe à **On File**.
 4. S'il ne convient pas, appuyez sur **Reject** (« Rejeter »), écrivez **What Is Wrong** (« Ce qui ne va
    pas »), puis **Send Back** (« Renvoyer »). La personne sait pourquoi et le document lui est redemandé.
 
@@ -473,7 +473,7 @@ Un contrat peut être préparé, envoyé et signé avant le premier jour de la p
 2. La ligne du haut compte ce qui reste à compléter, puis ce qui est à vérifier. Appuyez sur un élément pour
    y aller.
 3. Dans **Details** (« Détails »), complétez chaque champ. La petite étiquette à côté d'un champ dit d'où
-   vient sa valeur : **Employee File** (« Dossier du salarié »), **Company** (« Société »), **Contract
+   vient sa valeur : **Employee File** (« Dossier de l'employé »), **Company** (« Société »), **Contract
    Defaults** (« Valeurs des contrats »), **Standard** ou **Typed Here** (« Saisi ici »). **Draft with AI**
    rédige les fonctions, que vous corrigez.
 4. Dans **Clauses**, lisez le texte. Décochez **Include in the Document** (« Inclure dans le document ») pour
@@ -492,8 +492,8 @@ Une clause marquée **Statutory** (« Prévue par la loi ») suit le Code du tra
    vous appuyez trop tôt, chaque case vide est nommée et la première s'ouvre.
 2. {needs="MOD-12 approve"} Appuyez sur **Sign for the Company** (« Signer pour la société »). Praxis vous
    demande de prouver que c'est bien vous, comme pour toute signature. L'entreprise signe avant la
-   personne, et le contrat porte votre signature et le cachet de la société : une note vous prévient avant de
-   signer s'il vous manque l'un ou l'autre. **Open My Signature** (« Ouvrir Ma signature ») est l'endroit où
+   personne, et le contrat porte votre signature et le cachet de la société : s'il vous manque l'un
+   ou l'autre, une note dit lequel, et vous ne pouvez pas signer avant d'avoir les deux. **Open My Signature** (« Ouvrir Ma signature ») est l'endroit où
    préparer la vôtre.
    ![L'onglet Signing d'un contrat émis](shot:people-contract-signing)
 3. La personne signe de l'une de ces trois façons :
@@ -588,7 +588,7 @@ une étape d'approbation peut être confiée à un département.
 | **Departments** (« Départements »), **Reporting Lines** (« Liens hiérarchiques ») | L'organigramme par département, ou selon qui rend compte à qui |
 | Le champ de recherche | Trouve une personne, un poste ou un département, et y va |
 | **Expand All** (« Tout déplier »), **Collapse All** (« Tout replier ») | Ouvre ou ferme toutes les branches |
-| **Download PDF** (« Télécharger le PDF ») | L'organigramme sur une page, à imprimer ou à envoyer. Quand vos sociétés sont tenues séparées, choisissez la société à imprimer |
+| **Download PDF** (« Télécharger le PDF ») | L'organigramme sur une page, à imprimer ou à envoyer. Un CEO dont les sociétés sont tenues séparées choisit la société à imprimer |
 | **Add Department** (« Ajouter un département ») | En ajoute un. Seulement pour ceux qui peuvent modifier les départements |
 | La case d'un département | Son nom, son responsable et les personnes qui s'y trouvent |
 | **No Department** (« Sans département ») | Les personnes dont la fiche ne nomme aucun département |
@@ -597,8 +597,8 @@ Appuyez sur une personne pour voir son statut, son responsable, ceux qui lui ren
 accès. Appuyez sur un département pour voir son code, son responsable, ce à quoi il est rattaché et ses
 membres.
 
-Quand votre groupe tient ses sociétés séparées, chacun ne voit que la sienne, et le CEO de l'autre société est en
-haut de l'organigramme, avec le nom de cette société.
+Quand votre groupe tient ses sociétés séparées, un CEO les voit toutes. Les autres ne voient que la leur, avec le
+CEO de l'autre société en haut de l'organigramme et le nom de cette société.
 
 [Vidéo : l'organigramme](video:emp1-your-people@05:34)
 
@@ -619,8 +619,8 @@ responsable qui l'a reçue.
 ### Ajouter ou modifier un département {#people-org-department needs="MOD-67 edit"}
 
 1. {needs="MOD-67 create"} Appuyez sur **Add Department**. Donnez son nom ; le code est proposé. **Sits
-   Under** (« Rattaché à ») est le département au-dessus. Quand vos sociétés sont tenues séparées, choisissez la
-   sienne sous **Company** (« Société »), ou **Every Company** (« Toutes les entreprises »).
+   Under** (« Rattaché à ») est le département au-dessus. Un CEO dont les sociétés sont tenues séparées choisit
+   aussi la sienne sous **Company** (« Société »), ou **Every Company** (« Toutes les entreprises »).
 2. Pour en modifier un, appuyez dessus, puis sur **Rename** (« Renommer »), **Set Head** (« Définir le
    responsable ») ou **Move Department** (« Déplacer le département »). La fenêtre dit ce qui suit : qui peut
    voir les dossiers du département, et qui approuve pour lui.

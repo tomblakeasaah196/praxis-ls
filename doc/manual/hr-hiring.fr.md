@@ -101,7 +101,7 @@ ligne de description, et vous laisse écrire l'annonce.
    | **Company** (« Société ») | Qui recrute. Son nom figure dans chaque e-mail aux candidats, et elle fixe la devise du salaire | Si vous avez plusieurs sociétés |
    | **Careers Photo** (« Photo carrières ») | Une image large pour la page carrières. Indiquez d'où elle vient | Non |
    | **Department** (« Département ») | Pris dans votre organigramme. La personne embauchée y commence | Non |
-   | **Employment Type** (« Type de contrat »), **Work Mode** (« Mode de travail »), **Working Hours** (« Heures ouvrées ») | Comment elle travaillera | Non |
+   | **Employment Type** (« Type de contrat »), **Work Mode** (« Mode de travail »), **Working Hours** (« Horaires de travail ») | Comment elle travaillera | Non |
    | **Probation** (« Période d'essai ») | En mois. Elle est reportée sur la fiche de la personne embauchée | Non |
    | **Find a City** (« Trouver une ville ») | Remplit d'un coup la ville, la région et le pays | Non |
    | **Positions** (« Nombre de postes ») | Combien de personnes vous voulez | Oui |

@@ -612,8 +612,8 @@ nothing happens to the employee until the answer.
 1. In **Awaiting Approval**, open the case. ![A suspension waiting for approval](shot:time-sanction-approve)
 2. Press **Approve** and confirm. It takes effect from its first day, and the employee is told. Until that
    day the sanction reads **Upcoming**.
-3. To refuse, press **Reject** and say why. Whoever recorded it is told, the query opens again, and the
-   employee never knew. The case then reads **Declined**.
+3. To refuse, press **Reject** and say why. Whoever recorded it is told, and the employee never knew. The query
+   opens again, so that another decision can be taken. A sanction with no query before it reads **Declined**.
 
 [Watch: approving a suspension](video:emp3-time-and-conduct@05:46)
 

@@ -337,13 +337,13 @@ Highlight** (« Retirer le surlignage »).
 
 1. Appuyez sur **Listen** (« Écouter »). La lecture part du haut de la page et passe à la suivante, en éclairant
    chaque phrase lue. Pour n'entendre qu'une phrase, sélectionnez-la et appuyez sur **Listen** à côté.
-2. Appuyez sur **Pause** (« Suspendre ») et **Go On** (« Continuer »), ou sur **Stop** (« Arrêter la lecture »).
+2. Appuyez sur **Pause** (« Suspendre ») et **Go On** (« Continuer »), ou sur **Stop** (« Arrêter »).
 
 La voix est celle de votre téléphone ou de votre ordinateur, et ne coûte rien.
 
 ### Demander à des personnes de lire un texte {#lib-ask}
 
-Un responsable le demande à sa propre équipe. Qui gère Training & SOPs (« Formation et procédures »), et le CEO, le
+Un responsable le demande à sa propre équipe. Qui gère Training & SOPs (« Formations et procédures »), et le CEO, le
 demandent à tout le monde.
 
 1. Ouvrez le texte dans [Library · Learning](/library/learning) et appuyez sur **Ask to Read** (« Demander de
@@ -353,13 +353,14 @@ demandent à tout le monde.
 3. Sous **Who Should Read It** (« Qui doit le lire »), cochez les personnes. Une personne sans accès à Praxis ne
    peut pas être sollicitée.
 4. Remplissez **To Read By** (« À lire pour le »), et ajoutez un message si vous le souhaitez.
-5. Appuyez sur le bouton, qui dit à combien de personnes vous le demandez, par exemple **Ask 3 People**
+5. Appuyez sur le bouton, qui dit à combien de personnes vous le demandez, par exemple *Ask 3 People*
    (« Demander à 3 personnes »).
 
 Chaque personne reçoit une tâche pour ce jour, et un rappel la veille. Elle ouvre le texte, le lit, et appuie
 sur **Mark as Read** (« Marquer comme lu ») au-dessus de la page : sa tâche est faite.
 
 **Who Has Read** (« Qui a lu »), en haut de Learning, liste ce que vous avez demandé et qui l'a lu ou pas encore.
+Qui peut le demander à tout le monde y voit les demandes de chacun.
 Sous une demande, **Stop Asking** (« Ne plus demander ») retire la tâche à celles qui ne l'ont pas lu. Vous
 recevez une notification quand tout le monde a lu.
 
@@ -388,7 +389,7 @@ Sur un texte que vous avez ajouté :
 | **Unpublish** (« Dépublier ») | Plus personne ne le lit. Il reste en brouillon |
 | **Remove** (« Retirer ») | L'envoie dans la [corbeille](#lib-trash) pour 30 jours |
 
-Un PDF classé dans la seule bibliothèque peut être déplacé ici : ouvrez-le dans Documents et appuyez sur **Move to
+Un PDF classé dans la seule bibliothèque peut être déplacé ici par qui peut le retirer : ouvrez-le dans Documents et appuyez sur **Move to
 Learning** (« Déplacer vers Apprendre »). Il quitte Documents quand vous le publiez.
 
 #### Messages que vous pouvez voir

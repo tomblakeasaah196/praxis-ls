@@ -78,7 +78,7 @@ Chacun pointe avec l'horloge en haut de chaque page ([My HR](#ws-my-hr-attendanc
 
 - Un pointage n'est jamais refusé. Quelqu'un au portail avec un mauvais réseau, ou loin du site, est
   enregistré quand même. Si quelque chose ne va pas, c'est signalé, ou mis en attente de votre décision.
-- Les jours travaillés et le début de chaque journée sont les **Working Hours** (« Heures ouvrées ») de sa
+- Les jours travaillés et le début de chaque journée sont les **Working Hours** (« Horaires de travail ») de sa
   propre fiche. Sans elles, Praxis prend l'heure d'ouverture de sa société. Dix minutes sont accordées
   avant qu'une journée soit en retard.
 - Un départ oublié se termine tout seul, deux heures après la fin de la journée de la personne. Le service
@@ -203,7 +203,7 @@ Chaque nuit, Praxis arrête la journée qui vient de se terminer : une ligne par
 ![Les présences sur un trimestre](shot:time-history)
 
 1. Ouvrez [People & HR · Attendance](/hr/attendance) et appuyez sur **History**.
-2. Choisissez **7 Days** (« 7 jours »), **This Month** (« Ce mois »), **This Quarter** (« Ce trimestre »),
+2. Choisissez **7 Days** (« 7 jours »), **This Month** (« Ce mois-ci »), **This Quarter** (« Ce trimestre »),
    **This Year** (« Cette année »), ou **Custom** (« Personnalisé ») pour vos propres dates.
 3. Affinez avec **Department** (« Département ») et **Employees** (« Employés »).
 
@@ -663,8 +663,8 @@ for Approval** (« Envoyer pour approbation »), et rien n'arrive à l'employé 
 2. Appuyez sur **Approve** (« Approuver ») et confirmez. Elle prend effet à partir de son premier jour, et
    l'employé est prévenu. Jusque-là, la sanction indique **Upcoming** (« À venir »).
 3. Pour refuser, appuyez sur **Reject** (« Rejeter ») et dites pourquoi. La personne qui l'a enregistrée est
-   prévenue, la demande d'explication se rouvre, et l'employé n'en a jamais rien su. Le dossier indique alors
-   **Declined** (« Refusé »).
+   prévenue, et l'employé n'en a jamais rien su. La demande d'explication se rouvre, pour décider de nouveau. Une
+   sanction sans demande d'explication indique **Declined** (« Refusé »).
 
 [Vidéo : approuver une suspension](video:emp3-time-and-conduct@05:46)
 

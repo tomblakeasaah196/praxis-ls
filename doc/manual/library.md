@@ -333,12 +333,13 @@ A manager asks their own team. Whoever runs Training & SOPs, and the CEO, ask an
 2. Choose **The Whole Text** or **Some Pages**, with the first and the last page.
 3. Under **Who Should Read It**, tick the people. Someone with no login cannot be asked.
 4. Set **To Read By**, and add a message if you want one.
-5. Press the button, which says how many people you ask, such as **Ask 3 People**.
+5. Press the button, which says how many people you ask, such as *Ask 3 People*.
 
 Each person gets a task for that day, and a reminder the day before. They open the text, read it, and press
 **Mark as Read** above the page: their task is done.
 
-**Who Has Read**, at the top of Learning, lists what you asked and who has read it or not yet. Under an ask,
+**Who Has Read**, at the top of Learning, lists what you asked and who has read it or not yet. Whoever may ask anybody sees everyone's
+requests there. Under an ask,
 **Stop Asking** takes the task away from those who have not read it. You get one notification when everybody
 has.
 
@@ -365,7 +366,8 @@ On a text you added:
 | **Unpublish** | Nobody reads it any more. It stays as a draft |
 | **Remove** | Sends it to the [Trash](#lib-trash) for 30 days |
 
-A PDF filed on the Library alone can be moved here: open it in Documents and press **Move to Learning**. It
+A PDF filed on the Library alone can be moved here by whoever may remove it: open it in Documents and press
+**Move to Learning**. It
 leaves Documents when you publish it.
 
 #### Messages You May See

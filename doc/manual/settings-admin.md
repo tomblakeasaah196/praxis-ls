@@ -238,7 +238,7 @@ are kept for when you publish again.
 |---|---|
 | **About** | The story on the About page: **Positioning**, **Our Story**, **How We Work**, **The Leader's Message**, **Offices**, **Who We Move For**, **Standards and Closing**, **Mission and Vision**, **Timeline**, **ESG**, **About Photographs**, **Group Leadership** and **Company Leadership** |
 | **Proof** | **Partners and Clients**, and **Certifications and Licences**: the credentials the About page, the homepage, the Trust page, the footer and the SEO and AI card show. An expired certification leaves the site by itself |
-| **Insights** | Articles and announcements. **New Article** writes one; **Import** loads one from a file. Press an article to open it: **Publish** is at the top of its page, and **Unpublish** and **Delete** are in the ⋮ |
+| **Insights** | Articles and announcements. **New Article** writes one; **Import** loads one from a file. Press an article to open it: **Publish** is at the top of its page, and **Unpublish** and **Delete** are in the ⋮. A published article is deleted only once it is unpublished |
 | **Documents** | **Trust Documents**: your policies and privacy policy, each with a draft you edit and a published copy visitors read |
 | **Social** | **Footer Links**: one link per platform. A blank link is not shown |
 | **Theme** | **Website Theme**: **Brand Colours**, **Type**, **Shape and First Impression** and **Labels**, with a light and a dark preview. Praxis darkens a colour that would be hard to read and says what it changed |
@@ -444,6 +444,7 @@ administrator can change the company's; everyone else sees them for reference.
 
 | Part | What it is |
 |---|---|
+| **This Device** | Whether calls can ring on the device you are using, even with the app closed, and what to fix if not. **Send a test ring** makes it ring |
 | **Test Calls** | For whoever may test Smart Comms: **Run the test** checks every step of a call on this device and on the server, and names the one that is broken |
 | **Call Screen** | How a voice call looks for everyone in your company: **Route**, both people joined by a line, or **Portrait**, the other person's photo, large. An administrator's choice is saved at once, and each person sees it the next time they open Praxis |
 | **Yard Noise Filter** | A stronger noise filter for calls from a noisy yard. **Company Setting** (**Filter calls by default**) applies to everyone who has not chosen; **My Preference** is yours: **Follow the Company**, **Always On** or **Always Off** |

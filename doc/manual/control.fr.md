@@ -83,7 +83,7 @@ Qui peut décider une demande :
 
 - la personne que l'étape désigne : le responsable hiérarchique du demandeur, pour une étape **Line Manager** ;
 - pour une étape qui désigne un rôle, une personne qui a ce rôle et qui peut approuver ce type de fiche. Sur
-  les clients, les fournisseurs et vos propres sociétés, avoir le rôle suffit ;
+  les clients, les fournisseurs, vos propres sociétés et les comptes de trésorerie, avoir le rôle suffit ;
 - le CEO, toujours.
 
 Personne ne décide sa propre demande. Le CEO le peut, et Praxis l'enregistre comme une décision du CEO sur sa
@@ -93,12 +93,13 @@ propre demande.
 
 1. Ouvrez [Control · Approvals](/control/approvals) et appuyez sur **Review** (« Examiner ») sur la ligne. La
    fenêtre montre le document tel qu'il s'imprime, ses informations à côté, et la décision en bas.
+   Une demande sans document, par exemple une demande de congé, montre seulement ses informations.
    ![Une demande ouverte pour être décidée](shot:ctl-approval-review)
 2. Lisez le document, puis ce qui se trouve à côté :
 
    | Élément | Ce qu'il montre |
    |---|---|
-   | **Details** (« Détails ») | Les informations de la fiche : son client ou son fournisseur, son dossier, son montant, ses dates. Pour une facture qui diffère de son devis, **Why It Differs from the Quotation** (« Pourquoi elle diffère du devis »). Pour une demande de congé, les jours demandés et le solde |
+   | **Details** (« Détails ») | Les informations de la fiche : son client ou son fournisseur, son dossier, son montant, ses dates. Pour une facture qui diffère de son devis, la raison, sous **Difference from the Quotation** (« Écart avec le devis »). Pour une demande de congé, les jours demandés et le solde |
    | **This Request** (« Cette demande ») | Qui a demandé, depuis quand, le circuit d'approbation et l'étape |
    | **Refused Before** (« Déjà refusé ») | La demande a été refusée puis renvoyée : qui l'a refusée, quand et pourquoi |
    | **Changed Since It Was Refused** (« Modifié depuis le refus ») | Ce que son auteur a corrigé dans un chiffrage depuis ce refus |
@@ -112,7 +113,7 @@ propre demande.
    (« Approbation précédente ») et **Next Approval** (« Approbation suivante »), les deux flèches, passent de
    l'une à l'autre sans décider.
 
-Après votre réponse, un message dit quelle étape est faite et qui décide la suivante.
+Quand une autre étape suit votre réponse, un message dit quelle étape est faite et qui décide la suivante.
 
 Une demande qui se décide sur son propre écran, par exemple une avance sur salaire, a **Open to Answer**
 (« Ouvrir pour répondre ») à la place de la décision : ce bouton ouvre cet écran.
@@ -143,7 +144,6 @@ Chaque décision figure dans l'[Audit Log](#ctl-audit) : qui a décidé, à quel
 | Your role may read this request. Another role answers it. | L'étape revient à un autre rôle | Laissez-la à ce rôle |
 | The Paper Is Not Shown (« Le document n'est pas affiché ») | Vous pouvez décider, mais votre accès n'inclut pas le document | Demandez l'accès à ce document, ou décidez d'après les informations |
 | You raised this. Approve it as CEO? | Vous êtes le CEO et la demande vient de vous | **Approve as CEO** (« Approuver en tant que DG »), ou **Leave It** (« Laisser tel quel ») |
-| You raised this change, so someone else must approve it. | C'est votre propre demande | Laissez-la à votre approbateur |
 | Say why this is rejected. | **Reason for Rejection** (« Motif du rejet ») est vide | Écrivez le motif : le demandeur le lira |
 | Approved and signed. (« Approuvé et signé. ») | Le document est approuvé et porte votre signature | Rien |
 | Approved, but your signature could not be put on it. Open it to sign it. | Le document est approuvé, sans votre signature | Ouvrez sa fiche et signez-le là |
@@ -321,7 +321,8 @@ Les gravités, de la pire à la plus légère : **Hard Block** (« Bloqué »), 
    - **Open** (« Ouvrir »), pour tout le reste, par exemple une date à corriger.
 3. Pour demander par e-mail, vérifiez à qui il part, cochez les **Documents** dont vous avez besoin, remplissez
    **Due by (Optional)** (« À fournir avant le (facultatif) ») s'il y a une date, lisez le message, et appuyez sur **Send Request**
-   (« Envoyer la demande »). Le contact répond à l'e-mail, et ce qu'il envoie revient sur la carte, avec
+   (« Envoyer la demande »). Avec plusieurs documents, le bouton dit combien, par exemple *Request 3 Documents*
+   (« Demander 3 documents »). Le contact répond à l'e-mail, et ce qu'il envoie revient sur la carte, avec
    **Approve** (« Approuver ») ou **Send Back** (« Renvoyer ») pour chaque fichier. Sans réponse, **Chase
    Again** (« Relancer ») prépare un rappel à relire avant l'envoi, une fois par jour au plus.
 4. L'alerte se ferme au contrôle suivant une fois le problème réglé. Appuyez sur **Run Checks** pour contrôler
@@ -607,7 +608,7 @@ vos clients, à leur portail client, et les auditeurs, à votre Audit Log.
 | **All Logins** (« Tous les accès »), **Clients**, **Auditors** (« Auditeurs ») | Combien de chaque sorte. Appuyez sur l'un d'eux pour ne voir que ceux-là |
 | Le champ de recherche | Trouve une personne par son nom, son e-mail ou son client |
 | **Person** (« Personne ») | Son nom et son e-mail |
-| **Portal** (« Portail ») | **Client** et quel client, ou **Auditor** (« Auditeur ») |
+| **Portal** (« Portail ») | Le client dont la personne ouvre le portail, ou **Auditor** (« Auditeur ») |
 | **Sign-In** (« Connexion ») | Sa dernière connexion, **Invitation Sent** (« Invitation envoyée »), **No Sign-In Yet** (« Pas encore d'accès »), ou **Access Ended** (« Accès terminé ») une fois son dernier jour passé |
 | **Access Ends** (« Fin de l'accès ») | Le dernier jour où la personne peut se connecter |
 | Le ⋮ | **Resend Invitation** (« Renvoyer l'invitation »), qui demande d'abord son nom s'il manque, **Remove Access** (« Retirer l'accès »), et pour un auditeur **Read Conversations** (« Lire les conversations ») |
