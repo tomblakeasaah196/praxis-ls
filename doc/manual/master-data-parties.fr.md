@@ -82,7 +82,7 @@ Vous pouvez aussi utiliser Ctrl+K depuis n'importe où et taper le nom du client
    | Champ | Ce qu'il faut saisir | Obligatoire |
    |---|---|---|
    | **Country** (« Pays ») | Le pays où le client est immatriculé. Il détermine les immatriculations et les documents qui lui sont demandés | Oui |
-   | **Legal Name** (« Raison sociale ») | Le nom inscrit sur son extrait du registre du commerce, par exemple *Société Anonyme des Brasseries du Cameroun* | Oui |
+   | **Legal Name** (« Raison sociale ») | Le nom inscrit sur son extrait du registre du commerce, par exemple *Société Anonyme des Brasseries Mont Fébé* | Oui |
    | **Trading Name** (« Nom commercial ») | Le nom sous lequel il exerce, s'il est différent | Non |
    | **Category** (« Catégorie ») | Le type de client, choisi dans votre liste, par exemple Shipper, Consignee, Business Partner ou Both | Non |
    | **Industry** (« Secteur d'activité »), **Website** (« Site web ») | Son activité et son site | Non |
@@ -287,8 +287,8 @@ demandée, et son fichier part dans [Library · Trash](/library/trash) pour 30 j
    pas dans la liste, et **Due by (Optional)** (« À fournir avant le (facultatif) ») dit pour quand vous le voulez.
 5. Vérifiez la **Language** (« Langue »), le **Subject** (« Objet ») et le **Message**. La liste des documents est
    ajoutée sous votre message.
-6. Appuyez sur **Send Request** (« Envoyer la demande »), ou sur **Request 3 Documents** (« Demander
-   3 documents ») quand vous en demandez plusieurs.
+6. Appuyez sur **Send Request** (« Envoyer la demande »), ou sur le
+   même bouton, qui donne leur nombre, si vous en demandez plusieurs.
 
 Le client reçoit un seul e-mail, et la demande figure aussi sur son portail. Les fichiers qu'il envoie en
 réponse vous reviennent pour vérification.

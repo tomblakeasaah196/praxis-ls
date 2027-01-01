@@ -73,7 +73,7 @@ arrière pour retrouver la liste. ![Treasury sur un téléphone](shot:mdm-treasu
    |---|---|---|
    | **Corporate Entity** (« Entité ») | Celle de vos sociétés qui détient le compte | Oui |
    | **Category** (« Catégorie ») | Bank, Cash, Petty Cash, MTN Mobile Money, Orange Money, ou une catégorie ajoutée par votre entreprise. Elle décide des informations que le formulaire demande et de l'endroit où son compte comptable est créé. Elle ne peut plus changer ensuite | Oui |
-   | **Label** (« Libellé ») | Le nom sous lequel on le choisira, par exemple *Afriland First Bank 521-1* | Oui |
+   | **Label** (« Libellé ») | Le nom sous lequel on le choisira, par exemple *Banque du Wouri 521-1* | Oui |
    | **Currency** (« Devise ») | La devise du compte | Oui |
    | **Bank Name** (« Nom de la banque »), **Branch** (« Agence »), **Account Number** (« Numéro de compte »), **IBAN**, **SWIFT / BIC** | Pour un compte bancaire, comme sur le courrier de la banque | Pour le vérifier |
    | **MoMo Network** (« Réseau MoMo »), **MoMo Number** (« Numéro MoMo ») | Pour un portefeuille Mobile Money | Oui, pour un portefeuille |

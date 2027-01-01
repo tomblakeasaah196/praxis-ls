@@ -80,7 +80,7 @@ You can also press Ctrl+K anywhere and type the client's name.
    | Field | What to enter | Needed |
    |---|---|---|
    | **Country** | Where the client is registered. It decides which registrations and papers it is asked for | Yes |
-   | **Legal Name** | The name on its trade register extract, such as *Société Anonyme des Brasseries du Cameroun* | Yes |
+   | **Legal Name** | The name on its trade register extract, such as *Société Anonyme des Brasseries Mont Fébé* | Yes |
    | **Trading Name** | The name it trades under, if different | No |
    | **Category** | The kind of client, from your list, such as Shipper, Consignee, Business Partner or Both | No |
    | **Industry**, **Website** | What it does, and its site | No |
@@ -273,7 +273,7 @@ Press **Remove** on a row to take a paper away. You are asked first, and its fil
 4. Tick what you need. **Other: describe it** asks for a paper that is not in the list, and **Due by
    (Optional)** says when you want them.
 5. Check the **Language**, the **Subject** and the **Message**. The list of papers is added under your message.
-6. Press **Send Request**, or **Request 3 Documents** when you ask for several.
+6. Press **Send Request**, or the same button, which gives the number, when you ask for several.
 
 The client receives one email, and the request also stands in its portal. The files it sends in reply come
 back to you to check.
@@ -938,7 +938,7 @@ open: /master/suppliers
 as: serge
 device: desktop
 do:
-  - click: text "Maersk Cameroun"
+  - click: text "Ligne Atlantique Cameroun"
   - wait: 1500
 marks:
   1: button "New Supplier" | Add a supplier

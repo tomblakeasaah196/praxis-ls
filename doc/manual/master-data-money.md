@@ -70,7 +70,7 @@ list. ![Treasury on a phone](shot:mdm-treasury-phone)
    |---|---|---|
    | **Corporate Entity** | Which of your companies holds the account | Yes |
    | **Category** | Bank, Cash, Petty Cash, MTN Mobile Money, Orange Money, or one your company added. It decides which details the form asks for and where its account in the books is created. It cannot change later | Yes |
-   | **Label** | The name people will pick it by, such as *Afriland First Bank 521-1* | Yes |
+   | **Label** | The name people will pick it by, such as *Banque du Wouri 521-1* | Yes |
    | **Currency** | The currency the account holds | Yes |
    | **Bank Name**, **Branch**, **Account Number**, **IBAN**, **SWIFT / BIC** | For a bank account, as on the bank's letter | To verify it |
    | **MoMo Network**, **MoMo Number** | For a Mobile Money wallet | Yes, for a wallet |
