@@ -315,7 +315,7 @@ async function requestOptions(client, { employeeId, ctx }) {
     to: person.email || "",
     subject,
     ...(await emailWindow.opening(client, {
-      ctx, sendPoint: ASKED, entityId: person.entity_id || null, file: ref(employeeId), addresses: [person.email].filter(Boolean),
+      ctx, sendPoint: ASKED, purpose: "NOTIFICATIONS", entityId: person.entity_id || null, file: ref(employeeId), addresses: [person.email].filter(Boolean),
     })),
   };
 }

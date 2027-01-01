@@ -8,6 +8,8 @@ const portalClient = require("../portal/portal_client.service");
 const branding = require("../branding/branding.service");
 const registry = require("../../services/tenant/registry.service");
 const { logger } = require("../../config/logger");
+const emailWindow = require("../mail/mail/email-window");
+const { sendContext } = require("../operations/_shared/paper-request");
 const { asyncHandler } = require("../../utils/errors");
 
 const PORTALS = portal.PORTALS;
@@ -30,6 +32,26 @@ async function tenantName(req) {
   } catch {
     return (req.tenant && req.tenant.slug) || "your logistics provider";
   }
+}
+
+/**
+ * What was chosen at the top of an invitation's email window (MAI-40), or null.
+ * Asked BEFORE the access or the login is written: a mailbox that is no longer
+ * theirs must not leave a grant behind a refusal.
+ */
+async function inviteWindow(req) {
+  const choice = (req.body && req.body.mail) || null;
+  if (!choice) return null;
+  const ctx = await sendContext(req);
+  return { ctx, choice, into: await emailWindow.chosen({ ctx, choice }) };
+}
+
+/** What that window opens on. */
+async function inviteOptions(req, { language = null } = {}) {
+  const ctx = await sendContext(req);
+  const name = await tenantName(req);
+  const origin = await portalLinkOrigin(req);
+  return req.identityDb((c) => service.inviteOptions(c, { ctx, origin, tenantName: name, language }));
 }
 
 /** Absolute origin of the request, so the emailed link points at the right host. */
@@ -207,6 +229,7 @@ module.exports = {
    * nothing ever created the account that email would sign in with.
    */
   invite: asyncHandler(async (req, res) => {
+    const window = await inviteWindow(req);
     const name = await tenantName(req);
     const origin = await portalLinkOrigin(req);
     const data = await req.identityDb((c) =>
@@ -216,10 +239,12 @@ module.exports = {
         ip: req.ip,
         origin,
         tenantName: name,
+        window,
       }),
     );
     res.status(data.created ? 201 : 200).json({ data });
   }),
+  inviteOptions: asyncHandler(async (req, res) => res.json({ data: await inviteOptions(req) })),
 
   /** Public. Always 200 — never reveals whether an email is registered. */
   forgot: asyncHandler(async (req, res) => {
@@ -242,4 +267,7 @@ module.exports = {
   // set-password mail from the portal rather than from the ERP.
   tenantName,
   portalLinkOrigin,
+  // And for the same email sent from a client's own page (portal_client.controller).
+  inviteWindow,
+  inviteWindowOptions: inviteOptions,
 };

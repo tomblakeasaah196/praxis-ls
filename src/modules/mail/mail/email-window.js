@@ -20,11 +20,11 @@ const { AppError } = require("../../../utils/errors");
 
 const lower = (a) => String(a || "").trim().toLowerCase();
 
-/** `file` is the record a conversation may be linked to, `addresses` the people it is with. */
-async function opening(client, { ctx, sendPoint, entityId = null, file = null, addresses = [] }) {
+/** `file` is the record a conversation may be linked to, `addresses` the people it is with; `purpose` as `post` passes it. */
+async function opening(client, { ctx, sendPoint, purpose, entityId = null, file = null, addresses = [] }) {
   const { mail, actor } = ctx;
   return {
-    from: await sendFrom.choices(client, { mail, actor, sendPoint, entityId }),
+    from: await sendFrom.choices(client, { mail, actor, sendPoint, purpose, entityId }),
     // Null for a sender with no mailbox here: the window offers no conversation.
     conversation: mail ? { suggested: await mail((m) => conversations.suggested(m, { actor, file, addresses })) } : null,
   };

@@ -23,6 +23,7 @@ const { AppError } = require("../../utils/errors");
 const { onlyLanguage } = require("../site/site_settings/site_switches");
 const passwordPolicy = require("../../shared/security/password-policy");
 const { greetingTo } = require("../../shared/text/greeting");
+const emailWindow = require("../mail/mail/email-window");
 
 const TOKEN_TTL = "2h";
 const TOKEN_TTL_S = 2 * 3600;
@@ -407,6 +408,27 @@ async function namesFor(client, { ids = [], emails = [] }) {
 
 // ── Invitations + recovery (0482) ───────────────────────────────────────────
 
+/**
+ * An invitation somebody besides the invited person can read: people in copy,
+ * or the sender's own mailbox, where a copy stays. It opens the sign-in page
+ * with their address filled in, where a code goes to that address alone. The
+ * set-password token never passes through other hands (tenant review of
+ * 29/09/2026, D4).
+ */
+function openInviteMail({ lang, link, email, name = null }) {
+  const fr = lang === "fr";
+  const say = fr
+    ? "Ouvrez le portail avec le bouton ci-dessous. Nous vous envoyons un code à votre adresse e-mail et vous êtes connecté."
+    : "Open the portal with the button below. We email a code to your own address, and you are signed in.";
+  const mail = accessMail({ lang, link, email, isReset: false, name });
+  return {
+    ...mail,
+    preheader: say,
+    lead: [...mail.lead.slice(0, 2), say],
+    action: { href: link, label: fr ? "Ouvrir le portail" : "Open the portal" },
+  };
+}
+
 function accessMail({ lang, link, email, isReset, name = null }) {
   const fr = lang === "fr";
   const days = INVITE_TTL_HOURS / 24;
@@ -436,38 +458,44 @@ function accessMail({ lang, link, email, isReset, name = null }) {
   };
 }
 
-async function sendInviteEmail(client, { to, name = null, token, origin, purpose, tenantName, language = null }) {
+const inviteSubject = (lang, brand) => (lang === "fr" ? `Votre accès à ${brand.name}` : `Your access to ${brand.name}`);
+
+/** What the email window of an invitation opens on (MAI-40); the address is not typed yet. */
+async function inviteOptions(client, { ctx, origin, tenantName, language = null }) {
+  const { brand, lang } = await writtenFor(client, { email: null, language, origin, tenantName });
+  return { subject: inviteSubject(lang, brand), ...(await emailWindow.opening(client, { ctx, sendPoint: "portal.invite", purpose: "NOTIFICATIONS" })) };
+}
+
+/** True when it left. `token` is null for an invitation others can read; `window` is what a sender chose in the email window. */
+async function sendInviteEmail(client, { to, name = null, token, origin, purpose, tenantName, language = null, window = null }) {
   const isReset = purpose === "RESET";
   const base = origin || `https://app.${config.APP_BASE_DOMAIN}`;
   // Consumed by the portal SPA route, NOT the staff one — a portal user has no
   // app_user row, so the staff reset screen would reject them confusingly.
   // `/portal`, the external portal's own prefix (the staff grant screen lives
   // at `/control/portal-access`, so there is no overlap).
-  const link = `${base}/portal/set-password?token=${encodeURIComponent(token)}`;
+  const link = token ? `${base}/portal/set-password?token=${encodeURIComponent(token)}` : `${base}/portal/login?email=${encodeURIComponent(to)}`;
   const { brand, lang } = await writtenFor(client, { email: to, language, origin: base, tenantName });
   const fr = lang === "fr";
-  await emailService.send(client, {
+  const mail = {
     to,
-    subject: isReset
-      ? (fr ? "Réinitialisez le mot de passe de votre portail" : "Reset your portal password")
-      : (fr ? `Votre accès à ${brand.name}` : `Your access to ${brand.name}`),
-    ...dressed(accessMail({ lang, link, email: to, isReset, name }), brand),
-    language: lang,
-    purpose: "NOTIFICATIONS",
-    moduleKey: MODULE,
-    // One send point for both halves: the registry has `portal.invite`, and a
-    // portal password reset goes to the same audience from the same address.
-    // Splitting them would mean a registry row a tenant could bind and we would
-    // then have to keep two bindings in step for one conversation.
-    sendPoint: "portal.invite",
-  });
+    subject: isReset ? (fr ? "Réinitialisez le mot de passe de votre portail" : "Reset your portal password") : inviteSubject(lang, brand),
+    ...dressed(token ? accessMail({ lang, link, email: to, isReset, name }) : openInviteMail({ lang, link, email: to, name }), brand),
+  };
+  const through = { language: lang, purpose: "NOTIFICATIONS", moduleKey: MODULE };
+  if (window) {
+    const sent = await emailWindow.post(client, { ...window, sendPoint: "portal.invite", email: mail, through }, { email: emailService });
+    return !sent.suppressed;
+  }
+  await emailService.send(client, { ...mail, ...through, sendPoint: "portal.invite" });
+  return true;
 }
 
 /**
  * Issue a one-time link. Shared by the staff invite and the self-service reset,
  * because they differ only in lifetime and wording.
  */
-async function issueLink(client, { user, purpose, ip }) {
+async function issueLink(client, { user, purpose, ip, open = false }) {
   const token = crypto.randomBytes(32).toString("hex");
   const ttlMs = purpose === "RESET" ? RESET_TTL_MIN * 60 * 1000 : INVITE_TTL_HOURS * 3600 * 1000;
   await repo.invalidateInvites(client, user.portal_user_id); // one live link at a time
@@ -475,10 +503,12 @@ async function issueLink(client, { user, purpose, ip }) {
     portalUserId: user.portal_user_id,
     tokenHash: sha256(token),
     purpose,
-    expiresAt: new Date(Date.now() + ttlMs),
+    // An open invitation has no link of its own to run out: its token is thrown
+    // away here, and the row only says that they were invited.
+    expiresAt: open ? "infinity" : new Date(Date.now() + ttlMs),
     ip,
   });
-  return { token };
+  return { token: open ? null : token };
 }
 
 /**
@@ -534,7 +564,10 @@ async function loginFor(client, { email, previousEmail = null, fullName = null }
   return { portal_user_id: user.portal_user_id, previous_user_id: (old && old.portal_user_id) || null };
 }
 
-async function inviteUser(client, { email, fullName, ip, origin, tenantName = "your logistics provider", language = null }) {
+/** From a mailbox, in a conversation or with people in copy: somebody besides the invited person reads it. */
+const readByOthers = (window) => Boolean(window && (window.into || (window.choice && ((window.choice.cc || []).length || (window.choice.bcc || []).length))));
+
+async function inviteUser(client, { email, fullName, ip, origin, tenantName = "your logistics provider", language = null, window = null }) {
   const { user, created } = await ensureUser(client, { email, fullName });
   const normalized = String(user.email).toLowerCase();
   if (!created && user.status !== "ACTIVE") {
@@ -543,11 +576,11 @@ async function inviteUser(client, { email, fullName, ip, origin, tenantName = "y
     await repo.setStatus(client, user.portal_user_id, "ACTIVE");
   }
 
-  const { token } = await issueLink(client, { user, purpose: "INVITE", ip });
+  const { token } = await issueLink(client, { user, purpose: "INVITE", ip, open: readByOthers(window) });
 
   let emailed = true;
   try {
-    await sendInviteEmail(client, { to: normalized, name: user.full_name || fullName, token, origin, purpose: "INVITE", tenantName, language });
+    emailed = await sendInviteEmail(client, { to: normalized, name: user.full_name || fullName, token, origin, purpose: "INVITE", tenantName, language, window });
   } catch (err) {
     emailed = false;
     logger.error({ err, email: normalized }, "[portal] invite email failed to send");
@@ -614,7 +647,7 @@ const latestInvites = (client, portalUserIds) => repo.latestInvites(client, port
 
 module.exports = {
   login, verifyToken, createUser, setPassword, setStatus, listUsers, usersByEmails, getById, setFullName, namesFor, ensureUser,
-  inviteUser, loginFor, requestReset, acceptInvite, inviteStatus, latestInvites,
+  inviteUser, inviteOptions, loginFor, requestReset, acceptInvite, inviteStatus, latestInvites,
   issueTokens, refresh, logout, listSessions, sessionIsLive, revokeSession, requestCode, verifyCode,
   TRUSTED_SESSION_DAYS,
 };

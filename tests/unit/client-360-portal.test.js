@@ -358,6 +358,8 @@ describe("where a person stands on signing in", () => {
     expect(signInState({ status: "ACTIVE" }, { used_at: "2026-09-20", expires_at: "2026-09-27" }, now)).toBe("ACTIVE");
     expect(signInState({ status: "ACTIVE" }, { expires_at: "2026-10-03T00:00:00Z" }, now)).toBe("INVITED");
     expect(signInState({ status: "ACTIVE" }, { expires_at: "2026-09-22T00:00:00Z" }, now)).toBe("INVITE_EXPIRED");
+    // Invited to sign in with a code: no link, so nothing that runs out.
+    expect(signInState({ status: "ACTIVE" }, { expires_at: Infinity }, now)).toBe("INVITED");
   });
 });
 

@@ -31,7 +31,7 @@ const lower = (a) => String(a || "").trim().toLowerCase();
 const sends = (m) => (m.status === "CONNECTED" || m.status === "ERROR") && m.access_role !== "VIEWER";
 
 /** The address the company's outgoing email leaves from, or null when none is set up. */
-async function companyAddress(client, { sendPoint, entityId, purpose = "DOCUMENTS" }) {
+async function companyAddress(client, { sendPoint, entityId, purpose }) {
   try {
     const { from, config_error: broken } = await require("../../../services/email.service").resolveMail(client, { purpose, sendPoint, entityId });
     return broken ? null : systemEmail.addressOf(from);
@@ -55,9 +55,10 @@ async function called(client, boxes, { sendPoint, entityId, prefer }) {
 /**
  * @param client  the environment the record is in: whose send points answer
  * @param mail    the way to the mailboxes, null for somebody who may not write from one
+ * @param purpose the one the company's own email is sent for, as the sender of it passes it
  */
-async function choices(client, { mail, actor, sendPoint, entityId = null, prefer = null }) {
-  const company = await companyAddress(client, { sendPoint, entityId });
+async function choices(client, { mail, actor, sendPoint, entityId = null, prefer = null, purpose = "DOCUMENTS" }) {
+  const company = await companyAddress(client, { sendPoint, entityId, purpose });
   if (!mail || !actor || !actor.user_id) return { mailboxes: [], company, selected: null };
   const boxes = (await mail((m) => mailboxRepo.listForUser(m, actor.user_id))).filter(sends);
   const twin = boxes.find((m) => m.status === "CONNECTED" && lower(m.email_address) === lower(company)) || null;
