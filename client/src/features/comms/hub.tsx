@@ -32,6 +32,7 @@ import { CallsListPage } from "./call/calls-list";
 import { CallRecordPage } from "./call/call-record";
 import { useCallCapabilities } from "./call/call-capabilities";
 import { ClientInboxPage } from "./client-inbox";
+import { PageNotFound } from "@/features/access/page-not-found";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { tr } from "@/lib/i18n";
 import { useIsImmersive } from "@/lib/immersive";
@@ -50,6 +51,9 @@ const TABS = moduleNames.SMART_COMMS_TABS.map((t) => ({
   end: t.route === "/comms",
 }));
 
+/** What may follow `/comms/`: the address of each tab but Chat, which is `/comms` itself. */
+const SECTIONS = TABS.map((t) => t.to.split("/")[2]).filter(Boolean);
+
 /** The tab a path belongs to: `/comms/calls/8f2c` is the Calls tab. */
 function tabOf(pathname: string): string {
   const path = pathname.replace(/\/+$/, "") || "/comms";
@@ -64,7 +68,7 @@ export function CommsHub() {
   const { search, hash, pathname } = useLocation();
   // `/comms/calls/:callId` has no `:section`; it is the Calls tab all the same.
   const section = callId ? "calls" : sectionParam;
-  const isChat = !section || !["setup", "mail", "calls", "clients"].includes(section);
+  const isChat = !section || !SECTIONS.includes(section);
   /* The mailbox is a three-pane workstation from `lg` up and a scrolling page
      below it, so every class below is `lg:`-prefixed.
      
@@ -139,6 +143,7 @@ export function CommsHub() {
   if (sectionParam === "signatures") {
     return <Navigate to={`/comms/setup${search}${hash}`} replace />;
   }
+  if (section && !SECTIONS.includes(section)) return <PageNotFound />;
   /* A tab this person does not hold is never drawn, and never rendered either:
      the address of one (a bookmark, an old link, a permission taken away while
      the page was open) goes to the first tab they do hold, and with none of
