@@ -21,6 +21,7 @@ const { supplierNetSql, billFrancsSql } = require("../../../shared/finance/invoi
 const { moneyText } = require("../../../shared/text/figures");
 const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const MODULE_KEY = { client: "MOD-03", supplier: "MOD-04" };
 // A recommendation/escalation is passable WITH a logged override; a hard block
@@ -107,7 +108,7 @@ async function evaluateParty(client, { kind, partyId }) {
   const result = rules.evaluate({
     appliesTo: c.appliesTo, party, documents, docTypes, banks, creditStatus,
     category, country: party.country_code || party.tax_residency_country || null, tier: tierFor(party),
-    missingActivationFields, waivers,
+    missingActivationFields, waivers, today: await companyToday(client),
   });
   return { ...result, party, missing_activation_fields: missingActivationFields };
 }

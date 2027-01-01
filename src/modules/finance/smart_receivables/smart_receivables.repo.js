@@ -336,7 +336,7 @@ async function listReceipts(client, { clientId = null, status = null, limit, off
   const wh = ["1=1"];
   if (clientId) { params.push(clientId); wh.push("r.client_id = $" + params.length); }
   if (text) { params.push("%" + text + "%"); wh.push(`(c.name ILIKE $${params.length} OR r.doc_number ILIKE $${params.length} OR ta.label ILIKE $${params.length})`); }
-  if (month === "current") wh.push(receivedMoneySql("r") + " AND r.received_on >= date_trunc('month', CURRENT_DATE)::date");
+  if (month === "current") wh.push(receivedMoneySql("r") + " AND r.received_on >= date_trunc('month', (SELECT company_today()))::date");
   const from = `payment_receipt r ${RECEIVED_ON_JOIN} LEFT JOIN client_master c ON c.client_id = r.client_id`;
   const figures = await countByStatus(client, { column: receiptStatusSql("r"), from, where: [...wh], params: [...params], statuses: STATUSES });
   if (status) { params.push(status); wh.push(`${receiptStatusSql("r")} = $${params.length}`); }

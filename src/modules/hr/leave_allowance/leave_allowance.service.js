@@ -163,8 +163,6 @@ async function balance(client, { employeeId, leaveTypeId, year }) {
   return rules.balanceFrom(entries);
 }
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
-
 /** Today on the company's own clock: what "already taken" is measured from. */
 async function localToday(client) {
   const reconcile = require("../attendance/attendance.reconcile");
@@ -183,9 +181,9 @@ async function localToday(client) {
  * been earned by `by` (rules.projectBalance).
  */
 async function standing(client, { employee, type, by }) {
-  const day = rules.isoOf(by) || todayIso();
+  const day = rules.isoOf(by) || (await localToday(client));
   const year = Number(day.slice(0, 4));
-  const thisYear = Number(todayIso().slice(0, 4));
+  const thisYear = Number((await localToday(client)).slice(0, 4));
   if (rules.grantKind(type) === "none") return { limited: false, year, projected: false, ...rules.balanceFrom([]) };
   const read = (y) => repo.ledgerFor(client, { employeeId: employee.employee_id, leaveTypeId: type.leave_type_id, year: y });
   const entries = await read(year);
@@ -231,7 +229,7 @@ async function assertServiceYear(client, type, employeeId, startsOn) {
  *  the balance at once rather than after the nightly job. */
 async function accrueNow(client, { employees, types }) {
   const { accrueEmployee } = require("./leave.accrual");
-  const upto = todayIso();
+  const upto = await localToday(client);
   const year = Number(upto.slice(0, 4));
   for (const emp of employees) {
     for (const type of types) await accrueEmployee(client, { emp, type, upto, year });
@@ -355,7 +353,7 @@ module.exports = {
    * missing from the whole product.
    */
   async balances(client, { employeeId, year = null }) {
-    const y = year || new Date().getUTCFullYear();
+    const y = year || Number((await localToday(client)).slice(0, 4));
     const emp = await repo.employeeFacts(client, employeeId);
     // Maternity is a mother's and paternity a father's (15450): a type this
     // person cannot take is not a balance to show them.
@@ -404,7 +402,7 @@ module.exports = {
     const row = await repo.insertLedger(client, {
       employee_id: employeeId,
       leave_type_id: leaveTypeId,
-      period_year: year || new Date().getUTCFullYear(),
+      period_year: year || Number((await localToday(client)).slice(0, 4)),
       kind: "ADJUSTMENT",
       days,
       note: String(note).trim(),

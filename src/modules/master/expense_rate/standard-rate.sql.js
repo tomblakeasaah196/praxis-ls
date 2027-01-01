@@ -33,8 +33,8 @@ function standardRateJoin(alias = "di") {
        WHERE er.dictionary_item_id = ${alias}.dictionary_item_id
          AND er.rate_provider_id IS NULL
          AND er.container_type_ref_id IS NULL
-         AND er.effective_from <= CURRENT_DATE
-         AND (er.effective_to IS NULL OR er.effective_to >= CURRENT_DATE)
+         AND er.effective_from <= (SELECT company_today())
+         AND (er.effective_to IS NULL OR er.effective_to >= (SELECT company_today()))
        ORDER BY er.effective_from DESC, er.created_at DESC
        LIMIT 1
     ) sr ON true`;

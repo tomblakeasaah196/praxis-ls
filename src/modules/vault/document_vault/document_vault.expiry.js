@@ -106,14 +106,14 @@ const NOT_TOLD = (ref) => `NOT EXISTS (
   )`;
 
 /** The step, computed in SQL so the "told" check can read it. */
-const STEP_SQL = `CROSS JOIN LATERAL (SELECT (x.expires_on - CURRENT_DATE)::int AS days_left) dl
+const STEP_SQL = `CROSS JOIN LATERAL (SELECT (x.expires_on - (SELECT company_today()))::int AS days_left) dl
   CROSS JOIN LATERAL (SELECT CASE
       WHEN dl.days_left <= 0 THEN 0
       WHEN dl.days_left <= 7 THEN 7
       WHEN dl.days_left <= 30 THEN 30
       ELSE 60 END AS s) step`;
 
-const WINDOW = `x.expires_on BETWEEN CURRENT_DATE - ${LATE_DAYS} AND CURRENT_DATE + ${STEPS[0]}`;
+const WINDOW = `x.expires_on BETWEEN (SELECT company_today()) - ${LATE_DAYS} AND (SELECT company_today()) + ${STEPS[0]}`;
 
 /** Register rows that have reached a step not yet told. */
 async function dueOnRegister(client, reg) {

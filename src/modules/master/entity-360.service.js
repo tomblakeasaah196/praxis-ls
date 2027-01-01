@@ -36,6 +36,7 @@ const brandLogo = require("../../services/brand-logo.service");
 const identityCache = require("../../shared/cache/identity-cache");
 const { canSeeFinancials, canSeeRegistrations, maskAccount, maskBank } = require("./_shared/confidential");
 const { AppError } = require("../../utils/errors");
+const { companyToday } = require("../../services/documents/numbering.service");
 
 /**
  * May this caller read governance data — the cap table, shareholders, directors
@@ -386,9 +387,9 @@ async function dossier(c, id, { governance = false, financials = false, capabili
   // Reconciled against the full people list regardless of visibility — the
   // TOTALS are not sensitive, the per-holder breakdown is. A caller without
   // governance still gets to know the cap table balances.
-  const cap = rules.reconcileCapTable(people, entity);
+  const now = await companyToday(c, id);
+  const cap = rules.reconcileCapTable(people, entity, now);
 
-  const now = new Date().toISOString().slice(0, 10);
   const horizon = addDays(now, 90);
   // The current-row rule (doc/CORPORATE_ENTITY_REGISTRATION_CURRENT_ROW.md):
   // only the SELECTED registration per (country, kind) is monitored. An expired
@@ -467,7 +468,7 @@ async function dossier(c, id, { governance = false, financials = false, capabili
     ),
     // Which logo prints and where it comes from: { source, logo, main_logo } (LAN-05).
     printed_logo: whichLogo,
-    renewals: renewalRules.renewals({ documents: visibleDocuments, registrations: visibleRegistrations, taxRegistrations: visibleTaxRegistrations }),
+    renewals: renewalRules.renewals({ documents: visibleDocuments, registrations: visibleRegistrations, taxRegistrations: visibleTaxRegistrations }, now),
     readiness: rules.readiness(visibleEntity, { registrations: visibleRegistrations, addresses, people }),
     expiring_registrations: expiringRegistrations,
     can_see_governance: governance,

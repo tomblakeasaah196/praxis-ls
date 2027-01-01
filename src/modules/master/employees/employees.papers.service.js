@@ -41,6 +41,7 @@ const { mailBrand } = require("../../../services/mail-brand");
 const paperLanguage = require("../../../services/documents/paper-language");
 const { languageOf } = require("../../../shared/notifications/mail/language");
 const emailWindow = require("../../mail/mail/email-window");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -73,7 +74,7 @@ async function evaluateLoaded(client, person, types) {
   const documents = await repo.documents(client, person.employee_id);
   const requests = await repo.requests(client, person.employee_id, { openOnly: true });
   const waivers = await repo.staffWaivers(client, ref(person.employee_id));
-  return rules.evaluate({ employee: person, types, documents, requests, waivers });
+  return rules.evaluate({ employee: person, types, documents, requests, waivers, today: await companyToday(client) });
 }
 
 /**
@@ -106,7 +107,7 @@ async function sync(client, employeeId) {
   const result = await evaluateLoaded(client, person, await repo.employeeTypes(client));
   await repo.setPapersState(client, employeeId, result.state);
   const entityRef = ref(employeeId);
-  await reconcileFlags(client, entityRef, rules.flagsFor(result), await repo.openStaffFlags(client, entityRef));
+  await reconcileFlags(client, entityRef, rules.flagsFor(result, { today: await companyToday(client) }), await repo.openStaffFlags(client, entityRef));
   return result;
 }
 
@@ -118,6 +119,7 @@ async function sync(client, employeeId) {
 async function syncAll(client) {
   const types = await repo.employeeTypes(client);
   const persons = await repo.people(client);
+  const today = await companyToday(client);
   const docsBy = groupBy(await repo.allDocuments(client), "employee_id");
   const reqsBy = groupBy(await repo.allOpenRequests(client), "employee_id");
   const waiversBy = groupBy(await repo.staffWaivers(client), "entity_ref");
@@ -127,13 +129,13 @@ async function syncAll(client) {
     const entityRef = ref(p.employee_id);
     const result = rules.evaluate({
       employee: p, types, documents: docsBy.get(p.employee_id) || [], requests: reqsBy.get(p.employee_id) || [],
-      waivers: waiversBy.get(entityRef) || [],
+      waivers: waiversBy.get(entityRef) || [], today,
     });
     if (result.state !== p.papers_state) {
       await repo.setPapersState(client, p.employee_id, result.state);
       changed += 1;
     }
-    await reconcileFlags(client, entityRef, rules.flagsFor(result), flagsBy.get(entityRef) || []);
+    await reconcileFlags(client, entityRef, rules.flagsFor(result, { today }), flagsBy.get(entityRef) || []);
     flagsBy.delete(entityRef);
   }
   // Whoever is left has left the company (or the record is gone): their

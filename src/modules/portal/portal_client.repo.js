@@ -243,7 +243,7 @@ async function syncRuleRequests(client, clientId, { activationTypeIds = [] } = {
          WHERE w.document_type_id IS NOT NULL
            AND cd.client_id = $1 AND cd.document_type_id = w.document_type_id
            AND cd.verification_status = 'VERIFIED'
-           AND (cd.expires_on IS NULL OR cd.expires_on >= current_date)
+           AND (cd.expires_on IS NULL OR cd.expires_on >= (SELECT company_today()))
       )
         -- Somebody already asked for this type ("Request from client" on
         -- the 360): one question per document on the phone, not two.
@@ -281,7 +281,7 @@ async function syncRuleRequests(client, clientId, { activationTypeIds = [] } = {
            WHERE w.dossier_id IS NULL AND w.party_document_type_id IS NOT NULL
              AND cd.client_id = w.client_id AND cd.document_type_id = w.party_document_type_id
              AND cd.verification_status = 'VERIFIED'
-             AND (cd.expires_on IS NULL OR cd.expires_on >= current_date)))`,
+             AND (cd.expires_on IS NULL OR cd.expires_on >= (SELECT company_today()))))`,
     [clientId],
   );
 

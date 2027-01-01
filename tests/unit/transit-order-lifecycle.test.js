@@ -31,6 +31,7 @@ jest.mock("../../src/shared/events/emit", () => ({
 }));
 jest.mock("../../src/services/documents/numbering.service", () => ({
   allocate: (...a) => mockAllocate(...a),
+  companyToday: async () => "2026-07-22",
 }));
 jest.mock("../../src/services/documents/document.service", () => ({
   capture: (...a) => mockCapture(...a),

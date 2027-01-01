@@ -443,7 +443,7 @@ function buildPlan({ rows = [], existing = [], lookups = {}, decisions = {} } = 
     if (r.action === "review") { finishReview(r); continue; }
     if (r._emp) diffUpdate(r, r._emp, L);
     else checkCreate(r, L);
-    crossChecks(r, r._emp);
+    crossChecks(r, r._emp, lookups.today);
     if (r.errors.length) r.action = "blocked";
   }
 
@@ -571,7 +571,7 @@ function checkCreate(r, L) {
 }
 
 /** Rules that span columns, checked against the record as it WILL be. */
-function crossChecks(r, emp) {
+function crossChecks(r, emp, today) {
   const final = (key) => {
     if (r.clears.includes(key)) return null;
     if (r.values[key] !== undefined) return r.values[key];
@@ -593,7 +593,7 @@ function crossChecks(r, emp) {
   if (dob && hired && hired < dob) r.errors.push("Start date is before Date of birth");
   // The status follows the start date (employees.lifecycle), so say what the
   // date in this row, or the lack of one, will make of the person.
-  if (r.values.hired_on && r.values.hired_on > new Date().toISOString().slice(0, 10)) {
+  if (r.values.hired_on && r.values.hired_on > (today || new Date().toISOString().slice(0, 10))) {
     r.warnings.push(`Pending until the start date, ${display({ type: "date" }, r.values.hired_on)}, then Active by itself`);
   } else if (!emp && !hired) {
     r.warnings.push("Pending, with no pay, leave or attendance, until a Start date is filled in");

@@ -357,7 +357,7 @@ async function kpis(client, q = {}) {
       "(WHERE status IN ('APPROVED','PARTIALLY_DISBURSED')), 0) AS approved_not_paid_xaf, " +
       "COALESCE((SELECT SUM(COALESCE(p.amount_xaf, p.amount * c2.exchange_rate_to_xaf)) FROM cash_request_payment p " +
       "  JOIN cash_request c2 ON c2.cash_request_id = p.cash_request_id " +
-      "  WHERE p.paid_on >= date_trunc('month', CURRENT_DATE) " +
+      "  WHERE p.paid_on >= date_trunc('month', (SELECT company_today())) " +
       "    AND c2.cash_request_id IN (SELECT cash_request_id FROM cash_request " + where + ")), 0) AS paid_this_month_xaf " +
       "FROM cash_request " + where,
     params,

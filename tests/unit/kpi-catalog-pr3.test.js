@@ -186,7 +186,7 @@ describe("Sales & Procurement — four queues, where 0 is always the truth", () 
   it("pipeline_won counts the month it was SETTLED in, not the month it was raised", async () => {
     let seen = "";
     await sales.values(clientAnswering((sql) => { if (isWon(sql)) seen = sql; return { n: 0 }; }), guards);
-    expect(seen).toMatch(/settled_at >= date_trunc\('month', CURRENT_DATE\)/);
+    expect(seen).toMatch(/company_today\(settled_at\) >= date_trunc\('month', \(SELECT company_today\(\)\)\)/);
     expect(seen).not.toMatch(/created_at >= date_trunc/);
   });
 });

@@ -338,7 +338,7 @@ async function create(client, { data, actor = {}, options = {} }) {
     const { number } = await numbering.allocate(client, {
       moduleKey: "MOD-20-INTAKE",
       entityId,
-      date: new Date().toISOString().slice(0, 10),
+      date: await numbering.companyToday(client, entityId),
     });
     const row = await repo.insert(client, {
       ...data,
@@ -952,7 +952,7 @@ async function clientView(client, { clientId, id }) {
       ? {
           quotation_id: quotation.quotation_id,
           doc_number: quotation.doc_number || null,
-          status: quotation.status === "SENT" && quotation.valid_until && String(quotation.valid_until instanceof Date ? quotation.valid_until.toISOString() : quotation.valid_until).slice(0, 10) < new Date().toISOString().slice(0, 10) ? "EXPIRED" : quotation.status,
+          status: quotation.status === "SENT" && quotation.valid_until && String(quotation.valid_until instanceof Date ? quotation.valid_until.toISOString() : quotation.valid_until).slice(0, 10) < (await numbering.companyToday(client, quotation.entity_id)) ? "EXPIRED" : quotation.status,
           currency: quotation.currency || "XAF",
           total: Number(quotation.total_ttc || 0),
           created_at: quotation.created_at,

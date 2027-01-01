@@ -22,6 +22,7 @@ const { isoOf } = require("./library/fields");
 const repo = require("./hr_contract.repo");
 const { getSection, putSetting } = require("../../../shared/config/settings");
 const { AppError } = require("../../../utils/errors");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 /** The settings section the tenant's contract defaults live in. */
 const SETTINGS_SECTION = "hr_contract";
@@ -68,7 +69,6 @@ function tenantConfig(section = {}, entityId = null) {
 }
 
 const langOf = (row, fallback = "en") => (row && (row.language === "fr" || row.language === "en") ? row.language : fallback);
-const today = () => new Date().toISOString().slice(0, 10);
 
 /**
  * What a contract's fields read from. One round trip per record, sequential on
@@ -89,7 +89,7 @@ async function contextFor(client, row) {
     config: tenantDefaults,
     amended,
     entityId: entity.entity_id || entityId,
-    today: today(),
+    today: await companyToday(client, entity.entity_id || entityId),
     issued_on: row.fields_frozen_at ? isoOf(row.fields_frozen_at) : null,
     currency: row.salary_currency || employee.salary_currency || "XAF",
   };
@@ -399,7 +399,7 @@ async function freeze(client, row) {
     );
   }
   const values = lib.snapshot(composed.doc.values);
-  values.contract_date = today();
+  values.contract_date = ctx.today;
   return {
     fields: values,
     fields_frozen_at: new Date().toISOString(),
@@ -480,7 +480,7 @@ const SAMPLE_FIELDS = {
 };
 
 /** A contract row made of sample values, for the template preview. */
-function sampleRow(kind, lang, { clauses, acceptance }) {
+function sampleRow(kind, lang, { clauses, acceptance, today }) {
   const fields = {};
   for (const [k, v] of Object.entries(SAMPLE_FIELDS)) fields[k] = v[lang];
   fields.other_changes = lang === "fr" ? "- **Horaires**\u00a0: du lundi au vendredi" : "- **Working days**: Monday to Friday";
@@ -495,8 +495,8 @@ function sampleRow(kind, lang, { clauses, acceptance }) {
     gross_salary: kind === "INTERNSHIP" ? 75000 : kind === "AMENDMENT" ? 520000 : 450000,
     salary_currency: "XAF",
     // Somebody whose work is certified has been here a while.
-    effective_on: kind === "CONFIRMATION" ? addMonthsIso(today(), -24) : today(),
-    end_on: fixed ? addMonthsIso(today(), 6) : null,
+    effective_on: kind === "CONFIRMATION" ? addMonthsIso(today, -24) : today,
+    end_on: fixed ? addMonthsIso(today, 6) : null,
     place_of_work: SAMPLE_JOB[lang].place,
     professional_category: SAMPLE_JOB[lang].category,
     probation_months: kind === "EMPLOYMENT" || kind === "OFFER_LETTER" ? 3 : null,
@@ -520,7 +520,8 @@ async function templatePreviewData(client, { kind, language, clauses, acceptance
   const entity = (await repo.entityFacts(client, null)) || {};
   const representative = await repo.representative(client, entity.entity_id);
   const tenantDefaults = tenantConfig(await getSection(client, SETTINGS_SECTION), entity.entity_id);
-  const row = sampleRow(kind, lang, { clauses: lib.clean(clauses) || null, acceptance });
+  const today = await companyToday(client, entity.entity_id);
+  const row = sampleRow(kind, lang, { clauses: lib.clean(clauses) || null, acceptance, today });
   const ctx = {
     contract: row,
     employee: sampleEmployee(kind, lang),
@@ -531,7 +532,7 @@ async function templatePreviewData(client, { kind, language, clauses, acceptance
       ? { doc_number: "CTR-2025-0042", effective_on: "2025-06-16", signed_on: "2025-06-10", job_title: SAMPLE_JOB[lang].job, gross_salary: 450000, place_of_work: row.place_of_work, professional_category: SAMPLE_JOB[lang].before, notice_days: 30, end_on: null }
       : null,
     entityId: entity.entity_id || null,
-    today: today(),
+    today,
     issued_on: null,
     currency: "XAF",
   };

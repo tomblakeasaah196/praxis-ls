@@ -27,6 +27,7 @@ const brandLogo = require("../../../services/brand-logo.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const opsRef = require("../../../services/documents/operation-reference");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const ref = (id) => "corporate_entity:" + id;
 
@@ -671,7 +672,7 @@ async function renewals(client, id, asOf = null, { governance = false, tax = fal
       registrations: tax ? registrations : registrations.map(dossierService.redactRegistration),
       taxRegistrations: tax ? taxRegistrations : taxRegistrations.map(dossierService.redactTaxRegistration),
     },
-    asOf,
+    asOf || (await companyToday(client, id)),
   );
 }
 
@@ -680,7 +681,7 @@ async function capTable(client, id, asOf = null) {
   const entity = await repo.get(client, id);
   if (!entity) throw new AppError("NOT_FOUND", "Entity not found", 404);
   const { people } = await repo.collections(client, id);
-  return rules.reconcileCapTable(people, entity, asOf);
+  return rules.reconcileCapTable(people, entity, asOf || (await companyToday(client, id)));
 }
 
 const get = (client, id) => repo.get(client, id);

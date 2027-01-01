@@ -44,7 +44,7 @@ async function suggestFor(client, { employeeId, lines }) {
     `SELECT t.training_id, t.title, t.scheduled_on, t.facilitator
        FROM training t
       WHERE t.status = 'SCHEDULED'
-        AND (t.scheduled_on IS NULL OR t.scheduled_on >= CURRENT_DATE)
+        AND (t.scheduled_on IS NULL OR t.scheduled_on >= (SELECT company_today()))
         AND NOT EXISTS (SELECT 1 FROM training_attendance ta
                          WHERE ta.training_id = t.training_id AND ta.employee_id = $1)
       ORDER BY t.scheduled_on NULLS LAST, t.title

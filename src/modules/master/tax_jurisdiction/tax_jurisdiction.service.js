@@ -14,6 +14,7 @@ const events = require("./tax_jurisdiction.events");
 const { assertRate, assertEffectiveWindow, assertPostingAccounts, assertAmountBands, pickEffective, assertOption, assertStartsAfter, dmy, shiftDay } = require("./tax_jurisdiction.rules");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const jref = (id) => "tax_jurisdiction:" + id;
 const cref = (id) => "tax_code:" + id;
@@ -107,7 +108,7 @@ async function insertCode(client, { jurisdictionId, code, kind, ratePercent = nu
     const row = await repo.insertCode(client, {
       jurisdiction_id: jurisdictionId, code, kind, rate_percent: ratePercent, base_rule: baseRule, applies_to: appliesTo,
       recoverable, posts_debit_account: postsDebitAccount, posts_credit_account: postsCreditAccount,
-      brackets: brackets ? JSON.stringify(brackets) : null, effective_from: effectiveFrom || new Date().toISOString().slice(0, 10), effective_to: effectiveTo, legal_reference: legalReference,
+      brackets: brackets ? JSON.stringify(brackets) : null, effective_from: effectiveFrom || (await companyToday(client)), effective_to: effectiveTo, legal_reference: legalReference,
     });
     await emitEvent(client, { eventTypeKey: events.CODE_CREATED, moduleKey: events.MODULE, entityRef: cref(row.tax_code_id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CODE_CREATED, moduleKey: events.MODULE, entityRef: cref(row.tax_code_id), after: row });
@@ -152,13 +153,6 @@ async function supersedeCode(client, { jurisdictionId, code, effectiveFrom, newR
 }
 
 /**
- * Today in Douala, as an ISO day. Africa/Douala is UTC+1 all year (no daylight
- * saving), so the offset is fixed; the server's own clock zone must not decide
- * whether a version has started.
- */
-const doualaToday = (now = Date.now()) => new Date(now + 3600000).toISOString().slice(0, 10);
-
-/**
  * Withdraw a version that has not started yet (audit TX-03).
  *
  * A future version keyed by mistake used to have one way out: another Amend
@@ -172,7 +166,8 @@ const doualaToday = (now = Date.now()) => new Date(now + 3600000).toISOString().
  * A version in force today or in the past is history and is refused: it may
  * already have been posted at, and the way to change it is Amend Rate.
  */
-async function withdrawVersion(client, { jurisdictionId, taxCodeId, actor = {}, today = doualaToday() }) {
+async function withdrawVersion(client, { jurisdictionId, taxCodeId, actor = {}, today: asOf = null }) {
+  const today = asOf || (await companyToday(client));
   return atomically(client, async () => {
     const row = await repo.getCode(client, taxCodeId);
     if (!row || String(row.jurisdiction_id) !== String(jurisdictionId)) {
@@ -226,7 +221,7 @@ async function withdrawVersion(client, { jurisdictionId, taxCodeId, actor = {}, 
 async function effectiveCode(client, { jurisdictionId, code, date = null }) {
   const rows = await repo.codesByKey(client, jurisdictionId, code);
   if (rows.length === 0) throw new AppError("NOT_FOUND", `This jurisdiction has no tax code ${code}.`, 404);
-  return pickEffective(rows, date || new Date().toISOString().slice(0, 10));
+  return pickEffective(rows, date || (await companyToday(client)));
 }
 
 async function get(client, id) {
@@ -250,4 +245,4 @@ const unmappedCodes = (client, jurisdictionId = null) => repo.unmappedCodes(clie
 const list = (client, q) => repo.listJur(client, q);
 const listCodes = (client, jurisdictionId) => repo.listCodes(client, jurisdictionId);
 
-module.exports = { createJurisdiction, updateJurisdiction, setActive, addCode, supersedeCode, withdrawVersion, doualaToday, effectiveCode, get, list, listCodes, unmappedCodes };
+module.exports = { createJurisdiction, updateJurisdiction, setActive, addCode, supersedeCode, withdrawVersion, effectiveCode, get, list, listCodes, unmappedCodes };

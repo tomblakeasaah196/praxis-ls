@@ -15,7 +15,7 @@
  */
 "use strict";
 
-const paperDay = (own) => `CASE WHEN ${own} <= CURRENT_DATE THEN ${own} ELSE created_at::date END`;
+const paperDay = (own) => `CASE WHEN ${own} <= (SELECT company_today()) THEN ${own} ELSE created_at::date END`;
 /** A moment, or a day alone: a page says "3 hours ago" of the first and "today" of the second. */
 const moment = (what, module, expr, from) => ({ what, module, sql: `SELECT '${what}' AS what, max(${expr}) AS at, NULL::date AS day FROM ${from}` });
 const day = (what, module, expr, from) => ({ what, module, sql: `SELECT '${what}' AS what, NULL::timestamptz AS at, max(${expr}) AS day FROM ${from}` });

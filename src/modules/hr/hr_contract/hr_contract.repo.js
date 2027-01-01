@@ -117,13 +117,13 @@ module.exports = {
     const { rows } = await client.query(
       `SELECT hc.hr_contract_id, hc.employee_id, hc.kind, hc.status, hc.effective_on,
               hc.end_on, hc.probation_ends_on, hc.title, e.full_name AS employee_name,
-              (hc.${column} - CURRENT_DATE)::int AS days_left
+              (hc.${column} - (SELECT company_today()))::int AS days_left
          FROM hr_contract hc
          LEFT JOIN employee e ON e.employee_id = hc.employee_id
         WHERE hc.status IN ('ISSUED','SIGNED')
           AND hc.${column} IS NOT NULL
-          AND hc.${column} >= CURRENT_DATE
-          AND hc.${column} <= CURRENT_DATE + ($1 || ' days')::interval
+          AND hc.${column} >= (SELECT company_today())
+          AND hc.${column} <= (SELECT company_today()) + ($1 || ' days')::interval
 ${unwarned ? `          AND NOT EXISTS (
             SELECT 1 FROM event_log o
              WHERE o.entity_ref = 'hr_contract:' || hc.hr_contract_id
@@ -146,11 +146,11 @@ ${unwarned ? `          AND NOT EXISTS (
     const { rows } = await client.query(
       `SELECT hc.hr_contract_id, hc.employee_id, hc.kind, hc.status, hc.effective_on,
               hc.end_on, hc.title, hc.doc_number, e.full_name AS employee_name,
-              (hc.end_on - CURRENT_DATE)::int AS days_left
+              (hc.end_on - (SELECT company_today()))::int AS days_left
          FROM hr_contract hc
          LEFT JOIN employee e ON e.employee_id = hc.employee_id
         WHERE hc.status IN ('ISSUED','SIGNED')
-          AND hc.end_on < CURRENT_DATE
+          AND hc.end_on < (SELECT company_today())
         ORDER BY hc.end_on`,
     );
     return rows;
@@ -222,7 +222,7 @@ ${unwarned ? `          AND NOT EXISTS (
         WHERE hc.hr_contract_id = $1
           AND hc.status = 'SIGNED'
           AND hc.kind IN ('EMPLOYMENT', 'INTERNSHIP', 'AMENDMENT')
-          AND hc.signed_on >= CURRENT_DATE - 90
+          AND hc.signed_on >= (SELECT company_today()) - 90
           AND e.status <> 'TERMINATED'`,
       [id],
     );
@@ -415,7 +415,7 @@ ${unwarned ? `          AND NOT EXISTS (
                 array_append(COALESCE(p.role_tags, '{}'::text[]), p.role) AS roles
            FROM entity_person p
           WHERE p.entity_id = $1 AND p.is_active AND p.holder_type = 'PERSON'
-            AND (p.effective_to IS NULL OR p.effective_to >= CURRENT_DATE)
+            AND (p.effective_to IS NULL OR p.effective_to >= (SELECT company_today()))
        )
        SELECT full_name, title, role,
               CASE WHEN 'LEGAL_REPRESENTATIVE' = ANY(roles) THEN 'LEGAL_REPRESENTATIVE'

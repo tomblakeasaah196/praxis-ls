@@ -192,7 +192,7 @@ const OWNERS = {
                AND v.public_media_role = $2
                AND v.public_media_content_type = ANY($3::text[])
                AND o.is_active = true
-               AND (o.expires_on IS NULL OR o.expires_on >= CURRENT_DATE)`,
+               AND (o.expires_on IS NULL OR o.expires_on >= (SELECT company_today()))`,
   },
   "entity-cover": {
     refPrefix: "corporate_entity",
@@ -286,7 +286,7 @@ const OWNERS = {
                AND v.public_media_content_type = ANY($3::text[])
                AND o.status = 'OPEN'
                AND o.public_token IS NOT NULL
-               AND (o.closes_on IS NULL OR o.closes_on >= current_date)`,
+               AND (o.closes_on IS NULL OR o.closes_on >= (SELECT company_today()))`,
   },
 };
 

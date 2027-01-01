@@ -671,7 +671,7 @@ async function attachDocumentScan(client, { accountId, documentId, actor = {}, .
 async function authorisationLetter(client, { accountId, actor = {}, signedBy = null }) {
   const acc = await repo.getWithCategory(client, accountId);
   if (!acc) throw new AppError("NOT_FOUND", "Treasury account not found", 404);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await numbering.companyToday(client, acc.entity_id);
   const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
   const signatories = (await repo.listSignatories(client, accountId)).filter((s) =>
     s.is_active !== false

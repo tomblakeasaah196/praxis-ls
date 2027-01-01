@@ -45,9 +45,9 @@ const journalEntry = require("../../finance/journal_entry/journal_entry.service"
 const { rounding: { round } } = require("@praxis/shared");
 const { decimalsOf, decimalsTable, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const { AppError } = require("../../../utils/errors");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const ref = (id) => "treasury_transfer:" + id;
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** The treasury journal: the one a payment and a cash advance post in. */
 async function treasuryJournal(client) {
@@ -209,7 +209,7 @@ async function approve(client, { id, actor = {}, viaChain = false }) {
     rules.assertFunds({ balance: source.balance, overdraft: source.overdraft_limit, amount: t.amount, fee: t.fee_amount, label: source.label, currency: source.currency });
     const updated = await repo.update(client, id, {
       status: "APPROVED", approved_by: await resolveActorId(client, actor.user_id), approved_at: new Date().toISOString(),
-      doc_number: t.doc_number || (await numbering.allocate(client, { moduleKey: events.MODULE, entityId: t.entity_id, date: today() })).number,
+      doc_number: t.doc_number || (await numbering.allocate(client, { moduleKey: events.MODULE, entityId: t.entity_id, date: await companyToday(client, t.entity_id) })).number,
     });
     if (!viaChain) await decisions.settle(client, ref(id), { approved: true, actor });
     await emitEvent(client, { eventTypeKey: events.APPROVED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
@@ -376,7 +376,7 @@ async function send(client, { id, sentOn = null, actor = {} }) {
   try {
     const t = await repo.getForUpdate(client, id);
     if (!t) throw new AppError("NOT_FOUND", "Transfer not found", 404);
-    await sendWithin(client, t, { sentOn: sentOn || today(), actor });
+    await sendWithin(client, t, { sentOn: sentOn || (await companyToday(client, t.entity_id)), actor });
     await client.query("COMMIT");
   } catch (err) { await client.query("ROLLBACK"); throw err; }
   return get(client, id);
@@ -391,7 +391,7 @@ async function receive(client, { id, receivedOn = null, countedAmount = null, co
     if (receivedOn && t.sent_on && receivedOn < String(t.sent_on instanceof Date ? t.sent_on.toISOString() : t.sent_on).slice(0, 10)) {
       throw new AppError("RECEIVED_BEFORE_SENT", "Money cannot arrive before it was sent", 422);
     }
-    await receiveWithin(client, t, { receivedOn: receivedOn || today(), countedAmount, countNote, actor });
+    await receiveWithin(client, t, { receivedOn: receivedOn || (await companyToday(client, t.entity_id)), countedAmount, countNote, actor });
     await client.query("COMMIT");
   } catch (err) { await client.query("ROLLBACK"); throw err; }
   return get(client, id);
@@ -399,7 +399,6 @@ async function receive(client, { id, receivedOn = null, countedAmount = null, co
 
 /** Between two bank accounts on one day: both legs at once, still through 585 (§7.2). */
 async function sendAndReceive(client, { id, on = null, actor = {} }) {
-  const day = on || today();
   await client.query("BEGIN");
   try {
     const t = await repo.getForUpdate(client, id);
@@ -407,6 +406,7 @@ async function sendAndReceive(client, { id, on = null, actor = {} }) {
     const s = await repo.account(client, t.source_account_id);
     const g = await repo.account(client, t.target_account_id);
     rules.assertSameDayPair(s && s.kind, g && g.kind);
+    const day = on || (await companyToday(client, t.entity_id));
     const sent = await sendWithin(client, t, { sentOn: day, actor });
     await receiveWithin(client, sent, { receivedOn: day, actor });
     await client.query("COMMIT");

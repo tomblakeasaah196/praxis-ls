@@ -13,6 +13,7 @@
 "use strict";
 
 const costTracking = require("../../modules/costing/cost_tracking/cost_tracking.service");
+const { companyToday } = require("../../services/documents/numbering.service");
 
 function idFromRef(entityRef, prefix) {
   if (!entityRef || typeof entityRef !== "string") return null;
@@ -40,7 +41,7 @@ module.exports = {
     const res = await costTracking.recordCost(client, {
       dossierId,
       amount: cost,
-      entryDate: new Date().toISOString().slice(0, 10),
+      entryDate: await companyToday(client),
       sourceRef,
       category: "fuel",
       actor: { user_id: null },

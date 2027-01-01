@@ -154,7 +154,7 @@ beforeEach(() => {
   mockParty = null;
   mockMenu = { cards: [{ preset_code: "STAMP", label: "Digital stamp" }, { preset_code: "DRAWN", label: "Draw" }], blocked: [] };
   mockQuotation = {
-    quotation_id: ID, client_id: "c1", status: "SENT", doc_number: "QT-2026-0004", title: "Two containers of tiles, Shanghai to Douala", currency: "XAF",
+    today: new Date().toISOString().slice(0, 10), quotation_id: ID, client_id: "c1", status: "SENT", doc_number: "QT-2026-0004", title: "Two containers of tiles, Shanghai to Douala", currency: "XAF",
     total_ht: 900000, total_ttc: 986625, valid_until: "2099-12-31", quote_request_id: REQ,
     created_at: new Date(), updated_at: new Date(), sent_at: new Date(), viewed_at: null,
   };

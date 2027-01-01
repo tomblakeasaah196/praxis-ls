@@ -21,7 +21,7 @@ jest.mock("../../src/modules/finance/journal_entry/journal_entry.service", () =>
   buildAndInsert: jest.fn(), post: jest.fn(), reverse: jest.fn(),
 }));
 jest.mock("../../src/services/documents/document.service", () => ({ capture: jest.fn() }));
-jest.mock("../../src/services/documents/numbering.service", () => ({ allocate: jest.fn() }));
+jest.mock("../../src/services/documents/numbering.service", () => ({ allocate: jest.fn(), companyToday: async () => "2026-12-10" }));
 jest.mock("../../src/services/workflow/executor", () => ({ start: jest.fn() }));
 jest.mock("../../src/services/workflow/decisions", () => ({ settle: jest.fn() }));
 jest.mock("../../src/services/workflow/pending-guard", () => ({ assertNoPendingChain: jest.fn() }));

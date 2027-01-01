@@ -400,7 +400,7 @@ async function resultFiles(client, { from = null, limit }) {
       " WHERE d.status <> 'CANCELLED' " +
       "   AND (EXISTS (SELECT 1 FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id " +
       "                 AND mi.status = 'DONE' AND ($1::date IS NULL OR mi.completed_at >= $1::date)) " +
-      "        OR (d.status <> 'COMPLETED' AND d.promised_delivery_date < CURRENT_DATE)) " +
+      "        OR (d.status <> 'COMPLETED' AND d.promised_delivery_date < (SELECT company_today()))) " +
       " ORDER BY d.created_at DESC LIMIT $2",
     [from, limit],
   );

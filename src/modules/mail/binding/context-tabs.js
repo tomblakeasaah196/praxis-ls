@@ -28,12 +28,12 @@ const visibility = require("../triage/visibility");
 const CLIENT_MONEY = `
   SELECT i.invoice_id, i.doc_number, i.payment_due_on AS due_on, i.total_ttc,
          i.currency, i.status,
-         GREATEST(0, (CURRENT_DATE - i.payment_due_on))::int AS days_overdue,
+         GREATEST(0, ((SELECT company_today()) - i.payment_due_on))::int AS days_overdue,
          CASE
-           WHEN i.payment_due_on IS NULL OR i.payment_due_on >= CURRENT_DATE THEN 'current'
-           WHEN CURRENT_DATE - i.payment_due_on <= 30 THEN '1_30'
-           WHEN CURRENT_DATE - i.payment_due_on <= 60 THEN '31_60'
-           WHEN CURRENT_DATE - i.payment_due_on <= 90 THEN '61_90'
+           WHEN i.payment_due_on IS NULL OR i.payment_due_on >= (SELECT company_today()) THEN 'current'
+           WHEN (SELECT company_today()) - i.payment_due_on <= 30 THEN '1_30'
+           WHEN (SELECT company_today()) - i.payment_due_on <= 60 THEN '31_60'
+           WHEN (SELECT company_today()) - i.payment_due_on <= 90 THEN '61_90'
            ELSE '90_plus'
          END AS bucket
     FROM invoice i
@@ -61,7 +61,7 @@ const SUPPLIER_MONEY = `
 const CLIENT_OPS = `
   SELECT d.dossier_id, d.ref, d.status, d.service_type_id, d.created_at,
          cur.code AS current_milestone, cur.label, cur.due_date,
-         (cur.due_date IS NOT NULL AND cur.due_date < CURRENT_DATE) AS blocked
+         (cur.due_date IS NOT NULL AND cur.due_date < (SELECT company_today())) AS blocked
     FROM dossier_visible d
     LEFT JOIN LATERAL (
       SELECT m.code, m.label, m.due_date
@@ -78,7 +78,7 @@ const CLIENT_OPS = `
 const CLIENT_COMMERCIAL = `
   SELECT q.quotation_id, q.doc_number, q.status, q.total_ttc, q.currency,
          q.valid_until, q.created_at,
-         (q.valid_until IS NOT NULL AND q.valid_until < CURRENT_DATE) AS expired
+         (q.valid_until IS NOT NULL AND q.valid_until < (SELECT company_today())) AS expired
     FROM quotation q
    WHERE q.client_id = $1
    ORDER BY q.created_at DESC

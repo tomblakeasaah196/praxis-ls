@@ -25,7 +25,7 @@ import { tr, trc, tv } from "@/lib/i18n";
 import { errMsg, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
-import { dateFmt } from "@/lib/format";
+import { dateFmt, todayISO } from "@/lib/format";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
@@ -393,7 +393,7 @@ function AllowanceDialog({
   const type = types.find((t) => t.leave_type_id === typeId) || null;
   const grant = type ? grantOf(type) : "monthly";
   const [days, setDays] = React.useState(existing ? String(Number(existing.days)) : "");
-  const [from, setFrom] = React.useState(existing ? String(existing.effective_from).slice(0, 10) : new Date().toISOString().slice(0, 10));
+  const [from, setFrom] = React.useState(existing ? String(existing.effective_from).slice(0, 10) : todayISO());
   const [reason, setReason] = React.useState(existing?.reason || "");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);

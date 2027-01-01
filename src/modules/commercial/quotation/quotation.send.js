@@ -62,6 +62,7 @@ const { fixRate } = require("../../../shared/finance/quotation-in-francs");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const { numberedSubject } = require("@praxis/shared").paperSubjects;
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 // Read when used: mail reaches back into the modules that send.
 const conversations = () => require("../../mail/mail/record-conversations");
@@ -82,7 +83,6 @@ async function linkBase(client, origin) {
 }
 const linkUrl = (base, token) => (base ? `${base}/q/${encodeURIComponent(token)}` : `/q/${encodeURIComponent(token)}`);
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** Mint (or replace) the link. Inside the caller's transaction. */
 async function mint(client, q, { expiresOn = null } = {}) {
@@ -220,7 +220,7 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
   const bcc = input.bcc && input.bcc.length ? input.bcc : null;
 
   const { token, row } = await atomically(client, async () => {
-    if (!firstSend && before.valid_until && rules.isoDay(before.valid_until) < today()) {
+    if (!firstSend && before.valid_until && rules.isoDay(before.valid_until) < (await companyToday(client, before.entity_id))) {
       throw new AppError("QUOTATION_EXPIRED", "This quotation is past its validity. Revise it to send a new offer.", 409);
     }
     // Our signature covers who it is for, its dates and its rate: signed, it goes out again as it is.
@@ -240,7 +240,7 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
       // Sent again, it goes out as the records read today (`issue` did it the first time).
       ...(firstSend ? {} : { sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id) }),
       ...(asItIs ? {} : {
-        valid_until: rules.lapsesOn(q.valid_until),
+        valid_until: rules.lapsesOn(q.valid_until, new Date(await companyToday(client, q.entity_id))),
         ...(await require("./quotation.document").asSent(client, q)), ...(await fixRate(client, q)),
       }),
     });
@@ -408,7 +408,7 @@ async function expireOverdue(client, { limit = 500 } = {}) {
   for (const id of ids) {
     const done = await atomically(client, async () => {
       const { rows } = await client.query(
-        "UPDATE quotation SET status = 'EXPIRED' WHERE quotation_id = $1 AND status = 'SENT' AND valid_until < CURRENT_DATE RETURNING quotation_id, client_id, lead_id, doc_number",
+        "UPDATE quotation SET status = 'EXPIRED' WHERE quotation_id = $1 AND status = 'SENT' AND valid_until < (SELECT company_today()) RETURNING quotation_id, client_id, lead_id, doc_number",
         [id],
       );
       if (!rows[0]) return false;

@@ -141,7 +141,7 @@ async function values(client, { count, ratio }) {
   out.fleet_docs_expiring = await count(
     client,
     "SELECT count(*) n FROM vehicle_compliance " +
-      "WHERE expires_on IS NOT NULL AND expires_on <= CURRENT_DATE + 30",
+      "WHERE expires_on IS NOT NULL AND expires_on <= (SELECT company_today()) + 30",
   );
   out.work_orders_open = await count(
     client,

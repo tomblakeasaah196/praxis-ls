@@ -43,11 +43,11 @@ async function list(client, q = {}) {
 async function expiringWithin(client, days = 30) {
   const { rows } = await client.query(
     `SELECT vc.*, v.registration, v.entity_id,
-            (vc.expires_on - CURRENT_DATE) AS days_left
+            (vc.expires_on - (SELECT company_today())) AS days_left
        FROM vehicle_compliance vc
        LEFT JOIN vehicle v ON v.vehicle_id = vc.vehicle_id
       WHERE vc.expires_on IS NOT NULL
-        AND vc.expires_on <= CURRENT_DATE + ($1 || ' days')::interval
+        AND vc.expires_on <= (SELECT company_today()) + ($1 || ' days')::interval
       ORDER BY vc.expires_on ASC`,
     [String(days)],
   );

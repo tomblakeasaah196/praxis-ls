@@ -52,8 +52,8 @@ async function inputVatAccounts(client, lines, { onDate = null } = {}) {
          SELECT v.posts_debit_account
            FROM tax_code v
           WHERE v.jurisdiction_id = tc.jurisdiction_id AND v.code = tc.code
-            AND v.effective_from <= COALESCE($3::date, CURRENT_DATE)
-            AND (v.effective_to IS NULL OR v.effective_to >= COALESCE($3::date, CURRENT_DATE))
+            AND v.effective_from <= COALESCE($3::date, (SELECT company_today()))
+            AND (v.effective_to IS NULL OR v.effective_to >= COALESCE($3::date, (SELECT company_today())))
           ORDER BY v.effective_from DESC
           LIMIT 1
        ) in_force ON true

@@ -467,7 +467,7 @@ module.exports = {
       .query(
         `${PUBLISHED_SELECT}
           WHERE v.status = 'OPEN' AND v.public_token IS NOT NULL
-            AND (v.closes_on IS NULL OR v.closes_on >= current_date)
+            AND (v.closes_on IS NULL OR v.closes_on >= (SELECT company_today()))
           ORDER BY v.published_at DESC NULLS LAST`,
       )
       .then((r) => r.rows);
@@ -485,7 +485,7 @@ module.exports = {
       .query(
         `${PUBLISHED_SELECT}
           WHERE v.public_token = $1 AND v.status = 'OPEN'
-            AND (v.closes_on IS NULL OR v.closes_on >= current_date)`,
+            AND (v.closes_on IS NULL OR v.closes_on >= (SELECT company_today()))`,
         [token],
       )
       .then((r) => r.rows[0] || null);

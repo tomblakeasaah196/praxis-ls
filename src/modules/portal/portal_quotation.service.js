@@ -35,16 +35,16 @@ const shipmentStart = require("../sales/quote_request/quote_request.shipment-sta
 const { routeFrom, routeTo } = require("../operations/_shared/file-route");
 const { audit } = require("../../shared/events/emit");
 const { AppError } = require("../../utils/errors");
+const { companyToday } = require("../../services/documents/numbering.service");
 
 const DOC_TYPE = "QUOTATION";
 /** What a client may see. A DRAFT is the team's until it is sent. */
 const VISIBLE = ["SENT", "ACCEPTED", "REJECTED", "EXPIRED", "CONVERTED"];
 const entityRef = (id) => `quotation:${id}`;
-const today = () => new Date().toISOString().slice(0, 10);
 const isoDay = (d) => (d ? (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10) : null);
 
 /** SENT but past its validity reads as EXPIRED — nothing to answer any more. */
-const shownStatus = (row) => (row.status === "SENT" && row.valid_until && isoDay(row.valid_until) < today() ? "EXPIRED" : row.status);
+const shownStatus = (row) => (row.status === "SENT" && row.valid_until && isoDay(row.valid_until) < row.today ? "EXPIRED" : row.status);
 
 /** A quotation of THIS client that the client may see. */
 async function owned(c, { clientId, quotationId }) {
@@ -52,7 +52,7 @@ async function owned(c, { clientId, quotationId }) {
   if (!row || row.client_id !== clientId || !VISIBLE.includes(row.status)) {
     throw new AppError("NOT_FOUND", "Quotation not found", 404);
   }
-  return row;
+  return { ...row, today: await companyToday(c, row.entity_id) };
 }
 
 function assertOpen(row) {
@@ -105,7 +105,7 @@ const CONTEXT_SELECT = `
          COALESCE(NULLIF(qr.origin_location, ''), ${routeFrom("d")}, NULLIF(qr.shipment_start ->> 'origin_port', '')) AS origin,
          COALESCE(NULLIF(qr.destination_location, ''), ${routeTo("d")}) AS destination,
          CASE WHEN qr.incoterm IS NOT NULL AND qr.incoterm NOT IN ('TBD', 'N/A') THEN qr.incoterm ELSE d.incoterm END AS incoterm,
-         d.ref AS dossier_ref
+         d.ref AS dossier_ref, (SELECT company_today())::text AS today
     FROM quotation q
     LEFT JOIN quote_request qr ON qr.quote_request_id = q.quote_request_id
     LEFT JOIN service_type qst ON qst.service_type_id = qr.service_type_id
@@ -140,7 +140,7 @@ async function list(c, { clientId, lang = "en" }) {
   const { rows } = await c.query(
     `${CONTEXT_SELECT}
       WHERE q.client_id = $1 AND q.status = ANY($2::text[])
-      ORDER BY CASE WHEN q.status = 'SENT' AND (q.valid_until IS NULL OR q.valid_until >= CURRENT_DATE) THEN 0 ELSE 1 END,
+      ORDER BY CASE WHEN q.status = 'SENT' AND (q.valid_until IS NULL OR q.valid_until >= (SELECT company_today())) THEN 0 ELSE 1 END,
                COALESCE(q.sent_at, q.updated_at) DESC
       LIMIT 100`,
     [clientId, VISIBLE],
@@ -152,7 +152,7 @@ async function list(c, { clientId, lang = "en" }) {
 async function pendingCount(c, { clientId }) {
   const { rows } = await c.query(
     `SELECT COUNT(*)::int AS n FROM quotation
-      WHERE client_id = $1 AND status = 'SENT' AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)`,
+      WHERE client_id = $1 AND status = 'SENT' AND (valid_until IS NULL OR valid_until >= (SELECT company_today()))`,
     [clientId],
   );
   return rows[0] ? rows[0].n : 0;
