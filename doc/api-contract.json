@@ -2415,6 +2415,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/compliance/requests/:id/chase": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/compliance/waivers": {
       "auth": true,
       "rbac": true,
@@ -2866,6 +2872,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/deposit-invoices/:id/standing": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/deposit-invoices/covers": {
       "auth": true,
       "rbac": true,
@@ -3028,6 +3040,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/employees/:id/documents/:documentId/download": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/employees/:id/documents/:documentId/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/employees/:id/end-employment": {
       "auth": true,
       "rbac": true,
@@ -3041,6 +3065,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/employees/:id/papers": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/employees/:id/papers/requests/options": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -3766,6 +3796,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/intake/enquiries/:id/reply-window": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/intake/enquiries/export.csv": {
       "auth": true,
       "rbac": true,
@@ -3893,6 +3929,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/leads/:id/mails/attachments/:attachmentId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/leads/:id/mails/messages/:messageId/remote-image": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -5472,6 +5514,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/portal/clients/:clientId/ask-options": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/portal/clients/:clientId/document-status": {
       "auth": true,
       "rbac": true,
@@ -5485,6 +5533,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/portal/clients/:clientId/people": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portal/clients/:clientId/people/invite-options": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -5533,6 +5587,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/portal/users": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/portal/users/invite-options": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -6584,6 +6644,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/signature-requests/email-window": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/signatures/": {
       "auth": true,
       "rbac": true,
@@ -7113,6 +7179,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/supplier-invoices/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/supplier-invoices/budget-lines": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10337,6 +10409,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/costing/reconciliations/:dossierId/day": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/costing/reconciliations/:dossierId/lines/:costingLineId/documents": {
       "auth": true,
       "rbac": true,
@@ -12929,6 +13007,12 @@
       "validated": false,
       "tier": "public"
     },
+    "POST /api/tenant/public/sign/:token/scan": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
     "POST /api/tenant/public/sign/:token/verify": {
       "auth": false,
       "rbac": false,
@@ -13584,6 +13668,18 @@
       "tier": "gated"
     },
     "POST /api/tenant/signatures/:id/revoke": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/signatures/copies/:id/confirm": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/signatures/copies/:id/refuse": {
       "auth": true,
       "rbac": true,
       "validated": false,

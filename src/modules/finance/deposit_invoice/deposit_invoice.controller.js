@@ -16,6 +16,11 @@ module.exports = {
     if (!it) throw new AppError("NOT_FOUND", "Deposit invoice not found", 404);
     res.json({ data: it });
   }),
+  standing: asyncHandler(async (req, res) => {
+    const it = await req.tenantDb((c) => service.standing(c, req.params.id));
+    if (!it) throw new AppError("NOT_FOUND", "Deposit not found", 404);
+    res.json({ data: it });
+  }),
   issue: asyncHandler(async (req, res) => {
     const b = req.body;
     res.status(201).json({ data: await req.tenantDb((c) => service.issue(c, {

@@ -2349,13 +2349,14 @@ const AREAS: Area[] = [
           "/inbound": [
             {
               grn_inbound_id: "aaaaaaaa-1111",
+              doc_number: "REC-0001",
               qa_status: "HOLD",
               putaway_location: "A-01",
               created_at: "2026-07-01",
             },
           ],
         },
-        populatedProof: /aaaaaaaa/,
+        populatedProof: /REC-0001/,
       },
       {
         name: "Inventory",

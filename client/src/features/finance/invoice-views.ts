@@ -14,6 +14,7 @@
  * nobody may open is never the one shown; the first one they may open is.
  */
 import { tr } from "@/lib/i18n";
+import { LIST_PARAMS } from "@/lib/use-list-filters";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useCanUseModule } from "@/lib/route-access";
 
@@ -22,10 +23,12 @@ export const INVOICE_VIEW_PARAM = "view";
 
 export const INVOICE_VIEW_TABS = ["all", "by-file", "ageing"] as const;
 export type InvoiceView = (typeof INVOICE_VIEW_TABS)[number];
+/** Each view is its own list: invoices are narrowed by `state`, receipts by `status`. */
+const LEAVES = [...LIST_PARAMS, "state", "status"];
 
 /** The view to render, the setter, and the options to draw (none when one). */
 export function useInvoiceView(): [InvoiceView, (v: InvoiceView) => void, { value: InvoiceView; label: string }[]] {
-  const [raw, setView] = useUrlTab<InvoiceView>(INVOICE_VIEW_TABS, "all", INVOICE_VIEW_PARAM);
+  const [raw, setView] = useUrlTab<InvoiceView>(INVOICE_VIEW_TABS, "all", INVOICE_VIEW_PARAM, LEAVES);
   const all = useCanUseModule("MOD-51");
   const ageing = useCanUseModule("MOD-52");
   const open = [

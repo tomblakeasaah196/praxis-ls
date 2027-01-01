@@ -1,5 +1,7 @@
 "use strict";
 const service = require("./credit_note.service");
+const page = require("./credit_note.page");
+const { withApproval } = require("../../workflow/pending-approval");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendList } = require("../../../shared/http/paged");
 const actor = (req) => req.user || { user_id: null };
@@ -7,9 +9,10 @@ const actor = (req) => req.user || { user_id: null };
 module.exports = {
   list: asyncHandler(async (req, res) => sendList(res, await req.tenantDb((c) => service.list(c, req.query)))),
   get: asyncHandler(async (req, res) => {
-    const r = await req.tenantDb((c) => service.get(c, req.params.id));
+    const r = await req.tenantDb((c) => page.get(c, req.params.id));
     if (!r) throw new AppError("NOT_FOUND", "Credit note not found", 404);
-    res.json({ data: r });
+    // Whose turn it is while it waits, and whether that is the reader.
+    res.json({ data: await withApproval(req, r, `credit_note:${req.params.id}`, r.status === "SUBMITTED_FOR_APPROVAL") });
   }),
   totals: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.previewTotals(c, { creditNoteId: req.params.id, entryDate: req.query.entry_date })) })),

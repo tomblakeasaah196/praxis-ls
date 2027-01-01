@@ -1088,13 +1088,24 @@
       "purpose": "Fixed-asset register with depreciation schedule, period posting and disposal.",
       "actions": [
         "list_assets",
+        "create_asset"
+      ],
+      "title_fr": "Immobilisations"
+    },
+    {
+      "id": "finance_asset_360",
+      "title": "Asset",
+      "title_fr": "Immobilisation",
+      "route": "/accounting/assets/:assetId",
+      "area": "accounting",
+      "module_key": "MOD-54",
+      "purpose": "One fixed asset: what it cost and what it is still worth, its depreciation month by month and each month's ledger entry, the payment asked for it, and its disposal.",
+      "actions": [
         "get_asset",
-        "create_asset",
         "update_asset",
         "depreciate_asset",
         "dispose_asset"
-      ],
-      "title_fr": "Immobilisations"
+      ]
     },
     {
       "id": "fin_journals",
@@ -1121,29 +1132,30 @@
       "actions": [
         "list_final_invoices",
         "list_billing_by_file",
-        "get_final_invoice",
-        "draft_final_invoice",
-        "update_final_invoice",
-        "submit_final_invoice"
+        "draft_final_invoice"
       ],
       "title_fr": "Factures",
       "synonyms": ["billed by file", "left to pay", "facturé par dossier", "reste à payer"]
     },
     {
-      "id": "fin_supporting_bills",
-      "title": "Supporting Bills",
-      "title_fr": "Justificatifs de la facture",
-      "route": "/billing/supporting-bills/:id",
+      "id": "fin_invoice_360",
+      "title": "Invoice",
+      "title_fr": "Facture",
+      "route": "/billing/invoices/:invoiceId",
       "area": "billing",
       "module_key": "MOD-51",
-      "purpose": "The bills behind one final invoice (BIL-05): each charge the client pays back with the documents that prove it, their amounts and notes, what does not agree yet, and the reason when there is no bill. The invoice is submitted once everything agrees; its approver reads both. A person then sends the approved package, one PDF by email and on the client's portal, and the exact file sent is kept.",
+      "purpose": "One final invoice: where it stands and whose turn it is, what is billed, what paid it, its credit notes. Its Supporting Bills tab (?tab=bills, BIL-05) holds each charge the client pays back with the documents that prove it, their amounts and notes, what does not agree yet, and the reason when there is no bill. It is submitted once everything agrees; its approver reads both. A person then sends the approved package, one PDF by email and on the client's portal, and the exact file sent is kept.",
       "actions": [
+        "get_final_invoice",
+        "update_final_invoice",
+        "submit_final_invoice",
         "get_invoice_supporting_bills",
         "explain_invoice_charge_without_bill",
         "submit_invoice_supporting_bills",
         "get_invoice_client_documents",
         "withdraw_invoice_documents"
-      ]
+      ],
+      "synonyms": ["supporting bills", "justificatifs de la facture", "bills behind an invoice", "send an invoice to the client"]
     },
     {
       "id": "fin_credit_notes",
@@ -1154,13 +1166,24 @@
       "purpose": "Reverse a finalised invoice — draft then post the contra entry.",
       "actions": [
         "list_credit_notes",
+        "draft_credit_note"
+      ],
+      "title_fr": "Avoirs"
+    },
+    {
+      "id": "fin_credit_note_360",
+      "title": "Credit Note",
+      "title_fr": "Avoir",
+      "route": "/billing/credit-notes/:noteId",
+      "area": "billing",
+      "module_key": "MOD-51",
+      "purpose": "One credit note: where it stands and whose turn it is, what it takes back and from which invoice, its approval, and the refund asked for when the client paid too much.",
+      "actions": [
         "get_credit_note",
-        "draft_credit_note",
         "update_credit_note",
         "submit_credit_note",
         "post_credit_note"
-      ],
-      "title_fr": "Avoirs"
+      ]
     },
     {
       "id": "fin_financing",
@@ -1192,12 +1215,23 @@
       "purpose": "Transfers between the company's own accounts (Transact restructure §7.2): bank to cash vault, bank to bank, a cash box banked, a Mobile Money sweep. DRAFT, SUBMITTED, APPROVED, IN_TRANSIT, RECEIVED; whoever raises one never approves it. Sending posts Dr 585 / Cr the source, receiving Dr the target / Cr 585, with any exchange difference on 676 or 776; the bank's fee and a cash shortfall counted on arrival leave through payment requests recorded after the fact. The assistant reads and drafts; approving, sending and receiving are a person's acts on this screen.",
       "actions": [
         "list_treasury_transfers",
-        "get_treasury_transfer",
-        "draft_treasury_transfer",
-        "update_treasury_transfer"
+        "draft_treasury_transfer"
       ],
       "title_fr": "Virements internes",
       "synonyms": ["virement", "transfert", "transfer", "versement", "alimentation de caisse", "585", "fonds en transit", "in transit"]
+    },
+    {
+      "id": "treasury_transfer_360",
+      "title": "Transfer",
+      "title_fr": "Virement interne",
+      "route": "/treasury/transfers/:transferId",
+      "area": "treasury",
+      "module_key": "MOD-82",
+      "purpose": "One transfer between two of the company's own accounts: where the money is and whose turn it is, the amounts and the bank's fee, the slips, what was counted on arrival, and the payment requests and ledger entries it made. Approving, sending and receiving are a person's acts on this page.",
+      "actions": [
+        "get_treasury_transfer",
+        "update_treasury_transfer"
+      ]
     },
     {
       "id": "treasury_reconciliation",
@@ -1254,19 +1288,30 @@
       "purpose": "The Ageing view of Billing › Invoices, was Finance › Receivables (TRX-21): what clients still owe by age, receipts and their allocation, reminders, and the payments clients report from their portal.",
       "actions": [
         "list_receipts",
-        "get_receipt",
         "receivables_ageing",
         "receivables_reminders",
         "write_payment_reminder",
         "draft_receipt",
-        "post_receipt",
-        "use_receipt_on_invoice",
         "list_payment_proofs",
         "confirm_payment_proof",
         "reject_payment_proof"
       ],
       "title_fr": "Balance âgée",
       "synonyms": ["receivables", "créances", "receipts", "encaissements", "ageing", "aging", "relances"]
+    },
+    {
+      "id": "fin_receipt_360",
+      "title": "Receipt",
+      "title_fr": "Reçu",
+      "route": "/billing/receipts/:receiptId",
+      "area": "billing",
+      "module_key": "MOD-52",
+      "purpose": "One payment received: whether it is in the books, the invoices it paid and what is left of it to use, the account it reached, and the approval of its paper.",
+      "actions": [
+        "get_receipt",
+        "post_receipt",
+        "use_receipt_on_invoice"
+      ]
     },
     {
       "id": "fin_statements",
@@ -1834,16 +1879,27 @@
       "route": "/sales/enquiries",
       "area": "sales",
       "module_key": "MOD-25",
-      "purpose": "Contact-form enquiry desk (MOD-25). 5 KPI tiles (TOTAL / NEW / READ / RESPONDED / CLOSED) partition the result set under every filter — the legacy's four omit READ, so opened-but-unanswered messages are counted in the total and shown in no tile. Replying sends the email through the tenant's SUPPORT identity and only marks the enquiry RESPONDED if it lands; every attempt, including failures, is kept. Raise Lead runs the duplicate check and attaches the enquiry to the company already on file, or makes one, with a next step for the person who raised it; Partnership stays an enquiry type.",
+      "purpose": "The messages left on the website's contact form (MOD-25). One total per status and All, and they add up under every filter; search, type, CSV export. A row opens the message on its own page.",
       "actions": [
-        "list_enquiries",
+        "list_enquiries"
+      ],
+      "title_fr": "Demandes de contact",
+      "synonyms": ["demandes générales"]
+    },
+    {
+      "id": "sales_enquiry_360",
+      "title": "Enquiry",
+      "title_fr": "Demande de contact",
+      "route": "/sales/enquiries/:enquiryId",
+      "area": "sales",
+      "module_key": "MOD-25",
+      "purpose": "One message from the website's contact form: who wrote and what, the files they attached, every reply and whether it left. Replying sends the email and marks the message as answered only if it left. Raise Lead runs the duplicate check and attaches the message to the company already on file, or makes one, with a next step for the person who raised it; Partnership stays an enquiry type.",
+      "actions": [
         "get_enquiry",
         "transition_enquiry",
         "respond_to_enquiry",
         "triage_enquiry"
-      ],
-      "title_fr": "Demandes de contact",
-      "synonyms": ["demandes générales"]
+      ]
     },
     {
       "id": "sales_quotations",
@@ -1912,10 +1968,8 @@
       "purpose": "Estimate what a container costs when it stays too long at the port or comes back late: demurrage, storage, yard occupancy, plugging and detention.",
       "actions": [
         "list_extra_charge_simulations",
-        "get_extra_charge_simulation",
         "get_file_extra_charges",
-        "list_extra_charge_rates",
-        "create_extra_charge_simulation"
+        "list_extra_charge_rates"
       ],
       "title_fr": "Simulation de charges additionnelles",
       "synonyms": [
@@ -1926,6 +1980,30 @@
         "magasinage",
         "frais supplémentaires",
         "détention"
+      ]
+    },
+    {
+      "id": "sales_extra_charge_new",
+      "title": "New Extra-charge Simulation",
+      "title_fr": "Nouvelle simulation de charges additionnelles",
+      "route": "/sales/extra-charge-simulation/new",
+      "area": "sales",
+      "module_key": "MOD-28",
+      "purpose": "Work out what a sea import costs when its containers stay too long at the port or come back late: the port, the unloading day and the containers, and the charges are counted as they are typed. Saving it opens it on its own page.",
+      "actions": [
+        "create_extra_charge_simulation"
+      ]
+    },
+    {
+      "id": "sales_extra_charge_360",
+      "title": "Extra-charge Simulation",
+      "title_fr": "Simulation de charges additionnelles",
+      "route": "/sales/extra-charge-simulation/:simulationId",
+      "area": "sales",
+      "module_key": "MOD-28",
+      "purpose": "One saved simulation: what it said the day it was saved, counted again with the rates of today once something in it is changed. Save the changes or save it as a new one, print it for the client, or put its charges on a quotation.",
+      "actions": [
+        "get_extra_charge_simulation"
       ]
     },
     {
@@ -2823,6 +2901,66 @@
       "actions": []
     },
     {
+      "id": "fleet_trip_360",
+      "title": "Trip 360",
+      "title_fr": "Trajet 360",
+      "route": "/fleet/dispatch/:tripId",
+      "area": "fleet",
+      "module_key": "MOD-42",
+      "purpose": "One trip: its vehicle and driver, out and back, the distance and its paper.",
+      "actions": []
+    },
+    {
+      "id": "wms_receipt_360",
+      "title": "Warehouse Receipt 360",
+      "title_fr": "Réception en entrepôt 360",
+      "route": "/wms/inbound/:receiptId",
+      "area": "wms",
+      "module_key": "MOD-33",
+      "purpose": "One warehouse receipt: what came in, its quality check, where it was put away and its paper.",
+      "actions": []
+    },
+    {
+      "id": "wms_cycle_count_360",
+      "title": "Stock Count 360",
+      "title_fr": "Comptage 360",
+      "route": "/wms/cycle-counts/:countId",
+      "area": "wms",
+      "module_key": "MOD-38",
+      "purpose": "One stock count: what was expected, what was found, the difference and its paper.",
+      "actions": []
+    },
+    {
+      "id": "hr_discipline_case",
+      "title": "Discipline Case",
+      "title_fr": "Dossier disciplinaire",
+      "route": "/hr/discipline/:caseId",
+      "area": "hr",
+      "module_key": "MOD-71",
+      "purpose": "One discipline case: the query, the employee's answer, the sanction and the decisions on it.",
+      "actions": []
+    },
+    {
+      "id": "hr_appraisal_review",
+      "title": "Appraisal Review",
+      "title_fr": "Évaluation d'une personne",
+      "route": "/hr/appraisals/:reviewId",
+      "area": "hr",
+      "module_key": "MOD-13",
+      "purpose": "One person's review in a round: their KPIs, the evidence beside each rating, the manager's comments, the answer to a disagreement, and the reward of each rating.",
+      "actions": []
+    },
+    {
+      "id": "hr_procedure_page",
+      "title": "Procedure",
+      "title_fr": "Procédure",
+      "route": "/hr/training/procedures/:procedureId",
+      "area": "hr",
+      "module_key": "MOD-16",
+      "purpose": "One procedure: its text, its versions, its details and its printed copy.",
+      "actions": []
+    },
+    {
       "id": "ops_transit_order_360",
       "title": "Transit Order 360",
       "title_fr": "Ordre de transit 360",
@@ -3125,6 +3263,8 @@
     }
   ],
   "redirects": [
+    {"route": "/billing/receipts", "to": "/billing/invoices?view=ageing", "why": "The list a receipt's page belongs to is the Ageing view of Invoices (31/12/2026, APP-51): the address without a receipt opens it."},
+    {"route": "/billing/supporting-bills/:id", "to": "/billing/invoices/:invoiceId", "why": "The supporting bills became a tab of their invoice's own page (31/12/2026, APP-51): ?tab=bills. Approvals and alerts written before open it there."},
     {"route": "/sales/quotations/templates", "to": "/sales/quotations", "why": "Quotation Templates were retired with the Full Proposal (owner, 17/12/2026): a quotation is one worksheet and one document, and the standard terms live in Quotation Settings."},
     {
       "route": "/finance",
@@ -3497,6 +3637,24 @@
   ],
   "tabs": [
     {
+      "id": "invoice_side_invoice",
+      "source": "client/src/features/finance/invoice-360.tsx",
+      "value": "invoice",
+      "title": "Invoice: What Is Billed",
+      "title_fr": "Facture : ce qui est facturé",
+      "record_types": ["invoice"],
+      "module_key": "MOD-51"
+    },
+    {
+      "id": "invoice_side_bills",
+      "source": "client/src/features/finance/invoice-360.tsx",
+      "value": "bills",
+      "title": "Invoice: Supporting Bills",
+      "title_fr": "Facture : justificatifs",
+      "record_types": ["invoice"],
+      "module_key": "MOD-51"
+    },
+    {
       "id": "audit_ledger",
       "source": "client/src/features/governance/audit.tsx",
       "value": "ledger",
@@ -3777,6 +3935,34 @@
       "title": "Invoices: By File",
       "title_fr": "Factures : par dossier",
       "record_types": []
+    },
+    {
+      "id": "tax_center_vat",
+      "source": "client/src/features/finance/tax-center.tsx",
+      "value": "vat",
+      "title": "Tax Center: TVA Return",
+      "title_fr": "Déclarations fiscales : déclaration de TVA",
+      "record_types": [],
+      "module_key": "MOD-07"
+    },
+    {
+      "id": "tax_center_is",
+      "source": "client/src/features/finance/tax-center.tsx",
+      "value": "is",
+      "title": "Tax Center: Corporate Tax",
+      "title_fr": "Déclarations fiscales : impôt sur les sociétés",
+      "record_types": [],
+      "module_key": "MOD-07"
+    },
+    {
+      "id": "tax_center_declarations",
+      "source": "client/src/features/finance/tax-center.tsx",
+      "value": "declarations",
+      "title": "Tax Center: Declarations / Filing",
+      "title_fr": "Déclarations fiscales : déclarations et dépôt",
+      "record_types": [],
+      "module_key": "MOD-07",
+      "synonyms": ["tax returns", "file a return", "télédéclaration"]
     },
     {
       "id": "billing_view_deposits",
@@ -4174,50 +4360,6 @@
         "employee"
       ],
       "module_key": "MOD-13"
-    },
-    {
-      "id": "treasury_transfers_to_approve",
-      "source": "client/src/features/finance/treasury-transfers.tsx",
-      "value": "to-approve",
-      "title": "Transfers: To Approve",
-      "title_fr": "Virements internes : à approuver",
-      "record_types": [
-        "treasury_transfer"
-      ],
-      "module_key": "MOD-82"
-    },
-    {
-      "id": "treasury_transfers_to_send",
-      "source": "client/src/features/finance/treasury-transfers.tsx",
-      "value": "to-send",
-      "title": "Transfers: To Send",
-      "title_fr": "Virements internes : à envoyer",
-      "record_types": [
-        "treasury_transfer"
-      ],
-      "module_key": "MOD-82"
-    },
-    {
-      "id": "treasury_transfers_in_transit",
-      "source": "client/src/features/finance/treasury-transfers.tsx",
-      "value": "in-transit",
-      "title": "Transfers: In Transit",
-      "title_fr": "Virements internes : en transit",
-      "record_types": [
-        "treasury_transfer"
-      ],
-      "module_key": "MOD-82"
-    },
-    {
-      "id": "treasury_transfers_all",
-      "source": "client/src/features/finance/treasury-transfers.tsx",
-      "value": "all",
-      "title": "Transfers: All",
-      "title_fr": "Virements internes : tous",
-      "record_types": [
-        "treasury_transfer"
-      ],
-      "module_key": "MOD-82"
     },
     {
       "id": "treasury_360_overview",

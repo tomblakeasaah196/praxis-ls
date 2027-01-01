@@ -88,3 +88,57 @@ describe("when scoring starts", () => {
     expect(n).toMatchObject({ title: "Rate your team", body: "3 people in your team are waiting for your ratings for First Half 2027.", about: { variant: "manager", count: 3 } });
   });
 });
+
+describe("when somebody answers their review", () => {
+  it("whoever reads Appraisals opens the review from the alert, and a manager with no right there opens My HR", async () => {
+    const notifications = require("../../src/modules/notification/notification.repo");
+    jest.spyOn(notifications, "recipientsWithPermission").mockResolvedValue(["user-hr", "user-hr2"]);
+    jest.spyOn(notifications, "roleCodeRecipients").mockResolvedValue(["user-ceo"]);
+    const told = () => mockNotifyMany.mock.calls.map(([, users, n]) => [users, n.url]);
+    mockNotifyMany.mockClear();
+    const client = { query: jest.fn(async () => ({ rows: [{ user_id: "user-own" }] })) };
+    const review = { appraisal_review_id: "rv1", employee_id: "own", employee_name: "Test Person", cycle_name: "First Half 2027", submitted_by: "user-boss" };
+    expect(await notify.tellResponded(client, { review, agree: false, comment: "The dates are wrong", actor: { user_id: "user-own" } })).toBe(3);
+    expect(told()).toEqual([
+      [["user-hr", "user-hr2"], "/hr/appraisals/rv1"],
+      [["user-boss"], "/workspace/my-hr?tab=reviews"],
+    ]);
+    // Somebody who reads Appraisals without approving there, and submitted it: My HR lists only
+    // the people who report to them, so the alert opens the review itself (lead, 01/01/2027).
+    const grants = { approve: ["user-hr"], view: ["user-hr", "user-officer"] };
+    jest.spyOn(notifications, "recipientsWithPermission").mockImplementation(async (_c, _module, action) => grants[action]);
+    mockNotifyMany.mockClear();
+    await notify.tellResponded(client, { review: { ...review, submitted_by: "user-officer" }, agree: false, actor: { user_id: "user-own" } });
+    expect(told()).toEqual([[["user-hr", "user-officer"], "/hr/appraisals/rv1"]]);
+    // So does the person at the top, who holds no grant and opens every page.
+    mockNotifyMany.mockClear();
+    await notify.tellResponded(client, { review: { ...review, submitted_by: "user-ceo" }, agree: false, actor: { user_id: "user-own" } });
+    expect(told()).toEqual([[["user-hr", "user-ceo"], "/hr/appraisals/rv1"]]);
+    // Somebody of HR who also submitted it is told once.
+    mockNotifyMany.mockClear();
+    await notify.tellResponded(client, { review: { ...review, submitted_by: "user-hr" }, agree: true, actor: { user_id: "user-own" } });
+    expect(mockNotifyMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the reward of a rating, on the review", () => {
+  const controller = require("../../src/modules/hr/appraisal/appraisal.controller");
+  const review = require("../../src/modules/hr/appraisal/appraisal.review");
+  const read = async (grants) => {
+    jest.spyOn(review, "getReview").mockResolvedValue({ appraisal_review_id: "rv1", lines: [{ appraisal_id: "a1", rating: 4 }] });
+    mockGrants.mockResolvedValue([Object.fromEntries(grants.map((g) => [g, true]))]);
+    const earnings = { query: async () => ({ rows: [{ source_ref: "appraisal:a1", amount: "50000.00", status: "PENDING", period_code: "2027-01", label: null }] }) };
+    const req = { user: { user_id: "u1", role_ids: ["r"] }, params: { reviewId: "rv1" }, mayRate: true, identityDb: (fn) => fn({}), tenantDb: (fn) => fn(earnings) };
+    let body = null;
+    await controller.getReview(req, { json: (b) => { body = b; } }, (err) => { throw err; });
+    return body.data.lines[0];
+  };
+
+  it("is read by whoever reads the Ratings list", async () => {
+    expect(await read(["can_read"])).toMatchObject({ reward_amount: 50000, reward_status: "PENDING", reward_month: "2027-01" });
+  });
+
+  it("is not told to a line manager who only rates", async () => {
+    expect(await read([])).toEqual({ appraisal_id: "a1", rating: 4 });
+  });
+});

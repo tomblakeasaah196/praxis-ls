@@ -1,6 +1,6 @@
 /** Extra charges (MOD-28): the saved simulations, the rate cards and what a file knows. All SQL lives here. */
 "use strict";
-const { insertOne, page, jsonbFields, TOTAL_COL, listed, focusFirst } = require("../../../shared/db/query-helpers");
+const { insertOne, page, jsonbFields, TOTAL_COL, listed, sameList, focusFirst } = require("../../../shared/db/query-helpers");
 const { sortable } = require("../../../shared/records/changed-at");
 
 /* ── Saved simulations ────────────────────────────────────────────────────── */
@@ -25,21 +25,38 @@ async function getSim(client, id) {
 
 const ORDER = sortable("extra_charge_simulation", "s", { created_at: "s.created_at", gate_out: "s.gate_out" });
 
+/** Worked out for a file, or before there was one: the two totals above the list. */
+const MADE_FOR = { FILE: "s.dossier_id IS NOT NULL", NO_FILE: "s.dossier_id IS NULL" };
+const FROM_SIMS = "extra_charge_simulation s LEFT JOIN dossier d ON d.dossier_id = s.dossier_id";
+
 async function listSims(client, q = {}) {
   const { limit, offset } = page(q);
-  const params = [limit, offset];
+  const params = [];
   const wh = ["1=1"];
   if (q.dossier_id) {
     params.push(q.dossier_id);
     wh.push("s.dossier_id = $" + params.length);
   }
-  const first = focusFirst(q, params, "s.extra_charge_simulation_id");
-  const { rows } = await client.query(
-    `SELECT ${SIM_COLS}, ${ORDER.changed}, ${TOTAL_COL} FROM extra_charge_simulation s LEFT JOIN dossier d ON d.dossier_id = s.dossier_id
-      WHERE ${wh.join(" AND ")} ORDER BY ${first}${ORDER.by(q, "s.created_at DESC")}, s.extra_charge_simulation_id LIMIT $1 OFFSET $2`,
+  if (q.q) {
+    params.push(`%${q.q}%`);
+    wh.push(`(s.shipping_line ILIKE $${params.length} OR d.ref ILIKE $${params.length})`);
+  }
+  // Counted before the pressed total narrows the rows, so the totals stay what they say.
+  const { rows: [figures] } = await client.query(
+    `SELECT COUNT(*)::int AS all, (COUNT(*) FILTER (WHERE ${MADE_FOR.FILE}))::int AS file, (COUNT(*) FILTER (WHERE ${MADE_FOR.NO_FILE}))::int AS no_file
+       FROM ${FROM_SIMS} WHERE ${wh.join(" AND ")}`,
     params,
   );
-  return listed(rows, { limit, offset });
+  if (Object.hasOwn(MADE_FOR, String(q.made_for))) wh.push(MADE_FOR[q.made_for]);
+  const first = focusFirst(q, params, "s.extra_charge_simulation_id");
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT ${SIM_COLS}, ${ORDER.changed}, ${TOTAL_COL} FROM ${FROM_SIMS}
+      WHERE ${wh.join(" AND ")} ORDER BY ${first}${ORDER.by(q, "s.created_at DESC")}, s.extra_charge_simulation_id LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params,
+  );
+  const found = listed(rows, { limit, offset });
+  return sameList(found, found, figures);
 }
 
 /** `created_by` is not writable here: an edit does not change who made the row. */

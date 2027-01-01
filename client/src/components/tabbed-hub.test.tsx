@@ -234,4 +234,11 @@ describe("the strip says which section you are on", () => {
     renderAt("/wms");
     await waitFor(() => expect(marked()).toEqual(["Locations"]));
   });
+
+  it("says so when the area has no such section, instead of opening the first one", async () => {
+    renderAt("/wms/wrong");
+    expect(await screen.findByRole("heading", { name: "Page Not Found" })).toBeInTheDocument();
+    expect(screen.getByText("/wms/wrong")).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).toBeNull();
+  });
 });

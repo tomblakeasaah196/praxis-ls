@@ -57,4 +57,14 @@ describe("Attach Record", () => {
     await user.click(await screen.findByRole("button", { name: /Draft costing for Example Imports/ }));
     expect(onPick).toHaveBeenCalledWith(COSTING);
   });
+
+  it("says where a record stands as its register does, never by its code", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ErpPicker embedded open onClose={() => {}} onPick={onPick} />, {
+      routes: { "/smartcomm/erp/kinds": [], "/smartcomm/erp/search": [{ ...COSTING, title: "SLS-CST-2027-0001", status: "APPROVED_LOCKED" }] },
+    });
+    await user.type(screen.getByRole("searchbox", { name: "Search records" }), "sls");
+    expect(await screen.findByRole("button", { name: /SLS-CST-2027-0001/ })).toHaveTextContent("Costing · Example Imports · Approved");
+    expect(screen.queryByText(/locked/i)).toBeNull();
+  });
 });

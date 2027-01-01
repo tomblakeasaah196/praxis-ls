@@ -2481,7 +2481,7 @@ export declare namespace clientApplication {
 
 export type TreasuryTransferStatus =
   | "DRAFT" | "SUBMITTED" | "APPROVED" | "IN_TRANSIT" | "RECEIVED" | "REJECTED" | "CANCELLED";
-export type TreasuryTransferView = "to-approve" | "to-send" | "in-transit" | "all";
+export type TreasuryTransferView = "drafts" | "to-approve" | "to-send" | "in-transit" | "all";
 export type TreasuryTransferDraft = {
   source_account_id: string;
   target_account_id: string;

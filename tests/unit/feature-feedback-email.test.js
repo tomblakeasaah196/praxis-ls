@@ -178,8 +178,9 @@ describe("the questionnaire email", () => {
   test("someone named before languages is asked in their organisation's default", async () => {
     const client = (rows) => ({ query: jest.fn(async () => ({ rows })) });
     await expect(notice.organisationLanguage(client([{ default_language: "en" }]))).resolves.toBe("en");
-    await expect(notice.organisationLanguage(client([]))).resolves.toBe("fr");
-    await expect(notice.organisationLanguage({ query: jest.fn(async () => { throw new Error("down"); }) })).resolves.toBe("fr");
+    await expect(notice.organisationLanguage(client([]))).resolves.toBe("en");
+    await expect(notice.organisationLanguage(client([{ default_language: "fr" }]))).resolves.toBe("fr");
+    await expect(notice.organisationLanguage({ query: jest.fn(async () => { throw new Error("down"); }) })).resolves.toBe("en");
   });
 });
 
@@ -220,12 +221,12 @@ describe("notify({ mail }): a producer's own email", () => {
   test("an alert without its own email gets the alert mail, with a button", async () => {
     await notifications.notify(client, { userId: "u-1", title: "Leave approved", body: "From 2 to 4 January.", category: "comms", force: true });
     const [, sent] = mockEmailSend.mock.calls[0];
-    // The company's language is French until the person picks one; a producer
-    // nobody wrote words for keeps its own sentence.
+    // Nobody chose a language, neither the person nor the company: English. A
+    // producer nobody wrote words for keeps its own sentence.
     expect(sent.subject).toBe("Leave approved · Acme Logistics");
     expect(sent.html).toContain("From 2 to 4 January.");
     expect(sent.html).toContain('href="https://acme-logistics.example.test/notifications"');
     expect(sent.text).toContain("https://acme-logistics.example.test/notifications");
-    expect(sent.language).toBe("fr");
+    expect(sent.language).toBe("en");
   });
 });

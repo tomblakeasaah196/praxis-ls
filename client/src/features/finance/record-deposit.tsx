@@ -66,7 +66,8 @@ type Start = {
   claim?: PaidClaim;
 };
 
-type Props = { onClose: () => void; onPaid: () => void };
+/** `onPaid` is told the deposit invoice the money is on. */
+type Props = { onClose: () => void; onPaid: (depositInvoiceId?: string) => void };
 
 /** The files that can be chosen: the client's and the company's, once they are. */
 const filesOf = (clientId: string, entityId: string) => {
@@ -201,7 +202,7 @@ function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
     setBusy(true);
     setError(null);
     try {
-      const { used } = await fin.payAdvance({
+      const { used, deposit_invoice: on } = await fin.payAdvance({
         entity_id: entityId,
         client_id: clientId,
         dossier_id: file.id,
@@ -215,7 +216,7 @@ function RecordWindow({ start, onClose, onPaid }: Props & { start: Start }) {
         ...(acceptOver ? { accept_over: true } : {}),
       });
       for (const u of used || []) toast.success(tv("{{amount}} of it was taken off invoice {{number}}.", { amount: money(u.amount), number: u.doc_number }));
-      onPaid();
+      onPaid(on?.deposit_invoice_id);
       onClose();
     } catch (e) {
       if (e instanceof ApiError && e.code === "DEPOSIT_ABOVE_ASKED" && !acceptOver) {

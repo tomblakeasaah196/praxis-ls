@@ -244,40 +244,42 @@ ${unwarned ? `          AND NOT EXISTS (
    * the same rule the screen applies, and the list is sorted by what the head
    * shows. `total` is the number of engagements.
    * `q` matches the person, the kind, the title and the document number.
-   * `status` keeps the engagements whose head stands there, which is what the
-   * row says. `figures` counts them at each status, whatever `status` asks.
+   *
+   * `figures` counts CONTRACTS, every term of every engagement, so a total says
+   * what the rows and the terms folded behind them add up to. Asked for one
+   * `status`, the page is those very contracts, one row each and none folded: a
+   * total is then the number of rows it leaves.
    */
   async listGroupsPage(client, q = {}) {
     const { limit, offset } = page(q);
     const params = [limit, offset];
     const text = String(q.q || "").trim();
-    // The same words for both questions; only the number of their parameter differs.
-    const terms = (n) => `SELECT hc.*, e.full_name AS employee_name, ${ORDER.changed},
-                CASE WHEN hc.employee_id IS NOT NULL
+    // The same words for both questions; only the number of their parameters differs.
+    const terms = (n, status) => `SELECT hc.*, e.full_name AS employee_name, ${ORDER.changed},
+                CASE WHEN hc.employee_id IS NOT NULL AND ${!status}
                      THEN hc.employee_id::text || '::' || COALESCE(hc.kind, '')
                      ELSE 'solo::' || hc.hr_contract_id::text END AS engagement_key
            FROM hr_contract hc
            LEFT JOIN employee e ON e.employee_id = hc.employee_id
-           ${text ? `WHERE (e.full_name ILIKE $${n} OR hc.kind ILIKE $${n} OR hc.title ILIKE $${n} OR hc.doc_number ILIKE $${n})` : ""}`;
-    const heads = (from) => `SELECT DISTINCT ON (engagement_key) engagement_key, effective_on, end_on, ended_on, status, created_at, changed_at
-           FROM ${from}
-          ORDER BY engagement_key, effective_on DESC NULLS LAST, hr_contract_id DESC`;
+          WHERE ${text ? `(e.full_name ILIKE $${n} OR hc.kind ILIKE $${n} OR hc.title ILIKE $${n} OR hc.doc_number ILIKE $${n})` : "true"}
+            ${status ? `AND hc.status = $${status}` : ""}`;
     const like = text ? ["%" + text + "%"] : [];
     params.push(...like);
     const at = params.length;
-    if (q.status) params.push(String(q.status));
+    const status = q.status ? params.push(String(q.status)) : 0;
     const { rows } = await client.query(
       `WITH base AS (
-         ${terms(at)}
+         ${terms(at, status)}
        ),
        heads AS (
-         ${heads("base")}
+         SELECT DISTINCT ON (engagement_key) engagement_key, effective_on, end_on, ended_on, status, created_at, changed_at
+           FROM base
+          ORDER BY engagement_key, effective_on DESC NULLS LAST, hr_contract_id DESC
        ),
        paged AS (
          SELECT engagement_key, COUNT(*) OVER() AS _total,
                 row_number() OVER (ORDER BY ${ORDER.by(q, "effective_on DESC NULLS LAST, created_at DESC")}, engagement_key) AS _place
            FROM heads
-          ${q.status ? `WHERE status = $${params.length}` : ""}
           ORDER BY _place
           LIMIT $1 OFFSET $2
        )
@@ -291,7 +293,7 @@ ${unwarned ? `          AND NOT EXISTS (
     return {
       total,
       figures: await countByStatus(client, {
-        column: "h.status", from: `(${heads(`(${terms(1)}) b`)}) h`, params: like, statuses: STATUSES,
+        column: "c.status", from: `(${terms(1)}) c`, params: like, statuses: STATUSES,
       }),
       // The helper columns (the count, the grouping key) are the query's, not the row's.
       rows: rows.map((r) => {

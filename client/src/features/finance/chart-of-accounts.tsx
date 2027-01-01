@@ -3,6 +3,11 @@
  * search, and sub-account create/edit. Read-heavy master screen on the locked kit;
  * accents resolve to --primary (settings-driven).
  *
+ * The row carries no button (APP-51): pressing it opens the account, to change for
+ * whoever may (MOD-06 `edit`), to read for everybody else. The totals above the
+ * list, the classes and the search narrow it, and are kept in the address. The
+ * chart is read whole, because choosing and exporting work on all of it.
+ *
  * PHASE 5 — this is the reference screen for the wide-table work, because it is
  * the shape the whole thing was built for: the seeded statutory chart is ~800
  * rows across seven columns, and the code in column 0 is the only thing that
@@ -10,10 +15,9 @@
  * code column, a column-visibility menu, and a selection that exports.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { RowActions } from "@/components/ui/row-actions";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -21,7 +25,8 @@ import { ErrorState } from "@/components/ui/states";
 import { withClears } from "@/lib/clear-on-edit";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
+import { StateTiles } from "@/components/state-tiles";
+import { SearchField } from "@/components/ui/search-field";
 import { Pill } from "@/components/ui/pill";
 import { ColumnsMenu, BulkBar } from "@/components/ui/table-controls";
 import { useColumnVisibility } from "@/lib/use-column-visibility";
@@ -29,7 +34,7 @@ import { useRowSelection } from "@/lib/use-row-selection";
 import { exportCsv } from "@/lib/export-csv";
 import { useListOrder } from "@/lib/list-order";
 import { useList, errMsg } from "@/lib/use-resource";
-import { num } from "@/lib/format";
+import { useListFilters } from "@/lib/use-list-filters";
 import * as api from "@/lib/finance-api";
 import { useCan } from "@/lib/route-access";
 
@@ -55,7 +60,10 @@ function AccountForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const can = useCan("MOD-06");
   const isNew = row === null;
+  // PATCH /chart-of-accounts/:code is MOD-06 `edit`; a new one is `create`.
+  const mayWrite = can(isNew ? "create" : "edit");
   const [f, setF] = React.useState({
     code: row?.code ?? "",
     parent_code: row?.parent_code ?? "",
@@ -117,11 +125,12 @@ function AccountForm({
     <Modal
       open
       onClose={onClose}
-      title={isNew ? "New Account" : `Edit ${row!.code}`}
-      description="Only leaf/detail accounts are postable; 4731 / 706 / 707 require an operations file."
+      title={isNew ? tr("New Account") : tv("Account {{code}}", { code: row!.code })}
+      description={tr("Entries are written on detail accounts only. 4731, 706 and 707 ask for an operations file.")}
     >
       <form className="space-y-4" onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        {/* To read, for a reader who may not change it. */}
+        <fieldset disabled={!mayWrite} className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Code")} required>
             <Input
               value={f.code}
@@ -131,12 +140,12 @@ function AccountForm({
               placeholder="706100"
             />
           </Field>
-          <Field label="Parent Code">
+          <Field label={tr("Parent Code")}>
             <Input
               value={f.parent_code}
               onChange={(e) => set("parent_code", e.target.value)}
               className="num"
-              placeholder="706"
+              placeholder={isNew ? "706" : undefined}
             />
           </Field>
           <Field label={tr("Label (FR)")} required className="sm:col-span-2">
@@ -145,7 +154,7 @@ function AccountForm({
               onChange={(e) => set("label_fr", e.target.value)}
             />
           </Field>
-          <Field label="Label (EN)" className="sm:col-span-2">
+          <Field label={tr("Label (EN)")} className="sm:col-span-2">
             <Input
               value={f.label_en}
               onChange={(e) => set("label_en", e.target.value)}
@@ -159,12 +168,12 @@ function AccountForm({
             >
               {Object.entries(CLASS_NAMES).map(([k, v]) => (
                 <option key={k} value={k}>
-                  {k} — {v}
+                  {k} · {tr(v)}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Normal Balance" required>
+          <Field label={tr("Normal Balance")} required>
             <Select
               value={f.normal_balance}
               onChange={(e) => set("normal_balance", e.target.value)}
@@ -179,7 +188,7 @@ function AccountForm({
               checked={f.is_postable}
               onChange={(e) => set("is_postable", e.target.checked)}
             />{" "}
-            Postable (leaf account)
+            {tr("Entries can be written on it")}
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -187,16 +196,19 @@ function AccountForm({
               checked={f.requires_analytic}
               onChange={(e) => set("requires_analytic", e.target.checked)}
             />{" "}
-            Requires analytic (dossier)
+            {tr("It asks for an operations file")}
           </label>
-        </div>
+        </fieldset>
         {error && <ErrorState message={error} />}
-        <FormButtons
-          busy={busy}
-          disabled={busy || !(f.code && f.label_fr)}
-          onCancel={onClose}
-          saveLabel={isNew ? "Create account" : "Save changes"}
-        />
+        {mayWrite ? (
+          <FormButtons busy={busy} disabled={busy || !(f.code && f.label_fr)} onCancel={onClose} saveLabel={isNew ? tr("Create Account") : tr("Save Changes")} />
+        ) : (
+          <div className="flex justify-end">
+            <Button type="button" variant="outline" onClick={onClose}>
+              {tr("Close")}
+            </Button>
+          </div>
+        )}
       </form>
     </Modal>
   );
@@ -210,28 +222,20 @@ export function ChartOfAccountsPage() {
   const [editing, setEditing] = React.useState<api.Account | "new" | null>(
     null,
   );
-  const [q, setQ] = React.useState("");
-  const [klass, setKlass] = React.useState<number | "ALL">("ALL");
+  const find = useListFilters(["class", "show"]);
+  const { q, class: klass, show } = find.asked;
   const accounts = React.useMemo(() => rows || [], [rows]);
 
-  const classCounts = React.useMemo(() => {
-    const m: Record<string, number> = {};
-    accounts.forEach((a) => {
-      m[a.class] = (m[a.class] || 0) + 1;
-    });
-    return m;
-  }, [accounts]);
-
-  const filtered = React.useMemo(
-    () =>
-      accounts.filter((a) => {
-        if (klass !== "ALL" && a.class !== klass) return false;
-        if (!q.trim()) return true;
-        const hay = `${a.code} ${a.label_fr} ${a.label_en || ""}`.toLowerCase();
-        return hay.includes(q.trim().toLowerCase());
-      }),
-    [accounts, klass, q],
-  );
+  const found = React.useMemo(() => {
+    const word = q.toLowerCase();
+    return accounts.filter((a) => `${a.code} ${a.label_fr} ${a.label_en || ""}`.toLowerCase().includes(word));
+  }, [accounts, q]);
+  const inClass = (a: api.Account) => !klass || String(a.class) === klass;
+  const kept = (a: api.Account, what: string) => (what === "postable" ? a.is_postable : what === "file" ? a.requires_analytic : true);
+  const filtered = found.filter((a) => inClass(a) && kept(a, show));
+  /** Each counts what the other filters keep, so one can be exchanged for the next. */
+  const count = (what: string) => found.filter((a) => inClass(a) && kept(a, what)).length;
+  const perClass = (c: string) => found.filter((a) => kept(a, show) && (!c || String(a.class) === c)).length;
 
   // Selection is scoped to `filtered`, so narrowing to Class 6 narrows what
   // "Export selected" acts on — see useRowSelection for why that matters.
@@ -240,31 +244,31 @@ export function ChartOfAccountsPage() {
   const allColumns: Column<api.Account>[] = [
     {
       key: "code",
-      label: "Code",
+      label: tr("Code"),
       sort: "code",
       sortAs: "name",
       render: (a) => (
         <span className="num font-medium text-foreground">{a.code}</span>
       ),
     },
-    { key: "label", label: "Label", render: (a) => a.label_fr },
+    { key: "label", label: tr("Label"), render: (a) => a.label_fr },
     {
       key: "class",
-      label: "Class",
+      label: tr("Class"),
       render: (a) => (
         <Pill tone="mute">
-          {a.class} · {CLASS_NAMES[a.class] || ""}
+          {a.class} · {CLASS_NAMES[a.class] ? tr(CLASS_NAMES[a.class]) : ""}
         </Pill>
       ),
     },
     {
       key: "normal_balance",
-      label: "Bal",
+      label: tr("Normal Balance"),
       render: (a) => <span className="num">{a.normal_balance}</span>,
     },
     {
       key: "is_postable",
-      label: "Postable",
+      label: tr("Postable"),
       render: (a) =>
         a.is_postable ? (
           <Pill tone="ok">{tr("Postable")}</Pill>
@@ -274,7 +278,7 @@ export function ChartOfAccountsPage() {
     },
     {
       key: "requires_analytic",
-      label: "Analytic",
+      label: tr("Operations File"),
       render: (a) =>
         a.requires_analytic ? (
           <Pill tone="warn">{tr("File")}</Pill>
@@ -282,82 +286,43 @@ export function ChartOfAccountsPage() {
           <span className="text-muted-foreground">—</span>
         ),
     },
-    {
-      key: "_a",
-      label: "",
-      // PATCH /chart-of-accounts/:code is MOD-06 `edit`.
-      render: (a) =>
-        can("edit") ? (
-          // <RowActions> rather than the hand-rolled click shield these five
-          // screens carried: it is the same six lines, and it is also where the
-          // row-action button height is bounded so the row honours the density
-          // preference (Phase 5).
-          <RowActions>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(a)}>
-              Edit
-            </Button>
-          </RowActions>
-        ) : null,
-    },
   ];
 
-  // Code (column 0) and the actions cell are locked; the other five can be
+  // Code (column 0) is locked; the other five can be
   // hidden, and the choice is remembered for this browser under this key.
   const cols = useColumnVisibility("finance.chart-of-accounts", allColumns);
 
-  const chips: (number | "ALL")[] = [
-    "ALL",
-    ...Object.keys(CLASS_NAMES)
-      .map(Number)
-      .filter((c) => (classCounts[c] || 0) > 0),
-  ];
+  const classes = ["", ...Object.keys(CLASS_NAMES).filter((c) => accounts.some((a) => String(a.class) === c))];
 
   return (
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Accounting" to="/accounting" />}
         title={tr("Chart of Accounts")}
-        description="SYSCOHADA/OHADA statutory chart — postable leaves and analytic accounts."
+        description={tr("The accounts of the SYSCOHADA chart, and those opened under them.")}
         action={can("create") && <Button onClick={() => setEditing("new")}>{tr("New Account")}</Button>}
       />
       <HubTabs />
-      <KpiRow>
-        <KpiTile label={tr("Accounts")} value={num(accounts.length)} />
-        <KpiTile
-          label={tr("Postable")}
-          value={num(accounts.filter((a) => a.is_postable).length)}
-        />
-        <KpiTile
-          label="Analytic"
-          value={num(accounts.filter((a) => a.requires_analytic).length)}
-        />
-      </KpiRow>
+      <StateTiles
+        value={show}
+        onPick={(what) => find.set("show", what)}
+        tiles={[
+          { value: "", label: tr("All Accounts"), count: count("") },
+          { value: "postable", label: trc("Postable", "accounts"), count: count("postable") },
+          { value: "file", label: tr("Ask for a File"), count: count("file") },
+        ]}
+      />
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="chips">
-          {chips.map((c) => {
-            const on = klass === c;
-            return (
-              <button
-                key={String(c)}
-                onClick={() => setKlass(c)}
-                className={`chip ${on ? "on" : ""}`}
-              >
-                {c === "ALL" ? "All" : `Class ${c}`}{" "}
-                <span className="ct num">
-                  {c === "ALL" ? accounts.length : (classCounts[c] ?? 0)}
-                </span>
-              </button>
-            );
-          })}
+        <div className="chips" role="group" aria-label={tr("Class")}>
+          {classes.map((c) => (
+            <button key={c} type="button" aria-pressed={klass === c} onClick={() => find.set("class", c)} className={`chip ${klass === c ? "on" : ""}`}>
+              {c ? tv("Class {{n}}", { n: c }) : tr("All Classes")} <span className="ct num">{perClass(c)}</span>
+            </button>
+          ))}
         </div>
         <div className="flex items-center gap-2">
           <ColumnsMenu state={cols} />
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search code or label…"
-            className="w-full max-w-xs"
-          />
+          <SearchField {...find.search} label={tr("Search accounts")} placeholder={tr("Search by code or label…")} className="w-full max-w-xs" />
         </div>
       </div>
       <DataList
@@ -374,10 +339,18 @@ export function ChartOfAccountsPage() {
         // thing that identifies a row, so both affordances earn their keep here.
         sticky
         freezeFirstColumn
-        empty={{
-          title: "No accounts",
-          hint: "The statutory chart seeds on tenant bootstrap; add sub-accounts here.",
-        }}
+        empty={
+          find.narrowed
+            ? {
+                title: tr("No Matching Accounts"),
+                action: (
+                  <Button variant="outline" onClick={find.clear}>
+                    {tr("Clear Filters")}
+                  </Button>
+                ),
+              }
+            : { title: tr("No accounts yet"), hint: tr("The chart comes with the company. Open your own accounts under it here.") }
+        }
       />
       <BulkBar
         count={selection.count}
@@ -414,7 +387,7 @@ export function ChartOfAccountsPage() {
               })
             }
           >
-            Export selected
+            {tr("Export Selected")}
           </Button>
         }
       />

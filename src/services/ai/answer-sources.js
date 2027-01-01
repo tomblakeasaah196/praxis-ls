@@ -31,15 +31,13 @@
  * is the ground truth, it is already in memory, and it is the same regardless of
  * tenant, model or phrasing. This module turns it into sources and steps.
  *
- * WHAT AN `href` IS, AND WHY IT IS NOT A RECORD URL. The app is hub-based:
- * `app.tsx` routes `/finance/:section`, `/fleet/:section` and so on, and the only
- * record-addressable routes in the whole product are
- * `/master/corporate-entities/:entityId` and `/documents/:docType/:id`. A chip
- * pointing at `/billing/invoices/8f2c` would match no route and land the user on
- * the catch-all redirect to `/` — a citation that silently throws away their
- * place. So the href is the SCREEN the record lives on (which is real and
- * navigable) and the record's identity is carried by the LABEL. When list screens
- * become deep-linkable, `hrefFor` is the one place that changes.
+ * WHAT AN `href` IS. The SCREEN the record lives on, which is always real and
+ * navigable; the record's identity is carried by the LABEL. A record that has its
+ * own page (`/billing/invoices/:invoiceId`, owner 31/12/2026) is opened there when
+ * the turn read exactly that one; for several, or when the result does not say
+ * which, the chip opens the list the page belongs to. It is never the pattern
+ * itself: no route answers to `/billing/invoices/:invoiceId`, and the catch-all
+ * would send the reader home.
  */
 "use strict";
 
@@ -63,11 +61,13 @@ const REGISTRY_PATH = path.resolve(__dirname, "../../../client/src/app/screen-re
  * moves between deploys.
  */
 let screenByAction = null;
+let routes = new Set();
 function actionIndex() {
   if (screenByAction) return screenByAction;
   screenByAction = new Map();
   try {
     const reg = JSON.parse(fs.readFileSync(REGISTRY_PATH, "utf8"));
+    routes = new Set([...(reg.screens || []), ...(reg.hubs || []), ...(reg.redirects || [])].map((s) => s.route).filter((r) => r && !r.includes(":")));
     for (const s of reg.screens || []) {
       for (const key of s.actions || []) {
         if (!screenByAction.has(key)) screenByAction.set(key, { title: s.title, route: s.route, purpose: s.purpose });
@@ -77,6 +77,12 @@ function actionIndex() {
     logger.warn({ err }, "[ai] screen registry unreadable — answers will carry no sources");
   }
   return screenByAction;
+}
+
+/** Every address that opens by itself: a screen, a hub, a redirect. */
+function knownRoutes() {
+  actionIndex();
+  return routes;
 }
 
 /** Test seam: drop the memoised index so a fixture registry can be loaded. */
@@ -194,7 +200,9 @@ function buildSources(reads) {
     if (!screen) continue;
 
     let e = byRoute.get(screen.route);
-    if (!e) byRoute.set(screen.route, (e = { screen, rows: null, names: new Set() }));
+    if (!e) byRoute.set(screen.route, (e = { screen, rows: null, names: new Set(), ids: new Set() }));
+    const id = recordIdOf(screen.route, r.result);
+    if (id) e.ids.add(id);
 
     const rows = rowsOf(r.result);
     if (rows) {
@@ -207,10 +215,10 @@ function buildSources(reads) {
   }
 
   const out = [];
-  for (const { screen, rows, names } of byRoute.values()) {
+  for (const { screen, rows, names, ids } of byRoute.values()) {
     out.push({
       label: labelFor(screen, rows, names),
-      href: hrefFor(screen),
+      href: hrefFor(screen.route, ids),
       // Records vs a computed view, decided by the RESULT rather than by the
       // route. The footer draws them differently — "I read invoice 31" against
       // "I ran the ageing report" — and only the result knows which happened:
@@ -259,13 +267,31 @@ function labelFor(screen, rows, names) {
   return `${screen.title} · ${rows}`;
 }
 
-/**
- * The route a citation navigates to.
- *
- * The screen, not the record — see the header. Isolated as a function so that
- * when a list screen learns to honour a record deep-link, this is the only edit.
- */
-const hrefFor = (screen) => screen.route;
+/** The one parameter of a record page's route: "invoiceId" of `/billing/invoices/:invoiceId`. */
+const PARAM = /\/:([A-Za-z]+)$/;
+
+/** Which record a read was of, when its screen is a record's page: `invoice_id` for `:invoiceId`. */
+function recordIdOf(route, result) {
+  const param = PARAM.exec(route);
+  if (!param || !result || typeof result !== "object") return null;
+  const key = param[1].replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+  const id = result[key];
+  return typeof id === "string" && UUID.test(id) ? id : null;
+}
+
+/** The route a citation navigates to: see the header. */
+function hrefFor(route, ids) {
+  if (!route.includes("/:")) return route;
+  if (ids.size === 1 && PARAM.test(route)) return route.replace(PARAM, `/${[...ids][0]}`);
+  return listOf(route);
+}
+
+/** The nearest screen above a record's page that opens by its address alone. */
+function listOf(route) {
+  let above = route.slice(0, route.indexOf("/:"));
+  while (above && !knownRoutes().has(above)) above = above.slice(0, above.lastIndexOf("/"));
+  return above || "/";
+}
 
 /**
  * A read asked with too little, or with something it does not take, gave no

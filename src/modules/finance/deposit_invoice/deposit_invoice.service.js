@@ -170,9 +170,20 @@ async function get(client, id) {
   return it && { ...it, payments: await repo.paymentsOn(client, id) };
 }
 
+/**
+ * Where a deposit stands, for the page of its paper: what came on it, what
+ * invoices took off, and what can still be given back. Asked by its deposit
+ * invoice or by the receipt of a deposit recorded on it.
+ */
+async function standing(client, id) {
+  const it = await repo.standing(client, id);
+  if (!it) return null;
+  return { ...it, payments: it.kind === "DEPOSIT_INVOICE" ? await repo.paymentsOn(client, it.id) : [] };
+}
+
 const listPaged = (client, q) => repo.list(client, q);
 /** The rows alone, for a caller that expects a list. */
 const list = async (client, q) => (await repo.list(client, q)).rows;
 const totals = (client) => repo.totals(client);
 
-module.exports = { issue, askedFor, forMoney, cancel, covers, get, list, listPaged, totals };
+module.exports = { issue, askedFor, forMoney, cancel, covers, get, standing, list, listPaged, totals };

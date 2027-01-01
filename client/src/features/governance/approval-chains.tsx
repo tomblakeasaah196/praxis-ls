@@ -23,7 +23,7 @@
 import * as React from "react";
 import { pageShell } from "@/lib/layout";
 import { screenLang, tr, trc, tv } from "@/lib/i18n";
-import { approvalEventName, chainName, roleName } from "@/lib/names";
+import { approvalEventName, chainName, roleLabels } from "@/lib/names";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -80,6 +80,25 @@ function bandOf(s: Pick<wf.WorkflowStep, "min_amount_xaf" | "max_amount_xaf">): 
 const eventOf = (c: Pick<wf.ApprovalChain, "event_name" | "event_type_key">): string =>
   approvalEventName(c.event_name) || c.event_type_key;
 
+/**
+ * Who still decides once an event "needs no approval", as a whole sentence, or
+ * null when nobody does. Switching a chain off does not always let a record
+ * through: a payment request, an order or a payroll is asked of somebody in any
+ * case, and the screen says so before it is switched off (ACC-13).
+ */
+function stillAsked(c: wf.ApprovalChain): string | null {
+  switch (c.without_chain?.not_needed) {
+    case "ASKED":
+      return tr("Whoever may approve the record in its register is asked instead.");
+    case "GENERAL":
+      return tr("The record follows the chain of all payment requests at this step.");
+    case "POSTER":
+      return tr("Whoever may approve the record posts it.");
+    default:
+      return null;
+  }
+}
+
 /** "Line Manager › CEO", the chain read left to right. */
 function StepTrail({ steps, names }: { steps: wf.WorkflowStep[]; names: Names }) {
   if (!steps.length) return <span className="text-sm text-muted-foreground">{tr("No steps yet")}</span>;
@@ -91,7 +110,7 @@ function StepTrail({ steps, names }: { steps: wf.WorkflowStep[]; names: Names })
             <ChevronIcon className="-rotate-90 text-muted-foreground" width={12} height={12} />
           )}
           <Pill tone={s.step_kind === "VALIDATE" ? "blue" : "mute"}>
-            {s.step_kind === "VALIDATE" ? tv("Validate: {{who}}", { who: approverOf(s, names) }) : approverOf(s, names)}
+            <span>{s.step_kind === "VALIDATE" ? tv("Validate: {{who}}", { who: approverOf(s, names) }) : approverOf(s, names)}</span>
           </Pill>
         </li>
       ))}
@@ -112,11 +131,12 @@ function useNames(): Names & { roles: Role[]; scopes: ScopeTreeNode[]; loading: 
     walk(buildScopeTree(scopes.data || []));
     return out;
   }, [scopes.data]);
+  const labels = roleLabels(roles.data || []);
   return {
     roles: roles.data || [],
     scopes: flat,
     loading: roles.loading,
-    role: (id) => roleName((roles.data || []).find((r) => r.role_id === id)?.name) || null,
+    role: (id) => (id && labels.get(id)) || null,
     scope: (id) => {
       const s = flat.find((x) => x.scope_id === id);
       return s ? s.name : null;
@@ -177,9 +197,21 @@ export function ApprovalChainsPage() {
 
   async function needsNone(c: wf.ApprovalChain) {
     const name = chainName(c.name, c.event_name) || eventOf(c);
+    const asked = stillAsked(c);
     const ok = await confirm({
-      title: tv("{{name}} needs no approval?", { name }),
-      body: (
+      title: asked ? tv("Use no chain for {{name}}?", { name }) : tv("{{name}} needs no approval?", { name }),
+      body: asked ? (
+        <>
+          <p>
+            {c.is_active
+              ? tr("Its chain is turned off. Items already waiting keep their approvals. You can turn it back on later.")
+              : tr("You can change this later.")}
+          </p>
+          <p className="mt-2">
+            {asked} {tr("The Audit Log records that you switched it off.")}
+          </p>
+        </>
+      ) : (
         <>
           <p>
             {c.is_active
@@ -193,14 +225,14 @@ export function ApprovalChainsPage() {
           </p>
         </>
       ),
-      confirmLabel: tr("Needs No Approval"),
-      cancelLabel: tr("Keep Approval"),
+      confirmLabel: asked ? tr("Use No Chain") : tr("Needs No Approval"),
+      cancelLabel: asked ? tr("Keep It") : tr("Keep Approval"),
     });
     if (!ok) return;
     setBusy(c.event_type_key);
     try {
       await wf.setApprovalNeeded(c.event_type_key, false);
-      toast.success(tv("{{name}} now needs no approval.", { name }));
+      toast.success(asked ? tv("{{name}} now uses no chain.", { name }) : tv("{{name}} now needs no approval.", { name }));
       await chains.reload();
     } catch (e) {
       toast.error(errMsg(e));
@@ -291,6 +323,7 @@ export function ApprovalChainsPage() {
       render: (c) => (
         <div className="min-w-0">
           <div className="font-medium text-foreground">{eventOf(c)}</div>
+          {stillAsked(c) && <div className="text-xs text-muted-foreground">{stillAsked(c)}</div>}
           {c.name && <div className="text-xs text-muted-foreground">{tv("Chain kept: {{name}}", { name: chainName(c.name, c.event_name) })}</div>}
         </div>
       ),
@@ -711,7 +744,7 @@ function StepCard({
             <optgroup label={tr("A role")}>
               {names.roles.map((r) => (
                 <option key={r.role_id} value={r.role_id}>
-                  {roleName(r.name)}
+                  {names.role(r.role_id)}
                 </option>
               ))}
             </optgroup>

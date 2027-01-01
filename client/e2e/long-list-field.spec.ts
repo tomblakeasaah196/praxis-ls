@@ -46,7 +46,8 @@ for (const [lang, opener, more] of [
 ] as const)
   test(`a receipt reaches every client, 50 at a time or by typing (${lang})`, async ({ page }) => {
     await open(page, "/billing/invoices?view=ageing", PHONE, lang);
-    await page.getByRole("button", { name: opener }).click();
+    // Above the list, and in the message of a list still empty.
+    await page.getByRole("button", { name: opener }).first().click();
     await page.getByRole("dialog").getByRole("button", { name: "Client", exact: true }).click();
     const names = page.getByRole("option");
     await expect(names).toHaveCount(50);
@@ -79,5 +80,5 @@ for (const [where, size] of Object.entries({ phone: PHONE, computer: COMPUTER })
       const box = (await form.getByRole("button", { name }).boundingBox())!;
       return box.x + box.width;
     };
-    expect(await edge("Remove line 1"), "the chosen name pushed nothing out").toBeLessThanOrEqual((await edge("Open receipt")) + 0.5);
+    expect(await edge("Remove line 1"), "the chosen name pushed nothing out").toBeLessThanOrEqual((await edge("Open the Receipt")) + 0.5);
   });

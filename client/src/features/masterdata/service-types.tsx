@@ -93,6 +93,15 @@ export function ServiceTypesPage() {
     );
   }, [rows, q]);
   const selected = rows.find((r) => r.service_type_id === selId) || null;
+  // A link can lead to an archived service (a card in a chat, a ⌘K result), which
+  // this list leaves out: the first of the list opened in its place. So the
+  // archived ones are shown too, once for each link: unticking hides them again.
+  const shown = React.useRef<string | null>(null);
+  const missing = !!focusId && !selected && !includeInactive && !list.loading;
+  React.useEffect(() => {
+    if (selected) shown.current = selected.service_type_id;
+    else if (missing && shown.current !== focusId) setIncludeInactive(true);
+  }, [selected, missing, focusId]);
   const clashes = React.useMemo(() => serviceScope.collisions(rows), [rows]);
   const nameOf = (id: string) => {
     const r = rows.find((x) => x.service_type_id === id);
@@ -121,10 +130,11 @@ export function ServiceTypesPage() {
     // the moment the reader closed it.
     if (!filtered.length || !isDesktopNow()) return;
     if (selected && filtered.some((r) => r.service_type_id === selected.service_type_id)) return;
+    if (missing && shown.current !== focusId) return; // the archived ones are on their way
     const first = filtered[0];
     if (focusId) preselect(first);
     else setDefaultId(first.service_type_id);
-  }, [filtered, selected, focusId, preselect]);
+  }, [filtered, selected, focusId, preselect, missing]);
 
   return (
     <section className={shell}>

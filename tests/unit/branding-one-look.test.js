@@ -148,10 +148,10 @@ describe("the sign-in page opens in the company's language", () => {
   const answer = async (language) =>
     (await run(controller.get, { identityDb: (fn) => fn(db(language)), tenant: { slug: "acme" } })).data;
 
-  test("the public read carries its Default Language, French when none is set", async () => {
+  test("the public read carries its Default Language, English when none is set", async () => {
     expect(await answer("en")).toMatchObject({ name: "Acme", defaultLanguage: "en" });
     expect(await answer("fr")).toMatchObject({ defaultLanguage: "fr" });
-    expect(await answer(undefined)).toMatchObject({ defaultLanguage: "fr" });
+    expect(await answer(undefined)).toMatchObject({ defaultLanguage: "en" });
   });
 
   test("a read that failed is not a French company: the page keeps the language it is in", async () => {

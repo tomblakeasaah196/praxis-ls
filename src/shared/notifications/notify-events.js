@@ -35,7 +35,7 @@ const NOTIFIABLE = {
   // key here against the code that emits it).
   "receipt.posted": {
     action: "view", title: "Payment received",
-    link: ({ entityRef }) => `/billing/invoices?view=ageing&focus=${idOf(entityRef)}`,
+    link: ({ entityRef }) => `/billing/receipts/${idOf(entityRef)}`,
   },
   // Not `invoice.issued`: that one only opens its approval, whose people are
   // asked by the chain. It told everybody an invoice was "final and numbered"

@@ -28,6 +28,8 @@ function fake(rows) {
   return {
     calls,
     query: jest.fn(async (sql, params = []) => {
+      // The totals above the list are a question of their own (status-counts.js).
+      if (/AS status, COUNT/.test(sql)) return { rows: [{ status: "NONE", n: 58 }, { status: "PENDING", n: 3 }] };
       calls.push({ sql, params });
       return { rows };
     }),
@@ -41,10 +43,10 @@ describe("appraisal.repo listPage", () => {
       { appraisal_id: "a2", metric: "Deliveries", _total: "61" },
     ]);
     const out = await appraisalRepo.listPage(client, { limit: "25", offset: "50" });
-    expect(client.calls[0].params.slice(0, 2)).toEqual([25, 50]);
-    expect(out.total).toBe(61);
-    expect(out.rows).toHaveLength(2);
-    expect(out.rows[0]).not.toHaveProperty("_total");
+    expect(client.calls[0].params).toEqual([25, 50]);
+    expect(out._total).toBe(61);
+    expect(out).toHaveLength(2);
+    expect(out[0]).not.toHaveProperty("_total");
   });
 
   it("leaves out the empty lines a round opens when only rated ones are asked for", async () => {
@@ -67,6 +69,24 @@ describe("appraisal.repo listPage", () => {
     // A round is shown and found by its name.
     expect(sql).toMatch(/c\.name AS cycle_name/);
     expect(sql).toMatch(/c\.name ILIKE/);
+  });
+
+  it("counts the ratings by their reward, and keeps those of the total that is pressed", async () => {
+    const client = fake([]);
+    const out = await appraisalRepo.listPage(client, { limit: "25", reward: "PENDING" });
+    expect(out._figures).toEqual({ all: 61, none: 58, pending: 3, applied: 0 });
+    expect(client.calls[0].sql).toMatch(/ELSE 'NONE' END = 'PENDING'/);
+    // Anything else in the address is not a total, and never reaches the SQL.
+    const odd = fake([]);
+    await appraisalRepo.listPage(odd, { limit: "25", reward: "PENDING' OR 1=1" });
+    expect(odd.calls[0].sql).not.toMatch(/1=1|END = '/);
+  });
+
+  it("opens on the newest round, and says which review each rating is on", async () => {
+    const client = fake([]);
+    await appraisalRepo.listPage(client, { limit: "25" });
+    expect(client.calls[0].sql).toMatch(/r\.appraisal_review_id/);
+    expect(client.calls[0].sql).toMatch(/ORDER BY coalesce\(c\.ends_on, a\.created_at::date\) DESC/);
   });
 
   it("filters by person and by period, binding both as parameters", async () => {

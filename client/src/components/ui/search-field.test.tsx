@@ -41,6 +41,13 @@ describe("SearchField", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it("is told apart from the search of another list on the same page", async () => {
+    const field = (label: string) => <SearchField value="" onChange={() => {}} label={label} />;
+    const { container } = render(<>{field("Search past applicants")}{field("Search added by hand")}</>);
+    expect(screen.getByRole("search", { name: "Search added by hand" })).toBeTruthy();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   it("reports a typed word once, after the debounce, not once per keystroke", () => {
     vi.useFakeTimers();
     const onChange = vi.fn();

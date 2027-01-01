@@ -185,9 +185,12 @@ async function submit(client, { id, actor = {} }) {
  * Maker and checker differ, the CEO included (§7.2). The maker is whoever
  * raised the draft, else whoever submitted it.
  */
-function assertChecker(t, actor) {
+const raisedBy = (t, actor) => {
   const maker = t.created_by || t.submitted_by;
-  if (maker && actor && actor.user_id && String(maker) === String(actor.user_id)) {
+  return Boolean(maker && actor && actor.user_id && String(maker) === String(actor.user_id));
+};
+function assertChecker(t, actor) {
+  if (raisedBy(t, actor)) {
     throw new AppError("SELF_APPROVAL", "You raised this transfer, so someone else must approve it.", 403);
   }
 }
@@ -448,5 +451,5 @@ onApproved.registerReject("treasury_transfer", async (client, { id, entityRef, a
 });
 
 module.exports = {
-  get, list, kpis, create, update, submit, approve, reject, reopen, cancel, send, receive, sendAndReceive, attachSlip, accounts,
+  get, raisedBy, list, kpis, create, update, submit, approve, reject, reopen, cancel, send, receive, sendAndReceive, attachSlip, accounts,
 };

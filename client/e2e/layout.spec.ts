@@ -666,7 +666,9 @@ test.describe("phone", () => {
     page,
   }) => {
     await page.setViewportSize(PHONE);
-    await openScreen(page, "/accounting/chart-of-accounts", /Chart of accounts/i);
+    // A tax return keeps the next step on its row; most lists have no button there.
+    await openScreen(page, "/accounting/tax?tab=declarations", /Tax Center/i);
+    await expect(page.getByRole("button", { name: "Approve" }).last()).toBeVisible();
 
     const h = await page.evaluate(() => {
       const cards = document.querySelector(".animate-fade-up.sm\\:hidden");

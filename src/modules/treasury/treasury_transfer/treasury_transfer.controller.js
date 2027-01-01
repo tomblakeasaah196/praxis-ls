@@ -2,6 +2,7 @@
 
 const service = require("./treasury_transfer.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { withApproval } = require("../../workflow/pending-approval");
 
 const actor = (req) => req.user || { user_id: null };
 const one = (fn) => asyncHandler(async (req, res) => {
@@ -14,11 +15,18 @@ module.exports = {
   list: asyncHandler(async (req, res) => {
     const out = await req.tenantDb((c) => service.list(c, req.validQuery || {}));
     res.set("X-Total-Count", String(out.total));
-    res.json({ data: out.rows, total: out.total, limit: out.limit, offset: out.offset, meta: { total: out.total, limit: out.limit, offset: out.offset, has_more: out.offset + out.rows.length < out.total, tiles: out.tiles } });
+    res.json({ data: out.rows, total: out.total, limit: out.limit, offset: out.offset, meta: { total: out.total, limit: out.limit, offset: out.offset, has_more: out.offset + out.rows.length < out.total, tiles: out.tiles, figures: out.figures } });
   }),
   kpis: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.kpis(c)) })),
   accounts: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.accounts(c)) })),
-  get: one((c, req) => service.get(c, req.params.id)),
+  get: asyncHandler(async (req, res) => {
+    const t = await req.tenantDb((c) => service.get(c, req.params.id));
+    if (!t) throw new AppError("NOT_FOUND", "Transfer not found", 404);
+    const read = await withApproval(req, t, `treasury_transfer:${t.treasury_transfer_id}`, t.status === "SUBMITTED");
+    // Whoever raised it never approves it, the CEO included (§7.2): the page offers no button the server refuses.
+    if (read.approval && service.raisedBy(t, actor(req))) read.approval = { ...read.approval, may_decide: false, can_override: false };
+    res.json({ data: read });
+  }),
   create: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.create(c, { data: req.body, actor: actor(req) })) })),
   update: one((c, req) => service.update(c, { id: req.params.id, data: req.body, actor: actor(req) })),
   submit: one((c, req) => service.submit(c, { id: req.params.id, actor: actor(req) })),

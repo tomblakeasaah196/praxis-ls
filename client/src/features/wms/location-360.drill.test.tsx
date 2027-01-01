@@ -157,7 +157,7 @@ beforeEach(() => {
     }
     if (path.startsWith("/equipment")) {
       return {
-        data: EQUIPMENT.filter((e) => e.location_id === loc),
+        data: EQUIPMENT.filter((e) => !loc || e.location_id === loc),
         total: 1,
         limit: 20,
         offset: 0,
@@ -269,16 +269,14 @@ describe("the landing pages honour ?focus=", () => {
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/wms/inventory/it2"));
   });
 
-  it("Equipment rings the focused card", async () => {
+  it("Equipment marks the focused row", async () => {
     renderScreen(<EquipmentPage />, {
       routes: ROUTES,
       path: "/wms/equipment?focus=eq1",
     });
-    const card = (await screen.findByText("Forklift FL-01")).closest(
-      "[data-row-key]",
-    );
-    expect(card).toHaveAttribute("data-row-key", "eq1");
-    expect(card?.className).toMatch(/ring-2/);
+    const row = (await screen.findAllByText("Forklift FL-01"))[0].closest("[data-row-key]");
+    expect(row).toHaveAttribute("data-row-key", "eq1");
+    expect(row?.className).toMatch(/outline-primary|ring/);
   });
 });
 

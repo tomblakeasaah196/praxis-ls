@@ -1,36 +1,40 @@
 /**
- * Cycle counts — count sheet (replaces the CRUD blob form). Pick a location,
- * count each item against its expected on-hand, see the variance live, and submit
- * — a discrepancy raises the reconciliation event. Past counts show their result.
+ * Cycle counts: the stock counted, place by place. The row opens the count on
+ * its own page (`cycle-count-360.tsx`). A new one is a sheet: pick a place, type
+ * what is there, see the difference as you type (APP-51, owner 31/12/2026).
  */
-import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { DocButton } from "@/components/doc-button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
 import { LocationSelect } from "@/components/record-select";
 import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
-import { PageHeader, DataList, type Column } from "@/components/data-list";
+import type { Column } from "@/components/data-list";
 import { LineTable } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
+import { RecordSheet } from "@/components/record-sheet";
+import { ListPage } from "@/components/list-page";
+import { StateTiles } from "@/components/state-tiles";
+import { SearchField } from "@/components/ui/search-field";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
+import { useListFilters } from "@/lib/use-list-filters";
+import { useRecordOpener } from "@/lib/record-360";
 import { num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/wms-api";
 import { useCan } from "@/lib/route-access";
 import type { Picked } from "@/lib/picked";
-
-const shell = pageShell.wide;
+import { CycleCount360 } from "./cycle-count-360";
+import { COUNTS_LIST, countResult, countTitle, signed } from "./cycle-count-words";
 
 function CountSheet({
   onClose,
-  onSaved,
+  onCreated,
 }: {
   onClose: () => void;
-  onSaved: () => void;
+  onCreated: (count: api.CycleCount) => void;
 }) {
   const can = useCan("MOD-38");
   const [location, setLocation] = React.useState<Picked>(null);
@@ -56,9 +60,7 @@ function CountSheet({
         expected: Number(i.qty_on_hand),
         counted: Number(countedOf(i)),
       }));
-      await api.createCycleCount({ location_id: locationId, discrepancy });
-      onSaved();
-      onClose();
+      onCreated(await api.createCycleCount({ location_id: locationId, discrepancy }));
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -73,11 +75,11 @@ function CountSheet({
       open
       onClose={onClose}
       size="xl"
-      title={tr("Cycle count")}
-      description="Count physical stock against the system and submit any variance."
+      title={tr("New Count")}
+      description={tr("Count what lies at one place against what the stock says.")}
     >
       <div className="space-y-4">
-        <Field label={tr("Location")} required>
+        <Field label={trc("Location", "warehouse")} required>
           <LocationSelect
             value={location}
             onChange={(picked) => {
@@ -89,15 +91,15 @@ function CountSheet({
 
         {!locationId ? (
           <div className="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
-            Pick a location to load its stock.
+            {tr("Pick a location to load its stock.")}
           </div>
         ) : inv.loading ? (
-          <div className="py-4 text-center micro">Loading stock…</div>
+          <div className="py-4 text-center micro">{tr("Loading the stock…")}</div>
         ) : inv.error ? (
           <ErrorState message={inv.error} />
         ) : items.length === 0 ? (
           <div className="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
-            No stock recorded at this location.
+            {tr("No stock is recorded at this location.")}
           </div>
         ) : (
           <>
@@ -106,7 +108,7 @@ function CountSheet({
               rowKey={(i) => i.inventory_item_id}
               columns={[
                 {
-                  label: "Item",
+                  label: tr("Item"),
                   render: (i) => (
                     <>
                       {i.description}
@@ -119,20 +121,21 @@ function CountSheet({
                   ),
                 },
                 {
-                  label: "Expected",
+                  label: tr("Expected"),
                   align: "right",
                   render: (i) => (
                     <span className="num">{num(i.qty_on_hand)}</span>
                   ),
                 },
                 {
-                  label: "Counted",
+                  label: tr("Counted"),
                   align: "right",
                   render: (i) => (
                     <Input
                       type="number"
                       className="num ml-auto w-24 text-right"
                       value={countedOf(i)}
+                      aria-label={tv("Counted: {{item}}", { item: i.description })}
                       onChange={(e) =>
                         setCounts((s) => ({
                           ...s,
@@ -143,7 +146,7 @@ function CountSheet({
                   ),
                 },
                 {
-                  label: "Variance",
+                  label: tr("Difference"),
                   align: "right",
                   render: (i) => {
                     const v = varianceOf(i);
@@ -158,7 +161,7 @@ function CountSheet({
                               : "text-bad")
                         }
                       >
-                        {v > 0 ? `+${num(v)}` : num(v)}
+                        {signed(v)}
                       </span>
                     );
                   },
@@ -168,15 +171,17 @@ function CountSheet({
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">
                 {offCount === 0
-                  ? "No variance"
-                  : `${offCount} line${offCount > 1 ? "s" : ""} off`}
+                  ? tr("No difference")
+                  : offCount === 1
+                    ? tr("1 line off")
+                    : tv("{{count}} lines off", { count: offCount })}
               </span>
               <div className="flex gap-2">
                 <Button variant="outline" onClick={onClose} disabled={busy}>
-                  Cancel
+                  {tr("Cancel")}
                 </Button>
                 <Button onClick={submit} loading={busy}>
-                  Submit count
+                  {tr("Submit the Count")}
                 </Button>
               </div>
             </div>
@@ -190,87 +195,73 @@ function CountSheet({
 
 export function CycleCountsPage() {
   const can = useCan("MOD-38");
-  const counts = useRegister<api.CycleCount>(api.CYCLE_COUNTS_PATH, {}, { opensBy: "-created_at" });
-  const [open, setOpen] = React.useState(false);
+  const find = useListFilters(["result"]);
+  const counts = useRegister<api.CycleCount>(api.CYCLE_COUNTS_PATH, find.asked, { opensBy: "-created_at", bringForward: false, pageInAddress: true });
+  const { openRecord, sheetId, sheetRecord, closeSheet } = useRecordOpener(COUNTS_LIST, counts.rows, (c) => c.cycle_count_id);
+  const [creating, setCreating] = React.useState(false);
 
   const cols: Column<api.CycleCount>[] = [
-    {
-      key: "doc_number",
-      label: tr("Number"),
-      render: (c) => <span className="num font-medium text-foreground">{c.doc_number || c.cycle_count_id.slice(0, 8)}</span>,
-    },
-    {
-      key: "loc",
-      label: "Location",
-      render: (c) => (
-        <span className="font-medium text-foreground">
-          {api.slotLabel(c) || "—"}
-        </span>
-      ),
-    },
-    {
-      key: "when",
-      label: tr("Counted"),
-      sort: "created_at",
-      render: (c) => <span className="num">{dateFmt(c.created_at)}</span>,
-    },
-    {
-      key: "lines",
-      label: "Lines",
-      className: "num text-right",
-      render: (c) => num(c.discrepancy_summary?.lines ?? 0),
-    },
+    { key: "doc_number", label: tr("Number"), render: (c) => <span className="num font-medium text-foreground">{countTitle(c)}</span> },
+    { key: "loc", label: trc("Location", "warehouse"), render: (c) => <span className="font-medium text-foreground">{api.slotLabel(c)}</span> },
+    { key: "when", label: tr("Counted"), sort: "created_at", render: (c) => <span className="num">{dateFmt(c.created_at)}</span> },
+    { key: "who", label: tr("Counted By"), render: (c) => <span className="text-muted-foreground">{c.counted_by_name || ""}</span> },
+    { key: "lines", label: tr("Lines"), className: "num text-right", render: (c) => num(c.discrepancy_summary?.lines ?? 0) },
     {
       key: "result",
-      label: "Result",
+      label: tr("Result"),
       render: (c) => {
-        const s = c.discrepancy_summary;
-        if (!s || !s.has_discrepancy) return <Pill tone="ok">Match</Pill>;
-        return (
-          <Pill tone="bad">
-            {s.off_lines} off · net {num(s.net_variance)}
-          </Pill>
-        );
+        const { right, words } = countResult(c);
+        return <Pill tone={right ? "ok" : "bad"}>{words}</Pill>;
       },
-    },
-    {
-      key: "_a",
-      label: "",
-      render: (c) => (
-        <div className="flex justify-end">
-          <DocButton
-            docType="CYCLE_COUNT_SHEET"
-            id={c.cycle_count_id}
-            title={`Cycle count ${c.doc_number || c.cycle_count_id.slice(0, 8)}`}
-            label={tr("View")}
-          />
-        </div>
-      ),
     },
   ];
 
   return (
-    <section className={shell}>
-      <PageHeader
-        eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
-        title={tr("Cycle Counts")}
-        description="Count stock against the system by location; variances raise reconciliation."
-        action={can("create") && <Button onClick={() => setOpen(true)}>New count</Button>}
-      />
-      <HubTabs />
-      <DataList
-        {...counts.table}
-        columns={cols}
-        rowKey={(c) => c.cycle_count_id}
-        empty={{
-          title: "No counts yet",
-          hint: "Run a count on a location to check stock accuracy.",
-        }}
-      />
-      {open && (
-        <CountSheet onClose={() => setOpen(false)} onSaved={counts.reload} />
+    <ListPage<api.CycleCount>
+      eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
+      title={tr("Cycle Counts")}
+      description={tr("Count the stock place by place, against what the system says.")}
+      action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New Count")}</Button>}
+      tabs={<HubTabs />}
+      kpis={
+        <StateTiles
+          value={find.asked.result}
+          onPick={(state) => find.set("result", state)}
+          tiles={[
+            { value: "", label: tr("Counts"), count: counts.figure("all") },
+            { value: "MATCHED", label: tr("Stock Right"), count: counts.figure("matched"), tone: "ok" },
+            { value: "OFF", label: tr("Stock Off"), count: counts.figure("off"), tone: "bad" },
+          ]}
+        />
+      }
+      toolbar={<SearchField {...find.search} label={tr("Search counts")} placeholder={tr("Search by number, place or person…")} className="sm:max-w-sm" />}
+      {...counts.table}
+      columns={cols}
+      rowKey={(c) => c.cycle_count_id}
+      onRowClick={openRecord}
+      empty={{ title: tr("No counts yet"), hint: tr("Count one location to see whether the stock is right.") }}
+      filtered={find.narrowed}
+      emptyFiltered={{
+        title: tr("No Matching Counts"),
+        action: <Button variant="outline" onClick={find.clear}>{tr("Clear Filters")}</Button>,
+      }}
+    >
+      {creating && (
+        <CountSheet
+          onClose={() => setCreating(false)}
+          onCreated={(count) => {
+            setCreating(false);
+            counts.reload();
+            openRecord(count);
+          }}
+        />
       )}
-    </section>
+      {sheetId ? (
+        <RecordSheet title={sheetRecord ? countTitle(sheetRecord) : tr("Stock Count")} onClose={closeSheet}>
+          {(named) => <CycleCount360 id={sheetId} variant="modal" onNamed={named} onChanged={counts.reload} />}
+        </RecordSheet>
+      ) : null}
+    </ListPage>
   );
 }
 

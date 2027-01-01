@@ -119,9 +119,14 @@ async function list(client, q = {}) {
   return split.rows;
 }
 
-/** How many cases sit at each stage: the tab's KPI tiles, in one pass. */
-async function summary(client) {
-  const { rows } = await client.query(`SELECT c.stage, COUNT(*)::int AS n FROM (${CASES}) c GROUP BY c.stage`);
+/** How many cases sit at each stage, of those the search finds: the totals above the list, in one pass. */
+async function summary(client, { q } = {}) {
+  const params = [];
+  const { where } = filters({ view: "all", q }, params);
+  const { rows } = await client.query(
+    `SELECT c.stage, COUNT(*)::int AS n FROM (${CASES}) c LEFT JOIN employee e ON e.employee_id = c.employee_id ${where} GROUP BY c.stage`,
+    params,
+  );
   const out = Object.fromEntries(hrDiscipline.CASE_STAGES.map((s) => [s, 0]));
   for (const r of rows) out[r.stage] = r.n;
   return out;

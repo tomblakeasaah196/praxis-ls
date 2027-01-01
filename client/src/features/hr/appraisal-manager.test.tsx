@@ -18,6 +18,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { menuOf, showAs, where } from "@/test/record-page";
+import { rowOffers } from "@/test/register-row";
 
 const grants = { approve: true, edit: true };
 vi.mock("@/lib/route-access", async () => {
@@ -46,7 +48,7 @@ vi.mock("@/lib/hr-api", async () => ({
 
 import type { AppraisalReview } from "@/lib/hr-api";
 import { makeQueryClient } from "@/lib/query-client";
-import { AppraisalReviewModal } from "./appraisal-review";
+import { AppraisalReviewModal, AppraisalReviewPage } from "./appraisal-review";
 import { AppraisalsPage } from "./appraisal";
 
 const LINE = {
@@ -97,6 +99,11 @@ async function show(review: Partial<AppraisalReview> = {}) {
   await screen.findByText("Punctuality");
   return userEvent.setup();
 }
+/** An act behind the three dots. */
+async function choose(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await menuOf("Review actions");
+  await user.click(screen.getByRole("menuitem", { name }));
+}
 /** The question that is asked, above the review. */
 const ask = async (title: string | RegExp) =>
   (await screen.findByText(title)).closest("[role=dialog],[role=alertdialog]") as HTMLElement;
@@ -146,14 +153,14 @@ describe("the figures behind a rating", () => {
 describe("until the round is released", () => {
   it("sends a submitted review back to draft after a question", async () => {
     const user = await show({ status: "SUBMITTED" });
-    await user.click(screen.getByRole("button", { name: "Send Back to Draft" }));
+    await choose(user, "Send Back to Draft");
     await user.click(within(await ask("Send this review back to draft?")).getByRole("button", { name: "Send Back to Draft" }));
     await waitFor(() => expect(calls.sendReviewBack).toHaveBeenCalledWith("r1"));
   });
 
   it("takes somebody out of the round and closes", async () => {
     const user = await show();
-    await user.click(screen.getByRole("button", { name: "Take Out of the Round" }));
+    await choose(user, "Take Out of the Round");
     await user.click(within(await ask("Take Ada Mbarga out of this round?")).getByRole("button", { name: "Take Out of the Round" }));
     await waitFor(() => expect(calls.removeFromRound).toHaveBeenCalledWith("r1"));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -165,8 +172,7 @@ describe("until the round is released", () => {
   ])("offers neither to %s", async (_who, approve, cycle_status) => {
     grants.approve = approve;
     await show({ status: "SUBMITTED", cycle_status });
-    expect(screen.queryByRole("button", { name: "Send Back to Draft" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Take Out of the Round" })).not.toBeInTheDocument();
+    expect(await menuOf("Review actions")).toEqual([]);
   });
 });
 
@@ -277,58 +283,102 @@ describe("the comment", () => {
   });
 });
 
-describe("a reward", () => {
-  const RATING = { appraisal_id: "a1", employee_name: "Ada Mbarga", period_code: "H1-2026", metric: "Punctuality", rating: 8, scale_max: 10 };
-  const page = (row: object) => {
-    paged.mockResolvedValue({ data: [row], total: 1, limit: 25, offset: 0, hasMore: false, meta: null });
-    renderScreen(<AppraisalsPage />, { routes: { "/appraisals/cycles": [] }, path: "/hr/appraisals" });
+describe("the review on its own page", () => {
+  const RATING = { appraisal_id: "a1", appraisal_review_id: "r1", employee_name: "Ada Mbarga", period_code: "H1-2026", cycle_name: "H1 Review", metric: "Punctuality", rating: 8, scale_max: 10 };
+  const SCREENS = { "/hr/appraisals": <AppraisalsPage />, "/hr/appraisals/:reviewId": <AppraisalReviewPage /> };
+  const at = (path: string, { row = RATING, review = {} }: { row?: object; review?: Partial<AppraisalReview> } = {}) => {
+    paged.mockResolvedValue({ data: [row], total: 1, limit: 25, offset: 0, hasMore: false, meta: { figures: { all: 9, none: 6, pending: 2, applied: 1 } } });
+    showAs({ actions: { "MOD-13": ["view"] } }, path, { "/appraisals/cycles": [], "/appraisals/reviews/r1": { ...REVIEW, ...review } }, SCREENS);
     return userEvent.setup();
   };
 
-  it("reads on the KPI's own scale and names the payroll that pays it", async () => {
-    calls.recommendReward.mockResolvedValue({ amount: 50000, period_code: "2027-01", pay_month: "2027-01" });
-    const user = page(RATING);
-    expect(await screen.findByText("8 / 10")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Recommend Reward" }));
-    const dialog = await screen.findByRole("dialog");
+  it("opens from the row of a rating, which carries no button", async () => {
+    const user = at("/hr/appraisals");
+    const row = await rowOffers("Ada Mbarga");
+    expect(row.buttons).toEqual([]);
+    expect(within(row.row).getByText("8 / 10")).toBeInTheDocument();
+    await user.click(row.open);
+    expect(await screen.findByRole("heading", { level: 1, name: "Ada Mbarga" })).toBeInTheDocument();
+    expect(where()).toBe("/hr/appraisals/r1");
+  });
+
+  it("counts the ratings by their reward, and each total filters the list", async () => {
+    const user = at("/hr/appraisals");
+    for (const total of ["Ratings: 9", "No Reward: 6", "Reward Paid: 1"]) expect(await screen.findByRole("button", { name: total })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reward to Be Paid: 2" }));
+    await waitFor(() => expect(String(paged.mock.lastCall?.[0])).toMatch(/reward=PENDING/));
+  });
+
+  it("stays open once submitted, and goes back to the list once somebody is taken out", async () => {
+    const user = at("/hr/appraisals/r1");
+    await user.click(await screen.findByRole("button", { name: "Submit Review" }));
+    await user.click(within(await ask("Submit this review?")).getByRole("button", { name: "Submit Review" }));
+    expect(await screen.findByText("Review submitted")).toBeInTheDocument();
+    expect(where()).toBe("/hr/appraisals/r1");
+    await choose(user, "Take Out of the Round");
+    await user.click(within(await ask("Take Ada Mbarga out of this round?")).getByRole("button", { name: "Take Out of the Round" }));
+    await waitFor(() => expect(where()).toBe("/hr/appraisals"));
+  });
+});
+
+describe("a reward", () => {
+  const RATED = { ...LINE, rating: 8, scale_max: 10 };
+  const PAYROLL = { amount: 50000, period_code: "2027-01", pay_month: "2027-01" };
+  const reward = async (line: object, button: string) => {
+    const user = await show({ status: "SUBMITTED", lines: [{ ...RATED, ...line }] });
+    await user.click(screen.getByRole("button", { name: `${button}: Punctuality` }));
+    return { user, dialog: (await screen.findByText(/^Ada Mbarga · /)).closest("[role=dialog]") as HTMLElement };
+  };
+
+  it("names the round, the payroll that pays it, and prints what the empty label shows", async () => {
+    calls.recommendReward.mockResolvedValue(PAYROLL);
+    const { user, dialog } = await reward({}, "Recommend Reward");
+    expect(within(dialog).getByPlaceholderText("Performance bonus H1 Review")).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText(/^Reward Amount/), { target: { value: "50000" } });
     await user.click(within(dialog).getByRole("button", { name: "Recommend Reward" }));
-    await waitFor(() => expect(calls.recommendReward).toHaveBeenCalledWith("a1", { amount: 50000, label: "Performance bonus H1-2026" }));
+    await waitFor(() => expect(calls.recommendReward).toHaveBeenCalledWith("a1", { amount: 50000, label: "Performance bonus H1 Review" }));
     expect(await screen.findByText(/will be paid to Ada Mbarga with the January 2027 payroll/)).toBeInTheDocument();
   });
 
-  it("names the round, never its code, and the empty label prints what the box shows", async () => {
-    calls.recommendReward.mockResolvedValue({ amount: 50000, period_code: "2027-01", pay_month: "2027-01" });
-    const user = page({ ...RATING, period_code: "SECOND-HALF-REVIEW-2026", cycle_name: "Second Half Review 2026" });
-    expect(await screen.findByText("Second Half Review 2026")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Recommend Reward" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByPlaceholderText("Performance bonus Second Half Review 2026")).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByLabelText(/^Reward Amount/), { target: { value: "50000" } });
-    await user.click(within(dialog).getByRole("button", { name: "Recommend Reward" }));
-    await waitFor(() =>
-      expect(calls.recommendReward).toHaveBeenLastCalledWith("a1", { amount: 50000, label: "Performance bonus Second Half Review 2026" }),
-    );
-    expect(screen.queryByText(/SECOND-HALF/)).not.toBeInTheDocument();
-  });
-
   it("keeps the label it was given when only the amount changes", async () => {
-    calls.recommendReward.mockResolvedValue({ amount: 60000, period_code: "2027-01", pay_month: "2027-01" });
-    const user = page({ ...RATING, reward_status: "PENDING", reward_amount: 50000, reward_month: "2027-01", reward_label: "Safety prize" });
-    await user.click(await screen.findByRole("button", { name: "Adjust Reward" }));
-    const dialog = await screen.findByRole("dialog");
+    calls.recommendReward.mockResolvedValue(PAYROLL);
+    const { user, dialog } = await reward({ reward_status: "PENDING", reward_amount: 50000, reward_month: "2027-01", reward_label: "Safety prize" }, "Adjust Reward");
     fireEvent.change(within(dialog).getByLabelText(/^Reward Amount/), { target: { value: "60000" } });
     await user.click(within(dialog).getByRole("button", { name: "Recommend Reward" }));
     await waitFor(() => expect(calls.recommendReward).toHaveBeenLastCalledWith("a1", { amount: 60000, label: "Safety prize" }));
   });
 
   it("can be withdrawn while it waits for its payroll", async () => {
-    const user = page({ ...RATING, reward_status: "PENDING", reward_amount: 50000, reward_month: "2027-01" });
-    expect(await screen.findByText(/^Reward .*January 2027 payroll$/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Adjust Reward" }));
-    await user.click(await screen.findByRole("button", { name: "Withdraw Reward" }));
+    const { user, dialog } = await reward({ reward_status: "PENDING", reward_amount: 50000, reward_month: "2027-01" }, "Adjust Reward");
+    expect(screen.getByText(/^Reward .*January 2027 payroll$/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Withdraw Reward" }));
     await user.click(within(await ask("Withdraw this reward?")).getByRole("button", { name: "Withdraw Reward" }));
     await waitFor(() => expect(calls.withdrawReward).toHaveBeenCalledWith("a1"));
+  });
+
+  it("is locked once it is paid, and not offered on a KPI nobody rated", async () => {
+    await show({ status: "SUBMITTED", lines: [{ ...RATED, reward_status: "APPLIED", reward_amount: 50000, reward_month: "2027-01" }, { ...LINE, appraisal_id: "a2", metric: "Client care" }] });
+    expect(screen.getByText(/^Paid .*January 2027 payroll$/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Reward/ })).not.toBeInTheDocument();
+  });
+
+  it("is offered to nobody who may not approve, and has no column for a line manager", async () => {
+    grants.approve = false;
+    await show({ may_rate: true, status: "SUBMITTED", lines: [RATED] });
+    expect(screen.queryByRole("button", { name: /Reward/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Reward" })).not.toBeInTheDocument();
+  });
+
+  it("opens over the list for a rating made outside any round", async () => {
+    calls.recommendReward.mockResolvedValue(PAYROLL);
+    paged.mockResolvedValue({ data: [{ appraisal_id: "a9", employee_name: "Ada Mbarga", period_code: "H1-2026", metric: "Punctuality", rating: 4, scale_max: 5 }], total: 1, limit: 25, offset: 0, hasMore: false, meta: null });
+    renderScreen(<AppraisalsPage />, { routes: { "/appraisals/cycles": [] }, path: "/hr/appraisals" });
+    const user = userEvent.setup();
+    await user.click((await rowOffers("Ada Mbarga")).open);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Recommend Reward" }));
+    fireEvent.change(await screen.findByLabelText(/^Reward Amount/), { target: { value: "50000" } });
+    await user.click(screen.getByRole("button", { name: "Recommend Reward" }));
+    await waitFor(() => expect(calls.recommendReward).toHaveBeenCalledWith("a9", { amount: 50000, label: "Performance bonus H1-2026" }));
   });
 });
 
@@ -342,7 +392,7 @@ describe("a line manager with no right on Appraisals (PAY-61)", () => {
     await show({ may_rate: true });
     expect(await screen.findByRole("button", { name: "Submit Review" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Draft with AI/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Send Back to Draft" })).toBeNull();
+    expect(await menuOf("Review actions")).toEqual([]);
   });
 
   it("answers their disagreement", async () => {

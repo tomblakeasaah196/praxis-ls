@@ -4,6 +4,8 @@
  */
 import type { InvoiceBillChange, InvoiceBillInput, InvoiceBillReasonInput, InvoicePackageSendInput } from "@shared";
 import { tenant, tenantBlob, uploadFile } from "@/lib/api-client";
+import type { Refusal } from "@/components/refusal-callout";
+import type { PendingApproval } from "@/lib/approval-state";
 import type { PaperMail, PaperSendDefaults } from "@/lib/operations-api";
 
 /** Where the package stands (invoice_package.rules.js `stageOf`). */
@@ -88,6 +90,10 @@ export type InvoicePackage = {
   /** Issued before its bills were checked: a difference may be explained in writing. */
   may_explain_difference: boolean;
   approval_note: string | null;
+  /** Who sent the bills back, when and why, while they are not sent again. */
+  refusal?: Refusal | null;
+  /** What the bills wait for on their own. Said by the read alone, not by the answer to a change. */
+  approval?: PendingApproval | null;
   submitted_at: string | null;
   charges: InvoiceCharge[];
   /** Documents behind costs this invoice does not bill. */

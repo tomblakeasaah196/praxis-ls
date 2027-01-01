@@ -465,8 +465,15 @@ describe("money received", () => {
     show(<ReceivablesPage />, { ...ROUTES, "/receivables": [{ ...RECEIPT, ...row }], ...routes });
     return userEvent.setup();
   }
+  /** The receipt's own page, where it is posted and used. */
+  async function receiptPage(row: Record<string, unknown> = {}, routes: Record<string, RouteFixture> = {}) {
+    const { Receipt360 } = await import("./receipt-360");
+    show(<Receipt360 id={NOTE} />, { ...ROUTES, [`/receivables/${NOTE}`]: { ...RECEIPT, allocations: [], open_invoices: [], paper: null, approval: null, ...row }, ...routes });
+    return userEvent.setup();
+  }
 
-  it("a receipt names who paid, and is posted on the day it was received without asking whose books", async () => {
+  it("a receipt names who paid and the account it went to", async () => {
+    h.createReceipt.mockResolvedValue({ ...RECEIPT });
     const user = await receipts();
 
     await user.click(await screen.findByRole("button", { name: "New Receipt" }));
@@ -478,8 +485,11 @@ describe("money received", () => {
     await pickRow(within(create).getByRole("button", { name: "Client" }), "Example Trading");
     await user.click(within(create).getByRole("button", { name: "Create Receipt" }));
     await waitFor(() => expect(h.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT, amount: 50000, treasury_account_id: BANK })));
+  });
 
-    await user.click((await screen.findAllByRole("button", { name: "Post" }))[0]);
+  it("is posted on the day it was received without asking whose books", async () => {
+    const user = await receiptPage();
+    await user.click(await screen.findByRole("button", { name: "Post Receipt" }));
     const post = within(await screen.findByRole("dialog"));
     expect(post.getByText("Main bank")).toBeInTheDocument();
     expect(post.queryByRole("combobox", { name: /entity/i })).not.toBeInTheDocument();
@@ -498,27 +508,6 @@ describe("money received", () => {
     await user.type(amount, "50000");
     await user.click(form.getByRole("button", { name: "Create Receipt" }));
     await waitFor(() => expect(h.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT, amount: 50000 })));
-  });
-
-  it("a link to a receipt opens it once: what is recorded while its window is closed does not bring it back", async () => {
-    const { ReceivablesPage } = await import("./receivables");
-    let status = "DRAFT";
-    h.postReceipt.mockImplementation(async () => { status = "POSTED"; });
-    show(<ReceivablesPage />, {
-      ...ROUTES,
-      "/receivables": () => [{ ...RECEIPT, status }],
-      [`/receivables/${NOTE}`]: { ...RECEIPT, allocations: [] },
-    }, `/payments/receivables?focus=${NOTE}`);
-    const user = userEvent.setup();
-    const drawer = within(await screen.findByRole("dialog", { name: /Receipt · 50,000/ }));
-    expect(drawer.getByText(/Example Trading/)).toBeInTheDocument();
-    await user.click(drawer.getByRole("button", { name: "Close" }));
-
-    await user.click((await screen.findAllByRole("button", { name: "Post" }))[0]);
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Post Receipt" }));
-    // Read again, and posted: its row has nothing left to post.
-    await waitFor(() => expect(screen.queryAllByRole("button", { name: "Post" })).toEqual([]));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   describe("money that reaches an account kept in dollars (E2E-95)", () => {
@@ -626,8 +615,8 @@ describe("money received", () => {
 
   it("a receipt of a closed month is posted on the first day that can be used, once somebody agrees", async () => {
     h.postReceipt.mockRejectedValueOnce(new ApiError("PERIOD_NOT_OPEN", "The server's own words.", 422, { books: { day: "2026-12-15", reason: "CLOSED", first_open: "2027-01-01" } } as never));
-    const user = await receipts();
-    await user.click((await screen.findAllByRole("button", { name: "Post" }))[0]);
+    const user = await receiptPage();
+    await user.click(await screen.findByRole("button", { name: "Post Receipt" }));
     const post = within(await screen.findByRole("dialog"));
     await user.click(post.getByRole("button", { name: "Post Receipt" }));
     expect(await post.findByText("The month of 15/12/2026 is closed in the books. The next open month starts on 01/01/2027.")).toBeInTheDocument();
@@ -638,10 +627,10 @@ describe("money received", () => {
   });
 
   it("cash that names no till is asked for its company only when there are several", async () => {
-    const user = await receipts({ method: "CASH", treasury_account_id: null, account_label: null, entity_name: null }, {
+    const user = await receiptPage({ method: "CASH", treasury_account_id: null, account_label: null, entity_name: null }, {
       "/entities": [...ROUTES["/entities"], { entity_id: OTHER_ENTITY, legal_name: "Demo Warehouse SARL", code: "DWH" }],
     });
-    await user.click((await screen.findAllByRole("button", { name: "Post" }))[0]);
+    await user.click(await screen.findByRole("button", { name: "Post Receipt" }));
     const post = within(await screen.findByRole("dialog"));
     const company = await post.findByRole("combobox", { name: /entity/i });
     expect(post.getByRole("button", { name: "Post Receipt" })).toBeDisabled();
@@ -651,30 +640,23 @@ describe("money received", () => {
   });
 
   it("a receipt that was reversed says its money never arrived, and offers none of it (INV-53)", async () => {
-    const REVERSED = { status: "REVERSED", amount: 20000, left_to_use: 0, doc_number: "DEMO-REC-2026-0003" };
-    const user = await receipts(REVERSED, { [`/receivables/${NOTE}`]: { ...RECEIPT, ...REVERSED, allocations: [{ allocation_id: id("9"), doc_number: "DEMO-INV-2026-0014", amount: 20000 }], open_invoices: [] } });
-    expect((await screen.findAllByText("Reversed")).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: "Use on an Invoice" })).not.toBeInTheDocument();
-    await user.click(screen.getAllByText("DEMO-REC-2026-0003")[0]);
-    const drawer = within(await screen.findByRole("dialog"));
-    expect(await drawer.findByText("This Receipt Was Reversed")).toBeInTheDocument();
+    await receiptPage({ status: "REVERSED", amount: 20000, left_to_use: 0, doc_number: "DEMO-REC-2026-0003", allocations: [{ allocation_id: id("9"), doc_number: "DEMO-INV-2026-0014", amount: 20000 }] });
+    expect(await screen.findByText("This Receipt Was Reversed")).toBeInTheDocument();
     // It pays nothing, so it lists nothing as paid.
-    expect(drawer.queryByText("DEMO-INV-2026-0014")).not.toBeInTheDocument();
-    expect(drawer.queryByRole("button", { name: "Use on an Invoice" })).not.toBeInTheDocument();
+    expect(screen.queryByText("DEMO-INV-2026-0014")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use on an Invoice" })).not.toBeInTheDocument();
   });
 
   describe("before its invoice was made", () => {
     const POSTED = { status: "POSTED_LOCKED", amount: 20000, left_to_use: 20000, doc_number: "DEMO-REC-2026-0003" };
     const use = async (user: ReturnType<typeof userEvent.setup>) => {
-      await user.click((await screen.findAllByRole("button", { name: "Use on an Invoice" }))[0]);
+      await user.click(await screen.findByRole("button", { name: "Use on an Invoice" }));
       return within(await screen.findByRole("dialog"));
     };
 
     it("is used on an invoice made afterwards, for as much as both can take", async () => {
       const owes = (n: string, doc: string, outstanding: number) => ({ invoice_id: id(n), doc_number: doc, invoice_date: "2026-12-20", outstanding });
-      const user = await receipts(POSTED, {
-        [`/receivables/${NOTE}`]: { ...RECEIPT, ...POSTED, allocations: [], open_invoices: [owes("1", "DEMO-INV-2026-0014", 8000), owes("2", "DEMO-INV-2026-0015", 319250)] },
-      });
+      const user = await receiptPage({ ...POSTED, open_invoices: [owes("1", "DEMO-INV-2026-0014", 8000), owes("2", "DEMO-INV-2026-0015", 319250)] });
       const form = await use(user);
       expect(form.getByText("DEMO-REC-2026-0003 · Example Trading · 20,000 XAF left on this receipt")).toBeInTheDocument();
       const invoice = await form.findByRole("combobox", { name: /invoice/i });
@@ -688,15 +670,15 @@ describe("money received", () => {
     });
 
     it("waits when the client has no unpaid invoice yet", async () => {
-      const user = await receipts(POSTED, { [`/receivables/${NOTE}`]: { ...RECEIPT, ...POSTED, allocations: [], open_invoices: [] } });
+      const user = await receiptPage(POSTED);
       const form = await use(user);
       expect(await form.findByText("The money stays in the client's favour. Once their next invoice is posted, you can use it here.")).toBeInTheDocument();
       expect(form.queryByRole("button", { name: "Use This Amount" })).not.toBeInTheDocument();
     });
 
     it("is not offered on a receipt whose money is all on invoices", async () => {
-      await receipts({ ...POSTED, left_to_use: 0 });
-      expect((await screen.findAllByText("DEMO-REC-2026-0003")).length).toBeGreaterThan(0);
+      await receiptPage({ ...POSTED, left_to_use: 0 });
+      expect(await screen.findByRole("heading", { name: "DEMO-REC-2026-0003" })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Use on an Invoice" })).not.toBeInTheDocument();
     });
   });

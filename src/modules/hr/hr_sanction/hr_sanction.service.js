@@ -185,7 +185,7 @@ async function announceDecision(client, row, { waits, actor }) {
     fr: { body: `${typeFr(row)}. ${row.reason || ""}`.trim() },
     about: { person: rows[0] && rows[0].full_name },
     entityRef: ref(row.hr_sanction_id),
-    url: `/hr/discipline?sanction=${row.hr_sanction_id}`,
+    url: `/hr/discipline/sanction-${row.hr_sanction_id}`,
     ...approvalDelivery(client, ref(row.hr_sanction_id)),
   }, "the approvers");
 }
@@ -328,7 +328,7 @@ async function decide(client, { id, approve, note = null, actor }) {
         body: note || row.reason,
         fr: { body: `${typeFr(row)}. ${note || row.reason || ""}`.trim() },
         entityRef: ref(id),
-        url: `/hr/discipline?sanction=${id}`,
+        url: `/hr/discipline/sanction-${id}`,
         ...approvalDelivery(client, ref(id)),
       }, "the issuer");
     }

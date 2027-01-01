@@ -31,8 +31,10 @@ export type Dispatch = {
   check_in_at?: string | null;
   odometer_out?: number | null;
   odometer_in?: number | null;
-};
+  dossier_ref?: string | null;
+} & WithPaper;
 
+export const getDispatch = (id: string) => tenant<Dispatch>(`/dispatch/${encodeURIComponent(id)}`);
 export const createDispatch = (body: {
   vehicle_id: string;
   driver_employee_id?: string;

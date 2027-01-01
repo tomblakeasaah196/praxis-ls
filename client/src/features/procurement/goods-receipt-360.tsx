@@ -21,12 +21,13 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { WorksheetHeader } from "@/components/worksheet";
 import { Fact } from "@/features/operations/components";
-import { approvalTurn } from "@/lib/approval-state";
 import { dateFmt, num } from "@/lib/format";
 import { tr, trc, tv } from "@/lib/i18n";
+import { paperRefusal, paperSentence } from "@/lib/paper-standing";
 import * as api from "@/lib/procurement-api";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { statusWords } from "@/lib/status-words";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useResource } from "@/lib/use-resource";
 import { GoodsReceiptActions } from "./goods-receipt-actions";
 import { GOODS_RECEIVED_PATH, goodsStanding, receiptTitle } from "./receipt-words";
@@ -38,29 +39,15 @@ function whereTheGoodsAre(grn: api.GrnRecord): string {
   return tr("These goods are received. Send them to the warehouse, or add the delivery note if they went straight to the client.");
 }
 
-/** What becomes of its paper. The goods count whatever is answered. */
-function whereThePaperIs({ paper, approval }: api.GrnRecord): string | null {
-  switch (paper?.state) {
-    case "WAITING":
-      if (approval?.may_decide) return approvalTurn(approval);
-      return approval?.waits_for ? tv("Its paper waits for approval: {{who}}.", { who: approval.waits_for }) : tr("Its paper waits for approval.");
-    case "APPROVED":
-      return paper.by && paper.at ? tv("Its paper was approved by {{name}} on {{date}}.", { name: paper.by, date: dateFmt(paper.at) }) : tr("Its paper is approved.");
-    default:
-      return null;
-  }
-}
-
 function Standing({ grn }: { grn: api.GrnRecord }) {
-  const paper = whereThePaperIs(grn);
-  const refused = grn.paper?.state === "REFUSED" ? grn.paper : null;
+  const paper = paperSentence(grn.paper, grn.approval);
   return (
     <div className="space-y-4">
       <div className="space-y-1.5 rounded-xl border bg-card p-4 text-sm text-foreground">
         <p>{whereTheGoodsAre(grn)}</p>
         {paper ? <p>{paper}</p> : null}
       </div>
-      <RefusalCallout refusal={refused && { by: refused.by ?? null, at: refused.at ?? null, note: refused.note ?? null }} />
+      <RefusalCallout refusal={paperRefusal(grn.paper)} />
     </div>
   );
 }
@@ -139,10 +126,7 @@ export function GoodsReceipt360({
   onRead?: (grn: api.GrnRecord) => void;
 }) {
   const { data: grn, loading, error, reload } = useResource(() => api.getGrn(id), [id]);
-  const refresh = React.useCallback(() => {
-    reload();
-    onChanged?.();
-  }, [reload, onChanged]);
+  const refresh = useRecordRefresh([reload], onChanged);
   useTrailTitle(variant === "page" && grn ? receiptTitle(grn) : null);
   React.useEffect(() => {
     if (grn) onRead?.(grn);

@@ -1,36 +1,38 @@
 /**
  * Billing › Proformas & Deposits › Deposit Invoices: every deposit asked for and
- * received (BIL-01). One recorded before there were deposit invoices is in it
- * too, under its own number, and opens its receipt.
+ * received (BIL-01). A row opens the paper, which is the deposit's own page: the
+ * money is recorded there, given back or cancelled. One recorded before there
+ * were deposit invoices is in the list too, under its own number, and opens its
+ * receipt.
  *
- * `?focus=<id>` is a deposit invoice, or the deposit recorded on it: the server
- * puts it first, whatever its age, so the link always finds it.
+ * An old link names a deposit with `?focus=<id>`, or the money recorded on it: the
+ * server puts it first, whatever its age.
  */
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { depositInvoice } from "@shared";
-import { DocButton } from "@/components/doc-button";
 import type { Column } from "@/components/data-list";
 import { ListPage } from "@/components/list-page";
+import { StateTiles } from "@/components/state-tiles";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
-import { Select } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
-import { DEPOSITS_PATH, depositPaper, isOpen, type DepositInvoiceStatus, type DepositRow, type DepositTotals } from "@/lib/deposit-invoice-api";
+import { SearchField } from "@/components/ui/search-field";
+import { DEPOSITS_PATH, depositHref, depositInvoiceHref, type DepositInvoiceStatus, type DepositRow, type DepositTotals } from "@/lib/deposit-invoice-api";
 import { dateFmt, money } from "@/lib/format";
-import { tn, tr, trc, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
 import { statusWords } from "@/lib/status-words";
 import { tenant } from "@/lib/api-client";
-import { useDebounced } from "@/lib/use-debounced";
+import { useListFilters } from "@/lib/use-list-filters";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useRegister } from "@/lib/use-register";
-import { useRefresh, useResource } from "@/lib/use-resource";
+import { useResource } from "@/lib/use-resource";
 import { DepositInvoiceDialog } from "./deposit-invoice-dialog";
 import { DepositViews } from "./deposit-view-switch";
 import { useDepositRights } from "./deposit-views";
 import { RecordDeposit } from "./record-deposit";
-import { RefundDeposit } from "./refund-deposit";
 
 const TONE: Record<DepositInvoiceStatus, Tone> = { UNPAID: "warn", PART_PAID: "orange", PAID: "ok", CANCELLED: "mute" };
 
@@ -70,23 +72,20 @@ export function DepositInvoiceList() {
   const rights = useDepositRights();
   /** The money is Finance's alone. */
   const can = useCan("MOD-50");
-  const [q, setQ] = React.useState("");
-  const search = useDebounced(q.trim(), 300);
-  const [status, setStatus] = React.useState("");
+  const navigate = useNavigate();
+  const find = useListFilters(["status"]);
   const [asking, setAsking] = React.useState(false);
-  /** The deposit invoice money is recorded on; empty, one the window finds or makes. */
-  const [recording, setRecording] = React.useState<string | null>(null);
-  /** The deposit whose unused part the client gets back. */
-  const [refunding, setRefunding] = React.useState<DepositRow | null>(null);
-  const refresh = useRefresh();
+  const [recording, setRecording] = React.useState(false);
 
-  const list = useRegister<DepositRow>(
-    DEPOSITS_PATH,
-    { q: search, status },
-    { opensBy: "-issued_on", also: [{ by: "issued_on", label: tr("Date") }], pageSize: 25 },
-  );
+  const list = useRegister<DepositRow>(DEPOSITS_PATH, find.asked, {
+    opensBy: "-issued_on",
+    also: [{ by: "issued_on", label: tr("Date") }],
+    pageInAddress: true,
+    pageSize: 25,
+  });
   const totals = useResource(() => tenant<DepositTotals>(`${DEPOSITS_PATH}/totals`), []);
   const t = totals.data;
+  const refresh = useRecordRefresh([list.reload, totals.reload]);
 
   // A link may name the deposit recorded on one: the row is its deposit invoice's.
   const focus = list.focusId;
@@ -100,32 +99,7 @@ export function DepositInvoiceList() {
     { key: "applied", label: trc("Deducted", "advance"), className: "num text-right whitespace-nowrap", render: (r) => (r.received > 0 ? money(r.applied) : "") },
     { key: "held", label: tr("Left to Deduct"), className: "num text-right whitespace-nowrap", render: (r) => <Left r={r} /> },
     { key: "status", label: tr("Status"), render: (r) => <Pill tone={TONE[r.status]}>{statusWords(r.status)}</Pill> },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => (
-        <div className="flex flex-wrap justify-end gap-2">
-          {r.kind === "DEPOSIT_INVOICE" && isOpen(r) && can("create") && (
-            <Button size="sm" variant="outline" onClick={() => setRecording(r.id)}>
-              {tr("Record Money")}
-            </Button>
-          )}
-          {r.refundable.length > 0 && can("edit") && (
-            <Button size="sm" variant="outline" onClick={() => setRefunding(r)}>
-              {tr("Refund")}
-            </Button>
-          )}
-          <DocButton
-            {...depositPaper(r)}
-            title={[r.kind === "DEPOSIT_INVOICE" ? tr("Deposit Invoice") : tr("Advance Receipt"), r.client_name].filter(Boolean).join(" · ")}
-            label={tr("View")}
-          />
-        </div>
-      ),
-    },
   ];
-
-  const filtered = Boolean(search || status);
   const ask = rights.ask ? <Button onClick={() => setAsking(true)}>{tr("Ask for a Deposit")}</Button> : undefined;
 
   return (
@@ -136,7 +110,7 @@ export function DepositInvoiceList() {
       action={
         <div className="flex flex-wrap items-center gap-2">
           {can("create") && (
-            <Button variant="outline" onClick={() => setRecording("")}>
+            <Button variant="outline" onClick={() => setRecording(true)}>
               {tr("Record a Deposit Received")}
             </Button>
           )}
@@ -150,62 +124,51 @@ export function DepositInvoiceList() {
         </>
       }
       kpis={
-        <KpiRow>
-          <KpiTile
-            label={tr("Waiting for Payment")}
-            value={money(t?.unpaid_amount ?? 0)}
-            hint={t?.unpaid_count ? tn(t.unpaid_count, "{{n}} deposit invoice", "{{n}} deposit invoices") : undefined}
+        <>
+          <StateTiles
+            value={find.asked.status}
+            onPick={(status) => find.set("status", status)}
+            tiles={[
+              { value: "", label: tr("All Deposits"), count: list.figure("all") },
+              ...depositInvoice.STATUSES.map((s) => ({ value: s, label: statusWords(s), count: list.figure(s.toLowerCase()) })),
+            ]}
           />
-          <KpiTile
-            label={tr("Left to Deduct")}
-            value={money(t?.held_amount ?? 0)}
-            hint={t?.kept_amount ? tv("{{amount}} kept for a refund", { amount: money(t.kept_amount) }) : undefined}
-          />
-        </KpiRow>
+          {/* A row of their own: beside five counts, the last amount fell alone below them. */}
+          <KpiRow>
+            <KpiTile label={tr("Waiting for Payment")} value={money(t?.unpaid_amount ?? 0)} />
+            <KpiTile
+              label={tr("Left to Deduct")}
+              value={money(t?.held_amount ?? 0)}
+              hint={t?.kept_amount ? tv("{{amount}} kept for a refund", { amount: money(t.kept_amount) }) : undefined}
+            />
+          </KpiRow>
+        </>
       }
-      toolbar={
-        <div className="flex w-full flex-wrap items-center gap-2">
-          <Input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            aria-label={tr("Search deposits")}
-            placeholder={tr("Search by number, client or file…")}
-            className="w-full sm:max-w-xs"
-          />
-          <Select aria-label={tr("Status")} value={status} onChange={(e) => setStatus(e.target.value)} className="w-full sm:w-44">
-            <option value="">{tr("Every Status")}</option>
-            {depositInvoice.STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {statusWords(s)}
-              </option>
-            ))}
-          </Select>
-        </div>
-      }
+      toolbar={<SearchField {...find.search} label={tr("Search deposits")} placeholder={tr("Search by number, client or file…")} className="sm:max-w-sm" />}
       {...list.table}
       columns={columns}
       rowKey={(r) => (focused && r === focused && focus ? focus : r.id)}
+      onRowClick={(r) => navigate(depositHref(r))}
       empty={{ title: tr("No deposits yet"), hint: tr("Ask a client for a deposit, or record what one already paid."), action: ask }}
-      filtered={filtered}
+      filtered={find.narrowed}
       emptyFiltered={{
         title: tr("No Matching Deposits"),
         action: (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setQ("");
-              setStatus("");
-            }}
-          >
-            {tr("Clear filters")}
+          <Button variant="outline" onClick={find.clear}>
+            {tr("Clear Filters")}
           </Button>
         ),
       }}
     >
       <DepositInvoiceDialog open={asking} onClose={() => setAsking(false)} />
-      <RecordDeposit open={recording !== null} depositInvoiceId={recording} onClose={() => setRecording(null)} onPaid={refresh} />
-      <RefundDeposit row={refunding} onClose={() => setRefunding(null)} onAsked={refresh} />
+      <RecordDeposit
+        open={recording}
+        onClose={() => setRecording(false)}
+        onPaid={(id) => {
+          refresh();
+          if (id) navigate(depositInvoiceHref(id));
+        }}
+      />
     </ListPage>
   );
 }

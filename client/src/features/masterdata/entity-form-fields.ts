@@ -160,7 +160,8 @@ export function valuesFrom(row: api.Entity | null): EntityFormValues {
     return {
       ...EMPTY_VALUES,
       country_code: "CM",
-      default_language: "fr",
+      // Nothing chosen means English (owner, 31/12/2026); French is one click away.
+      default_language: "en",
       fiscal_year_start_month: "1",
       accounting_framework: "OHADA",
       registration_status: "DRAFT",

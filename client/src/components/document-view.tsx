@@ -26,18 +26,21 @@
  * with a human file name, its real size, and a subject and message written for
  * that type in the document's language.
  *
- * A paper with a send of its own (a transit order, a delivery note) brings its own buttons and
- * its two signatures instead (`OWN_ACTIONS`): one send, wherever it is pressed. A pro forma
- * brings the deposit it asks for, and keeps the Send above.
+ * ── Its buttons ────────────────────────────────────────────────────────────
+ * They stand at the top, as on every worksheet (APP-50): one main button, the next
+ * step for this reader, and the rest behind the dots (`paper-actions.tsx`). A deposit
+ * and a pro forma add their own (`OWN_STEPS`). A paper with a send of its own (a
+ * transit order, a delivery note) brings its own buttons and its two signatures
+ * beside the document instead (`OWN_ACTIONS`): one send, wherever it is pressed.
  */
 import * as React from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useLeavePage } from "@/app/layout/nav-trail-context";
-import { supportingBillsPath } from "@/features/finance/supporting-bills-words";
 import { withChunkReload } from "@/lib/chunk-reload";
 import { tr, tv, currentLocale } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useCan } from "@/lib/route-access";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { errMsg } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
 import { statusWords } from "@/lib/status-words";
@@ -45,19 +48,22 @@ import { tenant } from "@/lib/api-client";
 import { downloadVaultDoc } from "@/lib/vault-file";
 import * as api from "@/lib/document-api";
 import { DocumentFacts } from "@/components/document-facts";
+import { PaperActions } from "@/components/paper-actions";
 import { PaperApproval } from "@/components/paper-approval";
+import type { PaperSteps, PaperStepsOf } from "@/components/paper-steps";
 import { RecordDetails } from "@/components/record-details";
 import { SendContractDialog } from "@/components/send-contract-dialog";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
-import { InfoHint } from "@/components/ui/info-hint";
 import { AccessLink } from "@/components/ui/access-link";
-import { ArrowLeftIcon, DownloadIcon, PencilIcon, SendIcon, SignatureIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, DownloadIcon, PencilIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { PdfPages, type PdfPagesHandle } from "@/components/pdf-pages";
+import { WorksheetHeader } from "@/components/worksheet";
 import { NewMessageDialog } from "@/features/comms/inbox/composer/new-message";
+import { approvalLabel, approvalTone, type ApprovalState } from "@/lib/approval-state";
 
 /** Types the composer can send. A contract is not one: it goes for signature. */
 const SENDABLE = new Set([
@@ -76,19 +82,29 @@ const SENDABLE = new Set([
   "EXTRA_CHARGE_SIMULATION",
 ]);
 
-/** Sign, on an approved paper nobody signed: `to_sign`. */
-const SignApproved = React.lazy(withChunkReload(() => import("@/features/vault/sign-approved")));
-
 /** The papers whose own buttons stand here, as on their page. */
-const OWN_ACTIONS: Record<string, React.LazyExoticComponent<React.ComponentType<{ id: string; onChanged: () => void }>>> = {
+const OWN_ACTIONS: Partial<Record<string, React.LazyExoticComponent<React.ComponentType<{ id: string; onChanged: () => void }>>>> = {
   TRANSIT_ORDER: React.lazy(withChunkReload(() => import("@/features/operations/transit-order-on-document"))),
   DELIVERY_NOTE: React.lazy(withChunkReload(() => import("@/features/operations/delivery-note-on-document"))),
-  PRO_FORMA: React.lazy(withChunkReload(() => import("@/features/commercial/pro-forma-on-document"))),
-  DEPOSIT_INVOICE: React.lazy(withChunkReload(() => import("@/features/finance/deposit-invoice-on-document"))),
 };
 
-/** A final invoice has a second side: the bills behind it. */
-const InvoiceTabs = React.lazy(withChunkReload(() => import("@/features/finance/invoice-tabs").then((m) => ({ default: m.InvoiceTabs }))));
+const DepositSteps = React.lazy(withChunkReload(() => import("@/features/finance/deposit-steps")));
+/** What a kind of paper adds to the buttons every paper has. */
+const OWN_STEPS: Partial<Record<string, React.LazyExoticComponent<PaperStepsOf>>> = {
+  PRO_FORMA: React.lazy(withChunkReload(() => import("@/features/commercial/pro-forma-steps"))),
+  DEPOSIT_INVOICE: DepositSteps,
+  PROFORMA_ADVANCE: DepositSteps,
+};
+
+const DepositStanding = React.lazy(withChunkReload(() => import("@/features/finance/deposit-standing")));
+/** What stands beside the papers that are their record's only page. */
+const OWN_STANDING: Partial<Record<string, React.LazyExoticComponent<React.ComponentType<{ id: string; version: number }>>>> = {
+  DEPOSIT_INVOICE: DepositStanding,
+  PROFORMA_ADVANCE: DepositStanding,
+};
+
+/** Where the approval of a paper stands, in the words the lists use. */
+const APPROVAL_PILL: Partial<Record<NonNullable<api.DocView["approval"]>["state"], ApprovalState>> = { WAITING: "PENDING", REFUSED: "REJECTED" };
 
 /** What a draft of each kind still waits for. One with no entry says the server's reason, if it gave one. */
 const DRAFT_WAITS: Record<string, string> = {
@@ -118,6 +134,9 @@ const RECORD_ROUTE: Record<string, (id: string) => string> = {
   PURCHASE_REQUEST: (id) => `/procurement/purchase-requests/${id}`,
   GOODS_RECEIVED: (id) => `/procurement/goods-received/${id}`,
   SUPPLIER_INVOICE: (id) => `/payments/payables/${id}`,
+  FINAL_INVOICE: (id) => `/billing/invoices/${id}`,
+  CREDIT_NOTE: (id) => `/billing/credit-notes/${id}`,
+  PAYMENT_RECEIPT: (id) => `/billing/receipts/${id}`,
 };
 
 const STATUS_TONE = (s?: string | null): Tone => {
@@ -229,8 +248,7 @@ type ComposePrefill = {
 
 export function DocumentPage() {
   const { docType = "", id = "" } = useParams();
-  // An invoice's supporting bills are its other tab: Back leaves both.
-  const leavePage = useLeavePage("/", docType === "FINAL_INVOICE" ? [supportingBillsPath(id)] : []);
+  const leavePage = useLeavePage("/");
   const [sp] = useSearchParams();
   const [sending, setSending] = React.useState(false);
   const toast = useToast();
@@ -299,11 +317,15 @@ export function DocumentPage() {
   const waits = !!info?.approval && ["OPEN", "WAITING", "REFUSED"].includes(info.approval.state);
   const recordRoute = RECORD_ROUTE[docType]?.(id);
   const OwnActions = OWN_ACTIONS[docType];
-  /** The record changed from here: its facts, its history and its page are read again. */
-  const reread = React.useCallback(() => {
-    setReload((n) => n + 1);
-    setPdfReload((n) => n + 1);
-  }, []);
+  const OwnSteps = OWN_STEPS[docType];
+  const OwnStanding = OWN_STANDING[docType];
+  const approvalPill = info?.approval ? APPROVAL_PILL[info.approval.state] : undefined;
+  const readFacts = () => setReload((n) => n + 1);
+  const readPdf = () => setPdfReload((n) => n + 1);
+  /** The record changed from here: its facts, its history and its page are read again, and its list once somebody goes back to it. */
+  const reread = useRecordRefresh([readFacts, readPdf]);
+  /** It was sent: the paper itself is the same. */
+  const rereadFacts = useRecordRefresh([readFacts]);
 
   function download() {
     if (!pdf || !info) return;
@@ -358,7 +380,20 @@ export function DocumentPage() {
     }
   }
 
-  const blocked = info?.signing ? blockedText(info.signing.blocked) : null;
+  const blocked = canSign && info?.signing ? blockedText(info.signing.blocked) : null;
+  const buttons = (own: PaperSteps) =>
+    info ? (
+      <PaperActions
+        info={info}
+        own={own}
+        send={canSend ? { onSelect: () => void send(), loading: busy === "send" } : null}
+        sendForSignature={canSign && !blocked ? () => setSending(true) : null}
+        signedCopy={info.signed_copy_id ? { label: tr("Download Signed Copy"), onSelect: () => void downloadSigned(), disabled: busy === "signed" } : null}
+        onChanged={reread}
+      />
+    ) : (
+      <></>
+    );
   const languageNote = (l: string) =>
     l === "fr"
       ? tr("The attached document and this note are in French.")
@@ -383,33 +418,40 @@ export function DocumentPage() {
 
   return (
     <section className="w-full animate-fade-in">
-      {/* On a phone the title has the row below Back, or its number is cut. */}
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="mb-3 flex items-center justify-between gap-4">
         <Button variant="ghost" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={leavePage}>
           {tr("Back")}
         </Button>
-        <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate font-display text-xl tracking-tight">{heading}</h1>
-            {/* The title of an unnumbered draft says it is one already. */}
-            {info?.status && !(unnumbered && info.status === "DRAFT") && (
-              <Pill tone={STATUS_TONE(info.status)}>{statusWords(info.status, docType)}</Pill>
-            )}
-          </div>
-          {info?.party && <div className="truncate text-sm text-muted-foreground">{info.party}</div>}
-        </div>
         {info && !info.language_fixed && (
           <LangPick value={lang ?? info.language} onChange={setLang} />
         )}
-      </header>
-
-      {docType === "FINAL_INVOICE" && (
-        <React.Suspense fallback={null}>
-          <div className="mb-4">
-            <InvoiceTabs invoiceId={id} value="invoice" />
-          </div>
-        </React.Suspense>
-      )}
+      </div>
+      <div className="mb-4">
+        <WorksheetHeader
+          title={heading}
+          pills={
+            <>
+              {/* The title of an unnumbered draft says it is one already. */}
+              {info?.status && !(unnumbered && info.status === "DRAFT") && (
+                <Pill tone={STATUS_TONE(info.status)}>{statusWords(info.status, docType)}</Pill>
+              )}
+              {approvalPill && <Pill tone={approvalTone(approvalPill)}>{approvalLabel(approvalPill)}</Pill>}
+            </>
+          }
+          meta={[info?.party]}
+          actions={
+            !info || OwnActions ? null : OwnSteps ? (
+              <React.Suspense fallback={null}>
+                <OwnSteps id={id} version={reload} onChanged={reread}>
+                  {(own) => (own ? buttons(own) : <></>)}
+                </OwnSteps>
+              </React.Suspense>
+            ) : (
+              buttons({})
+            )
+          }
+        />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
@@ -417,7 +459,7 @@ export function DocumentPage() {
             <ErrorState
               message={pdfError}
               action={
-                <Button variant="outline" size="sm" onClick={() => setPdfReload((n) => n + 1)}>
+                <Button variant="outline" size="sm" onClick={readPdf}>
                   {tr("Try Again")}
                 </Button>
               }
@@ -432,7 +474,7 @@ export function DocumentPage() {
             <ErrorState
               message={infoError}
               action={
-                <Button variant="outline" size="sm" onClick={() => setReload((n) => n + 1)}>
+                <Button variant="outline" size="sm" onClick={readFacts}>
                   {tr("Try Again")}
                 </Button>
               }
@@ -445,40 +487,21 @@ export function DocumentPage() {
             </React.Suspense>
           )}
           <div className="flex flex-col gap-2">
-            {canSign && (
-              <div className="flex items-center gap-2">
-                <Button
-                  className="flex-1"
-                  icon={<SignatureIcon width={16} height={16} />}
-                  disabled={!!blocked || !!busy}
-                  onClick={() => setSending(true)}
-                >
-                  {tr("Send for Signature")}
-                </Button>
-                {blocked && (
-                  <InfoHint label={tr("About Send for Signature")} side="left">
-                    {blocked}
-                  </InfoHint>
-                )}
-              </div>
+            {blocked && (
+              <Callout tone="info" title={tr("Not Ready to Be Signed")}>
+                {blocked}
+              </Callout>
             )}
             {info?.to_sign && (
-              <React.Suspense fallback={null}>
-                <SignApproved docType={docType} entityRef={info.ref} onSigned={reread} />
-              </React.Suspense>
+              <Callout tone="info" title={tr("Not Signed Yet")}>
+                {tr("Nobody has signed it for the company yet. Once signed, it prints a code anyone can check.")}
+              </Callout>
             )}
-            {info?.approval && (
-              <PaperApproval docType={docType} id={id} approval={info.approval} moduleKey={info.module_key} onChanged={reread} />
-            )}
+            {info?.approval && <PaperApproval approval={info.approval} />}
             {(info?.draft || (info?.unsendable && !waits)) && !OwnActions && (
               <Callout tone="info" title={info.draft ? tr("Draft") : tr("Cannot Be Sent")}>
                 {info.draft && docType in DRAFT_WAITS ? tr(DRAFT_WAITS[docType]) : info.unsendable && tr(info.unsendable)}
               </Callout>
-            )}
-            {canSend && (
-              <Button variant={info.to_sign ? "outline" : undefined} icon={<SendIcon width={16} height={16} />} loading={busy === "send"} disabled={!!busy || !info} onClick={() => void send()}>
-                {tr("Send")}
-              </Button>
             )}
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" icon={<DownloadIcon width={16} height={16} />} disabled={!pdf || !info} onClick={download}>
@@ -497,12 +520,13 @@ export function DocumentPage() {
                 {info?.status === "DRAFT" && !OwnActions ? tr("Edit") : tr("Open Record")}
               </AccessLink>
             )}
-            {info?.signed_copy_id && (
-              <Button variant="ghost" size="sm" loading={busy === "signed"} onClick={() => void downloadSigned()}>
-                {tr("Download Signed Copy")}
-              </Button>
-            )}
           </div>
+
+          {OwnStanding && (
+            <React.Suspense fallback={null}>
+              <OwnStanding id={id} version={reload} />
+            </React.Suspense>
+          )}
 
           {info && info.facts.length > 0 && (
             <section className="rounded-xl border border-line p-4">
@@ -568,7 +592,7 @@ export function DocumentPage() {
           onClose={() => setCompose(null)}
           onSent={() => {
             toast.success(tr("Sent. It is in your Sent folder and on the record."));
-            setReload((n) => n + 1);
+            rereadFacts();
           }}
           to={compose.to ? [compose.to] : []}
           subject={compose.subject}
@@ -591,7 +615,7 @@ export function DocumentPage() {
           onClose={() => setSending(false)}
           onSent={() => {
             setSending(false);
-            setReload((n) => n + 1);
+            rereadFacts();
           }}
         />
       )}

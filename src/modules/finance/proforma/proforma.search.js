@@ -20,5 +20,5 @@ module.exports = recordProvider({
   where: "a.deposit_invoice_id IS NULL",
   select: "a.advance_id AS id, d.ref AS ref, COALESCE(c.name, d.ref) AS title, d.ref AS sub, a.amount AS amount, a.received_on AS date",
   order: "a.created_at DESC",
-  url: (r) => `/billing/proformas?focus=${encodeURIComponent(r.id)}`,
+  url: (r) => `/documents/PROFORMA_ADVANCE/${encodeURIComponent(r.id)}`,
 });

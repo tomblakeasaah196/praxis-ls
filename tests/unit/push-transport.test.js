@@ -77,10 +77,14 @@ describe("the payload the service worker receives", () => {
   // A phone shows what it is sent, so the words are chosen here: the reader's
   // EN/FR switch, else the company's language.
   describe("in the reader's language", () => {
-    const reads = (language) => {
+    const reads = (language, company = null) => {
       const client = makeClient();
       const plain = client.query;
-      client.query = jest.fn(async (sql, params) => (/user_preference/.test(sql) ? { rows: language ? [{ key: "code", value: language }] : [] } : plain(sql, params)));
+      client.query = jest.fn(async (sql, params) => {
+        if (/user_preference/.test(sql)) return { rows: language ? [{ key: "code", value: language }] : [] };
+        if (/FROM corporate_entity/.test(sql)) return { rows: company ? [{ default_language: company }] : [] };
+        return plain(sql, params);
+      });
       return client;
     };
     const FR = { title: "Pointez votre arrivée", body: "Touchez pour pointer." };
@@ -99,8 +103,13 @@ describe("the payload the service worker receives", () => {
     });
 
     test("the company's language for somebody who has not chosen", async () => {
-      await push.sendToUser(reads(null), { user_id: "u-1", title: "T", body: "B", fr: async () => FR });
+      await push.sendToUser(reads(null, "fr"), { user_id: "u-1", title: "T", body: "B", fr: async () => FR });
       expect(sent()).toMatchObject({ ...FR, lang: "fr" });
+    });
+
+    test("English where the company has not chosen either", async () => {
+      await push.sendToUser(reads(null), { user_id: "u-1", title: "T", body: "B", fr: async () => FR });
+      expect(sent()).toMatchObject({ title: "T", body: "B", lang: "en" });
     });
   });
 

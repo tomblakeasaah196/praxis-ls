@@ -276,7 +276,35 @@ describe("Approval Chains", () => {
     expect((put[1] as { body: { steps: { capability_code: string | null }[] } }).body.steps[0].capability_code).toBeNull();
   });
 
+  /** Each event as it is, with what the server says becomes of its records. */
+  const afterwards = (not_needed: string) =>
+    tenant.mockImplementation(async (path: string) => {
+      if (path === "/approval-chains") return CHAINS.map((c) => ({ ...c, without_chain: { no_chain: not_needed, not_needed } }));
+      return path === "/roles" ? ROLES : [];
+    });
+
+  it.each([
+    ["ASKED", "Whoever may approve the record in its register is asked instead."],
+    ["GENERAL", "The record follows the chain of all payment requests at this step."],
+    ["POSTER", "Whoever may approve the record posts it."],
+  ])("never says a record goes unchecked when somebody is still asked: %s", async (outcome, sentence) => {
+    afterwards(outcome);
+    const user = userEvent.setup();
+    view();
+    await screen.findAllByText("Cash request");
+    // The one already switched off says it where it stands.
+    expect(screen.getAllByText(sentence).length).toBeGreaterThan(0);
+    await user.click(screen.getAllByRole("button", { name: "Needs No Approval" })[0]);
+    const asks = within(await screen.findByRole("dialog"));
+    expect(asks.getByText("Use no chain for Cash request?")).toBeInTheDocument();
+    expect(asks.getByText(new RegExp(sentence))).toBeInTheDocument();
+    expect(asks.queryByText(/nobody checking it|nothing new waits/)).not.toBeInTheDocument();
+    await user.click(asks.getByRole("button", { name: "Use No Chain" }));
+    expect(await screen.findByText("Cash request now uses no chain.")).toBeInTheDocument();
+  });
+
   it("says that an event switched to Needs No Approval goes through unchecked, before it does", async () => {
+    afterwards("PASSES");
     const user = userEvent.setup();
     view();
     await screen.findAllByText("Cash request");
@@ -284,5 +312,41 @@ describe("Approval Chains", () => {
     expect(
       await screen.findByText(/From now on, Cash request raised goes through with nobody checking it/),
     ).toBeInTheDocument();
+  });
+});
+
+/** A role Praxis ships, and one this company gave the same name: only one of them has the people. */
+describe("two roles with one name", () => {
+  const TWO = [
+    { role_id: "r-ceo", code: "CEO", name: "CEO" },
+    { role_id: "r-a", code: "ACCOUNTANT", name: "Accountant", is_system: true },
+    { role_id: "r-b", code: "ACC_2", name: "Accountant", is_system: false },
+  ];
+  const step = (role_id: string) => ({ workflow_step_id: `s-${role_id}`, step_seq: 1, step_kind: "APPROVE", approver_kind: "ROLE", role_id });
+  const served = (roles: unknown[]) =>
+    tenant.mockImplementation(async (path: string) => {
+      if (path === "/approval-chains") return [{ ...CHAINS[0], steps: [step("r-a"), step("r-b")] }];
+      if (path === "/roles") return roles;
+      return [];
+    });
+
+  it("are told apart in the list and where one is chosen", async () => {
+    const user = userEvent.setup();
+    served(TWO);
+    view();
+    expect((await screen.findAllByText("Accountant (starter role)")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Accountant (your company's own)").length).toBeGreaterThan(0);
+    await user.click(screen.getAllByText("Cash request")[0]);
+    const dialog = await screen.findByRole("dialog");
+    const options = optionsOf((await within(dialog).findAllByLabelText(/Who Decides/))[0]);
+    expect(options).toEqual(expect.arrayContaining(["CEO", "Accountant (starter role)", "Accountant (your company's own)"]));
+    expect(options).not.toContain("Accountant");
+  });
+
+  it("are told apart by their code when the company made both", async () => {
+    served(TWO.map((r) => ({ ...r, is_system: false })));
+    view();
+    expect((await screen.findAllByText("Accountant (ACCOUNTANT)")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Accountant (ACC_2)").length).toBeGreaterThan(0);
   });
 });

@@ -76,6 +76,8 @@ const DETAIL = {
   // the app's /sales/proposals/:id resolves it and opens that quotation's
   // editor, so a notification written before the merge still opens it.
   proposal: { prefix: "/sales/proposals/" },
+  // A message from the website (APP-51): its email and its alert open the message.
+  contact_enquiry: { prefix: "/sales/enquiries/" },
   // A quotation opens in its editor (lean revamp PR 6, §3.4).
   quotation: { prefix: "/sales/quotations/" },
   dossier: { prefix: "/operations/files/" },
@@ -88,6 +90,10 @@ const DETAIL = {
   purchase_request: { prefix: "/procurement/purchase-requests/" },
   goods_received_note: { prefix: "/procurement/goods-received/" },
   supplier_invoice: { prefix: "/payments/payables/" },
+  invoice: { prefix: "/billing/invoices/" },
+  credit_note: { prefix: "/billing/credit-notes/" },
+  // Its paper is approved there too (SIG-08).
+  payment_receipt: { prefix: "/billing/receipts/" },
   // The supporting bills of an invoice (16041), by the invoice they are of.
   invoice_package: { prefix: "/billing/supporting-bills/" },
   corporate_entity: { prefix: "/master/corporate-entities/" },
@@ -108,9 +114,9 @@ const DETAIL = {
   costing_request: { path: "/costing/requests", query: "focus" },
   // An Account Opening Form application (15620) opens over the Clients list.
   client_application: { path: "/master/clients", query: "application" },
-  // Treasury (15550): a transfer opens on Transfers with its row open, a cash
-  // count on Reconciliation with its sheet open.
-  treasury_transfer: { path: "/treasury/transfers", query: "focus" },
+  treasury_transfer: { prefix: "/treasury/transfers/" },
+  asset: { prefix: "/accounting/assets/" },
+  // A cash count (15550) opens on Reconciliation with its sheet open.
   cash_count: { path: "/treasury/reconciliation", query: "count" },
   // A loan or a bank credit (BIL-11) has a page of its own.
   debt_engagement: { prefix: "/treasury/financing/" },
@@ -124,17 +130,16 @@ const DETAIL = {
   // Approved on their own page, where their approver signs them (SIG-08).
   bank_authorisation: { prefix: "/documents/BANK_AUTHORISATION/" },
   dunning_letter: { prefix: "/documents/DUNNING_LETTER/" },
-  credit_note: { prefix: "/documents/CREDIT_NOTE/" },
   // The papers of what has already happened (SIG-08): their approver reads and
   // signs the page itself, whatever list the record is kept in.
-  payment_receipt: { prefix: "/documents/PAYMENT_RECEIPT/" },
   proforma_advance: { prefix: "/documents/PROFORMA_ADVANCE/" },
+  deposit_invoice: { prefix: "/documents/DEPOSIT_INVOICE/" },
   goods_received: { prefix: "/documents/GOODS_RECEIVED/" },
-  grn: { prefix: "/documents/GRN/" },
-  cycle_count_sheet: { prefix: "/documents/CYCLE_COUNT_SHEET/" },
-  trip_sheet: { prefix: "/documents/TRIP_SHEET/" },
-  // On the page of the job itself since 01/2027 (APP-51): its approver reads and
-  // answers there, with the paper behind View. `FORMER` still knows the old address.
+  // On the page of the record itself since 01/2027 (APP-51): its approver reads
+  // and answers there, with the paper behind View. `FORMER` knows the old address.
+  grn: { prefix: "/wms/inbound/" },
+  cycle_count_sheet: { prefix: "/wms/cycle-counts/" },
+  trip_sheet: { prefix: "/fleet/dispatch/" },
   work_order: { prefix: "/fleet/work-orders/" },
   outbound: { prefix: "/wms/outbound/" },
   inventory: { prefix: "/wms/inventory/" },
@@ -142,12 +147,13 @@ const DETAIL = {
   // state because the task/event opens in a panel ON that section. The client
   // still accepts the legacy `?tab=` form through its compatibility adapter so
   // notifications written before this route change remain useful.
-  // Discipline (tracker I-07): the Discipline tab opens the case dialog from
-  // `?query=` or `?sanction=` (features/hr/discipline.tsx), so a bell about an
-  // answer or an approval opens the case itself, not the list.
-  hr_query: { path: "/hr/discipline", query: "query" },
-  hr_sanction: { path: "/hr/discipline", query: "sanction" },
+  // Discipline (tracker I-07): a case opens on its own page, whose address says
+  // which of the two records it is (features/hr/discipline-case.tsx).
+  hr_query: { prefix: "/hr/discipline/query-" },
+  hr_sanction: { prefix: "/hr/discipline/sanction-" },
   hr_contract: { prefix: "/hr/contracts/" },
+  sop_document: { prefix: "/hr/training/procedures/" },
+  appraisal_review: { prefix: "/hr/appraisals/" },
   // A leave request opens on the Leave list, that request in view (`?request=`).
   leave_allowance: { path: "/hr/leave", query: "request" },
   // Ask to Read: the text it asks for, at its page, or who has read it for whoever asked.
@@ -161,18 +167,31 @@ const DETAIL = {
  * `parseUrl` answers with the second, so a path still names one type.
  *
  *   - the vault and the signature chain file a contract as `employment_contract:`
+ *   - an invoice is an `invoice` row its approvals and its library file name twice
  *   - a leave request is a `leave_request` row written as `leave_allowance:`
  */
 const SAME_RECORD = new Map([
   ["employment_contract", "hr_contract"],
+  ["final_invoice", "invoice"],
   ["leave_request", "leave_allowance"],
+  // The record under its own name, and its paper under the paper's.
+  ["inbound", "grn"],
+  ["cycle_count", "cycle_count_sheet"],
+  ["fleet_dispatch", "trip_sheet"],
 ]);
 
 /**
  * Where a record was linked to before it had a page of its own. Nothing is sent
  * there any more, but a link already in a chat or an alert still names the record.
  */
-const FORMER = [["work_order", "/documents/WORK_ORDER/"]];
+const FORMER = [
+  ["grn", { prefix: "/documents/GRN/" }],
+  ["cycle_count_sheet", { prefix: "/documents/CYCLE_COUNT_SHEET/" }],
+  ["trip_sheet", { prefix: "/documents/TRIP_SHEET/" }],
+  ["work_order", { prefix: "/documents/WORK_ORDER/" }],
+  ["hr_query", { path: "/hr/discipline", query: "query" }],
+  ["hr_sanction", { path: "/hr/discipline", query: "sanction" }],
+];
 
 /** The one place a detail URL is assembled. */
 function build(spec, id) {
@@ -197,17 +216,14 @@ function build(spec, id) {
 const SECTION = {
   // Finance
   invoice: "/billing/invoices",
-  final_invoice: "/billing/invoices",
   proforma: "/billing/proformas",
   payment: "/billing/invoices?view=ageing",
   journal_entry: "/accounting/journals",
   accounting_period: "/accounting/journals",
   period: "/accounting/journals",
-  tax_declaration: "/accounting/tax",
-  asset: "/accounting/assets",
+  tax_declaration: "/accounting/tax?tab=declarations",
   regie_advance: "/payments/advances",
   // Sales & CRM
-  contact_enquiry: "/sales/enquiries",
   // Retired 23/12/2026: an old notification about one opens what replaced it.
   margin_simulation: "/sales/margins",
   // Procurement
@@ -283,9 +299,8 @@ const SECTION = {
  * of `precision: "record"` holds.
  */
 const FOCUS = new Set([
-  "invoice", "final_invoice", "proforma",
+  "proforma",
   "employee", "vehicle", "document_vault", "client", "supplier", "service_type",
-  "contact_enquiry",
 ]);
 
 const DETAIL_BY_TYPE = new Map(Object.entries(DETAIL));
@@ -301,7 +316,7 @@ const SECTION_BY_TYPE = new Map(Object.entries(SECTION));
  * `prefix` routes are matched on the leading segment because the id follows it;
  * `query` routes are matched on their exact list path.
  */
-const PATH_LOOKUPS = [...DETAIL_BY_TYPE.entries(), ...FORMER.map(([type, prefix]) => [type, { prefix }])].map(([type, spec]) => ({
+const PATH_LOOKUPS = [...DETAIL_BY_TYPE.entries(), ...FORMER].map(([type, spec]) => ({
   type,
   spec,
   // Longest first, so `/costing/costings` can never be mistaken for

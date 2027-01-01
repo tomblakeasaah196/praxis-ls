@@ -177,7 +177,7 @@ describe("ERP references resolve against the READER, not the sender", () => {
     expect(card.ref).toBe("INV-2026-0041");
     expect(card.amount).toBe(1250000);
     expect(card.currency).toBe("XAF");
-    expect(card.url).toBe("/billing/invoices?focus=inv-1");
+    expect(card.url).toBe("/billing/invoices/inv-1");
   });
 
   it("gives a reader without the right the reference and NO amount", async () => {
@@ -258,11 +258,12 @@ describe("ERP references resolve against the READER, not the sender", () => {
     };
     const screens = require("../../client/src/app/screen-registry.json").screens.map((s) => s.route.replace(/:[^/]+/g, "x"));
     for (const kind of erp.KINDS) {
-      const page = (await at(kind)).split("?")[0];
-      expect([kind, screens.includes(page.replace(/\/[a-z]-1$/, "/x"))]).toEqual([kind, true]);
+      const page = (await at(kind)).split("?")[0].replace(/\/[a-z]-1$/, "/x");
+      // A paper's page is one route for every kind of paper.
+      expect([kind, screens.includes(page.replace(/^\/documents\/[A-Z_]+\//, "/documents/x/"))]).toEqual([kind, true]);
     }
     expect(await at("CLIENT")).toBe("/master/clients?focus=r-1");
-    expect(await at("INVOICE", { type: "CREDIT_NOTE" })).toBe("/billing/credit-notes");
+    expect(await at("INVOICE", { type: "CREDIT_NOTE" })).toBe("/billing/credit-notes/r-1");
   });
 
   it("shows a costing's card to who may view costings, and never reads it for the others", async () => {

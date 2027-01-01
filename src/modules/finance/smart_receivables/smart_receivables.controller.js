@@ -1,15 +1,17 @@
 "use strict";
 const service = require("./smart_receivables.service");
+const page = require("./smart_receivables.page");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
 const { sendPaged } = require("../../../shared/http/paged");
+const { withApproval } = require("../../workflow/pending-approval");
 module.exports = {
   list: asyncHandler(async (req, res) =>
     sendPaged(res, await req.tenantDb((c) => service.listPaged(c, req.query)))),
   get: asyncHandler(async (req, res) => {
-    const row = await req.tenantDb((c) => service.get(c, req.params.id));
+    const row = await req.tenantDb((c) => page.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "Receipt not found", 404);
-    res.json({ data: row });
+    res.json({ data: await withApproval(req, row, `payment_receipt:${row.receipt_id}`, row.paper?.state === "WAITING") });
   }),
   create: asyncHandler(async (req, res) => {
     const b = req.body;

@@ -45,13 +45,22 @@ function LocationLog({ into }: { into: string[] }) {
 }
 
 function List() {
-  const { sheetId, openRecord } = useRecordOpener("/things", ROWS, (r) => r.id);
+  const { sheetId, openRecord, closeSheet } = useRecordOpener("/things", ROWS, (r) => r.id);
   return (
     <>
       <button type="button" onClick={() => openRecord(ROWS[0])}>
         SBX-CST-0002
       </button>
-      {sheetId ? <div role="dialog">{sheetId}</div> : <p>the list</p>}
+      {sheetId ? (
+        <div role="dialog">
+          {sheetId}
+          <button type="button" onClick={closeSheet}>
+            Close
+          </button>
+        </div>
+      ) : (
+        <p>the list</p>
+      )}
     </>
   );
 }
@@ -147,6 +156,17 @@ describe("record 360 · on a phone", () => {
       "/documents/COSTING/r-1",
       "/things?focus=r-1",
     ]);
+  });
+
+  it("closes the record with its tab, and keeps what the list was filtered by", async () => {
+    // OPS-19: opened from a link, a file closed on its Itinerary left
+    // `?tab=itinerary` in the address of the list.
+    const log: string[] = [];
+    renderApp("/things?status=OPEN&focus=r-1&tab=itinerary&field=eta", log);
+    await screen.findByRole("dialog");
+    act(() => screen.getByRole("button", { name: "Close" }).click());
+    expect(await screen.findByText("the list")).toBeInTheDocument();
+    expect(log.at(-1)).toBe("/things?status=OPEN");
   });
 
   it("never paints the page body, not even for the first frame", async () => {

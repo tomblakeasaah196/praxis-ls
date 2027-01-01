@@ -125,7 +125,12 @@ export function useLeavePage(fallback = "/", same: readonly string[] = []): () =
 export function useRecordParam<T>(
   rows: readonly T[] | null | undefined,
   idOf: (row: T) => string,
-  options?: { param?: string },
+  options?: {
+    param?: string;
+    /** What the address says about the INSIDE of the record (its tab): it goes
+     *  when the record closes. Everything else there is the list's own. */
+    inside?: readonly string[];
+  },
 ): {
   /** The row the URL is pointing at, once the list holding it has loaded. */
   record: T | null;
@@ -142,6 +147,7 @@ export function useRecordParam<T>(
   preselect: (row: T) => void;
 } {
   const param = options?.param ?? "focus";
+  const inside = options?.inside;
   const [params, setParams] = useSearchParams();
   const { behind, goTo } = useNavTrail();
   const location = useLocation();
@@ -179,11 +185,11 @@ export function useRecordParam<T>(
   const write = React.useCallback(
     (value: string | null, replace: boolean) => {
       const next = new URLSearchParams(params);
-      if (value === null) next.delete(param);
+      if (value === null) for (const key of [param, ...(inside ?? [])]) next.delete(key);
       else next.set(param, value);
       setParams(next, { replace });
     },
-    [params, setParams, param],
+    [params, setParams, param, inside],
   );
 
   const open = React.useCallback(

@@ -27,6 +27,11 @@ afterEach(() => {
   process.env.TZ = "UTC";
 });
 
+it("opens a new company on English, and an existing one on its own language (16692)", () => {
+  expect(valuesFrom(null).default_language).toBe("en");
+  expect(valuesFrom(row({ default_language: "fr" })).default_language).toBe("fr");
+});
+
 describe("valuesFrom · dates", () => {
   it("seeds a plain calendar date unchanged", () => {
     expect(

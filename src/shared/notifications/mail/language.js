@@ -1,7 +1,8 @@
 /**
  * The language a mail is written in: the one its reader works in, and when that
  * is not known, the company's own default (`corporate_entity.default_language`),
- * else French, the product's default for a new organisation.
+ * else English: where nothing was chosen, the app speaks English and never
+ * French (owner, 31/12/2026).
  *
  * ONE ANSWER for the screen, the phone and the email (EML-07, 31/12/2026).
  * Somebody who used Praxis before it followed the company's language kept their
@@ -23,11 +24,11 @@ const readOrganisationLanguage = (client) =>
     const { rows } = await client.query(
       "SELECT default_language FROM corporate_entity ORDER BY is_active DESC, created_at LIMIT 1",
     );
-    return known(rows[0] && rows[0].default_language) || "fr";
+    return known(rows[0] && rows[0].default_language) || "en";
   });
 
 /** The same for a mail, which has to be written in one of the two. */
-const organisationLanguage = async (client) => (await readOrganisationLanguage(client)) || "fr";
+const organisationLanguage = async (client) => (await readOrganisationLanguage(client)) || "en";
 
 /** The switch they pressed, else the language the app was in for them before it followed the company's (migration 15765). */
 const saidBy = (rows) => {

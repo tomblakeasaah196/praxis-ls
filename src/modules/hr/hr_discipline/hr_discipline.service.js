@@ -23,7 +23,7 @@ async function morning(client) {
 
 module.exports = {
   list: (client, q) => repo.list(client, q),
-  summary: (client) => repo.summary(client),
+  summary: (client, q) => repo.summary(client, q),
   exemption: (client, employeeId) => exemption.get(client, employeeId),
   setExemption: (client, args) => exemption.set(client, args),
   morning,

@@ -3,7 +3,6 @@
  * (`inventory-360.tsx`), where it is moved, held, allocated and released
  * (APP-51, owner 31/12/2026).
  */
-import { pageShell } from "@/lib/layout";
 import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -11,15 +10,16 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
-import { PageHeader, DataList, type Column } from "@/components/data-list";
+import type { Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { LocationSelect } from "@/components/record-select";
 import { RecordSheet } from "@/components/record-sheet";
-import { RegisterSearch } from "@/components/register-search";
-import { StatusTotals } from "@/components/status-totals";
+import { ListPage } from "@/components/list-page";
+import { StateTiles } from "@/components/state-tiles";
+import { SearchField } from "@/components/ui/search-field";
 import { errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
-import { useNarrowed } from "@/lib/use-narrowed";
+import { useListFilters } from "@/lib/use-list-filters";
 import { useRecordOpener } from "@/lib/record-360";
 import { num } from "@/lib/format";
 import * as api from "@/lib/wms-api";
@@ -135,8 +135,8 @@ function NewItemForm({
 
 export function InventoryPage() {
   const can = useCan("MOD-35");
-  const by = useNarrowed();
-  const items = useRegister<api.InventoryItem>(api.INVENTORY_PATH, { q: by.q, state: by.status }, { opensBy: "-created_at" });
+  const find = useListFilters(["state"]);
+  const items = useRegister<api.InventoryItem>(api.INVENTORY_PATH, find.asked, { opensBy: "-created_at", bringForward: false, pageInAddress: true });
   const { openRecord, sheetId, sheetRecord, closeSheet } = useRecordOpener(INVENTORY_LIST, items.rows, (i) => i.inventory_item_id);
   const [creating, setCreating] = React.useState(false);
 
@@ -162,35 +162,38 @@ export function InventoryPage() {
   ];
 
   return (
-    <section className={pageShell.wide}>
-      <PageHeader
-        eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
-        title={tr("Inventory")}
-        description={tr("What the warehouse holds, where it lies and the state it is in.")}
-        action={can("create") && <Button onClick={() => setCreating(true)}>{trc("New Item", "stock")}</Button>}
-      />
-      <HubTabs />
-      <StatusTotals
-        of={items}
-        value={by.status}
-        onChange={by.setStatus}
-        totals={[
-          ["", tr("Stock Items")],
-          ["AVAILABLE", stockState("AVAILABLE"), "ok"],
-          ["QA_HOLD", stockState("QA_HOLD"), "warn"],
-          ["ALLOCATED", stockState("ALLOCATED"), "info"],
-          ["DISPATCHED", stockState("DISPATCHED")],
-          ["DAMAGED", stockState("DAMAGED"), "bad"],
-        ]}
-      />
-      <RegisterSearch by={by} label={tr("Search the stock")} />
-      <DataList
-        {...items.table}
-        columns={cols}
-        rowKey={(i) => i.inventory_item_id}
-        onRowClick={openRecord}
-        empty={by.on ? { title: tr("No stock item matches that") } : { title: tr("No stock"), hint: tr("Add a stock item to get started.") }}
-      />
+    <ListPage<api.InventoryItem>
+      eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
+      title={tr("Inventory")}
+      description={tr("What the warehouse holds, where it lies and the state it is in.")}
+      action={can("create") && <Button onClick={() => setCreating(true)}>{trc("New Item", "stock")}</Button>}
+      tabs={<HubTabs />}
+      kpis={
+        <StateTiles
+          value={find.asked.state}
+          onPick={(state) => find.set("state", state)}
+          tiles={[
+            { value: "", label: tr("Stock Items"), count: items.figure("all") },
+            { value: "AVAILABLE", label: stockState("AVAILABLE"), count: items.figure("available"), tone: "ok" },
+            { value: "QA_HOLD", label: stockState("QA_HOLD"), count: items.figure("qa_hold"), tone: "warn" },
+            { value: "ALLOCATED", label: stockState("ALLOCATED"), count: items.figure("allocated"), tone: "info" },
+            { value: "DISPATCHED", label: stockState("DISPATCHED"), count: items.figure("dispatched") },
+            { value: "DAMAGED", label: stockState("DAMAGED"), count: items.figure("damaged"), tone: "bad" },
+          ]}
+        />
+      }
+      toolbar={<SearchField {...find.search} label={tr("Search the stock")} placeholder={tr("Search by SKU or description…")} className="sm:max-w-sm" />}
+      {...items.table}
+      columns={cols}
+      rowKey={(i) => i.inventory_item_id}
+      onRowClick={openRecord}
+      empty={{ title: tr("No stock"), hint: tr("Add a stock item to get started.") }}
+      filtered={find.narrowed}
+      emptyFiltered={{
+        title: tr("No Matching Stock Items"),
+        action: <Button variant="outline" onClick={find.clear}>{tr("Clear Filters")}</Button>,
+      }}
+    >
       {creating && (
         <NewItemForm
           onClose={() => setCreating(false)}
@@ -206,7 +209,7 @@ export function InventoryPage() {
           {(named) => <Inventory360 id={sheetId} variant="modal" onNamed={named} onChanged={items.reload} />}
         </RecordSheet>
       ) : null}
-    </section>
+    </ListPage>
   );
 }
 

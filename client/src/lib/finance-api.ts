@@ -5,8 +5,11 @@
  * the page files so the forms stay declarative. A list that can pass 50 rows is
  * not a dropdown: its field searches it (`components/record-select`).
  */
+import type { Refusal } from "@/components/refusal-callout";
 import { tenant, tenantWithProgress } from "@/lib/api-client";
+import type { PendingApproval } from "@/lib/approval-state";
 import type { BooksDay } from "@/lib/books-day";
+import type { PaperApproval } from "@/lib/document-api";
 import type { CompanyVat } from "@/lib/vat";
 
 /* ── option loaders (id + display) ── */
@@ -78,9 +81,9 @@ export type PayAdvanceInput = {
   accept_over?: boolean;
 };
 
-/** `used`: the file's invoices it was taken off at once, when they were out before it came. */
+/** `deposit_invoice` is the one it paid. `used`: the file's invoices it was taken off at once, when they were out before it came. */
 export const payAdvance = (body: PayAdvanceInput) =>
-  tenant<{ used?: { invoice_id: string; doc_number: string; amount: number }[] }>("/proformas/pay", { method: "POST", body });
+  tenant<{ deposit_invoice?: { deposit_invoice_id: string }; used?: { invoice_id: string; doc_number: string; amount: number }[] }>("/proformas/pay", { method: "POST", body });
 
 /** Why a deposit was not recorded (code `DEPOSIT_ABOVE_ASKED`): more than its deposit invoice still asks for. */
 export type DepositOver = { doc_number: string; asked: number; left: number; amount: number; over: number };
@@ -159,7 +162,7 @@ export const createInvoiceDraft = (body: {
   /** Why lines differ from the accepted quotation, once the refusal said the reader may write it (`may_explain`). */
   pricing_override?: { reason: string };
 }) =>
-  tenant<{ final_invoice_id?: string; id?: string }>("/final-invoices", {
+  tenant<{ invoice_id: string }>("/final-invoices", {
     method: "POST",
     body,
   });
@@ -216,6 +219,56 @@ export type InvoiceDetail = {
 export const getInvoice = (id: string) =>
   tenant<InvoiceDetail>(`/final-invoices/${id}`);
 
+/** An invoice as Billing › Invoices lists it. */
+export type InvoiceRow = {
+  invoice_id: string;
+  doc_number: string | null;
+  status: string;
+  client_name?: string | null;
+  dossier_ref?: string | null;
+  currency?: string | null;
+  total_ttc: number | string | null;
+  /** What a draft's lines add up to, before VAT. Null once it is posted. */
+  lines_ht?: number | string | null;
+  /** The day it is dated; for a draft, the day it was saved. */
+  invoice_date?: string | null;
+  issued_on?: string | null;
+  payment_due_on?: string | null;
+  /** Null until it is posted: what is still to pay, and what was credited since. */
+  owed?: number | string | null;
+  credited?: number | string | null;
+};
+
+/** What settled an invoice: a deposit of the client's, or a receipt. One posted before each was listed has no number. */
+export type InvoicePayment = { kind: "DEPOSIT" | "RECEIPT"; id: string | null; number: string | null; received_on: string | null; amount: number };
+
+/** The same as its own page reads it (final_invoice.page.js). */
+export type InvoiceRecord = InvoiceDetail &
+  InvoiceRow & {
+    /** Its approvals and its trail write a credit note as an invoice too. */
+    type: "FINAL" | "CREDIT_NOTE" | string;
+    entry_id?: string | null;
+    quotation_id?: string | null;
+    quotation_ref: string | null;
+    company_name: string | null;
+    /** Why its lines are not the ones the client accepted. */
+    pricing_override_reason?: string | null;
+    service_ht?: number | string | null;
+    disbursement_total?: number | string | null;
+    vat_total?: number | string | null;
+    /** Null until it is posted: the client's money on it. */
+    paid: number | string | null;
+    payments: InvoicePayment[];
+    credit_notes: { invoice_id: string; doc_number: string | null; status: string; total_ttc: number | string; lines_ht: number | string | null; invoice_date: string | null }[];
+    /** What it waits for. Null when nothing does. */
+    approval: PendingApproval | null;
+    /** Why it came back from its approval. Null once it was sent again. */
+    refusal: Refusal | null;
+    /** Of a draft: submitting it asks somebody. False posts it there and then. */
+    needs_approval: boolean | null;
+  };
+export const getInvoiceRecord = (id: string) => tenant<InvoiceRecord>(`/final-invoices/${id}`);
+
 export const updateInvoiceDraft = (
   id: string,
   body: { client_id?: string; dossier_id?: string; lines?: InvoiceLineInput[]; pricing_override?: { reason: string } },
@@ -271,6 +324,11 @@ export type TaxDeclaration = {
   filed_ref?: string | null;
   filed_on?: string | null;
   created_at?: string | null;
+  /** From the list: whose return it is, and the payment request raised for it. */
+  company_name?: string | null;
+  payment_request_id?: string | null;
+  /** What no payment request asks for yet: nothing until it is approved, and once it is paid. */
+  left_to_request?: number | string;
   [k: string]: unknown;
 };
 
@@ -355,6 +413,25 @@ export type CreditNoteDetail = CreditNote & {
 export const getCreditNote = (id: string) =>
   tenant<CreditNoteDetail>(`/credit-notes/${id}`);
 
+/** The same as its own page reads it (credit_note.page.js). */
+export type CreditNoteRecord = CreditNoteDetail & {
+  currency?: string | null;
+  company_name?: string | null;
+  entry_id?: string | null;
+  service_ht?: number | string | null;
+  disbursement_total?: number | string | null;
+  vat_total?: number | string | null;
+  /** What the client can still be given back in cash for it. */
+  refundable?: number | string | null;
+  /** The payment requests that give it back, newest first. */
+  refund_requests: { cash_request_id: string; doc_number: string | null; status: string; amount: number | string }[];
+  approval: PendingApproval | null;
+  refusal: Refusal | null;
+  /** Of a draft: it goes to an approver. False: whoever approves invoices posts it. */
+  needs_approval: boolean | null;
+};
+export const getCreditNoteRecord = (id: string) => tenant<CreditNoteRecord>(`/credit-notes/${id}`);
+
 export type CreateCreditNoteInput = {
   entity_id: string;
   client_id?: string;
@@ -420,6 +497,7 @@ export type Receipt = {
   status: string;
   doc_number?: string | null;
   client_name?: string | null;
+  entry_id?: string | null;
   /** The account the money landed in, and the company that holds it. */
   account_label?: string | null;
   /** What reached an account kept in another currency, and which one. */
@@ -489,8 +567,15 @@ export const getReminders = () =>
 export const writeReminder = (body: { client_id: string; entity_id: string; currency: string; message: string | null }) =>
   tenant<CompanyLetter>("/receivables/reminder-letters", { method: "POST", body });
 export const listReceipts = () => tenant<Receipt[]>("/receivables");
+/** One receipt as its own page reads it. */
+export type ReceiptRecord = ReceiptDetail & {
+  /** Where the approval of its paper stands (SIG-08). The money counts whatever is answered. */
+  paper: PaperApproval | null;
+  /** The answer that paper waits for, and whether it is this reader's. */
+  approval: PendingApproval | null;
+};
 export const getReceipt = (id: string) =>
-  tenant<ReceiptDetail>(`/receivables/${id}`);
+  tenant<ReceiptRecord>(`/receivables/${id}`);
 export const createReceipt = (body: {
   /** Who paid: the money goes to that client's own account. */
   client_id: string;
@@ -790,6 +875,11 @@ export type AssetDetail = Asset & {
   schedule?: AssetScheduleRow[];
   accumulated_depreciation?: number;
   net_book_value?: number;
+  company_name?: string | null;
+  /** What was asked of Finance to buy it, newest first; a refused one is not here. */
+  payment_requests?: { cash_request_id: string; doc_number: string | null; status: string; amount: number | string }[];
+  /** What no payment request asks for yet: one closed short asked for what it paid. */
+  left_to_request?: number;
 };
 export type AssetInput = {
   entity_id: string;

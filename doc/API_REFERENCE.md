@@ -811,6 +811,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/compliance/parties/client/:partyId/requests` | — |
 | POST | `/api/tenant/compliance/received/:id/approve` | — |
 | POST | `/api/tenant/compliance/received/:id/send-back` | — |
+| GET | `/api/tenant/compliance/requests/:id/chase` | — |
 | POST | `/api/tenant/compliance/requests/:id/chase` | — |
 | POST | `/api/tenant/compliance/run` | — |
 | GET | `/api/tenant/compliance/waivers` | — |
@@ -870,6 +871,7 @@ Every mounted route, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | GET | `/api/tenant/costing/reconciliations/:dossierId` | — |
+| POST | `/api/tenant/costing/reconciliations/:dossierId/day` | — |
 | PATCH | `/api/tenant/costing/reconciliations/:dossierId/lines/:costingLineId` | — |
 | POST | `/api/tenant/costing/reconciliations/:dossierId/lines/:costingLineId/documents` | — |
 | DELETE | `/api/tenant/costing/reconciliations/:dossierId/lines/:costingLineId/documents/:docId` | — |
@@ -1019,6 +1021,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/deposit-invoices/` | — |
 | GET | `/api/tenant/deposit-invoices/:id` | — |
 | POST | `/api/tenant/deposit-invoices/:id/cancel` | — |
+| GET | `/api/tenant/deposit-invoices/:id/standing` | — |
 | GET | `/api/tenant/deposit-invoices/covers` | — |
 | GET | `/api/tenant/deposit-invoices/totals` | — |
 
@@ -1101,6 +1104,8 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/employees/:id/documents` | — |
 | DELETE | `/api/tenant/employees/:id/documents/:documentId` | — |
 | PATCH | `/api/tenant/employees/:id/documents/:documentId` | — |
+| GET | `/api/tenant/employees/:id/documents/:documentId/download` | — |
+| GET | `/api/tenant/employees/:id/documents/:documentId/preview` | — |
 | POST | `/api/tenant/employees/:id/documents/:documentId/review` | — |
 | POST | `/api/tenant/employees/:id/documents/:documentId/use-as-avatar` | — |
 | DELETE | `/api/tenant/employees/:id/end-employment` | — |
@@ -1112,6 +1117,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/employees/:id/papers/merge` | — |
 | POST | `/api/tenant/employees/:id/papers/requests` | — |
 | POST | `/api/tenant/employees/:id/papers/requests/:requestId/cancel` | — |
+| GET | `/api/tenant/employees/:id/papers/requests/options` | — |
 | GET | `/api/tenant/employees/:id/pay` | — |
 | GET | `/api/tenant/employees/:id/readiness` | — |
 | GET | `/api/tenant/employees/:id/references` | — |
@@ -1488,6 +1494,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/intake/enquiries/:id/attachments/:docId` | — |
 | POST | `/api/tenant/intake/enquiries/:id/read` | — |
 | POST | `/api/tenant/intake/enquiries/:id/reply-attachments` | — |
+| GET | `/api/tenant/intake/enquiries/:id/reply-window` | — |
 | POST | `/api/tenant/intake/enquiries/:id/respond` | — |
 | POST | `/api/tenant/intake/enquiries/:id/transition` | — |
 | POST | `/api/tenant/intake/enquiries/:id/triage` | — |
@@ -1553,6 +1560,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/leads/:id/mails` | — |
 | GET | `/api/tenant/leads/:id/mails/:threadId` | — |
 | GET | `/api/tenant/leads/:id/mails/attachments/:attachmentId` | — |
+| GET | `/api/tenant/leads/:id/mails/messages/:messageId/remote-image` | — |
 | POST | `/api/tenant/leads/:id/make-client` | — |
 | PUT | `/api/tenant/leads/:id/next-step` | — |
 | POST | `/api/tenant/leads/:id/next-step/done` | — |
@@ -2230,6 +2238,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/portal/client/tickets` | — |
 | GET | `/api/tenant/portal/client/tickets/:id` | — |
 | POST | `/api/tenant/portal/client/tickets/:id/replies` | — |
+| GET | `/api/tenant/portal/clients/:clientId/ask-options` | — |
 | POST | `/api/tenant/portal/clients/:clientId/document-requests` | — |
 | GET | `/api/tenant/portal/clients/:clientId/document-status` | — |
 | GET | `/api/tenant/portal/clients/:clientId/onboarding` | — |
@@ -2239,6 +2248,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/portal/clients/:clientId/people/:id` | — |
 | POST | `/api/tenant/portal/clients/:clientId/people/:id/invite` | — |
 | POST | `/api/tenant/portal/clients/:clientId/people/:id/revoke` | — |
+| GET | `/api/tenant/portal/clients/:clientId/people/invite-options` | — |
 | GET | `/api/tenant/portal/invoice-bundles/:invoiceId` | — |
 | POST | `/api/tenant/portal/invoice-bundles/:invoiceId` | yes |
 | POST | `/api/tenant/portal/invoice-bundles/:invoiceId/withdraw` | — |
@@ -2262,6 +2272,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/portal/users/:id/password` | — |
 | POST | `/api/tenant/portal/users/:id/status` | — |
 | POST | `/api/tenant/portal/users/invite` | — |
+| GET | `/api/tenant/portal/users/invite-options` | — |
 
 ### `tenant/portals`
 
@@ -2344,6 +2355,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/public/sign/:token/otp` | — |
 | GET | `/api/tenant/public/sign/:token/pages` | — |
 | GET | `/api/tenant/public/sign/:token/print` | — |
+| POST | `/api/tenant/public/sign/:token/scan` | — |
 | POST | `/api/tenant/public/sign/:token/verify` | — |
 | GET | `/api/tenant/public/site/about` | — |
 | GET | `/api/tenant/public/site/announcements` | — |
@@ -2735,6 +2747,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/signature-requests/:id/dispatch` | — |
 | POST | `/api/tenant/signature-requests/:id/void` | — |
 | GET | `/api/tenant/signature-requests/candidates` | — |
+| GET | `/api/tenant/signature-requests/email-window` | — |
 
 ### `tenant/signatures`
 
@@ -2744,6 +2757,8 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/signatures/:id` | — |
 | POST | `/api/tenant/signatures/:id/revoke` | — |
 | GET | `/api/tenant/signatures/:id/scans` | — |
+| POST | `/api/tenant/signatures/copies/:id/confirm` | — |
+| POST | `/api/tenant/signatures/copies/:id/refuse` | — |
 | POST | `/api/tenant/signatures/ingest` | — |
 | POST | `/api/tenant/signatures/ingest/:id/bind` | — |
 | POST | `/api/tenant/signatures/ingest/:id/decode` | — |
@@ -3041,6 +3056,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/supplier-invoices/:id/refuse` | — |
 | POST | `/api/tenant/supplier-invoices/:id/reverse` | — |
 | POST | `/api/tenant/supplier-invoices/:id/submit` | — |
+| GET | `/api/tenant/supplier-invoices/budget-lines` | — |
 | GET | `/api/tenant/supplier-invoices/charges/:id` | — |
 | GET | `/api/tenant/supplier-invoices/orders` | — |
 | GET | `/api/tenant/supplier-invoices/orders/:id` | — |

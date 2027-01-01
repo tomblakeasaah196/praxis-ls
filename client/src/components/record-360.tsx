@@ -63,12 +63,15 @@ import { useCanOpenRoute } from "@/lib/route-access";
  */
 export function Record360Page({
   basePath,
+  listPath = basePath,
   backLabel,
   id,
   children,
 }: {
   /** The list this record belongs to, e.g. `/operations/transit-orders`. */
   basePath: string;
+  /** Where that list is, when it has not the same address: a view of another page. */
+  listPath?: string;
   /** What the back link says, e.g. "Transit orders". */
   backLabel: string;
   /** The record's id, from `useParams`. */
@@ -77,7 +80,7 @@ export function Record360Page({
 }) {
   const isDesktop = useIsDesktop();
   const { search } = useLocation();
-  const list = useListAsLeft(basePath);
+  const list = useListAsLeft(listPath);
 
   // A record opens at its top. The shell scrolls one box for every page, so one
   // opened from far down another page opened in its middle. Before paint and
@@ -123,8 +126,11 @@ export function Record360Header({
   meta,
   subtitle,
   actions,
+  heading: Heading = "h1",
 }: {
   title: string;
+  /** `h2` where the record stands inside a page that has its own title. */
+  heading?: "h1" | "h2";
   /** e.g. `num` for a reference rendered in tabular figures. */
   titleClassName?: string;
   /** Status and classification pills, right of the title. */
@@ -141,14 +147,14 @@ export function Record360Header({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1
+            <Heading
               className={cn(
                 "truncate text-lg font-semibold text-foreground",
                 titleClassName,
               )}
             >
               {title}
-            </h1>
+            </Heading>
             {pills}
           </div>
           {subtitle && (

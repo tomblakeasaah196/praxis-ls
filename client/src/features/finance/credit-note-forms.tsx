@@ -336,7 +336,8 @@ export function CreditNoteCreateForm({
 }: {
   open: boolean;
   onClose: () => void;
-  onCreated: () => void;
+  /** Opens the note just made. */
+  onCreated: (saved: fin.CreditNote) => void;
 }) {
   const can = useCan("MOD-51");
   const [invoice, setInvoice] = React.useState<Credited | null>(null);
@@ -370,13 +371,13 @@ export function CreditNoteCreateForm({
     setError(null);
     try {
       const payloadLines = cnPayloadLines(lines);
-      await fin.createCreditNote({
+      const saved = await fin.createCreditNote({
         ...(invoice
           ? { entity_id: invoice.entityId, reverses_invoice_id: invoice.id }
           : { entity_id: entity.id, client_id: client.id, dossier_id: dossierId || undefined }),
         lines: payloadLines.length ? payloadLines : undefined,
       });
-      onCreated();
+      onCreated(saved);
       onClose();
     } catch (e) {
       setError(errMsg(e));

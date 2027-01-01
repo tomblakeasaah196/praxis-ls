@@ -9,7 +9,8 @@
  * Send carries a human file name and wording with no dash, and a contract goes
  * for signature instead of as an attachment.
  */
-import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
+import type * as React from "react";
+import { describe, expect, it, vi, afterEach, beforeAll, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiClientMock, authContextMock, renderScreen, fixtures } from "@/test/screen-harness";
@@ -18,7 +19,9 @@ import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import i18n from "@/lib/i18n";
 import type { DocHistoryItem, DocView } from "@/lib/document-api";
 
-const { getView, getPdf, sendToSign, sendOptions, loadPdfjs } = vi.hoisted(() => ({
+const { getView, getPdf, sendToSign, sendOptions, loadPdfjs, ask, decide } = vi.hoisted(() => ({
+  ask: vi.fn(async (..._a: unknown[]) => ({ state: "WAITING" })),
+  decide: vi.fn(async (..._a: unknown[]) => true),
   sendOptions: vi.fn(),
   getView: vi.fn(),
   getPdf: vi.fn(),
@@ -31,7 +34,9 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 vi.mock("@/lib/document-api", () => ({
   getDocumentView: (...a: unknown[]) => getView(...a),
   fetchDocumentPdf: (...a: unknown[]) => getPdf(...a),
+  askPaperApproval: ask,
 }));
+vi.mock("@/features/governance/use-decide-approval", () => ({ useDecideApproval: () => [decide, null] }));
 vi.mock("@/lib/hr-api", () => ({
   sendContractToSign: (...a: unknown[]) => sendToSign(...a),
   contractSendOptions: (...a: unknown[]) => sendOptions(...a),
@@ -52,8 +57,9 @@ vi.mock("@/features/operations/transit-order-on-document", () => ({
   default: (p: { id: string; onChanged: () => void }) => <button onClick={p.onChanged}>{`Own buttons of ${p.id}`}</button>,
 }));
 
-vi.mock("@/features/commercial/pro-forma-on-document", () => ({
-  default: (p: { id: string; onChanged: () => void }) => <button onClick={p.onChanged}>{`Deposit of ${p.id}`}</button>,
+vi.mock("@/features/commercial/pro-forma-steps", () => ({
+  default: (p: { id: string; onChanged: () => void; children: (own: object) => React.ReactElement }) =>
+    p.children({ next: { label: `Deposit of ${p.id}`, onSelect: p.onChanged }, beforeSending: true }),
 }));
 
 import { DocumentPage } from "./document-view";
@@ -110,15 +116,30 @@ const INVOICE: DocView = {
   signing: null,
   history: [{ at: "2026-12-16T09:00:00Z", kind: "emailed", who: "ap@example.com" }],
 };
+/** Nobody was sent it yet. */
+const UNSENT_INVOICE: DocView = { ...INVOICE, history: [] };
+/** Behind the three dots. */
+const dots = async () => {
+  await userEvent.click(await screen.findByRole("button", { name: "Document actions" }));
+  return (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+};
 
 const open = (docType: string, routes: Record<string, unknown> = {}) =>
   renderScreen(<DocumentPage />, { path: `/documents/${docType}/abc`, pattern: "/documents/:docType/:id", routes } as never);
+
+// What the page loads on first use. Loaded here, so no test waits on the machine
+// to compile it.
+beforeAll(async () => {
+  await Promise.all([import("@/features/vault/sign-document"), import("@/features/finance/deposit-steps"), import("@/features/finance/deposit-standing")]);
+}, 60_000);
 
 beforeEach(() => {
   fixtures.current = {};
   getView.mockReset();
   getPdf.mockReset();
   sendToSign.mockReset();
+  ask.mockClear();
+  decide.mockClear();
   sendOptions.mockReset().mockResolvedValue({
     external_signing: true, addresses: [{ email: "awa@example.com", where: ["WORK"] }],
     subject: "Employment contract // To sign", from: { mailboxes: [], company: "hr@example.com", selected: null }, conversation: null,
@@ -215,9 +236,13 @@ describe("a pro forma", () => {
     expect(await screen.findByRole("heading", { name: "Pro Forma Invoice QUO-2027-0007" })).toBeInTheDocument();
     const details = screen.getByRole("complementary", { name: "Document Details" });
     expect(within(details).getByText("To Pay Now")).toBeInTheDocument();
-    expect(within(details).getByRole("button", { name: "Send" })).toBeInTheDocument();
     expect(within(details).getByRole("link", { name: "Open Record" })).toHaveAttribute("href", "/sales/quotations/abc");
-    await userEvent.click(await within(details).findByRole("button", { name: "Deposit of abc" }));
+    // One main button: its deposit comes first, and the sending is behind the dots.
+    const deposit = await screen.findByRole("button", { name: "Deposit of abc" });
+    expect(screen.queryByRole("button", { name: /^Send/ })).toBeNull();
+    expect(await dots()).toEqual(["Send Again"]);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(deposit);
     await waitFor(() => expect(getPdf).toHaveBeenCalledTimes(2));
   });
 });
@@ -263,18 +288,16 @@ describe("DocumentPage shows the real document", () => {
       "/signatures/menu": { cards: [], default: "NAME_ONLY" },
       "/my-signature/apply-options": { defaults: {}, seals: [] },
     });
-    const details = await screen.findByRole("complementary", { name: "Document Details" });
-    await userEvent.click(await within(details).findByRole("button", { name: "Sign" }, { timeout: 10_000 }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sign" }, { timeout: 10_000 }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("a signed one does not", async () => {
-    getView.mockResolvedValue({ ...INVOICE, to_sign: false });
+    getView.mockResolvedValue({ ...UNSENT_INVOICE, to_sign: false });
     pdfOf(1);
     open("FINAL_INVOICE");
-    const details = await screen.findByRole("complementary", { name: "Document Details" });
-    expect(await within(details).findByRole("button", { name: "Send" })).toBeInTheDocument();
-    expect(within(details).queryByRole("button", { name: "Sign" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign" })).toBeNull();
   });
 
   // An invoice still waiting for its approver offered Send as its main button, under a code for a number (E2E-93).
@@ -374,14 +397,72 @@ describe("DocumentPage shows the real document", () => {
   });
 });
 
+// The paper of something that has already happened: only the paper waits (SIG-08).
+describe("the approval of a paper, at the top of its page", () => {
+  const receipt = (approval: DocView["approval"], over: Partial<DocView> = {}): DocView => ({
+    ...UNSENT_INVOICE, doc_type: "PAYMENT_RECEIPT", record_id: "abc", ref: "payment_receipt:abc", title: { en: "Receipt", fr: "Reçu" }, module_key: "MOD-52", number: "REC-2026-0007", approval, ...over,
+  });
+  const shown = async (approval: DocView["approval"], over: Partial<DocView> = {}) => {
+    getView.mockResolvedValue(receipt(approval, over));
+    pdfOf(1);
+    const page = open("PAYMENT_RECEIPT");
+    await screen.findByRole("heading", { name: "Receipt REC-2026-0007" });
+    return page;
+  };
+  const task = { state: "WAITING", approval_task_id: "t-1", waits_for: "Finance Manager" } as const;
+
+  it("whoever's turn it is answers it there, and the page is read again", async () => {
+    await shown({ ...task, may_decide: true });
+    expect(screen.getByText("Awaiting Approval")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(decide).toHaveBeenCalledWith(expect.objectContaining({ approval_task_id: "t-1" }), "approve"));
+    await waitFor(() => expect(getView).toHaveBeenCalledTimes(2));
+    // Sending it goes on meanwhile: what it records counts already.
+    expect(await dots()).toEqual(["Send"]);
+  });
+
+  it("a step that validates is answered with Validate, which is the word the server takes", async () => {
+    await shown({ ...task, decision: "validate", may_decide: true });
+    await userEvent.click(screen.getByRole("button", { name: "Validate" }));
+    await waitFor(() => expect(decide).toHaveBeenCalledWith(expect.anything(), "validate"));
+  });
+
+  it("everybody else reads whose turn it is, and is offered no answer", async () => {
+    await shown({ ...task, may_decide: false });
+    expect(screen.getByText("Waiting for Finance Manager.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
+  });
+
+  it("refused, it is sent again from its main button, which asks first", async () => {
+    await shown({ state: "REFUSED", by: "Jean Example", at: "2026-12-29T10:00:00Z", note: "Wrong amount" });
+    expect(screen.getByText("Wrong amount")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send for Approval" }));
+    expect(ask).not.toHaveBeenCalled();
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Send for Approval" }));
+    await waitFor(() => expect(ask).toHaveBeenCalledWith("PAYMENT_RECEIPT", "abc"));
+  });
+
+  it("one with no effect until approved is corrected where it is kept, not sent again from here", async () => {
+    await shown({ state: "REFUSED", counts: false, by: "Jean Example", at: "2026-12-29T10:00:00Z", note: "The wrong charge" });
+    expect(screen.queryByRole("button", { name: "Send for Approval" })).toBeNull();
+  });
+
+  it("one made before its kind was approved offers it behind the dots", async () => {
+    await shown({ state: "UNSENT" });
+    expect(await screen.findByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(await dots()).toEqual(["Send for Approval"]);
+  });
+});
+
 describe("Send", () => {
   it("a contract goes for signature, never as a plain email, and says why it cannot go yet", async () => {
     getView.mockResolvedValue(CONTRACT);
     pdfOf(1);
     open("EMPLOYMENT_CONTRACT");
-    const sign = await screen.findByRole("button", { name: "Send for Signature" });
-    expect(sign).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    // What is missing is said. A button that cannot be pressed is not drawn.
+    expect(await screen.findByText("Issue the contract on its page first. It can be sent for signature once it is issued and the company has signed.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Send/ })).toBeNull();
     // A contract prints in its own language: no FR/EN picker to mislead.
     expect(screen.queryByRole("group", { name: "Document Language" })).toBeNull();
   });
@@ -445,8 +526,23 @@ describe("Send", () => {
     await waitFor(() => expect(sendToSign).toHaveBeenCalledWith("abc", { email: "awa@example.com", message: null, mail: {} }));
   });
 
-  it("an invoice opens the composer with a human file name and no dash in its note", async () => {
+  it("one that was sent already is sent again from behind the dots", async () => {
     getView.mockResolvedValue(INVOICE);
+    pdfOf(1);
+    open("FINAL_INVOICE");
+    expect(await dots()).toEqual(["Send Again"]);
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  });
+
+  it("an email that failed left nothing sent: Send stays the main button", async () => {
+    getView.mockResolvedValue({ ...INVOICE, history: [{ ...INVOICE.history[0], status: "FAILED" }] });
+    pdfOf(1);
+    open("FINAL_INVOICE");
+    expect(await screen.findByRole("button", { name: "Send" })).toBeInTheDocument();
+  });
+
+  it("an invoice opens the composer with a human file name and no dash in its note", async () => {
+    getView.mockResolvedValue(UNSENT_INVOICE);
     pdfOf(1);
     const routes = {
         "/document-templates/FINAL_INVOICE/abc/compose": {

@@ -5,6 +5,7 @@
 import { type EmailChoice, type employeeLeaving, type WorkSchedule } from "@shared";
 import type { EmailOpening } from "@/components/mail/use-email-window";
 import { readBody, send, tenant, tenantBlob, tenantBlobPost, tenantDownload, tenantPaged, tenantWithProgress, uploadFile } from "./api-client";
+import type { PendingApproval } from "./approval-state";
 import type { HireFields, HireResult } from "./candidate-api";
 import { tr } from "./i18n";
 import { tokenStore } from "./token-store";
@@ -1153,6 +1154,8 @@ export type Appraisal = {
   /** What the payslip prints beside it. */
   reward_label?: string | null;
   scale_max?: number | string | null;
+  /** The review this rating is on. Null outside any round. */
+  appraisal_review_id?: string | null;
 };
 /* ── Appraisal cycles + two-sided reviews (0701) ───────────────────────────
  *
@@ -1280,7 +1283,7 @@ export type ReviewLine = {
   self_note?: string | null;
   /** Why the manager's rating differs from the evidence. HR only. */
   override_note?: string | null;
-};
+} & Pick<Appraisal, "reward_amount" | "reward_status" | "reward_month" | "reward_label">; // for who reads the Ratings list
 
 /** Low scores carry this: the metrics that need work, and what is coming up. */
 export type TrainingSuggestion = {
@@ -1604,8 +1607,8 @@ export type PayrollRunDetail = PayrollRun & {
   left_off?: LeftOffRun[];
   /** Why the approver last sent it back to Computed (APR-02). */
   last_rejection?: { note: string | null; at: string | null; by: string | null } | null;
-  /** Who the submitted run waits on in its approval chain. */
-  pending_approval?: { step: number | null; waits_on: string | null } | null;
+  /** Whose answer a submitted run waits for, and whether the reader may give it. Null when nothing waits. */
+  approval?: PendingApproval | null;
   /** The first day of the company's books (ISO), or null when it has none. A
    *  month ending before it is paid without a ledger entry (PAY-01). */
   books_start?: string | null;

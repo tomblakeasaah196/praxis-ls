@@ -45,14 +45,17 @@ describe("migration 15742: nobody's own answer changes", () => {
 describe("the button opens the record, not the list", () => {
   const ID = "91ccc9ef-0000-4000-8000-000000000001";
   it.each([
-    ["invoice", "/billing/invoices"], ["proforma", "/billing/proformas"],
+    ["proforma", "/billing/proformas"],
     ["employee", "/hr/employees"], ["vehicle", "/fleet/vehicles"],
     ["client", "/master/clients"], ["supplier", "/master/suppliers"], ["document_vault", "/library/documents"], ["service_type", "/master/service-types"],
   ])("%s", (type, section) => {
     expect(entityRoute.linkFor(`${type}:${ID}`)).toEqual({ url: `${section}?focus=${ID}`, precision: "record" });
   });
 
-  it.each([["purchase_order", "/procurement/purchase-orders"], ["supplier_invoice", "/payments/payables"]])("opens a %s on its own page (APP-51)", (type, list) => {
+  it.each([
+    ["purchase_order", "/procurement/purchase-orders"], ["supplier_invoice", "/payments/payables"],
+    ["invoice", "/billing/invoices"], ["credit_note", "/billing/credit-notes"],
+  ])("opens a %s on its own page (APP-51)", (type, list) => {
     const url = `${list}/${ID}`;
     expect(entityRoute.linkFor(`${type}:${ID}`)).toEqual({ url, precision: "record" });
     expect(entityRoute.parseUrl(url)).toMatchObject({ type, id: ID });

@@ -47,6 +47,7 @@ const { contentTypeForPath } = require("../../vault/document_vault/document_vaul
 const { sniffContentType } = require("../../vault/document_vault/document_vault.service");
 const pdfWork = require("../../../services/pdf-work");
 const onApproved = require("../../../services/workflow/on-approved");
+const { refusalOf } = require("../../../services/workflow/refusal");
 const { AppError } = require("../../../utils/errors");
 
 // Read when used: the reconciliation, the vault and the approval engine reach back into the modules.
@@ -145,6 +146,8 @@ async function view(client, { invoiceId }) {
     editable: rules.isOpen(stage),
     may_explain_difference: at.forgiving,
     approval_note: stage === "REJECTED" && pkg ? pkg.approval_note : null,
+    // Who sent the bills back, when, and why.
+    refusal: stage === "REJECTED" ? await refusalOf(client, ref(invoiceId)) : null,
     submitted_at: pkg ? pkg.submitted_at : null,
     charges: back.charges.map((c) => ({ ...c, bills: c.bills.map(billView) })),
     others: back.others.map(billView),

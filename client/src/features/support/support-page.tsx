@@ -9,23 +9,25 @@
  *
  * THE PAGE IS A CALLER, NOT THE OWNER, of the raise form — GlobalRaiseTicket
  * mounts it once at the shell so the icon rail can open it from any screen.
- * `?ticket=<id>` (from a notification's deep link) opens that ticket's thread
- * and is then stripped, the same shape the mail inbox uses for `?thread=`.
+ * `?ticket=<id>` is the ticket open over the list, from its row or from an alert:
+ * the thread, and Rate the Fix once it is resolved.
  */
 import { pageShell } from "@/lib/layout";
 import { tn, tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
+import { StateTiles } from "@/components/state-tiles";
 import { Pill } from "@/components/ui/pill";
-import { RowActions } from "@/components/ui/row-actions";
+import { SearchField } from "@/components/ui/search-field";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
-import { num, dateFmt } from "@/lib/format";
+import { useListFilters } from "@/lib/use-list-filters";
+import { usePageOf } from "@/lib/use-page-of";
+import { useRecordParam } from "@/app/layout/nav-trail-context";
+import { dateFmt } from "@/lib/format";
 import { fold } from "@/lib/search-match";
 import {
   postCsat,
@@ -119,11 +121,7 @@ function CsatModal({
  * and Declined add up to the total: "open" is everything Praxis has not closed
  * yet, In Progress included (support ticket 08/12, "let us filter").
  */
-type StatusFilter = "ALL" | "OPEN" | "SHIPPED" | "DECLINED";
-
-const inFilter = (t: Ticket, f: StatusFilter) =>
-  f === "ALL" ||
-  (f === "OPEN" ? !isResolved(t.status) : t.status === f);
+const inFilter = (t: Ticket, f: string) => !f || (f === "OPEN" ? !isResolved(t.status) : t.status === f);
 
 /** Title, details, type and who raised it, folded so "facture" finds
  *  "Facturé" and "brice" finds Brice's tickets. The type is found by its name
@@ -135,7 +133,7 @@ const matches = (t: Ticket, q: string) =>
 export function SupportPage() {
   const { rows, error, loading, reload } = useList<Ticket>("/support/tickets");
   const [rating, setRating] = React.useState<Ticket | null>(null);
-  const [thread, setThread] = React.useState<string | null>(null);
+  const thread = useRecordParam(rows, (r) => r.ticket_id, { param: "ticket" });
   // Feature Feedback (platform 0149): the questionnaires Praxis sent here, and
   // the one open in its dialog (from its card, the bell or a shared link).
   const surveys = useResource(() => listSurveys(), []);
@@ -145,38 +143,25 @@ export function SupportPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const list = rows || [];
 
-  const [status, setStatus] = React.useState<StatusFilter>("ALL");
-  const [term, setTerm] = React.useState("");
-  const q = fold(term.trim());
+  const find = useListFilters(["status"]);
+  const { status } = find.asked;
+  const q = fold(find.asked.q);
 
-  const count = (f: StatusFilter) => list.filter((t) => inFilter(t, f)).length;
-  const shown = rows
-    ? rows.filter((t) => inFilter(t, status) && matches(t, q))
-    : rows;
-  const filtering = status !== "ALL" || !!q;
-  /** A card is a toggle: press it to narrow the list, press it again to clear. */
-  const pick = (f: StatusFilter) => setStatus((cur) => (cur === f ? "ALL" : f));
+  const count = (f: string) => list.filter((t) => inFilter(t, f)).length;
+  const shown = usePageOf(rows && rows.filter((t) => inFilter(t, status) && matches(t, q)), 25);
 
-  // A notification's deep link: /support?ticket=<id>. Consume it once, then
-  // strip it so a refresh does not re-open the thread (the mail inbox does
-  // exactly this for ?thread=).
+  // `?survey=` is the questionnaire's link, the one Praxis shares in a chat and the
+  // bell opens. Read once, then dropped, so a refresh does not open it again.
   React.useEffect(() => {
-    const id = searchParams.get("ticket");
     const asked = searchParams.get("survey");
-    if (!id && !asked) return;
-    if (id) setThread(id);
-    // `?survey=` is the questionnaire's link, the one Praxis shares in a chat
-    // and the bell opens: the same consume-then-strip as `?ticket=`.
-    if (asked) {
-      setSurvey(asked);
-      setSurveyLinkLang(linkLanguage(searchParams.get("lang")));
-    }
+    if (!asked) return;
+    setSurvey(asked);
+    setSurveyLinkLang(linkLanguage(searchParams.get("lang")));
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        next.delete("ticket");
         next.delete("survey");
-        if (asked) next.delete("lang");
+        next.delete("lang");
         return next;
       },
       { replace: true },
@@ -230,7 +215,7 @@ export function SupportPage() {
     {
       key: "raised_by",
       label: tr("Raised By"),
-      render: (r) => raiserOf(r) || "—",
+      render: (r) => raiserOf(r),
     },
     {
       key: "created_at",
@@ -240,26 +225,13 @@ export function SupportPage() {
     {
       key: "csat",
       label: trc("Rating", "stars"),
-      render: (r) => {
-        if (r.csat)
-          return (
-            <span className="num text-primary-ink">
-              {"★".repeat(r.csat)}
-              <span className="text-muted-foreground">
-                {"★".repeat(5 - r.csat)}
-              </span>
-            </span>
-          );
-        if (isResolved(r.status))
-          return (
-            <RowActions>
-              <Button size="sm" variant="outline" onClick={() => setRating(r)}>
-                {tr("Rate the Fix")}
-              </Button>
-            </RowActions>
-          );
-        return <span className="text-muted-foreground">—</span>;
-      },
+      render: (r) =>
+        r.csat ? (
+          <span className="num text-primary-ink">
+            {"★".repeat(r.csat)}
+            <span className="text-muted-foreground">{"★".repeat(5 - r.csat)}</span>
+          </span>
+        ) : null,
     },
   ];
 
@@ -280,68 +252,30 @@ export function SupportPage() {
           setSurvey(id);
         }}
       />
-      <KpiRow>
-        <KpiTile
-          label={tr("Total Tickets")}
-          value={num(list.length)}
-          active={status === "ALL"}
-          onClick={() => setStatus("ALL")}
-          ariaLabel={tr("Show all tickets")}
-        />
-        <KpiTile
-          label={trc("Open", "count")}
-          value={num(count("OPEN"))}
-          tone={status === "OPEN" ? "warn" : "accent"}
-          active={status === "OPEN"}
-          onClick={() => pick("OPEN")}
-          ariaLabel={tr("Show open tickets")}
-        />
-        <KpiTile
-          label={trc("Resolved", "count")}
-          value={num(count("SHIPPED"))}
-          tone={status === "SHIPPED" ? "ok" : "accent"}
-          active={status === "SHIPPED"}
-          onClick={() => pick("SHIPPED")}
-          ariaLabel={tr("Show resolved tickets")}
-        />
-        <KpiTile
-          label={trc("Declined", "count")}
-          value={num(count("DECLINED"))}
-          tone={status === "DECLINED" ? "bad" : "accent"}
-          active={status === "DECLINED"}
-          onClick={() => pick("DECLINED")}
-          ariaLabel={tr("Show declined tickets")}
-        />
-      </KpiRow>
-      <div className="mb-3">
-        <Input
-          type="search"
-          className="max-w-xs"
-          value={term}
-          onChange={(e) => setTerm(e.target.value)}
-          placeholder={tr("Search tickets")}
-          aria-label={tr("Search tickets")}
-        />
-      </div>
+      <StateTiles
+        value={status}
+        onPick={(picked) => find.set("status", picked)}
+        tiles={[
+          { value: "", label: tr("Total Tickets"), count: list.length },
+          { value: "OPEN", label: trc("Open", "count"), count: count("OPEN"), tone: "warn" },
+          { value: "SHIPPED", label: trc("Resolved", "count"), count: count("SHIPPED"), tone: "ok" },
+          { value: "DECLINED", label: trc("Declined", "count"), count: count("DECLINED"), tone: "bad" },
+        ]}
+      />
+      <SearchField {...find.search} label={tr("Search tickets")} placeholder={tr("Search tickets")} className="mb-3 sm:max-w-sm" />
       <DataList
         columns={columns}
-        rows={shown}
+        {...shown}
         error={error}
         loading={loading}
         rowKey={(r) => r.ticket_id}
-        onRowClick={(r) => setThread(r.ticket_id)}
+        onRowClick={thread.open}
         empty={
-          filtering
+          find.narrowed
             ? {
                 title: tr("No ticket matches that"),
                 action: (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setStatus("ALL");
-                      setTerm("");
-                    }}
-                  >
+                  <Button variant="outline" onClick={find.clear}>
                     {tr("Clear Filters")}
                   </Button>
                 ),
@@ -352,16 +286,9 @@ export function SupportPage() {
               }
         }
       />
-      {thread && (
-        <TicketThreadModal
-          ticketId={thread}
-          onClose={() => setThread(null)}
-          onChanged={reload}
-          onRate={(t) => {
-            setThread(null);
-            setRating(t);
-          }}
-        />
+      {/* The rating takes the place of the thread it is about, which is there again once it is given. */}
+      {thread.id && !rating && (
+        <TicketThreadModal ticketId={thread.id} onClose={thread.close} onChanged={reload} onRate={setRating} />
       )}
       {survey && (
         <SurveyModal

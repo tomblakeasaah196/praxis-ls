@@ -51,13 +51,13 @@ const REGISTERS = {
            SELECT $1, $2, 'FINAL', CASE WHEN n > 5 THEN 'POSTED_LOCKED' ELSE 'DRAFT' END, ${PAPER}, 1000, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING invoice_id AS id`,
     id: "invoice_id",
     // What was billed is what was posted: a draft is not billed yet.
-    figures: { drafts: 5, billed: (N - 5) * 1000 },
+    figures: { all: N, draft: 5, unpaid: N - 5, billed: (N - 5) * 1000 },
   },
   "/credit-notes": {
     seed: `INSERT INTO invoice (entity_id, client_id, type, status, issued_on, total_ttc, created_at)
            SELECT $1, $2, 'CREDIT_NOTE', 'DRAFT', ${PAPER}, 1000, ${SAVED_BACKWARDS} FROM generate_series(1, ${N}) n RETURNING invoice_id AS id`,
     id: "invoice_id",
-    figures: { drafts: N },
+    figures: { all: N, draft: N },
   },
   "/journal-entries": {
     seed: `INSERT INTO journal_entry (journal_id, entity_id, period_id, entry_no, entry_date, created_at)
