@@ -2762,6 +2762,36 @@
       "actions": []
     },
     {
+      "id": "fleet_work_order_360",
+      "title": "Work Order 360",
+      "title_fr": "Ordre de réparation 360",
+      "route": "/fleet/work-orders/:orderId",
+      "area": "fleet",
+      "module_key": "MOD-41",
+      "purpose": "One maintenance job: where it stands, its next step, its parts and labour, and its paper.",
+      "actions": []
+    },
+    {
+      "id": "wms_outbound_360",
+      "title": "Outbound Order 360",
+      "title_fr": "Ordre de sortie 360",
+      "route": "/wms/outbound/:orderId",
+      "area": "wms",
+      "module_key": "MOD-36",
+      "purpose": "One outbound order: where it stands, its next step, and its lines to pick and pack.",
+      "actions": []
+    },
+    {
+      "id": "wms_inventory_360",
+      "title": "Stock Item 360",
+      "title_fr": "Article en stock 360",
+      "route": "/wms/inventory/:itemId",
+      "area": "wms",
+      "module_key": "MOD-35",
+      "purpose": "One stock item: how much there is, where it lies, its state, and every movement.",
+      "actions": []
+    },
+    {
       "id": "ops_transit_order_360",
       "title": "Transit Order 360",
       "title_fr": "Ordre de transit 360",

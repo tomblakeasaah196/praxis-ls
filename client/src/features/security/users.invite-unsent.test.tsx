@@ -33,12 +33,12 @@ vi.mock("@/lib/api-client", async () => {
             status: "ACTIVE",
             invitation: {
               sent: false,
-              error: "The account was created, but the invitation email could not be sent. Send it again with Send Invitation, in the menu on their row.",
+              error: "The account was created, but the invitation email could not be sent. Send it again with Send Invitation, in the menu on their page.",
             },
           });
         }
       }
-      if (path.startsWith("/users/u-serge")) {
+      if (path === "/users/u-serge") {
         return Promise.resolve({ user_id: "u-serge", full_name: "Serge Ndzana", email: "serge@smartls.test", username: null, status: "ACTIVE", role_ids: [] });
       }
       return base.tenant(path);
@@ -48,6 +48,11 @@ vi.mock("@/lib/api-client", async () => {
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { UsersPage } from "./users";
+import { rowOffers } from "@/test/register-row";
+
+const accessOf = (user_id: string, full_name: string) => ({
+  user: { user_id, full_name, email: "", status: "ACTIVE" }, is_ceo: false, roles: [], personal_role_id: null, modules: [], capabilities: [], scopes: [],
+});
 
 const render = () =>
   renderScreen(<UsersPage />, {
@@ -55,6 +60,9 @@ const render = () =>
       "/users": [{ user_id: "u-serge", full_name: "Serge Ndzana", email: "serge@smartls.test", username: null, status: "ACTIVE" }],
       "/users/employees": [],
       "/roles": [{ role_id: "r-1", name: "Warehouse (WMS)" }],
+      "/users/u-serge/access": accessOf("u-serge", "Serge Ndzana"),
+      "/users/u-new": { user_id: "u-new", full_name: "Amina Ndoumbe", email: "amina.ndoumbe@smartls.test", status: "ACTIVE", role_ids: [] },
+      "/users/u-new/access": accessOf("u-new", "Amina Ndoumbe"),
       "/capabilities": [],
     },
   });
@@ -85,6 +93,12 @@ describe("an account made whose invitation did not go", () => {
     // Enter in a field submits the form: it must not post the person again.
     await u.type(email, "{Enter}");
     expect(posts.filter((p) => p.path === "/users" && p.init?.method === "POST")).toHaveLength(1);
+
+    // Closing the window opens the person, where the menu it names is.
+    await u.click(dialog().getAllByRole("button", { name: /^Close$/i }).find((b) => b.textContent?.trim() === "Close") as HTMLElement);
+    expect(await screen.findByRole("heading", { level: 1, name: "Amina Ndoumbe" })).toBeInTheDocument();
+    await u.click(await screen.findByRole("button", { name: "User Actions: Amina Ndoumbe" }));
+    expect(await screen.findByRole("menuitem", { name: "Send Invitation" })).toBeInTheDocument();
   });
 });
 
@@ -92,8 +106,8 @@ describe("Edit User", () => {
   it("shows no example username under a real person's name", async () => {
     const u = userEvent.setup({ delay: null });
     render();
-    const row = (await screen.findAllByText("Serge Ndzana")).map((n) => n.closest("tr")).find(Boolean) as HTMLElement;
-    await u.click(within(row).getByRole("button", { name: /^Edit$/i }));
+    await u.click((await rowOffers("Serge Ndzana")).open);
+    await u.click(await screen.findByRole("button", { name: /^Edit$/i }));
     expect(dialog().getByLabelText(/^Username/i)).not.toHaveAttribute("placeholder", "andoumbe");
   });
 });

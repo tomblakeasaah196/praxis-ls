@@ -34,6 +34,9 @@ export type InventoryItem = OnSlot & {
   location_id?: string | null;
   owner_client_id?: string | null;
   dossier_id?: string | null;
+  /** On its page: whose goods they are, and their file. */
+  owner_name?: string | null;
+  dossier_ref?: string | null;
 };
 
 export type StockMovement = {
@@ -60,6 +63,7 @@ export async function stockAt(locationId: string): Promise<InventoryItem[]> {
     if (page.length < MOST) return all;
   }
 }
+export const getInventory = (id: string) => tenant<InventoryItem>(`/inventory/${encodeURIComponent(id)}`);
 export const createInventory = (body: {
   description: string;
   sku?: string;
@@ -222,6 +226,11 @@ export type OutboundOrder = {
   status: string; // CREATED | PICKING | PACKED | DISPATCHED | CANCELLED
   dispatched_at?: string | null;
   created_at?: string | null;
+  /** Its own client, or its file's. */
+  client_name?: string | null;
+  dossier_ref?: string | null;
+  /** On the list only. */
+  line_count?: number | null;
 };
 export type OutboundLine = {
   outbound_line_id: string;
@@ -234,6 +243,7 @@ export type OutboundLine = {
   packed: boolean;
 };
 export const OUTBOUND_PATH = "/outbound";
+export const getOutbound = (id: string) => tenant<OutboundOrder>(`/outbound/${encodeURIComponent(id)}`);
 export const createOutbound = (body?: {
   dossier_id?: string;
   client_id?: string;

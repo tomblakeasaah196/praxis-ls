@@ -326,14 +326,22 @@ d("every register, past its first page (real Postgres)", () => {
     });
   });
 
-  test("the Users screen counts everybody, whatever it is filtered to, and a colleague picker is told nothing of it", async () => {
+  test("the Users screen counts everybody the search finds, whichever total is pressed, and a colleague picker is told nothing of it", async () => {
     await c.query("SAVEPOINT people");
     const { listUsers } = require("../../src/modules/security/app_user/app_user.service");
-    const count = async (where) => (await one(`SELECT COUNT(*)::int AS n FROM app_user WHERE archived_at IS NULL AND ${where}`)).n;
     await seeded(REGISTERS["/users"].seed);
-    const figures = { people: await count("true"), active: await count("status = 'ACTIVE'"), with_2fa: await count("is_2fa_enabled"), new_email: expect.any(Number) };
-    expect((await listUsers(c, { register: "1", status: "SUSPENDED", q: "register person" }))._figures).toEqual(figures);
-    expect(await listUsers(c, { q: "register person" })).toMatchObject({ _total: N, _figures: undefined });
+    const nobody = (await one("SELECT COUNT(*)::int AS n FROM app_user WHERE archived_at IS NULL")).n - N;
+    await c.query("UPDATE app_user SET status = 'LOCKED', is_2fa_enabled = true WHERE email = 'register1@example.test'");
+    await c.query("UPDATE app_user SET archived_at = now() WHERE email = 'register60@example.test'");
+    const figures = { all: N - 1, active: 54, suspended: N - 56, locked: 1, with_2fa: 1, new_email: 0, archived: 1 };
+    const register = async (q) => listUsers(c, { register: "1", q: "register person", ...q });
+    for (const [filter, n] of [[{}, N - 1], [{ status: "SUSPENDED" }, N - 56], [{ status: "LOCKED" }, 1], [{ with_2fa: "1" }, 1], [{ new_email: "1" }, 0], [{ archived: "1" }, 1]]) {
+      const page = await register(filter);
+      expect([filter, page._total ?? page.length]).toEqual([filter, n]);
+      expect(page._figures).toEqual(figures);
+    }
+    expect((await listUsers(c, { register: "1" }))._figures).toMatchObject({ all: nobody + N - 1 });
+    expect(await listUsers(c, { q: "register person" })).toMatchObject({ _total: N - 1, _figures: undefined });
     await c.query("ROLLBACK TO SAVEPOINT people");
   });
 });

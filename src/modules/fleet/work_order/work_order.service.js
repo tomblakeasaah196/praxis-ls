@@ -26,6 +26,8 @@ module.exports = {
   ...base,
   // Done, its order waits for whoever approves it (SIG-08).
   ...factPapers.changes(PAPER, base),
+  /** As its page shows it: every id by its name. */
+  read: (client, id) => repo.read(client, id),
 
   /** With its number, taken for the company of its file or its vehicle (SIG-08). */
   create: (client, { data, actor }) => atomically(client, async () => base.create(client, {

@@ -1,237 +1,41 @@
 /**
- * Work orders — maintenance workstation (replaces the CRUD table). A job moves
- * OPEN → IN_PROGRESS → DONE; parts (spares + labour) are logged line by line and
- * the work-order cost rolls up to the sum of its parts.
+ * Work Orders: the list of maintenance jobs. The row opens the job on its own
+ * page (`work-order-360.tsx`), where everything that can be done to it is
+ * (APP-51, owner 31/12/2026).
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { DocButton } from "@/components/doc-button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
-import { Pill, type Tone } from "@/components/ui/pill";
+import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import {
-  StepBar,
-  StatusActionBar,
-  LineTable,
-  type Transition,
-} from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { RecordDetails } from "@/components/record-details";
 import { VehicleSelect } from "@/components/record-select";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { RecordSheet } from "@/components/record-sheet";
+import { RegisterSearch } from "@/components/register-search";
+import { StatusTotals } from "@/components/status-totals";
+import { errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
-import { money, num, dateFmt, enumLabel } from "@/lib/format";
+import { useNarrowed } from "@/lib/use-narrowed";
+import { useRecordOpener } from "@/lib/record-360";
+import { money, dateFmt, enumLabel } from "@/lib/format";
 import * as api from "@/lib/fleet-api";
 import { useCan } from "@/lib/route-access";
 import type { Picked } from "@/lib/picked";
-import { transitionActions } from "@praxis/shared";
+import { WorkOrder360 } from "./work-order-360";
+import { WORK_ORDERS_PATH, WORK_ORDER_TONE, workOrderTitle } from "./work-order-words";
 
 const shell = pageShell.wide;
-const STATUS_TONE: Record<string, Tone> = {
-  OPEN: "blue",
-  IN_PROGRESS: "warn",
-  DONE: "ok",
-  CANCELLED: "bad",
-};
-const TRANSITIONS: Record<string, string[]> = {
-  OPEN: ["IN_PROGRESS", "CANCELLED"],
-  IN_PROGRESS: ["DONE", "CANCELLED"],
-  DONE: [],
-  CANCELLED: [],
-};
-const STATUS_LABEL: Record<string, string> = {
-  IN_PROGRESS: "Start work",
-  DONE: "Complete",
-  CANCELLED: "Cancel",
-};
-
-function WorkOrderDetail({
-  order: initial,
-  onClose,
-  onChanged,
-}: {
-  order: api.WorkOrder;
-  onClose: () => void;
-  onChanged: () => void;
-}) {
-  const can = useCan("MOD-41");
-  const [order, setOrder] = React.useState(initial);
-  const parts = useResource(
-    () => api.getWorkOrderParts(order.work_order_id),
-    [order.work_order_id],
-  );
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const [p, setP] = React.useState({ label: "", qty: "1", unit_cost: "" });
-  // Logging a part is `edit` on the route, as well as a matter of status.
-  const canEdit = ["OPEN", "IN_PROGRESS"].includes(order.status) && can("edit");
-
-  async function toState(s: string) {
-    setBusy("st:" + s);
-    setError(null);
-    try {
-      setOrder(await api.setWorkOrderStatus(order.work_order_id, s));
-      onChanged();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-  async function addPart(e: React.FormEvent) {
-    e.preventDefault();
-    if (!p.label) return;
-    setBusy("add");
-    setError(null);
-    try {
-      const updated = await api.addWorkOrderPart(order.work_order_id, {
-        label: p.label,
-        qty: Number(p.qty) || 1,
-        unit_cost: Number(p.unit_cost) || 0,
-      });
-      setOrder((o) => ({ ...o, cost: updated.cost }));
-      setP({ label: "", qty: "1", unit_cost: "" });
-      parts.reload();
-      onChanged();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  const rows = parts.data || [];
-  // Advancing is `edit`, ending the record is `approve`: the same map the
-  // route mounts, so only the moves this role may make are offered.
-  const mayTransitions: Transition[] = (TRANSITIONS[order.status] || [])
-    .filter((s) => can(transitionActions.actionFor(transitionActions.workOrderStatus, s)))
-    .map((s) => ({
-      to: s,
-      label: STATUS_LABEL[s] || s,
-      variant: s === "CANCELLED" ? "outline" : "default",
-    }));
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      size="xl"
-      title={`${enumLabel(order.kind)} · ${order.registration || order.doc_number || order.work_order_id.slice(0, 8)}`}
-      description={order.description || undefined}
-    >
-      <div className="space-y-5">
-        <StepBar
-          steps={["OPEN", "IN_PROGRESS", "DONE"]}
-          current={order.status}
-        />
-        <StatusActionBar
-          status={order.status}
-          tone={STATUS_TONE[order.status]}
-          transitions={mayTransitions}
-          onTransition={toState}
-          busyKey={busy}
-        >
-          <span className="text-sm text-muted-foreground">
-            Cost{" "}
-            <span className="num font-medium text-foreground">
-              {money(order.cost)}
-            </span>
-          </span>
-          <DocButton
-            docType="WORK_ORDER"
-            id={order.work_order_id}
-            title={`Work order ${order.doc_number || order.registration || order.work_order_id.slice(0, 8)}`}
-            label="View document"
-          />
-        </StatusActionBar>
-
-        {error && <ErrorState message={error} />}
-
-        <LineTable
-          rows={rows}
-          loading={parts.loading}
-          empty="No parts logged yet."
-          rowKey={(r) => r.work_order_part_id}
-          columns={[
-            { label: "Part / labour", render: (r) => r.label },
-            {
-              label: "Qty",
-              align: "right",
-              render: (r) => <span className="num">{num(r.qty)}</span>,
-            },
-            {
-              label: "Unit cost",
-              align: "right",
-              render: (r) => <span className="num">{money(r.unit_cost)}</span>,
-            },
-            {
-              label: "Line total",
-              align: "right",
-              render: (r) => (
-                <span className="num">
-                  {money(Number(r.qty) * Number(r.unit_cost))}
-                </span>
-              ),
-            },
-          ]}
-        />
-
-        {canEdit && (
-          <form
-            onSubmit={addPart}
-            className="grid gap-3 rounded-lg border bg-muted/30 p-4 sm:grid-cols-[1fr_90px_130px_auto] sm:items-end"
-          >
-            <Field label="Part / Labour">
-              <Input
-                value={p.label}
-                onChange={(e) => setP((s) => ({ ...s, label: e.target.value }))}
-                placeholder="Brake pads / 2h labour"
-              />
-            </Field>
-            <Field label={tr("Qty")}>
-              <Input
-                type="number"
-                min="0"
-                step="any"
-                className="num text-right"
-                value={p.qty}
-                onChange={(e) => setP((s) => ({ ...s, qty: e.target.value }))}
-              />
-            </Field>
-            <Field label={tr("Unit Cost")}>
-              <Input
-                type="number"
-                min="0"
-                step="any"
-                className="num text-right"
-                value={p.unit_cost}
-                onChange={(e) =>
-                  setP((s) => ({ ...s, unit_cost: e.target.value }))
-                }
-              />
-            </Field>
-            <Button type="submit" loading={busy === "add"} disabled={!p.label}>
-              Add
-            </Button>
-          </form>
-        )}
-
-        <RecordDetails kind="work_order" id={order.work_order_id} readWith={[order, parts.data]} />
-      </div>
-    </Modal>
-  );
-}
 
 function NewWorkOrderForm({
   onClose,
-  onSaved,
+  onCreated,
 }: {
   onClose: () => void;
-  onSaved: () => void;
+  onCreated: (order: api.WorkOrder) => void;
 }) {
   const [vehicle, setVehicle] = React.useState<Picked>(null);
   const [f, setF] = React.useState({
@@ -246,13 +50,13 @@ function NewWorkOrderForm({
     setBusy(true);
     setError(null);
     try {
-      await api.createWorkOrder({
-        vehicle_id: vehicle?.id,
-        kind: f.kind,
-        description: f.description || undefined,
-      });
-      onSaved();
-      onClose();
+      onCreated(
+        await api.createWorkOrder({
+          vehicle_id: vehicle?.id,
+          kind: f.kind,
+          description: f.description || undefined,
+        }),
+      );
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -263,8 +67,8 @@ function NewWorkOrderForm({
     <Modal
       open
       onClose={onClose}
-      title="New Work Order"
-      description="Open a maintenance job against a vehicle."
+      title={tr("New Work Order")}
+      description={tr("Open a maintenance job on a vehicle.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Vehicle")}>
@@ -272,15 +76,15 @@ function NewWorkOrderForm({
         </Field>
         <Field label={tr("Kind")} required>
           <Select value={f.kind} onChange={(e) => set("kind", e.target.value)}>
-            <option value="CORRECTIVE">Corrective</option>
-            <option value="PREVENTIVE">Preventive</option>
+            <option value="CORRECTIVE">{enumLabel("CORRECTIVE")}</option>
+            <option value="PREVENTIVE">{enumLabel("PREVENTIVE")}</option>
           </Select>
         </Field>
         <Field label={tr("Description")}>
           <Input
             value={f.description}
             onChange={(e) => set("description", e.target.value)}
-            placeholder="What needs doing"
+            placeholder={tr("What needs doing")}
           />
         </Field>
         {error && <ErrorState message={error} />}
@@ -291,10 +95,10 @@ function NewWorkOrderForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy}>
-            Open work order
+            {tr("Open Work Order")}
           </Button>
         </div>
       </form>
@@ -304,74 +108,31 @@ function NewWorkOrderForm({
 
 export function WorkOrdersPage() {
   const can = useCan("MOD-41");
-  const orders = useRegister<api.WorkOrder>("/work-orders", {}, { opensBy: "-opened_on" });
-  const [view, setView] = React.useState<api.WorkOrder | null>(null);
+  const by = useNarrowed();
+  const orders = useRegister<api.WorkOrder>("/work-orders", { q: by.q, status: by.status }, { opensBy: "-opened_on" });
+  const { openRecord, sheetId, sheetRecord, closeSheet } = useRecordOpener(WORK_ORDERS_PATH, orders.rows, (o) => o.work_order_id);
   const [creating, setCreating] = React.useState(false);
 
   const cols: Column<api.WorkOrder>[] = [
     {
       key: "doc_number",
       label: tr("Number"),
-      render: (o) => <span className="num font-medium text-foreground">{o.doc_number || o.work_order_id.slice(0, 8)}</span>,
+      render: (o) => <span className="num font-medium text-foreground">{workOrderTitle(o)}</span>,
     },
     {
       key: "veh",
-      label: "Vehicle",
-      render: (o) => (
-        <span className="num font-medium text-foreground">
-          {o.registration || "—"}
-        </span>
-      ),
+      label: tr("Vehicle"),
+      render: (o) => <span className="num font-medium text-foreground">{o.registration || ""}</span>,
     },
-    {
-      key: "kind",
-      label: "Kind",
-      render: (o) => (
-        <span className="text-muted-foreground">{enumLabel(o.kind)}</span>
-      ),
-    },
-    {
-      key: "desc",
-      label: "Description",
-      render: (o) => (
-        <span className="text-muted-foreground">{o.description || "—"}</span>
-      ),
-    },
-    {
-      key: "status",
-      label: "Status",
-      render: (o) => (
-        <Pill tone={STATUS_TONE[o.status] || "mute"}>
-          {enumLabel(o.status)}
-        </Pill>
-      ),
-    },
-    {
-      key: "cost",
-      label: "Cost",
-      className: "text-right",
-      render: (o) => <span className="num">{money(o.cost)}</span>,
-    },
+    { key: "kind", label: tr("Kind"), render: (o) => <span className="text-muted-foreground">{enumLabel(o.kind)}</span> },
+    { key: "desc", label: tr("Description"), render: (o) => <span className="text-muted-foreground">{o.description || ""}</span> },
+    { key: "status", label: tr("Status"), render: (o) => <Pill tone={WORK_ORDER_TONE[o.status] || "mute"}>{enumLabel(o.status)}</Pill> },
+    { key: "cost", label: tr("Cost"), className: "text-right", render: (o) => <span className="num">{money(o.cost)}</span> },
     {
       key: "opened",
       label: tr("Opened"),
       sort: "opened_on",
-      render: (o) => (
-        <span className="num text-muted-foreground">
-          {dateFmt(o.opened_on)}
-        </span>
-      ),
-    },
-    {
-      key: "_a",
-      label: "",
-      render: (o) => (
-        <div className="flex justify-end">
-          <Button size="sm" variant="ghost" onClick={() => setView(o)}>
-            Open
-          </Button>
-        </div>
-      ),
+      render: (o) => <span className="num text-muted-foreground">{dateFmt(o.opened_on)}</span>,
     },
   ];
 
@@ -380,34 +141,45 @@ export function WorkOrdersPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Fleet" to="/fleet" />}
         title={tr("Work Orders")}
-        description="Log maintenance jobs, parts and labour; cost rolls up from the parts."
-        action={
-          can("create") && <Button onClick={() => setCreating(true)}>New work order</Button>
-        }
+        description={tr("Log maintenance jobs, parts and labour. The cost adds up from the parts.")}
+        action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New Work Order")}</Button>}
       />
       <HubTabs />
+      <StatusTotals
+        of={orders}
+        value={by.status}
+        onChange={by.setStatus}
+        totals={[
+          ["", tr("Work Orders")],
+          ["OPEN", trc("Open", "state"), "info"],
+          ["IN_PROGRESS", enumLabel("IN_PROGRESS"), "warn"],
+          ["DONE", enumLabel("DONE"), "ok"],
+          ["CANCELLED", enumLabel("CANCELLED"), "bad"],
+        ]}
+      />
+      <RegisterSearch by={by} label={tr("Search work orders")} />
       <DataList
         {...orders.table}
         columns={cols}
         rowKey={(o) => o.work_order_id}
-        empty={{
-          title: "No work orders",
-          hint: "Open one to start logging maintenance.",
-        }}
+        onRowClick={openRecord}
+        empty={by.on ? { title: tr("No work order matches that") } : { title: tr("No work orders"), hint: tr("Open one to start logging maintenance.") }}
       />
-      {view && (
-        <WorkOrderDetail
-          order={view}
-          onClose={() => setView(null)}
-          onChanged={orders.reload}
-        />
-      )}
       {creating && (
         <NewWorkOrderForm
           onClose={() => setCreating(false)}
-          onSaved={orders.reload}
+          onCreated={(order) => {
+            setCreating(false);
+            orders.reload();
+            openRecord(order);
+          }}
         />
       )}
+      {sheetId ? (
+        <RecordSheet title={sheetRecord ? workOrderTitle(sheetRecord) : tr("Work Order")} onClose={closeSheet}>
+          {(named) => <WorkOrder360 id={sheetId} variant="modal" onNamed={named} onChanged={orders.reload} />}
+        </RecordSheet>
+      ) : null}
     </section>
   );
 }

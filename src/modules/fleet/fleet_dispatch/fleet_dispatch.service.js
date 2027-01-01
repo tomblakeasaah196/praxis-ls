@@ -26,6 +26,8 @@ module.exports = {
   ...base,
   // Back, its sheet waits for whoever approves it (SIG-08).
   ...factPapers.changes(PAPER, base),
+  /** As its page shows it: every id by its name. */
+  read: (client, id) => repo.read(client, id),
 
   // Assigning a dispatch binds a live vehicle and (optionally) an active driver —
   // guard both up front so the fleet, vehicle registry and HR roster stay

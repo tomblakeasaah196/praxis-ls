@@ -20,6 +20,8 @@ const base = makeService({ repo, moduleKey: events.MODULE, entity: "inventory", 
 
 module.exports = {
   ...base,
+  /** As its page shows it: every id by its name. */
+  read: (client, id) => repo.read(client, id),
   listMovements: (client, id, q) => repo.listMovements(client, id, q),
 
   async setState(client, { id, state, actor }) {

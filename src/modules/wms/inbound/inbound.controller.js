@@ -1,13 +1,14 @@
-// search:none — inbound receipts are worked from the Inbound queue by date and client.
 "use strict";
 const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { pageOf } = require("../../../shared/records/record-paper");
 const service = require("./inbound.service");
 
 const base = makeController(service, "GRN inbound");
 
 module.exports = {
   ...base,
+  get: pageOf(service.read, "GRN", "GRN inbound"),
   setQa: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) =>
       service.setQa(c, {

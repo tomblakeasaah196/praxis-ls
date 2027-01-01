@@ -1,280 +1,41 @@
 /**
- * Outbound — pick/pack/dispatch workstation (replaces the CRUD table). An order
- * moves CREATED → Picking → Packed → Dispatched; its lines are picked and packed
- * item by item. (Stock is decremented by the inventory move journal.)
+ * Outbound: the orders that leave the warehouse. The row opens the order on its
+ * own page (`outbound-360.tsx`), where it is picked, packed and dispatched
+ * (APP-51, owner 31/12/2026).
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Modal, Field } from "@/components/ui/modal";
-import { StockItemSelect } from "@/components/record-select";
-import { Pill, type Tone } from "@/components/ui/pill";
-import { ErrorState } from "@/components/ui/states";
+import { Pill } from "@/components/ui/pill";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
-import {
-  StepBar,
-  StatusActionBar,
-  LineTable,
-  type Transition,
-} from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { RecordDetails } from "@/components/record-details";
-import { useResource, errMsg } from "@/lib/use-resource";
+import { RecordSheet } from "@/components/record-sheet";
+import { RegisterSearch } from "@/components/register-search";
+import { StatusTotals } from "@/components/status-totals";
 import { useRegister } from "@/lib/use-register";
-import { num, dateFmt } from "@/lib/format";
+import { useNarrowed } from "@/lib/use-narrowed";
+import { useRecordOpener } from "@/lib/record-360";
+import { dateFmt, enumLabel, num } from "@/lib/format";
 import * as api from "@/lib/wms-api";
 import { reportActionError } from "@/lib/action-error";
-import { useCan, useCanMove } from "@/lib/route-access";
-import type { Picked } from "@/lib/picked";
-import { transitionActions } from "@praxis/shared";
-
-const shell = pageShell.wide;
-const STATUS_TONE: Record<string, Tone> = {
-  CREATED: "mute",
-  PICKING: "blue",
-  PACKED: "warn",
-  DISPATCHED: "ok",
-  CANCELLED: "bad",
-};
-const TRANSITIONS: Record<string, string[]> = {
-  CREATED: ["PICKING", "CANCELLED"],
-  PICKING: ["PACKED", "CANCELLED"],
-  PACKED: ["DISPATCHED", "CANCELLED"],
-  DISPATCHED: [],
-  CANCELLED: [],
-};
-const STATUS_LABEL: Record<string, string> = {
-  PICKING: "Start picking",
-  PACKED: "Mark packed",
-  DISPATCHED: "Dispatch",
-  CANCELLED: "Cancel",
-};
-
-function Toggle({
-  on,
-  label,
-  doneLabel,
-  disabled,
-  busy,
-  onClick,
-}: {
-  on: boolean;
-  label: string;
-  doneLabel: string;
-  disabled?: boolean;
-  busy?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <Button
-      size="sm"
-      variant={on ? "default" : "outline"}
-      loading={busy}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {on ? doneLabel : label}
-    </Button>
-  );
-}
-
-function OrderDetail({
-  order: initial,
-  onClose,
-  onChanged,
-}: {
-  order: api.OutboundOrder;
-  onClose: () => void;
-  onChanged: () => void;
-}) {
-  // A status move asks for a different grant per target state. The map is the
-  // one the route mounts, so only the moves this role may make are offered.
-  const mayMove = useCanMove("MOD-36", transitionActions.outboundStatus);
-  const [order, setOrder] = React.useState(initial);
-  const lines = useResource(
-    () => api.getOutboundLines(order.outbound_order_id),
-    [order.outbound_order_id],
-  );
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const [addItem, setAddItem] = React.useState<Picked>(null);
-  const [addQty, setAddQty] = React.useState("1");
-  const canEditLines = ["CREATED", "PICKING"].includes(order.status);
-
-  async function toState(s: string) {
-    setBusy("st:" + s);
-    setError(null);
-    try {
-      setOrder(await api.setOutboundStatus(order.outbound_order_id, s));
-      onChanged();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-  async function flip(l: api.OutboundLine, key: "picked" | "packed") {
-    setBusy(l.outbound_line_id + key);
-    setError(null);
-    try {
-      await api.setOutboundLineFlags(
-        order.outbound_order_id,
-        l.outbound_line_id,
-        { [key]: !l[key] },
-      );
-      lines.reload();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-  async function add(e: React.FormEvent) {
-    e.preventDefault();
-    if (!addItem) return;
-    setBusy("add");
-    setError(null);
-    try {
-      await api.addOutboundLine(order.outbound_order_id, {
-        inventory_item_id: addItem.id,
-        qty: Number(addQty) || 1,
-      });
-      setAddItem(null);
-      setAddQty("1");
-      lines.reload();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  const rows = lines.data || [];
-  const mayTransitions: Transition[] = (TRANSITIONS[order.status] || [])
-    .filter(mayMove)
-    .map((s) => ({
-      to: s,
-      label: STATUS_LABEL[s] || s,
-      variant: s === "CANCELLED" ? "outline" : "default",
-    }));
-  const locked = order.status === "DISPATCHED" || order.status === "CANCELLED";
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      size="xl"
-      title={`Outbound · ${order.outbound_order_id.slice(0, 8)}`}
-      description={
-        order.dispatched_at
-          ? `Dispatched ${dateFmt(order.dispatched_at)}`
-          : undefined
-      }
-    >
-      <div className="space-y-5">
-        <StepBar
-          steps={["CREATED", "PICKING", "PACKED", "DISPATCHED"]}
-          current={order.status}
-        />
-        <StatusActionBar
-          status={order.status}
-          tone={STATUS_TONE[order.status]}
-          transitions={mayTransitions}
-          onTransition={toState}
-          busyKey={busy}
-        />
-
-        {error && <ErrorState message={error} />}
-
-        <LineTable
-          rows={rows}
-          loading={lines.loading}
-          empty="No lines yet."
-          rowKey={(l) => l.outbound_line_id}
-          columns={[
-            {
-              label: "Item",
-              render: (l) => l.item_name || l.inventory_item_id?.slice(0, 8) || "—",
-            },
-            {
-              label: "Qty",
-              align: "right",
-              render: (l) => <span className="num">{num(l.qty)}</span>,
-            },
-            {
-              label: "Pick",
-              align: "right",
-              render: (l) => (
-                <Toggle
-                  on={l.picked}
-                  label="Pick"
-                  doneLabel="Picked"
-                  busy={busy === l.outbound_line_id + "picked"}
-                  disabled={locked}
-                  onClick={() => flip(l, "picked")}
-                />
-              ),
-            },
-            {
-              label: "Pack",
-              align: "right",
-              render: (l) => (
-                <Toggle
-                  on={l.packed}
-                  label="Pack"
-                  doneLabel="Packed"
-                  busy={busy === l.outbound_line_id + "packed"}
-                  disabled={!l.picked || locked}
-                  onClick={() => flip(l, "packed")}
-                />
-              ),
-            },
-          ]}
-        />
-
-        {canEditLines && (
-          <form
-            onSubmit={add}
-            className="grid gap-3 rounded-lg border bg-muted/30 p-4 sm:grid-cols-[1fr_120px_auto] sm:items-end"
-          >
-            <Field label="Add Item">
-              <StockItemSelect value={addItem} onChange={setAddItem} />
-            </Field>
-            <Field label={tr("Qty")}>
-              <Input
-                type="number"
-                min="1"
-                className="num text-right"
-                value={addQty}
-                onChange={(e) => setAddQty(e.target.value)}
-              />
-            </Field>
-            <Button type="submit" loading={busy === "add"} disabled={!addItem}>
-              Add line
-            </Button>
-          </form>
-        )}
-
-        <RecordDetails kind="outbound" id={order.outbound_order_id} readWith={[order, lines.data]} />
-      </div>
-    </Modal>
-  );
-}
+import { useCan } from "@/lib/route-access";
+import { Outbound360 } from "./outbound-360";
+import { OUTBOUND_LIST, OUTBOUND_TONE, outboundRef, outboundTitle } from "./outbound-words";
 
 export function OutboundPage() {
   const can = useCan("MOD-36");
-  const orders = useRegister<api.OutboundOrder>(api.OUTBOUND_PATH, {}, { opensBy: "-created_at" });
-  const [view, setView] = React.useState<api.OutboundOrder | null>(null);
+  const by = useNarrowed();
+  const orders = useRegister<api.OutboundOrder>(api.OUTBOUND_PATH, { q: by.q, status: by.status }, { opensBy: "-created_at" });
+  const { openRecord, sheetId, sheetRecord, closeSheet } = useRecordOpener(OUTBOUND_LIST, orders.rows, (o) => o.outbound_order_id);
   const [creating, setCreating] = React.useState(false);
 
   async function newOrder() {
     setCreating(true);
     try {
-      const o = await api.createOutbound();
+      const order = await api.createOutbound();
       orders.reload();
-      setView(o);
+      openRecord(order);
     } catch (e) {
       reportActionError(e);
     } finally {
@@ -283,83 +44,65 @@ export function OutboundPage() {
   }
 
   const cols: Column<api.OutboundOrder>[] = [
-    {
-      key: "id",
-      label: "Order",
-      render: (o) => (
-        <span className="num font-medium text-foreground">
-          #{o.outbound_order_id.slice(0, 8)}
-        </span>
-      ),
-    },
-    {
-      key: "status",
-      label: "Status",
-      render: (o) => (
-        <Pill tone={STATUS_TONE[o.status] || "mute"}>{o.status}</Pill>
-      ),
-    },
-    {
-      key: "created",
-      label: tr("Created"),
-      sort: "created_at",
-      render: (o) => <span className="num">{dateFmt(o.created_at)}</span>,
-    },
+    { key: "id", label: trc("Order", "warehouse"), render: (o) => <span className="num font-medium text-foreground">{outboundRef(o)}</span> },
+    { key: "client", label: tr("Client"), render: (o) => o.client_name || "" },
+    { key: "file", label: tr("File"), render: (o) => <span className="num text-muted-foreground">{o.dossier_ref || ""}</span> },
+    { key: "lines", label: tr("Lines"), className: "text-right", render: (o) => <span className="num">{num(o.line_count || 0)}</span> },
+    { key: "status", label: tr("Status"), render: (o) => <Pill tone={OUTBOUND_TONE[o.status] || "mute"}>{enumLabel(o.status)}</Pill> },
+    { key: "created", label: tr("Created"), sort: "created_at", render: (o) => <span className="num">{dateFmt(o.created_at)}</span> },
     {
       key: "dispatched",
       label: tr("Dispatched"),
       sort: "dispatched_at",
-      render: (o) =>
-        o.dispatched_at ? (
-          <span className="num">{dateFmt(o.dispatched_at)}</span>
-        ) : (
-          <span className="micro">—</span>
-        ),
-    },
-    {
-      key: "_a",
-      label: "",
-      render: (o) => (
-        <div className="flex justify-end">
-          <Button size="sm" variant="ghost" onClick={() => setView(o)}>
-            Open
-          </Button>
-        </div>
-      ),
+      render: (o) => (o.dispatched_at ? <span className="num">{dateFmt(o.dispatched_at)}</span> : ""),
     },
   ];
 
   return (
-    <section className={shell}>
+    <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
         title={tr("Outbound")}
-        description="Pick, pack and dispatch outbound orders."
+        description={tr("Pick, pack and dispatch the orders that leave the warehouse.")}
         action={
           can("create") && (
-            <Button onClick={newOrder} loading={creating}>
-              New order
+            <Button onClick={() => void newOrder()} loading={creating}>
+              {tr("New Order")}
             </Button>
           )
         }
       />
       <HubTabs />
+      <StatusTotals
+        of={orders}
+        value={by.status}
+        onChange={by.setStatus}
+        totals={[
+          ["", trc("Orders", "warehouse")],
+          ["CREATED", enumLabel("CREATED")],
+          ["PICKING", enumLabel("PICKING"), "info"],
+          ["PACKED", enumLabel("PACKED"), "warn"],
+          ["DISPATCHED", enumLabel("DISPATCHED"), "ok"],
+          ["CANCELLED", enumLabel("CANCELLED"), "bad"],
+        ]}
+      />
+      <RegisterSearch by={by} label={tr("Search outbound orders")} />
       <DataList
         {...orders.table}
         columns={cols}
         rowKey={(o) => o.outbound_order_id}
-        empty={{
-          title: "No outbound orders",
-          hint: "Create an order to start picking.",
-        }}
+        onRowClick={openRecord}
+        empty={
+          by.on
+            ? { title: tr("No outbound order matches that") }
+            : { title: tr("No outbound orders"), hint: tr("Create an order to start picking.") }
+        }
       />
-      {view && (
-        <OrderDetail
-          order={view}
-          onClose={() => setView(null)}
-          onChanged={orders.reload}
-        />
-      )}
+      {sheetId ? (
+        <RecordSheet title={sheetRecord ? outboundTitle(sheetRecord) : tr("Outbound Order")} onClose={closeSheet}>
+          {(named) => <Outbound360 id={sheetId} variant="modal" onNamed={named} onChanged={orders.reload} />}
+        </RecordSheet>
+      ) : null}
     </section>
   );
 }

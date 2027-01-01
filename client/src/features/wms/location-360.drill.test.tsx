@@ -229,7 +229,7 @@ describe("Location 360 · the counts are the slot's own", () => {
     await user.click(within(dialog).getByRole("button", { name: "SKU-BIG" }));
     await waitFor(() =>
       expect(screen.getByTestId("where")).toHaveTextContent(
-        "/wms/inventory?focus=it2",
+        "/wms/inventory/it2",
       ),
     );
   });
@@ -258,17 +258,15 @@ describe("Location 360 · the counts are the slot's own", () => {
 });
 
 describe("the landing pages honour ?focus=", () => {
-  it("Inventory opens the focused item", async () => {
-    renderScreen(<InventoryPage />, {
-      routes: ROUTES,
-      path: "/wms/inventory?focus=it2",
-    });
-    const dialog = await screen.findByRole("dialog");
-    expect(
-      within(dialog).getAllByText(/Pallets|SKU-BIG/).length,
-    ).toBeGreaterThan(0);
-    // Asked for by name, so an item older than the first page is there to open.
-    expect(paged).toContain("/inventory?limit=50&offset=0&focus=it2");
+  it("Inventory hands the focused item to its own page", async () => {
+    renderScreen(
+      <>
+        <InventoryPage />
+        <Where />
+      </>,
+      { routes: ROUTES, path: "/wms/inventory?focus=it2" },
+    );
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/wms/inventory/it2"));
   });
 
   it("Equipment rings the focused card", async () => {
