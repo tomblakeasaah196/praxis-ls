@@ -61,17 +61,13 @@ jest.mock("../../src/modules/vault/signature_public/signature_public.service", (
     mockCalls.push(["sendOtp", token, docLabel, tenantName, ...(purpose ? [purpose] : [])]);
     return { status: "SENT", sent_to: "p••••@client.test" };
   },
-  verifyOtp: async (c, { code }) => {
-    mockCalls.push(["verifyOtp", code]);
-    if (code !== "123456") {
+  complete: async (c, opts) => {
+    mockCalls.push(["complete", opts.presetCode, opts.code]);
+    if (opts.code !== "123456") {
       const e = new Error("wrong code");
       e.code = "OTP_INVALID";
       throw e;
     }
-    return { status: "VERIFIED" };
-  },
-  complete: async (c, opts) => {
-    mockCalls.push(["complete", opts.presetCode]);
     return { signed: true, verify_code: "ABCD-EFGH" };
   },
   declineSigning: async (c, { reasonCode, fullName, code }) => {
@@ -244,12 +240,13 @@ describe("accepting is signing — exactly like proposals", () => {
     expect(otp[3]).toBe("Smart Logistics SARL");
   });
 
-  it("verifies the code, signs, then accepts — with who signed, and never converts", async () => {
+  it("signs with the code, then accepts — with who signed, and never converts", async () => {
     await service.startSigning(client, { clientId: "c1", quotationId: ID, me: ME });
     mockCalls = [];
     const out = await service.completeSigning(client, { clientId: "c1", quotationId: ID, me: ME, code: "123456", presetCode: "STAMP" });
-    expect(mockCalls.map((x) => x[0])).toEqual(["verifyOtp", "complete", "accept"]);
-    expect(mockCalls[2]).toEqual(["accept", ID, false, "PORTAL", { name: "Paul Example", email: "paul@client.test" }]);
+    expect(mockCalls.map((x) => x[0])).toEqual(["complete", "accept"]);
+    expect(mockCalls[0]).toEqual(["complete", "STAMP", "123456"]);
+    expect(mockCalls[1]).toEqual(["accept", ID, false, "PORTAL", { name: "Paul Example", email: "paul@client.test" }]);
     expect(out).toMatchObject({ accepted: true, signature: { signer_name: "Paul Example", verify_code: "ABCD-EFGH" } });
   });
 

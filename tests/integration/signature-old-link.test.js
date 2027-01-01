@@ -114,7 +114,10 @@ d("a signing link already sent (SIG-04)", () => {
     expect(codes).toEqual([]);
     await request(app).post(`${at}/otp`).send({ lang: "en", full_name: "Peter Example" }).expect(200);
     await request(app).post(`${at}/verify`).send({ code: codes.at(-1) }).expect(200);
-    await request(app).post(`${at}/complete`).send({ preset_code: "STAMP", full_name: "Peter Example", lang: "en" }).expect(201);
+    // Opened in another browser: the page is told nothing of it, and signs nothing (SIG-35).
+    expect((await request(app).get(at).expect(200)).body.data.otp).toBeNull();
+    await request(app).post(`${at}/complete`).send({ preset_code: "STAMP", full_name: "Peter Example", lang: "en" }).expect(403);
+    await request(app).post(`${at}/complete`).send({ code: codes.at(-1), preset_code: "STAMP", full_name: "Peter Example", lang: "en" }).expect(201);
 
     const { rows } = await c.query("SELECT signer_name, party, assurance_level FROM document_signature WHERE entity_ref = $1", [`transit_order:${order}`]);
     expect(rows).toEqual([{ signer_name: "Peter Example", party: "EXTERNAL", assurance_level: "AES_OTP" }]);

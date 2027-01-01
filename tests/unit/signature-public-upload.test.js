@@ -50,4 +50,10 @@ describe("an uploaded signature on the public signing page", () => {
     expect(completeBody.safeParse(base).success).toBe(true);
     expect(completeBody.safeParse({ ...base, mark_source: "PROVIDER" }).success).toBe(false);
   });
+
+  test("the code comes with the signature, six digits (SIG-35)", () => {
+    const base = { preset_code: "STAMP" };
+    expect(completeBody.parse({ ...base, code: "123456" })).toMatchObject({ code: "123456" });
+    for (const code of ["12345", "1234567", "12345a", ""]) expect(completeBody.safeParse({ ...base, code }).success).toBe(false);
+  });
 });

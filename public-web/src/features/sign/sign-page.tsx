@@ -62,7 +62,7 @@ function usePad(wanted: boolean) {
         // file: trying again is the whole cure. A second time is a fault of ours.
         if (again) reportLater(e, "sign: the signature area");
         // Some browsers keep the first failure for as long as the page is open.
-        // The server remembers that the code was accepted, so nothing is lost.
+        // Opened afresh it asks for a new code: the one typed is held here only (SIG-35).
         if (again && navigator.onLine) window.location.reload();
         else setFailed(true);
       },
@@ -99,8 +99,9 @@ function usePad(wanted: boolean) {
  * 3. ONLY THE WAYS TO SIGN THAT WORK ARE SHOWN (SIG-06). With one way there is
  *    no question to answer.
  * 4. NOTHING SIGNS, AND NOTHING REFUSES (SIG-30), WITHOUT THE CODE, except paper, which is signed by hand, sent
- *    back from here, and confirmed by us (SIG-27). The server refuses regardless
- *    of this page.
+ *    back from here, and confirmed by us (SIG-27). The code is typed once, kept
+ *    in this page's memory and sent with the signature (SIG-35), so a page opened
+ *    again asks for a new one. The server refuses regardless of this page.
  *
  * ── LANGUAGE ───────────────────────────────────────────────────────────────
  *
@@ -358,9 +359,10 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
   const [role, setRole] = React.useState(data.signer.party_role || "");
   const [way, setWay] = React.useState(data.menu.default || cards[0].preset_code);
   const [code, setCode] = React.useState("");
-  const [verified, setVerified] = React.useState(Boolean(data.otp?.verified_at));
+  /** `code` was accepted on this page, which signs with it. */
+  const [verified, setVerified] = React.useState(false);
   // A code already sent (the page was opened again): ask for it, do not send another.
-  const [sent, setSent] = React.useState(() => Boolean(data.otp && !data.otp.verified_at && new Date(data.otp.expires_at).getTime() > Date.now()));
+  const [sent, setSent] = React.useState(() => Boolean(data.otp && new Date(data.otp.expires_at).getTime() > Date.now()));
   const [goesTo, setGoesTo] = React.useState(data.otp?.sent_to || data.signer.email_masked);
   // Whose code it is. Somebody else of the same company needs one of their own.
   const [codeFor, setCodeFor] = React.useState(data.signer.full_name);
@@ -379,11 +381,13 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
   const { busy, run, setNote, says } = useStep(explain, onChanged, () => {
     setCode("");
     setVerified(false);
+    setMark(null);
     setStep("code");
   });
 
   const complete = () =>
     completeSigning(link, {
+      code: code || undefined,
       preset_code: card.preset_code,
       full_name: name.trim(),
       party_role: role.trim(),
@@ -419,6 +423,7 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
   const check = (typed: string) =>
     run(async () => {
       await checkCode(link, typed);
+      setCode(typed);
       setVerified(true);
       setStep("mark");
     });
