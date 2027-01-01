@@ -63,8 +63,15 @@ one panel is open at a time.
    is ready, usually in a few seconds.
 5. To follow up, type again. Praxis remembers what was said earlier in the conversation.
 
-> **Tip:** The more exact the question, the better the answer. "Which invoices for SODECOTON are
-> overdue?" gives a shorter list than "What is overdue?".
+When your question could mean several records, companies or people, Praxis names them and asks which one you mean.
+Answer with its name or its number.
+
+Figures from the books come with the company and the days they cover. When you name no company, they are for all
+your companies together. Asked what a law or an official text says, Praxis quotes the sentence from Learning and
+gives the link to its page. It does not interpret the text.
+
+> **Tip:** The more exact the question, the better the answer. "Which invoices were due in
+> November and are still unpaid?" gives a shorter list than "What is overdue?".
 
 [Watch: asking a question](video:pa1-ask-from-any-screen@01:26)
 
@@ -118,8 +125,8 @@ figures, a chart, and buttons to open the screens it read. Its **Table** page ha
 | The headline figures | Counted by Praxis from the records it read, not estimated |
 | The chart | The same figures as a picture. Point at a part of it to read its value |
 | **Open Invoices** | Opens the screen the figures came from. Praxis offers only screens your role can open |
-| **Based on** | The records and reports the answer read. Press one to open it |
-| **Trace** | Above the answer: what Praxis read to answer it. Press it to see each step, such as *Read final invoices: 3 records* |
+| **Based on** | The records and reports the answer read. Press one to open it: its own page when the answer read one record, its list when it read several |
+| **Trace** | Above the answer: what Praxis read to answer it. Press it to see each step, such as *Read final invoices: 3 records*, or that a read was not done and why |
 | The suggested questions | Two or three next questions. Press one to ask it |
 
 ![An answer's Table page](shot:ai-answer-table)
@@ -132,7 +139,7 @@ Under every answer:
 | Button | What it does |
 |---|---|
 | **Copy** | Copies the answer's text |
-| **Listen** | Reads the answer out, in French if it is written in French and in English if it is in English. Press **Stop** to stop |
+| **Listen** | Reads the answer out, in French if it is written in French and in English if it is in English. It uses only a voice installed on your device, so the answer stays inside your company. Press **Stop** to stop |
 | **Good answer**, **Bad answer** | Tells your administrator how the answer did. Nothing about the answer changes |
 | **Ask again** | Asks the same question again, for a fresh answer |
 | **Open in canvas**, **Open the tables** | Opens the draft or the tables in the answer panel, on the Praxis AI page |
@@ -210,7 +217,8 @@ makes the change itself: it fills in a card for you to check, and nothing is sav
 3. Check every value. Change any that are wrong, and fill in any it could not: the card counts the
    required fields left, and says **Ready** when there are none. A date reads day first, as everywhere
    in Praxis. A choice from a list is a dropdown, with the one Praxis picked already selected. To
-   pick a person, a client or another record, type a few letters of its name and choose it.
+   pick a person, a client or another record, type a few letters of its name and choose it. A list that
+   depends on another choice says what to choose first, and empties when you change that choice.
    When you leave a field, the card checks it. A value that will not be accepted is marked in red
    under its field, the card says **Fix the marked fields**, and **Confirm** stays off until it is
    right. If Praxis filled in a value that will not be accepted, the card marks it as soon as it opens.
@@ -243,7 +251,10 @@ Praxis prepares only a change your role may make. When it may not, it says so, a
 | Could not prepare the report. | The report could not be made | Press **Download** again; if it keeps failing, use **Copy** |
 | Could not record your feedback. | Your **Good answer** or **Bad answer** was not saved | Press it again |
 | The microphone is blocked for this site | Your browser has not allowed Praxis to use the microphone | Allow the microphone for Praxis in your browser's site settings |
-| No French voice was found on this device | Your computer or phone has no French voice, so **Listen** may read French with an English one | Add a French voice in your device's language settings |
+| This device has no French voice of its own. Reading this answer with another one would send its words outside the company. | Your computer or phone has no French voice installed, so **Listen** reads nothing. The same message exists for an English voice | Add the voice in your device's language settings |
+| This answer named a person of another company, so it is no longer shown. Ask again to get an answer from what you can see today. | What you may see has changed since the answer was written | Ask the question again |
+| This table was read in a way that is no longer used. Ask the question again, then download the new table. | The table belongs to an old answer | Ask the question again, then press **Download Excel** under the new table |
+| The record this list is about was not recognised. Check it, then try again. | On a card, a list depends on a record Praxis could not find | Choose that record again on the card |
 
 #### Related
 

@@ -23,6 +23,9 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 | Super Admin, Management (« Comité de direction »), Finance | Tout sur ces pages | Rien ici : ces rôles consultent |
 | Tous les autres rôles | Leurs propres formations seulement, dans **My HR** (« Mon dossier RH ») | Rien ici. On peut montrer un candidat à un collègue pendant 14 jours ([Demander l'avis d'un collègue](#hiring-candidate-note)) |
 
+Toute personne qui peut approuver sur une page y voit aussi **Record Details** (« Détails de la fiche ») à la
+fin de chaque poste, candidat, séance, procédure et liste : qui l'a créé, qui l'a modifié en dernier, et quand.
+
 > **Important:** Pour écrire à un candidat, il faut aussi le droit d'envoyer des e-mails, qui se donne à
 > part. Le rôle Human Resources l'a, avec l'écran [Mail](/comms/mail). Les RH ne lisent toujours que les boîtes
 > auxquelles on leur donne accès. Pour un rôle qui ne l'a pas, sous **Mail** (« Messagerie ») dans
@@ -42,6 +45,7 @@ droite, avec une colonne par étape et une carte par candidat.
 | **New Vacancy** (« Nouveau poste ») | Commence un poste ([Créer un poste](#hiring-vacancy-new)) |
 | **Email Templates** (« Modèles d'e-mail ») | Les textes de départ de vos e-mails aux candidats ([Modifier les modèles d'e-mail](#hiring-templates)) |
 | Les filtres au-dessus de la liste | **All** (« Tous »), **Drafts** (« Brouillons »), **Open** (« Ouvert »), **Published** (« Publié »), **Paused** (« En pause »), **Closed** (« Clôturé »), chacun avec son nombre |
+| **Sort by** (« Trier par ») | L'ordre des postes : les plus récents d'abord, par titre, ou par le jour de leur dernière modification |
 
 Un poste est toujours dans l'un de ces états :
 
@@ -97,7 +101,7 @@ ligne de description, et vous laisse écrire l'annonce.
    | **Company** (« Société ») | Qui recrute. Son nom figure dans chaque e-mail aux candidats, et elle fixe la devise du salaire | Si vous avez plusieurs sociétés |
    | **Careers Photo** (« Photo carrières ») | Une image large pour la page carrières. Indiquez d'où elle vient | Non |
    | **Department** (« Département ») | Pris dans votre organigramme. La personne embauchée y commence | Non |
-   | **Employment Type** (« Type de contrat »), **Work Mode** (« Mode de travail »), **Working Hours** (« Heures ouvrées ») | Comment elle travaillera | Non |
+   | **Employment Type** (« Type de contrat »), **Work Mode** (« Mode de travail »), **Working Hours** (« Horaires de travail ») | Comment elle travaillera | Non |
    | **Probation** (« Période d'essai ») | En mois. Elle est reportée sur la fiche de la personne embauchée | Non |
    | **Find a City** (« Trouver une ville ») | Remplit d'un coup la ville, la région et le pays | Non |
    | **Positions** (« Nombre de postes ») | Combien de personnes vous voulez | Oui |
@@ -248,8 +252,9 @@ candidatures à la fois.
 
 - **Role** (« Rôle »), **Stage** (« Étape ») et le champ de recherche réduisent la liste. La recherche
   regarde le nom, l'e-mail, le téléphone et les compétences.
-- **Sort** (« Trier ») met en premier les plus récents, la meilleure **AI Match** (« Adéquation IA »), la
-  meilleure **Scorecard** (« Grille d'entretien »), ou suit l'ordre des noms.
+- **Sort by** (« Trier par ») s'ouvre sur les plus récents. Il peut aussi mettre en premier la meilleure **AI
+  Match** (« Adéquation IA »), la meilleure **Scorecard** (« Grille d'entretien ») ou le prochain entretien, ou
+  suivre l'ordre des noms. Appuyer sur le titre d'une colonne fait la même chose.
 - Une ligne ouvre la page du candidat.
 
 ### Déplacer plusieurs candidats à la fois {#hiring-candidates-bulk needs="MOD-11 edit"}
@@ -339,7 +344,8 @@ Le candidat reçoit un lien privé et envoie ses documents sans avoir de compte.
    liste, séparé par des virgules.
 3. Fixez **Due By** (« Date limite ») et la langue de l'e-mail. Elle n'est pas demandée quand les documents
    du personnel de votre entreprise sont dans une seule langue.
-4. Appuyez sur **Continue to Email** (« Continuer vers l'e-mail »), relisez l'e-mail et envoyez-le.
+4. Appuyez sur **Continue to Email** (« Continuer vers l'e-mail »), relisez l'e-mail et envoyez-le. Une
+   personne placée en **Cc** ouvre le même lien et peut aussi envoyer les documents.
 
 Si vous ne pouvez pas envoyer d'e-mail, le bouton devient **Create Link** (« Créer le lien »). Appuyez dessus,
 puis sur **Copy** (« Copier »), et envoyez vous-même le lien au candidat, par WhatsApp par exemple. Il n'est
@@ -359,7 +365,8 @@ même onglet.
 1. Sur la page du candidat, appuyez sur **Email**. Le candidat doit avoir une adresse e-mail : ajoutez-la avec
    **Edit Contact Details** si elle manque.
 2. Sous **Start From** (« Partir de »), choisissez le type d'e-mail, par exemple une invitation à un entretien
-   ou une offre d'emploi, et sa **Language** (« Langue »).
+   ou une offre d'emploi, et sa **Language** (« Langue »). Elle s'ouvre sur la langue de sa candidature, et n'est
+   pas demandée quand les documents du personnel de votre entreprise sont dans une seule langue.
 3. Appuyez sur **Open Composer** (« Ouvrir l'éditeur »). L'e-mail est écrit, avec son nom, le poste et la
    société.
 4. Relisez-le, changez ce que vous voulez, choisissez la boîte d'envoi et envoyez-le.
@@ -457,6 +464,8 @@ vous avez rencontrées autrement.
   poste précis depuis votre page carrières. Une personne embauchée depuis n'y est plus.
 - **Added by Hand** (« Ajoutés à la main ») contient les personnes que vous ajoutez vous-même.
 
+Chaque liste a sa propre recherche et son propre **Sort by** (« Trier par »).
+
 [Vidéo : le vivier de candidats](video:emp2-hiring-and-training@03:30)
 
 ### Ajouter quelqu'un au vivier {#hiring-pool-add needs="MOD-19 create"}
@@ -467,8 +476,8 @@ vous avez rencontrées autrement.
    tard. **Skills** (« Compétences ») est ce que vous chercherez.
 4. Appuyez sur **Add** (« Ajouter »).
 
-**Edit** (« Modifier ») corrige une entrée. **Remove** (« Retirer ») la retire de cette liste ; un poste pour
-lequel la personne a déjà été proposée la garde.
+Les trois points d'une ligne contiennent **Edit** (« Modifier »), qui corrige l'entrée, et **Remove**
+(« Retirer »), qui la retire de cette liste. Un poste pour lequel la personne a déjà été proposée la garde.
 
 ### Proposer quelqu'un pour un poste {#hiring-consider needs="MOD-11 edit"}
 
@@ -486,8 +495,10 @@ Praxis le dit et n'ajoute rien.
 
 La page a quatre vues : **Trainings** (« Formations »), **Procedures** (« Procédures »), **Onboarding**
 (« Intégration ») et **House Rules** (« Règlement intérieur »). **Trainings** s'ouvre en premier. **Sessions**
-liste toutes les séances, passées et à venir. **Who Is Current** (« Qui est à jour ») dit qui a une
-qualification aujourd'hui, et qui est sur le point de la perdre.
+liste toutes les séances, passées et à venir. Les totaux au-dessus de la liste, **Scheduled** (« Planifiées »),
+**Live** (« En cours »), **Done** (« Terminées ») et **Cancelled** (« Annulées »), ne montrent que celles-là quand
+vous appuyez dessus. Appuyez sur une séance pour l'ouvrir : tout se fait sur sa page. **Who Is Current** (« Qui
+est à jour ») dit qui a une qualification aujourd'hui, et qui est sur le point de la perdre.
 
 ![Les séances de formation](shot:hiring-trainings)
 
@@ -542,9 +553,12 @@ gens ont réussi reste enregistré, et **Turn On** (« Activer ») la remet.
    beaucoup à la fois, choisissez un **Department** ou un **Role** sous **Book a Department or Role**
    (« Inscrire un département ou un poste »), puis appuyez sur **Book** (« Inscrire »).
 
-Chaque personne est prévenue, et la séance est dans son calendrier et dans **My HR** (« Mon dossier RH »). Si vous
-déplacez ou annulez la séance, elle est prévenue de nouveau et son calendrier suit. **Remove** (« Retirer »)
-libère une place tant que la séance n'est pas terminée.
+Chaque personne est prévenue, et la séance est dans son calendrier et dans **My HR** (« Mon dossier RH »). **Remove**
+(« Retirer ») libère une place tant que la séance n'est pas terminée.
+
+Pour déplacer une séance encore **Scheduled** (« Planifiée »), appuyez sur le crayon, **Edit** (« Modifier »). Pour
+l'annuler, appuyez sur les trois points, puis sur **Cancel Session** (« Annuler la séance »). Dans les deux cas,
+les personnes inscrites sont prévenues de nouveau et leur calendrier suit.
 
 ### Dire qui est venu {#hiring-attendance needs="MOD-18 edit"}
 
@@ -554,8 +568,8 @@ La personne qui donne la formation coche ceux qui sont venus. Rien n'est compté
 2. Appuyez sur **Start Session** (« Démarrer la séance ») quand elle commence. C'est facultatif.
 3. À côté de chaque personne venue, appuyez sur **Mark Attended** (« Marquer présent »). **Undo** (« Annuler »)
    corrige une erreur. ![Une séance, et qui est venu](shot:hiring-session)
-4. Appuyez sur **End Session** (« Terminer la séance »). Si vous ne l'aviez jamais démarrée ici, Praxis demande
-   quand elle a eu lieu.
+4. Appuyez sur **End Session** (« Terminer la séance »). Si vous ne l'aviez jamais démarrée ici, **End Session**
+   est derrière les trois points tant que son heure n'est pas passée, et Praxis demande quand elle a eu lieu.
 
 Ce que cela change :
 
@@ -614,7 +628,10 @@ Si l'IA Praxis n'est pas joignable, vos notes sont classées telles quelles.
 ## Procédures {#hiring-procedures screen=/hr/training?view=procedures}
 
 Une procédure dit comment votre entreprise fait quelque chose : recevoir un conteneur, remettre un véhicule.
-Praxis les garde toutes dans une seule liste, avec leur version, leur PDF et leur date d'entrée en vigueur.
+Praxis les garde toutes dans une seule liste, avec leur numéro, leur catégorie et leur version. Les totaux
+au-dessus de la liste, **Active**, **Not Written Yet** (« Pas encore rédigées ») et **Archived**
+(« Archivée »), ne montrent que celles-là quand vous appuyez dessus. Appuyez sur une procédure pour ouvrir sa
+page : son texte, ses versions précédentes, et tout ce que vous pouvez en faire.
 
 ![Une procédure en vigueur, et sa version précédente](shot:hiring-procedure)
 
@@ -631,26 +648,32 @@ Praxis les garde toutes dans une seule liste, avec leur version, leur PDF et leu
 5. Sous **Purpose** (« Objet »), dites à quoi elle sert. Sous **Steps You Already Know** (« Étapes que vous
    connaissez déjà »), écrivez les étapes, une par ligne.
 6. Appuyez sur **Save and Draft with AI** (« Enregistrer et rédiger avec l'IA »), ou sur **Save Without
-   Drafting** (« Enregistrer sans rédiger ») pour l'écrire vous-même.
+   Drafting** (« Enregistrer sans rédiger ») pour l'écrire vous-même. La procédure s'ouvre.
 
 L'IA Praxis écrit le document autour de ce que vous lui avez donné. Quand il manque quelque chose, elle le dit,
-et elle n'ajoute jamais une règle que votre entreprise n'a pas adoptée. Relisez-le avant de vous en servir.
+et elle n'ajoute jamais une règle que votre entreprise n'a pas adoptée. Relisez-le avant de vous en servir. Une
+procédure encore sans texte propose **Draft with AI** (« Rédiger avec l'IA »), et **Write Text** (« Écrire le texte »)
+derrière les trois points.
 
 ### Modifier une procédure {#hiring-procedure-edit needs="MOD-16 edit"}
 
 1. Ouvrez la procédure dans la liste.
-2. Appuyez sur ce qu'il vous faut :
+2. Appuyez sur ce qu'il vous faut. Le crayon est **Edit Details**, **Edit Text** est à côté du texte, et le reste
+   est derrière les trois points quand ce n'est pas le bouton principal :
 
    | Bouton | Ce qu'il fait |
    |---|---|
    | **Edit Text** (« Modifier le texte ») | Pour changer les mots vous-même. **Save Text** (« Enregistrer le texte ») les garde |
    | **Edit Details** (« Modifier les détails ») | Change le titre, la catégorie, le département ou le responsable |
-   | **Redraft with AI** (« Reformuler avec l'IA ») | Remplace le texte par un nouveau brouillon. Praxis demande d'abord si quelqu'un l'a modifié à la main |
+   | **Redraft with AI** (« Reformuler avec l'IA ») | Écrit un nouveau brouillon à la place du texte, à partir de ce que vous saisissez sous **Purpose** et **Steps You Already Know**. Praxis demande d'abord, et **Keep My Text** (« Garder mon texte ») ne change rien |
    | **New Version** (« Nouvelle version ») | Commence la version suivante ([Commencer une nouvelle version](#hiring-procedure-version)) |
-   | **Make PDF** (« Créer le PDF ») | Crée le document et le classe. Après une modification, la page indique **The filed PDF is out of date** (« Le PDF classé n'est plus à jour ») : appuyez sur **Make It Again** (« Le refaire ») |
+   | **Make PDF** (« Créer le PDF ») | Crée le document et le classe. **View** (« Voir ») l'ouvre ensuite. Après une modification, la page indique **The filed PDF is out of date** (« Le PDF classé n'est plus à jour ») : appuyez sur **Make It Again** (« Le refaire ») |
    | **Archive** (« Archiver ») | Elle n'est plus en vigueur et reste dans la liste, marquée **Archived** (« Archivé »). **Restore** (« Restaurer ») la fait revenir |
 
 Créer le PDF demande le droit d'approuver, que le CEO et Human Resources ont.
+
+Une procédure marquée **Signed** (« Signé ») garde ses mots : **Edit Text** et **Redraft with AI** n'y sont plus, et
+le changement se fait dans une nouvelle version.
 
 ### Commencer une nouvelle version {#hiring-procedure-version needs="MOD-16 edit"}
 
@@ -658,7 +681,7 @@ Prenez une nouvelle version quand la règle elle-même change, pour qu'on puisse
 vigueur avant.
 
 1. Ouvrez la procédure en vigueur.
-2. Appuyez sur **New Version**.
+2. Appuyez sur les trois points, puis sur **New Version**.
 3. Saisissez le jour où elle prend effet.
 4. Appuyez sur le bouton qui la commence, par exemple `Start Version 3`.
 
@@ -674,6 +697,7 @@ procédure suivent d'elles-mêmes la nouvelle version.
 | This procedure has no text yet, so there is nothing to print. Write it, or have it drafted, first. | Un PDF a besoin d'un texte | Appuyez sur **Write Text** (« Écrire le texte ») ou **Draft with AI** (« Rédiger avec l'IA ») |
 | Only the version in force can be replaced. Open that one, or restore this one first. | Vous regardez une version archivée | Ouvrez celle marquée **In Force** (« En vigueur ») |
 | Another version is in force. Archive it first, then restore this one. | Une seule version peut être en vigueur | Archivez l'autre |
+| This paper is signed, so it cannot be changed. Use New Version to write the next one. | La procédure est signée | Appuyez sur **New Version** |
 
 ## Intégration {#hiring-onboarding screen=/hr/training?view=onboarding}
 
@@ -682,6 +706,9 @@ jour-là, et dans les semaines qui suivent. Vous écrivez un **template** (un mo
 personne embauchée reçoit ensuite sa propre **checklist** (sa liste) à partir de ce modèle.
 
 ![La liste d'un collègue sur le point de commencer](shot:hiring-checklist)
+
+**Checklists** (« Listes de contrôle ») s'ouvre avec les plus en retard d'abord. **Sort by** (« Trier par ») peut
+suivre la date de début à la place.
 
 ### Écrire un modèle {#hiring-onboarding-template needs="MOD-16 approve"}
 
@@ -845,8 +872,8 @@ plan indique **Left** (« Sorties ») à côté de son nom.
 
 ```legend hiring-procedure
 1: Change les mots
-2: Commence la version suivante
-3: Crée le document et le classe
+2: Produit le document et le classe
+3: Une nouvelle version, un nouveau brouillon, l'archivage
 ```
 
 ```legend hiring-checklist

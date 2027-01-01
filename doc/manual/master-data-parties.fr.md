@@ -9,8 +9,8 @@ juridiques »). Chaque dossier d'opérations, devis, facture et bon de commande 
 d'elles. Les commerciaux et les opérationnels ajoutent un client ; la finance et la comptabilité ajoutent un
 fournisseur et tiennent les banques et les conditions ; un administrateur tient vos propres sociétés.
 
-Un client ou un fournisseur commence en **Draft** (« Brouillon ») et passe à **Active** (« Actif ») une fois ses documents fournis. Dans
-LIVE, les modifications importantes (son statut, sa raison sociale, son plafond de crédit, un compte bancaire,
+Un client ou un fournisseur commence en **Draft** (« Brouillon ») et passe à **Active** (« Actif ») une fois ses documents fournis. Ceux d'un
+client doivent aussi être vérifiés et encore valables. Dans LIVE, les modifications importantes (son statut, sa raison sociale, son plafond de crédit, un compte bancaire,
 un numéro fiscal) attendent qu'une personne les approuve. Dans TEST, tout s'applique aussitôt : vous pouvez
 vous entraîner.
 
@@ -49,7 +49,8 @@ liste.
 | Élément | Ce qu'il montre |
 |---|---|
 | Le champ de recherche | Trouve un client par son nom, sa raison sociale, son nom commercial, sa référence, son NIU ou son adresse e-mail, et par un code qu'il avait avant une renumérotation. Il cherche parmi tous les clients, pas seulement ceux qui sont affichés |
-| La liste | Tous les clients, par nom, avec leur statut : Draft, Active, Suspended, Deactivated ou Archived. Au-delà d'une page de clients, la pagination se trouve en bas |
+| **Sort by** (« Trier par ») | Trie la liste autrement, par exemple par dernière modification |
+| La liste | Tous les clients, par nom, avec leur statut : Draft, Active, Suspended, Deactivated ou Archived. En gris, le jour de leur dernière modification. Au-delà d'une page de clients, la pagination se trouve en bas |
 | **New Client** (« Nouveau client ») | Ouvre le formulaire pour ajouter un client ([Ajouter un client](#mdp-client-new)) |
 | La roue dentée | Ouvre **Master Data Settings** (« Paramètres des données de base ») ([Paramètres de Master Data](#mdp-settings)) |
 | Le ⋮ à côté de la roue dentée | Contient **To Review** (« À vérifier ») avec le nombre en attente ([Les demandes d'ouverture de compte](#mdp-applications)), **Import** (« Importer ») ([Importer des clients ou des fournisseurs](#mdp-import)) et **Account Opening Form** (« Fiche d'ouverture de compte ») ([La fiche d'ouverture de compte](#mdp-account-opening)) |
@@ -81,7 +82,7 @@ Vous pouvez aussi utiliser Ctrl+K depuis n'importe où et taper le nom du client
    | Champ | Ce qu'il faut saisir | Obligatoire |
    |---|---|---|
    | **Country** (« Pays ») | Le pays où le client est immatriculé. Il détermine les immatriculations et les documents qui lui sont demandés | Oui |
-   | **Legal Name** (« Raison sociale ») | Le nom inscrit sur son extrait du registre du commerce, par exemple *Société Anonyme des Brasseries du Cameroun* | Oui |
+   | **Legal Name** (« Raison sociale ») | Le nom inscrit sur son extrait du registre du commerce, par exemple *Société Anonyme des Brasseries Mont Fébé* | Oui |
    | **Trading Name** (« Nom commercial ») | Le nom sous lequel il exerce, s'il est différent | Non |
    | **Category** (« Catégorie ») | Le type de client, choisi dans votre liste, par exemple Shipper, Consignee, Business Partner ou Both | Non |
    | **Industry** (« Secteur d'activité »), **Website** (« Site web ») | Son activité et son site | Non |
@@ -97,6 +98,7 @@ Vous pouvez aussi utiliser Ctrl+K depuis n'importe où et taper le nom du client
    | **Currency** (« Devise ») | La devise dans laquelle il est facturé quand un document ne la précise pas | Non |
    | **Billing Email** (« E-mail de facturation ») | L'adresse e-mail où sont envoyés les factures et les reçus | Non |
    | **Phone** (« Téléphone ») | Le numéro de la société elle-même. Le numéro d'un contact va avec ce contact | Oui |
+   | **Language** (« Langue ») | Anglais ou français : la langue des documents, des liens de signature et des e-mails qu'il reçoit. Sans choix, ils sont en anglais | Non |
    | **Withholding Agent** (« Habilité à la retenue à la source ») | Cochez-le si le client pratique une retenue à la source sur ce qu'il vous paie | Non |
 
 4. Appuyez sur **Create Client** (« Créer le client »). Le client est enregistré en **Draft** (« Brouillon ») et sa page
@@ -136,6 +138,7 @@ aussitôt.
 | Client created (« Client créé ») | Le client est enregistré en brouillon | Ajoutez ses documents, puis activez-le |
 | Sent for approval (« Envoyé pour approbation ») | La modification attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
 | Not an email address. (« Ce n'est pas une adresse e-mail. ») | Un champ d'e-mail ne contient pas une adresse | Corrigez-le |
+| Enter the contact's name, or empty the email and the phone. (« Saisissez le nom du contact, ou videz l'e-mail et le téléphone. ») | L'e-mail ou le téléphone d'un contact a été saisi sans nom | Saisissez **Contact Name** (« Nom du contact »), ou videz les deux champs |
 | Enter a whole number of days. (« Saisissez un nombre entier de jours. ») | **Payment Terms (Days)** (« Délai de paiement (jours) ») n'est pas un nombre entier | Saisissez un nombre, par exemple `30` |
 | Cannot be negative. (« Ne peut pas être négatif. ») | Un montant est inférieur à zéro | Saisissez `0` ou plus |
 | Use a 3-letter currency code. (« Utilisez un code devise à 3 lettres. ») | La devise n'est pas un code, par exemple `XAF` | Choisissez-en une dans la liste |
@@ -156,6 +159,7 @@ argent, ses documents et ses interlocuteurs, et ses affaires en cours avec vous.
 |---|---|
 | Le nom | Sa raison sociale, avec sa référence et son NIU en dessous, par exemple *SBX-CL-0001 · NIU M0100CL0001* |
 | La pastille de conformité | **OK**, **Warn** (« Avertissement »), **Escalated** (« Urgent »), **Onboarding** (« Intégration ») pendant la mise en place d'un brouillon, ou **Documents Missing** (« Documents manquants ») quand il manque un document à une fiche active |
+| **Papers Not Checked Yet** (« Documents pas encore vérifiés ») | Un document obligatoire d'un client est enregistré et personne ne l'a vérifié. Appuyez dessus pour ouvrir **Documents** |
 | La pastille de statut | Draft, Pending Review, Active, Suspended, Deactivated ou Archived |
 | **Verified** (« Vérifié ») | Quelqu'un a contrôlé ses documents par rapport aux originaux ([Vérifier un client ou un fournisseur](#mdp-verify)) |
 | AVL Approved | Un fournisseur de votre liste de fournisseurs agréés (fournisseurs seulement) |
@@ -171,7 +175,8 @@ contient.
 |---|---|
 | **Overview** (« Vue d'ensemble ») | Qui est prévenu à son sujet, sa conformité, sa balance âgée et, pour un fournisseur, sa fiche d'évaluation et ses conditions |
 | **Documents** | Ses documents, leurs scans et si chacun est vérifié ([Documents et scans](#mdp-documents)) |
-| **Contacts** | Les personnes avec qui vous traitez chez lui, avec **Message**, **Email** (« E-mail »), **Call** (« Appel ») et **WhatsApp** sur chacune |
+| **Contacts** | Les personnes avec qui vous traitez chez lui, avec **Message**, **Email** (« E-mail »), **Call** (« Appel ») et **WhatsApp** sur chacune. Un contact peut avoir sa propre **Language** (« Langue ») |
+| **Signatories** (« Signataires ») | Qui peut signer pour le client ([Indiquer qui peut signer pour un client](#mdp-signatories)) (clients seulement) |
 | **Addresses** (« Adresses ») | Ses adresses, la principale en premier |
 | **Banks** (« Banques ») | Ses comptes bancaires et de mobile money. Un numéro de compte reste masqué jusqu'à ce qu'une personne de la finance l'affiche |
 | **Registrations** (« Identifiants légaux ») | Ses numéros fiscaux et de registre du commerce, une ligne par type et par pays : NIU, RCCM et autres |
@@ -179,7 +184,7 @@ contient.
 | **Operations** (« Dossiers ») | Ses dossiers d'opérations, avec leur statut, leur jalon et leur valeur (clients seulement) |
 | **Quote Requests** (« Demandes de devis ») | Toutes les demandes de devis qu'il a faites (clients seulement) |
 | **Financial** (« Factures ») | Ses factures ou, pour un fournisseur, ses factures fournisseur, avec leur statut, leur échéance et leur total |
-| **Portal** (« Accès portail ») | Qui, chez le client, peut se connecter à votre portail client, ce que vous lui avez demandé et les paiements qu'il a signalés (clients seulement, quand votre entreprise dispose du portail) |
+| **Portal** (« Accès portail ») | Qui, chez le client, peut se connecter à votre portail client, ce que vous lui avez demandé et les paiements qu'il a signalés. **Ask the Client** (« Demander au client ») demande un document ou une réponse, par e-mail et sur le portail à la fois (clients seulement, quand votre entreprise dispose du portail) |
 | **Messages** | Ce que le client a écrit depuis le portail (clients seulement) |
 
 Un onglet ou un chiffre d'un domaine que votre rôle ne peut pas ouvrir n'est pas affiché. Un commercial, par
@@ -204,6 +209,7 @@ c'est pertinent, et **Remove** (« Retirer »), qui demande d'abord confirmation
 | **Possible Duplicates** (« Doublons possibles ») | D'autres fiches qui semblent correspondre à la même société, avec **Merge** (« Fusionner ») ([Fusionner un doublon](#mdp-merge)) |
 | **AVL Scorecard** (« Fiche d'évaluation du fournisseur ») | La note d'un fournisseur sur 100, globale et pour la conformité, l'exécution, les réclamations, les litiges, la réactivité et la sécurité (fournisseurs seulement) |
 | **Supplier Terms** (« Conditions fournisseur ») | Les **Payment Methods** (« Moyens de paiement »), **Rating** (« Évaluation »), **Withholding Rate** (« Taux de retenue à la source ») et **Non-Resident** (« Non-résident ») d'un fournisseur (fournisseurs seulement) |
+| **Record Details** (« Détails de la fiche ») | Quand la fiche a été créée, modifiée pour la dernière fois et approuvée, et par qui. Affichée seulement à la personne qui peut approuver dans ce registre |
 
 [Vidéo : l'onglet Overview](video:mdp1-clients-and-suppliers@03:40)
 
@@ -232,8 +238,13 @@ carte de contribuable, son attestation de conformité fiscale et les autres que 
 | **Verification** (« Vérification ») | Si quelqu'un a contrôlé le scan par rapport à l'original |
 | **File** (« Fichier ») | **View** (« Voir ») ouvre le scan ; **Replace** (« Remplacer ») le remplace par un nouveau |
 
-Un document ne compte pour l'activation qu'une fois son scan enregistré et vérifié. Vous pouvez enregistrer
-un document d'abord et joindre le scan plus tard.
+Le document d'un client ne compte pour l'activation qu'une fois son scan enregistré, vérifié et non expiré.
+Celui d'un fournisseur compte dès que son scan est enregistré. Vous pouvez enregistrer un document d'abord et
+joindre le scan plus tard.
+
+Pour un client, deux autres listes peuvent se trouver au-dessus des documents : ce qu'il a envoyé depuis le
+portail, et **Received by Email** (« Reçus par e-mail »), les fichiers joints à ses e-mails
+([Classer un document envoyé par e-mail](#mdp-document-email)).
 
 [Vidéo : les documents et les scans](video:mdp1-clients-and-suppliers@04:19)
 
@@ -266,6 +277,80 @@ demandée, et son fichier part dans [Library · Trash](/library/trash) pour 30 j
 [Vidéo : ajouter un document et son scan](video:mdp1-clients-and-suppliers@05:29)
 [Vidéo : vérifier les documents](video:mdp1-clients-and-suppliers@06:13)
 
+### Demander ses documents à un client {#mdp-document-ask needs="MOD-29 edit or MOD-65 edit"}
+
+1. Ouvrez le client et appuyez sur **Documents**.
+2. Appuyez sur **Request from Client** (« Demander au client »). **Request Documents** (« Demander les
+   documents ») s'ouvre, avec les documents qui manquent encore déjà cochés.
+3. Choisissez la boîte d'envoi et vérifiez l'adresse dans **To** (« À »). Vous pouvez en saisir une autre.
+4. Cochez ce qu'il vous faut. **Other: describe it** (« Autre : précisez lequel ») demande un document qui n'est
+   pas dans la liste, et **Due by (Optional)** (« À fournir avant le (facultatif) ») dit pour quand vous le voulez.
+5. Vérifiez la **Language** (« Langue »), le **Subject** (« Objet ») et le **Message**. La liste des documents est
+   ajoutée sous votre message.
+6. Appuyez sur **Send Request** (« Envoyer la demande »), ou sur le
+   même bouton, qui donne leur nombre, si vous en demandez plusieurs.
+
+Le client reçoit un seul e-mail, et la demande figure aussi sur son portail. Les fichiers qu'il envoie en
+réponse vous reviennent pour vérification.
+
+Si vous n'avez pas de boîte d'envoi, les personnes qui utilisent le portail client ne reçoivent la demande que
+là. Quand il n'y a personne, rien n'est envoyé : appuyez d'abord sur **Connect a Mailbox** (« Connecter une
+boîte aux lettres »).
+
+### Classer un document envoyé par e-mail {#mdp-document-email needs="MOD-03 create, MOD-03 edit"}
+
+**Received by Email** (« Reçus par e-mail »), dans les **Documents** d'un client, liste les fichiers joints à ses
+e-mails que personne n'a encore classés, avec le jour où chacun est arrivé. La ligne indique quand un fichier
+répond à votre demande, et de quel document il s'agit probablement.
+
+1. Appuyez sur **View** (« Voir ») pour lire le fichier, ou sur **Open the Email** (« Ouvrir l'e-mail ») pour lire
+   ce qui l'accompagnait.
+2. Appuyez sur **Match** (« Associer »). La fenêtre d'ajout d'un document s'ouvre, avec le fichier déjà dedans.
+3. Vérifiez le **Type**, indiquez quand il expire, **Expires** (« Expire le »), et appuyez sur **Match**. Le
+   document rejoint la liste.
+4. Une fois que vous l'avez contrôlé, appuyez sur **Verify** (« Vérifier ») sur sa ligne.
+
+Appuyez sur **Not a Document** (« Pas un document ») pour un fichier qui n'est pas un document du client, par
+exemple une image dans une signature. Il quitte la liste, et l'e-mail le conserve.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| No mailbox to send from. (« Aucune boîte aux lettres pour l'envoi. ») | Vous n'avez pas de boîte aux lettres, et personne chez le client n'utilise le portail | Appuyez sur **Connect a Mailbox** (« Connecter une boîte aux lettres »), puis recommencez |
+| Request recorded. TEST mode holds the email: nothing is delivered. (« Demande enregistrée. Le mode TEST retient l'e-mail : rien n'est envoyé. ») | Vous êtes dans TEST, d'où aucun e-mail ne part | Rien |
+| Say which document this is. (« Indiquez de quel document il s'agit. ») | Vous avez associé un fichier sans son type | Choisissez le **Type** |
+
+### Indiquer qui peut signer pour un client {#mdp-signatories needs="MOD-03 edit or MOD-20 edit"}
+
+Seules les personnes listées dans **Signatories** (« Signataires ») peuvent accepter un devis ou signer un
+document en ligne pour le client. Le code de signature part à leur propre adresse e-mail, et à aucune autre.
+
+1. Ouvrez le client et appuyez sur **Signatories**.
+2. Appuyez sur **+ Add** (« + Ajouter »). ![L'ajout d'une personne qui peut signer pour un client](shot:mdp-client-signatory)
+3. Choisissez la personne dans **Copy From a Contact** (« Copier depuis un contact »), ou saisissez son **Full
+   Name** (« Nom complet ») et son **Email** (« E-mail »). Le nom doit être celui qu'elle écrit quand elle signe.
+   Les accents, les majuscules et l'ordre des noms ne comptent pas.
+4. Sous **May Sign** (« Peut signer »), ne laissez cochés que les documents qu'elle peut signer : **Quotations**
+   (« Devis »), **Transit Orders** (« Ordres de transit »), **Delivery Notes** (« Bons de livraison »), **Any
+   Other Paper** (« Tout autre document »). Un magasinier, par exemple, ne signe que les bons de livraison.
+5. Appuyez sur **Add Signatory** (« Ajouter un signataire »).
+
+Les trois points d'une personne contiennent **Edit** (« Modifier »), **Stop Signing** (« Retirer le droit de
+signer ») et **Remove** (« Retirer »). Ce qu'elle a signé reste signé. **Let Them Sign Again** (« Rendre le droit
+de signer ») lui rend ce droit.
+
+Quand une personne qui n'est pas dans la liste essaie de signer, elle est refusée et la personne qui s'occupe du
+client reçoit une alerte. L'alerte ouvre cet onglet avec cette personne prête à être ajoutée. Un prospect a le
+même onglet, et ses signataires le suivent quand il devient client.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Nobody can sign online for this company yet (« Personne ne peut encore signer en ligne pour cette société ») | La liste est vide | Appuyez sur **+ Add** (« + Ajouter ») |
+| Choose at least one paper. (« Choisissez au moins un document. ») | Rien n'est coché sous **May Sign** (« Peut signer ») | Cochez ce qu'elle peut signer |
+
 ## Les actions sur un client ou un fournisseur {#mdp-lifecycle screen=/master/clients needs="MOD-03 edit or MOD-04 edit"}
 
 Tout ce que vous faites sur un client ou un fournisseur, en dehors de la modification de ses informations, se
@@ -276,8 +361,8 @@ trouve dans le ⋮ en haut de sa page, **Client Actions** (« Actions sur le cli
 
 | Action | Ce qu'elle fait | Proposée quand |
 |---|---|---|
-| **Verify** (« Vérifier ») | Enregistre que ses documents ont été contrôlés par rapport aux originaux | Chaque document obligatoire a un scan vérifié, et la fiche n'est pas encore vérifiée |
-| **Activate** (« Activer ») | La rend utilisable sur les dossiers, les devis, les factures ou les bons de commande | Elle est en brouillon, à vérifier, suspendue ou désactivée |
+| **Verify** (« Vérifier ») | Enregistre que ses documents ont été contrôlés par rapport aux originaux | Chaque document obligatoire a un scan vérifié et non expiré, et la fiche n'est pas encore vérifiée |
+| **Activate** (« Activer ») | La marque active une fois ses documents et ses informations complets. Seul un fournisseur actif et vérifié peut recevoir un bon de commande | Elle est en brouillon, à vérifier, suspendue ou désactivée |
 | **Convert to Supplier** (« Convertir en fournisseur ») ou **Convert to Client** (« Convertir en client ») | Crée la même société dans l'autre registre | Elle n'a pas encore d'équivalent, et vous avez le droit d'ajouter des fiches dans l'autre registre |
 | **View Supplier** (« Voir le fournisseur ») ou **View Client** (« Voir le client ») | Ouvre son équivalent | Elle en a un, et vous pouvez ouvrir ce registre |
 | **Unblock** (« Débloquer ») | Lève un blocage | Elle est bloquée |
@@ -294,13 +379,18 @@ d'abord confirmation.
 ### Activer un client ou un fournisseur {#mdp-activate needs="MOD-03 edit or MOD-04 edit"}
 
 1. Ouvrez la fiche. Dans **Overview** (« Vue d'ensemble »), lisez **Required to Activate** (« Requis pour l'activation ») : chaque ligne est un document ou un champ qui lui manque encore, par exemple *Legal name not
-   set* ou *Missing Business Licence / RCCM*.
+   set* ou *Missing Business Licence / RCCM*. Appuyez sur un document pour ouvrir **Documents**.
 2. Ajoutez ce qui manque : la raison sociale avec **Edit** (« Modifier »), chaque document avec son scan dans
    **Documents** ([Ajouter un document](#mdp-document-add)).
-3. Quand **Required to Activate** a disparu, appuyez sur le ⋮ puis sur **Activate** (« Activer »).
+3. Pour un client, chaque document obligatoire doit aussi être vérifié et non expiré. Appuyez sur **Verify**
+   (« Vérifier ») sur sa ligne, ou remplacez celui qui a expiré : il s'affiche parmi les problèmes de
+   conformité, pas sous **Required to Activate**.
+4. Quand **Required to Activate** a disparu et qu'aucun document obligatoire n'a expiré, appuyez sur le ⋮ puis sur **Activate** (« Activer »).
 
-S'il manque encore quelque chose, l'activation est refusée et ce qui manque est indiqué en haut de la page, par
-exemple *Missing Business Licence / RCCM. Legal name not set.* Rien ne change tant que la liste n'est pas vide.
+S'il manque encore quelque chose, l'activation est refusée et ce qui manque est listé en haut de la page. Appuyez
+sur un document de cette liste pour ouvrir **Documents**. Rien ne change tant que la liste n'est pas vide.
+
+Un client qui n'est pas encore actif peut tout de même accepter un devis et avoir un dossier ouvert.
 
 Dans TEST, la fiche est active aussitôt. Dans LIVE, l'écran affiche **Sent for approval** (« Envoyé pour
 approbation ») et la fiche devient active quand votre approbateur l'approuve.
@@ -387,8 +477,8 @@ archivé, jamais supprimé.
 |---|---|---|
 | Client activated (« Client activé »), Supplier activated (« Fournisseur activé ») | La fiche est active (dans TEST, ou après approbation dans LIVE) | Rien |
 | Sent for approval (« Envoyé pour approbation ») | L'action attend l'approbateur de votre entreprise (LIVE seulement) | Rien : vous êtes prévenu quand elle est tranchée |
-| Missing Business Licence / RCCM. Legal name not set. (« Registre du commerce (RCCM) : à fournir. Raison sociale non renseignée. »), par exemple | L'activation est refusée : ces éléments manquent encore | Ajoutez chacun d'eux, puis appuyez de nouveau sur **Activate** (« Activer ») |
-| Cannot verify yet: every required document needs a verified scan on file. (« Vérification impossible pour l'instant : chaque document obligatoire doit avoir un scan vérifié. ») | Un document obligatoire n'a pas de scan vérifié | Joignez-le et vérifiez-le dans **Documents** |
+| This client cannot be activated yet. Put these right first: (« Ce client ne peut pas encore être activé. À régler d'abord : ») | L'activation est refusée : les lignes en dessous manquent encore, par exemple *Business Licence / RCCM not checked yet* | Réglez chacune d'elles, puis appuyez de nouveau sur **Activate** (« Activer ») |
+| Cannot verify yet: every required document needs a verified scan on file that has not expired. (« Vérification impossible pour l'instant : chaque document obligatoire doit avoir un scan vérifié et non expiré. ») | Un document obligatoire n'a pas de scan vérifié, ou a expiré | Joignez-le et vérifiez-le dans **Documents** |
 | This client is blocked. Unblock it before verifying it. (« Ce client est bloqué. Débloquez-le avant de le vérifier. ») | Une fiche bloquée ne peut pas être vérifiée | Appuyez d'abord sur **Unblock** (« Débloquer ») |
 | A block reason is required. (« Indiquez le motif du blocage. ») | **Block** (« Bloquer ») exige une raison | Écrivez pourquoi |
 | Only a draft client can be discarded. Deactivate instead. (« Seul un client à l'état de brouillon peut être supprimé. Désactivez-le plutôt. ») | La fiche n'est plus un brouillon | Appuyez sur **Deactivate** (« Désactiver ») |
@@ -733,6 +823,7 @@ chaque document qu'elles émettent.
 
 | Élément | Ce qu'il montre |
 |---|---|
+| **Sort by** (« Trier par ») | Trie la liste par code, par nom ou par dernière modification |
 | La liste | Chaque société par code et par nom, par exemple *SBX · Smart Logistics Sandbox SARL*, avec son statut |
 | **New Entity** (« Nouvelle entité ») | Ouvre le formulaire pour en ajouter une ([Ajouter une entité juridique](#mdp-entity-new)) |
 | L'en-tête | Sa raison sociale, son statut, sa forme juridique, son pays et son référentiel comptable, son code et son nom commercial |
@@ -742,15 +833,15 @@ chaque document qu'elles émettent.
 
 | Onglet | Ce qu'il contient |
 |---|---|
-| **Overview** (« Vue d'ensemble ») | Son profil, sa constitution, les valeurs par défaut que reprennent les autres modules (devise, pays de paie, langue, exercice, préfixes, TVA) et ce qu'imprime son papier à en-tête, avec **Use the Main Logo** (« Utiliser le logo principal ») quand elle a son propre logo ([Le logo imprimé](#set-appearance-printed)) |
+| **Overview** (« Vue d'ensemble ») | Son profil, sa constitution, les valeurs par défaut que reprennent les autres modules (devise, pays de paie, langue, exercice, préfixes, TVA) et ce qu'imprime son papier à en-tête, avec **Use the Main Logo** (« Utiliser le logo principal ») quand elle a son propre logo ([Le logo imprimé](#set-appearance-printed)). **Record Details** (« Détails de la fiche »), pour la personne qui peut approuver, dit qui l'a créée et modifiée en dernier |
 | **Identity & Registrations** (« Identité et immatriculations ») | Ses numéros fiscaux et de registre du commerce, une ligne par pays, avec **Add Registration** (« Ajouter une immatriculation ») |
 | **Documents** | Ses statuts, attestations fiscales, licences et assurances, avec **Add Document** (« Ajouter un document »). Cochez des documents pour les partager par e-mail ou les télécharger ensemble |
 | **Tax & Jurisdiction** (« Fiscalité et déclarations ») | Ses immatriculations fiscales et son **Filing Calendar** (« Calendrier des déclarations ») ([Son calendrier des déclarations](#mdp-filing)) |
 | **People & Shareholding** (« Dirigeants et actionnaires ») | Ses actionnaires, avec **Add Shareholder** (« Ajouter un actionnaire »), et ses administrateurs, dirigeants et signataires, avec **Add Person** (« Ajouter une personne ») et **Add Role** (« Ajouter un rôle ») |
 | **Contacts & Addresses** (« Contacts et adresses ») | Ses adresses, le **Registered Office** (« Siège social ») en premier, et ses contacts par département, avec **Add Address** (« Ajouter une adresse ») et **Add Contact** (« Ajouter un contact ») |
 | **Structure** | Sa place dans votre groupe : société mère, participation, consolidation, ses filiales et ses établissements, avec **Edit Structure** (« Modifier la structure ») et **Add Establishment** (« Ajouter un établissement ») |
-| **Banking & Treasury** (« Banque et trésorerie ») | Ses comptes, en lecture seule. Le compte principal est imprimé sur ses documents. **Open Treasury** (« Ouvrir les comptes de trésorerie ») permet de les gérer |
-| **Letterhead** (« En-tête ») | Ce que ses documents impriment en haut et en bas, en français et en anglais, avec **Save Wording and Brand** (« Enregistrer l'en-tête ») |
+| **Banking & Treasury** (« Banque et trésorerie ») | Son compte principal, en lecture seule, et le nombre des autres. **Open Treasury** (« Ouvrir les comptes de trésorerie ») permet de les gérer |
+| **Letterhead** (« En-tête ») | Ce que ses documents impriment en haut et en bas, en français et en anglais, avec **Save Wording and Brand** (« Enregistrer l'en-tête »). Une facture imprime un compte ouvert dans sa propre devise ; le compte choisi sous **Payment Block** (« Bloc de paiement ») passe en premier |
 | **Renewals** (« Documents à renouveler ») | Ce qui a expiré ou expire bientôt : **Expired** (« Expiré »), **Due Now** (« À renouveler maintenant ») et **Approaching** (« Bientôt à renouveler ») |
 | **Working Calendar** (« Calendrier de travail ») | Ses horaires d'ouverture et ses jours fériés, avec **Add a Holiday** (« Ajouter un jour férié ») et **Give This Entity Its Own Calendar** (« Donner à cette entité son propre calendrier ») |
 | **Public Story** (« Présentation publique ») | Si votre site web public la présente, et ce qu'il en dit |
@@ -768,8 +859,10 @@ chaque document qu'elles émettent.
    plus tard), et la **Legal Name** (« Raison sociale »). Le reste peut suivre : son pays et sa **Legal
    Form** (« Forme juridique »), son contact, son **Registered Office** (« Siège social »), sa constitution et son capital, son **Document Prefix**
    (« Préfixe de document »), son **Accounting Framework** (« Référentiel comptable »), sa **Default Currency** (« Devise par défaut »), son **Payroll Country** (« Pays de paie »),
-   **VAT Registered** (« Assujettie à la TVA ») et sa **Parent Entity** (« Société mère ») dans votre groupe. Le **Document Prefix** ouvre les numéros propres
-   à la société, donc chaque société a le sien : `SLAS` et `SLAS-DE`, par exemple.
+   **VAT Registered** (« Assujettie à la TVA »), **VAT on Deposits** (« TVA sur les acomptes ») et sa **Parent Entity** (« Société mère ») dans votre groupe. Le **Document Prefix** ouvre les numéros propres
+   à la société, donc chaque société a le sien : `SBX` et `SBX-DE`, par exemple.
+   Ne choisissez **Yes** (« Oui ») pour **VAT on Deposits** qu'une fois que votre comptable l'a confirmé : la TVA
+   sur l'acompte d'un client est alors comptabilisée le jour où l'argent arrive.
 4. Choisissez l'**Opening Status** (« Statut initial ») : **Draft** (« Brouillon ») pour la compléter plus tard, **Pending Review** (« À vérifier ») ou **Active** (« Actif »).
 5. Appuyez sur **Create Entity** (« Créer l'entité »). Sa page s'ouvre.
 
@@ -849,6 +942,11 @@ indiqué par son immatriculation.
 ```legend mdp-client-documents
 1: Ajoute un document
 2: Un document, son scan et s'il a été contrôlé par rapport à l'original
+```
+
+```legend mdp-client-signatory
+1: Part d'une personne que vous connaissez déjà
+2: Les documents que cette personne peut signer, une case pour chacun
 ```
 
 ```legend mdp-client-actions

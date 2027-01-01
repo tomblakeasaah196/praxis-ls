@@ -83,8 +83,8 @@ to explain where you were.
 
 ## Your Company's Tickets {#sf-tickets screen=/support}
 
-[Support & Feedback](/support) lists every ticket your company has sent, newest first, with who raised
-it. Open it from **Monitor**, then **Support & Feedback**.
+[Support & Feedback](/support) lists the tickets your company has sent, with who raised them. Those sent or
+answered last come first, and the list stops at 200. Open it from **Monitor**, then **Support & Feedback**.
 
 ![Support & Feedback](shot:sf-list)
 
@@ -95,12 +95,12 @@ it. Open it from **Monitor**, then **Support & Feedback**.
 | **Status** | Where it is ([Statuses](#sf-statuses)) |
 | **Raised By** | Who sent it |
 | **Raised** | The day it was sent |
-| **Rating** | Your company's rating of the fix, in stars, or **Rate the Fix** once it is resolved |
+| **Rating** | Your company's rating of the fix, in stars. Empty until someone rates it |
 
 The four figures above the list count the tickets: **Total Tickets**, **Open** (everything not yet
 resolved or declined), **Resolved** and **Declined**. Press a figure to show only those tickets, and press
 it again to show them all. **Search tickets** finds a ticket by its summary, its details, its type or the
-person who raised it.
+person who raised it. The list shows 25 tickets at a time: press **Next** and **Previous** under it for the others.
 
 Tickets are your company's real tickets in LIVE and in TEST alike.
 
@@ -146,9 +146,10 @@ until the first answer.
 When a ticket is **Resolved** or **Declined**, tell the Praxis team how well it was handled. It takes
 two seconds and it tells the team what to do better.
 
-1. Press **Rate the Fix**, on the ticket's row or at the bottom of the ticket.
+1. Press the ticket in the list to open it, then **Rate the Fix** at the bottom of it.
 2. **Rate This Resolution** opens. Press the stars, from one to five. ![Rating the fix](shot:sf-rate)
-3. Press **Submit Rating**. The stars show in **Rating**.
+3. Press **Submit Rating**. The ticket is there again, and the stars show in
+   **Rating** in the list.
 
 [Watch: rating the fix](video:mt2-support@02:58)
 
@@ -161,7 +162,7 @@ two seconds and it tells the team what to do better.
 | No replies yet. When the Praxis team answers, it appears here, and in your notifications. | The Praxis team has not answered yet. | Nothing. You are told when it does. |
 | Praxis replied to your ticket | A notification: the Praxis team answered. | Press it to read the answer. |
 | Praxis is working on your ticket | A notification: the ticket is **In Progress**. | Nothing. |
-| Your ticket is resolved | A notification: it is fixed or answered. | Check it, then press **Rate the Fix**. |
+| Your ticket is resolved | A notification: it is fixed or answered. | Press it to open the ticket, check the fix, then press **Rate the Fix**. |
 | Your ticket was declined | A notification: Praxis will not do it, and says why in the ticket. | Read the reason. Reply if something is missing. |
 
 ## Questionnaires From Praxis {#sf-questionnaires screen=/support}
@@ -276,10 +277,10 @@ device: desktop
 crop: viewport
 marks:
   1: main header button:has-text("Report a Problem") | A new ticket
-  2: button "Show open tickets" | Only what is still open
+  2: button[aria-label^="Open:"] | Only what is still open
   3: searchbox "Search tickets" | Finds a ticket
   4: table :text-is("Raised By") | Who sent it
-  5: button "Rate the Fix" | Rate a resolved ticket
+  5: table :text-is("Rating") | The stars given to a fix
 ```
 
 ```shot sf-thread
@@ -287,7 +288,7 @@ open: /support
 as: brice
 device: desktop
 do:
-  - click: text "The proforma PDF prints the wrong due date"
+  - click: :text-is("The proforma PDF prints the wrong due date"):visible
   - wait: dialog "The proforma PDF prints the wrong due date"
 crop: modal
 marks:
@@ -301,6 +302,8 @@ marks:
 open: /support
 as: brice
 do:
+  - click: :text-is("The proforma PDF prints the wrong due date"):visible
+  - wait: dialog "The proforma PDF prints the wrong due date"
   - click: button "Rate the Fix"
   - wait: dialog "Rate This Resolution"
   - click: button "4 stars"

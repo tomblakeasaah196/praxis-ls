@@ -43,14 +43,15 @@ les revoir tous.
 
 | Colonne | Ce qu'elle montre |
 |---|---|
-| **Number** (« Numéro ») | Le numéro de l'ordre. Un brouillon n'en a pas : c'est l'approbation qui le donne |
+| **Number** (« Numéro ») | Le numéro de l'ordre. Un brouillon n'en a pas, il affiche donc « Ordre de transit pour » son dossier : c'est l'approbation qui donne le numéro. La ligne grise en dessous dit quand l'ordre a changé pour la dernière fois |
 | **File** (« Dossier ») | Le dossier d'opérations concerné |
 | **Client** | Le propriétaire de la marchandise |
 | **Customs Regime** (« Régime douanier ») | Le régime sous lequel la marchandise est déclarée |
 | **Direction** (« Sens ») | **Import** (« Importation ») ou **Export** (« Exportation ») |
 | **Declared Value** (« Valeur déclarée ») | La valeur en douane de la marchandise, dans sa devise |
 | **Status** (« Statut ») | Où en est l'ordre |
-| **View** (« Voir ») | Ouvre l'ordre tel qu'il s'imprime |
+
+**Sort by** (« Trier par ») met la liste dans un autre ordre.
 
 Ce que signifie chaque statut :
 
@@ -88,16 +89,16 @@ Ce que signifie chaque statut :
    | **Currency** (« Devise ») | La devise de cette valeur | Oui |
    | **Insurance Carried By** (« Assurance à la charge de ») | **The client** (« Le client ») ou **Us** (« Nous »). Elle s'imprime comme une clause que le client signe | Oui |
    | **Surveyor Called By** (« Expert désigné par ») | Qui appelle l'expert si la marchandise arrive endommagée | Oui |
-   | **Cargo** (« Marchandise ») | Une ligne par type de marchandise. **Add Line** (« Ajouter une ligne ») en ajoute une | Non |
+   | **Cargo** (« Marchandise ») | Une ligne par type de marchandise, avec sa valeur. **Add Line** (« Ajouter une ligne ») en ajoute une. L'ordre ne peut pas partir en approbation sans une ligne | Non |
    | **Departure Date** (« Date de départ ») | Le jour où la marchandise part, `05/01/2027` | Non |
-   | **Documents Attached** (« Documents joints ») | Cochez ce qui accompagne l'ordre. **Other** (« Autres ») ouvre **Name of the Other Document** (« Nom de l'autre document ») : écrivez lequel, et l'ordre imprime ce nom | Non |
+   | **Documents Attached** (« Documents joints ») | Cochez ce qui accompagne l'ordre. **Other** (« Autres ») ouvre **Name of the Other Document** (« Nom de l'autre document ») : écrivez lequel, et l'ordre imprime ce nom. **Add Another Document** (« Ajouter un autre document ») en ajoute un deuxième | Non |
    | **Special Instructions** (« Instructions particulières ») | Ce que le déclarant ou le chauffeur doit savoir | Non |
 
-5. Appuyez sur **Save Draft** (« Enregistrer le brouillon »). L'ordre est dans la liste, sans numéro pour l'instant.
+5. Appuyez sur **Save Draft** (« Enregistrer le brouillon »). La page de l'ordre s'ouvre. Il n'a pas encore de numéro.
 
 L'étape suivante est de [l'envoyer pour approbation](#ops-transit-submit).
 
-#### Messages You May See
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
@@ -117,11 +118,12 @@ Tout ce qui concerne un ordre, avec un seul bouton principal : la prochaine chos
 | Partie | Ce qu'elle montre |
 |---|---|
 | Les quatre étapes | Où en est l'ordre : **Prepare** (« Préparer »), **Approve** (« Approuver »), **Send and Sign** (« Envoyer et signer »), **Signed** (« Signé »). La phrase en dessous dit ce qu'il attend |
-| **Signatures** | **Company** (« Société ») : qui a signé pour vous, sa fonction et la date. **Client** : qui a signé pour lui, en ligne ou sur papier |
-| **Details** (« Détails ») | L'instruction et l'expédition |
+| **Signatures** | **Company** (« Société ») : qui a signé pour vous, sa fonction et la date. **Client** : qui a signé pour lui, en ligne ou à la main |
+| **Details** (« Détails ») | L'instruction, à qui l'ordre est parti, ses versions précédentes et l'expédition |
 | **Cargo** (« Marchandise ») | Les lignes, avec leur total |
-| **Documents** | Ce qui est déjà joint au dossier d'opérations |
+| **Documents** | Ce qui est déjà joint au dossier d'opérations. Les documents que vous ne pouvez pas ouvrir sont seulement comptés |
 | **Related** (« Rattachements ») | Le dossier d'opérations, le client et la marchandise en bref |
+| **Record Details** (« Détails de la fiche ») | Qui a rédigé l'ordre, qui l'a modifié en dernier et qui l'a approuvé. Seules les personnes qui approuvent les ordres le voient |
 
 Les boutons à côté du bouton principal :
 
@@ -164,15 +166,16 @@ Pour modifier l'ordre avant la réponse, appuyez sur **Withdraw** (« Retirer »
 
 ### Approuver et signer un ordre {#ops-transit-approve}
 
-1. Ouvrez l'ordre depuis la notification, ou depuis [Control · Approvals](/control/approvals).
-2. Lisez-le. **View** (« Voir ») le montre tel qu'il s'imprime.
+1. Ouvrez l'ordre depuis la notification, ou appuyez sur **Review** (« Examiner ») sur sa ligne dans [Control · Approvals](/control/approvals).
+   Cette fenêtre montre le document et a les deux mêmes boutons.
+2. Lisez-le. Sur la page de l'ordre, **View** (« Voir ») le montre tel qu'il s'imprime.
 3. Appuyez sur **Approve** (« Approuver »). ![Un ordre qui attend son approbateur](shot:ops-transit-approve)
 4. Confirmez que c'est bien vous : votre empreinte, ou **Use My Password** (« Utiliser mon mot de passe »).
 
 L'ordre a son numéro et votre signature, et la personne qui l'a rédigé est prévenue. Appuyez plutôt sur **Reject** (« Rejeter ») pour
 le renvoyer : le motif que vous écrivez est affiché sur l'ordre.
 
-#### Messages You May See
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
@@ -190,20 +193,37 @@ l'ordre devient **Signed** (« Signé ») et reste verrouillé. Il peut encore �
 
 1. Ouvrez l'ordre approuvé.
 2. Appuyez sur **Send to Client** (« Envoyer au client »). ![La fenêtre Send Transit Order](shot:ops-transit-send)
-3. Vérifiez **To** (« À ») : c'est le contact du client enregistré. Seul un contact enregistré peut signer en ligne.
-4. Vérifiez **Conversation**. **New Conversation** (« Nouvelle conversation ») en commence une. Pour répondre dans une conversation que vous avez déjà avec ce client,
-   appuyez sur le champ et choisissez-la, ou saisissez un mot qu'elle contient pour la chercher. Quand votre conversation sur ce dossier est déjà
-   ouverte, elle est choisie pour vous. L'e-mail part alors comme une réponse, depuis cette boîte et sous le même objet.
-5. Écrivez un **Message** si vous voulez ajouter quelque chose au texte habituel.
-6. Appuyez sur **Send to Client** dans la fenêtre.
+3. Vérifiez **From** (« De »), l'adresse d'où il part, et **To** (« À »), le contact du client enregistré. Seul un contact enregistré
+   peut être invité à signer en ligne.
+4. Vérifiez **Who May Sign** (« Qui peut signer ») : les personnes que le client a nommées. Elles seules peuvent signer. Quand personne n'y est encore,
+   saisissez le **Full Name** (« Nom complet »), le **Role** (« Rôle ») et **Their Email** (« Son e-mail ») de la personne qui peut signer selon le client. **Add Someone** (« Ajouter une personne ») en
+   ajoute une autre.
+5. Pour répondre dans une conversation par e-mail que vous avez déjà avec ce client, cochez **Attach to an Existing
+   Conversation** (« Rattacher à une conversation existante ») et choisissez-la dans **Conversation**. Quand la vôtre est déjà ouverte, elle est choisie pour vous. L'e-mail part
+   alors comme une réponse, sous le même objet. Vous voyez cette case quand vous pouvez envoyer depuis une boîte dans Praxis.
+6. Lisez le **Message**, et modifiez-le si vous voulez. Choisissez la **Language of the email and the PDF** (« Langue de l'e-mail et du PDF »).
+7. Appuyez sur **Send to Client** dans la fenêtre.
 
-L'e-mail porte l'ordre en PDF, et un bouton pour le lire et le signer. Le client confirme avec un code
-envoyé à la même adresse. La page de l'ordre montre à qui il est parti et quand. Vous êtes prévenu dès qu'il signe.
+L'e-mail porte l'ordre en PDF, et un bouton pour le lire et le signer. Le client confirme avec un code, qui part
+à l'adresse e-mail de la personne qui peut signer, quel que soit le destinataire de l'e-mail. La page de l'ordre montre à qui il
+est parti et quand. Vous êtes prévenu dès qu'il signe.
 
-Dans TEST, aucun e-mail ne part et personne ne peut signer en ligne : l'ordre le dit. Pour vous exercer aux étapes suivantes,
-enregistrez la signature comme si elle était donnée sur papier.
+Dans TEST, aucun e-mail ne part et personne ne peut signer en ligne : la fenêtre le dit, et l'ordre avance comme s'il avait été
+envoyé. Pour vous exercer aux étapes suivantes, enregistrez la signature comme si elle était donnée sur papier.
 
-Pour l'envoyer encore une fois, appuyez sur **Transit order actions** (« Actions de l'ordre de transit »), puis sur **Send Again** (« Renvoyer »).
+Pour l'envoyer encore une fois, appuyez sur **Transit order actions** (« Actions de l'ordre de transit »), puis sur **Send Again** (« Renvoyer »). Une fois que le client a signé, il
+s'appelle **Send the Signed Copy** (« Envoyer la copie signée »).
+
+### Confirmer une copie renvoyée par le client {#ops-transit-returned needs="MOD-64 create"}
+
+Le client peut aussi imprimer l'ordre depuis le lien, le signer à la main et renvoyer un scan. Rien n'est signé tant que
+l'un de vous ne l'a pas regardé : la page de l'ordre montre alors qui a renvoyé la copie signée.
+
+1. Appuyez sur **View** (« Voir ») et vérifiez la signature et le tampon.
+2. Appuyez sur **Confirm the Signed Copy** (« Confirmer la copie signée »), et une deuxième fois dans la fenêtre. L'ordre devient **Signed** (« Signé »).
+
+Quand il manque quelque chose, appuyez sur **Refuse the Copy** (« Refuser la copie ») et écrivez **What Is Wrong With It** (« Ce qui ne va pas »). Le client reçoit un e-mail
+avec votre motif et un nouveau lien pour envoyer une autre copie.
 
 ### Enregistrer une signature donnée sur papier {#ops-transit-paper needs="MOD-30 edit"}
 
@@ -213,7 +233,8 @@ Pour l'envoyer encore une fois, appuyez sur **Transit order actions** (« Action
    **Transit order actions**. ![La fenêtre de la copie signée](shot:ops-transit-paper)
 4. Ajoutez la **Signed Copy** (« Copie signée »).
 5. Saisissez **Signed By** (« Signé par »), le nom qui figure sur le tampon du client.
-6. Appuyez sur **Record Signature** (« Enregistrer la signature »).
+6. Vérifiez **Signed On** (« Signé le »), le jour écrit à côté de sa signature. Il s'imprime sur l'ordre à côté de son nom.
+7. Appuyez sur **Record Signature** (« Enregistrer la signature »).
 
 L'ordre devient **Signed**. **View Signed Copy** (« Voir la copie signée ») ouvre la copie.
 
@@ -227,7 +248,8 @@ L'ordre devient **Signed**. **View Signed Copy** (« Voir la copie signée ») o
 4. Appuyez sur **Send** (« Envoyer »).
 
 Chaque personne reçoit son propre lien quand la précédente a signé. Utilisez ceci ou **Send to Client**, pas les deux :
-une seule demande suffit.
+une seule demande suffit. Quand c'est au tour d'un
+collègue, l'ordre le lui dit et son bouton principal est **Sign** (« Signer »).
 
 ### Quand le client refuse {#ops-transit-refused needs="MOD-30 edit"}
 
@@ -242,13 +264,14 @@ Vous êtes prévenu aussitôt, avec son motif, et l'ordre affiche **Refused by t
 
 Il garde son numéro. Les deux signatures sont données de nouveau, car le document a changé.
 
-#### Messages You May See
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
 | This address cannot sign online. « Cette adresse ne peut pas signer en ligne. » | Ce n'est pas un contact du client. L'e-mail part avec le PDF seul | Choisissez un contact, ou ajoutez la personne à la fiche du client dans [Master Data · Clients](/master/clients) |
 | This order is already out for signature with several people. Their links keep working. « Cet ordre est déjà en cours de signature auprès de plusieurs personnes. Leurs liens restent valables. » | **Send for Signature** a été utilisé | Attendez leurs signatures, ou envoyez le PDF seul |
-| This conversation is no longer here. Choose another one, or send a new email. « Cette conversation n'est plus ici. Choisissez-en une autre, ou envoyez un nouvel e-mail. » | Elle a été déplacée, ou vous ne pouvez plus l'ouvrir | Choisissez-en une autre, ou videz le champ |
+| This conversation is no longer here. Choose another one, or send a new email. « Cette conversation n'est plus ici. Choisissez-en une autre, ou envoyez un nouvel e-mail. » | Elle a été déplacée, ou vous ne pouvez plus l'ouvrir | Choisissez-en une autre, ou décochez **Attach to an Existing Conversation** (« Rattacher à une conversation existante ») |
+| The client cannot have signed on a day that is still to come. « Le client ne peut pas avoir signé un jour qui n'est pas encore arrivé. » | **Signed On** est après aujourd'hui | Saisissez le jour écrit à côté de la signature |
 | The email was not delivered. « L'e-mail n'a pas été remis. » | Il n'est pas parti, et la raison est en dessous | Vérifiez l'adresse et renvoyez-le |
 | TEST does not send emails or client links. « TEST n'envoie ni e-mails ni liens clients. » | Vous vous exercez dans TEST | Rien. Dans LIVE, l'e-mail part |
 
@@ -274,7 +297,7 @@ approuver les ordres le voit. Les étapes sont les mêmes :
 
 Une fois la déclaration enregistrée, l'ordre ne peut plus être corrigé.
 
-#### Messages You May See
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
@@ -303,7 +326,7 @@ terminé.
 > **Important:** Un ordre annulé ne peut pas être rouvert. Son numéro est conservé, avec votre motif, et n'est jamais donné
 > à un autre ordre.
 
-#### Related
+#### Voir aussi
 
 - [Approbations](#ctl-approvals) : toutes les demandes qui attendent une décision.
 - [Ma signature](#ws-my-signature) : la signature que portent vos approbations.
@@ -336,8 +359,7 @@ terminé.
 
 ```legend ops-transit-send
 1: Le contact du client enregistré
-2: Commence une conversation, ou répond dans une que vous avez déjà
-3: Vos propres mots, si vous voulez en ajouter
+2: Seules les personnes nommées ici peuvent signer
 ```
 
 ```legend ops-transit-paper

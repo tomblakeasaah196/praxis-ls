@@ -393,12 +393,25 @@ It stands on the training-video tooling and does not copy it:
 - `scripts/video/ground.js` decides where it may run: **a development database on this machine,
   never a deployed site, never a real tenant**;
 - the scene's `prepare` pattern applies the Smart LS look through the product's own branding service,
-  creates the invented cast (`scripts/video/cast.js`) and loads the TEST sample data;
+  creates the invented cast (`scripts/video/cast.js`) and loads the TEST sample data. The sample borrows the
+  names of real companies, which the films keep: for the pictures they become invented ones
+  (`scripts/guide/names.js`), so a chapter writes the invented name. The next film's ground puts them back;
 - pictures are taken **in TEST**, where the sample data is;
 - a fixed clock, so a date in a picture is the same on every run: 01/12/2026 at 10:00, Douala
   (Africa/Douala). Dates on screen read day-first, as the product prints them;
 - hidden before every picture: toasts, the new-version banner, the access banner, focus tooltips,
   the floating button's open list, anything that comes and goes by itself.
+
+**In a cloud session** two commands do all of it: `bash scripts/guide/practice-copy.sh start` (Postgres with
+pgvector, Redis, the client built when its code is newer, a fresh copy, the API and the worker), then
+`bash scripts/guide/practice-copy.sh shots --stale`, with the same flags as above. After a change to a screen,
+`restart` builds it and keeps the data. The copy lives on 01/12/2026 as the pictures do: since 1 January 2027 a
+company created on the real day has no books for the sample's months, and the sample does not load. Its day
+starts at 10:00 in Douala, so after fourteen hours `shots` asks for a `restart`. Redis and the browser keep the
+real clock, the browser in a process of its own (`scripts/guide/browser-server.js`). Several chapters can be
+taken side by side with `--chapter <slug> --no-prepare` once one run has made the ground. A chapter with a
+ground of its own (Praxis AI, Transit Orders) needs one run with it first, and Getting Started runs alone,
+since it invites Nadège again for its pictures.
 
 Captured as PNG at device scale 2 for legibility, stored as WebP (quality 90) through `sharp`, which
 the backend already depends on, so a chapter of thirty pictures stays a few megabytes.
@@ -1277,6 +1290,12 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   Operations. `master-data-services.md` rewritten where it taught publishing a version of the milestones: a service's
   stages are now changed directly. Its two links into `mds1-service-types` (01:18 to 01:59) are taken off, since that
   part of the film still shows the old editor; to be filmed again.
+
+- 01/01/2027 · JBS Praxis with the chat that brings the guide up to date (HLP-08) · `scripts/guide/practice-copy.sh`:
+  the pictures' copy in a cloud session, on the pictures' own day (§6.1). Without it the sample data stopped at
+  "The books have no month for 04/11/2026" from the first day of the year.
+- 01/01/2027 · JBS Praxis, same chat · No real company in a picture: the sample's borrowed names become invented ones
+  for the pictures (`scripts/guide/names.js`, §6.1). The sample data and the films keep theirs (decision D4 of 15/12/2026).
 
 ## 16 · Why the guide is a gate
 

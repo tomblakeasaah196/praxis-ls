@@ -58,7 +58,7 @@ sur tous vos appareils. Si vous n'en avez jamais choisi, celle sur laquelle vous
 1. Appuyez sur **Enter workspace** (« Entrer dans l'espace de travail »).
 2. Saisissez votre **Email** (« E-mail »).
 3. Saisissez votre **Password** (« Mot de passe »). Appuyez sur **Show password** (« Afficher le mot de passe ») (l'œil) pour vérifier ce que vous avez tapé.
-4. Appuyez sur **Sign in** (« Se connecter »). Praxis s'ouvre sur votre écran d'accueil.
+4. Appuyez sur **Sign in** (« Se connecter »). Praxis s'ouvre sur votre écran d'accueil, ou sur la page ou la fiche dont vous avez suivi le lien.
 
 > **Tip:** Praxis se souvient de vous sur cet appareil. La prochaine fois, il peut vous proposer un moyen
 > plus rapide de vous connecter : voir [Se connecter plus vite](#gs-quicker-ways).
@@ -129,8 +129,8 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 | Élément | À quoi il sert |
 |---|---|
 | Le ruban | Praxis regroupé par type de travail : **Monitor** (« Pilotage »), **Configure** (« Configuration »), **Empower** (« Équipes »), **Engage** (« Commercial »), **Fulfil** (« Exploitation ») et **Transact** (« Finances ») |
-| La ligne en dessous | Ce que contient le flux de travail choisi : ses domaines, par exemple **Control Tower** (« Tour de contrôle ») et **My Workspace** (« Mon espace de travail ») sous **Monitor**, ou les pages d'un domaine, par exemple **Invoices** (« Factures ») sous **Billing** (« Facturation ») |
-| Le rail | À gauche : précédent et suivant, les domaines que vous gardez à portée de main, **My Notes** (« Mes notes », [votre carnet privé](#ws-notes)), **Report a Problem** (« Signaler un problème »), **Search** (« Rechercher »), **Messages** et **Help** (« Aide »). Appuyez sur **Edit shortcuts** (« Modifier les raccourcis ») pour choisir ce qu'il contient |
+| La ligne en dessous | Ce que contient le flux de travail choisi : ses domaines, par exemple **Control Tower** (« Tour de contrôle ») et **My Workspace** (« Mon espace de travail ») sous **Monitor**, ou les pages d'un domaine, par exemple **Invoices** (« Factures ») sous **Billing** (« Facturation »). Celui où vous êtes est mis en évidence. Quand il n'y a pas assez de place, les trois points au bout de la ligne les listent tous |
+| Le rail | À gauche : **Back** (« Page précédente ») et **Forward** (« Page suivante », [Revenir en arrière et repartir en avant](#gs-back-forward)), **Control Tower**, **Search** (« Rechercher »), les domaines que vous gardez à portée de main, **My Notes** (« Mes notes », [votre carnet privé](#ws-notes)), **Report a Problem** (« Signaler un problème »), **Praxis AI** (« IA Praxis ») si votre entreprise l'a activée, **Messages** et **Help** (« Aide »). Appuyez sur **Edit shortcuts** (« Modifier les raccourcis ») pour choisir ce qu'il contient |
 | **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec Ctrl+K](#gs-search)) |
 | **Clock In** (« Pointer ») | Enregistre le début de votre journée de travail, si votre entreprise l'utilise |
 | **LIVE** et **TEST** | Les données sur lesquelles vous travaillez ([LIVE et TEST](#gs-live-test)) |
@@ -148,6 +148,49 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 3. Pour changer de domaine, appuyez sur le nom du domaine au début de cette ligne et choisissez-en un autre,
    par exemple **Costing** (« Coûts »).
 
+Quand un ancien lien ou une adresse mal tapée ne mène nulle part, **Page Not Found** (« Page introuvable »)
+affiche l'adresse. Appuyez sur **Go Back** (« Retour ») pour revenir là où vous étiez, ou sur **Home** (« Accueil »).
+
+### Revenir en arrière et repartir en avant {#gs-back-forward}
+
+Les deux flèches en haut du rail parcourent vos étapes, de la plus récente à la plus ancienne. Une flèche est grise
+quand il n'y a rien de ce côté. Placez le pointeur dessus pour lire où elle mène.
+
+1. Appuyez sur **Back** (« Page précédente ») pour revenir à votre dernière étape. La page s'ouvre là où vous
+   l'aviez laissée, et une liste garde sa recherche et ses filtres.
+2. Appuyez sur **Forward** (« Page suivante ») pour repartir dans l'autre sens.
+3. Pour sauter plusieurs étapes, gardez la flèche appuyée un instant, ou faites un clic droit dessus. Vos étapes
+   s'affichent, la plus proche en premier : appuyez sur celle que vous voulez.
+
+Ce que les flèches retiennent :
+
+- Chaque page, chaque fiche et chaque onglet que vous ouvrez est une étape. La liste nomme l'onglet à côté de sa
+  page, par exemple *Notifications · Préférences*.
+- Une recherche, un filtre ou une autre page de la même liste n'est pas une étape à part. Sur quelques pages, par
+  exemple un devis en cours de rédaction, les onglets non plus.
+- Revenir en arrière, puis ouvrir autre chose, vide **Forward**.
+- Les 50 dernières étapes sont gardées, pour vous seul et pour cette fenêtre seulement.
+- La liste est vide après une déconnexion, et quand vous fermez Praxis puis le rouvrez. Recharger la page la
+  garde.
+
+Si vous avez saisi quelque chose qui n'est pas enregistré, **Back** pose une question avant de le perdre. Sur une
+page, c'est **Leave without saving?** (« Quitter sans enregistrer ? »). Dans une fenêtre ouverte, c'est **Close
+without saving?** (« Fermer sans enregistrer ? »). Appuyez sur **Keep Editing** (« Continuer à modifier ») pour
+rester : ce que vous avez saisi est toujours là. Appuyez sur **Leave Without Saving** (« Quitter sans enregistrer »)
+ou sur **Close Without Saving** (« Fermer sans enregistrer ») pour partir. Une fenêtre pose la même question quand
+vous appuyez sur sa croix, sur `Esc` ou en dehors d'elle.
+
+> **Tip:** `Alt+←` revient en arrière et `Alt+→` repart en avant (`⌘[` et `⌘]` sur Mac), quand vous n'êtes pas en
+> train de taper dans un champ.
+
+Sur un téléphone, il n'y a pas de rail : utilisez le retour du téléphone. Il suit les mêmes étapes et pose la même
+question.
+
+Sous les deux flèches, l'anneau relit les données de votre écran. Il se vide à mesure que ce que vous voyez
+vieillit. Gardez-le appuyé, ou faites un clic droit dessus, pour **Refresh data** (« Actualiser les données »),
+**Reload app** (« Recharger l'application ») et, quand une nouvelle version attend, **Reload into new version**
+(« Recharger avec la nouvelle version »).
+
 ### Sur un téléphone {#gs-find-your-way-phone}
 
 Sur un téléphone, les six flux de travail sont en bas de l'écran et **Search** (« Rechercher ») est en haut.
@@ -157,12 +200,57 @@ Sur un téléphone, les six flux de travail sont en bas de l'écran et **Search*
 1. Appuyez sur un flux de travail en bas, par exemple **Transact** (« Finances »). Ses domaines s'ouvrent
    par-dessus l'écran.
 2. Appuyez sur le domaine voulu.
-3. Appuyez sur **Quick actions** (« Actions rapides »), le bouton rond au-dessus de la barre, pour **Clock In** (« Pointer »), **My Notes** (« Mes notes »), **Messages** et
-   **Help** (« Aide »). Faites-le glisser s'il cache quelque chose.
+3. Appuyez sur **Quick actions** (« Actions rapides »), le bouton rond au-dessus de la barre, pour **Clock In** (« Pointer »), **My Notes** (« Mes notes »), **Praxis AI** (« IA Praxis ») si votre entreprise
+   l'a activée, **Messages** et **Help** (« Aide »). Faites-le glisser s'il cache quelque chose.
 4. Appuyez sur vos initiales en haut à droite pour ouvrir votre compte. À côté de **Language** (« Langue »),
    appuyez sur **EN** ou **FR** pour changer la langue de Praxis.
 
 [Vidéo : l'espace de travail sur un téléphone](video:p1-first-steps@06:46)
+
+## Listes et documents {#gs-lists-papers}
+
+La plupart des écrans de Praxis fonctionnent de la même façon : une liste de fiches, puis la page de celle que vous
+ouvrez. Apprenez-le une fois, et vous le savez partout.
+
+### Ouvrir une fiche depuis une liste {#gs-open-record}
+
+1. Ouvrez une liste, par exemple [Operations · Files](/operations/files) (« Dossiers »).
+2. Pour trouver une fiche, tapez dans le champ de recherche au-dessus de la liste. Quand il y a des chiffres en haut,
+   appuyez sur l'un d'eux pour ne voir que ces fiches, et appuyez à nouveau dessus pour les voir toutes.
+3. Appuyez n'importe où sur la ligne de la fiche. La fiche s'ouvre.
+4. Appuyez sur **Back** (« Page précédente ») pour revenir à la liste, là où vous l'aviez laissée.
+
+Les lignes n'ont pas de boutons d'action : ce que vous pouvez faire avec une fiche se trouve sur la fiche elle-même.
+Quelques listes gardent un bouton sur la ligne, pour la prochaine chose à faire, par exemple **Review**
+(« Examiner ») dans [Control · Approvals](/control/approvals) (« Approbations »).
+
+Une longue liste s'affiche une page à la fois : appuyez sur **Next** (« Suivant ») et sur **Previous**
+(« Précédent ») en dessous. Quand une liste a **Sort by** (« Trier par »), choisissez-y son ordre, ou appuyez sur le
+titre d'une colonne qui porte une flèche. Beaucoup de listes indiquent sous le nom de chaque fiche le jour de sa
+dernière modification, par exemple "Mise à jour le 01 déc. 2026".
+
+### Utiliser les boutons d'un document {#gs-worksheet}
+
+Un devis, un ordre de transit, un calcul de coûts, une demande de paiement, une facture : chaque document a sa
+propre page, avec les mêmes boutons en haut. Vous ne voyez que ceux que vous pouvez utiliser : un collègue peut en
+voir d'autres.
+
+![Les boutons en haut d'un document](shot:gs-worksheet)
+
+| Bouton | Ce qu'il fait |
+|---|---|
+| Le bouton principal, en couleur | Votre prochaine étape, par exemple **Send for Approval** (« Envoyer pour approbation »). Quand c'est au tour de quelqu'un d'autre, il n'y en a pas, et la page dit ce que le document attend |
+| **Approve** (« Approuver ») ou **Validate** (« Valider »), et **Reject** (« Rejeter ») | Ils prennent la place du bouton principal quand le document attend votre décision |
+| **Withdraw** (« Retirer ») | Reprend un document que vous avez envoyé pour approbation, avant qu'il soit décidé |
+| **View** (« Voir ») | Le document tel qu'il s'imprime |
+| Le crayon, **Edit** (« Modifier ») | Modifie le document, tant que c'est possible |
+| Le cadenas ouvert, **Request Unlock** (« Demander le déverrouillage ») | Demande de rouvrir un document verrouillé |
+| Les trois points | Tout le reste, par exemple **Print** (« Imprimer ») et **History** (« Historique »). Ce qui ne peut pas être annulé vient en dernier, en rouge |
+
+1. Ouvrez le document depuis sa liste.
+2. Lisez où il en est, à côté de son nom.
+3. Appuyez sur le bouton principal pour passer à l'étape suivante. Ce qui déplace de l'argent ou ne peut pas être
+   annulé vous demande d'abord de confirmer.
 
 ## Rechercher avec Ctrl+K {#gs-search}
 
@@ -189,7 +277,8 @@ exemple **New invoice** (« Nouvelle facture »). Elle ne montre que ce que vous
 
 **LIVE**, c'est le vrai travail de votre entreprise. **TEST** est une copie d'entraînement de votre espace,
 avec des données d'exemple : tout ce que vous faites dans TEST reste dans TEST. Servez-vous-en pour
-apprendre, ou pour essayer quelque chose avant de le faire pour de vrai.
+apprendre, ou pour essayer quelque chose avant de le faire pour de vrai. Ne saisissez
+pas de vrai travail dans TEST : il n'arrive jamais dans LIVE.
 
 Le chat, les appels et les e-mails sont la seule exception : ce sont vos vrais échanges, dans LIVE comme dans TEST,
 parce que les personnes qui s'y trouvent sont réelles. Un message envoyé depuis TEST arrive bien chez votre
@@ -202,18 +291,22 @@ d'entraînement fait dans TEST n'est jamais publié dans le chat.
 
 1. En haut, appuyez sur **TEST** pour aller dans TEST, ou sur **LIVE** pour revenir. Sur un téléphone,
    appuyez sur le badge LIVE ou TEST en haut.
-2. Une fenêtre vous demande de confirmer. Appuyez sur le bouton qui confirme le changement, ou sur **Stay in LIVE** pour
-   rester où vous êtes.
+2. Une fenêtre vous demande de confirmer, avec LIVE en vert et TEST en rouge. Appuyez sur **Switch to TEST** (« Passer en
+   TEST ») ou sur **Switch to LIVE** (« Passer en LIVE »), ou sur l'autre bouton, par exemple
+   **Stay in LIVE** (« Rester en LIVE »), pour ne rien changer. Si vous êtes en appel, il continue après le changement, mais le
+   partage de votre écran s'arrête.
 3. Praxis se recharge dans l'autre environnement, sur la même page. Vous restez connecté.
 
-Dans TEST, une bannière en haut de l'écran indique **TEST MODE**. Appuyez sur **Switch to Live** dans cette
+LIVE est en vert et TEST en rouge partout. Dans TEST, une bannière rouge en haut de l'écran indique **TEST MODE**. Appuyez sur **Switch to live** (« Passer en LIVE ») dans cette
 bannière pour revenir.
 
 Si Praxis est ouvert dans plusieurs fenêtres, ou dans l'application installée en plus d'un onglet du
-navigateur, chaque fenêtre reste dans l'environnement qu'indique sa bannière. Quand vous basculez dans une
-fenêtre, les autres vous le signalent : rechargez une fenêtre pour qu'elle suive.
+navigateur, chaque fenêtre reste dans l'environnement qu'elle affiche, même après un rechargement, une mise à jour ou un
+verrouillage de l'écran. Quand vous basculez dans une fenêtre, les autres vous le signalent et ne changent pas.
+Basculez dans chaque fenêtre que vous voulez changer. Une nouvelle fenêtre s'ouvre dans le dernier environnement
+choisi, et une déconnexion remet toutes les fenêtres en LIVE.
 
-> **Important:** Tout ce que vous n'avez pas enregistré est perdu quand vous basculez, car Praxis se
+> **Important:** Ce que vous avez saisi sans l'enregistrer peut être perdu quand vous basculez, car Praxis se
 > recharge. Enregistrez d'abord.
 
 [Vidéo : passer de LIVE à TEST](video:p1-first-steps@02:48)
@@ -227,7 +320,8 @@ a avancé, une connexion depuis un nouvel appareil.
 
 1. Appuyez sur **Notifications** (la cloche) en haut. Vos dernières notifications s'ouvrent.
    **You're all caught up.** (« Vous êtes à jour. ») s'affiche quand il n'y a rien de nouveau.
-2. Appuyez sur une notification pour ouvrir ce qu'elle concerne.
+2. Appuyez sur une notification pour ouvrir ce qu'elle concerne. **Mark all read** (« Tout marquer comme lu ») remet à zéro le
+   compteur de la cloche.
 3. Appuyez sur **View all notifications** (« Voir toutes les notifications ») pour les voir toutes dans
    [My Workspace · Notifications](/workspace/notifications).
 
@@ -258,13 +352,18 @@ journée, ou sur un ordinateur partagé.
 
 Si quelqu'un d'autre a besoin de l'appareil, appuyez sur **Not you?** (« Ce n'est pas vous ? ») pour qu'il se connecte.
 
+Un appel continue pendant que l'écran est verrouillé. Une petite barre affiche sa durée, avec **Mute** (« Couper le
+micro ») et **End Call** (« Raccrocher »), ou **Leave** (« Quitter ») dans un appel de groupe. Si vous appuyez sur **Not you?** pendant un appel, Praxis vous demande
+d'abord de confirmer, car se connecter avec un autre compte y met fin.
+
 [Vidéo : verrouiller l'écran](video:p2-secure-sign-in@03:09)
 
 ### Se déconnecter {#gs-sign-out}
 
 1. Appuyez sur votre nom en haut à droite.
 2. Appuyez sur **Sign out** (« Se déconnecter »).
-3. **Sign out?** (« Se déconnecter ? ») vous demande de confirmer. Appuyez sur **Sign out**.
+3. **Sign out?** (« Se déconnecter ? ») vous demande de confirmer. Appuyez sur **Sign out**. Si vous êtes en appel, la
+   déconnexion y met fin : la fenêtre le dit.
 
 Cet appareil vous reconnaît toujours après la déconnexion, et une clé d'accès ajoutée y reste. Pour retirer
 une clé d'accès d'un appareil, supprimez-la dans [My Workspace · My Security](/workspace/my-security).
@@ -408,6 +507,13 @@ rien. Sauter à la fin ne compte pas comme l'avoir terminée.
 1: La recherche
 2: Les six flux de travail
 3: Quick actions
+```
+
+```legend gs-worksheet
+1: Le bouton principal : la prochaine étape
+2: Le document tel qu'il s'imprime
+3: Demande de le rouvrir
+4: Tout le reste
 ```
 
 ```legend gs-search

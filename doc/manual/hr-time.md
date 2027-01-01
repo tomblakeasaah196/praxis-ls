@@ -2,7 +2,7 @@
 title: People & HR · Time and Conduct
 area: hr
 summary: Who is at work and who is late, corrections, worksites and devices, what a late or absent day costs, leave requests, balances and kinds of leave, and discipline: queries, sanctions and the warnings Praxis prepares.
-covers: client/src/features/hr/attendance.tsx, client/src/features/hr/attendance-history.tsx, client/src/features/hr/attendance-charges.tsx, client/src/features/hr/attendance-bonus.tsx, client/src/features/hr/attendance-day-dialogs.tsx, client/src/features/hr/house-rules.tsx, client/src/features/hr/leave.tsx, client/src/features/hr/leave-request-dialog.tsx, client/src/features/hr/leave-cancel.tsx, client/src/features/hr/leave-settings.tsx, client/src/features/hr/discipline.tsx, client/src/features/hr/discipline-dialogs.tsx, src/modules/hr/attendance, src/modules/hr/leave_allowance, src/modules/hr/hr_query, src/modules/hr/hr_sanction, src/modules/hr/hr_discipline
+covers: client/src/features/hr/attendance.tsx, client/src/features/hr/attendance-history.tsx, client/src/features/hr/attendance-charges.tsx, client/src/features/hr/attendance-bonus.tsx, client/src/features/hr/attendance-day-dialogs.tsx, client/src/features/hr/house-rules.tsx, client/src/features/hr/leave.tsx, client/src/features/hr/leave-request-dialog.tsx, client/src/features/hr/leave-request-facts.tsx, client/src/features/hr/leave-cancel.tsx, client/src/features/hr/leave-settings.tsx, client/src/features/hr/discipline.tsx, client/src/features/hr/discipline-case.tsx, client/src/features/hr/discipline-cases.ts, client/src/features/hr/discipline-forms.tsx, client/src/features/hr/discipline-dialogs.tsx, src/modules/hr/attendance, src/modules/hr/leave_allowance, src/modules/hr/hr_query, src/modules/hr/hr_sanction, src/modules/hr/hr_discipline
 ---
 
 This chapter is about the working day. **Attendance** says who came, when, and what was put right.
@@ -25,6 +25,9 @@ These are the roles a new company starts with. Your company can change them in
 | Super Admin, Management, Finance | Everything on these pages | Nothing here: they see |
 | A person's manager | The leave requests of their own team, in **Approvals** | Their answer to each |
 | Every other role | Only their own attendance, leave and queries, in **My HR** | Their own requests and answers |
+
+Whoever may approve on a page also sees **Record Details** on a leave request or a case: who created it, who
+changed it last, and when.
 
 Nobody decides about themselves. Your own shift, your own leave, a query addressed to you: somebody else
 must do it. The CEO is the one exception, and it is written in the [Audit Log](#ctl-audit).
@@ -93,8 +96,8 @@ every worksite, or from a device nobody has approved ([Clock-In Rules](#time-clo
 1. Open [People & HR · Attendance](/hr/attendance).
 2. In **Held for Approval**, read why it is held and where they were.
 3. Press **Approve**. The shift counts like any other.
-4. If it is not right, press **Reject** and say why. The employee reads your reason, and the shift does
-   not count.
+4. If it is not right, press the three dots on the line, then **Reject**, and say why. The employee
+   reads your reason, and the shift does not count.
 
 The day is worked out again as soon as you decide.
 
@@ -377,8 +380,11 @@ Off**.
 
 ## Leave {#time-leave screen=/hr/leave}
 
-Leave holds every request to be away, for leave or for a mission. It opens on **Pending**: the ones
-nobody has decided. **All** adds the rest.
+Leave holds every request to be away, for leave or for a mission. It opens on **Pending**: the ones nobody
+has decided. The totals above the list show the others when you press them: **Approved**, **Rejected**,
+**Cancelled** and **All Requests**. The search looks for a name, a type of leave or a word of the reason.
+
+Press a request to open it. Everything is done in its window.
 
 ![Requests waiting for an answer](shot:time-leave)
 
@@ -443,10 +449,11 @@ It is approved like any other request, by the same people.
 
 ### End Leave Early or Cancel It {#time-leave-cancel needs="MOD-15 edit"}
 
-1. In **All**, find the approved leave.
-2. If it has begun, press **End Early**. If it has not, press **Cancel**. ![Somebody comes back before the end](shot:time-leave-cancel)
+1. Press **Approved** above the list, then press the leave to open it.
+2. If it has begun, press **End Early**. If it has not, press **Cancel Leave**, or **Cancel Mission** for a
+   mission. ![Somebody comes back before the end](shot:time-leave-cancel)
 3. Say why. The employee is told.
-4. Press **End Early**, or **Cancel Leave** for leave that has not begun.
+4. Press the same button again to confirm.
 
 Leave that has begun keeps the days already taken, and gives back the rest, today included. If it was
 never taken at all, tick **This leave was never taken: give every day back**.
@@ -534,8 +541,11 @@ read the answer, then close it, or follow it with a **sanction**. Everything sta
 
 ![Open cases, and what each is waiting for](shot:time-discipline)
 
-The four numbers at the top open the cases behind them. Below, **Open**, **Closed** and **All** choose the
-list.
+**Open Cases** counts them all. The four totals beside it, one for each stage that waits for somebody, show
+only those when you press them. Below, **Open**, **Closed** and **All** choose the list.
+
+Press a case to open its page: the query, the answer, the sanction, and where the case stands. Everything is
+done there: one main button, which is the next step for you, and the three dots for the rest.
 
 | Stage | What it is waiting for |
 |---|---|
@@ -564,14 +574,14 @@ They are told at once and answer in [My HR](#ws-my-hr-discipline).
 
 ### Write Down an Answer Given on Paper {#time-query-answer needs="MOD-71 edit"}
 
-1. Open the case and press **Record Their Answer**.
+1. Open the case, press the three dots, then **Record Their Answer**.
 2. Copy what they said in **What They Said**, and the day they said it in **Answered On**.
 3. Press **Save Answer**. Their file says it was written down by you.
 
 ### Close a Case With No Sanction {#time-query-close needs="MOD-71 edit"}
 
 1. Open the case and read the answer. ![A query and its answer](shot:time-case)
-2. Press **Close Without Sanction**.
+2. Press the three dots, then **Close Without Sanction**.
 3. If the day had cost them something, tick the box to waive it as well.
 4. Add a **Note** if you want to, then press **Close Query**.
 
@@ -587,7 +597,7 @@ They are told at once and answer in [My HR](#ws-my-hr-discipline).
    |---|---|
    | **Warning**, **Reprimand**, **Demotion** | Goes on their file. It changes nothing else: a new job title or a new pay is changed on their record |
    | **Suspension** | They are away from **From** to **Until**. Attendance reads **Suspended**, and it ends by itself. Their pay is not cut: for that, [suspend them on their record](#people-suspend) |
-   | **Dismissal** | Goes on their file, then [End Employment](#people-end) opens for the last day, the login and the contract |
+   | **Dismissal** | Goes on their file, then [End Employment](#people-end) opens for the last day, the login and the contract. Until they have left, **End Employment** is the main button of the case |
 
 3. Give the **Reason**. The employee reads it.
 4. If they can still answer the query, say **Why This Cannot Wait**. It is kept on the file.
@@ -602,14 +612,14 @@ nothing happens to the employee until the answer.
 1. In **Awaiting Approval**, open the case. ![A suspension waiting for approval](shot:time-sanction-approve)
 2. Press **Approve** and confirm. It takes effect from its first day, and the employee is told. Until that
    day the sanction reads **Upcoming**.
-3. To refuse, press **Decline** and say why. Whoever recorded it is told, the query opens again, and
-   the employee never knew.
+3. To refuse, press **Reject** and say why. Whoever recorded it is told, and the employee never knew. The query
+   opens again, so that another decision can be taken. A sanction with no query before it reads **Declined**.
 
 [Watch: approving a suspension](video:emp3-time-and-conduct@05:46)
 
 ### Lift a Sanction {#time-sanction-lift needs="MOD-71 edit"}
 
-1. Open the case and press **Lift Sanction**.
+1. Open the case, press the three dots, then **Lift Sanction**.
 2. Confirm. It ends today, stays on their file as lifted, and the employee is told.
 
 It cannot be put back in force. Lifting a dismissal does not bring the person back: that is [Bring Back
@@ -636,7 +646,7 @@ counts. The employee knows nothing of it: it is for HR to issue it, change it or
    ![A warning prepared from three queries](shot:time-prepared)
 2. Press **Review and Issue**. Change the words, or choose another sanction.
 3. Press **Issue Sanction**. The queries behind it close with it.
-4. If the answers convince you, press **Drop Warning** and say why. Nothing goes on their file, and the
+4. If the answers convince you, press the three dots, then **Drop Warning**, and say why. Nothing goes on their file, and the
    count starts again from zero.
 
 [Watch: a warning Praxis prepared](video:emp3-time-and-conduct@05:23)
@@ -716,7 +726,7 @@ do:
   - wait: 800
 crop: modal
 marks:
-  1: textbox "Search for the worksite address" | Find it by its address
+  1: searchbox "Search for the worksite address" | Find it by its address
   2: button "Use My Current Location" | You are standing there
 ```
 
@@ -830,8 +840,8 @@ crop: viewport
 marks:
   1: button "New Request" | Record leave for somebody
   2: button "Leave Settings" | The kinds of leave
-  3: button "All" | The decided ones too
-  4: button "Approve" | It is your turn to decide
+  3: css=button[aria-label^="All Requests"] | The decided ones too
+  4: text "Arlette Nkoulou" | Press a request to open it
 ```
 
 ```shot time-leave-decide
@@ -873,10 +883,12 @@ as: clarisse
 env: test
 device: desktop
 do:
-  - click: button "All"
+  - click: css=button[aria-label^="Approved"]
   - wait: 1200
-  - click: tr:has-text("Lydie Abena") button:has-text("End Early")
+  - click: text "Lydie Abena"
   - wait: dialog
+  - wait: 800
+  - click: button "End Early"
   - wait: 800
 crop: modal
 marks:
@@ -907,7 +919,7 @@ crop: viewport
 marks:
   1: button "New Query" | Ask an employee to explain
   2: button "Record Sanction" | With no query before it
-  3: button "Show cases: To Decide" | Only what waits for you
+  3: css=button[aria-label^="To Decide"] | Only what waits for you
 ```
 
 ```shot time-query-new
@@ -931,12 +943,11 @@ env: test
 device: desktop
 do:
   - click: text "Truck left unlocked at the depot"
-  - wait: dialog
-  - wait: 1000
+  - wait: 1500
 crop: viewport
 marks:
-  1: button "Close Without Sanction" | The answer is enough
-  2: button "Sanction" | Follow it with a sanction
+  1: button "Sanction" | Follow it with a sanction
+  2: button "Case actions" | Close it without one, and everything else
 ```
 
 ```shot time-sanction
@@ -963,11 +974,10 @@ env: test
 device: desktop
 do:
   - click: text "Francis Ekwalla"
-  - wait: dialog
-  - wait: 1000
+  - wait: 1500
 crop: viewport
 marks:
-  1: button "Decline" | The query opens again
+  1: button "Reject" | The query opens again
   2: button "Approve" | It takes effect
 ```
 
@@ -978,10 +988,9 @@ env: test
 device: desktop
 do:
   - click: text "Formal warning for repeated lateness."
-  - wait: dialog
-  - wait: 1000
+  - wait: 1500
 crop: viewport
 marks:
-  1: button "Drop Warning" | Nothing goes on their file
-  2: button "Review and Issue" | Change it, then send it
+  1: button "Review and Issue" | Change it, then send it
+  2: button "Case actions" | Drop it: nothing goes on their file
 ```

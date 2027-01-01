@@ -26,16 +26,19 @@
  * in another look is one command.
  *
  * The app must be running on this machine (`npm start`, serving the built client, and `npm run
- * worker`), as for filming (doc/TRAINING_VIDEOS.md §4.1).
+ * worker`), as for filming (doc/TRAINING_VIDEOS.md §4.1). `bash scripts/guide/practice-copy.sh` sets
+ * all of it up in a cloud session, on a clock that stands at the pictures' own day, and
+ * `bash scripts/guide/practice-copy.sh shots <flags>` runs this script on that clock (doc/HELP_CENTER.md §6.1).
  */
 process.env.VIDEO_TENANT = process.env.GUIDE_BRAND || process.env.VIDEO_TENANT || "smartls";
 
+const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { parseChapter } = require("../../packages/shared/guide/parse");
 const src = require("./sources");
 const { dropClockReminder } = require("../video/quiet-reminder");
-const { inEnglish, launch, localArgs } = require("../video/browser");
+const { inEnglish, launch, localArgs, playwright } = require("../video/browser");
 
 /** The fixed clock every picture is taken at (§6.1): 01/12/2026, 10:00 in Douala. */
 const CLOCK = new Date("2026-12-01T10:00:00+01:00");
@@ -101,6 +104,25 @@ function chapters(dir = src.MANUAL_DIR) {
 }
 
 /* ── the browser ─────────────────────────────────────────────────────────── */
+
+/**
+ * The browser. On the practice copy this process runs on the pictures' day (libfaketime, set by
+ * scripts/guide/practice-copy.sh), and a browser cannot: Chromium crawls under it, and Playwright sets the
+ * page's clock from the time of the process that drives it, so with the two on different days the page's
+ * timers never fire and the loading screen stays. The browser and what drives it then run in a process of
+ * their own, on the real clock, and this one connects to it.
+ */
+async function openBrowser(options) {
+  if (!/faketime/.test(process.env.LD_PRELOAD || "")) return launch(options);
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) if (k === "LD_PRELOAD" || k.startsWith("FAKETIME")) delete env[k];
+  const child = spawn(process.execPath, [path.join(__dirname, "browser-server.js"), JSON.stringify(options)], { env, stdio: ["pipe", "pipe", "inherit"] });
+  const address = await new Promise((resolve, reject) => {
+    child.stdout.once("data", (d) => resolve(String(d).trim()));
+    child.once("exit", (code) => reject(new Error(`The browser did not start (exit ${code}).`)));
+  });
+  return playwright().chromium.connect(address);
+}
 
 /** A Locator for a spec target: `button "Post"`, `label "Date"`, `row "DLA-…"`, `dialog`, or CSS. */
 function locate(page, t) {
@@ -560,6 +582,8 @@ async function main() {
     if (work.some((w) => w.item.slug === "praxis-ai")) await require("../video/ai-ground").ensureAiConversations(console.warn);
     // A transit order at each place where somebody has something to do (scripts/video/transit-ground.js).
     if (work.some((w) => w.item.slug === "operations-transit-orders")) await require("../video/transit-ground").ensureTransitOrders(console.warn);
+    // Three files with the stages of today: one to deliver, two delivered (scripts/video/milestone-ground.js).
+    if (work.some((w) => w.item.slug === "operations-milestones")) await require("../video/milestone-ground").ensureMilestones(console.warn);
     // Control's Portal Access (an auditor) and an open access review (Control audit G-01).
     await ground.ensureControlData(console.warn);
     // People & HR: departments with their heads, and four invented people of TEST only (scripts/video/people-ground.js).
@@ -569,12 +593,14 @@ async function main() {
     await require("../video/pay-ground").ensurePayData(console.warn);
     // Brice's own notebook (My Workspace, My Notes), put back as seeded.
     await require("../video/notes-ground").ensureNotesData(console.warn);
+    // No real company in a picture: the sample's borrowed names become invented ones (scripts/guide/names.js).
+    await require("./names").putNames("invented");
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 
   // At device scale 2 a recent Chromium paints only a quarter of a sandboxed frame it runs in a process of
   // its own: the signature card on Email Setup was cut off half way across and half way down.
-  const browser = await launch({ args: [...localArgs(ground.ORIGIN, config.PORT), "--disable-features=IsolateSandboxedIframes"] });
+  const browser = await openBrowser({ args: [...localArgs(ground.ORIGIN, config.PORT), "--disable-features=IsolateSandboxedIframes"] });
   const ctx = { origin: ground.ORIGIN, password: ground.PASSWORD, emailOf: cast.emailOf, ground };
   let failed = 0;
   try {

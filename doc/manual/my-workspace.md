@@ -56,7 +56,7 @@ and the section tabs (**Today**, **Tasks**, **Calendar** and the rest) sit at th
 |---|---|
 | **New Event** | Opens the form to book an event. See [My Workspace · Calendar](/workspace/calendar) |
 | **New Task** | Opens the form to add a task ([Add a Task](#ws-task-new)) |
-| **Awaiting Me** | What waits for your approval, up to eight rows, each with its amount, such as `702 400 XAF`. An invoice says its client, its operations file and its day. Every request waiting on you is here, including those decided on their own screen, such as a salary advance, a held punch or a client's payment proof. Shown if you can open [Control · Approvals](/control/approvals), or when something waits for you by name or on its own screen. **Open Queue** opens the queue |
+| **Awaiting Me** | What waits for your approval, up to eight rows, each with its amount, such as `702 400 XAF`. An invoice says its client, its operations file and its day. Every request waiting on you is here, including those decided on their own screen, such as a salary advance, a held punch or a client's payment proof. Press a row to read the request and answer it here. Shown if you can open [Control · Approvals](/control/approvals), or when something waits for you by name or on its own screen. **Open Queue** opens the queue |
 | **Unread Alerts** | Your unread notifications, up to eight, with **High** or **Normal**, the title and the day. **All Notifications** opens [My Workspace · Notifications](/workspace/notifications) |
 | **The Day** | Your tasks, steps and events for today in time order. Under the title, a count such as 3 task deadlines, 1 step deadline, 2 events |
 | **Recent Activity** | What you did yourself, newest first: **Last 24 hours**, or **Latest actions** when there is nothing that recent |
@@ -97,12 +97,18 @@ On a phone, a row leaves out the event's place and the task's assignee to keep t
 
 1. In **Unread Alerts**, press an alert. It opens what it is about and is marked read. An alert that
    points nowhere you can open is simply marked read.
-2. In **Awaiting Me**, press a row. The approvals queue opens on that approval, with its approve and
-   reject buttons beside it. A request that waits for you as the requester's line manager carries
-   its own **Approve** and **Reject** on the row. A rejection always asks for the reason, which the
-   requester reads. A request decided on its own screen, such as a salary advance or a held punch,
-   opens that screen, where its own buttons are.
-3. When a panel holds more than eight, press the line under it, such as and 4 more, to see the rest.
+2. In **Awaiting Me**, press a row. The request opens in a window over Today: its printed paper when it has
+   one, and its facts beside it. **Open Record** opens the record itself.
+3. Press **Approve**, or **Validate** when the step is a check. To refuse, press **Reject**, write the
+   **Reason for Rejection**, which the requester reads, and press **Reject Request**. Approving some papers
+   also signs them: confirm it's you ([Confirm It's You](#ws-confirm-its-you)).
+4. The next request opens by itself. **Previous Approval** and **Next Approval**, the two arrows at the
+   bottom, go from one to the other, and a count such as 2 of 5 says where you are.
+5. When a panel holds more than eight, press the line under it, such as and 4 more, to see the rest.
+
+A request decided on its own screen, such as a salary advance or a held punch, has **Open to Answer** in the
+window in place of **Approve** and **Reject**: it opens that screen, where its own buttons are. The window is
+the one of Control · Approvals ([Review a Request](#ctl-approval-review)).
 
 Nobody has to keep checking. Whoever can decide is told the moment a request arrives, again after a
 day if it is still waiting, and the CEO is told after two days. The requester is told at each step,
@@ -148,6 +154,8 @@ The line and its amount show to everyone who has cash to account for. The link w
 | Nothing due today | You have no task, step or event today, and nothing late. | Add one with **New Task**, or book an event in the Calendar. |
 | You're all caught up. | You have no unread alert. | Nothing. Older alerts are on [My Workspace · Notifications](/workspace/notifications). |
 | Nothing awaiting your validation or approval. | No approval waits for you. | Nothing. |
+| Nothing else is waiting for you. | You answered the last request in the window. | Nothing. |
+| You asked for this, so somebody else answers it. | The request is your own. | Leave it to your approver. |
 | No receipts owed. | You have no cash to account for. | Nothing. |
 | No activity yet | You have done nothing that is recorded yet. | Nothing. Your actions appear here as you work. |
 | Open Tasks or Calendar for the complete set. | Your day holds more than this list can show. | Press **Tasks** or **Calendar** in that sentence. |
@@ -223,7 +231,7 @@ A card shows, from left to right:
 | A name | Who it is assigned to |
 | A reference, such as *SBX-2026-0001* | The operations file the work is on, and the stage when there is one |
 
-The open task's card is marked with a bar on its left.
+The open task's card is coloured, and so is its title.
 
 The board holds up to 200 tasks. When there are more, a note under it says how many fit, such as 200 of 230
 tasks fit on the board, with a link to **Open the List view**.
@@ -351,7 +359,7 @@ When a request comes from a company that already has an owner, the task goes to 
 | This task is still waiting on another task. Finish it, or override the dependency first. | A task it waits on is not finished. | Finish that task, or press **Override** ([Make a Task Wait for Another](#ws-task-dependency)). |
 | This task is still waiting on 2 other tasks. Finish them, or override the dependencies first. | Several tasks it waits on are not finished. | The same, for each. |
 | Task not found | The task was deleted, or you can no longer see it. | Refresh the page. |
-| No permission for MOD-00A.edit | Your role cannot change tasks. | Ask the person who manages access at your company. |
+| You do not have the right to do this in Control Tower & My Workspace. Ask an administrator. | Your role cannot change tasks. | Ask the person who manages access at your company. |
 | Can't reach the server | Your device is not connected. | Check your connection. Press **Try again**, or wait: it reloads by itself. |
 
 #### Related
@@ -443,6 +451,9 @@ on their [Today](#ws-today).
 The task moves to its column on the board at once. A cancelled task leaves the board; it stays in the List
 view. When a task is marked **Done**, its reminders stop. A blocked task cannot be marked **Done**, but it
 can be cancelled.
+
+A task can ask you to read a text of [Library · Learning](/library/learning). Open the text from the task, and
+press **Mark as Read** there: the task is done. Marking the task **Done** marks the text as read too.
 
 When an operations file is completed or cancelled, the tasks still open on it are cancelled with it and
 its coming events come off the calendar. Everyone on them gets one notification.
@@ -561,7 +572,8 @@ moves the due date forward by the time you were blocked. The ⓘ beside **Blocka
 4. If you know when it should clear, set **Expected to clear by (optional)**.
 5. To tell people, type a name in **Add Person** and pick them, once per person. They get a notification
    they cannot turn off, and a SmartComm message. Press the cross on a name to take it off.
-6. To post it to a SmartComm channel as well, press the channel under Post to a SmartComm channel.
+6. To post it to a SmartComm channel as well, type its name in **Add Channel**, under Post to a SmartComm
+   channel, and pick it. Only the channels you are in are offered. Press the cross on a channel to take it off.
 7. Press **Register Blockage**. The task shows **Blocked**, and the board card shows the note.
 
 A task can carry one blockage at a time. A finished or cancelled task cannot be blocked.
@@ -663,7 +675,7 @@ to those who may use it.
 | This task already has an active blockage. Resolve it before raising another. | A task carries one blockage at a time. | Resolve the first one. |
 | Blockage resolved. The task is unblocked. | The blockage is closed. When the due date moved, it says to when. | Nothing. |
 | Blockage not found on this task, or already resolved | Someone resolved it already. | Refresh the page. |
-| No permission for MOD-00A.delete | The task is not yours, and your role cannot delete other people's tasks. | Ask the person who wrote it, or someone who can delete tasks. |
+| You do not have the right to do this in Control Tower & My Workspace. Ask an administrator. | The task is not yours, and your role cannot delete other people's tasks. | Ask the person who wrote it, or someone who can delete tasks. |
 | This task could not be loaded. | The task could not be read. | Press **Try again**. |
 | Task not found | The task was deleted, or you can no longer see it. | Close the panel and refresh the page. |
 
@@ -1038,7 +1050,7 @@ that you have a reminder. To take it off, open **Remind Me…** again and press 
 1. Press **Note Actions**, then **Send Note…**.
 2. Choose **Whole Note** or **Only Starred Lines**. Read what they will read, and change it as you like: your
    note stays as it is.
-3. Press **Send in Chat**, then **Send** beside the conversation. Or press **Write an Email**, which opens a new
+3. Press **Send in Chat**, then **Send** beside the conversation. **Load More** shows older ones. Or press **Write an Email**, which opens a new
    message with the words in it.
 
 They receive a copy of the words. They cannot open the note, and what you change in it later does not reach them.
@@ -1089,6 +1101,30 @@ came from.
 
 [Watch: asking Praxis AI about your notes](video:nt1-my-notes@08:18)
 
+### Find the Answer to a Question in Learning {#ws-notes-question}
+
+Write a question in a note and Praxis AI finds the page of [Library · Learning](/library/learning) that
+answers it, such as a page of the Customs Code. It gives you the page, never its own opinion of the law.
+
+1. Write the question on a line of its own and end it with a question mark.
+2. Press **Ask Praxis AI** under the line. Looking in Learning shows while it searches.
+3. Read the answer: the name of the text and its page, and the sentence that is on that page. Other pages that
+   may answer are listed under It may also be on.
+4. Press **Open Page 52**, for example, to read the page itself, or **Close**.
+
+The answer is not kept in the note. To keep a sentence, take it from the page
+([Keep a Sentence From a Document](#ws-notes-from-document)). **Ask Praxis AI** shows only when your company has
+switched Praxis AI on.
+
+### Keep a Sentence From a Document {#ws-notes-from-document}
+
+1. Open [Library · Learning](/library/learning), press a text, then **Read**.
+2. Select the sentence, then press **Add to My Notes**. On a computer, My Notes opens beside the page.
+
+The sentence goes into your note as it is printed, with the document and the page under it, such as *Customs
+Code, page 46*. Press that line to go back to the page. **Tidy Up** never changes a sentence you took from a
+document.
+
 ### On a Phone {#ws-notes-phone}
 
 My Notes takes the whole screen. Press the arrow at the top left for your list of notes, and the cross at the
@@ -1132,6 +1168,11 @@ reads them in between.
 | The microphone could not be used. Allow it in your browser settings, or type instead. | Your browser blocks the microphone for Praxis. | Allow it in the browser, or type. |
 | No words were heard. Try again, closer to the microphone. | The recording had no speech in it. | Record it again, closer. |
 | Speaking is not set up for your company yet. Type instead, or ask an administrator to set it up. | Your company has not chosen the service that turns speech into text. | Type, or ask an administrator. |
+| No text in Learning answers this. Try the words the law would use, or the number of the article. | No page of Learning answers your question. | Write the question in other words. |
+| This page is a scan, so its figures are not repeated here. Open it and check them on the page. | The page is a picture, so its figures could have been misread. | Press **Open Page 52**, for example, and read them there. |
+| This page is hard to read, so it is not quoted. Open it to read it yourself. | The page is a poor scan. | Open the page. |
+| You can no longer open this document. | The document a sentence came from is no longer open to you. | Nothing. The sentence stays in your note. |
+| Your note is being put in order. Add the sentence in a moment. | Praxis AI is tidying the note you are writing in. | Wait until it has finished, then press **Add to My Notes** again. |
 | There was nothing to put right. Your note is as you wrote it. | Praxis AI found nothing to correct. | Nothing. |
 | Praxis AI could not put this note in order. Your note is as you wrote it. | What it proposed left a line out or added one, so it was refused. | Try again, or leave the note as it is. |
 | This note is too long to tidy in one go. Split it in two, then tidy each one. | Tidy Up takes a few pages at a time. | Move half of it to a new note. |
@@ -1582,7 +1623,8 @@ open at a time.
 3. Press **Continue**. **Sign the Agreement** opens, with the agreement's number, the **Advance**, the
    **Repayment**, the **First Deduction** and the **Last Deduction**, and the words you sign.
 4. To read the whole agreement, press **Read the Full Agreement**. **Salary Advance Agreement** opens:
-   choose **English**, **French** or **Both**, and press **Print**, **Download PDF** or **Close**.
+   choose **English** or **French**, and press **Print**, **Download PDF** or **Close**. A company that writes
+   its staff papers in one language has no choice to show here.
 5. Under **Your Signature**, check your saved signature. If you have a name stamp, tick **Add My Name
    Stamp** to print it beside your signature.
 6. Press **Apply My Signature**, and confirm it's you ([Confirm It's You](#ws-confirm-its-you)).
@@ -1677,7 +1719,9 @@ who report to you. You are told when scoring starts.
    **Rating**. If you leave it empty, the evidence is used.
 4. If your rating is not the one the records give, write a short reason and press **Save Rating**.
 5. Under **Manager's Comments**, write what went well, what needs attention and what to do next.
-6. Press **Submit Review**. Every KPI needs a rating.
+6. Press **Submit Review**, at the top, and confirm with **Submit Review**. Every KPI needs a rating.
+
+Your comments are kept when you leave the box or close the review. Press the cross to close it and finish it later.
 
 HR releases the results to everybody together. If somebody in your team then disagrees, their review reads
 **Disputed**: press **Answer**, correct a rating if they are right, write **Your Answer** and press
@@ -1812,7 +1856,8 @@ If HR has already asked you for that document, what you send answers their reque
 ### Open a Document {#ws-open-document}
 
 1. Open [My Workspace · My HR](/workspace/my-hr) and press **Documents**.
-2. On the document, press **Open**. The file shows on the page.
+2. On the document, press **Open**. The file shows on the page. **Full Screen** shows a PDF over the whole
+   screen.
 3. Press **Download** to keep a copy, or **Close**.
 
 A document HR holds only on paper has no **Open**: ask HR for a copy.
@@ -1894,45 +1939,53 @@ The row of tabs under the title holds **Payment** and **Purchase**. **Payment** 
 | **Approved, Not Paid** | Your approved requests not paid yet, or paid in part |
 | **Paid** | Your requests paid in full |
 | **New Payment Request** | Asks Finance to pay for something ([Ask for a Payment](#ws-my-requests-new)) |
-| **Reference**, **For**, **Amount**, **Status** and **Raised** | One row per request, newest first. A request gets its number when you submit it |
+| **Reference**, **For**, **Amount**, **Status** and **Raised** | One row per request, newest first, fifty at a time: press **Load More** for older ones. A request gets its number when it is approved. Until then its file, or who it pays, names it, such as *Payment request for SBX-2026-0001, 250 000 XAF* |
 
 Press a row to open the request's worksheet: its lines, what has been paid, and the steps you can take.
 
 ### Ask for a Payment {#ws-my-requests-new}
 
 1. Open [My Workspace · My Requests](/workspace/my-requests) and press **New Payment Request**.
-2. In **Category**, choose **Overhead** for an office expense, or **Operations** for money on an
-   operations file.
-3. For **Operations**, choose the file in **Operations File**. The list holds the files you own and the
-   files where you have an open task. The file's budget shows under it: money on a file is paid from its
-   approved costing.
-4. Fill in **Beneficiary**, and for an overhead request **Cost Centre** and **Justification**. Choose a
-   **Disbursement Method** and fill in what it asks for.
-5. Press **Create & open worksheet**. The request is a draft, and its worksheet opens.
-6. On an operations request, press **Load from budget** to bring in the file's costing lines. On an
-   overhead request, press **Add Line** for each thing the money is for, and fill in its description,
-   quantity and cost.
-7. Press **Save**, then **Submit**. The request goes to Finance, and gets its number.
+2. In **Category**, choose **Operations** for money on an operations file, or **Overhead** for an office
+   expense.
+3. For **Operations**, find the file in **Operations File**. The list holds the files you own and the files
+   where you have an open task. The file's budget shows under it: money on a file is paid from its approved
+   costing. If the costing is not approved yet, you can create the request now as a draft, and submit it once the
+   costing is approved.
+4. Fill in **Beneficiary**, and for an overhead request **Cost Centre** and **Justification**. **Remarks** holds
+   instructions that print on the request. Choose a **Disbursement Method** and fill in what it asks for.
+5. Press **Create and Open**. The request is a draft, and its worksheet opens.
+6. On an operations request, the lines of the approved costing are already there, each with what is left of its
+   budget. If they are not, press **Load From Budget**. Untick the lines you are not asking for, and correct the
+   quantity and the unit cost. On an overhead request, press **Add Line** for each thing the money is for, and
+   fill in its description, quantity and cost.
+7. Press **Save**, then **Submit**, and confirm. The request goes to Finance. It gets its number when it is
+   approved.
 
-> **Tip:** A request that claims more than the file's budget has left can still be submitted with a
-> reason, but Finance cannot approve it until the costing is amended.
+If you close the form before the request is created, this browser keeps what you typed and offers it the next
+time you press **New Payment Request**.
+
+> **Tip:** If the request asks for more than the file's budget has left, Praxis asks why. Write the reason and
+> press **Submit Anyway**. It cannot be approved until the costing is amended.
 
 ### Follow a Request and Reopen It {#ws-my-requests-follow}
 
 1. Open [My Workspace · My Requests](/workspace/my-requests) and press the request.
 2. Its status shows at the top. Finance validates, approves and pays it: those steps are not offered to you.
-3. If Finance rejects it, the reason shows in red. Press **Reopen and correct**, change what was asked,
+   You are told when it is answered.
+3. If Finance rejects it, the reason shows in red. Press **Reopen and Correct**, change what was asked,
    then **Save** and **Submit** again.
-4. When Finance pays you, the payment shows on the worksheet. Press **Acknowledge receipt** to confirm you
-   received it.
+4. When you are given the money, the payment shows under **Disbursement**. Press **Acknowledge Receipt** to
+   confirm you received it. Until then it reads **Not acknowledged**. Only the person who received the money has
+   this button.
 
 ### Justify an Office Advance {#ws-my-requests-justify}
 
 An overhead request paid as a cash advance is accounted for on the request itself. An advance on an
 operations file is accounted for on the file's budget reconciliation instead.
 
-1. Open the paid request and press **Justify**.
-2. For each line, enter what was actually spent.
+1. Open the paid request and press **Justify**. **Submit Justification** opens.
+2. For each line, enter what was actually spent under **Spent**.
 3. For each line that spent money, press **Attach Receipt** and choose the receipt: a PDF, an image, Word
    or Excel, up to 15 MB. **Submit for Checking** stays greyed out until every such line has one.
 4. If you spent less than you were given, declare the rest as returned first
@@ -1958,7 +2011,7 @@ confirms it, and it moves to the **Retirement Ledger**, or sends it back as **Se
 1. Open [My Workspace · My Requests](/workspace/my-requests), press **Payment**, then **Cash Advances**,
    and press the advance.
 2. Press **Justify**. Enter the **Amount** the receipt covers.
-3. In **Operations File**, choose the file the money was spent on. The list holds the files you work on.
+3. In **Operations File**, find the file the money was spent on. The list holds the files you work on.
 4. Under **Proof Document**, press **Attach the receipt or invoice** and choose the file: a PDF, an image,
    Word or Excel, up to 15 MB.
    The document is required.
@@ -1969,9 +2022,9 @@ A proof you filed shows as **Filed**. Finance opens it from its own register.
 
 ### Return Unspent Cash {#ws-my-requests-return}
 
-1. Open the advance and press **Return Unspent Cash**.
+1. Open the advance, press the three dots beside **Justify**, then **Return Unspent Cash**.
 2. In **Cash Box**, choose where you hand the cash back.
-3. Enter the **Amount**, or leave it blank to return the whole open balance.
+3. The **Amount** is all you can still declare. Type less to return a part of it.
 4. Press **Submit for Checking**. Hand the cash in at that box. Once Finance confirms it arrived, it goes
    back into the box in the books and the advance's open balance goes down.
 
@@ -1981,7 +2034,8 @@ offered to you here.
 ## Purchase Requests {#ws-my-requests-purchase screen=/workspace/my-requests?tab=purchase}
 
 **Purchase** lists the purchases you asked for: the **Reference**, the **Justification**, the number of
-**Items**, the **Amount**, the **Status** and when it was **Raised**.
+**Items**, the **Amount**, the **Status** and when it was **Raised**. A request reads **Not yet numbered** until
+it is approved. **Load More** shows older ones.
 
 ### Ask for a Purchase {#ws-my-requests-purchase-new}
 
@@ -1992,7 +2046,11 @@ offered to you here.
    for another.
 4. Press **Create request**. A request without a reason, or a line without an item, is not created: the form
    says what is missing. The request is a draft, and it opens.
-5. Press **Submit**, and confirm. Procurement approves it and raises the order.
+5. Press **Submit**, and confirm. You cannot change the request once it is sent. Procurement approves it and
+   raises the order.
+
+Until you submit it, press **Edit** to correct the draft, then **Save Changes**. A request that was refused
+comes back to you as **Sent Back**, with the reason: correct it the same way, then press **Submit** again.
 
 #### Messages You May See
 
@@ -2001,7 +2059,10 @@ offered to you here.
 | No payment requests yet | You have not asked for a payment. | Press **New Payment Request**. |
 | No cash to account for | You hold no cash advance. | Nothing. |
 | No purchase requests yet | You have not asked for a purchase. | Press **New Purchase Request**. |
-| No file of yours is open | You own no open file and have no open task on one. | Choose **Overhead**, or ask Finance to raise the request for the file. |
+| No operations files yet. | You own no open file and have no open task on one. | Choose **Overhead**, or ask Finance to raise the request for the file. |
+| This file has no costing yet | The file has no budget, so no money can be asked for on it. | Ask whoever prepares the file's costing to create it. |
+| The costing is not approved yet | The file's budget still waits for its approval. | Create the request as a draft. Once the costing is approved, open it, press **Load From Budget**, then **Submit**. |
+| How Is It Paid? | You submit a request with no **Disbursement Method**. | Choose one and press **Save**. |
 | You can raise an operations request only on a file you work on. Ask Finance to raise it for you. | The file is not one you own or have an open task on. | Choose one of your files, or ask Finance. |
 | Choose the operations file this money is for | An operations request needs its file. | Choose the file. |
 | Finance validates, approves and pays a request. You can submit it or reopen it. | You tried a step that is Finance's. | Nothing. Finance decides. |
@@ -2086,7 +2147,9 @@ document, one confirmation covers your next signatures for five minutes.
    computer without one offers **Use my phone**: scan the code with your phone and confirm there.
 3. If you cannot, press **Use My Password**. **Confirm With Your Password** opens. Type your **Password**
    and press **Confirm**.
-4. Without your password, press **Email me a code**. **Enter the code** opens. Type the six-digit code
+4. If the fingerprint or face check was stopped or did not go through, **Not Signed Yet** opens. Press **Try
+   Again**, or **Use My Password**. Closing it signs nothing.
+5. Without your password, press **Email me a code**. **Enter the code** opens. Type the six-digit code
    from the email and press **Sign**. Press **Resend** for a new code.
 
 [Watch: confirming it's you with your password](video:ws2-your-hr@05:05)
@@ -2265,6 +2328,8 @@ plain text when it is about a screen your access does not include.
 2. To mark one, press **Mark Read** on its row. **Read** takes the button's place.
 3. To mark them all, press **Mark All Read** at the top right. The button goes once nothing is unread,
    and the bell's count clears.
+
+Reading an email or a chat in Praxis marks the alerts about it read, yours alone.
 
 [Watch: marking notifications read](video:ws2-your-hr@07:30)
 
@@ -2775,12 +2840,12 @@ as: brice
 do:
   - click: button[title="Send the arrival notice to the client"]
   - click: button "Add a dependency"
-  - wait: textbox "Search a task to wait for"
+  - wait: searchbox "Search a task to wait for"
 crop: viewport
 marks:
   1: region "Waiting on" | The tasks this one waits for
   2: button "Override" | Lets the work go ahead anyway
-  3: textbox "Search a task to wait for" | Finds another task to wait for
+  3: searchbox "Search a task to wait for" | Finds another task to wait for
 ```
 
 ```shot ws-task-children

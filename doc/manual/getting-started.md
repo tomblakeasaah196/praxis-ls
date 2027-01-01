@@ -54,7 +54,7 @@ the one you press here becomes yours.
 1. Press **Enter workspace**.
 2. Type your **Email**.
 3. Type your **Password**. Press **Show password** (the eye) to check what you typed.
-4. Press **Sign in**. Praxis opens on your home screen.
+4. Press **Sign in**. Praxis opens on your home screen, or on the page or the record whose link you followed.
 
 > **Tip:** Praxis remembers you on this device. Next time it may offer a quicker way in: see
 > [Quicker Ways In](#gs-quicker-ways).
@@ -120,8 +120,8 @@ company gave you access to: an area you cannot open is not shown.
 | Part | What it is for |
 |---|---|
 | The ribbon | Praxis grouped by the work you do: **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** and **Transact** |
-| The row below it | What the workflow you picked holds: its areas, such as **Control Tower** and **My Workspace** under **Monitor**, or the pages of one area, such as **Invoices** under **Billing** |
-| The rail | On the left: back and forward, the areas you keep at hand, **My Notes** ([your private notebook](#ws-notes)), **Report a Problem**, **Search**, **Messages** and **Help**. Press **Edit shortcuts** to choose what it holds |
+| The row below it | What the workflow you picked holds: its areas, such as **Control Tower** and **My Workspace** under **Monitor**, or the pages of one area, such as **Invoices** under **Billing**. The one you are on is marked. When there is no room for them all, the three dots at the end list every one |
+| The rail | On the left: **Back** and **Forward** ([Go Back and Forward](#gs-back-forward)), **Control Tower**, **Search**, the areas you keep at hand, **My Notes** ([your private notebook](#ws-notes)), **Report a Problem**, **Praxis AI** when your company has it on, **Messages** and **Help**. Press **Edit shortcuts** to choose what it holds |
 | **Search** | Finds any page, record or action ([Search With Ctrl+K](#gs-search)) |
 | **Clock In** | Records the start of your working day, when your company uses it |
 | **LIVE** and **TEST** | Which data you are working on ([LIVE and TEST](#gs-live-test)) |
@@ -138,6 +138,42 @@ company gave you access to: an area you cannot open is not shown.
 3. To change area, press the area's name at the start of that row and choose another, such as
    **Costing**.
 
+When an old link or a mistyped address leads nowhere, **Page Not Found** shows the address. Press **Go Back** to
+return to where you were, or **Home**.
+
+### Go Back and Forward {#gs-back-forward}
+
+The two arrows at the top of the rail walk through your steps, the latest first. An arrow is grey when there is
+nowhere to go that way. Point at it to read where it leads.
+
+1. Press **Back** to return to your last step. The page opens where you left it, and a list keeps its search and
+   its filters.
+2. Press **Forward** to come the other way.
+3. To go several steps at once, hold the arrow down for a moment, or right-click it. Your steps are listed, the
+   nearest first: press the one you want.
+
+What the arrows remember:
+
+- Every page, every record and every tab you open is a step. The list names the tab beside its page, such as
+  *Notifications · Preferences*.
+- A search, a filter or another page of the same list is not a step of its own. On a few pages, such as a quotation
+  you are writing, neither are the tabs.
+- Going back, then opening something new, empties **Forward**.
+- The last 50 steps are kept, for you alone and for this window only.
+- The list is empty after you sign out, and when you close Praxis and open it again. Reloading the page keeps it.
+
+If you typed something that is not saved, **Back** asks before it is lost. On a page, the question is **Leave
+without saving?**. In a window that is open, it is **Close without saving?**. Press **Keep Editing** to stay: what you
+typed is still there. Press **Leave Without Saving** or **Close Without Saving** to go. A window asks the same
+when you press its cross, press `Esc` or press outside it.
+
+> **Tip:** `Alt+←` goes back and `Alt+→` goes forward (`⌘[` and `⌘]` on a Mac), when you are not typing in a box.
+
+On a phone there is no rail: use the phone's own Back. It takes the same steps and asks the same question.
+
+Under the two arrows, the ring reads the data on your screen again. It empties as what you see gets older. Hold it
+down, or right-click it, for **Refresh data**, **Reload app** and, when one is waiting, **Reload into new version**.
+
 ### On a Phone {#gs-find-your-way-phone}
 
 On a phone, the six workflows are at the bottom of the screen and **Search** is at the top.
@@ -146,13 +182,54 @@ On a phone, the six workflows are at the bottom of the screen and **Search** is 
 
 1. Press a workflow at the bottom, such as **Transact**. Its areas open over the screen.
 2. Press the area you want.
-3. Press **Quick actions**, the round button above the bar, for **Clock In**, **My Notes**, **Messages**
-   and **Help**.
+3. Press **Quick actions**, the round button above the bar, for **Clock In**, **My Notes**, **Praxis AI** when your
+   company has it on, **Messages** and **Help**.
    Drag it if it covers something.
 4. Press your initials at the top right for your account. Beside **Language**, press **EN** or **FR** to
    change the language of Praxis.
 
 [Watch: the workspace on a phone](video:p1-first-steps@06:46)
+
+## Lists and Papers {#gs-lists-papers}
+
+Most of Praxis works the same way: a list of records, then the page of the one you open. Learn it once, and you
+know it everywhere.
+
+### Open a Record From a List {#gs-open-record}
+
+1. Open a list, such as [Operations · Files](/operations/files).
+2. To find a record, type in the search box above the list. Where there are figures at the top, press one to see
+   only those records, and press it again to see them all.
+3. Press anywhere on the record's row. The record opens.
+4. Press **Back** to return to the list, where you left it.
+
+The rows have no action buttons: what you can do with a record is on the record itself. A few lists keep one button
+on the row, for the next thing to do, such as **Review** in [Control · Approvals](/control/approvals).
+
+A long list comes one page at a time: press **Next** and **Previous** under it. Where a list has **Sort by**, choose
+its order there, or press the heading of a column that has an arrow. Many lists show the day each record
+was last changed under its name, such as "Updated 01 Dec 2026".
+
+### Use the Buttons of a Paper {#gs-worksheet}
+
+A quotation, a transit order, a costing, a payment request, an invoice: each paper has its own page, and the same
+buttons at the top of it. You see only those that are yours to press, so a colleague may see others.
+
+![The buttons at the top of a paper](shot:gs-worksheet)
+
+| Button | What it does |
+|---|---|
+| The main button, in colour | Your next step, such as **Send for Approval**. When it is somebody else's turn there is none, and the page says what it waits for |
+| **Approve** or **Validate**, and **Reject** | They take the place of the main button when the paper waits for your decision |
+| **Withdraw** | Takes back a paper you sent for approval, before it is decided |
+| **View** | The paper as it prints |
+| The pencil, **Edit** | Changes the paper, while it can still be changed |
+| The open padlock, **Request Unlock** | Asks to open a locked paper again |
+| The three dots | Everything else, such as **Print** and **History**. What cannot be undone is last, in red |
+
+1. Open the paper from its list.
+2. Read where it stands, beside its name.
+3. Press the main button to take the next step. What moves money or cannot be undone asks you to confirm first.
 
 ## Search With Ctrl+K {#gs-search}
 
@@ -176,7 +253,8 @@ invoice**. It shows only what you can open.
 ## LIVE and TEST {#gs-live-test}
 
 **LIVE** is your company's real work. **TEST** is a practice copy of your workspace, with sample data:
-anything you do in TEST stays in TEST. Use it to learn, or to try something before doing it for real.
+anything you do in TEST stays in TEST. Use it to learn, or to try something before doing it for real. Do not enter
+real work in TEST: it never reaches LIVE.
 
 Chat, calls and mail are the one exception: they are your real ones in LIVE and in TEST alike, because
 the people on them are real. A message you send from TEST reaches your colleague, and in TEST the bell
@@ -188,16 +266,19 @@ still rings for a new message or call. Practice work done in TEST is never poste
 
 1. At the top, press **TEST** to go to TEST, or **LIVE** to come back. On a phone, press the LIVE or
    TEST badge at the top.
-2. A window asks you to confirm. Press the switch button, or **Stay in LIVE** to stay where you are.
+2. A window asks you to confirm, with LIVE in green and TEST in red. Press **Switch to TEST** or **Switch to LIVE**, or
+   the other button, such as **Stay in LIVE**, to change nothing. If you are on a call, it goes on after the switch, but
+   the sharing of your screen stops.
 3. Praxis reloads in the other one, on the same page. You stay signed in.
 
-In TEST, a banner across the top says **TEST MODE**. Press **Switch to Live** in it to go back.
+LIVE is green and TEST is red everywhere. In TEST, a red banner across the top says **TEST MODE**. Press **Switch to live** in it to go back.
 
 If Praxis is open in more than one window, or in the installed app as well as a browser tab, each
-window stays in the one its banner shows. When you switch in one window, the others tell you so:
-reload a window to follow.
+window stays in the one it shows, also after a reload, an update or a locked screen. When you switch in one
+window, the others tell you so and do not change. Switch in each window you want to change. A new window opens in
+the last one you chose anywhere, and signing out starts every window again in LIVE.
 
-> **Important:** Anything you have not saved is lost when you switch, because Praxis reloads. Save it
+> **Important:** What you have typed and not saved can be lost when you switch, because Praxis reloads. Save it
 > first.
 
 [Watch: switching between LIVE and TEST](video:p1-first-steps@02:48)
@@ -211,7 +292,7 @@ sign-in on a new device.
 
 1. Press **Notifications** (the bell) at the top. Your latest notifications open. **You're all caught
    up.** shows when there is nothing new.
-2. Press a notification to open what it is about.
+2. Press a notification to open what it is about. **Mark all read** clears the count on the bell.
 3. Press **View all notifications** to see them all on
    [My Workspace · Notifications](/workspace/notifications).
 
@@ -240,13 +321,17 @@ on a computer you share.
 
 If someone else needs the device, press **Not you?** to sign in as them.
 
+A call goes on while the screen is locked. A small bar shows its time, with **Mute** and **End Call**, or **Leave** in a
+group call. Pressing **Not you?** during a call asks first, because signing in as someone else ends it.
+
 [Watch: locking the screen](video:p2-secure-sign-in@03:09)
 
 ### Sign Out {#gs-sign-out}
 
 1. Press your name at the top right.
 2. Press **Sign out**.
-3. **Sign out?** asks you to confirm. Press **Sign out**.
+3. **Sign out?** asks you to confirm. Press **Sign out**. If you are on a call, signing out ends it: the window says
+   so.
 
 This device still recognises you after you sign out, and a passkey you added stays on it. To take a
 passkey off a device, remove it in [My Workspace · My Security](/workspace/my-security).
@@ -421,6 +506,19 @@ marks:
   1: button "Search" | Search
   2: nav[aria-label="Primary"] | The six workflows
   3: button "Quick actions (drag to move)" | Quick actions
+```
+
+```shot gs-worksheet
+open: /operations/transit-orders/5e0a11ed-7e1e-4c00-8a11-0000000d0002
+as: brice
+device: desktop
+crop: viewport
+sources: client/src/components/worksheet
+marks:
+  1: button "Send to Client" | The main button: the next step
+  2: button "View" | The paper as it prints
+  3: button "Request Unlock" | Asks to open it again
+  4: button "Transit order actions" | Everything else
 ```
 
 ```shot gs-search

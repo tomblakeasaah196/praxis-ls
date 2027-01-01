@@ -2,7 +2,7 @@
 title: Extra Charges on a Sea Import
 areas: sales, operations
 summary: What a sea import costs when its containers stay too long at the port or come back late, before the bill arrives, and how to put it on a costing, a quotation or a PDF.
-covers: client/src/features/commercial/extra-charge-simulations.tsx, client/src/features/commercial/extra-charge-estimate.tsx, client/src/features/commercial/extra-charge-papers.tsx, client/src/features/commercial/extra-charge-rates.tsx, client/src/features/operations/file-extra-charges.tsx, src/modules/commercial/extra_charge_simulation
+covers: client/src/features/commercial/extra-charge-simulations.tsx, client/src/features/commercial/extra-charge-simulation-360.tsx, client/src/features/commercial/extra-charge-estimate.tsx, client/src/features/commercial/extra-charge-papers.tsx, client/src/features/commercial/extra-charge-rates.tsx, client/src/features/operations/file-extra-charges.tsx, src/modules/commercial/extra_charge_simulation
 ---
 
 A container that stays too long at the port costs money every day, and so does an empty container that
@@ -37,6 +37,7 @@ see why:
 | The port's own rates are not confirmed. | Check them against the port's price list, then save them |
 | Some containers have no unloading date, so the ship's arrival is used. | Enter **Discharged** on each container of the file. If there is no box for it, the service counts its containers by type only: see [The Details Tab](#mds-st-details) |
 | Some empty containers came back with no day out of the port, so the day they came back is used. | Enter **Out of Port** on those containers |
+| No container has its own day out of the port, so the day given on the empty container's stage is used for all of them. | Enter **Out of Port** on each container |
 | The destination was not recognised. | Choose the **Destination** yourself |
 | No place of delivery was given, so the port's own area is used. | Enter the place of delivery on the file, or choose the **Destination** yourself |
 | A container type does not say its size, so 40' is used. | Choose a container type that says 20' or 40' |
@@ -45,9 +46,9 @@ Without the word **Estimate**, every rate and every date used is a confirmed one
 
 ## The Extra Charges of a File {#xc-file needs="MOD-29 view"}
 
-Open the file from [Operations · Files](/operations/files) and press **Extra Charges** at the top, or open its
-**Extra Charges** tab. Both show for a sea import, and for road transit to a neighbouring country. You type
-nothing: the figures come from the file.
+Open the file from [Operations · Files](/operations/files), then its **Extra Charges** tab. It is also behind the
+three dots, **Operations file actions**. It shows for a sea import, and for road transit to a neighbouring country.
+You type nothing: the figures come from the file.
 
 | What you see | What it means |
 |---|---|
@@ -56,7 +57,7 @@ nothing: the figures come from the file.
 | **Each Extra Day** | What one more day at the port adds, before VAT |
 | **Estimated Gate-Out** | The day you expect the containers to leave the port. The table counts to that day |
 | **Empty Back After (Days)** | How many days after leaving the port the empty comes back. **Detention** is counted from it |
-| **Try a Discount (%)** | What a discount from the shipping line would save. It is a try: nothing is saved |
+| **Estimated Discount (%)** | The discount you expect from the shipping line on its own charges, **Demurrage** and **Detention**. Once saved on the file, it prints on the PDF for the client, subject to the agreement of the shipping line |
 
 The table lists each charge with its days, the day it starts and its amount. Press **Storage** to see how the
 amount is shared, for example between the port authority and the terminal. With several containers, press
@@ -72,7 +73,8 @@ the port keeps the day it left. The date you try is for those still there.
 4. When the shipping line agreed something else than its usual free days, enter **Free Time in Port (Days)** or
    **Free Time for the Empty (Days)**. Left empty, the usual days are used, shown in grey.
    With ordinary and refrigerated containers together, both show, **11 / 2** for example: the ⓘ says which is which.
-5. Press **Save on the File**. To go back to what was saved, press **Undo** instead.
+5. When you expect a discount from the shipping line, enter it in **Estimated Discount (%)**.
+6. Press **Save on the File**. To go back to what was saved, press **Undo** instead.
 
 The two **Free Time** fields are also on the file's own form, so you can fill them in when you open the file.
 
@@ -106,12 +108,13 @@ The charges are written at their exact cost, without a margin or a fee.
 3. Press **Create Quotation** or **Add to the Quotation**. The quotation opens.
 
 Each charge becomes one line, at the exact amount. Adding them again changes the lines that are there and never
-adds them twice. A discount you tried is not included.
+adds them twice. The estimated discount is not included.
 
 ### Send the Charges to the Client {#xc-pdf needs="MOD-28 view or MOD-29 view"}
 
-1. Press **PDF for the Client**.
-2. Check the page: it says when the free time ends, each charge and the total with VAT. Containers with different
+1. Press **PDF for the Client**. On a simulation you have saved, press **View** at the top instead.
+2. Check the page: it says when the free time ends, each charge, the estimated discount when there is one, and the
+   total with VAT. Containers with different
    dates each have their own line. When there are too many dates for one page, there is one line for each kind of
    container.
 3. Print it, download it or email it with the buttons of the page.
@@ -126,7 +129,7 @@ adds them twice. A discount you tried is not included.
 | The costing is waiting for a decision. Update it once it is decided. | Somebody still has to approve it | Ask the approver, then press **Update Costing** again |
 | Creating a costing is not in your access. Ask someone who prepares them. | The file has no costing and you may not create one | Ask the person who prepares the costings |
 | No extra charge is due on these dates, so there is nothing to quote. | Everything is still free on that day | Try a later day |
-| This operations file is closed. Reopen it to change its papers. | The file is completed or cancelled | Reopen the file first, if it is right to |
+| This operations file is closed. Reopen it to change its papers. | The file is completed or cancelled | A closed file stays closed: its charges are only to read |
 | There is no exchange rate between EUR and XAF. Add it in Master Data, Currencies. | A price list is in another currency | Add the rate in [Master Data · Currencies](/master/currencies) |
 
 ## Know Before It Costs {#xc-warnings needs="MOD-29 view"}
@@ -151,24 +154,31 @@ In **TEST** nobody is told, because those files are for practice.
 
 The simulator answers the same question before there is a file. The **Simulations** tab lists what was worked out
 and saved, with its shipping line, the day the containers leave and the total before VAT. Press one to open it.
+The figures at the top show only those made **For a File**, or **Without a File**.
 
 ![A simulation for one container, with its charges](shot:xc-simulation)
 
 ### Work Out the Charges {#xc-simulate needs="MOD-28 view"}
 
-1. Open [Sales & CRM · Extra-charge Simulation](/sales/extra-charge-simulation) and press **New Simulation**.
+1. Open [Sales & CRM · Extra-charge Simulation](/sales/extra-charge-simulation) and press **New Simulation**. It
+   opens on its own page.
 2. If there is a file, choose it: everything it knows is filled in. If not, leave it empty.
 3. Choose the **Shipping Line** and the **Port**.
 4. Enter **Unloaded On**, the day the containers come off the ship.
 5. Choose the **Destination**.
 6. Under **Containers**, enter how many and choose the type. Press **Add a Container** for another type.
-7. Set **If They Leave the Port On**. The charges appear beside the form as you type.
+7. Set **If They Leave the Port On**. The charges appear beside the form as you type, and under it on a phone.
+
+![The charges of a simulation on a phone](shot:xc-simulation-phone)
 
 ### Save a Simulation {#xc-simulation-save needs="MOD-28 create or MOD-28 edit"}
 
-1. Press **Save Simulation**.
+1. Press **Save Simulation**, at the top of the page.
 2. To change it later, open it from the list and change what you need.
-3. Press **Save Changes** to keep the changes in it, or **Save as New** to keep both.
+3. Press **Save Changes** to keep the changes in it. To keep both, press **Simulation actions** (the three dots),
+   then **Save as New**.
+
+**View** shows a saved simulation as it prints.
 
 A saved simulation shows what it said that day. Once you change something, it is counted again with the rates of
 today.
@@ -224,14 +234,14 @@ it had.
 
 3. Set **Applies From** to the first day of the new prices.
 4. Write **Where You Read Them** and the **Web Address**, so that anybody can check.
-5. Leave **Still an estimate** ticked only if you are not sure of the figures.
-6. Press **Save Rates**. The mark turns green, and everybody uses the new rates from that day.
+5. Tick **Still an estimate** only if you are not sure of the figures.
+6. Press **Save Rates**. Without that tick, the mark turns green, and everybody uses the new rates from that day.
 
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
-| Nobody has confirmed these rates yet. Check them against the official list, then save. | The rates are there but still an estimate | Compare them, untick **Still an estimate** and save |
+| Nobody has confirmed these rates yet. Check them against the official list, then save. | The rates are there but still an estimate | Compare them, then press **Save Rates** without ticking **Still an estimate** |
 | The parts must come to 100 % together. | The shares of the storage do not add up | Correct the percentages |
 | This day must come after the one before it. | Two steps of the storage are out of order | Correct the days |
 | Enter a price, 0 or more. | A price is empty or is not a number | Enter it, or `0` when nothing is billed |
@@ -243,42 +253,55 @@ it had.
 - [Quotations](#sales-quotations)
 
 ```shot xc-simulation
-open: /sales/extra-charge-simulation
-as: nadege
+open: /sales/extra-charge-simulation/new
+as: patrick
+device: desktop
 do:
-  - click: button "New Simulation"
-  - wait: dialog
+  - wait: button "Add a Container"
   - select: combobox "Shipping Line" = Maersk
-  - fill: label "Unloaded On" = 05/12/2026
-  - select: combobox "Container type, line 1" = 40' Dry
+  - fill: role=textbox[name="Unloaded On"] = 12/11/2026
+  - select: combobox "Container type, line 1" = 40' HC
   - wait: text "Free Until"
-crop: modal
 marks:
-  1: label "Unloaded On" | The day the containers come off the ship
+  1: role=textbox[name="Unloaded On"] | The day the containers come off the ship
   2: button "Add a Container" | One line per type of container
-  3: text "Free Until" | The last free day at the port
-  4: text "Each Extra Day" | What one more day adds
+  3: css=div:has(> :text-is("Free Until")) | The last free day at the port
+  4: css=div:has(> :text-is("Each Extra Day")) | What one more day adds
   5: button "Save Simulation" | Keeps it in the list
+```
+
+```shot xc-simulation-phone
+open: /sales/extra-charge-simulation/new
+as: patrick
+device: phone
+do:
+  - wait: button "Add a Container"
+  - select: combobox "Shipping Line" = Maersk
+  - fill: role=textbox[name="Unloaded On"] = 12/11/2026
+  - select: combobox "Container type, line 1" = 40' HC
+  - wait: text "Free Until"
+  - scroll: text "Each Extra Day"
+marks:
+  1: css=div:has(> :text-is("Free Until")) | The last free day at the port
+  2: css=div:has(> :text-is("Each Extra Day")) | What one more day adds
 ```
 
 ```shot xc-rates
 open: /sales/extra-charge-simulation?tab=rates
 as: nadege
 do:
-  - wait: text "Own Rates"
+  - wait: heading "Shipping Lines"
 marks:
-  1: text "Ports" | One price list per port
-  2: text "Shipping Lines" | One price list per shipping line
+  1: heading "Ports" | One price list per port, and below them one per shipping line
 ```
 
 ```shot xc-rates-line
 open: /sales/extra-charge-simulation?tab=rates
 as: nadege
 do:
-  - click: row "Maersk"
+  - click: css=button:visible:has-text("Maersk")
   - wait: dialog
 crop: modal
 marks:
   1: text "Free Days" | Per destination and kind of container
-  2: label "Applies From" | The first day of the new prices
 ```

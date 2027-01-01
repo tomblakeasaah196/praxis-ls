@@ -22,7 +22,7 @@ Le haut de l'écran vous salue et indique quelles données vous regardez : **liv
 | Élément | Ce qu'il montre |
 |---|---|
 | Le message d'accueil | Good morning, good afternoon ou good evening (« Bonjour » ou « Bonsoir »), avec votre prénom |
-| Your network, live ou test (« Votre réseau, en direct » ou « en test ») | Les données affichées par l'écran. Dans TEST, le mot est orange |
+| Your network, live ou test (« Votre réseau, en direct » ou « en test ») | Les données affichées par l'écran. Dans TEST, le mot est rouge |
 | La ligne en dessous | Le nombre de dossiers d'opérations actifs et le nombre de tâches qui attendent votre approbation. Chaque nombre ne s'affiche que si vous pouvez ouvrir ce qu'il compte. Les approbations sont les vôtres : celles qui attendent votre rôle, vous nommément, ou un module que vous approuvez |
 | **Operations Files** (« Dossiers d'opérations ») | Ouvre [Operations · Files](/operations/files), la liste complète |
 | **Invoices** (« Factures ») | Ouvre [Billing · Invoices](/billing/invoices) |
@@ -52,7 +52,7 @@ affichent. Ils ne changent pas le nombre en haut de l'écran, qui compte toujour
 | **Date Field** (« Date utilisée ») | La date sur laquelle portent **From** (« Du ») et **To** (« Au ») : **Created Date** (« Date de création »), **Updated Date** (« Date de modification »), **Planned Arrival** (« Arrivée prévue ») ou **Planned Delivery** (« Livraison prévue ») |
 | **From** et **To** | La période, le jour en premier, par exemple `01/12/2026` |
 | **Layer** (« Situation ») | **Everything** (« Tout »), **On the Move** (« En mouvement ») (les dossiers qui ont un trajet à tracer) ou **At a Facility** (« Sur site ») (un travail fait en un seul lieu) |
-| **Location** (« Localisation ») | **Any Location** (« Toutes les localisations »), **Verified Only** (« Vérifiées uniquement »), ou **Needs a Location** (« À localiser ») pour les dossiers dont le lieu n'est pas encore vérifié |
+| **Location** (« Localisation ») | **Any Location** (« Toutes les localisations »), **Verified Only** (« Vérifiées uniquement »), ou **Needs a Location** (« À localiser ») pour les dossiers dont le lieu manque ou n'est pas encore vérifié |
 | **Completion** (« Avancement ») | **Open Only** (« Ouverts uniquement »), ou **Include Completed** (« Inclure les terminés ») pour faire revenir les dossiers terminés |
 | **Page Size** (« Lignes par page ») | Le nombre de dossiers par page : 25, 50 ou 100 lignes |
 
@@ -122,29 +122,30 @@ le lieu dans le dossier.
 ## Hors de la carte {#ct-not-on-map screen=/}
 
 Certains dossiers ouverts ne peuvent pas être tracés : un travail fait en un seul lieu, par exemple
-l'entreposage, le dédouanement ou la représentation commerciale, et les dossiers dont le lieu n'est pas
-encore vérifié. Ils sont listés sous la carte à la place, pour qu'aucun dossier ouvert ne passe inaperçu.
+l'entreposage, le dédouanement ou la représentation commerciale, et les dossiers dont le lieu manque
+ou n'est pas encore vérifié. Ils sont listés sous la carte à la place, pour qu'aucun dossier ouvert ne passe inaperçu.
 
 ![Les dossiers qui ne sont pas sur la carte](shot:ct-not-on-map)
 
 | Élément | Ce qu'il montre |
 |---|---|
 | Un dossier | Sa référence, son service, le lieu et l'étape où il en est |
-| **Needs a Location** (« À localiser ») | Le dossier indique un lieu qui n'est pas vérifié, il ne peut donc pas être tracé. Ces dossiers viennent en premier |
+| **Needs a Location** (« À localiser ») | Le dossier n'a pas de lieu de chargement alors que son service en demande un, ou son lieu n'est pas vérifié : il ne peut donc pas être tracé. Ces dossiers viennent en premier |
+| Une ligne en orange, par exemple **Port of loading missing** (« Port de chargement manquant ») | Ce qu'il faut ajouter au dossier. Ce peut aussi être l'aéroport ou la gare de départ |
 | Un nombre, par exemple 3 to fix (« 3 à corriger ») | Le nombre de dossiers qui attendent un lieu |
-| **Fix locations in Operations** (« Corriger les localisations dans Opérations ») | Ouvre [Operations · Files](/operations/files) pour les vérifier |
+| **Fix locations in Operations** (« Corriger les localisations dans Opérations ») | Ouvre [Operations · Files](/operations/files) pour les ajouter ou les vérifier |
 
 Appuyez sur un dossier pour le sélectionner sur la carte, comme dans [Suivre un dossier](#ct-itinerary).
 Quand tous les dossiers ouverts peuvent être tracés, ce panneau n'est pas affiché.
 
 [Vidéo : ce qui n'est pas sur la carte](video:mt1-control-tower@02:20)
 
-## Votre bande d'indicateurs {#ct-kpi-band screen=/}
+## Votre bandeau d'indicateurs {#ct-kpi-band screen=/}
 
 Quatre indicateurs clés se trouvent sous la carte, choisis pour votre rôle. Appuyez sur l'un d'eux pour voir
 ce qu'il compte.
 
-![Votre bande d'indicateurs](shot:ct-kpi-band)
+![Votre bandeau d'indicateurs](shot:ct-kpi-band)
 
 1. Appuyez sur un indicateur. Une fenêtre s'ouvre avec les chiffres qui le composent et un tableau de ce
    qu'il compte.
@@ -156,7 +157,7 @@ taux affiche un tiret et n'est pas compté dans le total.
 ### Choisir vos quatre indicateurs {#ct-kpi-edit}
 
 1. Appuyez sur **Edit Tiles** (« Modifier les tuiles ») sous les indicateurs. **Your KPI Band** (« Votre
-   bande d'indicateurs ») s'ouvre. ![Choisir vos indicateurs](shot:ct-kpi-picker)
+   bandeau d'indicateurs ») s'ouvre. ![Choisir vos indicateurs](shot:ct-kpi-picker)
 2. Vos quatre emplacements sont en haut, de gauche à droite. Appuyez sur `←` ou `→` pour déplacer un
    indicateur, et sur `✕` pour le retirer.
 3. Tapez dans **Search metrics…** (« Rechercher un indicateur… ») pour trouver un indicateur, et appuyez
@@ -233,7 +234,6 @@ départ.
 | No live shipments (« Aucune expédition en cours ») | Aucun dossier ouvert ne correspond aux filtres. | Appuyez sur **Reset** (« Réinitialiser »). |
 | No routes to plot (« Aucun trajet à tracer ») | Aucun des dossiers affichés n'a de trajet à tracer. | Regardez sous la carte, ou appuyez sur **Reset**. |
 | No structured itinerary (« Aucun itinéraire détaillé ») | Le dossier n'a pas encore de tronçons. | Appuyez sur **Open the operations file** (« Ouvrir le dossier d'opérations ») et ajoutez ses tronçons. |
-| Everything is on the map (« Tout est sur la carte ») | Les lieux de chaque dossier ouvert sont vérifiés. | Rien. |
 | Nothing is waiting on you. (« Rien ne vous attend. ») | Votre synthèse n'a aucun nombre. | Rien. |
 | No activity yet (« Aucune activité pour l'instant ») | Vous n'avez encore rien fait dans Praxis. | Rien. |
 | Test data: the Control Tower is in TEST. (« Données de test : la Tour de contrôle est en TEST. ») | Vous êtes dans TEST : les dossiers sont des données d'exemple. | Passez à LIVE pour votre vrai travail ([LIVE et TEST](#gs-live-test)). |

@@ -26,6 +26,11 @@ supplémentaires et les habilitations d'une personne ([Donner un accès à quelq
 confier à un autre rôle, dans Roles, sur la ligne *Control: Users & Roles*, au niveau **Approve**
 (« Approbation »).
 
+**Approvals** s'ouvre aussi pour toute personne qui a quelque chose à décider, quel que soit son rôle : celle
+qui peut approuver un type de fiche, qui a un rôle nommé dans le circuit d'approbation des clients, des
+fournisseurs, de vos propres sociétés ou des comptes de trésorerie, ou qui est le responsable hiérarchique de
+quelqu'un. Elle ne lit que les demandes auxquelles elle peut répondre.
+
 Un onglet que vous ne pouvez pas ouvrir n'est pas dans votre barre d'onglets, et un bouton que vous ne pouvez
 pas utiliser n'est pas affiché.
 
@@ -41,7 +46,7 @@ Overview compte ce qui demande votre attention, et chaque chiffre ouvre l'onglet
 | **Open Compliance Flags** (« Alertes de conformité ouvertes ») | Les problèmes trouvés par les contrôles de conformité et que personne n'a traités ([Alertes de conformité](#ctl-flags)) |
 | **Documents** | Les documents de votre Library, et combien sont arrivés ce mois-ci |
 | **AI Spend This Month** (« Dépense IA ce mois-ci ») | Ce que l'IA Praxis a coûté ce mois-ci, et le budget auquel elle s'arrête ([AI Control](#ctl-ai)) |
-| **Recent Documents** (« Documents récents ») | Les derniers documents classés. Appuyez sur l'un d'eux pour le lire |
+| **Recent Documents** (« Documents récents ») | Les derniers documents que vous avez ouverts dans la bibliothèque. Appuyez sur l'un d'eux pour le lire. Le message **Nothing uploaded yet.** (« Rien n'a encore été importé. ») veut dire que vous n'en avez ouvert aucun |
 
 Vous voyez les chiffres de ce que vous pouvez ouvrir : une personne qui ne peut pas ouvrir Approvals n'a pas
 **Approvals Waiting**.
@@ -64,31 +69,62 @@ modification ([Confirmer une modification](#ai-confirm)). Cette section décrit 
 
 | Colonne | Ce qu'elle montre |
 |---|---|
-| **Item** (« Élément ») | Ce qui attend : la fiche et la modification, par exemple une demande de congé avec ses dates. Une facture, une facture fournisseur ou une autre pièce d'argent dit à qui elle se rapporte, son numéro et sa date ; une facture, de client ou de fournisseur, dit aussi son dossier. Une facture n'a pas de numéro avant son approbation : c'est son client qui la désigne. Appuyez dessus pour ouvrir la fiche |
-| **Approval Chain** (« Circuit d'approbation ») | Le circuit sur lequel elle se trouve ([Circuits d'approbation](#ctl-chains)) |
-| **Stage** (« Étape ») | L'étape atteinte : **Validate** (« Valider ») ou **Approve**, et son numéro. **Line Manager** (« Responsable hiérarchique ») quand elle attend le responsable du demandeur, **You, as Line Manager** (« Vous, comme responsable hiérarchique ») quand c'est vous. **On Its Screen** (« À décider sur la fiche ») quand elle se décide sur son propre écran |
+| **Pending** (« En attente »), **To Validate** (« À valider »), **To Approve** (« À approuver ») | Combien attendent, et combien à chaque type d'étape. Appuyez sur l'un d'eux pour ne voir que celles-là |
+| Le champ de recherche | Trouve une demande par son numéro, son client ou la personne qui l'a faite |
+| **Item** (« Élément ») | Ce qui attend : la fiche et la modification, par exemple une demande de congé avec ses dates. Une facture, une facture fournisseur ou une autre pièce d'argent dit à qui elle se rapporte, son numéro et sa date ; une facture, de client ou de fournisseur, dit aussi son dossier. Une facture qui diffère de son devis dit pourquoi en dessous : *Differs from the quotation: …* (« Diffère du devis : … »). Un document qui reçoit son numéro à l'approbation n'en a pas encore : il est désigné par son client, son fournisseur ou son dossier, par exemple *Payment request for SLS-OPS-2026-0012* |
+| **Approval Chain** (« Circuit d'approbation ») | Le circuit sur lequel elle se trouve ([Circuits d'approbation](#ctl-chains)), et en dessous l'étape atteinte : **Validate** (« Valider ») ou **Approve** (« Approuver »), et son numéro. **Line Manager** (« Responsable hiérarchique ») quand elle attend le responsable du demandeur, **You, as Line Manager** (« Vous, comme responsable hiérarchique ») quand c'est vous. **On Its Screen** (« À décider sur la fiche ») quand elle se décide sur son propre écran |
 | **Raised By** (« Demandé par ») | Qui a demandé. **You** (« Vous ») quand c'est vous |
 | **Amount · XAF** (« Montant · XAF ») | Son montant, quand elle en a un |
 | **Waiting Since** (« En attente depuis ») | Quand elle est arrivée |
 
-Sur chaque ligne que vous pouvez décider, vous trouvez **Validate** (une étape de vérification),
-**Approve** et **Reject** (« Rejeter »). Une demande qui se décide sur son propre écran, par exemple une
-avance sur salaire, a **Open** (« Ouvrir ») à la place.
+Chaque ligne a un seul bouton, **Review** (« Examiner »), et appuyer n'importe où sur la ligne fait la même
+chose : la demande s'ouvre pour être décidée ([Examiner une demande](#ctl-approval-review)).
 
-Qui peut décider une ligne :
+Qui peut décider une demande :
 
 - la personne que l'étape désigne : le responsable hiérarchique du demandeur, pour une étape **Line Manager** ;
 - pour une étape qui désigne un rôle, une personne qui a ce rôle et qui peut approuver ce type de fiche. Sur
-  les clients, les fournisseurs et vos propres sociétés, avoir le rôle suffit ;
+  les clients, les fournisseurs, vos propres sociétés et les comptes de trésorerie, avoir le rôle suffit ;
 - le CEO, toujours.
 
 Personne ne décide sa propre demande. Le CEO le peut, et Praxis l'enregistre comme une décision du CEO sur sa
 propre demande.
 
-Approuver un ordre de transit, c'est le signer. Quand votre entreprise signe ses documents dans Praxis, la
-dernière personne à approuver un ordre de transit confirme avec son mot de passe ou son empreinte. L'ordre
-reçoit alors son numéro, et le nom et la fonction de cette personne y sont imprimés. Il est prêt à partir chez
-le client.
+### Examiner une demande {#ctl-approval-review}
+
+1. Ouvrez [Control · Approvals](/control/approvals) et appuyez sur **Review** (« Examiner ») sur la ligne. La
+   fenêtre montre le document tel qu'il s'imprime, ses informations à côté, et la décision en bas.
+   Une demande sans document, par exemple une demande de congé, montre seulement ses informations.
+   ![Une demande ouverte pour être décidée](shot:ctl-approval-review)
+2. Lisez le document, puis ce qui se trouve à côté :
+
+   | Élément | Ce qu'il montre |
+   |---|---|
+   | **Details** (« Détails ») | Les informations de la fiche : son client ou son fournisseur, son dossier, son montant, ses dates. Pour une facture qui diffère de son devis, la raison, sous **Difference from the Quotation** (« Écart avec le devis »). Pour une demande de congé, les jours demandés et le solde |
+   | **This Request** (« Cette demande ») | Qui a demandé, depuis quand, le circuit d'approbation et l'étape |
+   | **Refused Before** (« Déjà refusé ») | La demande a été refusée puis renvoyée : qui l'a refusée, quand et pourquoi |
+   | **Changed Since It Was Refused** (« Modifié depuis le refus ») | Ce que son auteur a corrigé dans un chiffrage depuis ce refus |
+   | **What Changed** (« Ce qui a changé ») | Ce qui est nouveau depuis la version approuvée avant : le total d'avant et celui de maintenant, et les lignes ajoutées, modifiées ou retirées. Avec un numéro de version, le titre devient par exemple Changed in Version 2 |
+   | **Open Record** (« Ouvrir la fiche ») | Ouvre la page de la fiche |
+
+3. Appuyez sur **Approve** (« Approuver »), ou sur **Validate** (« Valider ») à une étape de vérification.
+   Pour refuser, appuyez sur **Reject** (« Rejeter »), écrivez le **Reason for Rejection** (« Motif du
+   rejet »), et appuyez sur **Reject Request** (« Rejeter la demande ») : le demandeur lit votre motif.
+4. La demande suivante s'ouvre toute seule. En bas, *2 of 5* dit où vous en êtes, et **Previous Approval**
+   (« Approbation précédente ») et **Next Approval** (« Approbation suivante »), les deux flèches, passent de
+   l'une à l'autre sans décider.
+
+Quand une autre étape suit votre réponse, un message dit quelle étape est faite et qui décide la suivante.
+
+Une demande qui se décide sur son propre écran, par exemple une avance sur salaire, a **Open to Answer**
+(« Ouvrir pour répondre ») à la place de la décision : ce bouton ouvre cet écran.
+
+Approuver la plupart des documents, c'est les signer. Quand votre entreprise signe ses documents dans Praxis,
+la dernière personne à approuver un devis, un ordre de transit, un bon de livraison, une facture, un bon de
+commande ou un autre document que nous signons confirme avec son mot de passe ou son empreinte. Son nom et sa
+fonction y sont imprimés, avec sa signature. **You Have No Signature Image** (« Vous n'avez pas d'image de
+signature ») vous prévient, avant votre réponse, que seul votre nom sera imprimé : **Add My Signature**
+(« Ajouter ma signature ») ouvre [My Signature](/workspace/my-signature).
 
 Chaque décision figure dans l'[Audit Log](#ctl-audit) : qui a décidé, à quelle étape, et le motif d'un rejet.
 
@@ -100,10 +136,18 @@ Chaque décision figure dans l'[Audit Log](#ctl-audit) : qui a décidé, à quel
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Nothing awaiting you | Aucune demande n'attend dans votre entreprise | Rien |
-| You raised this change, so someone else must approve it. | C'est votre propre demande | Laissez-la à votre approbateur |
+| Nothing awaiting you | Aucune demande ne vous attend | Rien |
+| No Matching Approvals | Rien ne correspond à votre recherche ou au total choisi | Appuyez sur **Clear Filters** (« Effacer les filtres ») |
+| Step 1 of 2 approved. It now waits for: CEO. | Votre réponse est enregistrée, et une autre personne décide l'étape suivante | Rien |
+| Step 1 of 2 approved. Step 2 is yours too. | Vous décidez aussi l'étape suivante | Examinez la demande à nouveau et répondez |
+| Nothing else is waiting for you. (« Plus rien ne vous attend. ») | Vous avez répondu à la dernière | Rien |
+| You asked for this, so somebody else answers it. (« Cette demande vient de vous : c'est quelqu'un d'autre qui y répond. ») | C'est votre propre demande : elle n'a pas de boutons de décision | Laissez-la à votre approbateur |
+| Your role may read this request. Another role answers it. | L'étape revient à un autre rôle | Laissez-la à ce rôle |
+| The Paper Is Not Shown (« Le document n'est pas affiché ») | Vous pouvez décider, mais votre accès n'inclut pas le document | Demandez l'accès à ce document, ou décidez d'après les informations |
+| You raised this. Approve it as CEO? | Vous êtes le CEO et la demande vient de vous | **Approve as CEO** (« Approuver en tant que DG »), ou **Leave It** (« Laisser tel quel ») |
 | Say why this is rejected. | **Reason for Rejection** (« Motif du rejet ») est vide | Écrivez le motif : le demandeur le lira |
-| Approved, but your signature could not be put on it. Open it to sign it. | L'ordre de transit est approuvé et a son numéro, mais pas votre signature | Ouvrez l'ordre et appuyez sur **Sign** (« Signer ») |
+| Approved and signed. (« Approuvé et signé. ») | Le document est approuvé et porte votre signature | Rien |
+| Approved, but your signature could not be put on it. Open it to sign it. | Le document est approuvé, sans votre signature | Ouvrez sa fiche et signez-le là |
 
 #### Related
 
@@ -119,15 +163,19 @@ qui peut attendre une décision, par exemple une demande de congé, une paie ou 
 
 | Élément | Ce qu'il montre |
 |---|---|
+| **All Events** (« Tous les événements ») | Tous les événements qui peuvent attendre une décision. Appuyez sur un total pour ne voir que ceux-là |
 | **Chains On** (« Circuits activés ») | Les événements qui attendent une décision, avec un circuit activé |
+| **Chains Off** (« Circuits désactivés ») | Les événements dont le circuit est désactivé. Affiché seulement quand il y en a un |
 | **No Chain Yet** (« Pas encore de circuit ») | Les événements qui devraient attendre, sans circuit configuré pour l'instant |
-| **Need No Approval** (« Sans approbation ») | Les événements que votre entreprise laisse passer sans contrôle |
+| **Need No Approval** (« Sans approbation ») | Les événements pour lesquels votre entreprise ne veut pas de circuit |
+| Le champ de recherche | Trouve un circuit par son nom, son événement ou la personne qui décide une de ses étapes |
 | **Approval Chain** (« Circuit d'approbation ») | Le nom du circuit, et en dessous **Starts when:** l'événement |
 | **Steps** (« Étapes ») | Qui décide, dans l'ordre |
 | **Status** (« Statut ») | **On** (« Activé »), **Off** (« Désactivé ») ou **No Chain Yet** |
 | **Waiting** (« En attente ») | Combien de demandes s'y trouvent en ce moment |
 | **Needs No Approval** (« Ne plus exiger d'approbation ») | Désactive l'événement ([Désactiver ou réactiver l'approbation](#ctl-chain-none)) |
-| **No Approval Needed** (« Aucune approbation requise ») | Sous la liste : les événements qui passent sans contrôle, chacun avec **Needs Approval** (« Exiger une approbation ») |
+| **Set Up Chain** (« Configurer le circuit ») | Sur un événement sans circuit : en crée un sans étape, et l'ouvre |
+| **No Approval Needed** (« Aucune approbation requise ») | Sous la liste : les événements laissés sans circuit, chacun avec **Needs Approval** (« Exiger une approbation »). Quand quelqu'un répond quand même, la ligne dit qui |
 
 Un circuit s'applique dans LIVE comme dans TEST. Une modification enregistrée dans LIVE est copiée dans TEST.
 
@@ -135,17 +183,21 @@ Une nouvelle entreprise démarre avec ces circuits :
 
 | Circuit | Étapes |
 |---|---|
-| *Leave request*, *Cash request* | Le responsable hiérarchique du demandeur, puis le CEO. Sans responsable enregistré, le CEO seul |
-| *Client change approval*, *Supplier change approval*, *Corporate entity change approval*, *Treasury account change approval*, *Account opening approval*, *Payroll run*, *Costing*, *Quotation*, *Transit Order*, *Delivery Note*, *Cash request, second approval*, *Final invoice*, *Purchase order*, *Supplier invoice*, *Purchase request* | Le CEO |
+| *Leave request*, *Payment request, step 1: check* | Le responsable hiérarchique du demandeur, puis le CEO. Sans responsable enregistré, le CEO seul |
+| *Client change approval*, *Supplier change approval*, *Corporate entity change approval*, *Treasury account change approval*, *Account opening approval*, *Payroll run*, *Costing*, *Quotation*, *Transit Order*, *Delivery Note*, *Payment request, step 2: approval*, *Final invoice*, *Supporting Bills*, *Credit Notes*, *Purchase order*, *Supplier invoice*, *Purchase request*, *Loan*, *Payment Receipts*, *Advance Receipts*, *Goods Received Notes*, *Warehouse Receipts*, *Stock Counts*, *Trip Sheets*, *Work Orders*, *Bank Letters*, *Payment Reminders* | Le CEO |
 
 Un responsable hiérarchique qui a aussi le rôle de l'étape suivante répond une seule fois, et sa réponse
 compte pour les deux étapes. Une personne qui dépend du CEO n'a donc besoin que d'une réponse du CEO, pas de
 deux.
 
-Les autres événements ne demandent aucune approbation tant que votre entreprise n'en configure pas.
+Les autres événements n'ont pas de circuit tant que votre entreprise n'en configure pas. Un type de demande de
+décaissement sans circuit à lui suit les deux circuits des demandes de décaissement.
 
-La dernière approbation d'une facture client ou d'une facture fournisseur la comptabilise aussi, à la date
-choisie lors de l'envoi. Une facture fournisseur rejetée revient dans [Payables](/payments/payables)
+Un reçu, un bon de réception, un comptage, un trajet ou une réparation constate une chose déjà faite : elle
+compte aussitôt, et seul son document attend l'approbation.
+
+La dernière approbation d'une facture client, d'un avoir ou d'une facture fournisseur comptabilise aussi la
+pièce, à la date choisie lors de l'envoi. Une facture fournisseur rejetée revient dans [Payables](/payments/payables)
 (« Dettes fournisseurs ») avec le motif : corrigez-la, puis soumettez-la de nouveau. Un chiffrage rejeté
 revient de la même façon dans [Costing](/costing/costing) (« Chiffrages »).
 
@@ -186,17 +238,26 @@ modification. Pour que l'étape fonctionne, donnez au rôle **Approve** sur ce t
 demande ([Donner un accès à quelqu'un](#ctl-user-access)).
 
 **Chain On** (« Circuit activé »), à côté du nom, met un circuit en pause : rien de nouveau n'y attend tant
-qu'il n'est pas réactivé.
+qu'il n'est pas réactivé. Quand vous enregistrez avec ce réglage désactivé, Praxis dit d'abord qui décide à la
+place, ou que personne ne décide, et vous demande de confirmer.
 
 [Vidéo : ajouter une étape à un circuit](video:ctl2-decisions-and-the-record@02:23)
 
 ### Désactiver ou réactiver l'approbation {#ctl-chain-none needs="MOD-67 edit"}
 
 1. Sur la ligne de l'événement, appuyez sur **Needs No Approval** (« Ne plus exiger d'approbation »).
-2. Lisez ce que cela signifie et appuyez sur **Needs No Approval**.
+2. Lisez ce que cela signifie. Appuyez sur **Needs No Approval**, ou sur **Use No Chain** (« Ne pas utiliser de
+   circuit ») quand quelqu'un est quand même consulté. **Keep Approval** (« Garder l'approbation ») ou
+   **Keep It** (« Conserver ») ne change rien.
 
-> **Important:** À partir de là, cet événement passe sans que personne ne le contrôle. Les demandes qui
-> attendent déjà gardent leurs approbations. L'Audit Log enregistre qui l'a désactivé.
+> **Important:** Quand la fenêtre le dit, cet événement passe à partir de là sans que personne ne le
+> contrôle. Les demandes qui attendent déjà gardent leurs approbations. L'Audit Log enregistre qui l'a
+> désactivé.
+
+Certaines demandes sont toujours soumises à quelqu'un. Sans circuit, une demande de décaissement, un chiffrage,
+un bon de commande, une demande d'achat, une facture fournisseur, un emprunt, une paie, une demande de congé ou
+un virement interne va à toute personne qui peut approuver ce type de fiche, et toute personne qui peut
+approuver un avoir le comptabilise.
 
 Pour le contrôler à nouveau, appuyez sur **Needs Approval** (« Exiger une approbation ») sur sa ligne sous
 **No Approval Needed** (« Aucune approbation requise »). Son circuit s'ouvre, désactivé, pour que vous le
@@ -219,6 +280,8 @@ crée un sans étape.
 |---|---|---|
 | Approval chain saved. | La modification s'applique à la prochaine demande | Rien |
 | <chain> now needs no approval. | L'événement passe sans contrôle | Rien, ou **Needs Approval** pour revenir en arrière |
+| <chain> now uses no chain. | La demande va à toute personne qui peut approuver ce type de fiche | Rien, ou **Needs Approval** pour revenir en arrière |
+| No Matching Approval Chains | Rien ne correspond à votre recherche ou au total choisi | Appuyez sur **Clear Filters** (« Effacer les filtres ») |
 | It needs approval again. Set up its chain. | L'événement n'avait pas de circuit | Appuyez sur **Set Up Chain** |
 | Close without saving? | Vous fermez un circuit que vous avez modifié | **Keep Editing** (« Continuer à modifier »), ou **Close Without Saving** (« Fermer sans enregistrer ») |
 
@@ -239,7 +302,7 @@ fournisseur ou personne, la plus grave en premier.
 |---|---|
 | **Flags**, **Waived** (« Dispenses »), **Rules** (« Règles ») | Ce qui est ouvert maintenant ; ce que votre entreprise a jugé sans objet, avec le motif ; et chaque règle que les contrôles appliquent, avec sa gravité |
 | **Run Checks** (« Lancer les contrôles ») | Relance tous les contrôles maintenant. Ils tournent aussi tout seuls chaque nuit |
-| Les filtres | **All** (« Tous »), **Documents**, **Parties** (« Tiers »), **Staff** (« Personnel »), **Finance**, **Signatures**, et la gravité |
+| Les filtres | **All** (« Tous »), **Documents**, **Parties** (« Tiers »), **Staff** (« Personnel »), **Finance**, **Signatures**, une recherche par nom, et la gravité |
 | Une carte | La fiche, ses problèmes en toutes lettres, et une action pour chacun |
 
 Les gravités, de la pire à la plus légère : **Hard Block** (« Bloqué »), **Escalated** (« Urgent »),
@@ -253,11 +316,17 @@ Les gravités, de la pire à la plus légère : **Hard Block** (« Bloqué »), 
 2. Sur la carte, appuyez sur ce qui convient :
    - **Upload** (« Importer »), quand vous avez le document manquant : choisissez-le, dites de quel document il
      s'agit, et il est classé sur la fiche ;
-   - **Request Documents** (« Demander les documents »), pour le demander par e-mail au contact. Il répond à
-     l'e-mail, et ce qu'il envoie revient sur la carte, avec **Approve** ou **Send Back** (« Renvoyer ») pour
-     chaque fichier ;
-   - **Open Record** (« Ouvrir la fiche »), pour tout le reste, par exemple une date à corriger.
-3. L'alerte se ferme au contrôle suivant une fois le problème réglé. Appuyez sur **Run Checks** pour contrôler
+   - **Request Documents** (« Demander les documents »), en haut de la carte, pour demander à un client ou à un
+     fournisseur tout ce qui manque. **Request by Email** (« Demander par e-mail »), dans le menu d'un
+     problème, ne demande que ce document ;
+   - **Open** (« Ouvrir »), pour tout le reste, par exemple une date à corriger.
+3. Pour demander par e-mail, vérifiez à qui il part, cochez les **Documents** dont vous avez besoin, remplissez
+   **Due by (Optional)** (« À fournir avant le (facultatif) ») s'il y a une date, lisez le message, et appuyez sur **Send Request**
+   (« Envoyer la demande »). Avec plusieurs documents, le bouton dit combien, par exemple *Request 3 Documents*
+   (« Demander 3 documents »). Le contact répond à l'e-mail, et ce qu'il envoie revient sur la carte, avec
+   **Approve** (« Approuver ») ou **Send Back** (« Renvoyer ») pour chaque fichier. Sans réponse, **Chase
+   Again** (« Relancer ») prépare un rappel à relire avant l'envoi, une fois par jour au plus.
+4. L'alerte se ferme au contrôle suivant une fois le problème réglé. Appuyez sur **Run Checks** pour contrôler
    maintenant.
 
 [Vidéo : l'action de chaque problème](video:ctl2-decisions-and-the-record@04:18)
@@ -266,11 +335,12 @@ Les gravités, de la pire à la plus légère : **Hard Block** (« Bloqué »), 
 
 Quand une règle ne s'applique pas, par exemple une attestation fiscale dont un client est exempté :
 
-1. Sur la carte, ouvrez son menu et appuyez sur **Waive** (« Accorder une dispense »).
+1. Sur la carte, ouvrez le menu du problème et appuyez sur **Waive** (« Accorder une dispense »).
 2. Dites pourquoi, en quelques mots, et appuyez sur **Waive Flag**.
 
 L'alerte passe dans **Waived**, avec votre motif et votre nom, et l'Audit Log l'enregistre. Dans **Waived**,
-**Revoke** (« Révoquer ») la fait revenir au contrôle suivant si le problème est toujours là.
+**Revoke** (« Révoquer »), puis **Revoke Waiver** (« Révoquer la dispense »), la fait revenir au contrôle
+suivant si le problème est toujours là.
 
 [Vidéo : dispenser une alerte](video:ctl2-decisions-and-the-record@04:27)
 
@@ -279,9 +349,11 @@ L'alerte passe dans **Waived**, avec votre motif et votre nom, et l'Audit Log l'
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | Nothing open | Tous les contrôles exécutés sont revenus sans problème | Rien |
-| Checks finished. | Les contrôles ont été relancés | Lisez les cartes |
+| Nothing matches these filters (« Rien ne correspond à ces filtres ») | Il y a des alertes, mais aucune ne correspond à vos filtres | Appuyez sur **All** (« Tous »), ou effacez la recherche |
+| Checks finished: 42 clients and suppliers, 18 employees. | Les contrôles ont été relancés, sur ce nombre de fiches | Lisez les cartes |
+| Checks finished, but 2 clients or suppliers could not be checked. Try again, or report it. | Certaines fiches n'ont pas été contrôlées | Appuyez de nouveau sur **Run Checks**, puis signalez-le |
 | Request recorded. TEST mode holds the email: nothing is delivered. | Vous êtes dans TEST | Passez dans LIVE pour l'envoyer |
-| No mailbox to send from. (« Aucune boîte aux lettres pour l'envoi. ») | Votre entreprise n'a pas de boîte aux lettres connectée | Connectez-en une d'abord dans Smart Comms (« Communications ») |
+| No mailbox to send from. (« Aucune boîte aux lettres pour l'envoi. ») | Votre entreprise n'a pas de boîte aux lettres connectée | Appuyez sur **Connect a Mailbox** (« Connecter une boîte aux lettres »). Un client dont des personnes ont accès au portail client peut y être sollicité à la place |
 
 ## Utilisateurs {#ctl-users screen=/control/users}
 
@@ -291,15 +363,20 @@ Users liste toutes les personnes qui se connectent à Praxis dans votre entrepri
 
 | Élément | Ce qu'il montre |
 |---|---|
-| **Users** (« Utilisateurs »), **Active** (« Actif »), **Suspended / Locked**, **2FA Enrolled** | Combien de personnes, combien peuvent se connecter, combien ne le peuvent pas, et combien utilisent une application d'authentification |
-| **All** (« Tous »), **Active**, **Suspended** (« Suspendu »), **Locked** (« Verrouillé »), **Archived** (« Archivé ») | Des filtres. **Archived** montre les personnes retirées après avoir travaillé ici |
-| **Work Email Changed** (« E-mail professionnel modifié ») | Sa fiche d'employé a un nouvel e-mail professionnel, et la connexion se fait encore avec l'ancien ([Confirmer un nouvel e-mail](#ctl-user-email)) |
+| **Users** (« Utilisateurs »), **Active** (« Actifs »), **Suspended** (« Suspendus »), **Locked** (« Verrouillés »), **2FA Enrolled** (« Avec double authentification »), **Archived** (« Archivés ») | Combien de personnes de chaque sorte. Appuyez sur l'un d'eux pour ne voir que celles-là. **Archived** montre les personnes retirées après avoir travaillé ici |
+| Le champ de recherche | Trouve une personne par son nom ou son e-mail |
+| **Work Email Changed** (« E-mail professionnel modifié ») | Sa fiche d'employé a un nouvel e-mail professionnel, et la connexion se fait encore avec l'ancien ([Confirmer un nouvel e-mail](#ctl-user-email)). C'est aussi un total, quand quelqu'un attend |
 | **Status** (« Statut ») | **Active** se connecte. **Suspended** et **Locked** ne le peuvent pas |
 | **2FA** | **On** quand la personne utilise une application d'authentification |
 | **Last Sign-in** | Sa dernière connexion |
-| **Edit** (« Modifier ») | Son nom, son e-mail, son nom d'utilisateur, son statut et sa fiche d'employé ([Ajouter un utilisateur](#ctl-user-new)) |
-| **Access** (« Accès ») | Sa page : rôles, accès supplémentaires, habilitations, agences et sessions ([Donner un accès à quelqu'un](#ctl-user-access)) |
-| Le ⋮ | **Send Invitation** (« Envoyer l'invitation »), **Set Password** (« Définir le mot de passe »), **Reset Authenticator** (« Réinitialiser l'application d'authentification ») et **Remove User** (« Retirer l'utilisateur ») |
+
+Appuyez sur une personne pour ouvrir sa page : rôles, accès supplémentaires, habilitations, agences et sessions
+([Donner un accès à quelqu'un](#ctl-user-access)). En haut de sa page :
+
+| Bouton | Ce qu'il fait |
+|---|---|
+| Le crayon | **Edit User** (« Modifier l'utilisateur ») : son nom, son e-mail, son nom d'utilisateur, son statut et sa fiche d'employé |
+| Le ⋮ | **Send Invitation** (« Envoyer l'invitation »), **Set Password** (« Définir le mot de passe »), **Reset Authenticator** (« Réinitialiser l'application d'authentification ») quand la personne en utilise une, et **Remove User** (« Retirer l'utilisateur ») |
 
 Les connexions sont toujours dans LIVE. TEST et LIVE partagent les mêmes personnes.
 
@@ -322,7 +399,8 @@ Les connexions sont toujours dans LIVE. TEST et LIVE partagent les mêmes person
 
 3. Laissez **Email them an invitation to set their own password** coché. La personne reçoit un lien, valable
    72 heures, et choisit elle-même son mot de passe : personne d'autre ne le connaît jamais.
-4. Appuyez sur **Create User** (« Créer l'utilisateur »).
+4. Appuyez sur **Create User** (« Créer l'utilisateur »). Sa page s'ouvre, pour lui donner plus d'accès si
+   besoin.
 
 Un rôle ajoute un accès. Une personne sans rôle se connecte à My Workspace et à rien d'autre.
 
@@ -331,14 +409,14 @@ Un rôle ajoute un accès. Une personne sans rôle se connecte à My Workspace e
 ### Changer le nom ou l'e-mail d'une personne {#ctl-user-email needs="MOD-67 edit"}
 
 Pour quelqu'un qui a une fiche d'employé, les deux partent de là : changez-les dans
-[People & HR](#people-edit) (« Personnel & RH »). Pour un compte sans fiche d'employé, appuyez sur **Edit** (« Modifier »)
-sur sa ligne et saisissez-les ici.
+[People & HR](#people-edit) (« Personnel & RH »). Pour un compte sans fiche d'employé, ouvrez la
+personne, appuyez sur le crayon et saisissez-les ici.
 
 - Son nom change dans Users et dans la messagerie dès que la fiche d'employé est enregistrée.
 - Son e-mail ne change pas tout seul. C'est l'adresse de connexion, un administrateur la confirme donc :
 
 1. Ouvrez [Control · Users](/control/users). Sa ligne indique **Work Email Changed** (« E-mail
-   professionnel modifié »).
+   professionnel modifié »). Appuyez dessus : sa page s'ouvre.
 2. Appuyez sur **Confirm New Email** (« Confirmer le nouvel e-mail ») et lisez les deux adresses.
 3. Appuyez sur **Use the New Email** (« Utiliser le nouvel e-mail ») : la connexion se fait désormais avec
    lui. Le mot de passe ne change pas, et Praxis écrit aux deux adresses. Ou appuyez sur **Keep the Current
@@ -346,14 +424,13 @@ sur sa ligne et saisissez-les ici.
 
 ### Donner un accès à quelqu'un {#ctl-user-access}
 
-1. Ouvrez [Control · Users](/control/users) et appuyez sur **Access** (« Accès ») sur la ligne de la personne.
-   Sa page s'ouvre. ![L'accès d'une personne](shot:ctl-user-access)
+1. Ouvrez [Control · Users](/control/users) et appuyez sur la personne. Sa page s'ouvre. ![L'accès d'une personne](shot:ctl-user-access)
 2. {needs="MOD-67 edit"} Sous **Roles** (« Rôles »), appuyez sur un rôle pour le donner ou le retirer, puis
    appuyez sur **Save Roles**. Vous pouvez donner tous les rôles sauf CEO.
 3. {needs="MOD-67 approve"} Sous **Extra Access** (« Accès supplémentaires »), donnez à cette personne seule plus que
    ce que donnent ses rôles : une famille ou un module au niveau **View** (« Consultation »), **Work** (« Saisie »),
-   **Approve** ou **Full** (« Accès complet »). **Copy access from…** (« Copier l'accès de… ») lui donne exactement
-   les rôles et les accès supplémentaires d'une autre personne.
+   **Approve** ou **Full** (« Accès complet »). **Copy access from…** (« Copier l'accès de… »), puis **Copy**
+   (« Copier »), lui donne exactement les rôles et les accès supplémentaires d'une autre personne.
 4. {needs="MOD-67 approve"} Sous **Signing Authorities** (« Habilitations de signature »), appuyez sur une
    habilitation pour la donner : **Validating Authority** et **Signing Authority** sont celles que l'étape d'un
    circuit d'approbation peut demander.
@@ -374,7 +451,7 @@ La page du CEO indique **Always Full Access** (« Accès complet permanent ») :
 
 ### Suspendre ou verrouiller une personne {#ctl-user-suspend needs="MOD-67 edit"}
 
-1. Appuyez sur **Edit** (« Modifier ») sur sa ligne.
+1. Ouvrez la personne et appuyez sur le crayon.
 2. Mettez **Status** (« Statut ») sur **Suspended** (« Suspendu »), ou **Locked** (« Verrouillé »), et
    appuyez sur **Save Changes** (« Enregistrer les modifications »).
 
@@ -386,11 +463,12 @@ après trop de mots de passe incorrects ; vous pouvez aussi le choisir vous-mêm
 
 ### Envoyer une invitation ou définir un mot de passe {#ctl-user-invite needs="MOD-67 edit"}
 
-- **Send Invitation** (« Envoyer l'invitation »), depuis le ⋮ de sa ligne, envoie un nouveau lien par
-  e-mail. Tout lien envoyé avant cesse de fonctionner dès que le nouveau est parti. Utilisez-le pour une
+Ouvrez la personne, et appuyez sur le ⋮ en haut de sa page.
+
+- **Send Invitation** (« Envoyer l'invitation ») envoie un nouveau lien par e-mail. Tout lien envoyé avant cesse de fonctionner dès que le nouveau est parti. Utilisez-le pour une
   nouvelle personne dont le lien a expiré, ou pour quelqu'un qui a oublié son mot de passe.
 - **Set Password** (« Définir le mot de passe ») en fixe un pour la personne. Elle doit le changer.
-  Préférez l'invitation : ainsi personne d'autre qu'elle ne le connaît.
+  Cela ne déconnecte personne : pour le faire, mettez fin à ses **Sessions**. Préférez l'invitation : ainsi personne d'autre qu'elle ne le connaît.
 - **Reset Authenticator** (« Réinitialiser l'application d'authentification »), quand elle a perdu le téléphone qui
   porte son application d'authentification : elle se connecte avec son seul mot de passe jusqu'à ce qu'elle
   en configure une nouvelle.
@@ -399,15 +477,15 @@ après trop de mots de passe incorrects ; vous pouvez aussi le choisir vous-mêm
 
 ### Retirer un utilisateur {#ctl-user-remove needs="MOD-67 delete"}
 
-1. Appuyez sur le ⋮ de sa ligne, puis sur **Remove User** (« Retirer l'utilisateur »).
+1. Ouvrez la personne, et appuyez sur le ⋮ en haut de sa page, puis sur **Remove User** (« Retirer l'utilisateur »).
 2. Lisez ce qui va se passer et appuyez sur **Remove User**.
 
 > **Important:** Une personne qui ne s'est jamais connectée est supprimée. Toute personne qui s'est connectée
 > est déconnectée et archivée : elle disparaît des listes et des sélecteurs, et son nom reste sur tout ce
 > qu'elle a fait.
 
-Pour faire revenir une personne archivée, appuyez sur **Archived** (« Archivé »), puis sur **Restore**
-(« Restaurer ») sur sa ligne. Elle revient avec les rôles qu'elle avait.
+Pour faire revenir une personne archivée, appuyez sur **Archived** (« Archivés »), ouvrez la personne et
+appuyez sur **Restore** (« Restaurer »). Elle revient avec les rôles qu'elle avait.
 
 Vous ne pouvez pas vous retirer vous-même, ni retirer le dernier CEO.
 
@@ -416,8 +494,8 @@ Vous ne pouvez pas vous retirer vous-même, ni retirer le dernier CEO.
 ### Le compte d'un CEO {#ctl-user-ceo}
 
 Seul un CEO modifie l'e-mail, le nom d'utilisateur, la fiche d'employé, le statut, les rôles ou le mot de
-passe d'un CEO, réinitialise son authentificateur ou lui envoie une invitation. Les autres voient la ligne du
-CEO avec **Access** (« Accès ») seulement.
+passe d'un CEO, réinitialise son authentificateur ou lui envoie une invitation. Les autres peuvent ouvrir
+la page du CEO, qui n'a pour eux ni crayon ni ⋮.
 
 Quand l'e-mail de connexion d'une personne change, Praxis écrit à l'ancienne adresse et à la nouvelle, pour
 qu'elle le sache.
@@ -438,6 +516,7 @@ qu'elle le sache.
 | Nobody can change their own roles. Ask another administrator. | C'est votre propre ligne | Demandez à un autre administrateur |
 | You cannot remove yourself. Ask another administrator. | C'est votre propre ligne | Demandez à un autre administrateur |
 | Cannot remove the last active CEO | Votre entreprise n'aurait plus de CEO | Faites d'abord de quelqu'un d'autre un CEO |
+| The account was created, but the invitation email could not be sent. Send it again with Send Invitation, in the menu on their page. | La personne est ajoutée, sans son e-mail | Appuyez sur le ⋮ de sa page, puis sur **Send Invitation** |
 | The invitation email could not be sent. Any link sent before still works. Check the company's email settings and try again. | L'e-mail n'est pas parti | Vérifiez Settings & Admin, puis renvoyez |
 | This account is suspended or locked. Make it Active before sending an invitation. | La personne ne peut pas se connecter | Mettez d'abord **Status** sur **Active** |
 | You cannot give yourself a signing authority. Another administrator must. | C'est votre propre page | Demandez à un autre administrateur |
@@ -449,12 +528,16 @@ tout accès supplémentaire donné à elle seule.
 
 ![La liste Roles](shot:ctl-roles)
 
-| Colonne | Ce qu'elle montre |
+| Élément | Ce qu'il montre |
 |---|---|
+| **Roles** (« Rôles »), **Starter** (« Fournis par défaut »), **Yours** (« Les vôtres ») | Combien de chaque sorte. Appuyez sur l'un d'eux pour ne voir que ceux-là |
 | **Role** (« Rôle ») | Son nom |
 | **Description** | À quoi il sert |
 | **Origin** (« Origine ») | **Starter** (« Fourni par défaut »), un rôle avec lequel démarre une nouvelle entreprise, ou **Yours** (« Le vôtre »), un rôle créé par votre entreprise |
-| **Open** (« Ouvrir ») | Sa page : ce qu'il peut faire, les champs qu'il ne voit pas et son bandeau de la Control Tower |
+
+Appuyez sur un rôle pour ouvrir sa page : ce qu'il peut faire, les champs qu'il ne voit pas et son bandeau de la
+Control Tower. En haut de sa page, le crayon change son nom et sa description. Un rôle créé par votre
+entreprise a aussi **Delete** (« Supprimer »), dans le ⋮.
 
 [Vidéo : la liste des rôles](video:ctl1-people-and-access@04:59)
 
@@ -467,13 +550,13 @@ tout accès supplémentaire donné à elle seule.
 4. Cochez **Line Manager** si les personnes qui ont ce rôle sont proposées comme valideurs d'un coût de
    revient. L'étape responsable hiérarchique d'un circuit d'approbation ne l'utilise pas : elle demande le
    propre responsable du demandeur.
-5. Appuyez sur **Create Role** (« Créer le rôle »).
+5. Appuyez sur **Create Role** (« Créer le rôle »). Sa page s'ouvre, pour régler ce qu'il peut faire.
 
 [Vidéo : créer un rôle](video:ctl1-people-and-access@05:11)
 
 ### Modifier ce qu'un rôle peut faire {#ctl-role-access needs="MOD-67 approve"}
 
-1. Appuyez sur **Open** (« Ouvrir ») sur le rôle. ![La page d'un rôle](shot:ctl-role-page)
+1. Appuyez sur le rôle. ![La page d'un rôle](shot:ctl-role-page)
 2. Sous **Access** (« Accès »), réglez chaque famille d'écrans, ou avec **Modules** chaque écran, sur un
    niveau :
 
@@ -482,20 +565,22 @@ tout accès supplémentaire donné à elle seule.
    | **No Access** (« Aucun accès ») | Ne peut pas l'ouvrir |
    | **View** (« Consultation ») | Ouvrir, lire et exporter |
    | **Work** (« Saisie ») | Consultation, plus l'ajout et la modification |
+   | **Pay** (« Décaissement ») | Saisie, plus le décaissement. N'approuve pas. Seulement avec **Modules**, sur les demandes de décaissement et les virements internes |
    | **Approve** (« Approbation ») | Saisie, plus l'approbation et le visa financier |
    | **Full** (« Accès complet ») | Tout, y compris supprimer, décaisser et les tests réels |
 
    **Custom** (« Personnalisé ») signifie que les actions ont été réglées une par une.
 3. Cela s'applique aussitôt à toutes les personnes qui ont le rôle.
 
-**Copy access from…** (« Copier l'accès de… ») rend l'accès du rôle identique à celui d'un autre.
+**Copy access from…** (« Copier l'accès de… »), puis **Copy** (« Copier »), rend l'accès du rôle identique à
+celui d'un autre.
 **Control Tower Band** (« Bandeau de la tour de contrôle ») choisit les chiffres que voient en haut de leur
 Control Tower les personnes qui ont ce rôle.
 
 **Hidden Fields** (« Champs masqués ») cache un champ au rôle. Un nouveau rôle commence avec **Salary**
 (« Salaire ») masqué : les personnes qui l'ont ne lisent aucun salaire, et aucun bulletin de paie sauf le
-leur. Pour un rôle qui travaille sur la paie, appuyez sur **Delete** (« Supprimer ») sur cette ligne : elles
-voient aussitôt les salaires. **Hide a Field** (« Masquer un champ ») cache un autre champ. Quand une
+leur. Pour un rôle qui travaille sur la paie, appuyez sur **Show Again** (« Ne plus masquer ») sur cette
+ligne et confirmez : elles voient aussitôt les salaires. **Hide a Field** (« Masquer un champ ») cache un autre champ. Quand une
 personne a plusieurs rôles, le plus strict s'applique.
 
 Une personne qui ne peut pas modifier ce que font les rôles voit **Read Only** (« Lecture seule ») au-dessus
@@ -521,14 +606,16 @@ vos clients, à leur portail client, et les auditeurs, à votre Audit Log.
 
 | Élément | Ce qu'il montre |
 |---|---|
-| **All** (« Tous »), **Clients**, **Auditors** | Qui, par catégorie, avec combien de personnes |
+| **All Logins** (« Tous les accès »), **Clients**, **Auditors** (« Auditeurs ») | Combien de chaque sorte. Appuyez sur l'un d'eux pour ne voir que ceux-là |
+| Le champ de recherche | Trouve une personne par son nom, son e-mail ou son client |
 | **Person** (« Personne ») | Son nom et son e-mail |
-| **Portal** (« Portail ») | **Client** et quel client, ou **Auditor** (« Auditeur ») |
-| **Sign-In** (« Connexion ») | Sa dernière connexion, **Invitation Sent** (« Invitation envoyée ») ou **No Sign-In Yet** (« Pas encore d'accès ») |
+| **Portal** (« Portail ») | Le client dont la personne ouvre le portail, ou **Auditor** (« Auditeur ») |
+| **Sign-In** (« Connexion ») | Sa dernière connexion, **Invitation Sent** (« Invitation envoyée »), **No Sign-In Yet** (« Pas encore d'accès »), ou **Access Ended** (« Accès terminé ») une fois son dernier jour passé |
 | **Access Ends** (« Fin de l'accès ») | Le dernier jour où la personne peut se connecter |
-| **Edit** (« Modifier ») | Son nom, son e-mail et son dernier jour d'accès ; pour un accès client, aussi ce que la personne voit |
-| **Resend Invitation** (« Renvoyer l'invitation ») | Envoie l'invitation à nouveau. S'il manque son nom, il est demandé d'abord |
-| Le ⋮ | **Remove Access** (« Retirer l'accès »), et pour un auditeur **Read Conversations** (« Lire les conversations ») |
+| Le ⋮ | **Resend Invitation** (« Renvoyer l'invitation »), qui demande d'abord son nom s'il manque, **Remove Access** (« Retirer l'accès »), et pour un auditeur **Read Conversations** (« Lire les conversations ») |
+
+Appuyez sur une personne pour changer son nom, son e-mail et son dernier jour d'accès ; pour un accès client,
+aussi ce qu'elle voit.
 
 Quand le portail client de votre entreprise n'est pas activé, l'écran indique **The client portal is off.**
 (« Le portail client est désactivé. ») : personne ne peut ajouter un accès client tant que Praxis ne l'a pas
@@ -541,8 +628,9 @@ activé. Les auditeurs ne sont pas concernés.
 1. Ouvrez [Control · Portal Access](/control/portal-access) et appuyez sur **Add Auditor** (« Ajouter un
    auditeur »).
 2. Saisissez son **Name** (« Nom ») et son **Email** (« E-mail »), et le **Last Day of Access** (« Dernier jour
-   d'accès »), par exemple `31/03/2027`. L'accès d'un auditeur prend toujours fin.
-3. Appuyez sur **Send Invitation** (« Envoyer l'invitation »).
+   d'accès »), par exemple `31/03/2027`. L'accès d'un auditeur prend toujours fin : 90 jours à partir
+   d'aujourd'hui sont proposés.
+3. Relisez l'e-mail qui partira, et appuyez sur **Send Invitation** (« Envoyer l'invitation »).
 
 Jusqu'à ce jour, il lit tout votre Audit Log et peut poser une question à n'importe quel membre du personnel
 dans Smart Comms (« Communications »). **Read Conversations** (« Lire les conversations ») montre ce qu'il a demandé.
@@ -552,15 +640,22 @@ dans Smart Comms (« Communications »). **Read Conversations** (« Lire les con
 ### Ajouter un accès client {#ctl-portal-client needs="MOD-67 edit or MOD-29 create"}
 
 1. Appuyez sur **Add Client Login** (« Ajouter un accès client »).
-2. Choisissez le client, et saisissez le **Name** (« Nom ») et l'**Email** (« E-mail ») du contact.
-3. Appuyez sur **Send Invitation** (« Envoyer l'invitation »).
+2. Choisissez le client. Saisissez ensuite l'**Email** (« E-mail ») et le **Name** (« Nom ») du contact.
+3. Sous **What They See** (« Ce que voit la personne »), choisissez **Everything** (« Tout »), **Shipments &
+   documents** (« Expéditions et documents ») ou **Billing** (« Facturation »). Fixez un **Last Day of Access**
+   (« Dernier jour d'accès ») si son accès doit prendre fin.
+4. Cochez **Portal admin** (« Administrateur du portail ») si la personne peut gérer l'accès de ses propres
+   collègues.
+5. Laissez **Email them the invitation now** (« Leur envoyer l'invitation maintenant ») coché et appuyez sur
+   **Send invitation** (« Envoyer l'invitation »). Décoché, le bouton devient **Give access** (« Donner
+   l'accès »), et vous envoyez l'invitation plus tard.
 
-Le contact voit les dossiers, les factures et les documents de ce client, et rien d'aucun autre client. Le
+Le contact voit ce client seul, et rien d'aucun autre client. Le
 responsable du compte peut aussi le faire depuis la page du client.
 
 ### Corriger un nom ou un e-mail {#ctl-portal-edit needs="MOD-67 edit"}
 
-1. Appuyez sur **Edit** (« Modifier ») sur sa ligne.
+1. Appuyez sur la personne.
 2. Corrigez le **Name** (« Nom ») ou l'**Email** (« E-mail »).
 3. Appuyez sur **Save** (« Enregistrer »). Avec un nouvel e-mail, le bouton devient **Save and Send
    Invitation** (« Enregistrer et envoyer l'invitation ») : l'invitation part à la nouvelle adresse, et
@@ -575,9 +670,9 @@ l'accès »). Elle peut être invitée à nouveau plus tard.
 |---|---|---|
 | An auditor's access needs an end date. | **Last Day of Access** est vide | Choisissez un jour |
 | The end date has already passed. Choose a later one. | Le jour est passé | Choisissez un jour plus tard |
-| This person already has access to this client's portal | La personne a déjà un accès à ce portail | Appuyez sur **Resend Invitation** sur sa ligne |
-| This person is already an auditor. Edit their own row. | Le nouvel e-mail est celui d'un autre auditeur | Trouvez cette personne dans la liste et appuyez sur **Edit** |
-| Access is given, but the invitation email could not be sent. Use Resend Invitation on their row. | L'e-mail n'est pas parti | Appuyez sur **Resend Invitation** |
+| This person already has access to this client's portal | La personne a déjà un accès à ce portail | Appuyez sur le ⋮ de sa ligne, puis sur **Resend Invitation** |
+| This person is already an auditor. Edit their own row. | Le nouvel e-mail est celui d'un autre auditeur | Trouvez cette personne dans la liste et appuyez dessus |
+| Access is given, but the invitation email could not be sent. Use Resend Invitation in the menu of their row. | L'e-mail n'est pas parti | Appuyez sur le ⋮ de sa ligne, puis sur **Resend Invitation** |
 
 ## Journal d'audit {#ctl-audit screen=/control/audit}
 
@@ -703,14 +798,21 @@ le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter �
 1: Les demandes qui attendent une décision
 2: Les problèmes trouvés par les contrôles
 3: Ce que l'IA Praxis a coûté
-4: Les derniers documents classés
+4: Les derniers documents que vous avez ouverts
 ```
 
 ```legend ctl-approvals
-1: Combien attendent
+1: Appuyez sur un total pour ne voir que celles-là
 2: Ce qui attend
-3: L'étape atteinte
-4: Décide ici
+3: Qui a demandé
+4: L'ouvre pour être décidée
+```
+
+```legend ctl-approval-review
+1: Qui a demandé, et l'étape
+2: La page de la fiche
+3: Vous demande pourquoi
+4: Votre réponse
 ```
 
 ```legend ctl-chains
@@ -740,8 +842,8 @@ le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter �
 ```legend ctl-users
 1: Ajoute une personne
 2: Les personnes retirées
-3: Leur accès
-4: Invitation, mot de passe, retrait
+3: Trouve une personne
+4: Appuyez sur une personne pour ouvrir sa page
 ```
 
 ```legend ctl-user-new
@@ -752,15 +854,16 @@ le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter �
 ```
 
 ```legend ctl-user-access
-1: Enregistre les rôles sélectionnés
-2: Plus d'accès pour cette personne seule
-3: Donne un accès complet à tout
+1: Nom, e-mail et statut
+2: Invitation, mot de passe, retrait
+3: Enregistre les rôles sélectionnés
+4: Plus d'accès pour cette personne seule
 ```
 
 ```legend ctl-roles
 1: Crée un rôle
 2: Fourni par défaut ou le vôtre
-3: Ce que le rôle peut faire
+3: Appuyez sur un rôle pour ouvrir sa page
 ```
 
 ```legend ctl-role-page
@@ -772,8 +875,8 @@ le demande d'abord, et **Set Budget and Stop** (« Fixer le budget et arrêter �
 ```legend ctl-portal
 1: Un auditeur, jusqu'à un jour fixé
 2: Les accès clients attendent son activation
-3: Son nom, son e-mail et son dernier jour
-4: Renvoie l'invitation
+3: Si la personne s'est connectée
+4: Renvoie l'invitation, retire l'accès
 ```
 
 ```legend ctl-audit

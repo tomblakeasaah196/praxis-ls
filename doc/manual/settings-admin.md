@@ -1,7 +1,7 @@
 ---
 title: Settings & Admin
 area: settings
-summary: Your company's look on every screen, the sign-in page, the installed app and the public website; how document numbers read; how documents print; calls; and which modules your company has.
+summary: Your company's look on every screen, the sign-in page, the installed app and the public website; how document numbers read; the signature boxes papers print; how documents print; calls; and which modules your company has.
 covers: client/src/features/settings/appearance-page.tsx, client/src/features/settings/login-editor.tsx, client/src/features/settings/pwa-page.tsx, client/src/features/settings/pwa, client/src/features/settings/numbering.tsx, client/src/features/settings/numbering-renumber.tsx, client/src/features/settings/document-templates-page.tsx, client/src/features/settings/calls-page.tsx, client/src/features/settings/catalogue-page.tsx, client/src/features/settings/website-pages.tsx, client/src/features/settings/website-page-card.tsx, client/src/features/settings/website-card-parts.tsx, client/src/features/settings/website-nav.tsx, client/src/features/settings/website-registry.ts, src/modules/security/numbering_setting, src/services/numbering.service.js
 ---
 
@@ -12,7 +12,7 @@ your company has. Everyone opens **Calls** here for their own call preferences; 
 the people who look after the company's setup.
 
 Open it from the ribbon: **Configure**, then **Settings & Admin**. Its tabs run in this order:
-**Appearance**, **Login Screen**, **App & PWA**, **Website Pages**, **Document Numbering**, **Document
+**Appearance**, **Login Screen**, **App & PWA**, **Website Pages**, **Numbering & Signatures**, **Document
 Templates**, **Calls** and **Module Catalogue**.
 
 ## Who Can Do What {#set-access}
@@ -20,7 +20,7 @@ Templates**, **Calls** and **Module Catalogue**.
 These are the roles a new company starts with; your administrator can change them in
 [Control · Roles](/control/roles).
 
-| Role | Appearance, Login Screen, App & PWA, Document Numbering, Document Templates, Module Catalogue | Website Pages | Calls |
+| Role | Appearance, Login Screen, App & PWA, Numbering & Signatures, Document Templates, Module Catalogue | Website Pages | Calls |
 |---|---|---|---|
 | Super Admin | See and change | See, change and publish | Own preferences, and the company's call settings |
 | Management | See | See | Own preferences |
@@ -238,7 +238,7 @@ are kept for when you publish again.
 |---|---|
 | **About** | The story on the About page: **Positioning**, **Our Story**, **How We Work**, **The Leader's Message**, **Offices**, **Who We Move For**, **Standards and Closing**, **Mission and Vision**, **Timeline**, **ESG**, **About Photographs**, **Group Leadership** and **Company Leadership** |
 | **Proof** | **Partners and Clients**, and **Certifications and Licences**: the credentials the About page, the homepage, the Trust page, the footer and the SEO and AI card show. An expired certification leaves the site by itself |
-| **Insights** | Articles and announcements. **New Article** writes one; **Import** loads one from a file |
+| **Insights** | Articles and announcements. **New Article** writes one; **Import** loads one from a file. Press an article to open it: **Publish** is at the top of its page, and **Unpublish** and **Delete** are in the ⋮. A published article is deleted only once it is unpublished |
 | **Documents** | **Trust Documents**: your policies and privacy policy, each with a draft you edit and a published copy visitors read |
 | **Social** | **Footer Links**: one link per platform. A blank link is not shown |
 | **Theme** | **Website Theme**: **Brand Colours**, **Type**, **Shape and First Impression** and **Labels**, with a light and a dark preview. Praxis darkens a colour that would be hard to read and says what it changed |
@@ -273,14 +273,17 @@ change up within five minutes.
 [Watch: what several pages share](video:set1-settings-admin@03:59)
 [Watch: the website on a phone](video:set1-settings-admin@04:14)
 
-## Document Numbering {#set-numbering screen=/settings/numbering}
+## Numbering & Signatures {#set-numbering screen=/settings/numbering}
 
-Document Numbering decides how each numbered document reads: an invoice, a receipt, a purchase order.
+Numbering & Signatures has two tabs. **Numbers** decides how each numbered document reads: an invoice, a
+receipt, a purchase order. **Signatures** decides which signature boxes each paper prints
+([Choose the Signature Boxes](#set-signature-boxes)).
+
 A number is your company's **Document Prefix**, then the code, the year and the counter, such as
 `SLS-INV-2026-00042`. Each of your companies counts on its own, so two companies in your group never
 print the same number.
 
-![The Document Numbering tab](shot:set-numbering)
+![The Numbering & Signatures tab](shot:set-numbering)
 
 | Part | What it is |
 |---|---|
@@ -291,17 +294,18 @@ print the same number.
 | **Reset** | **Every Year**, the counter starts again from 1 each year, or **Never** |
 | **Separator** | The character between the parts, such as `-` or `/`. Leave it empty to join them: the box then reads **None** |
 | The companies table | Each of your companies, its **Next Number** and its **Starting Number** |
+| **Signature Boxes** | The signature boxes the papers of this series print, when it has a paper that is signed |
 
 The **Document Prefix** itself belongs to each company, on
 [Master Data · Corporate Entities](/master/corporate-entities).
 
-Praxis never repeats a number and never skips one. A number is given when a document is issued, not
-while it is a draft, and a document keeps the number it printed even if the numbering changes later. TEST
+Praxis never repeats a number and never skips one. A number is given once, when a document is issued:
+for most papers, at their last approval. A draft has none, and a document keeps the number it printed even if the numbering changes later. TEST
 and LIVE each keep their own counters, so you can practise in TEST.
 
 ### Change How Numbers Read {#set-numbering-change needs="MOD-70 edit"}
 
-1. Open [Settings & Admin · Document Numbering](/settings/numbering).
+1. Open [Settings & Admin · Numbering & Signatures](/settings/numbering).
 2. Pick the **Document Type**.
 3. Change the **Code**, **Year**, **Padding**, **Reset** or **Separator**. The companies table shows the
    next number as it will read.
@@ -320,7 +324,7 @@ Numbers already issued keep theirs. A new **Reset** keeps its own counter, so it
 
 A new form applies to the next clients only. You can also give your past clients codes of that form.
 
-1. Open [Settings & Admin · Document Numbering](/settings/numbering) and pick **Client Code**. Press
+1. Open [Settings & Admin · Numbering & Signatures](/settings/numbering) and pick **Client Code**. Press
    **Save Scheme** first if you have just changed it.
 2. Press **More Options**, then **Renumber Past Codes**.
 3. Read the list: each client with its **Old Code** beside its **New Code**, in the order the clients were
@@ -335,7 +339,7 @@ still finds the client in the search box and in the Clients list. Each change is
 When your company moves to Praxis part way through a year, its invoices can carry on from the last number
 it issued before.
 
-1. Open [Settings & Admin · Document Numbering](/settings/numbering) and pick the **Document Type**.
+1. Open [Settings & Admin · Numbering & Signatures](/settings/numbering) and pick the **Document Type**.
 2. Press **Set Starting Number** on the company's row.
 3. Type the number the next document should take, such as `312`, and press **Continue**.
 4. Praxis shows the next number in full. Press **Set Starting Number**.
@@ -357,6 +361,27 @@ it issued before.
 
 [Watch: continuing a series](video:set1-settings-admin@05:04)
 
+### Choose the Signature Boxes {#set-signature-boxes needs="MOD-70 edit"}
+
+1. Open [Settings & Admin · Numbering & Signatures](/settings/numbering?tab=signatures) and press
+   **Signatures**. Every paper that is signed is there, by family.
+   ![The signature boxes of each paper](shot:set-signature-boxes)
+2. On the paper's line, tick the boxes to print, and untick those to leave out:
+
+   | Box | Whose signature |
+   |---|---|
+   | **Our Signature** | Your company's |
+   | **Others Who Sign** | The client's, the supplier's, the employee's or the person's who receives it. On a purchase order, it prints once the supplier signs |
+
+Each tick is saved at once, for all your companies.
+
+A paper with a padlock, such as a transit order, a delivery note or an employment contract, always prints its
+boxes: it means nothing without its signature.
+
+> **Note:** The choice changes only what is drawn on the papers printed from then on. It changes nothing about
+> who signs or how, and a paper already signed stays as it is. A signed paper whose box is left out still
+> prints the code that proves its signature.
+
 ## Document Templates {#set-templates screen=/settings/document-templates}
 
 Document Templates is how every document Praxis prints looks: invoices, receipts, payslips, contracts,
@@ -373,7 +398,7 @@ reports. You set it once for all your companies, and change it for one company w
 | **Language** | **Français** or **English**, or **Entity default** to use the company's own language. A document prints in one language. It is not there when your company writes that kind of document in one language only |
 | **Paper** | **A4** or **Letter**, and the **Margin** in millimetres |
 | **Show Logo** | Whether the logo prints |
-| **Sections** | **Notes**, **Bank Details**, **Terms & Conditions**, **Signature Block** and **Verify QR Line** |
+| **Sections** | **Notes**, **Bank Details**, **Terms & Conditions** and **Verify QR Line**. **Choose the Signature Boxes** opens the **Signatures** tab, where the signature boxes of every paper are chosen ([Choose the Signature Boxes](#set-signature-boxes)) |
 | **Content** | **Footer Text**, **Terms Text**, **Signatory Name**, **Signatory Title** and **Watermark** |
 | **Company Seal** | Kept on [My Signature](/workspace/my-signature), with who may apply it. **Open My Signature** goes there |
 
@@ -419,12 +444,22 @@ administrator can change the company's; everyone else sees them for reference.
 
 | Part | What it is |
 |---|---|
+| **This Device** | Whether calls can ring on the device you are using, even with the app closed, and what to fix if not. **Send a test ring** makes it ring |
+| **Test Calls** | For whoever may test Smart Comms: **Run the test** checks every step of a call on this device and on the server, and names the one that is broken |
+| **Call Screen** | How a voice call looks for everyone in your company: **Route**, both people joined by a line, or **Portrait**, the other person's photo, large. An administrator's choice is saved at once, and each person sees it the next time they open Praxis |
 | **Yard Noise Filter** | A stronger noise filter for calls from a noisy yard. **Company Setting** (**Filter calls by default**) applies to everyone who has not chosen; **My Preference** is yours: **Follow the Company**, **Always On** or **Always Off** |
 | **Call Privacy** | **Relay-Only Calls**: send every call through your company's relay, so no network address is shared |
 | **Call Recording** | **Record and summarise calls**, **Send each summary by itself**, **Keep Recordings for (Days)** and **Keep Transcripts for (Days)** |
-| **How Calls Are Processed** | Which outside companies receive call data when recording is on, and for what |
+| **How Calls Are Processed** | Whether call data leaves Praxis. A settings administrator also reads which outside companies receive it, and for what |
 | **My Call Preferences** | **Do not disturb**, **Quiet hours** and **Hide my last seen** |
 | **Erase a Person's Call Records** | For a data-protection request: erases one person's call records. The erasure is written to the audit log |
+
+When an administrator turns **Record and summarise calls** on, Praxis asks first: tell your staff in writing
+that their calls are recorded, then press **Turn On Recording**. From then on both people are told that the
+call is recorded, before it is answered and during all of it. The person who calls may untick **Record This
+Call** while it rings.
+
+The company's settings here are the same in TEST and LIVE: a call is real in both.
 
 **Send each summary by itself** starts ticked: when a whole recorded call was transcribed, its summary goes
 into the conversation as soon as it is ready. A summary with missing minutes always waits for the person who
@@ -552,6 +587,16 @@ marks:
   4: button "Save Scheme" | Saves the numbering
 ```
 
+```shot set-signature-boxes
+open: /settings/numbering?tab=signatures
+as: josiane
+device: desktop
+marks:
+  1: button "Signatures" | The signature boxes of every paper
+  2: :text("Our Signature"):visible | Your company's box
+  3: :text("Others Who Sign"):visible | The client's or the supplier's box
+```
+
 ```shot set-templates
 open: /settings/document-templates
 as: josiane
@@ -568,9 +613,9 @@ open: /settings/calls
 as: josiane
 device: desktop
 marks:
-  1: text "Yard Noise Filter" | The stronger noise filter
-  2: button "Follow the Company" | Your own choice
-  3: text "Call Recording" | Recording and how long it is kept
+  1: text "Call Screen" | How a call looks for everyone
+  2: text "Yard Noise Filter" | The stronger noise filter
+  3: button "Follow the Company" | Your own choice
 ```
 
 ```shot set-catalogue

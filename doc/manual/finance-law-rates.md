@@ -89,7 +89,7 @@ until you compute it again from its run.
 | Message | What it means | What to do |
 |---|---|---|
 | Payroll recomputed with the new rate: January 2027 | The months named now use the new rate | Check the run's totals |
-| The January 2027 payroll was not recomputed and keeps the old rate: *reason* | That month could not be computed again | Open the run and press **Compute** once the reason is dealt with |
+| The January 2027 payroll was not recomputed and keeps the old rate: *reason* | That month could not be computed again | Open the run and press **Recompute** once the reason is dealt with |
 | The table needs one top band, for everything above the last limit. | **Above** has no amount | Enter the amount for the top band |
 | Each band's upper limit must be higher than the one before it. | Two limits are equal or out of order | Correct the limits |
 | Every band needs an amount of 0 or more. | A band has no amount | Enter `0` for a band where nothing is due |

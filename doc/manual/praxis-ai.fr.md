@@ -64,8 +64,16 @@ panneau est ouvert à la fois.
    est prête, en général en quelques secondes.
 5. Pour poursuivre, tapez à nouveau. Praxis se souvient de ce qui a été dit plus tôt dans la conversation.
 
-> **Tip:** Plus la question est précise, meilleure est la réponse. `Quelles factures de SODECOTON sont en
-> retard ?` donne une liste plus courte que `Qu'est-ce qui est en retard ?`.
+Quand votre question peut désigner plusieurs fiches, sociétés ou personnes, Praxis les nomme et vous demande de
+laquelle il s'agit. Répondez avec son nom ou son numéro.
+
+Les chiffres de la comptabilité indiquent la société et les jours sur lesquels ils portent. Si vous ne nommez aucune
+société, ils portent sur toutes vos sociétés ensemble. Si vous demandez ce que dit une loi ou un texte officiel,
+Praxis cite la phrase qui se trouve dans Learning (« Apprendre ») et donne le lien vers sa page. Il n'interprète pas
+le texte.
+
+> **Tip:** Plus la question est précise, meilleure est la réponse. `Quelles factures échues en novembre ne
+> sont pas encore payées ?` donne une liste plus courte que `Qu'est-ce qui est en retard ?`.
 
 [Vidéo : poser une question](video:pa1-ask-from-any-screen@01:26)
 
@@ -122,8 +130,8 @@ contient les lignes qui sont derrière.
 | Les chiffres clés | Comptés par Praxis à partir des fiches lues, pas estimés |
 | Le graphique | Les mêmes chiffres en image. Pointez une partie du graphique pour lire sa valeur |
 | **Open Invoices** (« Ouvrir “Factures” ») | Ouvre l'écran d'où viennent les chiffres. Praxis ne propose que les écrans que votre rôle peut ouvrir |
-| **Based on** (« D'après ») | Les fiches et les rapports que la réponse a lus. Appuyez sur l'un d'eux pour l'ouvrir |
-| **Trace** (« Étapes ») | Au-dessus de la réponse : ce que Praxis a lu pour répondre. Appuyez dessus pour voir chaque étape, par exemple *Lecture : factures définitives, 3 résultats* |
+| **Based on** (« D'après ») | Les fiches et les rapports que la réponse a lus. Appuyez sur l'un d'eux pour l'ouvrir : sa propre page quand la réponse a lu une seule fiche, sa liste quand elle en a lu plusieurs |
+| **Trace** (« Étapes ») | Au-dessus de la réponse : ce que Praxis a lu pour répondre. Appuyez dessus pour voir chaque étape, par exemple *Lecture : factures définitives, 3 résultats*, ou qu'une lecture n'a pas été faite et pourquoi |
 | Les questions suggérées | Deux ou trois questions pour la suite. Appuyez sur l'une d'elles pour la poser |
 
 ![Le tableau d'une réponse](shot:ai-answer-table)
@@ -137,7 +145,7 @@ Sous chaque réponse :
 | Bouton | Ce qu'il fait |
 |---|---|
 | **Copy** (« Copier ») | Copie le texte de la réponse |
-| **Listen** (« Écouter ») | Lit la réponse à voix haute, en français si elle est écrite en français et en anglais si elle est en anglais. Appuyez sur **Stop** (« Arrêter la lecture ») pour arrêter |
+| **Listen** (« Écouter ») | Lit la réponse à voix haute, en français si elle est écrite en français et en anglais si elle est en anglais. Seule une voix installée sur votre appareil est utilisée : la réponse ne sort pas de votre entreprise. Appuyez sur **Stop** (« Arrêter la lecture ») pour arrêter |
 | **Good answer** (« Bonne réponse »), **Bad answer** (« Mauvaise réponse ») | Indique à votre administrateur ce que vaut la réponse. Rien ne change dans la réponse |
 | **Ask again** (« Reposer la question ») | Pose à nouveau la même question, pour une nouvelle réponse |
 | **Open in canvas** (« Ouvrir comme document »), **Open the tables** (« Ouvrir les tableaux ») | Ouvre le brouillon ou les tableaux dans le panneau de réponse, sur la page de l'IA Praxis |
@@ -220,7 +228,8 @@ permissions, et elle est enregistrée sous votre nom.
    remplir : la carte compte les champs obligatoires restants, et indique **Ready** (« Prêt ») quand il n'y en a plus.
    Une date se lit le jour en premier, comme partout dans Praxis. Un choix dans une liste est une liste
    déroulante, où le choix de Praxis est déjà sélectionné. Pour choisir une personne, un client ou une autre
-   fiche, tapez quelques lettres de son nom et choisissez-la.
+   fiche, tapez quelques lettres de son nom et choisissez-la. Une liste qui dépend d'un autre choix indique ce
+   qu'il faut choisir d'abord, et se vide quand vous changez ce choix.
    Quand vous quittez un champ, la carte le vérifie. Une valeur qui ne sera pas acceptée est signalée en
    rouge sous son champ, la carte indique **Fix the marked fields** (« Corrigez les champs signalés »), et **Confirm** reste inactif tant
    qu'elle n'est pas corrigée. Si Praxis a rempli une valeur qui ne sera pas acceptée, la carte la signale
@@ -255,7 +264,10 @@ dit et ne prépare rien.
 | Could not prepare the report. (« Impossible de préparer le rapport. ») | Le rapport n'a pas pu être créé | Appuyez à nouveau sur **Download** (« Télécharger ») ; si l'échec se répète, utilisez **Copy** (« Copier ») |
 | Could not record your feedback. (« Impossible d'enregistrer votre avis. ») | Votre **Good answer** (« Bonne réponse ») ou **Bad answer** (« Mauvaise réponse ») n'a pas été enregistré | Appuyez à nouveau dessus |
 | The microphone is blocked for this site (« Le micro est bloqué pour ce site ») | Votre navigateur n'a pas autorisé Praxis à utiliser le micro | Autorisez le micro pour Praxis dans les paramètres du site de votre navigateur |
-| No French voice was found on this device (« Aucune voix française n'est installée sur cet appareil ») | Votre ordinateur ou votre téléphone n'a pas de voix française : **Listen** (« Écouter ») peut alors lire le français avec une voix anglaise | Ajoutez une voix française dans les paramètres de langue de votre appareil |
+| This device has no French voice of its own. Reading this answer with another one would send its words outside the company. (« Cet appareil n'a pas de voix française installée. Lire cette réponse avec une autre voix enverrait ses mots hors de l'entreprise. ») | Votre ordinateur ou votre téléphone n'a pas de voix française installée : **Listen** (« Écouter ») ne lit rien. Le même message existe pour une voix anglaise | Ajoutez la voix dans les paramètres de langue de votre appareil |
+| This answer named a person of another company, so it is no longer shown. Ask again to get an answer from what you can see today. (« Cette réponse nommait une personne d'une autre société, elle n'est donc plus affichée. Posez à nouveau la question pour obtenir une réponse à partir de ce que vous pouvez voir aujourd'hui. ») | Ce que vous pouvez voir a changé depuis que la réponse a été écrite | Posez à nouveau la question |
+| This table was read in a way that is no longer used. Ask the question again, then download the new table. (« Ce tableau a été lu d'une façon qui n'est plus utilisée. Posez la question à nouveau, puis téléchargez le nouveau tableau. ») | Le tableau vient d'une ancienne réponse | Posez à nouveau la question, puis appuyez sur **Download Excel** (« Télécharger en Excel ») sous le nouveau tableau |
+| The record this list is about was not recognised. Check it, then try again. (« La fiche à laquelle cette liste se rapporte n'a pas été reconnue. Vérifiez-la, puis réessayez. ») | Sur une carte, une liste dépend d'une fiche que Praxis n'a pas trouvée | Choisissez à nouveau cette fiche sur la carte |
 
 #### Voir aussi
 

@@ -32,6 +32,10 @@ role can do ([Change What a Role Can Do](#ctl-role-access)), and a person's extr
 authorities ([Give Someone Access](#ctl-user-access)). The CEO can give that to another role, in Roles,
 on the *Control: Users & Roles* line, at **Approve**.
 
+**Approvals** also opens for anyone who has something to decide, whatever their role: whoever may approve a
+kind of record, holds a role named in the approval chain of clients, suppliers, your own companies or treasury
+accounts, or is someone's line manager. They read only what they may answer.
+
 A tab you cannot open is not in your tab bar, and a button you cannot use is not drawn.
 
 ## Overview {#ctl-overview screen=/control/overview}
@@ -46,7 +50,7 @@ Overview counts what wants attention, and each figure opens the tab it counts.
 | **Open Compliance Flags** | Problems the compliance checks found and nobody has dealt with ([Compliance Flags](#ctl-flags)) |
 | **Documents** | The documents in your Library, and how many arrived this month |
 | **AI Spend This Month** | What Praxis AI cost this month, and the budget it stops at ([AI Control](#ctl-ai)) |
-| **Recent Documents** | The last documents filed. Press one to read it |
+| **Recent Documents** | The last documents you opened in the Library. Press one to read it. **Nothing uploaded yet.** there means you have opened none |
 
 You see the figures for what you can open: someone who cannot open Approvals has no **Approvals
 Waiting**.
@@ -68,29 +72,59 @@ Deciding one is explained where you meet it: from **Awaiting Me** on your day
 
 | Column | What it shows |
 |---|---|
-| **Item** | What waits: the record and the change, such as a leave request with its dates. An invoice, a supplier's bill or another record of money says whose it is, its number and its day; an invoice or a bill also says its operations file. An invoice has no number before it is approved: its client names it. Press it to open the record |
-| **Approval Chain** | The chain it is on ([Approval Chains](#ctl-chains)) |
-| **Stage** | The step it has reached: **Validate** or **Approve**, and its number. **Line Manager** when it waits for the requester's manager, **You, as Line Manager** when that is you. **On Its Screen** when it is decided on its own screen |
+| **Pending**, **To Validate**, **To Approve** | How many wait, and how many at each kind of step. Press one to see only those |
+| The search box | Finds a request by its number, its client or who asked |
+| **Item** | What waits: the record and the change, such as a leave request with its dates. An invoice, a supplier's bill or another record of money says whose it is, its number and its day; an invoice or a bill also says its operations file. An invoice that differs from its quotation says why under it: *Differs from the quotation: …*. A paper that gets its number at its approval has none yet: it goes by its client, its supplier or its file, such as *Payment request for SLS-OPS-2026-0012* |
+| **Approval Chain** | The chain it is on ([Approval Chains](#ctl-chains)), and under it the step it has reached: **Validate** or **Approve**, and its number. **Line Manager** when it waits for the requester's manager, **You, as Line Manager** when that is you. **On Its Screen** when it is decided on its own screen |
 | **Raised By** | Who asked. **You** when it was you |
 | **Amount · XAF** | Its amount, when it has one |
 | **Waiting Since** | When it arrived |
 
-On each row you are allowed to decide there are **Validate** (a checking step), **Approve** and
-**Reject**. A request decided on its own screen, such as a salary advance, has **Open** instead.
+Each row has one button, **Review**, and a press anywhere on the row does the same: it opens the request to
+be decided ([Review a Request](#ctl-approval-review)).
 
-Who may decide a row:
+Who may decide a request:
 
 - the person the step names: the requester's line manager, for a **Line Manager** step;
 - for a step that names a role, someone who holds that role and may approve on that kind of record.
-  On clients, suppliers and your own companies, holding the role is enough;
+  On clients, suppliers, your own companies and treasury accounts, holding the role is enough;
 - the CEO, always.
 
 Nobody decides their own request. The CEO may, and Praxis records it as a CEO decision on their own
 item.
 
-Approving a transit order signs it. When your company signs its documents in Praxis, the last
-person to approve a transit order is asked for their password, or their fingerprint. The order then
-gets its number, and their name and job title are printed on it. It is ready to go to the client.
+### Review a Request {#ctl-approval-review}
+
+1. Open [Control · Approvals](/control/approvals) and press **Review** on the row. The window shows the paper
+   as it prints, its facts beside it, and the decision at the bottom. A request with no paper, such as a leave
+   request, shows its facts alone.
+   ![A request opened to be decided](shot:ctl-approval-review)
+2. Read the paper, then what stands beside it:
+
+   | Part | What it shows |
+   |---|---|
+   | **Details** | The facts of the record: its client or supplier, its file, its amount, its dates. For an invoice that differs from its quotation, the reason, under **Difference from the Quotation**. For a leave request, the days asked for and the balance |
+   | **This Request** | Who asked, since when, the approval chain and the step |
+   | **Refused Before** | It was refused and sent again: who refused it, when and why |
+   | **Changed Since It Was Refused** | What its author corrected in a costing since that refusal |
+   | **What Changed** | What is new since the version approved before: the total before and now, and the lines added, changed or removed. With a version number, the title reads Changed in Version 2, for example |
+   | **Open Record** | Opens the record's own page |
+
+3. Press **Approve**, or **Validate** at a checking step. To refuse it, press **Reject**, write the
+   **Reason for Rejection**, and press **Reject Request**: the requester reads your reason.
+4. The next request opens by itself. At the bottom, *2 of 5* says where you are, and **Previous Approval**
+   and **Next Approval**, the two arrows, move between them without deciding.
+
+When another step follows your answer, a message says which step is done and who decides next.
+
+A request decided on its own screen, such as a salary advance, has **Open to Answer** in place of the
+decision: it opens that screen.
+
+Approving most papers signs them. When your company signs its documents in Praxis, the last person to
+approve a quotation, a transit order, a delivery note, an invoice, a purchase order or another paper we
+sign is asked for their password, or their fingerprint. Their name and job title are printed on it, with
+their signature. **You Have No Signature Image** warns you before you answer that only your name will be
+printed: **Add My Signature** opens [My Signature](/workspace/my-signature).
 
 Every decision is in the [Audit Log](#ctl-audit): who decided, which step, and the reason for a
 rejection.
@@ -103,10 +137,18 @@ rejection.
 
 | Message | What it means | What to do |
 |---|---|---|
-| Nothing awaiting you | No request waits at your company | Nothing |
-| You raised this change, so someone else must approve it. | It is your own request | Leave it to your approver |
+| Nothing awaiting you | No request waits for you | Nothing |
+| No Matching Approvals | Nothing fits your search or the total you pressed | Press **Clear Filters** |
+| Step 1 of 2 approved. It now waits for: CEO. | Your answer is recorded, and someone else decides the next step | Nothing |
+| Step 1 of 2 approved. Step 2 is yours too. | You also decide the next step | Review it again and answer |
+| Nothing else is waiting for you. | You answered the last one | Nothing |
+| You asked for this, so somebody else answers it. | It is your own request: it has no decision buttons | Leave it to your approver |
+| Your role may read this request. Another role answers it. | The step is another role's | Leave it to them |
+| The Paper Is Not Shown | You may decide, but your access does not include the paper | Ask for access to that paper, or decide on the facts |
+| You raised this. Approve it as CEO? | You are the CEO and the request is yours | **Approve as CEO**, or **Leave It** |
 | Say why this is rejected. | **Reason for Rejection** is empty | Write the reason: the requester reads it |
-| Approved, but your signature could not be put on it. Open it to sign it. | The transit order is approved and has its number, without your signature | Open the order and press **Sign** |
+| Approved and signed. | The paper is approved and carries your signature | Nothing |
+| Approved, but your signature could not be put on it. Open it to sign it. | The paper is approved, without your signature | Open its record and sign it there |
 
 #### Related
 
@@ -122,15 +164,19 @@ for a decision, such as a leave request, a payroll run or a purchase order.
 
 | Part | What it shows |
 |---|---|
+| **All Events** | Every event that can wait for a decision. Press a total to see only those |
 | **Chains On** | Events that wait for a decision, with a chain switched on |
+| **Chains Off** | Events whose chain is switched off. Shown only when there is one |
 | **No Chain Yet** | Events that should wait, with no chain set up yet |
-| **Need No Approval** | Events your company decided go through unchecked |
+| **Need No Approval** | Events your company decided need no chain |
+| The search box | Finds a chain by its name, its event or who decides one of its steps |
 | **Approval Chain** | The chain's name, and under it **Starts when:** the event |
 | **Steps** | Who decides, in order |
 | **Status** | **On**, **Off** or **No Chain Yet** |
 | **Waiting** | How many requests are on it now |
 | **Needs No Approval** | Switches the event off ([Turn Approval Off or On](#ctl-chain-none)) |
-| **No Approval Needed** | Under the list: the events that go through unchecked, each with **Needs Approval** |
+| **Set Up Chain** | On an event with no chain yet: starts one with no steps, and opens it |
+| **No Approval Needed** | Under the list: the events with no chain by choice, each with **Needs Approval**. When somebody still answers, the line says who |
 
 A chain runs in LIVE and TEST alike. A change saved in LIVE is copied to TEST.
 
@@ -138,16 +184,20 @@ A new company starts with these chains:
 
 | Chain | Steps |
 |---|---|
-| *Leave request*, *Cash request* | The requester's line manager, then the CEO. With no manager on file, the CEO alone |
-| *Client change approval*, *Supplier change approval*, *Corporate entity change approval*, *Treasury account change approval*, *Account opening approval*, *Payroll run*, *Costing*, *Quotation*, *Transit Order*, *Delivery Note*, *Cash request, second approval*, *Final invoice*, *Purchase order*, *Supplier invoice*, *Purchase request* | The CEO |
+| *Leave request*, *Payment request, step 1: check* | The requester's line manager, then the CEO. With no manager on file, the CEO alone |
+| *Client change approval*, *Supplier change approval*, *Corporate entity change approval*, *Treasury account change approval*, *Account opening approval*, *Payroll run*, *Costing*, *Quotation*, *Transit Order*, *Delivery Note*, *Payment request, step 2: approval*, *Final invoice*, *Supporting Bills*, *Credit Notes*, *Purchase order*, *Supplier invoice*, *Purchase request*, *Loan*, *Payment Receipts*, *Advance Receipts*, *Goods Received Notes*, *Warehouse Receipts*, *Stock Counts*, *Trip Sheets*, *Work Orders*, *Bank Letters*, *Payment Reminders* | The CEO |
 
 A line manager who also holds the role of the next step answers once, and that answer counts for both
 steps. So a person who reports to the CEO needs one answer from the CEO, not two.
 
-The other events need no approval until your company sets one up.
+The other events have no chain until your company sets one up. A kind of payment request with no chain of
+its own follows the two payment request chains.
 
-The last approval of a final invoice or a supplier invoice also posts it, on the date chosen when it was
-sent. A supplier invoice that is rejected goes back to [Payables](/payments/payables) with the reason: correct
+A receipt, a goods received note, a count, a trip or a repair records something that has already happened:
+it counts at once, and only its paper waits for the approval.
+
+The last approval of a final invoice, a credit note or a supplier invoice also posts it, on the date chosen
+when it was sent. A supplier invoice that is rejected goes back to [Payables](/payments/payables) with the reason: correct
 it there and send it again. A costing that is rejected goes back to [Costing](/costing/costing) the same way.
 
 [Watch: reading a chain](video:ctl2-decisions-and-the-record@01:39)
@@ -183,17 +233,23 @@ saves. The Audit Log records the warning with the change. To make the step work,
 **Approve** on that kind of record ([Change What a Role Can Do](#ctl-role-access)), or give someone the
 authority the step asks for ([Give Someone Access](#ctl-user-access)).
 
-**Chain On**, beside the name, pauses a chain: nothing new waits on it until it is switched on again.
+**Chain On**, beside the name, pauses a chain: nothing new waits on it until it is switched on again. When you
+save with it off, Praxis first says who decides instead, or that nobody does, and asks you to confirm.
 
 [Watch: adding a step to a chain](video:ctl2-decisions-and-the-record@02:23)
 
 ### Turn Approval Off or On {#ctl-chain-none needs="MOD-67 edit"}
 
 1. On the event's row, press **Needs No Approval**.
-2. Read what it means and press **Needs No Approval**.
+2. Read what it means. Press **Needs No Approval**, or **Use No Chain** when somebody is still asked.
+   **Keep Approval** or **Keep It** leaves it as it is.
 
-> **Important:** From then on, that event goes through with nobody checking it. Requests already
-> waiting keep their approvals. The Audit Log records who switched it off.
+> **Important:** When the window says so, that event goes through from then on with nobody checking it.
+> Requests already waiting keep their approvals. The Audit Log records who switched it off.
+
+Some requests are always put to somebody. Without a chain, a payment request, a costing, a purchase order, a
+purchase request, a supplier invoice, a loan, a payroll run, a leave request or a treasury transfer goes to
+whoever may approve that kind of record, and whoever may approve a credit note posts it.
 
 To check it again, press **Needs Approval** on its row under **No Approval Needed**. Its chain opens,
 switched off, so you can look at it before you switch it on. An event with no chain yet has **Set Up
@@ -215,6 +271,8 @@ Chain**, which starts one with no steps.
 |---|---|---|
 | Approval chain saved. | The change applies to the next request | Nothing |
 | <chain> now needs no approval. | The event goes through unchecked | Nothing, or **Needs Approval** to undo it |
+| <chain> now uses no chain. | Whoever may approve that kind of record is asked instead | Nothing, or **Needs Approval** to undo it |
+| No Matching Approval Chains | Nothing fits your search or the total you pressed | Press **Clear Filters** |
 | It needs approval again. Set up its chain. | The event had no chain | Press **Set Up Chain** |
 | Close without saving? | You are closing a chain you changed | **Keep Editing**, or **Close Without Saving** |
 
@@ -235,7 +293,7 @@ worst first.
 |---|---|
 | **Flags**, **Waived**, **Rules** | What is open now; what your company decided does not apply, with the reason; and every rule the checks run, with its severity |
 | **Run Checks** | Runs every check again now. They also run by themselves every night |
-| The filters | **All**, **Documents**, **Parties**, **Staff**, **Finance**, **Signatures**, and the severity |
+| The filters | **All**, **Documents**, **Parties**, **Staff**, **Finance**, **Signatures**, a search by name, and the severity |
 | A card | The record, its problems in words, and an action for each |
 
 The severities, worst first: **Hard Block**, **Escalated**, **Red**, **Soft Block**, **Warning**,
@@ -249,10 +307,15 @@ The severities, worst first: **Hard Block**, **Escalated**, **Red**, **Soft Bloc
 2. On the card, press what fits:
    - **Upload**, when you have the missing document: pick it, say which document it is, and it is filed
      on the record;
-   - **Request Documents**, to email the contact for it. They reply to the email, and what they send
-     comes back to the card, with **Approve** or **Send Back** for each file;
-   - **Open Record**, for anything else, such as a date to correct.
-3. The flag closes at the next check once the problem is gone. Press **Run Checks** to check now.
+   - **Request Documents**, at the top of the card, to ask a client or a supplier for everything that is
+     missing. **Request by Email**, in the menu of one problem, asks for that document alone;
+   - **Open**, for anything else, such as a date to correct.
+3. To ask by email, check who it goes to, tick the **Documents** you need, set **Due by (Optional)** if there is a date,
+   read the message, and press **Send Request**. With several documents, the button says how many, such as
+   *Request 3 Documents*. They reply to the email, and what they send comes back to
+   the card, with **Approve** or **Send Back** for each file. With no answer, **Chase Again** writes a reminder
+   to read before it goes, once a day at most.
+4. The flag closes at the next check once the problem is gone. Press **Run Checks** to check now.
 
 [Watch: the action on each problem](video:ctl2-decisions-and-the-record@04:18)
 
@@ -260,11 +323,12 @@ The severities, worst first: **Hard Block**, **Escalated**, **Red**, **Soft Bloc
 
 When a rule does not apply, such as a tax certificate a client is exempt from:
 
-1. On the card, open its menu and press **Waive**.
+1. On the card, open the menu of the problem and press **Waive**.
 2. Say why, in a few words, and press **Waive Flag**.
 
 The flag moves to **Waived**, with your reason and your name, and the Audit Log records it. On
-**Waived**, **Revoke** brings it back at the next check if the problem is still there.
+**Waived**, **Revoke**, then **Revoke Waiver**, brings it back at the next check if the problem is still
+there.
 
 [Watch: waiving a flag](video:ctl2-decisions-and-the-record@04:27)
 
@@ -273,9 +337,11 @@ The flag moves to **Waived**, with your reason and your name, and the Audit Log 
 | Message | What it means | What to do |
 |---|---|---|
 | Nothing open | Every check that ran came back clean | Nothing |
-| Checks finished. | The checks ran again | Read the cards |
+| Nothing matches these filters | There are flags, but none fits your filters | Press **All**, or clear the search |
+| Checks finished: 42 clients and suppliers, 18 employees. | The checks ran again, over that many | Read the cards |
+| Checks finished, but 2 clients or suppliers could not be checked. Try again, or report it. | Some records were not checked | Press **Run Checks** again, then report it |
 | Request recorded. TEST mode holds the email: nothing is delivered. | You are in TEST | Switch to LIVE to send it |
-| No mailbox to send from. | Your company has no mailbox connected | Connect one in Smart Comms first |
+| No mailbox to send from. | Your company has no mailbox connected | Press **Connect a Mailbox**. A client with people on the client portal can be asked there instead |
 
 ## Users {#ctl-users screen=/control/users}
 
@@ -285,15 +351,20 @@ Users lists everyone who signs in to Praxis at your company.
 
 | Part | What it shows |
 |---|---|
-| **Users**, **Active**, **Suspended / Locked**, **2FA Enrolled** | How many people, how many can sign in, how many cannot, and how many use an authenticator app |
-| **All**, **Active**, **Suspended**, **Locked**, **Archived** | Filters. **Archived** is the people removed after they had worked here |
-| **Work Email Changed** | Their employee record has a new work email, and they still sign in with the old one ([Confirm a New Work Email](#ctl-user-email)) |
+| **Users**, **Active**, **Suspended**, **Locked**, **2FA Enrolled**, **Archived** | How many people of each kind. Press one to see only those. **Archived** is the people removed after they had worked here |
+| The search box | Finds a person by their name or email |
+| **Work Email Changed** | Their employee record has a new work email, and they still sign in with the old one ([Confirm a New Work Email](#ctl-user-email)). It is also a total, when somebody waits |
 | **Status** | **Active** signs in. **Suspended** and **Locked** cannot |
 | **2FA** | **On** when they use an authenticator app |
 | **Last Sign-in** | When they last signed in |
-| **Edit** | Their name, email, username, status and employee record ([Add a User](#ctl-user-new)) |
-| **Access** | Their page: roles, extra access, signing authorities, branches and sessions ([Give Someone Access](#ctl-user-access)) |
-| The ⋮ | **Send Invitation**, **Set Password**, **Reset Authenticator** and **Remove User** |
+
+Press a person to open their page: their roles, extra access, signing authorities, branches and sessions
+([Give Someone Access](#ctl-user-access)). At the top of it:
+
+| Button | What it does |
+|---|---|
+| The pencil | **Edit User**: their name, email, username, status and employee record |
+| The ⋮ | **Send Invitation**, **Set Password**, **Reset Authenticator** when they use an authenticator app, and **Remove User** |
 
 Logins are always LIVE. TEST and LIVE share the same people.
 
@@ -316,7 +387,7 @@ Logins are always LIVE. TEST and LIVE share the same people.
 
 3. Leave **Email them an invitation to set their own password** ticked. They get a link, good for 72
    hours, and choose their own password: nobody else ever knows it.
-4. Press **Create User**.
+4. Press **Create User**. Their page opens, to give them more access if they need it.
 
 A role adds access. Someone with no role signs in to My Workspace and nothing else.
 
@@ -325,26 +396,26 @@ A role adds access. Someone with no role signs in to My Workspace and nothing el
 ### Change Someone's Name or Email {#ctl-user-email needs="MOD-67 edit"}
 
 For somebody with an employee record, both start there: change them in
-[People & HR](#people-edit). For a login with no employee record, press **Edit** on their row and type
-them here.
+[People & HR](#people-edit). For a login with no employee record, open the person, press the pencil and
+type them here.
 
 - Their name changes in Users and in chat as soon as the employee record is saved.
 - Their email does not. It is what they sign in with, so an administrator confirms it:
 
-1. Open [Control · Users](/control/users). Their row says **Work Email Changed**.
+1. Open [Control · Users](/control/users). Their row says **Work Email Changed**. Press it: their page opens.
 2. Press **Confirm New Email** and read the two addresses.
 3. Press **Use the New Email**, and they sign in with it from now on. Their password stays the same, and
    Praxis writes to both addresses. Or press **Keep the Current Email**, and nothing changes for them.
 
 ### Give Someone Access {#ctl-user-access}
 
-1. Open [Control · Users](/control/users) and press **Access** on the person's row. Their page opens.
+1. Open [Control · Users](/control/users) and press the person. Their page opens.
    ![A person's access](shot:ctl-user-access)
 2. {needs="MOD-67 edit"} Under **Roles**, press a role to give it or take it away, then press **Save
    Roles**. You may give any role but CEO.
 3. {needs="MOD-67 approve"} Under **Extra Access**, give this person alone more than their roles do: a
-   family or a module at **View**, **Work**, **Approve** or **Full**. **Copy access from…** gives them
-   exactly someone else's roles and extra access.
+   family or a module at **View**, **Work**, **Approve** or **Full**. **Copy access from…**, then **Copy**, gives
+   them exactly someone else's roles and extra access.
 4. {needs="MOD-67 approve"} Under **Signing Authorities**, press an authority to give it: **Validating
    Authority** and **Signing Authority** are the ones an approval chain's step can ask for.
 5. {needs="MOD-67 edit"} Under **Branch Access**, press the branches and departments whose records they
@@ -363,7 +434,7 @@ The CEO's page says **Always Full Access**: the CEO passes every check.
 
 ### Suspend or Lock Someone {#ctl-user-suspend needs="MOD-67 edit"}
 
-1. Press **Edit** on their row.
+1. Open the person and press the pencil.
 2. Set **Status** to **Suspended**, or **Locked**, and press **Save Changes**.
 
 They are signed out everywhere at once, and cannot sign in until their status is **Active** again.
@@ -374,11 +445,13 @@ passwords; you may also set it yourself.
 
 ### Send an Invitation or Set a Password {#ctl-user-invite needs="MOD-67 edit"}
 
-- **Send Invitation**, from the ⋮ on their row, emails a new link. Any link sent before stops working
+Open the person, and press the ⋮ at the top of their page.
+
+- **Send Invitation** emails a new link. Any link sent before stops working
   once the new one is out. Use it for a new person whose link ran out, or someone who forgot their
   password.
-- **Set Password** sets one for them. They are asked to change it. Prefer the invitation: then nobody
-  but them knows it.
+- **Set Password** sets one for them. They are asked to change it. It signs nobody out: to do that, end
+  their **Sessions**. Prefer the invitation: then nobody but them knows it.
 - **Reset Authenticator**, when they lost the phone with their authenticator app: they sign in with their
   password alone until they set a new one up.
 
@@ -386,14 +459,14 @@ passwords; you may also set it yourself.
 
 ### Remove a User {#ctl-user-remove needs="MOD-67 delete"}
 
-1. Press the ⋮ on their row, then **Remove User**.
+1. Open the person, and press the ⋮ at the top of their page, then **Remove User**.
 2. Read what happens and press **Remove User**.
 
 > **Important:** Someone who never signed in is deleted. Anyone who did is signed out and archived:
 > gone from lists and pickers, with their name kept on everything they did.
 
-To bring an archived person back, press **Archived**, then **Restore** on their row. They come back with
-the roles they had.
+To bring an archived person back, press **Archived**, open the person and press **Restore**. They come back
+with the roles they had.
 
 You cannot remove yourself, or the last CEO.
 
@@ -402,7 +475,8 @@ You cannot remove yourself, or the last CEO.
 ### A CEO's Account {#ctl-user-ceo}
 
 Only a CEO changes a CEO's email, username, employee record, status, roles or password, resets their
-authenticator, or sends them an invitation. Anyone else sees the CEO's row with **Access** alone.
+authenticator, or sends them an invitation. Anyone else can open the CEO's page, which has no
+pencil and no ⋮ for them.
 
 When anyone's sign-in email changes, Praxis writes to the old address and to the new one, so the person
 knows.
@@ -423,6 +497,7 @@ knows.
 | Nobody can change their own roles. Ask another administrator. | It is your own row | Ask another administrator |
 | You cannot remove yourself. Ask another administrator. | It is your own row | Ask another administrator |
 | Cannot remove the last active CEO | Your company would have no CEO | Make someone else CEO first |
+| The account was created, but the invitation email could not be sent. Send it again with Send Invitation, in the menu on their page. | The person is added, without their email | Press the ⋮ on their page, then **Send Invitation** |
 | The invitation email could not be sent. Any link sent before still works. Check the company's email settings and try again. | The email did not go | Check Settings & Admin, then send again |
 | This account is suspended or locked. Make it Active before sending an invitation. | They cannot sign in | Set **Status** to **Active** first |
 | You cannot give yourself a signing authority. Another administrator must. | It is your own page | Ask another administrator |
@@ -434,12 +509,16 @@ extra access given to them alone.
 
 ![The Roles list](shot:ctl-roles)
 
-| Column | What it shows |
+| Part | What it shows |
 |---|---|
+| **Roles**, **Starter**, **Yours** | How many of each. Press one to see only those |
 | **Role** | Its name |
 | **Description** | What it is for |
 | **Origin** | **Starter**, one a new company starts with, or **Yours**, one your company made |
-| **Open** | Its page: what it may do, the fields it does not see and its Control Tower band |
+
+Press a role to open its page: what it may do, the fields it does not see and its Control Tower band. At the
+top of it, the pencil changes its name and description. A role your company made also has **Delete**, in
+the ⋮.
 
 [Watch: the list of roles](video:ctl1-people-and-access@04:59)
 
@@ -450,13 +529,13 @@ extra access given to them alone.
 3. {needs="MOD-67 approve"} Under **Start From**, pick a role to copy what it may do, or **An empty role**.
 4. Tick **Line Manager** if people with this role are offered as validators of a costing. An approval
    chain's line manager step does not use it: it asks the requester's own manager.
-5. Press **Create Role**.
+5. Press **Create Role**. Its page opens, to set what it may do.
 
 [Watch: making a role](video:ctl1-people-and-access@05:11)
 
 ### Change What a Role Can Do {#ctl-role-access needs="MOD-67 approve"}
 
-1. Press **Open** on the role. ![A role's page](shot:ctl-role-page)
+1. Press the role. ![A role's page](shot:ctl-role-page)
 2. Under **Access**, set each family of screens, or with **Modules** each screen, to a level:
 
    | Level | What it allows |
@@ -464,18 +543,19 @@ extra access given to them alone.
    | **No Access** | Cannot open it |
    | **View** | Open, read and export |
    | **Work** | View, plus add and change |
+   | **Pay** | Work, plus paying out cash. It does not approve. Only with **Modules**, on payment requests and treasury transfers |
    | **Approve** | Work, plus approve and the finance visa |
    | **Full** | Everything, including delete, paying out cash and live tests |
 
    **Custom** means the actions were set one by one.
 3. It applies at once to everyone who holds the role.
 
-**Copy access from…** makes the role's access the same as another's. **Control Tower Band** chooses the
+**Copy access from…**, then **Copy**, makes the role's access the same as another's. **Control Tower Band** chooses the
 figures people with this role see at the top of their Control Tower.
 
 **Hidden Fields** hides a field from the role. A new role starts with **Salary** masked: its people read
-no salary and no payslip but their own. For a role that works on pay, press **Delete** on that line, and
-its people see salaries at once. **Hide a Field** hides another field. When someone holds several roles,
+no salary and no payslip but their own. For a role that works on pay, press **Show Again** on that line
+and confirm, and its people see salaries at once. **Hide a Field** hides another field. When someone holds several roles,
 the strictest one applies.
 
 Someone who may not change what roles can do sees **Read Only** over the levels: they can still give
@@ -500,14 +580,16 @@ client portal, and auditors, to your Audit Log.
 
 | Part | What it shows |
 |---|---|
-| **All**, **Clients**, **Auditors** | Who, by kind, with how many |
+| **All Logins**, **Clients**, **Auditors** | How many of each. Press one to see only those |
+| The search box | Finds a person by their name, their email or their client |
 | **Person** | Their name and email |
-| **Portal** | **Client** and which client, or **Auditor** |
-| **Sign-In** | When they last signed in, **Invitation Sent**, or **No Sign-In Yet** |
+| **Portal** | The client whose portal they open, or **Auditor** |
+| **Sign-In** | When they last signed in, **Invitation Sent**, **No Sign-In Yet**, or **Access Ended** once their last day has passed |
 | **Access Ends** | The last day they may sign in |
-| **Edit** | Their name, their email and their last day of access; for a client login, also what they see |
-| **Resend Invitation** | Sends the invitation again. When their name is missing, it is asked first |
-| The ⋮ | **Remove Access**, and for an auditor **Read Conversations** |
+| The ⋮ | **Resend Invitation**, which asks for their name first when it is missing, **Remove Access**, and for an auditor **Read Conversations** |
+
+Press a person to change their name, their email and their last day of access; for a client login, also what
+they see.
 
 When your company's client portal is not switched on, the screen says **The client portal is off.**:
 nobody can add a client login until Praxis switches it on. Auditors are not affected.
@@ -518,8 +600,8 @@ nobody can add a client login until Praxis switches it on. Auditors are not affe
 
 1. Open [Control · Portal Access](/control/portal-access) and press **Add Auditor**.
 2. Enter their **Name** and **Email**, and the **Last Day of Access**, such as `31/03/2027`. An
-   auditor's access always ends.
-3. Press **Send Invitation**.
+   auditor's access always ends: 90 days from today is proposed.
+3. Read the email it sends, and press **Send Invitation**.
 
 Until that day, they read your whole Audit Log and may ask any member of staff a question in Smart
 Comms. **Read Conversations** shows what they asked.
@@ -529,15 +611,19 @@ Comms. **Read Conversations** shows what they asked.
 ### Add a Client Login {#ctl-portal-client needs="MOD-67 edit or MOD-29 create"}
 
 1. Press **Add Client Login**.
-2. Pick the client, and enter the contact's **Name** and **Email**.
-3. Press **Send Invitation**.
+2. Pick the client. Then enter the contact's **Email** and **Name**.
+3. Under **What They See**, choose **Everything**, **Shipments & documents** or **Billing**. Set a **Last Day of
+   Access** if their access must end.
+4. Tick **Portal admin** if they may manage their own colleagues' access.
+5. Leave **Email them the invitation now** ticked and press **Send invitation**. Unticked, the button reads
+   **Give access**, and you send the invitation later.
 
-They see that client's files, invoices and documents, and nothing of any other client. The account
+They see that client alone, and nothing of any other client. The account
 manager can also do this from the client's page.
 
 ### Correct a Name or an Email {#ctl-portal-edit needs="MOD-67 edit"}
 
-1. Press **Edit** on their row.
+1. Press the person.
 2. Correct the **Name** or the **Email**.
 3. Press **Save**. With a new email, the button reads **Save and Send Invitation**: the invitation goes
    to the new address, and the old one can no longer open the portal.
@@ -550,9 +636,9 @@ To stop someone, press the ⋮ on their row, then **Remove Access**. They can be
 |---|---|---|
 | An auditor's access needs an end date. | **Last Day of Access** is empty | Pick a day |
 | The end date has already passed. Choose a later one. | The day is in the past | Pick a later day |
-| This person already has access to this client's portal | They already have a login there | Press **Resend Invitation** on their row |
-| This person is already an auditor. Edit their own row. | The new email belongs to another auditor | Find that person in the list and press **Edit** |
-| Access is given, but the invitation email could not be sent. Use Resend Invitation on their row. | The email did not go | Press **Resend Invitation** |
+| This person already has access to this client's portal | They already have a login there | Press the ⋮ on their row, then **Resend Invitation** |
+| This person is already an auditor. Edit their own row. | The new email belongs to another auditor | Find that person in the list and press them |
+| Access is given, but the invitation email could not be sent. Use Resend Invitation in the menu of their row. | The email did not go | Press the ⋮ on their row, then **Resend Invitation** |
 
 ## Audit Log {#ctl-audit screen=/control/audit}
 
@@ -667,14 +753,19 @@ asks first, and **Set Budget and Stop** confirms.
 
 ```shot ctl-overview
 open: /control/overview
-as: patrick
-env: live
+as: josiane
 device: desktop
+do:
+  - click: button "Open Library"
+  - wait: css=button[aria-label="Zoom In"]:not([disabled])
+  - click: [aria-label^="Back"]
+  - wait: text "Recent Documents"
+  - wait: 2000
 marks:
   1: text "Approvals Waiting" | Requests waiting for a decision
   2: text "Open Compliance Flags" | Problems found by the checks
   3: text "AI Spend This Month" | What Praxis AI cost
-  4: text "Recent Documents" | The last documents filed
+  4: text "Recent Documents" | The last documents you opened
 ```
 
 ```shot ctl-approvals
@@ -683,10 +774,27 @@ as: patrick
 env: live
 device: desktop
 marks:
-  1: text "Pending" | How many wait
+  1: text "To Approve" | Press a total to see only those
   2: text "Item" | What waits
-  3: text "Stage" | The step it has reached
-  4: button "Approve" | Decide it here
+  3: text "Raised By" | Who asked
+  4: button "Review" | Opens it to be decided
+```
+
+```shot ctl-approval-review
+open: /control/approvals
+as: patrick
+device: desktop
+do:
+  - click: :text("Transit order for"):visible
+  - wait: dialog
+  - wait: css=button[aria-label="Zoom In"]:not([disabled])
+  - wait: 1500
+crop: modal
+marks:
+  1: text "This Request" | Who asked, and the step
+  2: text "Open Record" | The record's own page
+  3: button "Reject" | Asks you why
+  4: button "Approve" | Your answer
 ```
 
 ```shot ctl-chains
@@ -745,9 +853,9 @@ as: josiane
 device: desktop
 marks:
   1: button "New User" | Add a person
-  2: button "Archived" | People removed
-  3: button "Access" | Their access
-  4: button "User Actions: Serge Ndzana" | Invitation, password, remove
+  2: text "Archived" | People removed
+  3: searchbox "Search name or email…" | Finds a person
+  4: text "Brice Mbarga" | Press a person to open their page
 ```
 
 ```shot ctl-user-new
@@ -770,12 +878,13 @@ open: /control/users
 as: patrick
 device: desktop
 do:
-  - click: tr:has-text("Nadège Tchouameni") button:has-text("Access")
+  - click: text "Nadège Tchouameni"
   - wait: button "All Users"
 marks:
-  1: button "Save Roles" | Saves the roles pressed
-  2: text "Extra Access" | More for this person alone
-  3: button "Give All" | Full access to everything
+  1: button "Edit" | Name, email and status
+  2: button "User Actions: Nadège Tchouameni" | Invitation, password, remove
+  3: button "Save Roles" | Saves the roles pressed
+  4: text "Extra Access" | More for this person alone
 ```
 
 ```shot ctl-roles
@@ -785,7 +894,7 @@ device: desktop
 marks:
   1: button "New Role" | Make a role
   2: text "Origin" | Starter or yours
-  3: button "Open" | What it may do
+  3: text "Finance / Treasury" | Press a role to open its page
 ```
 
 ```shot ctl-role-page
@@ -793,7 +902,7 @@ open: /control/roles
 as: patrick
 device: desktop
 do:
-  - click: button "Open" 8
+  - click: text "Finance / Treasury"
   - wait: button "All Roles"
 marks:
   1: button "Edit Role" | Its name and description
@@ -808,8 +917,8 @@ device: desktop
 marks:
   1: button "Add Auditor" | An auditor, until a set day
   2: text "The client portal is off." | Client logins wait for it
-  3: button "Edit" | Their name, email and last day
-  4: button "Resend Invitation" | The invitation again
+  3: text "Sign-In" | Whether they have signed in
+  4: [aria-label^="Actions for"] | Resend the invitation, remove access
 ```
 
 ```shot ctl-audit

@@ -45,14 +45,15 @@ them all.
 
 | Column | What it shows |
 |---|---|
-| **Number** | The order's number. A draft has none: the approval gives it |
+| **Number** | The order's number. A draft has none, so it reads "Transit order for" its file: the approval gives the number. The grey line under it says when the order last changed |
 | **File** | The operations file it is for |
 | **Client** | Whose cargo it is |
 | **Customs Regime** | The regime the cargo is declared under |
 | **Direction** | **Import** or **Export** |
 | **Declared Value** | The customs value of the cargo, in its currency |
 | **Status** | Where the order stands |
-| **View** | Opens the order as it prints |
+
+**Sort by** puts the list in another order.
 
 What each status means:
 
@@ -90,12 +91,12 @@ What each status means:
    | **Currency** | The currency of that value | Yes |
    | **Insurance Carried By** | **The client** or **Us**. It prints as a clause the client signs under | Yes |
    | **Surveyor Called By** | Who calls the expert if the cargo arrives damaged | Yes |
-   | **Cargo** | One line for each kind of goods. **Add Line** adds one | No |
+   | **Cargo** | One line for each kind of goods, with its value. **Add Line** adds one. The order cannot go for approval without a line | No |
    | **Departure Date** | When the goods leave, `05/01/2027` | No |
-   | **Documents Attached** | Tick what goes with the order. **Other** opens **Name of the Other Document**: write which one, and the order prints that name | No |
+   | **Documents Attached** | Tick what goes with the order. **Other** opens **Name of the Other Document**: write which one, and the order prints that name. **Add Another Document** adds a second one | No |
    | **Special Instructions** | Anything the declarant or the driver must know | No |
 
-5. Press **Save Draft**. The order is in the list, without a number yet.
+5. Press **Save Draft**. The order's page opens. It has no number yet.
 
 The next step is to [send it for approval](#ops-transit-submit).
 
@@ -119,11 +120,12 @@ turn, the page says whose.
 | Part | What it shows |
 |---|---|
 | The four steps | Where the order is: **Prepare**, **Approve**, **Send and Sign**, **Signed**. The sentence under them says what it waits for |
-| **Signatures** | **Company**: who signed for you, their job title and the date. **Client**: who signed for them, online or on paper |
-| **Details** | The instruction and the shipment |
+| **Signatures** | **Company**: who signed for you, their job title and the date. **Client**: who signed for them, online or by hand |
+| **Details** | The instruction, who the order was sent to, its earlier versions and the shipment |
 | **Cargo** | The lines, with their total |
-| **Documents** | What is already attached to the operations file |
+| **Documents** | What is already attached to the operations file. Documents you may not open are only counted |
 | **Related** | The operations file, the client and the cargo in short |
+| **Record Details** | Who wrote the order, who changed it last and who approved it. Only people who approve orders see it |
 
 The buttons beside the main one:
 
@@ -166,8 +168,9 @@ To change the order before they answer, press **Withdraw**. It is yours again.
 
 ### Approve and Sign an Order {#ops-transit-approve}
 
-1. Open the order from the notification, or from [Control · Approvals](/control/approvals).
-2. Read it. **View** shows it as it prints.
+1. Open the order from the notification, or press **Review** on its row in [Control · Approvals](/control/approvals).
+   That window shows the paper and has the same two buttons.
+2. Read it. On the order's page, **View** shows it as it prints.
 3. Press **Approve**. ![An order waiting for its approver](shot:ops-transit-approve)
 4. Confirm that it is you: your fingerprint, or **Use My Password**.
 
@@ -192,20 +195,37 @@ the order becomes **Signed** and is locked. It can still be corrected, as a [new
 
 1. Open the approved order.
 2. Press **Send to Client**. ![The Send Transit Order window](shot:ops-transit-send)
-3. Check **To**: it is the client's contact on file. Only a contact on file can sign online.
-4. Check **Conversation**. **New Conversation** starts one. To answer inside one you already have with this client,
-   press the box and choose it, or type a word from it to search. When your conversation about this file is already
-   open, it is chosen for you. The email then leaves as a reply, from that mailbox and under the same subject.
-5. Write a **Message** if you want to add something to the standard text.
-6. Press **Send to Client** in the window.
+3. Check **From**, the address it leaves from, and **To**, the client's contact on file. Only a contact on file can
+   be asked to sign online.
+4. Check **Who May Sign**: the people the client named. Only they can sign. When nobody is listed yet, type the
+   **Full Name**, the **Role** and **Their Email** of the person the client says can sign. **Add Someone** adds
+   another one.
+5. To answer inside an email conversation you already have with this client, tick **Attach to an Existing
+   Conversation** and choose it in **Conversation**. When yours is already open, it is chosen for you. The email then
+   leaves as a reply, under the same subject. You see this box when you may send from a mailbox in Praxis.
+6. Read the **Message**, and change it if you want to. Choose the **Language of the email and the PDF**.
+7. Press **Send to Client** in the window.
 
-The email carries the order as a PDF, and a button to view it and sign it. The client confirms with a code
-sent to the same address. The order's page shows who it went to and when. You are told the moment they sign.
+The email carries the order as a PDF, and a button to view it and sign it. The client confirms with a code, which
+goes to the email address of the person who may sign, whoever the email was sent to. The order's page shows who it
+went to and when. You are told the moment they sign.
 
-In TEST no email leaves and nobody can sign online: the order says so. To practise the next steps, record the
-signature as if it was given on paper.
+In TEST no email leaves and nobody can sign online: the window says so, and the order moves on as if it had been
+sent. To practise the next steps, record the signature as if it was given on paper.
 
-To send it once more, press **Transit order actions**, then **Send Again**.
+To send it once more, press **Transit order actions**, then **Send Again**. Once the client has signed, it reads
+**Send the Signed Copy**.
+
+### Confirm a Copy the Client Sent Back {#ops-transit-returned needs="MOD-64 create"}
+
+The client can also print the order from the link, sign it by hand and send a scan back. Nothing is signed until
+one of you has looked at it: the order's page then shows who sent back the signed copy.
+
+1. Press **View** and check the signature and the stamp.
+2. Press **Confirm the Signed Copy**, and once more in the window. The order becomes **Signed**.
+
+When something is missing, press **Refuse the Copy** and write **What Is Wrong With It**. The client gets an email
+with your reason and a new link to send another copy.
 
 ### Record a Signature Given on Paper {#ops-transit-paper needs="MOD-30 edit"}
 
@@ -215,7 +235,8 @@ To send it once more, press **Transit order actions**, then **Send Again**.
    **Transit order actions**. ![The window for the signed copy](shot:ops-transit-paper)
 4. Add the **Signed Copy**.
 5. Enter **Signed By**, the name on the client's stamp.
-6. Press **Record Signature**.
+6. Check **Signed On**, the day written beside their signature. It prints on the order beside their name.
+7. Press **Record Signature**.
 
 The order becomes **Signed**. **View Signed Copy** opens the scan.
 
@@ -229,7 +250,7 @@ The order becomes **Signed**. **View Signed Copy** opens the scan.
 4. Press **Send**.
 
 Each person receives their own link when the one before has signed. Use this or **Send to Client**, not both:
-one request is enough.
+one request is enough. When it is a colleague's turn, the order tells them so and its main button is **Sign**.
 
 ### When the Client Refuses {#ops-transit-refused needs="MOD-30 edit"}
 
@@ -250,7 +271,8 @@ It keeps its number. Both signatures are given again, because the paper has chan
 |---|---|---|
 | This address cannot sign online. | It is not a contact of the client. The email leaves with the PDF only | Pick a contact, or add the person to the client's record in [Master Data · Clients](/master/clients) |
 | This order is already out for signature with several people. Their links keep working. | **Send for Signature** was used | Wait for them, or send the PDF only |
-| This conversation is no longer here. Choose another one, or send a new email. | It was moved, or you can no longer open it | Choose another one, or clear the box |
+| This conversation is no longer here. Choose another one, or send a new email. | It was moved, or you can no longer open it | Choose another one, or untick **Attach to an Existing Conversation** |
+| The client cannot have signed on a day that is still to come. | **Signed On** is after today | Enter the day written beside the signature |
 | The email was not delivered. | It did not leave, and the reason is under it | Check the address and send it again |
 | TEST does not send emails or client links. | You are practising in TEST | Nothing. In LIVE the email leaves |
 
@@ -315,11 +337,10 @@ completed.
 open: /operations/transit-orders
 as: brice
 env: test
-device: desktop
 crop: viewport
 marks:
   1: button "New Order" | Write a transit order
-  2: button "Awaiting Signature" | Press a figure to see only those orders
+  2: css=button[aria-label^="Awaiting Signature"] | Press a figure to see only those orders
   3: searchbox "Search transit orders" | A number, a file, a client or a declaration
 ```
 
@@ -327,23 +348,22 @@ marks:
 open: /operations/transit-orders
 as: brice
 env: test
-device: desktop
 do:
   - click: button "New Order"
   - wait: dialog
   - wait: 800
 crop: modal
 marks:
-  1: label "Operations File" | The shipment and the cargo come from it
-  2: label "Customs Regime" | The regime of the declaration
-  3: label "Declared Value" | The customs value of the cargo
+  1: role=combobox[name="Operations File"] | The shipment and the cargo come from it
+  2: role=combobox[name="Customs Regime"] | The regime of the declaration
+  3: role=textbox[name="Declared Value"] | The customs value of the cargo
 ```
 
 ```shot ops-transit-ready
 open: /operations/transit-orders/5e0a11ed-7e1e-4c00-8a11-0000000d0002
 as: brice
 env: test
-device: desktop
+sources: client/src/features/operations/transit-orders.tsx, client/src/features/operations/hub.tsx, client/src/features/access/page-not-found.tsx
 crop: viewport
 marks:
   1: button "Send to Client" | The next step
@@ -356,7 +376,7 @@ marks:
 open: /operations/transit-orders/5e0a11ed-7e1e-4c00-8a11-0000000d0001
 as: patrick
 env: test
-device: desktop
+sources: client/src/features/operations/transit-orders.tsx, client/src/features/operations/hub.tsx, client/src/features/access/page-not-found.tsx
 crop: viewport
 marks:
   1: button "Approve" | Accepts it, numbers it and signs it
@@ -368,23 +388,22 @@ marks:
 open: /operations/transit-orders/5e0a11ed-7e1e-4c00-8a11-0000000d0002
 as: brice
 env: test
-device: desktop
+sources: client/src/features/operations/transit-orders.tsx, client/src/features/operations/hub.tsx, client/src/features/access/page-not-found.tsx
 do:
   - click: button "Send to Client"
   - wait: dialog
   - wait: 1500
 crop: modal
 marks:
-  1: label "To" | The client's contact on file
-  2: button "Conversation" | Start a new one, or answer in one you already have
-  3: label "Message" | Your own words, if you want to add some
+  1: role=textbox[name="To"] | The client's contact on file
+  2: role=region[name="Who May Sign"] | Only the people named here can sign
 ```
 
 ```shot ops-transit-paper
 open: /operations/transit-orders/5e0a11ed-7e1e-4c00-8a11-0000000d0002
 as: brice
 env: test
-device: desktop
+sources: client/src/features/operations/transit-orders.tsx, client/src/features/operations/hub.tsx, client/src/features/access/page-not-found.tsx
 do:
   - click: button "Transit order actions"
   - click: menuitem "Client Signed on Paper"
@@ -392,7 +411,7 @@ do:
   - wait: 800
 crop: modal
 marks:
-  1: label "Signed By" | The name on the client's stamp
+  1: role=textbox[name="Signed By"] | The name on the client's stamp
   2: button "Record Signature" | The order becomes Signed
 ```
 
@@ -400,7 +419,7 @@ marks:
 open: /operations/transit-orders/5e0a11ed-7e1e-4c00-8a11-0000000d0003
 as: brice
 env: test
-device: desktop
+sources: client/src/features/operations/transit-orders.tsx, client/src/features/operations/hub.tsx, client/src/features/access/page-not-found.tsx
 crop: viewport
 marks:
   1: button "Correct the Order" | Opens it with the same number
@@ -410,13 +429,13 @@ marks:
 open: /operations/transit-orders/5e0a11ed-7e1e-4c00-8a11-0000000d0002
 as: brice
 env: test
-device: desktop
+sources: client/src/features/operations/transit-orders.tsx, client/src/features/operations/hub.tsx, client/src/features/access/page-not-found.tsx
 do:
   - click: button "Request Unlock"
   - wait: dialog
   - wait: 600
 crop: modal
 marks:
-  1: label "Reason" | Why it has to be corrected
+  1: role=textbox[name="Reason"] | Why it has to be corrected
   2: button "Unlock and Edit" | Opens the form
 ```

@@ -62,7 +62,7 @@ s'empile sur une seule colonne et les onglets des sections (**Today**, **Tasks**
 |---|---|
 | **New Event** (« Nouvel événement ») | Ouvre le formulaire pour prévoir un événement. Voir [My Workspace · Calendar](/workspace/calendar) |
 | **New Task** (« Nouvelle tâche ») | Ouvre le formulaire pour ajouter une tâche ([Ajouter une tâche](#ws-task-new)) |
-| **Awaiting Me** (« En attente de moi ») | Ce qui attend votre approbation, jusqu'à huit lignes, chacune avec son montant, par exemple `702 400 XAF`. Une facture dit son client, son dossier et sa date. Toute demande qui vous attend s'y trouve, y compris celles qui se décident sur leur propre écran, par exemple une avance sur salaire, un pointage retenu ou la preuve de paiement d'un client. Affiché si vous pouvez ouvrir [Control · Approvals](/control/approvals), ou quand quelque chose vous attend nommément ou sur son propre écran. **Open Queue** (« Ouvrir la file ») ouvre la file d'attente |
+| **Awaiting Me** (« En attente de vous ») | Ce qui attend votre approbation, jusqu'à huit lignes, chacune avec son montant, par exemple `702 400 XAF`. Une facture dit son client, son dossier et sa date. Toute demande qui vous attend s'y trouve, y compris celles qui se décident sur leur propre écran, par exemple une avance sur salaire, un pointage retenu ou la preuve de paiement d'un client. Appuyez sur une ligne pour lire la demande et y répondre ici. Affiché si vous pouvez ouvrir [Control · Approvals](/control/approvals), ou quand quelque chose vous attend nommément ou sur son propre écran. **Open Queue** (« Ouvrir la file ») ouvre la file d'attente |
 | **Unread Alerts** (« Alertes non lues ») | Vos notifications non lues, jusqu'à huit, avec **High** (« Haute ») ou **Normal** (« Normale »), le titre et le jour. **All Notifications** (« Toutes les notifications ») ouvre [My Workspace · Notifications](/workspace/notifications) |
 | **The Day** (« La journée ») | Vos tâches, étapes et événements du jour, dans l'ordre des heures. Sous le titre, un décompte, par exemple 3 task deadlines, 1 step deadline, 2 events (« 3 échéances de tâches · 1 échéance d'étape · 2 événements ») |
 | **Recent Activity** (« Activité récente ») | Ce que vous avez fait vous-même, du plus récent au plus ancien : **Last 24 hours** (« Dernières 24 heures »), ou **Latest actions** (« Dernières actions ») quand rien n'est aussi récent |
@@ -106,14 +106,24 @@ pour que le titre reste lisible.
 1. Dans **Unread Alerts** (« Alertes non lues »), appuyez sur une alerte. Ce qu'elle concerne s'ouvre et elle
    est marquée comme lue. Une alerte qui ne mène nulle part où vous pouvez aller est simplement marquée comme
    lue.
-2. Dans **Awaiting Me** (« En attente de moi »), appuyez sur une ligne. La file des approbations s'ouvre sur
-   cette approbation, avec ses boutons d'approbation et de refus à côté. Une demande qui vous attend en tant
-   que responsable hiérarchique du demandeur porte ses propres boutons **Approve** (« Approuver ») et
-   **Reject** (« Rejeter ») sur la ligne. Un refus demande toujours la raison, que le demandeur lit. Une
-   demande qui se décide sur son propre écran, par exemple une avance sur salaire ou un pointage en attente, ouvre
-   cet écran, où se trouvent ses propres boutons.
-3. Quand un panneau en contient plus de huit, appuyez sur la ligne en dessous, par exemple and 4 more (« et 4 de plus »), pour
+2. Dans **Awaiting Me** (« En attente de vous »), appuyez sur une ligne. La demande s'ouvre dans une fenêtre
+   au-dessus de Today : son document imprimé quand elle en a un, et ses informations à côté. **Open Record**
+   (« Ouvrir la fiche ») ouvre la fiche elle-même.
+3. Appuyez sur **Approve** (« Approuver »), ou sur **Validate** (« Valider ») quand l'étape est un contrôle.
+   Pour refuser, appuyez sur **Reject** (« Rejeter »), écrivez le **Reason for Rejection** (« Motif du
+   rejet »), que le demandeur lit, et appuyez sur **Reject Request** (« Rejeter la demande »). Approuver
+   certains documents les signe aussi : confirmez que c'est vous
+   ([Confirmer que c'est vous](#ws-confirm-its-you)).
+4. La demande suivante s'ouvre d'elle-même. **Previous Approval** (« Approbation précédente ») et **Next
+   Approval** (« Approbation suivante »), les deux flèches en bas, passent de l'une à l'autre, et un décompte,
+   par exemple 2 of 5 (« 2 sur 5 »), dit où vous en êtes.
+5. Quand un panneau en contient plus de huit, appuyez sur la ligne en dessous, par exemple and 4 more (« et 4 de plus »), pour
    voir le reste.
+
+Une demande qui se décide sur son propre écran, par exemple une avance sur salaire ou un pointage retenu, a
+**Open to Answer** (« Ouvrir pour répondre ») dans la fenêtre à la place de **Approve** et de **Reject** : ce
+bouton ouvre cet écran, où se trouvent ses propres boutons. La fenêtre est la même que dans Control · Approvals
+([Examiner une demande](#ctl-approval-review)).
 
 Personne n'a besoin de vérifier sans cesse. La personne qui peut décider est prévenue dès qu'une demande
 arrive, de nouveau au bout d'un jour si elle attend toujours, et le CEO est prévenu au bout de deux jours. Le
@@ -164,6 +174,8 @@ simple.
 | Nothing due today (« Rien de prévu aujourd'hui ») | Vous n'avez aucune tâche, étape ou événement aujourd'hui, et rien en retard. | Ajoutez-en une avec **New Task**, ou prévoyez un événement dans le calendrier. |
 | You're all caught up. (« Vous êtes à jour. ») | Vous n'avez aucune alerte non lue. | Rien. Les alertes plus anciennes sont dans [My Workspace · Notifications](/workspace/notifications). |
 | Nothing awaiting your validation or approval. (« Rien n'attend votre validation ni votre approbation. ») | Aucune approbation ne vous attend. | Rien. |
+| Nothing else is waiting for you. (« Plus rien ne vous attend. ») | Vous avez répondu à la dernière demande de la fenêtre. | Rien. |
+| You asked for this, so somebody else answers it. (« Cette demande vient de vous : c'est quelqu'un d'autre qui y répond. ») | La demande est la vôtre. | Laissez votre approbateur répondre. |
 | No receipts owed. (« Aucun justificatif attendu. ») | Vous n'avez pas d'argent à justifier. | Rien. |
 | No activity yet (« Aucune activité pour l'instant ») | Vous n'avez encore rien fait qui soit enregistré. | Rien. Vos actions apparaissent ici au fil de votre travail. |
 | Open Tasks or Calendar for the complete set. (« Ouvrez Tâches ou Calendrier pour tout voir. ») | Votre journée contient plus que cette liste ne peut afficher. | Appuyez sur **Tasks** ou **Calendar** dans cette phrase. |
@@ -241,7 +253,7 @@ Une carte affiche, de gauche à droite :
 | Un nom | La personne à qui elle est attribuée |
 | Une référence, par exemple *SBX-2026-0001* | Le dossier d'opérations sur lequel porte le travail, et le jalon quand il y en a un |
 
-La carte de la tâche ouverte est marquée d'une barre sur sa gauche.
+La carte de la tâche ouverte est colorée, et son titre aussi.
 
 Le tableau contient jusqu'à 200 tâches. Quand il y en a plus, une note en dessous indique combien y tiennent,
 par exemple 200 of 230 tasks fit on the board (« 200 tâches sur 230 tiennent sur le tableau »), avec un lien **Open the List view** (« Ouvrez la vue Liste »).
@@ -378,11 +390,11 @@ Quand une demande vient d'une société qui a déjà un responsable, la tâche v
 | Nothing on your list (« Rien sur votre liste ») | Vous n'avez aucune tâche sous **My work**. | Appuyez sur **Add the First Task**. |
 | Nothing on your team's list (« Rien sur la liste de votre équipe ») | Votre équipe n'a aucune tâche. | Appuyez sur **Add the First Task**. |
 | No tasks yet (« Pas encore de tâches ») | Votre entreprise n'a aucune tâche. | Appuyez sur **Add the First Task**. |
-| This task has an active blockage: "Waiting for the port authority to reopen the badge office.". Resolve the blockage first. Resolving moves the due date by the time you were blocked. (« Cette tâche est retenue par un blocage. Levez-le d'abord. ») | La tâche est retenue par un blocage, elle ne peut donc pas passer dans **Done**. | Ouvrez-la et appuyez sur **Resolve Blockage** (« Lever le blocage ») ([Signaler un blocage](#ws-task-blockage)). |
-| This task is still waiting on another task. Finish it, or override the dependency first. (« Cette tâche en attend encore au moins une autre. Terminez ce qu'elle attend, ou ignorez la dépendance. ») | Une tâche qu'elle attend n'est pas terminée. | Terminez cette tâche, ou appuyez sur **Override** (« Ignorer ») ([Faire attendre une tâche sur une autre](#ws-task-dependency)). |
-| This task is still waiting on 2 other tasks. Finish them, or override the dependencies first. (« Cette tâche en attend encore au moins une autre. Terminez ce qu'elle attend, ou ignorez la dépendance. ») | Plusieurs tâches qu'elle attend ne sont pas terminées. | La même chose, pour chacune. |
+| This task has an active blockage: "Waiting for the port authority to reopen the badge office.". Resolve the blockage first. Resolving moves the due date by the time you were blocked. (« Cette tâche a un blocage en cours : « Waiting for the port authority to reopen the badge office. ». Levez d'abord le blocage. L'échéance sera repoussée de la durée du blocage. ») | La tâche est retenue par un blocage, elle ne peut donc pas passer dans **Done**. | Ouvrez-la et appuyez sur **Resolve Blockage** (« Lever le blocage ») ([Signaler un blocage](#ws-task-blockage)). |
+| This task is still waiting on another task. Finish it, or override the dependency first. (« Cette tâche attend encore une autre tâche. Terminez celle-ci, ou ignorez d'abord la dépendance. ») | Une tâche qu'elle attend n'est pas terminée. | Terminez cette tâche, ou appuyez sur **Override** (« Ignorer ») ([Faire attendre une tâche sur une autre](#ws-task-dependency)). |
+| This task is still waiting on 2 other tasks. Finish them, or override the dependencies first. (« Cette tâche attend encore 2 autres tâches. Terminez-les, ou ignorez d'abord les dépendances. ») | Plusieurs tâches qu'elle attend ne sont pas terminées. | La même chose, pour chacune. |
 | Task not found (« Tâche introuvable ») | La tâche a été supprimée, ou vous ne pouvez plus la voir. | Actualisez la page. |
-| No permission for MOD-00A.edit (« Vous n'avez pas l'autorisation de faire cela. ») | Votre rôle ne peut pas modifier les tâches. | Adressez-vous à la personne qui gère les accès dans votre entreprise. |
+| You do not have the right to do this in Control Tower & My Workspace. Ask an administrator. (« Vous n'avez pas l'autorisation de faire cela dans Tour de contrôle et Mon espace de travail. Demandez à un administrateur. ») | Votre rôle ne peut pas modifier les tâches. | Adressez-vous à la personne qui gère les accès dans votre entreprise. |
 | Can't reach the server (« Serveur injoignable ») | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Appuyez sur **Try again** (« Réessayer »), ou attendez : la page se recharge d'elle-même. |
 
 #### Voir aussi
@@ -443,7 +455,7 @@ affichés.
    | **Operations File** (« Dossier d'opérations ») | Le dossier sur lequel porte le travail : tapez une référence, un client ou un B/L et choisissez-le. Le lier affiche la tâche sur le dossier ; cela ne la confie à personne. Affiché si vous pouvez ouvrir Operations | Non |
    | **Milestones** (« Jalons ») | Une fois un dossier choisi : cochez chaque jalon du dossier auquel ce travail appartient, ou aucun quand il concerne tout le dossier. **Clear milestones** (« Décocher les jalons ») les décoche | Non |
    | **Reminders** (« Rappels ») | Jusqu'à trois ([Programmer des rappels](#ws-task-reminders)) | Non |
-   | **Repeats** (« Se répète ») | **Does Not Repeat** (« Ne se répète pas »), ou la fréquence à laquelle elle revient ([Répéter une tâche](#ws-task-repeat)) | Non |
+   | **Repeats** (« Répétition ») | **Does Not Repeat** (« Ne se répète pas »), ou la fréquence à laquelle elle revient ([Répéter une tâche](#ws-task-repeat)) | Non |
    | **Assigned To** (« Responsable ») | Tapez un nom et choisissez la personne. Appuyez sur **Change** (« Modifier ») pour choisir quelqu'un d'autre. Laissez-le vide et la tâche reste sur votre propre liste | Non |
    | **Personal Task** (« Tâche personnelle ») | Cochez-la pour tenir la tâche à l'écart de la vue de votre équipe. Une tâche personnelle n'est attribuée à personne d'autre | Non |
 
@@ -484,6 +496,10 @@ Une tâche due aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today).
 La tâche passe aussitôt dans sa colonne sur le tableau. Une tâche annulée quitte le tableau ; elle reste dans
 la vue List. Quand une tâche est marquée **Done**, ses rappels s'arrêtent. Une tâche bloquée ne peut pas être
 marquée **Done**, mais elle peut être annulée.
+
+Une tâche peut vous demander de lire un texte de [Library · Learning](/library/learning). Ouvrez le texte depuis
+la tâche, et appuyez là sur **Mark as Read** (« Marquer comme lu ») : la tâche est terminée. Marquer la tâche
+**Done** marque aussi le texte comme lu.
 
 Quand un dossier d'opérations est terminé ou annulé, les tâches encore ouvertes sur ce dossier sont
 annulées avec lui, et ses événements à venir quittent le calendrier. Chaque personne concernée reçoit une
@@ -564,7 +580,7 @@ Une tâche qui se répète revient d'elle-même, par exemple un rapport chaque l
 
 1. Dans le formulaire, réglez **Due** (« Échéance »).
 2. Choisissez **Daily** (« Chaque jour »), **Weekly** (« Chaque semaine »), **Monthly** (« Chaque mois ») ou
-   **Yearly** (« Chaque année ») dans **Repeats** (« Se répète »).
+   **Yearly** (« Chaque année ») dans **Repeats** (« Répétition »).
 3. Dans **Every** (« Intervalle »), tapez l'écart en jours, semaines, mois ou années, par exemple `2` pour
    toutes les deux semaines.
 4. Pour **Weekly**, choisissez le jour dans **On** (« Le »). Pour **Monthly**, tapez le jour du mois dans **On
@@ -630,8 +646,9 @@ retard, et le lever repousse l'échéance du temps pendant lequel vous avez ét�
 5. Pour prévenir des personnes, tapez un nom dans **Add Person** (« Ajouter une personne ») et choisissez la
    personne, une fois par personne. Elles reçoivent une notification qu'elles ne peuvent pas désactiver, et un
    message dans Smart Comms (« Communications »). Appuyez sur la croix d'un nom pour le retirer.
-6. Pour le publier aussi dans un canal de Smart Comms, appuyez sur le canal sous Post to a SmartComm channel
-   (« Publier dans un canal de Communications »).
+6. Pour le publier aussi dans un canal de Smart Comms, tapez son nom dans **Add Channel** (« Ajouter un
+   canal »), sous Post to a SmartComm channel (« Publier dans un canal de Communications »), et choisissez-le.
+   Seuls les canaux dont vous faites partie sont proposés. Appuyez sur la croix d'un canal pour le retirer.
 7. Appuyez sur **Register Blockage** (« Enregistrer le blocage »). La tâche affiche **Blocked** (« Bloquée »),
    et la carte du tableau affiche la note.
 
@@ -738,19 +755,19 @@ l'utiliser.
 | A reminder before the due date needs the task to have one. Set the date, or make this reminder an exact time. (« Un rappel avant l'échéance suppose que la tâche en ait une. Fixez la date, ou donnez une heure exacte à ce rappel. ») | La tâche n'a pas d'échéance à partir de laquelle compter. | Réglez **Due**, ou choisissez **At a Time I Pick…**. |
 | That operations file no longer exists. (« Ce dossier d'opérations n'existe plus. ») | Le dossier a été retiré. | Choisissez un autre dossier, ou aucun. |
 | That milestone no longer exists on this file. (« Ce jalon n'existe plus sur ce dossier. ») | Le jalon a été retiré du dossier. | Cochez un autre jalon, ou aucun. |
-| That task is already a child task. Work breaks down one level: add this step to its parent, or add a checklist step instead. (« Une tâche enfant ne peut pas avoir ses propres enfants. Ajoutez plutôt une étape. ») | Vous avez essayé de donner un enfant à une tâche enfant. | Ajoutez-le comme étape, ou comme enfant de la tâche parente. |
+| That task is already a child task. Work breaks down one level: add this step to its parent, or add a checklist step instead. (« Cette tâche est déjà une tâche enfant. Le travail se découpe sur un seul niveau : ajoutez ce travail à la tâche parente, ou à la liste des étapes de celle-ci. ») | Vous avez essayé de donner un enfant à une tâche enfant. | Ajoutez-le comme étape, ou comme enfant de la tâche parente. |
 | A task cannot wait for itself. (« Une tâche ne peut pas s'attendre elle-même. ») | Vous avez choisi la même tâche. | Choisissez une autre tâche. |
-| That would make the two tasks wait for each other, so neither could ever start. (« Les deux tâches s'attendraient l'une l'autre, et aucune ne pourrait commencer. ») | L'autre tâche attend déjà celle-ci. | Retirez l'une des deux attentes. |
+| That would make the two tasks wait for each other, so neither could ever start. (« Les deux tâches s'attendraient l'une l'autre : aucune ne pourrait commencer. ») | L'autre tâche attend déjà celle-ci. | Retirez l'une des deux attentes. |
 | That dependency is already recorded. (« Cette dépendance est déjà enregistrée. ») | Cette tâche attend déjà celle-là. | Rien. |
 | No task matches that. (« Aucune tâche ne correspond. ») | Aucune tâche que vous pouvez voir ne contient ces mots. | Essayez un autre mot. |
 | There is nobody to ping. Assign the task or add a watcher first. (« Il n'y a personne à relancer. Attribuez la tâche ou ajoutez d'abord un observateur. ») | Personne d'autre que vous n'est sur la tâche. | Attribuez-la, ou ajoutez un observateur. |
 | Say what is blocking the work. A blockage with no note is a badge with nothing behind it. (« Dites ce qui bloque le travail. Un blocage sans note n'explique rien à personne. ») | Le champ du blocage est vide. | Dites ce qui bloque le travail. |
 | Blockage registered. The task now carries the hold. (« Blocage enregistré. La tâche est maintenant retenue. ») | Le blocage est enregistré. Quand vous avez ajouté des personnes, il indique aussi combien ont été prévenues. | Rien. |
 | A finished task cannot be blocked. Reopen it first if the hold is real. (« Une tâche terminée ne peut pas être bloquée. Rouvrez-la d'abord si le blocage est réel. ») | La tâche est **Done** ou annulée. | Changez d'abord son statut. |
-| This task already has an active blockage. Resolve it before raising another. (« Cette tâche porte déjà un blocage. Levez-le avant d'en ajouter un autre. ») | Une tâche ne porte qu'un blocage à la fois. | Levez le premier. |
+| This task already has an active blockage. Resolve it before raising another. (« Cette tâche a déjà un blocage en cours. Levez-le avant d'en signaler un autre. ») | Une tâche ne porte qu'un blocage à la fois. | Levez le premier. |
 | Blockage resolved. The task is unblocked. (« Blocage levé. La tâche est débloquée. ») | Le blocage est clos. Quand l'échéance a été repoussée, il indique à quand. | Rien. |
 | Blockage not found on this task, or already resolved (« Blocage introuvable sur cette tâche, ou déjà levé ») | Quelqu'un l'a déjà levé. | Actualisez la page. |
-| No permission for MOD-00A.delete (« Vous n'avez pas l'autorisation de faire cela. ») | La tâche n'est pas la vôtre, et votre rôle ne peut pas supprimer les tâches des autres. | Adressez-vous à la personne qui l'a écrite, ou à quelqu'un qui peut supprimer des tâches. |
+| You do not have the right to do this in Control Tower & My Workspace. Ask an administrator. (« Vous n'avez pas l'autorisation de faire cela dans Tour de contrôle et Mon espace de travail. Demandez à un administrateur. ») | La tâche n'est pas la vôtre, et votre rôle ne peut pas supprimer les tâches des autres. | Adressez-vous à la personne qui l'a écrite, ou à quelqu'un qui peut supprimer des tâches. |
 | This task could not be loaded. (« Cette tâche n'a pas pu être chargée. ») | La tâche n'a pas pu être lue. | Appuyez sur **Try again** (« Réessayer »). |
 | Task not found (« Tâche introuvable ») | La tâche a été supprimée, ou vous ne pouvez plus la voir. | Fermez le panneau et actualisez la page. |
 
@@ -795,7 +812,7 @@ commencent le lundi.
 |---|---|
 | Les flèches | Reculer ou avancer d'un mois, ou d'une semaine dans la vue semaine |
 | Le mois ou la semaine | Ce qui est à l'écran : **December 2026** (« Décembre 2026 »), ou une semaine, par exemple `30 Nov to 6 Dec 2026` (« 30 nov. au 6 déc. 2026 ») |
-| **This Month** (« Ce mois ») / **This Week** (« Cette semaine ») | Revenir à aujourd'hui |
+| **This Month** (« Ce mois-ci ») / **This Week** (« Cette semaine ») | Revenir à aujourd'hui |
 | **Filter this view…** (« Filtrer cette vue… ») | Réduit ce qui est à l'écran aux événements et aux échéances dont les mots correspondent : le titre, le type, le lieu ou les notes d'un événement, le titre ou les notes d'une tâche, son dossier d'opérations et son client. Le nombre de résultats s'affiche à côté du champ. Videz le champ pour tout revoir |
 | **Month** (« Mois ») / **Week** (« Semaine ») | La grille du mois, ou les sept jours d'une semaine sous forme de liste |
 | **New Event** (« Nouvel événement ») | Prévoit un nouvel événement. Affiché quand vous pouvez créer des événements |
@@ -867,7 +884,7 @@ où dans un jour pour l'ouvrir.
    | **Ends** (« Fin ») | Le jour et l'heure de fin. Une heure après le début sauf si vous le changez | Oui |
    | **All day** (« Journée entière ») | Cochez-le pour ce qui prend toute la journée : les heures deviennent 00:00 à 23:59. Décochez-le et l'événement revient à 09:00 à 10:00 | Non |
    | **Reminders** (« Rappels ») | Jusqu'à trois ([Vous faire un rappel](#ws-calendar-reminders)) | Non |
-   | **Repeats** (« Se répète ») | **Does Not Repeat** (« Ne se répète pas »), ou la fréquence à laquelle il revient ([Répéter un événement](#ws-calendar-repeat)) | Non |
+   | **Repeats** (« Répétition ») | **Does Not Repeat** (« Ne se répète pas »), ou la fréquence à laquelle il revient ([Répéter un événement](#ws-calendar-repeat)) | Non |
    | **Notes** | Tout ce que les gens doivent savoir. Jusqu'à 2000 caractères | Non |
 
 4. Appuyez sur **Add Event** (« Ajouter l'événement »). **Event added** (« Événement ajouté ») s'affiche, et
@@ -923,7 +940,7 @@ enregistrez n'arrive pas.
 
 ### Répéter un événement {#ws-calendar-repeat needs="MOD-00A create"}
 
-1. Dans le formulaire de l'événement, choisissez la fréquence dans **Repeats** (« Se répète ») : **Daily**
+1. Dans le formulaire de l'événement, choisissez la fréquence dans **Repeats** (« Répétition ») : **Daily**
    (« Chaque jour »), **Weekly** (« Chaque semaine »), **Monthly** (« Chaque mois ») ou **Yearly** (« Chaque année »).
 2. Dans **Every** (« Intervalle »), tapez l'écart en jours, semaines, mois ou années, par exemple `2` pour une
    semaine sur deux.
@@ -987,7 +1004,7 @@ Vous pouvez changer votre réponse à tout moment : les deux autres boutons rest
 qui refuse ne reçoit plus de rappels pour cet événement.
 
 Si vous ne pouvez pas modifier l'événement, il s'ouvre en **Event** (« Événement ») : son **Title**
-(« Titre »), son **Type**, **When** (« Date »), **Repeats** (« Se répète »), **Where** (« Lieu »),
+(« Titre »), son **Type**, **When** (« Date »), **Repeats** (« Répétition »), **Where** (« Lieu »),
 **Organiser** (« Organisateur ») et **Notes**, en lecture, avec la liste des invités. Appuyez sur **Close**
 (« Fermer ») quand vous avez terminé.
 
@@ -1169,7 +1186,7 @@ envoyé à ce sujet dit seulement que vous avez un rappel. Pour le supprimer, ro
 2. Choisissez **Whole Note** (« Toute la note ») ou **Only Starred Lines** (« Lignes étoilées seulement »). Lisez le
    texte qui sera envoyé et modifiez-le à votre guise : votre note ne change pas.
 3. Appuyez sur **Send in Chat** (« Envoyer dans Discussions »), puis sur **Send** (« Envoyer ») à côté de la
-   conversation. Ou appuyez sur **Write an Email**, qui ouvre un nouveau message avec votre texte.
+   conversation. **Load More** (« Afficher plus ») montre les plus anciennes. Ou appuyez sur **Write an Email**, qui ouvre un nouveau message avec votre texte.
 
 Le destinataire reçoit une copie du texte. Il ne peut pas ouvrir la note, et ce que vous y changez ensuite ne lui
 parvient pas.
@@ -1223,6 +1240,33 @@ celles de personne d'autre, et dit de quelle note vient la réponse.
 
 [Vidéo : interroger l'IA Praxis sur vos notes](video:nt1-my-notes@08:18)
 
+### Trouver la réponse à une question dans Learning {#ws-notes-question}
+
+Écrivez une question dans une note, et l'IA Praxis trouve la page de [Library · Learning](/library/learning) qui y
+répond, par exemple une page du Code des douanes. Elle vous donne la page, jamais son propre avis sur la loi.
+
+1. Écrivez la question seule sur une ligne et terminez-la par un point d'interrogation.
+2. Appuyez sur **Ask Praxis AI** (« Demander à l'IA Praxis ») sous la ligne. Looking in Learning
+   (« Recherche dans Apprendre ») s'affiche pendant la recherche.
+3. Lisez la réponse : le nom du texte et sa page, et la phrase qui se trouve sur cette page. Les autres pages qui
+   peuvent répondre sont sous It may also be on (« Voir aussi »).
+4. Appuyez par exemple sur **Open Page 52** (« Ouvrir la page 52 ») pour lire la page elle-même, ou sur **Close**
+   (« Fermer »).
+
+La réponse n'est pas gardée dans la note. Pour garder une phrase, prenez-la sur la page
+([Garder une phrase d'un document](#ws-notes-from-document)). **Ask Praxis AI** ne s'affiche que si votre entreprise
+a activé l'IA Praxis.
+
+### Garder une phrase d'un document {#ws-notes-from-document}
+
+1. Ouvrez [Library · Learning](/library/learning), appuyez sur un texte, puis sur **Read** (« Lire »).
+2. Sélectionnez la phrase, puis appuyez sur **Add to My Notes** (« Ajouter à Mes notes »). Sur un ordinateur, My
+   Notes s'ouvre à côté de la page.
+
+La phrase va dans votre note telle qu'elle est imprimée, avec le document et la page en dessous, par exemple
+*Customs Code, page 46* (« Code des douanes, page 46 »). Appuyez sur cette ligne pour revenir à la page. **Tidy Up** ne
+change jamais une phrase prise dans un document.
+
 ### Sur un téléphone {#ws-notes-phone}
 
 My Notes prend tout l'écran. Appuyez sur la flèche en haut à gauche pour voir la liste de vos notes, et sur la croix
@@ -1268,6 +1312,11 @@ Personne ne les lit entre-temps.
 | The microphone could not be used. Allow it in your browser settings, or type instead. | Votre navigateur bloque le microphone pour Praxis. | Autorisez-le dans le navigateur, ou écrivez au clavier. |
 | No words were heard. Try again, closer to the microphone. | L'enregistrement ne contenait pas de paroles. | Recommencez, plus près du microphone. |
 | Speaking is not set up for your company yet. Type instead, or ask an administrator to set it up. | Votre entreprise n'a pas choisi le service qui transforme la parole en texte. | Écrivez au clavier, ou demandez à un administrateur. |
+| No text in Learning answers this. Try the words the law would use, or the number of the article. (« Aucun texte d'Apprendre ne répond à cette question. Essayez les mots de la loi, ou le numéro de l'article. ») | Aucune page de Learning ne répond à votre question. | Écrivez la question avec d'autres mots. |
+| This page is a scan, so its figures are not repeated here. Open it and check them on the page. (« Cette page est un scan, ses chiffres ne sont donc pas repris ici. Ouvrez-la et vérifiez-les sur la page. ») | La page est une image : ses chiffres auraient pu être mal lus. | Appuyez par exemple sur **Open Page 52**, et lisez-les là. |
+| This page is hard to read, so it is not quoted. Open it to read it yourself. (« Cette page est difficile à lire, elle n'est donc pas citée. Ouvrez-la pour la lire vous-même. ») | La page est un mauvais scan. | Ouvrez la page. |
+| You can no longer open this document. (« Vous ne pouvez plus ouvrir ce document. ») | Le document d'où vient une phrase ne vous est plus ouvert. | Rien. La phrase reste dans votre note. |
+| Your note is being put in order. Add the sentence in a moment. (« Votre note est en cours de mise en ordre. Ajoutez la phrase dans un instant. ») | L'IA Praxis met au propre la note que vous écrivez. | Attendez qu'elle ait fini, puis appuyez de nouveau sur **Add to My Notes**. |
 | There was nothing to put right. Your note is as you wrote it. | L'IA Praxis n'a rien trouvé à corriger. | Rien. |
 | Praxis AI could not put this note in order. Your note is as you wrote it. | Sa proposition oubliait une ligne ou en ajoutait une : elle a été refusée. | Réessayez, ou laissez la note telle quelle. |
 | This note is too long to tidy in one go. Split it in two, then tidy each one. | La mise au propre traite quelques pages à la fois. | Déplacez-en la moitié dans une nouvelle note. |
@@ -1477,7 +1526,7 @@ chose dans Live et dans Test : il n'y a qu'une seule pointeuse.
 
 | Élément | Ce qu'il affiche |
 |---|---|
-| **7 Days** (« 7 jours »), **This Month** (« Ce mois »), **This Quarter** (« Ce trimestre »), **This Year** (« Cette année »), **Custom** (« Personnalisé ») | La période affichée. Elle s'ouvre sur **This Month**, jusqu'à aujourd'hui. **Custom** affiche **From** (« Du ») et **To** (« Au ») pour régler vos propres dates |
+| **7 Days** (« 7 jours »), **This Month** (« Ce mois-ci »), **This Quarter** (« Ce trimestre »), **This Year** (« Cette année »), **Custom** (« Personnalisé ») | La période affichée. Elle s'ouvre sur **This Month**, jusqu'à aujourd'hui. **Custom** affiche **From** (« Du ») et **To** (« Au ») pour régler vos propres dates |
 | **Download Excel** (« Télécharger en Excel ») | L'icône de téléchargement. Télécharge la période sous forme de fichier Excel |
 | **Attendance Rate** (« Taux de présence ») | La part des jours où vous étiez attendu et où vous êtes venu, avec le nombre de jours correspondant. Un congé approuvé ne compte pas contre vous, et aujourd'hui compte dès que vous avez pointé |
 | **Punctuality** (« Ponctualité ») | La part des jours où vous êtes venu et où vous êtes arrivé à l'heure, avec le nombre de jours correspondant |
@@ -1744,7 +1793,7 @@ ne pouvez avoir qu'une demande ouverte à la fois.
    | Champ | Ce qu'il faut saisir | Obligatoire |
    |---|---|---|
    | **Amount** (« Montant ») | Le montant que vous demandez, en XAF, `150000` | Oui |
-   | **Months to Repay** (« Nombre de mois de remboursement ») | Le nombre de mois sur lesquels il est repris, de 1 à 60 | Oui |
+   | **Months to Repay** (« Durée (mois) ») | Le nombre de mois sur lesquels il est repris, de 1 à 60 | Oui |
    | **First Deduction** (« Première retenue ») | Le premier mois où il est repris sur votre salaire : ce mois-ci ou un mois suivant | Oui |
 
    Sous le formulaire, le montant mensuel s'affiche, par exemple *3 × 50,000 XAF*.
@@ -1753,8 +1802,9 @@ ne pouvez avoir qu'une demande ouverte à la fois.
    Deduction** et la **Last Deduction** (« Dernière retenue »), et le texte que vous signez.
 4. Pour lire l'accord en entier, appuyez sur **Read the Full Agreement** (« Lire l'accord complet »).
    **Salary Advance Agreement** (« Accord d'avance sur salaire ») s'ouvre : choisissez **English**
-   (« Anglais »), **French** (« Français ») ou **Both** (« Les deux »), et appuyez sur **Print**
-   (« Imprimer »), **Download PDF** (« Télécharger le PDF ») ou **Close** (« Fermer »).
+   (« Anglais ») ou **French** (« Français »), et appuyez sur **Print** (« Imprimer »), **Download PDF**
+   (« Télécharger le PDF ») ou **Close** (« Fermer »). Une entreprise qui écrit les documents de son personnel
+   dans une seule langue n'a pas de choix à proposer ici.
 5. Sous **Your Signature** (« Votre signature »), vérifiez votre signature enregistrée. Si vous avez un
    tampon nominatif, cochez **Add My Name Stamp** (« Ajouter mon tampon nominatif ») pour l'imprimer à côté de votre signature.
 6. Appuyez sur **Apply My Signature** (« Apposer ma signature »), et confirmez que c'est vous
@@ -1860,7 +1910,11 @@ ne voyez que les personnes qui vous sont rattachées. Vous êtes informé quand 
    (« Enregistrer la note »).
 5. Sous **Manager's Comments** (« Commentaires du responsable »), écrivez ce qui va bien, ce qui demande de
    l'attention et la suite.
-6. Appuyez sur **Submit Review** (« Soumettre l'évaluation »). Chaque indicateur doit avoir une note.
+6. Appuyez sur **Submit Review** (« Soumettre l'évaluation »), en haut, et confirmez avec **Submit Review**.
+   Chaque indicateur doit avoir une note.
+
+Vos commentaires sont gardés quand vous quittez le champ ou fermez l'évaluation. Appuyez sur la croix pour la fermer
+et la finir plus tard.
 
 Les RH publient les résultats pour tout le monde en même temps. Si une personne de votre équipe n'est ensuite
 pas d'accord, son évaluation indique **Disputed** (« Contestée ») : appuyez sur **Answer** (« Répondre »),
@@ -2011,7 +2065,8 @@ Si les RH vous ont déjà demandé ce document, ce que vous envoyez répond à l
 ### Ouvrir un document {#ws-open-document}
 
 1. Ouvrez [My Workspace · My HR](/workspace/my-hr) et appuyez sur **Documents**.
-2. Sur le document, appuyez sur **Open** (« Ouvrir »). Le fichier s'affiche sur la page.
+2. Sur le document, appuyez sur **Open** (« Ouvrir »). Le fichier s'affiche sur la page. **Full Screen**
+   (« Plein écran ») montre un PDF sur tout l'écran.
 3. Appuyez sur **Download** pour en garder une copie, ou sur **Close** (« Fermer »).
 
 Un document que les RH ne détiennent que sur papier n'a pas de bouton **Open** : demandez-en une copie aux RH.
@@ -2098,7 +2153,7 @@ La rangée d'onglets sous le titre contient **Payment** (« Paiement ») et **Pu
 | **Approved, Not Paid** (« Approuvées, non payées ») | Vos demandes approuvées pas encore payées, ou payées en partie |
 | **Paid** (« Payées ») | Vos demandes payées en totalité |
 | **New Payment Request** (« Nouvelle demande de décaissement ») | Demande aux Finances de payer quelque chose ([Demander un paiement](#ws-my-requests-new)) |
-| **Reference** (« Référence »), **For** (« Pour »), **Amount** (« Montant »), **Status** (« Statut ») et **Raised** (« Émise le ») | Une ligne par demande, la plus récente en premier. Une demande reçoit son numéro quand vous l'envoyez |
+| **Reference** (« Référence »), **For** (« Pour »), **Amount** (« Montant »), **Status** (« Statut ») et **Raised** (« Émise le ») | Une ligne par demande, la plus récente en premier, cinquante à la fois : appuyez sur **Load More** (« Afficher plus ») pour les plus anciennes. Une demande reçoit son numéro quand elle est approuvée. D'ici là, son dossier, ou la personne qu'elle paie, la désigne, par exemple *Payment request for SBX-2026-0001, 250 000 XAF* (« Demande de décaissement pour SBX-2026-0001, 250 000 XAF ») |
 
 Appuyez sur une ligne pour ouvrir la feuille de la demande : ses lignes, ce qui a été payé, et les étapes
 que vous pouvez faire.
@@ -2107,40 +2162,50 @@ que vous pouvez faire.
 
 1. Ouvrez [My Workspace · My Requests](/workspace/my-requests) et appuyez sur **New Payment Request**
    (« Nouvelle demande de décaissement »).
-2. Dans **Category** (« Catégorie »), choisissez **Overhead** (« Frais généraux ») pour une dépense de bureau, ou
-   **Operations** (« Opérations ») pour de l'argent sur un dossier d'opérations.
-3. Pour **Operations**, choisissez le dossier dans **Operations File** (« Dossier d'opérations »). La liste
-   contient les dossiers dont vous êtes responsable et ceux où vous avez une tâche ouverte. Le budget du
-   dossier s'affiche en dessous : l'argent d'un dossier est payé sur son budget approuvé.
+2. Dans **Category** (« Catégorie »), choisissez **Operations** (« Opérations ») pour de l'argent sur un dossier
+   d'opérations, ou **Overhead** (« Frais généraux ») pour une dépense de bureau.
+3. Pour **Operations**, trouvez le dossier dans **Operations File** (« Dossier d'opérations »). La liste contient les
+   dossiers dont vous êtes responsable et ceux où vous avez une tâche ouverte. Le budget du dossier s'affiche en
+   dessous : l'argent d'un dossier est payé sur son chiffrage approuvé. Si le chiffrage n'est pas encore
+   approuvé, vous pouvez créer la demande maintenant, comme brouillon, et l'envoyer une fois le chiffrage approuvé.
 4. Remplissez **Beneficiary** (« Bénéficiaire »), et pour une demande de frais généraux **Cost Centre**
-   (« Centre de coût ») et **Justification**. Choisissez un **Disbursement Method** (« Mode de paiement ») et
-   remplissez ce qu'il demande.
-5. Appuyez sur **Create & open worksheet** (« Créer et ouvrir la feuille »). La demande est un brouillon, et sa feuille s'ouvre.
-6. Sur une demande d'opérations, appuyez sur **Load from budget** (« Reprendre le budget ») pour reprendre les lignes du budget du
-   dossier. Sur une demande de frais généraux, appuyez sur **Add Line** (« Ajouter une ligne ») pour chaque
-   chose que l'argent paie, et saisissez sa description, sa quantité et son coût.
-7. Appuyez sur **Save** (« Enregistrer »), puis sur **Submit** (« Envoyer »). La demande part aux Finances
-   et reçoit son numéro.
+   (« Centre de coût ») et **Justification**. **Remarks** (« Remarques ») reçoit les instructions à imprimer sur la
+   demande. Choisissez un **Disbursement Method** (« Mode de paiement ») et remplissez ce qu'il demande.
+5. Appuyez sur **Create and Open** (« Créer et ouvrir »). La demande est un brouillon, et sa feuille s'ouvre.
+6. Sur une demande d'opérations, les lignes du chiffrage approuvé sont déjà là, chacune avec ce qu'il reste à son
+   budget. Si elles n'y sont pas, appuyez sur **Load From Budget** (« Reprendre le budget »). Décochez les lignes que
+   vous ne demandez pas, et corrigez la quantité et le coût unitaire. Sur une demande de frais généraux, appuyez sur
+   **Add Line** (« Ajouter une ligne ») pour chaque chose que l'argent paie, et saisissez sa description, sa
+   quantité et son coût.
+7. Appuyez sur **Save** (« Enregistrer »), puis sur **Submit** (« Envoyer »), et confirmez. La demande part aux
+   Finances. Elle reçoit son numéro quand elle est approuvée.
 
-> **Tip:** Une demande qui réclame plus que ce qu'il reste au budget du dossier peut quand même être
-> envoyée avec une raison, mais les Finances ne peuvent l'approuver qu'une fois le budget modifié.
+Si vous fermez le formulaire avant que la demande soit créée, ce navigateur garde ce que vous avez tapé et vous le
+propose la prochaine fois que vous appuyez sur **New Payment Request**.
+
+> **Tip:** Si la demande dépasse ce qu'il reste au budget du dossier, Praxis demande pourquoi. Écrivez la raison
+> et appuyez sur **Submit Anyway** (« Soumettre quand même »). Elle ne peut être approuvée qu'une fois le
+> chiffrage modifié.
 
 ### Suivre une demande et la rouvrir {#ws-my-requests-follow}
 
 1. Ouvrez [My Workspace · My Requests](/workspace/my-requests) et appuyez sur la demande.
-2. Son statut s'affiche en haut. Les Finances la valident, l'approuvent et la paient : ces étapes ne vous sont pas proposées.
-3. Si les Finances la rejettent, la raison s'affiche en rouge. Appuyez sur **Reopen and correct** (« Rouvrir et corriger »), modifiez
-   ce qui était demandé, puis appuyez de nouveau sur **Save** et **Submit**.
-4. Quand les Finances vous paient, le paiement s'affiche sur la feuille. Appuyez sur **Acknowledge receipt**
-   (« Accuser réception ») pour confirmer que vous l'avez reçu.
+2. Son statut s'affiche en haut. Les Finances la valident, l'approuvent et la paient : ces étapes ne vous sont
+   pas proposées. Vous êtes prévenu quand la réponse est donnée.
+3. Si les Finances la rejettent, la raison s'affiche en rouge. Appuyez sur **Reopen and Correct** (« Rouvrir et
+   corriger »), modifiez ce qui était demandé, puis appuyez de nouveau sur **Save** et **Submit**.
+4. Quand l'argent vous est remis, le paiement s'affiche sous **Disbursement** (« Décaissement »). Appuyez sur
+   **Acknowledge Receipt** (« Accuser réception ») pour confirmer que vous l'avez reçu. D'ici là, il indique **Not
+   acknowledged** (« Réception non confirmée »). Seule la personne qui a reçu l'argent a ce bouton.
 
 ### Justifier une avance de bureau {#ws-my-requests-justify}
 
 Une demande de frais généraux payée comme avance se justifie sur la demande elle-même. Une avance sur un
 dossier d'opérations se justifie plutôt sur la page « Prévu et réel par dossier ».
 
-1. Ouvrez la demande payée et appuyez sur **Justify** (« Justifier »).
-2. Pour chaque ligne, saisissez ce qui a vraiment été dépensé.
+1. Ouvrez la demande payée et appuyez sur **Justify** (« Justifier »). **Submit Justification** (« Soumettre la
+   justification ») s'ouvre.
+2. Pour chaque ligne, saisissez sous **Spent** (« Dépensé ») ce qui a vraiment été dépensé.
 3. Pour chaque ligne qui a dépensé de l'argent, appuyez sur **Attach Receipt** (« Joindre le reçu ») et
    choisissez le reçu : un PDF, une image, un Word ou un Excel, jusqu'à 15 Mo. **Submit for Checking**
    (« Soumettre pour vérification ») reste grisé tant qu'une de ces lignes n'en a pas.
@@ -2169,7 +2234,7 @@ dans le **Retirement Ledger** (« Historique des justifications »), ou le renvo
 1. Ouvrez [My Workspace · My Requests](/workspace/my-requests), appuyez sur **Payment** (« Paiement »), puis
    sur **Cash Advances** (« Avances à justifier »), et appuyez sur l'avance.
 2. Appuyez sur **Justify** (« Justifier »). Saisissez le **Amount** (« Montant ») que couvre le reçu.
-3. Dans **Operations File** (« Dossier d'opérations »), choisissez le dossier sur lequel l'argent a été
+3. Dans **Operations File** (« Dossier d'opérations »), trouvez le dossier sur lequel l'argent a été
    dépensé. La liste contient les dossiers sur lesquels vous travaillez.
 4. Sous **Proof Document** (« Pièce justificative »), appuyez sur **Attach the receipt or invoice**
    (« Joindre le reçu ou la facture ») et choisissez le fichier : un PDF,
@@ -2183,9 +2248,10 @@ propre registre.
 
 ### Rendre l'argent non dépensé {#ws-my-requests-return}
 
-1. Ouvrez l'avance et appuyez sur **Return Unspent Cash** (« Rendre l'argent non dépensé »).
+1. Ouvrez l'avance, appuyez sur les trois points à côté de **Justify** (« Justifier »), puis sur **Return Unspent
+   Cash** (« Rendre l'argent non dépensé »).
 2. Dans **Cash Box** (« Caisse »), choisissez où vous rendez l'argent.
-3. Saisissez le **Amount** (« Montant »), ou laissez-le vide pour rendre tout le solde ouvert.
+3. Le **Amount** (« Montant ») est tout ce que vous pouvez encore déclarer. Tapez moins pour n'en rendre qu'une partie.
 4. Appuyez sur **Submit for Checking** (« Soumettre pour vérification »). Remettez l'argent à cette
    caisse. Quand les Finances confirment qu'il est arrivé, il revient dans la caisse dans les comptes et le
    solde ouvert de l'avance baisse.
@@ -2197,7 +2263,8 @@ ils ne vous sont donc pas proposés ici.
 
 **Purchase** (« Achat ») liste les achats que vous avez demandés : la **Reference** (« Référence »), la
 **Justification**, le nombre d'**Items** (« Articles »), le **Amount** (« Montant »), le **Status**
-(« Statut ») et la date où il a été **Raised** (« Émise le »).
+(« Statut ») et la date où il a été **Raised** (« Émise le »). Une demande affiche **Not yet numbered** (« Pas
+encore numérotée ») jusqu'à son approbation. **Load More** (« Afficher plus ») montre les plus anciennes.
 
 ### Demander un achat {#ws-my-requests-purchase-new}
 
@@ -2208,7 +2275,12 @@ ils ne vous sont donc pas proposés ici.
    Appuyez sur **Add item** (« Ajouter un article ») pour en ajouter un autre.
 4. Appuyez sur **Create request** (« Créer la demande »). Une demande sans motif, ou une ligne sans article, n'est
    pas créée : le formulaire dit ce qui manque. La demande est un brouillon, et elle s'ouvre.
-5. Appuyez sur **Submit** (« Envoyer »), et confirmez. Les Achats l'approuvent et émettent la commande.
+5. Appuyez sur **Submit** (« Envoyer »), et confirmez. Vous ne pouvez plus modifier la demande une fois envoyée.
+   Les Achats l'approuvent et émettent la commande.
+
+Tant que vous ne l'avez pas envoyée, appuyez sur **Edit** (« Modifier ») pour corriger le brouillon, puis sur **Save
+Changes** (« Enregistrer les modifications »). Une demande refusée vous revient comme **Sent Back** (« Renvoyée »),
+avec le motif : corrigez-la de la même façon, puis appuyez de nouveau sur **Submit**.
 
 #### Messages que vous pouvez voir
 
@@ -2217,7 +2289,10 @@ ils ne vous sont donc pas proposés ici.
 | No payment requests yet (« Aucune demande de décaissement ») | Vous n'avez demandé aucun paiement. | Appuyez sur **New Payment Request** (« Nouvelle demande de décaissement »). |
 | No cash to account for (« Aucune avance à justifier ») | Vous ne détenez aucune avance. | Rien. |
 | No purchase requests yet (« Aucune demande d'achat ») | Vous n'avez demandé aucun achat. | Appuyez sur **New Purchase Request**. |
-| No file of yours is open (« Aucun de vos dossiers n'est ouvert ») | Vous n'êtes responsable d'aucun dossier ouvert et n'avez aucune tâche ouverte sur un dossier. | Choisissez **Overhead** (« Frais généraux »), ou demandez aux Finances d'émettre la demande pour le dossier. |
+| No operations files yet. (« Pas encore de dossiers d'opérations. ») | Vous n'êtes responsable d'aucun dossier ouvert et n'avez aucune tâche ouverte sur un dossier. | Choisissez **Overhead** (« Frais généraux »), ou demandez aux Finances d'émettre la demande pour le dossier. |
+| This file has no costing yet (« Ce dossier n'a pas encore de chiffrage ») | Le dossier n'a pas de budget : aucun argent ne peut y être demandé. | Demandez à la personne qui prépare le chiffrage du dossier de le créer. |
+| The costing is not approved yet (« Le chiffrage n'est pas encore approuvé ») | Le budget du dossier attend encore son approbation. | Créez la demande comme brouillon. Une fois le chiffrage approuvé, ouvrez-la, appuyez sur **Load From Budget**, puis sur **Submit**. |
+| How Is It Paid? (« Comment est-elle payée ? ») | Vous envoyez une demande sans **Disbursement Method**. | Choisissez-en un et appuyez sur **Save**. |
 | You can raise an operations request only on a file you work on. Ask Finance to raise it for you. (« Vous ne pouvez faire une demande d'opérations que sur un dossier où vous travaillez. Demandez aux Finances de la faire pour vous. ») | Le dossier n'est pas l'un des vôtres et vous n'y avez aucune tâche ouverte. | Choisissez l'un de vos dossiers, ou demandez aux Finances. |
 | Choose the operations file this money is for (« Choisissez le dossier d'opérations auquel cet argent est destiné ») | Une demande d'opérations a besoin de son dossier. | Choisissez le dossier. |
 | Finance validates, approves and pays a request. You can submit it or reopen it. (« Les Finances valident, approuvent et paient une demande. Vous pouvez l'envoyer ou la rouvrir. ») | Vous avez tenté une étape qui revient aux Finances. | Rien. Les Finances décident. |
@@ -2312,7 +2387,9 @@ que c'est vous. Sur un document, une confirmation couvre vos signatures suivante
 3. Si vous ne pouvez pas, appuyez sur **Use My Password** (« Utiliser mon mot de passe »). **Confirm With
    Your Password** (« Confirmez avec votre mot de passe ») s'ouvre. Tapez votre **Password** (« Mot de
    passe ») et appuyez sur **Confirm** (« Confirmer »).
-4. Sans votre mot de passe, appuyez sur **Email me a code** (« Recevoir un code par e-mail »). **Enter the code**
+4. Si l'empreinte ou le visage a été interrompu ou n'a pas été reconnu, **Not Signed Yet** (« Pas encore signée »)
+   s'ouvre. Appuyez sur **Try Again** (« Réessayer »), ou sur **Use My Password**. Fermer la fenêtre ne signe rien.
+5. Sans votre mot de passe, appuyez sur **Email me a code** (« Recevoir un code par e-mail »). **Enter the code**
    (« Saisissez le code ») s'ouvre. Tapez le code à six chiffres reçu par e-mail et appuyez sur **Sign**
    (« Signer »). Appuyez sur **Resend** (« Renvoyer ») pour recevoir un nouveau code.
 
@@ -2502,6 +2579,8 @@ texte simple quand il concerne un écran que votre accès n'inclut pas.
 3. Pour toutes les marquer, appuyez sur **Mark All Read** en haut à droite. Le bouton disparaît quand plus rien
    n'est non lu, et le compteur de la cloche s'efface.
 
+Lire un e-mail ou une discussion dans Praxis marque comme lues les alertes qui en parlent, les vôtres seulement.
+
 [Vidéo : marquer des notifications comme lues](video:ws2-your-hr@07:30)
 
 ### Trouver une notification {#ws-notifications-find}
@@ -2568,7 +2647,7 @@ recevoir de lui-même, appuyez sur **Reconnect** (« Reconnecter »).
 | Notification not found or not yours (« Notification introuvable, ou elle n'est pas la vôtre ») | La notification n'existe plus. | Rechargez la page. |
 | Notifications are blocked in your browser settings. (« Les notifications sont bloquées dans les réglages de votre navigateur. ») | Votre navigateur refuse les notifications de Praxis. | Autorisez les notifications pour ce site dans les réglages de votre navigateur, puis appuyez de nouveau sur **Enable**. |
 | Permission wasn't granted. (« L'autorisation n'a pas été accordée. ») | Vous avez fermé la question du navigateur sans l'autoriser. | Appuyez sur **Enable** et autorisez les notifications. |
-| Couldn't register this device. Try again in a moment. (« Impossible d'enregistrer cet appareil. Réessayez dans un instant. ») | Cet appareil n'a pas pu être configuré pour les alertes push. | Attendez un instant et appuyez de nouveau sur **Enable**. |
+| Couldn't register this device. Try again in a moment. (« Cet appareil n'a pas pu être enregistré. Réessayez dans un instant. ») | Cet appareil n'a pas pu être configuré pour les alertes push. | Attendez un instant et appuyez de nouveau sur **Enable**. |
 | Push notifications aren't supported in this browser. Install the app or use a modern browser to enable them. (« Ce navigateur ne prend pas en charge les notifications push. Installez l'application ou utilisez un navigateur récent pour les activer. ») | Ce navigateur ne peut pas recevoir d'alertes push. | Ajoutez Praxis à votre écran d'accueil, ou utilisez un autre navigateur. |
 | This device was registered with an older key and has been reconnected. Send the test again. (« Cet appareil était enregistré avec une ancienne clé : il vient d'être reconnecté. Renvoyez le test. ») | Le test a réparé cet appareil. | Appuyez de nouveau sur **Send a test**. |
 | Nothing was sent. Turn notifications off and on again on this device. (« Rien n'a été envoyé. Désactivez puis réactivez les notifications sur cet appareil. ») | Le test n'est pas arrivé jusqu'à cet appareil. | Appuyez sur **Turn off**, puis sur **Enable**. |
@@ -2596,7 +2675,7 @@ est écrit. Elle vous suit sur chaque appareil où vous vous connectez, et ne ch
 
 1. Appuyez sur **Monitor** (« Pilotage »), puis sur **My Workspace** (« Mon espace de travail »), puis sur
    **My Appearance** (« Mon apparence »).
-2. Choisissez une taille de texte, ou une police dans **Typography** (« Polices »).
+2. Choisissez une taille de texte, ou une police dans **Typography** (« Typographie »).
 3. Vérifiez **Preview** (« Aperçu »), puis appuyez sur **Save Changes** (« Enregistrer les modifications »).
    La taille du texte est enregistrée dès que vous la choisissez.
 
@@ -2862,15 +2941,15 @@ fonction est désactivée.
 | This device already has a passkey for your account. You're all set. (« Cet appareil a déjà une clé d'accès pour votre compte. Tout est prêt. ») | Cet appareil vous connecte déjà. | Rien. |
 | Passkey setup was cancelled. (« La configuration de la clé d'accès a été annulée. ») | La demande de l'appareil a été fermée avant que vous le touchiez. | Appuyez de nouveau sur le bouton de configuration. |
 | Your device's passkey could not be verified. Try again. (« La clé d'accès de votre appareil n'a pas pu être vérifiée. Réessayez. ») | La réponse de l'appareil n'a pas été acceptée. | Réessayez. |
-| That passkey request expired. Try again. (« La demande de clé d'accès a expiré. Réessayez. ») | Vous avez trop attendu devant la demande de l'appareil. | Appuyez de nouveau sur le bouton de configuration. |
+| That passkey request expired. Try again. (« Cette demande de clé d'accès a expiré. Réessayez. ») | Vous avez trop attendu devant la demande de l'appareil. | Appuyez de nouveau sur le bouton de configuration. |
 | That's not your current password. (« Ce n'est pas votre mot de passe actuel. ») | Le mot de passe saisi est incorrect. | Tapez de nouveau votre mot de passe actuel. |
 | Enter your password. (« Saisissez votre mot de passe. ») | **Confirm it's you** a été envoyé vide. | Tapez votre mot de passe. |
-| The two new passwords don't match. (« Les deux nouveaux mots de passe ne correspondent pas. ») | **New Password** et **Confirm New Password** sont différents. | Tapez le même mot de passe dans les deux. |
+| The two new passwords don't match. (« Les deux nouveaux mots de passe sont différents. ») | **New Password** et **Confirm New Password** sont différents. | Tapez le même mot de passe dans les deux. |
 | Your new password must be different from your current one. (« Votre nouveau mot de passe doit être différent de l'actuel. ») | Le nouveau mot de passe est votre mot de passe actuel. | Choisissez-en un autre. |
-| Password must not contain the name part of your email address. (« Le mot de passe ne doit pas contenir le nom qui figure dans votre adresse e-mail. ») | Le mot de passe contient votre nom tel qu'il apparaît dans votre adresse e-mail. | Choisissez-en un qui ne le contient pas. |
+| Password must not contain the name part of your email address. (« Le mot de passe ne doit pas contenir la partie de votre adresse e-mail qui précède le @. ») | Le mot de passe contient votre nom tel qu'il apparaît dans votre adresse e-mail. | Choisissez-en un qui ne le contient pas. |
 | This password has appeared in a known data breach. Please choose a different one. (« Ce mot de passe figure dans une fuite de données connue. Choisissez-en un autre. ») | Ce mot de passe figure sur une liste publique de mots de passe volés. | Choisissez-en un autre. |
-| That code isn't right. Check your authenticator and retry. (« Ce code n'est pas bon. Vérifiez votre application d'authentification et réessayez. ») | Le code est incorrect ou vient de changer. | Tapez le code que l'application affiche maintenant. |
-| Could not copy. Select the codes and copy them. (« Copie impossible. Sélectionnez les codes et copiez-les. ») | Votre navigateur a refusé de copier. | Sélectionnez les codes vous-même, ou appuyez sur **Download**. |
+| That code isn't right. Check your authenticator and retry. (« Ce code n'est pas le bon. Vérifiez votre application d'authentification et réessayez. ») | Le code est incorrect ou vient de changer. | Tapez le code que l'application affiche maintenant. |
+| Could not copy. Select the codes and copy them. (« La copie n'a pas fonctionné. Sélectionnez les codes et copiez-les. ») | Votre navigateur a refusé de copier. | Sélectionnez les codes vous-même, ou appuyez sur **Download**. |
 | A PIN can't be a straight run like 1234 or 9876. Pick something less guessable. (« Un code PIN ne peut pas être une suite comme 1234 ou 9876. Choisissez-en un moins facile à deviner. ») | Le PIN est trop facile à deviner. Le même genre de message signale un chiffre répété, une paire répétée, deux doublons ou un PIN courant. | Choisissez quatre autres chiffres. |
 | The two PINs don't match. (« Les deux codes PIN ne correspondent pas. ») | Les deux champs sont différents. | Tapez le même PIN dans les deux. |
 | Too many attempts. Please try again later. (« Trop de tentatives. Veuillez réessayer plus tard. ») | Vous avez changé votre mot de passe, votre PIN ou votre authentification trop de fois en peu de temps. | Attendez, puis réessayez. |

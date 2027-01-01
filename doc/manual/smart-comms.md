@@ -28,7 +28,7 @@ conversation with them.
 | **New** | Starts a direct conversation or a group ([Start a Conversation](#sc-chat-new)) |
 | **Search conversations** | Finds a conversation by a person's name, the group's name or a word in its messages |
 | A conversation | The person or group, the time of the last message, its first words, and a count of what you have not read. A pin marks one you pinned. A dot before a colleague's name means they are online now |
-| **Missed voice call** | The last thing in that conversation was a call nobody answered. A call you made reads **Outgoing voice call** with its length, such as 4 min |
+| **Missed voice call** | The last thing in that conversation was a call you did not answer. A call you made reads **Outgoing voice call** with its length, such as 4 min, or **Voice call, no answer** |
 
 On a phone, the list fills the screen; pressing a conversation opens it, and **Back to chats** returns.
 
@@ -54,8 +54,8 @@ an email, a click elsewhere leaves it open.
 
 It stays as you left it when you move to another screen. A link in a message, such as a record or a call,
 opens on the screen itself and the drawer shrinks to its bar, unless it is pinned. **Open Full Page** opens the full Chat or
-Mail page. On a phone it fills the screen. During a call, the call keeps its own bar and the drawer's bar
-sits above it.
+Mail page. On a phone it fills the screen. During a call you have minimised, the call keeps its own button,
+and the drawer's bar leaves room for it.
 
 The address of a Praxis page, copied from your browser and sent in a message, reads as the name of the page,
 and opens the same way. Somebody whose role does not open that page reads its name only.
@@ -145,7 +145,7 @@ card. If you edit a message to add a name, only the person you added is told.
    | Choice | What it does |
    |---|---|
    | **Attach File** | A document or a picture from your device. A picture shows a preview before you send |
-   | **Attach Record** | A card for a record in Praxis, such as an invoice or an operations file. Type at least two characters of its number, reference or client to search, then press it. The card opens the record for anyone allowed to see it |
+   | **Attach Record** | A card for a record in Praxis, such as an invoice or an operations file. Type at least two characters of its number, its client or its name, then press it. **Kind of Record** searches one kind only, such as clients, payment requests or vehicles: it lists the kinds your role can open. The card shows the record as it is now, with its status, and opens it for anyone allowed to see it |
    | **Insert Emoji** | An emoji in your text |
 
 3. Add words if you want, and send.
@@ -164,7 +164,7 @@ Point at a message and press **Message actions** (on a phone, press and hold it)
 | Action | What it does |
 |---|---|
 | **Reply** | Answers that message ([Read and Answer a Conversation](#sc-chat-read)) |
-| **Forward** | Sends it to another conversation. Choose the conversation and press **Forward** |
+| **Forward** | Sends it to other conversations. Choose one or more and press **Forward** |
 | **Star** / **Remove Star** | Keeps it in your starred messages, for you only |
 | **Message Info** | Who it was **Delivered To** and **Read By**, and who is still **Waiting** |
 | {needs="MOD-64T edit"} **Edit** | Changes your own message. It then shows **(edited)** |
@@ -355,9 +355,9 @@ When the auditor's access ends, the conversation stays in your list, read only.
 
 ## Calls {#sc-calls screen=/comms/calls}
 
-You can call a colleague over the internet from your direct conversation with them. Calls are recorded
-when both sides allow it, so a summary can be written for you. **Calls** lists every call you made or
-received.
+You can call a colleague over the internet from your direct conversation with them. Your company can have
+calls recorded, so that a summary is written for you: the person who calls decides, and both of you always
+read whether the call is recorded. **Calls** lists every call you made or received.
 
 ### Call a Colleague {#sc-calls-start needs="MOD-64V create"}
 
@@ -365,16 +365,78 @@ received.
 2. Press **Start a voice call** at the top. Their device rings; yours shows **Calling…** and you hear a
    soft ringing tone until they answer, decline or do not answer.
    ![A direct conversation with a call and its summary](shot:sc-chat-call)
-3. During the call: **Mute** or **Unmute** your microphone, **Yard noise filter** to quieten a noisy place,
-   **Minimise Call** to keep using Praxis, and **End Call** to hang up. A call ends by itself at 30
-   minutes; **1 minute left** shows before that.
-4. When it ends, the call appears in the conversation, such as **Outgoing voice call** with its length.
+3. While it rings, **Record This Call** is ticked when your company records calls. Untick it if this call
+   must not be recorded. You can still turn it on during the call, with the same words, but never off.
+4. Talk, with the buttons below.
+5. Press **End Call** to hang up. The call appears in the conversation, such as **Outgoing voice call**
+   with its length.
 
-When someone calls you, the call rings with **Answer**, **Answer Without Recording** and **Decline**. If
-your browser blocked the sound, press **Tap to Enable Ring Sound**. **Call Settings** on the Calls page
-lets your device ring even when Praxis is not open on screen.
+| On the call screen | What it does |
+|---|---|
+| **Mute** / **Unmute** | Stops your microphone, or opens it again. The other person reads that it is muted |
+| **Noise Filter** | Quietens a noisy place, such as a yard |
+| **Sound** | On a phone, sends the sound to the speaker, the earpiece or a headset. On a computer, chooses the loudspeaker. Shown only when there is a choice |
+| **Minimise Call** | Puts the call away, so that you can use Praxis while you talk |
+| **This call is recorded.** / **This call is not recorded.** | Always on screen, for both of you |
+
+Your company chooses how the call screen looks: a line that joins the two of you, or a large photo of the
+other person. The buttons are the same.
+
+A minimised call is one round button. Press it for **Mute**, **Open the Call** and **End Call**, and
+**Make Smaller** to go back to the button. On a computer you can drag it where it does not hide anything.
+On a phone held still, the call screen goes dark so that your cheek presses nothing: slide to show the
+buttons again.
+
+A call ends by itself at 30 minutes; **1 minute left** shows before that. When the connection drops, the
+call says **Reconnecting…** and comes back by itself if it can. It also goes on when you
+refresh the page.
 
 [Watch: calling a colleague](video:sc1-chat-and-calls@02:58)
+
+### Answer a Call {#sc-calls-answer}
+
+The ring shows who calls and whether the call will be recorded. Press **Answer** or **Decline**. When their
+conversation is open, the same two buttons are at the top of it. If your browser blocked the sound, press
+**Tap to Enable Ring Sound**. **Call Settings** on the Calls page lets your device ring even when Praxis is
+not open on screen.
+
+| When | What you see and do |
+|---|---|
+| You missed a call | **Call Back** beside the call, in the conversation and in [Smart Comms · Calls](/comms/calls). It is also there when the connection was lost |
+| A second colleague calls while you are on a call | Press **Hold and Answer** to answer. The first person waits, with soft music. Press **Switch Calls** to go back to them |
+| Your phone gives the microphone to another call | You are on hold, and the other person reads that you are busy. Press **Turn the Microphone On** if it does not come back by itself |
+| You are on a call on another device, or in another tab | A line says so, with **Continue Here** and **End Call** |
+
+Nothing is heard or recorded while a call is on hold. It ends after 5 minutes on hold.
+
+### Group Calls and Shared Screens {#sc-calls-group}
+
+These two are off until Praxis support switches them on for your company. Until then, no phone shows at the
+top of a group, and a call has neither **Add Someone** nor **Share Screen**.
+
+When they are on, a call holds up to eight people:
+
+1. Open the group in [Smart Comms · Chat](/comms) and press **Start a group call** at the top.
+2. In **Start a Group Call**, tick who should ring. The other members are not rung, but they can join.
+3. Leave **Record This Call** ticked or not, and press **Start Call**.
+
+To join a call that is already going on, press **Join** beside the group in **Chats**, or in the
+conversation. To bring a colleague into a call of two, press **Add Someone**: it goes on as a group call.
+Press **Leave** to go; the others keep talking.
+
+Whoever starts the call is its **Host**. **Host Options** has **Mute Everyone**, **Lock Microphones**,
+**Stop the Shared Screen** and **End for Everyone**. The three dots of a person have **Mute**, **Make Host** and
+**Remove from Call**.
+
+On a computer, **Share Screen** shows the others one of these:
+
+| Choice | What the others see |
+|---|---|
+| **This Praxis Page** | The Praxis page you are on, as you work in it. The call and the messages you receive are never shown |
+| **Another Window** | Everything in the window you choose |
+
+Some browsers can only show a window: **Share Screen** then asks you which one. A line says what you are
+sharing, with **Stop Sharing**. What is shown is never recorded.
 
 ### Review and Send a Call Summary {#sc-calls-summary}
 
@@ -408,7 +470,7 @@ To check a summary and send it:
    call started and how long it lasted, such as `16/12/2026, 23:11 · 17 min 33 s`.
    **Discard** drops it instead, after you confirm with **Discard Summary**.
 
-**Show Transcript** shows every word of the call, side by side. When the certified transcript arrives
+**Show Transcript** shows every word of the call, with who said it. When the certified transcript arrives
 after you sent a summary, **Post Updated Summary** sends a new one.
 
 [Watch: reviewing and sending a call summary](video:sc1-chat-and-calls@03:13)
@@ -419,13 +481,14 @@ after you sent a summary, **Post Updated Summary** sends a new one.
 
 | Column | What it shows |
 |---|---|
-| **With** | The colleague. Press the name to open the call's record |
+| **With** | The colleague, or the group, marked **Group**. Press the line to open the call's record |
 | **When** | The day and time, such as `01 Dec 2026, 09:12` |
 | **Duration** | How long it lasted, such as `4 min 12 s`. Empty for a call nobody answered |
-| **Outcome** | **Ended**, **Missed**, **No answer**, **Declined**, **Cancelled**, **Busy**, **Connection failed** or **Ended at the time limit** |
-| **Summary** | **Summary to Review** (yours to send), **Summary Sent**, **Update Available**, **Transcribing…**, **Not Recorded** or **Transcript Failed** |
+| **Outcome** | **Ended**, **Missed**, **No answer**, **Declined**, **Cancelled**, **Busy**, **Connection lost**, **Connection failed**, **Could not connect**, **Ended at the time limit**, **Ended on hold** or **Became a group call** |
+| **Summary** | **Summary to Review** (yours to send), **Summary Sent**, **Update Available**, **Transcribing…**, **Not Recorded** or **Transcript Failed**. For a group call, **Summary Ready** when you can read it, and **Transcript Incomplete** when part of it is missing |
 
-**Call Settings** opens the settings for ringing on this device.
+**Call Back**, at the end of the line of a missed call, calls that colleague. **Call Settings** opens your
+call settings ([Calls](#set-calls)), such as ringing on this device.
 
 #### Messages You May See
 
@@ -434,12 +497,16 @@ after you sent a summary, **Post Updated Summary** sends a new one.
 | No calls yet | You have not made or received a call. | Start one from a direct conversation. |
 | No answer | Nobody answered within a minute. | Try later, or write to them. |
 | Call declined | They declined the call. | Write to them. |
-| That person is already on a call | Their line is busy. | Try again later. |
+| That person is on another call | Their line is busy. | Try again later. They read that you called. |
+| That person is not taking calls right now. Send them a message instead. | They turned on **Do not disturb**. | Write to them. |
+| You are already on a call | You have a call on, perhaps on another device. | End it first. |
 | Could not connect the call | The call could not be set up. | Check your connection and try again. |
-| The call was lost: the connection ended | The internet connection dropped. | Call again. |
+| Call ended: the connection was lost | The internet connection dropped. | Press **Call Back** in the conversation. |
+| Call ended after 5 minutes on hold | One of you was on another call for too long. | Call again. |
+| Microphone blocked. Allow it for this site to make and take calls | Your browser does not let Praxis use the microphone. | Allow the microphone in your browser's settings for the site. |
+| No microphone found on this device | Praxis found no microphone. | Plug one in, or use your phone. |
 | Answered on another device | You answered on another phone or computer. | Nothing. |
-| Their device looks offline: it may not ring until they open the app | Their phone or computer has not been seen recently. | Wait, or write to them. |
-| This call was not recorded, so there is no summary. | Someone answered without recording. | Nothing. |
+| This call was not recorded, so there is no summary. | The caller chose not to record it, or your company does not record calls. | Nothing. |
 | The transcript could not be produced, so there is no summary. | The recording could not be turned into words. | Nothing: the call itself is listed. |
 | Summary sent to the conversation | Your summary is posted. | Nothing. |
 | Put away. The summary is waiting for you in Calls. | You pressed **Later**. | Open the call in **Calls** when you are ready. |
@@ -462,7 +529,7 @@ message tied to the client or operations file it is about. It shows the mailboxe
 | **Search mail** | Finds mail by words, a sender or a subject, such as `from:maersk has:attachment demurrage`. A client's name, a request, quotation or file number, or a container number finds the mail about it too |
 | **All Unread** | Shown when you have two mailboxes or more: every email from people you have not read yet, whichever of your addresses it was sent to ([Read Everything That Is New](#sc-mail-all-unread)) |
 | Your mailboxes | Each address you can open, with how many emails from people are unread in it. Press an address to open or fold its folders: Praxis remembers it for you. With one mailbox you see its folders directly. On a phone, choose the mailbox in **Mailbox** |
-| The folders | **Inbox**, **Notices**, **Drafts**, **Outbox**, **Sent**, **Archive**, **Spam** and **Trash**, as your mail server has them, with a count of unread mail. **Outbox** holds what is on its way out, and what could not leave, with the reason. An email whose attached file cannot be found stays there and is not sent without it |
+| The folders | **Inbox**, **Notices**, **Drafts**, **Outbox**, **Sent**, **Archive**, **Spam** and **Trash**, as your mail server has them, with a count of unread mail. Beside **Drafts** and **Outbox**, the number is how many there are. **Outbox** holds what is on its way out, and what could not leave, with the reason. An email whose attached file cannot be found stays there and is not sent without it |
 | **Notices** | Automatic mail, such as arrival notices and system messages, kept out of your **Inbox** |
 | **Filter** | Shows **All Mail**, or only **Unread**, **Flagged**, **Mentioned** (somebody wrote your name with an @, in the email or in a note) or **With Attachments** |
 | **Arrange By** | Puts the whole folder in order by **Date**, **From**, **To**, **Subject** or **Attachments**. Each folder keeps the order you gave it. Arranged by a name or a subject, press a letter to go to it |
@@ -533,11 +600,34 @@ Answering stops the reminder. Nothing is ever sent without you.
    chosen, and shows it.
 3. Fill in **To**, the subject and your message. Your signature is added for you. In a reply, keep
    the subject to stay in the conversation; a new subject starts a new one, for you and for the
-   people you write to.
+   people you write to. To write in a conversation you already have with them, tick **Attach to an
+   Existing Conversation** in a new email and choose it: the email leaves as a reply in it, to the same
+   people and under the same subject.
 4. To let the AI write it, type or dictate what you want to say, then press **Write With AI**: it
    turns your words into the email. Read it before you send.
 5. Attach files if you need to.
-6. Send. For a few seconds you can still undo it; after that it leaves.
+6. Press **Send**. For a few seconds you can still undo it; after that it leaves. **More send options**
+   has **Send Later**: the email waits in **Outbox** until the time you chose, and **Cancel** there stops
+   it.
+
+The window to send a document, a statement or a reminder by email, anywhere in Praxis, has the same
+**From** and the same **Attach to an Existing Conversation**.
+
+#### Finish a Draft
+
+What you start and close is kept in **Drafts**. The drafts you wrote in Outlook or on your phone are there
+too, and say where they were written. Press **Open** on your own draft, or **Continue** on one written
+elsewhere, finish it and send it.
+
+If a colleague opened or sent the same draft of a team mailbox, Praxis says who, and asks before you open
+it: **Open Anyway** or **Leave It**. When the draft was saved again in Outlook after you opened it here,
+press **Open Newer Version**. Once the email is sent, a draft written elsewhere moves to **Trash**, under
+**Old Drafts**.
+
+#### When an Email Did Not Leave
+
+It stays in **Outbox**, marked **Did Not Send**, with the mail server's reason under it. Put it right and press
+**Send Again**.
 
 [Watch: writing a new email and searching](video:sc2-mail-and-setup@01:39)
 
@@ -1016,7 +1106,7 @@ open: /comms/clients
 as: brice
 marks:
   1: radio "Waiting 2" | Waiting, Mine or All
-  2: text "Brasseries du Cameroun SA" | A client waiting for an answer
+  2: text "Brasseries Mont Fébé SA" | A client waiting for an answer
 ```
 
 ```shot sc-client-conversation
@@ -1024,7 +1114,7 @@ open: /comms/clients
 as: brice
 device: desktop
 do:
-  - click: text "Brasseries du Cameroun SA"
+  - click: text "Brasseries Mont Fébé SA"
   - wait: button "Add to the Reply"
 crop: viewport
 marks:
@@ -1039,7 +1129,7 @@ open: /comms/clients
 as: brice
 device: desktop
 do:
-  - click: text "Brasseries du Cameroun SA"
+  - click: text "Brasseries Mont Fébé SA"
   - click: button "Print and Authenticate"
   - wait: text "What Will Be Printed"
   - wait: 1500
@@ -1055,6 +1145,8 @@ open: /comms/setup
 as: josiane
 device: desktop
 crop: viewport
+do:
+  - wait: heading "Live Preview"
 marks:
   1: navigation "Email setup sections" | Your own, or the company's
   2: button "Connect My Mailbox" | Connects your mailbox
@@ -1080,6 +1172,8 @@ marks:
 open: /comms/setup
 as: brice
 device: desktop
+do:
+  - wait: heading "Your Details"
 marks:
   1: heading "Your Details" | From HR
   2: heading "What You Can Set" | Your phones

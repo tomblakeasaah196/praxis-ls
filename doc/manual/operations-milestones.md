@@ -31,6 +31,9 @@ complete. Under them, each stage has one line:
 | **Start** or **Complete** | The next step of the stage |
 | **Note** | What you want to say about it |
 | The three dots | Everything else: move it, change it, take it off |
+| The lines under it | The note, the document it was completed with, and what the client asked about it |
+
+Press the document to read it. Tick **Show to the client** beside it, and the client finds it on their portal.
 
 An **Estimated** date is worked out by the app from the usual time of the service. It is there to help you
 plan, and nobody has promised it. It becomes **Promised** once you enter the delivery date.
@@ -43,14 +46,20 @@ top says which stage is late and by how much.
 1. Press **Complete** on the stage that is finished.
 2. When the stage asks for a document that is not on the file yet, the window asks for it. Choose **Add It** to
    send it now, **Already on the File** to pick one, or **It Is Missing** and say why. ![Completing a stage](shot:ms-complete)
-3. Leave the next stage ticked to start it at the same time, or untick it.
-4. Press **Complete**. The dates of the stages that follow are worked out again at once.
+3. **Show to the client** is ticked at the start: the client then reads the document on their portal. Untick it to
+   keep the document for your team.
+4. Leave the next stage ticked to start it at the same time, or untick it.
+5. Press **Complete**, or **Complete Without It** when the document is missing. The dates of the stages that
+   follow are worked out again at once.
+
+A document is saved on the file as soon as you choose it. A stage with nothing to ask is completed at the first
+press, with no window.
 
 Complete a stage the day it happens. A stage completed late is counted late, and its time is charged to
 whoever owns it.
 
 > **Tip:** A document that arrives after the stage was completed is not lost: press **Add the Document** on
-> the stage. It works on a closed file too.
+> the stage and choose it. It works on a closed file too.
 
 ### Promise or Change the Delivery Date {#ms-date needs="MOD-31 edit"}
 
@@ -58,13 +67,16 @@ whoever owns it.
 2. Choose the date in **New Delivery Date**, or **Delivery Date** the first time.
 3. When a date was already promised, say why it moves. Only your team reads the reason.
 4. To write to the client at the same time, tick **Tell the client**, check the message, then press **Save and
-   Send** or **Change Date And Send**. Otherwise press **Save Date** or **Change Date**. ![Changing the delivery date](shot:ms-date)
+   Send** or **Change Date And Send**. Otherwise press **Save Date** or **Change Date**. You see this tick only if you may write emails here. ![Changing the delivery date](shot:ms-date)
 
 Every date that is still to come follows the new one, before and after the delivery. When the time is short,
 each stage gets less of it, in proportion to its share, so a delivery promised in 48 hours has a plan that fits
 in 48 hours. Nothing is late until a stage really passes its day.
 
 **History** keeps every date the client was given, and **First promised** the very first one.
+
+To plan the stages again without changing the promise, press the three dots at the top of the list, **All the
+Stages**, then **Work Out the Dates Again**.
 
 > **Note:** Until you enter the delivery date, the client reads "Date to be confirmed" on their portal and on
 > the tracking page. The dates the app works out for the other stages stay with your team, unless your
@@ -129,7 +141,7 @@ agreed file by file, so you type it on the file.
 4. Press **Save Days**. The stage now shows the last free day. ![The days agreed with the shipping line](shot:ms-empty)
 
 The person in charge of the file is told 2 days before the last free day, the day before, and on the day
-itself, by the bell and by email. The stage turns red only when that day has passed and the container is not
+itself, by the bell and by email. Your administrator can choose other days in **Scheduling Policy**. The stage turns red only when that day has passed and the container is not
 back.
 
 With no days typed, the container is expected the day after a delivery in the country. After a delivery
@@ -137,15 +149,22 @@ abroad, the stage reads **No date yet** and is never late.
 
 ### Answer a Client's Question {#ms-questions needs="MOD-31 edit"}
 
-**Client Queries**, beside the stages, holds what a client asked about this file from the portal.
+**Client Queries**, beside the stages, holds what a client asked about this file. **Waiting on Us** marks a question
+nobody has answered.
 
-1. Open the question and write your answer.
-2. Press **Send Reply** for the client, or tick **Internal note, not shown to the client** and press **Add
-   Note** for your team.
-3. Press **Mark Resolved** when it is settled.
+1. Press the question. The window shows everything that was said.
+2. Write your answer, then press **Send Reply**.
 
-For a question that came by phone or by email, press **Log a Query**: the next person to open the file sees
-the question and its answer.
+What comes next depends on the question:
+
+- About one stage, asked from the portal. The window carries the name of the stage, and your reply goes back
+  to the client's portal. The stage itself also shows how many questions it has: press the number to read them and
+  to answer in the same place, with **Send**.
+- About the file: tick **Internal note, not shown to the client** and press **Add Note** to write for your team
+  only. Press **Mark Resolved** when it is settled.
+
+For a question that came by phone or by email, press **Log a Query**, fill in the **Subject**, who asked and the
+details, then press **Log Query**. The next person to open the file sees the question and its answer.
 
 #### Messages You May See
 
@@ -155,7 +174,7 @@ the question and its answer.
 | The promised date has passed | The delivery is not done and its day is over | Finish the work, or give the client a new date with **Change Date** |
 | Say why, in at least 10 characters. | A stage was completed without its document, and the reason is too short | Write a full reason |
 | This milestone completes itself when the file is completed. | Nobody completes that stage by hand | Complete the file |
-| This share leaves nothing for the other stages. | The share is too large | Type a smaller one |
+| At most 97 %. | The share is too large: every other stage keeps at least 1 %. The number depends on the file | Type a smaller one |
 | This stage carries the date promised to the client, so it stays on the file. | The delivery stage cannot be taken off | Take another one off |
 | This stage is done, so it no longer changes. Reopen it first if it was completed by mistake. | You tried to change a finished stage | Reopen it if it was a mistake |
 | That is already the promised delivery date. | The new date is the same as the one promised | Choose another date |
@@ -210,7 +229,8 @@ and who owns it. The line under it says what is special about it: the date promi
 expected, what completes it by itself.
 
 A change is saved at once and the next file starts with it. Files already open keep their own stages: you
-change those on the file. A corrected name is the exception: it reaches the open files too.
+change those on the file. Two corrections reach the open files too: a name, and **Must be done before the goods
+leave**.
 
 > **Important:** Services are changed in LIVE only. TEST shows the same list and cannot change it.
 
@@ -226,7 +246,8 @@ change those on the file. A corrected name is the exception: it reaches the open
    | **Required Document** | The stage is completed with this document, or with a reason why there is none |
    | **Completed Automatically When** | What completes the stage by itself |
    | **Carries the date promised to the client** | Usually the delivery. Tick it on another stage to move it there |
-   | **The goods arrive at this stage** | The time spent at the port or the airport is counted from it |
+   | **Count the days to the delivery from this stage** | The average time from arrival to delivery on the dashboard starts on the day this stage is done. No date of a file changes |
+   | **Must be done before the goods leave** | A delivery note is refused until this stage is done. Only the CEO can let one through, and says why |
    | **Optional: a file can be completed without it** | The file can be closed while this stage is still open |
 
 4. Press **Save Changes** or **Add Stage**. ![Changing a stage of a service](shot:ms-services-edit)
@@ -234,11 +255,28 @@ change those on the file. A corrected name is the exception: it reaches the open
 A service with no stages offers **Add a Stage** and **Copy another service…**. To undo everything, press the
 three dots at the top, then **Go Back to the Original Stages**.
 
+Some services are done in several parts, such as receiving goods and sending them out. Their stages are listed
+part by part, and **More Rules** then asks for the **Part of the Work** too.
+
+### Name Who a Stage Waits For {#ms-owners needs="MOD-31 create"}
+
+Each stage says who owns it: your own team, the shipping line, customs, the client. That is who a delay is counted
+against in **Delay Attribution**.
+
+1. Press **Milestone Owners**, at the top of the page.
+2. Under **Add an Owner**, type the **Name (English)**, the **Name (French)** and the **Code**. The code cannot be
+   changed later.
+3. Tick **This is one of our own desks** only for your own people.
+4. Press **Add Owner**. It is in the list the next time you edit a stage.
+
+To stop using an owner, press **Turn Off**. The stages that have it already keep it.
+
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
 | Saved. New files start with it. | The change is in place | Nothing |
+| Saved, and the name is corrected on 4 open files. | The corrected name is on the files already open too | Nothing |
 | Somebody else changed these stages a moment ago. Look at them again, then make your change. | A colleague saved while your list was open | The list is now up to date: make your change again |
 | A service keeps at least one stage. | You tried to take off the last one | Add another stage first |
 | Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | You are in TEST | Switch to LIVE ([LIVE and TEST](#gs-live-test)) |
@@ -252,8 +290,8 @@ three dots at the top, then **Go Back to the Original Stages**.
 open: /operations/milestones
 as: brice
 do:
-  - click: button "Operations File"
-  - click: role=option >> nth=0
+  - fill: role=combobox[name="Operations File"] = SBX-2026-0011
+  - click: css=[role="option"]:has-text("SBX-2026-0011")
   - wait: button "Note"
 marks:
   1: button "Change Date" | The date promised to the client
@@ -265,21 +303,21 @@ marks:
 open: /operations/milestones
 as: brice
 do:
-  - click: button "Operations File"
-  - click: role=option >> nth=0
+  - fill: role=combobox[name="Operations File"] = SBX-2026-0011
+  - click: css=[role="option"]:has-text("SBX-2026-0011")
   - click: button "Complete"
   - wait: dialog
 crop: modal
 marks:
-  1: button "Complete" | Finishes the stage
+  1: css=[role="dialog"] button:has-text("Complete") | Finishes the stage
 ```
 
 ```shot ms-date
 open: /operations/milestones
-as: brice
+as: nadege
 do:
-  - click: button "Operations File"
-  - click: role=option >> nth=0
+  - fill: role=combobox[name="Operations File"] = SBX-2026-0011
+  - click: css=[role="option"]:has-text("SBX-2026-0011")
   - click: button "Change Date"
   - wait: dialog
 crop: modal
@@ -291,14 +329,14 @@ marks:
 open: /operations/milestones
 as: brice
 do:
-  - click: button "Operations File"
-  - click: role=option >> nth=0
+  - fill: role=combobox[name="Operations File"] = SBX-2026-0011
+  - click: css=[role="option"]:has-text("SBX-2026-0011")
   - click: css=button[aria-label^="More for"] >> nth=2
   - click: role=menuitem[name="Add a Stage After"]
   - wait: dialog
 crop: modal
 marks:
-  1: label "Name (English)" | What the stage is called
+  1: role=textbox[name="Name (English)"] | What the stage is called
   2: label "Share of the Time (%)" | The other stages give it up, so the total stays 100 %
   3: label "Show this stage to the client" | Untick it for a stage of your own
 ```
@@ -307,8 +345,8 @@ marks:
 open: /operations/milestones
 as: brice
 do:
-  - click: button "Operations File"
-  - click: role=option >> nth=0
+  - fill: role=combobox[name="Operations File"] = SBX-2026-0011
+  - click: css=[role="option"]:has-text("SBX-2026-0011")
   - click: button "Add the Days"
   - wait: dialog
 crop: modal
