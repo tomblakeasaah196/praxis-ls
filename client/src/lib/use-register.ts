@@ -42,13 +42,27 @@
  * <DataList {...invoices.table} columns={columns} rowKey={(r) => r.invoice_id} />
  */
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
+import { UNSAFE_NavigationContext, useLocation, useSearchParams } from "react-router-dom";
 import { useListOrder, type ListOrder } from "@/lib/list-order";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { useListPaged, useRefreshList } from "@/lib/use-resource";
 
 /** What one page of a register holds: as many as the lists showed before they had pages. */
 export const REGISTER_PAGE = 50;
+
+/**
+ * Has the reader pressed something that is not drawn yet? The address is then
+ * already theirs, while the screen still has the one before (`v7_startTransition`,
+ * main.tsx). Whatever a screen writes by itself must wait, or it takes them back.
+ */
+function useLeaving() {
+  const { navigator } = React.useContext(UNSAFE_NavigationContext);
+  const { pathname, search } = useLocation();
+  return React.useCallback(() => {
+    const now = (navigator as { location?: { pathname: string; search: string } }).location;
+    return !!now && (now.pathname !== pathname || now.search !== search);
+  }, [navigator, pathname, search]);
+}
 
 /** Where `pageInAddress` keeps the page, counted from 1. Not `page`: the Library's links use that for a page of a FILE. */
 export const PAGE_PARAM = "list_page";
@@ -98,8 +112,9 @@ export function useRegister<T = Record<string, unknown>>(
 
   // The address follows the list: turning a page is not a step of the back arrow.
   const behind = pageInAddress && pageOf(params) !== page;
+  const leaving = useLeaving();
   React.useEffect(() => {
-    if (!behind) return;
+    if (!behind || leaving()) return;
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -109,7 +124,7 @@ export function useRegister<T = Record<string, unknown>>(
       },
       { replace: true },
     );
-  }, [behind, page, setParams]);
+  }, [behind, leaving, page, setParams]);
 
   const list = useListPaged<T>(path, { ...filters, focus: forward, sort, page, pageSize });
   const linked = useFocusRow(bringForward ? list.rows : null).focusId;
