@@ -1,10 +1,11 @@
-/** What the Supporting Bills page calls each thing (BIL-05). */
+/** What the Supporting Bills of an invoice call each thing (BIL-05). */
 import type { Tone } from "@/components/ui/pill";
 import { money } from "@/lib/format";
 import { localName, tr, tv } from "@/lib/i18n";
 import type { BillFileState, ChargeState, InvoicePackage, PackageBlocker, PackageStage } from "@/lib/invoice-package-api";
 
-export const supportingBillsPath = (invoiceId: string) => `/billing/supporting-bills/${invoiceId}`;
+/** A tab of the invoice's own page. */
+export const supportingBillsPath = (invoiceId: string) => `/billing/invoices/${invoiceId}?tab=bills`;
 
 /** Where a charge stands on the page, for what is missing to lead to it. */
 export const chargeAnchor = (id: string) => `charge-${id}`;

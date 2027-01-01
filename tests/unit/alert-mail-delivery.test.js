@@ -82,8 +82,8 @@ describe("a fan-out", () => {
     expect(sent["fr@acme.test"].language).toBe("fr");
     for (const m of Object.values(sent)) {
       expect(m.subject).toMatch(/ · INV-7 · Acme Freight$/);
-      expect(m.html).toContain(`href="https://acme.app.test/billing/invoices?focus=${ID}"`);
-      expect(m.text).toContain(`https://acme.app.test/billing/invoices?focus=${ID}`);
+      expect(m.html).toContain(`href="https://acme.app.test/billing/invoices/${ID}"`);
+      expect(m.text).toContain(`https://acme.app.test/billing/invoices/${ID}`);
       expect(m.html).toContain("https://acme.app.test/logo.png");
       // The reader's own email signature has no place under an alert.
       expect(m.signature).toBe("none");

@@ -3,8 +3,9 @@
  * type='CREDIT_NOTE'; all SQL for this module lives here.
  */
 "use strict";
-const { insertOne, getById, page, updateOne, TOTAL_COL, figureCols, listed, sameList, focusFirst } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, listed, sameList, focusFirst } = require("../../../shared/db/query-helpers");
 const { sortable } = require("../../../shared/records/changed-at");
+const { countByStatus } = require("../../../shared/records/status-counts");
 const { POSTED_SQL, invoiceDateSql, creditedSql, settledSql } = require("../../../shared/finance/invoice-owed.sql");
 const { requestAskedSql } = require("../../../shared/finance/entry-stands.sql");
 const { restSql } = require("../../../shared/finance/receipts.sql");
@@ -40,16 +41,20 @@ async function creditedOf(client, invoiceId, { lock = false } = {}) {
 }
 
 /**
- * A credit note with what a person calls its client, its file and the invoice it
- * credits: the row holds their ids. `more` is what a list counts beside them.
+ * A credit note with what a person calls its client, its company, its file and
+ * the invoice it credits: the row holds their ids. `more` is what a list counts
+ * beside them.
  */
+const NAMED_FROM =
+  "invoice i LEFT JOIN client_master c ON c.client_id = i.client_id " +
+  "LEFT JOIN corporate_entity ce ON ce.entity_id = i.entity_id " +
+  "LEFT JOIN dossier_visible d ON d.dossier_id = i.dossier_id " +
+  "LEFT JOIN invoice orig ON orig.invoice_id = i.reverses_invoice_id";
 const named = (more = "") =>
   "SELECT i.*, CASE WHEN i.doc_number IS NULL THEN (SELECT sum(il.line_ht) FROM invoice_line il WHERE il.invoice_id = i.invoice_id) END AS lines_ht, " +
-  `${invoiceDateSql("i")} AS invoice_date, c.name AS client_name, d.ref AS dossier_ref, orig.doc_number AS original_number, ` +
+  `${invoiceDateSql("i")} AS invoice_date, c.name AS client_name, ce.legal_name AS company_name, d.ref AS dossier_ref, orig.doc_number AS original_number, ` +
   `orig.total_ttc AS original_total, ${creditedSql("orig")} AS original_credited${more} ` +
-  "FROM invoice i LEFT JOIN client_master c ON c.client_id = i.client_id " +
-  "LEFT JOIN dossier_visible d ON d.dossier_id = i.dossier_id " +
-  "LEFT JOIN invoice orig ON orig.invoice_id = i.reverses_invoice_id WHERE i.type = 'CREDIT_NOTE'";
+  `FROM ${NAMED_FROM} WHERE i.type = 'CREDIT_NOTE'`;
 
 /**
  * What each of these posted notes can still give back in cash:
@@ -103,28 +108,34 @@ async function withRefundable(client, rows) {
   return rows.map((r) => ({ ...r, refundable: (of.get(r.invoice_id) || { left: 0 }).left }));
 }
 
-/** What Billing › Credit Notes counts above its list. */
-const FIGURES = {
-  drafts: "COUNT(*) FILTER (WHERE i.status = 'DRAFT')",
-  waiting: "COUNT(*) FILTER (WHERE i.status = 'SUBMITTED_FOR_APPROVAL')",
-};
+/** Where one can be, as the totals above Billing › Credit Notes count them and filter by them. */
+const STATUSES = ["DRAFT", "SUBMITTED_FOR_APPROVAL", "POSTED_LOCKED"];
 
 const ORDER = sortable("invoice", "i", { invoice_date: invoiceDateSql("i") });
 
 async function listCreditNotes(client, q = {}) {
   const { limit, offset } = page(q);
-  const params = [limit, offset];
+  const params = [];
   const wh = [];
-  if (q.status) { params.push(q.status); wh.push("i.status = $" + params.length); }
   if (q.client_id) { params.push(q.client_id); wh.push("i.client_id = $" + params.length); }
   if (q.reverses_invoice_id) { params.push(q.reverses_invoice_id); wh.push("i.reverses_invoice_id = $" + params.length); }
+  // By its number, its client, its file or the invoice it credits.
+  const words = String(q.q || "").trim();
+  if (words) {
+    params.push(words);
+    wh.push(`strpos(search_fold(concat_ws(' ', i.doc_number, c.name, d.ref, orig.doc_number)), search_fold($${params.length})) > 0`);
+  }
+  // Before the status narrows it: each total stays true while another one is pressed.
+  const counts = await countByStatus(client, { column: "i.status", from: NAMED_FROM, where: ["i.type = 'CREDIT_NOTE'", ...wh], params: [...params], statuses: STATUSES });
+  if (q.status) { params.push(q.status); wh.push("i.status = $" + params.length); }
   const first = focusFirst(q, params, "i.invoice_id");
+  params.push(limit, offset);
   const { rows } = await client.query(
-    named(`, ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)}`) + wh.map((w) => " AND " + w).join("") +
+    named(`, ${ORDER.changed}, ${TOTAL_COL}`) + wh.map((w) => " AND " + w).join("") +
       // By the date the row shows, newest first; the day it was saved only settles a tie.
-      ` ORDER BY ${first}${ORDER.by(q, "invoice_date DESC, i.created_at DESC")}, i.invoice_id LIMIT $1 OFFSET $2`, params);
-  const notes = listed(rows, { limit, offset }, FIGURES);
-  return sameList(notes, await withRefundable(client, notes));
+      ` ORDER BY ${first}${ORDER.by(q, "invoice_date DESC, i.created_at DESC")}, i.invoice_id LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+  const notes = listed(rows, { limit, offset });
+  return sameList(notes, await withRefundable(client, notes), counts);
 }
 
 /** One credit note, named the same way. */

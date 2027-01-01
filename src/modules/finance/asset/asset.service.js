@@ -41,13 +41,17 @@ async function create(client, { data, actor = {} }) {
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
+// Read when used: the payment requests load the sources they pay.
+const requests = () => require("../../costing/cash_request/cash_request.repo");
+
 async function get(client, id) {
-  const asset = await repo.findById(client, id);
+  const asset = await repo.inFull(client, id);
   if (!asset) return null;
   const schedule = await repo.listSchedule(client, id);
   const accumulated = await repo.accumulatedPosted(client, id);
   const nbv = round2(Number(asset.acquisition_cost) - accumulated);
-  return { ...asset, schedule, accumulated_depreciation: accumulated, net_book_value: nbv };
+  const payment_requests = await requests().requestsForSource(client, "ASSET_PURCHASE", id);
+  return { ...asset, schedule, accumulated_depreciation: accumulated, net_book_value: nbv, payment_requests };
 }
 
 const list = (client, q) => repo.list(client, q);
@@ -158,8 +162,10 @@ async function postMonth(client, { asset, period_code, amount, actor }) {
 }
 
 /** Dispose an asset: mark DISPOSED and report the gain/loss vs net book value. */
-async function dispose(client, { id, disposed_on, proceeds = 0, actor = {} }) {
-  const asset = await repo.findById(client, id);
+/** Held while it is disposed of, so it happens once, and never while a month of it is being posted. */
+const dispose = (client, opts) => atomically(client, () => disposeHeld(client, opts));
+async function disposeHeld(client, { id, disposed_on, proceeds = 0, actor = {} }) {
+  const asset = await repo.lockById(client, id);
   if (!asset) throw new AppError("NOT_FOUND", "Asset not found", 404);
   if (asset.status === "DISPOSED") throw new AppError("ALREADY_DISPOSED", "Asset already disposed", 422);
   const accumulated = await repo.accumulatedPosted(client, id);

@@ -254,6 +254,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "DELETE /api/tenant/clients/:id/signatories/:itemId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "DELETE /api/tenant/contracts/:id": {
       "auth": true,
       "rbac": true,
@@ -465,6 +471,12 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/invoice-packages/:id/bills/:docId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/leads/:id/signatories/:itemId": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -2325,6 +2337,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/clients/:id/signatories": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/clients/:id/told": {
       "auth": true,
       "rbac": true,
@@ -2386,6 +2404,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/compliance/parties/client/:partyId/request-options": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/compliance/requests/:id/chase": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -2837,6 +2861,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/deposit-invoices/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/deposit-invoices/:id/standing": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -3869,6 +3899,18 @@
       "tier": "gated"
     },
     "GET /api/tenant/leads/:id/mails/attachments/:attachmentId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/leads/:id/mails/messages/:messageId/remote-image": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/leads/:id/signatories": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -8045,6 +8087,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PATCH /api/tenant/clients/:id/signatories/:itemId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PATCH /api/tenant/contracts/:id": {
       "auth": true,
       "rbac": true,
@@ -8292,6 +8340,12 @@
       "tier": "gated"
     },
     "PATCH /api/tenant/leads/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PATCH /api/tenant/leads/:id/signatories/:itemId": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10055,6 +10109,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/clients/:id/signatories": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/clients/:id/unblock": {
       "auth": true,
       "rbac": true,
@@ -11393,6 +11453,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/leads/:id/signatories": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/leads/clients/:clientId/row": {
       "auth": true,
       "rbac": true,
@@ -12527,6 +12593,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/portal/client/quotations/:id/shipment": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/portal/client/quotations/:id/sign": {
       "auth": true,
       "rbac": true,
@@ -12858,6 +12930,12 @@
       "tier": "public"
     },
     "POST /api/tenant/public/sign/:token/otp": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/public/sign/:token/scan": {
       "auth": false,
       "rbac": false,
       "validated": false,
@@ -13518,6 +13596,18 @@
       "tier": "gated"
     },
     "POST /api/tenant/signatures/:id/revoke": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/signatures/copies/:id/confirm": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/signatures/copies/:id/refuse": {
       "auth": true,
       "rbac": true,
       "validated": false,

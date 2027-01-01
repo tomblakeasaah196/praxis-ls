@@ -19,6 +19,5 @@ module.exports = recordProvider({
   select: "i.invoice_id AS id, i.doc_number AS ref, COALESCE(i.doc_number, c.name) AS title, CASE WHEN i.doc_number IS NOT NULL THEN c.name END AS sub, i.status AS status, NULLIF(i.total_ttc, 0) AS amount, i.currency AS currency",
   where: "i.type = 'CREDIT_NOTE'",
   order: "i.created_at DESC",
-  // The register has no record view of its own: the result opens the list.
-  url: () => "/billing/credit-notes",
+  url: (r) => `/billing/credit-notes/${encodeURIComponent(r.id)}`,
 });

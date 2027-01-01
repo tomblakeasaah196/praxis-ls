@@ -88,6 +88,10 @@ const DETAIL = {
   purchase_request: { prefix: "/procurement/purchase-requests/" },
   goods_received_note: { prefix: "/procurement/goods-received/" },
   supplier_invoice: { prefix: "/payments/payables/" },
+  invoice: { prefix: "/billing/invoices/" },
+  credit_note: { prefix: "/billing/credit-notes/" },
+  // Its paper is approved there too (SIG-08).
+  payment_receipt: { prefix: "/billing/receipts/" },
   // The supporting bills of an invoice (16041), by the invoice they are of.
   invoice_package: { prefix: "/billing/supporting-bills/" },
   corporate_entity: { prefix: "/master/corporate-entities/" },
@@ -108,9 +112,9 @@ const DETAIL = {
   costing_request: { path: "/costing/requests", query: "focus" },
   // An Account Opening Form application (15620) opens over the Clients list.
   client_application: { path: "/master/clients", query: "application" },
-  // Treasury (15550): a transfer opens on Transfers with its row open, a cash
-  // count on Reconciliation with its sheet open.
-  treasury_transfer: { path: "/treasury/transfers", query: "focus" },
+  treasury_transfer: { prefix: "/treasury/transfers/" },
+  asset: { prefix: "/accounting/assets/" },
+  // A cash count (15550) opens on Reconciliation with its sheet open.
   cash_count: { path: "/treasury/reconciliation", query: "count" },
   // A loan or a bank credit (BIL-11) has a page of its own.
   debt_engagement: { prefix: "/treasury/financing/" },
@@ -124,11 +128,10 @@ const DETAIL = {
   // Approved on their own page, where their approver signs them (SIG-08).
   bank_authorisation: { prefix: "/documents/BANK_AUTHORISATION/" },
   dunning_letter: { prefix: "/documents/DUNNING_LETTER/" },
-  credit_note: { prefix: "/documents/CREDIT_NOTE/" },
   // The papers of what has already happened (SIG-08): their approver reads and
   // signs the page itself, whatever list the record is kept in.
-  payment_receipt: { prefix: "/documents/PAYMENT_RECEIPT/" },
   proforma_advance: { prefix: "/documents/PROFORMA_ADVANCE/" },
+  deposit_invoice: { prefix: "/documents/DEPOSIT_INVOICE/" },
   goods_received: { prefix: "/documents/GOODS_RECEIVED/" },
   grn: { prefix: "/documents/GRN/" },
   cycle_count_sheet: { prefix: "/documents/CYCLE_COUNT_SHEET/" },
@@ -161,10 +164,12 @@ const DETAIL = {
  * `parseUrl` answers with the second, so a path still names one type.
  *
  *   - the vault and the signature chain file a contract as `employment_contract:`
+ *   - an invoice is an `invoice` row its approvals and its library file name twice
  *   - a leave request is a `leave_request` row written as `leave_allowance:`
  */
 const SAME_RECORD = new Map([
   ["employment_contract", "hr_contract"],
+  ["final_invoice", "invoice"],
   ["leave_request", "leave_allowance"],
 ]);
 
@@ -197,14 +202,12 @@ function build(spec, id) {
 const SECTION = {
   // Finance
   invoice: "/billing/invoices",
-  final_invoice: "/billing/invoices",
   proforma: "/billing/proformas",
   payment: "/billing/invoices?view=ageing",
   journal_entry: "/accounting/journals",
   accounting_period: "/accounting/journals",
   period: "/accounting/journals",
   tax_declaration: "/accounting/tax",
-  asset: "/accounting/assets",
   regie_advance: "/payments/advances",
   // Sales & CRM
   contact_enquiry: "/sales/enquiries",
@@ -283,7 +286,7 @@ const SECTION = {
  * of `precision: "record"` holds.
  */
 const FOCUS = new Set([
-  "invoice", "final_invoice", "proforma",
+  "proforma",
   "employee", "vehicle", "document_vault", "client", "supplier", "service_type",
   "contact_enquiry",
 ]);

@@ -646,12 +646,12 @@ const ownOnly = (user) => ({
  */
 const enc = encodeURIComponent;
 const RECORD_URLS = {
-  invoice: (r) => `/billing/invoices?focus=${enc(r.ref_id)}`,
-  final_invoice: (r) => `/billing/invoices?focus=${enc(r.ref_id)}`,
-  credit_note: (r) => `/billing/invoices?focus=${enc(r.ref_id)}`,
-  advance: (r) => `/billing/proformas?focus=${enc(r.ref_id)}`,
-  proforma_advance: (r) => `/billing/proformas?focus=${enc(r.ref_id)}`,
-  deposit_invoice: (r) => `/billing/proformas?focus=${enc(r.ref_id)}`,
+  invoice: (r) => `/billing/invoices/${enc(r.ref_id)}`,
+  final_invoice: (r) => `/billing/invoices/${enc(r.ref_id)}`,
+  credit_note: (r) => `/billing/credit-notes/${enc(r.ref_id)}`,
+  advance: (r) => `/documents/PROFORMA_ADVANCE/${enc(r.ref_id)}`,
+  proforma_advance: (r) => `/documents/PROFORMA_ADVANCE/${enc(r.ref_id)}`,
+  deposit_invoice: (r) => `/documents/DEPOSIT_INVOICE/${enc(r.ref_id)}`,
   quotation: (r) => `/sales/quotations?focus=${enc(r.ref_id)}`,
   pro_forma: (r) => `/sales/quotations/${enc(r.ref_id)}`,
   purchase_order: (r) => `/procurement/purchase-orders/${enc(r.ref_id)}`,

@@ -1,25 +1,22 @@
 /**
  * Billing › Proformas & Deposits › Pro Formas (BIL-01): every quotation a client
  * accepted, what its pro forma asks for now, and the deposit invoices already
- * made on it. The deposit is asked for from here, in the same window as on the
- * quotation and on the file.
+ * made on it. A row opens the pro forma, where its deposit is asked for, changed
+ * and sent.
  */
-import * as React from "react";
-import { DocButton } from "@/components/doc-button";
+import { useNavigate } from "react-router-dom";
 import type { Column } from "@/components/data-list";
 import { ListPage } from "@/components/list-page";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { AccessLink } from "@/components/ui/access-link";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { depositInvoiceHref, PRO_FORMAS_PATH, startFrom, type DepositStart, type ProFormaRow } from "@/lib/deposit-invoice-api";
+import { SearchField } from "@/components/ui/search-field";
+import { depositInvoiceHref, PRO_FORMAS_PATH, proFormaHref, type ProFormaRow } from "@/lib/deposit-invoice-api";
 import { dateFmt, money } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
-import { useDebounced } from "@/lib/use-debounced";
+import { useListFilters } from "@/lib/use-list-filters";
 import { useRegister } from "@/lib/use-register";
-import { DepositInvoiceDialog } from "./deposit-invoice-dialog";
 import { DepositViews } from "./deposit-view-switch";
-import { useDepositRights } from "./deposit-views";
 
 /** What the pro forma asks for, in its own words when no figure was chosen. */
 function asksFor(r: ProFormaRow) {
@@ -29,15 +26,15 @@ function asksFor(r: ProFormaRow) {
 }
 
 export function ProFormaList() {
-  const rights = useDepositRights();
-  const [q, setQ] = React.useState("");
-  const search = useDebounced(q.trim(), 300);
-  const [asking, setAsking] = React.useState<DepositStart | null>(null);
-  const list = useRegister<ProFormaRow>(
-    PRO_FORMAS_PATH,
-    { q: search },
-    { opensBy: "-answered_at", also: [{ by: "answered_at", label: tr("Accepted") }], bringForward: false, pageSize: 25 },
-  );
+  const navigate = useNavigate();
+  const find = useListFilters();
+  const list = useRegister<ProFormaRow>(PRO_FORMAS_PATH, find.asked, {
+    opensBy: "-answered_at",
+    also: [{ by: "answered_at", label: tr("Accepted") }],
+    bringForward: false,
+    pageInAddress: true,
+    pageSize: 25,
+  });
 
   const columns: Column<ProFormaRow>[] = [
     {
@@ -67,20 +64,6 @@ export function ProFormaList() {
         </span>
       ),
     },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => (
-        <div className="flex flex-wrap justify-end gap-2">
-          {rights.ask && r.dossier_id && (
-            <Button size="sm" variant={r.deposit_invoices.length ? "outline" : undefined} onClick={() => setAsking(startFrom(r))}>
-              {tr("Ask for a Deposit")}
-            </Button>
-          )}
-          <DocButton docType="PRO_FORMA" id={r.quotation_id} title={[tr("Pro Forma"), r.client_name].filter(Boolean).join(" · ")} label={tr("View")} />
-        </div>
-      ),
-    },
   ];
 
   return (
@@ -94,31 +77,21 @@ export function ProFormaList() {
           <DepositViews />
         </>
       }
-      toolbar={
-        <Input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          aria-label={tr("Search pro formas")}
-          placeholder={tr("Search by number or client…")}
-          className="w-full sm:max-w-xs"
-        />
-      }
+      toolbar={<SearchField {...find.search} label={tr("Search pro formas")} placeholder={tr("Search by number or client…")} className="sm:max-w-sm" />}
       {...list.table}
       columns={columns}
       rowKey={(r) => r.quotation_id}
+      onRowClick={(r) => navigate(proFormaHref(r.quotation_id))}
       empty={{ title: tr("No pro formas yet"), hint: tr("A quotation is listed here as soon as its client accepts it.") }}
-      filtered={!!search}
+      filtered={find.narrowed}
       emptyFiltered={{
         title: tr("No Matching Pro Formas"),
         action: (
-          <Button variant="outline" onClick={() => setQ("")}>
-            {tr("Clear filters")}
+          <Button variant="outline" onClick={find.clear}>
+            {tr("Clear Filters")}
           </Button>
         ),
       }}
-    >
-      <DepositInvoiceDialog open={!!asking} start={asking ?? undefined} onClose={() => setAsking(null)} />
-    </ListPage>
+    />
   );
 }

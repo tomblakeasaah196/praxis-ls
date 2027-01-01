@@ -195,6 +195,10 @@ function SubpathRedirect({ to, idAs }: { to: string; idAs: "path" | "focus" }) {
   const { "*": rest } = useParams();
   return <KeepQueryRedirect to={movedTarget(to, rest, idAs)} />;
 }
+function SupportingBillsMoved() {
+  const { id } = useParams();
+  return <Navigate to={`/billing/invoices/${id}?tab=bills`} replace />;
+}
 function MovedSectionRedirect({
   moved,
   fallback,
@@ -308,10 +312,17 @@ const BillingHub = lazyNamed(
   () => import("@/features/finance/billing-hub"),
   "BillingHub",
 );
-const SupportingBillsPage = lazyNamed(
-  () => import("@/features/finance/supporting-bills"),
-  "SupportingBillsPage",
+const Invoice360Page = lazyNamed(
+  () => import("@/features/finance/invoice-360"),
+  "Invoice360Page",
 );
+const CreditNote360Page = lazyNamed(
+  () => import("@/features/finance/credit-note-360"),
+  "CreditNote360Page",
+);
+const Receipt360Page = lazyNamed(() => import("@/features/finance/receipt-360"), "Receipt360Page");
+const Transfer360Page = lazyNamed(() => import("@/features/finance/transfer-360"), "Transfer360Page");
+const Asset360Page = lazyNamed(() => import("@/features/finance/asset-360"), "Asset360Page");
 const PaymentsHub = lazyNamed(
   () => import("@/features/finance/payments-hub"),
   "PaymentsHub",
@@ -780,9 +791,14 @@ export function App() {
               <Route path="finance" element={<KeepQueryRedirect to="/billing/invoices" />} />
               <Route path="finance/:section/*" element={<FinanceMovedRedirect />} />
               <Route path="billing" element={<BillingHub />} />
-              {/* The second side of a final invoice (BIL-05): declared before
-                  `billing/:section`. */}
-              <Route path="billing/supporting-bills/:id" element={<SupportingBillsPage />} />
+              <Route path="billing/invoices/:invoiceId" element={<Invoice360Page />} />
+              <Route path="billing/credit-notes/:noteId" element={<CreditNote360Page />} />
+              {/* The receipts are listed on Ageing, a view of Invoices. */}
+              <Route path="billing/receipts" element={<KeepQueryRedirect to="/billing/invoices?view=ageing" />} />
+              <Route path="billing/receipts/:receiptId" element={<Receipt360Page />} />
+              {/* The bills of an invoice are the second tab of its page (BIL-05).
+                  An approval and an alert written before say this address. */}
+              <Route path="billing/supporting-bills/:id" element={<SupportingBillsMoved />} />
               <Route path="billing/:section" element={<BillingHub />} />
               {/* A payment request's worksheet, as the cash request's was:
                   declared before `payments/:section`. */}
@@ -800,11 +816,13 @@ export function App() {
               <Route path="payments/:section" element={<PaymentsHub />} />
               <Route path="accounting" element={<AccountingHub />} />
               <Route path="accounting/:section" element={<AccountingHub />} />
+              <Route path="accounting/assets/:assetId" element={<Asset360Page />} />
               <Route path="treasury" element={<TreasuryHub />} />
               <Route path="treasury/:section" element={<TreasuryHub />} />
               {/* A loan has an address of its own, to send to whoever approves
                   it, pays it or is reminded of it. */}
               <Route path="treasury/financing/:loanId" element={<Loan360Page />} />
+              <Route path="treasury/transfers/:transferId" element={<Transfer360Page />} />
               {/* Control: one hub, deep-linkable tabs (CFG-01, 10/12/2026). The
                   three areas it replaced redirect, tab by tab (VAULT_MOVED,
                   GOVERNANCE_MOVED, AI_CONTROL_MOVED). */}

@@ -96,18 +96,32 @@ describe("buildSources", () => {
     (s.actions || []).includes("list_final_invoices"),
   ).route;
 
-  it("cites what was READ, with the record named and the screen linked", () => {
-    const [one] = src.buildSources([
-      {
-        actionKey: "get_final_invoice",
-        result: { invoice_id: "u-1", doc_number: "SBX-INV-0031" },
-      },
+  const read = (n) => ({
+    actionKey: "get_final_invoice",
+    result: { invoice_id: `d69be65d-1111-4222-8333-44445555666${n}`, doc_number: `SBX-INV-003${n}` },
+  });
+
+  it("cites what was READ, with the record named and its own page linked", () => {
+    expect(src.buildSources([read(1)])).toEqual([
+      { label: "SBX-INV-0031", href: "/billing/invoices/d69be65d-1111-4222-8333-444455556661", kind: "record" },
     ]);
-    expect(one).toEqual({
-      label: "SBX-INV-0031",
-      href: invoicesRoute,
-      kind: "record",
-    });
+  });
+
+  it("opens the list when several were read, or when the result does not say which", () => {
+    expect(src.buildSources([read(1), read(2)])[0]).toMatchObject({ href: invoicesRoute, label: expect.stringContaining("2") });
+    expect(src.buildSources([{ actionKey: "get_final_invoice", result: { doc_number: "SBX-INV-0031" } }])[0].href).toBe(invoicesRoute);
+  });
+
+  it("never links a pattern: every screen an action lives on gives an address the app answers to", () => {
+    const real = new Set([...registry.screens, ...registry.hubs, ...registry.redirects].map((s) => s.route).filter((r) => !r.includes(":")));
+    for (const s of registry.screens) {
+      for (const actionKey of s.actions || []) {
+        for (const { href } of src.buildSources([{ actionKey, result: { name: "x" } }])) {
+          expect([actionKey, href.includes(":")]).toEqual([actionKey, false]);
+          if (s.route.includes(":")) expect([actionKey, href, real.has(href) || href === "/"]).toEqual([actionKey, href, true]);
+        }
+      }
+    }
   });
 
   it("collapses a list to one chip carrying the count, not N identical chips", () => {

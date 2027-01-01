@@ -1,6 +1,6 @@
 /**
  * ⌘K search provider: treasury transfers (MOD-82), by number, purpose and
- * either account's name. A result opens Transfers on that row.
+ * either account's name. A result opens the transfer.
  *
  * Gated on the module's `view` grant by the search service, run on the
  * request's LIVE or TEST connection, bounded by the service's limit
@@ -18,5 +18,5 @@ module.exports = recordProvider({
   columns: ["t.doc_number", "t.purpose", "s.label", "g.label"],
   select: "t.treasury_transfer_id AS id, t.doc_number AS ref, concat_ws(' → ', s.label, g.label) AS title, NULLIF(concat_ws(' · ', t.doc_number, t.purpose), '') AS sub, t.status AS status, COALESCE(t.received_on, t.sent_on, t.planned_on) AS date",
   order: "t.created_at DESC",
-  url: (r) => `/treasury/transfers?focus=${encodeURIComponent(r.id)}`,
+  url: (r) => `/treasury/transfers/${encodeURIComponent(r.id)}`,
 });

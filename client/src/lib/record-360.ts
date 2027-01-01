@@ -50,10 +50,15 @@ export const recordSheetPath = (basePath: string, id: string, inside = "") =>
  * For the "← Transit Orders" link of a record's page, which went to the bare
  * list and lost all three. Opened from a link, with no list behind it, a record
  * goes back to the whole list.
+ *
+ * A list that is a view of another page (`/billing/invoices?view=ageing`) is found
+ * by its view too: the other views of that page are other lists.
  */
 export function useListAsLeft(basePath: string): string {
   const { steps } = useNavTrail();
-  const left = steps(-1).find(({ entry }) => sameScreen(entry.url, basePath))?.entry.url;
+  const own = [...new URLSearchParams(basePath.split("?")[1])];
+  const isList = (url: string) => sameScreen(url, basePath) && own.every(([key, value]) => new URLSearchParams(url.split("?")[1]).get(key) === value);
+  const left = steps(-1).find(({ entry }) => isList(entry.url))?.entry.url;
   if (!left) return basePath;
   const [path, query] = left.split("?");
   const kept = new URLSearchParams(query);

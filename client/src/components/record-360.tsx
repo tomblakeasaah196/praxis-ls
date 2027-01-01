@@ -63,12 +63,15 @@ import { useCanOpenRoute } from "@/lib/route-access";
  */
 export function Record360Page({
   basePath,
+  listPath = basePath,
   backLabel,
   id,
   children,
 }: {
   /** The list this record belongs to, e.g. `/operations/transit-orders`. */
   basePath: string;
+  /** Where that list is, when it has not the same address: a view of another page. */
+  listPath?: string;
   /** What the back link says, e.g. "Transit orders". */
   backLabel: string;
   /** The record's id, from `useParams`. */
@@ -77,7 +80,7 @@ export function Record360Page({
 }) {
   const isDesktop = useIsDesktop();
   const { search } = useLocation();
-  const list = useListAsLeft(basePath);
+  const list = useListAsLeft(listPath);
 
   // A record opens at its top. The shell scrolls one box for every page, so one
   // opened from far down another page opened in its middle. Before paint and

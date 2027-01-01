@@ -32,6 +32,7 @@ export function StepDialog({
   destructive,
   ready = true,
   act,
+  refusal = errMsg,
   onDone,
   onClose,
 }: {
@@ -49,6 +50,8 @@ export function StepDialog({
   ready?: boolean;
   /** Takes the step. Answering `false` is backing out: the question stays open. */
   act: (reason: string) => Promise<unknown>;
+  /** Why it was refused, when the record says it better than the server's own sentence. */
+  refusal?: (e: unknown) => string;
   onDone: () => void;
   onClose: () => void;
 }) {
@@ -68,7 +71,7 @@ export function StepDialog({
         return;
       }
     } catch (e) {
-      setError(errMsg(e));
+      setError(refusal(e));
     }
     setBusy(false);
   }
