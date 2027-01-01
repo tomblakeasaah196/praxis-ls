@@ -35,6 +35,7 @@ import * as React from "react";
 import { cn } from "@/lib/cn";
 import { XIcon } from "@/components/ui/icons";
 import { TopLayer } from "@/components/ui/top-layer";
+import { usePopupPlace } from "@/lib/popup-place";
 import { tr } from "@/lib/i18n";
 
 export type ToastTone = "success" | "error" | "info";
@@ -79,6 +80,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = React.useState<Toast[]>([]);
   const nextId = React.useRef(0);
   const timers = React.useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const place = usePopupPlace();
 
   const dismiss = React.useCallback((id: number) => {
     setToasts((t) => t.filter((x) => x.id !== id));
@@ -126,13 +128,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           reliably announced. */}
       <TopLayer rank={1}>
       <div
+        ref={place}
         aria-live="polite"
         aria-atomic="false"
         // `data-transient`: comes and goes by itself, so a Help Center picture
         // never catches it (scripts/guide/shoot.js hides every one).
         data-transient=""
         // Both sides are held on a phone: `w-full` with a right margin alone ran off the left edge.
-        // A card at the foot of the screen lifts them above itself (`lib/toast-floor.ts`).
+        // A card at the foot of the screen lifts them above itself (`lib/toast-floor.ts`),
+        // and an open window has them beside, above or in it, never on its buttons (`lib/popup-place.ts`).
         className="pointer-events-none fixed inset-x-4 bottom-[var(--toast-floor,1rem)] z-[60] flex flex-col gap-2 sm:left-auto sm:w-full sm:max-w-sm"
       >
         {toasts.map((t) => (
