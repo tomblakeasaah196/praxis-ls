@@ -24,7 +24,7 @@ vi.mock("@/lib/api-client", async () => {
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
-import { isClosed, isFinished, nextMove, useFileMoves } from "./use-file-moves";
+import { isClosed, nextMove, useFileMoves } from "./use-file-moves";
 
 const FILE = { dossier_id: "d-1", ref: "F-1", status: "IN_PROGRESS", milestone_total: 14, milestone_left: 9 };
 const onMoved = vi.fn();
@@ -101,12 +101,6 @@ describe("the step that comes next", () => {
     }
     expect(isClosed("IN_PROGRESS")).toBe(false);
   });
-
-  it("calls a file finished only when it has milestones and none is left", () => {
-    expect(isFinished({ ...FILE, milestone_left: 0 })).toBe(true);
-    expect(isFinished(FILE)).toBe(false);
-    expect(isFinished({ ...FILE, milestone_total: 0, milestone_left: 0 })).toBe(false);
-  });
 });
 
 describe("moving a file", () => {
@@ -115,9 +109,15 @@ describe("moving a file", () => {
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Start", "Complete"]);
   });
 
-  it("starts it at once", async () => {
+  it("asks before it starts, as before any step", async () => {
+    const user = userEvent.setup();
     show(["read", "edit"], { ...FILE, status: "OPEN" });
-    await userEvent.setup().click(screen.getByRole("button", { name: "Start" }));
+    await user.click(screen.getByRole("button", { name: "Start" }));
+    await user.click(await screen.findByRole("button", { name: "Not Yet" }));
+    expect(h.moves).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByText("F-1 goes from Open to In Progress.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Start the File" }));
     await waitFor(() => expect(onMoved).toHaveBeenCalled());
     expect(h.moves).toEqual([{ path: "/operations/d-1/transition", body: { to: "IN_PROGRESS" } }]);
   });

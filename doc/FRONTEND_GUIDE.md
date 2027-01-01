@@ -1990,6 +1990,8 @@ button can be pressed twice; pass `busy` for the record's own acts.
 - **No approval chain, and a route of its own that decides**: pass `onDecide`. Without it, an approval marked
   `on_record` leaves the main place to `next`.
 - **Beside the document itself** (`*-on-document.tsx`): `beside`, and View and Print are gone.
+- **A paper made on demand**, with no document page to open (the report of an operations file): `onView` opens the
+  record's own window, where View always is.
 - **It checks no grant.** Hand it only what the reader may do, and null for the rest.
 
 ---
