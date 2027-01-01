@@ -1124,6 +1124,17 @@ describe("typing what was spent", () => {
     sent.mockRestore();
   });
 
+  it("calls a proof what the statement calls it, and never by a name of the machine", async () => {
+    const proof = { recon_document_id: "r-9", doc_id: "doc-9", costing_line_id: "cl-1", original_name: "doc_5b8b39e928c15612.png", name: { en: "Receipt", fr: "Reçu" } };
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({ lines: [line({ documents: [proof] })] })),
+      path: `/costing/reconciliation?dossier=${DOSSIER}&line=cl-1`,
+    });
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Receipt")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/doc_5b8b/)).toBeNull();
+  });
+
   it("waits to be told what a paper is before it attaches it", async () => {
     const user = userEvent.setup();
     renderScreen(<ReconciliationPage />, { routes: routes(sheet()) });

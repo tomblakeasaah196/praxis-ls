@@ -86,10 +86,10 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
     justification_required: l.justification_required,
     // The proofs are named, not just counted, because "3 documents" is a number
     // and "port-invoice.pdf" is a thing.
-    proofs: (l.documents || []).map(proofName),
+    proofs: (l.documents || []).map((d) => d.name),
     documents: (l.documents || []).map((d) => ({
       doc_id: d.doc_id,
-      label: proofName(d),
+      label: d.name,
       uploaded_by: d.uploaded_by_name || null,
       uploaded_at: d.uploaded_at || null,
       doc_status: d.doc_status || null,
@@ -199,10 +199,6 @@ async function record(client, reconciliationId) {
   return { entity_id: data.entity_id, data };
 }
 
-/** As the sheet names it: the uploader's note, else the file they sent. Where the vault keeps it (doc_9a15….pdf) says nothing. */
-const proofName = (d) =>
-  d.note || d.original_name || (d.storage_path ? String(d.storage_path).split("/").pop().split("?")[0] : null) || "document";
-
 /** What the vault says of a proof, in its library's own words. */
 const PROOF_STATUS = {
   PENDING: { fr: "À vérifier", en: "Pending" },
@@ -298,7 +294,7 @@ async function statementXlsx(client, { dossierId, registrationNumbers = false } 
       variance: l.variance,
       spent_on: l.spent_on || null,
       reason: l.variance_reason || "",
-      proofs: l.proofs.join("; "),
+      proofs: l.proofs.map((name) => H(name.fr, name.en)).join("; "),
     })),
     totals: {
       line: "Total",
@@ -321,7 +317,7 @@ async function statementXlsx(client, { dossierId, registrationNumbers = false } 
     rows: data.lines.flatMap((l) =>
       l.documents.map((d) => ({
         line: [l.item_code ? `${l.item_code} · ` : "", l.label].join(""),
-        document: d.label,
+        document: H(d.label.fr, d.label.en),
         uploaded_by: d.uploaded_by || "",
         uploaded_at: d.uploaded_at || null,
         status: PROOF_STATUS[d.doc_status] ? H(PROOF_STATUS[d.doc_status].fr, PROOF_STATUS[d.doc_status].en) : "",

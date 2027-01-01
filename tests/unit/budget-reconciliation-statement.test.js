@@ -140,7 +140,7 @@ describe("statementData — one model, two renderings", () => {
     expect(line.variance_reason).toContain("Network outage");
     // The note, when the uploader wrote one — "3 documents" is a number,
     // "Port invoice" is a thing.
-    expect(line.proofs).toEqual(["Port invoice"]);
+    expect(line.proofs).toEqual([{ fr: "Port invoice", en: "Port invoice" }]);
     // Money stays NUMERIC: the xlsx must sum what the PDF prints.
     expect(typeof line.budget_ttc).toBe("number");
     expect(typeof line.actual_ttc).toBe("number");
@@ -195,8 +195,8 @@ describe("statementData — one model, two renderings", () => {
 
   /** The company's papers are in English and its workbooks in French: an English reader got a French workbook (01/01/2027). */
   it("the spreadsheet speaks the language of the paper, with day-first dates and the files by their own names", async () => {
-    const docs = [{ ...proofDocs[0], note: null, original_name: "port-invoice.pdf", storage_path: "vault/doc_9a15c0.pdf", uploaded_at: new Date("2027-01-01T08:00:00Z") }];
-    const open = async (language) => {
+    const sent = [{ ...proofDocs[0], note: null, original_name: "port-invoice.pdf", storage_path: "vault/doc_9a15c0.pdf", uploaded_at: new Date("2027-01-01T08:00:00Z") }];
+    const open = async (language, docs = sent) => {
       template.resolveCfg.mockResolvedValueOnce({ cfg: { language, watermark: null }, entity: {} });
       const c = fakeClient({ docs });
       const query = c.query.bind(c);
@@ -222,16 +222,42 @@ describe("statementData — one model, two renderings", () => {
     expect(en.sheet("Proofs").lastRow.getCell(4).numFmt).toBe("dd/mm/yyyy");
     expect(en.sheet("Reconciliation").getColumn(6).values.filter((v) => v instanceof Date)).toEqual([new Date("2026-09-02T00:00:00Z")]);
 
-    const fr = await open("fr");
+    const bill = { ...sent[0], original_name: null, doc_type: "SUPPLIER_INVOICE", bill_number: "F-89", bill_supplier: "Transit Exemple" };
+    const fr = await open("fr", [bill]);
+    expect(fr.cells("Justificatifs").at(-1)[1]).toBe("Facture fournisseur F-89, Transit Exemple");
+    expect(fr.cells("Rapprochement").flat()).toContain("Facture fournisseur F-89, Transit Exemple");
     expect(fr.tabs).toEqual(expect.arrayContaining(["Synthèse", "Rapprochement", "Justificatifs"]));
     expect(fr.cells("Justificatifs").at(-1).at(-1)).toBe("Vérifié");
   });
 
-  it("names a proof by its note, else by the name of the file that was sent, else by where it is stored", async () => {
-    const named = async (doc) => (await statement.statementData(fakeClient({ docs: [{ ...proofDocs[0], ...doc }] }), { dossierId: DOSSIER })).lines[0].proofs;
-    expect(await named({ original_name: "port-invoice.pdf" })).toEqual(["Port invoice"]);
-    expect(await named({ note: null, original_name: "port-invoice.pdf" })).toEqual(["port-invoice.pdf"]);
-    expect(await named({ note: null })).toEqual(["proof-scnn-1.pdf"]);
+  it("names a proof as a person would, on both papers, and never by a name of the machine", async () => {
+    const bill = { note: null, original_name: null, doc_type: "SUPPLIER_INVOICE", storage_path: "pending://supplier_invoice:2c6120b5-edf8-4000-8000-000000000001" };
+    const cases = [
+      [{ original_name: "port-invoice.pdf" }, "Port invoice", "Port invoice"],
+      [{ note: null, original_name: "port-invoice.pdf" }, "port-invoice.pdf", "port-invoice.pdf"],
+      // A supplier's invoice, whether said with the proof or our own copy of the bill.
+      [{ supplier_id: UUID(90), supplier_name: "Transit Exemple", supplier_ref: "F-88" }, "Supplier invoice F-88, Transit Exemple", "Facture fournisseur F-88, Transit Exemple"],
+      [{ ...bill, bill_number: "F-89", bill_supplier: "Transit Exemple" }, "Supplier invoice F-89, Transit Exemple", "Facture fournisseur F-89, Transit Exemple"],
+      [{ ...bill, note: "supplier_invoice:2c6120b5-edf8-4000-8000-000000000001" }, "Supplier invoice", "Facture fournisseur"],
+      // A name that is only a code says what kind of paper it is.
+      [{ note: null, original_name: "doc_5b8b39e928c15612.png" }, "Receipt", "Reçu"],
+      [{ note: null, original_name: "5B8B39E9-28C1-4612-9000-0123456789AB.jpg" }, "Receipt", "Reçu"],
+      [{ note: null }, "Receipt", "Reçu"],
+      [{ note: null, doc_type: "WAYBILL_SCAN" }, "Supporting document", "Justificatif"],
+      // A number is a name: it may be the one printed on the paper.
+      [{ note: null, original_name: "FA2027010100012345.pdf" }, "FA2027010100012345.pdf", "FA2027010100012345.pdf"],
+      [{ note: null, original_name: "2027010100012345.pdf" }, "2027010100012345.pdf", "2027010100012345.pdf"],
+      [{ note: null, original_name: "IMG_20270101_101500.jpg" }, "IMG_20270101_101500.jpg", "IMG_20270101_101500.jpg"],
+    ];
+    const tpl = jest.requireActual("../../src/services/documents/templates/reconciliation-document");
+    for (const [doc, en, fr] of cases) {
+      const data = await statement.statementData(fakeClient({ docs: [{ ...proofDocs[0], ...doc }] }), { dossierId: DOSSIER });
+      expect(data.lines[0].proofs).toEqual([{ en, fr }]);
+      expect(data.lines[0].documents[0].label).toEqual({ en, fr });
+      expect(JSON.stringify(data)).not.toMatch(/2c6120b5|5b8b39e9|scnn/i);
+      expect(tpl.statement(data, { language: "fr" }, {}, null)).toContain(`Justificatifs : ${fr}`);
+      expect(tpl.statement(data, { language: "en" }, {}, null)).toContain(`Proofs: ${en}`);
+    }
   });
 
   it("is the paper of the round that was settled, and a new one once the file is opened again", async () => {

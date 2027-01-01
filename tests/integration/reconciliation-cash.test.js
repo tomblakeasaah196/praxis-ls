@@ -660,6 +660,14 @@ d("settling the cash of an operations file (real Postgres)", () => {
     // A supplier's invoice is spent when it is posted, and paid out when it is paid: once.
     const bill = await entered(file, port, 50000, { vat: 9625 });
     await posted(bill);
+    // Our copy of it, filed under the record when it is posted, is called by its number and its supplier.
+    const kept = await one("SELECT doc_id, storage_path FROM document_vault WHERE entity_ref = $1", [`supplier_invoice:${bill.supplier_invoice_id}`]);
+    expect(kept.storage_path).toContain(bill.supplier_invoice_id);
+    await svc.sheet.attachDocument(c, { ...file.step, costingLineId: file.lineOf(port).costing_line_id, docId: kept.doc_id });
+    const { supplier_ref: number, supplier: whose } = await one("SELECT COALESCE(si.supplier_ref, si.doc_number) AS supplier_ref, s.name AS supplier FROM supplier_invoice si JOIN supplier_master s USING (supplier_id) WHERE si.supplier_invoice_id = $1", [bill.supplier_invoice_id]);
+    const proofs = (await svc.sheet.sheetFor(c, file.step)).lines.flatMap((l) => l.documents.map((d) => d.name.en));
+    expect(proofs.sort()).toEqual([`Supplier invoice ${number}, ${whose}`, "Supporting document"]);
+    await svc.sheet.detachDocument(c, { ...file.step, costingLineId: file.lineOf(port).costing_line_id, docId: kept.doc_id });
     expect((await read()).line(port)).toEqual([0, 59625, 0]);
     const { prepareRequest } = require("../../src/modules/costing/cash_request/cash_request.prepare");
     const { cash_request_id: id } = await prepareRequest(c, { sourceKind: "SUPPLIER_INVOICE", sourceId: bill.supplier_invoice_id, entityRef: `supplier_invoice:${bill.supplier_invoice_id}`, enteredAs: "supplier_invoice.created", actor, inTransaction: true });

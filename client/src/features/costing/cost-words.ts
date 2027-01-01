@@ -6,7 +6,7 @@
 import { localName, tr, tv } from "@/lib/i18n";
 import { lineName, readerName } from "@/lib/dict-label";
 import { money } from "@/lib/format";
-import type { CostOrigin, NotInBooks, ReconLine, ReconUnderBooks } from "@/lib/costing-api";
+import type { CostOrigin, NotInBooks, ReconDocument, ReconLine, ReconUnderBooks } from "@/lib/costing-api";
 
 /** The kinds the server writes by itself. Anything else was typed by a person
  *  and is shown as typed. */
@@ -56,6 +56,10 @@ export const notInBooks = ({ spent_above_cash: above = 0, spent_unpaid: unpaid =
   above: above > 0 ? tv("{{amount}} spent above the cash given, paid by the officer.", { amount: money(above, currency) }) : "",
   unpaid: unpaid > 0 ? tv("{{amount}} does not go into the books: no payment request covers it.", { amount: money(unpaid, currency) }) : "",
 });
+
+/** A proof on a line, called what the statement calls it. */
+export const proofName = (d: ReconDocument) =>
+  localName(d.name?.en, d.name?.fr) || d.note || d.original_name || tr("Supporting document");
 
 /** A sheet that accounts for less than the books hold, with the two figures, and the two ways out there are. Word for word the server's: one French for both. */
 export const underBooks = (u: ReconUnderBooks, currency: string) =>
