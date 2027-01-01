@@ -1198,6 +1198,13 @@ const WORDS = {
     head: [["{actor} signed your {noun}", "{actor} a signé votre {noun}"], ["Your {noun} is signed on our side", "Votre {noun} est signé{e} de notre côté"], ["A document is signed on our side", "Un document est signé de notre côté"]],
     lead: [["{person} signs next. Send them their link with Send Next Link.", "La signature suivante est celle {de person}. Envoyez-lui son lien avec Envoyer le lien suivant."], ["The next link is not sent yet. Send it with Send Next Link.", "Le lien suivant n'est pas encore envoyé. Envoyez-le avec Envoyer le lien suivant."]],
     go: ["Send the Link", "Envoyer le lien"],
+    variants: {
+      no_right: {
+        head: [["{person} cannot sign your {noun} yet", "{person} ne peut pas encore signer votre {noun}"], ["A document waits for somebody who cannot sign it", "Un document attend une personne qui ne peut pas le signer"]],
+        lead: [["It is their turn, and they have no right to open or to sign it. Have the right given to them, or ask somebody else.", "C'est son tour, mais cette personne n'a pas le droit de l'ouvrir ou de le signer. Faites-lui donner ce droit, ou demandez à quelqu'un d'autre."]],
+        go: ["Open the Document", "Ouvrir le document"],
+      },
+    },
   },
   "document_signature.your_turn": {
     head: [["{A} needs your signature", "{A} attend votre signature"], ["A document needs your signature", "Un document attend votre signature"]],

@@ -349,9 +349,40 @@ async function isTurnOf(client, { entityRef, userId }) {
           WHERE p.request_id = r.request_id AND p.status IN ('PENDING','SENT','VIEWED')
           ORDER BY p.sequence_no LIMIT 1) n
       WHERE r.entity_ref = $1 AND r.status IN ('DRAFT','SENT','PARTIALLY_SIGNED')
+        -- The sweep leaves a request whose first signer is ours in DRAFT.
+        AND (r.expires_at IS NULL OR r.expires_at > now())
         AND n.party_kind = 'ISSUER' AND n.source_ref = $2
       LIMIT 1`,
     [entityRef, `app_user:${userId}`],
+  );
+  return rows.length > 0;
+}
+
+/**
+ * May this person open the paper (any one of `modules`) and sign for the
+ * company? The CEO may everything. Roles are read where identity lives: in TEST
+ * the unqualified tables are empty copies.
+ */
+async function maySignHere(client, { userId, modules }) {
+  const id = await require("../../../shared/db/identity-schema").identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT COALESCE(bool_or(r.code = 'CEO'), false)
+            OR (COALESCE(bool_or(p.module_key = 'MOD-64' AND p.can_approve), false)
+                AND COALESCE(bool_or(p.module_key = ANY($2) AND p.can_read), false)) AS may
+       FROM ${id}user_role ur
+       JOIN ${id}role r ON r.role_id = ur.role_id
+       LEFT JOIN ${id}permission p ON p.role_id = ur.role_id
+      WHERE ur.user_id = $1`,
+    [userId, modules],
+  );
+  return Boolean(rows[0] && rows[0].may);
+}
+
+/** Has this person been told already that it is their turn on this request? */
+async function toldOfTurn(client, { userId, eventTypeKey, entityRef, since }) {
+  const { rows } = await client.query(
+    "SELECT 1 FROM notification WHERE user_id = $1 AND event_type_key = $2 AND entity_ref = $3 AND created_at >= $4 LIMIT 1",
+    [userId, eventTypeKey, entityRef, since],
   );
   return rows.length > 0;
 }
@@ -412,5 +443,5 @@ module.exports = {
   insertParty, listParties, getParty, getPartyByTokenHmac, nextPendingParty, updateParty,
   settleParty, partiesDueReminder,
   insertOtp, latestOtp, bumpOtpAttempt, resendOtp, setOtpCooldown, markOtpVerified,
-  otpsForRequest, COPY_WAITS, outsideSignature, signerNotes, awaitedFromUs, isTurnOf, ourSignatures, ledgerForRequest,
+  otpsForRequest, COPY_WAITS, outsideSignature, signerNotes, awaitedFromUs, isTurnOf, maySignHere, toldOfTurn, ourSignatures, ledgerForRequest,
 };

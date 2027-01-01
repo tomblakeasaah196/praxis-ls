@@ -164,6 +164,8 @@ export function OrderActions({
       more={[
         maySend && (out || refusal || myTurn || status !== "ISSUED") && { label: signedByClient ? tr("Send the Signed Copy") : out ? tr("Send Again") : tr("Send to Client"), onSelect: () => setOpen("send") },
         onPaper && !paperIsNext && { label: tr("Client Signed on Paper"), onSelect: () => setOpen("signed") },
+        // Their signature comes first; the declaration, which is otherwise the step, can still be recorded.
+        myTurn && may("LODGED") && { label: tr("Record Declaration"), onSelect: () => setOpen("lodge") },
         status === "ISSUED" && !unsigned && canSign("create") && { label: tr("Send for Signature"), onSelect: () => setOpen("request") },
       ]}
       onHistory={() => setOpen("history")}

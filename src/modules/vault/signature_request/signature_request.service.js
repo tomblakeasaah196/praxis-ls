@@ -48,6 +48,7 @@ const certificate = require("../../../services/signatures/certificate");
 const verifyLink = require("../../../services/signatures/verify-link");
 const signatories = require("../../master/party_signatory/party_signatory.service");
 const recordLabel = require("../../../shared/notifications/record-label");
+const { moduleKeyForDocType, alsoReadDocType } = require("../document_vault/document_vault.types");
 const paperLanguage = require("../../../services/documents/paper-language");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -596,8 +597,12 @@ async function tellSender(client, { request, next, signer, userId }) {
  * the paper, with Sign beside it (SIG-10). They are never emailed a link (rule
  * 2), and nobody told them: the paper waited for somebody who did not know.
  *
- * Once per person and request, however many times the chain is looked at. Not
+ * Once per person and request, however many of the others sign meanwhile. Not
  * whoever has just put themselves first: the page they are on says so.
+ *
+ * Somebody who may not open it, or may not sign for the company, is not sent to
+ * a page that refuses them: whoever asked is told that the paper waits for a
+ * person who cannot sign it, since only they can ask somebody else.
  *
  * Isolated and logged, never thrown, as `tellSender`.
  *
@@ -610,6 +615,13 @@ async function tellColleague(client, { request, next, signer = null, askedBy = n
   const { isolated } = require("../../hr/payroll/payslip.seal");
   try {
     await isolated(client, async () => {
+      const about = { eventTypeKey: events.YOUR_TURN, entityRef: request.entity_ref, since: request.created_at };
+      if (await repo.toldOfTurn(client, { ...about, userId })) return;
+      const modules = [moduleKeyForDocType(request.doc_type), ...alsoReadDocType(request.doc_type)];
+      if (!(await repo.maySignHere(client, { userId, modules }))) {
+        await tellCannotSign(client, { request, next });
+        return;
+      }
       const paper = recordLabel.named(await recordLabel.resolve(client, request.entity_ref));
       const [asker] = signer ? [] : await require("../../notification/notification.repo").namesOf(client, [request.created_by]);
       await require("../../notification/notification.service").notify(client, {
@@ -627,6 +639,19 @@ async function tellColleague(client, { request, next, signer = null, askedBy = n
   } catch (err) {
     logger.warn({ err: err && err.message, request_id: request.request_id }, "the colleague who signs next could not be told");
   }
+}
+
+/** The one whose turn it is may not sign: told to whoever asked, as the next link to send is. */
+async function tellCannotSign(client, { request, next }) {
+  if (!request.created_by) return;
+  await require("../../notification/notification.service").notify(client, {
+    userId: request.created_by, eventTypeKey: events.NEXT_LINK, category: "compliance", entityRef: request.entity_ref,
+    title: `${next.full_name} cannot sign it yet`,
+    body: `It is the turn of ${next.full_name}, who has no right to open or to sign it. Have the right given to them, or ask somebody else.`,
+    about: { person: next.full_name, variant: "no_right" },
+    dedupeKey: `${events.NEXT_LINK}:no_right:${request.request_id}:${next.party_id}`,
+    ctx: { env: client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" },
+  });
 }
 
 /** Is this person the next one to sign it? Their page then offers Sign, whoever else of ours has signed. */

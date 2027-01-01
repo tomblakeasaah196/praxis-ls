@@ -38,8 +38,8 @@ const charge = (over: Partial<Api.InvoiceCharge> = {}): Api.InvoiceCharge => ({
 const packWith = (c: Api.InvoiceCharge, editable = true) => ({ invoice: { invoice_id: INVOICE }, charges: [c], editable }) as unknown as Api.InvoicePackage;
 const line = (amount: string) => ({ dictionary_item_id: CARRIER, label: "Shipping Line Charges", qty: "1", amount, is_disbursement: true }) as unknown as InvoiceLine;
 
-function show(ui: React.ReactElement) {
-  const access = { modules: ["MOD-51", "MOD-39"], groups: [], byGroup: {}, isCeo: true, version: "v", actions: {} } as unknown as NavAccess;
+function show(ui: React.ReactElement, isCeo = true) {
+  const access = { modules: ["MOD-51", "MOD-39", "MOD-46"], groups: [], byGroup: {}, isCeo, version: "v", actions: { "MOD-46": { view: true } } } as unknown as NavAccess;
   return renderScreen(
     <ShellContext.Provider value={{ access, ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {} }}>{ui}</ShellContext.Provider>,
   );
@@ -151,6 +151,12 @@ describe("what stands in the way of an invoice", () => {
     unmount();
     show(<FileNotReady file={{ dossier_id: "file-1", why_not: "It has no costing.", cause: "NO_COSTING", costing_id: null }} />);
     expect(await screen.findByRole("link", { name: "Make Its Costing" })).toHaveAttribute("href", "/costing/costing?dossier_id=file-1");
+  });
+
+  it("its costing, said without a button to somebody who may not make one", async () => {
+    show(<FileNotReady file={{ dossier_id: "file-1", why_not: "It has no costing.", cause: "NO_COSTING", costing_id: null }} />, false);
+    expect(await screen.findByText("It has no costing.")).toBeInTheDocument();
+    expect(screen.queryByText("Make Its Costing")).toBeNull();
   });
 
   it("a refusal of the server carries the same, for the windows that only learn it then", () => {

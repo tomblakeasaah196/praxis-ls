@@ -183,6 +183,12 @@ describe("what a transit order offers", () => {
       expect(paperHint(kind, { status: "ISSUED", your_turn_to_sign: true })).toBe("It is your turn to sign it. Read it, then sign it.");
   });
 
+  it("the declaration of a signed order can still be recorded while a colleague's signature is waited for", async () => {
+    show(<OrderActions order={{ ...ORDER, status: "SIGNED", allowed_transitions: ["LODGED", "CANCELLED"], your_turn_to_sign: true } as never} onEdit={() => {}} onChanged={() => {}} />, MANAGER);
+    expect(offered()[0]).toBe("Sign");
+    expect(await menu("Transit order actions")).toContain("Record Declaration");
+  });
+
   it("does not offer Sign to somebody who may not sign for the company", () => {
     order({ your_turn_to_sign: true } as never);
     expect(offered()).not.toContain("Sign");

@@ -470,6 +470,8 @@ export function CostingPage() {
               isDesktopNow()
                 ? recordPath(COSTING_BASE, newId)
                 : recordSheetPath(COSTING_BASE, newId),
+              // Back is the list: the address that asked for this file's costing would ask again.
+              { replace: Boolean(askedFor) },
             );
           }}
         />

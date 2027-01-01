@@ -4,12 +4,14 @@
  *
  * It always linked to the file's reconciliation. When the file has no approved
  * costing, nothing can be done there: it is the costing that is missing, so
- * that is what it names and opens (INV-52).
+ * that is what it names and opens (INV-52). Somebody who may not make one reads
+ * what is missing, and is offered no button.
  */
 import { AccessLink } from "@/components/ui/access-link";
 import { Callout } from "@/components/ui/callout";
 import { tr } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
+import { useCan } from "@/lib/route-access";
 import type { FileHeldUp } from "./file-not-ready-data";
 
 /** Where what is missing is done. */
@@ -20,6 +22,7 @@ function wayOut({ cause, costing_id: costing, dossier_id: file }: FileHeldUp): {
 }
 
 export function FileNotReady({ file }: { file: FileHeldUp | null }) {
+  const can = useCan("MOD-46");
   if (!file) return null;
   const { to, label } = wayOut(file);
   return (
@@ -27,9 +30,11 @@ export function FileNotReady({ file }: { file: FileHeldUp | null }) {
       tone="warn"
       title={tr("This file cannot be invoiced yet")}
       action={
-        <AccessLink to={to} className="btn-surface inline-flex h-8 items-center rounded-lg px-3 text-[13px] no-underline">
-          {label}
-        </AccessLink>
+        file.cause === "NO_COSTING" && !can("create") ? undefined : (
+          <AccessLink to={to} className="btn-surface inline-flex h-8 items-center rounded-lg px-3 text-[13px] no-underline">
+            {label}
+          </AccessLink>
+        )
       }
     >
       {serverWords(file.why_not)}
