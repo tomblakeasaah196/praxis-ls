@@ -36,9 +36,6 @@ let returned: (() => void) | null = null;
 /** The page on screen is this step. `<KeepPlace>` says so for every one: a tab
  *  pressed on a page that stays unsaved is a step too. */
 export function standHere(): void {
-  // Captured: before the router's own listener, on the same window. Once,
-  // however often it is added, and it does nothing where nothing is unsaved.
-  window.addEventListener("popstate", onPopState, true);
   at = historyStep();
 }
 
@@ -88,3 +85,10 @@ export function guardBack(guard: Guard): () => void {
   guards.push(guard);
   return () => void guards.splice(guards.indexOf(guard), 1);
 }
+
+// Here, as the app loads, and not when the first page is drawn: Chrome runs the
+// listeners of the window itself in the order they were added, captured or not,
+// and the router adds its own as it starts. Added after it, this one undid a step
+// the router had already taken, so the page went as soon as the next one was
+// quick to draw. It does nothing where nothing is unsaved.
+window.addEventListener("popstate", onPopState, true);
