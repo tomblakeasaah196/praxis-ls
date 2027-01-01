@@ -93,7 +93,7 @@ function fakeClient({
       if (/SELECT entity_id FROM dossier WHERE dossier_id/.test(sql)) return { rows: [{ entity_id: UUID(99) }] };
       if (/FROM regie_advance/.test(sql)) return { rows: [] };
       if (/FROM cash_request cr/.test(sql) && /regie_advance_id/.test(sql)) return { rows: [] };
-      if (/FROM costing_line cl\s+JOIN costing c/.test(sql) && /ORDER BY cl\.line_no, cl\.costing_line_id/.test(sql) && /dossier_reconciliation_line rl/.test(sql))
+      if (/FROM costing_line cl\s+JOIN costing c/.test(sql) && /ORDER BY c\.dossier_id, cl\.line_no, cl\.costing_line_id/.test(sql) && /dossier_reconciliation_line rl/.test(sql))
         return { rows: grid };
       if (/FROM costing_line cl\s+JOIN costing c/.test(sql)) return { rows: lineOnDossier ? [{ costing_line_id: params[1] }] : [] };
       if (/FROM dossier_reconciliation_document d/.test(sql)) return { rows: [] };

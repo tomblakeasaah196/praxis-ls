@@ -82,7 +82,7 @@ const DOC_TYPES = {
   INVOICE_PACKAGE:       { label: "Invoice with its supporting bills", module: "finance/invoice_package", moduleKey: "MOD-51" },
   DELIVERY_SUMMARY:      { label: "Delivery summary",         module: "operations/delivery_note",      moduleKey: "MOD-32" },
   TRANSIT_ORDER:         { label: "Transit order",            module: "operations/transit_order",      moduleKey: "MOD-30" },
-  CASH_REQUEST:          { label: "Cash request",             module: "costing/cash_request",          moduleKey: "MOD-49" },
+  CASH_REQUEST:          { label: "Payment request",             module: "costing/cash_request",          moduleKey: "MOD-49" },
   /*
    * The receipt for ONE instalment of a cash request (owner decision Q16 C).
    *

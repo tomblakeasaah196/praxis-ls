@@ -602,7 +602,36 @@ export type CostPortfolioRow = {
   advance_applied: number;
   balance: number;
   coverage_percent: number | null;
+  money: FileMoneyFigures;
 };
+/** In francs. With no approved costing there is no budget, so `budget` and `left` are null. */
+export type FileMoneyFigures = {
+  budget: number | null;
+  paid_out: number;
+  spent: number;
+  left: number | null;
+  over_budget: boolean;
+};
+/** One line of the budget, in the currency of the costing. */
+export type FileMoneyLine = Pick<
+  ReconLine,
+  "costing_line_id" | "line_no" | "label" | "item_label_en" | "item_label_fr" | "container_type_code" | "container_type_en" | "container_type_fr" | "is_disbursement" | "document_count"
+> & { budget: number; paid_out: number; spent: number; left: number };
+export type FileMoney = {
+  dossier_id: string;
+  ref: string | null;
+  client_name: string | null;
+  currency: string;
+  totals: FileMoneyFigures;
+  /** Money on no budget line, in francs. */
+  outside: { paid_out: number; spent: number };
+  received: number;
+  applied: number;
+  lines: FileMoneyLine[];
+};
+/** What a file may cost, what was paid out, spent and is left, line by line (CST-26). */
+export const fileMoney = (dossierId: string) =>
+  tenant<FileMoney>(`/cost-tracking/dossier/${dossierId}/money`);
 export type CostPortfolioKpis = {
   files_tracked: number;
   over_budget: number;
@@ -612,15 +641,12 @@ export type CostPortfolioKpis = {
   total_advance_received: number;
   total_balance: number;
   overall_coverage_percent: number | null;
+  money: { budget: number; paid_out: number; spent: number; left: number; over_budget: number };
 };
 /** The figures of the portfolio-wide sheet (`/cost-tracking/portfolio`), over every file. */
 export const costPortfolioKpis = () =>
   tenant<CostPortfolioKpis>("/cost-tracking/kpis");
 
-export const reconcileDossier = (dossierId: string) =>
-  tenant<Record<string, unknown>>(
-    `/cost-tracking/dossier/${dossierId}/reconcile`,
-  );
 export const recordCostEntry = (body: CostEntryInput) =>
   tenant<CostEntry>("/cost-tracking", { method: "POST", body });
 
@@ -1364,16 +1390,7 @@ export type CashRequest = {
    * The step of its approval chain that waits: the answer goes to that step
    * (INV-42). Null with no chain: it is validated and approved on the request.
    */
-  approval?: WaitingStep | null;
-};
-
-export type WaitingStep = {
-  approval_task_id: string;
-  /** What a yes is called at this step. */
-  decision: "validate" | "approve";
-  waits_for: string | null;
-  may_decide: boolean;
-  can_override: boolean;
+  approval?: PendingApproval | null;
 };
 
 /**
@@ -1393,6 +1410,8 @@ export type BudgetControl = {
   currency?: string;
   budget_total: number;
   committed_elsewhere: number;
+  /** Already on a supplier's invoice in Payables, so not left to ask for here. */
+  invoiced?: { costing_line_id: string; label: string | null; bill: string; supplier_invoice_id: string; amount: number }[];
   remaining_before: number;
   claimed_here: number;
   remaining_after: number;
@@ -1490,6 +1509,9 @@ export type CashRequestDetail = CashRequest & {
   payments?: CashPayment[];
   /** 12771 — the budgetary control block. Null for an overhead request. */
   budget_control?: BudgetControl | null;
+  /** The reader may approve, and may pay: each is a right and the Signing Authority together. */
+  may_sign?: boolean;
+  may_pay?: boolean;
   /** The record this request pays, when a source raised it (TRX-30). */
   source?: { kind: string; id: string | null; label: string } | null;
 };
@@ -1629,17 +1651,20 @@ export const updateCashRequest = (
 
 /** The KPI strip, over the same filter the page used — so "Approved: 3" means
  *  three matching requests, not three on this page. */
-export const cashRequestKpis = () =>
+export const cashRequestKpis = (q = "") =>
   tenant<{
     total: number; draft: number; to_validate: number; to_approve: number;
     to_disburse: number; partially_disbursed: number; disbursed: number;
     justified: number; rejected: number;
     /** 15570: justifications waiting for Finance to check. */
     to_check?: number;
+    /** Paid as a cash advance and not accounted for. */
+    advances?: number;
+    to_validate_xaf?: number; to_approve_xaf?: number;
     disbursed_total_xaf: number; outstanding_xaf: number;
     /** TRX-37: the Finance queue's three figures. */
     waiting_approval_xaf?: number; approved_not_paid_xaf?: number; paid_this_month_xaf?: number;
-  }>("/cash-requests/kpis");
+  }>(`/cash-requests/kpis${q ? `?q=${encodeURIComponent(q)}` : ""}`);
 
 /** The Finance queue's stage tabs (TRX-37); `advances` still waits on receipts,
  *  and `to-check` (15570) holds justifications a requester submitted. */
@@ -1686,6 +1711,16 @@ export type Regie = {
   returned_amount?: number | null;
   /** 15570: what the holder declared and Finance has not yet checked. */
   pending_claims?: number | null;
+  holder_name?: string | null;
+  /** The payment request its cash was paid on, and that request's file. */
+  cash_request_id?: string | null;
+  request_number?: string | null;
+  dossier_id?: string | null;
+  dossier_ref?: string | null;
+  /** What is not accounted for yet, and the days left to do it. */
+  open_balance?: number;
+  days_to_window?: number;
+  is_aged?: boolean;
 };
 
 /** 15570: a receipt or returned cash the holder declared. PENDING posts
@@ -1720,6 +1755,7 @@ export type RegieRetirement = {
   regie_advance_id: string;
   kind: RegieRetirementKind;
   dossier_id?: string | null;
+  dossier_ref?: string | null;
   amount: number;
   proof_vault_id?: string | null;
   entry_id?: string | null;
@@ -1743,20 +1779,13 @@ export type RegieRetirementKind = "RECEIPT" | "CASH_RETURN" | "WRITE_OFF";
 export type RegieDetail = Regie & {
   retirements?: RegieRetirement[];
   claims?: RegieClaim[];
-  open_balance?: number;
   amount_xaf?: number;
-  days_to_window?: number;
-  is_aged?: boolean;
   is_due_soon?: boolean;
   next?: string[];
 };
 
 /** A watchlist row: open, and at or near its own policy window. */
-export type RegieWatch = Regie & {
-  open_balance?: number;
-  days_to_window?: number;
-  is_aged?: boolean;
-};
+export type RegieWatch = Regie;
 
 /** Body of `POST /regie/:id/retire`. `dossier_id` is required for a RECEIPT
  *  (4731 is `requires_analytic`); the server refines the same rule. */
@@ -1807,6 +1836,10 @@ export type RegieKpis = {
   due_this_week_count: number;
   /** 15570: declarations from holders, waiting for Finance. */
   claims_to_check?: number;
+  /** How many advances each total opens: every one, the open ones, those with something to check. */
+  total?: number;
+  held_count?: number;
+  to_check_count?: number;
 };
 export const regieKpis = () => tenant<RegieKpis>("/regie/kpis");
 
@@ -1844,16 +1877,9 @@ export const unageRegie = (
  */
 const MINE = "/payment-requests/mine";
 
-/** An operations file the person works on: what a request of theirs may be for. */
-export type MyFile = {
-  dossier_id: string;
-  ref: string;
-  status: string;
-  client_name?: string | null;
-};
-export const myRequestFiles = () => tenant<MyFile[]>(`${MINE}/files`);
-/** The person's own payment requests, newest first. */
-export const myRequests = () => tenant<CashRequest[]>(MINE);
+/** The files the person works on, which is what a request of theirs may be for: given to
+ *  `<OperationsFilePicker path>`, searched and paged as `/operations` is. */
+export const MY_FILES = `${MINE}/files`;
 export const myRequestKpis = () =>
   tenant<{
     total: number;

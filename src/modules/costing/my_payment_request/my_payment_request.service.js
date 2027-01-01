@@ -75,7 +75,7 @@ async function kpis(client, userId) {
   return crRepo.kpis(client, { requested_by: userId });
 }
 
-const files = async (client, userId) => (userId ? repo.filesFor(client, userId) : []);
+const files = async (client, userId, q = {}) => (userId ? repo.filesFor(client, userId, q) : []);
 
 /** Where a file's budget has got to, for a file I work on (the form's costing panel). */
 async function gate(client, userId, dossierId) {

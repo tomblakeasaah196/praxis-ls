@@ -170,7 +170,7 @@ describe("Financial dictionary · usage drill-ins", () => {
     open();
     for (const label of [
       /^open costings$/i,
-      /^open cash requests$/i,
+      /^open payment requests$/i,
       /^open invoices$/i,
       /^open purchase orders$/i,
       /^open rates$/i,

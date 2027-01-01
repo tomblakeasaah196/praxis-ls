@@ -22,6 +22,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { behindDots } from "@/test/behind-dots";
 import { choose } from "@/test/choose";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
@@ -41,7 +42,7 @@ vi.mock("@/lib/api-client", async () => {
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import * as apiClient from "@/lib/api-client";
-import { RegieDetail } from "./regie-detail";
+import { CashAdvance360 } from "./cash-advance-360";
 
 const ADVANCE = {
   regie_advance_id: "r-1",
@@ -82,7 +83,7 @@ const pdf = (name = "port-invoice.pdf") =>
   new File([new Uint8Array(1024)], name, { type: "application/pdf" });
 
 async function openRetire(user: ReturnType<typeof userEvent.setup>) {
-  renderScreen(<RegieDetail advanceId="r-1" />, { routes: routes() });
+  renderScreen(<CashAdvance360 id="r-1" />, { routes: routes() });
   await user.click(await screen.findByRole("button", { name: "Justify" }));
   await screen.findByText("Justify With a Receipt");
 }
@@ -198,14 +199,14 @@ describe("returning unspent cash (TRX-41)", () => {
   it("asks for the cash box and posts to /return-cash with it", async () => {
     const user = userEvent.setup();
     const postSpy = vi.spyOn(apiClient, "tenant");
-    renderScreen(<RegieDetail advanceId="r-1" />, {
+    renderScreen(<CashAdvance360 id="r-1" />, {
       routes: routes({
         "/treasury-accounts": [
           { treasury_account_id: "box-1", label: "Petty cash Douala", kind: "PETTY_CASH", coa_code: "571101" },
         ],
       }),
     });
-    await user.click(await screen.findByRole("button", { name: "Return Unspent Cash" }));
+    await behindDots(user, "Cash advance actions", "Return Unspent Cash");
     const save = await screen.findByRole("button", { name: "Return cash" });
     // No box, no return: the box decides the account debited.
     expect(save).toBeDisabled();
@@ -229,8 +230,9 @@ describe("a window about money opens with what is left typed in (CST-24)", () =>
     ["Write Off", { state: "QUERIED", next: ["WRITE_OFF"] }],
   ])("%s", async (button, over) => {
     const user = userEvent.setup();
-    renderScreen(<RegieDetail advanceId="r-1" />, { routes: routes({ "/regie/r-1": { ...ADVANCE, ...over, open_balance: 65000 } }) });
-    await user.click(await screen.findByRole("button", { name: new RegExp(`^${button}`, "i") }));
+    renderScreen(<CashAdvance360 id="r-1" />, { routes: routes({ "/regie/r-1": { ...ADVANCE, ...over, open_balance: 65000 } }) });
+    if (button === "Justify") await user.click(await screen.findByRole("button", { name: button }));
+    else await behindDots(user, "Cash advance actions", button);
     const amount = within(await screen.findByRole("dialog")).getByRole("textbox", { name: /^amount/i });
     expect(amount).toHaveValue("65,000");
     // A click in the box and what is typed takes its place.
@@ -244,14 +246,14 @@ describe("euros handed back into a cash box kept in francs (E2E-95)", () => {
   it("says what arrives in the box, and sends another amount when one is typed", async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(apiClient, "tenant");
-    renderScreen(<RegieDetail advanceId="r-1" />, {
+    renderScreen(<CashAdvance360 id="r-1" />, {
       routes: routes({
         "/regie/r-1": { ...ADVANCE, currency: "EUR", amount: 300, open_balance: 300 },
         "/treasury-accounts": [{ treasury_account_id: "box-1", label: "Petty cash Douala", kind: "PETTY_CASH", coa_code: "571101", currency: "XAF" }],
         "/treasury-accounts/box-1/exchange": { on: "2026-12-25", amount: 100, currency: "EUR", rate: 655.957, account_amount: 65596, account_currency: "XAF", account_rate: 1 },
       }),
     });
-    await user.click(await screen.findByRole("button", { name: "Return Unspent Cash" }));
+    await behindDots(user, "Cash advance actions", "Return Unspent Cash");
     choose(await screen.findByLabelText(/^cash box/i), "box-1");
     await user.type(screen.getByRole("textbox", { name: /^amount \(EUR\)/i }), "100");
     const arrives = await screen.findByRole("textbox", { name: /amount that arrives \(XAF\)/i });
@@ -272,7 +274,7 @@ describe("euros handed back into a cash box kept in francs (E2E-95)", () => {
     const spy = vi.spyOn(apiClient, "tenant");
     const box = (treasury_account_id: string, label: string, currency: string) => ({ treasury_account_id, label, kind: "PETTY_CASH", coa_code: "571101", currency });
     const worth = (account_amount: number, account_currency: string, account_rate: number) => ({ on: "2026-12-25", amount: 100, currency: "EUR", rate: 655.957, account_amount, account_currency, account_rate });
-    renderScreen(<RegieDetail advanceId="r-1" />, {
+    renderScreen(<CashAdvance360 id="r-1" />, {
       routes: routes({
         "/regie/r-1": { ...ADVANCE, currency: "EUR", amount: 300, open_balance: 300 },
         "/treasury-accounts": [box("box-1", "Petty cash Douala", "XAF"), box("box-2", "Dollar box", "USD")],
@@ -280,7 +282,7 @@ describe("euros handed back into a cash box kept in francs (E2E-95)", () => {
         "/treasury-accounts/box-2/exchange": worth(107.5, "USD", 610),
       }),
     });
-    await user.click(await screen.findByRole("button", { name: "Return Unspent Cash" }));
+    await behindDots(user, "Cash advance actions", "Return Unspent Cash");
     choose(await screen.findByLabelText(/^cash box/i), "box-1");
     await user.type(screen.getByRole("textbox", { name: /^amount \(EUR\)/i }), "100");
     const francs = await screen.findByRole("textbox", { name: /amount that arrives \(XAF\)/i });
@@ -323,7 +325,7 @@ describe("checking what a holder declared (15570)", () => {
   it("offers Finance Confirm and Send Back, and sends back with the reason", async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(apiClient, "tenant");
-    renderScreen(<RegieDetail advanceId="r-1" />, {
+    renderScreen(<CashAdvance360 id="r-1" />, {
       routes: routes({ "/regie/r-1": { ...ADVANCE, claims: [claim] } }),
     });
     expect(await screen.findByText("Waiting for Finance")).toBeInTheDocument();
@@ -345,7 +347,7 @@ describe("checking what a holder declared (15570)", () => {
   });
 
   it("offers nothing to decide once a declaration is confirmed", async () => {
-    renderScreen(<RegieDetail advanceId="r-1" />, {
+    renderScreen(<CashAdvance360 id="r-1" />, {
       routes: routes({ "/regie/r-1": { ...ADVANCE, claims: [{ ...claim, status: "CONFIRMED" }] } }),
     });
     expect(await screen.findByText("Confirmed")).toBeInTheDocument();

@@ -602,8 +602,8 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
   }),
 
   cash_requests: spec<api.CommercialCashRequestRow>({
-    title: "Cash Requests",
-    link: { href: "/payments/requests", label: "Open Cash Requests →" },
+    title: "Payment Requests",
+    link: { href: "/payments/requests", label: "Open Payment Requests →" },
     empty: "No cash has been requested on a file of this service type.",
     subtotal: [
       { key: "doc_count", label: "Requests", money: false },

@@ -76,7 +76,7 @@ const hasPrice = (v) => v !== null && v !== undefined && String(v).trim() !== ""
  */
 const USAGE_GATE = {
   costings: { module: "MOD-46", name: "Costing" },
-  cash_requests: { module: "MOD-49", name: "Cash requests" },
+  cash_requests: { module: "MOD-49", name: "Payment requests" },
   purchase_orders: { module: "MOD-60", name: "Purchase orders" },
 };
 /**

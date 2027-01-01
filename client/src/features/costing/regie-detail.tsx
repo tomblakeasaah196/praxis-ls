@@ -32,7 +32,7 @@ import { FormButtons } from "@/components/ui/form-buttons";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Panel } from "@/components/ui/panel";
-import { ErrorState, EmptyState } from "@/components/ui/states";
+import { ErrorState } from "@/components/ui/states";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { useUpload } from "@/lib/use-upload";
@@ -47,9 +47,8 @@ import { money, num, dateFmt, todayISO } from "@/lib/format";
 import { heldTotal } from "@/lib/held-total";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/costing-api";
-import { regieStateLabel, regieTone } from "./regie-model";
-import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
-import { RecordDetails } from "@/components/record-details";
+import { type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import { advanceName } from "./regie-model";
 
 /** What a cost proof may be (Q8) — whatever the supplier actually sent. The
  *  server sniffs the bytes; this is the courtesy that stops a slow upload of
@@ -57,12 +56,6 @@ import { RecordDetails } from "@/components/record-details";
  *  colour scan of a customs file clears 5 MB routinely (13801). */
 const PROOF_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx";
 const PROOF_MAX_BYTES = 15 * 1024 * 1024;
-
-const KIND_LABEL: Record<api.RegieRetirementKind, string> = {
-  RECEIPT: "Receipt",
-  CASH_RETURN: "Cash returned",
-  WRITE_OFF: "Written off",
-};
 
 /**
  * Days-to-window as a sentence, from the ROW's own `policy_window_days`.
@@ -91,7 +84,7 @@ export function WindowPill({
 }
 
 /** One figure in the balance header. */
-function Figure({
+export function Figure({
   label,
   value,
   strong,
@@ -133,11 +126,11 @@ function Figure({
  * dashboard in the company would be noise.
  */
 export function MyAdvances({
-  onManage,
+  onOpen,
 }: {
-  /** Open the detail view. Omit on surfaces where the holder only needs to see
+  /** Open the advance. Omit on surfaces where the holder only needs to see
    *  what is outstanding (a dashboard) rather than act on it. */
-  onManage?: (id: string) => void;
+  onOpen?: (id: string) => void;
 }) {
   const { data, error } = useResource(() => api.myRegie(), []);
   const rows = data || [];
@@ -154,36 +147,38 @@ export function MyAdvances({
       className="mb-4"
     >
       <ul className="divide-y divide-border">
-        {rows.map((r) => (
-          <li
-            key={r.regie_advance_id}
-            className="flex flex-wrap items-center justify-between gap-3 py-2"
-          >
-            <div className="min-w-0">
-              <div className="num font-medium text-foreground">
-                {r.doc_number || r.ref || r.regie_advance_id.slice(0, 8)}
-              </div>
-              <div className="text-micro text-muted-foreground">
-                {trc("Issued", "advancedate")} {dateFmt(r.issued_on)}
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="num tabular-nums text-foreground">
-                {money(r.open_balance, r.currency)}
+        {rows.map((r) => {
+          const shown = (
+            <>
+              <span className="min-w-0">
+                <span className="num block font-medium text-foreground">{advanceName(r)}</span>
+                <span className="block text-micro text-muted-foreground">
+                  {trc("Issued", "advancedate")} {dateFmt(r.issued_on)}
+                </span>
               </span>
-              <WindowPill days={r.days_to_window} aged={r.is_aged} />
-              {onManage && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onManage(r.regie_advance_id)}
+              <span className="flex items-center gap-3">
+                <span className="num tabular-nums text-foreground">{money(r.open_balance, r.currency)}</span>
+                <WindowPill days={r.days_to_window} aged={r.is_aged} />
+              </span>
+            </>
+          );
+          const row = "flex flex-wrap items-center justify-between gap-3 py-2";
+          return (
+            <li key={r.regie_advance_id} className={onOpen ? undefined : row}>
+              {onOpen ? (
+                <button
+                  type="button"
+                  className={`${row} w-full rounded text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                  onClick={() => onOpen(r.regie_advance_id)}
                 >
-                  {tr("File receipt")}
-                </Button>
+                  {shown}
+                </button>
+              ) : (
+                shown
               )}
-            </div>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </Panel>
   );
@@ -223,7 +218,7 @@ function declarable(advance: api.RegieDetail, self: boolean): number {
 /** A window about money opens with all of it typed in, ready to be sent (CST-24). */
 const whole = (left: number) => (left > 0 ? String(left) : "");
 
-function RetireForm({
+export function RetireForm({
   advance,
   onClose,
   onSaved,
@@ -234,22 +229,13 @@ function RetireForm({
   onSaved: () => void;
   port: api.RegiePort;
 }) {
-  // The holder (My Requests) cannot search every file: they pick from the
-  // files they work on, the same list their payment requests offer.
-  const myFiles = useResource(
-    () => (port.self ? api.myRequestFiles() : Promise.resolve([] as api.MyFile[])),
-    [port],
-  );
-  // "/operations", not "/dossiers" — operations_file.routes.js:66 is the only
-  // module that serves dossiers, and every other call site in the client uses
-  // this path. "/dossiers" 404s, which would have left this picker permanently
-  // empty and made the RECEIPT path unusable.
   const open = declarable(advance, port.self);
   const decimals = useDecimalsOf()(advance.currency);
   const [f, setF] = React.useState({
     kind: "RECEIPT" as const,
     amount: whole(open),
-    dossier_id: "",
+    // The file the cash was asked for, when Finance records it: the holder picks from their own.
+    dossier_id: port.self ? "" : advance.dossier_id || "",
     proof_vault_id: "",
     memo: "",
     entry_date: todayISO(),
@@ -365,31 +351,22 @@ function RetireForm({
               onChange={(v) => set("amount", v)}
             />
           </Field>
-          {f.kind === "RECEIPT" && !port.self && (
+          {f.kind === "RECEIPT" && (
             // The picker writes its own label: inside a Field it was drawn twice.
+            // The holder (My Requests) picks from the files they work on.
             <OperationsFilePicker
               label={tr("Operations File")}
-              about={tr("4731 is analytical: a receipt must say which operations file it belongs to.")}
+              about={
+                port.self
+                  ? tr("The file this money was spent on.")
+                  : tr("4731 is analytical: a receipt must say which operations file it belongs to.")
+              }
               required
+              path={port.self ? api.MY_FILES : undefined}
               value={f.dossier_id || null}
               onSelect={(picked) => set("dossier_id", picked.dossier_id)}
               onClear={() => set("dossier_id", "")}
             />
-          )}
-          {f.kind === "RECEIPT" && port.self && (
-            <Field label={tr("Operations File")} required about={tr("The file this money was spent on.")}>
-              <Select
-                value={f.dossier_id}
-                onChange={(e) => set("dossier_id", e.target.value)}
-              >
-                <option value="">{trc("Choose a file", "dossier")}</option>
-                {(myFiles.data || []).map((d) => (
-                  <option key={d.dossier_id} value={d.dossier_id}>
-                    {d.client_name ? `${d.ref} · ${d.client_name}` : d.ref}
-                  </option>
-                ))}
-              </Select>
-            </Field>
           )}
           {!port.self && (
             <Field label={tr("Date")} required>
@@ -447,7 +424,7 @@ function RetireForm({
  * own ledger account / Cr 581. The box decides the debit, so cash handed back
  * at a branch never lands in head office's till in the books.
  */
-function ReturnCashForm({
+export function ReturnCashForm({
   advance,
   onClose,
   onSaved,
@@ -587,7 +564,7 @@ function ReturnCashForm({
 /* ───────────────────────── Query / write-off / un-age ──────────────────── */
 
 /** A hold placed on an advance pending justification. No posting. */
-function QueryForm({
+export function QueryForm({
   advance,
   onClose,
   onSaved,
@@ -649,7 +626,7 @@ function QueryForm({
  * legitimately come back pending rather than posted; the caller reloads either
  * way and the state pill tells the truth.
  */
-function WriteOffForm({
+export function WriteOffForm({
   advance,
   onClose,
   onSaved,
@@ -749,7 +726,7 @@ function WriteOffForm({
  * explicitly rather than posting a second, unlinked entry, and that refusal is
  * surfaced here as the server's own message.
  */
-function UnageForm({
+export function UnageForm({
   advance,
   onClose,
   onSaved,
@@ -834,7 +811,7 @@ const CLAIM_LABEL: Record<api.RegieClaim["status"], string> = {
  * sends it back with a reason. The holder can never confirm their own (the
  * server refuses NOT_YOURS_TO_CONFIRM), so the buttons are Finance's only.
  */
-function ClaimsPanel({
+export function ClaimsPanel({
   advance,
   port,
   onChanged,
@@ -1007,236 +984,5 @@ function ClaimsPanel({
       </div>
       {promptUi}
     </Panel>
-  );
-}
-
-/* ───────────────────────────── The detail view ─────────────────────────── */
-
-type Dialog = "retire" | "return" | "query" | "writeoff" | "unage" | null;
-
-/**
- * Balance header + retirement ledger + the actions the SERVER says are
- * available.
- *
- * Action gating reads `advance.next` (the server's `NEXT[state]`) plus the two
- * preconditions the rules module documents:
- *   - write-off is reachable only from QUERIED (KB §6.8 step 5 writes off only
- *     what was first held as a query);
- *   - un-age only makes sense while the balance is sitting in 4211.
- * Everything else — over-retirement, missing proof, a closed advance — is left
- * to the server, which refuses with a message this renders verbatim.
- */
-export function RegieDetail({
-  advanceId,
-  onChanged,
-  port = api.FINANCE_ADVANCES,
-}: {
-  advanceId: string;
-  onChanged?: () => void;
-  /** Finance's register (the default), or the holder's own (My Requests,
-   *  TRX-72): a receipt or returned cash, never a query, write-off or un-age. */
-  port?: api.RegiePort;
-}) {
-  const { data, error, loading, reload } = useResource(
-    () => port.get(advanceId),
-    [advanceId, port],
-  );
-  const [dialog, setDialog] = React.useState<Dialog>(null);
-  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
-
-  const done = () => {
-    reload();
-    onChanged?.();
-  };
-
-  if (loading) return <div className="text-muted-foreground">{tr("Loading…")}</div>;
-  if (error) return <ErrorState message={error} />;
-  if (!data) return <EmptyState title={tr("Advance not found")} />;
-
-  const a = data;
-  const next = a.next || [];
-  const closed = a.state === "JUSTIFIED";
-  const canRetire = !closed && next.length > 0;
-  const canQuery = !port.self && next.includes("QUERIED");
-  const canWriteOff = !port.self && a.state === "QUERIED";
-  const canUnage = !port.self && a.state === "AGED_UNJUSTIFIED";
-  const rows = a.retirements || [];
-
-  return (
-    <div className="space-y-5">
-      <Panel
-        title={a.doc_number || a.ref || a.regie_advance_id.slice(0, 8)}
-        subtitle={`${tr("Régie d'avance")} · ${a.currency || "XAF"}`}
-        action={<Pill tone={regieTone(a.state)}>{regieStateLabel(a.state)}</Pill>}
-      >
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Figure label={trc("Issued", "given")} value={money(a.amount, a.currency)} />
-          <Figure
-            label={trc("Justified", "amount")}
-            value={money(a.justified_amount, a.currency)}
-          />
-          <Figure
-            label={trc("Returned", "amount")}
-            value={money(a.returned_amount, a.currency)}
-          />
-          <Figure
-            label={trc("Open", "amount")}
-            value={money(a.open_balance, a.currency)}
-            strong
-          />
-          <div>
-            <div className="text-micro uppercase text-muted-foreground">
-              {trc("Window", "advance")}
-            </div>
-            <div className="mt-1">
-              <WindowPill days={a.days_to_window} aged={a.is_aged} />
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-          {canRetire && (
-            <Button onClick={() => setDialog("retire")}>
-              {tr("Justify")}
-            </Button>
-          )}
-          {canRetire && (
-            <Button variant="outline" onClick={() => setDialog("return")}>
-              {tr("Return Unspent Cash")}
-            </Button>
-          )}
-          {canQuery && (
-            <Button variant="outline" onClick={() => setDialog("query")}>
-              {trc("Query", "button")}
-            </Button>
-          )}
-          {canWriteOff && (
-            <Button variant="outline" onClick={() => setDialog("writeoff")}>
-              {tr("Write off")}
-            </Button>
-          )}
-          {canUnage && (
-            <Button variant="outline" onClick={() => setDialog("unage")}>
-              {tr("Un-age")}
-            </Button>
-          )}
-          {closed && (
-            <span className="text-sm text-muted-foreground">
-              {tr("Fully justified and closed: 581 is flat for this advance.")}
-            </span>
-          )}
-        </div>
-      </Panel>
-
-      <ClaimsPanel advance={a} port={port} onChanged={done} onOpenProof={setPreview} />
-
-      <Panel
-        title={tr("Retirement Ledger")}
-        subtitle={tn(rows.length, "{{n}} entry", "{{n}} entries")}
-      >
-        {rows.length === 0 ? (
-          <EmptyState
-            title={tr("Nothing retired yet")}
-            hint={tr(
-              "Receipts, returned cash and write-offs appear here as they are recorded.",
-            )}
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-micro uppercase text-muted-foreground">
-                  <th className="py-2 pr-3 font-medium">{tr("Date")}</th>
-                  <th className="py-2 pr-3 font-medium">{tr("Kind")}</th>
-                  <th className="py-2 pr-3 font-medium">{tr("File")}</th>
-                  <th className="py-2 pr-3 text-right font-medium">
-                    {tr("Amount")}
-                  </th>
-                  <th className="py-2 font-medium">{trc("Proof", "document")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr
-                    key={r.regie_retirement_id}
-                    className="border-b border-border/60 last:border-0"
-                  >
-                    <td className="py-2 pr-3">
-                      {dateFmt(r.retired_on || r.created_at)}
-                    </td>
-                    <td className="py-2 pr-3">
-                      <Pill tone={r.kind === "WRITE_OFF" ? "bad" : "mute"}>
-                        {trc(KIND_LABEL[r.kind] || r.kind, "advance")}
-                      </Pill>
-                    </td>
-                    <td className="py-2 pr-3 text-muted-foreground">
-                      {r.dossier_id ? r.dossier_id.slice(0, 8) : "—"}
-                    </td>
-                    <td className="num py-2 pr-3 text-right tabular-nums">
-                      {money(r.amount, a.currency)}
-                    </td>
-                    <td className="py-2 text-muted-foreground">
-                      {/* The vault reader is Finance's; the holder sees
-                          that the proof is filed, not the file itself. */}
-                      {r.proof_vault_id && port.self ? (
-                        tr("Filed")
-                      ) : r.proof_vault_id ? (
-                        <button
-                          type="button"
-                          className="text-primary-ink underline"
-                          onClick={() =>
-                            setPreview({
-                              doc_id: r.proof_vault_id!,
-                              title: tr("Retirement proof"),
-                            })
-                          }
-                        >
-                          {tr("Open")}
-                        </button>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-
-      <RecordDetails kind="regie_advance" id={a.regie_advance_id} readWith={a} />
-
-      {dialog === "retire" && (
-        <RetireForm
-          advance={a}
-          port={port}
-          onClose={() => setDialog(null)}
-          onSaved={done}
-        />
-      )}
-      {dialog === "return" && (
-        <ReturnCashForm
-          advance={a}
-          port={port}
-          onClose={() => setDialog(null)}
-          onSaved={done}
-        />
-      )}
-      {dialog === "query" && (
-        <QueryForm advance={a} onClose={() => setDialog(null)} onSaved={done} />
-      )}
-      {dialog === "writeoff" && (
-        <WriteOffForm
-          advance={a}
-          onClose={() => setDialog(null)}
-          onSaved={done}
-        />
-      )}
-      {dialog === "unage" && (
-        <UnageForm advance={a} onClose={() => setDialog(null)} onSaved={done} />
-      )}
-      <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
-    </div>
   );
 }

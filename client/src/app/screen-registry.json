@@ -1479,6 +1479,7 @@
         "cost_tracking_kpis",
         "cost_tracking_matrix",
         "cost_tracking_advances",
+        "file_money",
         "record_cost"
       ],
       "title_fr": "Suivi des coûts"
@@ -2998,6 +2999,16 @@
       "area": "payments",
       "module_key": "MOD-49",
       "purpose": "One payment request: amounts, approval and disbursement.",
+      "actions": []
+    },
+    {
+      "id": "costing_cash_advance_360",
+      "title": "Cash Advance 360",
+      "title_fr": "Avance à justifier 360",
+      "route": "/payments/advances/:regieAdvanceId",
+      "area": "payments",
+      "module_key": "MOD-49",
+      "purpose": "One cash advance: who holds it, what is accounted for, receipts to check, cash returned.",
       "actions": []
     },
     {

@@ -49,7 +49,8 @@ import * as procurement from "@/lib/procurement-api";
 import { CashRequestForm } from "@/features/costing/cash-request-form";
 import { CashRequest360Modal } from "@/features/costing/cash-request-360";
 import { requestName, statusLabel, statusTone } from "@/features/costing/cash-request-model";
-import { RegieDetail, WindowPill } from "@/features/costing/regie-detail";
+import { CashAdvance360Modal } from "@/features/costing/cash-advance-360";
+import { WindowPill } from "@/features/costing/regie-detail";
 import { PrForm } from "@/features/procurement/purchase-request-form";
 import { prStanding, requestTitle, requestTone } from "@/features/procurement/purchase-request-model";
 
@@ -71,7 +72,9 @@ const n = (v: unknown) => (v == null ? 0 : Number(v));
 /* ── Payment › Requests ───────────────────────────────────────────────────── */
 
 function PaymentRequests() {
-  const list = useResource(() => api.myRequests(), []);
+  const url = pageUrl("/payment-requests/mine");
+  const list = useList<api.CashRequest>(url);
+  const mine = useMorePages(url, list.rows, { keyOf: (r) => r.cash_request_id });
   const kpis = useResource(() => api.myRequestKpis(), []);
   const [creating, setCreating] = React.useState(false);
   const [open, setOpen] = React.useState<api.CashRequest | null>(null);
@@ -121,7 +124,7 @@ function PaymentRequests() {
       </div>
       <DataList
         columns={columns}
-        rows={list.data || null}
+        rows={list.rows && mine.rows}
         error={list.error}
         loading={list.loading}
         rowKey={(r) => r.cash_request_id}
@@ -131,6 +134,7 @@ function PaymentRequests() {
           hint: tr("Ask for money for an operations file you work on, or for the office."),
         }}
       />
+      <LoadMore pages={mine} />
       {creating && (
         <CashRequestForm
           port={api.MY_REQUESTS}
@@ -200,9 +204,7 @@ function CashAdvances() {
         }}
       />
       {open && (
-        <Modal open size="wide" onClose={() => setOpen(null)} title={tr("Cash Advance")}>
-          <RegieDetail advanceId={open} port={api.MY_ADVANCES} onChanged={list.reload} />
-        </Modal>
+        <CashAdvance360Modal id={open} port={api.MY_ADVANCES} onClose={() => setOpen(null)} onChanged={list.reload} />
       )}
     </>
   );

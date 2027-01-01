@@ -127,6 +127,16 @@ async function advanceTotals(client, dossierId) {
   return { received: Number(rows[0].received), applied: Number(rows[0].applied) };
 }
 
+/** Who a file is, for the head of its page. */
+async function fileNamed(client, dossierId) {
+  const { rows } = await client.query(
+    `SELECT d.dossier_id, d.ref, d.status AS dossier_status, c.name AS client_name
+       FROM dossier_visible d LEFT JOIN client_master c ON c.client_id = d.client_id WHERE d.dossier_id = $1`,
+    [dossierId],
+  );
+  return rows[0] || null;
+}
+
 /**
  * The portfolio sheet — one row per dossier that has a costing or a cost entry.
  *
@@ -187,7 +197,9 @@ async function portfolio(client, q = {}, { every = false } = {}) {
          SELECT SUM(${keptSql("av")}) AS received, SUM(av.applied_amount) AS applied
            FROM advance av WHERE av.dossier_id = d.dossier_id
        ) adv ON true
-      WHERE (b.total IS NOT NULL OR a.total IS NOT NULL)${where}
+      WHERE (b.total IS NOT NULL OR a.total IS NOT NULL
+             -- Paid before anything is recorded, its costing open again: the money is out all the same.
+             OR EXISTS (SELECT 1 FROM cash_request cr WHERE cr.dossier_id = d.dossier_id AND cr.disbursed_amount > 0))${where}
       ORDER BY d.created_at DESC, d.dossier_id
       ${every ? "" : "LIMIT $1 OFFSET $2"}`,
     params,
@@ -272,6 +284,6 @@ async function deleteAllocation(client, allocationId) {
 }
 
 module.exports = {
-  insertCostEntry, insertBillCosts, reverseBillCosts, purchaseRuleAccount, actualTotal, approvedBudgetTotal, advanceTotals, portfolio, listByDossier,
+  insertCostEntry, insertBillCosts, reverseBillCosts, purchaseRuleAccount, actualTotal, approvedBudgetTotal, advanceTotals, portfolio, fileNamed, listByDossier,
   matrixCells, advancesForDossier, getAdvance, allocatedTotal, insertAllocation, deleteAllocation,
 };

@@ -6,7 +6,9 @@ const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendList } = require("../../../shared/http/paged");
 const { sameList } = require("../../../shared/db/query-helpers");
 const { enqueueDocument } = require("../../../services/documents/generate");
-const { pendingApprovalsFor } = require("../../workflow/pending-approval");
+const { withApproval, withApprovals } = require("../../workflow/pending-approval");
+const { holdsAuthority } = require("../../../middleware/rbac");
+const events = require("./cash_request.events");
 const actor = (req) => req.user || { user_id: null };
 
 /** Context fields that flow through the PATCH body into the request row. */
@@ -17,11 +19,10 @@ const ctxOf = (b) => {
   return out;
 };
 
-/**
- * Each request still to be decided, with the step of its approval chain that
- * waits: the screen answers that step (INV-42). Null with no chain: it is then
- * validated and approved on the request itself.
- */
+/** It waits for an answer: on its approval chain, or on the request itself. */
+const refOf = (r) => "cash_request:" + r.cash_request_id;
+const waits = (r) => ["SUBMITTED", "VALIDATED"].includes(r.status);
+
 /**
  * What is somebody else's to do on this request, whatever rights the reader
  * holds (D4): to pay what they approved, or to approve what they asked for.
@@ -34,16 +35,16 @@ function barredFor(user, r) {
   return r.status === "VALIDATED" && String(r.requested_by) === me ? "APPROVE" : null;
 }
 
-async function withApproval(req, rows) {
-  const ref = (r) => "cash_request:" + r.cash_request_id;
-  const open = (r) => ["SUBMITTED", "VALIDATED"].includes(r.status);
-  const waiting = await pendingApprovalsFor(req, rows.filter(open).map(ref));
-  return rows.map((r) => {
-    const barred = barredFor(req.user, r);
-    if (!open(r)) return { ...r, barred };
-    const step = waiting.get(ref(r));
-    return { ...r, barred, approval: step && !step.on_record ? step : null };
-  });
+/**
+ * Whether this reader may approve, and whether they may pay. Each is a right AND
+ * the Signing Authority, asked as the two routes ask it, and neither says
+ * anything of the other: whoever approves is not always whoever pays.
+ */
+async function readerMay(req) {
+  // One after the other: they share the request's connection, which moves between LIVE and TEST around each.
+  const may_sign = await holdsAuthority(req, events.MODULE, "approve", "APPROVER");
+  const may_pay = await holdsAuthority(req, events.MODULE, "disburse", "APPROVER");
+  return { may_sign, may_pay };
 }
 
 module.exports = {
@@ -62,13 +63,17 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => service.setCashAdvance(c, { id: req.params.id, isCashAdvance: req.body.is_cash_advance, actor: actor(req) })) })),
   payingAccounts: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.payingAccounts(c)) })),
   list: asyncHandler(async (req, res) => {
-    const rows = await req.tenantDb((c) => service.list(c, req.query));
-    sendList(res, sameList(rows, await withApproval(req, rows)));
+    const rows = await withApprovals(req, await req.tenantDb((c) => service.list(c, req.query)), refOf, waits);
+    sendList(res, sameList(rows, rows.map((r) => ({ ...r, barred: barredFor(req.user, r) }))));
   }),
   // The KPI strip, over the same filter the page used — so "Approved: 3" means
   // three matching requests, not three on this page.
   kpis: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.kpis(c, req.query)) })),
-  get: asyncHandler(async (req, res) => { const r = await req.tenantDb((c) => service.get(c, req.params.id)); if (!r) throw new AppError("NOT_FOUND", "Cash request not found", 404); res.json({ data: (await withApproval(req, [r]))[0] }); }),
+  get: asyncHandler(async (req, res) => {
+    const r = await req.tenantDb((c) => service.get(c, req.params.id));
+    if (!r) throw new AppError("NOT_FOUND", "Payment request not found", 404);
+    res.json({ data: { ...(await withApproval(req, r, refOf(r), waits(r))), barred: barredFor(req.user, r), ...(await readerMay(req)) } });
+  }),
   create: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.createDraft(c, { dossierId: b.dossier_id, costingId: b.costing_id, requestedBy: b.requested_by, lines: b.lines || [], beneficiary: b.beneficiary, category: b.category, costCenter: b.cost_center, overheadJustification: b.overhead_justification, remarks: b.remarks, disbursementMethod: b.disbursement_method, disbursementDetails: b.disbursement_details, currency: b.currency, exchangeRateToXaf: b.exchange_rate_to_xaf, isCashAdvance: b.is_cash_advance, actor: actor(req) }));

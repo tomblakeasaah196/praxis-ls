@@ -110,13 +110,13 @@ const DOC_SPECS: Record<Exclude<api.DictUsageKind, "rates">, DocSpec> = {
     name: (r) => paperName("costing", r.doc_number, r.party_name || r.dossier_ref),
   },
   cash_requests: {
-    title: "Cash requests",
+    title: "Payment requests",
     docHeader: "Request",
     partyHeader: "Client",
     href: (r) => recordHref(CASH_REQUEST_ROUTE, r.doc_id),
-    viewAll: { label: "View more in Cash requests", href: CASH_REQUEST_ROUTE },
-    empty: "No cash request uses this line yet.",
-    opens: "Click a row to open the cash request.",
+    viewAll: { label: "View more in Payment requests", href: CASH_REQUEST_ROUTE },
+    empty: "No payment request uses this line yet.",
+    opens: "Click a row to open the payment request.",
     name: (r) => paperName("cash_request", r.doc_number, r.dossier_ref || r.party_name),
   },
   invoices: {

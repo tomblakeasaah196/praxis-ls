@@ -213,7 +213,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BOXES_ALWAYS_PRINT` | — | — |
 | `BRANDING_READ_SLOW` | 500 | — |
 | `BREACHED_PASSWORD` | 422 | — |
-| `BUDGET_EXHAUSTED` | 422 | — |
+| `BUDGET_EXHAUSTED` | — | — |
 | `BUNDLE_TOO_LARGE` | 413 | — |
 | `CALLEE_BUSY` | 409 | — |
 | `CALLEE_DND` | 409 | — |
@@ -565,6 +565,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LETTER_AWAITING_APPROVAL` | 409 | — |
 | `LIMIT_REACHED` | 422 | — |
 | `LINE_ACCOUNT_REQUIRED` | 422 | — |
+| `LINE_ALREADY_BILLED` | — | — |
 | `LINE_COUNT_MISMATCH` | 422 | — |
 | `LINE_HAS_CLAIMS` | — | — |
 | `LINE_NEEDS_CHARGE` | 422 | — |

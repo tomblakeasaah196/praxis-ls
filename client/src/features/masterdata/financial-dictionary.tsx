@@ -422,7 +422,7 @@ function DictDossier({
       const ok = await confirm({
         title: tr("Deactivate this line?"),
         body: tv(
-          "It is on {{costings}} costing lines, {{cash}} cash request lines, {{invoices}} invoice lines and {{pos}} purchase order lines. Those keep it. It will no longer be offered on new documents, and Show Inactive lists it again.",
+          "It is on {{costings}} costing lines, {{cash}} payment request lines, {{invoices}} invoice lines and {{pos}} purchase order lines. Those keep it. It will no longer be offered on new documents, and Show Inactive lists it again.",
           {
             costings: num(u.costing_lines),
             cash: num(u.cash_request_lines),
@@ -528,7 +528,7 @@ function DictDossier({
           <div className="mt-3">
             <Callout tone="warn" title={tr("Compliance gap")}>
               {tr(
-                "This line always requires a receipt but names no valid proof source. Set one so cash requests can be checked.",
+                "This line always requires a receipt but names no valid proof source. Set one so payment requests can be checked.",
               )}
             </Callout>
           </div>
@@ -542,7 +542,7 @@ function DictDossier({
           (FD-11): it opened on a refusal before. */}
       <KpiRow stack>
         {usageTile("costings", tr("Costings"), u.costing_lines)}
-        {usageTile("cash_requests", tr("Cash Requests"), u.cash_request_lines)}
+        {usageTile("cash_requests", tr("Payment Requests"), u.cash_request_lines)}
         {usageTile("invoices", tr("Invoices"), u.invoice_lines)}
         {usageTile("purchase_orders", tr("Purchase Orders"), u.purchase_order_items)}
         {usageTile("rates", trc("Rates", "price"), u.expense_rates)}

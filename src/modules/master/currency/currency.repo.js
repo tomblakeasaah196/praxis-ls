@@ -182,7 +182,7 @@ const TABLE_LABELS = {
   margin_simulation: "Margin simulations",
   extra_charge_simulation: "Extra-charge simulations",
   purchase_order: "Purchase orders",
-  cash_request: "Cash requests",
+  cash_request: "Payment requests",
   treasury_account: "Treasury accounts",
   tax_jurisdiction: "Tax jurisdictions",
   journal_line: "Journal lines",

@@ -49,12 +49,19 @@ function stubClient({
   budget = 0,
   actual = 0,
   advance = null,
+  lines = [],
+  paid = [],
 } = {}) {
   return {
     queries: [],
     async query(text, params) {
       this.queries.push({ text, params });
       if (/FROM dossier_visible d/i.test(text)) return { rows };
+      // The lines of the files, for what was paid out and spent (CST-26).
+      if (/FROM costing_line cl[\s\S]*dossier_reconciliation_line/i.test(text))
+        return { rows: lines };
+      if (/FROM cash_request cr[\s\S]*GROUP BY f\.dossier_id/i.test(text))
+        return { rows: paid };
       if (/FROM costing_line cl\s+JOIN costing/i.test(text))
         return { rows: [{ total: budget }] };
       if (/FROM cost_entry WHERE dossier_id/i.test(text))
@@ -204,12 +211,25 @@ describe("the portfolio sheet", () => {
     const c = stubClient({ rows: ROWS });
     await service.portfolio(c);
     await service.reconcileDossier(c, { dossierId: "d1" });
-    const planned = c.queries.map((x) => x.text).filter((t) => /FROM costing_line cl\s+JOIN costing/i.test(t));
+    const planned = c.queries.map((x) => x.text)
+      .filter((t) => /FROM costing_line cl\s+JOIN costing/i.test(t) && !/dossier_reconciliation_line/.test(t));
     expect(planned).toHaveLength(2);
     for (const q of planned) {
       expect(q).toContain("upstream_vat");
       expect(q).toContain("exchange_rate_to_xaf");
     }
+  });
+
+  test("each file says its budget, what was paid out, what was spent and what is left (CST-26)", async () => {
+    const line = { dossier_id: "d1", currency: "XAF", exchange_rate_to_xaf: 1, costing_line_id: "l1", budget_ttc: 1000, disbursed: 400 };
+    const c = stubClient({ rows: ROWS, lines: [line, { ...line, costing_line_id: "l2", budget_ttc: 500, disbursed: 0 }], paid: [{ dossier_id: "d1", francs: 400 }, { dossier_id: "d2", francs: 90 }] });
+    const files = await service.portfolio(c);
+    // Cash nobody accounted for yet is paid out, and not spent.
+    expect(files[0].money).toEqual({ budget: 1500, paid_out: 400, spent: 0, left: 1100, over_budget: false });
+    // With no approved costing there is no budget, so nothing is left of it; the cash counts all the same.
+    expect(files[1].money).toEqual({ budget: null, paid_out: 90, spent: 0, left: null, over_budget: false });
+    expect(files[2].money).toEqual({ budget: null, paid_out: 0, spent: 0, left: null, over_budget: false });
+    expect((await service.portfolioKpis(c)).money).toEqual({ budget: 1500, paid_out: 490, spent: 0, left: 1100, over_budget: 0 });
   });
 
   test("dossiers with neither a budget nor an actual are excluded", async () => {
@@ -289,23 +309,22 @@ describe("wiring", () => {
     );
   });
 
-  test("both reads are permission-gated like the rest of MOD-47", () => {
+  test("the reads are permission-gated like the rest of MOD-47", () => {
     for (const line of routes
       .split("\n")
-      .filter((l) => /\/portfolio|\/kpis/.test(l))) {
+      .filter((l) => /\/portfolio|\/kpis|\/money/.test(l))) {
       expect(line).toContain('requirePermission(MODULE, "view")');
     }
   });
 
-  test("the client reads `budget`, not the keys that never existed", () => {
-    // The Planned tile read rc.planned_cost ?? rc.planned; reconcile() returns
-    // { budget, actual, variance, variance_percent, over_budget }, so it
-    // rendered empty for every dossier ever selected.
+  test("the client reads the server's own figures, not the keys that never existed", () => {
+    // The Planned tile read rc.planned_cost ?? rc.planned, which no answer ever
+    // held, so it rendered empty for every dossier ever selected.
     const code = pages
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/^\s*\/\/.*$/gm, "");
     expect(code).not.toContain("planned_cost");
     expect(code).not.toContain("rc.planned");
-    expect(code).toContain("money(rc.budget)");
+    expect(code).toContain("r.money.paid_out");
   });
 });

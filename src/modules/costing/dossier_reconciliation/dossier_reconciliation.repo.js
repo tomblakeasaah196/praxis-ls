@@ -90,9 +90,10 @@ const CARRIED_TO_TTC = (({ net, ttc }) =>
  * A bill reversed before anybody mapped it is not here: the cost and its credit
  * come to nothing, and there is nothing left to put on a budget line.
  */
-const UNACCOUNTED = `ce.dossier_id = $1 AND ce.costing_line_id IS NULL
+const ON_NO_LINE = `ce.costing_line_id IS NULL
         AND ce.category IS DISTINCT FROM '${BILL_REVERSAL_CATEGORY}'
         AND NOT EXISTS (SELECT 1 FROM cost_entry back WHERE back.source_ref = 'cost_entry:' || ce.cost_entry_id || ':reversal')`;
+const UNACCOUNTED = `ce.dossier_id = $1 AND ${ON_NO_LINE}`;
 
 async function unaccountedFor(client, { dossierId }) {
   const { rows } = await client.query(
@@ -349,11 +350,15 @@ async function setStatus(client, id, { sql, params = [] }) {
  * the file's cash did not pay for that. `paid_on` is the last day cash left for
  * the line, the day offered until somebody gives another.
  */
-async function gridFor(client, { dossierId, reconciliationId }) {
-  const claims = costingRepo.claimsLateral({ committing: "$3", pending: "$4" });
+const gridFor = (client, { dossierId }) => gridOf(client, { dossierIds: [dossierId] });
+
+/** The same for several files at once, or for all of them: what Cost Tracking adds up. A file has one reconciliation. */
+async function gridOf(client, { dossierIds = null } = {}) {
+  const claims = costingRepo.claimsLateral({ committing: "$2", pending: "$3" });
   const line = costingRepo.LINE_AMOUNTS;
   const { rows } = await client.query(
-    `SELECT cl.costing_line_id, cl.line_no, cl.label, cl.dictionary_item_id,
+    `SELECT c.dossier_id, c.currency, c.exchange_rate_to_xaf,
+            cl.costing_line_id, cl.line_no, cl.label, cl.dictionary_item_id,
             cl.is_disbursement, cl.qty, cl.unit_cost,
             di.code                              AS item_code,
             di.label_en                          AS item_label_en,
@@ -374,7 +379,9 @@ async function gridFor(client, { dossierId, reconciliationId }) {
             rl.line_id, rl.actual_ttc, rl.actual_source, rl.spent_on,
             rl.variance_reason, rl.reason_group_id, rl.returned_amount,
             rl.updated_at, rl.updated_by, rl.vat_recovered, rl.vat_booked,
-            COALESCE(docs.document_count, 0)              AS document_count, docs.invoice_vat
+            COALESCE(docs.document_count, 0)              AS document_count, docs.invoice_vat,
+            COALESCE(docs.proved, 0)                      AS proved,
+            COALESCE(bills.paid, 0)                       AS bills_paid
        FROM costing_line cl
        JOIN costing c            ON c.costing_id = cl.costing_id
        ${costingRepo.currencyJoin("c")}
@@ -387,7 +394,7 @@ async function gridFor(client, { dossierId, reconciliationId }) {
            FROM cash_request_line crl
            JOIN cash_request cr ON cr.cash_request_id = crl.cash_request_id
           WHERE crl.costing_line_id = cl.costing_line_id
-            AND cr.status = ANY($5::text[])
+            AND cr.status = ANY($4::text[])
        ) just ON TRUE
        LEFT JOIN LATERAL (
          SELECT COALESCE(${CARRIED_SQL}, 0) AS posted,
@@ -404,19 +411,59 @@ async function gridFor(client, { dossierId, reconciliationId }) {
            JOIN cash_request_payment p ON p.cash_request_id = crl.cash_request_id
           WHERE crl.costing_line_id = cl.costing_line_id
        ) paid ON TRUE
+       LEFT JOIN dossier_reconciliation r ON r.dossier_id = c.dossier_id
        LEFT JOIN dossier_reconciliation_line rl
-              ON rl.reconciliation_id = $2 AND rl.costing_line_id = cl.costing_line_id
+              ON rl.reconciliation_id = r.reconciliation_id AND rl.costing_line_id = cl.costing_line_id
        LEFT JOIN LATERAL (
-         SELECT count(*)::int AS document_count, SUM(COALESCE(di.vat_amount, 0)) FILTER (WHERE di.recon_document_id IS NOT NULL) AS invoice_vat
+         -- What was paid of the supplier's invoices entered for this line (16651).
+         SELECT ROUND(SUM((l.qty * l.unit_price + COALESCE(l.vat_amount, 0)) * COALESCE(si.fx_rate, 1) * si.amount_paid / NULLIF(si.amount_ttc, 0))
+                      / NULLIF(c.exchange_rate_to_xaf, 0), cur.decimals) AS paid
+           FROM supplier_invoice_line l JOIN supplier_invoice si ON si.supplier_invoice_id = l.supplier_invoice_id
+          WHERE l.costing_line_id = cl.costing_line_id AND si.amount_paid > 0 AND si.status <> 'REVERSED'
+       ) bills ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT count(*)::int AS document_count, SUM(d.amount) AS proved, SUM(COALESCE(di.vat_amount, 0)) FILTER (WHERE di.recon_document_id IS NOT NULL) AS invoice_vat
            FROM dossier_reconciliation_document d
            LEFT JOIN dossier_reconciliation_document_invoice di ON di.recon_document_id = d.recon_document_id
           WHERE d.line_id = rl.line_id
        ) docs ON TRUE
-      WHERE c.dossier_id = $1 AND c.status = 'APPROVED_LOCKED'
-      ORDER BY cl.line_no, cl.costing_line_id`,
-    [dossierId, reconciliationId, costingRepo.COMMITTING_STATUSES, costingRepo.PENDING_STATUSES, PAID_STATUSES],
+      WHERE ($1::uuid[] IS NULL OR c.dossier_id = ANY($1)) AND c.status = 'APPROVED_LOCKED'
+      ORDER BY c.dossier_id, cl.line_no, cl.costing_line_id`,
+    [dossierIds, costingRepo.COMMITTING_STATUSES, costingRepo.PENDING_STATUSES, PAID_STATUSES],
   );
   return rows;
+}
+
+/**
+ * What left our accounts for these files, in francs: every payment request of the
+ * file. One that pays a supplier's invoice or a purchase order does not name the
+ * file itself, its paper does. Not what went back to a client.
+ */
+async function paidOnFiles(client, { dossierIds = null } = {}) {
+  const { rows } = await client.query(
+    `SELECT f.dossier_id, SUM(cr.disbursed_amount * cr.exchange_rate_to_xaf) AS francs
+       FROM cash_request cr
+       LEFT JOIN supplier_invoice si ON cr.source_kind = 'SUPPLIER_INVOICE' AND si.supplier_invoice_id = cr.source_id
+       LEFT JOIN purchase_order po ON cr.source_kind = 'PURCHASE_ORDER' AND po.po_id = cr.source_id
+       CROSS JOIN LATERAL (SELECT COALESCE(cr.dossier_id, si.dossier_id, po.dossier_id) AS dossier_id) f
+      WHERE f.dossier_id IS NOT NULL AND ($1::uuid[] IS NULL OR f.dossier_id = ANY($1))
+        AND cr.disbursed_amount > 0 AND COALESCE(cr.source_kind, '') NOT IN ('CLIENT_REFUND', 'DEPOSIT_REFUND')
+      GROUP BY f.dossier_id`,
+    [dossierIds],
+  );
+  return new Map(rows.map((r) => [r.dossier_id, Number(r.francs) || 0]));
+}
+
+/** The costs of these files that are on no budget line, in francs: the tray, added up. */
+async function unaccountedOnFiles(client, { dossierIds = null } = {}) {
+  const { rows } = await client.query(
+    `SELECT ce.dossier_id, SUM(${signedAmountSql("ce")}) AS francs
+       FROM cost_entry ce
+      WHERE ($1::uuid[] IS NULL OR ce.dossier_id = ANY($1)) AND ${ON_NO_LINE}
+      GROUP BY ce.dossier_id`,
+    [dossierIds],
+  );
+  return new Map(rows.map((r) => [r.dossier_id, Number(r.francs) || 0]));
 }
 
 /** The file's approved costing, for the header and for the "no costing yet"
@@ -885,7 +932,7 @@ async function settledFiles(client, { since, timeZone }) {
 module.exports = {
   acceptedQuotations, settledFiles,
   get, forDossier, open, setStatus,
-  gridFor, approvedCosting,
+  gridFor, gridOf, paidOnFiles, unaccountedOnFiles, approvedCosting,
   upsertLine, clearLineFields, lineFor, costingLineOnDossier, applyReasonToLines, setDayOnLines, keepVat, vatPaidOn, paidAccount, moneyMoved,
   attachDocument, detachDocument, documentsFor,
   insertSettlement, settlements, stampDossier, bindSettlementStatement,

@@ -31,7 +31,7 @@ module.exports = {
       schema: asks({ dossier_id: idFrom("list_dossiers") }),
       permission: { module: "MOD-76", action: "view" },
       describe:
-        "Budget vs actual for one operations file, per budget line: what the approved costing authorised, what cash requests committed and paid, what was actually spent, the variance and its reason, and the supporting documents. All TTC.",
+        "Budget vs actual for one operations file, per budget line: what the approved costing authorised, what payment requests committed and paid, what was actually spent, the variance and its reason, and the supporting documents. All TTC.",
     },
     {
       key: "list_receipts_owed",

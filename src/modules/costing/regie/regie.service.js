@@ -48,6 +48,7 @@ const { financeAccounts } = require("../../../shared/config/finance-accounts");
 const { heldIn } = require("../../../shared/finance/treasury-account");
 const fx = require("../../../shared/finance/foreign-currency");
 const { moneyText } = require("../../../shared/text/figures");
+const { sameList } = require("../../../shared/db/query-helpers");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const executor = require("../../../services/workflow/executor");
@@ -597,10 +598,17 @@ async function get(client, id) {
   advance.is_aged = rules.isAged(advance, today);
   advance.is_due_soon = rules.isDueSoon(advance, today, pol.warnBeforeWindowDays);
   advance.next = rules.NEXT[advance.state] || [];
-  return advance;
+  return Object.assign(advance, await repo.about(client, id));
 }
 
-const list = (client, q) => repo.list(client, q);
+/** A page of the register, each advance with what is still open on it and the days it has left. */
+async function list(client, q = {}) {
+  const today = q.today || new Date().toISOString().slice(0, 10);
+  const rows = await repo.list(client, q);
+  return sameList(rows, rows.map((r) => ({
+    ...r, open_balance: rules.openBalance(r), days_to_window: rules.daysToWindow(r, today), is_aged: rules.isAged(r, today),
+  })));
+}
 
 /**
  * "My advances" — what THIS holder still owes justification for.
@@ -659,10 +667,16 @@ async function kpis(client, q = {}) {
     "SELECT amount, justified_amount, returned_amount, exchange_rate_to_xaf, issued_on, policy_window_days, state "
       + "FROM regie_advance WHERE state <> 'JUSTIFIED'",
   );
+  // Declarations, and the advances they are on: a total is the number of rows it opens.
   const { rows: [c] } = await client.query(
-    "SELECT COUNT(*)::int AS n FROM regie_claim WHERE status = 'PENDING'",
+    `SELECT COUNT(*)::int AS n, COUNT(DISTINCT regie_advance_id)::int AS advances,
+            (SELECT COUNT(*)::int FROM regie_advance) AS total
+       FROM regie_claim WHERE status = 'PENDING'`,
   );
-  return { ...rules.advanceKpis(rows, today), claims_to_check: Number((c && c.n) || 0) };
+  return {
+    ...rules.advanceKpis(rows, today),
+    total: Number((c && c.total) || 0), to_check_count: Number((c && c.advances) || 0), claims_to_check: Number((c && c.n) || 0),
+  };
 }
 
 /* ── The holder's own advance (My Requests, TRX-73) ─────────────────────────

@@ -179,6 +179,14 @@ function requirePermission(moduleKey, action) {
  * CEO bypasses, same as requirePermission. Also attaches req.capabilities /
  * req.is_line_manager for downstream handlers that want to branch on them.
  */
+const AUTHORITY_REFUSED = {
+  ISSUER: "You need the Authority to Issue to do this. An administrator gives it on your page in Users, under Signing Authorities.",
+  VALIDATOR: "You need the Validating Authority to do this. An administrator gives it on your page in Users, under Signing Authorities.",
+  APPROVER: "You need the Signing Authority to do this. An administrator gives it on your page in Users, under Signing Authorities.",
+  LINE_MANAGER: "Only a line manager can do this. An administrator sets it on your page in Users, under Signing Authorities.",
+};
+const AUTHORITY_MISSING = "You need a signing authority you do not hold to do this. An administrator gives it on your page in Users, under Signing Authorities.";
+
 function requireCapability(code) {
   if (!code || typeof code !== "string") {
     throw new Error("requireCapability: capability code required");
@@ -203,7 +211,7 @@ function requireCapability(code) {
 
     const ok = code === "LINE_MANAGER" ? is_line_manager : capabilities.includes(code);
     if (!ok) {
-      throw new AppError("CAPABILITY_REQUIRED", `Requires the ${code} authority`, 403);
+      throw new AppError("CAPABILITY_REQUIRED", AUTHORITY_REFUSED[code] || AUTHORITY_MISSING, 403, { authority: code });
     }
     return next();
   };
