@@ -1250,7 +1250,7 @@ export function AppShell() {
           {env === "sandbox" && (
             <div
               className={cn(
-                "flex flex-none items-center justify-center gap-2 border-b border-[rgb(var(--warn-fill)_/_0.35)] bg-[rgb(var(--warn-fill)_/_0.14)] px-4 py-2 text-center text-xs font-medium text-[rgb(var(--warn))]",
+                "test-stripes flex flex-none items-center justify-center gap-2 border-b border-[rgb(var(--bad-fill)_/_0.35)] px-4 py-2 text-center text-xs font-semibold text-bad",
                 immersive && "max-md:hidden",
               )}
             >

@@ -118,6 +118,10 @@ const EXEMPT = [
     /^\.call-ring-/,
     "a phone that is ringing: the motion IS the state, and it exists only until the call is answered",
   ],
+  [
+    /^(\[data-lean="(stay|go)"\] )?\.road-/,
+    "the road of a question — the truck SHOWS what the answer pointed at does, and the buttons answer without waiting for it",
+  ],
 ];
 
 /** Tailwind `animation` entries that may loop forever, and why. */
