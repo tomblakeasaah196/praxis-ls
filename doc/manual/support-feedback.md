@@ -55,7 +55,7 @@ them on the same page ([Questionnaires From Praxis](#sf-questionnaires)).
 3. Type a **Summary**: one line that says what is wrong, such as `The proforma PDF prints the wrong due
    date`. It needs at least three characters.
 4. In **Details**, say what happened, what you expected, and the record it happened on, such as a file
-   number.
+   number. You may leave it empty, but the answer comes faster with it.
 5. Add **Screenshots**: drag images onto the box, press **Choose a file**, or copy a picture of your
    screen and press the clipboard button under the box (**Paste an image**), then `Ctrl+V` when it
    reads **Press Ctrl+V now**. Up to 5 images, 10 MB
@@ -66,6 +66,9 @@ them on the same page ([Questionnaires From Praxis](#sf-questionnaires)).
 The screen you were on, and the last error Praxis met on it, are sent with the ticket, so you do not need
 to explain where you were.
 
+A ticket cannot be changed once it is sent. To add or correct something, open it and reply
+([Read and Answer a Ticket](#sf-thread)).
+
 > **Tip:** A screenshot saves a long explanation. On Windows, `Windows+Shift+S` copies a part of the
 > screen; then press the clipboard button (**Paste an image**).
 
@@ -75,7 +78,8 @@ to explain where you were.
 |---|---|---|
 | Ticket sent. Praxis answers in the ticket and in your notifications. | Your ticket reached the Praxis team. | Nothing. Press **Open** to see it. |
 | That file is 12.4 MB. The limit here is 10 MB. | The image is too large. | Take a smaller screenshot, or crop it. |
-| That file type isn't accepted here: choose a file instead. | Only images can be sent: PNG, JPEG, WebP or GIF. | Send a screenshot of the document instead. |
+| Only images can be attached: JPEG, PNG, WebP or GIF. | The file you chose is not an image. | Send a screenshot of the document instead. |
+| That file type isn't accepted here: choose a file instead. | What you pasted is not an image Praxis accepts. | Send a screenshot of the document instead. |
 | No image on the clipboard. Copy one with Ctrl+C first, or choose a file. | There was no picture to paste. | Copy a picture of the screen first, then press **Paste an image** again. |
 | **Send to Praxis** cannot be pressed | The summary is shorter than three characters, or a screenshot is still uploading. | Finish the summary, or wait for **Upload complete**. |
 
@@ -91,7 +95,7 @@ answered last come first, and the list stops at 200. Open it from **Monitor**, t
 | Column | What it shows |
 |---|---|
 | **Ticket** | Its summary, with the first words of its details under it |
-| **Type** | What kind of ticket it is, such as **Bug** or **Feature** |
+| **Type** | What kind of ticket it is, in a short name such as **Bug** or **Feature**. **Comms** is Communication & Notifications, and **Request** is Something Else |
 | **Status** | Where it is ([Statuses](#sf-statuses)) |
 | **Raised By** | Who sent it |
 | **Raised** | The day it was sent |
@@ -110,7 +114,7 @@ Tickets are your company's real tickets in LIVE and in TEST alike.
 
 | Status | What it means | Are you told? |
 |---|---|---|
-| **New** | Sent. The Praxis team has not opened it yet | |
+| **New** | Sent, or opened again by a reply. The Praxis team has not opened it yet | |
 | **Received** | The Praxis team has read it and it is in their queue | |
 | **In Progress** | The Praxis team is working on it | Yes: "Praxis is working on your ticket" |
 | **Resolved** | Fixed, or answered | Yes: "Your ticket is resolved" |
@@ -134,7 +138,11 @@ Support Tickets in [Notifications](/workspace/notifications?tab=preferences).
    who wrote it: **Praxis Team**, **You**, or the colleague's name, with the day and time.
 3. Press a screenshot to see it full size.
 4. To answer, type in **Reply**. Add **Screenshots (optional)** the same way as in a new ticket.
-5. Press **Send Reply**. Your answer is added to the ticket and the Praxis team sees it.
+5. Press **Send Reply**. Your answer is added to the ticket and the Praxis team sees it. The button stays grey until
+   you have typed something, even when you added a screenshot.
+
+A reply to a ticket that is **Resolved** or **Declined** opens it again: it goes back to **New**. So reply when the
+problem is still there, and send a new ticket for another problem.
 
 **No replies yet. When the Praxis team answers, it appears here, and in your notifications.** shows
 until the first answer.
@@ -147,9 +155,11 @@ When a ticket is **Resolved** or **Declined**, tell the Praxis team how well it 
 two seconds and it tells the team what to do better.
 
 1. Press the ticket in the list to open it, then **Rate the Fix** at the bottom of it.
-2. **Rate This Resolution** opens. Press the stars, from one to five. ![Rating the fix](shot:sf-rate)
+2. **Rate This Resolution** opens with five stars already chosen. Press the star you want, from one to five. ![Rating the fix](shot:sf-rate)
 3. Press **Submit Rating**. The ticket is there again, and the stars show in
    **Rating** in the list.
+
+A ticket is rated once, by one person of your company, and the rating cannot be changed afterwards.
 
 [Watch: rating the fix](video:mt2-support@02:58)
 
@@ -223,7 +233,7 @@ Change what you need and press **Send My Answers** again.
 
 ### Forward a Questionnaire to Colleagues {#sf-forward}
 
-An administrator of your company can send a questionnaire that is still open to colleagues who use the
+An administrator of your company (your CEO, or someone with an administrator's role) can send a questionnaire that is still open to colleagues who use the
 feature. **Forward to Colleagues** shows only to an administrator.
 
 1. Open the questionnaire and press **Forward to Colleagues**.
@@ -232,7 +242,8 @@ feature. **Forward to Colleagues** shows only to an administrator.
 3. Beside each colleague you ticked, pick the language they are asked in: **English** or **Français**. It
    starts as the questionnaire's language.
 4. Press **Forward to** and the number of colleagues you ticked. Each one is told in their notifications
-   and by an email with the link and the questions, in the language you picked.
+   and by an email with the link and the questions, in the language you picked. A message says how many colleagues
+   it was forwarded to.
 
 #### Messages You May See
 
@@ -242,6 +253,7 @@ feature. **Forward to Colleagues** shows only to an administrator.
 | Thank you. Your answers went to the Praxis team. | Your answers reached the Praxis team. | Nothing. |
 | This questionnaire is closed | The Praxis team closed it, or its last day has passed. | Nothing. The answers you sent are kept. |
 | This questionnaire was not sent to your organisation. | The link is for a questionnaire your company did not receive. | Ask whoever shared the link. |
+| No colleague matches your search. | Nobody has that name, or the name is spelled another way. | Type fewer letters of the name. |
 | Everyone found here has already been asked. | Every colleague the search found was asked already. | Search for someone else. |
 | Your feedback on Mail, please | A notification: the Praxis team asks for your answers about a feature, here Mail. | Press it to open the questionnaire. |
 | Reminder: your feedback on Mail | A notification: the questionnaire still waits for your answers. | Press it and answer. |
