@@ -736,6 +736,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_VOIDABLE` | 409 | — |
 | `NOT_WAITING` | 422 | — |
 | `NOT_YOURS` | 403 | `PERMISSION_DENIED` |
+| `NOT_YOURS_TO_ACKNOWLEDGE` | — | — |
 | `NOT_YOURS_TO_CONFIRM` | 403 | — |
 | `NOT_YOURS_TO_DECIDE` | — | — |
 | `NOT_YOUR_FILE` | 403 | — |

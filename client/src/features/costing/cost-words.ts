@@ -3,9 +3,10 @@
  * comes from. A file's list of costs and the reconciliation's tray both say it
  * this way, so one cost reads the same on both.
  */
-import { localName, tr } from "@/lib/i18n";
+import { localName, tr, tv } from "@/lib/i18n";
 import { lineName, readerName } from "@/lib/dict-label";
-import type { CostOrigin, ReconLine } from "@/lib/costing-api";
+import { money } from "@/lib/format";
+import type { CostOrigin, NotInBooks, ReconLine } from "@/lib/costing-api";
 
 /** The kinds the server writes by itself. Anything else was typed by a person
  *  and is shown as typed. */
@@ -49,3 +50,9 @@ export const budgetLineName = (line: Parameters<typeof lineName>[0] & Pick<Recon
 /** The four words of Cost Tracking in a sentence, for the ⓘ beside its title. */
 export const moneyWords = () =>
   tr("Budget is the approved costing, with the suppliers' VAT. Paid Out is the cash given on payment requests. Spent is what receipts and suppliers' invoices say. Left is the budget less what was paid out.");
+
+/** What was spent and no entry carries, said with its reason; empty when there is none. */
+export const notInBooks = ({ spent_above_cash: above = 0, spent_unpaid: unpaid = 0 }: NotInBooks, currency: string) => ({
+  above: above > 0 ? tv("{{amount}} spent above the cash given, paid by the officer.", { amount: money(above, currency) }) : "",
+  unpaid: unpaid > 0 ? tv("{{amount}} does not go into the books: no payment request covers it.", { amount: money(unpaid, currency) }) : "",
+});

@@ -238,7 +238,7 @@ export function RecordSheet({
                   {eyebrow}
                 </p>
               )}
-              <RadixDialog.Title className="truncate text-base font-semibold text-foreground">
+              <RadixDialog.Title className="break-words text-base font-semibold text-foreground">
                 {title}
               </RadixDialog.Title>
             </div>

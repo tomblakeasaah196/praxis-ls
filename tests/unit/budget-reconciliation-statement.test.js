@@ -106,7 +106,7 @@ function fakeClient({
         dossier_id: DOSSIER, ref: "SBX-2026-0001", title: "Import 40ft", entity_id: UUID(99), client_id: UUID(30),
         client_name: "Exemple Trading SARL", client_niu: "P01", client_rccm: null, service_en: "Sea freight import", service_fr: "Fret maritime import",
       }] };
-      if (/FROM app_user WHERE user_id = ANY/.test(sql)) return {
+      if (/FROM person_seen WHERE user_id = ANY/.test(sql)) return {
         rows: (params[0] || []).filter(Boolean).map((id) => ({ user_id: id, full_name: id === UUID(80) ? "Jean Mballa" : "Alice Ngo" })),
       };
       // The grid projection — identified by the recon-line LEFT JOIN and its
@@ -159,10 +159,57 @@ describe("statementData — one model, two renderings", () => {
     }
   });
 
+  it("says what was spent above the cash given, and who paid it", async () => {
+    const data = await statement.statementData(fakeClient({ grid: [gridRow({ disbursed: 168000, advanced: 168000 })] }), { dossierId: DOSSIER });
+    const { en, fr } = data.findings[1].answer;
+    expect(en.replace(/\s/g, " ")).toBe("Yes, and 1,250 XAF was spent above the cash given, paid by the officer.");
+    expect(fr.replace(/\s/g, " ")).toBe("Oui, et 1 250 XAF ont été dépensés au-delà des espèces remises, payés par l'agent.");
+  });
+
+  it("says what no payment request covers, so what the books will not hold", async () => {
+    const answer = async (over) => {
+      const data = await statement.statementData(fakeClient({ grid: [gridRow(over)] }), { dossierId: DOSSIER });
+      return Object.values(data.findings[1].answer).map((a) => a.replace(/\s/g, " "));
+    };
+    expect(await answer({ disbursed: 0, advanced: 0 })).toEqual([
+      "Aucun argent n'est encore sorti pour ce dossier. 169 250 XAF n'entrent pas en comptabilité : aucune demande de décaissement ne les couvre.",
+      "No cash has left for this file yet. 169,250 XAF does not go into the books: no payment request covers it.",
+    ]);
+    expect((await answer({ disbursed: 168000, advanced: 0 }))[1]).toBe(
+      "Yes: what was not spent was handed back. 1,250 XAF does not go into the books: no payment request covers it.",
+    );
+  });
+
+  it("opens as a spreadsheet, with the same figures as the paper", async () => {
+    const c = fakeClient({ grid: [gridRow({ disbursed: 168000, advanced: 168000 }), gridRow({ costing_line_id: UUID(77), line_no: 2, disbursed: 0, advanced: 0 })] });
+    const { buffer } = await statement.statementXlsx(c, { dossierId: DOSSIER });
+    const book = new (require("exceljs").Workbook)();
+    await book.xlsx.load(buffer);
+    const said = new Map();
+    book.eachSheet((sheet) => sheet.eachRow((r) => said.set(String(r.getCell(1).value), r.getCell(2).value)));
+    expect(said.get("Still to account for")).toBe("0");
+    expect(said.get("Spent above the cash given, paid by the officer")).toBe("1250");
+    expect(said.get("Not in the books: no payment request covers it")).toBe("169250");
+  });
+
   it("falls back to the storage file name when the uploader wrote no note", async () => {
     const c = fakeClient({ docs: [{ ...proofDocs[0], note: null }] });
     const data = await statement.statementData(c, { dossierId: DOSSIER });
     expect(data.lines[0].proofs).toEqual(["proof-scnn-1.pdf"]);
+  });
+
+  it("is the paper of the round that was settled, and a new one once the file is opened again", async () => {
+    const settlements = [{ revision: 1, statement_doc_id: mockDOC_UUID, settled_at: "2026-09-06T08:00:00Z" }];
+    const read = async (header) => {
+      const { statement_doc_id: paper, settled_at: day, settled_by_name: by } = await statement.statementData(fakeClient({ header: headerRow(header), settlements }), { dossierId: DOSSIER });
+      return [paper, day, by];
+    };
+    const last = { settled_at: "2026-09-06T08:00:00Z", settled_by: UUID(81) };
+    expect(await read({ status: "SETTLED", ...last })).toEqual([mockDOC_UUID, "2026-09-06T08:00:00Z", "Alice Ngo"]);
+    // The day and the name of the last settlement stay on the record: this round is not settled.
+    expect(await read({ revision: 2, ...last })).toEqual([null, null, null]);
+    await statement.sendStatement(fakeClient({ header: headerRow({ revision: 2 }), settlements }), { dossierId: DOSSIER, actor: { user_id: UUID(81) } });
+    expect(pdf.renderAndStore).toHaveBeenCalledTimes(1);
   });
 
   it("binds the settled round to its statement — write-once, revision-scoped", async () => {
