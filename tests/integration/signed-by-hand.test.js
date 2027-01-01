@@ -63,10 +63,20 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
   }
   const choosesPaper = (p) => signing.complete(c, { token: p.token, presetCode: "PRINT_SIGN" });
   /** The suite is one transaction, so one moment: what came before must read as earlier. */
-  const later = () => c.query("UPDATE signature_ingest SET created_at = created_at - interval '1 minute'");
+  const later = async () => {
+    for (const table of ["signature_ingest", "signature_otp"]) await c.query(`UPDATE ${table} SET created_at = created_at - interval '1 minute'`);
+  };
+  const codeIn = (m) => String(m.text).match(/^\d{6}$/m)[0];
+  /** The code emailed to whoever sends it back (SIG-33). */
+  const asksCode = async (p, fullName = "Paul Example") => {
+    await signing.sendOtp(c, { token: p.token, fullName, purpose: "copy" });
+    return codeIn(mails.at(-1));
+  };
+  /** One copy, one code, whatever its number of pages. */
   const sends = async (p, file = photo()) => {
     await later();
-    return signing.sendCopy(c, { token: p.token, file, slug: "citenant" });
+    p.code = p.code || await asksCode(p);
+    return signing.sendCopy(c, { token: p.token, file, slug: "citenant", fullName: "Paul Example", code: p.code });
   };
   const page = (p) => signing.resolve(c, { token: p.token });
   const waiting = async (p) => (await requests.list(c, { entityRef: p.ref }))[0].returned_copy;
@@ -171,6 +181,57 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
     expect((await refuses(copies.confirm(c, { ingestId: copy.ingest_id, actor: ours }))).code).toBe("COPY_ANSWERED");
   });
 
+  test("a person in copy sends nothing back in the client's name: a name, and the code emailed to them (SIG-33)", async () => {
+    const director = { full_name: "Diana Example", role: "Director", email: `diana.${tag}@client.test` };
+    await require("../../src/modules/master/party_signatory/party_signatory.service").add(c, { party: { kind: "client", id: clientId }, data: { ...director, papers: [] }, actor: ours });
+    const [p, other] = [await sent("transit_order", "TRANSIT_ORDER"), await sent("transit_order", "TRANSIT_ORDER")];
+    await choosesPaper(p);
+    await choosesPaper(other);
+    const before = (await told()).length;
+    const tries = async (more) => (await refuses(signing.sendCopy(c, { token: p.token, file: photo(), slug: "citenant", ...more })) || {}).code;
+    const fullName = director.full_name;
+
+    // As the live version let it through: nobody's name, and no code.
+    expect(await tries()).toBe("NAME_REQUIRED");
+    expect(await tries({ fullName })).toBe("OTP_REQUIRED");
+    expect(await tries({ fullName, code: "123456" })).toBe("OTP_NOT_ISSUED");
+    // Their own name: the code is not theirs to read, it goes where the paper was sent.
+    await asksCode(p, "Curious Colleague");
+    expect(mails.at(-1).to).toBe(`paul.${tag}@client.test`);
+    expect(mails.at(-1)).toMatchObject({ subject: expect.stringMatching(/your code to send the signed copy/i), text: expect.stringMatching(/the signed copy of “Transit order/) });
+    expect(mails.at(-1).text).not.toMatch(/This code (signs|refuses)/);
+    // Another paper's code, one that is wrong, and one emailed for something else.
+    const theirs = await asksCode(other, fullName);
+    const mine = await asksCode(p, fullName);
+    expect(mails.at(-1).to).toBe(director.email);
+    if (theirs !== mine) expect(await tries({ fullName, code: theirs })).toBe("OTP_INVALID");
+    expect(await tries({ fullName, code: mine === "000000" ? "111111" : "000000" })).toBe("OTP_INVALID");
+    expect(await tries({ fullName: "Curious Colleague", code: mine })).toBe("OTP_REQUIRED");
+    expect((await refuses(signing.verifyOtp(c, { token: p.token, code: mine }))).code).toBe("OTP_INVALID");
+    await signing.sendOtp(c, { token: p.token, fullName, purpose: "decline" });
+    expect(await tries({ fullName, code: codeIn(mails.at(-1)) })).toBe("OTP_INVALID");
+    // Nothing was kept, and nobody was told.
+    expect(await waiting(p)).toBeNull();
+    expect(await one("SELECT count(*)::int AS n FROM document_vault WHERE entity_ref = $1", [p.ref])).toEqual({ n: 0 });
+    expect((await told()).length).toBe(before);
+
+    // Ten minutes on, a code of its own.
+    await c.query("UPDATE signature_otp SET created_at = created_at - interval '11 minutes', expires_at = now() - interval '1 minute' WHERE party_id = $1", [p.party]);
+    const code = await asksCode(p, fullName);
+    await signing.sendCopy(c, { token: p.token, file: photo(), slug: "citenant", fullName, code });
+    // The next page goes under the same code, and under no other.
+    expect(await tries({ fullName, code: code === "000000" ? "111111" : "000000" })).toBe("OTP_INVALID");
+    await later();
+    await signing.sendCopy(c, { token: p.token, file: photo("page 2.png"), slug: "citenant", fullName, code });
+    // Half an hour later it is nobody's pass any more.
+    await c.query("UPDATE signature_otp SET verified_at = now() - interval '31 minutes' WHERE party_id = $1 AND verified_at IS NOT NULL", [p.party]);
+    expect(await tries({ fullName, code })).toBe("OTP_NOT_ISSUED");
+    expect((await waiting(p)).files.map((f) => f.name)).toEqual(["signed.png", "page 2.png"]);
+    expect((await told()).at(-1).title).toMatch(/^Diana Example sent back the signed copy/);
+    expect((await one("SELECT after_json AS after FROM immutable_ledger WHERE entity_ref = $1 AND action = 'document_signature.scanned_returned' LIMIT 1", [p.ref])).after)
+      .toMatchObject({ sent_by: director.full_name, sent_to: director.email, otp_id: expect.any(String) });
+  });
+
   test("the officer of the file and the salesperson are told as well as the sender, each once", async () => {
     const person = async (name) => (await one(
       "INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, $2, 'x', 'ACTIVE') RETURNING user_id", [`${name}.${tag}@example.test`, name],
@@ -253,6 +314,7 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
     const copy = await waiting(p);
     await c.query("UPDATE signature_request SET requires_signatory = false WHERE request_id = $1", [p.request]);
     mails.length = 0;
+    await later();
     await signing.sendOtp(c, { token: p.token, fullName: "Paul Example" });
     await signing.verifyOtp(c, { token: p.token, code: String(mails[0].text).match(/^\d{6}$/m)[0] });
     await signing.complete(c, { token: p.token, presetCode: "STAMP", fullName: "Paul Example" });

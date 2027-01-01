@@ -289,7 +289,7 @@ async function windowFor(client, { ctx, docType, entityRef, offers }) {
  * AND its number, and the company it signs for (E2E-25). A reader who was not
  * expecting it is told what to do (reply) rather than left to guess.
  */
-function otpEmail({ party, request, code, tenantName, language, docNumber = null, company = null, brand = null, markChange = false, theirs = null }) {
+function otpEmail({ party, request, code, tenantName, language, docNumber = null, company = null, brand = null, markChange = false, purpose = "sign", theirs = null }) {
   const lang = language === "fr" ? "fr" : "en";
   const type = labelOf(request, lang);
   const doc = docNumber ? `${type} ${docNumber}` : type;
@@ -312,6 +312,45 @@ function otpEmail({ party, request, code, tenantName, language, docNumber = null
       notes: [t({
         fr: "Si vous n'avez rien demandé, ne saisissez pas ce code, changez votre mot de passe et prévenez votre administrateur.",
         en: "If you did not ask for this, do not enter the code. Change your password and tell your administrator.",
+      }, lang)],
+    }, { brand, company: who });
+  }
+  // Asked for to refuse (SIG-30). It says so, and says what to do to whoever did
+  // not ask: somebody else opened the link and pressed Decline.
+  if (purpose === "decline") {
+    return dressed({
+      lang, code,
+      subject: subjectOf({ doc: type, docNumber, ask: "REFUSAL_CODE", lang, brand }),
+      heading: t({ fr: "Votre code pour refuser", en: "Your code to refuse" }, lang),
+      preheader: doc,
+      lead: [
+        greetingFor(party, request, lang, theirs),
+        t(who
+          ? { fr: `Ce code refuse « ${doc} » de ${who}. Il expire dans ${OTP.TTL_MINUTES} minutes.`, en: `This code refuses “${doc}” from ${who}. It expires in ${OTP.TTL_MINUTES} minutes.` }
+          : { fr: `Ce code refuse « ${doc} ». Il expire dans ${OTP.TTL_MINUTES} minutes.`, en: `This code refuses “${doc}”. It expires in ${OTP.TTL_MINUTES} minutes.` }, lang),
+      ],
+      notes: [t({
+        fr: "Si vous ne voulez pas refuser ce document, ne saisissez pas ce code et ne le donnez à personne : rien ne change. Répondez à cet e-mail pour nous le dire.",
+        en: "If you do not want to refuse this document, do not enter this code or give it to anybody: nothing changes. Reply to this message to tell us.",
+      }, lang)],
+    }, { brand, company: who });
+  }
+  // And to send back the copy signed by hand (SIG-33).
+  if (purpose === "copy") {
+    return dressed({
+      lang, code,
+      subject: subjectOf({ doc: type, docNumber, ask: "COPY_CODE", lang, brand }),
+      heading: t({ fr: "Votre code pour envoyer la copie signée", en: "Your code to send the signed copy" }, lang),
+      preheader: doc,
+      lead: [
+        greetingFor(party, request, lang, theirs),
+        t(who
+          ? { fr: `Ce code permet d'envoyer à ${who} la copie signée de « ${doc} ». Il expire dans ${OTP.TTL_MINUTES} minutes.`, en: `This code sends ${who} the signed copy of “${doc}”. It expires in ${OTP.TTL_MINUTES} minutes.` }
+          : { fr: `Ce code permet d'envoyer la copie signée de « ${doc} ». Il expire dans ${OTP.TTL_MINUTES} minutes.`, en: `This code sends the signed copy of “${doc}”. It expires in ${OTP.TTL_MINUTES} minutes.` }, lang),
+      ],
+      notes: [t({
+        fr: "Si vous ne renvoyez pas de copie signée, ne saisissez pas ce code et ne le donnez à personne : rien ne change. Répondez à ce message pour nous prévenir.",
+        en: "If you are not sending back a signed copy, do not enter this code or give it to anybody: nothing changes. Reply to this message to tell us.",
       }, lang)],
     }, { brand, company: who });
   }

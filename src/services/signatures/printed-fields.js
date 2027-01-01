@@ -204,6 +204,10 @@ function read(list, data) {
 
 const digest = (v) => crypto.createHash("sha256").update(JSON.stringify(plain(v))).digest("hex");
 
+const BLANK = digest(null);
+/** Was this field of the paper's own empty on the page that was signed? */
+const wasBlank = (signed, name) => Boolean(signed && signed.printed && signed.printed.own && signed.printed.own[name] === BLANK);
+
 /** Does this type print more than its figures and parties carry? */
 const isListed = (docType) => PRINTED.has(docType);
 const cardOf = (docType) => PRINTED.get(docType).card;
@@ -217,4 +221,4 @@ function printed(docType, data) {
   };
 }
 
-module.exports = { PRINTED, printed, isListed, cardOf, plain };
+module.exports = { PRINTED, printed, wasBlank, isListed, cardOf, plain };

@@ -2,8 +2,8 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { FilePicker } from "@/components/ui/file-input";
 import { UploadList } from "@/components/ui/upload-list";
-import { Button } from "@/components/ui/button";
 import { DocumentIcon } from "@/components/ui/icons";
+import { ProveIt, type Who } from "@/components/signing/prove-it";
 import { useUpload } from "@/lib/use-upload";
 import { sendSignedCopy, type SignLink } from "@/lib/sign-api";
 
@@ -11,26 +11,17 @@ import { sendSignedCopy, type SignLink } from "@/lib/sign-api";
  * "Send the Signed Copy" (SIG-27, owner, 31/12/2026). They used to be told to
  * answer the email: the scan reached a mailbox, and somebody had to file it.
  * Every page is previewed, reduced and sent with its progress (CLAUDE.md, client
- * rule three), one file at a time.
+ * rule three), one file at a time, all of them under one name and one code
+ * (SIG-33).
  */
 const TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
 const EXTENSIONS = [".pdf", ".png", ".jpg", ".jpeg", ".webp"];
 const MAX_BYTES = 10 * 1024 * 1024;
 
-export function SendSignedCopy({
-  link,
-  explain,
-  onSent,
-  onStale,
-}: {
-  link: SignLink;
-  /** Why a refused step failed, in the reader's words, and whether the page has to be read again. */
-  explain: (e: unknown) => { message: string; stale: boolean };
-  onSent: () => void;
-  onStale: () => void;
-}) {
+type Props = Pick<React.ComponentProps<typeof ProveIt>, "signer" | "ask" | "explain" | "onDone" | "onStale">;
+
+export function SendSignedCopy({ link, ...rest }: Props & { link: SignLink }) {
   const { t } = useTranslation();
-  const [error, setError] = React.useState<string | null>(null);
   // The one rule answers whatever breaks it.
   const rule = t("site.sign.copyTypes");
   const upload = useUpload({
@@ -48,26 +39,22 @@ export function SendSignedCopy({
     },
   });
 
-  const send = async () => {
-    const files = upload.items.filter((it) => it.file && it.state === "ready");
-    if (!files.length) return;
-    setError(null);
+  const ready = upload.items.filter((it) => it.file && it.state === "ready");
+  const send = async (who: Who) => {
+    const files = ready;
     upload.setProgress(0);
     const arrived: string[] = [];
     try {
       for (const it of files) {
-        await sendSignedCopy(link, it.file as File, (pct) => upload.setProgress(Math.round((arrived.length * 100 + pct) / files.length)));
+        await sendSignedCopy(link, who, it.file as File, (pct) => upload.setProgress(Math.round((arrived.length * 100 + pct) / files.length)));
         arrived.push(it.id);
       }
       upload.setProgress(100, true);
-      onSent();
     } catch (e) {
       // What has arrived is not sent twice: only the rest stays, to try again.
       upload.rewind();
       arrived.forEach(upload.remove);
-      const why = explain(e);
-      setError(why.message);
-      if (why.stale) onStale();
+      throw e;
     }
   };
 
@@ -92,14 +79,7 @@ export function SendSignedCopy({
         <span className="text-xs text-muted-foreground">{rule}</span>
       </div>
       <UploadList upload={upload} />
-      {error ? <p role="alert" className="text-sm font-medium text-[rgb(var(--bad))]">{error}</p> : null}
-      {upload.count ? (
-        <div>
-          <Button onClick={() => void send()} disabled={upload.busy} loading={upload.items.some((it) => it.state === "uploading")}>
-            {t("site.sign.copyTitle")}
-          </Button>
-        </div>
-      ) : null}
+      {upload.count ? <ProveIt {...rest} ready={ready.length > 0 && !upload.busy} send={t("site.sign.copyTitle")} act={send} /> : null}
     </div>
   );
 }

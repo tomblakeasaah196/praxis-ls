@@ -272,13 +272,18 @@ async function bumpOtpAttempt(client, otpId) {
   return rows[0] || null;
 }
 
-/** The same challenge, a new code. `sentTo`: another person on the list may now be the one signing (16670). */
-async function resendOtp(client, { otpId, codeHash, expiresAt, sentTo = null }) {
+/**
+ * The same challenge, a new code. `sentTo`: another person on the list may now
+ * be the one signing (16670). `contentHash`: the new code may answer the other
+ * question, to refuse and not to sign (SIG-30); the one it replaces is dead.
+ */
+async function resendOtp(client, { otpId, codeHash, expiresAt, sentTo = null, contentHash = null }) {
   const { rows } = await client.query(
     `UPDATE signature_otp
-        SET code_hash = $2, expires_at = $3, sent_to = COALESCE($4, sent_to), resends = LEAST(resends + 1, 3)
+        SET code_hash = $2, expires_at = $3, sent_to = COALESCE($4, sent_to), content_hash = COALESCE($5, content_hash),
+            resends = LEAST(resends + 1, 3)
       WHERE otp_id = $1 RETURNING ${OTP_COLS}`,
-    [otpId, codeHash, expiresAt, sentTo],
+    [otpId, codeHash, expiresAt, sentTo, contentHash],
   );
   return rows[0] || null;
 }
@@ -301,12 +306,13 @@ async function markOtpVerified(client, otpId) {
   return rows[0] || null;
 }
 
-/** Every challenge behind a request's signatures. The certificate prints these. */
+/** Every challenge behind a request's signatures. The certificate prints these, and not a code asked for to refuse. */
 async function otpsForRequest(client, requestId) {
   const { rows } = await client.query(
     `SELECT ${qualify(OTP_COLS, "o")}, p.full_name, p.sequence_no
        FROM signature_otp o
        JOIN signature_party p ON p.party_id = o.party_id
+       JOIN signature_request r ON r.request_id = p.request_id AND r.content_hash = o.content_hash
       WHERE p.request_id = $1
       ORDER BY p.sequence_no, o.created_at`,
     [requestId],

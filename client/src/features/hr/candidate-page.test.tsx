@@ -50,13 +50,16 @@ vi.mock("./candidate/use-composer", async () => {
   const React = await import("react");
   return {
     useComposer: (_id: string, onSent?: () => void) => {
-      const [email, setEmail] = React.useState<{ subject: string } | null>(null);
+      const [email, setEmail] = React.useState<{ subject: string; copiesHint?: string } | null>(null);
       return {
-        open: (e: { subject: string }) => setEmail(e),
+        open: (e: { subject: string }, more?: { copiesHint?: string }) => setEmail({ ...e, ...more }),
         element: email ? (
-          <button type="button" onClick={() => { onSent?.(); setEmail(null); }}>
-            {`Probe Send: ${email.subject}`}
-          </button>
+          <>
+            <button type="button" onClick={() => { onSent?.(); setEmail(null); }}>
+              {`Probe Send: ${email.subject}`}
+            </button>
+            {email.copiesHint}
+          </>
         ) : null,
       };
     },
@@ -254,6 +257,8 @@ describe("CandidatePage", () => {
       const user = await ask();
       await user.click(screen.getByRole("button", { name: "Continue to Email" }));
       expect(await screen.findByRole("button", { name: "Probe Send: Documents" })).toBeInTheDocument();
+      // Whoever is added in Cc opens the candidate's own link (MAI-43).
+      expect(screen.getByText("People in copy open the same link and can send papers too.")).toBeInTheDocument();
       expect(screen.queryByText("Link Ready")).not.toBeInTheDocument();
     });
 
@@ -289,6 +294,7 @@ describe("CandidatePage", () => {
       await user.click(await screen.findByRole("button", { name: /^Email$/ }));
       choose(await screen.findByLabelText("Start From"), "interview_invite");
       await user.click(screen.getByRole("button", { name: "Open Composer" }));
+      expect(screen.queryByText(/People in copy open the same link/)).toBeNull();
       await user.click(await screen.findByRole("button", { name: "Probe Send: Interview for Customs Officer" }));
       expect(candidateApi.updateInterview).toHaveBeenCalledWith(ID, "i-next", { invite_sent: true });
     });

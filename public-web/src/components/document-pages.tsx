@@ -86,14 +86,14 @@ export function DocumentPages({
   );
 }
 
-/** The usual words, from a page's own dictionary section (`<section>.pages.*`), with the button both links share. */
-export function useDocumentPagesWords(section: string): DocumentPagesWords {
+/** The usual words, which both links share (components/signing/signing-copy.ts). */
+export function useDocumentPagesWords(): DocumentPagesWords {
   const { t } = useTranslation();
   return {
-    page: (n, total) => t(`${section}.pages.page`, { n, total }),
-    loading: t(`${section}.pages.loading`),
-    failed: t(`${section}.pages.failed`),
-    more: t(`${section}.pages.more`),
+    page: (n, total) => t("site.signing.pages.page", { n, total }),
+    loading: t("site.signing.pages.loading"),
+    failed: t("site.signing.pages.failed"),
+    more: t("site.signing.pages.more"),
     retry: t("common.retry"),
     download: t("site.signing.download"),
   };

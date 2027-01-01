@@ -31,6 +31,11 @@
  * to that person's own address. `me` stays who opened the offer, which is how
  * their request is found again.
  *
+ * WHO MAY REFUSE (SIG-30). Refusing is proved the same way, in the same two
+ * steps: `startDecline` sends the code, `decline` takes it. Somebody not on the
+ * list may still say no, from the address the offer was sent to (`me.email` is
+ * that address when the caller has one), because saying no commits nobody.
+ *
  * One kit per document type — `signingKit({ docType, refOf, senderOf })` —
  * so a proposal and a quotation are signed by the same code, and a fix to one
  * is a fix to both.
@@ -58,6 +63,10 @@ const signingUnavailable = () => new AppError(
 
 /** The two cards a signed-in client can complete here: the other one goes to paper. */
 const DIGITAL = ["STAMP", "DRAWN"];
+/** Nobody refuses an offer without saying who they are. */
+function assertNamed(me) {
+  if (String(me.full_name || "").trim().length < 2) throw new AppError("NAME_REQUIRED", "Enter your full name first. The code is for the person who answers.", 422);
+}
 const langOf = (lang) => (String(lang || "").toLowerCase().startsWith("fr") ? "fr" : "en");
 
 /**
@@ -140,18 +149,11 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
     return signatories.assertListed(c, { docType, entityRef: refOf(id), fullName: me.full_name, sentTo: me.email });
   }
 
-  /** Open (or reuse) the signing request and email the code. */
+  /** Open (or reuse) this person's signing request: a token for it, used and forgotten inside one request. */
   // `sourceRef` names where the counterparty's address is on file when it is
   // not a portal grant: the public quotation link passes the address the
   // quotation was SENT to (`quotation_sent_to:<id>`), which staff typed on Send.
-  async function start(c, { row, id, me, grantId = null, lang = "en", tenantName = "", sourceRef = null }) {
-    // E2E-04: without the signing secret the code cannot be sent. Said before
-    // anything is opened, in words the client can act on, never a bare 500.
-    if (!tokens.signingReady()) throw signingUnavailable();
-    const cards = await digitalCards(c, langOf(lang));
-    if (!cards.length) throw new AppError("ESIGN_UNAVAILABLE", "Online signing is not available for this document", 409);
-    const listed = await mustBeListed(c, { row, id, me });
-
+  async function opened(c, { row, id, me, grantId = null, lang = "en", sourceRef = null }) {
     let party = await openParty(c, { id, email: me.email });
     if (party && party.status === "PENDING") {
       // Created but never sent (an earlier attempt stopped half-way): send it now.
@@ -184,8 +186,22 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
       party = await openParty(c, { id, email: me.email });
       if (!party) throw new AppError("SIGNING_CLOSED", "The signature request could not be opened", 409);
     }
+    return { party, token: await tokenFor(c, party.party_id) };
+  }
 
-    const token = await tokenFor(c, party.party_id);
+  /** E2E-04: without the signing secret the code cannot be sent. Said before
+   *  anything is opened, in words the client can act on, never a bare 500. */
+  async function assertCodes(c, lang) {
+    if (!tokens.signingReady()) throw signingUnavailable();
+    const cards = await digitalCards(c, langOf(lang));
+    if (!cards.length) throw new AppError("ESIGN_UNAVAILABLE", "Online signing is not available for this document", 409);
+  }
+
+  /** Open the signing request and email the code. */
+  async function start(c, { row, id, me, grantId = null, lang = "en", tenantName = "", sourceRef = null }) {
+    await assertCodes(c, lang);
+    const listed = await mustBeListed(c, { row, id, me });
+    const { party, token } = await opened(c, { row, id, me, grantId, lang, sourceRef });
     const view = await signing.resolve(c, { token, lang: langOf(lang) });
     const code = await signing.sendOtp(c, { token, lang: langOf(lang), fullName: me.full_name || party.full_name, ...(await named(c, id, langOf(lang), tenantName)) });
     return {
@@ -230,15 +246,37 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
     return { ...signed, by: { name: who.full_name || me.full_name || null, role: who.party_role || partyRole, email: who.email || me.email } };
   }
 
-  /** A decline closes the person's open signing request with the same reason. */
-  async function declineOpen(c, { id, me, reasonCode, note = null, lang = "en" }) {
-    const party = await openParty(c, { id, email: me.email });
-    if (party) {
-      await signing.declineSigning(c, { token: await tokenFor(c, party.party_id), reasonCode, note, lang: langOf(lang) });
-    }
+  /** Refuse, step 1: the code, to somebody on the list or to the address this was sent to (SIG-30). Asked again, it is sent again. */
+  async function startDecline(c, { row, id, me, grantId = null, lang = "en", tenantName = "", sourceRef = null }) {
+    await assertCodes(c, lang);
+    assertNamed(me);
+    const { token } = await opened(c, { row, id, me, grantId, lang, sourceRef });
+    const otp = await signing.sendOtp(c, { token, purpose: "decline", lang: langOf(lang), fullName: me.full_name, ...(await named(c, id, langOf(lang), tenantName)) });
+    return { sent_to: otp.sent_to, otp };
   }
 
-  return { docType, DIGITAL, digitalCards, signatureOf, openParty, mustBeListed, start, resend, sign, declineOpen };
+  /**
+   * Refuse, step 2: the code, and the request is closed with the same reason.
+   * Returns who refused, for the offer itself. Where the tenant offers no
+   * signature on a screen there is no code to accept with, nor to refuse with:
+   * the name has to be on the list, as it has to accept.
+   */
+  async function decline(c, { row, id, me, code = null, reasonCode, note = null, lang = "en", ip = null, userAgent = null }) {
+    assertNamed(me);
+    if (!(await digitalCards(c, langOf(lang))).length) {
+      const listed = await mustBeListed(c, { row, id, me });
+      return listed ? { name: listed.full_name, email: listed.email } : { name: me.full_name, email: me.email };
+    }
+    if (!tokens.signingReady()) throw signingUnavailable();
+    const party = code ? await openParty(c, { id, email: me.email }) : null;
+    if (!party) throw new AppError("OTP_REQUIRED", "To refuse, we check it is you, as for a signature. Ask for a code, then enter it.", 403);
+    const done = await signing.declineSigning(c, {
+      token: await tokenFor(c, party.party_id), reasonCode, note, fullName: me.full_name, code, lang: langOf(lang), ip, userAgent,
+    });
+    return done.by;
+  }
+
+  return { docType, DIGITAL, digitalCards, signatureOf, openParty, mustBeListed, start, resend, sign, startDecline, decline };
 }
 
 /** The DECLINE vocabulary — one list wherever a client said no. */

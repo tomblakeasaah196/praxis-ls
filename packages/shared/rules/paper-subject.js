@@ -32,6 +32,8 @@ const ASKS = Object.freeze({
   SIGN_REMINDER: { en: "reminder, signature required", fr: "rappel, signature requise" },
   SIGN_AGAIN: { en: "please send the signed copy again", fr: "merci de renvoyer la copie signée" },
   SIGNING_CODE: { en: "your signing code", fr: "votre code de signature" },
+  REFUSAL_CODE: { en: "your code to refuse", fr: "votre code pour refuser" },
+  COPY_CODE: { en: "your code to send the signed copy", fr: "votre code pour envoyer la copie signée" },
   SIGNED_COPY: { en: "signed copy", fr: "copie signée" },
   ANSWER: { en: "answer requested", fr: "réponse attendue" },
   ACCEPTED: { en: "accepted, thank you", fr: "accepté, merci" },

@@ -524,6 +524,14 @@ const linkAcceptComplete = z
 /** On the link, where the tenant offers no e-signature: a confirmed accept, named. */
 const linkAcceptConfirm = linkAcceptStart;
 
+/** Refusing, on the link and in the portal: a name for the code, then the reason with both (SIG-30).
+ *  Left out, the service says what is missing in words the page can show. */
+const linkDeclineStart = z.object({ full_name: linkAcceptStart.shape.full_name }).strict();
+const clientDecline = decline.extend({
+  full_name: z.string().trim().max(200).optional(),
+  code: linkAcceptComplete.shape.code.optional(),
+});
+
 /** The AI's "Draft With AI" (§3.4): which sections, from the discovery and the profile. */
 const draftSections = z
   .object({
@@ -539,7 +547,7 @@ module.exports = {
   COSTING_QUOTABLE, familyOrder, fromCosting, targetMargin, commercialSettings, commercialSettingsStored, decline,
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, MAX_STORIES,
   section, sections, documentFields, templateSection, templateSections, template, templatePatch,
-  send, revise, share, ACCEPTANCE_WAYS, recordAcceptance, aiRecordAcceptance, askDeposit, aiAskDeposit, PRO_FORMA_DEPOSITS, proFormasQuery, linkAcceptStart, linkResend, portalAccept, linkAcceptComplete, linkAcceptConfirm, draftSections,
+  send, revise, share, ACCEPTANCE_WAYS, recordAcceptance, aiRecordAcceptance, askDeposit, aiAskDeposit, PRO_FORMA_DEPOSITS, proFormasQuery, linkAcceptStart, linkResend, portalAccept, linkAcceptComplete, linkAcceptConfirm, linkDeclineStart, clientDecline, draftSections,
   FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, MAX_NOTES, familyBilling, familyPrices, termsSettings,
   FAMILY_PRICE_REFUSALS, shareFamilyPrice, holdFamilyPrices, familyUnits, familyUnit, printedUnit,
   marginOf, figuresOf, needsLossReason, LOSS_REASON_MIN, submitForApproval,

@@ -575,7 +575,7 @@ export function CandidatePage() {
             if (canWrite) {
               setDialog(null);
               setPendingInvite(null);
-              composer.open(email);
+              composer.open(email, { copiesHint: tr("People in copy open the same link and can send papers too.") });
             } else setDialog({ kind: "link", url: uploadUrl });
           }}
         />

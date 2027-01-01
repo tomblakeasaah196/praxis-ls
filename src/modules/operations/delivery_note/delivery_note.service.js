@@ -22,6 +22,7 @@
 const repo = require("./delivery_note.repo");
 const rules = require("./delivery_note.rules");
 const events = require("./delivery_note.events");
+const { dayIn } = require("./delivery_note.document");
 // Shared with the transit order — one mapping of "which dossier column feeds
 // which document field", so the two cannot drift when a column is added.
 const prefillShared = require("../_shared/dossier-prefill");
@@ -36,7 +37,7 @@ const shipmentDetails = require("../shipment_details/shipment_details.service");
 const milestones = require("../milestone/milestone.service");
 const { assertOpenFile } = require("../operations_file/operations_file.rules");
 const { appliesTo: comesThroughAPort } = require("../../commercial/extra_charge_simulation/extra_charge_simulation.rules");
-const { todayOf, timezoneOf } = require("../../dashboard/workspace/workspace.time");
+const { todayOf } = require("../../dashboard/workspace/workspace.time");
 const { filePaper, deliveryProof } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { appLanguage } = require("../../../shared/notifications/mail/language");
@@ -723,12 +724,6 @@ async function addSignedCopy(client, { id, signatureVaultId, receivedByName = nu
     });
   });
   return get(client, id);
-}
-
-/** The day of an instant, in the company's own time zone. */
-async function dayIn(client) {
-  const timeZone = await timezoneOf(client);
-  return (at) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
 }
 
 /**

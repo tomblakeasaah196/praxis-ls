@@ -259,7 +259,7 @@ describe("the public quotation page", () => {
       role: "Finance",
     });
     // E2E-37: the optional shipment questions; the client answers one contact.
-    const ship = screen.getByRole("button", { name: L(en.ship.send) }) as HTMLButtonElement;
+    const ship = (await screen.findByRole("button", { name: L(en.ship.send) })) as HTMLButtonElement;
     expect(ship.disabled).toBe(true);
     fireEvent.change(screen.getAllByLabelText(L(en.ship.name))[0], { target: { value: "Paul Ewane" } });
     fireEvent.change(screen.getAllByLabelText(L(en.ship.phone))[0], { target: { value: "+237 699 00 11 22" } });
@@ -346,12 +346,13 @@ describe("the public quotation page", () => {
     expect(screen.getByRole("button", { name: L(en.next) })).toBeTruthy();
   });
 
-  it("says plainly when online signing is down, and offers no Accept that would fail (E2E-04)", async () => {
+  it("says plainly when online signing is down, and offers no answer that would fail (E2E-04)", async () => {
     stub({ [`GET ${BASE}`]: [[200, READ({ signing: { available: false, unavailable: true, cards: [] } })]] });
     renderAt("/public/q/tok123");
     await screen.findByText(en.signingUnavailable);
     expect(screen.queryByRole("button", { name: L(en.accept) })).toBeNull();
-    expect(screen.getByRole("button", { name: L(en.decline) })).toBeTruthy();
+    // Refusing takes an emailed code too (SIG-30).
+    expect(screen.queryByRole("button", { name: L(en.decline) })).toBeNull();
   });
 
   it("accepts by name where the tenant offers no e-signature: the confirm, never called a signature", async () => {
@@ -371,20 +372,54 @@ describe("the public quotation page", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: L(en.accept) })).toBeNull());
   });
 
-  it("declines with a reason from the list and a line, then reads as declined", async () => {
+  it("declines by name where the tenant offers no e-signature, as it accepts there", async () => {
     const calls = stub({
-      [`GET ${BASE}`]: [[200, READ()], [200, READ({ open: false, decline_reasons: [] }, { status: "REJECTED", decline_reason: "The price: Too high for Q4" })]],
+      [`GET ${BASE}`]: [[200, READ({ signing: { available: false, cards: [] } })], [200, READ({ open: false }, { status: "REJECTED" })]],
       [`POST ${BASE}/decline`]: () => [200, { declined: true }],
     });
     renderAt("/public/q/tok123");
     fireEvent.click(await screen.findByRole("button", { name: L(en.decline) }));
-    const send = screen.getByRole("button", { name: L(en.declineSend) }) as HTMLButtonElement;
-    expect(send.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("The price"));
+    fireEvent.change(screen.getByLabelText(L(en.name)), { target: { value: "Marie Nguema" } });
+    fireEvent.click(screen.getByRole("button", { name: L(en.declineSend) }));
+    await screen.findByText(en.declined);
+    expect(calls.filter((c) => c.method === "POST")).toMatchObject([{ path: `${BASE}/decline`, body: { reason_code: "PRICE", full_name: "Marie Nguema" } }]);
+  });
+
+  it("declines with a reason from the list and a line, proved by a name and the code emailed to them (SIG-30)", async () => {
+    const calls = stub({
+      [`GET ${BASE}`]: [[200, READ()], [200, READ({ open: false, decline_reasons: [] }, { status: "REJECTED", decline_reason: "The price: Too high for Q4" })]],
+      [`POST ${BASE}/decline/start`]: () => [200, { sent_to: "m••••@client.test" }],
+      [`POST ${BASE}/decline`]: (body) => ((body as { code?: string }).code === "123456" ? [200, { declined: true }] : [422, { error: { code: "OTP_INVALID", message: "no" } }]),
+    });
+    renderAt("/public/q/tok123");
+    fireEvent.click(await screen.findByRole("button", { name: L(en.decline) }));
+    // Nothing refuses from here: a reason and a name first, then the code.
+    expect(screen.queryByRole("button", { name: L(en.declineSend) })).toBeNull();
+    screen.getByText(en.isYou);
+    const ask = screen.getByRole("button", { name: L(en.sendCode) }) as HTMLButtonElement;
+    expect(ask.disabled).toBe(true);
     fireEvent.click(screen.getByLabelText("The price"));
     fireEvent.change(screen.getByLabelText(L(en.declineNote)), { target: { value: "Too high for Q4" } });
+    fireEvent.click(ask);
+    await screen.findByText(en.nameFirst);
+    fireEvent.change(screen.getByLabelText(L(en.name)), { target: { value: "Marie Nguema" } });
+    fireEvent.click(ask);
+    await screen.findByText("We sent a 6-digit code to m••••@client.test.");
+    const send = screen.getByRole("button", { name: L(en.declineSend) }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    const type = (code: string) => fireEvent.change(screen.getByLabelText(L(en.digit.replace("{{n}}", "1"))), { target: { value: code } });
+    type("999999");
+    fireEvent.click(send);
+    await screen.findByText(en.otp.OTP_INVALID);
+    type("123456");
     fireEvent.click(send);
     await screen.findByText(en.declined);
-    expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: `${BASE}/decline`, body: { reason_code: "PRICE", note: "Too high for Q4" } });
+    expect(calls.filter((c) => c.method === "POST").map((c) => [c.path.replace(BASE, ""), c.body])).toEqual([
+      ["/decline/start", { full_name: "Marie Nguema" }],
+      ["/decline", { reason_code: "PRICE", note: "Too high for Q4", full_name: "Marie Nguema", code: "999999" }],
+      ["/decline", { reason_code: "PRICE", note: "Too high for Q4", full_name: "Marie Nguema", code: "123456" }],
+    ]);
     await screen.findByText("The price: Too high for Q4");
     expect(screen.getAllByText(L(en.status.REJECTED)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: L(en.decline) })).toBeNull();

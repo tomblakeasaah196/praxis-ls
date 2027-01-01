@@ -54,12 +54,12 @@ jest.mock("../../src/modules/vault/signature_request/signature_request.service",
 }));
 jest.mock("../../src/modules/vault/signature_public/signature_public.service", () => ({
   resolve: async () => ({
-    signer: { full_name: "Elisha Godwin", email_masked: "e••••@goum.cm" },
+    signer: { full_name: "Paul Example", email_masked: "p••••@client.test" },
     menu: { cards: [{ preset_code: "STAMP", label: "Digital stamp" }, { preset_code: "DRAWN", label: "Draw" }] },
   }),
-  sendOtp: async (c, { token, docLabel, tenantName }) => {
-    mockCalls.push(["sendOtp", token, docLabel, tenantName]);
-    return { status: "SENT" };
+  sendOtp: async (c, { token, docLabel, tenantName, purpose }) => {
+    mockCalls.push(["sendOtp", token, docLabel, tenantName, ...(purpose ? [purpose] : [])]);
+    return { status: "SENT", sent_to: "p••••@client.test" };
   },
   verifyOtp: async (c, { code }) => {
     mockCalls.push(["verifyOtp", code]);
@@ -74,9 +74,9 @@ jest.mock("../../src/modules/vault/signature_public/signature_public.service", (
     mockCalls.push(["complete", opts.presetCode]);
     return { signed: true, verify_code: "ABCD-EFGH" };
   },
-  declineSigning: async (c, { reasonCode }) => {
-    mockCalls.push(["declineSigning", reasonCode]);
-    return { declined: true };
+  declineSigning: async (c, { reasonCode, fullName, code }) => {
+    mockCalls.push(["declineSigning", reasonCode, code]);
+    return { declined: true, by: { name: fullName, email: "paul@client.test" } };
   },
 }));
 jest.mock("../../src/services/signatures/presets", () => ({
@@ -125,7 +125,7 @@ const service = require("../../src/modules/portal/portal_quotation.service");
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const REQ = "22222222-2222-4222-8222-222222222222";
-const ME = { portal_user_id: "pu-1", email: "elisha@goum.cm", full_name: "Elisha Godwin" };
+const ME = { portal_user_id: "pu-1", email: "paul@client.test", full_name: "Paul Example" };
 
 const contextRow = () => ({
   ...mockQuotation, request_ref: "SQ-2026-0003", service_en: "Sea Freight Import", service_fr: "Fret Maritime Import",
@@ -134,9 +134,9 @@ const contextRow = () => ({
 const client = {
   query: async (sql) => {
     if (/FROM signature_party/.test(sql)) return { rows: mockParty ? [mockParty] : [] };
-    if (/FROM document_signature/.test(sql)) return { rows: [{ signer_name: "Elisha Godwin", created_at: "2026-10-02T10:00:00Z", visual_mark: "STAMP", assurance_level: "AES_OTP", verify_code: "ABCDEFGH" }] };
+    if (/FROM document_signature/.test(sql)) return { rows: [{ signer_name: "Paul Example", created_at: "2026-10-02T10:00:00Z", visual_mark: "STAMP", assurance_level: "AES_OTP", verify_code: "ABCDEFGH" }] };
     // The client's account has other terms than this quotation: 30 days, against 15.
-    if (/FROM client_master/.test(sql)) return { rows: [{ name: "GOUM INTERNATIONAL COMPANY SARL", payment_terms_days: 30 }] };
+    if (/FROM client_master/.test(sql)) return { rows: [{ name: "EXAMPLE IMPORTS SARL", payment_terms_days: 30 }] };
     if (/FROM quotation q/.test(sql)) return { rows: mockQuotation.client_id === "c1" && mockQuotation.status !== "DRAFT" ? [contextRow()] : [] };
     return { rows: [] };
   },
@@ -236,7 +236,7 @@ describe("accepting is signing — exactly like proposals", () => {
     await service.startSigning(client, { clientId: "c1", quotationId: ID, me: ME, grantId: "grant-1" });
     const create = mockCalls.find((x) => x[0] === "create")[1];
     expect(create).toMatchObject({ entityRef: `quotation:${ID}`, docType: "QUOTATION", allowPaper: false, actor: { user_id: "pricer-1" } });
-    expect(create.parties).toEqual([expect.objectContaining({ source: "ON_FILE", source_ref: "portal_access:grant-1", email: "elisha@goum.cm" })]);
+    expect(create.parties).toEqual([expect.objectContaining({ source: "ON_FILE", source_ref: "portal_access:grant-1", email: "paul@client.test" })]);
     expect(mockCalls.find((x) => x[0] === "dispatch")[1].sendEmail).toBeNull();
     // E2E-25: the code email names the quotation and the company on it.
     const otp = mockCalls.find((x) => x[0] === "sendOtp");
@@ -249,8 +249,8 @@ describe("accepting is signing — exactly like proposals", () => {
     mockCalls = [];
     const out = await service.completeSigning(client, { clientId: "c1", quotationId: ID, me: ME, code: "123456", presetCode: "STAMP" });
     expect(mockCalls.map((x) => x[0])).toEqual(["verifyOtp", "complete", "accept"]);
-    expect(mockCalls[2]).toEqual(["accept", ID, false, "PORTAL", { name: "Elisha Godwin", email: "elisha@goum.cm" }]);
-    expect(out).toMatchObject({ accepted: true, signature: { signer_name: "Elisha Godwin", verify_code: "ABCD-EFGH" } });
+    expect(mockCalls[2]).toEqual(["accept", ID, false, "PORTAL", { name: "Paul Example", email: "paul@client.test" }]);
+    expect(out).toMatchObject({ accepted: true, signature: { signer_name: "Paul Example", verify_code: "ABCD-EFGH" } });
   });
 
   it("accepts nothing when the code is wrong", async () => {
@@ -269,7 +269,12 @@ describe("accepting is signing — exactly like proposals", () => {
 describe("declining", () => {
   it("takes a reason from the list, and the quotation keeps it", async () => {
     await expect(service.decline(client, { clientId: "c1", quotationId: ID, me: ME, reasonCode: "WHATEVER" })).rejects.toMatchObject({ code: "UNKNOWN_DECLINE_REASON" });
-    await service.decline(client, { clientId: "c1", quotationId: ID, me: ME, reasonCode: "PRICE", note: "Too high for Q4" });
+    // Accepting is signing here, so refusing takes the code too (SIG-30; the server's checks: refusal-is-proved.test.js).
+    await expect(service.decline(client, { clientId: "c1", quotationId: ID, me: ME, reasonCode: "PRICE" })).rejects.toMatchObject({ code: "OTP_REQUIRED" });
+    expect(await service.startDecline(client, { clientId: "c1", quotationId: ID, me: ME })).toMatchObject({ sent_to: "p••••@client.test" });
+    expect(mockCalls.at(-1)).toEqual(["sendOtp", "t-fresh", "Quotation QT-2026-0004", "Smart Logistics SARL", "decline"]);
+    await service.decline(client, { clientId: "c1", quotationId: ID, me: ME, code: "123456", reasonCode: "PRICE", note: "Too high for Q4" });
+    expect(mockCalls).toContainEqual(["declineSigning", "PRICE", "123456"]);
     expect(mockCalls).toContainEqual(["decline", ID, "PRICE", "The price: Too high for Q4"]);
     // Read back in the reader's language, with what they typed as they typed it (found by clicking, 01/01/2027).
     mockQuotation.decline_reason_code = "PRICE";

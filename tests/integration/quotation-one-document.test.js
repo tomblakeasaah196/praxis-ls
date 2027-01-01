@@ -389,7 +389,10 @@ d("Sales lean revamp PR 4: quotations absorb proposals (real Postgres)", () => {
       expect(opened.decline_reasons.length).toBeGreaterThan(0);
       const reason = opened.decline_reasons[0];
       await expect(link.decline(c, { token, reasonCode: "NOT_A_REASON" })).rejects.toMatchObject({ code: "UNKNOWN_DECLINE_REASON" });
-      await link.decline(c, { token, reasonCode: reason.reason_code, note: "Too slow" });
+      // No card to sign with, so no code either: a name on the list, as to accept. With one: refusal-is-proved.test.js.
+      await expect(link.decline(c, { token, reasonCode: reason.reason_code })).rejects.toMatchObject({ code: "NAME_REQUIRED" });
+      await expect(link.decline(c, { token, reasonCode: reason.reason_code, fullName: "Nobody Listed" })).rejects.toMatchObject({ code: "NOT_AUTHORISED_SIGNATORY" });
+      await link.decline(c, { token, reasonCode: reason.reason_code, fullName: "Awa Ndiaye", note: "Too slow" });
       const { rows } = await c.query("SELECT status, answered_via, decline_reason_code, decline_reason FROM quotation WHERE quotation_id = $1", [quotation.quotation_id]);
       expect(rows[0]).toMatchObject({ status: "REJECTED", answered_via: "LINK", decline_reason_code: reason.reason_code });
       expect(rows[0].decline_reason).toBe(`${reason.label}: Too slow`);

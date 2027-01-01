@@ -13,8 +13,8 @@
  *             with a new link, and sends another.
  *
  * Which printed copy it is needs no code read off the picture: the link says.
- * That is also why a picture is never confirmed by itself: the link proves who
- * sent it, and not what is on it.
+ * That is also why a picture is never confirmed by itself: the code they typed
+ * proves who sent it, and not what is on it.
  */
 "use strict";
 
@@ -37,8 +37,8 @@ const WAITS = ["SENT", "PARTIALLY_SIGNED"];
 
 const envOf = (client) => (client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live");
 
-/** One file of the copy, kept. The caller has checked the link, and that they chose paper. */
-async function receive(client, { job, party, request, file, slug }) {
+/** One file of the copy, kept. The caller has checked the link, that they chose paper, and who sends it (`by`, proved by `proof`). */
+async function receive(client, { job, party, request, file, slug, by, proof }) {
   const waiting = await repo.waitingCopies(client, job.print_job_id);
   if (waiting.length >= MAX_WAITING) {
     throw new AppError("COPY_FULL", "We already have your signed copy, and are checking it.", 409);
@@ -62,10 +62,10 @@ async function receive(client, { job, party, request, file, slug }) {
   });
   await audit(client, {
     actorUserId: null, outsider: true, action: events.SCANNED_RETURNED, moduleKey: events.MODULE, entityRef: job.entity_ref,
-    after: { ingest_id: row.ingest_id, doc_id: doc.doc_id, request_id: request.request_id, party_id: party.party_id },
+    after: { ingest_id: row.ingest_id, doc_id: doc.doc_id, request_id: request.request_id, party_id: party.party_id, sent_by: by.full_name, ...proof },
   });
   // The pages of one copy are one piece of news.
-  if (!waiting.length) await tellPeople(client, { row, party, request });
+  if (!waiting.length) await tellPeople(client, { row, by, request });
   return row;
 }
 
@@ -75,7 +75,7 @@ async function receive(client, { job, party, request, file, slug }) {
  * the business of whoever asked for the signature, and of nobody else.
  * Never thrown: their copy is here, told or not.
  */
-async function tellPeople(client, { row, party, request }) {
+async function tellPeople(client, { row, by, request }) {
   const { isolated } = require("../../hr/payroll/payslip.seal");
   try {
     await isolated(client, async () => {
@@ -87,9 +87,9 @@ async function tellPeople(client, { row, party, request }) {
       for (const userId of people) {
         await notify(client, {
           userId, eventTypeKey: events.SCANNED_RETURNED, category: "clients", entityRef: request.entity_ref,
-          title: `${party.full_name} sent back the signed copy${paper ? `: ${paper}` : ""}`,
+          title: `${by.full_name} sent back the signed copy${paper ? `: ${paper}` : ""}`,
           body: "Check it, then confirm it on the document.",
-          about: { person: party.full_name },
+          about: { person: by.full_name },
           dedupeKey: `${events.SCANNED_RETURNED}:${row.ingest_id}:${userId}`,
           ctx: { env: envOf(client) },
         });

@@ -5,7 +5,13 @@ import { useTranslation } from "react-i18next";
    before anything here renders. */
 import "@/components/signing/signing-i18n";
 import "./sign-i18n";
+import { DeclineFlow } from "@/components/signing/decline-flow";
 import { useNameFirst } from "@/components/signing/name-first";
+import { PaperPage, useSpeaks } from "@/components/signing/paper-page";
+import { SignedBy, StampPreview } from "@/components/signing/signed-by";
+import { SigningCode } from "@/components/signing/signing-code";
+import { useRefusal, useStep } from "@/components/signing/use-step";
+import { Choices, NameBox, RoleBox } from "@/components/signing/who";
 import { loadLater, loadPad } from "./load-pad";
 import {
   checkCode,
@@ -22,21 +28,16 @@ import {
 } from "@/lib/sign-api";
 import { PublicApiError, messageFor } from "@/lib/api";
 import { useBranding } from "@/app/branding";
-import i18n, { detectLang, getLang, setLang, tStatic } from "@/lib/i18n";
+import { getLang, tStatic } from "@/lib/i18n";
 import { dateFmt } from "@/lib/format";
 import { reportLater, withChunkReload } from "@/lib/report";
 import { useDocumentMeta } from "@/lib/use-document-meta";
-import { BrandGlyph, CheckIcon, CloseIcon, DocumentIcon, DownloadIcon, ShieldIcon } from "@/components/ui/icons";
+import { CheckIcon } from "@/components/ui/icons";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input, Textarea } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState, ErrorState } from "@/components/state";
 import { DocumentPages, useDocumentPagesWords } from "@/components/document-pages";
-/* What every emailed code on this site uses, and the page frame of the client's
-   quotation: one look for what a client signs. */
-import { CodeInput } from "@/features/portal/ui/code-input";
-import "@/features/quotation/quotation.css";
 
 /* The upload, for whoever signs by hand: nobody else waits for it to open the paper. */
 const SendSignedCopy = React.lazy(withChunkReload(() => loadLater().then((m) => ({ default: m.SendSignedCopy }))));
@@ -97,7 +98,7 @@ function usePad(wanted: boolean) {
  * 2. THE NAME IS THEIRS TO STATE. What is proved is the email.
  * 3. ONLY THE WAYS TO SIGN THAT WORK ARE SHOWN (SIG-06). With one way there is
  *    no question to answer.
- * 4. NOTHING SIGNS WITHOUT THE CODE, except paper, which is signed by hand, sent
+ * 4. NOTHING SIGNS, AND NOTHING REFUSES (SIG-30), WITHOUT THE CODE, except paper, which is signed by hand, sent
  *    back from here, and confirmed by us (SIG-27). The server refuses regardless
  *    of this page.
  *
@@ -108,10 +109,9 @@ function usePad(wanted: boolean) {
  * language (LAN-02) the server answers in it, and no other is offered.
  */
 export function SignPage() {
-  const { t, i18n: current } = useTranslation();
+  const { t } = useTranslation();
   const { token = "" } = useParams();
-  const [params, setParams] = useSearchParams();
-  const { branding } = useBranding();
+  const [params] = useSearchParams();
 
   const asked = params.get("lang")?.toLowerCase();
   const chosen: SignLang | null = asked === "en" || asked === "fr" ? asked : null;
@@ -143,100 +143,25 @@ export function SignPage() {
 
   const data = state.kind === "found" ? state.data : null;
   const speaks = data ? data.language : chosen;
-  React.useEffect(() => {
-    if (speaks && getLang() !== speaks) void i18n.changeLanguage(speaks);
-  }, [speaks, current.language]);
-  React.useEffect(() => () => void i18n.changeLanguage(detectLang()), []);
+  useSpeaks(speaks);
   const lang: SignLang = speaks || (getLang() === "en" ? "en" : "fr");
 
   const heading = data ? data.request.doc_type_label : t("site.sign.title");
   useDocumentMeta({ title: [heading, data?.request.doc_number].filter(Boolean).join(" · ") });
 
+  const off = state.kind === "off";
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="no-print border-b border-border">
-        <div className="wrap">
-          <div className="quotation-frame flex items-center justify-between gap-4 py-3.5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              {branding.logoUrl ? (
-                <img src={branding.logoUrl} alt={branding.name || ""} className="quotation-logo" />
-              ) : (
-                <>
-                  <BrandGlyph name={branding.name || "Praxis"} size={26} />
-                  <span className="truncate font-display text-sm font-semibold tracking-tight">{branding.name || "Praxis"}</span>
-                </>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              {data?.language_fixed ? null : (
-                <div
-                  role="group"
-                  aria-label={t("site.signing.langSwitch")}
-                  className="flex items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-border p-0.5"
-                >
-                  {(["en", "fr"] as const).map((l) => (
-                    <button
-                      key={l}
-                      type="button"
-                      aria-pressed={lang === l}
-                      data-on={lang === l}
-                      className="h-8 rounded-[calc(var(--radius)-4px)] px-2.5 text-xs font-semibold data-[on=true]:bg-accent"
-                      onClick={() => {
-                        const next = new URLSearchParams(params);
-                        next.set("lang", l);
-                        setParams(next, { replace: true });
-                        setLang(l);
-                      }}
-                    >
-                      {l.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {data ? (
-                <ButtonLink
-                  href={signingPdfUrl(link)}
-                  target="_blank"
-                  rel="noreferrer"
-                  size="sm"
-                  aria-label={t("site.signing.download")}
-                  className="inline-flex items-center gap-2 whitespace-nowrap"
-                >
-                  <DownloadIcon size={15} />
-                  {/* "Télécharger le PDF" wraps beside the logo on a phone. */}
-                  <span className="sm:hidden" aria-hidden="true">PDF</span>
-                  <span className="hidden sm:inline" aria-hidden="true">{t("site.signing.download")}</span>
-                </ButtonLink>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="wrap py-8 md:py-12">
-        <div className="quotation-frame">
-          {state.kind === "loading" ? (
-            <div className="space-y-4">
-              <Skeleton className="h-10 w-2/3" />
-              <Skeleton className="h-4 w-1/3" />
-              <Skeleton className="desk-sheet desk-wait" />
-            </div>
-          ) : state.kind === "error" ? (
-            <ErrorState message={state.message} />
-          ) : !data ? (
-            <Card padded>
-              <EmptyState
-                title={t(state.kind === "off" ? "site.sign.title" : "site.sign.unavailable")}
-                hint={t(state.kind === "off" ? "site.sign.noWay" : "site.sign.unavailableHint")}
-                icon={<DocumentIcon size={22} />}
-              />
-            </Card>
-          ) : (
-            <SignView data={data} link={link} lang={lang} onChanged={() => setNonce((n) => n + 1)} />
-          )}
-        </div>
-      </main>
-    </div>
+    <PaperPage
+      languages={data?.language_fixed ? [] : ["en", "fr"]}
+      lang={lang}
+      pdf={data && signingPdfUrl(link)}
+      newTab
+      loading={state.kind === "loading"}
+      error={state.kind === "error" ? state.message : null}
+      missing={{ title: t(off ? "site.sign.title" : "site.sign.unavailable"), hint: t(off ? "site.sign.noWay" : "site.sign.unavailableHint") }}
+    >
+      {data ? <SignView data={data} link={link} lang={lang} onChanged={() => setNonce((n) => n + 1)} /> : null}
+    </PaperPage>
   );
 }
 
@@ -251,7 +176,7 @@ const Said = ({ children, tone = "plain" }: { children: React.ReactNode; tone?: 
 
 function SignView({ data, link, lang, onChanged }: { data: SignPayload; link: SignLink; lang: SignLang; onChanged: () => void }) {
   const { t } = useTranslation();
-  const words = useDocumentPagesWords("site.sign");
+  const words = useDocumentPagesWords();
   const side = React.useRef<HTMLElement>(null);
   const [paper, setPaper] = React.useState(Boolean(data.paper));
   const { branding } = useBranding();
@@ -307,6 +232,10 @@ function SignView({ data, link, lang, onChanged }: { data: SignPayload; link: Si
   );
 }
 
+/** Emails the code for something other than signing, and says where it went. */
+const codeFor = ({ data, link }: { data: SignPayload; link: SignLink }, purpose: "decline" | "copy") => async (name: string) =>
+  (await sendCode(link, name, purpose))?.sent_to || data.signer.email_masked;
+
 /** They print it, sign it by hand, and send it back from here. */
 function PaperCard({ data, link, onChanged, onOnline }: { data: SignPayload; link: SignLink; onChanged: () => void; onOnline: () => void }) {
   const { t } = useTranslation();
@@ -318,8 +247,10 @@ function PaperCard({ data, link, onChanged, onOnline }: { data: SignPayload; lin
     <React.Suspense fallback={<Skeleton className="h-28" />}>
       <SendSignedCopy
         link={link}
+        signer={data.signer.full_name}
+        ask={codeFor({ data, link }, "copy")}
         explain={explain}
-        onSent={() => {
+        onDone={() => {
           setMore(false);
           onChanged();
         }}
@@ -367,31 +298,14 @@ function SignedCard({ signed, test }: { signed: SignPayload["signed"]; test: boo
   return (
     <Card padded className="grid gap-3">
       <p role="status" className="font-semibold">{t("site.sign.signed")}</p>
-      {signed ? (
-        <div className="flex items-start gap-3">
-          <ShieldIcon size={20} className="mt-0.5 shrink-0 text-primary-ink" />
-          <div className="min-w-0">
-            <p className="font-semibold">{t("site.signing.signedBy", { name: signed.name })}</p>
-            <p className="text-sm text-muted-foreground">{[signed.role, dateFmt(signed.signed_at)].filter(Boolean).join(" · ")}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("site.signing.verify")}{" "}
-              <a
-                className="font-mono font-semibold text-primary-ink underline-offset-2 hover:underline"
-                href={`/v/${encodeURIComponent(signed.verify_code.replace(/-/g, ""))}${test ? "?e=sandbox" : ""}`}
-              >
-                {signed.verify_code}
-              </a>
-            </p>
-          </div>
-        </div>
-      ) : null}
+      {signed ? <SignedBy name={signed.name} role={signed.role} at={signed.signed_at} code={signed.verify_code} test={test} /> : null}
       <p className="text-sm text-muted-foreground">{t("site.sign.signedNote")}</p>
     </Card>
   );
 }
 
-/** What a refused step means for the page: a code to type again, a paper that moved on, or try again. */
-const MOVED_ON = new Set(["ALREADY_SIGNED", "ALREADY_DECLINED", "ALREADY_SETTLED", "REQUEST_CLOSED", "DOCUMENT_AMENDED", "PRESET_NOT_ALLOWED", "NOT_ON_PAPER", "COPY_FULL"]);
+/** The paper is no longer what was on screen: read it again. */
+const MOVED_ON = /^(ALREADY_|REQUEST_CLOSED|DOCUMENT_AMENDED|PRESET_NOT_ALLOWED|NOT_ON_PAPER|COPY_FULL|NOT_FOUND)/;
 /** Refusals the page words itself, by the key of `site` that says it. */
 const OWN_WORDS: Record<string, string> = {
   EMPTY_SIGNATURE: "sign.pictureFailed",
@@ -399,36 +313,32 @@ const OWN_WORDS: Record<string, string> = {
   NOT_AUTHORISED_SIGNATORY: "signing.notListed",
   SIGNING_UNAVAILABLE: "sign.noWay",
 };
-
-function useSignError() {
-  const { t } = useTranslation();
-  return React.useCallback(
-    (e: unknown): { message: string; code: boolean; stale: boolean } => {
-      const why = e instanceof PublicApiError ? e.code : "";
-      if (/^OTP_/.test(why)) {
-        const key = `site.signing.otp.${why}`;
-        const words = t(key);
-        return { message: words === key ? t("site.signing.otp.OTP_INVALID") : words, code: true, stale: false };
-      }
-      const own = /FILE/.test(why) ? "sign.copyTypes" : OWN_WORDS[why];
-      const stale = MOVED_ON.has(why) || (e instanceof PublicApiError && e.isNotFound);
-      return { message: own ? t(`site.${own}`) : messageFor(e, t("site.signing.failed")), code: false, stale };
-    },
-    [t],
-  );
-}
+const ownWords = (why: string) => (/FILE/.test(why) ? "sign.copyTypes" : OWN_WORDS[why]);
+const useSignError = () => useRefusal(ownWords, MOVED_ON);
 
 type Shared = { data: SignPayload; link: SignLink; lang: SignLang; onChanged: () => void };
 
 function Answer({ onPaper, ...shared }: Shared & { onPaper: () => void }) {
   const { t } = useTranslation();
+  const explain = useSignError();
   const [declining, setDeclining] = React.useState(false);
-  const { cards } = shared.data.menu;
+  const { data, link, lang, onChanged } = shared;
+  const { cards } = data.menu;
   return (
     <Card padded className="grid gap-4">
       <h2 className="text-title font-semibold tracking-tight">{t("site.sign.heading")}</h2>
       {declining ? (
-        <DeclineFlow {...shared} onCancel={() => setDeclining(false)} />
+        <DeclineFlow
+          reasons={data.decline_reasons}
+          signer={data.signer.full_name}
+          send={t("site.sign.declineSend")}
+          ask={codeFor(shared, "decline")}
+          decline={(answer) => declineSigning(link, { ...answer, lang })}
+          explain={explain}
+          onDone={onChanged}
+          onStale={onChanged}
+          onCancel={() => setDeclining(false)}
+        />
       ) : cards.length ? (
         <SignFlow {...shared} onPaper={onPaper} onDecline={() => setDeclining(true)} />
       ) : (
@@ -456,9 +366,6 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
   const [codeFor, setCodeFor] = React.useState(data.signer.full_name);
   const [mark, setMark] = React.useState<{ image: string; picture: boolean } | null>(null);
   const [comments, setComments] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [note, setNote] = React.useState<string | null>(null);
 
   const card = cards.find((c) => c.preset_code === way) || cards[0];
   const onPaperOnly = card.assurance_level === "WET";
@@ -469,25 +376,11 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
   const theirs = !listed || name.trim().toLowerCase() === codeFor.trim().toLowerCase();
   const hasCode = sent && !verified && theirs && !onPaperOnly;
 
-  async function run(fn: () => Promise<void>) {
-    setBusy(true);
-    setError(null);
-    setNote(null);
-    try {
-      await fn();
-    } catch (e) {
-      const why = explain(e);
-      setError(why.message);
-      if (why.code) {
-        setCode("");
-        setVerified(false);
-        setStep("code");
-      }
-      if (why.stale) onChanged();
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { busy, run, setNote, says } = useStep(explain, onChanged, () => {
+    setCode("");
+    setVerified(false);
+    setStep("code");
+  });
 
   const complete = () =>
     completeSigning(link, {
@@ -547,21 +440,10 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
     <div className="grid gap-4">
       {step === "who" ? (
         <>
-          <Input {...nameFirst.field} label={t("site.signing.name")} hint={t("site.sign.nameHint")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" required />
-          <Input label={t("site.signing.role")} value={role} onChange={(e) => setRole(e.target.value)} maxLength={120} autoComplete="organization-title" />
+          <NameBox field={nameFirst.field} value={name} onChange={setName} hint={t("site.sign.nameHint")} />
+          <RoleBox value={role} onChange={setRole} />
           {cards.length > 1 ? (
-            <fieldset className="grid gap-2">
-              <legend className="field-label mb-1">{t("site.signing.how")}</legend>
-              {cards.map((c) => (
-                <label key={c.preset_code} className="flex cursor-pointer items-start gap-2.5 text-sm">
-                  <input type="radio" name="sign-way" className="mt-1" value={c.preset_code} checked={card.preset_code === c.preset_code} onChange={() => setWay(c.preset_code)} />
-                  <span>
-                    <span className="font-semibold">{c.label}</span>
-                    {c.blurb ? <span className="block text-muted-foreground">{c.blurb}</span> : null}
-                  </span>
-                </label>
-              ))}
-            </fieldset>
+            <Choices name="sign-way" title={t("site.signing.how")} options={cards.map((c) => ({ key: c.preset_code, label: c.label, about: c.blurb }))} value={card.preset_code} onChange={setWay} />
           ) : null}
           {verified && theirs && !onPaperOnly ? null : (
             <p className="text-sm text-muted-foreground">
@@ -584,8 +466,8 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
         </>
       ) : step === "code" ? (
         <>
-          <p className="text-sm">{t("site.signing.codeSent", { email: goesTo })}</p>
-          <CodeInput
+          <SigningCode
+            sentTo={goesTo}
             value={code}
             onChange={(v) => {
               setCode(v);
@@ -593,10 +475,6 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
               if (v.length === 6 && !busy) void check(v);
             }}
             disabled={busy}
-            label={t("site.signing.codeLabel")}
-            digitLabel={(n) => t("site.signing.digit", { n })}
-            className="grid max-w-sm grid-cols-6 gap-2"
-            inputClassName="field h-14 w-full px-0 text-center font-mono text-2xl font-semibold"
           />
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void check(code)} disabled={code.length !== 6 || busy} loading={busy}>{t("site.sign.checkCode")}</Button>
@@ -621,11 +499,7 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
               </div>
             )
           ) : (
-            <div className="max-w-sm rounded-[var(--radius)] border border-border px-4 py-3" aria-hidden="true">
-              <span className="block font-semibold">{name.trim()}</span>
-              {role.trim() ? <span className="block text-sm text-muted-foreground">{role.trim()}</span> : null}
-              <span className="mt-1 block text-xs text-muted-foreground">{dateFmt(new Date())}</span>
-            </div>
+            <StampPreview name={name.trim()} role={role.trim()} />
           )}
           {data.takes_comments ? (
             <Textarea label={t("site.sign.comments")} hint={t("site.sign.commentsHint")} value={comments} onChange={(e) => setComments(e.target.value)} rows={3} maxLength={1000} />
@@ -650,57 +524,7 @@ function SignFlow({ data, link, lang, onChanged, onPaper, onDecline }: Shared & 
           </div>
         </>
       )}
-      {note ? <p role="status" className="text-sm text-muted-foreground">{note}</p> : null}
-      {error ? <p role="alert" className="text-sm font-medium text-[rgb(var(--bad))]">{error}</p> : null}
-    </div>
-  );
-}
-
-/** Decline: a reason from the list, and a line if they want. */
-function DeclineFlow({ data, link, lang, onChanged, onCancel }: Shared & { onCancel: () => void }) {
-  const { t } = useTranslation();
-  const explain = useSignError();
-  const [reason, setReason] = React.useState<string | null>(null);
-  const [note, setNote] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  async function send() {
-    if (!reason) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await declineSigning(link, { reason_code: reason, ...(note.trim() ? { note: note.trim() } : {}), lang });
-      onChanged();
-    } catch (e) {
-      const why = explain(e);
-      setError(why.message);
-      if (why.stale) onChanged();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="grid gap-4">
-      <fieldset className="grid gap-2">
-        <legend className="field-label">{t("site.signing.declineTitle")}</legend>
-        {data.decline_reasons.map((r) => (
-          <label key={r.reason_code} className="flex cursor-pointer items-center gap-2.5 text-sm">
-            <input type="radio" name="decline-reason" value={r.reason_code} checked={reason === r.reason_code} onChange={() => setReason(r.reason_code)} />
-            {r.label}
-          </label>
-        ))}
-      </fieldset>
-      <Textarea label={t("site.signing.declineNote")} value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={400} />
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => void send()} disabled={!reason || busy} loading={busy}>
-          <CloseIcon size={18} />
-          {t("site.sign.declineSend")}
-        </Button>
-        <Button variant="ghost" onClick={onCancel} disabled={busy}>{t("site.signing.cancel")}</Button>
-      </div>
-      {error ? <p role="alert" className="text-sm font-medium text-[rgb(var(--bad))]">{error}</p> : null}
+      {says}
     </div>
   );
 }
