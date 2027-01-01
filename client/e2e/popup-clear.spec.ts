@@ -100,14 +100,14 @@ for (const [where, size] of Object.entries(SIZES))
     const card = page.locator("[data-transient]").filter({ hasText: "Goods received" });
     await expect(card).toBeVisible();
 
-    await page.getByRole("button", { name: "New receipt" }).first().click();
+    await page.getByRole("button", { name: "New Receipt" }).first().click();
     const form = page.getByRole("dialog");
-    for (let i = 0; i < 6; i += 1) await form.getByRole("button", { name: "Add item" }).click();
-    await form.getByRole("button", { name: "Open receipt" }).scrollIntoViewIfNeeded();
+    for (let i = 0; i < 6; i += 1) await form.getByRole("button", { name: "Add Item" }).click();
+    await form.getByRole("button", { name: "Open the Receipt" }).scrollIntoViewIfNeeded();
     await expect.poll(() => covered(page)).toEqual([]);
     await expect(card).toBeInViewport({ ratio: 1 });
     // The buttons at the end of the form were on the screen, and still are.
-    await expect(form.getByRole("button", { name: "Open receipt" })).toBeInViewport({ ratio: 1 });
+    await expect(form.getByRole("button", { name: "Open the Receipt" })).toBeInViewport({ ratio: 1 });
 
     // It can be answered from here, and the form is then as it was.
     await card.getByText("Discard").click();
