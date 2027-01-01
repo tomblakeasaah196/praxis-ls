@@ -27,8 +27,7 @@ import { tr, trc, tv } from "@/lib/i18n";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
 import { DisburseForm, JustifyForm } from "./cash-request-actions";
-import { BILL_BASE, requestName } from "./cash-request-model";
-import { needsMethod } from "./payment-method";
+import { BILL_BASE, needsMethod, requestName } from "./cash-request-model";
 import type { RequestMoves } from "./use-request-moves";
 
 /** The lines on the page, which the buttons save and send. */

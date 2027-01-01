@@ -60,10 +60,8 @@ export function PaymentMethodFields({ value, onChange, required }: { value: Paym
   );
 }
 
-/** Written by hand, it must say how it is paid. One raised by its source is given its method when it is paid. */
-export const needsMethod = (cr: api.CashRequest) => !cr.disbursement_method && (cr.source_kind || "MANUAL_OPS").startsWith("MANUAL");
-
-function MethodDialog({ request, save, onDone, onClose }: { request: api.CashRequest; save: (m: PaymentMethod) => Promise<unknown>; onDone: () => void; onClose: () => void }) {
+/** The window that asks for it. */
+export function PaymentMethodDialog({ request, save, onDone, onClose }: { request: api.CashRequest; save: (m: PaymentMethod) => Promise<unknown>; onDone: () => void; onClose: () => void }) {
   const [value, setValue] = React.useState<PaymentMethod>({
     method: (request.disbursement_method as PaymentMethod["method"]) || "",
     details: request.disbursement_details || {},
@@ -81,15 +79,4 @@ function MethodDialog({ request, save, onDone, onClose }: { request: api.CashReq
       <PaymentMethodFields value={value} onChange={setValue} required />
     </StepDialog>
   );
-}
-
-/** Asks for it: true once it is saved, false for whoever goes back. */
-export function usePaymentMethod(request: api.CashRequest | null, save: (m: PaymentMethod) => Promise<unknown>): [() => Promise<boolean>, React.ReactNode] {
-  const [answer, setAnswer] = React.useState<((saved: boolean) => void) | null>(null);
-  const ask = () => new Promise<boolean>((resolve) => setAnswer(() => resolve));
-  const end = (saved: boolean) => {
-    answer?.(saved);
-    setAnswer(null);
-  };
-  return [ask, answer && request ? <MethodDialog request={request} save={save} onDone={() => end(true)} onClose={() => end(false)} /> : null];
 }

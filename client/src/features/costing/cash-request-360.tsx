@@ -75,7 +75,7 @@ import {
   BLANK_LINE,
   type LineDraft,
 } from "./cash-request-model";
-import { usePaymentMethod } from "./payment-method";
+import { usePaymentMethod } from "./use-payment-method";
 import { useRequestMoves } from "./use-request-moves";
 
 /* ── The budget banner ─────────────────────────────────────────────────────── */

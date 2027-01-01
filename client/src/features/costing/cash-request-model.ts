@@ -80,6 +80,9 @@ export const DISBURSEMENT_METHODS = Object.keys(METHOD_LABEL) as api.Disbursemen
 export const methodLabel = (m?: string | null) =>
   tr(METHOD_LABEL[m as api.DisbursementMethod] || String(m || "—"));
 
+/** Written by hand, it must say how it is paid. One raised by its source is given its method when it is paid. */
+export const needsMethod = (cr: api.CashRequest) => !cr.disbursement_method && (cr.source_kind || "MANUAL_OPS").startsWith("MANUAL");
+
 const STATUS_TONE: Record<string, Tone> = {
   DRAFT: "mute",
   SUBMITTED: "warn",
