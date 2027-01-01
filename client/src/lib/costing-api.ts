@@ -1280,8 +1280,10 @@ export type CashRequest = {
   /** The cash advance this request was paid out as, if it was one. */
   regie_advance_id?: string | null;
   ref?: string | null;
+  /** Given at the final approval (owner, 31/12/2026); `requestName` says what it is called before. */
   doc_number?: string | null;
   dossier_id?: string | null;
+  dossier_ref?: string | null;
   costing_id?: string | null;
   status: string;
   total_budget?: number | null;

@@ -353,7 +353,7 @@ async function changes(client, id) {
   return rows;
 }
 
-/** Every payment request a loan raised, newest first. */
+/** Every payment request a loan raised, newest first: of several made at once, the one still without its number, then the latest payment of the table. */
 async function requests(client, id) {
   const { rows } = await client.query(
     `SELECT cr.cash_request_id, cr.doc_number, cr.source_kind, cr.status, cr.amount, cr.disbursed_amount, cr.currency, cr.created_at,
@@ -362,7 +362,7 @@ async function requests(client, id) {
        LEFT JOIN debt_schedule_line l ON l.cash_request_id = cr.cash_request_id
        LEFT JOIN debt_charge c ON c.cash_request_id = cr.cash_request_id AND cr.source_kind = 'LOAN_FEE'
        LEFT JOIN debt_fee f ON f.debt_fee_id = c.debt_fee_id
-      WHERE cr.source_kind IN ('LOAN_REPAYMENT', 'LOAN_ADVANCE', 'LOAN_FEE') AND cr.source_id = $1 ORDER BY cr.created_at DESC, cr.doc_number DESC NULLS LAST`, [id]);
+      WHERE cr.source_kind IN ('LOAN_REPAYMENT', 'LOAN_ADVANCE', 'LOAN_FEE') AND cr.source_id = $1 ORDER BY cr.created_at DESC, cr.doc_number DESC NULLS FIRST, l.line_no DESC NULLS LAST`, [id]);
   return rows;
 }
 

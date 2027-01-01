@@ -69,7 +69,7 @@ d("payment requests that prepare themselves (real Postgres)", () => {
   }
 
   const requests = (kind, id) => many(
-    "SELECT cash_request_id, doc_number, status, amount::numeric AS amount, requested_by, rejection_reason FROM cash_request WHERE source_kind = $1 AND source_id = $2 ORDER BY created_at, doc_number",
+    "SELECT cash_request_id, doc_number, status, amount::numeric AS amount, requested_by, rejection_reason FROM cash_request WHERE source_kind = $1 AND source_id = $2 ORDER BY created_at, status = 'SUBMITTED', amount",
     [kind, id],
   );
   const ofBill = (id) => requests("SUPPLIER_INVOICE", id);
@@ -173,7 +173,7 @@ d("payment requests that prepare themselves (real Postgres)", () => {
     const [asked, ...more] = await ofBill(id);
     expect(more).toEqual([]);
     expect(asked).toMatchObject({ status: "SUBMITTED", requested_by: maker.user_id });
-    expect(asked.doc_number).toBeTruthy();
+    expect(asked.doc_number).toBeNull();
     expect(Number(asked.amount)).toBe(119250);
     // The list of bills reads that there is nothing left to ask for it.
     expect((await money.askedBills(c)).filter((b) => b.source_id === id)).toEqual([

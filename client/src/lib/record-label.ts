@@ -20,6 +20,7 @@ const NAMED: [string, string][] = [
   ["Draft credit note for ", "Draft credit note for {{who}}"],
   ["Draft supplier invoice from ", "Draft supplier invoice from {{who}}"],
   ["Budget reconciliation of ", "Budget reconciliation of {{who}}"],
+  ["Payment request for ", "Payment request for {{who}}"],
 ];
 const namedBy = (label: string) => NAMED.find(([start]) => label.startsWith(start));
 

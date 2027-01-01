@@ -127,7 +127,7 @@ async function onTaskOpened(client, {
     const subject = subjectOf(label, what);
     const body = described
       ? `${described} It ${waiting}.`
-      : `${subject} ${waiting}${amt ? `: ${amt}` : ""}.`;
+      : `${subject} ${waiting}${amt && !subject.includes(amt) ? `: ${amt}` : ""}.`;
     let sent = 0;
     for (const recipient of new Set(recipients)) {
       if (!recipient || (excludeUserId && String(recipient) === String(excludeUserId))) continue;

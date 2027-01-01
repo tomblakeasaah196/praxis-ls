@@ -67,6 +67,7 @@ import {
   methodLabel,
   pickedLines,
   categoryLabel,
+  requestName,
   statusLabel,
   statusTone,
   toPayload,
@@ -671,7 +672,7 @@ export function CashRequest360({
         <DocButton
           docType="CASH_REQUEST"
           id={cr.cash_request_id}
-          title={cr.doc_number || tr("Payment Request")}
+          title={requestName(cr)}
           label={tr("Print / Preview")}
         />
       )}
@@ -1091,10 +1092,7 @@ export function CashRequest360({
       id={id}
     >
       <Record360Header
-        title={
-          cr.doc_number ||
-          tr("Payment Request")
-        }
+        title={requestName(cr)}
         titleClassName="num"
         pills={
           <Pill tone={statusTone(cr.status)}>{statusLabel(cr.status)}</Pill>

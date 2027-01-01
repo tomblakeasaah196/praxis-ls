@@ -157,7 +157,8 @@ d("a purchase order is paid by a payment request (real Postgres)", () => {
     const po = await ordered();
     expect(await money(po)).toEqual({ requested: 0, paid: 0, left: 1192500, to_request: 1192500 });
     const cr = await ask(po);
-    expect(cr).toMatchObject({ status: "SUBMITTED", source_kind: "PURCHASE_ORDER", is_cash_advance: false, beneficiary: `Tyre Shop ${tag}` });
+    // Its number comes with the approval (ACC-15).
+    expect(cr).toMatchObject({ status: "SUBMITTED", doc_number: null, source_kind: "PURCHASE_ORDER", is_cash_advance: false, beneficiary: `Tyre Shop ${tag}` });
     expect(Number(cr.amount)).toBe(1192500);
     // Asked is not paid.
     expect(await orders.get(c, po)).toMatchObject({ status: "APPROVED_LOCKED", money: { requested: 1192500, paid: 0, left: 1192500, to_request: 0 } });
@@ -169,7 +170,9 @@ d("a purchase order is paid by a payment request (real Postgres)", () => {
     expect(await legs(out.entry_id)).toEqual([[advance, 1192500, 0], [bank.coa_code, 0, 1192500]]);
     const after = await orders.get(c, po);
     expect(after).toMatchObject({ status: "PAID", paid_on: DAY, money: { requested: 1192500, paid: 1192500, left: 0, to_request: 0 } });
-    expect(after.payments).toMatchObject([{ entry_id: out.entry_id, note: `Payment request ${cr.doc_number}` }]);
+    const { doc_number: number } = await requests.get(c, cr.cash_request_id);
+    expect(number).toBeTruthy();
+    expect(after.payments).toMatchObject([{ entry_id: out.entry_id, note: `Payment request ${number}` }]);
     await refused(() => ask(po), { code: "NOTHING_LEFT_TO_REQUEST" });
     // Paid before it was delivered, it is still delivered.
     const grn = require("../../src/modules/procurement/goods_received/goods_received.service");

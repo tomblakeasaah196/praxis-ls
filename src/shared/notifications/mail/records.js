@@ -499,7 +499,7 @@ const REGISTRY = {
     card: (r, k) => ({ reference: r.ref, title: r.name, facts: [[["Asset", "Immobilisation"], r.name], [["Disposed on", "Cédée le"], k.day(r.on)]] }),
   },
   cash_request: {
-    a: ["a cash request", "une demande de décaissement", "la demande de décaissement"], f: true,
+    a: ["a payment request", "une demande de décaissement", "la demande de décaissement"], f: true,
     from: `cash_request t ${FILE} LEFT JOIN person_seen u ON u.user_id = t.requested_by`, pk: "t.cash_request_id",
     cols: {
       ref: "t.doc_number", ...FILE_COLS, amount: "t.amount", paid: "t.disbursed_amount", currency: "t.currency", payee: "NULLIF(t.beneficiary, '')",
@@ -507,7 +507,9 @@ const REGISTRY = {
       reason: short("NULLIF(t.rejection_reason, '')", 500), settled: short("NULLIF(t.settlement_reason, '')", 500),
     },
     card: (r, k) => ({
-      reference: r.ref, client: r.client, by: r.by, amount: k.money(r.amount, r.currency), reason: r.reason,
+      // Numbered when it is approved: until then, what it is for and how much.
+      reference: r.ref || `${k.say(["Payment request for", "Demande de décaissement pour"])} ${[r.file || r.payee || text(r.purpose).slice(0, 60) || k.say(["the office", "le bureau"]), k.money(r.amount, r.currency)].filter(has).join(", ")}`,
+      client: r.client, by: r.by, amount: k.money(r.amount, r.currency), reason: r.reason,
       hero: amountHero(k.say(["Amount", "Montant"]), k.money(r.amount, r.currency)),
       facts: [
         [["For", "Pour"], r.purpose],

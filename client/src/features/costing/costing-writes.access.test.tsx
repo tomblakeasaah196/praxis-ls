@@ -147,7 +147,7 @@ describe("Budget Reconciliation: each step asks for its own MOD-76 grant", () =>
 
 /* ── Cash requests: Import costing ─────────────────────────────────────── */
 
-const REQUESTS = [{ cash_request_id: "cr-00000001", ref: "CR-1", status: "DRAFT", total_budget: 1000 }];
+const REQUESTS = [{ cash_request_id: "cr-00000001", doc_number: "CR-1", status: "DRAFT", total_budget: 1000 }];
 
 async function rowButtons(actions: Who) {
   const { unmount } = open(<CashRequestsPage />, "MOD-49", actions, "/payments/requests", {

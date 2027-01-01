@@ -1387,8 +1387,8 @@ async function readRecord(client, docType, recordId, opts) {
       // An overhead request has no file and falls back to the tenant default.
       entity_id: cr.entity_id || null,
       data: {
-        // Numbered when it is submitted: until then the page says Draft, not a piece of its id.
-        number: cr.doc_number || idSlice(cr.cash_request_id), draft: !cr.doc_number && cr.status === "DRAFT", date: cr.created_at, status: cr.status,
+        // Numbered when it is approved: until then the page says Draft, not the piece of its id its first signature was made on.
+        number: cr.doc_number || idSlice(cr.cash_request_id), draft: !cr.doc_number && !cr.approved_at, unnumbered: { number: idSlice(cr.cash_request_id) }, date: cr.created_at, status: cr.status,
         // A PAIR, never a pre-joined bilingual string — the costing's lesson:
         // a projection that joins the two halves leaves `cfg.language` nothing
         // to decide, and an enum must never reach a person.
@@ -1521,12 +1521,14 @@ async function readRecord(client, docType, recordId, opts) {
         // Derived from the request's own reference so the two documents read as
         // one file: DF-2026-0007 / R2. There is no separate counter to keep in
         // step, and a receipt can always be traced back by eye.
-        number: `${p.request_number || String(p.cash_request_id).slice(0, 8)} / R${instalmentNo || 1}`,
+        number: `${p.request_number || idSlice(p.cash_request_id)} / R${instalmentNo || 1}`,
+        // Paid before its request had a number, as this could happen until 31/12/2026.
+        unnumbered: { number: `${idSlice(p.cash_request_id)} / R${instalmentNo || 1}`, request_number: idSlice(p.cash_request_id) },
         instalment_no: instalmentNo || 1,
         instalment_count: siblings.length,
         date: p.paid_on || p.created_at,
         request_id: p.cash_request_id,
-        request_number: p.request_number || String(p.cash_request_id).slice(0, 8),
+        request_number: p.request_number || idSlice(p.cash_request_id),
         request_approved_at: p.request_approved_at || null,
         dossier_ref: p.dossier_ref || null,
         amount: Number(p.amount || 0),
