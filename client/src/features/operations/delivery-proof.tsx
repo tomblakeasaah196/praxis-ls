@@ -172,9 +172,9 @@ export function ConfirmDeliveryDialog({ note, onClose, onDone }: { note: api.Del
           </Field>
         )}
         <Reservations value={reservations} onChange={setReservations} />
-        <Callout tone="warn" title={signed ? tr("This is final.") : tr("It will read Delivered, Not Signed.")}>
+        <Callout tone="warn" title={signed ? tr("It will be locked.") : tr("It will read Delivered, Not Signed.")}>
           {signed
-            ? tr("A confirmed delivery can no longer be changed: it records what the client accepted.")
+            ? tr("It records what the client accepted. A mistake on it is then corrected as a new version, which both sides sign again.")
             : tr("The delivery itself can no longer be changed. Add the signed copy when it comes back, or send the note for the client to sign online.")}
         </Callout>
         {act.error ? <ErrorState message={act.error} /> : null}

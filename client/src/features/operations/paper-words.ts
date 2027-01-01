@@ -50,7 +50,7 @@ const STATUS_HINT: Record<PaperKind, Record<string, string>> = {
   DELIVERY_NOTE: {
     DRAFT: "It gets its number when it is approved.",
     ISSUED: "The goods are on their way. Nobody has signed for them yet.",
-    DELIVERED: "The client has signed for the goods. This note is final.",
+    DELIVERED: "Signed for by the client, so it is locked.",
     CANCELLED: "Withdrawn. Its number is kept and never used again.",
   },
 };
