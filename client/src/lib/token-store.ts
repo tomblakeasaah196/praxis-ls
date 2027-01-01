@@ -39,7 +39,8 @@ let locked = false;
  *
  *   · `praxis.env.window` in sessionStorage: what THIS window shows. The browser
  *     keeps it through a reload, an app update and a tab it put to sleep, and
- *     gives every new window an empty one.
+ *     gives every new window an empty one (a duplicated tab is a copy of the
+ *     window, and keeps what it showed).
  *   · `praxis.env` in localStorage: the last one chosen anywhere, shared by
  *     every window of this origin, Chrome tabs and the installed app alike. It
  *     only decides what a NEW window opens in.
@@ -143,7 +144,7 @@ export const tokenStore = {
     keepEnv(e);
     safe(() => localStorage.setItem(ENV_KEY, e), undefined);
   },
-  /** Signing out in this window: the next sign-in here starts as a new window
+  /** Signed out, here or from another window: the next sign-in here starts as a new window
       would. A lock never calls this, and the person comes back where they were. */
   forgetEnv: () => {
     windowEnv = null;

@@ -361,6 +361,25 @@ describe("TEST or LIVE, through a lock and a sign-out (APP-23)", () => {
     expect(keptForTheNextPage()).toBeNull();
     expect(tokenStore.getEnv()).toBe("live");
   });
+
+  it("so does being signed out from another window, which signs out this one too", async () => {
+    await onTestWhileAnotherWentLive();
+    localStorage.removeItem("praxis.user");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "praxis.user", newValue: null }));
+    });
+    expect(status()).toBe("anon");
+    expect(keptForTheNextPage()).toBeNull();
+    expect(tokenStore.getEnv()).toBe("live");
+  });
+
+  it("a session that ends by itself does not: TEST is still there after signing in", async () => {
+    await onTestWhileAnotherWentLive();
+    act(() => {
+      window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: { reason: "session_max_age" } }));
+    });
+    expect(keptForTheNextPage()).toBe("sandbox");
+  });
 });
 
 describe("the next person starts from nothing", () => {

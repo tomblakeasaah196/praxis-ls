@@ -574,7 +574,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const s = statusRef.current;
       // localStorage.clear() (a sign-out elsewhere) or the user record removed.
       if (e.key === null || (e.key === USER_KEY && !e.newValue)) {
-        if (s === "authed" || s === "locked") becomeAnon();
+        if (s === "authed" || s === "locked") {
+          // Signed out everywhere, so TEST or LIVE starts again here as well.
+          tokenStore.forgetEnv();
+          becomeAnon();
+        }
         return;
       }
       if (e.key !== tokenStore.REFRESH_KEY) return;
