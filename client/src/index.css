@@ -3561,18 +3561,19 @@ button.chat-mention:focus-visible {
 /* The screen of a call, of two or of more, stands where messages pop up, and over
  * them. While it does they are above it: beside the card on a computer, at the
  * top on a phone, clear of its keys. Under the black cover of a phone at
- * somebody's ear they stay where they are, for no cheek to press. */
-:root:has([data-call-surface="screen"]):not(:has([data-call-cover])) [data-top-layer="1"] > * {
+ * somebody's ear they stay where they are, for no cheek to press.
+ * Said on `<html>` by the screen and by the cover (lib/page-mark.ts). */
+:root[data-call-screen]:not([data-call-covered]) [data-top-layer="1"] > * {
   z-index: 75;
 }
 @media (max-width: 767px) {
-  :root:has([data-call-surface="screen"]):not(:has([data-call-cover])) [data-top-layer="1"] > * {
+  :root[data-call-screen]:not([data-call-covered]) [data-top-layer="1"] > * {
     top: max(1rem, env(safe-area-inset-top));
     bottom: auto;
   }
 }
 @media (min-width: 768px) {
-  :root:has([data-call-surface="screen"]):not(:has([data-call-cover])) [data-top-layer="1"] > * {
+  :root[data-call-screen]:not([data-call-covered]) [data-top-layer="1"] > * {
     right: calc(380px + 2rem);
     max-width: min(24rem, calc(100vw - 380px - 3rem));
   }

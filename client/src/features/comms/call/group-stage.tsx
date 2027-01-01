@@ -15,6 +15,7 @@
 import * as React from "react";
 import { tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { usePageMark } from "@/lib/page-mark";
 import { useIsTouch } from "@/lib/use-media-query";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -135,6 +136,7 @@ export function GroupStage({
   onAudioRoute, onAudioOutput, onTapToHear, onTakeMicrophoneBack, onMuteAll, onLock, onEndForAll,
   picture, pictureAt = "in", aside = false, share, shareItem, onStopScreen,
 }: GroupStageProps) {
+  usePageMark("data-call-screen");
   const name = title || tr("Group Call");
   const live = elapsedS !== null && !entering;
   const soundId = React.useId();

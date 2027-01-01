@@ -15,7 +15,7 @@
  */
 import * as React from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { loadPdfjs } from "@/lib/pdfjs";
+import { placeWords } from "@/lib/pdf-text";
 import { cn } from "@/lib/cn";
 import { tr, tv } from "@/lib/i18n";
 import type { Highlight, ScanWord } from "@/lib/reading-api";
@@ -335,7 +335,6 @@ const Page = React.memo(function Page({ doc, n, top, width, height, night, marks
         const own = content.items.filter((i) => "str" in i) as Run[];
         const layer = over.current;
         if (!live || !layer) return;
-        layer.replaceChildren();
         layer.style.setProperty("--scale-factor", String(width / w));
         const read = scanWords && isPicture(own) ? await scanWords(n).catch((e) => void reportFailure(e, { where: "reader scan words" })) : null;
         if (!live) return;
@@ -343,12 +342,11 @@ const Page = React.memo(function Page({ doc, n, top, width, height, night, marks
           setWords(layWords(layer, read, width, height));
           return;
         }
-        const { TextLayer } = await loadPdfjs();
-        if (!live) return;
-        const text = new TextLayer({ textContentSource: content, container: layer, viewport: page.getViewport({ scale: width / w }) });
-        await text.render();
+        const laid = await placeWords(content, page.getViewport({ scale: width / w }), () => live);
+        if (!laid) return;
+        layer.replaceChildren(laid.box);
         // One span for each run of words; marked content carries none.
-        if (live) setWords({ runs: own, spans: text.textDivs });
+        setWords({ runs: own, spans: laid.spans });
       } catch {
         // @silent:teardown a page left, or painted anew at the next zoom, before it was done; any other is said on the page.
         if (live) setBad(true);
