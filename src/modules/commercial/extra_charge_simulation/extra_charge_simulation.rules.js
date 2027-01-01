@@ -256,7 +256,7 @@ function chargeBox(box, { line, port, zone, leaveOn, returnDays, freePort, freeE
  * @param {number?}  q.freeEmpty  the same, to bring back the empty
  * @param {string}   q.today
  * @param {number}   q.vatRate    a fraction (0.1925)
- * @param {number?}  q.discountPercent  tried on what the shipping line bills
+ * @param {number?}  q.discountPercent  estimated on what the shipping line bills
  * @param {Function} q.isHoliday  from `holidayTest`
  */
 function computeExtraCharges(q) {
@@ -281,8 +281,6 @@ function computeExtraCharges(q) {
   const total = round(sum(charges, (c) => c.amount));
   const vat = round(total * q.vatRate);
   const byLine = round(sum(charges.filter((c) => LINE_CHARGES.includes(c.code)), (c) => c.amount));
-  const percent = Number(q.discountPercent) || 0;
-  const off = round((byLine * percent) / 100);
 
   const waiting = boxes.filter((b) => !b.left_on || b.left_on > q.today);
   return {
@@ -301,8 +299,22 @@ function computeExtraCharges(q) {
     per_day: round(sum(boxes, (b) => b.per_day)),
     boxes_in_port: sum(waiting, (b) => b.qty),
     box_count: sum(boxes, (b) => b.qty),
-    discount: percent ? { percent, on: byLine, amount: off, total: round(total - off) } : null,
+    discount: discountOf({ percent: q.discountPercent, on: byLine, total, vatRate: q.vatRate, currency }),
   };
+}
+
+/**
+ * An estimated discount on what the shipping line bills (`on`), and what is left
+ * to pay with it: before VAT, its VAT, and with it. Null when there is none.
+ */
+function discountOf({ percent, on, total, vatRate, currency }) {
+  const rate = Number(percent) || 0;
+  if (!rate) return null;
+  const round = rounder(currency);
+  const amount = round((on * rate) / 100);
+  const left = round(total - amount);
+  const vat = round(left * vatRate);
+  return { percent: rate, on, amount, total: left, vat, total_with_vat: round(left + vat) };
 }
 
 /** The parts of the storage. The last one takes the rounding, so they add up. */
@@ -383,6 +395,7 @@ module.exports = {
   appliesTo,
   standardFreeDays,
   computeExtraCharges,
+  discountOf,
   boxKind,
   zoneFor,
 };

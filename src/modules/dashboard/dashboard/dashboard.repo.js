@@ -1,5 +1,6 @@
 "use strict";
 const { routeFrom, routeTo } = require("../../operations/_shared/file-route");
+const { originMissingSql } = require("../../operations/_shared/origin-missing.sql");
 const { netBilledSql } = require("../../../shared/finance/invoice-owed.sql");
 /** Role-filtered KPI counts. Each count is guarded so a missing table/feature
  *  never breaks the dashboard. */
@@ -82,11 +83,11 @@ const MODE_EXPR = `COALESCE(
  * deadlines and no route — and the previous tower had nowhere to put them, so
  * they either vanished from the screen or were drawn as a lane between two
  * places one of them happened to mention. Both are wrong. A file is a movement
- * file when it names endpoints or carries a transport leg; everything else
- * belongs in the activity layer.
+ * file when it names endpoints, carries a transport leg, or is of a service that
+ * asks where its goods leave from; everything else belongs in the activity layer.
  */
 const IS_MOVEMENT_EXPR = `(
-  d.pol IS NOT NULL OR d.pod IS NOT NULL
+  d.pol IS NOT NULL OR d.pod IS NOT NULL OR ${originMissingSql("d")}
   OR EXISTS (SELECT 1 FROM dossier_itinerary_leg l
               WHERE l.dossier_id = d.dossier_id AND l.mode IN ('AIR','SEA','LAND','RAIL'))
 )`;
@@ -97,12 +98,15 @@ const IS_MOVEMENT_EXPR = `(
  * TRUE when the file names a place but that place is either not linked at all
  * (legacy free text, written before the picker existed) or linked to a row
  * nobody ever confirmed (the background-geocode population — see 0674). Those are
- * the two states that make a plotted route a guess, and together they are
- * exactly the location-needed queue.
+ * two states that make a plotted route a guess. The third is a file whose service
+ * needs a port of loading and that has none (OPS-13): it was left out of the
+ * count because nothing had been typed, and it is the one that needs one most.
+ * Together they are exactly the location-needed queue.
  */
 const NEEDS_LOCATION_EXPR = `(
   (d.pol IS NOT NULL AND (d.pol_place_id IS NULL OR gp_o.verified_at IS NULL))
   OR (d.pod IS NOT NULL AND (d.pod_place_id IS NULL OR gp_d.verified_at IS NULL))
+  OR ${originMissingSql("d")}
 )`;
 
 /** One FROM clause, shared by the count and the page, so a filter added to one
@@ -224,6 +228,7 @@ async function controlTower(client, options = {}) {
       MODE_EXPR + " AS mode, " +
       IS_MOVEMENT_EXPR + " AS is_movement, " +
       NEEDS_LOCATION_EXPR + " AS needs_location, " +
+      originMissingSql("d") + " AS origin_missing, " +
       "gp_o.latitude AS origin_lat, gp_o.longitude AS origin_lng, gp_o.name AS origin_name, " +
       "gp_o.kind AS origin_kind, gp_o.verified_at AS origin_verified_at, gp_o.is_reference_point AS origin_is_reference_point, " +
       "gp_d.latitude AS dest_lat, gp_d.longitude AS dest_lng, gp_d.name AS dest_name, " +
@@ -303,6 +308,7 @@ async function controlTower(client, options = {}) {
         mode: s.mode || "OTHER",
         is_movement: s.is_movement === true,
         needs_location: s.needs_location === true,
+        origin_missing: s.origin_missing === true,
         milestone_total: total, milestone_done: done,
         milestone_blocked: Number(s.milestone_blocked) || 0,
         milestone_overdue: Number(s.milestone_overdue) || 0,

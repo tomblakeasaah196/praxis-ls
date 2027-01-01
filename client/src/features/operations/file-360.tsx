@@ -85,7 +85,8 @@ import { InChargeDialog } from "./in-charge-dialog";
 import { ItineraryEditor } from "./itinerary-editor";
 import { MilestoneChain } from "./milestone-chain";
 import { QTickets } from "./q-tickets";
-import { routeLabel, serviceLabel, tone, transportRefLabel } from "./shared";
+import { originMissingLabel, routeLabel, serviceLabel, tone, transportRefLabel } from "./shared";
+import { FileReceivables } from "./file-receivables";
 // The shared shipment/service details (0660): the same component every document,
 // costing and quotation renders, so what ops sees on the file and what a client
 // sees on an invoice are one projection, not two.
@@ -390,12 +391,19 @@ function ReadinessBanner({ readiness }: { readiness: NonNullable<api.DossierOver
   );
 }
 
-function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
+function MoneyTab({ d }: { d: api.DossierOverview }) {
   const held = useFileMoneyAccess();
+  const m = d.money;
   if (!m) return <EmptyState title={tr("No money on this file yet")} />;
   const over = m.budget?.over_budget;
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {/* First, because it is what the Outstanding figure above opens. */}
+      {held.invoices && d.receivables && (
+        <div className="min-w-0 lg:col-span-2">
+          <FileReceivables receivables={d.receivables} outstanding={Number(d.invoicing.outstanding || 0)} />
+        </div>
+      )}
       {held.invoices && (
         <Panel
           title={tr("Billed")}
@@ -531,7 +539,8 @@ function PeopleTab({
                 ) : (
                   <span className="num text-sm">{costing.doc_number}</span>
                 ))}
-              <PersonRow role={tr("Validator")} p={costing.validator} />
+              {/* No sheet has had a validator since that step went (OPS-16). */}
+              {costing.validator && <PersonRow role={tr("Validator")} p={costing.validator} />}
               {/* Who actually did it, when that is not the person it was
                   addressed to: crediting the named validator for someone else's
                   decision is a Separation-of-Duties record that lies. */}
@@ -555,7 +564,7 @@ function PeopleTab({
             <>
               {invoice.doc_number && <span className="num text-sm">{invoice.doc_number}</span>}
               <PersonRow role={tr("Issued By")} p={invoice.issuer} />
-              <PersonRow role={tr("Validator")} p={invoice.validator} />
+              {invoice.validator && <PersonRow role={tr("Validator")} p={invoice.validator} />}
               <PersonRow role={tr("Approver")} p={invoice.approver} />
             </>
           ) : (
@@ -646,6 +655,7 @@ function FileHeaderCard({ variant, header, actions }: { variant: "page" | "modal
         <>
           <Pill tone={tone(header.status)}>{fileStatusLabel(header.status)}</Pill>
           {service && <Pill tone="mute">{service}</Pill>}
+          {header.origin_missing && <Pill tone="warn">{originMissingLabel(header.service_key)}</Pill>}
           {variant === "modal" && (
             <span className="text-sm text-muted-foreground">
               {[header.client_name, routeLabel(header)].filter(Boolean).join(" · ")}
@@ -823,9 +833,9 @@ export function OperationFile360({
               <KpiTile
                 label={tr("Outstanding")}
                 value={money(d.invoicing.outstanding)}
-                tone="warn"
+                tone={Number(d.invoicing.outstanding || 0) > 0 ? "warn" : undefined}
                 onClick={() => setTab("money")}
-                ariaLabel={tr("Outstanding: open the Money tab")}
+                ariaLabel={tr("Outstanding: see what was paid on each invoice")}
               />
             </>
           )}
@@ -857,7 +867,7 @@ export function OperationFile360({
         )}
         {activeTab === "tasks" && <FileTasksTab fileId={fileId} closed={closed} />}
         {activeTab === "queries" && <QTickets dossierId={fileId} />}
-        {activeTab === "money" && <MoneyTab m={d.money} />}
+        {activeTab === "money" && <MoneyTab d={d} />}
         {activeTab === "people" && <PeopleTab header={header} people={d.people} onChanged={reload} />}
         {activeTab === "documents" && <FileDocumentsTab d={d} onChanged={reload} />}
         {activeTab === "supporting-documents" && <FileSupportingDocuments file={header} />}

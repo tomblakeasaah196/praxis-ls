@@ -268,6 +268,7 @@ async function planOf(client, file) {
     zone: kept.zone_code || null,
     leave_on: iso(kept.leave_on),
     return_days: kept.return_days ?? null,
+    discount_percent: Number(kept.discount_percent) || null,
     free_port_days: agreedDays(file.details_json, FREE_TIME_FIELDS.port),
     free_empty_days: agreedDays(file.details_json, FREE_TIME_FIELDS.empty),
   };
@@ -319,7 +320,7 @@ async function estimateFile(client, dossierId, tries = {}) {
     going: { zone: asked.zone, country: file.delivery_country, region: file.delivery_region, words: [file.place_delivery].filter(Boolean) },
     freePort: asked.free_port_days,
     freeEmpty: asked.free_empty_days,
-    tries: { leave_on: passed ? null : asked.leave_on, return_days: asked.return_days, discount_percent: tries.discount_percent },
+    tries: { leave_on: passed ? null : asked.leave_on, return_days: asked.return_days, discount_percent: asked.discount_percent },
     doubts,
   });
   // The rates themselves are not part of a file: they ask for the simulator's own access.
@@ -329,9 +330,10 @@ async function estimateFile(client, dossierId, tries = {}) {
 }
 
 /**
- * Keep the estimated gate-out, the destination, the days the empty needs and the
- * Free Time agreed. Only what is sent changes. The Free Time goes through the
- * file's own form, which is where it is read and checked everywhere else.
+ * Keep the estimated gate-out, the destination, the days the empty needs, the
+ * estimated discount and the Free Time agreed. Only what is sent changes. The
+ * Free Time goes through the file's own form, which is where it is read and
+ * checked everywhere else.
  */
 async function saveOnFile(client, dossierId, body, actor = {}) {
   await atomically(client, async () => {
@@ -357,15 +359,15 @@ async function saveOnFile(client, dossierId, body, actor = {}) {
       }
       await operations.update(client, { id: dossierId, patch: { details: agreed }, actor });
     }
-    if (changed("zone") || changed("leave_on") || changed("return_days")) {
+    const ours = ["zone", "leave_on", "return_days", "discount_percent"];
+    if (ours.some(changed)) {
       await repo.saveFilePlan(client, dossierId, {
-        zone_code: after.zone, leave_on: after.leave_on, return_days: after.return_days,
+        zone_code: after.zone, leave_on: after.leave_on, return_days: after.return_days, discount_percent: after.discount_percent,
         updated_by: await resolveActorId(client, actor.user_id),
       });
-      const said = (p) => pick(p, ["zone", "leave_on", "return_days"]);
       await audit(client, {
         actorUserId: actor.user_id || null, action: events.FILE_SAVED, moduleKey: "MOD-29",
-        entityRef: "dossier:" + dossierId, before: said(before), after: said(after),
+        entityRef: "dossier:" + dossierId, before: pick(before, ours), after: pick(after, ours),
       });
     }
   });
@@ -403,8 +405,12 @@ const isWhole = (row) => Boolean(row.computed_charges && row.computed_charges.ve
 function read(row) {
   if (!row) return null;
   const { computed_charges: stored, rates_snapshot: used, ...rest } = row;
-  const whole = isWhole(row);
-  return { ...rest, asked: whole ? stored.asked : null, result: whole ? { ...stored.result, rates_used: used } : null };
+  if (!isWhole(row)) return { ...rest, asked: null, result: null };
+  const { asked, result } = stored;
+  // One saved before 01/2027 kept its discount without what is left to pay with it.
+  const off = result.discount;
+  const discount = off ? rules.discountOf({ percent: off.percent, on: off.on, total: result.total, vatRate: result.vat_rate, currency: result.currency }) : null;
+  return { ...rest, asked, result: { ...result, discount, rates_used: used } };
 }
 
 async function create(client, body, actor = {}) {

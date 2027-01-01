@@ -14,6 +14,9 @@
  *   approveReceived Approve a file that came back by email, with the fields
  *                   its document type is filed with (clientPortal.acceptDocument).
  *   sendBack        Send a file back, with the reason the party will read.
+ *   matchEmailPaper Match on a client's "Received by Email": which document the
+ *                   file is, and its dates when they are known. Never asked
+ *                   for: checking the paper is the Verify that follows.
  *
  * Shape only. Whether a document type applies to the party, or a mailbox may
  * be sent from, is the service's to decide.
@@ -72,6 +75,17 @@ const sendBack = z
   })
   .strict();
 
+const matchEmailPaper = z
+  .object({
+    document_type_id: uuid,
+    issued_on: optionalDate,
+    expires_on: optionalDate,
+    physical_ref: blankToUndefined(z.string().trim().max(200)),
+  })
+  .strict();
+
+const emailPaperParams = z.object({ partyId: uuid, attachmentId: uuid });
+
 // Named `exports.x =` assignments, NOT `module.exports = { x }` — see index.js.
 exports.LANGUAGES = LANGUAGES;
 exports.run = run;
@@ -80,3 +94,5 @@ exports.documentRequest = documentRequest;
 exports.chase = chase;
 exports.approveReceived = approveReceived;
 exports.sendBack = sendBack;
+exports.matchEmailPaper = matchEmailPaper;
+exports.emailPaperParams = emailPaperParams;

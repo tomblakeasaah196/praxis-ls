@@ -10,4 +10,6 @@ module.exports = {
   DOCS_RECEIVED: "compliance.documents_received",
   DOC_APPROVED: "compliance.document_approved",
   DOC_SENT_BACK: "compliance.document_sent_back",
+  EMAIL_PAPER_MATCHED: "client.email_paper_matched",
+  EMAIL_PAPER_DISMISSED: "client.email_paper_dismissed",
 };

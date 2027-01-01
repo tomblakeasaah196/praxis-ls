@@ -56,7 +56,7 @@ import { FileExtraCharges } from "./file-extra-charges";
 
 const FILE = "55555555-5555-4555-8555-555555555555";
 const header = { dossier_id: FILE, ref: "SL-1", status: "OPEN", client_name: "A Client" } as DossierOverview["dossier"];
-const NOTHING = { zone: null, leave_on: null, return_days: null, free_port_days: null, free_empty_days: null };
+const NOTHING = { zone: null, leave_on: null, return_days: null, discount_percent: null, free_port_days: null, free_empty_days: null };
 const known: FileEstimate = {
   file: {
     dossier_id: FILE, ref: "SL-1", rate_provider_id: null, shipping_line: "Maersk", port_place_id: null, port_name: "Douala", port_country: "CM",
@@ -100,7 +100,7 @@ describe("the extra charges of a file", () => {
     expect(screen.getByLabelText(/^Free Time in Port/)).toHaveAttribute("placeholder", String(estimate.free_time.standard[0].port));
     // Nothing is sent but the question itself: the server answers with what the file keeps.
     expect(asked()).toHaveLength(1);
-    expect(asked()[0].body).toEqual({ discount_percent: null });
+    expect(asked()[0].body).toEqual({});
     expect(screen.getByRole("button", { name: "Save on the File" })).toBeDisabled();
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -112,7 +112,7 @@ describe("the extra charges of a file", () => {
     await user.type(date, "05/01/2027");
     fireEvent.blur(date);
     await user.type(screen.getByLabelText(/^Free Time in Port/), "21");
-    await waitFor(() => expect(asked().at(-1)?.body).toEqual({ leave_on: "2027-01-05", free_port_days: 21, discount_percent: null }));
+    await waitFor(() => expect(asked().at(-1)?.body).toEqual({ leave_on: "2027-01-05", free_port_days: 21 }));
     expect(saved()).toHaveLength(0);
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Save on the File" })).toBeEnabled());
@@ -151,7 +151,7 @@ describe("the extra charges of a file", () => {
     const user = userEvent.setup();
     const { fileChanged } = drawInFile();
     await user.type(await screen.findByLabelText(/^Empty Back After/), "9");
-    await waitFor(() => expect(asked().at(-1)?.body).toEqual({ return_days: 9, discount_percent: null }));
+    await waitFor(() => expect(asked().at(-1)?.body).toEqual({ return_days: 9 }));
     const before = asked().length;
     net.answer = { ...known, plan: { ...NOTHING, free_empty_days: 4 }, result: { ...estimate, today: { ...estimate.today, total: 12345 } } };
     fileChanged();
@@ -179,10 +179,11 @@ describe("the extra charges of a file", () => {
     expect(free).toHaveValue("");
     expect(free).toBeValid();
 
-    await user.type(screen.getByLabelText(/^Try a Discount/), "130");
+    await user.type(screen.getByLabelText(/^Estimated Discount/), "130");
     expect(await screen.findByText("Enter a percentage, from 0 to 100.")).toBeVisible();
-    // A discount is never kept, so there is nothing to undo on the file.
-    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Save on the File" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByLabelText(/^Estimated Discount/)).toHaveValue("");
   });
 
   it("go back to what the file keeps on Undo", async () => {
@@ -196,12 +197,26 @@ describe("the extra charges of a file", () => {
     expect(screen.getByLabelText(/^Free Time in Port/)).toHaveValue("14");
   });
 
-  it("try a discount without it being something to save", async () => {
+  it("keep the estimated discount on the file, so that its PDF prints it", async () => {
     const user = userEvent.setup();
     draw();
-    await user.type(await screen.findByLabelText(/^Try a Discount/), "30");
+    await user.type(await screen.findByLabelText(/^Estimated Discount/), "30");
     await waitFor(() => expect(asked().at(-1)?.body).toEqual({ discount_percent: 30 }));
-    expect(screen.getByRole("button", { name: "Save on the File" })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save on the File" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Save on the File" }));
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    expect(saved()[0].body).toEqual({ discount_percent: 30 });
+    expect(screen.getByLabelText(/^Estimated Discount/)).toHaveValue("30");
+  });
+
+  it("show the discount the file keeps, and take it off with an empty box", async () => {
+    const user = userEvent.setup();
+    net.answer = { ...known, plan: { ...NOTHING, discount_percent: 10 } };
+    draw();
+    const box = await screen.findByLabelText(/^Estimated Discount/);
+    expect(box).toHaveValue("10");
+    await user.clear(box);
+    await waitFor(() => expect(asked().at(-1)?.body).toEqual({ discount_percent: null }));
   });
 
   it("say when the estimated gate-out has gone by", async () => {

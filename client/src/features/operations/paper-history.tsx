@@ -25,6 +25,7 @@ const WORDS: Record<PaperEvent["what"], string> = {
   NUMBERED: "Given its number",
   SIGNED_BY_US: "Signed for the company",
   UNLOCKED: "Unlocked to be corrected",
+  LET_THROUGH: "Let through before the steps of its file were done",
   NEW_VERSION: "Opened to be corrected, as a new version",
   SENT: "Sent to the client",
   NOT_SENT: "The email did not leave",

@@ -230,7 +230,7 @@ describe("SearchSelect when the list cannot be read", () => {
     fireEvent.click(screen.getByRole("button", { name: "Assigned To" }));
     // Once on screen and once in the polite status line a reader hears.
     expect((await screen.findAllByText("Couldn't load the choices.")).length).toBeGreaterThan(0);
-    expect(screen.getByText("No permission for MOD-67.view")).toBeTruthy();
+    expect(screen.getByText("You do not have the right to do this in Control: Users & Roles. Ask an administrator.")).toBeTruthy();
     expect(screen.queryAllByText("No matches.")).toHaveLength(0);
   });
 

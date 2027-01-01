@@ -315,7 +315,7 @@ describe("useAction — mechanics", () => {
       ret = await h.current!.run();
     });
     expect(ret).toBeUndefined();
-    expect(h.current!.error).toBe("No permission for MOD-03.approve");
+    expect(h.current!.error).toBe("You do not have the right to do this in Master Data: Clients. Ask an administrator.");
   });
 
   /**

@@ -13,6 +13,7 @@
 import { deliveryProof } from "@praxis/shared";
 import type * as api from "@/lib/operations-api";
 import { withClears } from "@/lib/clear-on-edit";
+import { localName } from "@/lib/i18n";
 
 /** The optional header fields the form edits. The file and the entity are not
  *  here: the file is fixed once the note exists, and the entity follows it. */
@@ -82,3 +83,15 @@ export const noteSignatures = (n: api.DeliveryNote) => {
     handed: unsigned ? { name: n.received_by_name || "", at: n.received_at, reason: n.proof_reason, message: n.proof_vault_id } : null,
   };
 };
+
+/** The steps in the reader's language, in the order they are done. */
+export const stepNames = (note: Pick<api.DeliveryNote, "steps_left">): string =>
+  (note.steps_left || []).map((s) => localName(s.label_en, s.label_fr) || s.code).join(", ");
+
+/** Nothing else is missing on the draft: the milestones are its next step, and its main button says so. */
+export const milestonesAreNext = (note: api.DeliveryNote): boolean =>
+  note.status === "DRAFT" && Boolean(note.steps_left?.length) && !note.issue_blockers?.length && !["PENDING", "APPROVED"].includes(note.approval_state || "");
+
+/** The milestones of its file, where the steps are finished. */
+export const milestonesPath = (note: Pick<api.DeliveryNote, "dossier_id">): string =>
+  `/operations/files/${encodeURIComponent(note.dossier_id || "")}?tab=milestones`;

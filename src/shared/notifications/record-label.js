@@ -52,6 +52,7 @@
 "use strict";
 
 const { logger } = require("../../config/logger");
+const unnumbered = require("../records/unnumbered-paper");
 
 /** Who a quotation is for: its client, else the company that asked, else the lead. */
 const QUOTED_TO = "COALESCE(NULLIF(c.name, ''), NULLIF(q.requester_company, ''), NULLIF(l.company_name, ''), NULLIF(l.contact_name, ''))";
@@ -75,7 +76,9 @@ const GOODS_RECEIVED = {
  *   pk     the id column in `from`
  *   label  the record (a reference, a name, a subject); null means "no label yet"
  *   draft  optional, what one that has no label yet is called after its noun:
- *          "for Acme", so the line reads "Transit order for Acme, SLAS-OPS-2026-0012"
+ *          "for Acme", so the line reads "Quotation for Acme, SLAS-SQ-2026-0012"
+ *   name   optional, `{ en, fr }`: the whole name of one that has no label yet,
+ *          for a page that shows the record without its noun
  *   party  optional, the other party
  *   who    optional, the person it concerns
  */
@@ -166,17 +169,20 @@ const REGISTRY = {
     from: "delivery_note t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN client_master c ON c.client_id = d.client_id",
     pk: "t.delivery_note_id",
     label: "t.doc_number",
-    // Numbered once approved (15754): the approver is asked about a draft.
-    draft: "'for ' || COALESCE(NULLIF(c.name, ''), NULLIF(t.consignee, ''))",
-    party: "CASE WHEN t.doc_number IS NULL THEN d.ref ELSE t.consignee END",
+    // Numbered once approved (15754): the approver is asked about "Delivery note
+    // for SLS-2027-0012, 2 containers".
+    draft: `'for ' || ${unnumbered.forWhat("delivery_note")}`,
+    name: { en: unnumbered.nameOf("delivery_note"), fr: unnumbered.nameOf("delivery_note", "fr") },
+    party: "CASE WHEN t.doc_number IS NOT NULL THEN t.consignee END",
   },
   transit_order: {
     noun: "Transit order",
     from: "transit_order t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN client_master c ON c.client_id = d.client_id",
     pk: "t.transit_order_id",
     label: "t.ot_number",
-    draft: "'for ' || NULLIF(c.name, '')",
-    party: "d.ref",
+    draft: `'for ' || ${unnumbered.forWhat("transit_order")}`,
+    name: { en: unnumbered.nameOf("transit_order"), fr: unnumbered.nameOf("transit_order", "fr") },
+    party: "CASE WHEN t.ot_number IS NOT NULL THEN d.ref END",
   },
   lead: {
     noun: "Lead",

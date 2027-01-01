@@ -46,7 +46,7 @@ import { useList, useListPaged } from "@/lib/use-resource";
 import { MilestoneCell } from "./components";
 import { DossierWizard } from "./dossier-wizard";
 import { OperationFile360Modal } from "./file-360";
-import { routeLabel, serviceLabel, tone, transportRefLabel } from "./shared";
+import { originMissingLabel, routeLabel, serviceLabel, tone, transportRefLabel } from "./shared";
 import { useFileMoneyAccess } from "./use-file-money-access";
 
 const PAGE_SIZE = 25;
@@ -181,7 +181,12 @@ export function OperationsFilesPage() {
       key: "route",
       label: tr("Route"),
       className: "sm:min-w-[7rem]",
-      render: (r) => <span className="text-muted-foreground">{routeLabel(r) || "—"}</span>,
+      render: (r) => (
+        <span className="text-muted-foreground">
+          {routeLabel(r) || "—"}
+          {r.origin_missing && <span className="micro mt-0.5 block text-[rgb(var(--warn))]">{originMissingLabel(r.service_key)}</span>}
+        </span>
+      ),
     },
     { key: "milestone", label: tr("Milestone"), render: (r) => <MilestoneCell row={r} /> },
     ...(held.costing

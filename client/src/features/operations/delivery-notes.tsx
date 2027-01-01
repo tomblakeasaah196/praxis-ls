@@ -63,13 +63,9 @@ export function DeliveryNotesPage() {
     {
       key: "ref",
       label: tr("Number"),
-      className: "whitespace-nowrap",
-      render: (r) =>
-        r.ref ? (
-          <span className="num font-medium text-foreground">{r.ref}</span>
-        ) : (
-          <span className="text-muted-foreground">{tr("No number yet")}</span>
-        ),
+      render: (r) => (
+        <span className={r.ref ? "num whitespace-nowrap font-medium text-foreground" : "text-muted-foreground"}>{paperTitle("DELIVERY_NOTE", r)}</span>
+      ),
     },
     { key: "dossier_ref", label: tr("File"), className: "num whitespace-nowrap", render: (r) => r.dossier_ref },
     { key: "consignee", label: tr("Consignee"), render: (r) => r.consignee },

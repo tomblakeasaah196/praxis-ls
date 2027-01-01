@@ -123,8 +123,17 @@ describe("legacy — a number is burned once, at issue", () => {
   // DEL-02: a note made in December for 3 January was numbered 2027.
   it("numbers it in the year it is issued, not in that of its delivery", async () => {
     stubNote({ status: "DRAFT", approval_state: "APPROVED", delivery_date: "2099-01-03" });
-    await service.issue(fakeClient(), { id: DN, actor: {} });
-    expect(mockAllocate.mock.calls.at(-1)[1].date.slice(0, 4)).toBe(String(new Date().getFullYear()));
+    // The day is the company's: 23:30 UTC on 31 December is already 2027 in Douala.
+    // The clock is held, or this fails for one hour a year.
+    try {
+      for (const [now, date] of [["2026-12-31T22:30:00Z", "2026-12-31"], ["2026-12-31T23:30:00Z", "2027-01-01"]]) {
+        jest.useFakeTimers({ now: new Date(now), advanceTimers: true });
+        await service.issue(fakeClient(), { id: DN, actor: {} });
+        expect(mockAllocate.mock.calls.at(-1)[1].date).toBe(date);
+      }
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("refuses to re-issue, so a second number can never be burned", async () => {
@@ -187,12 +196,27 @@ describe("legacy — the container paste box becomes a pick from the file", () =
 
     await service.create(fakeClient(), {
       dossierId: DOSSIER, lines: [{ label: "x" }],
-      containers: [{ container_no: "exlu999888 " }],
+      containers: [{ container_no: "exlu 999888-7 " }],
     });
 
     const [, row] = repo.insertContainer.mock.calls[0];
-    expect(row.container_no).toBe("EXLU999888");
+    expect(row.container_no).toBe("EXLU9998887");
     expect(row.dossier_container_unit_id).toBeNull();
+  });
+
+  /** OPS-15: six digits passed, and the note went to the port with them. */
+  it("refuses a typed number without its seven digits, unless the note already had it", async () => {
+    jest.spyOn(repo, "unitsOnDossier").mockResolvedValue(new Map([[UNIT_A, { container_no: "MSKU123456" }]]));
+    jest.spyOn(repo, "getFull").mockResolvedValue({ delivery_note_id: DN, status: "DRAFT" });
+    const create = (containers) => service.create(fakeClient(), { dossierId: DOSSIER, lines: [{ label: "x" }], containers });
+    await expect(create([{ container_no: "EXLU999888" }])).rejects.toMatchObject({
+      code: "VALIDATION_ERROR", status: 422, message: "A container number is four letters and seven digits, like MSKU1234565.",
+    });
+    // The file's own number is the file's to correct.
+    await create([{ dossier_container_unit_id: UNIT_A }]);
+    jest.spyOn(repo, "listContainers").mockResolvedValue([{ container_no: "EXLU999888" }]);
+    await create([{ container_no: "EXLU999888" }]);
+    expect(repo.insertContainer.mock.calls.at(-1)[1].container_no).toBe("EXLU999888");
   });
 });
 

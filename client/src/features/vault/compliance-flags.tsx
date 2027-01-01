@@ -302,6 +302,7 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
         <AddDocumentModal
           kind={uploadKind}
           partyId={uploading.card.party_id}
+          partyName={uploading.card.name}
           isClient={uploadKind === "client"}
           initialTypeId={uploading.typeId ?? undefined}
           typeOptions={(data?.document_types ?? [])

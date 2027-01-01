@@ -32,6 +32,7 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
+import { useRecordParam } from "@/app/layout/nav-trail-context";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { pageShell } from "@/lib/layout";
@@ -89,7 +90,6 @@ export function TreasuryMasterPage() {
   });
 
   const [cats, setCats] = React.useState<api.TreasuryCategory[] | null>(null);
-  const [selId, setSelId] = React.useState<string | null>(null);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [newCatOpen, setNewCatOpen] = React.useState(false);
   const [rowError, setRowError] = React.useState<string | null>(null);
@@ -115,44 +115,51 @@ export function TreasuryMasterPage() {
 
   const accts = React.useMemo(() => paged.rows || [], [paged.rows]);
 
+  // Which account is open lives in the URL (`?focus=<id>`), as on Clients: the
+  // same one is open again after a sign-in, and the arrows reach it.
   // T-01: an account that is not on this page (an older one, another
   // category) is read on its own, so the deep link never lands on
   // "No account selected". The one last opened is kept too: another page, or
   // another order, must not close it.
-  const [opened, setOpened] = React.useState<api.TreasuryAccountRich | null>(null);
-  const openAccount = (a: api.TreasuryAccountRich) => {
-    setOpened(a);
-    setSelId(a.treasury_account_id);
-  };
+  const focusId = params.get("focus");
+  const onPage = !!focusId && accts.some((a) => a.treasury_account_id === focusId);
+  const focused = useResource(
+    () => (focusId && !onPage && paged.rows ? api.getAccount(focusId) : Promise.resolve(null)),
+    [focusId, onPage, !!paged.rows],
+  );
+  const known = React.useMemo(
+    () => (focused.data && !onPage ? [...accts, focused.data] : accts),
+    [accts, focused.data, onPage],
+  );
+  const {
+    record: selected,
+    id: selId,
+    open: openAccount,
+    openId: openAccountId,
+    close,
+    preselect,
+  } = useRecordParam(known, (a) => a.treasury_account_id);
+  React.useEffect(() => {
+    if (focused.error) setRowError(focused.error);
+  }, [focused.error]);
 
+  // /master/treasury-accounts?open=<id>, as older links have it.
+  const openId = params.get("open");
   // Opens the first account beside a desktop's detail pane — never on a
   // phone, where it is a full-screen sheet over the list (SplitPane onClose).
-  // A deep link (`?open=`, below) still opens its account on either.
+  // A deep link still opens its account on either.
   React.useEffect(() => {
-    if (!selId && accts.length && isDesktopNow()) openAccount(accts[0]);
-  }, [accts, selId]);
-
-  // /master/treasury-accounts?open=<id> deep-links from other screens.
-  const openId = params.get("open");
+    if (!selId && !openId && accts.length && isDesktopNow()) preselect(accts[0]);
+  }, [accts, selId, openId, preselect]);
   React.useEffect(() => {
     if (!openId) return;
-    setSelId(openId);
-    params.delete("open");
-    setParams(params, { replace: true });
-    if (!accts.some((a) => a.treasury_account_id === openId)) {
-      api
-        .getAccount(openId)
-        .then((row) => setOpened(row))
-        .catch((e) => setRowError(errMsg(e)));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const next = new URLSearchParams(params);
+    next.delete("open");
+    next.set("focus", openId);
+    setParams(next, { replace: true });
   }, [openId, params, setParams]);
 
   const countByCat = summary.data?.by_category || {};
-
-  const selected =
-    accts.find((a) => a.treasury_account_id === selId) ||
-    (opened && opened.treasury_account_id === selId ? opened : null);
 
   const filtering = !!debouncedQ || !!catFilter;
   const refreshAll = () => {
@@ -255,7 +262,7 @@ export function TreasuryMasterPage() {
           activeKind={tr("Treasury account")}
           active={!!selected}
           recordKey={selId}
-          onClose={() => setSelId(null)}
+          onClose={close}
           sheetTitle={selected?.label}
         >
           <IndexPane>
@@ -385,7 +392,7 @@ export function TreasuryMasterPage() {
         onClose={() => setCreateOpen(false)}
         onSaved={(created) => {
           refreshAll();
-          setSelId(created.treasury_account_id);
+          openAccountId(created.treasury_account_id);
         }}
       />
       <NewCategoryModal

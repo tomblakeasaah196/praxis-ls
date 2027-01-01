@@ -83,6 +83,18 @@ export function routeLabel(r: Routed): string {
   return from.length || to.length ? [...(from.length ? from : ["?"]), ...(to.length ? to : ["?"])].join(" → ") : "";
 }
 
+/**
+ * What to say of a file whose service asks where the goods leave from and that
+ * has no such place (OPS-13). The server says when (`origin_missing`); the word
+ * follows how the goods travel, as the service's own form does.
+ */
+export const originMissingLabel = (serviceKey?: string | null): string => {
+  const words = String(serviceKey || "").toUpperCase().split("_");
+  if (words.includes("AIR")) return tr("Departure airport missing");
+  if (words.includes("RAIL")) return tr("Departure station missing");
+  return tr("Port of loading missing");
+};
+
 /** A file's milestone completion, 0-100. */
 export const milestonePct = (r: MilestoneCounted): number =>
   r.milestone_total

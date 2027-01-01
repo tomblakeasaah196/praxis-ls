@@ -21,7 +21,8 @@ type Line = [title: string, body: string, title_fr: string, body_fr: string];
 
 const APPROVALS: Line[] = [
   ["Approval needed", "Invoice FA-2026-0012, Acme Logistics is awaiting your approval: 1,250,000 XAF.", "Approbation requise", "À approuver : facture FA-2026-0012, Acme Logistics. Montant : 1 250 000 XAF."],
-  ["Approval needed", "Delivery note for Acme, SLS-2027-0012 is awaiting your approval.", "Approbation requise", "À approuver : bon de livraison pour Acme, SLS-2027-0012."],
+  ["Approval needed", "Delivery note for SLS-2027-0012, 2 containers is awaiting your approval.", "Approbation requise", "À approuver : bon de livraison pour SLS-2027-0012, 2 conteneurs."],
+  ["Approval needed", "Transit order for SLS-2027-0012, Acme is awaiting your approval.", "Approbation requise", "À approuver : ordre de transit pour SLS-2027-0012, Acme."],
   // What is being decided, then the record: said once when they are the same thing.
   ["Approval needed", "Restore request: Soft delete 12 is awaiting your approval.", "Approbation requise", "À approuver : demande de restauration (élément supprimé 12)."],
   ["Approval needed", "Costing approval: Costing SLS-CST-0001, Acme is awaiting your approval.", "Approbation requise", "À approuver : chiffrage SLS-CST-0001, Acme."],
