@@ -271,11 +271,11 @@ describe("signing from the link", () => {
     expect(ways.every((w) => !(w as HTMLInputElement).disabled)).toBe(true);
   });
 
-  it("asks for a code again when it is wrong, in words", async () => {
+  it("asks for a code again when it is wrong, in words that go once one is accepted", async () => {
     stub({
       [`GET ${BASE}`]: [[200, READ()]],
       [`POST ${BASE}/otp`]: [[200, {}]],
-      [`POST ${BASE}/verify`]: [[422, { error: { code: "OTP_INVALID", message: "nope" } }]],
+      [`POST ${BASE}/verify`]: [[422, { error: { code: "OTP_INVALID", message: "nope" } }], [200, {}]],
     });
     open();
     fireEvent.click(await screen.findByRole("button", { name: L(en.sendCode) }));
@@ -283,6 +283,9 @@ describe("signing from the link", () => {
     typeCode("999999");
     expect((await screen.findByRole("alert")).textContent).toBe(en.otp.OTP_INVALID);
     expect((screen.getByLabelText(L("Digit 1")) as HTMLInputElement).value).toBe("");
+    typeCode("123456");
+    expect(await screen.findByRole("button", { name: L(en.sign) })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("does not send a second code to somebody who opens the page again", async () => {

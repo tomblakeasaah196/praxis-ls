@@ -370,7 +370,7 @@ function AcceptFlow({
   const who = { full_name: name.trim(), role: role.trim() || null };
   const nameFirst = useNameFirst(name);
 
-  const { busy, run, setNote, says } = useStep(explain, onStale, () => {
+  const { busy, run, clear, setNote, says } = useStep(explain, onStale, () => {
     setCode("");
     setStep("code");
   });
@@ -434,7 +434,13 @@ function AcceptFlow({
             disabled={busy}
           />
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setStep("mark")} disabled={code.length !== 6 || busy}>
+            <Button
+              onClick={() => {
+                clear();
+                setStep("mark");
+              }}
+              disabled={code.length !== 6 || busy}
+            >
               {t("site.signing.next")}
             </Button>
             <Button variant="ghost" onClick={() => void resend()} disabled={busy}>
