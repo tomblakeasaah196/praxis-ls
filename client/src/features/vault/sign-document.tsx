@@ -843,7 +843,8 @@ export function SendForSignatureModal({
                       <span className="num w-5 text-muted-foreground">
                         {i + 1}
                       </span>
-                      <span className="min-w-0 flex-1">
+                      {/* Wide enough to read: on a phone the labels go under it, not over it. */}
+                      <span className="min-w-[12rem] flex-1 break-words">
                         <span className="font-medium text-foreground">
                           {p.full_name}
                         </span>

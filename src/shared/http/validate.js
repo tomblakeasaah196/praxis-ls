@@ -117,7 +117,7 @@ const params = (schema) => part("params", schema, "path parameters");
 function idParamGuard(req, _res, next, value, name) {
   if (UUID_RE.test(value) || DIGITS_RE.test(value)) return next();
   return next(
-    invalid("Invalid path parameters", { [name]: ["must be a UUID or a numeric id"] }),
+    invalid("Invalid path parameters", { [name]: ["Nothing has this address. Check the link, or open the record from its list."] }),
   );
 }
 

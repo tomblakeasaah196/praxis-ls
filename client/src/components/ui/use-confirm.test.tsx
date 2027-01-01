@@ -202,4 +202,33 @@ describe("usePrompt", () => {
     );
     await waitFor(() => expect(onResult).toHaveBeenCalledWith(null));
   });
+
+  // 01/01/2027: a question that asks for a day showed the computer's own date box, month first.
+  it("asks for a day in the app's own date box, and never takes half a day for an answer", async () => {
+    const onResult = vi.fn();
+    function Ask() {
+      const [prompt, dialog] = usePrompt();
+      return (
+        <>
+          {dialog}
+          <button onClick={async () => onResult(await prompt({ title: "Confirm This Justification?", label: "Posting Date", type: "date", defaultValue: "2027-01-05" }))}>Ask</button>
+        </>
+      );
+    }
+    render(<Ask />);
+    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+    const dialog = await screen.findByRole("dialog");
+    const box = within(dialog).getByLabelText(/Posting Date/);
+    expect(box).toHaveValue("05/01/2027");
+
+    await userEvent.clear(box);
+    await userEvent.type(box, "070120");
+    await userEvent.tab();
+    expect(within(dialog).getByText("Choose the day.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+
+    await userEvent.type(box, "27");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith("2027-01-07"));
+  });
 });
