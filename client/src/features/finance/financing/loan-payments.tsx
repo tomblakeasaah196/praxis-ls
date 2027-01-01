@@ -16,6 +16,7 @@ import { Pill } from "@/components/ui/pill";
 import { EmptyState } from "@/components/ui/states";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import * as api from "@/lib/financing-api";
 import { dateFmt, money } from "@/lib/format";
@@ -38,7 +39,7 @@ function requestName(r: api.LoanRequest) {
 }
 
 /** Something one person recorded and another decides: which buttons this reader gets. */
-type Recorded = { key: string; by: string | null; approved: string; approve: () => Promise<unknown>; reject: (note: string) => Promise<unknown>; withdraw: () => Promise<unknown>; refuseTitle: string };
+type Recorded = { key: string; by: string | null; asks: string; does: string; approved: string; approve: () => Promise<unknown>; reject: (note: string) => Promise<unknown>; withdraw: () => Promise<unknown>; refuseTitle: string };
 
 /** Requests not paid yet, and what was recorded that nobody approved yet. */
 function Waiting({ loan, onTook, onChanged }: { loan: api.LoanDetail; onTook: (r: api.LoanRequest) => void; onChanged: () => void }) {
@@ -47,6 +48,7 @@ function Waiting({ loan, onTook, onChanged }: { loan: api.LoanDetail; onTook: (r
   const { user } = useAuth();
   const toast = useToast();
   const [prompt, promptDialog] = usePrompt();
+  const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = React.useState<string | null>(null);
   const requests = loan.requests.filter((r) => OPEN_REQUESTS.includes(r.status));
   const received = loan.repayments.filter((r) => r.status === "PENDING");
@@ -70,14 +72,21 @@ function Waiting({ loan, onTook, onChanged }: { loan: api.LoanDetail; onTook: (r
     const note = await prompt({ title: r.refuseTitle, label: tr("Reason"), multiline: true, confirmLabel: tr("Refuse"), cancelLabel: tr("Go Back"), validate: (v) => (v.trim().length >= 3 ? null : tr("Say why.")) });
     if (note) void run(`no${r.key}`, () => r.reject(note.trim()), tr("Refused."));
   }
+  async function approve(r: Recorded) {
+    if (await confirm({ title: r.asks, body: r.does, confirmLabel: tr("Approve"), cancelLabel: tr("Go Back") })) void run(r.key, r.approve, r.approved);
+  }
+  async function takeBack(r: Recorded) {
+    if (await confirm({ title: tr("Take Back What You Recorded?"), body: tr("Nobody approves it any more. Nothing was written in the books."), confirmLabel: tr("Take Back"), cancelLabel: tr("Go Back") }))
+      void run(r.key, r.withdraw, tr("Taken back."));
+  }
   /** Approve and Refuse for somebody else; Take It Back for whoever recorded it. */
   function answers(r: Recorded) {
     const mine = Boolean(user?.user_id && r.by === user.user_id);
     return (
       <>
-        {!mine && can("approve") && <Button size="sm" loading={busy === r.key} disabled={Boolean(busy)} onClick={() => void run(r.key, r.approve, r.approved)}>{tr("Approve")}</Button>}
+        {!mine && can("approve") && <Button size="sm" loading={busy === r.key} disabled={Boolean(busy)} onClick={() => void approve(r)}>{tr("Approve")}</Button>}
         {!mine && can("approve") && <Button size="sm" variant="outline" loading={busy === `no${r.key}`} disabled={Boolean(busy)} onClick={() => void refuse(r)}>{tr("Refuse")}</Button>}
-        {mine && can("edit") && <Button size="sm" variant="outline" loading={busy === r.key} disabled={Boolean(busy)} onClick={() => void run(r.key, r.withdraw, tr("Taken back."))}>{tr("Take Back")}</Button>}
+        {mine && can("edit") && <Button size="sm" variant="outline" loading={busy === r.key} disabled={Boolean(busy)} onClick={() => void takeBack(r)}>{tr("Take Back")}</Button>}
         {!can("approve") && !mine && <span className="text-muted-foreground">{tr("Waiting for approval.")}</span>}
       </>
     );
@@ -116,7 +125,7 @@ function Waiting({ loan, onTook, onChanged }: { loan: api.LoanDetail; onTook: (r
             <span className="flex items-center gap-3">
               <span className="num font-medium">{money(r.amount, loan.currency)}</span>
               {answers({
-                key: r.debt_repayment_id, by: r.created_by, approved: tr("Approved. It is in the books."), refuseTitle: tr("Refuse This Repayment"),
+                key: r.debt_repayment_id, by: r.created_by, asks: tr("Approve This Repayment?"), does: tr("It is written in the books, and the loan goes down by it."), approved: tr("Approved. It is in the books."), refuseTitle: tr("Refuse This Repayment"),
                 approve: () => api.approveRepaid(id, r.debt_repayment_id), reject: (note) => api.rejectRepaid(id, r.debt_repayment_id, note), withdraw: () => api.withdrawRepaid(id, r.debt_repayment_id),
               })}
             </span>
@@ -133,7 +142,10 @@ function Waiting({ loan, onTook, onChanged }: { loan: api.LoanDetail; onTook: (r
               <span className="flex items-center gap-3">
                 <span className="num font-medium">{penalty ? money(c.amount, loan.currency) : rateLine({ ...loan, interest_rate: c.rate })}</span>
                 {answers({
-                  key: c.debt_change_id, by: c.created_by, approved: penalty ? tr("Approved. It is in the books.") : tr("Approved. The new rate holds from its day."),
+                  key: c.debt_change_id, by: c.created_by,
+                  asks: penalty ? tr("Approve This Penalty?") : tr("Approve This Rate?"),
+                  does: penalty ? tr("It is written in the books, and is owed with the loan.") : tr("Interest is counted at this rate from its day."),
+                  approved: penalty ? tr("Approved. It is in the books.") : tr("Approved. The new rate holds from its day."),
                   refuseTitle: penalty ? tr("Refuse This Penalty") : tr("Refuse This Rate"),
                   approve: () => api.approveChange(id, c.debt_change_id), reject: (note) => api.rejectChange(id, c.debt_change_id, note), withdraw: () => api.withdrawChange(id, c.debt_change_id),
                 })}
@@ -143,6 +155,7 @@ function Waiting({ loan, onTook, onChanged }: { loan: api.LoanDetail; onTook: (r
         })}
       </ul>
       {promptDialog}
+      {confirmDialog}
     </Panel>
   );
 }

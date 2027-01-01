@@ -275,7 +275,7 @@ export function CommandPalette({ open, groups, onClose }: { open: boolean; group
     const base = [
       { key: "act:new-dossier", label: trIn(lang, "New operations file"), Icon: PlusIcon, to: "/operations" },
       { key: "act:new-invoice", label: trIn(lang, "New invoice"), Icon: FileTextIcon, to: "/billing/invoices" },
-      { key: "act:file-tax", label: trIn(lang, "File a tax return"), Icon: TaxIcon, to: "/accounting/tax" },
+      { key: "act:file-tax", label: trIn(lang, "File a tax return"), Icon: TaxIcon, to: "/accounting/tax?tab=declarations" },
       { key: "act:messages", label: trIn(lang, "Open Messages"), Icon: ChatIcon, to: "/comms" },
     ]
       .filter((a) => canOpen(a.to))

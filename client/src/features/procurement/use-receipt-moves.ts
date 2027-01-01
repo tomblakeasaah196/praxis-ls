@@ -3,6 +3,7 @@
  * they are recorded: only the receipt's paper waits for an approver (SIG-08), so
  * its approval holds none of the other steps back.
  */
+import { paperToSend } from "@/lib/paper-standing";
 import type * as api from "@/lib/procurement-api";
 import { useCan } from "@/lib/route-access";
 
@@ -15,6 +16,6 @@ export function useReceiptMoves(grn: api.GrnRecord) {
     maySend: edit && here && !grn.delivery_note,
     mayLink: edit && here,
     /** Refused, or made before papers of this kind were approved. */
-    mayAsk: edit && (grn.paper?.state === "REFUSED" || grn.paper?.state === "UNSENT"),
+    mayAsk: edit && paperToSend(grn.paper),
   };
 }

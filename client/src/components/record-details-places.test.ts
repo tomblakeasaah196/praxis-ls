@@ -16,7 +16,6 @@ const KINDS = Object.keys(recordModules.RECORD_MODULES).sort() as RecordKind[];
 
 /** Opens on its paper's page, where `components/document-view.tsx` draws them (the server says which record a paper is). */
 const ON_ITS_PAPER: Partial<Record<RecordKind, string>> = {
-  invoice: "FINAL_INVOICE",
   deposit_invoice: "DEPOSIT_INVOICE",
   advance: "PROFORMA_ADVANCE",
 };

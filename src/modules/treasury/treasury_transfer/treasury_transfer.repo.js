@@ -6,10 +6,12 @@
  */
 "use strict";
 
+const { treasuryTransfer: { STATUSES } } = require("@praxis/shared");
 const { insertOne, updateOne } = require("../../../shared/db/query-helpers");
 const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { overdraftLimit } = require("../../../shared/finance/overdraft-limit");
 const { sortable } = require("../../../shared/records/changed-at");
+const { countByStatus } = require("../../../shared/records/status-counts");
 
 const TABLE = "treasury_transfer";
 const PK = "treasury_transfer_id";
@@ -87,17 +89,19 @@ const ORDER = sortable("treasury_transfer", "t", { date: DAY });
  * The list, newest first by the date its row shows: the day it arrived, else
  * was sent, else is planned for, else was drafted. `statuses` is the stage tab;
  * `accountId` either end; `q` the number, the purpose or either account's label.
+ * `figures` counts each status under the same search, whichever stage is shown.
  */
 async function list(client, { statuses = null, accountId = null, q = null, sort, limit = 50, offset = 0 } = {}) {
   const where = [];
   const params = [];
-  if (statuses && statuses.length) { params.push(statuses); where.push(`t.status = ANY($${params.length}::text[])`); }
   if (accountId) { params.push(accountId); where.push(`(t.source_account_id = $${params.length} OR t.target_account_id = $${params.length})`); }
   if (q) {
     params.push(`%${q}%`);
     const p = `$${params.length}`;
     where.push(`(t.doc_number ILIKE ${p} OR t.purpose ILIKE ${p} OR s.label ILIKE ${p} OR g.label ILIKE ${p})`);
   }
+  const figures = await countByStatus(client, { column: "t.status", from: FROM, where: [...where], params: [...params], statuses: STATUSES });
+  if (statuses && statuses.length) { params.push(statuses); where.push(`t.status = ANY($${params.length}::text[])`); }
   const w = where.length ? "WHERE " + where.join(" AND ") : "";
   const { rows: [{ total }] } = await client.query(`SELECT count(*)::int AS total FROM ${FROM} ${w}`, params);
   params.push(limit, offset);
@@ -107,7 +111,7 @@ async function list(client, { statuses = null, accountId = null, q = null, sort,
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
-  return { rows: await withNames(client, rows), total, limit, offset };
+  return { rows: await withNames(client, rows), total, limit, offset, figures };
 }
 
 /** The tiles: waiting approval, approved not sent, in transit (count and value), received this month. */

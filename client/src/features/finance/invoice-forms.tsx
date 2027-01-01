@@ -356,7 +356,8 @@ export function InvoiceDraftForm({
 }: {
   open: boolean;
   onClose: () => void;
-  onCreated: () => void;
+  /** Opens the draft just made. */
+  onCreated: (saved: { invoice_id: string }) => void;
 }) {
   const can = useCan("MOD-51");
   const { opts: entities } = useOptions(fin.loadEntities, open);
@@ -390,14 +391,14 @@ export function InvoiceDraftForm({
     setError(null);
     try {
       const payloadLines = billed(lines).map(payloadOf);
-      await fin.createInvoiceDraft({
+      const saved = await fin.createInvoiceDraft({
         entity_id: entityId,
         client_id: client?.id,
         dossier_id: dossierId || undefined,
         lines: payloadLines.length ? payloadLines : undefined,
         ...check.override,
       });
-      onCreated();
+      onCreated(saved);
       onClose();
     } catch (e) {
       if (!check.takes(e)) setError(chargeRefusal(e));

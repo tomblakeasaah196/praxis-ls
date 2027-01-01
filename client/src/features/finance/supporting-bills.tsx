@@ -1,24 +1,17 @@
 /**
- * Supporting Bills: the second side of a final invoice (BIL-05, owner,
- * 28/12/2026: "a whole tab that permits us review everything, select what to
- * share, upload where absent and share everything as a full pack").
+ * Supporting Bills: the second side of a final invoice, a tab of its page
+ * (BIL-05, owner, 28/12/2026: "a whole tab that permits us review everything,
+ * select what to share, upload where absent and share everything as a full pack").
  *
  * Left, the invoice's charges in the order it prints them, each with the bills
- * that prove it. Right, whether everything agrees and the one thing to do next:
- * submit the invoice, ask for a new approval, or send it to the client.
- *
- * Every change is saved as it is made and answers with the whole page, so what
- * is on screen is always what the server would send.
+ * that prove it. Right, whether everything agrees, and what the client was
+ * given. What to do next is the page's own buttons (`invoice-actions.tsx`).
  */
 import * as React from "react";
-import { useParams } from "react-router-dom";
-import { useLeavePage } from "@/app/layout/nav-trail-context";
-import { AccessLink } from "@/components/ui/access-link";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { ArrowLeftIcon, DownloadIcon, EyeIcon, SendIcon } from "@/components/ui/icons";
+import { DownloadIcon, EyeIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
-import { Pill } from "@/components/ui/pill";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
@@ -28,80 +21,26 @@ import { cell, dateTimeFmt, money } from "@/lib/format";
 import { tn, tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/invoice-package-api";
 import { useCan } from "@/lib/route-access";
-import { errMsg, useResource } from "@/lib/use-resource";
+import { errMsg } from "@/lib/use-resource";
 import { saveBlob } from "@/lib/vault-file";
-import { InvoiceEditForm, InvoiceSubmitForm } from "./invoice-forms";
 import { InvoicePackagePreview } from "./invoice-package-preview";
-import { InvoicePackageSendDialog } from "./invoice-package-send";
-import { packageRefusal } from "./invoice-bills-data";
-import { InvoiceTabs } from "./invoice-tabs";
 import { AddBillDialog } from "./supporting-bill-add";
 import { SupportingBillRow, type BillPatch } from "./supporting-bill-row";
 import { SupportingCharge } from "./supporting-charge";
-import { blockerText, chargeAnchor, invoiceName, stageTone, stageWord } from "./supporting-bills-words";
+import { blockerText, chargeAnchor, invoiceName } from "./supporting-bills-words";
+import type { InvoicePack } from "./use-invoice-pack";
 
-type Window = "submit" | "edit" | "send" | "preview" | null;
-
-export function SupportingBillsPage() {
-  const { id = "" } = useParams();
-  const leavePage = useLeavePage("/billing/invoices", [`/documents/FINAL_INVOICE/${id}`]);
+export function SupportingBills({ id, bills }: { id: string; bills: InvoicePack }) {
+  const { pack, error, setPack, change } = bills;
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
   const can = useCan("MOD-51");
-  const { data, error, reload } = useResource(() => api.getInvoicePackage(id), [id], { fresh: true });
-  const [pack, setPack] = React.useState<api.InvoicePackage | null>(null);
-  React.useEffect(() => setPack(data ?? null), [data]);
-
   const [adding, setAdding] = React.useState<api.InvoiceCharge | null>(null);
-  const [window, setWindow] = React.useState<Window>(null);
+  const [previewing, setPreviewing] = React.useState(false);
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
-  const [busy, setBusy] = React.useState(false);
   const files = useOpenedFiles(id, pack);
 
-  /** One change after another: an answer that arrives late never undoes the one after it. */
-  const queue = React.useRef(Promise.resolve());
-  const change = React.useCallback(
-    (work: () => Promise<api.InvoicePackage>) => {
-      queue.current = queue.current.then(async () => {
-        try {
-          setPack(await work());
-        } catch (e) {
-          toast.error(errMsg(e));
-          reload();
-        }
-      });
-      return queue.current;
-    },
-    [reload, toast],
-  );
-  async function act(work: () => Promise<api.InvoicePackage>, done: string) {
-    setBusy(true);
-    try {
-      await queue.current;
-      setPack(await work());
-      toast.success(done);
-    } catch (e) {
-      toast.error(packageRefusal(e));
-      reload();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (error && !pack) {
-    return (
-      <section className="w-full animate-fade-in">
-        <ErrorState
-          message={error}
-          action={
-            <Button variant="outline" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={leavePage}>
-              {tr("Back")}
-            </Button>
-          }
-        />
-      </section>
-    );
-  }
+  if (error && !pack) return <ErrorState message={error} />;
   if (!pack) return <SkeletonTable rows={8} cols={4} />;
 
   const inv = pack.invoice;
@@ -137,32 +76,24 @@ export function SupportingBillsPage() {
     onPreview: previewBill,
   });
 
-  return (
-    <section className="w-full animate-fade-in">
-      {confirmDialog}
-      <header className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button variant="ghost" size="sm" icon={<ArrowLeftIcon width={16} height={16} />} onClick={leavePage}>
-          {tr("Back")}
-        </Button>
-        <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate font-display text-xl tracking-tight">{invoiceName(inv)}</h1>
-            <Pill tone={stageTone(pack.stage)}>{stageWord(pack.stage)}</Pill>
-          </div>
-          <div className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
-            {inv.client_name && <span className="truncate">{inv.client_name}</span>}
-            {inv.dossier_id && inv.dossier_ref && (
-              <AccessLink to={`/operations/files/${inv.dossier_id}`} whenDenied="text" className="num hover:underline">
-                {inv.dossier_ref}
-              </AccessLink>
-            )}
-          </div>
-        </div>
-      </header>
-      <div className="mb-4">
-        <InvoiceTabs invoiceId={id} value="bills" count={pack.totals.documents} />
-      </div>
+  async function stopSharing() {
+    const ok = await confirm({
+      title: tr("Stop sharing these documents?"),
+      body: tr("The client no longer sees them with this invoice. The documents stay on the file."),
+      confirmLabel: tr("Stop Sharing"),
+      cancelLabel: tr("Keep Sharing"),
+    });
+    if (!ok) return;
+    void change(async () => {
+      await api.stopSharingInvoice(id);
+      toast.success(tr("No longer shared with the client."));
+      return api.getInvoicePackage(id);
+    });
+  }
 
+  return (
+    <>
+      {confirmDialog}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
           <Panel
@@ -204,7 +135,7 @@ export function SupportingBillsPage() {
           )}
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4" aria-label={tr("What to Do Next")}>
+        <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4" aria-label={tr("Documents in the Package")}>
           <section className="space-y-3 rounded-xl border border-line p-4">
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
               <dt className="text-muted-foreground">{tr("Charges to Repay")}</dt>
@@ -234,33 +165,13 @@ export function SupportingBillsPage() {
               <Callout tone="ok">{files.checking ? tr("The amounts agree. Opening the files…") : tr("Everything agrees, and every file opens.")}</Callout>
             )}
             {files.error && <ErrorState message={files.error} />}
-            <Next
-              pack={pack}
-              canEdit={can("edit")}
-              busy={busy}
-              blocked={wrong.length > 0}
-              open={setWindow}
-              onSubmit={() => void act(() => api.submitInvoicePackage(id), tr("Sent for approval."))}
-              onWithdraw={() => void act(() => api.withdrawInvoicePackage(id), tr("Taken back. You can change the bills."))}
-            />
-            <Button variant="outline" className="w-full" icon={<EyeIcon width={16} height={16} />} onClick={() => setWindow("preview")}>
+            <Button variant="outline" className="w-full" icon={<EyeIcon width={16} height={16} />} onClick={() => setPreviewing(true)}>
               {tr("Preview the Package")}
             </Button>
+            {editable && pack.stage === "APPROVED" && <p className="text-xs text-muted-foreground">{tr("A change to these bills asks for a new approval.")}</p>}
           </section>
 
-          <SentToClient
-            pack={pack}
-            canEdit={can("edit")}
-            onStop={async () => {
-              const ok = await confirm({
-                title: tr("Stop sharing these documents?"),
-                body: tr("The client no longer sees them with this invoice. The documents stay on the file."),
-                confirmLabel: tr("Stop Sharing"),
-                cancelLabel: tr("Keep Sharing"),
-              });
-              if (ok) void act(() => api.stopSharingInvoice(id).then(() => api.getInvoicePackage(id)), tr("No longer shared with the client."));
-            }}
-          />
+          <SentToClient pack={pack} canEdit={can("edit")} onStop={() => void stopSharing()} />
         </aside>
       </div>
 
@@ -276,19 +187,9 @@ export function SupportingBillsPage() {
           }}
         />
       )}
-      {window === "send" && (
-        <InvoicePackageSendDialog
-          invoiceId={id}
-          again={pack.sends.length > 0}
-          onClose={() => setWindow(null)}
-          onChanged={(next) => (next ? setPack(next) : reload())}
-        />
-      )}
-      {window === "preview" && <InvoicePackagePreview invoiceId={id} title={invoiceName(inv)} onClose={() => setWindow(null)} />}
-      <InvoiceSubmitForm invoice={window === "submit" ? { invoice_id: id } : null} onClose={() => setWindow(null)} onSubmitted={reload} onEdit={() => setWindow("edit")} />
-      <InvoiceEditForm invoiceId={window === "edit" ? id : null} onClose={() => setWindow(null)} onSaved={reload} />
+      {previewing && <InvoicePackagePreview invoiceId={id} title={invoiceName(inv)} onClose={() => setPreviewing(false)} />}
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
-    </section>
+    </>
   );
 }
 
@@ -322,81 +223,6 @@ function useOpenedFiles(id: string, pack: api.InvoicePackage | null) {
     };
   }, [id, ticked]);
   return state;
-}
-
-/** The one thing to do next, by where the package stands. */
-function Next({
-  pack,
-  canEdit,
-  busy,
-  blocked,
-  open,
-  onSubmit,
-  onWithdraw,
-}: {
-  pack: api.InvoicePackage;
-  canEdit: boolean;
-  busy: boolean;
-  blocked: boolean;
-  open: (w: Window) => void;
-  onSubmit: () => void;
-  onWithdraw: () => void;
-}) {
-  const { stage } = pack;
-  if (stage === "CLOSED") return <Callout tone="info">{tr("This invoice was cancelled. Its bills are kept as they were.")}</Callout>;
-  if (stage === "WITH_INVOICE" || stage === "PENDING")
-    return (
-      <>
-        <Callout tone="info">
-          {stage === "PENDING"
-            ? tr("These bills are waiting for approval. They cannot change until then.")
-            : tr("The invoice and its bills are waiting for approval together. They cannot change until then.")}
-        </Callout>
-        <AccessLink to="/control/approvals" className="btn-surface inline-flex h-9 items-center justify-center rounded-lg px-3 text-[13px] no-underline">
-          {tr("Open Approvals")}
-        </AccessLink>
-        {stage === "PENDING" && canEdit && (
-          <Button variant="outline" className="w-full" loading={busy} onClick={onWithdraw}>
-            {tr("Take Back to Change")}
-          </Button>
-        )}
-      </>
-    );
-  if (!canEdit) return null;
-  if (stage === "DRAFT")
-    return (
-      <>
-        <Button className="w-full" disabled={blocked} onClick={() => open("submit")}>
-          {tr("Submit Invoice")}
-        </Button>
-        <Button variant="outline" className="w-full" onClick={() => open("edit")}>
-          {tr("Edit Invoice")}
-        </Button>
-      </>
-    );
-  if (stage === "APPROVED")
-    return (
-      <>
-        <Button className="w-full" icon={<SendIcon width={16} height={16} />} disabled={blocked} onClick={() => open("send")}>
-          {pack.sends.length ? tr("Send Again") : tr("Send to Client")}
-        </Button>
-        <p className="text-xs text-muted-foreground">{tr("A change to these bills asks for a new approval.")}</p>
-      </>
-    );
-  return (
-    <>
-      {stage === "REJECTED" ? (
-        <Callout tone="bad" title={tr("Sent Back by the Approver")}>
-          {pack.approval_note ? cell(pack.approval_note) : tr("No reason was written.")}
-        </Callout>
-      ) : (
-        <Callout tone="info">{pack.submitted_at ? tr("These bills changed after they were approved.") : tr("These bills were not part of the invoice's approval.")}</Callout>
-      )}
-      <Button className="w-full" loading={busy} disabled={blocked} onClick={onSubmit}>
-        {tr("Send for Approval")}
-      </Button>
-    </>
-  );
 }
 
 /** What the client was given: each email with the very file it carried, and the portal. */
@@ -453,5 +279,3 @@ function SentToClient({ pack, canEdit, onStop }: { pack: api.InvoicePackage; can
     </section>
   );
 }
-
-export default SupportingBillsPage;

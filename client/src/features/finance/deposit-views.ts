@@ -12,6 +12,7 @@
  */
 import { tr } from "@/lib/i18n";
 import { useCan, useCanUseModule } from "@/lib/route-access";
+import { LIST_PARAMS } from "@/lib/use-list-filters";
 import { useUrlTab } from "@/lib/use-url-tab";
 
 /** The query parameter, named once. The hub's own tabs are the path. */
@@ -19,10 +20,12 @@ const DEPOSIT_VIEW_PARAM = "view";
 
 export const DEPOSIT_VIEW_TABS = ["deposits", "pro-formas"] as const;
 export type DepositView = (typeof DEPOSIT_VIEW_TABS)[number];
+/** Each view is its own list. */
+const LEAVES = [...LIST_PARAMS, "status"];
 
 /** The view to render, the setter, and the options to draw (none when one). */
 export function useDepositView(): [DepositView, (v: DepositView) => void, { value: DepositView; label: string }[]] {
-  const [raw, setView] = useUrlTab<DepositView>(DEPOSIT_VIEW_TABS, "deposits", DEPOSIT_VIEW_PARAM);
+  const [raw, setView] = useUrlTab<DepositView>(DEPOSIT_VIEW_TABS, "deposits", DEPOSIT_VIEW_PARAM, LEAVES);
   const finance = useCanUseModule("MOD-50");
   const sales = useCanUseModule("MOD-27");
   const open = [

@@ -146,7 +146,7 @@ describe("the routes mount the shared map, not a copy", () => {
       "client/src/features/operations/transit-order-actions.tsx": "transitOrderTransition",
       "client/src/features/operations/delivery-note-actions.tsx": "deliveryNoteTransition",
       "client/src/features/commercial/quotation-actions.tsx": "quotationTransition",
-      "client/src/features/sales/enquiry-forms.tsx": "inboundIntakeTransition",
+      "client/src/features/sales/enquiry-actions.tsx": "inboundIntakeTransition",
     };
     for (const [file, map] of Object.entries(SCREENS))
       expect(read(file)).toContain(`transitionActions.${map}`);

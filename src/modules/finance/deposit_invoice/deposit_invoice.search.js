@@ -17,5 +17,5 @@ module.exports = recordProvider({
   columns: ["di.doc_number", "c.name", "d.ref"],
   select: "di.deposit_invoice_id AS id, di.doc_number AS ref, di.doc_number AS title, concat_ws(' · ', c.name, d.ref) AS sub, di.amount AS amount, di.issued_on AS date",
   order: "di.created_at DESC",
-  url: (r) => `/billing/proformas?focus=${encodeURIComponent(r.id)}`,
+  url: (r) => `/documents/DEPOSIT_INVOICE/${encodeURIComponent(r.id)}`,
 });

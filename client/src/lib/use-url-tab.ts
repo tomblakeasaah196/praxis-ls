@@ -39,17 +39,23 @@ import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { tabStep } from "@/lib/pressed-tab";
 
+const NOTHING: readonly string[] = [];
+
 /**
  * A tab bound to `?tab=`.
  *
  * An unknown or absent value resolves to `fallback` rather than rendering
  * nothing — a stale link from an email, or a tab that was renamed since, should
  * open the page, not break it.
+ *
+ * `leaves` names what stays behind with the tab that is left, for tabs that are
+ * each a list: its page, its search and its filters say nothing of the next one.
  */
 export function useUrlTab<T extends string>(
   tabs: readonly T[],
   fallback: T,
   param = "tab",
+  leaves: readonly string[] = NOTHING,
 ): [T, (next: T, by?: { replace?: boolean }) => void] {
   const [params, setParams] = useSearchParams();
   const raw = params.get(param);
@@ -68,12 +74,13 @@ export function useUrlTab<T extends string>(
           // The field highlight belongs to the tab that was linked to. Leaving
           // it set would re-ring a field on every later tab change.
           p.delete("field");
+          for (const name of leaves) p.delete(name);
           return p;
         },
         by?.replace ? { replace: true } : tabStep(),
       );
     },
-    [setParams, active, fallback, param],
+    [setParams, active, fallback, param, leaves],
   );
 
   return [active, setTab];

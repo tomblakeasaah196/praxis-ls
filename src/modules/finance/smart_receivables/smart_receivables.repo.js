@@ -5,6 +5,7 @@
 "use strict";
 const { insertOne, updateOne, getById, page, TOTAL_COL, splitTotal, focusFirst } = require("../../../shared/db/query-helpers");
 const { sortable } = require("../../../shared/records/changed-at");
+const { countByStatus } = require("../../../shared/records/status-counts");
 const { POSTED_SQL, invoiceDateSql, settledSql, owedSql } = require("../../../shared/finance/invoice-owed.sql");
 const { requestPaidSql, requestAskedSql } = require("../../../shared/finance/entry-stands.sql");
 const { receivedMoneySql, receiptStatusSql, restSql } = require("../../../shared/finance/receipts.sql");
@@ -301,7 +302,8 @@ const RECEIVED_ON_COLUMNS = `ta.label AS account_label, ta.currency AS account_c
 /** A receipt as its page shows it: the account it landed in, whether its money was taken back, and what is left of it. */
 async function receiptInFull(client, id) {
   const { rows } = await client.query(
-    `SELECT r.*, ${receiptStatusSql("r")} AS status, ${RECEIVED_ON_COLUMNS} FROM payment_receipt r ${RECEIVED_ON_JOIN} WHERE r.receipt_id = $1`,
+    `SELECT r.*, ${receiptStatusSql("r")} AS status, c.name AS client_name, ${RECEIVED_ON_COLUMNS} FROM payment_receipt r ${RECEIVED_ON_JOIN}
+       LEFT JOIN client_master c ON c.client_id = r.client_id WHERE r.receipt_id = $1`,
     [id],
   );
   return (await withWhatIsLeft(client, rows))[0] || null;
@@ -309,11 +311,15 @@ async function receiptInFull(client, id) {
 
 const ORDER = sortable("payment_receipt", "r", { received_on: "r.received_on" });
 
+/** Where a receipt can stand: written, in the books, or taken back out of them. */
+const STATUSES = ["DRAFT", "POSTED_LOCKED", "REVERSED"];
+
 /**
  * One page of receipts, plus how many match the filter in total.
  *
- * `q` searches CLIENT NAME, the field the Finance hub's Receipts tab filters
- * on — previously done in the browser over a truncated set.
+ * `q` searches the client, the receipt's number and the account it landed in.
+ * `status` keeps one of STATUSES; the totals above the list count each of them
+ * under the same search.
  *
  * limit/offset now go through `page()` rather than being taken raw: the caller
  * passed `q.limit` straight from the query string, so a non-numeric or
@@ -324,23 +330,26 @@ const ORDER = sortable("payment_receipt", "r", { received_on: "r.received_on" })
  *
  * @returns {Promise<{rows: Array<object>, total: number}>}
  */
-async function listReceipts(client, { clientId = null, limit, offset, q: text = null, month = null, focus = null, sort } = {}) {
+async function listReceipts(client, { clientId = null, status = null, limit, offset, q: text = null, month = null, focus = null, sort } = {}) {
   const { limit: lim, offset: off } = page({ limit, offset });
-  const params = [lim, off];
+  const params = [];
   const wh = ["1=1"];
   if (clientId) { params.push(clientId); wh.push("r.client_id = $" + params.length); }
-  if (text) { params.push("%" + text + "%"); wh.push("c.name ILIKE $" + params.length); }
+  if (text) { params.push("%" + text + "%"); wh.push(`(c.name ILIKE $${params.length} OR r.doc_number ILIKE $${params.length} OR ta.label ILIKE $${params.length})`); }
   if (month === "current") wh.push(receivedMoneySql("r") + " AND r.received_on >= date_trunc('month', CURRENT_DATE)::date");
+  const from = `payment_receipt r ${RECEIVED_ON_JOIN} LEFT JOIN client_master c ON c.client_id = r.client_id`;
+  const figures = await countByStatus(client, { column: receiptStatusSql("r"), from, where: [...wh], params: [...params], statuses: STATUSES });
+  if (status) { params.push(status); wh.push(`${receiptStatusSql("r")} = $${params.length}`); }
   const first = focusFirst({ focus }, params, "r.receipt_id");
+  params.push(lim, off);
   const { rows } = await client.query(
-    `SELECT r.*, ${receiptStatusSql("r")} AS status, c.name AS client_name, ${RECEIVED_ON_COLUMNS}, ${ORDER.changed}, ${TOTAL_COL} FROM payment_receipt r ${RECEIVED_ON_JOIN} ` +
-      "LEFT JOIN client_master c ON c.client_id = r.client_id " +
+    `SELECT r.*, ${receiptStatusSql("r")} AS status, c.name AS client_name, ${RECEIVED_ON_COLUMNS}, ${ORDER.changed}, ${TOTAL_COL} FROM ${from} ` +
       "WHERE " + wh.join(" AND ") +
-      ` ORDER BY ${first}${ORDER.by({ sort }, "r.received_on DESC, r.created_at DESC")}, r.receipt_id LIMIT $1 OFFSET $2`,
+      ` ORDER BY ${first}${ORDER.by({ sort }, "r.received_on DESC, r.created_at DESC")}, r.receipt_id LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
   const found = splitTotal(rows);
-  return { ...found, rows: await withWhatIsLeft(client, found.rows) };
+  return { ...found, rows: await withWhatIsLeft(client, found.rows), figures };
 }
 
 /** The invoices a receipt pays, by their numbers. One whose credit note took it all back is no longer among them. */

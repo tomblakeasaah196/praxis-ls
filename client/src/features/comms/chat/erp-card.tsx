@@ -30,10 +30,12 @@ import type { ErpCard, ErpKind } from "@/lib/smartcomm-api";
 /** One of each kind the server offers. A kind without a name here fails smartcomm-rich-messages.test.js. */
 const KIND_LABEL: Record<ErpKind, string> = {
   APPLICANT: "Candidate",
+  ASSET: "Asset",
   CASH_REQUEST: "Payment Request",
   CLIENT: "Client",
   CLIENT_APPLICATION: "Account Opening Application",
   CONTACT: "Client Contact",
+  CONTACT_ENQUIRY: "General Enquiry",
   CORPORATE_ENTITY: "Company",
   COSTING: "Costing",
   COSTING_REQUEST: "Costing Request",

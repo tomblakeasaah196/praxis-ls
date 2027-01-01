@@ -84,6 +84,12 @@ export type ProFormaRow = {
 export const DEPOSITS_PATH = "/deposit-invoices";
 export const PRO_FORMAS_PATH = "/quotations/pro-formas";
 
+/** A row of the register, with the money that came on it. */
+export type DepositStanding = DepositRow & { payments: DepositInvoice["payments"] };
+
+/** Where a deposit stands, by its deposit invoice or by the receipt of a payment on it. */
+export const getDeposit = (id: string) => tenant<DepositStanding>(`${DEPOSITS_PATH}/${id}/standing`);
+
 export const getDepositInvoice = (id: string) => tenant<DepositInvoice>(`${DEPOSITS_PATH}/${id}`);
 
 export const issueDepositInvoice = (body: { dossier_id: string; quotation_id?: string | null; entity_id?: string | null; amount: number; disbursement_part?: number; issued_on: string }) =>
@@ -92,9 +98,12 @@ export const issueDepositInvoice = (body: { dossier_id: string; quotation_id?: s
 export const cancelDepositInvoice = (id: string, reason: string) =>
   tenant<DepositInvoice>(`${DEPOSITS_PATH}/${id}/cancel`, { method: "POST", body: { reason } });
 
-/** Where a deposit's paper opens: its deposit invoice, or the receipt of one recorded before there were any. */
-export const depositPaper = (r: Pick<DepositRow, "kind" | "id">) => ({ docType: r.kind === "DEPOSIT_INVOICE" ? "DEPOSIT_INVOICE" : "PROFORMA_ADVANCE", id: r.id });
 export const depositInvoiceHref = (id: string) => `/documents/DEPOSIT_INVOICE/${encodeURIComponent(id)}`;
+export const depositReceiptHref = (id: string) => `/documents/PROFORMA_ADVANCE/${encodeURIComponent(id)}`;
+export const proFormaHref = (quotationId: string) => `/documents/PRO_FORMA/${encodeURIComponent(quotationId)}`;
+
+/** Where a deposit opens: its deposit invoice, or the receipt of one recorded before there were any. */
+export const depositHref = (r: Pick<DepositRow, "kind" | "id">) => (r.kind === "DEPOSIT_INVOICE" ? depositInvoiceHref(r.id) : depositReceiptHref(r.id));
 
 /** What is still to come on one. */
 export const leftToReceive = (r: { amount: number; received: number }) => Math.max(0, r.amount - r.received);

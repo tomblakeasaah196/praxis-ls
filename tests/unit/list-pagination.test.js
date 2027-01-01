@@ -62,10 +62,13 @@ describe("splitTotal", () => {
 });
 
 describe("invoice list: total + search across the fields the hub searches", () => {
+  // The invoices are counted at each stage first, before one of the stages is asked for.
+  const listed = (c) => c.calls.find(({ sql }) => sql.includes(TOTAL_COL));
+
   test("asks for the window-function total", async () => {
     const c = fakeClient([{ invoice_id: "a", _total: "300" }]);
     const out = await invoiceRepo.listInvoices(c, {});
-    expect(c.calls[0].sql).toContain(TOTAL_COL);
+    expect(listed(c)).toBeDefined();
     expect(out.total).toBe(300);
     expect(out.rows).toEqual([{ invoice_id: "a" }]);
   });
@@ -73,34 +76,31 @@ describe("invoice list: total + search across the fields the hub searches", () =
   test("q matches doc_number, client name AND dossier ref", async () => {
     const c = fakeClient([]);
     await invoiceRepo.listInvoices(c, { q: "SBX-2026" });
-    const { sql, params } = c.calls[0];
-    expect(sql).toMatch(/i\.doc_number ILIKE/);
-    expect(sql).toMatch(/c\.name ILIKE/);
-    expect(sql).toMatch(/d\.ref ILIKE/);
-    expect(params).toContain("%SBX-2026%");
-    // One placeholder reused for all three — not three copies of the term.
-    expect(params.filter((p) => p === "%SBX-2026%")).toHaveLength(1);
+    const { sql, params } = listed(c);
+    // Read as one text, accents aside: "societe" finds "Société".
+    expect(sql).toMatch(/search_fold\(concat_ws\(' ', i\.doc_number, c\.name, d\.ref\)\)/);
+    // One placeholder for all three, not three copies of the term.
+    expect(params.filter((p) => p === "SBX-2026")).toHaveLength(1);
   });
 
   test("joins are LEFT so an invoice with no client or dossier still lists", async () => {
     const c = fakeClient([]);
     await invoiceRepo.listInvoices(c, {});
-    expect(c.calls[0].sql).toMatch(/LEFT JOIN client_master/);
-    expect(c.calls[0].sql).toMatch(/LEFT JOIN dossier/);
-    expect(c.calls[0].sql).not.toMatch(/\bINNER JOIN\b/);
+    expect(listed(c).sql).toMatch(/LEFT JOIN client_master/);
+    expect(listed(c).sql).toMatch(/LEFT JOIN dossier/);
+    expect(listed(c).sql).not.toMatch(/\bINNER JOIN\b/);
   });
 
-  test("limit/offset are the first two params and are clamped", async () => {
+  test("limit/offset are clamped", async () => {
     const c = fakeClient([]);
     await invoiceRepo.listInvoices(c, { limit: "9999", offset: "50" });
-    expect(c.calls[0].params[0]).toBe(200); // page() ceiling
-    expect(c.calls[0].params[1]).toBe(50);
+    expect(listed(c).params.slice(-2)).toEqual([200, 50]); // page() ceiling
   });
 
   test("still filters to FINAL invoices", async () => {
     const c = fakeClient([]);
     await invoiceRepo.listInvoices(c, {});
-    expect(c.calls[0].sql).toMatch(/i\.type = 'FINAL'/);
+    expect(listed(c).sql).toMatch(/i\.type = 'FINAL'/);
   });
 });
 
@@ -139,18 +139,18 @@ describe("the other three hub lists", () => {
   test("receipts search client name and no longer take limit raw", async () => {
     const c = fakeClient([{ receipt_id: "r", _total: "12" }]);
     const out = await receiptRepo.listReceipts(c, { q: "Acme", limit: "9999" });
-    expect(c.calls[0].sql).toContain(TOTAL_COL);
-    expect(c.calls[0].sql).toMatch(/c\.name ILIKE/);
+    // The page is the read that counts the rows; the totals by status are another.
+    const read = c.calls.find((q) => q.sql.includes(TOTAL_COL));
+    expect(read.sql).toMatch(/c\.name ILIKE/);
     // Previously `limit` went to SQL unclamped, straight off the query string.
-    expect(c.calls[0].params[0]).toBe(200);
+    expect(read.params.at(-2)).toBe(200);
     expect(out.total).toBe(12);
   });
 
   test("receipts called with no arguments still page sanely", async () => {
     const c = fakeClient([]);
     await receiptRepo.listReceipts(c);
-    expect(c.calls[0].params[0]).toBe(page({}).limit);
-    expect(c.calls[0].params[1]).toBe(0);
+    expect(c.calls.find((q) => q.sql.includes(TOTAL_COL)).params).toEqual([page({}).limit, 0]);
   });
 
   test("proformas search client name", async () => {

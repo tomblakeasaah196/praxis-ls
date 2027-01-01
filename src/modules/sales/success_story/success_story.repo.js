@@ -1,7 +1,8 @@
 "use strict";
 
-const { insertOne, updateOne, getById, page, listed, TOTAL_COL } = require("../../../shared/db/query-helpers");
+const { insertOne, updateOne, getById, page, listed, sameList, TOTAL_COL } = require("../../../shared/db/query-helpers");
 const { sortable } = require("../../../shared/records/changed-at");
+const { countByStatus } = require("../../../shared/records/status-counts");
 
 const ELIGIBLE_STATUSES = ["COMPLETED", "FINANCIALLY_PENDING", "CLOSED"];
 const insert = (client, data) => insertOne(client, "success_story", data);
@@ -91,33 +92,38 @@ async function eligible(client, query = {}) {
 }
 
 /** `date` is what a card says: the day it was published, or the day it was started. */
-const ORDER = sortable("success_story", "success_story", { date: "CASE WHEN is_published THEN published_at ELSE created_at END" });
+const ORDER = sortable("success_story", "s", { date: "CASE WHEN s.is_published THEN s.published_at ELSE s.created_at END" });
 
-/** What a card says a story is, which is what its chips filter by. */
+/** What a card says a story is, which is what the totals above the cards filter by. */
 const STATUS_IS = {
-  DRAFT: "is_published = false AND signed_off_by IS NULL",
-  SIGNED_OFF: "is_published = false AND signed_off_by IS NOT NULL",
-  PUBLISHED: "is_published = true",
+  DRAFT: "s.is_published = false AND s.signed_off_by IS NULL",
+  SIGNED_OFF: "s.is_published = false AND s.signed_off_by IS NOT NULL",
+  PUBLISHED: "s.is_published = true",
 };
+const STATUS = `CASE ${Object.entries(STATUS_IS).map(([status, is]) => `WHEN ${is} THEN '${status}'`).join(" ")} END`;
+const FROM = "success_story s LEFT JOIN client_master c ON c.client_id = s.client_id";
 
 async function list(client, query = {}) {
   const at = page(query);
   const where = [];
   const params = [];
   if (query.published_only === "true" || query.published_only === true) where.push(STATUS_IS.PUBLISHED);
-  if (Object.hasOwn(STATUS_IS, query.status)) where.push(STATUS_IS[query.status]);
   if (query.q) {
     params.push(`%${String(query.q).trim()}%`);
-    where.push(`(title ILIKE $${params.length} OR COALESCE(headline, '') ILIKE $${params.length})`);
+    where.push(`(${["s.title", "s.headline", "s.service_category", "c.name", "c.legal_name"].map((col) => `${col} ILIKE $${params.length}`).join(" OR ")})`);
   }
+  // Each status under the same search, whichever one is shown.
+  const figures = await countByStatus(client, { column: STATUS, from: FROM, where: [...where], params: [...params], statuses: Object.keys(STATUS_IS) });
+  if (Object.hasOwn(STATUS_IS, query.status)) where.push(STATUS_IS[query.status]);
   params.push(at.limit, at.offset);
   const { rows } = await client.query(
-    `SELECT *, ${ORDER.changed}, ${TOTAL_COL} FROM success_story ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-      ORDER BY ${ORDER.by(query, "COALESCE(published_at, created_at) DESC")}, success_story_id
+    `SELECT s.*, ${ORDER.changed}, ${TOTAL_COL} FROM ${FROM} ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+      ORDER BY ${ORDER.by(query, "COALESCE(s.published_at, s.created_at) DESC")}, s.success_story_id
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
-  return listed(rows, at);
+  const found = listed(rows, at);
+  return sameList(found, found, figures);
 }
 
 /**

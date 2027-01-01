@@ -12,6 +12,8 @@
 const { insertOne, updateOne, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { standsSql, refundedSql, refundAskedSql, leftSql } = require("../../../shared/finance/deposits.sql");
 const { ordered, changedAt } = require("../../../shared/records/changed-at");
+const { countByStatus } = require("../../../shared/records/status-counts");
+const { depositInvoice: { STATUSES } } = require("@praxis/shared");
 
 const insert = (client, data) => insertOne(client, "deposit_invoice", data);
 const update = (client, id, fields) => updateOne(client, "deposit_invoice", "deposit_invoice_id", id, fields);
@@ -95,25 +97,39 @@ const REGISTER = `(
   LEFT JOIN client_master c ON c.client_id = r.client_id
   LEFT JOIN dossier_visible d ON d.dossier_id = r.dossier_id`;
 
-function filters(q, params) {
+/** `status` apart: the totals above the list count the rest. */
+function filters(q, params, keys = ["client_id", "dossier_id", "quotation_id", "status"]) {
   const wh = [];
-  for (const key of ["client_id", "dossier_id", "quotation_id", "status"]) {
+  for (const key of keys) {
     if (q[key]) { params.push(q[key]); wh.push(`r.${key} = $${params.length}`); }
   }
   if (q.q) {
     params.push(`%${q.q}%`);
     wh.push(`(c.name ILIKE $${params.length} OR r.doc_number ILIKE $${params.length} OR d.ref ILIKE $${params.length})`);
   }
-  return wh.length ? `WHERE ${wh.join(" AND ")}` : "";
+  return wh;
 }
 
 /** Each row is named in the trail by its kind: `deposit_invoice:<id>`, `advance:<id>`. */
 const ORDER = ordered(changedAt("lower(r.kind) || ':' || r.id", "r.created_at"), { issued_on: "r.issued_on", received_on: "r.received_on" });
 
+/** What a row of the register says, of a deposit invoice and of a deposit that has none. */
+const ROW = `r.kind, r.id, r.doc_number, r.client_id, r.dossier_id, r.quotation_id, r.amount::float AS amount, r.issued_on, r.created_at,
+            r.received::float AS received, r.applied::float AS applied, r.refunded::float AS refunded, r.left_to_deduct::float AS left_to_deduct, r.kept_for_refund::float AS kept_for_refund, r.vat_amount::float AS vat_amount, r.received_on, r.advance_ids, r.refundable,
+            r.status, r.cancel_reason, c.name AS client_name, d.ref AS dossier_ref`;
+
+/** How many in each status, over the whole register, whatever status is asked for. */
+async function countsOf(client, q) {
+  const params = [];
+  const where = filters(q, params, ["client_id", "dossier_id", "quotation_id"]);
+  return countByStatus(client, { column: "r.status", from: REGISTER, where, params, statuses: STATUSES });
+}
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
-  const where = filters(q, params);
+  const wh = filters(q, params);
+  const where = wh.length ? `WHERE ${wh.join(" AND ")}` : "";
   let first = "";
   if (q.focus) {
     // As text, like focusFirst: an address holding no uuid finds nothing instead of failing.
@@ -121,11 +137,15 @@ async function list(client, q = {}) {
     first = `(r.id::text = $${params.length} OR $${params.length} = ANY(r.advance_ids::text[])) DESC, `;
   }
   const { rows } = await client.query(
-    `SELECT r.kind, r.id, r.doc_number, r.client_id, r.dossier_id, r.quotation_id, r.amount::float AS amount, r.issued_on, r.created_at,
-            r.received::float AS received, r.applied::float AS applied, r.refunded::float AS refunded, r.left_to_deduct::float AS left_to_deduct, r.kept_for_refund::float AS kept_for_refund, r.vat_amount::float AS vat_amount, r.received_on, r.advance_ids, r.refundable,
-            r.status, r.cancel_reason, c.name AS client_name, d.ref AS dossier_ref, ${ORDER.changed}, ${TOTAL_COL}
+    `SELECT ${ROW}, ${ORDER.changed}, ${TOTAL_COL}
        FROM ${REGISTER} ${where} ORDER BY ${first}${ORDER.by(q, "r.issued_on DESC, r.created_at DESC, r.doc_number DESC")}, r.id LIMIT $1 OFFSET $2`, params);
-  return splitTotal(rows);
+  return { ...splitTotal(rows), figures: await countsOf(client, q) };
+}
+
+/** Where one deposit stands: by its deposit invoice, or by a deposit recorded on it. As text, like the list's `focus`. */
+async function standing(client, id) {
+  const { rows } = await client.query(`SELECT ${ROW} FROM ${REGISTER} WHERE r.id::text = $1 OR $1 = ANY(r.advance_ids::text[])`, [id]);
+  return rows[0] || null;
 }
 
 /** What is still to come, what is held for invoices to deduct, and what is kept for the refunds asked for, whatever page is open. */
@@ -138,4 +158,4 @@ async function totals(client) {
   return rows[0];
 }
 
-module.exports = { insert, update, get, paymentsOn, askedOn, list, totals };
+module.exports = { insert, update, get, paymentsOn, askedOn, list, standing, totals };

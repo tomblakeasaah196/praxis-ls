@@ -51,13 +51,17 @@ export const recordSheetPath = (basePath: string, id: string, inside = "") =>
  * list and lost all three. Opened from a link, with no list behind it, a record
  * goes back to the whole list.
  *
- * `isList` is for an address that holds several lists, one to a view
- * (`/hr/training?view=procedures`): it says which of them the record is in.
+ * A list that is a view of another page (`/billing/invoices?view=ageing`) is found
+ * by its view too: the other views of that page are other lists. `isList` is for a
+ * page whose bare address shows one of its views to some and another to others
+ * (`/hr/training`): it says which of them the record is in.
  */
-export function useListAsLeft(basePath: string, isList: (query: URLSearchParams) => boolean = () => true): string {
+export function useListAsLeft(basePath: string, isList?: (query: URLSearchParams) => boolean): string {
   const { steps } = useNavTrail();
+  const own = [...new URLSearchParams(basePath.split("?")[1])];
+  const holds = isList ?? ((query: URLSearchParams) => own.every(([key, value]) => query.get(key) === value));
   const left = steps(-1).find(
-    ({ entry }) => sameScreen(entry.url, basePath) && isList(new URLSearchParams(entry.url.split("?")[1])),
+    ({ entry }) => sameScreen(entry.url, basePath) && holds(new URLSearchParams(entry.url.split("?")[1])),
   )?.entry.url;
   if (!left) return basePath;
   const [path, query] = left.split("?");

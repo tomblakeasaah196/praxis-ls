@@ -1,7 +1,9 @@
 "use strict";
 const service = require("./final_invoice.service");
+const page = require("./final_invoice.page");
 const files = require("./final_invoice.by-file");
 const { MODULE } = require("./final_invoice.events");
+const { withApproval } = require("../../workflow/pending-approval");
 const { holdsAuthority } = require("../../../middleware/rbac");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
@@ -20,9 +22,10 @@ module.exports = {
   byFileTotals: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => files.totals(c, req.validQuery)) })),
   get: asyncHandler(async (req, res) => {
-    const row = await req.tenantDb((c) => service.get(c, req.params.id));
+    const row = await req.tenantDb((c) => page.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "Invoice not found", 404);
-    res.json({ data: row });
+    // Whose turn it is while it waits, and whether that is the reader.
+    res.json({ data: await withApproval(req, row, `invoice:${req.params.id}`, row.type === "FINAL" && row.status === "SUBMITTED_FOR_APPROVAL") });
   }),
   create: asyncHandler(async (req, res) => {
     const b = req.body;

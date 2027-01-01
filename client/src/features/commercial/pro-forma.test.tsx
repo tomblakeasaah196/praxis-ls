@@ -17,7 +17,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 vi.mock("@/lib/quotation-api", async (actual) => ({ ...(await actual<typeof import("@/lib/quotation-api")>()), askDeposit, getQuotation }));
 
 import { ProFormaDialog } from "./pro-forma-dialog";
-import ProFormaOnDocument from "./pro-forma-on-document";
+import ProFormaSteps from "./pro-forma-steps";
 
 const LINES = [
   { quotation_line_id: "l1", label: "Customs duties", qty: 1, unit_price: 8_000_000, is_disbursement: true, supplier_vat_amount: null },
@@ -89,13 +89,21 @@ describe("beside the paper", () => {
   it("changes what is asked, and has the paper drawn again", async () => {
     getQuotation.mockResolvedValue(quotation("DISBURSEMENTS"));
     const onChanged = vi.fn();
-    renderScreen(<ProFormaOnDocument id="q1" onChanged={onChanged} />);
+    renderScreen(
+      <ProFormaSteps id="q1" version={0} onChanged={onChanged}>
+        {(own) => (
+          <>
+            {(own?.more || []).map((a) => a && <button key={a.label} onClick={a.onSelect}>{a.label}</button>)}
+            {own?.windows}
+          </>
+        )}
+      </ProFormaSteps>,
+    );
     await userEvent.click(await screen.findByRole("button", { name: "Change the Deposit" }));
     const dialog = screen.getByRole("dialog", { name: "Deposit to Ask" });
     choose(within(dialog).getByLabelText("The Client Pays Now"), "TOTAL");
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(askDeposit).toHaveBeenCalledWith("q1", { basis: "TOTAL", value: null });
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
-    expect(getQuotation).toHaveBeenCalledTimes(2);
   });
 });

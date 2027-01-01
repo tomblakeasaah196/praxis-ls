@@ -41,9 +41,10 @@ test("the proforma window lists the invoices its tile counts, with their client"
 
 test("what came in this month: posted receipts of the month only, and only when asked", async () => {
   const db = asked();
+  const pages = () => db.calls.map((c) => c.sql).filter((sql) => /AS _total/.test(sql));
   await receivables.listReceipts(db, { month: "current" });
-  expect(db.calls[0].sql).toMatch(/r\.status = 'POSTED_LOCKED'/);
-  expect(db.calls[0].sql).toMatch(/date_trunc\('month', CURRENT_DATE\)/);
+  expect(pages()[0]).toMatch(/r\.status = 'POSTED_LOCKED'/);
+  expect(pages()[0]).toMatch(/date_trunc\('month', CURRENT_DATE\)/);
   await receivables.listReceipts(db, {});
-  expect(db.calls[1].sql).not.toMatch(/date_trunc/);
+  expect(pages()[1]).not.toMatch(/date_trunc/);
 });

@@ -227,7 +227,7 @@ describe("composing", () => {
     expect(m.text).toContain(long.trim());
     expect(m.html).toContain('href="tel:+237677001122"');
     expect(m.html).toContain(`href="mailto:${ROW.email}"`);
-    expect(m.html).toContain(`href="https://acme.example/sales/enquiries?focus=${ROW.contact_enquiry_id}"`);
+    expect(m.html).toContain(`href="https://acme.example/sales/enquiries/${ROW.contact_enquiry_id}"`);
   });
 
   it("is written in the company's language, down to the size of a file", () => {

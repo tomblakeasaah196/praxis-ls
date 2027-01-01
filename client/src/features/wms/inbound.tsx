@@ -231,7 +231,7 @@ export function InboundPage() {
       empty={{ title: tr("Nothing received"), hint: trc("Open a receipt when goods arrive.", "goods") }}
       filtered={find.narrowed}
       emptyFiltered={{
-        title: tr("No Matching Receipts"),
+        title: trc("No Matching Receipts", "warehouse"),
         action: <Button variant="outline" onClick={find.clear}>{tr("Clear Filters")}</Button>,
       }}
     >

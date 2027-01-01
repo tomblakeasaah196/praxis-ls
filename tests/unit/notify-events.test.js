@@ -174,9 +174,9 @@ describe("the list only promises what is really announced", () => {
     expect([key, COMPUTED.has(key) || source.includes(`"${key}"`)]).toEqual([key, true]);
   });
 
-  test("a payment opens the receivables on the row, and a reconciliation opens by its file", () => {
+  test("a payment opens the receipt's page, and a reconciliation opens by its file", () => {
     const { NOTIFIABLE } = ne;
-    expect(NOTIFIABLE["receipt.posted"].link({ entityRef: "payment_receipt:r-1", payload: {} })).toBe("/billing/invoices?view=ageing&focus=r-1");
+    expect(NOTIFIABLE["receipt.posted"].link({ entityRef: "payment_receipt:r-1", payload: {} })).toBe("/billing/receipts/r-1");
     expect(NOTIFIABLE["reconciliation.submitted"].link({ entityRef: "dossier_reconciliation:x", payload: { dossier_id: "d-1" } }))
       .toBe("/costing/reconciliation?dossier=d-1");
     // Without the file it falls back to the shared address book, never to a broken link.
@@ -192,6 +192,6 @@ describe("the email gets who did it and what the event knows", () => {
     });
     const sent = service.notifyMany.mock.calls[0][2];
     expect(sent.about.actorUserId).toBe("actor");
-    expect(sent.url).toBe("/billing/invoices?view=ageing&focus=r-1");
+    expect(sent.url).toBe("/billing/receipts/r-1");
   });
 });

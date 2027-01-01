@@ -85,7 +85,7 @@ describe("the row carries where to go", () => {
     });
     // The invoice itself, not the list with the finding left to the reader
     // (owner, 23/12/2026).
-    expect(mockInsertForUsers.mock.calls.at(-1)[2].linkUrl).toBe("/billing/invoices?focus=9");
+    expect(mockInsertForUsers.mock.calls.at(-1)[2].linkUrl).toBe("/billing/invoices/9");
   });
 });
 

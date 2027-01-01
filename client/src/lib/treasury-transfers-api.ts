@@ -5,6 +5,7 @@
  * screen and the API cannot disagree on what a stage holds.
  */
 import { tenant } from "./api-client";
+import type { PendingApproval } from "./approval-state";
 import type { TreasuryTransferDraft, TreasuryTransferStatus, TreasuryTransferView } from "@praxis/shared";
 
 export type TransferStatus = TreasuryTransferStatus;
@@ -56,6 +57,7 @@ export type TreasuryTransfer = {
   shortfall_request_status: string | null;
   created_by: string | null;
   created_by_name: string | null;
+  submitted_by?: string | null;
   submitted_by_name: string | null;
   submitted_at: string | null;
   approved_by_name: string | null;
@@ -71,6 +73,9 @@ export type TreasuryTransfer = {
   created_at: string;
   warnings?: TransferWarning[];
 };
+
+/** One transfer as its own page reads it: with the answer it waits for, and whether that is the reader's. */
+export type TransferRecord = TreasuryTransfer & { approval: PendingApproval | null };
 
 export type TransferTiles = {
   to_approve: number;
@@ -99,7 +104,7 @@ const base = "/treasury-transfers";
 
 export const transferTiles = () => tenant<TransferTiles>(`${base}/kpis`);
 export const transferAccounts = () => tenant<TransferAccount[]>(`${base}/accounts`);
-export const getTransfer = (id: string) => tenant<TreasuryTransfer>(`${base}/${id}`);
+export const getTransfer = (id: string) => tenant<TransferRecord>(`${base}/${id}`);
 export const createTransfer = (body: TransferDraft) => tenant<TreasuryTransfer>(base, { method: "POST", body });
 export const updateTransfer = (id: string, body: Partial<TransferDraft>) =>
   tenant<TreasuryTransfer>(`${base}/${id}`, { method: "PATCH", body });

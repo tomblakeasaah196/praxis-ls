@@ -4,13 +4,15 @@
  */
 "use strict";
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
-const { insertOne, getById, page, TOTAL_COL, figureCols, splitTotal, focusFirst, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, TOTAL_COL, splitTotal, focusFirst, updateOne } = require("../../../shared/db/query-helpers");
 const { sortable } = require("../../../shared/records/changed-at");
-const { POSTED_SQL, owedSql, creditedSql, invoiceDateSql, netBilledSql } = require("../../../shared/finance/invoice-owed.sql");
+const { countByStatus } = require("../../../shared/records/status-counts");
+const { POSTED_SQL, PAYMENTS_SQL, owedSql, paidSql, creditedSql, invoiceDateSql, netBilledSql } = require("../../../shared/finance/invoice-owed.sql");
 const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
 const { refundAskedSql, leftSql } = require("../../../shared/finance/deposits.sql");
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
 const { lineAmountSql } = require("../../../shared/finance/line-money.sql");
+const { AppError } = require("../../../utils/errors");
 
 const insertInvoice = (client, data) => insertOne(client, "invoice", data);
 const getInvoice = (client, id) => getById(client, "invoice", "invoice_id", id);
@@ -54,8 +56,18 @@ async function listLines(client, invoiceId) {
   return rows;
 }
 
-/** What Billing › Invoices counts on its own rows; what was billed is {@link billedBy}. */
-const INVOICE_FIGURES = { drafts: "COUNT(*) FILTER (WHERE i.status = 'DRAFT')" };
+/**
+ * Where an invoice can be, as the totals above Billing › Invoices count them and
+ * filter by them. Posted, it is paid once nothing is left to pay on it, by the
+ * client's money or by a credit note.
+ */
+const STATES = {
+  DRAFT: "i.status = 'DRAFT'",
+  WAITING: "i.status IN ('SUBMITTED_FOR_VALIDATION', 'SUBMITTED_FOR_APPROVAL')",
+  UNPAID: `i.status IN ${POSTED_SQL} AND ${owedSql("i")} > 0`,
+  PAID: `i.status IN ${POSTED_SQL} AND ${owedSql("i")} = 0`,
+};
+const STATE = "CASE " + Object.entries(STATES).map(([state, sql]) => `WHEN ${sql} THEN '${state}'`).join(" ") + " END";
 
 const ORDER = sortable("invoice", "i", { invoice_date: invoiceDateSql("i"), payment_due_on: "i.payment_due_on" });
 
@@ -65,12 +77,18 @@ function narrowed(q, params) {
   if (q.status) { params.push(q.status); wh.push("i.status = $" + params.length); }
   if (q.posted) wh.push(`i.status IN ${POSTED_SQL}`);
   if (q.client_id) { params.push(q.client_id); wh.push("i.client_id = $" + params.length); }
-  if (q.q) {
-    params.push("%" + q.q + "%");
-    const p = "$" + params.length;
-    wh.push(`(i.doc_number ILIKE ${p} OR c.name ILIKE ${p} OR d.ref ILIKE ${p})`);
+  const words = String(q.q || "").trim();
+  if (words) {
+    params.push(words);
+    wh.push(`strpos(search_fold(concat_ws(' ', i.doc_number, c.name, d.ref)), search_fold($${params.length})) > 0`);
   }
   return wh;
+}
+
+/** One of STATES, pressed above the list. */
+function stateSql(state) {
+  if (!Object.hasOwn(STATES, state)) throw new AppError("VALIDATION_ERROR", "Unknown state: " + state, 422);
+  return `(${STATES[state]})`;
 }
 
 const CLIENT_AND_FILE = "LEFT JOIN client_master c ON c.client_id = i.client_id LEFT JOIN dossier d ON d.dossier_id = i.dossier_id ";
@@ -85,7 +103,7 @@ const CLIENT_AND_FILE = "LEFT JOIN client_master c ON c.client_id = i.client_id 
  */
 async function billedBy(client, q) {
   const params = [];
-  const wh = ["p.type IN ('FINAL', 'CREDIT_NOTE')", ...narrowed(q, params)];
+  const wh = ["p.type IN ('FINAL', 'CREDIT_NOTE')", ...narrowed(q, params), ...(q.state ? [stateSql(q.state)] : [])];
   const { rows } = await client.query(
     `SELECT ${netBilledSql("p", "total_ttc")} AS billed FROM invoice p ` +
       "JOIN invoice i ON i.invoice_id = COALESCE(p.reverses_invoice_id, p.invoice_id) " +
@@ -109,13 +127,19 @@ async function billedBy(client, q) {
  * reverse. Each row says its own date (the day a draft was saved, until it is
  * posted) and, once posted, what it still owes.
  *
- * @returns {Promise<{rows: Array<object>, total: number, figures: {drafts: number, billed: number}}>}
+ * `state` is one of STATES, and `figures` how many invoices stand at each, the
+ * same whichever is asked for.
+ *
+ * @returns {Promise<{rows: Array<object>, total: number, figures: {all: number, draft: number, waiting: number, unpaid: number, paid: number, billed: number}}>}
  */
 async function listInvoices(client, q = {}) {
   const { limit, offset } = page(q);
-  const params = [limit, offset];
+  const params = [];
   const wh = ["i.type = 'FINAL'", ...narrowed(q, params)];
+  const counts = await countByStatus(client, { column: STATE, from: `invoice i ${CLIENT_AND_FILE}`, where: [...wh], params: [...params], statuses: Object.keys(STATES) });
+  if (q.state) wh.push(stateSql(q.state));
   const first = focusFirst(q, params, "i.invoice_id");
+  params.push(limit, offset);
   const { rows } = await client.query(
     // An invoice gets its totals when it is posted: until then the list shows what its lines add up to, before VAT.
     "SELECT i.*, CASE WHEN i.doc_number IS NULL THEN " +
@@ -123,14 +147,52 @@ async function listInvoices(client, q = {}) {
       `${invoiceDateSql("i")} AS invoice_date, CASE WHEN i.status IN ${POSTED_SQL} THEN ${owedSql("i")} END AS owed, ` +
       `CASE WHEN i.status IN ${POSTED_SQL} THEN ${creditedSql("i")} END AS credited, ` +
       `c.name AS client_name, d.ref AS dossier_ref, ${ORDER.changed}, ` +
-      `${TOTAL_COL}${figureCols(INVOICE_FIGURES)} FROM invoice i ${CLIENT_AND_FILE}` +
+      `${TOTAL_COL} FROM invoice i ${CLIENT_AND_FILE}` +
       "WHERE " + wh.join(" AND ") +
       // By the date the row shows, newest first; the day it was saved only settles a tie.
-      ` ORDER BY ${first}${ORDER.by(q, "invoice_date DESC, i.created_at DESC")}, i.invoice_id LIMIT $1 OFFSET $2`,
+      ` ORDER BY ${first}${ORDER.by(q, "invoice_date DESC, i.created_at DESC")}, i.invoice_id LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
-  const found = splitTotal(rows, INVOICE_FIGURES);
-  return { ...found, figures: { ...found.figures, billed: await billedBy(client, q) } };
+  return { ...splitTotal(rows), figures: { ...counts, billed: await billedBy(client, q) } };
+}
+
+/* ── One invoice, for its own page (APP-51) ──────────────────────────────── */
+
+/** What its row does not say: whose company, which file and offer, and where its money stands once it is posted. */
+async function pageFacts(client, id) {
+  const { rows } = await client.query(
+    `SELECT ce.legal_name AS company_name, d.ref AS dossier_ref, qt.doc_number AS quotation_ref, ${invoiceDateSql("i")} AS invoice_date,
+            CASE WHEN i.doc_number IS NULL THEN (SELECT sum(il.line_ht) FROM invoice_line il WHERE il.invoice_id = i.invoice_id) END AS lines_ht,
+            CASE WHEN i.status IN ${POSTED_SQL} THEN ${owedSql("i")} END AS owed,
+            CASE WHEN i.status IN ${POSTED_SQL} THEN ${paidSql("i")} END AS paid,
+            CASE WHEN i.status IN ${POSTED_SQL} THEN ${creditedSql("i")} END AS credited
+       FROM invoice i
+       LEFT JOIN corporate_entity ce ON ce.entity_id = i.entity_id
+       LEFT JOIN dossier_visible d ON d.dossier_id = i.dossier_id
+       LEFT JOIN quotation qt ON qt.quotation_id = i.quotation_id
+      WHERE i.invoice_id = $1`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+/** The money that settled it, oldest first, each as its own line. */
+async function paymentsOn(client, id) {
+  const { rows } = await client.query(PAYMENTS_SQL, [id]);
+  return rows;
+}
+
+/** The credit notes made against it, one still in draft included: that one takes nothing off yet. */
+async function creditNotesOn(client, id) {
+  const { rows } = await client.query(
+    `SELECT cn.invoice_id, cn.doc_number, cn.status, cn.total_ttc, ${invoiceDateSql("cn")} AS invoice_date,
+            CASE WHEN cn.doc_number IS NULL THEN (SELECT sum(il.line_ht) FROM invoice_line il WHERE il.invoice_id = cn.invoice_id) END AS lines_ht
+       FROM invoice cn
+      WHERE cn.reverses_invoice_id = $1 AND cn.type = 'CREDIT_NOTE' AND cn.status NOT IN ('CANCELLED', 'REVERSED')
+      ORDER BY cn.created_at, cn.invoice_id`,
+    [id],
+  );
+  return rows;
 }
 
 /**
@@ -365,7 +427,7 @@ async function explainedByEditor(client, invoiceId) {
 }
 
 module.exports = {
-  insertInvoice, getInvoice, getNamed, updateInvoice, deleteLines, insertLine, listLines, realCosts, otherInvoices,
+  insertInvoice, getInvoice, getNamed, pageFacts, paymentsOn, creditNotesOn, updateInvoice, deleteLines, insertLine, listLines, realCosts, otherInvoices,
   listInvoices, openAdvances, takeAdvance, depositsOn, needsOperationsFile, paymentDays,
   acceptedQuotationFor, acceptedQuotations, quotationFile, quotationLinesFor, clientTaxNumber, explainedByEditor,
 };

@@ -10,7 +10,8 @@
  * Request Costing has its own file (request-costing-dialog.test.tsx).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
@@ -36,8 +37,10 @@ vi.mock("@/lib/api-client", async () => {
 vi.mock("@/app/auth/auth-context", async () => authContextMock({ is_ceo: true }));
 
 import { AskModal } from "@/features/portal/client-ask";
-import { AssetCreateForm, AssetDepreciateForm, AssetDisposeForm } from "@/features/finance/asset-forms";
-import { EnquiryCreateForm, ManageEnquiryModal } from "@/features/sales/enquiry-forms";
+import { AssetActions } from "@/features/finance/asset-actions";
+import { AssetCreateForm } from "@/features/finance/asset-forms";
+import { EnquiryActions } from "@/features/sales/enquiry-actions";
+import { EnquiryCreateForm } from "@/features/sales/enquiry-forms";
 import { StoryForm } from "@/features/sales/success-stories";
 import { NextStepDialog } from "@/features/sales/lead-dialogs";
 import { LeadForm } from "@/features/sales/lead-forms";
@@ -46,7 +49,8 @@ import { ExtraChargeRates } from "@/features/commercial/extra-charge-rates";
 import { rates } from "@/test/extra-charges";
 import { KpiPicker } from "@/features/dashboard/components/kpi-picker";
 import type { KpiCatalog } from "@/features/dashboard/kpi-model";
-import type { Asset } from "@/lib/finance-api";
+import type { AssetDetail } from "@/lib/finance-api";
+import type { EnquiryRecord } from "@/lib/enquiry-api";
 import type { LeadRecord } from "@/lib/lead-api";
 import { setLang } from "@/lib/i18n";
 
@@ -99,51 +103,62 @@ describe("what was typed stays after a refresh, and a reopened form starts clean
   });
 
   it("a new asset", async () => {
-    open((o) => <AssetCreateForm open={o} onClose={nothing} onCreated={nothing} />);
-    type(await screen.findByLabelText(/^Asset/), "Forklift");
+    const name = { selector: "input", exact: false } as const;
+    open((o) => (o ? <AssetCreateForm onClose={nothing} onSaved={nothing} /> : <></>));
+    const box = async () => (await screen.findAllByLabelText(/^Asset/, name))[0];
+    type(await box(), "Forklift");
     await refresh();
-    expect(screen.getByLabelText(/^Asset/)).toHaveValue("Forklift");
+    expect(await box()).toHaveValue("Forklift");
     setOpen(false);
     setOpen(true);
-    expect(await screen.findByLabelText(/^Asset/)).toHaveValue("");
+    expect(await box()).toHaveValue("");
   });
 
-  const asset = () => ({ asset_id: "a1", label: "Forklift" }) as unknown as Asset;
+  // Read again by its page after every step: a new object each time.
+  const asset = (): AssetDetail => ({
+    asset_id: "a1", label: "Forklift", acquisition_cost: 500000, net_book_value: 400000, status: "ACTIVE",
+    schedule: ["2026-11", "2026-12", "2027-01", "2027-02"].map((period_code, i) => ({ depreciation_id: period_code, period_code, amount: 10000, posted: i === 0 })),
+  });
 
   it("the month to depreciate", async () => {
-    routes.current["/assets/a1"] = { asset_id: "a1", schedule: [{ period_code: "2026-11", posted: true }, { period_code: "2026-12", posted: false }] };
-    open((o) => <AssetDepreciateForm asset={o ? asset() : null} onClose={nothing} onDone={nothing} />);
-    const period = await screen.findByLabelText(/^Period/);
-    await waitFor(() => expect(period).toHaveValue("2026-12"));
-    type(period, "2027-02");
+    open(() => <AssetActions asset={asset()} onChanged={nothing} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Post Depreciation" }));
+    const month = await screen.findByRole("combobox", { name: /^Month/ });
+    expect(month).toHaveTextContent("December 2026");
+    await userEvent.click(month);
+    await userEvent.click(await screen.findByRole("option", { name: "February 2027" }));
     await refresh();
-    expect(screen.getByLabelText(/^Period/)).toHaveValue("2027-02");
+    expect(screen.getByRole("combobox", { name: /^Month/ })).toHaveTextContent("February 2027");
   });
 
   it("the proceeds of a disposal", async () => {
-    open((o) => <AssetDisposeForm asset={o ? asset() : null} onClose={nothing} onDone={nothing} />);
-    type(await screen.findByLabelText(/^Proceeds/), "250000");
+    open(() => <AssetActions asset={asset()} onChanged={nothing} />);
+    const ask = async () => {
+      await userEvent.click(await screen.findByRole("button", { name: "Asset actions" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: "Dispose" }));
+      return screen.findByLabelText(/^Sold For/);
+    };
+    type(await ask(), "250000");
     await refresh();
-    expect(screen.getByLabelText(/^Proceeds/)).toHaveValue(250000);
-    setOpen(false);
-    setOpen(true);
-    expect(await screen.findByLabelText(/^Proceeds/)).toHaveValue(null);
+    expect(screen.getByLabelText(/^Sold For/)).toHaveValue("250000");
+    expect(screen.getByText(/Loss: 150,000/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await ask()).toHaveValue("");
   });
 
-  it("an enquiry's notes and reply, and the notes also after an action", async () => {
-    routes.current["/intake/enquiries/e1"] = { contact_enquiry_id: "e1", status: "READ", email: "a@example.test", subject: "Rates", internal_notes: "" };
-    routes.current["/intake/enquiries/e1/reply-window"] = { subject: "Re: Rates", conversation: null, from: { mailboxes: [], company: "support@example.test", selected: null } };
-    open((o) => <ManageEnquiryModal enquiry={o ? { contact_enquiry_id: "e1", status: "READ" } : null} onClose={nothing} onDone={() => {}} />);
-    type(await screen.findByLabelText("Message"), "Good morning");
-    type(screen.getByLabelText("Internal Notes"), "Ask Ama first");
+  // The page reads the enquiry again behind both windows: a new object each time.
+  it.each([
+    ["an enquiry's reply", "Reply by Email", /^Message/, "Good morning"],
+    ["an enquiry's notes", "Type and Notes", /^Internal Notes/, "Ask Ama first"],
+  ])("%s", async (_what, button, field, words) => {
+    open(() => <EnquiryActions enquiry={{ contact_enquiry_id: "e1", status: "READ", email: "a@example.test", subject: "Rates", internal_notes: "", enquiry_type: "MEDIA" } as unknown as EnquiryRecord} known={null} onChanged={nothing} />);
+    fireEvent.click(await screen.findByRole("button", { name: button }));
+    type(await screen.findByLabelText(field), words);
     await refresh();
-    expect(screen.getByLabelText("Message")).toHaveValue("Good morning");
-    expect(screen.getByLabelText("Internal Notes")).toHaveValue("Ask Ama first");
-
-    fireEvent.click(screen.getByRole("button", { name: "Send Reply" }));
-    await waitFor(() => expect(screen.getByLabelText("Message")).toHaveValue(""));
-    expect(calls.find((c) => c.path.endsWith("/respond"))?.body).toMatchObject({ body: "Good morning" });
-    expect(screen.getByLabelText("Internal Notes")).toHaveValue("Ask Ama first");
+    expect(screen.getByLabelText(field)).toHaveValue(words);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: button }));
+    expect(await screen.findByLabelText(field)).toHaveValue("");
   });
 
   it("a new enquiry", async () => {
