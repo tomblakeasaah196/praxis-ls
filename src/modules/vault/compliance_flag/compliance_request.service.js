@@ -48,6 +48,7 @@ const labels = require("./compliance_flag.labels");
 const mail = require("./compliance_request.mail");
 const events = require("./compliance_flag.events");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { outsideLanguage } = require("../../../shared/notifications/mail/outside-language");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
 const decisions = require("../../../services/workflow/decisions");
@@ -166,7 +167,7 @@ async function options(c, { kind, partyId }) {
   };
   const people = await contactsOf(c, kind, party);
   const only = await paperLanguage().fixedInFamily(c, "BUSINESS");
-  const language = mail.lang(only || party.preferred_language || (people[0] && people[0].language));
+  const language = outsideLanguage(only, people[0] && people[0].language, party.preferred_language);
   return {
     party: { kind, party_id: partyId, name: partyName(party) },
     language,
@@ -354,14 +355,14 @@ async function chasedRecently(c, last) {
   );
 }
 
-/** A request that can be chased, and what is still outstanding on it. */
+/** A request that can be chased, what is still outstanding on it, and whether it can be answered in the portal. */
 async function toChase(c, requestId) {
   const req = await repo.requestById(c, requestId);
   if (!req || req.status === "CLOSED") throw new AppError("NOT_FOUND", "That request is closed", 404);
   if (nextChaseAt(req.last_sent_at)) throw await chasedRecently(c, req.last_sent_at);
   const { names } = await outstanding(c, req);
   if (!names.length) throw new AppError("NOTHING_OUTSTANDING", "Everything this request asked for is on file", 409);
-  return { req, names };
+  return { req, names, portal: req.party_kind === "client" && (await repo.clientHasPortalUsers(c, req.party_id)) };
 }
 
 /**
@@ -370,7 +371,7 @@ async function toChase(c, requestId) {
  * may not send from is not proposed: they write from their own.
  */
 async function chaseOptions(db, { requestId, actor }) {
-  const { req, names, contacts } = await db.tenantDb(async (c) => {
+  const { req, names, portal, contacts } = await db.tenantDb(async (c) => {
     const found = await toChase(c, requestId);
     const party = await loadParty(c, found.req.party_kind, found.req.party_id);
     return { ...found, contacts: await contactsOf(c, found.req.party_kind, party) };
@@ -385,9 +386,9 @@ async function chaseOptions(db, { requestId, actor }) {
   const own = [boxes.find((m) => m.email_connection_id === req.email_connection_id), boxes.find((m) => m.is_default), boxes[0]].find(Boolean);
   return {
     request_id: requestId, party: { kind: req.party_kind, party_id: req.party_id },
-    documents: names, to: req.to_addresses || [], cc: req.cc_addresses || [], contacts,
+    to: req.to_addresses || [], cc: req.cc_addresses || [], contacts,
     mailboxes: boxes, mailbox: own ? own.email_connection_id : null, conversation,
-    subject: mail.reSubject(req.subject), message: mail.defaultChase(req.language),
+    subject: mail.reSubject(req.subject), message: mail.defaultChase({ language: req.language, documents: names, portal }),
   };
 }
 
@@ -405,11 +406,10 @@ async function chase(db, { requestId, input = {}, actor, env, slug }) {
     ? await db.identityDb((c) => conversations().open(c, { actor, conversationId: input.conversation_id, connectionId: input.connection_id }))
     : null;
   const plan = await db.tenantDb(async (c) => {
-    const { req, names } = await toChase(c, requestId);
+    const { req, names, portal } = await toChase(c, requestId);
     const connectionId = (into && into.connectionId) || input.connection_id || req.email_connection_id;
     if (!connectionId) throw new AppError("NO_MAILBOX", "The mailbox this request was sent from is no longer connected", 409);
-    const portal = req.party_kind === "client" && (await repo.clientHasPortalUsers(c, req.party_id));
-    const email = mail.chaseEmail({ subject: req.subject, documents: names, language: req.language, intro: input.intro, portal });
+    const email = mail.chaseEmail({ subject: req.subject, documents: names, language: req.language, message: input.message, portal });
     const subject = into ? into.subject : input.subject;
     return {
       req, connectionId, email: subject ? { ...email, subject } : email,

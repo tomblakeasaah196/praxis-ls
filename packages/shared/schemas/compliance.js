@@ -66,7 +66,8 @@ const chase = z
     conversation_id: uuid.optional().nullable(),
     // Only for a new email: a conversation has its own.
     subject: blankToUndefined(z.string().trim().max(200)),
-    intro: blankToUndefined(z.string().trim().max(4000)),
+    // The whole email, the documents still wanted included.
+    message: blankToUndefined(z.string().trim().max(6000)),
   })
   .strict();
 

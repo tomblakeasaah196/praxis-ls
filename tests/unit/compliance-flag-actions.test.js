@@ -82,6 +82,21 @@ describe("the request email", () => {
     expect(back.text).toContain("The page is cut off.");
   });
 
+  test("a chase holds the documents in the text a person edits, the closing words after them", () => {
+    for (const l of ["en", "fr"]) {
+      const w = mail.WORDS[l];
+      const message = mail.defaultChase({ language: l, documents, portal: true });
+      const places = [w.greeting, w.chaseIntro, `- ${documents[0]}`, `- ${documents[1]}`, w.reply, w.portal, w.thanks].map((t) => message.indexOf(t));
+      expect(places.every((at, i) => at >= 0 && (i === 0 || at > places[i - 1]))).toBe(true);
+      // Left as it is, or with a line typed at the end: what leaves is what was on the screen, once.
+      expect(mail.chaseEmail({ subject: "S", documents, language: l, portal: true }).text).toBe(message);
+      const typed = `${message}\n\nAma, 699`;
+      const sent = mail.chaseEmail({ subject: "S", documents, language: l, message: typed });
+      expect(sent.text).toBe(typed);
+      expect(sent.html.trim().endsWith("Ama, 699</p>")).toBe(true);
+    }
+  });
+
   test("no email carries an em dash", () => {
     for (const l of ["en", "fr"]) {
       const all = [

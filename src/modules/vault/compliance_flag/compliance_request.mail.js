@@ -69,10 +69,17 @@ const defaultIntro = (language) => {
   return `${w.greeting}\n\n${w.intro}`;
 };
 
-/** What the Chase Again window opens on. */
-const defaultChase = (language) => {
+/** How a request ends: how to answer it, and thanks. */
+const closing = (w, portal) => [w.reply, ...(portal ? [w.portal] : []), w.thanks];
+
+/**
+ * What the Chase Again window opens on: the WHOLE email, the documents in their
+ * place and the closing words after them, so that a line typed at the end is at
+ * the end of what the client reads.
+ */
+const defaultChase = ({ language, documents, portal = false }) => {
   const w = words(language);
-  return `${w.greeting}\n\n${w.chaseIntro}`;
+  return [w.greeting, w.chaseIntro, documents.map((d) => `- ${d}`).join("\n"), ...closing(w, portal)].join("\n\n");
 };
 
 /** "Please send them by 15 January 2027.", when a day was given. */
@@ -84,20 +91,14 @@ const dueLine = (language, dueOn) => (dueOn ? [words(language).due(kit(lang(lang
  */
 function requestEmail({ partyName, documents, language, intro = null, subject = null, portal = false, dueOn = null }) {
   const w = words(language);
-  const blocks = [typedText(intro) || defaultIntro(language), documents.slice(), ...dueLine(language, dueOn), w.reply];
-  if (portal) blocks.push(w.portal);
-  blocks.push(w.thanks);
+  const blocks = [typedText(intro) || defaultIntro(language), documents.slice(), ...dueLine(language, dueOn), ...closing(w, portal)];
   return { subject: subject || w.subject(partyName), ...render(blocks) };
 }
 
-/** A chase, in the same conversation: what is still outstanding. */
-function chaseEmail({ subject, documents, language, intro = null, portal = false }) {
-  const w = words(language);
-  const typed = typedText(intro);
-  const blocks = [...(opensWithGreeting(typed) ? [] : [w.greeting]), typed || w.chaseIntro, documents.slice(), w.reply];
-  if (portal) blocks.push(w.portal);
-  blocks.push(w.thanks);
-  return { subject: reSubject(subject), ...render(blocks) };
+/** A chase, in the same conversation: the text of the window exactly as it was left, else the one it opens on. */
+function chaseEmail({ subject, documents, language, message = null, portal = false }) {
+  const text = typedText(message) || defaultChase({ language, documents, portal });
+  return { subject: reSubject(subject), ...render([...(opensWithGreeting(text) ? [] : [words(language).greeting]), text]) };
 }
 
 /** A file sent back, with the reason, in the same conversation. */
