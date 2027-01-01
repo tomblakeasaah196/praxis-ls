@@ -33,6 +33,10 @@
  *   request, no_request, no_request_note
  *             the approved purchase request an order comes from, or why it has
  *             none: whoever approves it is told nobody approved the need (BIL-13)
+ *   off_quotation
+ *             why an invoice differs from the quotation the client accepted, in
+ *             the words of whoever prepared it: they were written for its
+ *             approver, and stood on the invoice's own page alone (BIL-17)
  *
  * No entry adds an amount to a payroll or a salary advance (owner, 23/12/2026:
  * "say what, hide the details"): the month or the person names them.
@@ -46,7 +50,7 @@ const { requestDueSql } = require("../../shared/finance/request-due.sql");
 const day = (col) => `${col}::text`;
 
 const FACTS = Object.freeze({
-  invoice: { kind: "t.type", number: "t.doc_number", who: "c.name", file: "d.ref", amount: "NULLIF(t.total_ttc, 0)", currency: "t.currency", on: day("t.issued_on") },
+  invoice: { kind: "t.type", number: "t.doc_number", who: "c.name", file: "d.ref", amount: "NULLIF(t.total_ttc, 0)", currency: "t.currency", on: day("t.issued_on"), off_quotation: "NULLIF(btrim(t.pricing_override_reason), '')" },
   bank_authorisation: { number: "t.doc_number", who: "COALESCE(ta.bank_name, ta.label)", on: day("t.written_on") },
   dunning_letter: { number: "t.doc_number", who: "c.name", amount: "(t.content->>'total')::numeric", currency: "t.content->>'currency'", on: day("t.written_on") },
   credit_note: { number: "t.doc_number", who: "c.name", file: "d.ref", amount: "NULLIF(t.total_ttc, 0)", currency: "t.currency", on: day("t.issued_on") },

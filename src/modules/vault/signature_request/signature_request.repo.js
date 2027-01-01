@@ -339,6 +339,23 @@ async function awaitedFromUs(client, { entityRef, userId }) {
   return rows;
 }
 
+/** Is this person of ours the next one awaited on a document? Two requests may be open on it: either will do. */
+async function isTurnOf(client, { entityRef, userId }) {
+  const { rows } = await client.query(
+    `SELECT 1
+       FROM signature_request r
+       CROSS JOIN LATERAL (
+         SELECT p.party_kind, p.source_ref FROM signature_party p
+          WHERE p.request_id = r.request_id AND p.status IN ('PENDING','SENT','VIEWED')
+          ORDER BY p.sequence_no LIMIT 1) n
+      WHERE r.entity_ref = $1 AND r.status IN ('DRAFT','SENT','PARTIALLY_SIGNED')
+        AND n.party_kind = 'ISSUER' AND n.source_ref = $2
+      LIMIT 1`,
+    [entityRef, `app_user:${userId}`],
+  );
+  return rows.length > 0;
+}
+
 /** One of our people's live signatures on a document, newest first, with what each was made on. */
 async function ourSignatures(client, { entityRef, userId }) {
   const { rows } = await client.query(
@@ -395,5 +412,5 @@ module.exports = {
   insertParty, listParties, getParty, getPartyByTokenHmac, nextPendingParty, updateParty,
   settleParty, partiesDueReminder,
   insertOtp, latestOtp, bumpOtpAttempt, resendOtp, setOtpCooldown, markOtpVerified,
-  otpsForRequest, COPY_WAITS, outsideSignature, signerNotes, awaitedFromUs, ourSignatures, ledgerForRequest,
+  otpsForRequest, COPY_WAITS, outsideSignature, signerNotes, awaitedFromUs, isTurnOf, ourSignatures, ledgerForRequest,
 };

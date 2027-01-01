@@ -1177,6 +1177,19 @@ describe("the buttons of its worksheet", () => {
     expect(await behindTheDots()).toEqual(["Create Invoice Draft", "Views", "Download PDF", "Print"]);
   });
 
+  // The refusal went by in a message that said to wait for Operations, when the costing was missing (INV-52).
+  it("an invoice refused for its file says what the file lacks, with the way to it", async () => {
+    editorAt(quotation({ status: "ACCEPTED", sent_at: "2026-11-10T09:00:00Z" }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    refuse.current = new ApiError("RECONCILIATION_UNSETTLED", "This file's costing is not approved yet.", 422, { dossier_id: "file-1", cause: "COSTING_NOT_APPROVED", costing_id: "c-1" } as never);
+    await behindTheDots();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Create Invoice Draft" }));
+    const said = await screen.findByRole("dialog", { name: "Create Invoice Draft" });
+    expect(within(said).getByText("This file cannot be invoiced yet")).toBeInTheDocument();
+    expect(within(said).getByRole("link", { name: "Open Its Costing" })).toHaveAttribute("href", "/costing/costing/c-1");
+    expect(screen.queryByText("Invoice draft created")).toBeNull();
+  });
+
   it("read by a role that changes nothing, it can still be opened and printed", async () => {
     editorAt(quotation(), {}, null, { "MOD-27": ["read"] });
     await screen.findByRole("heading", { name: /QT-2026-001/ });

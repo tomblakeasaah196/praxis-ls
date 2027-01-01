@@ -292,6 +292,19 @@ describe("DocumentPage shows the real document", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
+  // One of ours had signed, so the next colleague in the order opened it and found no way to (SIG-10).
+  it("the colleague whose turn it is reads that it is, and signs there", async () => {
+    getView.mockResolvedValue({ ...UNSENT_INVOICE, to_sign: false, your_turn_to_sign: true });
+    pdfOf(1);
+    open("FINAL_INVOICE", {
+      "/signatures/menu": { cards: [], default: "NAME_ONLY" },
+      "/my-signature/apply-options": { defaults: {}, seals: [] },
+    });
+    expect(await screen.findByText("Your Turn to Sign")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Sign" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
   it("a signed one does not", async () => {
     getView.mockResolvedValue({ ...UNSENT_INVOICE, to_sign: false });
     pdfOf(1);

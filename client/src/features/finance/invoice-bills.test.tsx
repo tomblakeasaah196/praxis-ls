@@ -12,7 +12,9 @@ import type * as Api from "@/lib/invoice-package-api";
 import type { NavAccess } from "@/lib/nav-access";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import { renderScreen } from "@/test/screen-harness";
-import { BillsNotReady, FileNotReady, LineBills } from "./invoice-bills";
+import { FileNotReady } from "./file-not-ready";
+import { fileRefused } from "./file-not-ready-data";
+import { BillsNotReady, LineBills } from "./invoice-bills";
 import { packageRefusal } from "./invoice-bills-data";
 import type { InvoiceLine } from "./invoice-lines";
 import { AddBillDialog } from "./supporting-bill-add";
@@ -136,9 +138,26 @@ describe("what stands in the way of an invoice", () => {
   });
 
   it("its file, whose reconciliation is not settled, with the way to it", async () => {
-    show(<FileNotReady dossierId="file-1" why="The reconciliation of file SLI-0042 is with Finance." />);
+    show(<FileNotReady file={{ dossier_id: "file-1", why_not: "The reconciliation of file SLI-0042 is with Finance.", cause: "RECONCILIATION", costing_id: "c-1" }} />);
     expect(await screen.findByText("This file cannot be invoiced yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open Its Reconciliation" })).toHaveAttribute("href", "/costing/reconciliation?dossier=file-1");
+  });
+
+  // Sent to the reconciliation, people found a page where nothing could be done (INV-52).
+  it("its costing, when that is what is missing, with the way to it or to making it", async () => {
+    const { unmount } = show(<FileNotReady file={{ dossier_id: "file-1", why_not: "Its costing is not approved.", cause: "COSTING_NOT_APPROVED", costing_id: "c-1" }} />);
+    expect(await screen.findByRole("link", { name: "Open Its Costing" })).toHaveAttribute("href", "/costing/costing/c-1");
+    expect(screen.queryByRole("link", { name: "Open Its Reconciliation" })).toBeNull();
+    unmount();
+    show(<FileNotReady file={{ dossier_id: "file-1", why_not: "It has no costing.", cause: "NO_COSTING", costing_id: null }} />);
+    expect(await screen.findByRole("link", { name: "Make Its Costing" })).toHaveAttribute("href", "/costing/costing?dossier_id=file-1");
+  });
+
+  it("a refusal of the server carries the same, for the windows that only learn it then", () => {
+    const why = "This file's costing is not approved yet.";
+    const at = { dossier_id: "file-1", cause: "COSTING_NOT_APPROVED", costing_id: "c-1" };
+    expect(fileRefused(new ApiError("RECONCILIATION_UNSETTLED", why, 422, at as never))).toMatchObject({ ...at, why_not: why });
+    expect(fileRefused(new ApiError("BAD_STATE", "Already sent.", 422))).toBeNull();
   });
 
   it("a refusal of the server names the same things, and any other keeps its own words", () => {

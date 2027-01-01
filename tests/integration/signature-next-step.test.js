@@ -6,6 +6,8 @@
  *   - a request that leaves nobody to ask is refused, and nothing is written;
  *   - no link is ever sent to one of ours, wherever they stand in the order;
  *   - once they have signed, whoever asked is told that the next link is due;
+ *   - one of ours whose turn comes is told in the app, and the notice opens the
+ *     paper with Sign on it (SIG-10);
  *   - a client who chose paper and opens the link again reads that they did,
  *     and can still sign online: the copy is then no longer waited for.
  *
@@ -39,6 +41,17 @@ d("whose turn it is on a signing request", () => {
   const client = { party_kind: "COUNTERPARTY", source: "ON_FILE", source_ref: "client", full_name: "Peter Example", email: "peter@example.test", language: "en" };
   const ask = (parties) => service.create(c, { entityRef: REF, docType: "TRANSIT_ORDER", parties, actor: { user_id: sender }, language: "en" });
   const codeOf = (p) => p.then(() => "OK", (e) => e.code);
+  /** What one of ours reads in the bell when their turn comes. */
+  const told = async (userId) => (await c.query(
+    "SELECT title, body, title_fr, body_fr, link_url, entity_ref FROM notification WHERE event_type_key = 'document_signature.your_turn' AND user_id = $1 ORDER BY created_at",
+    [userId],
+  )).rows;
+  /** The client signs on their page, with the code they were emailed. */
+  async function clientSigns(token, fullName = "Peter Example") {
+    await publicService.sendOtp(c, { token, fullName });
+    await publicService.verifyOtp(c, { token, code: codes.at(-1) });
+    await publicService.complete(c, { token, code: codes.at(-1), presetCode: "STAMP", fullName });
+  }
   const waiting = async (id) => (await service.list(c, { entityRef: REF })).find((r) => r.request_id === id).waiting_for;
 
   /** The colleague signs on the document, as signInternal records it. */
@@ -125,6 +138,58 @@ d("whose turn it is on a signing request", () => {
     expect(rows).toEqual([{ user_id: sender, title: expect.stringContaining("Test Colleague signed"), body: expect.stringContaining("Peter Example signs next") }]);
   });
 
+  test("the first to sign is a colleague: they are told who asks, once, and the notice opens the paper", async () => {
+    const { request_id: id } = await ask([ours, client]);
+    expect(await told(colleague)).toEqual([{
+      title: "Your signature is needed: OT-TEST-2",
+      body: "Sender Test asked you to sign it. Open it, read it, then sign it.",
+      title_fr: "Un ordre de transit attend votre signature",
+      body_fr: "OT-TEST-2. Sender Test vous demande de signer. Ouvrez le document, lisez-le, puis signez-le.",
+      link_url: `/documents/TRANSIT_ORDER/${order}`,
+      entity_ref: REF,
+    }]);
+    expect(await service.isTurnOf(c, { entityRef: REF, userId: colleague })).toBe(true);
+    expect(await service.isTurnOf(c, { entityRef: REF, userId: sender })).toBe(false);
+    // Signed: their turn is over, and nothing more is said to them.
+    await colleagueSigns();
+    expect(await service.isTurnOf(c, { entityRef: REF, userId: colleague })).toBe(false);
+    expect(await told(colleague)).toHaveLength(1);
+    // The client gets their email, as before, and no colleague is told.
+    expect((await service.dispatch(c, { id })).party.full_name).toBe("Peter Example");
+    expect(await told(sender)).toEqual([]);
+  });
+
+  test("the client signs first: the colleague is told when their turn comes, and not before", async () => {
+    const { request_id: id } = await ask([client, ours]);
+    expect(await told(colleague)).toEqual([]);
+    expect(await service.isTurnOf(c, { entityRef: REF, userId: colleague })).toBe(false);
+    const { token } = await service.dispatch(c, { id });
+    await clientSigns(token);
+    expect(await told(colleague)).toEqual([expect.objectContaining({
+      title: "Your signature is needed: OT-TEST-2",
+      body: "Peter Example signed. It is your turn: open it, read it, then sign it.",
+      body_fr: "OT-TEST-2. Peter Example a signé. À votre tour\u00a0: ouvrez le document, lisez-le, puis signez-le.",
+      link_url: `/documents/TRANSIT_ORDER/${order}`,
+    })]);
+    expect(await service.isTurnOf(c, { entityRef: REF, userId: colleague })).toBe(true);
+  });
+
+  test("two colleagues in a row: the second is told once the first has signed, and whoever asked hears nothing yet", async () => {
+    const second = { ...ours, source_ref: `app_user:${sender}`, full_name: "Sender Test", email: "sender@example.test" };
+    await ask([ours, second, client]);
+    expect(await told(sender)).toEqual([]);
+    await colleagueSigns();
+    expect(await told(sender)).toEqual([expect.objectContaining({ body: expect.stringContaining("Test Colleague signed.") })]);
+    const { rows } = await c.query("SELECT 1 FROM notification WHERE event_type_key = 'document_signature.next_link' AND entity_ref = $1", [REF]);
+    expect(rows).toEqual([]);
+  });
+
+  test("whoever puts themselves first is not told what they have just done", async () => {
+    await ask([{ ...ours, source_ref: `app_user:${sender}`, full_name: "Sender Test", email: "sender@example.test" }, client]);
+    expect(await told(sender)).toEqual([]);
+    expect(await service.isTurnOf(c, { entityRef: REF, userId: sender })).toBe(true);
+  });
+
   test("paper chosen, then the link again: the page says so, and signing online ends the wait for the copy", async () => {
     const { request_id: id } = await ask([client]);
     const { token } = await service.dispatch(c, { id });
@@ -134,9 +199,7 @@ d("whose turn it is on a signing request", () => {
     await wet.issue(c, { requestId: id, partyId: party.party_id, entityRef: REF, docType: "TRANSIT_ORDER" });
     expect((await publicService.resolve(c, { token })).paper).toBe(true);
 
-    await publicService.sendOtp(c, { token, fullName: "Peter Example" });
-    await publicService.verifyOtp(c, { token, code: codes.at(-1) });
-    await publicService.complete(c, { token, code: codes.at(-1), presetCode: "STAMP", fullName: "Peter Example" });
+    await clientSigns(token);
     const { rows } = await c.query("SELECT status FROM signature_print_job WHERE party_id = $1", [party.party_id]);
     expect(rows).toEqual([{ status: "VOIDED" }]);
     expect((await publicService.resolve(c, { token })).paper).toBe(false);

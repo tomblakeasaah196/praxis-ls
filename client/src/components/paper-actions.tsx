@@ -6,7 +6,8 @@
  *
  *   Approve and Reject   it waits for the reader (SIG-08)
  *   Send for Approval    it was refused, and what it records counts already
- *   Sign                 approved, and nobody signed it for the company
+ *   Sign                 approved and nobody signed it for the company, or it is
+ *                        the reader's turn on a signing request
  *   Send for Signature   an employment contract goes to its person to sign
  *   Send                 it was never emailed to its party
  *   its own              what this kind of paper adds (`PaperSteps`)
@@ -68,7 +69,7 @@ export function PaperActions({
 
   const steps: Step[] = [];
   if (state === "REFUSED" && counts && edit) steps.push(ask);
-  if (info.to_sign && sign) steps.push({ label: tr("Sign"), onSelect: () => setOpen("sign") });
+  if ((info.to_sign || info.your_turn_to_sign) && sign) steps.push({ label: tr("Sign"), onSelect: () => setOpen("sign") });
   if (sendForSignature) steps.push({ label: tr("Send for Signature"), onSelect: sendForSignature });
   if (own.next && own.beforeSending) steps.push(own.next);
   if (send && !sent) steps.push({ label: tr("Send"), onSelect: send.onSelect, loading: send.loading });

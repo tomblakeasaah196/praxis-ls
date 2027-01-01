@@ -1199,6 +1199,14 @@ const WORDS = {
     lead: [["{person} signs next. Send them their link with Send Next Link.", "La signature suivante est celle {de person}. Envoyez-lui son lien avec Envoyer le lien suivant."], ["The next link is not sent yet. Send it with Send Next Link.", "Le lien suivant n'est pas encore envoyé. Envoyez-le avec Envoyer le lien suivant."]],
     go: ["Send the Link", "Envoyer le lien"],
   },
+  "document_signature.your_turn": {
+    head: [["{A} needs your signature", "{A} attend votre signature"], ["A document needs your signature", "Un document attend votre signature"]],
+    lead: [["{actor} asked you to sign it. Open it, read it, then sign it.", "{actor} vous demande de signer. Ouvrez le document, lisez-le, puis signez-le."], ["It is your turn: open it, read it, then sign it.", "À votre tour\u00a0: ouvrez le document, lisez-le, puis signez-le."]],
+    go: ["Read and Sign", "Lire et signer"],
+    variants: {
+      after: { lead: [["{actor} signed. It is your turn: open it, read it, then sign it.", "{actor} a signé. À votre tour\u00a0: ouvrez le document, lisez-le, puis signez-le."], ["It is your turn: open it, read it, then sign it.", "À votre tour\u00a0: ouvrez le document, lisez-le, puis signez-le."]] },
+    },
+  },
   "document_signature.scanned_returned": {
     contact: true,
     head: [["{person} sent back your {noun}, signed by hand", "{person} vous renvoie votre {noun}, signé{e} à la main"], ["A copy signed by hand is back", "Un exemplaire signé à la main est de retour"]],

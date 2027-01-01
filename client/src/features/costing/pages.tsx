@@ -92,15 +92,18 @@ type ExistingCosting = {
 };
 
 function CostingForm({
+  startWith = "",
   onClose,
   onCreated,
 }: {
+  /** The file it was asked for, by whoever sent the reader here. */
+  startWith?: string;
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
   const navigate = useNavigate();
   const currencies = useResource(() => listCurrencies(), []);
-  const [dossierId, setDossierId] = React.useState("");
+  const [dossierId, setDossierId] = React.useState(startWith);
   const [currency, setCurrency] = React.useState("XAF");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -284,6 +287,19 @@ export function CostingPage() {
     [mayOpenRequests],
   );
   const [creating, setCreating] = React.useState(false);
+  // `?dossier_id=`: sent here because this file has no costing (a refused
+  // invoice, a payment request), so its New Costing opens with the file chosen.
+  const [params, setParams] = useSearchParams();
+  const askedFor = params.get("dossier_id") || "";
+  const closeForm = () => {
+    setCreating(false);
+    if (!askedFor) return;
+    setParams((now) => {
+      const next = new URLSearchParams(now);
+      next.delete("dossier_id");
+      return next;
+    }, { replace: true });
+  };
 
   /*
    * A row opens the worksheet: its own page on a desktop, a full-screen sheet
@@ -441,9 +457,11 @@ export function CostingPage() {
         }}
       />
 
-      {creating && (
+      {(creating || askedFor) && can("create") && (
         <CostingForm
-          onClose={() => setCreating(false)}
+          key={askedFor}
+          startWith={askedFor}
+          onClose={closeForm}
           onCreated={(newId) => {
             setCreating(false);
             // Straight to the worksheet: an empty costing is not a destination.

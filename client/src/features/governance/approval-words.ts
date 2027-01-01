@@ -22,8 +22,8 @@ export type ApprovalRecord = {
   amount_xaf?: number | string | null;
 };
 
-/** Human title + subtitle for an approval row's entity (leave summary, else humanised ref). */
-export function approvalRecord(r: ApprovalRecord): { title: string; sub?: string } {
+/** Human title + subtitle for an approval row's entity (leave summary, else humanised ref). `why`: what its author wrote for the approver (BIL-17). */
+export function approvalRecord(r: ApprovalRecord): { title: string; sub?: string; why?: string } {
   if (r.leave_employee) {
     // The type and the number of days, not only the word Leave (TIM-18).
     const kind = (r.leave_kind || "leave") === "leave" && r.leave_type ? tr(r.leave_type) : leaveKindLabel(r.leave_kind);
@@ -38,7 +38,12 @@ export function approvalRecord(r: ApprovalRecord): { title: string; sub?: string
   if (r.subject) return { title: subjectOf(r), sub: [whoseRecord(r.entity_facts), raised].filter(Boolean).join(" · ") || undefined };
   if (r.entity_facts) {
     const { title, amount, day } = recordLine(r.entity_ref, r.entity_facts, r.amount_xaf, r.entity_label);
-    return { title, sub: [amount, day, raised].filter(Boolean).join(" · ") || undefined };
+    const reason = r.entity_facts.off_quotation;
+    return {
+      title,
+      sub: [amount, day, raised].filter(Boolean).join(" · ") || undefined,
+      why: reason && tv("Differs from the quotation: {{reason}}", { reason }),
+    };
   }
   if (r.entity_label) return { title: recordLabel(r.entity_label), sub: raised };
   return { title: refTitle(r.entity_ref), sub: raised };

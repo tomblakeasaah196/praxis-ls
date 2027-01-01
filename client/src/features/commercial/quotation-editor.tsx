@@ -238,7 +238,8 @@ function QuotationEditor({ id }: { id: string }) {
   async function act(fn: () => Promise<unknown>, done?: string) {
     setBusy(true);
     try {
-      await fn();
+      // `false`: what was done says itself why it could not be.
+      if ((await fn()) === false) return;
       if (done) toast.success(done);
       await load();
     } catch (e) {
