@@ -51,6 +51,7 @@ import { approvalTurn } from "@/lib/approval-state";
 import { useCan } from "@/lib/route-access";
 import { dateFmt, money } from "@/lib/format";
 import { useFormDraft } from "@/lib/form-draft";
+import { useListAsLeft } from "@/lib/record-360";
 import { useFamilyRegistry } from "@/lib/client-families-state";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
@@ -111,6 +112,7 @@ const sheetOf = (q: Quotation, decimals: number): Sheet => ({
 const bodyOf = (s: Sheet) => ({ lines: cleanLines(s.lines), family_order: s.familyOrder, family_billing: s.billing, family_prices: s.prices, family_units: s.units });
 
 function QuotationEditor({ id }: { id: string }) {
+  const list = useListAsLeft("/sales/quotations");
   const toast = useToast();
   const can = useCan("MOD-27");
   const [confirm, confirmDialog] = useConfirm();
@@ -515,7 +517,7 @@ function QuotationEditor({ id }: { id: string }) {
   return (
     <section className={pageShell.wide}>
       <div className="micro mb-3">
-        <HubCrumb area="Quotations" to="/sales/quotations" />
+        <HubCrumb area="Quotations" to={list} />
       </div>
       <WorksheetHeader
         title={`${q.doc_number || tr("Draft Quotation")}${q.version > 1 ? ` v${q.version}` : ""}`}
