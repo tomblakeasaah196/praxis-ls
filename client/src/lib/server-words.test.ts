@@ -60,6 +60,14 @@ describe("in French", () => {
     expect(said.replace(/\s/g, " ")).toMatch(/^Cet avoir s'élève à 59 625 XAF TVA comprise, et il ne reste que 500 XAF/);
   });
 
+  it("says all that a reconciliation under its books waits for, sentence by sentence", () => {
+    const said = (text: string) => serverWords(text).replace(/\s/g, " ");
+    expect(said("1 line needs a supporting document. 857,000 XAF of payment request DFR-2026-0007 is already justified in the books, and this sheet now accounts for 847,000 XAF of it. What is in the books cannot be taken back here. If the 10,000 XAF missing was spent on another line, add it there. If it came back in cash, put the amount back on its line and hand the cash to Finance: it goes into the books with the next cash count of the till."))
+      .toMatch(/857 000 XAF de la demande de décaissement DFR-2026-0007 sont déjà justifiés en comptabilité, et cette feuille n'en justifie plus que 847 000 XAF\. Ce qui est en comptabilité ne peut pas être repris ici\. Si les 10 000 XAF qui manquent ont été dépensés sur une autre ligne/);
+    expect(said("5,000 XAF of payment request DFR-2026-0007 was already handed back, and this sheet now says 3,000 XAF. Type at least what was already handed back."))
+      .toBe("5 000 XAF de la demande de décaissement DFR-2026-0007 ont déjà été rendus, et cette feuille indique maintenant 3 000 XAF. Saisissez au moins ce qui a déjà été rendu.");
+  });
+
   it("writes a rate with a comma, and leaves an address of numbers alone", () => {
     expect(said("Number must be greater than 0.87")).toMatch(/0,87/);
     expect(said("Number must be greater than 10.0.0.1")).not.toMatch(/0,0/);

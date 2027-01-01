@@ -162,6 +162,23 @@ describe("whose cash paid for what", () => {
     expect(rules.cashByRequest(line(22000, 3000), known).requests[0].missing).toEqual({ spent: 0, back: 2000 });
   });
 
+  /** Settled at 380,000 and corrected to 370,000: only Settle said no, and no screen takes it back (01/01/2027). */
+  test("a sheet that goes under what the books hold says so on the line that was lowered", () => {
+    const cashOn = (id, was, now) => on(id, { actual_ttc: now, disbursed: was, advanced: was, posted_ttc: was });
+    const under = (lines, requests) => rules.underBooks(lines, requests);
+    const held = [cash({ a: 380000, b: 477000 }, { justified: 857000 })];
+    expect(under([cashOn("a", 380000, 370000), cashOn("b", 477000, 477000)], held)).toEqual([
+      { cash_request_id: "q1", cash_request_ref: held[0].ref || null, justified: 857000, accounted: 847000, missing: 10000, costing_line_ids: ["a"] },
+    ]);
+    // Put on the line it was really spent on, the file accounts for all of it again.
+    expect(under([cashOn("a", 380000, 370000), cashOn("b", 477000, 487000)], held)).toEqual([]);
+    // Cash already handed back is typed when Finance settles: nothing to say to Operations.
+    expect(under([cashOn("a", 380000, 380000)], [cash({ a: 400000 }, { justified: 380000, returned: 20000 })])).toEqual([]);
+    // Justified by its holder before any settlement: on the lines their cash paid for.
+    expect(under([on("a", { actual_ttc: 9000, disbursed: 30000, advanced: 30000 }), on("b", { actual_ttc: 0 })], [cash({ a: 30000 }, { justified: 10000 })]))
+      .toMatchObject([{ missing: 1000, costing_line_ids: ["a"] }]);
+  });
+
   test("money a supplier paid by transfer gives back is not cash of the holder's", () => {
     const lines = [on("a", { actual_ttc: 190000, disbursed: 200000, advanced: 0, returned_amount: 10000 }), on("b", { actual_ttc: 30000, disbursed: 30000, advanced: 30000 })];
     expect(told(lines, [cash({ b: 30000 })])).toMatchObject({ too_much_back: 0, requests: [[{ b: 30000 }, 0, 0]] });
@@ -457,6 +474,12 @@ describe("submission blockers — one list, not five rounds of 422", () => {
     const blockers = rules.submissionBlockers(lines);
     expect(blockers.map((b) => b.kind).sort()).toEqual(["PROOF", "REASON"]);
     expect(blockers.every((b) => b.label && b.costing_line_id)).toBe(true);
+  });
+
+  test("what the books already hold is part of the same list", () => {
+    const lines = [rules.lineView(row({ line_id: "a", actual_ttc: 100000 }))];
+    const underBooks = [{ cash_request_id: "q1", cash_request_ref: "CR-1", justified: 110000, accounted: 100000, missing: 10000, costing_line_ids: [lines[0].costing_line_id] }];
+    expect(rules.submissionBlockers(lines, { underBooks })).toMatchObject([{ kind: "BOOKS", costing_line_id: lines[0].costing_line_id, label: lines[0].label }]);
   });
 
   test("a clean sheet blocks nothing", () => {

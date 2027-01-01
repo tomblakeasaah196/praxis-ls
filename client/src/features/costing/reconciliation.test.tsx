@@ -400,6 +400,61 @@ describe("the sheet", () => {
     const box = within(screen.getByRole("dialog"));
     expect(box.getByRole("textbox", { name: "Handed back on Port Charges" })).toHaveValue("20,000");
     expect(box.queryByRole("textbox", { name: /Inland Freight/ })).toBeNull();
+    // The line is asked for what the file still lacks, and where the rest of its cash went is said.
+    const row = box.getByRole("row", { name: /Port Charges/ });
+    expect(row).toHaveTextContent("20,000 XAF");
+    expect(row).toHaveTextContent("10,000 XAF of its cash paid for other lines.");
+    expect(box.getByRole("row", { name: /^Total/ })).toHaveTextContent("20,000 XAF20,000 XAF");
+  });
+
+  /** It listed 20,000 to account for beside a box holding 0, on a file with nothing left (click test, 01/01/2027). */
+  it("asks for nothing when the cash left on one line paid for another", async () => {
+    const user = userEvent.setup();
+    const asked = vi.spyOn(apiClient, "tenant");
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({
+        status: "SUBMITTED",
+        reconciliation_id: "r-1",
+        lines: [
+          line({ line_id: "rl-1", actual_source: "OVERRIDDEN", actual_ttc: 99250, outstanding: 20000 }),
+          line({ line_id: "rl-2", costing_line_id: "cl-2", label: "Inland Freight", actual_source: "OVERRIDDEN", disbursed: 50000, actual_ttc: 70000, outstanding: -20000 }),
+        ],
+      })),
+    });
+    await pickFile(user);
+    await user.click(await screen.findByRole("button", { name: "Settle" }));
+    const box = within(screen.getByRole("dialog"));
+    expect(box.getByText("All the cash paid out on this file is accounted for. Nothing to hand back.")).toBeInTheDocument();
+    expect(box.queryByRole("table")).toBeNull();
+    expect(box.queryByText(/20,000/)).toBeNull();
+    await user.click(box.getByRole("button", { name: "Settle" }));
+    await waitFor(() => expect(asked).toHaveBeenCalledWith(`/costing/reconciliations/${DOSSIER}/settle`, { method: "POST", body: { returned: {} } }));
+    asked.mockRestore();
+  });
+
+  /** Accepted on the line, sent to Finance, and refused only by Settle (click test, 01/01/2027). */
+  it("says on the line that it went under what was already settled, with the two ways out", async () => {
+    const user = userEvent.setup();
+    const under = [{ cash_request_id: "cr-1", cash_request_ref: "DFR-2026-0007", justified: 857000, accounted: 847000, missing: 10000, costing_line_ids: ["cl-1"] }];
+    const lines = [line({ line_id: "rl-1", actual_source: "OVERRIDDEN" }), line({ line_id: "rl-2", costing_line_id: "cl-2", label: "Inland Freight" })];
+    const { unmount } = renderScreen(<ReconciliationPage />, { routes: routes(sheet({ reconciliation_id: "r-1", lines, under_books: under })) });
+    await pickFile(user);
+    const said = "857,000 XAF of payment request DFR-2026-0007 is already justified in the books, and this sheet now accounts for 847,000 XAF of it.";
+    const line1 = (await screen.findByRole("textbox", { name: /Actual spent on Port Charges/ })).closest("tr")!;
+    const beneath = line1.nextElementSibling!;
+    expect(beneath).toHaveTextContent(said);
+    expect(beneath).toHaveTextContent("If the 10,000 XAF missing was spent on another line, add it there. If it came back in cash, put the amount back on its line and hand the cash to Finance: it goes into the books with the next cash count of the till.");
+    // Once, on the line that was lowered, and among what it waits for.
+    expect(screen.getAllByText(/spent on another line, add it there/)).toHaveLength(1);
+    const waits = screen.getByText("Before It Can Go to Finance").closest("[role=status]") as HTMLElement;
+    expect(within(waits).getByText(said)).toBeInTheDocument();
+    unmount();
+
+    // With Finance, who corrects no line: what is true, and who puts it right.
+    renderScreen(<ReconciliationPage />, { routes: routes(sheet({ status: "SUBMITTED", reconciliation_id: "r-1", lines, under_books: under })) });
+    await pickFile(user);
+    expect(await screen.findByText(new RegExp(`^${said} Send the sheet back to Operations`))).toBeInTheDocument();
+    expect(screen.queryByText(/spent on another line, add it there/)).toBeNull();
   });
 
   it("says who still has how much to account for, with what is typed, before the file is settled", async () => {

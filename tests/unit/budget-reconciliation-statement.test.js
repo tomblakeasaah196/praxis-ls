@@ -49,6 +49,7 @@ jest.mock("../../src/modules/smartcomm/smartcomm.service", () => ({
 const registry = require("../../src/services/documents/templates/registry");
 const pdf = require("../../src/services/pdf.service");
 const smartcomm = require("../../src/modules/smartcomm/smartcomm.service");
+const template = require("../../src/modules/documents/template/template.service");
 const statement = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.statement");
 const service = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.service");
 
@@ -192,10 +193,45 @@ describe("statementData — one model, two renderings", () => {
     expect(said.get("Not in the books: no payment request covers it")).toBe("169250");
   });
 
-  it("falls back to the storage file name when the uploader wrote no note", async () => {
-    const c = fakeClient({ docs: [{ ...proofDocs[0], note: null }] });
-    const data = await statement.statementData(c, { dossierId: DOSSIER });
-    expect(data.lines[0].proofs).toEqual(["proof-scnn-1.pdf"]);
+  /** The company's papers are in English and its workbooks in French: an English reader got a French workbook (01/01/2027). */
+  it("the spreadsheet speaks the language of the paper, with day-first dates and the files by their own names", async () => {
+    const docs = [{ ...proofDocs[0], note: null, original_name: "port-invoice.pdf", storage_path: "vault/doc_9a15c0.pdf", uploaded_at: new Date("2027-01-01T08:00:00Z") }];
+    const open = async (language) => {
+      template.resolveCfg.mockResolvedValueOnce({ cfg: { language, watermark: null }, entity: {} });
+      const c = fakeClient({ docs });
+      const query = c.query.bind(c);
+      const company = language === "en" ? "fr" : "en";
+      c.query = async (sql, params) => (/FROM corporate_entity/.test(sql) ? { rows: [{ entity_id: UUID(99), legal_name: "Exemple SA", default_language: company }] } : query(sql, params));
+      const { buffer } = await statement.statementXlsx(c, { dossierId: DOSSIER });
+      const book = new (require("exceljs").Workbook)();
+      await book.xlsx.load(buffer);
+      const cells = (name) => {
+        const rows = [];
+        book.getWorksheet(name).eachRow((r) => rows.push(r.values.slice(1)));
+        return rows;
+      };
+      return { tabs: book.worksheets.map((w) => w.name), cells, sheet: (name) => book.getWorksheet(name) };
+    };
+    const en = await open("en");
+    expect(en.tabs).toEqual(expect.arrayContaining(["Summary", "Reconciliation", "Proofs"]));
+    expect(en.cells("Summary")).toContainEqual(["Status", "To settle"]);
+    expect(en.cells("Reconciliation").flat().filter((v) => /TTC/.test(v))).toEqual([]);
+    const [head, proof] = en.cells("Proofs").slice(-2);
+    expect(head).toEqual(["Line", "Document", "Uploaded by", "Uploaded on", "Status"]);
+    expect(proof).toEqual(["PORT_CHARGES · Port Charges", "port-invoice.pdf", "Jean Mballa", new Date("2027-01-01T00:00:00Z"), "Verified"]);
+    expect(en.sheet("Proofs").lastRow.getCell(4).numFmt).toBe("dd/mm/yyyy");
+    expect(en.sheet("Reconciliation").getColumn(6).values.filter((v) => v instanceof Date)).toEqual([new Date("2026-09-02T00:00:00Z")]);
+
+    const fr = await open("fr");
+    expect(fr.tabs).toEqual(expect.arrayContaining(["Synthèse", "Rapprochement", "Justificatifs"]));
+    expect(fr.cells("Justificatifs").at(-1).at(-1)).toBe("Vérifié");
+  });
+
+  it("names a proof by its note, else by the name of the file that was sent, else by where it is stored", async () => {
+    const named = async (doc) => (await statement.statementData(fakeClient({ docs: [{ ...proofDocs[0], ...doc }] }), { dossierId: DOSSIER })).lines[0].proofs;
+    expect(await named({ original_name: "port-invoice.pdf" })).toEqual(["Port invoice"]);
+    expect(await named({ note: null, original_name: "port-invoice.pdf" })).toEqual(["port-invoice.pdf"]);
+    expect(await named({ note: null })).toEqual(["proof-scnn-1.pdf"]);
   });
 
   it("is the paper of the round that was settled, and a new one once the file is opened again", async () => {

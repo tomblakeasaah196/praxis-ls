@@ -260,6 +260,30 @@ function cashByRequest(lines, requests) {
 }
 
 /**
+ * Where the sheet accounts for less than the books already hold: a line lowered
+ * after a settlement, or after its holder's own receipts. Nothing takes a receipt
+ * back out of an advance, and only Settle said so (01/01/2027). Per request, with
+ * the lines that were lowered, else those its cash paid for. Cash handed back is
+ * not here: Finance types it when they settle.
+ */
+function underBooks(lines, requests) {
+  const lowered = lines.filter((l) => num(l.settled_ttc) > 0 && round2(num(l.actual_ttc) - num(l.recorded_ttc) - num(l.settled_ttc)) < 0);
+  return cashByRequest(lines, requests).requests.filter((r) => r.missing.spent > 0.005).map((r) => {
+    const paidFor = new Set((r.paid || []).filter((p) => num(p.paid) > 0).map((p) => p.costing_line_id));
+    const its = (among) => among.filter((l) => paidFor.has(l.costing_line_id));
+    const on = [its(lowered), lowered, its(lines)].find((some) => some.length) || [];
+    return {
+      cash_request_id: r.cash_request_id,
+      cash_request_ref: r.ref || null,
+      justified: r.justified,
+      accounted: round2(r.justified - r.missing.spent),
+      missing: r.missing.spent,
+      costing_line_ids: on.map((l) => l.costing_line_id),
+    };
+  });
+}
+
+/**
  * A request's cash over its instalments, the oldest closed first: what was spent
  * of each, then what was handed back. `left` stays open on that advance, and its
  * holder still answers for it.
@@ -477,8 +501,17 @@ function pct(value, base) {
  * reasons should be told that once, not handed a 422 five times in a row. The
  * caller turns this into a single error whose detail names every line.
  */
-function submissionBlockers(lines, { receiptMissing = false } = {}) {
+function submissionBlockers(lines, { receiptMissing = false, underBooks: under = [] } = {}) {
   const blockers = [];
+  for (const u of under) {
+    const line = lines.find((l) => l.costing_line_id === u.costing_line_ids[0]);
+    blockers.push({
+      costing_line_id: line ? line.costing_line_id : null,
+      label: line ? line.label : null,
+      kind: "BOOKS",
+      detail: `accounts for ${u.missing} less than the books already hold`,
+    });
+  }
   for (const l of lines) {
     if (l.reason_missing) {
       blockers.push({
@@ -660,5 +693,5 @@ function varianceGroups(files = [], { keyOf, nameOf }) {
 module.exports = {
   causeOf, fileVariance, varianceTotals, varianceByMonth, varianceGroups,
   DEFAULT_ALLOWANCE, allowanceFrom, reasonRequired,
-  lineView, summarise, submissionBlockers, spentFromAdvance, notInBooks, cashByRequest, overInstalments, carriedFor, hasInvoice, invoicedVat, fileMoney, vatOnCash, vatDue, sameVat, vatToMove, actualHt, pct, round2, inFrancs, receiptSplit,
+  lineView, summarise, submissionBlockers, spentFromAdvance, notInBooks, cashByRequest, underBooks, overInstalments, carriedFor, hasInvoice, invoicedVat, fileMoney, vatOnCash, vatDue, sameVat, vatToMove, actualHt, pct, round2, inFrancs, receiptSplit,
 };
