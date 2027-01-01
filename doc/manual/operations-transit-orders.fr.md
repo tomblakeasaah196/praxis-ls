@@ -98,7 +98,7 @@ Ce que signifie chaque statut :
 
 L'étape suivante est de [l'envoyer pour approbation](#ops-transit-submit).
 
-#### Messages You May See
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
@@ -175,7 +175,7 @@ Pour modifier l'ordre avant la réponse, appuyez sur **Withdraw** (« Retirer »
 L'ordre a son numéro et votre signature, et la personne qui l'a rédigé est prévenue. Appuyez plutôt sur **Reject** (« Rejeter ») pour
 le renvoyer : le motif que vous écrivez est affiché sur l'ordre.
 
-#### Messages You May See
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
@@ -200,7 +200,7 @@ l'ordre devient **Signed** (« Signé ») et reste verrouillé. Il peut encore �
    ajoute une autre.
 5. Pour répondre dans une conversation par e-mail que vous avez déjà avec ce client, cochez **Attach to an Existing
    Conversation** (« Rattacher à une conversation existante ») et choisissez-la dans **Conversation**. Quand la vôtre est déjà ouverte, elle est choisie pour vous. L'e-mail part
-   alors comme une réponse, sous le même objet. Vous voyez cette case quand vous avez votre propre boîte dans Praxis.
+   alors comme une réponse, sous le même objet. Vous voyez cette case quand vous pouvez envoyer depuis une boîte dans Praxis.
 6. Lisez le **Message**, et modifiez-le si vous voulez. Choisissez la **Language of the email and the PDF** (« Langue de l'e-mail et du PDF »).
 7. Appuyez sur **Send to Client** dans la fenêtre.
 
@@ -220,7 +220,7 @@ Le client peut aussi imprimer l'ordre depuis le lien, le signer à la main et re
 l'un de vous ne l'a pas regardé : la page de l'ordre montre alors qui a renvoyé la copie signée.
 
 1. Appuyez sur **View** (« Voir ») et vérifiez la signature et le tampon.
-2. Appuyez sur **Confirm the Signed Copy** (« Confirmer la copie signée »). L'ordre devient **Signed** (« Signé »).
+2. Appuyez sur **Confirm the Signed Copy** (« Confirmer la copie signée »), et une deuxième fois dans la fenêtre. L'ordre devient **Signed** (« Signé »).
 
 Quand il manque quelque chose, appuyez sur **Refuse the Copy** (« Refuser la copie ») et écrivez **What Is Wrong With It** (« Ce qui ne va pas »). Le client reçoit un e-mail
 avec votre motif et un nouveau lien pour envoyer une autre copie.
@@ -264,7 +264,7 @@ Vous êtes prévenu aussitôt, avec son motif, et l'ordre affiche **Refused by t
 
 Il garde son numéro. Les deux signatures sont données de nouveau, car le document a changé.
 
-#### Messages You May See
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
@@ -297,7 +297,7 @@ approuver les ordres le voit. Les étapes sont les mêmes :
 
 Une fois la déclaration enregistrée, l'ordre ne peut plus être corrigé.
 
-#### Messages You May See
+#### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
@@ -326,7 +326,7 @@ terminé.
 > **Important:** Un ordre annulé ne peut pas être rouvert. Son numéro est conservé, avec votre motif, et n'est jamais donné
 > à un autre ordre.
 
-#### Related
+#### Voir aussi
 
 - [Approbations](#ctl-approvals) : toutes les demandes qui attendent une décision.
 - [Ma signature](#ws-my-signature) : la signature que portent vos approbations.

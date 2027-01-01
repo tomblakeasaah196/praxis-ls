@@ -36,6 +36,7 @@ Appuyez sur le ⓘ à côté pour savoir pourquoi :
 | The port's own rates are not confirmed. « Les tarifs propres au port ne sont pas confirmés. » | Comparez-les à la liste de prix du port, puis enregistrez-les |
 | Some containers have no unloading date, so the ship's arrival is used. « Certains conteneurs n'ont pas de date de déchargement : l'arrivée du navire est utilisée. » | Saisissez **Discharged** (« Déchargé ») sur chaque conteneur du dossier. S'il n'y a pas de case pour cela, le service compte seulement ses conteneurs par type : voir [L'onglet Details](#mds-st-details) |
 | Some empty containers came back with no day out of the port, so the day they came back is used. « Des conteneurs vides sont revenus sans date de sortie du port : la date de leur retour est utilisée. » | Saisissez **Out of Port** (« Sortie du port ») sur ces conteneurs |
+| No container has its own day out of the port, so the day given on the empty container's stage is used for all of them. « Aucun conteneur n'a sa propre date de sortie du port : la date indiquée à l'étape du conteneur vide est utilisée pour tous. » | Saisissez **Out of Port** (« Sortie du port ») sur chaque conteneur |
 | The destination was not recognised. « La destination n'a pas été reconnue. » | Choisissez vous-même la **Destination** |
 | No place of delivery was given, so the port's own area is used. « Aucun lieu de livraison n'est indiqué : la zone du port est utilisée. » | Saisissez le lieu de livraison sur le dossier, ou choisissez vous-même la **Destination** |
 | A container type does not say its size, so 40' is used. « Un type de conteneur ne précise pas sa taille : le 40' est utilisé. » | Choisissez un type de conteneur qui indique 20' ou 40' |
@@ -118,7 +119,7 @@ ajoute jamais deux fois. La remise estimée n'est pas incluse.
 
 ### Envoyer les charges au client {#xc-pdf needs="MOD-28 view or MOD-29 view"}
 
-1. Appuyez sur **PDF for the Client** (« PDF pour le client »).
+1. Appuyez sur **PDF for the Client** (« PDF pour le client »). Dans une simulation enregistrée, appuyez plutôt sur **View** (« Voir »), en haut.
 2. Vérifiez la page : elle dit quand la franchise se termine, chaque charge, la remise estimée quand il y en a une, et le
    total avec la TVA. Les conteneurs
    qui n'ont pas les mêmes dates ont chacun leur ligne. Quand il y a trop de dates pour une seule page, il y a une
@@ -247,15 +248,15 @@ tarifs qu'il avait.
 3. Indiquez dans **Applies From** (« Applicable à partir du ») le premier jour des nouveaux prix.
 4. Remplissez **Where You Read Them** (« Où vous les avez lus ») et **Web Address** (« Adresse web »), pour que chacun
    puisse vérifier.
-5. Ne laissez **Still an estimate** (« Encore une estimation ») coché que si vous n'êtes pas sûr des montants.
-6. Appuyez sur **Save Rates** (« Enregistrer les tarifs »). La marque passe au vert, et tout le monde utilise les nouveaux
+5. Cochez **Still an estimate** (« Encore une estimation ») seulement si vous n'êtes pas sûr des montants.
+6. Appuyez sur **Save Rates** (« Enregistrer les tarifs »). Sans cette case cochée, la marque passe au vert, et tout le monde utilise les nouveaux
    tarifs à partir de ce jour.
 
 #### Messages que vous pouvez voir
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
-| Nobody has confirmed these rates yet. Check them against the official list, then save. « Personne n'a encore confirmé ces tarifs. Comparez-les à la liste officielle, puis enregistrez. » | Les tarifs sont là, mais encore à l'état d'estimation | Comparez-les, décochez **Still an estimate** (« Encore une estimation ») et enregistrez |
+| Nobody has confirmed these rates yet. Check them against the official list, then save. « Personne n'a encore confirmé ces tarifs. Comparez-les à la liste officielle, puis enregistrez. » | Les tarifs sont là, mais encore à l'état d'estimation | Comparez-les, puis appuyez sur **Save Rates** (« Enregistrer les tarifs ») sans cocher **Still an estimate** (« Encore une estimation ») |
 | The parts must come to 100 % together. « Les parts doivent faire 100 % ensemble. » | Les parts du magasinage ne font pas le total | Corrigez les pourcentages |
 | This day must come after the one before it. « Ce jour doit venir après le précédent. » | Deux étapes du magasinage sont dans le désordre | Corrigez les jours |
 | Enter a price, 0 or more. « Saisissez un prix, 0 ou plus. » | Un prix est vide ou n'est pas un nombre | Saisissez-le, ou `0` quand rien n'est facturé |

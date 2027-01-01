@@ -1,5 +1,5 @@
 ---
-title: Exploitation · Jalons
+title: Opérations · Jalons
 summary: Les étapes d'un dossier : ce qui est fait, ce qui suit, la date promise au client, le conteneur vide, et qui a fait perdre du temps.
 ---
 
@@ -44,7 +44,8 @@ ligne en haut dit quelle étape est en retard et de combien.
 1. Appuyez sur **Complete** (« Terminer ») sur l'étape qui est finie.
 2. Quand l'étape demande un document qui n'est pas encore au dossier, la fenêtre le demande. Choisissez **Add
    It** (« L'ajouter ») pour l'envoyer maintenant, **Already on the File** (« Déjà au dossier ») pour en choisir un, ou **It Is Missing** (« Il manque ») et dites pourquoi. ![Terminer une étape](shot:ms-complete)
-3. Pour que le client puisse lire le document sur son portail, cochez **Show to the client** (« Montrer au client »).
+3. **Show to the client** (« Montrer au client ») est coché au départ : le client lit alors le document sur son portail. Décochez-le
+   pour garder le document dans votre équipe.
 4. Laissez l'étape suivante cochée pour la démarrer en même temps, ou décochez-la.
 5. Appuyez sur **Complete**, ou sur **Complete Without It** (« Terminer sans lui ») quand le document manque. Les dates des étapes qui
    suivent sont recalculées aussitôt.

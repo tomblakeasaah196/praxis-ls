@@ -202,7 +202,7 @@ the order becomes **Signed** and is locked. It can still be corrected, as a [new
    another one.
 5. To answer inside an email conversation you already have with this client, tick **Attach to an Existing
    Conversation** and choose it in **Conversation**. When yours is already open, it is chosen for you. The email then
-   leaves as a reply, under the same subject. You see this box when you have your own mailbox in Praxis.
+   leaves as a reply, under the same subject. You see this box when you may send from a mailbox in Praxis.
 6. Read the **Message**, and change it if you want to. Choose the **Language of the email and the PDF**.
 7. Press **Send to Client** in the window.
 
@@ -222,7 +222,7 @@ The client can also print the order from the link, sign it by hand and send a sc
 one of you has looked at it: the order's page then shows who sent back the signed copy.
 
 1. Press **View** and check the signature and the stamp.
-2. Press **Confirm the Signed Copy**. The order becomes **Signed**.
+2. Press **Confirm the Signed Copy**, and once more in the window. The order becomes **Signed**.
 
 When something is missing, press **Refuse the Copy** and write **What Is Wrong With It**. The client gets an email
 with your reason and a new link to send another copy.

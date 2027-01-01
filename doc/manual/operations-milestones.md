@@ -46,7 +46,8 @@ top says which stage is late and by how much.
 1. Press **Complete** on the stage that is finished.
 2. When the stage asks for a document that is not on the file yet, the window asks for it. Choose **Add It** to
    send it now, **Already on the File** to pick one, or **It Is Missing** and say why. ![Completing a stage](shot:ms-complete)
-3. To let the client read the document on their portal, tick **Show to the client**.
+3. **Show to the client** is ticked at the start: the client then reads the document on their portal. Untick it to
+   keep the document for your team.
 4. Leave the next stage ticked to start it at the same time, or untick it.
 5. Press **Complete**, or **Complete Without It** when the document is missing. The dates of the stages that
    follow are worked out again at once.

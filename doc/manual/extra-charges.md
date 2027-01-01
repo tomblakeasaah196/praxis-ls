@@ -37,6 +37,7 @@ see why:
 | The port's own rates are not confirmed. | Check them against the port's price list, then save them |
 | Some containers have no unloading date, so the ship's arrival is used. | Enter **Discharged** on each container of the file. If there is no box for it, the service counts its containers by type only: see [The Details Tab](#mds-st-details) |
 | Some empty containers came back with no day out of the port, so the day they came back is used. | Enter **Out of Port** on those containers |
+| No container has its own day out of the port, so the day given on the empty container's stage is used for all of them. | Enter **Out of Port** on each container |
 | The destination was not recognised. | Choose the **Destination** yourself |
 | No place of delivery was given, so the port's own area is used. | Enter the place of delivery on the file, or choose the **Destination** yourself |
 | A container type does not say its size, so 40' is used. | Choose a container type that says 20' or 40' |
@@ -111,7 +112,7 @@ adds them twice. The estimated discount is not included.
 
 ### Send the Charges to the Client {#xc-pdf needs="MOD-28 view or MOD-29 view"}
 
-1. Press **PDF for the Client**.
+1. Press **PDF for the Client**. On a simulation you have saved, press **View** at the top instead.
 2. Check the page: it says when the free time ends, each charge, the estimated discount when there is one, and the
    total with VAT. Containers with different
    dates each have their own line. When there are too many dates for one page, there is one line for each kind of
@@ -233,14 +234,14 @@ it had.
 
 3. Set **Applies From** to the first day of the new prices.
 4. Write **Where You Read Them** and the **Web Address**, so that anybody can check.
-5. Leave **Still an estimate** ticked only if you are not sure of the figures.
-6. Press **Save Rates**. The mark turns green, and everybody uses the new rates from that day.
+5. Tick **Still an estimate** only if you are not sure of the figures.
+6. Press **Save Rates**. Without that tick, the mark turns green, and everybody uses the new rates from that day.
 
 #### Messages You May See
 
 | Message | What it means | What to do |
 |---|---|---|
-| Nobody has confirmed these rates yet. Check them against the official list, then save. | The rates are there but still an estimate | Compare them, untick **Still an estimate** and save |
+| Nobody has confirmed these rates yet. Check them against the official list, then save. | The rates are there but still an estimate | Compare them, then press **Save Rates** without ticking **Still an estimate** |
 | The parts must come to 100 % together. | The shares of the storage do not add up | Correct the percentages |
 | This day must come after the one before it. | Two steps of the storage are out of order | Correct the days |
 | Enter a price, 0 or more. | A price is empty or is not a number | Enter it, or `0` when nothing is billed |
