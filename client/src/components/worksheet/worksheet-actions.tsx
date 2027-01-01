@@ -82,6 +82,8 @@ export type WorksheetActionsProps = {
   onChanged: () => void;
   /** Its printed paper: View on the page, Print behind the dots. */
   paper?: Maybe<WorksheetPaper>;
+  /** View for a paper made on demand, that has no document page to open: the record's own window. */
+  onView?: Maybe<() => void>;
   /** Drawn beside the document itself, which needs no button to open or print it. */
   beside?: boolean;
   /** What it waits for, as the server says it. Null when nothing does. */
@@ -111,6 +113,7 @@ export function WorksheetActions({
   menuLabel,
   onChanged,
   paper,
+  onView,
   beside = false,
   approval,
   waiting = Boolean(approval),
@@ -194,6 +197,7 @@ export function WorksheetActions({
     <div className="flex flex-wrap items-center gap-2 sm:justify-end">
       {main}
       {paperHere ? <DocButton docType={paperHere.docType} id={paperHere.id} title={paperHere.title} label={tr("View")} beforeOpen={paperHere.beforeOpen} /> : null}
+      {!paperHere && onView ? <Button size="sm" variant="outline" disabled={off} onClick={onView}>{tr("View")}</Button> : null}
       {change ? (
         <Tooltip content={changeLabel}>
           <Button size="icon" variant="outline" className="h-9 w-9" aria-label={changeLabel} onClick={change.onSelect}>
