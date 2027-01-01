@@ -61,6 +61,14 @@ describe.each(LISTS)("$name", ({ page, path, summary, rows, called, tile, search
     expect(screen.getAllByText("Awaiting Approval").length).toBeGreaterThan(0);
   });
 
+  it("has no button on its rows: the row opens the paper, and its page has View", async () => {
+    show();
+    const row = await screen.findByRole("row", { name: /F-1/ });
+    // The one left is the row itself, for whoever has no mouse.
+    expect(within(row).getAllByRole("button")).toHaveLength(1);
+    expect(within(row).queryByRole("button", { name: "View" })).toBeNull();
+  });
+
   it("narrows by a tile on the server, and widens again on a second press", async () => {
     const user = userEvent.setup();
     show();
@@ -69,6 +77,13 @@ describe.each(LISTS)("$name", ({ page, path, summary, rows, called, tile, search
     await waitFor(() => expect(last().get("status")).toBe("ISSUED"));
     await user.click(screen.getByRole("button", { name: tile }));
     await waitFor(() => expect(last().get("status") || "").toBe(""));
+  });
+
+  it("opens as its address says it was left", async () => {
+    renderScreen(page, { path: `${path}?q=acme&status=ISSUED`, routes: { [path]: rows, [`${path}/summary`]: summary } });
+    await waitFor(() => expect([last().get("q"), last().get("status")]).toEqual(["acme", "ISSUED"]));
+    expect(screen.getByPlaceholderText(search)).toHaveValue("acme");
+    expect(screen.getByRole("button", { name: tile })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("searches on the server", async () => {

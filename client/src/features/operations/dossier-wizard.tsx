@@ -74,7 +74,7 @@ const STEPS = ["Who & What", "The Details", "Cargo & Documents"] as const;
 const carrierOf = (form: api.DetailForm | null) =>
   form?.groups.flatMap((g) => g.fields).find((f) => f.facet_role === "CARRIER") ?? null;
 
-export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (file: api.Dossier) => void }) {
   // A file is drafted and promoted with POST /operations/drafts and /:id/promote, MOD-29 `create`.
   const can = useCan("MOD-29");
   const toast = useToast();
@@ -246,7 +246,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
       // the places captured above.
       const row = await api.promoteDossier(draft.id, { details: answersFor(asked, values) });
       toast.success(tv("Operations file {{ref}} created.", { ref: row.ref }));
-      onCreated();
+      onCreated(row);
       onClose();
     } catch (err) {
       refuse(err);
