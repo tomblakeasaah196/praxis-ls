@@ -24,10 +24,15 @@
  *
  *   client_request.submitted   a document or an answer sent through the portal
  *   payment_proof.submitted    "I have paid"
- *   quotation.accepted         a quotation accepted (signed) IN THE PORTAL —
+ *   quotation.accepted         a quotation the client accepted themselves, in
+ *                              the portal or from the link we sent (SIG-25);
  *                              one the team recorded itself is not news to it
- *   quotation.declined_by_client  a quotation declined in the portal, with the
+ *   quotation.declined_by_client  a quotation declined by the client, with the
  *                              reason (meeting 6, PR 4)
+ *
+ * A quotation also tells the people on it: whoever sent it, the officer in charge
+ * of its file, and whoever looks after the prospect while there is no client yet
+ * (paper-people.js).
  *   quote_request.created      a quote request — read off its row (client,
  *                              channel, reference), never off the event, and
  *                              without touching the quote-request module:
@@ -52,6 +57,7 @@
 
 const { logger } = require("../../config/logger");
 const { moneyText } = require("../text/figures");
+const { peopleOn } = require("./paper-people");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idOf = (ref) => {
@@ -82,6 +88,19 @@ async function companyName(client, clientId) {
   return (rows[0] && rows[0].name) || "A client";
 }
 
+/** Who a prospect's quotation is for: the company that asked, else the person. */
+async function prospectName(client, quotationId) {
+  const { rows } = await client.query(
+    `SELECT COALESCE(NULLIF(l.company_name, ''), NULLIF(l.contact_name, '')) AS name
+       FROM quotation q JOIN lead l ON l.lead_id = q.lead_id WHERE q.quotation_id = $1`,
+    [quotationId],
+  );
+  return (rows[0] && rows[0].name) || "A client";
+}
+
+/** How the client said yes, in the words of the bell. Any other way was recorded by the team. */
+const ACCEPTED_FROM = { PORTAL: "Signed in the client portal", LINK: "Accepted from the link we sent" };
+
 /** What each client event says, and where a tap lands. */
 const EVENTS = {
   "client_request.submitted": {
@@ -90,15 +109,17 @@ const EVENTS = {
     body: (p) => [p.kind === "INFO" ? "An answer to a request" : "A file to review", who(p.by) && `From ${who(p.by)}`].filter(Boolean).join(" · "),
     url: (clientId) => `/master/clients?focus=${clientId}&tab=Documents`,
   },
-  // Meeting 6, PR 4 (G4): a client answering a quotation in the portal.
+  // Meeting 6, PR 4 (G4) and SIG-25: a client answering a quotation, in the portal or from its link.
   "quotation.accepted": {
-    when: (p) => p.via === "PORTAL",
+    when: (p) => Object.hasOwn(ACCEPTED_FROM, p.via),
+    paper: "quotation",
     conversation: "quotations",
     title: (company, p) => `${company} accepted quotation ${p.doc_number || ""}`.trim(),
-    body: (p) => ["Signed in the client portal. It can be turned into an invoice draft", who(p.by) && `From ${who(p.by)}`].filter(Boolean).join(" · "),
+    body: (p) => [`${ACCEPTED_FROM[p.via]}. It can be turned into an invoice draft`, who(p.by) && `From ${who(p.by)}`].filter(Boolean).join(" · "),
     url: (_clientId, entityRef) => `/sales/quotations?focus=${idOf(entityRef) || ""}`,
   },
   "quotation.declined_by_client": {
+    paper: "quotation",
     conversation: "quotations",
     title: (company, p) => `${company} declined quotation ${p.doc_number || ""}`.trim(),
     body: (p) => [p.reason && `Reason: ${p.reason}`, who(p.by) && `From ${who(p.by)}`].filter(Boolean).join(" · "),
@@ -198,19 +219,23 @@ async function onEvent(client, { eventTypeKey, entityRef = null, actorUserId = n
     const p = payload || {};
     if (spec.when && !spec.when(p)) return [];
     const clientId = p.client_id && UUID.test(String(p.client_id)) ? String(p.client_id) : null;
-    if (!clientId) return [];
+    const paperId = spec.paper ? idOf(entityRef) : null;
+    if (!clientId && !paperId) return [];
     const accountManager = require("../../modules/master/client_master/account_manager.service");
-    const list = await accountManager.audience(client, { clientId });
-    const ids = list.all.filter((u) => !(actorUserId && u === actorUserId));
-    const company = await companyName(client, clientId);
+    const list = clientId ? (await accountManager.audience(client, { clientId })).all : [];
+    const onIt = paperId ? await peopleOn(client, { prefix: spec.paper, id: paperId }) : [];
+    const ids = [...new Set([...list, ...onIt])].filter((u) => !(actorUserId && u === actorUserId));
+    const company = clientId ? await companyName(client, clientId) : await prospectName(client, paperId);
     await notifyList(client, ids, {
       title: spec.title(company, p),
       body: spec.body(p),
       entityRef,
       url: spec.url(clientId, entityRef),
       eventTypeKey,
-      conversation: spec.conversation,
-      clientId,
+      // A quotation is answered once, so each answer is its own email: two
+      // accepted within the quarter hour are two things to act on.
+      conversation: paperId ? `${spec.conversation}:${paperId}` : spec.conversation,
+      clientId: clientId || paperId,
       // Who at the client did it, by name, with a way to answer them; the rest of
       // the email is the record's own facts (mail/records.js).
       about: { client: company, by: p.by || null, note: p.reason || null, variant: p.via || null },

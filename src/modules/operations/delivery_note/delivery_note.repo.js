@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, appendLine, getById, updateOne, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const answer = require("../_shared/paper-answer");
+const { peopleOn } = require("../../../shared/notifications/paper-people");
 const { kgPerUnit } = require("../_shared/standard-fields");
 const { sortable } = require("../../../shared/records/changed-at");
 const { containerCount } = require("../../../shared/records/unnumbered-paper");
@@ -663,7 +664,7 @@ async function listPaged(client, q = {}) {
 }
 
 /** Whom to tell of the client's answer, and whether it was told. */
-const askedBy = (client, { id, requestId }) => answer.askedBy(client, { prefix: "delivery_note", id, requestId });
+const toTell = (client, about) => peopleOn(client, { prefix: "delivery_note", ...about });
 const { refusalTold } = answer;
 
 async function statusCounts(client, q = {}) {
@@ -683,5 +684,5 @@ module.exports = {
   insertContainer, listContainers, deleteContainers, signedOnDossier, fileOfSummary,
   containersForDossier, progressForDossier, progressForDossiers, capturesContainers, capturingContainers, serviceOf, leftPort, backInPort, undelivered, deliveredUnits, sequenceOnDossier,
   unitsOnDossier, linesOnDossier,
-  dossierBrief, dossierForPrefill, askedBy, refusalTold,
+  dossierBrief, dossierForPrefill, toTell, refusalTold,
 };

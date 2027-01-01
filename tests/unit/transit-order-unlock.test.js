@@ -72,7 +72,7 @@ beforeEach(() => {
   jest.spyOn(repo, "getFull").mockImplementation(async () => ({ ...row, ref: row.ot_number, client_name: "Acme" }));
   jest.spyOn(repo, "listLines").mockResolvedValue([]);
   jest.spyOn(repo, "refusalTold").mockResolvedValue(false);
-  jest.spyOn(repo, "askedBy").mockResolvedValue([SENDER]);
+  jest.spyOn(repo, "toTell").mockResolvedValue([SENDER]);
   jest.spyOn(repo, "update").mockImplementation(async (_c, _id, patch) => { row = { ...row, ...patch }; return { ...row }; });
 });
 afterEach(() => jest.restoreAllMocks());
@@ -298,7 +298,11 @@ describe("the client signs online", () => {
     expect(notify).toHaveBeenCalledWith(client, expect.objectContaining({
       userId: SENDER, eventTypeKey: "transit_order.signed", title: "Acme signed transit order TRO-2026-0007",
       url: `/operations/transit-orders/${ID}`, dedupeKey: `transit_order.signed:r1:${SENDER}`,
+      category: "clients",
     }));
+    // Whoever of ours gave the last signature is not told what they just did.
+    await signedOnline.run(client, { ...event, payload: { ...event.payload, closed_by: "u-9" } });
+    expect(repo.toTell).toHaveBeenLastCalledWith(client, expect.objectContaining({ requestId: "r1", except: "u-9" }));
   });
 
   test("a paper copy was recorded by somebody here: they know", async () => {
