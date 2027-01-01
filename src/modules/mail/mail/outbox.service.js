@@ -866,7 +866,7 @@ async function deliver(client, row, deps) {
       entityRef: p.entityRef || null,
       // The id the provider actually sent under (Gmail replaces ours, MBX-05),
       // which is what a reply to it will name.
-      messageIdHeader: res.messageIdHeader || p.messageId, sentVia: origin.SENT_VIA.PRAXIS,
+      messageIdHeader: res.messageIdHeader || p.messageId, writtenAs: p.messageId, sentVia: origin.SENT_VIA.PRAXIS,
       originUserId: row.user_id || null, originSendPoint: p.sendPoint || "user.compose",
     });
 

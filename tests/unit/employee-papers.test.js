@@ -287,6 +287,73 @@ describe("checking what they sent", () => {
   });
 });
 
+/* Owner's test, 31/12/2026: an accepted scan made a second line of a paper HR had already recorded. */
+describe("a scan completes the paper that waits for its file", () => {
+  const client = { query: jest.fn(async () => ({ rows: [] })) };
+  const recorded = doc({ document_id: "d-1", vault_id: null, document_number: "CNI-118", issued_on: "2021-05-02", expires_on: "2031-05-01" });
+  const sent = doc({ document_id: "d-9", employee_id: "emp-1", document_type_name: ID_CARD.name, requires_expiry: true, source: "EMPLOYEE", verification_status: "PENDING", vault_id: "v-9", expires_on: null, created_at: "2026-12-20T00:00:00Z" });
+  const withFile = (over) => ({ ...sent, source: "EMPLOYEE", verification_status: "VERIFIED", ...over });
+  const rows = { "d-1": recorded, "d-9": sent };
+  const accept = (fields = {}) => service.reviewDocument(client, { employeeId: "emp-1", documentId: "d-9", decision: "ACCEPT", fields });
+  const written = (id) => repo.setDocument.mock.calls.find((c) => c[1] === id)?.[2];
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    Object.assign(rows, { "d-1": recorded, "d-9": sent });
+    repo.document.mockImplementation(async (_c, id) => rows[id] || null);
+    repo.documents.mockImplementation(async () => Object.values(rows));
+    repo.requestForDocument.mockResolvedValue({ request_id: "r-1", due_on: null });
+    repo.person.mockResolvedValue({ employee_id: "emp-1", full_name: "Line", status: "ACTIVE" });
+    repo.employeeTypes.mockResolvedValue(TYPES);
+    repo.requests.mockResolvedValue([]);
+    repo.latestLink.mockResolvedValue(null);
+  });
+
+  test("one line, with the number and the dates that were there, and no expiry to type again", async () => {
+    await accept();
+    expect(written("d-9")).toEqual(expect.objectContaining({ document_number: "CNI-118", issued_on: "2021-05-02", expires_on: "2031-05-01", verification_status: "VERIFIED" }));
+    expect(written("d-1")).toEqual(expect.objectContaining({ is_active: false }));
+  });
+
+  test("what HR types when accepting wins, and an issue date after the new expiry is not kept", async () => {
+    await accept({ document_number: "CNI-119", expires_on: "2020-01-01" });
+    expect(written("d-9")).toEqual(expect.objectContaining({ document_number: "CNI-119", expires_on: "2020-01-01" }));
+    expect(written("d-9")).not.toHaveProperty("issued_on");
+  });
+
+  test("a paper that already has its file is left alone: the scan is its renewal", async () => {
+    rows["d-1"] = { ...recorded, vault_id: "v-1" };
+    await accept({ expires_on: "2036-01-01" });
+    expect(written("d-1")).toBeUndefined();
+    expect(written("d-9")).not.toHaveProperty("document_number");
+  });
+
+  test("the checklist tells Accept what it will complete", async () => {
+    const { to_check: [paper] } = await service.papers(client, "emp-1");
+    expect(paper).toEqual(expect.objectContaining({ document_id: "d-9", completes: true, requires_expiry: true, document_number: "CNI-118", expires_on: "2031-05-01" }));
+  });
+
+  test("a paper already listed twice becomes one line; a card and its renewal stay two", async () => {
+    rows["d-9"] = withFile({ expires_on: "2031-05-01" });
+    expect((await service.papers(client, "emp-1")).doubles).toEqual([expect.objectContaining({ document_type_id: "t-id", name: ID_CARD.name })]);
+    await service.mergeDoubles(client, { employeeId: "emp-1" });
+    expect(written("d-9")).toEqual(expect.objectContaining({ document_number: "CNI-118", issued_on: "2021-05-02", expires_on: "2031-05-01" }));
+    expect(written("d-9")).not.toHaveProperty("verification_status");
+    expect(written("d-1")).toEqual(expect.objectContaining({ is_active: false }));
+
+    rows["d-9"] = withFile({ expires_on: "2041-05-01" });
+    expect((await service.papers(client, "emp-1")).doubles).toEqual([]);
+    await expect(service.mergeDoubles(client, { employeeId: "emp-1" })).rejects.toMatchObject({ code: "NOTHING_TO_MERGE" });
+  });
+
+  test("two papers filed as Other are never one paper", () => {
+    const other = { document_type_id: "t-o", code: "EMP_OTHER", name: "Other" };
+    const pair = [doc({ document_type_id: "t-o", vault_id: null }), doc({ document_id: "d-2", document_type_id: "t-o", vault_id: "v" })];
+    expect(rules.doublesOf(pair, [other])).toEqual([]);
+    expect(rules.paperWaitingFor(pair, { ...pair[1], source: "EMPLOYEE" }, "EMP_OTHER")).toBeNull();
+  });
+});
+
 describe("the link page", () => {
   const client = { query: jest.fn(async () => ({ rows: [{ document_id: "doc-new" }] })) };
 

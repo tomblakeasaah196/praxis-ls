@@ -130,6 +130,21 @@ describe("reading a service's stages", () => {
     expect(first.getByRole("checkbox", { name: "Count the days to the delivery from this stage" })).toBeChecked();
   });
 
+  it("a stage that must be done before the goods leave says so, and is chosen in More Rules", async () => {
+    show(undefined, { lists: [{ ...LISTS[0], stages: [STAGES[0], { ...STAGES[1], is_before_goods_leave: true }, STAGES[2]] }] });
+    const rule = "Must be done before the goods leave";
+    expect(await row("Vessel arrived")).toHaveTextContent(rule);
+    expect(await row("File opened")).not.toHaveTextContent(rule);
+    await userEvent.click(within(await row("File opened")).getByRole("button", { name: "Edit File opened" }));
+    const box = within(await screen.findByRole("dialog", { name: "Edit File opened" }));
+    await userEvent.click(box.getByText("More Rules"));
+    expect(box.getByRole("checkbox", { name: rule })).not.toBeChecked();
+    await userEvent.click(box.getByRole("checkbox", { name: rule }));
+    await userEvent.click(box.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(sent().stages.map((s) => [s.code, Boolean(s.is_before_goods_leave)])).toEqual([["OPEN", true], ["ARRIVED", true], ["DELIVERY", false]]);
+  });
+
   it("says the days honestly: none without a usual duration, none for work that repeats", () => {
     expect(daysOf(SEA, STAGES, STAGES[0])).toBe(5);
     expect(daysOf({ ...SEA, default_duration_days: null } as api.ServiceType, STAGES, STAGES[0])).toBeNull();

@@ -35,6 +35,8 @@ const stage = z.object({
   is_clearance_start: z.boolean().optional(),
   is_clearance_end: z.boolean().optional(),
   is_optional: z.boolean().optional(),
+  // A delivery note is refused until it is done (16701). Left out, it stays as it was.
+  is_before_goods_leave: z.boolean().optional(),
   // One of those a shipped chain uses (ST-10). Free text let a typo ("MIAN")
   // open a segment of its own that then had to total 100.
   chain_segment: z.enum(CHAIN_SEGMENTS, { message: `The segment must be one of ${CHAIN_SEGMENTS.join(", ")}` }).optional(),

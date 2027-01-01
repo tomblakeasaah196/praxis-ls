@@ -105,6 +105,9 @@ module.exports = {
   unlock: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.unlock(c, { id: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
 
+  letThrough: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.letThrough(c, { id: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
+
   submitForApproval: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.submitForApproval(c, { id: req.params.id, actor: actor(req) })) })),
 

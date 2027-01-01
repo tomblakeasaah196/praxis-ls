@@ -23,10 +23,21 @@ describe("in English", () => {
     expect(fieldSentence("client_id", "Required")).toBe("Client is required.");
     expect(fieldSentence("amount", "must be positive")).toBe("Amount must be positive.");
   });
+
+  it("says where a right is missing as the menu calls it, and never its code", () => {
+    expect(serverWords("No permission for MOD-29.view")).toBe("You do not have the right to do this in Operations: Files. Ask an administrator.");
+    expect(serverWords("No permission for MOD-29.view or MOD-51.view")).toBe("You do not have the right to do this in Operations: Files. Ask an administrator.");
+    // A right this app has no name for yet: as it came, rather than an empty place.
+    expect(serverWords("No permission for MOD-999.view")).toBe("No permission for MOD-999.view");
+  });
 });
 
 describe("in French", () => {
   beforeEach(() => void i18n.changeLanguage("fr"));
+
+  it("says where a right is missing as the menu calls it", () => {
+    expect(said("No permission for MOD-29.view")).toBe("Vous n'avez pas l'autorisation de faire cela dans Opérations : Dossiers. Demandez à un administrateur.");
+  });
 
   it("finds a sentence with or without its full stop, and with a small first letter", () => {
     expect(said("Still offline.")).toBe("Toujours hors ligne.");

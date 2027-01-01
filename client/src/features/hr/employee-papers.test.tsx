@@ -23,6 +23,7 @@ const savePapersSettings = vi.fn();
 const employeePapers = vi.fn();
 const requestEmployeePapers = vi.fn();
 const reviewEmployeeDocument = vi.fn();
+const mergeEmployeePapers = vi.fn();
 const employeeDocumentTypes = vi.fn();
 const addEmployeeDocument = vi.fn();
 const getEmployee = vi.fn(async (..._a: unknown[]): Promise<unknown> => ({}));
@@ -36,6 +37,7 @@ vi.mock("@/lib/hr-api", async () => {
     employeePapers: (...a: unknown[]) => employeePapers(...a),
     requestEmployeePapers: (...a: unknown[]) => requestEmployeePapers(...a),
     reviewEmployeeDocument: (...a: unknown[]) => reviewEmployeeDocument(...a),
+    mergeEmployeePapers: (...a: unknown[]) => mergeEmployeePapers(...a),
     employeeDocumentTypes: (...a: unknown[]) => employeeDocumentTypes(...a),
     addEmployeeDocument: (...a: unknown[]) => addEmployeeDocument(...a),
     getEmployee: (...a: unknown[]) => getEmployee(...a),
@@ -71,6 +73,7 @@ const papers = (over: Partial<api.EmployeePapers> = {}): api.EmployeePapers => (
   state: "MISSING",
   items: [item({})],
   to_check: [],
+  doubles: [],
   requests: [],
   email: "line@example.test",
   link_expires_at: null,
@@ -181,6 +184,68 @@ describe("the Documents tab checklist", () => {
     expect(await screen.findByText("To Check")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Request Documents" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+});
+
+/* Owner's test, 31/12/2026: HR opens a paper before deciding, and a paper is one line. */
+describe("checking a paper", () => {
+  const SENT = { document_id: "d-9", document_type_id: "t-id", name: "National ID card (CNI) / Passport", requires_expiry: true, completes: false, document_number: null, issued_on: null, expires_on: null };
+  const FILE = { document_id: "d-9", employee_id: "emp-1", document_type_name: "National ID card (CNI) / Passport", vault_id: "v-9", has_file: true, original_name: "card.pdf" } as api.EmployeeDocument;
+
+  it("View opens the file on both kinds of row, for a role that cannot edit too", async () => {
+    employeePapers.mockResolvedValue(papers({
+      state: "TO_CHECK",
+      items: [item({ status: "TO_CHECK", document_id: "d-9" })],
+      to_check: [SENT, { ...SENT, document_id: "d-10", document_type_id: "t-x", name: "Diploma", requires_expiry: false }],
+    }));
+    renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit={false} docs={[FILE, { ...FILE, document_id: "d-10", vault_id: "v-10" }]} onChanged={() => {}} />);
+    expect(await screen.findByRole("button", { name: "View Diploma" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "View National ID card (CNI) / Passport" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+
+  it("no View for a paper with no file, nor before the documents are here", async () => {
+    employeePapers.mockResolvedValue(papers({ state: "TO_CHECK", items: [item({ status: "TO_CHECK", document_id: "d-9" })], to_check: [SENT] }));
+    renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit docs={null} onChanged={() => {}} />);
+    await screen.findByRole("button", { name: "Accept" });
+    expect(screen.queryByRole("button", { name: /^View/ })).toBeNull();
+  });
+
+  it("Accept opens on the number and the date already recorded, with the file one click away", async () => {
+    employeePapers.mockResolvedValue(papers({
+      state: "TO_CHECK",
+      items: [item({ status: "TO_CHECK", document_id: "d-9" })],
+      to_check: [{ ...SENT, completes: true, document_number: "CNI-118", expires_on: "2031-05-01" }],
+    }));
+    reviewEmployeeDocument.mockResolvedValue(papers({ state: "COMPLETE" }));
+    renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit docs={[FILE]} onChanged={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "View the File" })).toBeInTheDocument();
+    expect(within(dialog).getByText("This paper was recorded without its file. Accepting completes it.")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Document Number")).toHaveValue("CNI-118");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Accept" }));
+    await waitFor(() =>
+      expect(reviewEmployeeDocument).toHaveBeenCalledWith("emp-1", "d-9", { decision: "ACCEPT", document_number: "CNI-118", expires_on: "2031-05-01" }),
+    );
+  });
+
+  it("a paper outside the list that lapses asks for its expiry too", async () => {
+    employeePapers.mockResolvedValue(papers({ state: "TO_CHECK", items: [], to_check: [SENT] }));
+    renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit docs={[FILE]} onChanged={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    expect(within(await screen.findByRole("dialog")).getByLabelText(/Expires On/)).toBeInTheDocument();
+  });
+
+  it("papers listed twice are merged in one click", async () => {
+    employeePapers.mockResolvedValue(papers({ doubles: [{ document_type_id: "t-id", name: "National ID card (CNI) / Passport" }] }));
+    mergeEmployeePapers.mockResolvedValue(papers());
+    const onChanged = vi.fn();
+    renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit docs={[FILE]} onChanged={onChanged} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Merge" }));
+    await waitFor(() => expect(mergeEmployeePapers).toHaveBeenCalledWith("emp-1"));
+    expect(onChanged).toHaveBeenCalled();
   });
 });
 

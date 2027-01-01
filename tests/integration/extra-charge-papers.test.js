@@ -167,9 +167,9 @@ d("extra charges on a costing and a quotation (15872)", () => {
     await expect(papers.updateCosting(c, id, {}, {})).rejects.toMatchObject({ code: "COSTING_WAITING" });
   });
 
-  it("never writes the discount somebody tried", async () => {
+  it("never writes the estimated discount, tried or saved: the shipping line has not agreed to it", async () => {
     const id = await openFile();
-    await service.estimateFile(c, id, { discount_percent: 50 });
+    await service.saveOnFile(c, id, { discount_percent: 50 });
     const { costing_id: costingId } = await papers.updateCosting(c, id, {}, {});
     expect(amounts(await linesOf(costingId)).DEMURRAGE).toEqual([await charge(id, "DEMURRAGE")]);
   });
@@ -331,6 +331,35 @@ d("extra charges on a costing and a quotation (15872)", () => {
       expect(copy.body).not.toMatch(/[{}[\]]/);
     });
 
+    it("prints the discount saved on the file, and forgets it once it is taken off", async () => {
+      const id = await openFile();
+      await service.saveOnFile(c, id, { leave_on: day(5), return_days: 9 });
+      // Tried on the screen and not saved: the paper does not know it.
+      const tried = (await service.estimateFile(c, id, { discount_percent: 10 })).result;
+      expect(tried.discount.percent).toBe(10);
+      expect((await documents.loadRecord(c, "EXTRA_CHARGES", id)).data).not.toHaveProperty("discount");
+
+      const kept = await service.saveOnFile(c, id, { discount_percent: 10 });
+      expect(kept.plan).toMatchObject({ leave_on: day(5), return_days: 9, discount_percent: 10 });
+      const { result } = kept;
+      const off = result.discount;
+      expect(off).toMatchObject({ percent: 10, total: result.total - off.amount, vat: Math.round(off.total * result.vat_rate) });
+      const { data } = await documents.loadRecord(c, "EXTRA_CHARGES", id);
+      expect(data).toMatchObject({
+        total: result.total, discount: { percent: 10, amount: off.amount, vat: result.vat - off.vat },
+        totals: { vat_total: off.vat, total_ttc: off.total + off.vat },
+      });
+      expect(registry.emailCopy("EXTRA_CHARGES", data, { language: "en" }).body).toMatch(/with VAT, after an estimated discount of 10%, subject to the agreement of the shipping line\./);
+      // What the file costs today is what is due today: no discount in it.
+      expect(result.today.total).toBe((await service.estimateFile(c, id, { discount_percent: null })).result.today.total);
+
+      // Another change leaves it; null takes it off, and the paper is as before.
+      await service.saveOnFile(c, id, { leave_on: day(6) });
+      expect((await service.estimateFile(c, id)).plan.discount_percent).toBe(10);
+      await service.saveOnFile(c, id, { discount_percent: null });
+      expect((await documents.loadRecord(c, "EXTRA_CHARGES", id)).data).not.toHaveProperty("discount");
+    });
+
     it("gives each container its own dates, and the email the one that matters", async () => {
       const id = await openFile();
       const { id: line } = await one("UPDATE dossier_container_line SET qty = 2 WHERE dossier_id = $1 RETURNING dossier_container_line_id AS id", [id]);
@@ -351,7 +380,10 @@ d("extra charges on a costing and a quotation (15872)", () => {
     it("prints a saved simulation, and refuses one of the calculation before", async () => {
       const sim = await service.create(c, { rate_provider_id: maersk, port_place_id: douala, zone: "CITY", arrived_on: day(-30), containers: [{ container_type_ref_id: box40, qty: 2 }], leave_on: day(0), discount_percent: 30 });
       const { data } = await documents.loadRecord(c, "EXTRA_CHARGE_SIMULATION", sim.extra_charge_simulation_id);
-      expect(data).toMatchObject({ number: null, client: null, total: sim.result.total });
+      expect(data).toMatchObject({ number: null, client: null, total: sim.result.total, discount: { percent: 30 }, totals: { total_ttc: sim.result.discount.total_with_vat } });
+      // One saved before the paper said it kept the discount without its VAT.
+      await c.query("UPDATE extra_charge_simulation SET computed_charges = computed_charges #- '{result,discount,vat}' #- '{result,discount,total_with_vat}' WHERE extra_charge_simulation_id = $1", [sim.extra_charge_simulation_id]);
+      expect((await documents.loadRecord(c, "EXTRA_CHARGE_SIMULATION", sim.extra_charge_simulation_id)).data).toEqual(data);
       const old = await one("INSERT INTO extra_charge_simulation (shipping_line, containers, computed_charges, total_ht, total_amount, currency) VALUES ('Old', '[]', '{\"rows\": []}', 1, 1, 'XAF') RETURNING extra_charge_simulation_id AS id");
       await expect(documents.loadRecord(c, "EXTRA_CHARGE_SIMULATION", old.id)).rejects.toMatchObject({ code: "OLD_SIMULATION" });
     });

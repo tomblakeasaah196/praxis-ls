@@ -290,7 +290,7 @@ export function DeliveryNote360({
         actions={actions}
       />
 
-      <NoteStanding note={data} progress={p} />
+      <NoteStanding note={data} progress={p} onChanged={refresh} />
 
       <SectionTabs
         label={tr("Delivery note sections")}

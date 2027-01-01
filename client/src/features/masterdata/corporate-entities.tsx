@@ -32,7 +32,6 @@
  */
 
 import * as React from "react";
-import { flushSync } from "react-dom";
 import { tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { SortControl } from "@/components/list-order";
@@ -57,6 +56,7 @@ import { submitQueued } from "@/lib/outbox";
 import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
+import { useRecordParam } from "@/app/layout/nav-trail-context";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { CountrySelect } from "@/components/country-select";
@@ -67,7 +67,7 @@ import { PrintedLogo } from "@/components/printed-logo";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
 import { useListOrder } from "@/lib/list-order";
-import { useList, useListPaged, errMsg } from "@/lib/use-resource";
+import { useList, useListPaged, useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { EntityPicker } from "@/components/entity-picker";
@@ -982,11 +982,8 @@ export function CorporateEntitiesPage() {
   });
   const { rows, error, loading, reload } = paged;
   const [params, setParams] = useSearchParams();
-  const [selId, setSelId] = React.useState<string | null>(null);
   // Bumped after the entity form saves, so the open dossier re-reads (E-02).
   const [dossierVersion, setDossierVersion] = React.useState(0);
-  /** The last row clicked, so the dossier survives paging away from it. */
-  const [selRow, setSelRow] = React.useState<api.Entity | null>(null);
   const [editing, setEditing] = React.useState<api.Entity | "new" | null>(null);
   const entities = React.useMemo(() => rows ?? [], [rows]);
 
@@ -999,22 +996,24 @@ export function CorporateEntitiesPage() {
   const statusOf = (r: api.Entity) =>
     r.registration_status || (r.is_active ? "ACTIVE" : "DEACTIVATED");
   /*
-   * The selected entity may not be on the LOADED page (the user paged or
-   * searched past it), so the last-clicked row is kept and used as a fallback.
-   * Without it the dossier would unmount the moment its row left the current
-   * page — closing the very record the operator is reading.
+   * WHICH ENTITY IS OPEN LIVES IN THE URL (`?focus=<id>`), as on Clients, so the
+   * same one is open again after a sign-in, and the arrows reach it. It may not
+   * be on the loaded page: a link's entity is then read on its own, and the one
+   * being read stays open when the list is paged or searched past it.
    */
-  const selected =
-    entities.find((e) => e.entity_id === selId) ??
-    (selRow && selRow.entity_id === selId ? selRow : null);
-  // Opens the first entity beside a desktop's detail pane — never on a phone,
-  // where it is a full-screen sheet over the list (SplitPane onClose).
-  React.useEffect(() => {
-    if (!selId && entities.length && isDesktopNow()) {
-      setSelId(entities[0].entity_id);
-      setSelRow(entities[0]);
-    }
-  }, [entities, selId]);
+  const focusId = params.get("focus");
+  const onPage = !!focusId && entities.some((e) => e.entity_id === focusId);
+  const focused = useResource(
+    () => (focusId && !onPage && rows ? api.getEntity(focusId) : Promise.resolve(null)),
+    [focusId, onPage, !!rows],
+  );
+  /** The entity `?edit=` asked for, until its record is on the page. */
+  const [toEdit, setToEdit] = React.useState<api.Entity | null>(null);
+  const known = React.useMemo(
+    () => [...entities, focused.data, toEdit].filter((e): e is api.Entity => !!e),
+    [entities, focused.data, toEdit],
+  );
+  const { record: selected, id: selId, open, close, preselect } = useRecordParam(known, (e) => e.entity_id);
 
   /*
    * OPEN THE EDIT FORM FROM THE URL. Two spellings, both live:
@@ -1040,6 +1039,12 @@ export function CorporateEntitiesPage() {
   const editParam = params.get("edit");
   const rowParam = params.get("row");
   const editId = editParam === "entity" ? rowParam : editParam;
+  // Opens the first entity beside a desktop's detail pane — never on a phone,
+  // where it is a full-screen sheet over the list (SplitPane onClose), and not
+  // while a link is still saying which one it wants.
+  React.useEffect(() => {
+    if (!selId && !editId && entities.length && isDesktopNow()) preselect(entities[0]);
+  }, [entities, selId, editId, preselect]);
   const editHandled = React.useRef<string | null>(null);
   // Not an effect-local flag: this effect strips `?edit=` itself, so the very
   // next render re-runs it and a cleanup would cancel the fetch it just started
@@ -1059,6 +1064,7 @@ export function CorporateEntitiesPage() {
     const next = new URLSearchParams(params);
     next.delete("edit");
     next.delete("row");
+    if (editId !== "new" && can("edit")) next.set("focus", editId);
     setParams(next, { replace: true });
     if (editHandled.current === editId) return;
     editHandled.current = editId;
@@ -1074,13 +1080,7 @@ export function CorporateEntitiesPage() {
       .getEntity(editId)
       .then((row) => {
         if (!mounted.current || !row?.entity_id) return;
-        // The record is on the page before the form is asked for: on a phone it is
-        // a sheet of its own, and the one that opens second is the one on top.
-        flushSync(() => {
-          setSelId(row.entity_id);
-          setSelRow(row);
-        });
-        setEditing(row);
+        setToEdit(row);
       })
       .catch((err) => {
         // Real handling rather than silence: a deep link someone followed is
@@ -1090,6 +1090,13 @@ export function CorporateEntitiesPage() {
         if (mounted.current) toast.error(tv("Couldn't open that entity. {{reason}}", { reason: errMsg(err) }));
       });
   }, [editId, params, setParams, toast, can]);
+  // The record is on the page before the form is asked for: on a phone it is a
+  // sheet of its own, and the one that opens second is the one on top.
+  React.useEffect(() => {
+    if (!toEdit || selected?.entity_id !== toEdit.entity_id) return;
+    setEditing(toEdit);
+    setToEdit(null);
+  }, [toEdit, selected]);
 
   // Runs again when the dialog opens, because the field it is looking for is
   // inside it and does not exist until then.
@@ -1120,10 +1127,7 @@ export function CorporateEntitiesPage() {
           activeKind={tr("Corporate entity")}
           active={!!selected}
           recordKey={selId}
-          onClose={() => {
-            setSelId(null);
-            setSelRow(null);
-          }}
+          onClose={close}
           sheetTitle={
             selected
               ? [selected.code, selected.legal_name].filter(Boolean).join(" · ")
@@ -1151,10 +1155,7 @@ export function CorporateEntitiesPage() {
                   <IndexRow
                     key={en.entity_id}
                     selected={en.entity_id === selId}
-                    onClick={() => {
-                      setSelId(en.entity_id);
-                      setSelRow(en);
-                    }}
+                    onClick={() => open(en)}
                     changedAt={en.changed_at}
                     className="items-center justify-between gap-2"
                   >
@@ -1197,15 +1198,13 @@ export function CorporateEntitiesPage() {
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             reload();
+            focused.reload();
             // E-02: the dossier beside the list re-reads, so the header shows
             // the name that was just saved rather than the one it opened with.
             setDossierVersion((n) => n + 1);
             // A brand-new entity is selected straight away: the readiness
             // checklist on its dossier is what says what is still missing.
-            if (saved?.entity_id) {
-              setSelId(saved.entity_id);
-              setSelRow(saved);
-            }
+            if (saved?.entity_id) (saved.entity_id === selId ? preselect : open)(saved);
           }}
         />
       )}

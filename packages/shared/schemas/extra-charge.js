@@ -140,12 +140,14 @@ const tries = {
 
 /**
  * What a file keeps about its extra charges. Null is an answer: the destination
- * is read from the file's own words, the free days are the shipping line's.
+ * is read from the file's own words, the free days are the shipping line's, and
+ * there is no discount.
  */
 const plan = {
   zone: code.nullable().optional(),
   leave_on: date.nullable().optional(),
   return_days: days.nullable().optional(),
+  discount_percent: percent.nullable().optional(),
   free_port_days: days.nullable().optional(),
   free_empty_days: days.nullable().optional(),
 };

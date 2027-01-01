@@ -4,8 +4,10 @@
  * the free time runs, and what each extra day adds.
  *
  * It is an estimate and says so once: the shipping line and the port bill the
- * exact amounts. A discount somebody tried on the screen is never printed
- * (owner, 26/12/2026). Nobody signs it.
+ * exact amounts. The discount saved with it prints under the charges, then the
+ * total with it, VAT counted after it, and that the shipping line has still to
+ * agree (owner, 31/12/2026). Without one the page says nothing of it. Nobody
+ * signs it.
  *
  * Two documents share it: a file's (`EXTRA_CHARGES`, read with the operations
  * file) and a saved simulation's (`EXTRA_CHARGE_SIMULATION`, read in Sales &
@@ -25,6 +27,8 @@ const CHARGES = {
   PLUGGING: L("Branchement de conteneur frigorifique", "Reefer plugging"),
   DETENTION: L("Détention du conteneur", "Container detention"),
 };
+/** What the shipping line bills, and so all it can give a discount on. */
+const DISCOUNTED = { DEMURRAGE: L("les surestaries", "demurrage"), DETENTION: L("la détention", "detention") };
 const TITLE = { en: "Extra charges estimate", fr: "Estimation des charges additionnelles" };
 
 /* ── Containers that do not share the same dates ──────────────────────────── */
@@ -80,7 +84,7 @@ const APART = [(b, c) => `${c.starts_on} ${String(c.days ?? 0).padStart(4, "0")}
  * The page's lines. What costs nothing is not listed; while nothing is due yet,
  * the page says from when each charge would start instead.
  */
-function linesOf(boxes, cfg) {
+function linesOf(boxes, cfg, most = MOST_LINES) {
   const isDue = boxes.some((b) => Object.values(b.charges).some((c) => c.amount > 0));
   const split = (keyOf) => Object.keys(CHARGES).flatMap((code) => {
     const mine = boxes.filter((b) => b.charges[code] && (isDue ? b.charges[code].amount > 0 : b.charges[code].starts_on));
@@ -97,7 +101,7 @@ function linesOf(boxes, cfg) {
     });
   });
   const tries = APART.map(split);
-  const at = Math.max(0, tries.findIndex((lines) => lines.length <= MOST_LINES));
+  const at = Math.max(0, tries.findIndex((lines) => lines.length <= most));
   return { lines: tries[at], joined: at > 0 };
 }
 
@@ -109,13 +113,23 @@ function body(d, cfg) {
   const money = (n) => k.figure(n, ccy, cfg);
   const say = (fr, en) => p.pick(L(fr, en), cfg);
   const vat = Number((d.vat_rate * 100).toFixed(2));
-  const { lines: listed, joined } = linesOf(d.boxes, cfg);
+  const off = d.discount || null;
+  const { lines: listed, joined } = linesOf(d.boxes, cfg, off ? MOST_LINES - 2 : MOST_LINES);
   // Each line's VAT is an amount, and the rate is said once (vat-amounts.js).
-  const lines = withVat(listed.map((c) => ({ ...c, tax_rate: vat })), { total: d.totals.vat_total, decimals: k.decimalsOf(ccy, cfg) });
+  // The lines are at the full price: the discount is a line of its own under them.
+  const lines = withVat(listed.map((c) => ({ ...c, tax_rate: vat })), { total: d.totals.vat_total + (off ? off.vat : 0), decimals: k.decimalsOf(ccy, cfg) });
   const days = (c) => {
     if (!c.days) return c.amount > 0 ? { words: say("Une fois", "Once") } : "0";
     const [least, most] = c.days;
     return least === most ? String(least) : { words: say(`${least} à ${most}`, `${least} to ${most}`) };
+  };
+  // Beside other charges, ten per cent off is not ten per cent of the total: it says of what.
+  const codes = [...new Set(listed.map((c) => c.code))];
+  const on = codes.filter((code) => DISCOUNTED[code]);
+  const discountLine = off && {
+    charge: say(`Remise estimée (${rateText(off.percent, "fr")})`, `Estimated discount (${rateText(off.percent, "en")})`),
+    note: on.length < codes.length ? `${say("Sur", "On")} ${on.map((code) => p.pick(DISCOUNTED[code], cfg)).join(say(" et ", " and "))}` : null,
+    amount: p.less(off.amount, ccy, cfg), vat: p.less(off.vat, ccy, cfg), ttc: p.less(off.amount + off.vat, ccy, cfg),
   };
   return [
     s.facts([
@@ -144,7 +158,7 @@ function body(d, cfg) {
       { key: "amount", label: inUnit(p.COLUMNS.ht), num: true },
       { key: "vat", label: inUnit(p.COLUMNS.vat), num: true },
       { key: "ttc", label: inUnit(p.COLUMNS.ttc), num: true },
-    ], lines.map((c) => ({
+    ], [...lines.map((c) => ({
       charge: [p.pick(CHARGES[c.code], cfg), c.of].filter(Boolean).join(", "),
       from: k.dateFmt(c.starts_on) || "",
       days: days(c),
@@ -152,11 +166,12 @@ function body(d, cfg) {
       amount: money(c.amount),
       vat: money(c.vat),
       ttc: money(c.amount + c.vat),
-    }))),
+    })), discountLine]),
     s.summary([
-      [L("Total HT", "Total Before VAT"), money(d.total)],
+      [L("Total HT", "Total Before VAT"), money(d.total - (off ? off.amount : 0))],
       [L(`TVA ${rateText(vat, "fr")}`, `VAT ${rateText(vat, "en")}`), money(d.totals.vat_total)],
-    ], { label: inUnit(L("Total TTC", "Total with VAT")), value: money(d.totals.total_ttc), words: p.inWords(d.totals.total_ttc, d, ccy, cfg) }),
+    ], { label: inUnit(L("Total TTC", "Total with VAT")), value: money(d.totals.total_ttc), words: p.inWords(d.totals.total_ttc, d, ccy, cfg),
+      note: off ? say("Sous réserve de l'accord de la compagnie maritime", "Subject to the agreement of the shipping line") : null }),
     s.text(L("À savoir", "Please Note"), [
       { text: say(
         "Ceci est une estimation, calculée sur les dates ci-dessus. La compagnie maritime et le port facturent les montants exacts.",
@@ -192,9 +207,9 @@ const sampleData = {
 const email = {
   paper: TITLE,
   body: {
-    fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint notre estimation des charges additionnelles[[ du dossier {dossier_ref}]][[, si les conteneurs sortent du port le {leave_on}]][[, si les derniers conteneurs sortent du port le {last_leave_on}]][[ : {total} TTC]].\n\n"
+    fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint notre estimation des charges additionnelles[[ du dossier {dossier_ref}]][[, si les conteneurs sortent du port le {leave_on}]][[, si les derniers conteneurs sortent du port le {last_leave_on}]][[ : {total} TTC]][[, après une remise estimée de {discount_rate}, sous réserve de l'accord de la compagnie maritime]].\n\n"
       + "[[La franchise court jusqu'au {free_until}. ]][[La franchise ne se termine pas le même jour pour tous les conteneurs\u00a0: la première se termine le {first_free_until}. ]]Plus tôt les conteneurs sortent et les vides reviennent, moins ces charges sont élevées. La compagnie maritime et le port facturent les montants exacts.\n\nCordialement,\n{entity_name}",
-    en: "Dear Sir or Madam,\n\nPlease find attached our estimate of the extra charges[[ on file {dossier_ref}]][[, if the containers leave the port on {leave_on}]][[, if the last containers leave the port on {last_leave_on}]][[: {total} with VAT]].\n\n"
+    en: "Dear Sir or Madam,\n\nPlease find attached our estimate of the extra charges[[ on file {dossier_ref}]][[, if the containers leave the port on {leave_on}]][[, if the last containers leave the port on {last_leave_on}]][[: {total} with VAT]][[, after an estimated discount of {discount_rate}, subject to the agreement of the shipping line]].\n\n"
       + "[[Free time runs until {free_until}. ]][[Free time does not end on the same day for every container: the first ends on {first_free_until}. ]]The earlier the containers leave and the empties come back, the lower these charges are. The shipping line and the port bill the exact amounts.\n\nKind regards,\n{entity_name}",
   },
 };

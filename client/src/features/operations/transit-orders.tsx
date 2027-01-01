@@ -5,25 +5,26 @@
  * `transit-order-360.tsx`: the list needs the 360 and the 360 needs the form, so
  * one file for all of them would be a cycle.
  *
- * The tiles are the road an order travels, and each narrows the list. Search,
- * the status and the pages are all the database's: filtering one loaded page in
- * the browser reads "3 lodged" on a tenant with four hundred orders.
+ * The list rule in full (FRONTEND_GUIDE §3.2): the row opens the order, and
+ * View is on its page. The tiles are the road an order travels, and each narrows
+ * the list. Search, the status and the pages are all the database's: filtering
+ * one loaded page in the browser reads "3 lodged" on a tenant with four hundred
+ * orders. The three stay in the address, so Back finds the list as it was left.
  */
 import * as React from "react";
 import { useTrailTitle } from "@/app/layout/nav-trail-context";
 import type { Column } from "@/components/data-list";
-import { DocButton } from "@/components/doc-button";
 import { ListPage } from "@/components/list-page";
+import { StateTiles } from "@/components/state-tiles";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
-import { money, num } from "@/lib/format";
+import { SearchField } from "@/components/ui/search-field";
+import { money } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { useRecordOpener } from "@/lib/record-360";
 import { useCan } from "@/lib/route-access";
-import { useDebounced } from "@/lib/use-debounced";
+import { useListFilters } from "@/lib/use-list-filters";
 import { useRegister } from "@/lib/use-register";
 import { useResource } from "@/lib/use-resource";
 import { PaperPills } from "./paper-approval";
@@ -35,15 +36,13 @@ const PAGE_SIZE = 25;
 
 export function TransitOrdersPage() {
   const can = useCan("MOD-30");
-  const [status, setStatus] = React.useState("");
-  const [q, setQ] = React.useState("");
-  const search = useDebounced(q, 300);
+  const find = useListFilters(["status"]);
 
   // `?focus=` is the record open over the list, so it stays where it is in it.
   const list = useRegister<api.TransitOrder>(
     "/transit-orders",
-    { q: search, status },
-    { opensBy: "-created_at", bringForward: false, pageSize: PAGE_SIZE },
+    find.asked,
+    { opensBy: "-created_at", bringForward: false, pageInAddress: true, pageSize: PAGE_SIZE },
   );
   const { data: counts, reload: reloadCounts } = useResource(() => api.transitOrderSummary(), []);
   const [creating, setCreating] = React.useState(false);
@@ -65,13 +64,9 @@ export function TransitOrdersPage() {
     {
       key: "ref",
       label: tr("Number"),
-      className: "whitespace-nowrap",
-      render: (r) =>
-        r.ref ? (
-          <span className="num font-medium text-foreground">{r.ref}</span>
-        ) : (
-          <span className="text-muted-foreground">{tr("No number yet")}</span>
-        ),
+      render: (r) => (
+        <span className={r.ref ? "num whitespace-nowrap font-medium text-foreground" : "text-muted-foreground"}>{paperTitle("TRANSIT_ORDER", r)}</span>
+      ),
     },
     { key: "dossier_ref", label: tr("File"), className: "num whitespace-nowrap", render: (r) => r.dossier_ref },
     { key: "client_name", label: tr("Client"), render: (r) => r.client_name },
@@ -96,31 +91,8 @@ export function TransitOrdersPage() {
         </span>
       ),
     },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => (
-        <div className="flex justify-end">
-          <DocButton
-            docType="TRANSIT_ORDER"
-            id={r.transit_order_id}
-            title={paperTitle("TRANSIT_ORDER", r)}
-            label={tr("View")}
-          />
-        </div>
-      ),
-    },
   ];
 
-  const tile = (label: string, value: number | undefined, key: string) => (
-    <KpiTile
-      label={label}
-      value={num(value ?? 0)}
-      active={status === key}
-      ariaLabel={label}
-      onClick={() => setStatus(status === key ? "" : key)}
-    />
-  );
   const newOrder = can("create") ? <Button onClick={() => setCreating(true)}>{tr("New Order")}</Button> : undefined;
 
   return (
@@ -131,22 +103,24 @@ export function TransitOrdersPage() {
       action={newOrder}
       tabs={<HubTabs />}
       kpis={
-        <KpiRow>
-          {tile(tr("All Orders"), counts?.TOTAL, "")}
-          {tile(tr("Drafts"), counts?.DRAFT, "DRAFT")}
-          {tile(tr("Awaiting Signature"), counts?.ISSUED, "ISSUED")}
-          {tile(tr("Ready to Lodge"), counts?.SIGNED, "SIGNED")}
-          {tile(tr("Lodged"), counts?.LODGED, "LODGED")}
-        </KpiRow>
+        <StateTiles
+          value={find.asked.status}
+          onPick={(status) => find.set("status", status)}
+          tiles={[
+            { value: "", label: tr("All Orders"), count: counts?.TOTAL },
+            { value: "DRAFT", label: tr("Drafts"), count: counts?.DRAFT },
+            { value: "ISSUED", label: tr("Awaiting Signature"), count: counts?.ISSUED },
+            { value: "SIGNED", label: tr("Ready to Lodge"), count: counts?.SIGNED },
+            { value: "LODGED", label: tr("Lodged"), count: counts?.LODGED },
+          ]}
+        />
       }
       toolbar={
-        <Input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          aria-label={tr("Search transit orders")}
+        <SearchField
+          {...find.search}
+          label={tr("Search transit orders")}
           placeholder={tr("Search by number, file, client or declaration…")}
-          className="w-full sm:max-w-sm"
+          className="sm:max-w-sm"
         />
       }
       {...list.table}
@@ -158,17 +132,11 @@ export function TransitOrdersPage() {
         hint: tr("Create one from an operations file when its cargo has to be declared."),
         action: newOrder,
       }}
-      filtered={!!search || !!status}
+      filtered={find.narrowed}
       emptyFiltered={{
         title: tr("No Matching Transit Orders"),
         action: (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setQ("");
-              setStatus("");
-            }}
-          >
+          <Button variant="outline" onClick={find.clear}>
             {tr("Clear Filters")}
           </Button>
         ),

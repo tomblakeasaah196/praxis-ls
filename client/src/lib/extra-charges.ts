@@ -75,7 +75,8 @@ export type Estimate = {
   per_day: number;
   boxes_in_port: number;
   box_count: number;
-  discount: { percent: number; on: number; amount: number; total: number } | null;
+  /** An estimated discount on what the shipping line bills, and what is left to pay with it. */
+  discount: { percent: number; on: number; amount: number; total: number; vat: number; total_with_vat: number } | null;
   is_estimate: boolean;
   estimate: Doubt[];
   today: { on: string; total: number; vat: number; total_with_vat: number; per_day: number };

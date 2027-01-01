@@ -28,6 +28,10 @@ async function openRequestsFor(client, entityRefs) {
   return rows;
 }
 
+/** Still to decide: a file somebody said is not a document waits for nobody. */
+const WAITS = (r) => `${r}.status = 'PENDING'
+        AND NOT EXISTS (SELECT 1 FROM client_email_not_paper n WHERE n.email_attachment_id = ${r}.email_attachment_id)`;
+
 async function pendingReceivedFor(client, entityRefs) {
   if (!entityRefs.length) return [];
   const { rows } = await client.query(
@@ -35,7 +39,7 @@ async function pendingReceivedFor(client, entityRefs) {
             r.suggested_document_type_id, r.created_at
        FROM compliance_doc_received r
        JOIN compliance_doc_request q ON q.request_id = r.request_id
-      WHERE q.entity_ref = ANY($1::text[]) AND r.status = 'PENDING'
+      WHERE q.entity_ref = ANY($1::text[]) AND ${WAITS("r")}
       ORDER BY r.created_at`,
     [entityRefs],
   );
@@ -266,14 +270,22 @@ async function closeRequest(client, id) {
  * The open request an inbound message answers, by the Message-IDs it
  * references. A reply names the message it answers in In-Reply-To and the
  * whole conversation in References, so either is enough.
+ *
+ * The request remembers the id WE wrote; Gmail sends under its own, and that is
+ * the one a reply names. The sent email in Mail carries both, so what the reply
+ * names is looked up there first (31/12/2026).
  */
 async function requestAnswered(client, messageIds) {
   const ids = (messageIds || []).filter(Boolean).map(String);
   if (!ids.length) return null;
   const { rows } = await client.query(
-    `SELECT request_id, entity_ref, party_kind, party_id::text AS party_id, document_type_ids, requested_by
+    `WITH named AS (
+       SELECT unnest($1::text[]) AS id
+       UNION SELECT unnest(m.message_id_header || COALESCE(m.alt_message_ids, '{}')) FROM email_message m
+              WHERE m.message_id_header = ANY($1::text[]) OR m.alt_message_ids && $1::text[])
+     SELECT request_id, entity_ref, party_kind, party_id::text AS party_id, document_type_ids, requested_by
        FROM compliance_doc_request
-      WHERE status <> 'CLOSED' AND message_ids && $1::text[]
+      WHERE status <> 'CLOSED' AND message_ids && ARRAY(SELECT id FROM named WHERE id IS NOT NULL)
       ORDER BY created_at DESC
       LIMIT 1`,
     [ids],
@@ -397,7 +409,7 @@ async function closePortalRequestsFor(client, { clientId, documentTypeId, review
 /** Whether a file that came back for this request still waits for somebody to look at it. */
 async function hasPending(client, requestId) {
   const { rows } = await client.query(
-    "SELECT 1 FROM compliance_doc_received WHERE request_id = $1 AND status = 'PENDING' LIMIT 1",
+    `SELECT 1 FROM compliance_doc_received r WHERE r.request_id = $1 AND ${WAITS("r")} LIMIT 1`,
     [requestId],
   );
   return rows.length > 0;

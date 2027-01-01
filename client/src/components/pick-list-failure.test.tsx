@@ -52,7 +52,7 @@ describe("CurrencySelect", () => {
     const select = screen.getByRole("combobox", { name: "Currency" });
     await untilOffered(select, "Couldn't load currencies");
     expect(select).toHaveAttribute("aria-invalid", "true");
-    expect(select).toHaveAttribute("title", "No permission for MOD-08.view");
+    expect(select).toHaveAttribute("title", "You do not have the right to do this in Master Data: Currencies. Ask an administrator.");
   });
 
   it("keeps a saved currency on screen when the list could not be read", async () => {
@@ -79,7 +79,7 @@ describe("DictionaryFinder", () => {
     });
     await search();
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the dictionary.");
-    expect(screen.getByRole("alert")).toHaveTextContent("No permission for MOD-08.view");
+    expect(screen.getByRole("alert")).toHaveTextContent("You do not have the right to do this in Master Data: Currencies. Ask an administrator.");
     expect(screen.queryByText(/No line matches/)).toBeNull();
   });
 

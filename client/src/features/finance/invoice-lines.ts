@@ -8,9 +8,11 @@
  * (src/shared/finance/line-vat.js). The window shows the charge's own until then.
  */
 import { lineMoney, rounding } from "@shared";
+import { boxName } from "@/lib/container-types";
+import { lineName } from "@/lib/dict-label";
 import * as fin from "@/lib/finance-api";
 import type { DictSearchHit } from "@/lib/masterdata-api";
-import { storedSupplierVat } from "@/lib/supplier-vat";
+import { NO_SUPPLIER_VAT, storedSupplierVat } from "@/lib/supplier-vat";
 import { useResource } from "@/lib/use-resource";
 import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
 import { asksVatReason, rateOf, vatOfCharge, type CompanyVat, type VatCode } from "@/lib/vat";
@@ -49,6 +51,33 @@ export function codeOf(l: InvoiceLine, { codes, company }: InvoiceVat): string |
   if (l.is_disbursement) return null;
   return l.tax_code_id !== undefined ? l.tax_code_id : (vatOfCharge(l, codes, company)?.tax_code_id ?? null);
 }
+
+/** A line as it is kept, read back into the form: one of the draft, or one the client accepted (INV-63). */
+export const lineRead = (l: fin.StoredInvoiceLine, decimals: number): InvoiceLine => ({
+  dictionary_item_id: l.dictionary_item_id ? String(l.dictionary_item_id) : "",
+  // The UNIT price and the quantity, read back as stored: not the extended
+  // line_ht, which a re-save turned into one unit at the total.
+  qty: l.qty !== undefined && l.qty !== null ? String(Number(l.qty)) : "1",
+  amount:
+    l.unit_price !== undefined && l.unit_price !== null
+      ? String(Number(l.unit_price))
+      : l.line_ht !== undefined && l.line_ht !== null
+        ? String(l.line_ht)
+        : "",
+  is_disbursement: !!l.is_disbursement,
+  ...(l.is_disbursement ? storedSupplierVat(l.supplier_vat_amount, { qty: l.qty ?? 1, unit_cost: l.unit_price }, decimals) : NO_SUPPLIER_VAT),
+  // In the reader's language, as the quotation shows it.
+  label: lineName(l),
+  // Read back so a re-save does not silently strip the equipment tag off every line.
+  container_type_ref_id: l.container_type_ref_id ? String(l.container_type_ref_id) : undefined,
+  container_type_label: boxName(l) || undefined,
+  client_heading: l.client_heading ? String(l.client_heading) : null,
+  tax_code_id: l.tax_code_id ? String(l.tax_code_id) : typeof l.vat_reason === "string" ? null : undefined,
+  vat_reason: l.vat_reason,
+  sale_tax_code_id: l.sale_tax_code_id,
+  sale_tax_rate_percent: l.sale_tax_rate_percent,
+  line_ht: l.line_ht,
+});
 
 const moneyOf = (l: InvoiceLine) => ({ ...l, qty: l.qty ?? "1", unit_price: l.amount });
 export const amountOf = (l: InvoiceLine, decimals: number) => lineMoney.lineAmount(moneyOf(l), decimals);

@@ -401,12 +401,18 @@ const WORDS = {
     },
   },
   "delivery_note.created": {
-    head: [["A delivery note was drafted for {client}", "Un bon de livraison est préparé pour {client}"], ["A delivery note was drafted", "Un bon de livraison est préparé"]],
+    head: [["{A} was drafted", "{A} est préparé"], ["A delivery note was drafted", "Un bon de livraison est préparé"]],
     lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
   },
   "transit_order.created": {
-    head: [["A transit order was drafted for {client}", "Un ordre de transit est préparé pour {client}"], ["A transit order was drafted", "Un ordre de transit est préparé"]],
+    head: [["{A} was drafted", "{A} est préparé"], ["A transit order was drafted", "Un ordre de transit est préparé"]],
     lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
+  },
+  // To whoever approved it last (notify-approvals.js, onReopened).
+  "transit_order.unlocked": {
+    head: [["The transit order you approved for {client} was unlocked", "L'ordre de transit approuvé pour {client} est déverrouillé"], ["A transit order you approved was unlocked", "Un ordre de transit que vous avez approuvé est déverrouillé"]],
+    lead: [["{actor} unlocked it so that it can be changed, for the reason below. It will come back for approval.", "{actor} l'a déverrouillé pour qu'il soit modifié, pour la raison ci-dessous. Il repassera en approbation.", "reason"], ["It was opened again to be changed. It will come back for approval.", "Il est de nouveau ouvert pour être modifié. Il repassera en approbation."]],
+    go: ["Open the Order", "Ouvrir l'ordre"],
   },
   "transit_order.signed": {
     contact: true,
@@ -419,6 +425,11 @@ const WORDS = {
     head: [["{client} refused to sign your transit order", "{client} refuse de signer votre ordre de transit"], ["A client refused to sign your transit order", "Un client refuse de signer votre ordre de transit"]],
     lead: [["This is the reason they gave. Correct the order: it keeps its number, is approved again, and goes back to them.", "Voici la raison donnée. Corrigez l'ordre\u00a0: il garde son numéro, repasse en approbation, puis repart chez le client.", "reason"], ["They gave no reason. Call them, correct the order, and send it again.", "Aucune raison n'est donnée. Appelez-les, corrigez l'ordre, puis renvoyez-le."]],
     go: ["Correct the Order", "Corriger l'ordre"],
+  },
+  "delivery_note.unlocked": {
+    head: [["The delivery note you approved for {client} was unlocked", "Le bon de livraison approuvé pour {client} est déverrouillé"], ["A delivery note you approved was unlocked", "Un bon de livraison que vous avez approuvé est déverrouillé"]],
+    lead: [["{actor} unlocked it so that it can be changed, for the reason below. It will come back for approval.", "{actor} l'a déverrouillé pour qu'il soit modifié, pour la raison ci-dessous. Il repassera en approbation.", "reason"], ["It was opened again to be changed. It will come back for approval.", "Il est de nouveau ouvert pour être modifié. Il repassera en approbation."]],
+    go: ["Open the Note", "Ouvrir le bon"],
   },
   "delivery_note.delivered": {
     contact: true,

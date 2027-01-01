@@ -7,9 +7,10 @@
  * a dead one. The audit's Phase 2 deliverable is a "build a new screen" guide
  * "verified by a test asserting the example compiles and renders".
  *
- * `DocumentedListScreen` below is the §3.2 example from that doc, transcribed.
- * If someone changes ListPage's API without updating the guide, this fails —
- * which is the only mechanism that keeps a doc honest.
+ * The §3.2 example of that doc is transcribed in `list-rule.test.tsx`: a list the
+ * server searches, counts and pages. `DocumentedListScreen` below is the shorter
+ * kind, held whole in memory, and holds `ListPage` itself: its header and its
+ * four states.
  */
 import * as React from "react";
 import { describe, it, expect, vi } from "vitest";
@@ -65,7 +66,7 @@ const columns: Column<Invoice>[] = [
   { key: "due_on", label: "Due", render: (r) => dateFmt(r.due_on) },
 ];
 
-/** The doc's §3.2 example, transcribed. Keep these in step. */
+/** A short list, narrowed in the browser. */
 function DocumentedListScreen({
   rows,
   error = null,

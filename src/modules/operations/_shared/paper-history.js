@@ -25,6 +25,8 @@ const KINDS = {
   // Each paper has a column of its own for its number.
   issued: ["NUMBERED", "ot_number", "doc_number"],
   unlocked: ["UNLOCKED", "reason"],
+  // Before the steps of its file were done, by the CEO (delivery note, 16701).
+  let_through: ["LET_THROUGH", "reason"],
   corrected: ["NEW_VERSION", "reason"],
   sent: ["SENT", "to"],
   mail_failed: ["NOT_SENT", "to"],

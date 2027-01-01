@@ -9,6 +9,7 @@ const {
 // The maps below live in @praxis/shared so the screens offer exactly the buttons
 // these routes accept (rules/transition-actions.js).
 const { transitionActions } = require("@praxis/shared");
+const { namedByChain } = require("../../../services/workflow/unlock-deciders");
 const controller = require("./costing.controller");
 const validator = require("./costing.validator");
 const MODULE = "MOD-46";
@@ -90,7 +91,7 @@ router.post(
   "/:id/unlock",
   validator.unlock,
   requireTransitionPermission(MODULE, UNLOCK_ACTION, { field: "action" }),
-  requireTransitionCapability(UNLOCK_CAPABILITY, { field: "action" }),
+  requireTransitionCapability(UNLOCK_CAPABILITY, { field: "action", unless: namedByChain("costing") }),
   controller.unlock,
 );
 module.exports = { basePath: "/costings", feature: "costing", router };

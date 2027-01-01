@@ -2281,6 +2281,8 @@ async function storeOutbound(client, conn, m) {
     email_identity_id: conn.email_identity_id,
     external_message_id: m.externalMessageId,
     message_id_header: m.messageIdHeader || null,
+    // The id we wrote, when the provider sent under another: see thread.repo `sentUnder`.
+    alt_message_ids: m.writtenAs && m.messageIdHeader && m.writtenAs !== m.messageIdHeader ? [m.writtenAs] : null,
     direction: "OUT",
     folder: "SENT",
     from_address: conn.email_address,

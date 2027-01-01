@@ -61,7 +61,7 @@ drawn as a shipping lane.
 | ---------------- | ----------------------------------------- | ---------------------------------- |
 | Movement         | Files with endpoints or a transport leg   | The map                            |
 | Activity         | Files that record work at a place         | "Not on the map"                   |
-| Needs a location | Files naming a place that is not verified | "Not on the map", exceptions first |
+| Needs a location | Files naming a place that is not verified, and files with no port of loading when their service asks for one | "Not on the map", exceptions first |
 
 All three are computed **server-side over the whole filtered set**, not from the
 visible page. A count derived from 50 rows would say "2 files need a location" on

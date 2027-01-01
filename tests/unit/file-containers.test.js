@@ -144,6 +144,17 @@ describe("saving the list", () => {
     expect(client.writes).toEqual(["BEGIN", "ROLLBACK"]);
   });
 
+  it("keeps a number the file has had with six digits, and refuses a new one like it", async () => {
+    const held = [line("l1", HC, 3, [unit("u1", "MSKU123456")])];
+    const client = fakeClient({ held });
+    await service.replace(client, { dossierId: "d1", lines: [line("l1", HC, 3, [{ ...unit("u1", "MSKU123456"), seal_no: "SL-1" }, unit(null, "CSQU3054383")])] });
+    expect(client.writes.at(-1)).toBe("COMMIT");
+    const again = fakeClient({ held });
+    await expect(service.replace(again, { dossierId: "d1", lines: [line("l1", HC, 3, [unit("u1", "MSKU123457")])] }))
+      .rejects.toMatchObject({ code: "CONTAINER_NUMBER", status: 422 });
+    expect(again.writes).toEqual(["BEGIN", "ROLLBACK"]);
+  });
+
   it.each(["COMPLETED", "CANCELLED"])("a %s file no longer changes", async (status) => {
     await expect(service.replace(fakeClient({ status }), { dossierId: "d1", lines: FILE })).rejects.toMatchObject({ code: "LOCKED" });
   });
@@ -176,8 +187,18 @@ describe("what the window and the server both refuse", () => {
     expect(issues({ lines: [{ container_type_ref_id: "", qty: 0, units: [{ container_no: "ABC" }] }] })).toEqual([
       ["lines.0.container_type_ref_id", "Choose a container type."],
       ["lines.0.qty", "Enter how many there are, from 1 to 1,000."],
-      ["lines.0.units.0.container_no", "A container number is four letters and seven digits, like MSKU1234565."],
     ]);
+  });
+
+  /** OPS-15: six digits passed, and the port refused the paper. */
+  it("a container number has all its seven digits, unless the file already holds it as it is", () => {
+    const found = (no, held) => fileContainers.problems([{ qty: 1, units: [{ container_no: no }] }], held).map((p) => [p.code, p.line, p.unit, p.field, p.message]);
+    const refused = [["CONTAINER_NUMBER", 0, 0, "container_no", "A container number is four letters and seven digits, like MSKU1234565."]];
+    for (const no of ["MSKU123456", "MSKU12345678", "MSK1234565", "1234565"]) expect(found(no)).toEqual(refused);
+    expect(found("msku 123456-5")).toEqual([]);
+    expect(found("MSKU123456", ["MSKU123456"])).toEqual([]);
+    expect(found("MSKU123457", ["MSKU123456", null])).toEqual(refused);
+    expect(validator.schemas.addNumber.safeParse({ container_no: "MSKU123456", container_type_ref_id: HC }).success).toBe(false);
   });
 
   it("keeps the ids, and a number without its spaces", () => {
@@ -196,6 +217,7 @@ describe("what the window and the server both refuse", () => {
   it("knows a slip of the finger from its check digit, and still accepts the number", () => {
     expect(containerNumber.checkDigitFits("CSQU3054383")).toBe(true);
     expect(containerNumber.checkDigitFits("CSQU3054384")).toBe(false);
+    expect(["CSQU3054383", "CSQU3054384", "CSQU305438"].map(containerNumber.isDoubtful)).toEqual([false, true, false]);
     expect(issues({ lines: [{ container_type_ref_id: HC, qty: 1, units: [{ container_no: "CSQU3054384" }] }] })).toEqual([]);
   });
 });

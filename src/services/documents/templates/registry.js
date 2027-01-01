@@ -10,6 +10,7 @@
 
 const k = require("./kit");
 const { advanceOf } = require("./priced-document");
+const { rateText } = require("./vat-amounts");
 const invoiceDocument = require("./invoice-document");
 const invoiceBillsDocument = require("./invoice-bills-document");
 const receiptDocument = require("./receipt-document");
@@ -437,6 +438,8 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
     // When the containers do not share one date (extra_charge_simulation.document.js).
     last_leave_on: k.dateFmt(data.last_leave_on) || "",
     first_free_until: k.dateFmt(data.first_free_until) || "",
+    // The shipping line's estimated discount, already off the total.
+    discount_rate: data.discount && Number(data.discount.percent) > 0 ? rateText(Number(data.discount.percent), language) : "",
     original_ref: data.original_ref || "",
     total: amount(totals.total_ttc ?? data.total),
     amount: amount(data.amount),

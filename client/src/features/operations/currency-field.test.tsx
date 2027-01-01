@@ -69,7 +69,7 @@ describe("the operations currency field", () => {
     const select = screen.getByRole("combobox", { name: "Declared currency" });
     await untilOffered(select, "Couldn't load currencies");
     expect(select).toHaveAttribute("aria-invalid", "true");
-    expect(select).toHaveAttribute("title", "No permission for MOD-08.view");
+    expect(select).toHaveAttribute("title", "You do not have the right to do this in Master Data: Currencies. Ask an administrator.");
   });
 
   it("keeps a saved currency on screen when the list could not be read", async () => {

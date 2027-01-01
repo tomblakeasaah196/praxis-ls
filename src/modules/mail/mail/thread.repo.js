@@ -37,6 +37,7 @@
 const { updateOne, getById } = require("../../../shared/db/query-helpers");
 const { atomically } = require("../../../shared/db/tx");
 const visibility = require("../triage/visibility");
+const { asSystem } = require("../../../shared/db/viewer");
 const { UNKNOWN_SENDER } = require("./sender");
 const setAside = require("./set-aside");
 
@@ -594,9 +595,9 @@ const insertMessage = async (client, row) => {
         subject, body_html, body_text, body_preview, in_reply_to, references_header,
         size_bytes, has_attachment, sent_via, origin_user_id, origin_send_point, received_at,
         body_html_original, body_policy, thread_index, thread_index_guid, bcc_address,
-        duplicate_of, set_aside_thread_id, set_aside_reason, set_aside_at)
+        duplicate_of, set_aside_thread_id, set_aside_reason, set_aside_at, alt_message_ids)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,
-        $30::uuid, $31::uuid, $32, CASE WHEN $32::text IS NOT NULL THEN now() END)
+        $30::uuid, $31::uuid, $32, CASE WHEN $32::text IS NOT NULL THEN now() END, $33::text[])
      ON CONFLICT (email_connection_id, external_message_id) WHERE external_message_id IS NOT NULL DO NOTHING
      RETURNING email_message_id, email_thread_id, received_at`,
     [at.threadId, row.email_connection_id, row.email_identity_id || null,
@@ -612,7 +613,7 @@ const insertMessage = async (client, row) => {
      row.received_at || new Date(),
      row.body_html_original || null, Number.isInteger(row.body_policy) ? row.body_policy : null,
      row.thread_index || null, row.thread_index_guid || null, row.bcc_address || [],
-     row.duplicate_of || null, at.asideFrom, at.reason],
+     row.duplicate_of || null, at.asideFrom, at.reason, row.alt_message_ids || null],
   ).then((r) => r.rows[0] || null);
 };
 
@@ -803,12 +804,26 @@ const findMessageByExternal = (client, connectionId, externalMessageId) =>
   ).then((r) => r.rows[0] || null);
 
 /**
+ * A sent email takes the Message-ID the server filed it under, and keeps the
+ * one we wrote in `alt_message_ids` (31/12/2026). What was sent for a record, a
+ * document request for one, is remembered by OUR id; a reply names the
+ * server's. Overwriting ours left nothing to join the two by, so a client's
+ * answer was never recognised as the answer.
+ */
+const sentUnder = (id) => `
+            alt_message_ids = CASE
+              WHEN ${id}::text IS NULL OR message_id_header IS NULL OR message_id_header = ${id} THEN alt_message_ids
+              ELSE ARRAY(SELECT DISTINCT i FROM unnest(COALESCE(alt_message_ids, '{}') || message_id_header) AS i
+                          WHERE i <> '' AND i <> ${id} ORDER BY i) END,
+            message_id_header = COALESCE(${id}, message_id_header)`;
+
+/**
  * Correct the Message-ID recorded for something Praxis sent (MBX-05): the one
  * the provider sent under, which a reply names. Only ever for our own mail.
  */
 const setSentMessageId = (client, messageId, messageIdHeader) =>
   client.query(
-    `UPDATE email_message SET message_id_header = $2
+    `UPDATE email_message SET ${sentUnder("$2")}
       WHERE email_message_id = $1 AND direction = 'OUT'
         AND message_id_header IS DISTINCT FROM $2`,
     [messageId, messageIdHeader],
@@ -862,8 +877,7 @@ const relocateMessage = (client, messageId, { folder, providerPath = null, direc
  */
 const adoptLocalSend = (client, connectionId, { externalMessageId, messageIdHeader, subject, to, receivedAt, providerPath }) =>
   client.query(
-    `UPDATE email_message SET external_message_id = $2, provider_folder = $7,
-            message_id_header = COALESCE(message_id_header, $3)
+    `UPDATE email_message SET external_message_id = $2, provider_folder = $7,${sentUnder("$3")}
       WHERE email_message_id = (
         SELECT m.email_message_id FROM email_message m
          WHERE m.email_connection_id = $1 AND m.direction = 'OUT' AND m.provider_folder IS NULL
@@ -1638,6 +1652,18 @@ async function linkedThread(client, scope, threadId, { userId }) {
   return { ...head[0], messages, names: await namesByAddress(client, messages) };
 }
 
+/**
+ * A lead became a client: its conversations, and those of the rows merged into
+ * it, are the client's from now on. As the system: a conversation behind the
+ * company wall is the client's all the same (ACC-09).
+ */
+const leadBecameClient = (client, { leadId, clientId }) =>
+  asSystem(client, (c) => c.query(
+    `UPDATE email_thread SET entity_ref = 'client:' || $2::text, updated_at = now()
+      WHERE entity_ref IN (SELECT 'lead:' || l.lead_id::text FROM lead l WHERE l.lead_id = $1 OR l.merged_into_lead_id = $1)`,
+    [leadId, clientId],
+  ));
+
 /** One attachment of a linked conversation, for the same readers. */
 const linkedAttachment = (client, scope, attachmentId) =>
   client.query(
@@ -1895,7 +1921,7 @@ module.exports = {
   adoptLocalSend, adoptLegacyCopy, translateExternalIds, externalIdsFor, deleteThreadIfEmpty,
   threadInConnection, threadByKey, joinConversation, plainThread, READABLE,
   conversationCandidates, replyParent, resortSnapshot, applyResort, recomputeThreads, countConversations,
-  streamRules, knownParty, timelineByEntity, lastOnEntity, linkedThreads, linkedThread, linkedAttachment, firstWrittenTo,
+  streamRules, knownParty, timelineByEntity, lastOnEntity, linkedThreads, linkedThread, linkedAttachment, leadBecameClient, firstWrittenTo,
   unknownSenderBatch, setRecoveredSender, partyNameOf,
   headIfVisible, newestToAnswer, lastToAnswer, received, messageHead, UNKNOWN_SENDER, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, secondCopiesOf, deleteSecondCopies, untieSecondCopies,

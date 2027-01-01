@@ -117,6 +117,17 @@ export type AlreadyBilled = { dictionary_item_id: string; billed: number; quoted
 export const listAlreadyBilled = (dossierId: string, invoiceId?: string | null) =>
   tenant<AlreadyBilled[]>(`/final-invoices/already-billed?dossier_id=${encodeURIComponent(dossierId)}${invoiceId ? `&invoice_id=${encodeURIComponent(invoiceId)}` : ""}`);
 
+/** What a new invoice on a file starts with (INV-63): the lines its client
+ *  accepted, less what is billed. `left_out` counts the ones billed already;
+ *  `quotation` is null when the client accepted none. */
+export type ToBill = {
+  quotation: { quotation_id: string; doc_number: string | null } | null;
+  lines: StoredInvoiceLine[];
+  left_out: number;
+};
+export const linesToBill = (dossierId: string, invoiceId?: string | null) =>
+  tenant<ToBill>(`/final-invoices/to-bill?dossier_id=${encodeURIComponent(dossierId)}${invoiceId ? `&invoice_id=${encodeURIComponent(invoiceId)}` : ""}`);
+
 /** `container_type_ref_id` (0663) says which box the charge was for. Absent for
  *  the great majority of lines, which have no equipment dimension. */
 export type InvoiceLineInput = {
@@ -158,6 +169,36 @@ export const submitInvoice = (
   body: { entry_date: string; source_doc_ref?: string },
 ) => tenant(`/final-invoices/${id}/submit`, { method: "POST", body });
 
+/** A line as the server keeps it, on an invoice or on the quotation it bills. */
+export type StoredInvoiceLine = {
+  dictionary_item_id?: string | null;
+  label?: string | null;
+  item_label_en?: string | null;
+  item_label_fr?: string | null;
+  line_ht?: number | string;
+  qty?: number | string | null;
+  unit_price?: number | string | null;
+  is_disbursement?: boolean;
+  supplier_vat_amount?: number | string | null;
+  /** 14130: the family this line prints under, when moved on this invoice. */
+  client_heading?: string | null;
+  tax_code_id?: string | null;
+  /** With no code: text, even empty, when no VAT was chosen; null when nobody said. */
+  vat_reason?: string | null;
+  /** The VAT its charge is sold at. */
+  sale_tax_code_id?: string | null;
+  sale_tax_rate_percent?: number | string | null;
+  container_type_ref_id?: string | null;
+  container_type_code?: string | null;
+  container_type_en?: string | null;
+  container_type_fr?: string | null;
+  container_type_extra?: {
+    teu?: number;
+    size?: string;
+    family?: string;
+  } | null;
+};
+
 export type InvoiceDetail = {
   invoice_id: string;
   entity_id: string;
@@ -168,34 +209,7 @@ export type InvoiceDetail = {
   /** `container_type_*` are joined from the registry on read (0663) — the id to
    *  send back on save, the names to display, `extra` to total the document's
    *  own TEU without a second round-trip. */
-  lines?: Array<{
-    dictionary_item_id?: string | null;
-    label?: string | null;
-    item_label_en?: string | null;
-    item_label_fr?: string | null;
-    line_ht?: number | string;
-    qty?: number | string | null;
-    unit_price?: number | string | null;
-    is_disbursement?: boolean;
-    supplier_vat_amount?: number | string | null;
-    /** 14130: the family this line prints under, when moved on this invoice. */
-    client_heading?: string | null;
-    tax_code_id?: string | null;
-    /** With no code: text, even empty, when no VAT was chosen; null when nobody said. */
-    vat_reason?: string | null;
-    /** The VAT its charge is sold at. */
-    sale_tax_code_id?: string | null;
-    sale_tax_rate_percent?: number | string | null;
-    container_type_ref_id?: string | null;
-    container_type_code?: string | null;
-    container_type_en?: string | null;
-    container_type_fr?: string | null;
-    container_type_extra?: {
-      teu?: number;
-      size?: string;
-      family?: string;
-    } | null;
-  }>;
+  lines?: StoredInvoiceLine[];
   [k: string]: unknown;
 };
 

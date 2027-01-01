@@ -200,4 +200,21 @@ describe("seeded milestone chains", () => {
       expect(sql).toContain(`('${svc}',1,`);
     }
   });
+
+  test("the step that hands the goods over is one of its service's main steps, before the delivery", () => {
+    // 16701: every step up to it is done before a delivery note leaves. A code that is
+    // not in the chain would ask for nothing at all, silently.
+    const rows = [...fs.readFileSync(SEED, "utf8").split("INSERT INTO _ms_hands_over (svc, code) VALUES")[1].split(";")[0].matchAll(/\('([A-Z_]+)',\s*'([A-Z_]+)'\)/g)];
+    expect(rows).toHaveLength(11);
+    const none = SERVICES.filter((svc) => !rows.some((r) => r[1] === svc));
+    expect(none).toEqual(["SEA_FREIGHT_EXPORT", "AIR_FREIGHT_EXPORT", "BUSINESS_REPRESENTATION", "CUSTOMS_BROKERAGE"]);
+    for (const [, svc, code] of rows) {
+      const chain = shippedStages().filter((s) => s.svc === svc);
+      const last = chain.find((s) => s.code === code);
+      expect([svc, Boolean(last)]).toEqual([svc, true]);
+      const asked = chain.filter((s) => s.seq <= last.seq);
+      // Never the goods' own journey: those steps are done after the note.
+      expect(asked.filter((s) => /DELIVERY|^POD$|TERMINAL_EXIT|HAUL|OFFLOADING|GATE_OUT|FILE_CLOSED/.test(s.code))).toEqual([]);
+    }
+  });
 });

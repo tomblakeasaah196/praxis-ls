@@ -623,6 +623,51 @@ d("a quotation and the invoice made from it (real Postgres)", () => {
         expect((await submit(third.invoice_id)).posted.totals).toMatchObject({ subtotal_ht: 3000 });
       }));
 
+      // The accountant has no right on quotations, so the one press there is not theirs (INV-63).
+      describe("what a new invoice on the file starts with", () => {
+        const start = (on, invoiceId = null) => invoices.toBill(c, { dossierId: on.dossierId, invoiceId });
+        const figures = (lines) => lines.map((l) => [l.label, Number(l.qty), Number(l.unit_price)]);
+
+        test("the lines the client accepted, and saved as they are they come to the same invoice", isolated(async () => {
+          const q = await accepted([clearing(1000, { qty: 40, client_heading: "Customs" }), dues(30000, { supplier_vat_amount: 5775 })]);
+          const { quotation, lines, left_out: leftOut } = await start(q);
+          expect(quotation).toMatchObject({ quotation_id: q.id });
+          expect(figures(lines)).toEqual([["Clearance", 40, 1000], ["Port dues", 1, 30000]]);
+          expect(leftOut).toBe(0);
+          expect(lines[0]).toMatchObject({ dictionary_item_id: fee, tax_code_id: std, client_heading: "Customs", is_disbursement: false });
+          expect(lines[1]).toMatchObject({ is_disbursement: true, supplier_vat_amount: expect.anything() });
+          // What it costs us is not for this window.
+          for (const l of lines) expect(Object.keys(l).filter((k) => /cost|margin/.test(k))).toEqual([]);
+          const made = await linesOf((await bill(q, lines)).invoice_id);
+          const { invoice_id: copied } = await quotations.convert(c, { id: q.id, actor });
+          const kept = (rows) => rows.map(({ label, qty, unit_price: price, line_ht: ht, tax_code_id: code, supplier_vat_amount: vat, client_heading: heading }) => ({ label, qty, price, ht, code, vat, heading }));
+          expect(kept(made)).toEqual(kept(await linesOf(copied)));
+        }));
+
+        test("less what is billed: the quantity left of a line billed in part, and no line billed whole", isolated(async () => {
+          const q = await accepted([clearing(1000, { qty: 40 }), dues(30000)]);
+          const { invoice_id: first } = await bill(q, [part(25), dues(30000)]);
+          const next = await start(q);
+          expect(figures(next.lines)).toEqual([["Clearance", 15, 1000]]);
+          expect(next.left_out).toBe(1);
+          await bill(q, next.lines);
+          expect(await start(q)).toMatchObject({ lines: [], left_out: 2 });
+          // The draft being written does not count against itself.
+          expect(figures((await start(q, first)).lines)).toEqual([["Clearance", 25, 1000], ["Port dues", 1, 30000]]);
+        }));
+
+        test("in francs for a quotation in euros, to the franc", isolated(async () => {
+          const q = await accepted([clearing(33.33, { qty: 3 })], { currency: "EUR" });
+          const { lines } = await start(q);
+          const [line] = await linesOf((await bill(q, lines)).invoice_id);
+          expect(Number(line.line_ht)).toBe(Math.round(99.99 * 655.957));
+        }));
+
+        test("nothing when the client accepted nothing", isolated(async () => {
+          expect(await start(await file())).toEqual({ quotation: null, lines: [], left_out: 0 });
+        }));
+      });
+
       test("stop a draft made from the quotation in one click when it is submitted, not when it is made", isolated(async () => {
         const q = await accepted([clearing(100000), dues(30000)]);
         const byHand = await bill(q, [clearing(100000)]);

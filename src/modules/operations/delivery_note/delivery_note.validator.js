@@ -103,6 +103,8 @@ const schemas = {
   // Send for Approval, Withdraw and Send to Client: the rules both papers share.
   approval: filePaper.approval,
   unlock: filePaper.unlock,
+  // Before the steps of its file are done: the CEO's, with a reason (16701).
+  letThrough: filePaper.unlock,
   send: filePaper.send,
 
   transition: z.object({
@@ -140,6 +142,7 @@ module.exports = {
   transition: mw("transition"),
   approval: mw("approval"),
   unlock: mw("unlock"),
+  letThrough: mw("letThrough"),
   send: mw("send"),
   schemas,
 };
