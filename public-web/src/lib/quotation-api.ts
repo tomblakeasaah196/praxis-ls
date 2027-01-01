@@ -14,7 +14,7 @@
  */
 import { publicApi, publicGet } from "./api";
 import type { DocumentPictures } from "@/components/document-pages";
-import type { OriginAnswer, OriginAsked } from "./origin";
+import type { OriginAnswer, OriginAsked } from "@/components/ui/origin-question";
 
 export type QuotationLang = "EN" | "FR";
 export type QuotationStatus = "SENT" | "ACCEPTED" | "CONVERTED" | "REJECTED" | "EXPIRED";

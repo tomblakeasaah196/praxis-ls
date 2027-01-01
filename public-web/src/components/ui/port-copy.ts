@@ -20,6 +20,7 @@ export const en = {
   failed: "The list did not answer.",
   failedPick: "Check your connection and try again.",
   found: "Results: {{count}}",
+  ask: "We only need to know where your goods leave from. If you do not know it yet, say so.",
   unknown: "I do not know it yet",
   unanswered: "Give it here, or tick “I do not know it yet”.",
 } as const;
@@ -40,6 +41,7 @@ export const fr = {
   failed: "La liste n’a pas répondu.",
   failedPick: "Vérifiez votre connexion et réessayez.",
   found: "Résultats : {{count}}",
+  ask: "Il nous manque seulement le lieu de départ de votre marchandise. Si vous ne le connaissez pas encore, dites-le.",
   unknown: "Je ne le sais pas encore",
   unanswered: "Indiquez-le ici, ou cochez « Je ne le sais pas encore ».",
 } as const;

@@ -35,14 +35,16 @@ import {
 } from "@/lib/portal-api";
 import { getLang } from "@/lib/i18n";
 import { money, quantity, dateFmt } from "@/lib/format";
-import { NO_ORIGIN, originAnswer, type OriginAsked } from "@/lib/origin";
 import { cn } from "@/lib/cn";
-import { OriginQuestion } from "@/components/ui/origin-question";
+import { withChunkReload } from "@/lib/report";
+import type { OriginAnswer, OriginAsked } from "@/components/ui/origin-question";
 import { usePageChrome, useOpenChat, useSummary } from "../shell/portal-shell";
 import { IconDisc, Pill, ErrorCard, Shimmer, SkeletonCards, useLoad, useToast, errorText, Busy, ConfirmSheet, RouteLine } from "../ui/kit";
 import { QuoteIcon, CheckCircleIcon, DownloadIcon, CheckIcon, ChatIcon, ChevronLeftIcon, CloseIcon } from "../ui/icons";
 import { SignSheet, DeclineSheet, SignedCard, type OfferAnswerApi } from "./offer-answer";
 import { OFFER_TONE } from "./offers";
+
+const OriginQuestion = React.lazy(withChunkReload(() => import("@/components/ui/origin-question")));
 
 const QUOTATION_ANSWER: OfferAnswerApi = {
   signStart: portalQuotationSignStart,
@@ -282,21 +284,20 @@ export function QuotationPage() {
 function OriginCard({ id, asked, onDone }: { id: string; asked: OriginAsked; onDone: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const [from, setFrom] = React.useState(NO_ORIGIN);
+  const [answer, setAnswer] = React.useState<OriginAnswer | null>(null);
   const [missing, setMissing] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
   async function send() {
-    const answer = originAnswer(from);
     if (!answer) {
       setMissing(true);
-      document.getElementById("offer-origin")?.focus();
+      document.getElementById("origin")?.focus();
       return;
     }
     setBusy(true);
     try {
       await portalQuotationShipment(id, answer);
-      toast(t("portal.offer.originSent"));
+      toast(t("portal.req.sent"));
       onDone();
     } catch (e) {
       toast(errorText(e), "bad");
@@ -307,14 +308,12 @@ function OriginCard({ id, asked, onDone }: { id: string; asked: OriginAsked; onD
 
   return (
     <section className="pt-card grid gap-4 p-5 sm:p-6">
-      <div>
-        <h2 className="pt-section-title">{t("portal.offer.originTitle")}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t("portal.offer.originBody")}</p>
-      </div>
-      <OriginQuestion id="offer-origin" asked={asked} value={from} onChange={setFrom} missing={missing} />
+      <h2 className="pt-section-title">{t("portal.offer.originTitle")}</h2>
+      <React.Suspense fallback={<Shimmer className="h-52 sm:h-40" />}>
+        <OriginQuestion asked={asked} missing={missing} onAnswer={setAnswer} />
+      </React.Suspense>
       <button type="button" className="pt-btn pt-btn-primary sm:justify-self-start" onClick={() => void send()} disabled={busy}>
-        <Busy busy={busy}>{null}</Busy>
-        <span>{t("portal.offer.originSend")}</span>
+        <Busy busy={busy}>{t("portal.share.send")}</Busy>
       </button>
     </section>
   );

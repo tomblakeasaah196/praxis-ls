@@ -257,7 +257,7 @@ describe("the public quotation page", () => {
     it("asks on a later visit too, wants an answer, and sends the port picked", async () => {
       const calls = ask();
       const box = await screen.findByLabelText(L("Port of Loading (POL)"));
-      screen.getByText(en.ship.bodyAsked);
+      screen.getByText(port.ask);
       // No way round it: "I do not know it yet" is the answer of whoever does not.
       expect(screen.queryByRole("button", { name: L(en.ship.skip) })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: L(en.ship.send) }));

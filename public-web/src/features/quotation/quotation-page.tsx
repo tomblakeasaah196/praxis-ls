@@ -30,7 +30,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/field";
 import { DateField } from "@/components/ui/date-field";
-import { NO_ORIGIN, originAnswer, type OriginAsked } from "@/lib/origin";
+import type { OriginAnswer, OriginAsked } from "@/components/ui/origin-question";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState, EmptyState } from "@/components/state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,11 +45,7 @@ import { withChunkReload } from "@/lib/report";
 import { CodeInput } from "@/features/portal/ui/code-input";
 import { SignaturePad } from "@/features/portal/ui/signature-pad";
 
-/** The port field and its search, fetched when the question is asked and not
- *  before: nobody waits for it to read a quotation (check-bundle F-18). */
-const OriginQuestion = React.lazy(
-  withChunkReload(() => import("@/components/ui/origin-question").then((m) => ({ default: m.OriginQuestion }))),
-);
+const OriginQuestion = React.lazy(withChunkReload(() => import("@/components/ui/origin-question")));
 
 /**
  * `/q/:token`: a quotation sent to one recipient, the public link of the lean
@@ -628,7 +624,7 @@ function ShipmentStep({
   onDone: (sent: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const [from, setFrom] = React.useState(NO_ORIGIN);
+  const [leaves, setLeaves] = React.useState<OriginAnswer | null>(null);
   const [missing, setMissing] = React.useState(false);
   const [v, setV] = React.useState({
     cargo_ready_date: "",
@@ -640,14 +636,13 @@ function ShipmentStep({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const set = (k: keyof ShipmentAnswers) => (e: React.ChangeEvent<HTMLInputElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
-  const leaves = origin ? originAnswer(from) : null;
   const given: ShipmentAnswers = { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()]).filter(([, x]) => x !== "")), ...leaves };
   const any = Object.keys(given).length > 0;
 
   async function send() {
     if (origin && !leaves) {
       setMissing(true);
-      document.getElementById("ship-origin")?.focus();
+      document.getElementById("origin")?.focus();
       return;
     }
     setBusy(true);
@@ -666,11 +661,11 @@ function ShipmentStep({
     <div className="grid gap-4">
       <div>
         <h3 className="font-semibold tracking-tight">{t("site.quotation.ship.title")}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{origin ? t("site.quotation.ship.bodyAsked") : t("site.quotation.ship.body")}</p>
+        {origin ? null : <p className="mt-1 text-sm text-muted-foreground">{t("site.quotation.ship.body")}</p>}
       </div>
       {origin ? (
-        <React.Suspense fallback={<Skeleton className="h-28 w-full" />}>
-          <OriginQuestion id="ship-origin" asked={origin} value={from} onChange={setFrom} missing={missing} />
+        <React.Suspense fallback={<Skeleton className="h-52 w-full" />}>
+          <OriginQuestion asked={origin} missing={missing} onAnswer={setLeaves} />
         </React.Suspense>
       ) : null}
       <div className="grid gap-1.5 sm:max-w-xs">

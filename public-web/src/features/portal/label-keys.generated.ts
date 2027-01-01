@@ -26,7 +26,7 @@ export const LABEL_KEYS: LabelKeys = {
   "portal.nav": { not: "label" },
   "portal.noAccess": "title",
   "portal.notify": "blockedTitle email infoTitle push switchLabel test thisDevice title topic.BILLING topic.MESSAGES topic.PROPOSALS topic.QUOTES topic.REQUESTS topic.SHIPMENTS",
-  "portal.offer": { not: "accepted awaiting daysAfterInvoice declined declinedTitle noneHint originBody originSent signAgree sub" },
+  "portal.offer": { not: "accepted awaiting daysAfterInvoice declined declinedTitle noneHint signAgree sub" },
   "portal.passkey": { not: "off offerBody on.face on.finger on.hello on.touch thisDevice" },
   "portal.pay": { not: "moreThanPicked oneCurrency sent" },
   "portal.quote": { not: "detail.added detail.noDocuments detail.toBeDetermined detail.waiting docCount knownHint office.teamHint sent" },

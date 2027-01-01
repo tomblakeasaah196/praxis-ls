@@ -17,7 +17,7 @@
 
 import type { DocumentKind, HinterlandDirection, QuoteCard, QuoteFlow, QuoteService } from "./quote-scope";
 import type { QuoteFormService } from "./services-api";
-import type { OriginAnswer, OriginAsked } from "./origin";
+import type { OriginAnswer, OriginAsked } from "@/components/ui/origin-question";
 import type { PackageSize } from "@praxis/shared/rules/packages";
 import { getLang, tStatic } from "./i18n";
 import { reportLater } from "./report";

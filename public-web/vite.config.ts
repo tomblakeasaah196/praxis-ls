@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { sharedDeep } from "./config/shared-deep";
@@ -34,12 +34,35 @@ const TENANT_HOST = process.env.VITE_TENANT_HOST || "smartls.praxisls.com";
 /** `@praxis/shared/<module>` by deep path — see config/shared-deep.ts. */
 const shared = sharedDeep(__dirname);
 
+/**
+ * Chrome 80 to 90 breaks on `f?.(...a, b)`: an optional call where something
+ * follows a spread. It is the only reason not to send `?.` to them (see
+ * `esbuild` below), so a build that holds one stops and says where.
+ */
+function spreadInOptionalCall(): Plugin {
+  type Node = { type?: string; optional?: boolean; callee?: Node; object?: Node; arguments?: Node[] };
+  const optional = (n?: Node): boolean => !!n && (n.optional === true || optional(n.callee || n.object));
+  const look = (n: Node): boolean =>
+    (n.type === "CallExpression" && !!n.arguments?.slice(0, -1).some((a) => a.type === "SpreadElement") && optional(n)) ||
+    Object.values(n).some((v) => !!v && typeof v === "object" && look(v as Node));
+  return {
+    name: "spread-in-optional-call",
+    apply: "build",
+    renderChunk(code, chunk) {
+      if (look(this.parse(code) as Node)) {
+        this.error(`${chunk.name}: an optional call passes something after a spread, f?.(...a, b). Chrome 80 to 90 breaks on it: test for f first.`);
+      }
+      return null;
+    },
+  };
+}
+
 export default defineConfig({
   // Mounted at the ROOT of the tenant host and served for /public/* and
   // /portal/* only (see the note on the mount in src/server.js), so asset URLs
   // stay absolute-from-root. A build copied to a subpath would need base set.
   base: "/",
-  plugins: [react()],
+  plugins: [react(), spreadInOptionalCall()],
   resolve: { alias: { "@": path.resolve(__dirname, "src"), ...shared.alias } },
   optimizeDeps: { include: shared.optimizeInclude },
   server: {
@@ -66,6 +89,14 @@ export default defineConfig({
     host: "0.0.0.0",
     ...(ALLOWED_HOSTS.length ? { allowedHosts: ALLOWED_HOSTS } : {}),
   },
+  /**
+   * `a?.b` is sent as it is written. Vite's own target names Chrome 87, which
+   * reads it (Chrome 80 does), yet esbuild rewrites every one of them for any
+   * Chrome before 91, because of one rare call those browsers get wrong. That
+   * cost every visitor 0.6 kB of the first load and 2 kB in all. The rare call
+   * is refused below instead (`spreadInOptionalCall`).
+   */
+  esbuild: { supported: { "optional-chain": true } },
   build: {
     outDir: "dist",
     emptyOutDir: true,

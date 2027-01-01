@@ -1113,11 +1113,12 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     sessionStorage.setItem("praxis.portal.token", "tok");
     const { findByText, findByLabelText, getByRole, queryByText } = await mount(`/portal/quotations/${Q}`);
     await findByText(en.offer.originTitle);
-    fireEvent.click(getByRole("button", { name: en.offer.originSend }));
+    await findByText(port.ask);
+    fireEvent.click(getByRole("button", { name: en.share.send }));
     await findByText(port.unanswered);
     expect(answers).toEqual([]);
     fireEvent.click(await findByLabelText(port.unknown));
-    fireEvent.click(getByRole("button", { name: en.offer.originSend }));
+    fireEvent.click(getByRole("button", { name: en.share.send }));
     await waitFor(() => expect(queryByText(en.offer.originTitle)).toBeNull());
     expect(answers).toEqual([{ origin_unknown: true }]);
   });
