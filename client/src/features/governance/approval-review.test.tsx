@@ -378,6 +378,32 @@ describe("Review: deciding", () => {
     expect(await screen.findByText("Your answer is recorded. The next person in the chain decides now.")).toBeInTheDocument();
   });
 
+  // Click tests of 01/01/2027: whoever decides both steps pressed Approve and was
+  // shown Approve again, as if nothing had happened.
+  it.each([
+    ["approved, and the next step is theirs", "approve", { advanced: true, step: { n: 1, of: 2, next: 2 }, next: { yours: true, waits_for: null } }, "Step 1 of 2 approved. Step 2 is yours too."],
+    ["validated, and the next step is theirs", "validate", { advanced: true, step: { n: 1, of: 2, next: 2 }, next: { yours: true, waits_for: null } }, "Step 1 of 2 validated. Step 2 is yours too."],
+    ["somebody else's, by name", "approve", { advanced: true, step: { n: 1, of: 3, next: 2 }, next: { yours: false, waits_for: "Accountant" } }, "Step 1 of 3 approved. It now waits for: Accountant."],
+    ["somebody else's, by name, after a check", "validate", { advanced: true, step: { n: 1, of: 3, next: 2 }, next: { yours: false, waits_for: "Accountant" } }, "Step 1 of 3 validated. It now waits for: Accountant."],
+    ["a second chain, theirs too", "validate", { completed: true, approved: true, next: { yours: true, waits_for: null } }, "Your answer is recorded. The next step is yours too."],
+    ["a second chain, somebody else's", "approve", { completed: true, approved: true, next: { yours: false, waits_for: "Accountant" } }, "Your answer is recorded. It now waits for: Accountant."],
+    ["nobody named", "approve", { advanced: true, step: { n: 1, of: 2, next: 2 }, next: { yours: false, waits_for: null } }, "Your answer is recorded. The next person in the chain decides now."],
+  ])("says what was done and whose turn it is: %s", async (_case, action, answer, said) => {
+    if (action === "validate") tasks.t1 = task("t1", { step_kind: "VALIDATE" });
+    act = () => answer;
+    const user = open("t1");
+    await press(user, action === "validate" ? "Validate" : "Approve");
+    expect(await screen.findByText(said)).toBeInTheDocument();
+  });
+
+  it("says nothing more when that was the last answer", async () => {
+    act = () => ({ completed: true, approved: true, next: null });
+    const user = open("t1");
+    await press(user, "Approve");
+    await screen.findByRole("dialog", { name: /OT-t2/ });
+    expect(screen.queryByText(/Your answer is recorded|Step 1/)).not.toBeInTheDocument();
+  });
+
   // DEL-04: its own page kept the copy from before the decision for half a minute.
   it("has the record that was decided read again, wherever it is on screen", async () => {
     const again = vi.spyOn(openInApp, "invalidateMatching");

@@ -17,12 +17,16 @@
  *    is the last, so it answers SIGNING_PROOF_REQUIRED with the paper to sign,
  *    the approver confirms it is them, and the decision is sent again.
  *
+ * It says what was done and whose turn it is now. The same person may hold the
+ * next step too: without a word, the page offered them Approve again as if
+ * nothing had happened (click tests, 01/01/2027).
+ *
  * And what was decided is read again wherever it is on screen: its page showed
  * the copy from before the decision for half a minute (DEL-04).
  */
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { ApiError, tenant } from "@/lib/api-client";
 import { invalidateMatching } from "@/lib/open-in-app";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
@@ -52,7 +56,34 @@ const OVERRIDE_BUTTON: Record<DecideAction, string> = {
 };
 
 /** What came back: more steps to come, or cleared and, for some papers, signed. */
-type Decided = { advanced?: boolean; entityRef?: string | null; dispatch?: { result?: { signed?: boolean } | null } } | null;
+type Decided = {
+  advanced?: boolean;
+  /** Which step this was, of the ones it goes through. Absent when it was the last. */
+  step?: { n: number; of: number; next: number };
+  /** What the record waits for now: null when nothing does. */
+  next?: { yours: boolean; waits_for: string | null } | null;
+  entityRef?: string | null;
+  dispatch?: { result?: { signed?: boolean } | null };
+} | null;
+
+/** What was done, and whose turn it is. Null when that was the last answer, which the record says itself. */
+function whatNow(done: Decided, action: DecideAction): string | null {
+  if (!done?.advanced && !done?.next) return null;
+  const { step, next } = done;
+  const who = next?.waits_for;
+  const checked = action === "validate";
+  if (next?.yours) {
+    if (!step) return tr("Your answer is recorded. The next step is yours too.");
+    return checked
+      ? tv("Step {{n}} of {{of}} validated. Step {{next}} is yours too.", step)
+      : tv("Step {{n}} of {{of}} approved. Step {{next}} is yours too.", step);
+  }
+  if (!who) return tr("Your answer is recorded. The next person in the chain decides now.");
+  if (!step) return tv("Your answer is recorded. It now waits for: {{who}}.", { who });
+  return checked
+    ? tv("Step {{n}} of {{of}} validated. It now waits for: {{who}}.", { ...step, who })
+    : tv("Step {{n}} of {{of}} approved. It now waits for: {{who}}.", { ...step, who });
+}
 
 export function useDecideApproval(): [
   (task: DecidableTask, action: DecideAction) => Promise<boolean>,
@@ -123,9 +154,8 @@ export function useDecideApproval(): [
       }
       const record = done?.entityRef?.split(":")[1];
       if (record) invalidateMatching(queries, [record]);
-      // More steps to come: the record still reads as waiting, so say that the
-      // answer counted.
-      if (done?.advanced) toast.success(tr("Your answer is recorded. The next person in the chain decides now."));
+      const now = whatNow(done, action);
+      if (now) toast.success(now);
       const signed = done?.dispatch?.result?.signed;
       if (proof && signed) toast.success(tr("Approved and signed."));
       if (proof && signed === false) toast.error(tr("Approved, but your signature could not be put on it. Open it to sign it."));

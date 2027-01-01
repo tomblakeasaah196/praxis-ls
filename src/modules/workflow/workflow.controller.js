@@ -6,8 +6,9 @@ const service = require("./workflow.service");
 const { holdsApprove } = require("./approval-permission");
 const { forCaller, withFacts } = require("./approval-facts");
 const { review } = require("./approval-review");
-const { viewerOf } = require("./pending-approval");
+const { viewerOf, pendingApprovalFor } = require("./pending-approval");
 const signingProof = require("../vault/document_signature/signing-proof.service");
+const { logger } = require("../../config/logger");
 
 const actor = (req) => req.user || { user_id: null };
 
@@ -56,6 +57,23 @@ async function assertStepRefs(req, body = {}) {
       `Unknown ${missing.join(" and ")}: pick from the list rather than sending an id directly.`,
       422,
     );
+  }
+}
+
+/**
+ * What the record waits for now that this answer is given, so the screen can say
+ * it: { yours, waits_for }, or null when nothing waits. Read on the record and
+ * not on the chain: a payment request is two chains, one after the other.
+ * The answer already counts here, so a reading that fails never refuses it.
+ */
+async function nextAfter(req, entityRef) {
+  if (!entityRef) return null;
+  try {
+    const waiting = await pendingApprovalFor(req, entityRef);
+    return waiting && { yours: waiting.may_decide, waits_for: waiting.waits_for };
+  } catch (err) {
+    logger.warn({ err, entity_ref: entityRef }, "[approvals] what comes after this answer could not be read");
+    return null;
   }
 }
 
@@ -199,7 +217,9 @@ module.exports = {
       proof,
       marks,
     }));
-    res.json({ data: result });
+    const entityRef = result.entityRef || (result.task && result.task.entity_ref) || null;
+    const next = result.approved === false ? null : await nextAfter(req, entityRef);
+    res.json({ data: { ...result, entityRef, next } });
   }),
 };
 
