@@ -782,7 +782,7 @@ async function sendBack(client, { before, actor = {}, reason = null, viaChain = 
     if (!viaChain) await decisions.open(client, { entityRef, moduleKey: events.MODULE, label: "Costing approval", notify: false });
     await decisions.settle(client, entityRef, { approved: false, actor, note: reason, notifyRequester: !viaChain });
     const last = returnsOf(await repo.approvalTrail(client, id)).pop();
-    const why = (last && last.reason) || reason;
+    const why = reason || (last && last.reason);
     // Kept as it was refused: the approver is told what was corrected when it comes back (16643).
     await version.keepRefused(client, { costing: before, reason: why, actor });
     await endSigned(client, id, { actor, reason: why });
