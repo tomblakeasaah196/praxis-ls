@@ -907,7 +907,8 @@ function FileSheet() {
     // Something is missing: the server says what, and there is nothing to agree to yet.
     if (s?.blockers?.length || unaccounted.length) return void (await send());
     const grade = s?.grades.accountability;
-    const figures = { spent: money(live.actual, currency), left: money(live.outstanding, currency), cash: money(grade?.amount ?? 0, currency) };
+    const above = s?.totals.spent_above_cash ?? 0;
+    const figures = { spent: money(live.actual, currency), left: money(live.outstanding, currency), cash: money(grade?.amount ?? 0, currency), above: money(above, currency) };
     const ok = await confirm({
       title: tr("Send this reconciliation to Finance?"),
       body:
@@ -915,6 +916,8 @@ function FileSheet() {
           ? tv("{{spent}} was spent. {{cash}} of it is cash paid out that nobody confirmed line by line: sending the sheet confirms it. The figures are locked until Finance settles the file or sends it back.", figures)
           : live.outstanding > 0
           ? tv("{{spent}} was spent, and {{left}} is still to be handed back. The figures are locked until Finance settles the file or sends it back.", figures)
+          : above > 0
+          ? tv("{{spent}} was spent, {{above}} of it above the cash given and paid by the officer. The figures are locked until Finance settles the file or sends it back.", figures)
           : tv("{{spent}} was spent, and all the cash is accounted for. The figures are locked until Finance settles the file or sends it back.", figures),
       confirmLabel: tr("Submit to Finance"),
     });

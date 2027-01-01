@@ -111,6 +111,16 @@ it("leaves out the record the form is about", async () => {
   expect(screen.queryByRole("option", { name: "Ama Mensah" })).toBeNull();
 });
 
+it("says why no supplier is found, and where they are verified", async () => {
+  renderScreen(<SupplierSelect value={null} onChange={() => {}} />, { routes: { "/suppliers": [] } });
+  fireEvent.click(screen.getByRole("button", { name: "Supplier" }));
+  expect((await screen.findAllByText("No matches. Only suppliers who are active, verified and approved are listed.")).length).toBeGreaterThan(0);
+  const link = screen.getByRole("link", { name: "Go to Suppliers" });
+  expect(link).toHaveAttribute("href", "/master/suppliers");
+  // What is typed in the form stays: the list opens beside it.
+  expect(link).toHaveAttribute("target", "_blank");
+});
+
 /** Each register: the address it asks, and what tells two of its rows apart. */
 describe.each([
   { register: "Supplier", Select: SupplierSelect, path: "/suppliers", asks: "/suppliers?usable=1&limit=51", row: { supplier_id: "s-1", name: "Example Haulage" }, reads: "Example Haulage" },

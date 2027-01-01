@@ -401,6 +401,9 @@ function summarise(lines = [], { quotedHt = null, sent = false } = {}) {
     actual_ttc: sum("actual_ttc"),
     returned: sum("returned_amount"),
     outstanding: sum("outstanding"),
+    // Spent beyond the cash somebody took: no advance answers for it, so the
+    // settlement does not hold it, and the sheet says it (01/01/2027).
+    spent_above_cash: sum("advanced") > 0 ? Math.max(0, round2(-sum("outstanding"))) : 0,
     lines: lines.length,
     lines_over_budget: lines.filter((l) => l.over_budget).length,
     reasons_missing: lines.filter((l) => l.reason_missing).length,

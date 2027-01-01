@@ -86,6 +86,7 @@ export function SearchSelect({
   onCreate,
   createLabel,
   noMatch,
+  noMatchLink,
   filter,
   narrow = false,
   queryParam = "q",
@@ -111,6 +112,8 @@ export function SearchSelect({
   /** What to say when nothing matches, where there is more to say than that: who
    *  adds one, and where. */
   noMatch?: string;
+  /** Under it, the way to what is missing. */
+  noMatchLink?: React.ReactNode;
   filter?: (row: Row) => boolean;
   /** For a list that does not search by `?q=`: keep the rows whose label holds
    *  the word. Leave it out where the server searches, because it looks in more
@@ -423,7 +426,10 @@ export function SearchSelect({
           )}
 
           {!loading && empty && !showCreate && !allowFreeText && (
-            <p className="px-3 py-2 text-sm text-muted-foreground">{nothing}</p>
+            <div className="space-y-1 px-3 py-2 text-sm text-muted-foreground">
+              <p>{nothing}</p>
+              {noMatchLink}
+            </div>
           )}
           {allowFreeText && word && (
             <button

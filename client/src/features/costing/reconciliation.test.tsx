@@ -690,6 +690,20 @@ describe("the picture and the statement (PR 3)", () => {
     expect(screen.queryByText(/quoted.*above their real cost/)).toBeNull();
   });
 
+  it("says what was spent above the cash given, and says it again before the sheet goes to Finance", async () => {
+    const user = userEvent.setup();
+    const totals = { ...sheet().totals, disbursed: 400000, actual_ttc: 401500, outstanding: -1500, spent_above_cash: 1500 };
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({ totals, lines: [line({ disbursed: 400000, advanced: 400000, actual_ttc: 401500, actual_source: "TALLY", outstanding: -1500, variance_reason: "One more day at the port" })] })),
+    });
+    await pickFile(user);
+    expect(await screen.findByText("Fully accounted for")).toBeInTheDocument();
+    expect(screen.getByText("1,500 XAF spent above the cash given, paid by the officer.")).toBeInTheDocument();
+    expect(screen.queryByText("What was not spent was handed back.")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Submit to Finance" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("401,500 XAF was spent, 1,500 XAF of it above the cash given and paid by the officer.");
+  });
+
   it("says why a sheet is back with Operations", async () => {
     const user = userEvent.setup();
     renderScreen(<ReconciliationPage />, { routes: routes(sheet({ reject_reason: "The port invoice is missing." })) });

@@ -159,6 +159,24 @@ describe("statementData — one model, two renderings", () => {
     }
   });
 
+  it("says what was spent above the cash given, and who paid it", async () => {
+    const data = await statement.statementData(fakeClient({ grid: [gridRow({ disbursed: 168000, advanced: 168000 })] }), { dossierId: DOSSIER });
+    const { en, fr } = data.findings[1].answer;
+    expect(en.replace(/\s/g, " ")).toBe("Yes, and 1,250 XAF was spent above the cash given, paid by the officer.");
+    expect(fr.replace(/\s/g, " ")).toBe("Oui, et 1 250 XAF ont été dépensés au-delà des espèces remises, payés par l'agent.");
+  });
+
+  it("opens as a spreadsheet, with the same figures as the paper", async () => {
+    const c = fakeClient({ grid: [gridRow({ disbursed: 168000, advanced: 168000 })] });
+    const { buffer } = await statement.statementXlsx(c, { dossierId: DOSSIER });
+    const book = new (require("exceljs").Workbook)();
+    await book.xlsx.load(buffer);
+    const said = new Map();
+    book.eachSheet((sheet) => sheet.eachRow((r) => said.set(String(r.getCell(1).value), r.getCell(2).value)));
+    expect(said.get("Still to account for")).toBe("0");
+    expect(said.get("Spent above the cash given, paid by the officer")).toBe("1250");
+  });
+
   it("falls back to the storage file name when the uploader wrote no note", async () => {
     const c = fakeClient({ docs: [{ ...proofDocs[0], note: null }] });
     const data = await statement.statementData(c, { dossierId: DOSSIER });

@@ -822,6 +822,8 @@ export type ReconTotals = {
   actual_ttc: number;
   returned: number;
   outstanding: number;
+  /** Spent beyond the cash somebody took, which no advance answers for. */
+  spent_above_cash?: number;
   variance: number;
   lines: number;
   lines_over_budget: number;

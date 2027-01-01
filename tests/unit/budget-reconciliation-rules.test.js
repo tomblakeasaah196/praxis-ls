@@ -411,6 +411,19 @@ describe("the footer and the three grades (Q17)", () => {
     expect(grades.accountability.amount).toBe(8000);
   });
 
+  test("what was spent above the cash somebody took is given apart, not lost in 'fully accounted for'", () => {
+    const line = (over) => rules.lineView(row({ line_id: "x", actual_source: "TALLY", disbursed: 400000, advanced: 400000, actual_ttc: 401500, ...over }));
+    const above = (...ls) => rules.summarise(ls).totals.spent_above_cash;
+    expect(above(line())).toBe(1500);
+    expect(rules.summarise([line()]).grades.accountability.key).toBe("ACCOUNTED");
+    expect(above(line({ actual_ttc: 400000 }))).toBe(0);
+    // One purse: what is left of the cash of another line paid for it.
+    expect(above(line(), line({ actual_ttc: 398000 }))).toBe(0);
+    // Paid straight from an account, or by a supplier's invoice: nobody took cash.
+    expect(above(line({ advanced: 0 }))).toBe(0);
+    expect(above(line({ recorded_ttc: 1500 }))).toBe(0);
+  });
+
   test("a percentage of nothing is null, never 0%", () => {
     expect(rules.pct(5, 0)).toBeNull();
     expect(rules.pct(5, 100)).toBe(5);

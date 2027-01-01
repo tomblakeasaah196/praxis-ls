@@ -297,6 +297,19 @@ d("settling the cash of an operations file (real Postgres)", () => {
     expect(costs.map((r) => Number(r.amount)).sort((a, b) => b - a)).toEqual([59625, 40000, 22000]);
   }));
 
+  test("what the holder spent above their cash is said on the sheet, and the books hold the cash alone", () => isolated(async () => {
+    const file = await newFile();
+    await paid(file, pass, [30000], { isCashAdvance: true, from: till });
+    const typed = await svc.sheet.patchLine(c, { ...file.step, costingLineId: file.lineOf(pass).costing_line_id, fields: { actual_ttc: 31500, variance_reason: "One more day at the gate" } });
+    expect(typed.grades.accountability.key).toBe("ACCOUNTED");
+    expect(typed.totals.spent_above_cash).toBe(1500);
+    await receiptOn(file, pass);
+    const before = await balance("5811");
+    const settled = await settle(file);
+    expect(settled.totals.spent_above_cash).toBe(1500);
+    expect((await balance("5811")) - before).toBe(-30000);
+  }));
+
   test("a file budgeted in euros is settled in euros, and its costs, the books and the till are in francs", () => isolated(async () => {
     const file = await newFile({ currency: "EUR", prices: [300, 500, 400] });
     const advance = await paid(file, pass, [300], { isCashAdvance: true, from: till }); // 196,787 francs left the till
