@@ -165,7 +165,8 @@ const ALLOW_LOCAL_SCHEMA = {
   "src/modules/vault/signature_request/signature_request.validator.js":
     "Send for Signature: `signatory`, the person named in the window, is "
     + "`@praxis/shared` partySignatory.named, the rule every Send window and the "
-    + "Signatories tab use. The rest of the request is this API's own, and the "
+    + "Signatories tab use; the choices of the email window are emailWindow.choice "
+    + "(MAI-40). The rest of the request is this API's own, and the "
     + "override cap is read here by tests/security/signature-signing-wiring.",
   // The Learning library: every body is the shared schema. What is local is
   // the ids in the address and ?as=download, which no form posts.
