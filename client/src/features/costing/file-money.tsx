@@ -89,7 +89,7 @@ export function FileMoney({ dossierId, changed, children }: { dossierId: string;
             rowKey={(l) => l.costing_line_id}
             empty={{
               title: tr("No approved costing yet"),
-              hint: tr("The approved costing is the budget of a file. Its lines appear here once it is approved."),
+              hint: tr("A file's budget is its costing. Its lines appear here once it is approved."),
             }}
           />
           <AccessLink to={`/costing/reconciliation?dossier=${dossierId}`} className="inline-block text-sm text-primary-ink underline">
