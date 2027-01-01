@@ -138,11 +138,11 @@ has to approve is also told by email.
 | Start or compute a payroll | Nobody | Yes: compute it again, or **Discard Payroll** |
 | Submit it | The next person who approves | Only if they reject it |
 | Approve it | Whoever submitted it, then everybody who may validate it | Yes: **Reject**, behind the three dots |
-| Validate it | Whoever approves the payment request. The employees are not told, and they can already read their payslip | Yes, while nothing is paid: [cancel it](#pay-cancel) |
-| Pay it in full | Each employee, by email, with the payslip | No: [correct the next payslip](#pay-correct) |
-| Cancel a validated payroll | Nobody, even if people have read their payslip. Tell them yourself | Compute the month again |
+| Validate it | Whoever approves the payment request, and the others who can open Payroll. The employees are not told, and they can already read their payslip | Yes, while nothing is paid: [cancel it](#pay-cancel) |
+| Pay it in full | Each employee, by email, with the payslip. Those who can open Payment Requests are told too | No: [correct the next payslip](#pay-correct) |
+| Cancel a validated payroll | Those who can open Payment Requests, that the request is rejected. Not the employees, even if they have read their payslip: tell them yourself | Compute the month again |
 | Correct a pay, record or change a deduction | Nobody. Tell the person yourself: they see it in My HR or on their next payslip | Yes, until a payroll is validated with it |
-| Approve an advance somebody asked for | The employee, then whoever approves the payment | The approval cannot be taken back. Before the money goes out, [cancel the deduction](#pay-deduction-change) and have its payment request rejected |
+| Approve an advance somebody asked for | The employee, then whoever approves the payment | The approval cannot be taken back. Before the money goes out, [cancel the deduction](#pay-deduction-change): its payment request is rejected by itself |
 | Decline an advance | The employee, with your reason | No. They send a new request |
 
 [Watch: the Payroll page and its rates](video:emp4-pay-and-performance@00:23)
@@ -153,7 +153,7 @@ You type no figures into a payroll. It reads them from the rest of Praxis:
 
 | What | Where it comes from |
 |---|---|
-| Who is on it | Everybody employed for at least one day of the month in that company. A person who is **Pending**, or suspended for the whole month, is not |
+| Who is on it | Everybody employed for at least one day of the month in that company. A person who is **Pending**, or suspended for the whole month, is not. Somebody who starts later this month joins the payroll once they are **Active**: compute it again after their first day. If it was already validated by then, [put the pay they are owed](#pay-correct) on the next one |
 | Base salary and allowances | The **Pay** tab of [their record](#people-record). Somebody who joins, leaves or is suspended during the month is paid for the other days |
 | Unpaid leave | The approved requests, days still to come included. It comes off in working days, the same month |
 | Lateness and absence | [Attendance](#time-charge), only if your company charges for them |
@@ -172,7 +172,7 @@ the month. If the first payroll took too much, the line gives it back.
 2. Press the button on the company's card, such as `Start December 2026 Run`. For another month, press
    **New Run**, pick the **Entity** and the **Month**, then press **Create Run**.
 3. Press **Compute Payslips**. Everybody employed that month gets a payslip.
-4. Read the checks, then the payslips ([Check a Payroll](#pay-check)).
+4. Read the checks, the totals, then the payslips ([Check a Payroll](#pay-check)).
 5. If you change something, a salary or a day of attendance, come back and press **Recompute**. It is the
    main button when the change touches this payroll, and behind the three dots the rest of the time.
 6. Press **Submit for Approval**.
@@ -221,7 +221,8 @@ suspended, left before the month, in another company, or with no company on thei
 
 A green check is fine. An orange one is not always wrong, but somebody should look before it is
 submitted. Press it to see only the people it is about, and **Show Everyone** to come back. The attendance
-check is about everybody, so it cannot be pressed.
+check is about everybody, so it cannot be pressed. A check changes only when the payroll is computed again: after you
+correct something, press **Recompute**.
 
 | Check | What to do when it is orange |
 |---|---|
@@ -233,6 +234,9 @@ check is about everybody, so it cannot be pressed.
 | Withholding | The CNPS and taxes are more than the pay. Open the payslip and see why it is so low |
 | One-off allowance | It has no date, so it was not paid. Give it a date on their page |
 | Advance paid out | The person has not received the money yet, so nothing is taken back |
+
+No check looks at how each person is paid. Before you submit, make sure that each new person has a bank account or a
+mobile money number on their page ([The Pay List](#pay-list)).
 
 Then press a name to read the payslip.
 
@@ -282,8 +286,12 @@ Validating is the moment the month becomes real. It writes the payroll in the le
 accounts, takes this month's part of every advance, and puts your name on every payslip. HR does it, once the
 payroll is approved.
 
+The payslips carry your company's seal, which is its stamp, only if you were given it before you validate. Ask whoever
+manages signatures ([Company Seals](#ws-company-seals)). Without it the payroll is just as valid, and the seal cannot be
+added to these payslips afterwards.
+
 1. Open the payroll. It reads **Approved**.
-2. Press **Validate and Post**, read the total, and confirm.
+2. Press **Validate and Post**, read what it says, and confirm.
 3. Confirm that it is you, with your fingerprint or face, your password, or a code sent by email.
 
 The payroll reads **Validated**. Its payment request is made at the same moment, and waits for approval
@@ -316,12 +324,15 @@ statuses:
 
 | Status of the request | Who acts |
 |---|---|
-| **To validate** | In a new company, the line manager of whoever started the payroll, then the CEO |
+| **To validate** | In a new company, the line manager of whoever submitted the payroll, then the CEO |
 | **To approve** | In a new company, the CEO |
 | **To disburse** | Whoever may pay. In a new company only the CEO can, until the CEO gives somebody in Finance the right to pay, in [Control · Roles](/control/roles) |
 | **Part paid**, **Disbursed** | Nobody: some of the money, or all of it, has gone out |
 
 The payroll becomes **Paid** by itself when the request is paid in full.
+
+The request asks for the net pay only. What is owed to CNPS and to the tax office is written in the accounts, and is not
+paid from here: give the amounts under **Who Is Owed What** to your accountant.
 
 [Watch: asking Finance to pay](video:emp4-pay-and-performance@02:03)
 
@@ -332,8 +343,8 @@ The Pay List says how to pay each person: the bank and the account, the mobile m
 ![The Pay List](shot:pay-list)
 
 1. Open a payroll that is **Validated** or **Paid**, press the three dots, then **Pay List**.
-2. Look for **Not on the employee page**. That person has no account on file: add it on the **Pay** tab of
-   their record, then open the list again.
+2. Look for **Not on the employee page**. That person has no account on file. On their record press **Edit**, fill
+   **Paid By** and the account or the **Mobile Money Number**, and save. Then open the list again.
 3. Press **Download Excel** or **Download PDF**.
 
 **Withheld for Others** names what was taken from somebody for a third party, such as a court attachment.
@@ -350,8 +361,10 @@ Payslips are emailed by themselves when the payroll becomes **Paid**: you have n
 holds no figures: the payslip is attached. **Confirm Receipt** in it lets the person say they received it.
 
 **Payslip Emails** on the page counts those sent and those confirmed, and names the people it could not
-reach. Add their email on their page, then press **Send Payslips**. Only those who have not had theirs
-receive it. In TEST nobody receives anything.
+reach. Praxis uses the **Work Email** of their record, never the **Personal Email**. Add it, then press
+**Send Payslips**. Only those who have not had theirs receive it. In TEST nobody receives anything.
+
+For somebody with no email, open their payslip, press **Payslip PDF**, and print it.
 
 #### Messages You May See
 
@@ -363,7 +376,8 @@ receive it. In TEST nobody receives anything.
 | The payroll was not posted | The ledger refused it, for the reason given. Nothing changed | Give the reason to your accountant, then validate again |
 | Validated. The payslips are not sealed: you have not been given this company's seal. | The payroll is valid. The payslips carry no seal | Ask whoever manages signatures to give you the seal ([Company Seals](#ws-company-seals)) |
 | The Pay List is ready once the payroll is validated. | The figures can still change | Validate first |
-| Not posted to the ledger | The month is validated and is not in the ledger yet | Press **Post to the Ledger** |
+| Not posted to the ledger. This run was validated without its ledger entry. | The month is validated and is not in the ledger yet | Press **Post to the Ledger** |
+| Not posted to the ledger. *Month* is before your books start on *date*. | Your accounts in Praxis start later than this month | Nothing. Your accountant counts it in the opening balances |
 
 ## When a Payroll Is Wrong {#pay-wrong screen=/hr/payroll}
 
@@ -388,7 +402,7 @@ The ledger entry is reversed, the payment request is rejected, the payslips are 
 taken for advances is owed again. The month is **Open**: correct what was wrong, then compute it. It is
 submitted and approved again like any payroll.
 
-Nobody is told, and people may have read a payslip that is no longer there: tell them yourself.
+The employees are not told, and they may have read a payslip that is no longer there: tell them yourself.
 
 If any part of it has already been paid, Praxis refuses. Wait until the payroll reads **Paid**, then
 [correct the next payslip](#pay-correct).

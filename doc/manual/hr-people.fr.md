@@ -9,8 +9,9 @@ passé depuis son arrivée. **Contracts** (« Contrats »), sur la même page, p
 et termine les contrats. **Organisation** dessine qui travaille dans quel département et qui rend compte à qui.
 
 Ce qu'un employé fait lui-même, par exemple envoyer un document que les RH demandent ou signer son propre
-contrat, se trouve dans [My HR](#ws-my-hr). Vous venez de prendre en charge le personnel ? Lisez d'abord
-[Par où commencer](#hr-begin). Un mot que vous ne connaissez pas est dans [Les mots du personnel](#people-words).
+contrat, se trouve dans [My HR](#ws-my-hr). Si votre entreprise démarre seulement avec Praxis, lisez d'abord
+[Par où commencer](#hr-begin). Un mot que vous ne connaissez pas, comme matricule ou période d'essai, est dans
+[Les mots du personnel](#people-words).
 
 ## Qui peut faire quoi {#people-access}
 
@@ -19,13 +20,13 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 
 | Rôle | Ouvre | Peut modifier |
 |---|---|---|
-| CEO | Tout Personnel et RH | Tout |
-| Human Resources | Tout Personnel et RH | Tout dans Personnel et RH : embaucher, modifier, suspendre et mettre fin à l'emploi, les documents, les contrats, et signer pour l'entreprise |
+| CEO (« DG », le directeur général) | Tout Personnel et RH | Tout |
+| Human Resources (« Ressources humaines », les RH) | Tout Personnel et RH | Tout dans Personnel et RH : embaucher, modifier, suspendre et mettre fin à l'emploi, les documents, les contrats, et signer pour l'entreprise |
 | Super Admin, Management (« Comité de direction »), Finance | Tout Personnel et RH | Rien ici : ces rôles consultent. Le Comité de direction et Finance ne voient pas ce que les gens gagnent, ni sur la fiche ni dans un contrat, tant qu'on ne leur a pas donné le droit de voir les salaires |
 | Tous les autres rôles | Leur propre fiche seulement, dans **My HR** (« Mon dossier RH ») | Rien ici |
 
 Trois actions de ces pages relèvent plutôt de Control, parce qu'elles décident qui peut se connecter et
-voir quoi : ouvrir un accès à quelqu'un, ajouter un département et en déplacer un. Elles reviennent au CEO
+voir quoi : ouvrir un accès à quelqu'un, ajouter un département et en déplacer un. Elles reviennent au directeur général
 ou aux personnes à qui votre entreprise confie [les utilisateurs](#ctl-users).
 
 Un bouton que vous ne pouvez pas utiliser n'est pas affiché. Un onglet de la fiche que vous ne pouvez pas
@@ -81,7 +82,7 @@ vous-même.
 |---|---|---|
 | Changez un salaire de base ou une indemnité | Personne. Il n'y a pas non plus d'approbation : la paie suivante le verse | Changez-le de nouveau. Une paie déjà validée ne change pas |
 | Suspendez quelqu'un, ou le réactivez | Personne | Oui, dans l'autre sens. Les jours de suspension restent non payés |
-| Mettez fin à l'emploi de quelqu'un | Personne | Jusqu'au dernier jour, avec **They Are Staying** (« La personne reste »). Après, avec **Bring Back** (« Réintégrer ») |
+| Mettez fin à l'emploi de quelqu'un | Pas la personne. Si son contrat prend fin aussi, les autres personnes qui peuvent ouvrir les contrats | Jusqu'au dernier jour, avec **They Are Staying** (« La personne reste »). Après, avec **Bring Back** (« Réintégrer ») |
 | Demandez un document | La personne, par e-mail et dans Mon dossier RH. Un rappel part tous les 3 jours, 3 fois au plus | Oui, avec **Stop Asking** (« Ne plus demander »). La personne n'est pas prévenue |
 | Acceptez un document | Personne | Corrigez-le ou retirez-le |
 | Refusez un document | La personne, avec le motif | Elle l'envoie de nouveau |
@@ -179,9 +180,9 @@ congés et son pointage commencent. D'ici là, vous pouvez préparer son contrat
 ([Préparer un contrat](#people-contract-new)). Une personne sans date de début reste **Pending** tant que
 vous n'en donnez pas une.
 
-Quelqu'un commence plus tôt que prévu ? Ouvrez sa fiche et appuyez sur **Activate** (« Activer ») : la personne
-acquiert des congés et elle est pointée dès aujourd'hui. Sa paie compte toujours à partir de la date de début :
-corrigez d'abord cette date avec **Edit** (« Modifier »).
+Quelqu'un commence plus tôt que prévu ? Sur sa fiche, appuyez sur **Edit** (« Modifier ») et corrigez la date de
+début : la personne passe toute seule à **Active**. N'appuyez pas seulement sur **Activate** (« Activer ») : ses
+congés, ses présences et sa paie compteraient toujours à partir de l'ancienne date.
 
 Ajouter une personne n'est que la première étape. Voici la suite, et où la faire :
 
@@ -240,7 +241,7 @@ statut se change avec les boutons de la fiche, pas ici.
 
 Une indemnité ne se modifie pas : retirez-la et ajoutez-la de nouveau. Personne ne doit approuver un changement de
 rémunération, et personne n'en est informé : dites-le vous-même à la personne. La paie suivante l'utilise. Si
-cette paie est déjà calculée, appuyez dessus sur **Recompute** (« Recalculer ») ([Préparer le mois](#pay-run)).
+cette paie est déjà calculée, ouvrez-la et appuyez sur **Recompute** (« Recalculer ») ([Préparer le mois](#pay-run)).
 
 [Vidéo : la paie d'une personne](video:emp1-your-people@01:34)
 
@@ -289,11 +290,11 @@ Ce qui s'arrête, et ce qui reste, une fois la personne partie :
 | Les congés non pris | Le nombre de jours reste sur sa fiche. Praxis ne les paie pas : s'ils sont dus, ajoutez-les comme une indemnité pour **One Month Only** avant la dernière paie ([Fixer la rémunération d'une personne](#people-pay)) |
 | Une avance pas entièrement reprise | La dernière paie prend la part habituelle. Le reste est toujours dû, et aucune paie ne le prend ensuite. Pour prendre plus, [modifiez la retenue](#pay-deduction-change) avant la dernière paie |
 | Son accès, si vous l'avez coché | Il se ferme : la personne ne peut plus ouvrir Mon dossier RH ni ses bulletins. Téléchargez d'abord ce dont elle a besoin. Les RH retrouvent chaque bulletin sur sa fiche, sous **Payroll** (« Paie ») |
-| Les demandes qui attendent sa réponse | Les nouvelles vont à la personne suivante. Celle déjà envoyée reste à son nom : le CEO peut y répondre |
+| Les demandes qui attendent sa réponse | Les nouvelles vont à la personne suivante. Celle déjà envoyée reste à son nom : le directeur général peut y répondre |
 | Les personnes qui lui rendent compte | Elles gardent cette personne comme responsable tant que vous n'en nommez pas une autre |
 | Sa fiche, ses documents et son historique | Ils restent |
 
-Personne n'est informé, pas même la personne : dites-le-lui vous-même. Un certificat de travail ou une lettre de
+Praxis ne prévient pas la personne : dites-le-lui vous-même. Un certificat de travail ou une lettre de
 licenciement se prépare [comme un contrat](#people-contract-new).
 
 [Vidéo : quand quelqu'un s'en va](video:emp1-your-people@03:29)
@@ -340,11 +341,11 @@ Une fois l'accès créé, le bouton devient **Open Their Account** (« Ouvrir so
 | Without it they stay Pending: no pay, leave or attendance. | Il n'y a pas de date de début | Donnez la date de début dès qu'elle est convenue |
 | Somebody can't report to themselves | Vous avez choisi la personne comme son propre responsable | Choisissez son responsable |
 | *Name* already reports to this employee, directly or through someone else, so the line would loop | Le responsable choisi travaille sous cette personne | Choisissez quelqu'un d'autre, ou déplacez d'abord cette personne |
-| Your role does not show pay, so it cannot be changed here. | Votre rôle ne voit pas les salaires | Demandez aux RH ou au CEO |
+| Your role does not show pay, so it cannot be changed here. | Votre rôle ne voit pas les salaires | Demandez aux RH ou au directeur général |
 | They started on *date*, so the last working day cannot be earlier | Le dernier jour est avant le premier | Corrigez le dernier jour, ou la date de début |
 | You cannot end your own employment. Ask a colleague in HR | Quelqu'un d'autre doit l'enregistrer | Demandez à un collègue des RH |
 | They have already left. Bring them back first, then record a later last day | Son dernier jour est passé | Appuyez sur **Bring Back**, puis sur **End Employment** |
-| Only a CEO can close a CEO's login | Vous n'êtes pas CEO | Décochez **Close their login**, ou demandez au CEO |
+| Only a CEO can close a CEO's login | Vous n'êtes pas directeur général | Décochez **Close their login**, ou demandez au directeur général |
 | This is the last CEO who can sign in. Give the CEO role to somebody else first, or untick the login | Plus personne ne pourrait diriger la société dans Praxis | Donnez le rôle à quelqu'un d'autre, ou décochez **Close their login** |
 | A driver needs a driving licence on file: its number, and the dates it is valid from and until. | **This person drives** est coché | Saisissez les trois, ou décochez la case |
 | The payroll of that month is already validated, so it cannot pay this. Choose a later month. (« La paie de ce mois est déjà validée et ne peut plus la payer. Choisissez un mois plus tard. ») | Le mois de l'indemnité est passé | Choisissez le mois suivant |
@@ -698,7 +699,7 @@ une étape d'approbation peut être confiée à un département.
 | **Departments** (« Départements »), **Reporting Lines** (« Liens hiérarchiques ») | L'organigramme par département, ou selon qui rend compte à qui |
 | Le champ de recherche | Trouve une personne, un poste ou un département, et y va |
 | **Expand All** (« Tout déplier »), **Collapse All** (« Tout replier ») | Ouvre ou ferme toutes les branches |
-| **Download PDF** (« Télécharger le PDF ») | L'organigramme sur une page, à imprimer ou à envoyer. Un CEO dont les sociétés sont tenues séparées choisit la société à imprimer |
+| **Download PDF** (« Télécharger le PDF ») | L'organigramme sur une page, à imprimer ou à envoyer. Un directeur général dont les sociétés sont tenues séparées choisit la société à imprimer |
 | **Add Department** (« Ajouter un département ») | En ajoute un. Seulement pour ceux qui peuvent modifier les départements |
 | La case d'un département | Son nom, son responsable et les personnes qui s'y trouvent |
 | **No Department** (« Sans département ») | Les personnes dont la fiche ne nomme aucun département |
@@ -707,8 +708,8 @@ Appuyez sur une personne pour voir son statut, son responsable, ceux qui lui ren
 accès. Appuyez sur un département pour voir son code, son responsable, ce à quoi il est rattaché et ses
 membres.
 
-Quand votre groupe tient ses sociétés séparées, un CEO les voit toutes. Les autres ne voient que la leur, avec le
-CEO de l'autre société en haut de l'organigramme et le nom de cette société.
+Quand votre groupe tient ses sociétés séparées, un directeur général les voit toutes. Les autres ne voient que la leur, avec le
+directeur général de l'autre société en haut de l'organigramme et le nom de cette société.
 
 [Vidéo : l'organigramme](video:emp1-your-people@05:34)
 
@@ -729,7 +730,7 @@ responsable qui l'a reçue.
 ### Ajouter ou modifier un département {#people-org-department needs="MOD-67 edit"}
 
 1. {needs="MOD-67 create"} Appuyez sur **Add Department**. Donnez son nom ; le code est proposé. **Sits
-   Under** (« Rattaché à ») est le département au-dessus. Un CEO dont les sociétés sont tenues séparées choisit
+   Under** (« Rattaché à ») est le département au-dessus. Un directeur général dont les sociétés sont tenues séparées choisit
    aussi la sienne sous **Company** (« Société »), ou **Every Company** (« Toutes les entreprises »).
 2. Pour en modifier un, appuyez dessus, puis sur **Rename** (« Renommer »), **Set Head** (« Définir le
    responsable ») ou **Move Department** (« Déplacer le département »). La fenêtre dit ce qui suit : qui peut

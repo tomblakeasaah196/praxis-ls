@@ -104,7 +104,7 @@ explain almost every question you will be asked:
 
 - A bad signal, a place far from the worksite or a new device never refuses a clock-in: it is recorded all the
   same. If something is not right it is marked, or held for you to decide. Only a second clock-in on the same day
-  is refused, with *You have already clocked out today*: [open their shift again](#time-shift).
+  is refused. After *You have already clocked out today*, [open their shift again](#time-shift).
 - The working days and the start of each day are the **Working Hours** on their own record. Without any,
   Praxis takes the opening time of their company. Ten minutes are allowed before a day reads late.
 - A forgotten clock-out closes by itself two hours after the end of the person's day. The shift ends
@@ -129,8 +129,8 @@ every worksite, or from a device nobody has approved ([Clock-In Rules](#time-clo
 The day is worked out again as soon as you decide, and the employee is told. Your answer is final. If you
 rejected by mistake, [change the day](#time-day-change) to **Present**.
 
-You are told when a clock-in is held, by the bell and by email. You are not told when a clock-out is held: look
-at **Held for Approval** each morning.
+Most of the time you are told when a clock-in is held, by the bell and by email. You are not told when the phone sent
+its location a few seconds late, or when a clock-out is held: look at **Held for Approval** each morning.
 
 [Watch: deciding a held clock-in](video:emp3-time-and-conduct@00:55)
 
@@ -636,16 +636,16 @@ File** goes to their record.
 | **Lifted**, **Closed**, **Declined** | Nothing. The case is over. **Declined** means that the sanction was rejected |
 
 Who can see a case: HR, the CEO, Super Admin and Management, in a new company. The employee sees in My HR the queries
-sent to them and the sanctions in force. They never see a sanction that waits for approval, was rejected, or was
+sent to them and their sanctions, even those lifted or over. They never see a sanction that waits for approval, was rejected, or was
 only prepared by Praxis. Their manager sees nothing and is not told.
 
 | When you | Is the employee told? | Can it be undone? |
 |---|---|---|
 | Send a query | Yes, at once, by the bell and on their phone | No. You can only close it |
-| Receive their answer | HR is told | They answer once |
+| Receive their answer | Those who can open Discipline are told | They answer once |
 | Close a case with no sanction | No. Tell them yourself | No |
 | Record a warning, a reprimand or a demotion | Yes, at once | It cannot be changed, only lifted |
-| Record a suspension or a dismissal | Yes, once it is approved | It cannot be changed, only lifted |
+| Record a suspension or a dismissal | Yes: at once if you may approve it, and if not, once it is approved | It cannot be changed, only lifted |
 | Reject a sanction | No. Whoever recorded it is told | Record another one |
 | Lift a sanction | Yes | No |
 | Drop a warning Praxis prepared | No | No |

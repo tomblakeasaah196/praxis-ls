@@ -79,7 +79,7 @@ Most changes on a person's record send no message, not even to the person. Tell 
 |---|---|---|
 | Change a base salary or an allowance | Nobody. There is no approval either: the next payroll pays it | Change it again. A payroll already validated does not change |
 | Suspend somebody, or reactivate them | Nobody | Yes, the same way back. The days suspended stay unpaid |
-| End somebody's employment | Nobody | Until the last day comes, with **They Are Staying**. After it, with **Bring Back** |
+| End somebody's employment | Not the person. If their contract ends too, the others who can open Contracts | Until the last day comes, with **They Are Staying**. After it, with **Bring Back** |
 | Ask for a paper | The person, by email and in My HR. A reminder leaves every 3 days, 3 times at most | Yes, with **Stop Asking**. They are not told |
 | Accept a paper | Nobody | Correct it or take it off |
 | Reject a paper | The person, with the reason | They send it again |
@@ -172,8 +172,9 @@ leave and attendance begin. Until then you can prepare their contract, send it a
 ([Prepare a Contract](#people-contract-new)). A person with no start date stays **Pending** until you
 give them one.
 
-Somebody starts earlier than planned? Open their record and press **Activate**: they earn leave and are on
-attendance from today. Their pay still counts from the start date, so correct that date first with **Edit**.
+Somebody starts earlier than planned? On their record, press **Edit** and correct the start date: they become
+**Active** by themselves. Do not only press **Activate**: their leave, attendance and pay would still count from the
+old date.
 
 Adding a person is the first step only. What comes next, and where:
 
@@ -276,7 +277,7 @@ What stops, and what stays, once they have left:
 | The people who report to them | They keep this person as manager until you name another |
 | Their record, papers and history | They stay |
 
-Nobody is told, not even the person: tell them yourself. A certificate of employment or a termination letter is
+Praxis does not tell the person: tell them yourself. A certificate of employment or a termination letter is
 prepared [like a contract](#people-contract-new).
 
 [Watch: when somebody leaves](video:emp1-your-people@03:29)

@@ -46,7 +46,7 @@ Everything you do to bring in one new person, in order.
 | 5 | [Give a verdict](#hiring-verdict) | Each member of the panel | Everybody who can open Recruitment |
 | 6 | [Write with an offer](#hiring-email), from the template *Job offer* | HR | The candidate, by your email |
 | 7 | [Hire them](#hiring-hire) | HR | Nobody: tell your colleagues yourself |
-| 8 | [Prepare the contract](#people-contract-new) and have it signed | HR, then the two people who sign | Each one by email, when it is their turn |
+| 8 | [Prepare the contract](#people-contract-new) and have it signed | HR, then the two people who sign | The new colleague by email, when you press **Send for Signature**. Ask whoever signs for the company yourself |
 | 9 | [Ask for their papers](#people-papers-request) | HR | The new colleague, by email |
 | 10 | [Set their pay](#people-pay) | HR | Nobody |
 | 11 | [Give them a login](#ctl-user-new) | The CEO | The new colleague, by email |

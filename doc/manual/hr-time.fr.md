@@ -20,8 +20,8 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 
 | Rôle | Ouvre | Peut modifier |
 |---|---|---|
-| CEO | Tout sur ces pages | Tout |
-| Human Resources | Tout sur ces pages | Tout, sauf approuver les congés, ce qu'une entreprise qui démarre laisse au responsable de la personne, puis au CEO : corriger un service ou une journée, annuler une retenue, écrire le règlement intérieur, définir les types de congé, enregistrer et annuler un congé, envoyer une demande d'explication, enregistrer et approuver une sanction |
+| CEO (« DG », le directeur général) | Tout sur ces pages | Tout |
+| Human Resources (« Ressources humaines », les RH) | Tout sur ces pages | Tout, sauf approuver les congés, ce qu'une entreprise qui démarre laisse au responsable de la personne, puis au CEO : corriger un service ou une journée, annuler une retenue, écrire le règlement intérieur, définir les types de congé, enregistrer et annuler un congé, envoyer une demande d'explication, enregistrer et approuver une sanction |
 | Super Admin, Management (« Comité de direction ») | Tout sur ces pages | Rien ici : ces rôles consultent |
 | Finance | Les présences, les congés et le règlement intérieur. Pas Discipline | Rien ici : ce rôle consulte |
 | Le responsable d'une personne | Les demandes de congé de sa propre équipe, dans **Approvals** (« Approbations ») | Sa réponse à chacune |
@@ -31,7 +31,7 @@ Toute personne qui peut approuver sur une page voit aussi **Record Details** («
 demande de congé ou un dossier : qui l'a créé, qui l'a modifié en dernier, et quand.
 
 Personne ne décide pour soi-même. Votre propre service, votre propre congé, une demande d'explication qui
-vous est adressée : quelqu'un d'autre doit s'en charger. Le CEO est la seule exception, et c'est inscrit au
+vous est adressée : quelqu'un d'autre doit s'en charger. Le directeur général est la seule exception, et c'est inscrit au
 [Journal d'audit](#ctl-audit).
 
 ## Les mots du temps et de la conduite {#time-words screen=/hr/attendance}
@@ -133,8 +133,9 @@ approuvé ([Règles de pointage](#time-clock-rules)).
 La journée est recalculée dès que vous décidez, et l'employé est prévenu. Votre réponse est définitive. Si vous avez
 rejeté par erreur, [modifiez la journée](#time-day-change) en **Present** (« Présent »).
 
-Vous êtes prévenu quand une arrivée est mise en attente, par la cloche et par e-mail. Vous n'êtes pas prévenu quand
-c'est un départ : regardez **Held for Approval** chaque matin.
+La plupart du temps, vous êtes prévenu quand une arrivée est mise en attente, par la cloche et par e-mail. Vous ne
+l'êtes pas quand le téléphone a envoyé sa position quelques secondes après, ni quand c'est un départ : regardez
+**Held for Approval** chaque matin.
 
 [Vidéo : décider d'un pointage en attente](video:emp3-time-and-conduct@00:55)
 
@@ -165,7 +166,7 @@ dites-le-lui vous-même.
    |---|---|
    | **Count It** (« Le compter ») | Le pointage compte comme les autres |
    | **Count It and Flag It** (« Le compter et le signaler ») | Il compte, et le registre montre ce qui était inhabituel |
-   | **Hold It for Approval** (« Le mettre en attente ») | Il attend dans **Held for Approval**, et compte dès que les RH ou le CEO l'approuvent |
+   | **Hold It for Approval** (« Le mettre en attente ») | Il attend dans **Held for Approval**, et compte dès que les RH ou le directeur général l'approuvent |
 
 3. Si vous avez choisi de les mettre en attente, lisez la question et appuyez sur **Hold Them** (« Les mettre
    en attente »).
@@ -489,18 +490,18 @@ Appuyez sur une demande pour l'ouvrir. Tout se fait dans sa fenêtre.
 | **Status** (« Statut ») | Où en est la demande, et qui elle attend |
 
 Les demandes viennent des employés eux-mêmes, dans [My HR](#ws-my-hr-leave-requests). Dans une entreprise qui
-démarre, le responsable de la personne répond d'abord, puis le CEO. Les RH sont prévenues de chaque demande et la
+démarre, le responsable de la personne répond d'abord, puis le directeur général. Les RH sont prévenues de chaque demande et la
 suivent ici, sans l'approuver. Votre entreprise peut changer qui répond dans les [Circuits
 d'approbation](#ctl-chains).
 
 | Étape | Qui agit | Où il le trouve | Ce que l'employé voit dans Mon dossier RH |
 |---|---|---|---|
 | 1 | L'employé demande | **My HR** (« Mon dossier RH »), **Leave** (« Congés ») | **Requested** (« Demandé »), et qui la demande attend |
-| 2 | Son responsable répond | La cloche, un e-mail, ou [Approbations](/control/approvals) | Elle attend maintenant le CEO |
-| 3 | Le CEO répond | Pareil | **Approved**, ou **Rejected** avec le motif |
+| 2 | Son responsable répond | La cloche, un e-mail, ou [Approbations](/control/approvals) | Elle attend maintenant le directeur général |
+| 3 | Le directeur général répond | Pareil | **Approved**, ou **Rejected** avec le motif |
 
-Une personne sans responsable passe directement au CEO. Un responsable qui ne répond pas reçoit un rappel après 24
-heures. Après 48, le CEO est prévenu, et peut répondre pour les deux.
+Une personne sans responsable passe directement au directeur général. Un responsable qui ne répond pas reçoit un rappel après 24
+heures. Après 48, le directeur général est prévenu, et peut répondre pour les deux.
 
 > **Important:** Un congé approuvé en TEST n'apparaît pas dans Attendance, car les présences montrent
 > toujours LIVE.
@@ -561,7 +562,7 @@ Pour un collègue qui a demandé par téléphone, ou qui part en mission.
 6. Appuyez sur **Submit Request** (« Soumettre la demande »).
 
 Elle est approuvée comme toutes les autres, mais jamais par la personne qui l'a enregistrée : quand c'est son
-responsable, elle passe directement au CEO. L'employé n'est pas prévenu avant la réponse. Pour reprendre une demande
+responsable, elle passe directement au directeur général. L'employé n'est pas prévenu avant la réponse. Pour reprendre une demande
 enregistrée par erreur, demandez à la personne qui répond de la rejeter.
 
 [Vidéo : enregistrer un congé pour un collègue](video:emp3-time-and-conduct@03:29)
@@ -688,18 +689,18 @@ File** (« Ouvrir le dossier de la personne ») mène à sa fiche.
 | **Sanctioned** (« Sanctionné ») | Rien. Une sanction est en vigueur |
 | **Lifted** (« Levée »), **Closed**, **Declined** (« Refusé ») | Rien. Le dossier est terminé. **Declined** veut dire que la sanction a été rejetée |
 
-Qui peut voir un dossier : les RH, le CEO, Super Admin et Management (« Comité de direction »), dans une entreprise
-qui démarre. L'employé voit dans Mon dossier RH les demandes qui lui sont envoyées et les sanctions en vigueur. Il ne
+Qui peut voir un dossier : les RH, le directeur général, Super Admin et Management (« Comité de direction »), dans une entreprise
+qui démarre. L'employé voit dans Mon dossier RH les demandes qui lui sont envoyées et ses sanctions, même levées ou terminées. Il ne
 voit jamais une sanction qui attend une approbation, qui a été rejetée, ou que Praxis a seulement préparée. Son
 responsable ne voit rien et n'est pas prévenu.
 
 | Quand vous | L'employé est-il prévenu ? | Peut-on revenir en arrière ? |
 |---|---|---|
 | Envoyez une demande d'explication | Oui, aussitôt, par la cloche et sur son téléphone | Non. Vous pouvez seulement la clôturer |
-| Recevez sa réponse | Les RH sont prévenues | Il répond une seule fois |
+| Recevez sa réponse | Ceux qui peuvent ouvrir Discipline sont prévenus | Il répond une seule fois |
 | Clôturez un dossier sans sanction | Non. Dites-le-lui vous-même | Non |
 | Enregistrez un avertissement, un blâme ou une rétrogradation | Oui, aussitôt | Elle ne se modifie pas, elle se lève seulement |
-| Enregistrez une suspension ou un licenciement | Oui, une fois approuvé | Il ne se modifie pas, il se lève seulement |
+| Enregistrez une suspension ou un licenciement | Oui : aussitôt si vous pouvez l'approuver, et sinon une fois approuvé | Il ne se modifie pas, il se lève seulement |
 | Rejetez une sanction | Non. La personne qui l'a enregistrée est prévenue | Enregistrez-en une autre |
 | Levez une sanction | Oui | Non |
 | Abandonnez un avertissement préparé par Praxis | Non | Non |
@@ -773,7 +774,7 @@ enregistrez-en une autre.
 ### Approuver une suspension ou un licenciement {#time-sanction-approve needs="MOD-71 approve"}
 
 Ces deux sanctions demandent quelqu'un qui a le droit d'approuver. Dans une nouvelle entreprise, ce sont le
-CEO et Human Resources : ce qu'ils enregistrent prend effet aussitôt. Pour les autres, le bouton dit **Send
+directeur général et les RH : ce qu'ils enregistrent prend effet aussitôt. Pour les autres, le bouton dit **Send
 for Approval** (« Envoyer pour approbation »), et rien n'arrive à l'employé avant la réponse.
 
 1. Dans **Awaiting Approval**, ouvrez le dossier. ![Une suspension qui attend une approbation](shot:time-sanction-approve)
@@ -829,7 +830,7 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
 |---|---|---|
 | The employee can still answer until *date*. After that you can decide without an answer. | La date limite de réponse n'est pas passée | Attendez, ou dites **Why This Cannot Wait** |
 | The employee has not answered. The sanction records that no answer came. | La date est passée sans réponse | Continuez. Son silence est écrit sur la sanction |
-| This takes effect once the CEO approves it. | Vous pouvez la proposer, pas l'approuver. Toute personne qui peut approuver les sanctions peut répondre, pas seulement le CEO | Appuyez sur **Send for Approval** |
+| This takes effect once the CEO approves it. | Vous pouvez la proposer, pas l'approuver. Toute personne qui peut approuver les sanctions peut répondre, pas seulement le directeur général | Appuyez sur **Send for Approval** |
 | This query already has an answer. | La personne a répondu pendant que vous écriviez | Lisez sa réponse |
 | A sanction already follows this query | Quelqu'un a décidé avant vous | Rouvrez le dossier |
 | This warning has already been issued or dropped. | Un collègue s'en est occupé | Rien |

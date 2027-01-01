@@ -141,11 +141,11 @@ qui doit approuver est aussi informée par e-mail.
 | Lancez ou calculez une paie | Personne | Oui : recalculez-la, ou **Discard Payroll** (« Supprimer la paie ») |
 | La soumettez | La prochaine personne qui approuve | Seulement si elle la rejette |
 | L'approuvez | La personne qui l'a soumise, puis toutes celles qui peuvent la valider | Oui : **Reject** (« Rejeter »), derrière les trois points |
-| La validez | La personne qui approuve la demande de décaissement. Les employés ne sont pas informés, et ils peuvent déjà lire leur bulletin | Oui, tant que rien n'est payé : [annulez-la](#pay-cancel) |
-| La payez en entier | Chaque employé, par e-mail, avec le bulletin | Non : [corrigez le bulletin suivant](#pay-correct) |
-| Annulez une paie validée | Personne, même si des gens ont lu leur bulletin. Dites-le-leur vous-même | Recalculez le mois |
+| La validez | La personne qui approuve la demande de décaissement, et les autres personnes qui peuvent ouvrir la paie. Les employés ne sont pas informés, et ils peuvent déjà lire leur bulletin | Oui, tant que rien n'est payé : [annulez-la](#pay-cancel) |
+| La payez en entier | Chaque employé, par e-mail, avec le bulletin. Les personnes qui peuvent ouvrir les demandes de décaissement sont aussi informées | Non : [corrigez le bulletin suivant](#pay-correct) |
+| Annulez une paie validée | Les personnes qui peuvent ouvrir les demandes de décaissement, que la demande est rejetée. Pas les employés, même s'ils ont lu leur bulletin : dites-le-leur vous-même | Recalculez le mois |
 | Corrigez une paie, enregistrez ou changez une retenue | Personne. Dites-le vous-même à la personne : elle le voit dans Mon dossier RH ou sur son prochain bulletin | Oui, tant qu'une paie n'est pas validée avec |
-| Approuvez une avance demandée | L'employé, puis la personne qui approuve le paiement | L'approbation ne se reprend pas. Avant que l'argent parte, [annulez la retenue](#pay-deduction-change) et faites rejeter sa demande de décaissement |
+| Approuvez une avance demandée | L'employé, puis la personne qui approuve le paiement | L'approbation ne se reprend pas. Avant que l'argent parte, [annulez la retenue](#pay-deduction-change) : sa demande de décaissement est rejetée d'elle-même |
 | Refusez une avance | L'employé, avec votre motif | Non. Il envoie une nouvelle demande |
 
 [Vidéo : la page de la paie et ses taux](video:emp4-pay-and-performance@00:23)
@@ -156,7 +156,7 @@ Vous ne saisissez aucun montant dans une paie. Elle les lit dans le reste de Pra
 
 | Quoi | D'où cela vient |
 |---|---|
-| Qui y figure | Toute personne employée au moins un jour du mois dans cette société. Une personne **Pending** (« En attente »), ou suspendue tout le mois, n'y est pas |
+| Qui y figure | Toute personne employée au moins un jour du mois dans cette société. Une personne **Pending** (« En attente »), ou suspendue tout le mois, n'y est pas. Quelqu'un qui commence plus tard dans le mois entre dans la paie une fois **Active** (« Actif ») : recalculez-la après son premier jour. Si elle était déjà validée, [ajoutez ce qui lui est dû](#pay-correct) sur la suivante |
 | Le salaire de base et les indemnités | L'onglet **Pay** (« Rémunération ») de [sa fiche](#people-record). Une personne qui arrive, part ou est suspendue en cours de mois est payée pour les autres jours |
 | Le congé sans solde | Les demandes approuvées, jours à venir compris. Il est retiré en jours ouvrables, le même mois |
 | Les retards et les absences | [Les présences](#time-charge), seulement si votre entreprise les retient |
@@ -230,7 +230,8 @@ encore en poste, suspendu, parti avant le mois, dans une autre société, ou san
 Un contrôle vert est bon. Un contrôle orange n'est pas toujours une erreur, mais quelqu'un doit regarder
 avant de soumettre. Appuyez dessus pour ne voir que les personnes concernées, puis sur **Show Everyone**
 (« Afficher tout le monde ») pour revenir. Le contrôle des présences concerne tout le monde : on ne peut pas
-appuyer dessus.
+appuyer dessus. Un contrôle ne change que quand la paie est recalculée : après une correction, appuyez sur
+**Recompute** (« Recalculer »).
 
 | Contrôle | Que faire quand il est orange |
 |---|---|
@@ -242,6 +243,9 @@ appuyer dessus.
 | Cotisations et impôts | Ils dépassent la paie. Ouvrez le bulletin et voyez pourquoi elle est si basse |
 | Indemnité ponctuelle | Elle n'a pas de date, donc elle n'a pas été payée. Donnez-lui une date sur la fiche |
 | Avance versée | La personne n'a pas encore reçu l'argent, donc rien n'est repris |
+
+Aucun contrôle ne regarde comment chacun est payé. Avant de soumettre, assurez-vous que chaque nouvelle personne a un
+compte en banque ou un numéro de mobile money sur sa fiche ([La liste de paie](#pay-list)).
 
 Appuyez ensuite sur un nom pour lire le bulletin.
 
@@ -294,8 +298,12 @@ La validation est le moment où le mois devient réel. Elle inscrit la paie en c
 comptes de la société, prend la part du mois de chaque avance et met votre nom sur chaque bulletin. Les RH la
 font, une fois la paie approuvée.
 
+Les bulletins portent le cachet de votre société seulement s'il vous a été confié avant de valider. Demandez-le à la
+personne qui gère les signatures ([Cachets des sociétés](#ws-company-seals)). Sans lui, la paie est tout aussi valable,
+et le cachet ne peut plus être ajouté à ces bulletins ensuite.
+
 1. Ouvrez la paie. Elle indique **Approved**.
-2. Appuyez sur **Validate and Post** (« Valider et comptabiliser »), lisez le total et confirmez.
+2. Appuyez sur **Validate and Post** (« Valider et comptabiliser »), lisez ce qui s'affiche et confirmez.
 3. Confirmez que c'est bien vous, avec votre empreinte ou votre visage, votre mot de passe, ou un code envoyé par
    e-mail.
 
@@ -331,12 +339,15 @@ ces statuts :
 
 | Statut de la demande | Qui agit |
 |---|---|
-| **To validate** (« À valider ») | Dans une entreprise qui démarre, le responsable hiérarchique de la personne qui a lancé la paie, puis le directeur général |
+| **To validate** (« À valider ») | Dans une entreprise qui démarre, le responsable hiérarchique de la personne qui a soumis la paie, puis le directeur général |
 | **To approve** (« À approuver ») | Dans une entreprise qui démarre, le directeur général |
 | **To disburse** (« À décaisser ») | Une personne qui peut payer. Dans une entreprise qui démarre, seul le directeur général le peut, tant qu'il n'a pas donné ce droit à quelqu'un des Finances, dans [Control · Roles](/control/roles) |
 | **Part paid** (« Payée en partie »), **Disbursed** (« Décaissé ») | Personne : une partie de l'argent, ou tout, est partie |
 
 La paie devient **Paid** d'elle-même quand toute la demande est payée.
+
+La demande ne porte que sur le net à payer. Ce qui est dû à la CNPS et aux impôts est inscrit dans les comptes, et n'est
+pas payé d'ici : donnez les montants de **Who Is Owed What** (« Qui reçoit quoi ») à votre comptable.
 
 [Vidéo : demander le paiement aux finances](video:emp4-pay-and-performance@02:03)
 
@@ -349,7 +360,8 @@ espèces.
 
 1. Ouvrez une paie **Validated** ou **Paid**, appuyez sur les trois points, puis sur **Pay List**.
 2. Cherchez **Not on the employee page** (« Absent de la fiche employé »). Cette personne n'a pas de compte
-   au dossier : ajoutez-le dans l'onglet **Pay** (« Rémunération ») de sa fiche, puis rouvrez la liste.
+   au dossier. Sur sa fiche, appuyez sur **Edit** (« Modifier »), remplissez **Paid By** (« Payé par ») et le compte ou
+   le **Mobile Money Number** (« Numéro Mobile Money »), puis enregistrez. Rouvrez ensuite la liste.
 3. Appuyez sur **Download Excel** (« Télécharger en Excel ») ou sur **Download PDF** (« Télécharger le
    PDF »).
 
@@ -368,9 +380,12 @@ L'e-mail ne contient aucun montant : le bulletin est en pièce jointe. **Confirm
 réception »), dans l'e-mail, permet à la personne de dire qu'elle l'a reçu.
 
 **Payslip Emails** (« Envoi des bulletins »), sur la page, compte les bulletins envoyés et confirmés, et
-nomme les personnes qui n'ont pas pu être jointes. Ajoutez leur e-mail sur leur fiche, puis appuyez sur
-**Send Payslips** (« Envoyer les bulletins »). Seules les personnes qui n'ont pas eu le leur le reçoivent.
-En mode TEST, personne ne reçoit rien.
+nomme les personnes qui n'ont pas pu être jointes. Praxis utilise le **Work Email** (« E-mail professionnel ») de
+leur fiche, jamais le **Personal Email** (« E-mail personnel »). Ajoutez-le, puis appuyez sur **Send Payslips**
+(« Envoyer les bulletins »). Seules les personnes qui n'ont pas eu le leur le reçoivent. En mode TEST, personne ne
+reçoit rien.
+
+Pour quelqu'un sans e-mail, ouvrez son bulletin, appuyez sur **Payslip PDF** (« Bulletin PDF »), et imprimez-le.
 
 #### Messages que vous pouvez voir
 
@@ -382,7 +397,8 @@ En mode TEST, personne ne reçoit rien.
 | The payroll was not posted (« La paie n'a pas été comptabilisée ») | La comptabilité l'a refusée, pour la raison donnée. Rien n'a changé | Donnez la raison à votre comptable, puis validez de nouveau |
 | Validated. The payslips are not sealed: you have not been given this company's seal. (« Validé. Les bulletins ne sont pas scellés : le cachet de cette société ne vous a pas été confié. ») | La paie est valable. Les bulletins ne portent pas de cachet | Demandez à la personne qui gère les signatures de vous donner le cachet ([Cachets des sociétés](#ws-company-seals)) |
 | The Pay List is ready once the payroll is validated. | Les montants peuvent encore changer | Validez d'abord |
-| Not posted to the ledger (« Non comptabilisée ») | Le mois est validé et n'est pas encore comptabilisé | Appuyez sur **Post to the Ledger** (« Comptabiliser ») |
+| Not posted to the ledger. This run was validated without its ledger entry. (« Non comptabilisée ») | Le mois est validé et n'est pas encore comptabilisé | Appuyez sur **Post to the Ledger** (« Comptabiliser ») |
+| Not posted to the ledger. *Month* is before your books start on *date*. | Vos comptes dans Praxis commencent après ce mois | Rien. Votre comptable le compte dans les soldes d'ouverture |
 
 ## Quand une paie est fausse {#pay-wrong screen=/hr/payroll}
 
@@ -407,7 +423,7 @@ L'écriture comptable est contre-passée, la demande de décaissement est rejet�
 ce qui avait été pris pour les avances est de nouveau dû. Le mois est **Open** : corrigez ce qui était faux,
 puis calculez-le. Il est soumis et approuvé de nouveau, comme toute paie.
 
-Personne n'est informé, et des gens ont pu lire un bulletin qui n'est plus là : dites-le-leur vous-même.
+Les employés ne sont pas informés, et ils ont pu lire un bulletin qui n'est plus là : dites-le-leur vous-même.
 
 Si une partie en a déjà été payée, Praxis refuse. Attendez que la paie indique **Paid**, puis [corrigez le
 bulletin suivant](#pay-correct).
@@ -473,7 +489,7 @@ Deux colonnes de la liste demandent une explication :
 
 | Colonne | Ce qu'elle dit |
 |---|---|
-| **Money** (« Finances ») | Si la personne a reçu l'argent : **Not Paid Out**, **Payment Asked** (« Paiement demandé », une demande de décaissement attend), **Part Paid Out** (« Versée en partie »), **Paid Out** (« Versée »), ou **Not Needed** (« Non requis ») quand il n'y a rien à remettre, par exemple pour un dommage |
+| **Money** (« Finances ») | Si la personne a reçu l'argent : **Not Paid Out** (« Non versée »), **Payment Asked** (« Paiement demandé », une demande de décaissement attend), **Part Paid Out** (« Versée en partie »), **Paid Out** (« Versée »), ou **Not Needed** (« Non requis ») quand il n'y a rien à remettre, par exemple pour un dommage |
 | **Authority** (« Fondement ») | Ce qui vous permet de prendre l'argent : **On File** (« Enregistré ») quand un fondement juridique est noté, **No Instrument** (« Pas d'acte signé ») sans accord signé, **No Court Order** (« Pas de décision de justice ») sans décision d'un tribunal |
 
 Il y en a sept types :

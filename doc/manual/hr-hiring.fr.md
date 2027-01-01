@@ -19,8 +19,8 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 
 | Rôle | Ouvre | Peut modifier |
 |---|---|---|
-| CEO | Tout sur ces pages | Tout |
-| Human Resources | Tout sur ces pages | Tout : publier un poste, embaucher, terminer une séance, écrire une procédure et créer son PDF, préparer les listes des nouveaux collègues |
+| CEO (« DG », le directeur général) | Tout sur ces pages | Tout |
+| Human Resources (« Ressources humaines », les RH) | Tout sur ces pages | Tout : publier un poste, embaucher, terminer une séance, écrire une procédure et créer son PDF, préparer les listes des nouveaux collègues |
 | Super Admin, Management (« Comité de direction »), Finance | Tout sur ces pages | Rien ici : ces rôles consultent |
 | Tous les autres rôles | Leurs propres formations seulement, dans **My HR** (« Mon dossier RH ») | Rien ici. On peut montrer un candidat à un collègue pendant 14 jours ([Demander l'avis d'un collègue](#hiring-candidate-note)) |
 
@@ -46,10 +46,10 @@ Tout ce que l'on fait pour faire entrer une nouvelle personne, dans l'ordre.
 | 5 | [Donner un avis](#hiring-verdict) | Chaque membre du jury | Tous ceux qui peuvent ouvrir le recrutement |
 | 6 | [Écrire avec une offre](#hiring-email), à partir du modèle *Offre d'emploi* | Les RH | Le candidat, par votre e-mail |
 | 7 | [L'embaucher](#hiring-hire) | Les RH | Personne : prévenez vous-même vos collègues |
-| 8 | [Préparer le contrat](#people-contract-new) et le faire signer | Les RH, puis les deux personnes qui signent | Chacune par e-mail, quand c'est son tour |
+| 8 | [Préparer le contrat](#people-contract-new) et le faire signer | Les RH, puis les deux personnes qui signent | Le nouveau collègue par e-mail, quand vous appuyez sur **Send for Signature** (« Envoyer pour signature »). Demandez vous-même à la personne qui signe pour la société |
 | 9 | [Demander ses documents](#people-papers-request) | Les RH | Le nouveau collègue, par e-mail |
 | 10 | [Fixer sa rémunération](#people-pay) | Les RH | Personne |
-| 11 | [Lui donner un accès](#ctl-user-new) | Le CEO | Le nouveau collègue, par e-mail |
+| 11 | [Lui donner un accès](#ctl-user-new) | Le directeur général | Le nouveau collègue, par e-mail |
 | 12 | [Suivre sa liste](#hiring-checklist) | Les RH, avec ceux qui font chaque étape | Personne : demandez vous-même à chacun |
 
 Le premier jour, sa fiche passe toute seule à **Active** (« Actif »).
@@ -173,8 +173,8 @@ ligne de description, et vous laisse écrire l'annonce.
 ### Ouvrir et publier un poste {#hiring-publish needs="MOD-11 approve"}
 
 Ouvrir un poste indique que vous recrutez. Le publier le met sur votre page carrières, visible par tous. Ouvrir et
-suspendre demandent le droit de modifier. Publier et clôturer demandent le droit d'approuver. Le CEO et Human
-Resources ont les deux. Un poste ouvert ne peut pas redevenir un brouillon.
+suspendre demandent le droit de modifier. Publier et clôturer demandent le droit d'approuver. Le directeur général et
+les RH ont les deux. Un poste ouvert ne peut pas redevenir un brouillon.
 
 1. Choisissez le poste, puis appuyez sur **Open** (« Ouvrir »). Le poste est **Open**, et personne ne le
    voit encore à l'extérieur.
@@ -648,7 +648,7 @@ séance annulée ne revient pas : planifiez-en une autre.
 
 ### Dire qui est venu {#hiring-attendance needs="MOD-18 edit"}
 
-Human Resources ou le CEO coche ceux qui sont venus : l'animateur le leur dit. Rien n'est compté tout seul.
+Les RH ou le directeur général cochent ceux qui sont venus : l'animateur le leur dit. Rien n'est compté tout seul.
 
 1. Ouvrez la séance.
 2. Appuyez sur **Start Session** (« Démarrer la séance ») quand elle commence. C'est facultatif.
@@ -668,7 +668,7 @@ Ce que cela change :
 Personne n'est prévenu quand vous cochez ou terminez. Terminer est définitif : plus personne ne peut être inscrit ni
 retiré.
 
-Terminer ou annuler une séance demande le droit d'approuver, que le CEO et Human Resources ont.
+Terminer ou annuler une séance demande le droit d'approuver, que le directeur général et les RH ont.
 
 [Vidéo : dire qui est venu, sur un téléphone](video:emp2-hiring-and-training@04:14)
 
@@ -765,7 +765,7 @@ derrière les trois points.
    | **Make PDF** (« Créer le PDF ») | Crée le document et le classe. **View** (« Voir ») l'ouvre ensuite. Après une modification, la page indique **The filed PDF is out of date** (« Le PDF classé n'est plus à jour ») : appuyez sur **Make It Again** (« Le refaire ») |
    | **Archive** (« Archiver ») | Elle n'est plus en vigueur et reste dans la liste, marquée **Archived**. **Restore** (« Restaurer ») la fait revenir |
 
-Créer le PDF demande le droit d'approuver, et archiver le droit de supprimer. Le CEO et Human Resources ont les deux.
+Créer le PDF demande le droit d'approuver, et archiver le droit de supprimer. Le directeur général et les RH ont les deux.
 
 Une procédure marquée **Signed** (« Signé ») garde ses mots : **Edit Text** et **Redraft with AI** n'y sont plus, et
 le changement se fait dans une nouvelle version.
@@ -891,7 +891,7 @@ Un plan de succession nomme qui pourrait reprendre un poste clé, et dans combie
    2 ans ») ou **3+ years** (« 3 ans et plus »).
 5. Appuyez sur **Add Plan** (« Ajouter le plan »).
 
-Personne n'est prévenu, et les personnes nommées ne le voient pas. Les RH et le CEO écrivent les plans. Super Admin,
+Personne n'est prévenu, et les personnes nommées ne le voient pas. Les RH et le directeur général écrivent les plans. Super Admin,
 Management (« Comité de direction ») et Finance peuvent les lire. Quand l'une des personnes nommées quitte
 l'entreprise, le plan indique **Left** (« Sorties ») à côté de son nom.
 
