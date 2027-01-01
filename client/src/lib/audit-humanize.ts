@@ -375,6 +375,8 @@ const SPECIALS: Record<string, SpecialText> = {
   "comms.member_left": { text: "You left a channel", kind: "update" },
   "company_seal.holders": { text: "You changed who holds the company seal", kind: "security", sensitive: true },
   "compliance.document_sent_back": { text: "You sent a document back for correction", kind: "reject" },
+  "client.email_paper_matched": { text: "You matched a file received by email to a client's document", kind: "update" },
+  "client.email_paper_dismissed": { text: "You said a file received by email is not a client's document", kind: "update" },
   "contact_enquiry.routed_to_lead": { text: "You turned an enquiry into a lead", kind: "create" },
   "currency.base_set": { text: "You set the base currency", kind: "update" },
   "cycle_count.discrepancy_found": { text: "A stock count found a discrepancy", kind: "update" },

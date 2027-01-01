@@ -502,6 +502,9 @@ export declare namespace compliance {
     { document_type_id: string; document?: clientPortal.AcceptDocument | null }, unknown
   >;
   const sendBack: z.ZodType<{ reason: string }, { reason: string }>;
+  type MatchEmailPaper = { document_type_id: string; issued_on?: string; expires_on?: string; physical_ref?: string };
+  const matchEmailPaper: z.ZodType<MatchEmailPaper, unknown>;
+  const emailPaperParams: z.ZodType<{ partyId: string; attachmentId: string }, unknown>;
 }
 
 /** The shared identity/terms fields of a supplier payload; see ClientBaseShape. */
