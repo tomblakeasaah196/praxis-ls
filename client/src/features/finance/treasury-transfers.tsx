@@ -52,7 +52,7 @@ const COLUMNS = (): Column<api.TreasuryTransfer>[] => [
   {
     key: "doc_number",
     label: tr("Number"),
-    render: (r) => <span className="num font-medium text-foreground">{r.doc_number || tr("Draft")}</span>,
+    render: (r) => (r.doc_number ? <span className="num font-medium text-foreground">{r.doc_number}</span> : <span className="text-muted-foreground">{tr("No number yet")}</span>),
   },
   { key: "route", label: tr("From and To"), render: (r) => transferRoute(r) },
   {

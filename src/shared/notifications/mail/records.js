@@ -544,8 +544,9 @@ const REGISTRY = {
       "treasury_transfer t LEFT JOIN treasury_account s ON s.treasury_account_id = t.source_account_id " +
       "LEFT JOIN treasury_account g ON g.treasury_account_id = t.target_account_id LEFT JOIN person_seen u ON u.user_id = t.submitted_by",
     pk: "t.treasury_transfer_id",
-    cols: { ref: "t.doc_number", amount: "t.amount", currency: "t.currency", source: "s.label", target: "g.label", purpose: short("NULLIF(t.purpose, '')"), on: isoDay("t.planned_on"), by: "u.full_name" },
+    cols: { ref: "t.doc_number", ...CALLED("treasury_transfer"), amount: "t.amount", currency: "t.currency", source: "s.label", target: "g.label", purpose: short("NULLIF(t.purpose, '')"), on: isoDay("t.planned_on"), by: "u.full_name" },
     card: (r, k) => ({
+      ...calledBy(r, ["a treasury transfer", "un virement interne", "le virement interne"], ["Open the Treasury Transfer", "Ouvrir le virement interne"]),
       reference: r.ref, amount: k.money(r.amount, r.currency), by: r.by,
       hero: amountHero(k.say(["Amount", "Montant"]), k.money(r.amount, r.currency)),
       facts: [[["From", "De"], r.source], [["To", "Vers"], r.target], [["For", "Pour"], r.purpose], [["Planned for", "Prévu le"], k.day(r.on)], [["Asked by", "Demandé par"], r.by]],

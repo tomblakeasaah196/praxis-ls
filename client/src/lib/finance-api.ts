@@ -342,6 +342,8 @@ export type FileDeclarationInput = {
   from?: string;
   to?: string;
   due_on?: string;
+  /** Said by whoever was told that an approved return loses its approval when it is worked out again. */
+  lose_approval?: boolean;
 };
 
 export const fileDeclaration = (body: FileDeclarationInput) =>
