@@ -24,11 +24,10 @@ async function update(client, id, fields) {
 
 const STATUSES = ["ACTIVE", "DISPOSED"];
 
-/** What Accounting › Assets counts above its list: how many in each status, and what they cost, whatever status is shown. */
-async function figuresOf(client, { where, params }) {
-  const counts = await countByStatus(client, { column: "a.status", from: "asset a", where, params, statuses: STATUSES });
-  const { rows } = await client.query(`SELECT COALESCE(SUM(a.acquisition_cost), 0)::float AS cost FROM asset a ${where.length ? "WHERE " + where.join(" AND ") : ""}`, params);
-  return { ...counts, cost: rows[0].cost };
+/** What the assets of the list cost together: those of the status shown, like the rows under it. */
+async function costOf(client, where, params) {
+  const { rows } = await client.query(`SELECT COALESCE(SUM(a.acquisition_cost), 0)::float AS cost FROM asset a ${where}`, params);
+  return rows[0].cost;
 }
 
 /** One asset with the company that holds it, for its page. */
@@ -47,9 +46,11 @@ async function list(client, q = {}) {
   const wh = [];
   if (q.entity_id) { params.push(q.entity_id); wh.push("a.entity_id = $" + params.length); }
   if (q.q) { params.push(`%${q.q}%`); wh.push(`(a.label ILIKE $${params.length} OR a.tag ILIKE $${params.length})`); }
-  const figures = await figuresOf(client, { where: [...wh], params: [...params] });
+  // How many in each status, whatever status is shown.
+  const counts = await countByStatus(client, { column: "a.status", from: "asset a", where: [...wh], params: [...params], statuses: STATUSES });
   if (q.status) { params.push(q.status); wh.push("a.status = $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const figures = { ...counts, cost: await costOf(client, where, [...params]) };
   const first = focusFirst(q, params, "a.asset_id");
   params.push(limit, offset);
   const { rows } = await client.query(

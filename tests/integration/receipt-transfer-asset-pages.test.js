@@ -136,7 +136,25 @@ d("the pages of a receipt, a transfer and an asset (real Postgres)", () => {
     const { asset_id: id } = await assets().create(c, { data: machine({ coa_asset_code: account.code }), actor });
     expect(await assets().get(c, id)).toMatchObject({ company_name: expect.any(String), net_book_value: 120000, payment_requests: [] });
     const asked = await at("costing/cash_request/cash_request.service").requestPayment(c, { sourceKind: "ASSET_PURCHASE", sourceId: id, actor });
-    expect((await assets().get(c, id)).payment_requests).toMatchObject([{ cash_request_id: asked.cash_request_id }]);
+    expect(await assets().get(c, id)).toMatchObject({ left_to_request: 0, payment_requests: [{ cash_request_id: asked.cash_request_id }] });
+  }));
+
+  test("an asset whose payment was closed short is asked for the rest, and never for more", isolated(async () => {
+    const pay = at("costing/cash_request/cash_request.service");
+    const { rows: [account] } = await c.query("SELECT code FROM chart_of_accounts WHERE code LIKE '24%' AND is_postable ORDER BY code LIMIT 1");
+    const { asset_id: id } = await assets().create(c, { data: machine({ coa_asset_code: account.code }), actor });
+    expect((await assets().get(c, id)).left_to_request).toBe(120000);
+    const first = await pay.requestPayment(c, { sourceKind: "ASSET_PURCHASE", sourceId: id, actor });
+    // 50,000 left the bank, then the rest was released.
+    await c.query("UPDATE cash_request SET status = 'CLOSED_SHORT', disbursed_amount = 50000 WHERE cash_request_id = $1", [first.cash_request_id]);
+    expect((await assets().get(c, id)).left_to_request).toBe(70000);
+    const rest = await pay.requestPayment(c, { sourceKind: "ASSET_PURCHASE", sourceId: id, actor });
+    expect(Number(rest.amount)).toBe(70000);
+    expect((await assets().get(c, id)).left_to_request).toBe(0);
+    await expect(pay.requestPayment(c, { sourceKind: "ASSET_PURCHASE", sourceId: id, actor })).rejects.toMatchObject({ code: "NOTHING_LEFT_TO_REQUEST" });
+    // One that was refused asks for nothing.
+    await c.query("UPDATE cash_request SET status = 'REJECTED' WHERE cash_request_id = $1", [rest.cash_request_id]);
+    expect((await assets().get(c, id)).left_to_request).toBe(70000);
   }));
 
   test("the assets are found by name or tag, and counted by whether we still own them", isolated(async () => {
@@ -149,8 +167,9 @@ d("the pages of a receipt, a transfer and an asset (real Postgres)", () => {
       return { ids: rows.map((r) => r.asset_id), total: rows._total, figures: rows._figures };
     };
     expect(await page({ q: tag })).toMatchObject({ total: 2, figures: { all: 2, active: 1, disposed: 1, cost: 200000 } });
-    // The totals stay while one of them is pressed.
-    expect(await page({ q: tag, status: "ACTIVE" })).toMatchObject({ ids: [kept], total: 1, figures: { all: 2, active: 1, disposed: 1, cost: 200000 } });
+    // The counts stay while one of them is pressed, and the cost is that of the assets on the list.
+    expect(await page({ q: tag, status: "ACTIVE" })).toMatchObject({ ids: [kept], total: 1, figures: { all: 2, active: 1, disposed: 1, cost: 120000 } });
+    expect(await page({ q: tag, status: "DISPOSED" })).toMatchObject({ ids: [sold], figures: { all: 2, cost: 80000 } });
     expect((await page({ q: `sc-${tag}` })).ids).toEqual([sold]);
     expect((await page({ q: "nothing is called this" })).figures).toMatchObject({ all: 0, active: 0, cost: 0 });
   }));

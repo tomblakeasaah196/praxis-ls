@@ -30,6 +30,7 @@ import { tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/procurement-api";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { statusWords } from "@/lib/status-words";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useResource } from "@/lib/use-resource";
 import { PurchaseRequestActions } from "./purchase-request-actions";
 import { isToOrder, partlyOrdered, prStanding, PURCHASE_REQUESTS_PATH, requestTitle, requestTone } from "./purchase-request-model";
@@ -162,10 +163,7 @@ export function PurchaseRequest360({
   onRead?: (pr: api.PurchaseRequestRecord) => void;
 }) {
   const { data: pr, loading, error, reload } = useResource(() => api.getPurchaseRequest(id), [id]);
-  const refresh = React.useCallback(() => {
-    reload();
-    onChanged?.();
-  }, [reload, onChanged]);
+  const refresh = useRecordRefresh([reload], onChanged);
   useTrailTitle(variant === "page" && pr ? requestTitle(pr) : null);
   React.useEffect(() => {
     if (pr) onRead?.(pr);

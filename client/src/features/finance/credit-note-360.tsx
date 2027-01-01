@@ -28,6 +28,7 @@ import { tr, trc, tv } from "@/lib/i18n";
 import { recordPath } from "@/lib/record-360";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { statusWords } from "@/lib/status-words";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useResource } from "@/lib/use-resource";
 import { CreditNoteActions } from "./credit-note-actions";
 import { InvoiceRecordDetails, PaperLines, type Sum } from "./invoice-parts";
@@ -133,6 +134,7 @@ export function CreditNote360({
   onRead?: (note: fin.CreditNoteRecord) => void;
 }) {
   const { data: note, loading, error, reload } = useResource(() => fin.getCreditNoteRecord(id), [id]);
+  const refresh = useRecordRefresh([reload], onChanged);
   useTrailTitle(variant === "page" && note ? creditNoteTitle(note) : null);
   React.useEffect(() => {
     if (note) onRead?.(note);
@@ -141,10 +143,6 @@ export function CreditNote360({
   if (loading) return <SkeletonTable rows={5} cols={4} />;
   if (error) return <ErrorState message={error} />;
   if (!note) return <EmptyState title={tr("Not found")} hint={tr("This credit note could not be loaded.")} />;
-  const refresh = () => {
-    reload();
-    onChanged?.();
-  };
   return <Read note={note} variant={variant} onChanged={refresh} />;
 }
 

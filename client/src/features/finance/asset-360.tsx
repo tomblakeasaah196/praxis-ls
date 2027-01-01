@@ -27,6 +27,7 @@ import { tr, trc, tv } from "@/lib/i18n";
 import { monthYear } from "@/lib/months";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { statusWords } from "@/lib/status-words";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useResource } from "@/lib/use-resource";
 import { AssetActions } from "./asset-actions";
 import { assetPill, ASSETS_PATH, depreciationMethod, isActive, openMonths } from "./asset-words";
@@ -99,10 +100,7 @@ export function Asset360({
   onRead?: (asset: fin.AssetDetail) => void;
 }) {
   const { data: asset, loading, error, reload } = useResource(() => fin.getAsset(id), [id]);
-  const refresh = React.useCallback(() => {
-    reload();
-    onChanged?.();
-  }, [reload, onChanged]);
+  const refresh = useRecordRefresh([reload], onChanged);
   useTrailTitle(variant === "page" && asset ? asset.label : null);
   React.useEffect(() => {
     if (asset) onRead?.(asset);

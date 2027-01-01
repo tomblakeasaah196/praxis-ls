@@ -15,7 +15,7 @@ import * as React from "react";
 import { DocumentPage } from "@/components/document-view";
 import { rowOffers } from "@/test/register-row";
 import { choose, optionsOf, untilOffered, valuesOf } from "@/test/choose";
-import { fixtures, pageOf, renderScreen, type RouteFixture } from "@/test/screen-harness";
+import { apiError, fixtures, pageOf, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import { ApiError } from "@/lib/api-client";
@@ -520,6 +520,35 @@ describe("on the deposit invoice's own page", () => {
     expect(screen.queryByRole("button", { name: "Record Money" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Document actions" })).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe("when what its kind adds cannot be read", () => {
+  const down = apiError(503, "The deposits are being updated.");
+  const mailer = allowed({ "MOD-27": ALL, "MOD-50": ALL, "MOD-72": ALL });
+
+  it("a deposit invoice keeps the buttons of every paper, says so, and is read again on request", async () => {
+    const user = userEvent.setup();
+    let broken = true;
+    const standing = () => (broken ? down : { ...row({}), payments: [] });
+    const { container } = paper(mailer, {}, { routes: { [`/deposit-invoices/${DI}/standing`]: standing as RouteFixture } });
+    expect(await screen.findByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(screen.getByText("Some Buttons Are Missing").closest("[role=status]")).toHaveTextContent("The deposits are being updated.");
+    expect(screen.queryByRole("button", { name: "Document actions" })).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+    broken = false;
+    await press(user, "Try Again");
+    expect(await dots(user)).toEqual(["Record Money", "Cancel the Deposit Invoice"]);
+    expect(screen.queryByText("Some Buttons Are Missing")).toBeNull();
+  });
+
+  it.each([
+    ["the quotation", `/quotations/${QUOTE}`],
+    ["its deposits", "/deposit-invoices"],
+  ])("a pro forma does too, when %s fails", async (_what, path) => {
+    proForma(mailer, { [path]: down });
+    expect(await screen.findByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(screen.getByText("Some Buttons Are Missing").closest("[role=status]")).toHaveTextContent("The deposits are being updated.");
   });
 });
 

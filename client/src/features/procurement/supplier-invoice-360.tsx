@@ -31,6 +31,7 @@ import { localName, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/procurement-api";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { statusWords } from "@/lib/status-words";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useList, useResource } from "@/lib/use-resource";
 import { noOrderReason } from "./bill-order-reason";
 import { billStatus, billTitle, PAYABLES_PATH } from "./bill-words";
@@ -237,11 +238,7 @@ export function SupplierInvoice360({
   const { data: bill, loading, error, reload } = useResource(() => api.getSupplierInvoice(id), [id]);
   const { rows: requests, reload: reloadRequests } = useList<AskedBill>(ASKED_BILLS_PATH);
   const [editing, setEditing] = React.useState(false);
-  const refresh = React.useCallback(() => {
-    reload();
-    reloadRequests();
-    onChanged?.();
-  }, [reload, reloadRequests, onChanged]);
+  const refresh = useRecordRefresh([reload, reloadRequests], onChanged);
   useTrailTitle(variant === "page" && bill ? billTitle(bill) : null);
   React.useEffect(() => {
     if (bill) onRead?.(bill);

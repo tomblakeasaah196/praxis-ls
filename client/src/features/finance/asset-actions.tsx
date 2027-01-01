@@ -92,13 +92,14 @@ export function AssetActions({ asset, onChanged }: { asset: fin.AssetDetail; onC
   const close = () => setOpen(null);
   const active = isActive(asset);
   const ask = { asset, onDone: onChanged, onClose: close };
+  const left = asset.left_to_request ?? 0;
   return (
     <WorksheetActions
       menuLabel={tr("Asset actions")}
       next={active && can("edit") && openMonths(asset).length ? { label: tr("Post Depreciation"), onSelect: () => setOpen("post") } : null}
       change={can("edit") && { kind: "edit", onSelect: () => setOpen("edit") }}
-      // Buying the asset is money out: a payment request (TRX-33), asked for once.
-      more={[active && can("edit") && !asset.payment_requests?.length && { label: tr("Request Payment"), onSelect: () => setOpen("pay") }]}
+      // Buying the asset is money out: a payment request (TRX-33), until its whole cost is asked for.
+      more={[active && can("edit") && left > 0 && { label: tr("Request Payment"), onSelect: () => setOpen("pay") }]}
       destructive={[active && can("approve") && { label: tr("Dispose"), onSelect: () => setOpen("dispose") }]}
       onChanged={onChanged}
     >
@@ -109,7 +110,7 @@ export function AssetActions({ asset, onChanged }: { asset: fin.AssetDetail; onC
         <RequestPaymentDialog
           source={{ source_kind: "ASSET_PURCHASE", source_id: asset.asset_id }}
           title={tr("Ask for the Payment of This Asset?")}
-          body={tv("Finance is asked to pay {{amount}} for {{name}}. Nothing leaves until they approve and pay it.", { amount: money(asset.acquisition_cost), name: asset.label })}
+          body={tv("Finance is asked to pay {{amount}} for {{name}}. Nothing leaves until they approve and pay it.", { amount: money(left), name: asset.label })}
           onDone={onChanged}
           onClose={close}
         />

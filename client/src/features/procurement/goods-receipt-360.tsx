@@ -27,6 +27,7 @@ import { paperRefusal, paperSentence } from "@/lib/paper-standing";
 import * as api from "@/lib/procurement-api";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { statusWords } from "@/lib/status-words";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useResource } from "@/lib/use-resource";
 import { GoodsReceiptActions } from "./goods-receipt-actions";
 import { GOODS_RECEIVED_PATH, goodsStanding, receiptTitle } from "./receipt-words";
@@ -125,10 +126,7 @@ export function GoodsReceipt360({
   onRead?: (grn: api.GrnRecord) => void;
 }) {
   const { data: grn, loading, error, reload } = useResource(() => api.getGrn(id), [id]);
-  const refresh = React.useCallback(() => {
-    reload();
-    onChanged?.();
-  }, [reload, onChanged]);
+  const refresh = useRecordRefresh([reload], onChanged);
   useTrailTitle(variant === "page" && grn ? receiptTitle(grn) : null);
   React.useEffect(() => {
     if (grn) onRead?.(grn);

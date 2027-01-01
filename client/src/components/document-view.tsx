@@ -40,6 +40,7 @@ import { withChunkReload } from "@/lib/chunk-reload";
 import { tr, tv, currentLocale, localName } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useCan } from "@/lib/route-access";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { errMsg } from "@/lib/use-resource";
 import { dateFmt, enumLabel, money, num, percentFmt, labelOf } from "@/lib/format";
 import { statusWords } from "@/lib/status-words";
@@ -408,11 +409,12 @@ export function DocumentPage() {
   const OwnSteps = OWN_STEPS[docType];
   const OwnStanding = OWN_STANDING[docType];
   const approvalPill = info?.approval ? APPROVAL_PILL[info.approval.state] : undefined;
-  /** The record changed from here: its facts, its history and its page are read again. */
-  const reread = React.useCallback(() => {
-    setReload((n) => n + 1);
-    setPdfReload((n) => n + 1);
-  }, []);
+  const readFacts = () => setReload((n) => n + 1);
+  const readPdf = () => setPdfReload((n) => n + 1);
+  /** The record changed from here: its facts, its history and its page are read again, and its list once somebody goes back to it. */
+  const reread = useRecordRefresh([readFacts, readPdf]);
+  /** It was sent: the paper itself is the same. */
+  const rereadFacts = useRecordRefresh([readFacts]);
 
   function download() {
     if (!pdf || !info) return;
@@ -546,7 +548,7 @@ export function DocumentPage() {
             <ErrorState
               message={pdfError}
               action={
-                <Button variant="outline" size="sm" onClick={() => setPdfReload((n) => n + 1)}>
+                <Button variant="outline" size="sm" onClick={readPdf}>
                   {tr("Try Again")}
                 </Button>
               }
@@ -561,7 +563,7 @@ export function DocumentPage() {
             <ErrorState
               message={infoError}
               action={
-                <Button variant="outline" size="sm" onClick={() => setReload((n) => n + 1)}>
+                <Button variant="outline" size="sm" onClick={readFacts}>
                   {tr("Try Again")}
                 </Button>
               }
@@ -688,7 +690,7 @@ export function DocumentPage() {
           onClose={() => setCompose(null)}
           onSent={() => {
             toast.success(tr("Sent. It is in your Sent folder and on the record."));
-            setReload((n) => n + 1);
+            rereadFacts();
           }}
           to={compose.to ? [compose.to] : []}
           subject={compose.subject}
@@ -711,7 +713,7 @@ export function DocumentPage() {
           onClose={() => setSending(false)}
           onSent={() => {
             setSending(false);
-            setReload((n) => n + 1);
+            rereadFacts();
           }}
         />
       )}

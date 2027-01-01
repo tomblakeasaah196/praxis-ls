@@ -873,6 +873,8 @@ export type AssetDetail = Asset & {
   company_name?: string | null;
   /** What was asked of Finance to buy it, newest first; a refused one is not here. */
   payment_requests?: { cash_request_id: string; doc_number: string | null; status: string; amount: number | string }[];
+  /** What no payment request asks for yet: one closed short asked for what it paid. */
+  left_to_request?: number;
 };
 export type AssetInput = {
   entity_id: string;

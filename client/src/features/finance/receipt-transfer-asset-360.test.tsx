@@ -343,7 +343,7 @@ describe("Transfers: the list", () => {
 const ASSET_ID = "cccccccc-1111-4111-8111-111111111111";
 const ASSET = {
   asset_id: ASSET_ID, label: "Delivery Truck", tag: "VEH-001", company_name: "Demo Freight SARL", acquisition_cost: 24000000, residual_value: 0, method: "LINEAR", useful_life_months: 48, acquired_on: "2026-11-02",
-  status: "ACTIVE", coa_asset_code: "2451", coa_depr_code: null, accumulated_depreciation: 500000, net_book_value: 23500000, payment_requests: [] as object[],
+  status: "ACTIVE", coa_asset_code: "2451", coa_depr_code: null, accumulated_depreciation: 500000, net_book_value: 23500000, payment_requests: [] as object[], left_to_request: 24000000,
   schedule: [
     { depreciation_id: "d-1", period_code: "2026-11", amount: 500000, posted: true, entry_id: "je-9" },
     { depreciation_id: "d-2", period_code: "2026-12", amount: 500000, posted: false },
@@ -374,17 +374,26 @@ describe("An asset: its page", () => {
     await waitFor(() => expect(h.depreciate).toHaveBeenCalledWith(ASSET_ID, "2026-12"));
   });
 
-  it("asks for its payment once, then shows the request", async () => {
-    const { unmount } = asset({}, ["edit"]);
+  it("asks for its payment until the whole cost is asked for, and shows each request", async () => {
+    const whole = { cash_request_id: "cr-1", doc_number: "PAY-2026-0009", status: "SUBMITTED", amount: 24000000 };
+    const short = { ...whole, status: "CLOSED_SHORT", disbursed_amount: 9000000 };
+    const first = asset({}, ["edit"]);
     await screen.findByRole("heading", { level: 1 });
     expect(await menu("Asset actions")).toEqual(["Request Payment"]);
     await pick("Request Payment");
     await answer("Request Payment");
     await waitFor(() => expect(h.pay).toHaveBeenCalledWith({ source_kind: "ASSET_PURCHASE", source_id: ASSET_ID }));
-    unmount();
-    asset({ payment_requests: [{ cash_request_id: "cr-1", doc_number: "PAY-2026-0009", status: "SUBMITTED", amount: 24000000 }] }, ["edit"]);
+    first.unmount();
+    const asked = asset({ payment_requests: [whole], left_to_request: 0 }, ["edit"]);
     expect(await screen.findByText("PAY-2026-0009")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Asset actions" })).toBeNull();
+    asked.unmount();
+    // The supplier took 9,000,000 and the request was closed there: the rest may still be asked for.
+    asset({ payment_requests: [short], left_to_request: 15000000 }, ["edit"]);
+    await screen.findByText("PAY-2026-0009");
+    await menu("Asset actions");
+    await pick("Request Payment");
+    expect((await dialog()).getByText(/^Finance is asked to pay 15,000,000 XAF for Delivery Truck\./)).toBeInTheDocument();
   });
 
   it("is disposed of by whoever approves, who reads the loss before saying yes", async () => {

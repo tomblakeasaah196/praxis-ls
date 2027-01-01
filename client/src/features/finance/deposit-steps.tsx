@@ -6,6 +6,7 @@
  */
 import * as React from "react";
 import type { PaperStepsOf } from "@/components/paper-steps";
+import { PaperStepsUnread } from "@/components/paper-steps-unread";
 import { StepDialog } from "@/components/step-dialog";
 import { cancelDepositInvoice, getDeposit, isOpen } from "@/lib/deposit-invoice-api";
 import { tr, tv } from "@/lib/i18n";
@@ -16,13 +17,13 @@ import { RecordDeposit } from "./record-deposit";
 import { RefundDeposit } from "./refund-deposit";
 
 const DepositSteps: PaperStepsOf = ({ id, version, onChanged, children }) => {
-  const { data: it } = useResource(() => getDeposit(id), [id, version], { fresh: true });
+  const { data: it, error } = useResource(() => getDeposit(id), [id, version], { fresh: true });
   const rights = useDepositRights();
   /** The money is Finance's alone. */
   const can = useCan("MOD-50");
   const [open, setOpen] = React.useState<"record" | "refund" | "cancel" | null>(null);
   const close = () => setOpen(null);
-  if (!it) return children(null);
+  if (!it) return error ? <PaperStepsUnread error={error} onAgain={onChanged}>{children}</PaperStepsUnread> : children(null);
 
   // Its own page is the deposit invoice's; a receipt is one payment on it.
   const asked = it.kind === "DEPOSIT_INVOICE" && it.id === id;

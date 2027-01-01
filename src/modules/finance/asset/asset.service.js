@@ -51,7 +51,10 @@ async function get(client, id) {
   const accumulated = await repo.accumulatedPosted(client, id);
   const nbv = round2(Number(asset.acquisition_cost) - accumulated);
   const payment_requests = await requests().requestsForSource(client, "ASSET_PURCHASE", id);
-  return { ...asset, schedule, accumulated_depreciation: accumulated, net_book_value: nbv, payment_requests };
+  // What a new request would be for, as the payment requests count it: one closed short asked for what it paid.
+  const { asked } = await requests().askedForSource(client, "ASSET_PURCHASE", id);
+  const left_to_request = Math.max(0, round2(Number(asset.acquisition_cost) - asked));
+  return { ...asset, schedule, accumulated_depreciation: accumulated, net_book_value: nbv, payment_requests, left_to_request };
 }
 
 const list = (client, q) => repo.list(client, q);

@@ -29,6 +29,7 @@ import { tr, trc, tv } from "@/lib/i18n";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { statusWords } from "@/lib/status-words";
 import * as api from "@/lib/treasury-transfers-api";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useResource } from "@/lib/use-resource";
 import { TransferActions } from "./transfer-actions";
 import { TransferSlips } from "./transfer-slips";
@@ -150,10 +151,7 @@ export function Transfer360({
   onRead?: (t: api.TransferRecord) => void;
 }) {
   const { data: t, loading, error, reload } = useResource(() => api.getTransfer(id), [id]);
-  const refresh = React.useCallback(() => {
-    reload();
-    onChanged?.();
-  }, [reload, onChanged]);
+  const refresh = useRecordRefresh([reload], onChanged);
   useTrailTitle(variant === "page" && t ? transferTitle(t) : null);
   React.useEffect(() => {
     if (t) onRead?.(t);

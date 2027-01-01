@@ -29,6 +29,7 @@ import { tr, trc, tv } from "@/lib/i18n";
 import { paperRefusal, paperSentence } from "@/lib/paper-standing";
 import { recordPath } from "@/lib/record-360";
 import { useCanOpenRoute } from "@/lib/route-access";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useResource } from "@/lib/use-resource";
 import { INVOICES_PATH } from "./invoice-words";
 import { ReceiptActions } from "./receipt-actions";
@@ -122,10 +123,7 @@ export function Receipt360({
   onRead?: (receipt: fin.ReceiptRecord) => void;
 }) {
   const { data: receipt, loading, error, reload } = useResource(() => fin.getReceipt(id), [id]);
-  const refresh = React.useCallback(() => {
-    reload();
-    onChanged?.();
-  }, [reload, onChanged]);
+  const refresh = useRecordRefresh([reload], onChanged);
   useTrailTitle(variant === "page" && receipt ? receiptTitle(receipt) : null);
   React.useEffect(() => {
     if (receipt) onRead?.(receipt);

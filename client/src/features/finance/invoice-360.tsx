@@ -32,6 +32,7 @@ import { tn, tr, trc, tv } from "@/lib/i18n";
 import { recordPath } from "@/lib/record-360";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { statusWords } from "@/lib/status-words";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { InvoiceActions } from "./invoice-actions";
@@ -274,12 +275,7 @@ function Read({ invoice, variant, onChanged, reload }: { invoice: fin.InvoiceRec
   const bills = useInvoicePack(id);
   const moves = useInvoiceMoves(invoice, bills.pack);
   const [side, setSide] = useUrlTab(INVOICE_TABS, "invoice");
-  const { reload: reloadBills } = bills;
-  const refresh = React.useCallback(() => {
-    reload();
-    reloadBills();
-    onChanged?.();
-  }, [reload, reloadBills, onChanged]);
+  const refresh = useRecordRefresh([reload, bills.reload], onChanged);
 
   const { posted, stage } = moves;
   const ccy = invoice.currency || "XAF";

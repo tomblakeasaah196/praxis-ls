@@ -26,6 +26,7 @@ import { useCan } from "@/lib/route-access";
 import { statusWords } from "@/lib/status-words";
 import { tenant } from "@/lib/api-client";
 import { useListFilters } from "@/lib/use-list-filters";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useRegister } from "@/lib/use-register";
 import { useResource } from "@/lib/use-resource";
 import { DepositInvoiceDialog } from "./deposit-invoice-dialog";
@@ -84,6 +85,7 @@ export function DepositInvoiceList() {
   });
   const totals = useResource(() => tenant<DepositTotals>(`${DEPOSITS_PATH}/totals`), []);
   const t = totals.data;
+  const refresh = useRecordRefresh([list.reload, totals.reload]);
 
   // A link may name the deposit recorded on one: the row is its deposit invoice's.
   const focus = list.focusId;
@@ -162,7 +164,10 @@ export function DepositInvoiceList() {
       <RecordDeposit
         open={recording}
         onClose={() => setRecording(false)}
-        onPaid={(id) => (id ? navigate(depositInvoiceHref(id)) : list.reload())}
+        onPaid={(id) => {
+          refresh();
+          if (id) navigate(depositInvoiceHref(id));
+        }}
       />
     </ListPage>
   );
