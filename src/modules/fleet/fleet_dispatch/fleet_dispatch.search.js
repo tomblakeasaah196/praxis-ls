@@ -20,5 +20,6 @@ module.exports = recordProvider({
   columns: ["fd.doc_number", "v.registration", "e.full_name", "d.ref"],
   select: "fd.fleet_dispatch_id AS id, fd.doc_number AS ref, COALESCE(concat_ws(' · ', v.registration, e.full_name), fd.doc_number) AS title, d.ref AS sub, fd.status AS status",
   order: "fd.created_at DESC",
-  url: (r) => `/fleet/dispatch/${encodeURIComponent(r.id)}`,
+  // No page of its own yet: its list, this record first and ringed.
+  url: (r) => `/fleet/dispatch?focus=${encodeURIComponent(r.id)}`,
 });

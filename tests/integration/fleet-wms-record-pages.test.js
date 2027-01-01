@@ -56,7 +56,7 @@ d("The record pages of fleet and warehouse", () => {
   test("a trip, by its vehicle", async () => {
     const trip = await one("INSERT INTO fleet_dispatch (vehicle_id, status) VALUES ($1, 'ASSIGNED') RETURNING *", [vehicle.vehicle_id]);
     expect(await service("fleet/fleet_dispatch").read(c, trip.fleet_dispatch_id)).toMatchObject({ registration: "CI-PAGE-1", status: "ASSIGNED" });
-    expect(await found("fleet/fleet_dispatch", "ci-page-1")).toMatchObject([{ title: "CI-PAGE-1", url: `/fleet/dispatch/${trip.fleet_dispatch_id}` }]);
+    expect(await found("fleet/fleet_dispatch", "ci-page-1")).toMatchObject([{ title: "CI-PAGE-1", url: `/fleet/dispatch?focus=${trip.fleet_dispatch_id}` }]);
   });
 
   test("a stock item, with the slot it lies in", async () => {
@@ -80,7 +80,7 @@ d("The record pages of fleet and warehouse", () => {
     const read = await service("wms/inbound").read(c, grn.grn_inbound_id);
     expect(read).toMatchObject({ doc_number: "CI-GRN-5", qa_status: "HOLD" });
     expect(read.lines).toMatchObject([{ item: "CI page pallet", ordered: "12.0000", received: "10.0000" }]);
-    expect(await found("wms/inbound", "ci-grn-5")).toMatchObject([{ url: `/wms/inbound/${grn.grn_inbound_id}` }]);
+    expect(await found("wms/inbound", "ci-grn-5")).toMatchObject([{ url: `/wms/inbound?focus=${grn.grn_inbound_id}` }]);
 
     const count = await one("INSERT INTO cycle_count (location_id, doc_number, discrepancy) VALUES ($1, 'CI-CC-5', $2) RETURNING *", [
       slot.location_id, JSON.stringify([{ inventory_item_id: item.inventory_item_id, expected: 12, counted: 11 }]),
@@ -88,6 +88,6 @@ d("The record pages of fleet and warehouse", () => {
     const sheet = await service("wms/cycle_count").read(c, count.cycle_count_id);
     expect(sheet.lines).toMatchObject([{ item: "CI page pallet", sku: "CI-SKU-9", expected: 12, counted: 11 }]);
     expect(sheet.discrepancy_summary).toMatchObject({ lines: 1, off_lines: 1, net_variance: -1 });
-    expect(await found("wms/cycle_count", "ciz 7")).toMatchObject([{ ref: "CI-CC-5", url: `/wms/cycle-counts/${count.cycle_count_id}` }]);
+    expect(await found("wms/cycle_count", "ciz 7")).toMatchObject([{ ref: "CI-CC-5", url: `/wms/cycle-counts?focus=${count.cycle_count_id}` }]);
   });
 });

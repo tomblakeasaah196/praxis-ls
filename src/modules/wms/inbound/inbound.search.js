@@ -19,5 +19,6 @@ module.exports = recordProvider({
   columns: ["g.doc_number", "d.ref", "c.name"],
   select: "g.grn_inbound_id AS id, g.doc_number AS ref, COALESCE(g.doc_number, d.ref) AS title, concat_ws(' · ', c.name, d.ref) AS sub, g.qa_status AS status",
   order: "g.created_at DESC",
-  url: (r) => `/wms/inbound/${encodeURIComponent(r.id)}`,
+  // No page of its own yet: its list, this record first and ringed.
+  url: (r) => `/wms/inbound?focus=${encodeURIComponent(r.id)}`,
 });

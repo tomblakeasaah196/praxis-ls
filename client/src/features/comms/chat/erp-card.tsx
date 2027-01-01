@@ -38,14 +38,18 @@ const KIND_LABEL: Record<ErpKind, string> = {
   COSTING: "Costing",
   COSTING_REQUEST: "Costing Request",
   CREDIT_NOTE: "Credit Note",
+  CYCLE_COUNT_SHEET: "Stock Count",
   DEBT_ENGAGEMENT: "Loan",
   DELIVERY_NOTE: "Delivery Note",
   DEPOSIT_INVOICE: "Deposit Invoice",
   DICTIONARY_ITEM: "Dictionary Line",
   DOSSIER: "File",
   EMPLOYEE: "Employee",
+  GRN: "Goods Receipt",
+  INVENTORY: "Stock Item",
   INVOICE: "Invoice",
   LEAD: "Lead",
+  OUTBOUND: "Outbound Order",
   PROFORMA: "Proforma",
   PURCHASE_ORDER: "Purchase Order",
   QUOTATION: "Quotation",
@@ -58,7 +62,9 @@ const KIND_LABEL: Record<ErpKind, string> = {
   TRAINING: "Training Session",
   TRANSIT_ORDER: "Transit Order",
   TREASURY_TRANSFER: "Transfer",
+  TRIP_SHEET: "Trip",
   VEHICLE: "Vehicle",
+  WORK_ORDER: "Work Order",
 };
 
 /** "Transit Order": what one record of this kind is called. A costing here is the sheet, not the module. */
