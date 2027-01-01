@@ -16,7 +16,7 @@ import * as api from "@/lib/costing-api";
 vi.mock("@/lib/api-client", async () => (await import("@/test/screen-harness")).apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => (await import("@/test/screen-harness")).authContextMock());
 
-import { CashRequestForm } from "./cash-request-form";
+import { CashRequestForm, CostingGatePanel } from "./cash-request-form";
 import { CashRequest360, CashRequest360Modal } from "./cash-request-360";
 
 const FILE = { dossier_id: "d-7", ref: "OPS-2027-0007", client_name: "Acme", title: "Import of cement", commodity: "Cement", bl_mawb: "MAEU123456", status: "OPEN" };
@@ -94,6 +94,28 @@ describe("a new payment request", () => {
     const stored = JSON.stringify({ ...localStorage });
     expect(stored).toContain("First Bank");
     expect(stored).not.toContain("10005000012345678901234");
+  });
+});
+
+describe("what the window says of the file's costing", () => {
+  const draft = (sent_back_at: string | null): api.CostingGate => ({
+    dossier_id: "d-7", can_fund: false,
+    costing: { costing_id: "c-1", doc_number: null, status: "DRAFT", sent_back_at, status_words: { fr: "Brouillon", en: "Draft" }, total_ttc: 80000, currency: "XAF" },
+  });
+  const panel = (gate: api.CostingGate) => renderScreen(<CostingGatePanel dossierId="d-7" gate={gate} busy={false} onChanged={vi.fn()} />, { path: "/payments/requests", routes });
+
+  it("calls a costing an approver sent back by its name, and opens it to be corrected", () => {
+    panel(draft("2027-01-01T09:00:00Z"));
+    expect(screen.getByText("The costing was sent back for correction")).toBeInTheDocument();
+    expect(screen.queryByText("The costing is still a draft")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the Costing" })).toHaveAttribute("href", "/costing/costing/c-1");
+    expect(screen.getByRole("button", { name: "Submit for Approval" })).toBeEnabled();
+  });
+
+  it("still calls one nobody has submitted a draft", () => {
+    panel(draft(null));
+    expect(screen.getByText("The costing is still a draft")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open the Costing" })).not.toBeInTheDocument();
   });
 });
 

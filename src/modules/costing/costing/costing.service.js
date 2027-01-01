@@ -1376,6 +1376,8 @@ async function gate(client, { dossierId }) {
       costing_id: row.costing_id,
       doc_number: row.doc_number,
       status: row.status,
+      // An approver sent it back and nobody has sent it again: its status alone says Draft.
+      sent_back_at: row.sent_back_at || null,
       // A PAIR, never a joined string — the rule every projection here follows.
       status_words: statusWords(row.status),
       total_ttc: row.total_ttc === null || row.total_ttc === undefined ? null : Number(row.total_ttc),

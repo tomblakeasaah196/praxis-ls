@@ -426,6 +426,7 @@ async function otherLive(client, { costing_id: costingId, dossier_id: dossierId,
 async function gateForDossier(client, dossierId) {
   const { rows } = await client.query(
     `SELECT c.costing_id, c.doc_number, c.status, c.total_ttc, c.currency,
+            ${sentBackAtSql("c")} AS sent_back_at,
             c.validator_id,
             COALESCE(e_v.signatory_name, v.full_name) AS validator_name,
             t.assigned_user_id AS awaiting_user_id,

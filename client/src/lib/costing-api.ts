@@ -1302,6 +1302,8 @@ export type CostingGate = {
     costing_id: string;
     doc_number: string | null;
     status: string;
+    /** When an approver sent it back, until it is submitted again. */
+    sent_back_at?: string | null;
     status_words: { fr: string; en: string };
     total_ttc: number | null;
     currency: string | null;
