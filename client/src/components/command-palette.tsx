@@ -34,6 +34,7 @@ import { cn } from "@/lib/cn";
 import { tr, trc, trIn, trWords, tv, navT, screenLang } from "@/lib/i18n";
 import { useCanOpenRoute, useHoldsModule } from "@/lib/route-access";
 import { money, dateFmt, enumLabel, labelOf } from "@/lib/format";
+import { statusWords } from "@/lib/status-words";
 import { cardLabel } from "@/lib/quote-request-api";
 import { ACCOUNT_KIND } from "@/features/master/treasury/treasury-helpers";
 import { conceptsTyped, score, fold } from "@/lib/search-match";
@@ -576,7 +577,7 @@ function secondLine(r: RecordHit): string | null {
 function recordRow(r: RecordHit, run: () => void, fr: boolean): Row {
   const parts = [
     (fr && r.sub_fr) || secondLine(r),
-    r.status ? enumLabel(r.status, r.type === "training" ? "session" : undefined) : null,
+    r.status ? (r.type === "training" ? enumLabel(r.status, "session") : statusWords(r.status, r.type.toUpperCase())) : null,
     r.amount !== null ? money(r.amount, r.currency || "XAF") : null,
     r.date ? dateFmt(r.date) : null,
   ].filter(Boolean);
