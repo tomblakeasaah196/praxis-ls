@@ -68,14 +68,22 @@ const REF_JOIN = `CROSS JOIN LATERAL (
                 THEN substring(split_part(dv.entity_ref, ':', 2) FROM '^[0-9a-fA-F-]{36}')::uuid END AS rid
   ) r`;
 
+/** The records and the kinds of paper that state somebody's pay. */
+const PAY = { records: ["hr_contract", "employment_contract", "payslip"], types: ["EMPLOYMENT_CONTRACT", "PAYSLIP"] };
+const listed = (words) => words.map((w) => `'${w}'`).join(", ");
+
+/** The same rule as STATES_PAY for a paper that is not a file yet: one about to be sent. */
+const statesPay = ({ docType = null, entityRef = null }) =>
+  PAY.types.includes(docType) || PAY.records.includes(String(entityRef || "").split(":")[0]);
+
 /**
  * Does this file state somebody's pay? A contract in its generated PDF, its
  * signed copy filed on the person, and a payslip (PEO-07, PAY-58). The one copy
  * of the rule: the library reads it, and so does the employee's own record. A
  * file of no known type gives NULL: both refuse it.
  */
-const STATES_PAY = `(r.p IN ('hr_contract', 'employment_contract', 'payslip')
-    OR dv.doc_type IN ('EMPLOYMENT_CONTRACT', 'PAYSLIP')
+const STATES_PAY = `(r.p IN (${listed(PAY.records)})
+    OR dv.doc_type IN (${listed(PAY.types)})
     OR EXISTS (SELECT 1 FROM hr_contract hc WHERE hc.pdf_vault_id = dv.doc_id)
     OR EXISTS (SELECT 1 FROM employee_document ed
                  JOIN party_document_type pt ON pt.document_type_id = ed.document_type_id
@@ -689,7 +697,7 @@ function recordUrl(row) {
 
 module.exports = {
   recordUrl,
-  REF_JOIN, STATES_PAY, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
+  REF_JOIN, STATES_PAY, statesPay, RECORDS, PERSONAL_TYPES, MAIL_PREFIXES, OTHER_TYPES, OTHER_PREFIXES, AREAS, AREA_KEYS, ADMIN_MODULE,
   columns, readable, reachFor, ownOnly, moduleKeys, areaOf, areaModules, titled, titledSql, recordOf,
   FORMATS, SIGNED, CURRENT, removableFor, legalRecord, isPrivate, sitsOn,
 };

@@ -406,6 +406,45 @@ describe("Send", () => {
     await waitFor(() => expect(sendToSign).toHaveBeenCalledWith("abc", { email: "awa@example.com", message: null, mail: {} }));
   });
 
+  it("the contract's window says the pay is in it, and offers nothing to a role that does not see pay (PEO-07)", async () => {
+    const opening = {
+      external_signing: true, addresses: [{ email: "awa@example.com", where: ["WORK"] }], subject: "Employment contract // To sign",
+      from: { mailboxes: [{ id: "11111111-1111-4111-8111-111111111111", address: "me@example.com" }], company: "hr@example.com", selected: null }, conversation: null,
+    };
+    getView.mockResolvedValue({
+      ...CONTRACT, status: "ISSUED",
+      signing: { company: { name: "A. Director", at: "2026-12-16T10:00:00Z", paper: false }, person: null, email: "awa@example.com", blocked: null },
+    });
+    pdfOf(1);
+    sendToSign.mockResolvedValue({ request_id: "r1", sent_to: "awa@example.com", full_name: "Awa Nkemelu", expires_at: null });
+    const user = userEvent.setup();
+    const ask = async () => {
+      const sign = await screen.findByRole("button", { name: "Send for Signature" });
+      await waitFor(() => expect(sign).toBeEnabled());
+      await user.click(sign);
+      const dialog = await screen.findByRole("dialog", { name: "Send the contract to sign?" });
+      await within(dialog).findByText("awa@example.com");
+      return dialog;
+    };
+    sendOptions.mockResolvedValue({ ...opening, offers: "ALONE" });
+    open("EMPLOYMENT_CONTRACT");
+    const seen = await ask();
+    expect(within(seen).getByRole("combobox", { name: /^Cc/ })).toBeInTheDocument();
+    await user.click(within(seen).getByRole("button", { name: "About Cc" }));
+    expect((await screen.findAllByText(/They will read the contract, the pay included\./)).length).toBeGreaterThan(0);
+    await user.keyboard("{Escape}");
+    await user.click(within(seen).getByRole("button", { name: "Cancel" }));
+
+    sendOptions.mockResolvedValue({ ...opening, offers: "NONE" });
+    const hidden = await ask();
+    expect(within(hidden).queryByRole("combobox", { name: /^Cc/ })).toBeNull();
+    for (const field of [/^From/, /^Subject/]) expect(within(hidden).queryByLabelText(field)).toBeNull();
+    expect(within(hidden).queryByText("Attach to an Existing Conversation")).toBeNull();
+    expect(within(hidden).getByLabelText("Message")).toBeInTheDocument();
+    await user.click(within(hidden).getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(sendToSign).toHaveBeenCalledWith("abc", { email: "awa@example.com", message: null, mail: {} }));
+  });
+
   it("an invoice opens the composer with a human file name and no dash in its note", async () => {
     getView.mockResolvedValue(INVOICE);
     pdfOf(1);

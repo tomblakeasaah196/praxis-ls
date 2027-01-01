@@ -8,6 +8,7 @@
  *   chosen   the mailbox or the conversation, asked BEFORE anything is written:
  *            one that is no longer theirs must not leave a request nobody got
  *   post     the email: from there, or from the company's outgoing address
+ *   offersFor  what a window may offer for its paper, decided in this one place
  *
  * `ctx` is `sendContext(req)`: who sends, the way to their mailboxes (null for
  * somebody who may not write from one), TEST or LIVE, and the company's slug.
@@ -20,22 +21,46 @@ const { AppError } = require("../../../utils/errors");
 
 const lower = (a) => String(a || "").trim().toLowerCase();
 
+/**
+ * What a window may offer for its paper (PEO-07; review of 01/01/2027):
+ *
+ *   ALL    nothing in it is kept from a colleague: every mailbox and
+ *          conversation of the sender, and people in copy
+ *   ALONE  it states somebody's pay: only a mailbox and the conversations
+ *          nobody else reads. The window says that people in copy read the pay
+ *   NONE   it does, and the sender's role hides pay: no copy, no mailbox, no
+ *          conversation. It goes to the person, from the company's address.
+ *          Their own address in copy would open the figure kept from them
+ *
+ * Asked again when it is sent (`chosen`): what was chosen comes from a browser.
+ */
+async function offersFor(req, paper) {
+  if (!require("../../vault/document_vault/document_vault.library").statesPay(paper)) return "ALL";
+  return (await require("../../hr/hr_contract/hr_contract.pay").payHidden(req)) ? "NONE" : "ALONE";
+}
+
 /** `file` is the record a conversation may be linked to, `addresses` the people it is with. */
-async function opening(client, { ctx, sendPoint, entityId = null, file = null, addresses = [] }) {
-  const { mail, actor } = ctx;
+async function opening(client, { ctx, sendPoint, entityId = null, file = null, addresses = [], offers = "ALL" }) {
+  const { actor } = ctx;
+  const mail = offers === "NONE" ? null : ctx.mail;
+  const alone = offers === "ALONE";
   return {
-    from: await sendFrom.choices(client, { mail, actor, sendPoint, entityId }),
+    offers,
+    from: await sendFrom.choices(client, { mail, actor, sendPoint, entityId, alone }),
     // Null for a sender with no mailbox here: the window offers no conversation.
-    conversation: mail ? { suggested: await mail((m) => conversations.suggested(m, { actor, file, addresses })) } : null,
+    conversation: mail ? { suggested: await mail((m) => conversations.suggested(m, { actor, file, addresses, alone })) } : null,
   };
 }
 
 /** Null when it leaves from the company's address, or from no window at all. */
-async function chosen({ ctx, choice }) {
+async function chosen({ ctx, choice, offers = "ALL" }) {
+  if (offers === "NONE" && choice && (choice.conversation_id || choice.from_connection_id || (choice.cc || []).length || (choice.bcc || []).length)) {
+    throw new AppError("PAY_HIDDEN", "This document states the person's pay, which your role does not see. It can only go to the person, from the company's address.", 403);
+  }
   if (!choice || !(choice.conversation_id || choice.from_connection_id)) return null;
   if (!ctx || !ctx.mail) throw new AppError("FORBIDDEN", "You cannot send from this company's mailboxes. Send a new email instead.", 403);
   return ctx.mail((m) => conversations.open(m, {
-    actor: ctx.actor, conversationId: choice.conversation_id || null, connectionId: choice.from_connection_id || null,
+    actor: ctx.actor, conversationId: choice.conversation_id || null, connectionId: choice.from_connection_id || null, alone: offers === "ALONE",
   }));
 }
 
@@ -68,4 +93,4 @@ async function post(client, { ctx, choice = null, into = null, sendPoint, entity
   return { suppressed: Boolean(sent && sent.suppressed), subject };
 }
 
-module.exports = { opening, chosen, post };
+module.exports = { offersFor, opening, chosen, post };

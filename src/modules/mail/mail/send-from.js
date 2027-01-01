@@ -16,7 +16,8 @@
  *   3. otherwise as before: the company's outgoing address
  *
  * A mailbox this person may not send from is never offered, so none of these
- * can open the window on a refusal. A conversation chosen later decides for
+ * can open the window on a refusal. With `alone`, nor is one that colleagues
+ * read: the email states somebody's pay (email-window.js). A conversation chosen later decides for
  * itself: it is answered from its own mailbox (record-conversations.js).
  */
 "use strict";
@@ -56,10 +57,10 @@ async function called(client, boxes, { sendPoint, entityId, prefer }) {
  * @param client  the environment the record is in: whose send points answer
  * @param mail    the way to the mailboxes, null for somebody who may not write from one
  */
-async function choices(client, { mail, actor, sendPoint, entityId = null, prefer = null }) {
+async function choices(client, { mail, actor, sendPoint, entityId = null, prefer = null, alone = false }) {
   const company = await companyAddress(client, { sendPoint, entityId });
   if (!mail || !actor || !actor.user_id) return { mailboxes: [], company, selected: null };
-  const boxes = (await mail((m) => mailboxRepo.listForUser(m, actor.user_id))).filter(sends);
+  const boxes = (await mail((m) => mailboxRepo.listForUser(m, actor.user_id))).filter((m) => sends(m) && (!alone || m.kind === "PERSONAL"));
   const twin = boxes.find((m) => m.status === "CONNECTED" && lower(m.email_address) === lower(company)) || null;
   const open = (await called(client, boxes, { sendPoint, entityId, prefer })) || twin;
   return {
