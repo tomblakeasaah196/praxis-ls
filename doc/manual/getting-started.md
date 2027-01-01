@@ -17,9 +17,9 @@ You do not sign up for Praxis. Someone at your company invites you, and you choo
 
 ### Accept Your Invitation {#gs-accept-invitation}
 
-1. Open the email inviting you to activate your account, and press its Set my password button. The link
-   works once, and only until a newer invitation is sent. The page it opens is in your company's language:
-   press **FR** or **EN** at its top right to read it in the other one.
+1. Open the email inviting you to activate your account, and press its Set My Password button. The link
+   works once, for three days, and only until a newer invitation is sent. The page it opens is in your company's
+   language: the button at its top right shows that language, **FR** or **EN**. Press it to change to the other one.
 2. Type a password in **New password**.
 3. Type it again in **Confirm password**. The list under the two boxes marks each rule as you meet it:
    at least 8 characters, an uppercase and a lowercase letter, a number, a symbol, and the two boxes
@@ -32,7 +32,8 @@ You do not sign up for Praxis. Someone at your company invites you, and you choo
 | Message | What it means | What to do |
 |---|---|---|
 | This reset link is invalid or has expired. Request a new one from the sign-in screen. | The link was used already, is too old, or a newer one was sent. | Ask the person who invited you to send it again, or use [Forgotten Password](#gs-forgotten-password). |
-| Passwords don't match. | The two boxes differ. | Type the same password in both. |
+| **Update password** cannot be pressed | A rule in the list under the two boxes is not met yet. | Read the list, and correct the rules that are not ticked. |
+| Reset link needed | The page was opened without the link of the email. | Open it again with the button in the email. |
 | This password has appeared in a known data breach. Please choose a different one. | The password is on a public list of stolen passwords. | Choose another one. |
 | Password must not contain the name part of your email address. | The password includes your name as it appears in your email. | Choose one without it. |
 
@@ -43,7 +44,8 @@ You do not sign up for Praxis. Someone at your company invites you, and you choo
 Open your company's Praxis address in your browser. On a phone you can add it to your home screen from
 the browser's menu, and it opens like an app.
 
-The page is in your company's language. Press **FR** or **EN** at the top right to read it in the other one.
+The page is in your company's language. The button at the top right shows that language, **FR** or **EN**: press it to
+change to the other one.
 Once you are signed in, Praxis is in the language you last chose, on every device. If you never chose one,
 the one you press here becomes yours.
 
@@ -51,10 +53,15 @@ the one you press here becomes yours.
 
 ### Sign In With Your Password {#gs-sign-in-password}
 
+These are the steps the first time on a device. The next time, the sign-in window opens by itself with your name. Use
+the way in it offers, or press **Use Password**. If the name is not yours, press **Not you?**.
+
 1. Press **Enter workspace**.
 2. Type your **Email**.
 3. Type your **Password**. Press **Show password** (the eye) to check what you typed.
 4. Press **Sign in**. Praxis opens on your home screen, or on the page or the record whose link you followed.
+5. The first time, **One touch next time** may open and offer to sign you in with your fingerprint, your face or your
+   screen lock. Press the button that starts with **Set up** to add it, or **Not now** to go on without it.
 
 > **Tip:** Praxis remembers you on this device. Next time it may offer a quicker way in: see
 > [Quicker Ways In](#gs-quicker-ways).
@@ -79,7 +86,7 @@ If two-step verification is on for your account, Praxis asks for a code after yo
 1. Sign in with your email and password.
 2. **Two-step verification** opens. ![The code from your authenticator app](shot:gs-two-step)
 3. Open the authenticator app on your phone and type the six-digit code it shows for Praxis.
-4. Press **Verify**.
+4. Praxis checks the code when you type the last digit. If nothing happens, press **Verify**.
 
 > **Tip:** No phone with you? Press **Lost your phone?** and type one of the recovery codes you kept when
 > you turned two-step verification on, in **Recovery code**.
@@ -90,6 +97,10 @@ If two-step verification is on for your account, Praxis asks for a code after yo
 |---|---|---|
 | That email or password doesn't match. Try again. | The email or the password is wrong. | Check both. If you have forgotten the password, press **Forgot password?**. |
 | That code isn't right. Check your authenticator and retry. | The code is wrong or has just changed. | Type the code the app shows now. |
+| Enter your full email address, like you@company.com. | The email is not complete. | Type it all, with the @ and what follows it. |
+| Too many failed attempts. Try again in … seconds. | You typed a wrong password several times. The wait grows each time. | Wait, then type it slowly with **Show password**, or press **Forgot password?**. |
+| That PIN isn't right. … attempts left before your Quick PIN is switched off. | The PIN is wrong. | Try again, or press **Use Password**. |
+| Too many wrong PINs: your Quick PIN is now off. Sign in with your password, then set a new one. | Five wrong PINs in a row switched it off, on every device. | Sign in with your password, then [set a new PIN](#ws-security-quick-pin). |
 | This account is suspended. Contact your administrator. | Your company has paused your account. | Ask the person who manages accounts at your company. |
 | Too many attempts from this network. Wait a few minutes, then try again. | Several sign-ins failed in a row from where you are. | Wait a few minutes before trying again. |
 | Can't reach the server. Check your connection and try again. | Your device is not connected. | Check your connection and try again. |
@@ -103,8 +114,8 @@ Once you have signed in with your password, you can add quicker ways in from
 security**:
 
 - **A passkey**: your fingerprint, your face or your device's screen lock, on that device only.
-- **A Quick PIN**: a short number that works on every device. In the sign-in window, press **Quick PIN**
-  to use it.
+- **A Quick PIN**: four digits that work on every device. Type them in the sign-in window. If you do not see the four
+  boxes, press **Use PIN** or **Quick PIN**.
 
 Your password always works too.
 
@@ -119,7 +130,7 @@ company gave you access to: an area you cannot open is not shown.
 
 | Part | What it is for |
 |---|---|
-| The ribbon | Praxis grouped by the work you do: **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** and **Transact** |
+| The ribbon | Praxis grouped by the work you do: **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** and **Transact**. You see only those that hold something you can open. The pin at its right end folds the row below it away, until you press a workflow: press the pin again to keep that row in view |
 | The row below it | What the workflow you picked holds: its areas, such as **Control Tower** and **My Workspace** under **Monitor**, or the pages of one area, such as **Invoices** under **Billing**. The one you are on is marked. When there is no room for them all, the three dots at the end list every one |
 | The rail | On the left: **Back** and **Forward** ([Go Back and Forward](#gs-back-forward)), **Control Tower**, **Search**, the areas you keep at hand, **My Notes** ([your private notebook](#ws-notes)), **Report a Problem**, **Praxis AI** when your company has it on, **Messages** and **Help**. Press **Edit shortcuts** to choose what it holds |
 | **Search** | Finds any page, record or action ([Search With Ctrl+K](#gs-search)) |
@@ -127,7 +138,8 @@ company gave you access to: an area you cannot open is not shown.
 | **LIVE** and **TEST** | Which data you are working on ([LIVE and TEST](#gs-live-test)) |
 | **EN** or **FR**, with its flag | The language you are in now. Press it to change to the other one, or point at it to choose between **English** and **Français**. The change follows you on every device you sign in on, and your emails are written in that language |
 | **Notifications** | What happened that concerns you ([Notifications](#gs-notifications)) |
-| Your name | Your account: My security, **Report a Problem**, locking the screen and signing out |
+| The sun or the moon | A light or a dark screen |
+| Your name | Your account: your HR page, your signature, My security, how Praxis looks to you, **Report a Problem**, locking the screen and signing out |
 
 [Watch: a tour of the workspace](video:p1-first-steps@04:38)
 
@@ -140,6 +152,13 @@ company gave you access to: an area you cannot open is not shown.
 
 When an old link or a mistyped address leads nowhere, **Page Not Found** shows the address. Press **Go Back** to
 return to where you were, or **Home**.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| … is not part of your access | You followed a link to a page your role does not include. | Press **Request Access** to ask for it, or **Go Back** to return. |
+| Your access permissions have been updated. Reload to apply changes. | Somebody changed what you can open. | Save what you are typing, then press **Reload**. |
 
 ### Go Back and Forward {#gs-back-forward}
 
@@ -176,12 +195,13 @@ down, or right-click it, for **Refresh data**, **Reload app** and, when one is w
 
 ### On a Phone {#gs-find-your-way-phone}
 
-On a phone, the six workflows are at the bottom of the screen and **Search** is at the top.
+On a phone, the workflows you can open are at the bottom of the screen and **Search** is at the top.
 
 ![Your workspace on a phone](shot:gs-find-your-way-phone)
 
 1. Press a workflow at the bottom, such as **Transact**. Its areas open over the screen.
-2. Press the area you want.
+2. Press the area you want, or one of the pages listed under it. To see every area in one list, press **Open menu**
+   at the top left.
 3. Press **Quick actions**, the round button above the bar, for **Clock In**, **My Notes**, **Praxis AI** when your
    company has it on, **Messages** and **Help**.
    Drag it if it covers something.
@@ -242,6 +262,8 @@ invoice**. It shows only what you can open.
 2. Type a few words: a page's name, a client's name, a file number. Results are grouped: **Pages**,
    **Tabs**, records, **Help** and **Actions**.
 3. Press a result, or move with the arrow keys and press `Enter`. `Esc` closes search.
+4. A result under **Tabs** is a part of a record, such as a client's documents, so search asks which one: type its name
+   or its number, then press it. The record opens on that tab.
 
 > **Tip:** Type `how to` or `help` before your words to search this guide. **Help** also lists the
 > moments of the training videos that show it: press one to play the video from that second.
@@ -290,15 +312,15 @@ sign-in on a new device.
 
 ![Your latest notifications](shot:gs-notifications)
 
-1. Press **Notifications** (the bell) at the top. Your latest notifications open. **You're all caught
-   up.** shows when there is nothing new.
+1. Press **Notifications** (the bell) at the top. Your latest notifications open. New ones stand out, and
+   those you have read stay in grey. **You're all caught up.** shows when you have none.
 2. Press a notification to open what it is about. **Mark all read** clears the count on the bell.
 3. Press **View all notifications** to see them all on
    [My Workspace · Notifications](/workspace/notifications).
 
 A request waiting on your decision also reaches your phone, even with Praxis closed, once you allow
 notifications on it. With no device set up, the same message comes by email. If the request is still
-waiting a day later you are reminded once. When a request of yours is decided, you are told the same
+waiting a day later you are reminded once, and after two days the CEO is told. When a request of yours is decided, you are told the same
 way, with the reason when it was refused.
 
 Approvals, messages from clients and tasks also reach you by email. The email holds the facts and a button
@@ -317,7 +339,10 @@ on a computer you share.
 1. Press your name at the top right.
 2. Press **Lock screen**. **Session locked** shows, over the screen. Nothing behind it can be seen or used.
    ![The locked screen](shot:gs-lock-screen)
-3. To come back, type your **Password** and press **Unlock**. You are back where you left off.
+3. To come back, type your **Password** and press **Unlock**. If you have a passkey or a Quick PIN, the screen offers it
+   first: use it, or press **Use Password**. You are back where you left off.
+
+The screen also locks by itself when nobody has used Praxis for about an hour. Nothing is lost: come back the same way.
 
 If someone else needs the device, press **Not you?** to sign in as them.
 
@@ -361,12 +386,14 @@ a step and do it at the same time.
    back to the step you were reading.
 5. Press **Open Help Center** for the whole guide.
 6. When something does not work, press **Report a Problem** at the bottom of Help to tell the Praxis
-   team, with a picture of the screen ([Report a Problem](#sf-report)).
+   team. The page you are on is sent with it, and you can add a picture of the screen ([Report a Problem](#sf-report)).
 
 When your company has Praxis AI on, **Ask** sits beside **Search Help**. Type a question and press
 **Ask**, or `Enter`: the **Answer** is a few sentences written from the guide and the videos you can
 open, each sentence numbered with the sources it stands on, listed under it. Press a source to open
 the step or the video moment. When Help has no short answer, the results below it still answer.
+
+When **Nothing in Help matches these words.** shows, try one plain word, such as `leave` or `invoice`.
 
 Help stays open while you work on a computer. Press `Esc` or **Close Help** to close it.
 

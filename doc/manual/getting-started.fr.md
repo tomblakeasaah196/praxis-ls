@@ -20,9 +20,9 @@ choisissez votre propre mot de passe.
 ### Accepter votre invitation {#gs-accept-invitation}
 
 1. Ouvrez l'e-mail qui vous invite à activer votre compte et appuyez sur son bouton Set My Password (« Choisir mon mot de passe »). Le
-   lien ne sert qu'une fois, et seulement tant qu'aucune invitation plus récente n'a été envoyée. La page qu'il
-   ouvre est dans la langue de votre entreprise : appuyez sur **FR** ou **EN** en haut à droite pour la lire dans
-   l'autre langue.
+   lien ne sert qu'une fois, pendant trois jours, et seulement tant qu'aucune invitation plus récente n'a été envoyée.
+   La page qu'il ouvre est dans la langue de votre entreprise : le bouton en haut à droite indique cette langue, **FR**
+   ou **EN**. Appuyez dessus pour passer à l'autre.
 2. Saisissez un mot de passe dans **New password** (« Nouveau mot de passe »).
 3. Saisissez-le à nouveau dans **Confirm password** (« Confirmer le mot de passe »). La liste sous les deux champs coche chaque règle dès
    qu'elle est respectée : au moins 8 caractères, une majuscule et une minuscule, un chiffre, un symbole, et
@@ -36,7 +36,8 @@ choisissez votre propre mot de passe.
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | This reset link is invalid or has expired. Request a new one from the sign-in screen. (« Ce lien de réinitialisation n'est plus valide ou a expiré. Demandez-en un nouveau depuis l'écran de connexion. ») | Le lien a déjà servi, il est trop ancien, ou un lien plus récent a été envoyé. | Demandez à la personne qui vous a invité de le renvoyer, ou utilisez [Mot de passe oublié](#gs-forgotten-password). |
-| Passwords don't match. (« Les mots de passe ne correspondent pas. ») | Les deux champs ne correspondent pas. | Saisissez le même mot de passe dans les deux. |
+| **Update password** (« Modifier le mot de passe ») reste grisé | Une règle de la liste sous les deux champs n'est pas encore respectée. | Lisez la liste, et corrigez les règles qui ne sont pas cochées. |
+| Reset link needed (« Lien de réinitialisation nécessaire ») | La page a été ouverte sans le lien de l'e-mail. | Ouvrez-la à nouveau avec le bouton de l'e-mail. |
 | This password has appeared in a known data breach. Please choose a different one. | Ce mot de passe figure sur une liste publique de mots de passe volés. | Choisissez-en un autre. |
 | Password must not contain the name part of your email address. | Le mot de passe contient votre nom tel qu'il apparaît dans votre adresse e-mail. | Choisissez-en un qui ne le contient pas. |
 
@@ -47,18 +48,25 @@ choisissez votre propre mot de passe.
 Ouvrez l'adresse Praxis de votre entreprise dans votre navigateur. Sur un téléphone, vous pouvez l'ajouter à
 votre écran d'accueil depuis le menu du navigateur : Praxis s'ouvre alors comme une application.
 
-La page est dans la langue de votre entreprise. Appuyez sur **FR** ou **EN** en haut à droite pour la lire
-dans l'autre langue. Une fois connecté, vous retrouvez Praxis dans la dernière langue que vous avez choisie,
+La page est dans la langue de votre entreprise. Le bouton en haut à droite indique cette langue, **FR** ou **EN** :
+appuyez dessus pour passer à l'autre. Une fois connecté, vous retrouvez Praxis dans la dernière langue que vous avez choisie,
 sur tous vos appareils. Si vous n'en avez jamais choisi, celle sur laquelle vous appuyez ici devient la vôtre.
 
 ![La fenêtre de connexion](shot:gs-sign-in)
 
 ### Se connecter avec son mot de passe {#gs-sign-in-password}
 
+Voici les étapes la première fois sur un appareil. La fois suivante, la fenêtre de connexion s'ouvre d'elle-même avec
+votre nom. Utilisez le moyen qu'elle propose, ou appuyez sur **Use Password** (« Utiliser le mot de passe »). Si le nom
+n'est pas le vôtre, appuyez sur **Not you?** (« Ce n'est pas vous ? »).
+
 1. Appuyez sur **Enter workspace** (« Entrer dans l'espace de travail »).
 2. Saisissez votre **Email** (« E-mail »).
 3. Saisissez votre **Password** (« Mot de passe »). Appuyez sur **Show password** (« Afficher le mot de passe ») (l'œil) pour vérifier ce que vous avez tapé.
 4. Appuyez sur **Sign in** (« Se connecter »). Praxis s'ouvre sur votre écran d'accueil, ou sur la page ou la fiche dont vous avez suivi le lien.
+5. La première fois, **One touch next time** (« La prochaine fois, en un seul geste ») peut s'ouvrir et proposer de vous
+   connecter avec votre empreinte, votre visage ou le verrouillage de votre écran. Appuyez sur le bouton qui commence par
+   **Set up** (« Configurer ») pour l'ajouter, ou sur **Not now** (« Plus tard ») pour continuer sans.
 
 > **Tip:** Praxis se souvient de vous sur cet appareil. La prochaine fois, il peut vous proposer un moyen
 > plus rapide de vous connecter : voir [Se connecter plus vite](#gs-quicker-ways).
@@ -86,7 +94,8 @@ de passe.
 2. **Two-step verification** (« Vérification en deux étapes ») s'ouvre. ![Le code de votre application d'authentification](shot:gs-two-step)
 3. Ouvrez l'application d'authentification sur votre téléphone et saisissez le code à six chiffres qu'elle
    affiche pour Praxis.
-4. Appuyez sur **Verify** (« Vérifier »).
+4. Praxis vérifie le code quand vous saisissez le dernier chiffre. S'il ne se passe rien, appuyez sur **Verify**
+   (« Vérifier »).
 
 > **Tip:** Pas de téléphone sous la main ? Appuyez sur **Lost your phone?** (« Téléphone perdu ? ») et
 > saisissez, dans **Recovery code** (« Code de secours »), l'un des codes de secours que vous avez gardés en activant la
@@ -97,7 +106,11 @@ de passe.
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | That email or password doesn't match. Try again. (« L'e-mail ou le mot de passe ne correspond pas. Réessayez. ») | L'adresse e-mail ou le mot de passe est incorrect. | Vérifiez les deux. Si vous avez oublié le mot de passe, appuyez sur **Forgot password?**. |
-| That code isn't right. Check your authenticator and retry. (« Ce code n'est pas bon. Vérifiez votre application d'authentification et réessayez. ») | Le code est incorrect ou vient de changer. | Saisissez le code que l'application affiche maintenant. |
+| That code isn't right. Check your authenticator and retry. (« Ce code n'est pas le bon. Vérifiez votre application d'authentification et réessayez. ») | Le code est incorrect ou vient de changer. | Saisissez le code que l'application affiche maintenant. |
+| Enter your full email address, like you@company.com. (« Saisissez votre adresse e-mail complète, par exemple vous@entreprise.com. ») | L'adresse e-mail n'est pas complète. | Saisissez-la en entier, avec le @ et ce qui suit. |
+| Too many failed attempts. Try again in … seconds. (« Trop d'essais incorrects. Réessayez dans … secondes. ») | Vous avez saisi plusieurs fois un mot de passe incorrect. L'attente s'allonge à chaque fois. | Attendez, puis saisissez-le lentement avec **Show password**, ou appuyez sur **Forgot password?**. |
+| That PIN isn't right. … attempts left before your Quick PIN is switched off. (« Ce code PIN est incorrect. Il reste … essais avant que votre code PIN rapide soit désactivé. ») | Le code PIN est incorrect. | Réessayez, ou appuyez sur **Use Password** (« Utiliser le mot de passe »). |
+| Too many wrong PINs: your Quick PIN is now off. Sign in with your password, then set a new one. (« Trop de codes PIN incorrects : votre code PIN rapide est désactivé. Connectez-vous avec votre mot de passe, puis définissez-en un nouveau. ») | Cinq codes PIN incorrects d'affilée l'ont désactivé, sur tous vos appareils. | Connectez-vous avec votre mot de passe, puis [choisissez un nouveau code PIN](#ws-security-quick-pin). |
 | This account is suspended. Contact your administrator. (« Ce compte est suspendu. Contactez votre administrateur. ») | Votre entreprise a suspendu votre compte. | Adressez-vous à la personne qui gère les comptes dans votre entreprise. |
 | Too many attempts from this network. Wait a few minutes, then try again. (« Trop de tentatives depuis ce réseau. Patientez quelques minutes, puis réessayez. ») | Plusieurs connexions ont échoué d'affilée depuis votre réseau. | Attendez quelques minutes avant de réessayer. |
 | Can't reach the server. Check your connection and try again. (« Serveur injoignable. Vérifiez votre connexion et réessayez. ») | Votre appareil n'est pas connecté. | Vérifiez votre connexion et réessayez. |
@@ -112,8 +125,9 @@ dans **My security** (« Ma sécurité ») :
 
 - **A passkey** (une clé d'accès) : votre empreinte digitale, votre visage ou le verrouillage d'écran de votre appareil, sur cet
   appareil seulement.
-- **A Quick PIN** : un code court qui fonctionne sur tous vos appareils. Dans la fenêtre de connexion,
-  appuyez sur **Quick PIN** (« Code PIN rapide ») pour l'utiliser.
+- **A Quick PIN** (un code PIN rapide) : quatre chiffres qui fonctionnent sur tous vos appareils. Saisissez-les dans la
+  fenêtre de connexion. Si vous ne voyez pas les quatre cases, appuyez sur **Use PIN** (« Utiliser le code PIN ») ou sur
+  **Quick PIN** (« Code PIN rapide »).
 
 Votre mot de passe fonctionne toujours, lui aussi.
 
@@ -128,7 +142,7 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 
 | Élément | À quoi il sert |
 |---|---|
-| Le ruban | Praxis regroupé par type de travail : **Monitor** (« Pilotage »), **Configure** (« Configuration »), **Empower** (« Équipes »), **Engage** (« Commercial »), **Fulfil** (« Exploitation ») et **Transact** (« Finances ») |
+| Le ruban | Praxis regroupé par type de travail : **Monitor** (« Pilotage »), **Configure** (« Configuration »), **Empower** (« Équipes »), **Engage** (« Commercial »), **Fulfil** (« Exploitation ») et **Transact** (« Finances »). Vous ne voyez que ceux où vous pouvez ouvrir quelque chose. L'épingle à son extrémité droite replie la ligne en dessous, jusqu'à ce que vous appuyiez sur un flux de travail : appuyez à nouveau sur l'épingle pour garder cette ligne affichée |
 | La ligne en dessous | Ce que contient le flux de travail choisi : ses domaines, par exemple **Control Tower** (« Tour de contrôle ») et **My Workspace** (« Mon espace de travail ») sous **Monitor**, ou les pages d'un domaine, par exemple **Invoices** (« Factures ») sous **Billing** (« Facturation »). Celui où vous êtes est mis en évidence. Quand il n'y a pas assez de place, les trois points au bout de la ligne les listent tous |
 | Le rail | À gauche : **Back** (« Page précédente ») et **Forward** (« Page suivante », [Revenir en arrière et repartir en avant](#gs-back-forward)), **Control Tower**, **Search** (« Rechercher »), les domaines que vous gardez à portée de main, **My Notes** (« Mes notes », [votre carnet privé](#ws-notes)), **Report a Problem** (« Signaler un problème »), **Praxis AI** (« IA Praxis ») si votre entreprise l'a activée, **Messages** et **Help** (« Aide »). Appuyez sur **Edit shortcuts** (« Modifier les raccourcis ») pour choisir ce qu'il contient |
 | **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec Ctrl+K](#gs-search)) |
@@ -136,7 +150,8 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 | **LIVE** et **TEST** | Les données sur lesquelles vous travaillez ([LIVE et TEST](#gs-live-test)) |
 | **EN** ou **FR**, avec son drapeau | La langue où vous êtes en ce moment. Appuyez dessus pour passer à l'autre, ou placez le pointeur dessus pour choisir entre **English** et **Français**. Le changement vous suit sur chaque appareil où vous vous connectez, et vos e-mails sont écrits dans cette langue |
 | **Notifications** | Ce qui s'est passé et vous concerne ([Notifications](#gs-notifications)) |
-| Votre nom | Votre compte : My security, **Report a Problem**, verrouiller l'écran et vous déconnecter |
+| Le soleil ou la lune | Un écran clair ou sombre |
+| Votre nom | Votre compte : votre dossier RH, votre signature, My security (« Ma sécurité »), l'apparence de Praxis pour vous, **Report a Problem**, verrouiller l'écran et vous déconnecter |
 
 [Vidéo : un tour de l'espace de travail](video:p1-first-steps@04:38)
 
@@ -150,6 +165,13 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 
 Quand un ancien lien ou une adresse mal tapée ne mène nulle part, **Page Not Found** (« Page introuvable »)
 affiche l'adresse. Appuyez sur **Go Back** (« Retour ») pour revenir là où vous étiez, ou sur **Home** (« Accueil »).
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| … is not part of your access (« … ne fait pas partie de vos accès ») | Vous avez suivi un lien vers une page que votre rôle ne comprend pas. | Appuyez sur **Request Access** (« Demander l'accès ») pour la demander, ou sur **Go Back** pour revenir. |
+| Your access permissions have been updated. Reload to apply changes. (« Vos droits d'accès ont changé. Rechargez la page pour les appliquer. ») | Quelqu'un a changé ce que vous pouvez ouvrir. | Enregistrez ce que vous êtes en train de saisir, puis appuyez sur **Reload** (« Recharger »). |
 
 ### Revenir en arrière et repartir en avant {#gs-back-forward}
 
@@ -193,13 +215,14 @@ vieillit. Gardez-le appuyé, ou faites un clic droit dessus, pour **Refresh data
 
 ### Sur un téléphone {#gs-find-your-way-phone}
 
-Sur un téléphone, les six flux de travail sont en bas de l'écran et **Search** (« Rechercher ») est en haut.
+Sur un téléphone, les flux de travail que vous pouvez ouvrir sont en bas de l'écran et **Search** (« Rechercher ») est en haut.
 
 ![Votre espace de travail sur un téléphone](shot:gs-find-your-way-phone)
 
 1. Appuyez sur un flux de travail en bas, par exemple **Transact** (« Finances »). Ses domaines s'ouvrent
    par-dessus l'écran.
-2. Appuyez sur le domaine voulu.
+2. Appuyez sur le domaine voulu, ou sur l'une des pages listées en dessous. Pour voir tous les domaines dans une seule
+   liste, appuyez sur **Open menu** (« Ouvrir le menu ») en haut à gauche.
 3. Appuyez sur **Quick actions** (« Actions rapides »), le bouton rond au-dessus de la barre, pour **Clock In** (« Pointer »), **My Notes** (« Mes notes »), **Praxis AI** (« IA Praxis ») si votre entreprise
    l'a activée, **Messages** et **Help** (« Aide »). Faites-le glisser s'il cache quelque chose.
 4. Appuyez sur vos initiales en haut à droite pour ouvrir votre compte. À côté de **Language** (« Langue »),
@@ -264,6 +287,8 @@ exemple **New invoice** (« Nouvelle facture »). Elle ne montre que ce que vous
    groupés : **Pages**, **Tabs** (« Onglets »), fiches, **Help** (« Aide ») et **Actions**.
 3. Appuyez sur un résultat, ou déplacez-vous avec les touches fléchées et appuyez sur `Enter`. `Esc` ferme la
    recherche.
+4. Un résultat sous **Tabs** est une partie d'une fiche, par exemple les documents d'un client. La recherche demande donc
+   laquelle : tapez son nom ou son numéro, puis appuyez dessus. La fiche s'ouvre sur cet onglet.
 
 > **Tip:** Tapez `how to` ou `help` avant vos mots pour chercher dans ce guide. **Help** liste aussi les
 > moments des vidéos de formation qui montrent ce que vous cherchez : appuyez sur l'un d'eux pour lire la vidéo à partir de
@@ -319,7 +344,8 @@ a avancé, une connexion depuis un nouvel appareil.
 ![Vos dernières notifications](shot:gs-notifications)
 
 1. Appuyez sur **Notifications** (la cloche) en haut. Vos dernières notifications s'ouvrent.
-   **You're all caught up.** (« Vous êtes à jour. ») s'affiche quand il n'y a rien de nouveau.
+   Les nouvelles ressortent, et celles que vous avez lues restent en gris. **You're all caught up.** (« Vous êtes à
+   jour. ») s'affiche quand vous n'en avez aucune.
 2. Appuyez sur une notification pour ouvrir ce qu'elle concerne. **Mark all read** (« Tout marquer comme lu ») remet à zéro le
    compteur de la cloche.
 3. Appuyez sur **View all notifications** (« Voir toutes les notifications ») pour les voir toutes dans
@@ -327,7 +353,7 @@ a avancé, une connexion depuis un nouvel appareil.
 
 Une demande qui attend votre décision arrive aussi sur votre téléphone, même lorsque Praxis est fermé, dès que vous y
 autorisez les notifications. Sans appareil configuré, le même message arrive par e-mail. Si la demande attend
-toujours un jour plus tard, vous recevez un seul rappel. Quand une de vos demandes est tranchée, vous êtes
+toujours un jour plus tard, vous recevez un seul rappel, et au bout de deux jours le directeur général est prévenu. Quand une de vos demandes est tranchée, vous êtes
 prévenu de la même façon, avec la raison en cas de refus.
 
 Les approbations, les messages des clients et les tâches vous parviennent aussi par e-mail. L'e-mail contient
@@ -347,8 +373,12 @@ journée, ou sur un ordinateur partagé.
 2. Appuyez sur **Lock screen** (« Verrouiller l'écran »). **Session locked** (« Session verrouillée ») s'affiche par-dessus l'écran. Rien derrière ne peut être vu
    ni utilisé.
    ![L'écran verrouillé](shot:gs-lock-screen)
-3. Pour revenir, saisissez votre **Password** (« Mot de passe ») et appuyez sur **Unlock** (« Déverrouiller »). Vous retrouvez votre travail là où
-   vous l'aviez laissé.
+3. Pour revenir, saisissez votre **Password** (« Mot de passe ») et appuyez sur **Unlock** (« Déverrouiller »). Si vous avez
+   une clé d'accès ou un code PIN rapide, l'écran le propose d'abord : utilisez-le, ou appuyez sur **Use Password**
+   (« Utiliser le mot de passe »). Vous retrouvez votre travail là où vous l'aviez laissé.
+
+L'écran se verrouille aussi de lui-même quand personne n'a utilisé Praxis depuis environ une heure. Rien n'est perdu :
+revenez de la même façon.
 
 Si quelqu'un d'autre a besoin de l'appareil, appuyez sur **Not you?** (« Ce n'est pas vous ? ») pour qu'il se connecte.
 
@@ -395,14 +425,17 @@ vous lisez une étape et vous la faites en même temps.
    ramène à l'étape que vous lisiez.
 5. Appuyez sur **Open Help Center** (« Ouvrir le centre d'aide ») pour le guide complet.
 6. Quand quelque chose ne fonctionne pas, appuyez sur **Report a Problem** (« Signaler un problème ») en bas
-   de l'aide pour prévenir l'équipe Praxis, avec une capture d'écran
-   ([Signaler un problème](#sf-report)).
+   de l'aide pour prévenir l'équipe Praxis. La page où vous êtes est envoyée avec, et vous pouvez ajouter une
+   capture d'écran ([Signaler un problème](#sf-report)).
 
 Quand l'IA Praxis est activée dans votre entreprise, **Ask** (« Poser la question ») se trouve à côté de **Search Help**.
 Tapez une question et appuyez sur **Ask**, ou sur `Enter` : la réponse, **Answer** (« Réponse »), tient en
 quelques phrases tirées du guide et des vidéos que vous pouvez ouvrir. Chaque phrase porte les numéros des
 sources sur lesquelles elle s'appuie, listées en dessous. Appuyez sur une source pour ouvrir l'étape ou le moment
 de la vidéo. Quand l'aide n'a pas de réponse courte, les résultats en dessous répondent quand même.
+
+Quand **Nothing in Help matches these words.** (« Rien dans l'aide ne correspond à ces mots. ») s'affiche, essayez un
+seul mot simple, par exemple `congé` ou `facture`.
 
 L'aide reste ouverte pendant que vous travaillez sur un ordinateur. Appuyez sur `Esc` ou sur **Close Help**
 (« Fermer l'aide ») pour la fermer.
