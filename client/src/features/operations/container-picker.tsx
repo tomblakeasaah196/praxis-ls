@@ -22,6 +22,7 @@ import * as api from "@/lib/operations-api";
 import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { CheckThisNumber } from "./check-this-number";
+import { useBoxLeft } from "./use-box-left";
 
 type Box = api.DeliveryNoteContainer;
 
@@ -213,6 +214,7 @@ export function ContainerPicker({
   const [typing, setTyping] = React.useState("");
   const [refused, setRefused] = React.useState(false);
   const refusedId = React.useId();
+  const left = useBoxLeft(() => setRefused(Boolean(typing.trim()) && !containerNumber.isContainerNumber(typing)));
 
   if (error) return <ErrorState message={error} />;
   const rows = data || [];
@@ -291,6 +293,7 @@ export function ContainerPicker({
               setTyping(e.target.value);
               setRefused(false);
             }}
+            onBlur={left}
             onKeyDown={(e) => {
               if (e.key !== "Enter") return;
               e.preventDefault();

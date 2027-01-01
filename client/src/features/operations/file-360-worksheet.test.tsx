@@ -26,6 +26,8 @@ const OVERVIEW = {
 };
 const DONE = { ...FILE, milestone_done: 10, milestone_left: 0 };
 const READY = { milestones_complete: true, fully_collected: false, ready_to_complete: true };
+/** The file's own route, which a new leg goes before or after. */
+const ROUTE = { itinerary_leg_id: "leg-0", leg_type: "MAIN_CARRIAGE", mode: "SEA", source: "TEMPLATE", origin: "Ningbo", destination: "Douala", status: "PLANNED" };
 const LEG = { itinerary_leg_id: "leg-1", leg_type: "PICKUP", mode: "ROAD", source: "MANUAL", origin: "Warehouse", destination: "Port", status: "PLANNED", notes: "Gate 2" };
 
 const HISTORY = [
@@ -46,7 +48,7 @@ function show(dossier: object, over: object = {}, { actions = ALL, tab = "?tab=t
       {sheet ? <OperationFile360Modal fileId={ID} onClose={sheet} /> : <OperationFile360Page />}
     </ShellContext.Provider>,
     {
-      routes: { [`/operations/${ID}/360`]: { ...OVERVIEW, dossier, ...over }, [`/operations/${ID}/itinerary`]: [LEG], [`/operations/${ID}/history`]: HISTORY },
+      routes: { [`/operations/${ID}/360`]: { ...OVERVIEW, dossier, ...over }, [`/operations/${ID}/itinerary`]: [ROUTE, LEG], [`/operations/${ID}/history`]: HISTORY },
       path: `/operations/files/${ID}${tab}`,
       pattern: "/operations/files/:fileId",
     },
@@ -141,6 +143,51 @@ describe("something typed on a tab", () => {
     await user.click(screen.getByRole("button", { name: /^Milestones/ }));
     expect(screen.queryByText("Leave without saving?")).toBeNull();
     expect(screen.getByRole("button", { name: /^Milestones/ })).toHaveAttribute("aria-current", "page");
+  });
+});
+
+/** OPS-19: only a leg that was there before was watched. */
+describe("a new leg on its Itinerary tab", () => {
+  const open = async () => {
+    const user = userEvent.setup();
+    show(FILE, {}, { tab: "?tab=itinerary" });
+    await user.click(await screen.findByRole("button", { name: "Add Leg" }));
+    return user;
+  };
+  const day = () => screen.getByLabelText(/^Planned Departure/);
+  const milestones = () => screen.getByRole("button", { name: /^Milestones/ });
+
+  it("is asked about before another tab closes it, and kept when they stay", async () => {
+    const user = await open();
+    await user.type(day(), "04012027");
+    await user.click(milestones());
+    expect(await screen.findByText("Leave without saving?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Keep Editing" }));
+    expect(day()).toHaveValue("04/01/2027");
+    await user.click(milestones());
+    await user.click(await screen.findByRole("button", { name: "Leave Without Saving" }));
+    await waitFor(() => expect(milestones()).toHaveAttribute("aria-current", "page"));
+  });
+
+  it("is left at once while it holds only what was filled in for them", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("radio", { name: "Before the Route" }));
+    await user.click(milestones());
+    expect(screen.queryByText("Leave without saving?")).toBeNull();
+    expect(milestones()).toHaveAttribute("aria-current", "page");
+  });
+
+  it("is asked about before another leg is opened in its place", async () => {
+    const user = await open();
+    await user.type(day(), "04012027");
+    await user.click(screen.getByRole("button", { name: /^Edit Pickup/ }));
+    await user.click(await screen.findByRole("button", { name: "Keep Editing" }));
+    expect(day()).toHaveValue("04/01/2027");
+    expect(screen.queryByDisplayValue("Gate 2")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Edit Pickup/ }));
+    await user.click(await screen.findByRole("button", { name: "Leave Without Saving" }));
+    expect(await screen.findByDisplayValue("Gate 2")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "New Leg" })).toBeNull();
   });
 });
 

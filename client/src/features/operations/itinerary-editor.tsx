@@ -23,7 +23,8 @@
  *     its status, dates and carrier, or to be removed.
  *
  * Every write is one leg and returns the whole itinerary, which replaces what
- * the screen holds. There is no draft and nothing to forget to save.
+ * the screen holds. One form is open at a time, a leg or the new one, so the
+ * question asked before it closes (`useTyped`) is about the one that closes.
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
@@ -157,7 +158,16 @@ export function ItineraryEditor({
           </InfoHint>
         </div>
         {canEdit && !adding && (
-          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              leave(() => {
+                setOpen(null);
+                setAdding(true);
+              })
+            }
+          >
             {tr("Add Leg")}
           </Button>
         )}
@@ -180,11 +190,12 @@ export function ItineraryEditor({
               canEdit={canEdit}
               open={!!leg.itinerary_leg_id && open === leg.itinerary_leg_id}
               onToggle={() =>
-                leave(() =>
+                leave(() => {
+                  setAdding(false);
                   setOpen((o) =>
                     o === leg.itinerary_leg_id ? null : leg.itinerary_leg_id || null,
-                  ),
-                )
+                  );
+                })
               }
               onSaved={(rows) => setLegs(rows)}
             />
@@ -439,12 +450,17 @@ function AddLeg({
   const toast = useOptionalToast();
   const canCreatePlace = useCanUseModule("MOD-29");
   const ends = React.useMemo(() => routeEnds(legs), [legs]);
-  const [position, setPosition] = React.useState<Position>("after");
   // The end that joins the route is filled in; the operator can change it.
+  const joining = (at: Position): { from: End; to: End } =>
+    at === "before" ? { from: null, to: ends.start } : { from: ends.end, to: null };
+  const [position, setPosition] = React.useState<Position>("after");
   const [from, setFrom] = React.useState<End>(ends.end);
   const [to, setTo] = React.useState<End>(null);
   const [mode, setMode] = React.useState<api.LegMode>("LAND");
   const [date, setDate] = React.useState<string | null>(null);
+  // Theirs is what differs from what was filled in for them.
+  const given = joining(position);
+  useTyped(from?.name !== given.from?.name || to?.name !== given.to?.name || mode !== "LAND" || !!date);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [fields, setFields] = React.useState<Record<string, string[]> | null>(null);
@@ -452,13 +468,8 @@ function AddLeg({
   function switchTo(next: Position) {
     setPosition(next);
     setFields(null);
-    if (next === "before") {
-      setFrom(null);
-      setTo(ends.start);
-    } else {
-      setFrom(ends.end);
-      setTo(null);
-    }
+    setFrom(joining(next).from);
+    setTo(joining(next).to);
   }
 
   async function add() {

@@ -25,7 +25,8 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { localName, tr } from "@/lib/i18n";
 import { cardTitle } from "./card-title";
 import { kindName } from "./erp-card";
-import { money, dateDmy, enumLabel } from "@/lib/format";
+import { money, dateDmy } from "@/lib/format";
+import { statusWords } from "@/lib/status-words";
 import { errMsg, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/smartcomm-api";
 import type { ErpCard, ErpKind } from "@/lib/smartcomm-api";
@@ -167,7 +168,7 @@ export function ErpPicker({
                       </span>
                       <span className="block truncate text-micro text-muted-foreground">
                         {/* The status in words, translated (audit K10). */}
-                        {[kindName(c.kind), c.subtitle, c.status ? enumLabel(c.status) : null]
+                        {[kindName(c.kind), c.subtitle, c.status ? statusWords(c.status, c.kind) : null]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
