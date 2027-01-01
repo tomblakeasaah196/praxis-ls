@@ -704,7 +704,7 @@ const CASES = {
     LABEL: [
       "title", "total", "contact", "version", "validUntil",
       "status.SENT", "status.ACCEPTED", "status.CONVERTED", "status.REJECTED",
-      "status.EXPIRED", "answer", "accept",
+      "status.EXPIRED", "answer", "goToAnswer", "accept",
       "card.STAMP", "card.DRAWN", "sign", "confirm",
       "declineSend",
       "ship.title", "ship.ready", "ship.pickup", "ship.delivery", "ship.name",
