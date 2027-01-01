@@ -370,9 +370,9 @@ async function replaceLines(client, { costing_id: costingId, currency: code }, a
  * What an older paper said (`paper_totals`, 16640) ends here: these are new
  * figures, and the next paper says them.
  */
-async function persistTotals(client, { costing_id: costingId, currency }, exchangeRateToXaf) {
+async function persistTotals(client, { costing_id: costingId, currency: sheetCurrency }, exchangeRateToXaf) {
   const lines = await repo.listLines(client, costingId);
-  const totals = computeCosting(lines, await decimalsOf(client, currency));
+  const totals = computeCosting(lines, await decimalsOf(client, sheetCurrency));
   await repo.update(client, costingId, {
     total_ht: totals.total_ht,
     total_vat: totals.vat_total,

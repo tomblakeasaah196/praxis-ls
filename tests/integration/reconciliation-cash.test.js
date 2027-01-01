@@ -665,7 +665,7 @@ d("settling the cash of an operations file (real Postgres)", () => {
     expect(kept.storage_path).toContain(bill.supplier_invoice_id);
     await svc.sheet.attachDocument(c, { ...file.step, costingLineId: file.lineOf(port).costing_line_id, docId: kept.doc_id });
     const { supplier_ref: number, supplier: whose } = await one("SELECT COALESCE(si.supplier_ref, si.doc_number) AS supplier_ref, s.name AS supplier FROM supplier_invoice si JOIN supplier_master s USING (supplier_id) WHERE si.supplier_invoice_id = $1", [bill.supplier_invoice_id]);
-    const proofs = (await svc.sheet.sheetFor(c, file.step)).lines.flatMap((l) => l.documents.map((d) => d.name.en));
+    const proofs = (await svc.sheet.sheetFor(c, file.step)).lines.flatMap((l) => l.documents.map((proof) => proof.name.en));
     expect(proofs.sort()).toEqual([`Supplier invoice ${number}, ${whose}`, "Supporting document"]);
     await svc.sheet.detachDocument(c, { ...file.step, costingLineId: file.lineOf(port).costing_line_id, docId: kept.doc_id });
     expect((await read()).line(port)).toEqual([0, 59625, 0]);
