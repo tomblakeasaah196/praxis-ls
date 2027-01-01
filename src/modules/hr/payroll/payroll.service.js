@@ -578,7 +578,7 @@ async function postMissed(client, { id, actor = {} }) {
 async function get(client, id) {
   const run = await repo.runWithTotals(client, id);
   if (!run) return null;
-  const { last_rejection, pending_approval } = await approvalState(client, id, run.status);
+  const last_rejection = await lastRejection(client, id, run.status);
   const rows = await repo.listItems(client, id);
   const previous = await repo.previousItems(client, { entityId: run.entity_id, periodCode: run.period_code });
   const items = rows.map((i) => {
@@ -596,7 +596,7 @@ async function get(client, id) {
     ? summary.leftOff(await repo.leftOff(client, { entityId: run.entity_id, from, to, paidBefore: Object.keys(previous) }), { entityId: run.entity_id, to, previous })
     : [];
   return {
-    ...run, items, left_off, summary: summary.summarize(items, previous), last_rejection, pending_approval, books_start,
+    ...run, items, left_off, summary: summary.summarize(items, previous), last_rejection, books_start,
     ...(await outOfDate(client, run, items)),
     payment: await paymentOf(client, run),
     corrections: run.status === "DISBURSED" ? await repo.correctionsFor(client, id) : [],
@@ -631,38 +631,25 @@ async function paymentOf(client, run) {
 }
 
 /**
- * Where the run stands with its approval chain, for the run page:
- *  - `last_rejection`: why it was last sent back, who said so and when, while it
- *    waits to be submitted again (null once resubmitted, or if it never was);
- *  - `pending_approval`: who it waits on now, while it is submitted.
+ * Why the run was last sent back, who said so and when, while it waits to be
+ * submitted again: null once resubmitted, or if it never was. Whose answer a
+ * submitted run waits for is the controller's (`withApproval`).
  * Users are read from LIVE, where identity lives, whichever schema this is.
  */
-async function approvalState(client, id, status) {
-  const none = { last_rejection: null, pending_approval: null };
-  if (status !== "COMPUTED" && status !== "SUBMITTED") return none;
+async function lastRejection(client, id, status) {
+  if (status !== "COMPUTED") return null;
   const { identityPrefix } = require("../../../shared/db/identity-schema");
   const idp = await identityPrefix(client);
   const { rows } = await client.query(
-    `SELECT at.status, at.note, at.acted_at, ws.step_seq,
-            u.full_name AS acted_by_name, r.name AS role_name, au.full_name AS assigned_name
+    `SELECT at.status, at.note, at.acted_at, u.full_name AS acted_by_name
        FROM approval_task at
-       LEFT JOIN workflow_step ws  ON ws.workflow_step_id = at.workflow_step_id
-       LEFT JOIN ${idp}app_user u  ON u.user_id = at.acted_by
-       LEFT JOIN ${idp}app_user au ON au.user_id = at.assigned_user_id
-       LEFT JOIN ${idp}role r      ON r.role_id = at.assigned_role_id
+       LEFT JOIN ${idp}app_user u ON u.user_id = at.acted_by
       WHERE at.entity_ref = $1
       ORDER BY at.created_at DESC LIMIT 1`,
     [ref(id)],
   );
   const t = rows && rows[0];
-  if (!t) return none;
-  if (status === "COMPUTED" && t.status === "REJECTED") {
-    return { ...none, last_rejection: { note: t.note || null, at: t.acted_at, by: t.acted_by_name || null } };
-  }
-  if (status === "SUBMITTED" && t.status === "PENDING") {
-    return { ...none, pending_approval: { step: t.step_seq, waits_on: t.assigned_name || t.role_name || null } };
-  }
-  return none;
+  return t && t.status === "REJECTED" ? { note: t.note || null, at: t.acted_at, by: t.acted_by_name || null } : null;
 }
 const list = (client, q) => repo.listRuns(client, q);
 const listPage = (client, q) => repo.listRunsPage(client, q);

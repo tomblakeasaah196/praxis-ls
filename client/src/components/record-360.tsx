@@ -123,8 +123,11 @@ export function Record360Header({
   meta,
   subtitle,
   actions,
+  heading: Heading = "h1",
 }: {
   title: string;
+  /** `h2` where the record stands inside a page that has its own title. */
+  heading?: "h1" | "h2";
   /** e.g. `num` for a reference rendered in tabular figures. */
   titleClassName?: string;
   /** Status and classification pills, right of the title. */
@@ -141,14 +144,14 @@ export function Record360Header({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1
+            <Heading
               className={cn(
                 "truncate text-lg font-semibold text-foreground",
                 titleClassName,
               )}
             >
               {title}
-            </h1>
+            </Heading>
             {pills}
           </div>
           {subtitle && (

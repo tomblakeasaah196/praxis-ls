@@ -2,8 +2,8 @@
  * The Pay List of a validated payroll (Empower QA PAY-11): who to pay, how, and
  * how much, to read here or to take to the bank as an Excel sheet or a PDF.
  *
- * It is the one place account numbers are shown in full, so the button asks for
- * what the server asks: the right to approve payroll, or to approve payments, or
+ * It is the one place account numbers are shown in full, so its button asks
+ * for what the server asks: the right to approve payroll, or to approve payments, or
  * to work on payments, which is Finance: they make the transfers (PAY-57). The
  * server writes down every time it is opened.
  *
@@ -22,7 +22,6 @@ import { ErrorState } from "@/components/ui/states";
 import { DataList, type Column } from "@/components/data-list";
 import { useToast } from "@/components/ui/toast";
 import { useResource } from "@/lib/use-resource";
-import { useCan } from "@/lib/route-access";
 import * as api from "@/lib/hr-api";
 import { PAYMENT_METHODS } from "./employee-form-model";
 import { francs, nameList, payrollErrMsg, periodLabel } from "./payroll-shared";
@@ -34,7 +33,7 @@ const method = (v?: string | null) => {
   return known ? tr(known.label) : v || "";
 };
 
-function PayListModal({ runId, period, onClose }: { runId: string; period: string; onClose: () => void }) {
+export function PayListModal({ runId, period, onClose }: { runId: string; period: string; onClose: () => void }) {
   const toast = useToast();
   const list = useResource(() => api.getPayList(runId), [runId]);
   const [busy, setBusy] = React.useState<"xlsx" | "pdf" | null>(null);
@@ -140,23 +139,5 @@ function PayListModal({ runId, period, onClose }: { runId: string; period: strin
         </div>
       )}
     </Modal>
-  );
-}
-
-export function PayListButton({ runId, period }: { runId: string; period: string }) {
-  const payroll = useCan("MOD-17");
-  const finance = useCan("MOD-49");
-  const [open, setOpen] = React.useState(false);
-  // The page it is drawn on already asks for Payroll itself.
-  const canRead = payroll("approve") || finance("approve") || finance("edit");
-  return (
-    <>
-      {canRead && (
-        <Button variant="outline" onClick={() => setOpen(true)}>
-          {tr("Pay List")}
-        </Button>
-      )}
-      {open && <PayListModal runId={runId} period={period} onClose={() => setOpen(false)} />}
-    </>
   );
 }

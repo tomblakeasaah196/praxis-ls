@@ -16,6 +16,8 @@ export function WorksheetHeader({
   /** What the shell around it has already drawn: "modal" has a title bar with the name in it. */
   variant?: "page" | "modal";
   title: string;
+  /** `h2` inside a page that has its own title. */
+  heading?: "h1" | "h2";
   /** `num` for a reference, so its figures line up. */
   titleClassName?: string;
   /** Its state, and where its approval stands. */
