@@ -1434,6 +1434,7 @@
         "cost_tracking_kpis",
         "cost_tracking_matrix",
         "cost_tracking_advances",
+        "file_money",
         "record_cost"
       ],
       "title_fr": "Suivi des coûts"
