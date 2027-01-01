@@ -122,7 +122,8 @@ async function sheetFor(client, { dossierId }) {
     repo.approvedCosting(client, dossierId),
     getSetting(client, "finance", "reconciliation", null),
   ]);
-  const allowance = rules.allowanceFrom(setting || {});
+  // In the currency of the sheet: the header's, or its costing's before anybody opened it.
+  const allowance = rules.allowanceFrom(setting || {}, (header || costing || {}).exchange_rate_to_xaf);
 
   // No approved costing means no budget, and owner decision Q11 is that no
   // spend happens on an operations file without one. So the sheet does not
@@ -138,6 +139,7 @@ async function sheetFor(client, { dossierId }) {
       status: header ? header.status : "OPEN",
       costing: costing || null,
       can_reconcile: false,
+      nothing_paid: false,
       blocked_reason: costing
         ? "This file's costing is not approved yet. The costing is the budget: what was spent is compared with it once it is approved."
         : "This file has no costing yet. The costing is the budget, so there is nothing to reconcile against.",
@@ -199,6 +201,8 @@ async function sheetFor(client, { dossierId }) {
     costing,
     can_reconcile: true,
     blocked_reason: null,
+    // A sheet somebody started stays open (owner, 31/12/2026).
+    nothing_paid: !header && !(await repo.moneyMoved(client, dossierId)),
     lines,
     documents,
     settlements,
@@ -217,6 +221,12 @@ const get = (client, id) => repo.get(client, id).then((row) => {
 
 /* ═════════════════════════ Writing a line ════════════════════════════════ */
 
+/** Before any money left, there is nothing to reconcile: said once, here and on the page. */
+const assertSomethingPaid = async (client, dossierId) => {
+  if (await repo.moneyMoved(client, dossierId)) return;
+  throw new AppError("NOTHING_PAID_YET", "Cash has not yet been disbursed for this file, so you cannot reconcile.", 422, { dossier_id: dossierId });
+};
+
 /**
  * The header, created on demand by the first write. `open` upserts against
  * `uq_reconciliation_one_per_dossier`, so two people typing at once get the
@@ -234,6 +244,7 @@ async function ensureOpen(client, { dossierId, actor = {} }) {
       { dossier_id: dossierId, costing_id: costing ? costing.costing_id : null, costing_status: costing ? costing.status : null },
     );
   }
+  await assertSomethingPaid(client, dossierId);
   const opened = await repo.open(client, {
     dossierId,
     actorUserId: actor.user_id || null,
@@ -344,6 +355,34 @@ async function patchLine(client, { dossierId, costingLineId, fields = {}, actor 
       actorUserId: actor.user_id || null, action: events.LINE_RECORDED, moduleKey: MODULE,
       entityRef: ref(header.reconciliation_id),
       after: { costing_line_id: costingLineId, ...write, cleared: clear }, ip,
+    });
+    await client.query("COMMIT");
+  } catch (err) { await client.query("ROLLBACK"); throw err; }
+
+  return sheetFor(client, { dossierId });
+}
+
+/**
+ * One day for every line that cost something (CST-31): most of a file is paid in
+ * one go, and the day was typed line by line. A day given to one line before is
+ * replaced, as the screen says before it asks.
+ */
+async function sameDay(client, { dossierId, spentOn, actor = {}, ip = null }) {
+  const header = await ensureOpen(client, { dossierId, actor });
+  assertEditable(header);
+  const rows = await repo.gridFor(client, { dossierId, reconciliationId: header.reconciliation_id });
+  const costingLineIds = rows.filter((r) => rules.lineView(r).actual_ttc > 0).map((r) => r.costing_line_id);
+  if (!costingLineIds.length) {
+    throw new AppError("NOTHING_SPENT", "No line has a cost yet. Type what was spent first.", 422);
+  }
+  await client.query("BEGIN");
+  try {
+    await repo.setDayOnLines(client, {
+      reconciliationId: header.reconciliation_id, costingLineIds, spentOn, actorUserId: actor.user_id || null,
+    });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.LINE_RECORDED, moduleKey: MODULE,
+      entityRef: ref(header.reconciliation_id), after: { spent_on: spentOn, lines: costingLineIds.length }, ip,
     });
     await client.query("COMMIT");
   } catch (err) { await client.query("ROLLBACK"); throw err; }
@@ -555,7 +594,10 @@ async function detachDocument(client, { dossierId, costingLineId, docId, actor =
  */
 async function submit(client, { dossierId, note = null, actor = {}, ip = null }) {
   const header = await repo.forDossier(client, dossierId);
-  if (!header) throw new AppError("NOT_FOUND", "Nothing has been recorded on this file yet", 404);
+  if (!header) {
+    await assertSomethingPaid(client, dossierId);
+    throw new AppError("NOT_FOUND", "Nothing has been recorded on this file yet", 404);
+  }
   assertEditable(header);
 
   const sheet = await sheetFor(client, { dossierId });
@@ -1198,7 +1240,7 @@ async function dropEvidence(client, { dossierId, docId, actor = {}, ip = null })
 
 module.exports = {
   sheetFor, get, fileEvidence, dropEvidence,
-  patchLine, applyReason, attachDocument, detachDocument,
+  patchLine, applyReason, sameDay, attachDocument, detachDocument,
   submit, reject, settlePreview, settle, reopen,
   receiptsOwed,
   timeline, variance, invoiceGateFor, invoiceStanding,

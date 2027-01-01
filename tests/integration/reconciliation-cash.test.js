@@ -25,6 +25,7 @@
  *      till are in francs (E2E-95).
  *   9. CASH STILL MISSING does not stop Finance, who is told before settling who
  *      holds how much of it, and what nobody answers for.
+ *  10. BEFORE ANY MONEY MOVED there is nothing to reconcile, and nothing is written.
  *
  * Everything happens inside one transaction that is rolled back. Runs only with
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID (an entity
@@ -216,6 +217,27 @@ d("settling the cash of an operations file (real Postgres)", () => {
     if (pool) await pool.end();
   });
 
+  test("nothing is written before money moves; then one day goes on every line that cost something", () => isolated(async () => {
+    const file = await newFile();
+    const { costing_line_id: passLine } = file.lineOf(pass);
+    const write = () => svc.sheet.patchLine(c, { ...file.step, costingLineId: passLine, fields: { actual_ttc: 25000 } });
+    expect((await svc.sheet.sheetFor(c, file.step)).nothing_paid).toBe(true);
+    await expect(write()).rejects.toMatchObject({ code: "NOTHING_PAID_YET" });
+    expect((await svc.sheet.sheetFor(c, file.step)).reconciliation_id).toBeNull();
+
+    // A supplier's bill alone is something to reconcile.
+    const billed = await newFile();
+    await portBill(billed);
+    expect((await svc.sheet.sheetFor(c, billed.step)).nothing_paid).toBe(false);
+
+    await paid(file, pass, [30000], { isCashAdvance: true, from: till });
+    await write();
+    const sheet = await svc.sheet.sameDay(c, { ...file.step, spentOn: "2026-12-30" });
+    const day = (item) => sheet.lines.find((l) => l.dictionary_item_id === item).spent_on;
+    expect(String(day(pass))).toContain("2026-12-30");
+    expect(day(truck)).toBeNull();
+  }));
+
   test("the holder answers for the cash alone, and what comes back is in the till", () => isolated(async () => {
     const file = await newFile();
     const advance = await paid(file, pass, [20000, 10000], { isCashAdvance: true, from: till });
@@ -390,6 +412,8 @@ d("settling the cash of an operations file (real Postgres)", () => {
     await needsReceipt(truck);
     const finance = await one("INSERT INTO app_user (email, full_name, password_hash) VALUES ($1, 'Finance', 'x') RETURNING user_id", [`recon-finance-${Date.now()}@example.test`]);
     const file = await newFile();
+    // Money left for another line: nobody asked for this one's.
+    await paid(file, pass, [30000], { isCashAdvance: false, from: bank });
     const settleAt = async (amount) => {
       await svc.sheet.patchLine(c, { ...file.step, costingLineId: file.lineOf(truck).costing_line_id, fields: { actual_ttc: amount, spent_on: today } });
       await svc.sheet.submit(c, file.step);
@@ -427,6 +451,7 @@ d("settling the cash of an operations file (real Postgres)", () => {
 
   test("a day nobody knows is asked for before the sheet leaves Operations", () => isolated(async () => {
     const file = await newFile();
+    await paid(file, truck, [40000], { isCashAdvance: false, from: bank }); // its day is known
     await type(file, pass, 5000);
     const refused = await svc.sheet.submit(c, file.step).catch((e) => e);
     expect(refused).toMatchObject({ code: "SUBMISSION_BLOCKED", message: "1 line needs the day its money left." });

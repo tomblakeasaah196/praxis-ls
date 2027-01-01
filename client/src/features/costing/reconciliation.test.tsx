@@ -100,7 +100,7 @@ const sheet = (over: Record<string, unknown> = {}) => ({
   blocked_reason: null,
   lines: [line()],
   documents: [],
-  allowance: { amount: 1000, percent: 2 },
+  allowance: { amount: 1000 },
   blockers: [],
   totals: {
     budget_ttc: 119250, committed: 119250, disbursed: 119250, actual_ttc: 119250,
@@ -123,6 +123,12 @@ const sheet = (over: Record<string, unknown> = {}) => ({
 async function pickFile(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("combobox", { name: /operations file/i }));
   await user.click(await screen.findByRole("option", { name: /SLAS-OPS-2026-0117/ }));
+}
+
+/** What waits behind the three dots of the sheet. */
+async function fromMenu(user: ReturnType<typeof userEvent.setup>, name: string | RegExp) {
+  await user.click(await screen.findByRole("button", { name: "Reconciliation actions" }));
+  await user.click(await screen.findByRole("menuitem", { name }));
 }
 
 const TIMELINE = {
@@ -444,13 +450,15 @@ describe("the sheet", () => {
       },
     });
     await pickFile(user);
-    await user.click(await screen.findByRole("button", { name: button }));
+    const open = async () =>
+      button === "Settle" ? user.click(await screen.findByRole("button", { name: button })) : fromMenu(user, button);
+    await open();
     await fill(user);
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: button }));
     expect(await within(screen.getByRole("dialog")).findByText(why)).toBeInTheDocument();
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
-    await user.click(screen.getByRole("button", { name: button }));
-    expect(within(screen.getByRole("dialog")).queryByText(why)).toBeNull();
+    await open();
+    expect(within(await screen.findByRole("dialog")).queryByText(why)).toBeNull();
   });
 
   it("stops offering the editor once the sheet is with Finance", async () => {
@@ -685,7 +693,7 @@ describe("the picture and the statement (PR 3)", () => {
     const tenantSpy = vi.spyOn(apiClient, "tenant");
     expect(tenantSpy.mock.calls.some(([p]) => String(p).includes("/timeline"))).toBe(false);
 
-    await user.click(screen.getByRole("button", { name: /full view/i }));
+    await fromMenu(user, "Full View");
     expect(await screen.findByText("Full View of the File")).toBeInTheDocument();
     expect(await screen.findByTestId("bars-chart")).toBeInTheDocument();
     expect(await screen.findByTestId("waterfall-chart")).toBeInTheDocument();
@@ -705,13 +713,13 @@ describe("the picture and the statement (PR 3)", () => {
     await screen.findByText("Port Charges");
     const dlSpy = vi.spyOn(apiClient, "tenantDownload");
 
-    await user.click(screen.getByRole("button", { name: /statement…/i }));
+    await fromMenu(user, "Statement…");
     await user.click(await screen.findByRole("button", { name: /download pdf/i }));
     await waitFor(() => expect(dlSpy).toHaveBeenCalled());
     const firstUrl = String(dlSpy.mock.calls.at(-1)?.[0] ?? "");
     expect(firstUrl).toContain(`statement?format=pdf`);
 
-    await user.click(screen.getByRole("button", { name: /statement…/i }));
+    await fromMenu(user, "Statement…");
     await user.click(await screen.findByRole("button", { name: /download excel/i }));
     await waitFor(() => expect(dlSpy).toHaveBeenCalledTimes(2));
     expect(String(dlSpy.mock.calls.at(-1)?.[0] ?? "")).toContain(`statement?format=xlsx`);
@@ -725,7 +733,7 @@ describe("the picture and the statement (PR 3)", () => {
     await screen.findByText("Port Charges");
     const postSpy = vi.spyOn(apiClient, "tenant");
 
-    await user.click(screen.getByRole("button", { name: /send…/i }));
+    await fromMenu(user, "Send…");
     expect(await screen.findByText("Send the Statement")).toBeInTheDocument();
     // Default: the file's channel — not an email, not a DM.
     await user.click(screen.getByRole("button", { name: /^send$/i }));
@@ -750,7 +758,7 @@ describe("the picture and the statement (PR 3)", () => {
     await pickFile(user);
     await screen.findByText("Port Charges");
     const postSpy = vi.spyOn(apiClient, "tenant");
-    await user.click(screen.getByRole("button", { name: /send…/i }));
+    await fromMenu(user, "Send…");
     const box = await screen.findByRole("dialog", { name: "Send the Statement" });
     await user.click(within(box).getByRole("radio", { name: /Direct message/ }));
     // Nobody named yet, so there is nobody to send it to.
@@ -788,5 +796,143 @@ describe("the deep link from Today", () => {
     });
     expect(await screen.findByText("Port Charges")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+/** What the owner asked for on 31/12/2026 (CST-27, 28, 29, 31, 32). */
+describe("typing what was spent", () => {
+  const AT = `/costing/reconciliations/${DOSSIER}`;
+  const over = (o: Record<string, unknown> = {}) =>
+    line({ line_id: "rl-1", actual_source: "OVERRIDDEN", actual_ttc: 131250, variance: -12000, over_budget: true, reason_required: true, reason_missing: true, ...o });
+  const box = async () => within((await screen.findByText("Port Charges")).closest("tr")!).getByLabelText(/actual spent/i);
+  const type = async (user: ReturnType<typeof userEvent.setup>, amount: string) => {
+    const input = await box();
+    await user.clear(input);
+    await user.type(input, amount);
+    await user.tab();
+    return input;
+  };
+  it("is grey and says why, while nothing was paid for the file", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, { routes: routes(sheet({ nothing_paid: true, lines: [line({ disbursed: 0, actual_ttc: 0 })] })) });
+    await pickFile(user);
+    expect(await screen.findByText("Cash has not yet been disbursed for this file, so you cannot reconcile.")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/actual spent/i)).toBeNull();
+    for (const name of ["Submit to Finance", "Same Day for All Lines"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.getByRole("button", { name: "Payment Requests" })).toBeInTheDocument();
+  });
+
+  it("says Saved beside a figure once the server has it", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet(), { [`${AT}/lines/cl-1`]: sheet({ lines: [line({ line_id: "rl-1", actual_source: "OVERRIDDEN", actual_ttc: 100000 })] }) }),
+    });
+    await pickFile(user);
+    await type(user, "100000");
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps a figure the server refused, and says it is not saved", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, { routes: routes(sheet(), { [`${AT}/lines/cl-1`]: apiError(422, "This sheet is with Finance.", "NOT_OPEN") }) });
+    await pickFile(user);
+    const input = await type(user, "98765");
+    expect(await screen.findByText("Not saved")).toBeInTheDocument();
+    expect(input).toHaveValue("98,765");
+    expect(screen.getByText("This sheet is with Finance.")).toBeInTheDocument();
+  });
+
+  it("asks why at once when a line goes over its budget, and does not close without an answer", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet(), {
+        [`${AT}/lines/cl-1`]: sheet({ lines: [over()] }),
+        [`${AT}/reasons`]: sheet({ lines: [over({ reason_missing: false, variance_reason: "The port was closed one day" })] }),
+      }),
+    });
+    await pickFile(user);
+    await type(user, "131250");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Port Charges is 12,000 XAF over its budget of 119,250 XAF.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Cancel" })).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.click(within(dialog).getByRole("button", { name: /close/i }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(within(dialog).getByText("Write the reason, or correct the amount, to go on.")).toBeInTheDocument();
+
+    await user.type(within(dialog).getByRole("textbox", { name: /Reason/ }), "The port was closed one day");
+    await user.click(within(dialog).getByRole("button", { name: "Save Reason" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // In the small letters of the Reason column.
+    expect(screen.getByText("The port was closed one day")).toHaveClass("micro");
+  });
+
+  it("lets a mistyped amount be corrected in that window, and then asks for no reason", async () => {
+    const user = userEvent.setup();
+    const answers = [
+      sheet({ lines: [over({ actual_ttc: 1192500 })] }),
+      sheet({ lines: [line({ line_id: "rl-1", actual_source: "OVERRIDDEN" })] }),
+    ];
+    renderScreen(<ReconciliationPage />, { routes: routes(sheet(), { [`${AT}/lines/cl-1`]: () => answers.shift() }) });
+    await pickFile(user);
+    const asked = vi.spyOn(apiClient, "tenant");
+    await type(user, "1192500");
+    const dialog = await screen.findByRole("dialog");
+    const amount = within(dialog).getByRole("textbox", { name: /Actual/ });
+    await user.clear(amount);
+    await user.type(amount, "119250");
+    expect(within(dialog).queryByRole("textbox", { name: /Reason/ })).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const sent = asked.mock.calls.filter(([at, o]) => String(at).startsWith(AT) && (o as { method?: string })?.method).map(([, o]) => (o as { body?: unknown }).body);
+    expect(sent).toEqual([{ actual_ttc: 1192500 }, { actual_ttc: 119250 }]);
+    asked.mockRestore();
+  });
+
+  it("gives every line the same day, asked once", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({ lines: [line({ spent_on: "2027-01-05" })] }), { [`${AT}/day`]: sheet({ lines: [line({ spent_on: "2027-01-05" })] }) }),
+    });
+    await pickFile(user);
+    expect(await screen.findByText(/paid 05 Jan 2027/)).toBeInTheDocument();
+    const asked = vi.spyOn(apiClient, "tenant");
+    await user.click(screen.getByRole("button", { name: "Same Day for All Lines" }));
+    await user.click(await screen.findByRole("button", { name: "Use This Day" }));
+    await waitFor(() => expect(asked).toHaveBeenCalledWith(`${AT}/day`, { method: "POST", body: { spent_on: "2027-01-05" } }));
+    asked.mockRestore();
+  });
+
+  it("does not lose a receipt chosen and not attached yet when the window closes", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, { routes: routes(sheet()) });
+    await pickFile(user);
+    await user.click(await screen.findByRole("button", { name: "Port Charges" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByRole("button", { name: "Upload and Attach" })).toBeNull();
+    await user.upload(dialog.querySelector<HTMLInputElement>('input[type="file"]')!, new File(["%PDF-1.4"], "receipt.pdf", { type: "application/pdf" }));
+    expect(await within(dialog).findByRole("button", { name: "Upload and Attach" })).toBeInTheDocument();
+    await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1)!);
+    expect(await screen.findByText("The document you chose is not attached to this line yet. Closing leaves it out.")).toBeInTheDocument();
+  });
+
+  it("sets the company's own amount from the three dots, and keeps its other rules", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet(), { "/settings/finance/reconciliation": { value: { overspend_allowance_amount: 1000, other: "kept" } } }),
+    });
+    await pickFile(user);
+    await screen.findByText("Port Charges");
+    const asked = vi.spyOn(apiClient, "tenant");
+    await fromMenu(user, "Overspend Allowance…");
+    const amount = await screen.findByLabelText(/Amount in Francs/);
+    await user.clear(amount);
+    await user.type(amount, "2500");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(asked).toHaveBeenCalledWith("/settings/finance/reconciliation", {
+      method: "PUT", body: { value: { overspend_allowance_amount: 2500, other: "kept" } },
+    }));
+    asked.mockRestore();
   });
 });

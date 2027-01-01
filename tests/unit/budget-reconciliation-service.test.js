@@ -73,6 +73,8 @@ function fakeClient({
   unaccountedDetail = null,
   /** Whether the map UPDATE finds a row (true) or the entry is already mapped (false). */
   unaccountedMaps = true,
+  /** Cash was given on the file, or a cost recorded on it. */
+  moved = true,
 } = {}) {
   const queries = [];
   const c = {
@@ -82,6 +84,8 @@ function fakeClient({
       queries.push({ sql, params });
       if (/^\s*(BEGIN|COMMIT|ROLLBACK)\s*$/i.test(sql)) return { rows: [] };
 
+      if (/AS moved/.test(sql)) return { rows: [{ moved }] };
+      if (/INSERT INTO dossier_reconciliation \(/.test(sql) && !moved) throw new Error("a sheet was opened before anything was paid");
       if (/FROM dossier_reconciliation WHERE dossier_id/.test(sql)) return { rows: header ? [header] : [] };
       if (/FROM dossier_reconciliation WHERE reconciliation_id/.test(sql)) return { rows: header ? [header] : [] };
       if (/FROM costing\s+WHERE dossier_id/.test(sql)) return { rows: costing ? [costing] : [] };
@@ -669,5 +673,54 @@ describe("the tray row's journal link — fetched lazily, never on the sheet", (
     const c = fakeClient({ header: openHeader() });
     await expect(service.unaccountedEntryFor(c, { dossierId: DOSSIER, costEntryId: UUID(60) }))
       .rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("nothing was paid for the file yet (CST-27)", () => {
+  const SAID = "Cash has not yet been disbursed for this file, so you cannot reconcile.";
+  const actor = { user_id: UUID(7) };
+
+  test("the sheet says so, and every way of writing on it is refused", async () => {
+    const c = fakeClient({ moved: false, grid: [gridRow({ disbursed: 0, advanced: 0, paid_on: null })] });
+    expect((await service.sheetFor(c, { dossierId: DOSSIER })).nothing_paid).toBe(true);
+    const at = { dossierId: DOSSIER, costingLineId: LINE_A, actor };
+    for (const write of [
+      () => service.patchLine(c, { ...at, fields: { actual_ttc: 5000 } }),
+      () => service.applyReason(c, { dossierId: DOSSIER, reason: "Port was closed", costingLineIds: [LINE_A], actor }),
+      () => service.sameDay(c, { dossierId: DOSSIER, spentOn: "2027-01-05", actor }),
+      () => service.attachDocument(c, { ...at, docId: UUID(40) }),
+      () => service.submit(c, { dossierId: DOSSIER, actor }),
+    ]) {
+      await expect(write()).rejects.toMatchObject({ code: "NOTHING_PAID_YET", message: SAID, status: 422 });
+    }
+  });
+
+  test("a sheet somebody had started stays open", async () => {
+    const header = { reconciliation_id: UUID(1), dossier_id: DOSSIER, status: "OPEN", revision: 1, currency: "XAF", exchange_rate_to_xaf: 1, returned_total: 0 };
+    const c = fakeClient({ moved: false, header });
+    expect((await service.sheetFor(c, { dossierId: DOSSIER })).nothing_paid).toBe(false);
+    await expect(service.patchLine(c, { dossierId: DOSSIER, costingLineId: LINE_A, fields: { actual_ttc: 5000 }, actor })).resolves.toBeTruthy();
+  });
+});
+
+describe("one day for all lines (CST-31)", () => {
+  const header = { reconciliation_id: UUID(1), dossier_id: DOSSIER, status: "OPEN", revision: 1, currency: "XAF", exchange_rate_to_xaf: 1, returned_total: 0 };
+  const days = (c) => c.queries.filter((q) => /spent_on = \$3::date/.test(q.sql)).map((q) => [q.params[1], q.params[2]]);
+
+  test("every line that cost something gets it, and one nobody spent on does not", async () => {
+    const c = fakeClient({ header, grid: [gridRow(), gridRow({ costing_line_id: LINE_B, disbursed: 0, advanced: 0 })] });
+    await service.sameDay(c, { dossierId: DOSSIER, spentOn: "2027-01-05", actor: {} });
+    expect(days(c)).toEqual([[[LINE_A], "2027-01-05"]]);
+  });
+
+  test("with no cost on any line it says what to do first", async () => {
+    const c = fakeClient({ header, grid: [gridRow({ disbursed: 0, advanced: 0 })] });
+    await expect(service.sameDay(c, { dossierId: DOSSIER, spentOn: "2027-01-05" })).rejects.toMatchObject({ code: "NOTHING_SPENT" });
+    expect(days(c)).toEqual([]);
+  });
+
+  test("the day crosses the wire as a date", () => {
+    expect(schemas.sameDay.safeParse({ spent_on: "2027-01-05" }).success).toBe(true);
+    expect(schemas.sameDay.safeParse({ spent_on: "05/01/2027" }).success).toBe(false);
   });
 });

@@ -10,6 +10,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import type { CashRequest } from "@/lib/costing-api";
@@ -91,5 +92,42 @@ describe("Cash request actions follow the grant each step needs", () => {
       expect(buttons("APPROVED", who)).toEqual(["Disburse"]);
       expect(buttons("DISBURSED", who)).toEqual(["Justify"]);
     }
+  });
+});
+
+/** Justify opened a window on an operations file's request, and the server then refused it. */
+describe("the cash of an operations file is accounted for on the file", () => {
+  const at = (access: Record<string, string[]>) => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <ShellContext.Provider
+          value={{
+            access: { modules: Object.keys(access), groups: [], byGroup: {}, isCeo: false, version: "v", actions: access },
+            ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {},
+          }}
+        >
+          <CashRequestActions
+            request={{ cash_request_id: "cr-1", status: "DISBURSED", dossier_id: "d-1" } as unknown as CashRequest}
+            busy={false}
+            onTransition={() => {}}
+            onDecide={() => {}}
+            onDisburse={() => {}}
+            onJustify={() => {}}
+          />
+        </ShellContext.Provider>
+      </MemoryRouter>,
+    );
+    const names = screen.queryAllByRole("button").map((b) => b.textContent?.trim() || "");
+    unmount();
+    return names;
+  };
+
+  it("leads to the file's reconciliation, for whoever can write there", () => {
+    expect(at({ "MOD-49": ["edit"], "MOD-76": ["edit"] })).toEqual(["Reconcile the File"]);
+  });
+
+  it("offers nothing to somebody who cannot", () => {
+    expect(at({ "MOD-49": ["edit", "disburse"], "MOD-76": [] })).toEqual([]);
+    expect(at({ "MOD-49": ["edit", "disburse"] })).toEqual([]);
   });
 });

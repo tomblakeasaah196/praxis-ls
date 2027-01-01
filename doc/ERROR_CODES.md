@@ -624,8 +624,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_LEFT_TO_REQUEST` | — | — |
 | `NOTHING_OUTSTANDING` | 409 | — |
 | `NOTHING_OVERPAID` | — | — |
+| `NOTHING_PAID_YET` | — | — |
 | `NOTHING_RECEIVED` | 422 | — |
 | `NOTHING_REQUESTED` | 409 | — |
+| `NOTHING_SPENT` | 422 | — |
 | `NOTHING_TO_BILL` | — | — |
 | `NOTHING_TO_CONFIRM` | 409 | — |
 | `NOTHING_TO_DECIDE` | 409 | — |

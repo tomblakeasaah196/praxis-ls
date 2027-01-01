@@ -42,6 +42,8 @@ const schemas = {
     costing_line_ids: z.array(UUID).min(1).max(200),
   }),
 
+  sameDay: z.object({ spent_on: ISO_DATE }).strict(),
+
   attachDocument: z.object({
     doc_id: UUID,
     note: z.string().trim().max(500).optional(),
@@ -103,6 +105,7 @@ module.exports = {
   mapUnaccounted: mw("mapUnaccounted"),
   patchLine: mw("patchLine"),
   applyReason: mw("applyReason"),
+  sameDay: mw("sameDay"),
   attachDocument: mw("attachDocument"),
   submit: mw("submit"),
   reject: mw("reject"),

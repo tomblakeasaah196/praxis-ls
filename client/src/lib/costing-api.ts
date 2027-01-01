@@ -856,6 +856,8 @@ export type ReconSheet = {
    *  reconcile against, and `blocked_reason` says so in words. */
   can_reconcile: boolean;
   blocked_reason: string | null;
+  /** No cash was given and no cost recorded on the file, and nobody started the sheet: it is read, not written. */
+  nothing_paid?: boolean;
   lines: ReconLine[];
   documents?: ReconDocument[];
   settlements?: Array<{
@@ -868,7 +870,8 @@ export type ReconSheet = {
   unaccounted?: ReconUnaccounted[];
   /** Cash was spent, and no document on the sheet shows it. */
   receipt_missing?: boolean;
-  allowance: { amount: number; percent: number };
+  /** How far over its budget a line may go without a reason, in the currency of the sheet. */
+  allowance: { amount: number };
   blockers?: ReconBlocker[];
   totals: ReconTotals;
   grades: ReconGrades;
@@ -931,6 +934,16 @@ export const applyReconReason = (
     method: "POST",
     body: { reason, costing_line_ids: costingLineIds },
   });
+
+/** One day for every line that cost something. */
+export const setReconDay = (dossierId: string, day: string) =>
+  tenant<ReconSheet>(`${RECON}/${dossierId}/day`, { method: "POST", body: { spent_on: day } });
+
+/** How far over its budget a line may go before it needs a reason, in francs: the company's own rule. */
+type ReconciliationRules = { overspend_allowance_amount?: number } & Record<string, unknown>;
+export const getReconciliationRules = () => tenant<{ value?: ReconciliationRules } | null>("/settings/finance/reconciliation");
+export const putReconciliationRules = (value: ReconciliationRules) =>
+  tenant<unknown>("/settings/finance/reconciliation", { method: "PUT", body: { value } });
 
 export const attachReconDocument = (
   dossierId: string,

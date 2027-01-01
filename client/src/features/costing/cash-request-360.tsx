@@ -56,7 +56,7 @@ import { tr, trc, trx, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 import * as api from "@/lib/costing-api";
 import { CashLineGrid, CashTotalsFooter } from "./cash-request-lines";
-import { JustifyForm, WaitingStepActions } from "./cash-request-actions";
+import { ReconcileFile, JustifyForm, WaitingStepActions } from "./cash-request-actions";
 import { COSTING_BASE, statusLabel as costingStatusLabel } from "./costing-model";
 import {
   CASH_REQUEST_BASE,
@@ -784,6 +784,7 @@ export function CashRequest360({
           {cr.justification_returned_at ? tr("Justify Again") : tr("Justify")}
         </Button>
       )}
+      {cr.status === "DISBURSED" && cr.dossier_id && <ReconcileFile dossierId={cr.dossier_id} />}
       {/* Settling short is a decision: POST /:id/close-balance asks `approve`. */}
       {cr.status === "PARTIALLY_DISBURSED" && can("approve") && (
         <Button

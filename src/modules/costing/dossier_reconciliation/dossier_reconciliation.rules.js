@@ -32,38 +32,26 @@ const inFrancs = (amount, rateToXaf, decimals) => {
   return rate === 1 ? num(amount) : round(num(amount) * rate, decimals);
 };
 
-/** Tenant defaults for the overspend allowance (Q13). Owner-accepted: 1 000 and
- *  2%, BOTH of which must be exceeded before a reason is demanded. */
-const DEFAULT_ALLOWANCE = { amount: 1000, percent: 2 };
+/** How far over its budget a line may go before it needs a reason, in francs, where the company set nothing. */
+const DEFAULT_ALLOWANCE = { amount: 1000 };
 
-function allowanceFrom(setting = {}) {
-  const amount = Number(setting.overspend_allowance_amount);
-  const percent = Number(setting.overspend_allowance_percent);
-  return {
-    amount: Number.isFinite(amount) && amount >= 0 ? amount : DEFAULT_ALLOWANCE.amount,
-    percent: Number.isFinite(percent) && percent >= 0 ? percent : DEFAULT_ALLOWANCE.percent,
-  };
+/** The setting is in francs; the answer is in the currency of the sheet, whose rate this is. */
+function allowanceFrom(setting = {}, rateToXaf = 1) {
+  const given = setting.overspend_allowance_amount;
+  const amount = given === null || given === undefined || given === "" ? NaN : Number(given);
+  const francs = Number.isFinite(amount) && amount >= 0 ? amount : DEFAULT_ALLOWANCE.amount;
+  return { amount: round2(francs / (Number(rateToXaf) > 0 ? Number(rateToXaf) : 1)) };
 }
 
 /**
  * Does this line's overspend need explaining?
  *
- * BOTH thresholds must be exceeded, and that is the point. 2% of a 2 500 000
- * customs line is 50 000 and must be explained; 2% of a 5 000 line is 100 and
- * must not. A percentage alone nags on small lines, an absolute alone waves
- * through six figures on a large one.
- *
- * A line with no budget at all cannot be judged by a percentage, so the
- * absolute floor decides it on its own — the honest reading of "we spent money
- * against a line worth nothing", which is the largest overrun there is.
+ * As soon as it is over its budget by more than the company allows, however large
+ * the line is (owner, 31/12/2026). A share of the budget counted too until then:
+ * 40,000 F over on a customs line of 2,500,000 went by without a word.
  */
 function reasonRequired(line, allowance = DEFAULT_ALLOWANCE) {
-  const budget = num(line.budget_ttc);
-  const overspend = round2(num(line.actual_ttc) - budget);
-  if (overspend <= 0) return false;
-  if (overspend <= num(allowance.amount)) return false;
-  if (budget <= 0) return true;
-  return overspend > budget * (num(allowance.percent) / 100);
+  return round2(num(line.actual_ttc) - num(line.budget_ttc)) > num(allowance.amount);
 }
 
 /**

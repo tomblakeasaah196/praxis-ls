@@ -296,6 +296,19 @@ async function open(client, { dossierId, actorUserId, currency, rate }) {
   return rows[0] || forDossier(client, dossierId);
 }
 
+/**
+ * Is there anything to reconcile yet: cash given on a payment request of the
+ * file, or a cost recorded on it (a supplier's invoice, or any other)?
+ */
+async function moneyMoved(client, dossierId) {
+  const { rows } = await client.query(
+    `SELECT EXISTS (SELECT 1 FROM cash_request WHERE dossier_id = $1 AND (status = ANY($2::text[]) OR disbursed_amount > 0))
+         OR EXISTS (SELECT 1 FROM cost_entry WHERE dossier_id = $1) AS moved`,
+    [dossierId, PAID_STATUSES],
+  );
+  return rows[0].moved === true;
+}
+
 async function setStatus(client, id, { sql, params = [] }) {
   const { rows } = await client.query(
     `UPDATE dossier_reconciliation SET ${sql} WHERE reconciliation_id = $1 RETURNING *`,
@@ -507,6 +520,18 @@ async function applyReasonToLines(client, { reconciliationId, costingLineIds, re
     [reconciliationId, costingLineIds, reason, groupId, actorUserId],
   );
   return rows;
+}
+
+/** One day for several lines: what each was paid and why stays as it is. */
+async function setDayOnLines(client, { reconciliationId, costingLineIds, spentOn, actorUserId }) {
+  await client.query(
+    `INSERT INTO dossier_reconciliation_line
+       (reconciliation_id, costing_line_id, spent_on, updated_by, updated_at)
+     SELECT $1, id, $3::date, $4, now() FROM unnest($2::uuid[]) AS id
+     ON CONFLICT (reconciliation_id, costing_line_id) WHERE costing_line_id IS NOT NULL DO UPDATE SET
+       spent_on = $3::date, updated_by = $4, updated_at = now()`,
+    [reconciliationId, costingLineIds, spentOn, actorUserId],
+  );
 }
 
 /* ═════════════════════════ Documents ═════════════════════════════════════ */
@@ -803,7 +828,7 @@ module.exports = {
   acceptedQuotations, settledFiles,
   get, forDossier, open, setStatus,
   gridFor, approvedCosting,
-  upsertLine, clearLineFields, lineFor, costingLineOnDossier, applyReasonToLines,
+  upsertLine, clearLineFields, lineFor, costingLineOnDossier, applyReasonToLines, setDayOnLines, moneyMoved,
   attachDocument, detachDocument, documentsFor,
   insertSettlement, settlements, stampDossier, bindSettlementStatement,
   receiptsOwed,

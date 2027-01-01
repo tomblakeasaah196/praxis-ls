@@ -198,69 +198,46 @@ describe("the day the money left", () => {
   });
 });
 
-describe("the overspend allowance — BOTH thresholds, or neither (Q13)", () => {
-  const allowance = { amount: 1000, percent: 2 };
+describe("the overspend allowance: an amount, whatever the size of the line (CST-28)", () => {
+  const allowance = { amount: 1000 };
+  const spent = (budget, actual, over = allowance) =>
+    rules.lineView(row({ line_id: "rl", budget_ttc: budget, net: budget, vat: 0, actual_ttc: actual }), over).reason_required;
 
-  test("2% of a 2 500 000 customs line is 50 000, and 60 000 over must be explained", () => {
-    const line = rules.lineView(
-      row({ line_id: "rl", budget_ttc: 2500000, net: 2500000, vat: 0, actual_ttc: 2560000 }),
-      allowance,
-    );
-    expect(line.reason_required).toBe(true);
+  test("1,500 over on a line of 2,500,000 is explained, though it is a small share of it", () => {
+    expect(spent(2500000, 2501500)).toBe(true);
+    expect(spent(2500000, 2540000)).toBe(true);
   });
 
-  test("2% of a 5 000 line is 100, and 900 over must NOT nag — the floor decides", () => {
-    const line = rules.lineView(
-      row({ line_id: "rl", budget_ttc: 5000, net: 5000, vat: 0, actual_ttc: 5900 }),
-      allowance,
-    );
-    expect(line.reason_required).toBe(false);
+  test("up to 1,000 over, a line of any size needs no reason", () => {
+    expect(spent(5000, 5900)).toBe(false);
+    expect(spent(10000, 11000)).toBe(false);
+    expect(spent(10000, 11001)).toBe(true);
   });
 
-  test("a large absolute overrun on a large line is caught by the percentage", () => {
-    // 1 500 over clears the 1 000 floor but is 0.06% of the line — the
-    // percentage is what stops this being a nag on a big number.
-    const line = rules.lineView(
-      row({ line_id: "rl", budget_ttc: 2500000, net: 2500000, vat: 0, actual_ttc: 2501500 }),
-      allowance,
-    );
-    expect(line.reason_required).toBe(false);
+  test("a line with no budget is judged like any other", () => {
+    expect(spent(0, 4000)).toBe(true);
+    expect(spent(0, 800)).toBe(false);
   });
 
-  test("exactly at each edge is inside the allowance, not over it", () => {
-    const atFloor = rules.lineView(
-      row({ line_id: "rl", budget_ttc: 10000, net: 10000, vat: 0, actual_ttc: 11000 }),
-      allowance,
-    );
-    expect(atFloor.reason_required).toBe(false);
-    const atPercent = rules.lineView(
-      row({ line_id: "rl", budget_ttc: 100000, net: 100000, vat: 0, actual_ttc: 102000 }),
-      allowance,
-    );
-    expect(atPercent.reason_required).toBe(false);
-  });
-
-  test("spending against a line with no budget always needs a reason", () => {
-    // A percentage of zero is not a test, and money spent against a line worth
-    // nothing is the largest overrun there is.
-    const line = rules.lineView(
-      row({ line_id: "rl", budget_ttc: 0, net: 0, vat: 0, actual_ttc: 4000 }),
-      allowance,
-    );
-    expect(line.reason_required).toBe(true);
-  });
-
-  test("under budget never needs a reason — 'if we spent less it is good'", () => {
+  test("under budget never needs a reason: 'if we spent less it is good'", () => {
     const line = rules.lineView(row({ line_id: "rl", actual_ttc: 80000 }), allowance);
     expect(line.reason_required).toBe(false);
     expect(line.variance).toBeGreaterThan(0);
   });
 
-  test("a malformed tenant setting falls back to the defaults rather than to zero", () => {
-    // An allowance of 0/0 would demand a reason for a one-franc rounding.
-    expect(rules.allowanceFrom({})).toEqual(rules.DEFAULT_ALLOWANCE);
-    expect(rules.allowanceFrom({ overspend_allowance_amount: "nonsense" }).amount)
-      .toBe(rules.DEFAULT_ALLOWANCE.amount);
+  test("the company's own amount counts, zero included, and nonsense is the 1,000 of everybody", () => {
+    expect(rules.allowanceFrom({ overspend_allowance_amount: 5000, overspend_allowance_percent: 2 })).toEqual({ amount: 5000 });
+    expect(rules.allowanceFrom({ overspend_allowance_amount: 0 })).toEqual({ amount: 0 });
+    for (const setting of [{}, { overspend_allowance_amount: "nonsense" }, { overspend_allowance_amount: null }, { overspend_allowance_amount: -5 }]) {
+      expect(rules.allowanceFrom(setting)).toEqual(rules.DEFAULT_ALLOWANCE);
+    }
+  });
+
+  test("it is an amount in francs: a file in euros compares with what that is in euros", () => {
+    const inEuros = rules.allowanceFrom({}, 655.957);
+    expect(inEuros).toEqual({ amount: 1.52 });
+    expect(spent(100, 101, inEuros)).toBe(false);
+    expect(spent(100, 103, inEuros)).toBe(true);
   });
 });
 
