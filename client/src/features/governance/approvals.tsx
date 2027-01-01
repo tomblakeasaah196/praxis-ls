@@ -171,7 +171,12 @@ export function ApprovalsPage() {
         ]}
       />
       <div className="mb-4">
-        <SearchField {...find.search} label={tr("Search approvals")} className="sm:max-w-sm" />
+        <SearchField
+          {...find.search}
+          label={tr("Search approvals")}
+          placeholder={tr("Search by number, client or who asked…")}
+          className="sm:max-w-sm"
+        />
       </div>
       <DataList
         columns={columns}
