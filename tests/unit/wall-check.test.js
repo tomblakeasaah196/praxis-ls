@@ -115,6 +115,9 @@ describe("two answers of the same page", () => {
   it("a clock is no difference, a number is one", () => {
     expect(still(answer({ elapsed_ms: 1, at: 1798595435245, n: 3 }))).toBe(still(answer({ elapsed_ms: 32, at: 1798595435276, n: 3 })));
     expect(still(answer({ n: 3 }))).not.toBe(still(answer({ n: 5 })));
+    // The countdown of a ringing call: who rings is still compared.
+    expect(still(answer({ call: "x", ring_seconds_left: -58 }))).toBe(still(answer({ call: "x", ring_seconds_left: -68 })));
+    expect(still(answer({ call: "x", ring_seconds_left: 5 }))).not.toBe(still(answer({ call: null, ring_seconds_left: 5 })));
   });
 });
 
