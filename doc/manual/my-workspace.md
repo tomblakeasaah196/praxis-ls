@@ -642,7 +642,8 @@ you change it.
    **New Child Task** opens: fill it in as in [Add a Task](#ws-task-new) and press **Add Child Task**.
 
 The count beside **Child Tasks**, such as `1/3`, is how many are finished, with how many were cancelled.
-Press a child's title to open it. A child task cannot have children of its own: add a step instead.
+Press a child's title to open it. When *1 child task, counted above but not yours to view.* shows, a colleague's task is
+in the count, and you may not open it. A child task cannot have children of its own: add a step instead.
 
 [Watch: splitting a task into child tasks](video:ws1-your-day@04:50)
 
@@ -770,7 +771,8 @@ that day.
 1. Open [My Workspace · Calendar](/workspace/calendar).
 2. Press **Week**. The seven days of this week show as a list, Monday to Sunday, each with its events and
    deadlines and the place of each event. ![This week, day by day](shot:ws-calendar-week)
-3. Press an event or a deadline to open it. Press a day's name to open that day.
+3. Press an event or a deadline to open it. Press a day's name to open that day. A deadline given without a time shows
+   at 17:00, the end of the working day.
 4. On an empty day, press **Nothing yet: open the day** to open it.
 5. Press **Month** to go back to the month grid.
 
@@ -1343,7 +1345,8 @@ title scroll sideways.
    - **Query**: HR has asked you to explain something. **Answer by** shows the deadline. Press
      **Answer** and see [Answer a Query](#ws-answer-query).
    - **Review**: an appraisal round needs you. Press **Rate Yourself** while the round is open, or
-     **Respond** once your manager's ratings are released. Both open [Reviews](#ws-my-hr-reviews).
+     **Respond** once your manager's ratings are released. Both open [Reviews](#ws-my-hr-reviews). If you manage
+     people, **Rate Your Team** shows when their reviews wait for you: see [Rate Your Team](#ws-rate-team).
    - **Advance**: an advance you asked for is not signed yet, so HR cannot see it. Press **Sign** and see
      [Request an Advance](#ws-request-advance).
    - **Document**: HR has asked you for a document, or sent one back. Press **Send** to open
@@ -1387,7 +1390,7 @@ leave. Today appears the moment you clock in, and it is the same in Live and Tes
 | **Punctuality** | The share of the days you came in that you arrived on time, with how many days that is |
 | **Absences** | The days you were expected and did not clock in |
 | **Late** | The days you arrived late, with the time late in all |
-| The coloured squares | One square a day, one column a week: green present, amber late, red absent, blue on leave, grey a holiday or a day you are not expected. A dashed square is a day not settled yet |
+| The coloured squares | One square a day, one column a week: green present, amber late, red absent, blue on leave or on a mission, orange suspended, grey a holiday or a day you are not expected. A dashed square is a day not settled yet |
 | The table | One row a day, newest first. **Times in Douala time** says which clock the times are read on |
 | **Where you clocked in** | A map of your clock-ins in the window, when they carried a location |
 
@@ -1412,7 +1415,7 @@ The product reminds you at the start and the end of your own day. The times are 
 
 1. At the start of your day, a notification arrives on every device you have signed in on. Tap it and the app opens ready to clock you in.
 2. With the app open, a window covers the screen with one button, **Clock In**. It cannot be closed: press the button.
-3. At the end of your day the same happens with **Clock Out**. If you are still working, press **Still Working**, then choose **30 minutes** or **1 hour**, and the reminder comes back later.
+3. At the end of your day the same happens with **Clock Out**: press it, and confirm. If you are still working, press **30 minutes** or **1 hour** under **Still Working**: the reminder comes back then.
 4. If you forget to clock out, the system closes your shift about two hours after your day ends, at the last moment you were active, and marks it **Auto Closed**. Someone who never clocked in is not clocked out; that day stays an absence.
 
 Your clock-in shows in this table the moment you make it.
@@ -1476,7 +1479,7 @@ How you get your days:
    Under the dates, Praxis says what the leave uses, such as *This uses 4 days of 2026, 18.5 left.*, and
    where your days come from.
 4. Press **Send Request**. **Leave request sent to HR.** shows, and the request is under **My Leave Requests**
-   as **Requested**. HR is told.
+   as **Requested**. HR is told. The request shows who has to answer, usually the person you report to first.
 
 Weekends and public holidays inside the dates are not counted. When a type of leave needs a document,
 such as a medical certificate for maternity leave, the form adds **Supporting Document**. Press
@@ -1494,9 +1497,9 @@ needs no document.
 |---|---|---|
 | The leave ends before it starts. | **To** is before **From**. | Change one of the dates. |
 | Overlaps leave already requested from 21/12/2026 to 24/12/2026. | You already asked for, or were given, leave on some of these days. | Change the dates, or withdraw the other request first ([Withdraw or Cancel Leave](#ws-cancel-leave)). |
-| Only 22.5 days of annual leave are left for 2026. | You asked for more days than you have left of that type. | Ask for fewer days, or choose another type. |
-| Annual leave can be taken from 14/01/2027, one year after starting on 14/01/2026. | You are in your first year of service. Your days are still earned every month. | Choose dates from that day, or ask for another type of leave. |
-| A message saying the dates hold only weekends and public holidays | Every day you chose is a weekend or a holiday. | Check the dates. |
+| This uses 20 days of 2026, -2 left. (in red, with a minus) | You asked for more days than you have left of that type. You can send it, but it cannot be approved. | Ask for fewer days, or choose another type. |
+| Annual leave can be taken from 14/01/2027. Days are still earned every month until then. | You are in your first year of service. | Choose dates from that day, or ask for another type of leave. |
+| Every day in that span is a day off or a public holiday. Check the dates. | Every day you chose is a weekend or a holiday. | Check the dates. |
 | No employee record on this account | Your account is not linked to an employee. | Ask HR to link it. |
 
 ## My Leave Requests {#ws-my-hr-leave-requests screen=/workspace/my-hr?tab=requests}
@@ -1523,8 +1526,8 @@ needs no document.
 
 1. Open [My Workspace · My HR](/workspace/my-hr), press **Leave**, then **My Leave Requests**.
 2. On the request, press **Withdraw Request** (not answered yet) or **Cancel Leave** (approved).
-3. **Withdraw this request?** or **Cancel this leave?** opens and says how many days go back to your
-   balance. Type why in **Reason for Cancelling**, in a few words.
+3. **Withdraw this request?** or **Cancel this leave?** opens. For approved leave, it says how many days go back to
+   your balance. Type why in **Reason for Withdrawing** or **Reason for Cancelling**, in a few words.
 4. Press **Withdraw Request** or **Cancel Leave**. **Request withdrawn** or **Leave cancelled** shows, and
    HR is told. Press **Keep Request** or **Keep Leave** to change nothing.
 
@@ -1627,7 +1630,7 @@ open at a time.
    | Field | What to enter | Needed |
    |---|---|---|
    | **Amount** | The amount you ask for, in XAF, `150000` | Yes |
-   | **Months to Repay** | Over how many months it is taken back, from 1 to 60 | Yes |
+   | **Months to Repay** | Over how many months it is taken back, from 1 to 60. It starts at 1 | Yes |
    | **First Deduction** | The first month it is taken from your pay: this month or a later one | Yes |
 
    Under the form, the monthly amount shows, such as *3 × 50,000 XAF*.
@@ -1639,7 +1642,8 @@ open at a time.
 5. Under **Your Signature**, check your saved signature. If you have a name stamp, tick **Add My Name
    Stamp** to print it beside your signature.
 6. Press **Apply My Signature**, and confirm it's you ([Confirm It's You](#ws-confirm-its-you)).
-7. **Signed and sent to HR.** shows. The request is **With HR**, and HR is told.
+7. **Signed and sent to HR.** shows. The request is **With HR**, and HR is told. You are told of the answer, and
+   nothing is taken from your pay before the money is paid to you.
 
 > **Tip:** Press **Later** to sign another time. The request waits under **Waiting on You** on Overview, as
 > **Awaiting Your Signature**, and **Request an Advance** opens it again at the signature.
@@ -1774,9 +1778,9 @@ Trainings lists the sessions HR booked you on. You are told when you are booked,
 | **Coming Up** | Each session to come: its title, when it starts and ends, where it is, and who leads it. **Open the session link** joins an online session |
 | **Past Sessions** | The sessions that have passed |
 | The status | **Booked**, **Attended** once the trainer has ticked that you came, or **Cancelled** |
-| Your pass | For a training your job requires, until when it counts, such as *Forklift Safety, valid until 14/01/2028*, with **Current**, **Expiring** or **Expired** |
+| Your pass | For a training your job requires, until when it counts, such as *Forklift Safety, valid until 14/01/2028*, with **Current**, **Expiring** or **Expired** in place of **Attended**. A pass with no end date says *never lapses* |
 
-**No trainings yet** shows when you have never been booked. If a session shows no **Attended** although you
+**No trainings yet** shows when you have never been booked. If a session shows neither **Attended** nor a pass although you
 came, ask HR to tick you.
 
 ## Contracts {#ws-my-hr-contracts screen=/workspace/my-hr?tab=contracts}
@@ -1786,7 +1790,7 @@ each one here, and sign the one HR has sent you.
 
 | Part | What it shows |
 |---|---|
-| The kind | Such as *Employment* or *Amendment* |
+| The name | The contract's title, or its kind, such as *Employment Contract* or *Contract Amendment* |
 | The status | **Draft**, **Issued** (waiting for your signature), **Signed**, **Ended** or **Terminated** |
 | The dates | When it starts and, if it has one, when it ends |
 | **Read and Sign** | On an issued contract: opens it to sign |
@@ -1950,9 +1954,22 @@ The row of tabs under the title holds **Payment** and **Purchase**. **Payment** 
 | **Approved, Not Paid** | Your approved requests not paid yet, or paid in part |
 | **Paid** | Your requests paid in full |
 | **New Payment Request** | Asks Finance to pay for something ([Ask for a Payment](#ws-my-requests-new)) |
-| **Reference**, **For**, **Amount**, **Status** and **Raised** | One row per request, newest first, fifty at a time: press **Load More** for older ones. A request gets its number when it is approved. Until then its file, or who it pays, names it, such as *Payment request for SBX-2026-0001, 250 000 XAF* |
+| **Reference**, **For**, **Amount**, **Status** and **Raised** | One row per request, newest first, fifty at a time: press **Load More** for older ones. A request gets its number when it is approved. Until then its file, or who it pays, names it, such as *Payment request for SBX-2026-0001, 250,000 XAF* |
 
 Press a row to open the request's worksheet: its lines, what has been paid, and the steps you can take.
+
+**Status** says where the request stands:
+
+| Status | What it means |
+|---|---|
+| **Draft** | Not sent yet. Open it and press **Submit** |
+| **To validate**, **To approve** | With Finance, for the first check, then for the second |
+| **To disburse** | Approved, and not paid yet |
+| **Part paid** | Some of the money was paid |
+| **Disbursed** | Paid in full |
+| **Settled short** | Finance closed it at what was paid. The rest will not come |
+| **Justified** | What was spent is confirmed. Nothing is left to do |
+| **Rejected** | Refused. The reason is on the request |
 
 ### Ask for a Payment {#ws-my-requests-new}
 
@@ -1963,14 +1980,19 @@ Press a row to open the request's worksheet: its lines, what has been paid, and 
    where you have an open task. The file's budget shows under it: money on a file is paid from its approved
    costing. If the costing is not approved yet, you can create the request now as a draft, and submit it once the
    costing is approved.
-4. Fill in **Beneficiary**, and for an overhead request **Cost Centre** and **Justification**. **Remarks** holds
-   instructions that print on the request. Choose a **Disbursement Method** and fill in what it asks for.
-5. Press **Create and Open**. The request is a draft, and its worksheet opens.
-6. On an operations request, the lines of the approved costing are already there, each with what is left of its
+4. In **Beneficiary**, enter the person or the company to be paid. For an overhead request, also fill in **Cost
+   Centre**, the department or activity that bears the cost, and **Justification**, why it is needed. Both are
+   required. If you do not know the cost centre, ask the person you report to, or Finance. **Remarks** holds
+   instructions that print on the request.
+5. Choose a **Disbursement Method**: **Cash**, **Bank Transfer**, **Cheque** or **Mobile Money**. All but **Cash** then
+   ask for the account or the number to pay.
+6. Press **Create and Open**. The request is a draft, and its worksheet opens.
+7. On an operations request, the lines of the approved costing are already there, each with what is left of its
    budget. If they are not, press **Load From Budget**. Untick the lines you are not asking for, and correct the
    quantity and the unit cost. On an overhead request, press **Add Line** for each thing the money is for, and
-   fill in its description, quantity and cost.
-7. Press **Save**, then **Submit**, and confirm. The request goes to Finance. It gets its number when it is
+   fill in its description, quantity and cost. **Unit cost (TTC)** is the price with tax. Tick **Receipt** on a line
+   when a receipt must come back for it.
+8. If you changed a line, press **Save**. Then press **Submit**, and confirm. The request goes to Finance. It gets its number when it is
    approved.
 
 If you close the form before the request is created, this browser keeps what you typed and offers it the next
@@ -1992,26 +2014,32 @@ time you press **New Payment Request**.
 
 ### Justify an Office Advance {#ws-my-requests-justify}
 
-An overhead request paid as a cash advance is accounted for on the request itself. An advance on an
-operations file is accounted for on the file's budget reconciliation instead.
+Office money, paid on an **Overhead** request, is accounted for on the request itself, as below. For money spent on an
+operations file, [record each receipt](#ws-my-requests-receipt) instead.
 
-1. Open the paid request and press **Justify**. **Submit Justification** opens.
-2. For each line, enter what was actually spent under **Spent**.
-3. For each line that spent money, press **Attach Receipt** and choose the receipt: a PDF, an image, Word
+1. If you have cash left, return it first ([Return Unspent Cash](#ws-my-requests-return)). You do not have to wait for
+   Finance to confirm it.
+2. Open the paid request and press **Justify**. **Submit Justification** opens.
+3. Under **Spent**, each line already holds the amount planned for it. Change it to what you really spent.
+4. For each line that spent money, press **Attach Receipt** and choose the receipt: a PDF, an image, Word
    or Excel, up to 15 MB. **Submit for Checking** stays greyed out until every such line has one.
-4. If you spent less than you were given, declare the rest as returned first
-   ([Return Unspent Cash](#ws-my-requests-return)).
 5. Press **Submit for Checking**. **With Finance for checking** shows on the request.
 
 Nothing is recorded yet. Someone in Finance other than you checks each line against its receipt. When they
 confirm it, the advance is cleared. If they send it back, their reason shows under
 **Justification sent back**: correct it and press **Justify Again**.
 
+When *50,000 XAF of this advance is not accounted for. Return the unspent cash on the advance first, then submit.*
+shows, your lines do not add up to the cash you were given. Return the rest as in step 1, then submit again.
+
 ## Cash Advances {#ws-my-requests-advances screen=/workspace/my-requests?view=advances}
 
 **Cash Advances** lists the cash you were given and have still to account for: its **Reference**, when it
 was **Issued**, what is left **To Justify**, and the **Window** before it is overdue. Press a row to open
 the advance: what was issued, justified and returned, and every receipt or return recorded on it.
+
+The **Window** reads *5 days left*, *Due today* or *3 days overdue*. You have 7 days unless your company set another
+number. **Aged** means the time has passed and the money counts as owed by you: you can still account for it.
 
 A receipt or a return you declare is checked by Finance before it is recorded. Until then it shows under
 **Declarations** as **Waiting for Finance**, and you can declare only what is left after it. Finance then
@@ -2021,7 +2049,8 @@ confirms it, and it moves to the **Retirement Ledger**, or sends it back as **Se
 
 1. Open [My Workspace · My Requests](/workspace/my-requests), press **Payment**, then **Cash Advances**,
    and press the advance.
-2. Press **Justify**. Enter the **Amount** the receipt covers.
+2. Press **Justify**. **Justify With a Receipt** opens. **Amount** holds all that is left: type what this receipt
+   covers.
 3. In **Operations File**, find the file the money was spent on. The list holds the files you work on.
 4. Under **Proof Document**, press **Attach the receipt or invoice** and choose the file: a PDF, an image,
    Word or Excel, up to 15 MB.
@@ -2030,6 +2059,10 @@ confirms it, and it moves to the **Retirement Ledger**, or sends it back as **Se
    goes down when Finance confirms it.
 
 A proof you filed shows as **Filed**. Finance opens it from its own register.
+
+Cash for an office expense is accounted for on its request, not here: see
+[Justify an Office Advance](#ws-my-requests-justify). When *Only 20,000 XAF of this advance is left to account for, once
+what you already declared is counted.* shows, type a smaller amount.
 
 ### Return Unspent Cash {#ws-my-requests-return}
 
@@ -2047,6 +2080,15 @@ offered to you here.
 **Purchase** lists the purchases you asked for: the **Reference**, the **Justification**, the number of
 **Items**, the **Amount**, the **Status** and when it was **Raised**. A request reads **Not yet numbered** until
 it is approved. **Load More** shows older ones.
+
+| Status | What it means |
+|---|---|
+| **Draft** | Not sent yet |
+| **Submitted** | Waiting for Procurement to decide |
+| **Approved** | Accepted, and not ordered yet |
+| **Partly Ordered**, **Ordered** | Some or all of it was ordered from a supplier. It may not have arrived yet |
+| **Sent Back** | Procurement wants something changed. The reason is on the request |
+| **Cancelled** | Stopped. Nothing is bought |
 
 ### Ask for a Purchase {#ws-my-requests-purchase-new}
 
@@ -2301,7 +2343,7 @@ The list:
 | **Notification** | The title, and the message under it. Bold means unread. A title you can press opens what the notification is about. **Opens the list** under it means it opens the list that holds the record, not the record itself |
 | **Priority** | **High** (in red) or **Normal**. A change to your own account's security always arrives as **High** |
 | **Category** | The kind of notification |
-| **When** | The day it arrived |
+| **When** | The day and time it arrived |
 | The last column | **Mark Read** while it is unread, **Read** once it is read |
 
 Newest first, 25 at a time. Under the list, Showing 25 of 60 counts what your filters found. Press
@@ -2401,6 +2443,8 @@ press **Reconnect**.
 | No matching notifications | Nothing matches your search or filters. | Press **Clear Filters**. |
 | Notification not found or not yours | The notification no longer exists. | Reload the page. |
 | Notifications are blocked in your browser settings. | Your browser refuses notifications from Praxis. | Allow notifications for this site in your browser's settings, then press **Enable** again. |
+| Blocked in your browser settings. Allow notifications for this site to enable. | The same, when you come back to the page. | The same. |
+| Not available yet: your administrator hasn't configured push delivery. | Your company has not set up alerts on devices. | Ask the person who manages Praxis at your company. |
 | Permission wasn't granted. | You closed the browser's question without allowing it. | Press **Enable** and allow notifications. |
 | Couldn't register this device. Try again in a moment. | This device could not be set up for push alerts. | Wait a moment and press **Enable** again. |
 | Push notifications aren't supported in this browser. Install the app or use a modern browser to enable them. | This browser cannot receive push alerts. | Add Praxis to your home screen, or use another browser. |
@@ -2423,13 +2467,19 @@ follows you to every device you sign in on, and changes nothing for your colleag
 |---|---|
 | **Text size** | Makes text, rows and buttons larger or smaller together: **Small**, **Default**, **Large** or **Largest** |
 | **Typography** | The **Display Font**, **Body Font** and **Mono Font** you read Praxis in. Left on the default, each one follows your company's brand |
-| **Preview** | How your choices read, before you save them |
+| **Preview** | How your fonts read, before you save them |
+| **Rail shortcuts** | The areas in the strip of icons on the left of every screen. Tick up to 10 |
+| **Control Tower shortcuts** | The cards that come first under **Applications** on your home screen. Tick up to 11 |
 
 ### Change How Praxis Looks to You {#ws-my-appearance-change}
 
 1. Press **Monitor**, then **My Workspace**, then **My Appearance**.
-2. Pick a text size, or a font in **Typography**.
-3. Check **Preview**, then press **Save Changes**. The text size is saved the moment you pick it.
+2. Pick a text size, tick the shortcuts you want, or choose a font in **Typography**. A text size or a shortcut is
+   saved at once. When a list of shortcuts is full, untick one to add another.
+3. For a font, check **Preview**, then press **Save Changes**.
+
+**Reset to defaults** brings back the shortcuts you started with. **Reset to workspace fonts**, which shows once you
+have chosen a font, brings back your company's fonts.
 
 ## My Security {#ws-my-security screen=/workspace/my-security}
 
@@ -2451,8 +2501,8 @@ your name at the top right, **My security**.
 A passkey and a Quick PIN are the quicker ways in: see [Quicker Ways In](#gs-quicker-ways). Your
 password always works too.
 
-If you signed in a while ago, adding or removing a way in first asks for your password: **Confirm it's
-you** opens. Type it in **Current Password** and press **Confirm**. It stops someone at a desk you left
+If you signed in a while ago, setting up a passkey, a Quick PIN or the authenticator app, or turning the
+authenticator app off, first asks for your password: **Confirm it's you** opens. Type it in **Current Password** and press **Confirm**. It stops someone at a desk you left
 open from changing how your account is reached.
 
 On a phone, the section tabs sit at the top of the page and the cards follow one under the other.
@@ -2517,7 +2567,8 @@ other devices.
 3. Type the new one in **New Password**. The rules under the boxes tick as you meet them: at least 8
    characters, an uppercase and a lowercase letter, a number and a symbol.
 4. Type it again in **Confirm New Password**.
-5. Press **Change Password**. **Password changed. You're still signed in here.** shows.
+5. Press **Change Password**. **Password changed. You're still signed in here.** shows. If you were signed in
+   elsewhere too, it says how many other sessions were signed out.
 
 > **Important:** A new password signs out every other session on your account, on every device. This one
 > stays.
