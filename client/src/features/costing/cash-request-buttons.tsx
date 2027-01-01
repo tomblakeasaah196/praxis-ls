@@ -28,6 +28,7 @@ import { useCanOpenRoute } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
 import { DisburseForm, JustifyForm } from "./cash-request-actions";
 import { BILL_BASE, requestName } from "./cash-request-model";
+import { needsMethod } from "./payment-method";
 import type { RequestMoves } from "./use-request-moves";
 
 /** The lines on the page, which the buttons save and send. */
@@ -40,6 +41,8 @@ export type LinesOnPage = {
   /** False when it was refused, and the page says why. */
   save: () => Promise<boolean>;
   saving: boolean;
+  /** How it is paid: true once it is chosen and saved. */
+  askMethod: () => Promise<boolean>;
   load: () => void;
 };
 
@@ -125,6 +128,7 @@ export function CashRequestButtons({
 
   async function submit() {
     if (lines.unsaved && !(await lines.save())) return;
+    if (needsMethod(cr) && !(await lines.askMethod())) return;
     setOpen(lines.overBudget ? "over" : "submit");
   }
 

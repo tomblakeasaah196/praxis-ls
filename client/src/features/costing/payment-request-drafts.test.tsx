@@ -129,6 +129,25 @@ describe("the lines of a payment request", () => {
     spy.mockRestore();
   });
 
+  it("gives a draft its payment method on its own page, with what the method needs", async () => {
+    const user = userEvent.setup();
+    renderScreen(<CashRequest360 id="cr-1" port={api.MY_REQUESTS} />, { path: "/workspace/requests/cr-1", routes: { ...routes, "/payment-requests/mine/cr-1": { ...DRAFT, disbursement_method: null } } });
+    await amount();
+    const spy = vi.spyOn(apiClient, "tenant");
+    await user.click(screen.getByRole("button", { name: "Choose How It Is Paid" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+    await user.click(within(dialog).getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: "Cheque" }));
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+    await user.type(within(dialog).getByLabelText(/Cheque Number/), "0042");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(spy.mock.calls.find(([, o]) => (o as { method?: string })?.method === "PATCH")?.[1]).toMatchObject({
+      body: { disbursement_method: "CHEQUE", disbursement_details: { cheque_number: "0042" }, lines: [expect.objectContaining({ label: "Terminal charges" })] },
+    }));
+    spy.mockRestore();
+  });
+
   it("leaves out of what is available what the supplier already invoiced, and names that invoice", async () => {
     const control = {
       costing_id: "c-1", costing_doc_number: "CST-2027-0001", costing_status: "APPROVED_LOCKED", can_fund: true, currency: "XAF", budget_total: 80000, committed_elsewhere: 0,

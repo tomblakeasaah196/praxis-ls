@@ -95,6 +95,15 @@ describe("the reader's own advances, above the list", () => {
   });
 });
 
+describe("the lines of a request on a computer", () => {
+  it("names the budget under what is left of it, so that the receipt tick is not pushed off the screen", () => {
+    const line = { costing_line_id: "l-1", label: "Terminal handling", qty: 2, unit_cost: 15000, vat_percent: 0, is_disbursement: false, justification_required: true, picked: true, budget: 60000, remaining: 40000 };
+    renderScreen(<CashLineGrid lines={[line] as never} currency="XAF" readOnly={false} onChange={() => {}} />);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent).filter(Boolean)).toEqual(["Charge", "Qty", "Unit cost (TTC)", "Available", "This request", "Remaining", "Just."]);
+    expect(screen.getByText(/^of 60,000/).closest("td")).toHaveTextContent(/40,000/);
+  });
+});
+
 describe("the lines of a request on a phone", () => {
   const line = { costing_line_id: "l-1", label: "Terminal handling", qty: 2, unit_cost: 15000, vat_percent: 0, is_disbursement: false, justification_required: true, picked: true, budget: 60000, remaining: 40000 };
   const show = (readOnly: boolean, onChange = () => {}) => {

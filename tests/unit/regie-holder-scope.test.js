@@ -224,9 +224,10 @@ describe("service.mine", () => {
 });
 
 describe("the client does not keep a second copy of the state machine", () => {
-  const detail = code(
-    path.join(CLIENT, "features", "costing", "regie-detail.tsx"),
-  );
+  // Its page, and the windows that page opens.
+  const detail = ["cash-advance-360.tsx", "regie-detail.tsx"]
+    .map((f) => code(path.join(CLIENT, "features", "costing", f)))
+    .join("\n");
 
   test("actions are gated on the server's `next`, not on a local NEXT map", () => {
     expect(detail).toMatch(/\.next\b/);

@@ -31,6 +31,7 @@ import type { ErpCard, ErpKind } from "@/lib/smartcomm-api";
 const KIND_LABEL: Record<ErpKind, string> = {
   APPLICANT: "Candidate",
   CASH_REQUEST: "Payment Request",
+  CASH_ADVANCE: "Cash Advance",
   CLIENT: "Client",
   CLIENT_APPLICATION: "Account Opening Application",
   CONTACT: "Client Contact",

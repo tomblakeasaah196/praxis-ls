@@ -31,6 +31,8 @@ import { Record360Page } from "@/components/record-360";
 import { RecordSheet, SHEET_ACTIONS } from "@/components/ui/record-sheet";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { PencilIcon } from "@/components/ui/icons";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { MeterGroup } from "@/components/ui/meter";
@@ -73,6 +75,7 @@ import {
   BLANK_LINE,
   type LineDraft,
 } from "./cash-request-model";
+import { usePaymentMethod } from "./payment-method";
 import { useRequestMoves } from "./use-request-moves";
 
 /* ── The budget banner ─────────────────────────────────────────────────────── */
@@ -152,7 +155,7 @@ function BudgetControlPanel({ control }: { control: api.BudgetControl }) {
   const row = (label: string, value: number, tone?: string) => (
     <div className="flex items-baseline justify-between gap-3">
       <span className="micro">{label}</span>
-      <span className={`num text-sm tabular-nums ${tone || "text-foreground"}`}>
+      <span className={`num whitespace-nowrap text-sm tabular-nums ${tone || "text-foreground"}`}>
         {money(value, ccy)}
       </span>
     </div>
@@ -548,6 +551,13 @@ export function CashRequest360({
     );
   }
 
+  /** With the lines on screen: the server takes the two together. */
+  const [askMethod, methodUi] = usePaymentMethod(cr, async ({ method, details }) => {
+    await port.update(id, { lines: pickedLines(lines || []).map(toPayload), disbursement_method: method || undefined, disbursement_details: details });
+    settled();
+    refresh();
+  });
+
   /** Seed the sheet from the budget, defaulted to what each line has LEFT. */
   async function importFromBudget() {
     if (
@@ -601,7 +611,7 @@ export function CashRequest360({
       request={cr}
       may={may}
       port={port}
-      lines={{ count: (lines || []).length, unsaved, overBudget, total: totals.total_payable, save, saving: busy, load: () => void importFromBudget() }}
+      lines={{ count: (lines || []).length, unsaved, overBudget, total: totals.total_payable, save, saving: busy, askMethod, load: () => void importFromBudget() }}
       onChanged={refresh}
     />
   );
@@ -704,7 +714,7 @@ export function CashRequest360({
       )}
       {control && <BudgetBanner control={control} />}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
           <Panel
             title={tr("What the Money Is For")}
@@ -807,8 +817,16 @@ export function CashRequest360({
               </div>
               <div className="flex items-baseline justify-between gap-3">
                 <span className="micro">{trc("Method", "payment")}</span>
-                <span className="text-sm text-foreground">
-                  {methodLabel(cr.disbursement_method)}
+                <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-foreground">
+                  {(cr.disbursement_method || !may.edit) && methodLabel(cr.disbursement_method)}
+                  {may.edit && !cr.disbursement_method && (
+                    <Button size="sm" variant="outline" onClick={() => void askMethod()} aria-label={tr("Choose How It Is Paid")}>{tr("Choose")}</Button>
+                  )}
+                  {may.edit && cr.disbursement_method && (
+                    <Tooltip content={tr("Change How It Is Paid")}>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => void askMethod()} aria-label={tr("Change How It Is Paid")}><PencilIcon width={16} height={16} aria-hidden /></Button>
+                    </Tooltip>
+                  )}
                 </span>
               </div>
               <div className="flex items-baseline justify-between gap-3">
@@ -833,6 +851,7 @@ export function CashRequest360({
       {confirmUi}
       {leaveDialog}
       {askUi}
+      {methodUi}
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </div>
   );

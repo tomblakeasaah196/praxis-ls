@@ -32,7 +32,7 @@ import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { reportActionError } from "@/lib/action-error";
 import * as api from "@/lib/costing-api";
 import { COSTING_BASE } from "./costing-model";
-import { DISBURSEMENT_METHODS, methodLabel } from "./cash-request-model";
+import { PaymentMethodFields } from "./payment-method";
 
 /* ── The costing gate, inside the cash-request dialog (12774) ───────────────
  *
@@ -308,8 +308,6 @@ export function CashRequestForm({
   // required fields (:505-514); the server refuses submission without one.
   const [method, setMethod] = React.useState<"" | api.DisbursementMethod>("");
   const [details, setDetails] = React.useState<Record<string, string>>({});
-  const setDetail = (k: string, v: string) =>
-    setDetails((d) => ({ ...d, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -488,75 +486,13 @@ export function CashRequestForm({
         </Field>
         {/* §3.5 — the disbursement method and its conditional fields (legacy
             :499, :505-514). The server refuses submission without a method. */}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label={tr("Disbursement Method")}
-            hint={tr("Required before the request can be submitted")}
-          >
-            <Select
-              value={method}
-              onChange={(e) => {
-                setMethod(e.target.value as "" | api.DisbursementMethod);
-                setDetails({});
-              }}
-            >
-              <option value="">—</option>
-              {DISBURSEMENT_METHODS.map((m) => (
-                <option key={m} value={m}>{methodLabel(m)}</option>
-              ))}
-            </Select>
-          </Field>
-          {method === "BANK" && (
-            <>
-              <Field label={tr("Bank Name")} required>
-                <Input
-                  value={details.bank_name || ""}
-                  onChange={(e) => setDetail("bank_name", e.target.value)}
-                />
-              </Field>
-              <Field label={tr("Account Number")} required>
-                <Input
-                  value={details.account_number || ""}
-                  onChange={(e) => setDetail("account_number", e.target.value)}
-                />
-              </Field>
-              <Field label={tr("Account Name")} required>
-                <Input
-                  value={details.account_name || ""}
-                  onChange={(e) => setDetail("account_name", e.target.value)}
-                />
-              </Field>
-            </>
-          )}
-          {method === "MOMO" && (
-            <>
-              <Field label={tr("MoMo Number")} required>
-                <Input
-                  value={details.momo_number || ""}
-                  onChange={(e) => setDetail("momo_number", e.target.value)}
-                />
-              </Field>
-              <Field label={tr("Network")} required>
-                <Select
-                  value={details.network || ""}
-                  onChange={(e) => setDetail("network", e.target.value)}
-                >
-                  <option value="">—</option>
-                  <option value="MTN">MTN</option>
-                  <option value="ORANGE">ORANGE</option>
-                </Select>
-              </Field>
-            </>
-          )}
-          {method === "CHEQUE" && (
-            <Field label={tr("Cheque Number")} required>
-              <Input
-                value={details.cheque_number || ""}
-                onChange={(e) => setDetail("cheque_number", e.target.value)}
-              />
-            </Field>
-          )}
-        </div>
+        <PaymentMethodFields
+          value={{ method, details }}
+          onChange={(next) => {
+            setMethod(next.method);
+            setDetails(next.details);
+          }}
+        />
 
         {/* Where the money comes from is decided on the WORKSHEET, against the
             budget — see the note on this component. This dialog ends here. */}

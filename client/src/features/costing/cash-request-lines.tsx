@@ -3,7 +3,7 @@
  *
  * ── WHAT MAKES THIS GRID DIFFERENT FROM THE COSTING'S ──────────────────────
  *
- * Four money columns, not one. A costing line answers "what will this cost";
+ * Four amounts, not one. A costing line answers "what will this cost";
  * a cash-request line answers "how much of that am I taking now, and how much
  * is left" — so every row carries its budget, what is already claimed against
  * it, what this request wants, and what remains. That last figure is the whole
@@ -180,17 +180,17 @@ export function CashLineGrid({
   }
 
   return (
-    // Never narrower than its boxes: on a narrow window the table scrolls, where
-    // the description used to shrink to two letters and the quantity to nothing.
+    // Whole at 1280 px and up, beside the cards: the budget is under what is left
+    // of it, and the cells are close. Narrower than its boxes it scrolls, where the
+    // description used to shrink to two letters and the quantity to nothing.
     <div className="overflow-x-auto">
-      <Table className="min-w-[46rem]">
+      <Table className="min-w-[46rem] [&_td]:px-2 [&_th]:px-2">
         <THead>
           <TR>
             {!readOnly && <TH className="w-10" />}
-            <TH className="min-w-[12rem]">{tr("Charge")}</TH>
+            <TH className="min-w-[8rem]">{tr("Charge")}</TH>
             <TH className="min-w-[5.5rem] text-right">{tr("Qty")}</TH>
-            <TH className="min-w-[8rem] text-right">{tr("Unit cost (TTC)")}</TH>
-            {budgeted && <TH className="text-right">{tr("Budget")}</TH>}
+            <TH className="min-w-[8rem] whitespace-normal text-right">{tr("Unit cost (TTC)")}</TH>
             {budgeted && <TH className="text-right">{tr("Available")}</TH>}
             <TH className="text-right">{tr("This request")}</TH>
             {budgeted && <TH className="text-right">{tr("Remaining")}</TH>}
@@ -208,8 +208,12 @@ export function CashLineGrid({
               <TD>{charge(l, i)}</TD>
               <TD className="text-right">{qty(l, i)}</TD>
               <TD className="text-right">{unitCost(l, i)}</TD>
-              {budgeted && <TD className="num whitespace-nowrap text-right text-muted-foreground">{figure(l.budget)}</TD>}
-              {budgeted && <TD className="num whitespace-nowrap text-right text-muted-foreground">{figure(l.remaining)}</TD>}
+              {budgeted && (
+                <TD className="num whitespace-nowrap text-right text-muted-foreground">
+                  {figure(l.remaining)}
+                  {l.budget !== undefined && l.budget !== null && <span className="micro block">{tv("of {{amount}}", { amount: figure(l.budget) })}</span>}
+                </TD>
+              )}
               <TD className="num whitespace-nowrap text-right font-medium tabular-nums">{asked(l)}</TD>
               {budgeted && (
                 <TD className={`num whitespace-nowrap text-right tabular-nums ${leftTone(l)}`}>{figure(lineRemainingAfter(l, decimals))}</TD>

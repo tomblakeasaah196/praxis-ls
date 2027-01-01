@@ -25,7 +25,7 @@ import { useRequestMoves } from "./use-request-moves";
 type Who = string[] | "ceo" | "unknown" | Record<string, string[]>;
 type Request = Partial<api.CashRequestDetail>;
 
-const LINES = { count: 1, unsaved: false, overBudget: false, total: 50000, save: async () => true, saving: false, load: () => {} };
+const LINES = { count: 1, unsaved: false, overBudget: false, total: 50000, save: async () => true, saving: false, askMethod: async () => true, load: () => {} };
 
 /** The address the page is at. */
 const Where = () => <p data-testid="where">{useLocation().pathname}</p>;
@@ -51,7 +51,7 @@ function open(request: Request, who: Who, lines?: Partial<typeof LINES>, routes:
       }}
     >
       {/* Asked for by the reader of these tests, unless one says otherwise. */}
-      <Page request={{ cash_request_id: "cr-1", currency: "XAF", amount: 50000, requested_by: "u-test", ...request } as api.CashRequestDetail} lines={lines} />
+      <Page request={{ cash_request_id: "cr-1", currency: "XAF", amount: 50000, requested_by: "u-test", disbursement_method: "CASH", ...request } as api.CashRequestDetail} lines={lines} />
     </ShellContext.Provider>,
     { path: "/payments/requests/cr-1", routes },
   );
@@ -214,6 +214,24 @@ describe("a step asks first, and a refusal keeps what was typed", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Submit" }));
     await waitFor(() => expect(sent()[0]?.[1]).toMatchObject({ body: { to: "SUBMITTED" } }));
     send.mockRestore();
+  });
+
+  it("asks how it is paid first when the draft does not say, and sends nothing for whoever goes back", async () => {
+    const askMethod = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const first = open({ status: "DRAFT", disbursement_method: null }, ["edit"], { askMethod });
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(askMethod).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(/50,000/);
+    first.unmount();
+
+    // One its source raised: the method is chosen by whoever pays it.
+    const raised = vi.fn();
+    open({ status: "DRAFT", disbursement_method: null, source_kind: "SUPPLIER_INVOICE" }, ["edit"], { askMethod: raised });
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByRole("dialog");
+    expect(raised).not.toHaveBeenCalled();
   });
 
   it("offers the supplier's invoice when it refuses a line already on it", async () => {

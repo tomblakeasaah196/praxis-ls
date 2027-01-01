@@ -139,8 +139,8 @@ describe("the routes mount the shared map, not a copy", () => {
       "client/src/features/hr/training-session-page.tsx": "trainingStatus",
       // The list and the file's own page both move a file through this hook.
       "client/src/features/operations/use-file-moves.tsx": "operationsFileTransition",
-      "client/src/features/costing/cash-request-actions.tsx": "cashRequestTransition",
-      "client/src/features/costing/cash-request-360.tsx": "cashRequestTransition",
+      // The buttons of the page and the sentence under them both ask this hook.
+      "client/src/features/costing/use-request-moves.ts": "cashRequestTransition",
       "client/src/features/costing/costing-actions.tsx": "costingTransition",
       "client/src/features/costing/use-costing-approval.ts": "costingTransition",
       "client/src/features/operations/transit-order-actions.tsx": "transitOrderTransition",

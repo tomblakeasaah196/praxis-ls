@@ -783,7 +783,7 @@ async function importCostingLines(client, { id, actor = {} }) {
   if (!claimable.length) {
     throw new AppError(
       "BUDGET_EXHAUSTED",
-      `Every line of costing ${ledger.doc_number || ""} is already asked for, or invoiced in Payables. Request an unlock and amend the budget to raise more cash against this file.`.trim(),
+      `${ledger.doc_number ? `Every line of costing ${ledger.doc_number}` : "Every line of the costing"} is already asked for, or invoiced in Payables. Request an unlock and amend the budget to raise more cash against this file.`,
       422,
       { costing_id: ledger.costing_id, doc_number: ledger.doc_number, totals: ledger.totals },
     );
