@@ -96,6 +96,26 @@ describe("F9 respond — a successful send", () => {
   });
 });
 
+describe("F9 respond: a second answer", () => {
+  beforeEach(() => {
+    wireRepo(enquiry({ status: "RESPONDED" }));
+    emailService.send.mockClear();
+    emailService.send.mockResolvedValue({ messageId: "<def@mail>" });
+  });
+
+  test("leaves, and the enquiry stays answered", async () => {
+    const out = await service.respond(client, { id: ID, body: "One more thing.", actor });
+    expect(emailService.send).toHaveBeenCalledTimes(1);
+    expect(out.enquiry.status).toBe("RESPONDED");
+  });
+
+  test("a closed enquiry is still opened again first", async () => {
+    repo.getEnquiry.mockResolvedValue(enquiry({ status: "CLOSED" }));
+    await expect(service.respond(client, { id: ID, body: "Hi.", actor })).rejects.toMatchObject({ code: "LOCKED" });
+    expect(emailService.send).not.toHaveBeenCalled();
+  });
+});
+
 describe("F9 respond — a failed send", () => {
   beforeEach(() => {
     wireRepo(enquiry());

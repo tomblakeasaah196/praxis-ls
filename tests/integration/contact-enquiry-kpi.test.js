@@ -100,6 +100,8 @@ d("F9 contact_enquiry KPI partition (real Postgres)", () => {
     // The READ rows are the ones the legacy loses: counted in Total, shown in
     // no tile. Here they are in a tile, and the tiles balance.
     expect(sumTiles(all.kpi)).toBe(all.kpi.TOTAL);
+    // The same, in the words the totals of every list are read by.
+    expect(all.figures).toEqual({ all: 6, new: 2, read: 2, responded: 1, closed: 1 });
 
     // 2. Filtered by TYPE — a non-status filter, so it narrows both the rows
     //    and the summary, and the summary still balances.
@@ -131,6 +133,16 @@ d("F9 contact_enquiry KPI partition (real Postgres)", () => {
       expect(paged.total).toBe(6);          // the count is not
       expect(paged.kpi.TOTAL).toBe(6);      // and neither are the tiles
       expect(sumTiles(paged.kpi)).toBe(paged.kpi.TOTAL);
+    } finally { c.release(); }
+  });
+
+  test("search finds a message by who wrote it and opens its page", async () => {
+    const c = await pool.connect();
+    try {
+      const { search } = require("../../src/modules/sales/inbound_intake/inbound_intake.search");
+      const found = await search(c, { term: marker, folded: marker.toLowerCase(), limit: 10, fuzzy: false });
+      expect(found).toHaveLength(6);
+      expect(found[0]).toMatchObject({ type: "contact_enquiry", url: `/sales/enquiries/${found[0].id}` });
     } finally { c.release(); }
   });
 

@@ -1,8 +1,8 @@
-// search:none — intake items become leads or quote requests, which ⌘K finds; the intake is a queue, not a register.
 "use strict";
 const service = require("./inbound_intake.service");
 const rules = require("./inbound_intake.rules");
 const { asyncHandler } = require("../../../utils/errors");
+const { sendPaged } = require("../../../shared/http/paged");
 const actor = (req) => req.user || { user_id: null };
 
 /** The export's columns, in the order an operator expects to read them. */
@@ -32,10 +32,8 @@ function csvCell(v) {
 module.exports = {
   /* ─── enquiries ─────────────────────────────────────────────────────────── */
 
-  /** { rows, total, kpi, limit, offset } — the list and its summary in one trip. */
-  listEnquiries: asyncHandler(async (req, res) => {
-    res.json(await req.tenantDb((c) => service.listEnquiries(c, req.query)));
-  }),
+  /** One page, and its totals in `meta`: the answer every list of the app gives. */
+  listEnquiries: asyncHandler(async (req, res) => sendPaged(res, await req.tenantDb((c) => service.listEnquiries(c, req.query)))),
 
   getEnquiry: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.getEnquiry(c, req.params.id)) }),

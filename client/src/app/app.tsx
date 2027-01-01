@@ -368,6 +368,8 @@ const QuoteRequestNewPage = lazyNamed(
   () => import("@/features/comms/inbox/work/convert-pages"),
   "QuoteRequestNewPage",
 );
+const Enquiry360Page = lazyNamed(() => import("@/features/sales/enquiry-360"), "Enquiry360Page");
+const ExtraChargeSimulationPage = lazyNamed(() => import("@/features/commercial/extra-charge-simulation-360"), "ExtraChargeSimulationPage");
 const EnquiryNewPage = lazyNamed(
   () => import("@/features/comms/inbox/work/convert-pages"),
   "EnquiryNewPage",
@@ -1010,7 +1012,10 @@ export function App() {
                 path="sales/quote-requests/new"
                 element={<QuoteRequestNewPage />}
               />
+              <Route path="sales/extra-charge-simulation/new" element={<ExtraChargeSimulationPage />} />
+              <Route path="sales/extra-charge-simulation/:simulationId" element={<ExtraChargeSimulationPage />} />
               <Route path="sales/enquiries/new" element={<EnquiryNewPage />} />
+              <Route path="sales/enquiries/:enquiryId" element={<Enquiry360Page />} />
               <Route path="sales/:section" element={<SalesHub />} />
               {/* Operations — hub */}
               <Route path="operations" element={<OperationsHub />} />

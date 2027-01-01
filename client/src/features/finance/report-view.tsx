@@ -184,15 +184,22 @@ export function ReportTabs({
   title,
   description,
   tabs,
+  tab,
+  onTab,
   periodMode = "period_code",
 }: {
   title: string;
   description: string;
   tabs: Tab[];
+  /** The tab that is open, when the page keeps it in its address. */
+  tab?: string;
+  onTab?: (tab: string) => void;
   /** Statements bind on `period_id` (dropdown from /statements/periods); tax on `period_code`. */
   periodMode?: "period_code" | "period_id";
 }) {
-  const [active, setActive] = React.useState(tabs[0].key);
+  const [own, setOwn] = React.useState(tabs[0].key);
+  const active = tab ?? own;
+  const setActive = onTab ?? setOwn;
   const [data, setData] = React.useState<unknown>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);

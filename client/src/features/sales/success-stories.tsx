@@ -1,6 +1,6 @@
 /** Sales & CRM — governed staff workflow for public success stories. */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { pageShell } from "@/lib/layout";
 import { tenant, tenantWithProgress } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
@@ -21,19 +21,19 @@ import { useRegister } from "@/lib/use-register";
 import { errMsg, useRefresh, type Row } from "@/lib/use-resource";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { cell, dateFmt } from "@/lib/format";
-import { StatusPill } from "@/components/ui/pill";
-import { Chips } from "@/components/ui/chips";
+import { Pill, type Tone } from "@/components/ui/pill";
+import { Callout } from "@/components/ui/callout";
+import { DropdownItem } from "@/components/ui/dropdown-menu";
+import { MoreMenu } from "@/components/ui/more-menu";
+import { SearchField } from "@/components/ui/search-field";
+import { StateTiles } from "@/components/state-tiles";
+import { StepDialog } from "@/components/step-dialog";
+import { useListFilters } from "@/lib/use-list-filters";
 import { RecordDetails } from "@/components/record-details";
 import { ClientSelect } from "@/components/record-select";
 import { useCan } from "@/lib/route-access";
 import { pickedOf, type Picked } from "@/lib/picked";
 
-const STORY_FILTERS = [
-  { value: "", label: "All" },
-  { value: "DRAFT", label: "Draft" },
-  { value: "SIGNED_OFF", label: "Signed off" },
-  { value: "PUBLISHED", label: "Published" },
-];
 const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp";
 const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -97,6 +97,10 @@ export function StoryForm({
   // A new story is POST /success-stories, MOD-26 `create`; changing one (its
   // fields and its media) is `edit`.
   const can = useCan("MOD-26");
+  // A published story is changed only once it is off the website (the server
+  // says the same), and a reader without `edit` opens it to read it.
+  const published = Boolean(editing?.is_published);
+  const readOnly = Boolean(editing) && (published || !can("edit"));
   const [title, setTitle] = React.useState("");
   const [slug, setSlug] = React.useState("");
   const [client, setClient] = React.useState<Picked>(null);
@@ -177,7 +181,7 @@ export function StoryForm({
   });
 
   React.useEffect(() => {
-    if (!open) return;
+    if (!open || readOnly) return;
     let live = true;
     setPickerError(null);
     tenant<EligiblePage>(
@@ -188,7 +192,7 @@ export function StoryForm({
       if (live) setPickerError(errMsg(caught));
     });
     return () => { live = false; };
-  }, [open, query, offset]);
+  }, [open, readOnly, query, offset]);
 
   function toggleDossier(id: string) {
     setSelected((current) => current.includes(id)
@@ -329,17 +333,27 @@ export function StoryForm({
       : []),
   ].filter((item): item is { role: string; id: string } => Boolean(item));
 
-  if (!can(editing ? "edit" : "create")) return null;
+  if (!editing && !can("create")) return null;
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={editing ? "Edit Success Story" : "New Success Story"}
-      description="Choose completed files, draft and review the story, attach governed images, then save for sign-off."
+      title={readOnly ? tr("Success Story") : editing ? tr("Edit Success Story") : tr("New Success Story")}
+      description={readOnly ? undefined : tr("Choose the finished files, write the story or have it drafted, add its pictures, then save it for sign-off.")}
       size="xl"
     >
-      <div className="space-y-5">
+      {readOnly && published && can("edit") ? <Callout className="mb-4">{tr("It is on the website, so it cannot be changed. Unpublish it first.")}</Callout> : null}
+      <fieldset disabled={readOnly} className="min-w-0 space-y-5">
+        {readOnly ? (
+          <section className="space-y-1 rounded-lg border p-4 text-sm">
+            <h3 className="font-semibold">{tr("Operations Files")}</h3>
+            {(editing?.dossiers ?? []).map((dossier) => (
+              <p key={dossier.dossier_id}>{[dossier.ref, dossier.client_name].filter(Boolean).join(" · ")}</p>
+            ))}
+          </section>
+        ) : (
+        <>
         <section className="space-y-3 rounded-lg border p-4">
           <div>
             <h3 className="font-semibold">1. Operations files</h3>
@@ -398,9 +412,11 @@ export function StoryForm({
           </Button>
           {notice && <p className="text-sm text-muted-foreground" role="status">{notice}</p>}
         </section>
+        </>
+        )}
 
         <section className="grid gap-4 rounded-lg border p-4 md:grid-cols-2">
-          <h3 className="md:col-span-2 font-semibold">3. Review and structure</h3>
+          {readOnly ? null : <h3 className="md:col-span-2 font-semibold">3. Review and structure</h3>}
           <Field label={tr("Title")} required><Input value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
           <Field label="Public Slug"><Input value={slug} onChange={(event) => setSlug(event.target.value.toLowerCase())} placeholder="generated-from-title-if-empty" /></Field>
           <Field label={tr("Client")} hint="Name and logo appear publicly only with NAMED consent.">
@@ -414,23 +430,23 @@ export function StoryForm({
           <div className="space-y-2 md:col-span-2">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">KPIs</span>
-              <Button size="sm" variant="outline" disabled={kpis.length >= 4} onClick={() => setKpis([...kpis, { label: "", value: "" }])}>Add KPI</Button>
+              {readOnly ? null : <Button size="sm" variant="outline" disabled={kpis.length >= 4} onClick={() => setKpis([...kpis, { label: "", value: "" }])}>Add KPI</Button>}
             </div>
-            {kpis.length === 0 && <p className="text-xs text-muted-foreground">Add up to four verified KPI label/value pairs.</p>}
+            {kpis.length === 0 && !readOnly && <p className="text-xs text-muted-foreground">Add up to four verified KPI label/value pairs.</p>}
             {kpis.map((kpi, index) => (
               <div key={index} className="grid grid-cols-[1fr_1fr_auto] gap-2">
                 <Input aria-label={`KPI ${index + 1} label`} value={kpi.label} placeholder={tr("Label")} onChange={(event) => setKpis(kpis.map((item, i) => i === index ? { ...item, label: event.target.value } : item))} />
                 <Input aria-label={`KPI ${index + 1} value`} value={kpi.value} placeholder={tr("Value")} onChange={(event) => setKpis(kpis.map((item, i) => i === index ? { ...item, value: event.target.value } : item))} />
-                <Button size="sm" variant="ghost" onClick={() => setKpis(kpis.filter((_, i) => i !== index))}>{tr("Remove")}</Button>
+                {readOnly ? null : <Button size="sm" variant="ghost" onClick={() => setKpis(kpis.filter((_, i) => i !== index))}>{tr("Remove")}</Button>}
               </div>
             ))}
           </div>
         </section>
 
+        {readOnly ? null : (
         <section className="space-y-4 rounded-lg border p-4">
           <div>
             <h3 className="font-semibold">4. Public images</h3>
-            <p className="text-xs text-muted-foreground">Images are content-checked, classified and bound to this story. Raw vault IDs are not accepted.</p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <FileDrop
@@ -506,113 +522,151 @@ export function StoryForm({
           )}
           {mediaError && <p className="text-xs text-destructive">{mediaError}</p>}
         </section>
-
+        )}
+      </fieldset>
+      <div className="mt-5 space-y-5">
         <RecordDetails kind="success_story" id={editing?.success_story_id as string | undefined} readWith={editing} />
 
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={busy}>{tr("Cancel")}</Button>
-          <Button onClick={submit} loading={busy} disabled={!title.trim() || !selected.length || busy}>
-            {editing ? "Save changes" : "Create draft"}
-          </Button>
+          <Button variant="outline" onClick={onClose} disabled={busy}>{readOnly ? tr("Close") : tr("Cancel")}</Button>
+          {readOnly ? null : (
+            <Button onClick={submit} loading={busy} disabled={!title.trim() || !selected.length || busy}>
+              {editing ? tr("Save Changes") : tr("Create Draft")}
+            </Button>
+          )}
         </div>
       </div>
     </Modal>
   );
 }
 
+type Step = "sign-off" | "publish" | "unpublish";
+/** What a step does, asked before it is taken. Each is a decision: MOD-26 `approve`. */
+const STEPS: Record<Step, { title: string; body: string; confirm: string }> = {
+  "sign-off": { title: "Sign Off This Story?", body: "You say that what it tells is true and may be read by anybody. It can then be published.", confirm: "Sign Off" },
+  publish: { title: "Publish This Story?", body: "Anybody can read it on the company's website from now on.", confirm: "Publish" },
+  unpublish: { title: "Take This Story off the Website?", body: "Nobody can read it there any more. It can then be changed, signed off and published again.", confirm: "Unpublish" },
+};
+
+/** Where a story stands, and the one step that comes next on its card. */
+const STATE: Record<string, { tone: Tone; word: () => string; next?: Step }> = {
+  DRAFT: { tone: "mute", word: () => trc("Draft", "story"), next: "sign-off" },
+  SIGNED_OFF: { tone: "warn", word: () => trc("Signed Off", "story"), next: "publish" },
+  PUBLISHED: { tone: "ok", word: () => trc("Published", "story") },
+};
+
 export function SuccessStoriesPage() {
   const can = useCan("MOD-26");
-  const reload = useRefresh();
-  const [filter, setFilter] = React.useState("");
-  const stories = useRegister<Row>(
-    "/success-stories",
-    { status: filter || undefined },
-    { opensBy: "-date", also: [{ by: "date", label: tr("Date") }], bringForward: false },
-  );
+  const refresh = useRefresh();
+  const find = useListFilters(["status"]);
+  const stories = useRegister<Row>("/success-stories", find.asked, {
+    opensBy: "-date",
+    also: [{ by: "date", label: tr("Date") }],
+    bringForward: false,
+    pageInAddress: true,
+    pageSize: 24,
+  });
   const { rows, error } = stories;
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<StoryFormRow | null>(null);
-  const [rowBusy, setRowBusy] = React.useState<string | null>(null);
-  const [rowError, setRowError] = React.useState<string | null>(null);
+  const [taking, setTaking] = React.useState<{ step: Step; id: string } | null>(null);
+  const [opening, setOpening] = React.useState<string | null>(null);
+  const [openError, setOpenError] = React.useState<string | null>(null);
 
-  async function act(id: string, action: () => Promise<unknown>) {
-    setRowBusy(id);
-    setRowError(null);
-    try {
-      await action();
-      reload();
-    } catch (caught) {
-      setRowError(errMsg(caught));
-    } finally {
-      setRowBusy(null);
-    }
-  }
-
-  async function openEdit(id: string) {
-    setRowBusy(id);
-    setRowError(null);
+  async function open(id: string) {
+    setOpening(id);
+    setOpenError(null);
     try {
       setEditing(await tenant<StoryFormRow>(`/success-stories/${id}`));
       setFormOpen(true);
     } catch (caught) {
-      setRowError(errMsg(caught));
+      setOpenError(errMsg(caught));
     } finally {
-      setRowBusy(null);
+      setOpening(null);
     }
   }
+
+  const fresh = can("create") ? (
+    <Button
+      onClick={() => {
+        setEditing(null);
+        setFormOpen(true);
+      }}
+    >
+      {tr("New Story")}
+    </Button>
+  ) : null;
 
   return (
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="Sales & CRM" to="/sales" />}
         title={tr("Success Stories")}
-        description="Build from completed operations files, sign off, then publish to the portfolio."
-        action={can("create") && <Button onClick={() => { setEditing(null); setFormOpen(true); }}>New story</Button>}
+        description={tr("Written from finished operations files, signed off, then published on the website.")}
+        action={fresh}
       />
       <HubTabs />
-      <div className="mb-4">
-        <Chips label="Filter stories by status" value={filter} options={STORY_FILTERS} onChange={setFilter} />
+      <StateTiles
+        value={find.asked.status}
+        onPick={(status) => find.set("status", status)}
+        tiles={[
+          { value: "", label: tr("All Stories"), count: stories.figure("all") },
+          { value: "DRAFT", label: tr("Drafts"), count: stories.figure("draft") },
+          { value: "SIGNED_OFF", label: trc("Signed Off", "stories"), count: stories.figure("signed_off") },
+          { value: "PUBLISHED", label: trc("Published", "stories"), count: stories.figure("published") },
+        ]}
+      />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <SearchField {...find.search} label={tr("Search success stories")} placeholder={tr("Search by title, client or service…")} className="w-full sm:max-w-sm" />
+        {stories.total > 1 && <SortControl order={stories.order} className="justify-end" />}
       </div>
-      {rowError && <div className="mb-3"><ErrorState message={rowError} /></div>}
+      {openError && <div className="mb-3"><ErrorState message={openError} /></div>}
       {error ? <ErrorState message={error} /> : rows === null ? <SkeletonTable /> : rows.length === 0 ? (
-        <EmptyState
-          title={filter ? "No stories match" : "No success stories yet"}
-          hint={filter ? "Try another filter." : "Build the first story from one or more completed operations files."}
-        />
+        find.narrowed ? (
+          <EmptyState title={tr("No Matching Stories")} action={<Button variant="outline" onClick={find.clear}>{tr("Clear Filters")}</Button>} />
+        ) : (
+          <EmptyState title={tr("No success stories yet")} hint={tr("Write the first one from a finished operations file.")} action={fresh ?? undefined} />
+        )
       ) : (
         <>
-          {stories.total > 1 && <SortControl order={stories.order} className="mb-2 justify-end" />}
           <div className="grid gap-3 sm:grid-cols-2">
             {rows.map((row) => {
               const id = String(row.success_story_id);
               const status = storyStatus(row);
+              const { tone, word, next } = STATE[status];
               return (
-                <div key={id} className="lux-card flex flex-col p-4">
+                <div key={id} className="lux-card relative flex flex-col p-4 focus-within:ring-2 focus-within:ring-ring">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-semibold text-foreground">{cell(row.title)}</p>
-                    <StatusPill status={status} />
+                    {/* Its `after` covers the card: pressing it anywhere opens the story. */}
+                    <button
+                      type="button"
+                      aria-busy={opening === id}
+                      onClick={() => void open(id)}
+                      className="text-left text-sm font-semibold text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+                    >
+                      {cell(row.title)}
+                    </button>
+                    <Pill tone={tone}>{word()}</Pill>
                   </div>
                   {row.summary ? <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{cell(row.summary)}</p> : null}
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {row.is_published ? `Published ${dateFmt(row.published_at)}` : `Created ${dateFmt(row.created_at)}`}
+                    {row.is_published ? tv("Published {{date}}", { date: dateFmt(row.published_at) }) : tv("Created {{date}}", { date: dateFmt(row.created_at) })}
                   </p>
                   <UpdatedOn at={row.changed_at} />
-                  {/* PATCH /success-stories/:id is MOD-26 `edit`; sign-off, publish and unpublish are `approve`. */}
-                  {((!row.is_published && can("edit")) ||
-                    (["DRAFT", "SIGNED_OFF", "PUBLISHED"].includes(status) && can("approve"))) && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {!row.is_published && can("edit") && <Button size="sm" variant="ghost" loading={rowBusy === id} onClick={() => openEdit(id)}>{tr("Edit")}</Button>}
-                    {status === "DRAFT" && can("approve") && (
-                      <Button size="sm" variant="outline" loading={rowBusy === id} onClick={() => act(id, () => tenant(`/success-stories/${id}/sign-off`, { method: "POST", body: {} }))}>{tr("Sign off")}</Button>
-                    )}
-                    {status === "SIGNED_OFF" && can("approve") && (
-                      <Button size="sm" loading={rowBusy === id} onClick={() => act(id, () => tenant(`/success-stories/${id}/publish`, { method: "POST", body: {} }))}>Publish</Button>
-                    )}
-                    {status === "PUBLISHED" && can("approve") && (
-                      <Button size="sm" variant="ghost" loading={rowBusy === id} onClick={() => act(id, () => tenant(`/success-stories/${id}/unpublish`, { method: "POST", body: {} }))}>Unpublish</Button>
-                    )}
-                  </div>
+                  {can("approve") && (
+                    // Above the button that covers the card.
+                    <div className="relative mt-3 flex flex-wrap items-center gap-2 self-start">
+                      {next ? (
+                        <Button size="sm" variant={next === "publish" ? "default" : "outline"} onClick={() => setTaking({ step: next, id })}>
+                          {tr(STEPS[next].confirm)}
+                        </Button>
+                      ) : (
+                        <MoreMenu label={tr("Success story actions")} align="start">
+                          <DropdownItem destructive onSelect={() => setTaking({ step: "unpublish", id })}>{tr("Unpublish")}</DropdownItem>
+                        </MoreMenu>
+                      )}
+                    </div>
                   )}
                 </div>
               );
@@ -621,7 +675,18 @@ export function SuccessStoriesPage() {
           <Pagination {...stories.pagination} />
         </>
       )}
-      <StoryForm open={formOpen} editing={editing} onClose={() => setFormOpen(false)} onSaved={reload} />
+      <StoryForm open={formOpen} editing={editing} onClose={() => setFormOpen(false)} onSaved={refresh} />
+      {taking ? (
+        <StepDialog
+          title={tr(STEPS[taking.step].title)}
+          body={tr(STEPS[taking.step].body)}
+          confirmLabel={tr(STEPS[taking.step].confirm)}
+          destructive={taking.step === "unpublish"}
+          act={() => tenant(`/success-stories/${taking.id}/${taking.step}`, { method: "POST", body: {} })}
+          onDone={refresh}
+          onClose={() => setTaking(null)}
+        />
+      ) : null}
     </section>
   );
 }

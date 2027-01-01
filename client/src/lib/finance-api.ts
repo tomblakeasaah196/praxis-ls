@@ -324,6 +324,11 @@ export type TaxDeclaration = {
   filed_ref?: string | null;
   filed_on?: string | null;
   created_at?: string | null;
+  /** From the list: whose return it is, and the payment request raised for it. */
+  company_name?: string | null;
+  payment_request_id?: string | null;
+  /** What no payment request asks for yet: nothing until it is approved, and once it is paid. */
+  left_to_request?: number | string;
   [k: string]: unknown;
 };
 

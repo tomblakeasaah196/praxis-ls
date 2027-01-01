@@ -666,7 +666,7 @@ const RECORD_URLS = {
   transit_order: (r) => `/operations/transit-orders/${enc(r.ref_id)}`,
   dossier: (r) => `/operations/files/${enc(r.ref_id)}`,
   extra_charges: (r) => `/operations/files/${enc(r.ref_id)}?tab=extra-charges`,
-  extra_charge_simulation: () => "/sales/extra-charge-simulation",
+  extra_charge_simulation: (r) => `/sales/extra-charge-simulation/${enc(r.ref_id)}`,
   hr_contract: (r) => `/hr/contracts/${enc(r.ref_id)}`,
   employment_contract: (r) => `/hr/contracts/${enc(r.ref_id)}`,
   applicant: (r) => `/hr/candidates/${enc(r.ref_id)}`,

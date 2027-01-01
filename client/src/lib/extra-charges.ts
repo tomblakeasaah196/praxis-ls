@@ -184,6 +184,7 @@ export const quoteFileExtraCharges = (dossierId: string, body: { quotation_id: s
   tenant<{ quotation_id: string }>(`${ROOT}/file/${dossierId}/quotation`, { method: "POST", body });
 export const quoteExtraCharges = (body: { quotation_id: string | null; client_id: string | null; question: Question }) =>
   tenant<{ quotation_id: string }>(`${ROOT}/quotation`, { method: "POST", body });
+export const getSimulation = (id: string) => tenant<SavedSimulation>(`${ROOT}/${id}`);
 export const createSimulation = (body: Question) => tenant<SavedSimulation>(ROOT, { method: "POST", body });
 export const updateSimulation = (id: string, body: Question) => tenant<SavedSimulation>(`${ROOT}/${id}`, { method: "PATCH", body });
 export const extraChargeRates = () => tenant<Rates>(`${ROOT}/rates`);

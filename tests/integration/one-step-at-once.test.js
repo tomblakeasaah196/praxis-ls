@@ -19,10 +19,12 @@ const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
 const d = hasDb ? describe : describe.skip;
 
 const assets = require("../../src/modules/finance/asset/asset.service");
+const taxes = require("../../src/modules/finance/tax_declaration/tax_declaration.service");
 
 const tag = crypto.randomBytes(3).toString("hex").toUpperCase();
 const ENTITY = process.env.TEST_ENTITY_ID;
 const actor = {};
+let returns = 0;
 
 /** Each step: the record it is taken on, what it does, and what the second person is told. */
 const STEPS = [
@@ -30,6 +32,11 @@ const STEPS = [
     table: "asset", pk: "asset_id", event: "asset.disposed", refused: "ALREADY_DISPOSED",
     make: (c) => c.query("INSERT INTO asset (label, entity_id, acquisition_cost, acquired_on, useful_life_months, method) VALUES ($1, $2, 1200000, '2026-01-01', 12, 'LINEAR') RETURNING asset_id AS id", [`Truck ${tag}`, ENTITY]),
     take: (c, id) => assets.dispose(c, { id, actor }),
+  }],
+  ["a tax return is filed", {
+    table: "tax_declaration", pk: "tax_declaration_id", event: "tax_declaration.filed", refused: "BAD_STATE",
+    make: (c) => c.query("INSERT INTO tax_declaration (entity_id, kind, period_code, status, amount_due) VALUES ($1, 'TVA', $2, 'APPROVED', 1000) RETURNING tax_declaration_id AS id", [ENTITY, `T-${tag}-${(returns += 1)}`]),
+    take: (c, id) => taxes.submitDeclaration(c, { id, filedRef: `REF-${Math.random()}`, actor }),
   }],
 ];
 

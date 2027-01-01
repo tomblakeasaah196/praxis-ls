@@ -273,6 +273,9 @@ const ROUTES: Record<string, unknown> = {
   "/tenant/auth/me": USER,
   "/branding": { name: "Smart Logistics", theme: "light" },
   "/tenant/chart-of-accounts": accounts(60),
+  "/tenant/tax/declarations": [
+    { tax_declaration_id: "tax-1", kind: "TVA", period_code: "2026-12", status: "COMPUTED", amount_due: "1250000", due_on: "2027-01-15" },
+  ],
   "/tenant/notifications/unread-count": { count: 0 },
   "/tenant/comms/unread-count": { count: 0 },
   "/tenant/ai/status": { enabled: false },

@@ -24,6 +24,8 @@ vi.mock("@/lib/pdfjs", () => ({ loadPdfjs: () => new Promise(() => {}), resetPdf
 import { DocumentPage } from "@/components/document-view";
 import { PurchaseOrder360Page } from "@/features/procurement/purchase-order-360";
 import { PurchaseOrdersPage } from "@/features/procurement/purchase-orders";
+import { EnquiriesPage } from "@/features/sales/enquiries";
+import { Enquiry360Page } from "@/features/sales/enquiry-360";
 import { Asset360Page } from "./asset-360";
 import { AssetsPage } from "./assets";
 import { CreditNote360Page } from "./credit-note-360";
@@ -38,7 +40,7 @@ import { TreasuryTransfersPage } from "./treasury-transfers";
 
 const ID = "aaaaaaaa-1111-4111-8111-111111111111";
 const ALL = ["view", "create", "edit", "approve"];
-const ACCESS = { actions: Object.fromEntries(["MOD-21", "MOD-27", "MOD-50", "MOD-51", "MOD-52", "MOD-54", "MOD-60", "MOD-62", "MOD-82"].map((m) => [m, ALL])) };
+const ACCESS = { actions: Object.fromEntries(["MOD-21", "MOD-25", "MOD-27", "MOD-50", "MOD-51", "MOD-52", "MOD-54", "MOD-60", "MOD-62", "MOD-82"].map((m) => [m, ALL])) };
 
 const INVOICE = {
   invoice_id: ID, type: "FINAL", status: "DRAFT", doc_number: null, entity_id: "ent-1", company_name: "Demo Freight SARL", client_id: "c-1", client_name: "Example Imports",
@@ -77,6 +79,10 @@ const DEPOSIT = {
 const PAPER = {
   doc_type: "DEPOSIT_INVOICE", record_id: ID, ref: `deposit_invoice:${ID}`, title: { en: "Deposit Invoice", fr: "Facture d'acompte" }, number: "DEMO-DI-2026-001", status: "UNPAID", language: "en", language_fixed: true,
   party: "Example Imports", facts: [], filename: "Deposit.pdf", signed_copy_id: null, module_key: "MOD-50", signing: null, history: [],
+};
+const ENQUIRY = {
+  contact_enquiry_id: ID, public_ref: "MSG-8Z2GQS82", status: "RESPONDED", enquiry_type: "GENERAL_ENQUIRY", name: "Amina Bello", company_name: "Example Trading", email: "amina@example.test", phone: null, subject: "Two containers",
+  message: "Can you clear two containers?", source: "WEBSITE", created_at: "2026-12-22T09:00:00Z", origin_page: "/contact", inbox_notified_at: null, internal_notes: null, lead_id: "lead-1", responses: [], attachments: [],
 };
 
 type Walk = {
@@ -122,6 +128,10 @@ const WALKS: Record<string, Walk> = {
   "a purchase order": {
     list: ["/procurement/purchase-orders", <PurchaseOrdersPage />, "/purchase-orders", ORDER], row: "PO-2026-0007", page: ["/procurement/purchase-orders/:poId", <PurchaseOrder360Page />],
     answers: { [`/purchase-orders/${ID}`]: ORDER }, act: () => press("Approve"),
+  },
+  "a message from the website": {
+    list: ["/sales/enquiries", <EnquiriesPage />, "/intake/enquiries", ENQUIRY], row: "Two containers", page: ["/sales/enquiries/:enquiryId", <Enquiry360Page />],
+    answers: { [`/intake/enquiries/${ID}`]: ENQUIRY }, act: both("Close Enquiry"),
   },
   "a paper that is its own page": {
     list: ["/billing/proformas", <ProformasPage />, "/deposit-invoices", DEPOSIT], row: "DEMO-DI-2026-001", page: ["/documents/:docType/:id", <DocumentPage />],

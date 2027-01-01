@@ -76,6 +76,8 @@ const DETAIL = {
   // the app's /sales/proposals/:id resolves it and opens that quotation's
   // editor, so a notification written before the merge still opens it.
   proposal: { prefix: "/sales/proposals/" },
+  // A message from the website (APP-51): its email and its alert open the message.
+  contact_enquiry: { prefix: "/sales/enquiries/" },
   // A quotation opens in its editor (lean revamp PR 6, §3.4).
   quotation: { prefix: "/sales/quotations/" },
   dossier: { prefix: "/operations/files/" },
@@ -207,10 +209,9 @@ const SECTION = {
   journal_entry: "/accounting/journals",
   accounting_period: "/accounting/journals",
   period: "/accounting/journals",
-  tax_declaration: "/accounting/tax",
+  tax_declaration: "/accounting/tax?tab=declarations",
   regie_advance: "/payments/advances",
   // Sales & CRM
-  contact_enquiry: "/sales/enquiries",
   // Retired 23/12/2026: an old notification about one opens what replaced it.
   margin_simulation: "/sales/margins",
   // Procurement
@@ -288,7 +289,6 @@ const SECTION = {
 const FOCUS = new Set([
   "proforma",
   "employee", "vehicle", "document_vault", "client", "supplier", "service_type",
-  "contact_enquiry",
 ]);
 
 const DETAIL_BY_TYPE = new Map(Object.entries(DETAIL));

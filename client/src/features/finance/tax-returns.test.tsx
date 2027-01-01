@@ -6,16 +6,28 @@
  * sends: its Amount column was empty, and Approve, Submit and Request Payment
  * all asked for a return called "undefined" (found 30 December 2026, while the
  * list was given its pages).
+ *
+ * ONE BUTTON A ROW (owner, 31 December 2026): the step that comes next, for
+ * whoever may take it. The payment is behind the dots, asked for once. Each of
+ * them asks first.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { axe } from "jest-axe";
+import { ShellContext } from "@/app/layout/shell-context";
+import type { GrantAction } from "@/lib/nav-access";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import { rowOffers } from "@/test/register-row";
+import { where } from "@/test/record-page";
+import { pageOf, renderScreen } from "@/test/screen-harness";
+import { Where } from "@/test/where";
 
 const posts: { path: string; body?: unknown }[] = [];
+const asked: string[] = [];
 
 vi.mock("@/lib/api-client", async () => {
-  const base = await apiClientMock();
+  const base = await (await import("@/test/screen-harness")).apiClientMock();
   return {
     ...base,
     tenant: (path: string, init?: { method?: string; body?: unknown }) => {
@@ -24,44 +36,145 @@ vi.mock("@/lib/api-client", async () => {
     },
   };
 });
-vi.mock("@/app/auth/auth-context", async () => authContextMock());
+vi.mock("@/app/auth/auth-context", async () => (await import("@/test/screen-harness")).authContextMock());
 
 import { TaxCenterPage } from "./tax-center";
 
 const RETURNS = [
   { tax_declaration_id: "t-dec", kind: "TVA", period_code: "2026-12", status: "COMPUTED", amount_due: "1250000", due_on: "2027-01-15" },
-  { tax_declaration_id: "t-nov", kind: "TVA", period_code: "2026-11", status: "APPROVED", amount_due: "980000", due_on: "2026-12-15" },
+  { tax_declaration_id: "t-nov", kind: "TVA", period_code: "2026-11", status: "APPROVED", amount_due: "980000", left_to_request: "980000", due_on: "2026-12-15", company_name: "Example Logistics" },
+  { tax_declaration_id: "t-oct", kind: "WHT", period_code: "2026-10", status: "FILED", amount_due: "70000", filed_ref: "DGI-77", payment_request_id: "cr-1", left_to_request: "0" },
+  { tax_declaration_id: "t-sep", kind: "TVA", period_code: "2026-09", status: "PAID", amount_due: "60000", payment_request_id: "cr-2", left_to_request: "0" },
 ];
+const FIGURES = { all: 4, computed: 1, approved: 1, filed: 1, paid: 1 };
 
-const open = async () => {
-  renderScreen(<TaxCenterPage />, { path: "/accounting/tax", routes: { "/tax/declarations": RETURNS } });
+/** The address an alert about a return opens. */
+const HERE = "/accounting/tax?tab=declarations";
+const open = async (grants: GrantAction[] | "ceo" = "ceo", path = HERE, returns: object[] = RETURNS) => {
+  const screenOf = renderScreen(
+    <ShellContext.Provider
+      value={{
+        access: {
+          modules: ["MOD-07", "MOD-49"], groups: [], byGroup: {}, isCeo: grants === "ceo", version: "v",
+          actions: grants === "ceo" ? {} : { "MOD-07": grants },
+        },
+        ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {},
+      }}
+    >
+      <TaxCenterPage />
+      <Where />
+    </ShellContext.Provider>,
+    {
+      path,
+      routes: {
+        "/tax/declarations": (at: string) => {
+          asked.push(at);
+          return pageOf(returns, FIGURES);
+        },
+      },
+    },
+  );
   const user = userEvent.setup({ delay: null });
-  await user.click(await screen.findByRole("button", { name: "Declarations / Filing" }));
   // The table, and not the cards a phone reads instead, which are drawn too.
-  const table = within(await screen.findByRole("table"));
-  return { user, row: async (period: string) => within((await table.findByText(period)).closest("tr") as HTMLElement) };
+  const table = async () => within(await screen.findByRole("table"));
+  return { ...screenOf, user, row: async (period: string) => within((await (await table()).findByText(period)).closest("tr") as HTMLElement) };
 };
+const dialog = async () => within(await screen.findByRole("dialog"));
 
 beforeEach(() => {
   posts.length = 0;
+  asked.length = 0;
 });
 
 describe("the returns filed", () => {
-  it("say what is due", async () => {
-    const { row } = await open();
+  it("say what is due, whose they are and what they were filed under", async () => {
+    const { container, row } = await open();
     expect((await row("2026-12")).getByText(/1,250,000/)).toBeInTheDocument();
+    expect((await row("2026-11")).getByText("Example Logistics")).toBeInTheDocument();
+    expect((await row("2026-10")).getByText("DGI-77")).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("are a tab of their own address, which another tab leaves", async () => {
+    const { user } = await open("ceo", "/accounting/tax");
+    expect(screen.queryByRole("table")).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "Declarations / Filing" }));
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+
+  it("offer one step a row, and the payment behind the dots", async () => {
+    await open();
+    expect((await rowOffers("2026-12")).buttons).toEqual(["Approve"]);
+    expect((await rowOffers("2026-11")).buttons).toEqual(["Submit", "Tax return actions"]);
+    expect((await rowOffers("2026-10")).buttons).toEqual(["Tax return actions"]);
+  });
+
+  it("offer each step only to whoever may take it", async () => {
+    const { unmount } = await open(["approve"]);
+    expect((await rowOffers("2026-12")).buttons).toEqual(["Approve"]);
+    expect((await rowOffers("2026-11")).buttons).toEqual([]);
+    expect(screen.queryByRole("button", { name: "File a Return" })).toBeNull();
+    unmount();
+    await open(["edit"]);
+    expect((await rowOffers("2026-12")).buttons).toEqual([]);
+    expect((await rowOffers("2026-11")).buttons).toEqual(["Submit", "Tax return actions"]);
+  });
+
+  it("are searched, and narrowed by their totals", async () => {
+    const { user } = await open();
+    await user.click(await screen.findByRole("button", { name: "To File: 1" }));
+    await waitFor(() => expect(asked.some((p) => p.includes("status=APPROVED"))).toBe(true));
+    await user.type(screen.getByRole("searchbox", { name: "Search tax returns" }), "2026-11");
+    await waitFor(() => expect(asked.some((p) => p.includes("q=2026-11"))).toBe(true));
   });
 
   it("are approved one at a time, each by its own id", async () => {
     const { user, row } = await open();
     await user.click((await row("2026-12")).getByRole("button", { name: "Approve" }));
+    expect(posts).toEqual([]);
+    await user.click((await dialog()).getByRole("button", { name: "Approve" }));
     expect(posts).toEqual([{ path: "/tax/declarations/t-dec/approve", body: {} }]);
   });
 
   it("are marked filed with their own id", async () => {
     const { user, row } = await open();
     await user.click((await row("2026-11")).getByRole("button", { name: "Submit" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Mark filed" }));
-    expect(posts.map((p) => p.path)).toEqual(["/tax/declarations/t-nov/submit"]);
+    const box = await dialog();
+    await user.type(box.getByLabelText("Filing Reference"), "DGI-88");
+    await user.click(box.getByRole("button", { name: "Mark as Filed" }));
+    expect(posts).toEqual([{ path: "/tax/declarations/t-nov/submit", body: { filed_ref: "DGI-88" } }]);
+  });
+
+  it("ask for their payment once, then open the request", async () => {
+    const { user, row } = await open();
+    await user.click((await row("2026-11")).getByRole("button", { name: "Tax return actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Request Payment" }));
+    expect(posts).toEqual([]);
+    const box = await dialog();
+    expect(box.getByText(/980,000.*TVA 2026-11, Example Logistics/)).toBeInTheDocument();
+    await user.click(box.getByRole("button", { name: "Request Payment" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toMatchObject({ source_kind: "TAX", source_id: "t-nov", amount: 980000 });
+    await user.click((await row("2026-10")).getByRole("button", { name: "Tax return actions" }));
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Open the Payment Request"]);
+  });
+
+  it("whose payment was closed short ask for the rest, and keep the request", async () => {
+    const short = { ...RETURNS[2], left_to_request: "30000" };
+    const { user, row } = await open("ceo", HERE, [short]);
+    await user.click((await row("2026-10")).getByRole("button", { name: "Tax return actions" }));
+    expect((await screen.findAllByRole("menuitem")).map((m) => m.textContent)).toEqual(["Open the Payment Request", "Request Payment"]);
+    await user.click(screen.getByRole("menuitem", { name: "Request Payment" }));
+    const box = await dialog();
+    expect(box.getByText(/asked to pay 30,000/)).toBeInTheDocument();
+    await user.click(box.getByRole("button", { name: "Request Payment" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toMatchObject({ source_kind: "TAX", source_id: "t-oct", amount: 30000 });
+  });
+
+  it("leave their search and their page behind when another tab is pressed", async () => {
+    const { user } = await open("ceo", `${HERE}&q=tva&status=FILED&list_page=2`);
+    await user.click(await screen.findByRole("button", { name: "TVA Return" }));
+    expect(where()).toBe("/accounting/tax");
   });
 });
