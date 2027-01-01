@@ -1,17 +1,20 @@
 // search:none — goods-received notes are opened from the purchase order they receive, which ⌘K finds by number.
 "use strict";
 const service = require("./goods_received.service");
+const page = require("./goods_received.page");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendList } = require("../../../shared/http/paged");
+const { withApproval } = require("../../workflow/pending-approval");
 const { enqueueDocument } = require("../../../services/documents/generate");
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const actor = (req) => req.user || { user_id: null };
 module.exports = {
   list: asyncHandler(async (req, res) => sendList(res, await req.tenantDb((c) => service.list(c, req.query)))),
   get: asyncHandler(async (req, res) => {
-    const row = await req.tenantDb((c) => service.get(c, req.params.id));
+    const row = await req.tenantDb((c) => page.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "GRN not found", 404);
-    res.json({ data: row });
+    // Its paper waits under its own name, the one its signature goes by.
+    res.json({ data: await withApproval(req, row, "goods_received:" + row.grn_id, row.paper?.state === "WAITING") });
   }),
   create: asyncHandler(async (req, res) => {
     const b = req.body;

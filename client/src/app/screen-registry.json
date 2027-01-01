@@ -1704,6 +1704,7 @@
         "list_purchase_requests",
         "get_purchase_request",
         "create_purchase_request",
+        "update_purchase_request",
         "transition_purchase_request"
       ],
       "title_fr": "Demandes d'achat"
@@ -2749,6 +2750,36 @@
       "area": "operations",
       "module_key": "MOD-29",
       "purpose": "One operations file: details, containers, extra charges, itinerary, milestones, tasks, queries, money, people, documents.",
+      "actions": []
+    },
+    {
+      "id": "payables_invoice_360",
+      "title": "Supplier Invoice",
+      "title_fr": "Facture fournisseur",
+      "route": "/payments/payables/:billId",
+      "area": "payments",
+      "module_key": "MOD-61",
+      "purpose": "One supplier invoice: where it stands, its next step, what was billed, its payments and what it is linked to.",
+      "actions": []
+    },
+    {
+      "id": "proc_request_360",
+      "title": "Purchase Request",
+      "title_fr": "Demande d'achat",
+      "route": "/procurement/purchase-requests/:requestId",
+      "area": "procurement",
+      "module_key": "MOD-62",
+      "purpose": "One purchase request: where it stands, its next step, what was asked for and the orders made from it.",
+      "actions": []
+    },
+    {
+      "id": "proc_receipt_360",
+      "title": "Goods Receipt",
+      "title_fr": "Bon de réception",
+      "route": "/procurement/goods-received/:receiptId",
+      "area": "procurement",
+      "module_key": "MOD-61",
+      "purpose": "One goods receipt: what arrived, the approval of its paper, and where the goods went.",
       "actions": []
     },
     {

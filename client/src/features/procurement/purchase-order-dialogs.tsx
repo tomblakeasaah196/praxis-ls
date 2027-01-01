@@ -17,9 +17,9 @@ import { supplierOf } from "./order-words";
 type DialogProps = { po: api.PurchaseOrder; onClose: () => void; onDone: () => void };
 
 /**
- * Issuing gives it its number and locks it, for whoever approves. The company it
- * is issued for is the one of its file or of its request, and is asked only
- * where there are several. One that has its number keeps it, and its company.
+ * Issuing locks it, for whoever approves: it takes its number then (D1). The
+ * company it is issued for is the one of its file or of its request, and is asked
+ * only where there are several. One that has its number keeps it, and its company.
  */
 export function IssueOrderDialog({ po, onClose, onDone }: DialogProps) {
   const { rows: entities } = useList<Entity>(po.ref ? null : "/entities");
@@ -32,7 +32,7 @@ export function IssueOrderDialog({ po, onClose, onDone }: DialogProps) {
       body={
         po.ref
           ? tr("It keeps its number, is locked again, and waits for approval. Nothing is sent to the supplier.")
-          : tr("It takes its number, is locked, and waits for approval. Nothing is sent to the supplier.")
+          : tr("It is locked and waits for approval. It takes its number once it is approved. Nothing is sent to the supplier.")
       }
       confirmLabel={tr("Issue the Order")}
       ready={!several || Boolean(company)}

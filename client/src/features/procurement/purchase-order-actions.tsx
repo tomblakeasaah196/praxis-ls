@@ -97,7 +97,7 @@ export function PurchaseOrderActions({
       {open === "refuse" ? (
         <StepDialog
           title={tv("Reject {{ref}}?", { ref: po.ref ?? tr("this order") })}
-          body={tr("It goes back to whoever wrote it, to be corrected and issued again under the same number.")}
+          body={tr("It goes back to whoever wrote it, to be corrected and issued again.")}
           reason={{ label: tr("Reason for Rejection"), max: purchaseOrder.REASON_MAX }}
           confirmLabel={tr("Reject the Order")}
           act={(reason) => api.transitionPO(id, "DRAFT", { reason })}

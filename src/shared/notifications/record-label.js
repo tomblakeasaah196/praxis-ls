@@ -173,7 +173,7 @@ const REGISTRY = {
     label: "t.doc_number",
     // Numbered once approved (15754): the approver is asked about "Delivery note
     // for SLS-2027-0012, 2 containers".
-    draft: `'for ' || ${unnumbered.forWhat("delivery_note")}`,
+    draft: unnumbered.after("delivery_note"),
     name: { en: unnumbered.nameOf("delivery_note"), fr: unnumbered.nameOf("delivery_note", "fr") },
     party: "CASE WHEN t.doc_number IS NOT NULL THEN t.consignee END",
   },
@@ -182,7 +182,7 @@ const REGISTRY = {
     from: "transit_order t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN client_master c ON c.client_id = d.client_id",
     pk: "t.transit_order_id",
     label: "t.ot_number",
-    draft: `'for ' || ${unnumbered.forWhat("transit_order")}`,
+    draft: unnumbered.after("transit_order"),
     name: { en: unnumbered.nameOf("transit_order"), fr: unnumbered.nameOf("transit_order", "fr") },
     party: "CASE WHEN t.ot_number IS NOT NULL THEN d.ref END",
   },
@@ -328,6 +328,24 @@ const REGISTRY = {
     pk: "t.work_order_id",
     label: "COALESCE(t.doc_number, to_char(t.opened_on, 'DD/MM/YYYY'))",
     party: "v.registration",
+  },
+  purchase_order: {
+    noun: "Purchase order",
+    from: "purchase_order t LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id",
+    pk: "t.po_id",
+    label: "t.doc_number",
+    draft: unnumbered.after("purchase_order"),
+    name: { en: unnumbered.nameOf("purchase_order"), fr: unnumbered.nameOf("purchase_order", "fr") },
+    party: "CASE WHEN t.doc_number IS NOT NULL THEN COALESCE(NULLIF(s.name, ''), t.supplier_name) END",
+  },
+  purchase_request: {
+    noun: "Purchase request",
+    from: "purchase_request t LEFT JOIN person_seen u ON u.user_id = t.requested_by",
+    pk: "t.pr_id",
+    label: "t.doc_number",
+    draft: unnumbered.after("purchase_request"),
+    name: { en: unnumbered.nameOf("purchase_request"), fr: unnumbered.nameOf("purchase_request", "fr") },
+    party: "CASE WHEN t.doc_number IS NOT NULL THEN u.full_name END",
   },
   supplier_invoice: {
     noun: "Supplier invoice",

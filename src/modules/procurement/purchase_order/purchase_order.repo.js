@@ -1,12 +1,13 @@
 /** Purchase-order repository (MOD-60). All PO / PO-item SQL lives here. */
 "use strict";
 const {
-  insertOne, appendLine, getById, page, updateOne, TOTAL_COL, figureCols, listed, sameList, focusFirst,
+  insertOne, appendLine, getById, page, updateOne, TOTAL_COL, listed, sameList, focusFirst,
 } = require("../../../shared/db/query-helpers");
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
 const { eachInFrancs, ordersInFrancs } = require("../../../shared/finance/orders-in-francs");
 const { OPEN } = require("./purchase_order.rules");
 const { sortable } = require("../../../shared/records/changed-at");
+const { countByStatus } = require("../../../shared/records/status-counts");
 const { acrossTheWall } = require("../../../shared/db/viewer");
 
 const requestRepo = () => require("../purchase_request/purchase_request.repo");
@@ -64,13 +65,8 @@ async function update(client, id, fields) {
   if (!Object.keys(fields).length) return getPO(client, id);
   return updateOne(client, "purchase_order", "po_id", id, fields, "*", null);
 }
-/** What Procurement › Purchase Orders counts above its list. What they come to is added in francs, in listPO. */
-const FIGURES = {
-  drafts: "COUNT(*) FILTER (WHERE status = 'DRAFT')",
-  to_approve: "COUNT(*) FILTER (WHERE status = 'ISSUED_LOCKED')",
-  approved: "COUNT(*) FILTER (WHERE status = 'APPROVED_LOCKED')",
-  unlock_requested: "COUNT(*) FILTER (WHERE status = 'UNLOCK_REQUESTED')",
-};
+/** Where an order can stand, as the totals above the list count them. What they come to is added in francs, in listPO. */
+const STATUSES = ["DRAFT", "ISSUED_LOCKED", "APPROVED_LOCKED", "UNLOCK_REQUESTED"];
 
 const ORDER = sortable("purchase_order", "purchase_order", { created_at: "created_at", due_on: "due_on" });
 
@@ -84,7 +80,6 @@ async function listPO(client, q = {}) {
   const { limit, offset } = page(q);
   const filters = [];
   const wh = ["1=1"];
-  if (q.status) { filters.push(q.status); wh.push("status = $" + filters.length); }
   if (q.supplier_id) { filters.push(q.supplier_id); wh.push("supplier_id = $" + filters.length); }
   // By its number or its supplier, as they are called now or as the paper prints them.
   const words = String(q.q || "").trim();
@@ -95,6 +90,9 @@ async function listPO(client, q = {}) {
   }
   // The orders goods may still arrive on (BIL-13).
   if (String(q.to_receive || "") === "1") { filters.push(OPEN); wh.push("status = ANY($" + filters.length + ")"); }
+  // Before the status narrows it: each total stays true while another one is pressed.
+  const counts = await countByStatus(client, { column: "status", from: "purchase_order", where: [...wh], params: [...filters], statuses: STATUSES });
+  if (q.status) { filters.push(q.status); wh.push("status = $" + filters.length); }
   const where = wh.join(" AND ");
   const params = [...filters];
   const first = focusFirst(q, params, "po_id");
@@ -103,15 +101,15 @@ async function listPO(client, q = {}) {
     `SELECT *, doc_number AS ref, created_at::date::text AS day,
             COALESCE((SELECT s.name FROM supplier_master s WHERE s.supplier_id = purchase_order.supplier_id), supplier_name) AS supplier_name,
             (SELECT pr.doc_number FROM purchase_request pr WHERE pr.pr_id = purchase_order.pr_id) AS request_ref,
-            ${ORDER.changed}, ${TOTAL_COL}${figureCols(FIGURES)}
+            ${ORDER.changed}, ${TOTAL_COL}
        FROM purchase_order WHERE ${where}
       ORDER BY ${first}${ORDER.by(q, "created_at DESC")}, po_id LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
-  const orders = listed(rows, { limit, offset }, FIGURES);
+  const orders = listed(rows, { limit, offset });
   const { total, unconverted } = await ordersInFrancs(client, where, filters);
   return sameList(orders, await eachInFrancs(client, orders), {
-    spend: total, unpriced: unconverted.count, unpriced_in: unconverted.currencies,
+    ...counts, spend: total, unpriced: unconverted.count, unpriced_in: unconverted.currencies,
   });
 }
 

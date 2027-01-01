@@ -389,6 +389,18 @@ const OperationFile360Page = lazyNamed(
 // The transit order and delivery note 360s, for the same reason: an OT number
 // and a delivery-note reference are what a broker, a client and a driver refer
 // to those documents by, so each has to be something you can send.
+const SupplierInvoice360Page = lazyNamed(
+  () => import("@/features/procurement/supplier-invoice-360"),
+  "SupplierInvoice360Page",
+);
+const PurchaseRequest360Page = lazyNamed(
+  () => import("@/features/procurement/purchase-request-360"),
+  "PurchaseRequest360Page",
+);
+const GoodsReceipt360Page = lazyNamed(
+  () => import("@/features/procurement/goods-receipt-360"),
+  "GoodsReceipt360Page",
+);
 const PurchaseOrder360Page = lazyNamed(
   () => import("@/features/procurement/purchase-order-360"),
   "PurchaseOrder360Page",
@@ -783,6 +795,7 @@ export function App() {
                 path="payments/office-expenses/*"
                 element={<SubpathRedirect to="/payments/outflows" idAs="focus" />}
               />
+              <Route path="payments/payables/:billId" element={<SupplierInvoice360Page />} />
               <Route path="payments" element={<PaymentsHub />} />
               <Route path="payments/:section" element={<PaymentsHub />} />
               <Route path="accounting" element={<AccountingHub />} />
@@ -1012,6 +1025,8 @@ export function App() {
                 path="procurement/purchase-orders/:poId"
                 element={<PurchaseOrder360Page />}
               />
+              <Route path="procurement/purchase-requests/:requestId" element={<PurchaseRequest360Page />} />
+              <Route path="procurement/goods-received/:receiptId" element={<GoodsReceipt360Page />} />
               <Route path="procurement/:section" element={<ProcurementHub />} />
               {/* Mail conversion landing (§7.7) — see the note above the task one. */}
               <Route

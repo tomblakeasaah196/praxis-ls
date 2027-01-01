@@ -14,7 +14,7 @@ const { AppError } = require("../../../utils/errors");
  */
 const NEXT = {
   DRAFT: ["ISSUED_LOCKED", "CANCELLED"],
-  // DRAFT is a refusal (APP-51): corrected and issued again, under its number.
+  // DRAFT is a refusal (APP-51): corrected and issued again.
   ISSUED_LOCKED: ["APPROVED_LOCKED", "DRAFT", "CANCELLED"],
   APPROVED_LOCKED: ["CLOSED", "CANCELLED"],
   PARTIAL: ["CLOSED"],

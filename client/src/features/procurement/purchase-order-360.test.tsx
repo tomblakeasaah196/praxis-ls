@@ -64,9 +64,9 @@ describe("Purchase order: what its page says", () => {
     expect(screen.getByRole("button", { name: "View" })).toBeInTheDocument();
   });
 
-  it("has a name before it has a number", async () => {
-    page();
-    expect(await screen.findByRole("heading", { level: 1, name: "Draft Purchase Order" })).toBeInTheDocument();
+  it("goes by its supplier until it is approved and has a number (D1)", async () => {
+    page({ ...ISSUED, ref: null });
+    expect(await screen.findByRole("heading", { level: 1, name: "Purchase Order for Supplier One" })).toBeInTheDocument();
   });
 
   it("reads well with a screen reader, a refused draft and an open order alike", async () => {
@@ -91,7 +91,7 @@ describe("Purchase order: what its page says", () => {
 
   it("says why one came back, on the draft that is to be corrected", async () => {
     page({ ...DRAFT, ref: "PO-2026-0007", refusal: { by: "Grace Mbarga", at: "2026-12-30T10:00:00Z", note: "The price is last year's." } });
-    expect(await screen.findByText("It was not approved.")).toBeInTheDocument();
+    expect(await screen.findByText("Its approval was refused.")).toBeInTheDocument();
     expect(screen.getByText("The price is last year's.")).toBeInTheDocument();
     expect(screen.getByText(/Grace Mbarga, 30/)).toBeInTheDocument();
   });
@@ -253,13 +253,14 @@ describe("Purchase orders: the list", () => {
     list({
       "/purchase-orders": (path: string) => {
         asked.push(path);
-        return pageOf([ISSUED], path.includes("status=") ? { to_approve: 3 } : { drafts: 4, to_approve: 3, approved: 7, unlock_requested: 1, spend: 100 }, 15);
+        return pageOf([ISSUED], { all: 15, draft: 4, issued_locked: 3, approved_locked: 7, unlock_requested: 1, spend: 100 }, path.includes("status=") ? 3 : 15);
       },
     });
-    await userEvent.setup().click(await screen.findByRole("button", { name: "To Approve" }));
+    await userEvent.setup().click(await screen.findByRole("button", { name: /^To Approve/ }));
     await waitFor(() => expect(asked.some((p) => p.includes("status=ISSUED_LOCKED"))).toBe(true));
-    expect(screen.getByRole("button", { name: "To Approve" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Drafts" })).toHaveTextContent("4");
+    expect(screen.getByRole("button", { name: /^To Approve/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Drafts: 4" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All Orders: 15" })).toBeInTheDocument();
   });
 
   it("searches on the server, over every order", async () => {

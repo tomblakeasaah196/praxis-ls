@@ -128,7 +128,7 @@ describe("the routes mount the shared map, not a copy", () => {
       "client/src/features/hr/payroll-run.tsx": "payrollStatus",
       // An order's page and the sentence on it both ask this hook.
       "client/src/features/procurement/use-order-moves.ts": "purchaseOrderTransition",
-      "client/src/features/procurement/purchase-requests.tsx": "purchaseRequestTransition",
+      "client/src/features/procurement/use-request-moves.ts": "purchaseRequestTransition",
       "client/src/features/fleet/work-order-360.tsx": "workOrderStatus",
       "client/src/features/fleet/incidents.tsx": "incidentStatus",
       "client/src/features/fleet/dispatch.tsx": "dispatchStatus",

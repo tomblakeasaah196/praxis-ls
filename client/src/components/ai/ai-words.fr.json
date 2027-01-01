@@ -335,6 +335,7 @@
     "update_outbound": "modifier une sortie d'entrepôt",
     "update_payroll_deduction": "modifier une retenue sur salaire",
     "update_purchase_order": "modifier un bon de commande",
+    "update_purchase_request": "modifier une demande d'achat",
     "update_quotation_text": "modifier les textes d'un devis",
     "update_rate_provider": "modifier un prestataire",
     "update_site_ai_profile": "modifier la présentation de la société destinée aux IA",
@@ -1829,8 +1830,7 @@
       "Cancelled": "Annulée"
     },
     "transition_purchase_request.to": {
-      "Approved": "Approuvée",
-      "Rejected": "Rejetée"
+      "Approved": "Approuvée"
     },
     "update_compliance.kind": {
       "Visite Technique": "Visite technique"

@@ -48,7 +48,7 @@ describe("Approvals: opened on one approval", () => {
     view("/approvals?focus=t2");
     const names = await screen.findAllByText(/PR-1043/);
     // The item's name opens the record being approved.
-    expect(names[0].closest("a")?.getAttribute("href")).toBe("/procurement/purchase-requests");
+    expect(names[0].closest("a")?.getAttribute("href")).toBe("/procurement/purchase-requests/PR-1043");
     const focused = document.querySelector('[data-row-key="t2"]');
     expect(focused).toBeTruthy();
     expect(focused?.className).toMatch(/outline-primary/);

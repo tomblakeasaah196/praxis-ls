@@ -14,6 +14,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router-dom";
 import { choose, pickRow, untilOffered } from "@/test/choose";
 import { apiError, fixtures, pageOf, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { ApiError } from "@/lib/api-client";
@@ -22,16 +23,12 @@ import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import type { NavAccess } from "@/lib/nav-access";
 
-const h = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), submit: vi.fn(), post: vi.fn(), reverse: vi.fn() }));
+const h = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock("@/lib/api-client", async () => (await import("@/test/screen-harness")).apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => (await import("@/test/screen-harness")).authContextMock());
 vi.mock("@/lib/procurement-api", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   createSupplierInvoice: h.create,
-  updateSupplierInvoice: h.update,
-  submitSupplierInvoice: h.submit,
-  postSupplierInvoice: h.post,
-  reverseSupplierInvoice: h.reverse,
 }));
 
 import { SupplierInvoicesPage } from "./supplier-invoices";
@@ -101,10 +98,11 @@ const ROUTES: Record<string, RouteFixture> = {
   ], { posted: 1, owed: 113750 }),
 };
 
-const show = (actions = ["view", "create", "edit", "approve"], routes: Record<string, RouteFixture> = {}) =>
+const show = (actions = ["view", "create", "edit", "approve"], routes: Record<string, RouteFixture> = {}, beside?: React.ReactNode) =>
   renderScreen(
     <ShellContext.Provider value={{ access: accessWith(actions), ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {} }}>
       <SupplierInvoicesPage />
+      {beside}
     </ShellContext.Provider>,
     { routes: { ...ROUTES, ...routes } },
   );
@@ -113,7 +111,6 @@ beforeEach(() => {
   searches.length = 0;
   orderSearches.length = 0;
   h.create.mockReset().mockResolvedValue({ supplier_invoice_id: "new" });
-  for (const call of [h.update, h.submit, h.post, h.reverse]) call.mockReset().mockResolvedValue({});
 });
 
 describe("the list", () => {
@@ -142,150 +139,50 @@ describe("the list", () => {
   });
 });
 
-/** E2E-88: a bill went into the books on the day somebody pressed Post, whatever its own date. */
-describe("posting a bill", () => {
-  const openPost = async (user: ReturnType<typeof userEvent.setup>) => {
-    show();
-    await user.click((await screen.findAllByRole("button", { name: "Post" }))[0]);
-    return within(await screen.findByRole("dialog"));
-  };
+/** APP-51: a row only opens its invoice; the tiles are the filter; a new one opens. */
+describe("the list, like every other", () => {
+  const Here = () => <output aria-label="Here">{useLocation().pathname}</output>;
+  const at = () => screen.getByLabelText("Here").textContent;
 
-  it("goes into the books on the bill's own date", async () => {
+  it("has no button on a row, and a click opens the invoice on its own page", async () => {
     const user = userEvent.setup();
-    const form = await openPost(user);
-    await user.click(form.getByRole("button", { name: "Post" }));
-    await waitFor(() => expect(h.post).toHaveBeenCalledWith("aaaaaaaa-1", { entry_date: "2026-12-10" }));
+    show(undefined, {}, <Here />);
+    const row = (await screen.findAllByText("FT-9"))[0].closest("tr") as HTMLElement;
+    // The one that is there is the row itself, for whoever has no mouse.
+    expect(within(row).queryAllByRole("button").map((b) => b.textContent)).toEqual(["DraftFT-9"]);
+    await user.click(within(row).getByText("FT-9"));
+    await waitFor(() => expect(at()).toBe("/payments/payables/aaaaaaaa-1"));
   });
 
-  it("offers the first open day when the bill's month is not open", async () => {
+  it("a tile shows only its own, and pressing it again shows all", async () => {
     const user = userEvent.setup();
-    h.post.mockRejectedValueOnce(new ApiError("PERIOD_NOT_OPEN", "The server's own words.", 422, { books: { day: "2026-12-10", reason: "NO_MONTH", first_open: "2027-01-01" } } as never));
-    const form = await openPost(user);
-    await user.click(form.getByRole("button", { name: "Post" }));
-    expect(await form.findByText("The books have no month for 10/12/2026. The first open month starts on 01/01/2027.")).toBeInTheDocument();
-    expect(form.getByRole("button", { name: "Post" })).toBeDisabled();
-    await user.click(form.getByRole("button", { name: "Use 01/01/2027" }));
-    await user.click(form.getByRole("button", { name: "Post" }));
-    await waitFor(() => expect(h.post).toHaveBeenLastCalledWith("aaaaaaaa-1", { entry_date: "2027-01-01" }));
+    const asked: string[] = [];
+    const rows = ROUTES["/supplier-invoices"];
+    show(undefined, { "/supplier-invoices": (path: string) => { asked.push(path); return rows; } });
+    await user.click(await screen.findByRole("button", { name: /^To Approve/ }));
+    await waitFor(() => expect(asked.at(-1)).toContain("state=WAITING"));
+    await user.click(screen.getByRole("button", { name: /^To Approve/ }));
+    await waitFor(() => expect(asked.at(-1)).not.toContain("state="));
   });
-});
 
-/** E2E-109: the reversal never asked its day, and was refused when today has no open month. */
-describe("reversing a bill", () => {
-  it("asks the day, and offers the first open one when today's month is not open", async () => {
+  it("one just entered opens on its page, where its next step is", async () => {
     const user = userEvent.setup();
-    h.reverse.mockRejectedValueOnce(new ApiError("NO_PERIOD", "The server's own words.", 422, { books: { day: todayISO(), reason: "NO_MONTH", first_open: "2027-01-01" } } as never));
-    show();
-    const row = (await screen.findAllByText("DEMO-SIN-2026-0002"))[0].closest("tr") as HTMLElement;
-    await user.click(within(row).getByRole("button", { name: "Reverse" }));
-    const form = within(await screen.findByRole("dialog"));
-    await user.type(form.getByRole("textbox", { name: /^Reason/ }), "Entered twice");
-    await user.click(form.getByRole("button", { name: "Reverse Invoice" }));
-    await waitFor(() => expect(h.reverse).toHaveBeenLastCalledWith("bbbbbbbb-2", { reason: "Entered twice", entry_date: todayISO() }));
-    expect(await form.findByText(/The first open month starts on 01\/01\/2027\./)).toBeInTheDocument();
-    expect(form.getByRole("button", { name: "Reverse Invoice" })).toBeDisabled();
-    await user.click(form.getByRole("button", { name: "Use 01/01/2027" }));
-    await user.click(form.getByRole("button", { name: "Reverse Invoice" }));
-    await waitFor(() => expect(h.reverse).toHaveBeenLastCalledWith("bbbbbbbb-2", { reason: "Entered twice", entry_date: "2027-01-01" }));
-  });
-});
-
-/** INV-04: Post put a bill straight in the books, whatever approval chain the company had on them. */
-describe("a bill and its approval", () => {
-  const BILL = { supplier_invoice_id: "dddddddd-4", ref: null, supplier_ref: "FT-10", supplier_id: "sup-1", supplier_name: "Example Haulage", status: "DRAFT", invoice_date: "2026-12-10", entry_on: null, draft_ttc: 178875, vat_total: "28875.00", wht_total: "3300.00", currency: "XAF" };
-  type Approval = { waiting: boolean; by_chain: boolean; refused_because: string | null };
-  const list = (approval: Approval, more = {}) => ({ "/supplier-invoices": [{ ...BILL, ...more, approval }] });
-  const buttons = async () => {
-    const row = (await screen.findAllByText("FT-10"))[0].closest("tr") as HTMLElement;
-    return within(row).queryAllByRole("button").map((b) => b.textContent?.trim()).filter((name) => name !== "View");
-  };
-
-  it("one the chain decides is sent for approval on its day, never posted from here", async () => {
-    const user = userEvent.setup();
-    show(undefined, list({ waiting: false, by_chain: true, refused_because: null }));
-    expect(await buttons()).toEqual(["Edit", "Submit for Approval"]);
-    await user.click((await screen.findAllByRole("button", { name: "Submit for Approval" }))[0]);
-    const dialog = await screen.findByRole("dialog");
-    const form = within(dialog);
-    // Which bill it is, and what the supplier will be paid.
-    expect(dialog).toHaveTextContent(/Example Haulage · FT-10Before VAT150,000VAT28,875Tax Withheld-3,300To Pay the Supplier175,575/);
-    await user.click(form.getByRole("button", { name: "Submit for Approval" }));
-    await waitFor(() => expect(h.submit).toHaveBeenCalledWith("dddddddd-4", { entry_date: "2026-12-10" }));
-    expect(await screen.findByText("Sent for approval.")).toBeInTheDocument();
-    expect(h.post).not.toHaveBeenCalled();
-  });
-
-  it("while its approvers read it, it says so and nobody changes it", async () => {
-    show(undefined, list({ waiting: true, by_chain: true, refused_because: null }));
-    expect(await buttons()).toEqual([]);
-    expect(screen.getAllByText("Waiting for approval").length).toBeGreaterThan(0);
-  });
-
-  it("with no chain, whoever may post it posts it; the others ask, once", async () => {
-    const direct = { waiting: false, by_chain: false, refused_because: null };
-    const { unmount } = show(undefined, list(direct));
-    expect(await buttons()).toEqual(["Edit", "Post"]);
-    unmount();
-    const clerk = show(["view", "create", "edit"], list(direct));
-    expect(await buttons()).toEqual(["Edit", "Submit for Approval"]);
-    clerk.unmount();
-    const asked = show(["view", "create", "edit"], list({ ...direct, waiting: true }));
-    expect(await buttons()).toEqual(["Edit"]);
-    asked.unmount();
-    show(undefined, list({ ...direct, waiting: true }));
-    expect(await buttons()).toEqual(["Edit", "Post"]);
-  });
-
-  it("sent back, it says why, and is corrected without losing what the form does not show", async () => {
-    const user = userEvent.setup();
-    const CONTAINER = "33333333-3333-4333-8333-333333333333";
-    const refused = { waiting: false, by_chain: true, refused_because: "The paper costs 80,000" };
-    const line = { qty: "1.0000", tax_code_id: null, container_type_ref_id: null, dictionary_item_id: null, expense_account: "6051", account_label_en: "Office supplies", account_label_fr: "Fournitures de bureau", requires_analytic: false };
-    show(undefined, {
-      ...list(refused, { entry_on: "2027-01-01" }),
-      "/supplier-invoices/dddddddd-4": {
-        ...BILL, entity_id: "ent-1", dossier_id: "file-1", no_po_reason: "OTHER", no_po_note: "Ordered by phone", due_on: "2027-01-09", currency: "XAF", wht_total: "1000.00",
-        lines: [
-          { ...line, label: "Haulage", qty: "3.0000", unit_price: "20000.00", vat_amount: "11550", dictionary_item_id: HAULAGE, container_type_ref_id: CONTAINER, expense_account: "6131", account_label_en: "Third-party road transport", requires_analytic: true },
-          { ...line, label: "Paper", unit_price: "90000.00", vat_amount: "17325" },
-        ],
-      },
-    });
-    expect((await screen.findAllByText("Sent back: The paper costs 80,000")).length).toBeGreaterThan(0);
-    await user.click((await screen.findAllByRole("button", { name: "Edit" }))[0]);
-    const form = within(await screen.findByRole("dialog"));
-    expect(await form.findByText("The paper costs 80,000")).toBeInTheDocument();
-    expect(form.getByRole("button", { name: "Supplier" })).toHaveTextContent("Example Haulage");
-    expect(form.getByText("To Pay the Supplier").parentElement).toHaveTextContent("177,875");
-
-    // The paper costs less than it was entered at: its VAT follows.
-    const paper = form.getAllByRole("textbox", { name: "Before VAT" })[1];
-    await user.clear(paper);
-    await user.type(paper, "80000");
-    await user.click(form.getByRole("button", { name: "Save Changes" }));
-    await waitFor(() => expect(h.update).toHaveBeenCalledTimes(1));
-    expect(h.update.mock.calls[0]).toEqual(["dddddddd-4", expect.objectContaining({
-      entity_id: "ent-1", supplier_id: "sup-1", po_id: null, no_po_reason: "OTHER", no_po_note: "Ordered by phone", dossier_id: "file-1", supplier_ref: "FT-10", invoice_date: "2026-12-10", due_on: "2027-01-09", wht_total: 1000,
-      lines: [
-        expect.objectContaining({ dictionary_item_id: HAULAGE, qty: 3, unit_price: 20000, vat_amount: 11550, container_type_ref_id: CONTAINER, expense_account: "6131" }),
-        expect.objectContaining({ label: "Paper", unit_price: 80000, vat_amount: 15400, expense_account: "6051" }),
-      ],
-    })]);
-    expect(h.create).not.toHaveBeenCalled();
-  });
-
-  it("offers again the day it was sent with", async () => {
-    const user = userEvent.setup();
-    show(undefined, list({ waiting: false, by_chain: true, refused_because: "Wrong file" }, { entry_on: "2027-01-01" }));
-    await user.click((await screen.findAllByRole("button", { name: "Submit for Approval" }))[0]);
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Submit for Approval" }));
-    await waitFor(() => expect(h.submit).toHaveBeenCalledWith("dddddddd-4", { entry_date: "2027-01-01" }));
+    show(undefined, {}, <Here />);
+    const form = await openNew(user);
+    await pickOrder(user, form);
+    await saved(user, form);
+    await waitFor(() => expect(at()).toBe("/payments/payables/new"));
   });
 });
 
 const openNew = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole("button", { name: "New Invoice" }));
   return within(await screen.findByRole("dialog"));
+};
+const pickOrder = async (user: ReturnType<typeof userEvent.setup>, form: ReturnType<typeof within>) => {
+  await user.click(form.getByRole("button", { name: "Purchase Order" }));
+  await user.click(await screen.findByRole("option", { name: /DEMO-PO-2026-0003/ }));
+  await waitFor(() => expect(form.getByRole("button", { name: "Purchase Order" })).toHaveTextContent("DEMO-PO-2026-0003 · Example Haulage"));
 };
 const saved = async (user: ReturnType<typeof userEvent.setup>, form: ReturnType<typeof within>) => {
   await waitFor(() => expect(form.getByRole("button", { name: "Create Draft" })).toBeEnabled());
@@ -296,12 +193,6 @@ const saved = async (user: ReturnType<typeof userEvent.setup>, form: ReturnType<
 
 /** BIL-06: the server took a purchase order, and no screen ever asked for one. */
 describe("a bill and its purchase order", () => {
-  const pickOrder = async (user: ReturnType<typeof userEvent.setup>, form: ReturnType<typeof within>) => {
-    await user.click(form.getByRole("button", { name: "Purchase Order" }));
-    await user.click(await screen.findByRole("option", { name: /DEMO-PO-2026-0003/ }));
-    await waitFor(() => expect(form.getByRole("button", { name: "Purchase Order" })).toHaveTextContent("DEMO-PO-2026-0003 · Example Haulage"));
-  };
-
   it("the order fills the supplier, the file and the lines, and the bill is saved on it", async () => {
     const user = userEvent.setup();
     show();
