@@ -123,7 +123,7 @@ turn, the page says whose.
 | **Signatures** | **Company**: who signed for you, their job title and the date. **Client**: who signed for them, online or by hand |
 | **Details** | The instruction, who the order was sent to, its earlier versions and the shipment |
 | **Cargo** | The lines, with their total |
-| **Documents** | What is already attached to the operations file |
+| **Documents** | What is already attached to the operations file. Documents you may not open are only counted |
 | **Related** | The operations file, the client and the cargo in short |
 | **Record Details** | Who wrote the order, who changed it last and who approved it. Only people who approve orders see it |
 
@@ -250,7 +250,7 @@ The order becomes **Signed**. **View Signed Copy** opens the scan.
 4. Press **Send**.
 
 Each person receives their own link when the one before has signed. Use this or **Send to Client**, not both:
-one request is enough.
+one request is enough. When it is a colleague's turn, the order tells them so and its main button is **Sign**.
 
 ### When the Client Refuses {#ops-transit-refused needs="MOD-30 edit"}
 

@@ -42,6 +42,7 @@ const NAMES = Object.freeze([
   ["nestle.example", "mungo-foods.example"],
   ["chococam.example", "choco-mungo.example"],
   ["maersk-cm.example", "ligne-atlantique.example"],
+  ["brasseries-cm.example", "brasseries-mont-febe.example"],
 ]);
 
 const ident = (s) => `"${s.replace(/"/g, '""')}"`;

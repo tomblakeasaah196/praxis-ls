@@ -121,7 +121,7 @@ Tout ce qui concerne un ordre, avec un seul bouton principal : la prochaine chos
 | **Signatures** | **Company** (« Société ») : qui a signé pour vous, sa fonction et la date. **Client** : qui a signé pour lui, en ligne ou à la main |
 | **Details** (« Détails ») | L'instruction, à qui l'ordre est parti, ses versions précédentes et l'expédition |
 | **Cargo** (« Marchandise ») | Les lignes, avec leur total |
-| **Documents** | Ce qui est déjà joint au dossier d'opérations |
+| **Documents** | Ce qui est déjà joint au dossier d'opérations. Les documents que vous ne pouvez pas ouvrir sont seulement comptés |
 | **Related** (« Rattachements ») | Le dossier d'opérations, le client et la marchandise en bref |
 | **Record Details** (« Détails de la fiche ») | Qui a rédigé l'ordre, qui l'a modifié en dernier et qui l'a approuvé. Seules les personnes qui approuvent les ordres le voient |
 
@@ -248,7 +248,8 @@ L'ordre devient **Signed**. **View Signed Copy** (« Voir la copie signée ») o
 4. Appuyez sur **Send** (« Envoyer »).
 
 Chaque personne reçoit son propre lien quand la précédente a signé. Utilisez ceci ou **Send to Client**, pas les deux :
-une seule demande suffit.
+une seule demande suffit. Quand c'est au tour d'un
+collègue, l'ordre le lui dit et son bouton principal est **Sign** (« Signer »).
 
 ### Quand le client refuse {#ops-transit-refused needs="MOD-30 edit"}
 

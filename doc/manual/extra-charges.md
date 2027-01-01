@@ -166,7 +166,9 @@ The figures at the top show only those made **For a File**, or **Without a File*
 4. Enter **Unloaded On**, the day the containers come off the ship.
 5. Choose the **Destination**.
 6. Under **Containers**, enter how many and choose the type. Press **Add a Container** for another type.
-7. Set **If They Leave the Port On**. The charges appear beside the form as you type.
+7. Set **If They Leave the Port On**. The charges appear beside the form as you type, and under it on a phone.
+
+![The charges of a simulation on a phone](shot:xc-simulation-phone)
 
 ### Save a Simulation {#xc-simulation-save needs="MOD-28 create or MOD-28 edit"}
 
@@ -251,39 +253,54 @@ it had.
 
 ```shot xc-simulation
 open: /sales/extra-charge-simulation/new
-as: nadege
+as: patrick
+device: desktop
 do:
   - wait: button "Add a Container"
   - select: combobox "Shipping Line" = Maersk
-  - fill: label "Unloaded On" = 05/12/2026
-  - select: combobox "Container type, line 1" = 40' Dry
+  - fill: role=textbox[name="Unloaded On"] = 12/11/2026
+  - select: combobox "Container type, line 1" = 40' HC
   - wait: text "Free Until"
 marks:
-  1: label "Unloaded On" | The day the containers come off the ship
+  1: role=textbox[name="Unloaded On"] | The day the containers come off the ship
   2: button "Add a Container" | One line per type of container
-  3: text "Free Until" | The last free day at the port
-  4: text "Each Extra Day" | What one more day adds
+  3: css=div:has(> :text-is("Free Until")) | The last free day at the port
+  4: css=div:has(> :text-is("Each Extra Day")) | What one more day adds
   5: button "Save Simulation" | Keeps it in the list
+```
+
+```shot xc-simulation-phone
+open: /sales/extra-charge-simulation/new
+as: patrick
+device: phone
+do:
+  - wait: button "Add a Container"
+  - select: combobox "Shipping Line" = Maersk
+  - fill: role=textbox[name="Unloaded On"] = 12/11/2026
+  - select: combobox "Container type, line 1" = 40' HC
+  - wait: text "Free Until"
+  - scroll: text "Each Extra Day"
+marks:
+  1: css=div:has(> :text-is("Free Until")) | The last free day at the port
+  2: css=div:has(> :text-is("Each Extra Day")) | What one more day adds
 ```
 
 ```shot xc-rates
 open: /sales/extra-charge-simulation?tab=rates
 as: nadege
 do:
-  - wait: text "Own Rates"
+  - wait: heading "Shipping Lines"
 marks:
-  1: text "Ports" | One price list per port
-  2: text "Shipping Lines" | One price list per shipping line
+  1: heading "Ports" | One price list per port, and below them one per shipping line
 ```
 
 ```shot xc-rates-line
 open: /sales/extra-charge-simulation?tab=rates
 as: nadege
 do:
-  - click: row "Maersk"
+  - click: css=button:visible:has-text("Maersk")
   - wait: dialog
 crop: modal
 marks:
   1: text "Free Days" | Per destination and kind of container
-  2: label "Applies From" | The first day of the new prices
 ```

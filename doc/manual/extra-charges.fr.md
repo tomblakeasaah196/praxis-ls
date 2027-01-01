@@ -178,7 +178,9 @@ File** (« Sans dossier »).
 6. Sous **Containers** (« Conteneurs »), saisissez leur nombre et choisissez le type. Appuyez sur **Add a Container** (« Ajouter un
    conteneur ») pour un autre type.
 7. Indiquez **If They Leave the Port On** (« S'ils sortent du port le »). Les charges apparaissent à côté du formulaire
-   pendant la saisie.
+   pendant la saisie, et sous le formulaire sur un téléphone.
+
+![Les charges d'une simulation sur un téléphone](shot:xc-simulation-phone)
 
 ### Enregistrer une simulation {#xc-simulation-save needs="MOD-28 create or MOD-28 edit"}
 
@@ -272,12 +274,15 @@ tarifs qu'il avait.
 5: Garde la simulation dans la liste
 ```
 
+```legend xc-simulation-phone
+1: Le dernier jour de franchise au port
+2: Ce qu'un jour de plus ajoute
+```
+
 ```legend xc-rates
-1: Une liste de prix par port
-2: Une liste de prix par compagnie maritime
+1: Une liste de prix par port et, plus bas, une par compagnie maritime
 ```
 
 ```legend xc-rates-line
 1: Par destination et par genre de conteneur
-2: Le premier jour des nouveaux prix
 ```
