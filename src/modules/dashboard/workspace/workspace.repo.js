@@ -6,6 +6,7 @@
 
 const { IN_APPROVALS: newVersion } = require("../../costing/costing/costing.version.repo");
 const unnumbered = require("../../../shared/records/unnumbered-paper");
+const { askedJoins, costedFor } = require("../../../shared/records/costed-for");
 
 /** Awaiting Me lists every approval waiting on the person (owner, 10/12/2026),
  *  not the newest fifty. The bound only protects the page from a runaway. */
@@ -201,11 +202,10 @@ const REF_NUMBER = Object.freeze({
     col: "doc_number",
     from: `costing t
       LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
-      LEFT JOIN client_master cm ON cm.client_id = d.client_id
-      LEFT JOIN quote_request rq ON rq.quote_request_id = t.quote_request_id
-      LEFT JOIN lead rl ON rl.lead_id = rq.lead_id`,
+      LEFT JOIN client_master c ON c.client_id = d.client_id
+      ${askedJoins("t.quote_request_id")}`,
     label: `COALESCE(t.doc_number,
-      'Draft costing for ' || NULLIF(COALESCE(cm.name, rl.company_name, rq.requester_company, d.ref, rq.public_ref), ''),
+      'Draft costing for ' || COALESCE(${costedFor()}, d.ref, q.public_ref),
       'Draft costing')`,
   },
   dossier: { table: "dossier", pk: "dossier_id", col: "ref" },

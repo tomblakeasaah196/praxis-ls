@@ -40,6 +40,7 @@
 const { customsRegime } = require("@praxis/shared");
 const { parseRef, guarded, UUID } = require("../record-label");
 const unnumbered = require("../../records/unnumbered-paper");
+const { askedJoins, askedBy } = require("../../records/costed-for");
 const { text, has } = require("./format");
 const { loan: loanRules } = require("@praxis/shared");
 
@@ -62,7 +63,7 @@ const CALLED = (kind) => ({ called_en: unnumbered.after(kind, "en"), called_fr: 
 const calledBy = (r, [en, fr, the], go, f = false) => (r.ref || !r.called_en ? {} : { noun: { a: [`${en} ${r.called_en}`, `${fr} ${r.called_fr}`, the], go, ...(f ? { f } : {}) } });
 
 /** Who a quote request came from, for a costing that has no operations file yet: a client, a company, or somebody by name. */
-const ASKED_BY = "COALESCE(NULLIF(qc.name, ''), NULLIF(q.requester_company, ''), NULLIF(l.company_name, ''), NULLIF(l.contact_name, ''), NULLIF(q.requester_name, ''))";
+const ASKED_BY = askedBy();
 
 /* ── rows of facts ────────────────────────────────────────────────────────── */
 
@@ -344,8 +345,8 @@ const REGISTRY = {
     a: ["a costing", "un chiffrage", "le chiffrage"],
     // A version waiting beside an approved sheet (15872) is what is being decided.
     from:
-      `costing t ${FILE} LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id LEFT JOIN client_master qc ON qc.client_id = q.client_id ` +
-      "LEFT JOIN lead l ON l.lead_id = q.lead_id LEFT JOIN costing_version v ON v.costing_id = t.costing_id AND v.status = 'PENDING'",
+      `costing t ${FILE} ${askedJoins("t.quote_request_id")} ` +
+      "LEFT JOIN costing_version v ON v.costing_id = t.costing_id AND v.status = 'PENDING'",
     pk: "t.costing_id",
     cols: { ref: "t.doc_number", ...FILE_COLS, total: "COALESCE(v.total_ttc, t.total_ttc)", next: short("v.reason"), currency: "t.currency", quote: "q.public_ref", company: ASKED_BY, unlock: short("NULLIF(t.unlock_reason, '')") },
     card: (r, k, about) => {

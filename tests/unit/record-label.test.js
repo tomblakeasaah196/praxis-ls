@@ -112,7 +112,7 @@ describe("a record that has no number yet", () => {
 
   it.each(["quotation", "costing"])("%s for a prospect is named by the company that asked, then by the lead", (type) => {
     const order = [...rl.REGISTRY[type].draft.matchAll(/NULLIF\((\w+\.\w+), ''\)/g)].map((m) => m[1]);
-    expect(order.slice(-4)).toEqual(["c.name", "q.requester_company", "l.company_name", "l.contact_name"]);
+    expect(order.slice(order.indexOf("c.name")).slice(0, 4)).toEqual(["c.name", "q.requester_company", "l.company_name", "l.contact_name"]);
   });
 });
 
