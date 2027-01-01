@@ -31,8 +31,8 @@ const query = z.object({
 const otpBody = z.object({
   lang: z.enum(["fr", "en"]).optional(),
   full_name: z.string().trim().max(200).optional(),
-  /** What the code is for: to sign (not said), or to refuse (SIG-30). */
-  purpose: z.enum(["sign", "decline"]).optional(),
+  /** What the code is for: to sign (not said), to refuse (SIG-30), or to send back the copy signed by hand (SIG-33). */
+  purpose: z.enum(["sign", "decline", "copy"]).optional(),
 }).strict();
 
 const verifyBody = z
@@ -64,11 +64,15 @@ const completeBody = z
   })
   .strict();
 
-/** Who refuses and their code, as for a signature (SIG-30). Left out, the service refuses in words the page can show. */
+/** Who answers and their code, as for a signature (SIG-30). Left out, the service refuses in words the page can show. */
+const whoAnswers = {
+  full_name: z.string().trim().max(200).optional(),
+  code: z.string().regex(/^[0-9]{6}$/, "The code is six digits").optional(),
+};
+
 const declineBody = z
   .object({
-    full_name: z.string().trim().max(200).optional(),
-    code: z.string().regex(/^[0-9]{6}$/, "The code is six digits").optional(),
+    ...whoAnswers,
     reason_code: z.string().min(1).max(64),
     /** Optional free text APPENDED to a chosen reason, never instead of one. */
     note: z.string().max(400).optional(),
@@ -76,8 +80,8 @@ const declineBody = z
   })
   .strict();
 
-/** A file, and nothing said with it: who sends it is the link, and what it is, is the copy they were given. */
-const scanBody = z.object({}).strict();
+/** A file, and who sends it (SIG-33). What it is, is the copy they were given. */
+const scanBody = z.object(whoAnswers).strict();
 
 const schemas = { token, query, otpBody, verifyBody, completeBody, declineBody, scanBody };
 

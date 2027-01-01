@@ -266,7 +266,7 @@ describe("signing from the link", () => {
     const ON_PAPER = (over = {}) => READ({ paper: true, menu: { cards: [STAMP, PAPER], default: "STAMP" }, ...over });
     /** What each POST answers, in order; the bodies are kept to see what was sent. */
     function uploads(answers: [number, unknown][]) {
-      const sent: { url: string; name: string }[] = [];
+      const sent: { url: string; name: string; full_name: unknown; code: unknown }[] = [];
       class FakeXHR {
         status = 0;
         responseText = "";
@@ -283,7 +283,7 @@ describe("signing from the link", () => {
         }
         send(body: FormData) {
           const [status, data] = answers[Math.min(sent.length, answers.length - 1)];
-          sent.push({ url: this.url, name: (body.get("file") as File).name });
+          sent.push({ url: this.url, name: (body.get("file") as File).name, full_name: body.get("full_name"), code: body.get("code") });
           this.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 2 });
           this.status = status;
           this.responseText = JSON.stringify(status < 300 ? { data } : data);
@@ -297,16 +297,31 @@ describe("signing from the link", () => {
     // The upload is fetched for whoever signs by hand, so it is a moment behind the card.
     const choose = async (...files: File[]) => fireEvent.change(await screen.findByLabelText(L(en.copyChoose)), { target: { files } });
 
-    it("one file at a time, then says we have it and are checking it", async () => {
-      stub({ [`GET ${BASE}`]: [[200, ON_PAPER()], [200, ON_PAPER({ copy: { state: "RECEIVED", at: "2026-12-31T09:00:00Z" } })]] });
+    const CODE = { [`POST ${BASE}/otp`]: [[200, { sent_to: "m••••@client.test" }]] as Reply[] };
+    /** Who sends it, and the code we emailed them (SIG-33). */
+    async function proves(code = "123456") {
+      fireEvent.click(await screen.findByRole("button", { name: L(en.sendCode) }));
+      await screen.findByText("We sent a 6-digit code to m••••@client.test.");
+      expect((screen.getByRole("button", { name: L(en.copyTitle) }) as HTMLButtonElement).disabled).toBe(true);
+      typeCode(code);
+      fireEvent.click(screen.getByRole("button", { name: L(en.copyTitle) }));
+    }
+
+    it("one file at a time, under a name and the code emailed to it, then says we have it and are checking it", async () => {
+      const calls = stub({ ...CODE, [`GET ${BASE}`]: [[200, ON_PAPER()], [200, ON_PAPER({ copy: { state: "RECEIVED", at: "2026-12-31T09:00:00Z" } })]] });
       const sent = uploads([[201, { received: true }]]);
       open("/sign/tok123?e=sandbox");
       await screen.findByRole("heading", { name: L(en.paperTitle) });
       expect(screen.queryByRole("button", { name: L(en.copyTitle) })).toBeNull();
       await choose(pdf("page-1.pdf"), pdf("page-2.pdf"));
-      fireEvent.click(await screen.findByRole("button", { name: L(en.copyTitle) }));
+      // Chosen, and still not sent: there is a code to ask for first.
+      expect(await screen.findByText(en.isYou)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: L(en.copyTitle) })).toBeNull();
+      await proves();
       await screen.findByText(en.copyReceived);
-      expect(sent).toEqual([{ url: `${BASE}/scan?e=sandbox`, name: "page-1.pdf" }, { url: `${BASE}/scan?e=sandbox`, name: "page-2.pdf" }]);
+      const who = { full_name: "Marie Test", code: "123456" };
+      expect(calls.filter((c) => c.path.startsWith(`${BASE}/otp`)).map((c) => c.body)).toEqual([{ full_name: "Marie Test", purpose: "copy" }]);
+      expect(sent).toEqual([{ url: `${BASE}/scan?e=sandbox`, name: "page-1.pdf", ...who }, { url: `${BASE}/scan?e=sandbox`, name: "page-2.pdf", ...who }]);
       // Nothing is left to do, and nothing says it is signed.
       expect(screen.queryByRole("link", { name: L(en.paperOpen) })).toBeNull();
       expect(screen.queryByText(en.signed)).toBeNull();
@@ -315,17 +330,30 @@ describe("signing from the link", () => {
     });
 
     it("a page that did not go through is the only one sent again", async () => {
-      stub({ [`GET ${BASE}`]: [[200, ON_PAPER()], [200, ON_PAPER({ copy: { state: "RECEIVED", at: "2026-12-31T09:00:00Z" } })]] });
+      stub({ ...CODE, [`GET ${BASE}`]: [[200, ON_PAPER()], [200, ON_PAPER({ copy: { state: "RECEIVED", at: "2026-12-31T09:00:00Z" } })]] });
       const sent = uploads([[201, { received: true }], [500, { error: { code: "INTERNAL" } }], [201, { received: true }]]);
       open();
       await screen.findByRole("heading", { name: L(en.paperTitle) });
       await choose(pdf("page-1.pdf"), pdf("page-2.pdf"));
-      fireEvent.click(await screen.findByRole("button", { name: L(en.copyTitle) }));
+      await proves();
       expect((await screen.findByRole("alert")).textContent).toBe(en.failed);
       expect(screen.queryByText("page-1.pdf")).toBeNull();
+      // The code is still there: it covers the pages that are left.
       fireEvent.click(screen.getByRole("button", { name: L(en.copyTitle) }));
       await screen.findByText(en.copyReceived);
       expect(sent.map((s) => s.name)).toEqual(["page-1.pdf", "page-2.pdf", "page-2.pdf"]);
+    });
+
+    it("a wrong code sends nothing, and is asked for again", async () => {
+      stub({ ...CODE, [`GET ${BASE}`]: [[200, ON_PAPER()]] });
+      uploads([[422, { error: { code: "OTP_INVALID" } }]]);
+      open();
+      await screen.findByRole("heading", { name: L(en.paperTitle) });
+      await choose(pdf("page-1.pdf"));
+      await proves("999999");
+      expect((await screen.findByRole("alert")).textContent).toBe(en.otp.OTP_INVALID);
+      expect((screen.getByLabelText(L("Digit 1")) as HTMLInputElement).value).toBe("");
+      expect(screen.getByText("page-1.pdf")).toBeTruthy();
     });
 
     it("a copy we could not use says why, and another can be sent", async () => {
@@ -365,7 +393,7 @@ describe("signing from the link", () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: L(en.decline) }));
     expect(screen.queryByRole("button", { name: L(en.declineSend) })).toBeNull();
-    expect(screen.getByText(en.declineCheck)).toBeTruthy();
+    expect(screen.getByText(en.isYou)).toBeTruthy();
     fireEvent.click(screen.getByLabelText("The terms are wrong"));
     fireEvent.click(screen.getByRole("button", { name: L(en.sendCode) }));
     await screen.findByText("We sent a 6-digit code to d••••@client.test.");

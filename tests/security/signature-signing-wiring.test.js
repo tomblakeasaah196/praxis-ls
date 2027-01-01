@@ -113,6 +113,25 @@ describe("§6.4 — the OTP's limits are the numbers the guide states", () => {
     });
   });
 
+  test("a code is used once, and only the pages of a signed copy may use it again, for half an hour (SIG-33)", async () => {
+    const sent = { entity_ref: "transit_order:1", content_hash: "h", attempts: 0, expires_at: new Date(Date.now() - 1000) };
+    const usedFor = async (minutes, more, typed = "123456") => {
+      const row = { otp_id: "o", ...sent, code_hash: otp.hashCode("123456"), verified_at: new Date(Date.now() - minutes * 60_000) };
+      const counted = [];
+      const repo = { latestOtp: async () => row, bumpOtpAttempt: async () => { counted.push(1); return { attempts: 1 }; }, markOtpVerified: async () => row };
+      const out = await otp.verify(repo, {}, { partyId: "p", entityRef: sent.entity_ref, contentHash: sent.content_hash, code: typed, ...more }).then(() => "accepted", (e) => e.code);
+      return [out, counted.length];
+    };
+    expect(await usedFor(1, {})).toEqual(["OTP_NOT_ISSUED", 0]);
+    expect(await usedFor(29, { again: true })).toEqual(["accepted", 0]);
+    expect(await usedFor(31, { again: true })).toEqual(["OTP_NOT_ISSUED", 0]);
+    // A wrong one still counts against the same five, and so does another contents' code.
+    expect(await usedFor(1, { again: true }, "654321")).toEqual(["OTP_INVALID", 1]);
+    expect(await usedFor(1, { again: true, contentHash: "other" })).toEqual(["OTP_INVALID", 1]);
+    const callers = read("src/modules/vault/signature_public/signature_public.service.js").match(/again: true/g);
+    expect(callers).toHaveLength(1);
+  });
+
   test("the caps are in the database too, so a service bug cannot exceed them", () => {
     expect(otpSql).toMatch(/attempts >= 0 AND attempts <= 5/);
     expect(otpSql).toMatch(/resends >= 0 AND resends <= 3/);

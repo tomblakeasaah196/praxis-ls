@@ -141,7 +141,7 @@ module.exports = {
   scan: asyncHandler(async (req, res) => {
     const file = readUpload(req);
     const slug = (req.tenant && req.tenant.slug) || "tenant";
-    res.status(201).json({ data: await within(req, (c) => service.sendCopy(c, { token: token(req), file, slug })) });
+    res.status(201).json({ data: await within(req, (c) => service.sendCopy(c, { token: token(req), file, slug, fullName: req.body.full_name || null, code: req.body.code || null })) });
   }),
 
   /**

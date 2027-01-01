@@ -725,7 +725,7 @@ const CASES = {
       "resend", "draw", "clear", "cancel", "decline", "declineTitle", "declineNote", "signedBy", "verify",
     ],
     PROSE: [
-      "pages.page", "pages.loading", "pages.failed", "pages.more", "nameFirst", "codeSent", "resent", "declineCheck", "notListed", "failed", "otp.OTP_INVALID", "otp.OTP_EXPIRED", "otp.OTP_EXHAUSTED",
+      "pages.page", "pages.loading", "pages.failed", "pages.more", "nameFirst", "codeSent", "resent", "isYou", "notListed", "failed", "otp.OTP_INVALID", "otp.OTP_EXPIRED", "otp.OTP_EXHAUSTED",
       "otp.OTP_NOT_ISSUED", "otp.OTP_COOLDOWN", "otp.OTP_REQUIRED",
     ],
   },

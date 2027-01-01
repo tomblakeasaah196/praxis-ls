@@ -232,6 +232,10 @@ function SignView({ data, link, lang, onChanged }: { data: SignPayload; link: Si
   );
 }
 
+/** Emails the code for something other than signing, and says where it went. */
+const codeFor = ({ data, link }: { data: SignPayload; link: SignLink }, purpose: "decline" | "copy") => async (name: string) =>
+  (await sendCode(link, name, purpose))?.sent_to || data.signer.email_masked;
+
 /** They print it, sign it by hand, and send it back from here. */
 function PaperCard({ data, link, onChanged, onOnline }: { data: SignPayload; link: SignLink; onChanged: () => void; onOnline: () => void }) {
   const { t } = useTranslation();
@@ -243,8 +247,10 @@ function PaperCard({ data, link, onChanged, onOnline }: { data: SignPayload; lin
     <React.Suspense fallback={<Skeleton className="h-28" />}>
       <SendSignedCopy
         link={link}
+        signer={data.signer.full_name}
+        ask={codeFor({ data, link }, "copy")}
         explain={explain}
-        onSent={() => {
+        onDone={() => {
           setMore(false);
           onChanged();
         }}
@@ -326,7 +332,7 @@ function Answer({ onPaper, ...shared }: Shared & { onPaper: () => void }) {
           reasons={data.decline_reasons}
           signer={data.signer.full_name}
           send={t("site.sign.declineSend")}
-          ask={async (name) => (await sendCode(link, name, "decline"))?.sent_to || data.signer.email_masked}
+          ask={codeFor(shared, "decline")}
           decline={(answer) => declineSigning(link, { ...answer, lang })}
           explain={explain}
           onDone={onChanged}

@@ -396,7 +396,7 @@ describe("the public quotation page", () => {
     fireEvent.click(await screen.findByRole("button", { name: L(en.decline) }));
     // Nothing refuses from here: a reason and a name first, then the code.
     expect(screen.queryByRole("button", { name: L(en.declineSend) })).toBeNull();
-    screen.getByText(en.declineCheck);
+    screen.getByText(en.isYou);
     const ask = screen.getByRole("button", { name: L(en.sendCode) }) as HTMLButtonElement;
     expect(ask.disabled).toBe(true);
     fireEvent.click(screen.getByLabelText("The price"));

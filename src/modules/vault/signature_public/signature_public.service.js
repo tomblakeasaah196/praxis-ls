@@ -338,20 +338,22 @@ function assertNamed(fullName) {
 
 /**
  * What a code is tied to. One sent to sign is tied to the contents, as it
- * always was; one sent to refuse is tied to refusing those contents, so neither
- * can be used for the other: its email told the reader what it does.
+ * always was; one sent to refuse ("decline"), or to send back the copy signed
+ * by hand ("copy"), is tied to doing that with those contents, so none can be
+ * used for another: its email told the reader what it does.
  */
-const boundTo = (request, purpose = "sign") => (purpose === "decline"
-  ? crypto.createHash("sha256").update(`decline:${request.content_hash}`).digest("hex")
-  : request.content_hash);
+const boundTo = (request, purpose = "sign") => (purpose === "sign"
+  ? request.content_hash
+  : crypto.createHash("sha256").update(`${purpose}:${request.content_hash}`).digest("hex"));
 
 /**
- * Who refuses, and the one address their code goes to. Somebody on the list
- * answers from their own address there. Anybody else answers from the address
- * this was sent to, which is the party's and never that of a person in copy:
- * saying no commits nobody, so they are not turned away for not being listed.
+ * Who refuses, or sends back the copy signed by hand, and the one address their
+ * code goes to. Somebody on the list answers from their own address there.
+ * Anybody else answers from the address this was sent to, which is the party's
+ * and never that of a person in copy: neither signs anything by itself (one of
+ * us looks at the copy first), so they are not turned away for not being listed.
  */
-async function whoRefuses(client, { party, request, fullName }) {
+async function whoAnswers(client, { party, request, fullName }) {
   assertNamed(fullName);
   const person = needsListed(party, request)
     ? await signatories.listed(client, { docType: request.doc_type, entityRef: request.entity_ref, fullName })
@@ -360,7 +362,8 @@ async function whoRefuses(client, { party, request, fullName }) {
 }
 
 /**
- * Send or resend the code, to sign or to refuse (`purpose`).
+ * Send or resend the code: to sign, to refuse, or to send back the copy signed
+ * by hand (`purpose`).
  *
  * The address comes from the list of signatories, or from the PARTY ROW where
  * there is no list; never from the caller. The code is bound to the request's
@@ -371,9 +374,10 @@ async function sendOtp(client, { token, lang = null, tenantName = "", fullName =
   const { party: asked, request, only } = await resolveToken(client, token);
   assertSignable(asked, request);
   assertNamed(fullName);
-  const refusing = purpose === "decline";
-  const person = refusing
-    ? await whoRefuses(client, { party: asked, request, fullName })
+  if (purpose === "copy") await paperJob(client, asked);
+  const signs = purpose === "sign";
+  const person = !signs
+    ? await whoAnswers(client, { party: asked, request, fullName })
     : await listedPerson(client, { party: asked, request, fullName });
   const party = person ? { ...asked, full_name: person.full_name, email: person.email } : asked;
 
@@ -387,7 +391,7 @@ async function sendOtp(client, { token, lang = null, tenantName = "", fullName =
   const about = await mail.senderOf(client, request.entity_ref, tenantName);
   const { subject, html, text } = mail.otpEmail({
     party, request, code, tenantName, language: langOf(only || lang || party.language),
-    docNumber: about.number, company: about.company, brand: about.brand, theirs: about.theirs, refusing,
+    docNumber: about.number, company: about.company, brand: about.brand, theirs: about.theirs, purpose,
   });
   await mail.send(client, {
     to: party.email, subject, html, text,
@@ -397,7 +401,7 @@ async function sendOtp(client, { token, lang = null, tenantName = "", fullName =
   await audit(client, {
     actorUserId: null, action: "document_signature.otp_sent", moduleKey: events.MODULE,
     entityRef: request.entity_ref,
-    after: { request_id: request.request_id, party_id: party.party_id, otp_id: row.otp_id, resent, ...(refusing ? { purpose } : {}) },
+    after: { request_id: request.request_id, party_id: party.party_id, otp_id: row.otp_id, resent, ...(signs ? {} : { purpose }) },
   });
 
   return otp.present(row);
@@ -671,6 +675,23 @@ async function complete(client, opts) {
 }
 
 /**
+ * Who does this, proved in this call and never by an earlier one: their name,
+ * and the code emailed to them for it. Refuses with `ask` when there is none.
+ */
+async function proved(client, { party, request, fullName, code, purpose, ask, again = false }) {
+  const who = await whoAnswers(client, { party, request, fullName });
+  if (!code) throw new AppError("OTP_REQUIRED", ask, 403, { party_id: party.party_id });
+  const sent = await repo.latestOtp(client, { partyId: party.party_id });
+  if (sent && String(sent.sent_to).toLowerCase() !== String(who.email).toLowerCase()) {
+    throw new AppError("OTP_REQUIRED", "That code was sent to somebody else. Ask for a new code in your own name.", 403, { party_id: party.party_id });
+  }
+  const proof = await otp.verify(repo, client, {
+    partyId: party.party_id, entityRef: request.entity_ref, contentHash: boundTo(request, purpose), code, again,
+  });
+  return { who, proof };
+}
+
+/**
  * Decline, with a reason from the controlled list.
  *
  * Free text on a decline is the same liability as free text on a seal (§3.12):
@@ -700,14 +721,8 @@ async function declineSigning(client, { token, reasonCode, note = null, fullName
   const label = language === "en" ? chosen.label_en : chosen.label_fr;
   const reason = note ? `${label}: ${String(note).slice(0, 400)}` : label;
 
-  const who = await whoRefuses(client, { party, request, fullName });
-  if (!code) throw new AppError("OTP_REQUIRED", "To refuse, we check it is you, as for a signature. Enter the code we emailed you.", 403, { party_id: party.party_id });
-  const sent = await repo.latestOtp(client, { partyId: party.party_id });
-  if (sent && String(sent.sent_to).toLowerCase() !== String(who.email).toLowerCase()) {
-    throw new AppError("OTP_REQUIRED", "That code was sent to somebody else. Ask for a new code in your own name.", 403, { party_id: party.party_id });
-  }
-  const proof = await otp.verify(repo, client, {
-    partyId: party.party_id, entityRef: request.entity_ref, contentHash: boundTo(request, "decline"), code,
+  const { who, proof } = await proved(client, {
+    party, request, fullName, code, purpose: "decline", ask: "To refuse, we check it is you, as for a signature. Enter the code we emailed you.",
   });
 
   await requestService.decline(client, { request, party, reason, by: who, proof: { otp_id: proof.otp_id, sent_to: who.email, user_agent: userAgent }, ip });
@@ -796,19 +811,31 @@ async function printCopy(client, { request, party, origin = null, env = "live" }
   });
 }
 
+/** The copy this person was given to sign by hand, for as long as it is not back. */
+async function paperJob(client, party) {
+  const job = await wetRepo.openJobForParty(client, party.party_id);
+  if (!job) throw new AppError("NOT_ON_PAPER", "Choose to sign on paper first, then send the signed copy here.", 409);
+  return job;
+}
+
 /**
  * The copy they signed by hand, sent back from this page (SIG-27): one file at a
  * time, a scan or a photo. It is kept and we are told; nothing is signed until
  * one of us has looked at it.
+ *
+ * With a name and a code, as to refuse (SIG-33): the link alone let anybody in
+ * copy send a paper back in the client's name. One code for the pages of a copy.
  */
-async function sendCopy(client, { token, file, slug }) {
+async function sendCopy(client, { token, file, slug, fullName = null, code = null }) {
   const { party, request } = await resolveToken(client, token);
   assertSignable(party, request);
-  const job = await wetRepo.openJobForParty(client, party.party_id);
-  if (!job) throw new AppError("NOT_ON_PAPER", "Choose to sign on paper first, then send the signed copy here.", 409);
+  const job = await paperJob(client, party);
+  const { who, proof } = await proved(client, {
+    party, request, fullName, code, purpose: "copy", again: true, ask: "To send the signed copy, we check it is you, as for a signature. Enter the code we emailed you.",
+  });
   if (!file) throw new AppError("BAD_FILE", "Choose the scan or the photo of the signed copy.", 400);
   await requestService.assertUnamended(client, request);
-  await copies().receive(client, { job, party, request, file, slug });
+  await copies().receive(client, { job, party, request, file, slug, by: who, proof: { otp_id: proof.otp_id, sent_to: who.email } });
   return { received: true };
 }
 

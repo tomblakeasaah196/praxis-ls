@@ -45,6 +45,9 @@ const OTP = Object.freeze({
   COOLDOWN_MINUTES: 30,
 });
 
+/** How long a code already accepted covers the next pages of one signed copy (`again` in `verify`). Nothing else uses it. */
+const AGAIN_MINUTES = 30;
+
 /**
  * Six digits, uniformly.
  *
@@ -172,14 +175,20 @@ async function issue(repo, client, { partyId = null, userId = null, entityRef, c
  * The one exception is the exhausted/expired case, which has to say so — a
  * signer who cannot proceed needs to know to ask for a new code rather than
  * keep guessing.
+ *
+ * `again`: the pages of a copy signed by hand go up one file at a time under
+ * one code (SIG-33), so a code accepted a moment ago is accepted again. It is
+ * still typed each time, and a wrong one still counts against the same five.
  */
-async function verify(repo, client, { partyId = null, userId = null, entityRef, contentHash, code }) {
+async function verify(repo, client, { partyId = null, userId = null, entityRef, contentHash, code, again = false }) {
   const row = await repo.latestOtp(client, { partyId, userId });
+  const open = Boolean(again && row && row.verified_at)
+    && !isPast(new Date(row.verified_at).getTime() + AGAIN_MINUTES * 60_000);
 
-  if (!row || row.verified_at) {
+  if (!row || (row.verified_at && !open)) {
     throw new AppError("OTP_NOT_ISSUED", "Request a code before entering one.", 409);
   }
-  if (isPast(row.expires_at)) {
+  if (!open && isPast(row.expires_at)) {
     throw new AppError("OTP_EXPIRED", "That code has expired. Request a new one.", 410);
   }
   if (row.attempts >= OTP.MAX_ATTEMPTS) {
@@ -200,7 +209,7 @@ async function verify(repo, client, { partyId = null, userId = null, entityRef, 
     throw new AppError("OTP_INVALID", "That code is not correct.", 422, { attempts_remaining: left });
   }
 
-  return repo.markOtpVerified(client, row.otp_id);
+  return open ? row : repo.markOtpVerified(client, row.otp_id);
 }
 
 /** What the signing page may show about a challenge. Never the code, never the hash. */
