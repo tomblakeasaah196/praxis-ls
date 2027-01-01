@@ -348,12 +348,13 @@ async function finalizeReconciliation(client, { ingestRow, job, request, actor =
   });
 
   const actorId = await resolveActorId(client, actor.user_id).catch(() => null);
-  const settled = await moveOn(client, { request, party, actor });
-
+  // Before the paper moves on: its history and its certificate say who confirmed it.
   await repo.transitionJob(client, job.print_job_id, "RECONCILED", ["ISSUED", "PRINTED", "REVIEW"], {
     scan_vault_id: ingestRow.document_vault_id,
     reconciled_by: actorId,
   });
+  const settled = await moveOn(client, { request, party, actor });
+
   const row = await repo.updateIngest(client, ingestRow.ingest_id, {
     decoded_code: decodedCode || job.print_code,
     decode_status: decodedCode ? "DECODED" : ingestRow.decode_status,

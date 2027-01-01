@@ -24,6 +24,8 @@ const onAFile = (table) => `
     LEFT JOIN client_master cm ON cm.client_id = d.client_id
    WHERE t.${table}_id = $1`;
 
+const OF_A_FILE = new Set(["transit_order", "delivery_note"]);
+
 const PEOPLE = new Map(Object.entries({
   transit_order: onAFile("transit_order"),
   delivery_note: onAFile("delivery_note"),
@@ -62,4 +64,31 @@ async function peopleOn(client, { prefix, id, requestId = null, except = null })
   });
 }
 
-module.exports = { peopleOn };
+/**
+ * Who works from a paper that was opened again to be changed (TRO-20): whoever
+ * asked for its approval this time, whoever sent it to the client (`sentBy`:
+ * opening it clears that, and the link they sent is dead), and the officer in
+ * charge of its file. Each once, and only who can still sign in.
+ */
+async function workingFrom(client, { entityRef, sentBy = null, except = null }) {
+  const [prefix, id] = String(entityRef).split(":");
+  const officer = OF_A_FILE.has(prefix)
+    ? `UNION ALL SELECT d.owner_ops_id FROM ${prefix} t JOIN dossier_visible d ON d.dossier_id = t.dossier_id WHERE t.${prefix}_id = $4::uuid`
+    : "";
+  return asSystem(client, async () => {
+    const people = await identityPrefix(client);
+    const { rows } = await client.query(
+      `SELECT DISTINCT u.user_id
+         FROM ((SELECT requested_by FROM approval_task WHERE entity_ref = $1 AND requested_by IS NOT NULL ORDER BY created_at DESC LIMIT 1)
+               UNION ALL SELECT $2::uuid
+               ${officer}) w(user_id)
+         JOIN ${people}app_user u ON u.user_id = w.user_id AND u.status = 'ACTIVE'
+        WHERE u.user_id IS DISTINCT FROM $3::uuid
+        ORDER BY 1`,
+      [entityRef, sentBy, except, ...(officer ? [id] : [])],
+    );
+    return rows.map((r) => r.user_id);
+  });
+}
+
+module.exports = { peopleOn, workingFrom };

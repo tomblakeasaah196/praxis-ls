@@ -93,9 +93,9 @@ async function peopleWithLogins(req, grants) {
   });
 }
 
-/** The language a person at this client is written to in: theirs, else the client's (decision D13). */
+/** The language a person at this client is written to in: theirs, else the client's, else English (decision D13). */
 const languageFor = (req, { clientId: cid, email = null }) =>
-  req.tenantDb(async (c) => (await admin.languages(c, { clientId: cid }))(email));
+  req.tenantDb(async (c) => (await admin.languages(c, { clientId: cid, emails: [email] }))(email));
 
 /**
  * Send (or re-send) the set-password link. The grant is already committed by
@@ -342,8 +342,9 @@ module.exports = {
       }));
     const name = await authController.tenantName(req);
     const origin = await authController.portalLinkOrigin(req);
+    const language = await languageFor(req, { clientId: cid, email: req.body.email });
     const invited = await req.identityDb((c) =>
-      authService.inviteUser(c, { email: req.body.email, fullName: req.body.full_name, ip: req.ip, origin, tenantName: name }));
+      authService.inviteUser(c, { email: req.body.email, fullName: req.body.full_name, ip: req.ip, origin, tenantName: name, language }));
     res.status(201).json({ data: { ...grant, emailed: invited.emailed } });
   }),
   teamUpdate: asyncHandler(async (req, res) => {
@@ -707,11 +708,14 @@ module.exports = {
   // ── staff: a client's portal, from the Client 360 (MOD-29) ──
   staffPeople: asyncHandler(async (req, res) => {
     const cid = staffClientId(req);
-    const { grants, defaults, languageOf } = await req.tenantDb(async (c) => ({
-      grants: await admin.people(c, { clientId: cid }),
-      defaults: await admin.inviteDefaults(c),
-      languageOf: await admin.languages(c, { clientId: cid }),
-    }));
+    const { grants, defaults, languageOf } = await req.tenantDb(async (c) => {
+      const held = await admin.people(c, { clientId: cid });
+      return {
+        grants: held,
+        defaults: await admin.inviteDefaults(c),
+        languageOf: await admin.languages(c, { clientId: cid, emails: held.map((g) => g.email) }),
+      };
+    });
     // "Send on WhatsApp" / "Copy link" (tenant review 29 Sep 2026, D4): the
     // portal SIGN-IN page on the tenant's public host, with the person's email
     // filled in — they sign in with an emailed 6-digit code. Never the

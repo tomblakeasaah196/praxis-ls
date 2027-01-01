@@ -265,6 +265,7 @@ function retirementLines({ kind, amount, dossierId, debitAccount = null, debitLi
  */
 function advanceKpis(rows, today, weekDays = 7) {
   let held = 0;
+  let heldCount = 0;
   let overdue = 0;
   let overdueCount = 0;
   let dueWeek = 0;
@@ -273,6 +274,7 @@ function advanceKpis(rows, today, weekDays = 7) {
     const open = openBalance(r) * num(r.exchange_rate_to_xaf || 1);
     if (!(open > 0)) continue;
     held += open;
+    heldCount += 1;
     const left = daysToWindow(r, today);
     if (r.state === "AGED_UNJUSTIFIED" || left < 0) {
       overdue += open;
@@ -283,7 +285,7 @@ function advanceKpis(rows, today, weekDays = 7) {
     }
   }
   return {
-    held: round2(held),
+    held: round2(held), held_count: heldCount,
     overdue: round2(overdue), overdue_count: overdueCount,
     due_this_week: round2(dueWeek), due_this_week_count: dueWeekCount,
   };

@@ -79,7 +79,7 @@ d("Chase Again (real Postgres)", () => {
   test("the window opens in the request's conversation, for whoever may answer there", async () => {
     const mine = await requests.chaseOptions(db, { requestId, actor: { user_id: owner } });
     expect(mine).toMatchObject({
-      to: ["awa@example.test"], cc: ["paul@example.test"], mailbox: box.owner, documents: [`Chase paper ${stamp}`],
+      to: ["awa@example.test"], cc: ["paul@example.test"], mailbox: box.owner, message: expect.stringContaining(`\n\n- Chase paper ${stamp}\n\n`),
       conversation: { conversation_id: threadId, reply_subject: "Re: Documents needed: Chase trial", to: ["awa@example.test"], cc: ["paul@example.test"] },
     });
     expect(mine.message).toMatch(/^Madame, Monsieur,\n\n/);

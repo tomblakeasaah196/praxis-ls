@@ -2,11 +2,11 @@
  * A payment request in an approval chain is answered where it is read (INV-42).
  *
  * Approve asked for the approver's password on the request itself, then said
- * that the request is decided from Approvals. The list and the page now answer
- * the step of the chain that waits, or say who it waits for.
+ * that the request is decided from Approvals. The page answers the step of the
+ * chain that waits, or says who it waits for. A row of the list has no button: it
+ * opens the page (31/12/2026).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-// The list draws each row twice, in its table and as a phone card: the first is taken.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderScreen } from "@/test/screen-harness";
@@ -42,7 +42,7 @@ const request = (more: object) => ({
 
 function open(where: "list" | "page", row: object, actions: string[] = ["view", "validate", "approve"]) {
   api.row = request(row);
-  renderScreen(
+  return renderScreen(
     <ShellContext.Provider
       value={{
         access: { modules: ["MOD-49"], groups: [], byGroup: {}, isCeo: false, version: "v", actions: { "MOD-49": actions } },
@@ -59,17 +59,17 @@ beforeEach(() => {
   api.calls = [];
 });
 
-describe.each(["list", "page"] as const)("a payment request in an approval chain, on the %s", (where) => {
+describe("a payment request in an approval chain, on its page", () => {
   it("Approve answers the step that waits, and never the request itself", async () => {
-    open(where, { approval: STEP });
-    await userEvent.click((await screen.findAllByRole("button", { name: "Approve" }))[0]);
+    open("page", { approval: STEP });
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
     await waitFor(() => expect(api.calls).toEqual([{ path: "/approvals/task-1/act", body: { action: "approve", note: undefined } }]));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("Reject asks why, and answers the same step", async () => {
-    open(where, { status: "SUBMITTED", approval: STEP });
-    await userEvent.click((await screen.findAllByRole("button", { name: "Reject" }))[0]);
+    open("page", { status: "SUBMITTED", approval: STEP });
+    await userEvent.click(await screen.findByRole("button", { name: "Reject" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.type(within(dialog).getByRole("textbox"), "Not this month.");
     await userEvent.click(within(dialog).getByRole("button", { name: "Reject Request" }));
@@ -77,19 +77,30 @@ describe.each(["list", "page"] as const)("a payment request in an approval chain
   });
 
   it("somebody else's turn: it says whose, and offers nothing to press", async () => {
-    open(where, { approval: { ...STEP, may_decide: false } });
-    expect((await screen.findAllByText("Waiting for approval: CEO."))[0]).toBeInTheDocument();
+    open("page", { approval: { ...STEP, may_decide: false } });
+    expect(await screen.findByText("Waiting for approval: CEO. It is locked while they decide.")).toBeInTheDocument();
     for (const name of ["Approve", "Validate", "Reject"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("a step for the reader is offered whatever their grants on requests", async () => {
-    open(where, { status: "SUBMITTED", approval: STEP }, ["view"]);
-    expect((await screen.findAllByRole("button", { name: "Approve" }))[0]).toBeInTheDocument();
+    open("page", { status: "SUBMITTED", approval: STEP }, ["view"]);
+    expect(await screen.findByRole("button", { name: "Approve" })).toBeInTheDocument();
   });
 
   it("with no chain it is validated on the request itself, as before", async () => {
-    open(where, { status: "SUBMITTED", approval: null });
-    await userEvent.click((await screen.findAllByRole("button", { name: "Validate" }))[0]);
+    open("page", { status: "SUBMITTED", approval: null });
+    await userEvent.click(await screen.findByRole("button", { name: "Validate" }));
     await waitFor(() => expect(api.calls[0]?.path).toBe("/cash-requests/cr-1/transition"));
+  });
+});
+
+describe("a row of the list", () => {
+  it("has one button, which opens it, whatever its stage and its reader", async () => {
+    for (const status of ["DRAFT", "SUBMITTED", "VALIDATED", "APPROVED", "DISBURSED"]) {
+      const { unmount } = open("list", { status, approval: STEP }, ["view", "create", "edit", "validate", "approve", "disburse"]);
+      const row = (await screen.findAllByText("CR-1"))[0].closest("tr") as HTMLElement;
+      expect(within(row).queryAllByRole("button").map((b) => b.textContent)).toEqual(["CR-1"]);
+      unmount();
+    }
   });
 });

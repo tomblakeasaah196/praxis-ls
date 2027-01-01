@@ -141,6 +141,28 @@ d("My Requests (real Postgres)", () => {
     expect(ids).not.toContain(files.notMine);
   });
 
+  test("my files are searched by reference, client, B/L and goods, page by page, and one is named by its id (CST-20)", () => isolated(async () => {
+    const { rows: [client1] } = await raw.query("INSERT INTO client_master (name) VALUES ('Example Breweries') RETURNING client_id");
+    await raw.query(
+      "UPDATE dossier SET client_id = $2, title = 'Export of drinks', bl_mawb = 'DEMO778899', commodity_desc = 'Bottled water' WHERE dossier_id = $1",
+      [files.tasked, client1.client_id],
+    );
+    await raw.query("UPDATE dossier SET bl_mawb = 'DEMO778899' WHERE dossier_id = $1", [files.notMine]);
+    const found = async (q) => (await mine.files(client, me.user_id, q)).map((f) => f.dossier_id);
+    for (const q of ["breweries", "778899", "bottled", "drinks", "MYREQ-TASKED"]) expect(await found({ q })).toEqual([files.tasked]);
+    expect(await found({ q: "nothing like this" })).toEqual([]);
+
+    const both = await found({});
+    expect(both).toHaveLength(2);
+    expect([...(await found({ limit: 1 })), ...(await found({ limit: 1, offset: 1 }))]).toEqual(both);
+
+    const [named] = await mine.files(client, me.user_id, { ids: files.tasked });
+    expect(named).toMatchObject({ dossier_id: files.tasked, client_name: "Example Breweries", bl_mawb: "DEMO778899", commodity_desc: "Bottled water", title: "Export of drinks" });
+    // An id is no way round whose file it is, and one that is no id names nothing.
+    expect(await found({ ids: files.notMine })).toEqual([]);
+    expect(await found({ ids: "not-an-id" })).toEqual([]);
+  }));
+
   test("an operations request on someone else's file is refused", () => isolated(async () => {
     await expect(mine.create(client, me, { category: "OPS", dossier_id: files.notMine }))
       .rejects.toMatchObject({ code: "NOT_YOUR_FILE" });

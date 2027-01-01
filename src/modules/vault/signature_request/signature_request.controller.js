@@ -4,6 +4,7 @@
 const service = require("./signature_request.service");
 const candidates = require("./signature_request.candidates");
 const mail = require("./signature_request.mail");
+const signatories = require("../../master/party_signatory/party_signatory.service");
 const { asyncHandler } = require("../../../utils/errors");
 const { told } = require("../../../shared/db/wall-words");
 const { originForSlug } = require("../../../services/signatures/verify-link");
@@ -96,6 +97,13 @@ module.exports = {
       actor: req.user || {},
       language: lang(req),
     }));
+    res.status(201).json({ data });
+  }),
+
+  /** Lists this person as somebody who may sign this kind of paper, and answers who may now. */
+  addSignatory: asyncHandler(async (req, res) => {
+    const { entity_ref: entityRef, doc_type: docType, signatory } = req.body;
+    const data = await req.tenantDb((c) => signatories.name(c, { docType, entityRef, person: signatory, actor: req.user || {} }));
     res.status(201).json({ data });
   }),
 

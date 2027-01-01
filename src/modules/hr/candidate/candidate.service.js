@@ -42,6 +42,7 @@ const vault = require("../../vault/document_vault/document_vault.service");
 const linked = require("../../dashboard/workspace/linked-events");
 const { tellNote } = require("../../../shared/notifications/notify-note");
 const { guarded } = require("../../../shared/notifications/record-label");
+const { outsideLanguage } = require("../../../shared/notifications/mail/outside-language");
 const ownTitles = require("../../dashboard/workspace/own-titles");
 const careersLink = require("../careers/careers.link");
 const paperLanguage = require("../../../services/documents/paper-language");
@@ -793,16 +794,19 @@ async function documentPreview(client, { id, documentId, ...opts }) {
 
 const hashToken = (token) => crypto.createHash("sha256").update(String(token)).digest("hex");
 
-/** The language a candidate is written to in: the one picked, unless the company allows its staff papers only one. */
-const writesIn = async (client, picked) =>
-  (await paperLanguage.fixedInFamily(client, "STAFF")) || (picked === "fr" ? "fr" : "en");
+/**
+ * The language a candidate is written to in: the one picked, else the one they
+ * applied in, unless the company allows its staff papers only one.
+ */
+const writesIn = async (client, picked, applicant = null) =>
+  outsideLanguage(await paperLanguage.fixedInFamily(client, "STAFF"), picked, applicant && applicant.applied_language);
 
 /**
  * Mint a checklist link. The token is returned ONCE, in this response, inside
  * the upload URL the composer puts in the email; only its hash is stored.
  */
 async function createRequest(client, { id, input, actor = {}, scopeIds = null }) {
-  await must(client, id, { scopeIds });
+  const applicant = await must(client, id, { scopeIds });
   const labels = (input.items || []).map((s) => String(s || "").trim()).filter(Boolean);
   if (!labels.length) throw new AppError("VALIDATION_ERROR", "Ask for at least one document", 422);
   const token = crypto.randomBytes(32).toString("base64url");
@@ -813,7 +817,7 @@ async function createRequest(client, { id, input, actor = {}, scopeIds = null })
     applicant_id: id,
     token_hash: hashToken(token),
     message: input.message || null,
-    language: await writesIn(client, input.language),
+    language: await writesIn(client, input.language, applicant),
     due_on: dueOn,
     expires_at: expiresAt,
     created_by: actorId(actor),
@@ -1008,9 +1012,9 @@ async function resetTemplate(client, { key, language, actor = {} }) {
  * object `createRequest` just returned (it carries the one-time upload
  * URL, which exists nowhere else).
  */
-async function renderTemplate(client, { id, key, language: asked = "en", interviewId = null, request = null, actor = {}, scopeIds = null, timeZone }) {
+async function renderTemplate(client, { id, key, language: asked = null, interviewId = null, request = null, actor = {}, scopeIds = null, timeZone }) {
   const applicant = await must(client, id, { scopeIds });
-  const language = await writesIn(client, asked);
+  const language = await writesIn(client, asked, applicant);
   const stored = await repo.listTemplates(client);
   const t = templates.resolve(stored, key, language);
   if (!t) throw new AppError("NOT_FOUND", "No such template", 404);

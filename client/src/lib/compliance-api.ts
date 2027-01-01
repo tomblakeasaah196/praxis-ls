@@ -180,8 +180,6 @@ export const requestOnPortal = (clientId: string, body: { items: ({ document_typ
 export type ChaseOptions = {
   request_id: string;
   party: { kind: "client" | "supplier"; party_id: string };
-  /** What is still outstanding, by name. */
-  documents: string[];
   to: string[];
   cc: string[];
   contacts: RequestOptions["contacts"];
@@ -190,9 +188,10 @@ export type ChaseOptions = {
   /** The request's own, null when this person cannot answer in it. */
   conversation: MailConversation | null;
   subject: string;
+  /** The whole email: what is still outstanding, in its place. */
   message: string;
 };
-export type ChaseInput = { connection_id: string; to: string[]; cc: string[]; bcc?: string[]; conversation_id?: string; subject?: string; intro?: string };
+export type ChaseInput = { connection_id: string; to: string[]; cc: string[]; bcc?: string[]; conversation_id?: string; subject?: string; message?: string };
 export const chaseOptions = (requestId: string) => tenant<ChaseOptions>(`/compliance/requests/${requestId}/chase`);
 export const chase = (requestId: string, body: ChaseInput) => post<Queued>(`/compliance/requests/${requestId}/chase`, body);
 export const approveReceived = (

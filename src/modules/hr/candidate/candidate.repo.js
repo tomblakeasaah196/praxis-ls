@@ -153,7 +153,7 @@ module.exports = {
    *  fields only the page needs (the covering note, the AI's reasoning). */
   async get(client, applicantId) {
     const { rows } = await client.query(
-      `SELECT x.*, a.cover_note, a.ai_breakdown, a.ai_summary, a.ai_scored_at, a.ai_model,
+      `SELECT x.*, a.cover_note, a.ai_breakdown, a.ai_summary, a.ai_scored_at, a.ai_model, a.applied_language,
               a.sourced_from_applicant_id, a.sourced_from_talent_pool_id, v.scope_id AS vacancy_scope_id,
               v.closes_on AS vacancy_closes_on, v.entity_id AS vacancy_entity_id, v.employment_type AS vacancy_employment_type,
               emp.staff_no AS employee_staff_no

@@ -111,7 +111,7 @@ function fakeClient({
       };
       // The grid projection — identified by the recon-line LEFT JOIN and its
       // ordering, the three conditions the service tests pin it by too.
-      if (/FROM costing_line cl\s+JOIN costing c/.test(sql) && /ORDER BY cl\.line_no, cl\.costing_line_id/.test(sql) && /dossier_reconciliation_line rl/.test(sql)) return { rows: grid };
+      if (/FROM costing_line cl\s+JOIN costing c/.test(sql) && /ORDER BY c\.dossier_id, cl\.line_no, cl\.costing_line_id/.test(sql) && /dossier_reconciliation_line rl/.test(sql)) return { rows: grid };
       if (/FROM dossier_reconciliation_document d/.test(sql)) return { rows: docs };
       if (/FROM dossier_reconciliation_settlement/.test(sql)) return { rows: settlements };
       if (/FROM dossier_reconciliation_line\s+WHERE reconciliation_id = \$1 AND costing_line_id/.test(sql)) return { rows: [] };

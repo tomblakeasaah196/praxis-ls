@@ -326,6 +326,11 @@ const listedPerson = (client, { party, request, fullName }) =>
     ? signatories.assertListed(client, { docType: request.doc_type, entityRef: request.entity_ref, fullName: fullName || party.full_name, sentTo: party.email })
     : null);
 
+/** A code is somebody's: with no name typed there is nobody to send it to, whatever the page let through. */
+function assertNamed(fullName) {
+  if (String(fullName || "").trim().length < 2) throw new AppError("NAME_REQUIRED", "Enter your full name first. The code is for the person who signs.", 422);
+}
+
 /**
  * Send or resend the code.
  *
@@ -337,6 +342,7 @@ const listedPerson = (client, { party, request, fullName }) =>
 async function sendOtp(client, { token, lang = null, tenantName = "", fullName = null }) {
   const { party: asked, request, only } = await resolveToken(client, token);
   assertSignable(asked, request);
+  assertNamed(fullName);
   const person = await listedPerson(client, { party: asked, request, fullName });
   const party = person ? { ...asked, full_name: person.full_name, email: person.email } : asked;
 

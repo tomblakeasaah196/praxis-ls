@@ -109,13 +109,31 @@ function amountDueFor(kind, ds) {
   }
 }
 
-/** Compute + persist a declaration (status COMPUTED). Upserts the period's row. */
-async function fileDeclaration(client, { entityId, kind, periodCode, from, to, dueOn, actor = {} }) {
+/**
+ * What was sent to the tax office is what it is: a return that is filed or paid
+ * is never worked out again. An approved one is, and then its approval is lost,
+ * because what was approved is the amount: whoever asks says they know it.
+ */
+function assertMayWorkOutAgain(held, loseApproval) {
+  if (!held) return;
+  if (held.status === "PAID") throw new AppError("RETURN_CLOSED", "This return is already paid. It cannot be worked out again.", 409);
+  if (held.status === "FILED") throw new AppError("RETURN_CLOSED", "This return is already filed. It cannot be worked out again.", 409);
+  if (held.status === "APPROVED" && !loseApproval) {
+    const which = { kind: held.kind, period_code: held.period_code, amount_due: held.amount_due };
+    throw new AppError("APPROVAL_LOST", "This return is already approved. If it is worked out again, its approval is lost.", 409, which);
+  }
+}
+
+/** Compute + persist a declaration (status COMPUTED): one per company, tax and period. */
+const fileDeclaration = (client, opts) => atomically(client, () => workOut(client, opts));
+async function workOut(client, { entityId, kind, periodCode, from, to, dueOn, loseApproval = false, actor = {} }) {
   if (!kind || !periodCode) throw new AppError("MISSING_FIELDS", "kind and period_code are required", 422);
+  const before = await repo.holdReturn(client, { entity_id: entityId, kind, period_code: periodCode });
+  assertMayWorkOutAgain(before, loseApproval);
   const filters = { entity_id: entityId, period_code: periodCode, from, to };
   const dataset = await computeDataset(client, kind, filters);
   const amount_due = amountDueFor(kind, dataset);
-  const row = await repo.upsertDeclaration(client, { entity_id: entityId, kind, period_code: periodCode, computed_dataset: dataset, amount_due, status: "COMPUTED", due_on: dueOn });
+  const row = await repo.saveComputed(client, before, { entity_id: entityId, kind, period_code: periodCode, computed_dataset: dataset, amount_due, due_on: dueOn });
   await emitEvent(client, { eventTypeKey: "tax_declaration.computed", moduleKey: events.MODULE, entityRef: "tax_declaration:" + row.tax_declaration_id, actorUserId: actor.user_id || null });
   // A computed declaration waits on an approver: on the Approvals list and in
   // Awaiting Me, and the approvers told. A recompute keeps the one task.
@@ -124,7 +142,7 @@ async function fileDeclaration(client, { entityId, kind, periodCode, from, to, d
     label: "Tax declaration", requestedBy: actor.user_id || null,
     amountXaf: Number(row.amount_due) || null,
   });
-  await audit(client, { actorUserId: actor.user_id || null, action: "tax_declaration.computed", moduleKey: events.MODULE, entityRef: "tax_declaration:" + row.tax_declaration_id, after: row });
+  await audit(client, { actorUserId: actor.user_id || null, action: "tax_declaration.computed", moduleKey: events.MODULE, entityRef: "tax_declaration:" + row.tax_declaration_id, before, after: row });
   return row;
 }
 
@@ -155,12 +173,9 @@ const submitDeclaration = (client, opts) => atomically(client, () => submitHeld(
 async function submitHeld(client, { id, filedRef = null, actor = {} }) {
   const before = await repo.getDeclaration(client, id, { hold: true });
   if (!before) throw new AppError("NOT_FOUND", "Tax declaration not found", 404);
-  if (!["COMPUTED", "APPROVED"].includes(before.status)) {
-    throw new AppError("BAD_STATE", "Only a COMPUTED/APPROVED declaration can be filed (was " + before.status + ")", 409);
-  }
+  if (["DRAFT", "COMPUTED"].includes(before.status)) throw new AppError("RETURN_NOT_APPROVED", "This return is not approved yet. It is filed once somebody has approved it.", 409);
+  if (before.status !== "APPROVED") throw new AppError("BAD_STATE", "This return is already filed.", 409);
   const row = await repo.setStatus(client, id, { status: "FILED", filed_on: new Date().toISOString().slice(0, 10), filed_ref: filedRef });
-  // Filed straight from Computed is decided too: nothing about it waits.
-  await decisions.settle(client, "tax_declaration:" + id, { approved: true, actor });
   await emitEvent(client, { eventTypeKey: "tax_declaration.filed", moduleKey: events.MODULE, entityRef: "tax_declaration:" + id, actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: "tax_declaration.filed", moduleKey: events.MODULE, entityRef: "tax_declaration:" + id, before, after: row });
   return row;

@@ -129,7 +129,7 @@ describe("every step asks it", () => {
 
   test("the code", async () => {
     jest.spyOn(otp, "issue").mockResolvedValue({ code: "123456", otp: { otp_id: "o1", sent_to: "ama@client.test" }, resent: false });
-    await page.sendOtp(db(), { token: TOKEN });
+    await page.sendOtp(db(), { token: TOKEN, fullName: "Ama Example" });
     expect(mockSent.mock.calls[0][1].text).toMatch(/This code signs/);
   });
 

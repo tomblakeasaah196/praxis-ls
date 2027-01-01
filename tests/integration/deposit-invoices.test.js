@@ -295,6 +295,34 @@ d("deposit invoices (real Postgres)", () => {
     expect(await mine()).toHaveLength(1);
   }));
 
+  test("and counts where each one's deposit stands, whichever of them is shown", isolated(async () => {
+    const proForma = require("../../src/modules/commercial/quotation/quotation.pro-forma");
+    await c.query("UPDATE quotation SET status = 'REJECTED' WHERE status IN ('ACCEPTED', 'CONVERTED')");
+    const [unasked, waiting, part, paid, dropped] = [await acceptedFile(), await acceptedFile(), await acceptedFile(), await acceptedFile(), await acceptedFile()];
+    await ask(waiting, 500000);
+    const { deposit_invoice_id: half } = await ask(part, 500000);
+    await pay(part, 200000, { depositInvoiceId: half });
+    await pay(paid, 300000);
+    const gone = await ask(dropped, 500000);
+    await deposits.cancel(c, { id: gone.deposit_invoice_id, reason: "Asked by mistake", actor });
+    const find = async (q) => {
+      const { rows, total, figures } = await proForma.listPaged(c, { limit: 50, ...q });
+      return { ids: rows.map((r) => r.quotation_id).sort(), states: [...new Set(rows.map((r) => r.deposit_state))], total, figures };
+    };
+    const ids = (...files) => files.map((f) => f.quotationId).sort();
+    const figures = { all: 5, to_ask: 2, waiting: 2, paid: 1 };
+    expect(await find({})).toMatchObject({ total: 5, figures });
+    // One whose only deposit invoice was cancelled has none asked.
+    expect(await find({ status: "TO_ASK" })).toEqual({ ids: ids(unasked, dropped), states: ["TO_ASK"], total: 2, figures });
+    expect(await find({ status: "WAITING" })).toEqual({ ids: ids(waiting, part), states: ["WAITING"], total: 2, figures });
+    expect(await find({ status: "PAID" })).toEqual({ ids: ids(paid), states: ["PAID"], total: 1, figures });
+    // Another deposit asked on a paid one is waited for again.
+    await ask(paid, 100000);
+    expect((await find({})).figures).toEqual({ all: 5, to_ask: 2, waiting: 3, paid: 0 });
+    // The totals follow the search, never the state that is shown.
+    expect(await find({ client_id: waiting.clientId, status: "PAID" })).toMatchObject({ total: 0, figures: { all: 1, to_ask: 0, waiting: 1, paid: 0 } });
+  }));
+
   test("a file with no client is refused, and one with no company asks which", isolated(async () => {
     const file = await newFile("SEA_FREIGHT_IMPORT", { entity_id: null });
     await expect(ask(file, 100000)).rejects.toMatchObject({ code: "ENTITY_REQUIRED" });

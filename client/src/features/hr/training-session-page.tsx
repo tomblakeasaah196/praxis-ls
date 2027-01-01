@@ -26,6 +26,7 @@ import { NoteBox, NoteText } from "@/components/note-box";
 import { Field, Modal } from "@/components/ui/modal";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { Pill } from "@/components/ui/pill";
+import { StepBar } from "@/components/ui/workflow";
 import { Panel } from "@/components/ui/panel";
 import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -738,6 +739,9 @@ export function TrainingSessionPage() {
           </div>
         }
       />
+      {t.status === "CANCELLED" ? null : (
+        <StepBar steps={["SCHEDULED", "LIVE", "DONE"].map((key) => ({ key, label: enumLabel(key, "session") }))} current={t.status} />
+      )}
       {error && <ErrorState message={error} />}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <div className="min-w-0 space-y-4">

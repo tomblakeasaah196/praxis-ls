@@ -6,6 +6,10 @@
  */
 "use strict";
 
+const { page } = require("../../../shared/db/query-helpers");
+const { parseIds } = require("../../operations/operations_file/operations_file.repo");
+const { normaliseReference } = require("../../../services/documents/operation-reference");
+
 /*
  * "A file you work on" (Transact restructure §8, TRX-72): you own it for
  * operations or for sales, or a task on it is assigned to you and still open.
@@ -26,16 +30,41 @@ const WORKS_ON = `
     )
   )`;
 
-/** The files the person works on, newest first: what the request form offers. */
-async function filesFor(client, userId, { limit = 200 } = {}) {
+/**
+ * The files the person works on, newest first: what the request form offers.
+ * Searched and paged as `/operations` is, with the same columns, so the one
+ * file picker reads both. `ids` names a file already chosen, for somebody who
+ * may not open Operations.
+ */
+async function filesFor(client, userId, q = {}) {
+  const ids = parseIds(q.ids);
+  if (q.ids && !ids) return [];
+  const { limit, offset } = page(ids && !q.limit ? { ...q, limit: ids.length } : q);
+  const params = [userId, limit, offset];
+  const wh = [WORKS_ON];
+  if (ids) {
+    params.push(ids);
+    wh.push(`d.dossier_id = ANY($${params.length}::uuid[])`);
+  }
+  const word = String(q.q || "").trim();
+  if (word) {
+    params.push(`%${word}%`);
+    const like = ["d.ref", "d.title", "d.commodity", "d.commodity_desc", "d.bl_mawb", "d.vessel_flight", "cm.name", "st.name_en", "st.name_fr"]
+      .map((col) => `${col} ILIKE $${params.length}`);
+    // A reference is kept without the dashes it is shown with.
+    params.push(normaliseReference(word) || word);
+    wh.push(`(${like.join(" OR ")} OR upper(d.ref) = $${params.length})`);
+  }
   const { rows } = await client.query(
-    `SELECT d.dossier_id, d.ref, d.status, cm.name AS client_name
+    `SELECT d.dossier_id, d.ref, d.title, d.status, d.bl_mawb, d.vessel_flight, d.commodity, d.commodity_desc, d.created_at,
+            cm.name AS client_name, st.name_en AS service_name_en, st.name_fr AS service_name_fr
        FROM dossier_visible d
        LEFT JOIN client_master cm ON cm.client_id = d.client_id
-      WHERE ${WORKS_ON}
-      ORDER BY d.created_at DESC
-      LIMIT $2`,
-    [userId, Math.min(Math.max(Number(limit) || 200, 1), 500)],
+       LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
+      WHERE ${wh.join(" AND ")}
+      ORDER BY d.created_at DESC, d.dossier_id
+      LIMIT $2 OFFSET $3`,
+    params,
   );
   return rows;
 }

@@ -60,6 +60,7 @@ import { DraftBanner } from "@/components/ui/draft-banner";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
+import { StepBar } from "@/components/ui/workflow";
 import { RecordDetails } from "@/components/record-details";
 import { ShipmentDetailsPanel } from "@/features/operations/shipment-details";
 import { AskedShipmentPanel } from "./asked-shipment";
@@ -97,7 +98,7 @@ import {
 import { SuggestDialog } from "./costing-suggest";
 import { stoppedWords } from "@/lib/costing-request-api";
 import { CostingActions } from "./costing-actions";
-import { costingTurn, useCostingApproval } from "./use-costing-approval";
+import { costingStep, costingTurn, useCostingApproval } from "./use-costing-approval";
 import { useCan } from "@/lib/route-access";
 
 const TONES: Record<string, Tone> = {
@@ -639,6 +640,7 @@ export function CostingSheet360({
     return u ? u.full_name || u.email || null : null;
   };
   const turn = costingTurn(c, approval);
+  const step = costingStep(c.status);
   // 15872: what is being decided beside the approved sheet.
   const next = c.next_version || null;
   // The totals follow the lines as they are typed (E2E-33). A sheet nobody is
@@ -721,6 +723,16 @@ export function CostingSheet360({
         </div>
       )}
 
+      {step && (
+        <StepBar
+          current={step}
+          steps={[
+            { key: "PREPARE", label: tr("Prepare") },
+            { key: "APPROVE", label: tr("Approve") },
+            { key: "APPROVED", label: tr("Approved") },
+          ]}
+        />
+      )}
       {c.sent_back && <SentBackNote back={c.sent_back} mine={editable} />}
       {/* Nobody is waiting for this price any more: say so before more work goes in. */}
       {stopped && <Callout tone="info">{stopped}</Callout>}

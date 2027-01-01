@@ -41,7 +41,11 @@ export const costPaper = (cost: CostOrigin): string =>
 
 /** A budget line as a list of them needs it: two lines of one charge differ only
  *  by the container they are for. */
-export const budgetLineName = (line: ReconLine): string =>
+export const budgetLineName = (line: Parameters<typeof lineName>[0] & Pick<ReconLine, "container_type_en" | "container_type_fr" | "container_type_code">): string =>
   [lineName(line), localName(line.container_type_en, line.container_type_fr) || line.container_type_code]
     .filter(Boolean)
     .join(" · ");
+
+/** The four words of Cost Tracking in a sentence, for the ⓘ beside its title. */
+export const moneyWords = () =>
+  tr("Budget is the approved costing, with the suppliers' VAT. Paid Out is the cash given on payment requests. Spent is what receipts and suppliers' invoices say. Left is the budget less what was paid out.");

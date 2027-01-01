@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
    before anything here renders. */
 import "@/components/signing/signing-i18n";
 import "./quotation-i18n";
+import { useNameFirst } from "@/components/signing/name-first";
 import {
   getQuotation,
   getQuotationPages,
@@ -337,16 +338,15 @@ function ContactCard({ contact }: { contact: NonNullable<PublicQuotation["quotat
 /** "Signed by Marie Nguema, Finance · 18 Nov 2026", and the code that verifies it. */
 function SignedCard({ sig }: { sig: QuotationSignature }) {
   const { t } = useTranslation();
-  const code = sig.verify_code ? sig.verify_code.replace(/^(.{4})(.{4})$/, "$1-$2") : null;
   return (
     <Card padded className="flex items-start gap-3">
       <ShieldIcon size={20} className="mt-0.5 shrink-0 text-primary-ink" />
       <div className="min-w-0">
         <p className="font-semibold">{t("site.signing.signedBy", { name: sig.signer_name })}</p>
         <p className="text-sm text-muted-foreground">{[sig.signer_role, dateFmt(sig.signed_at)].filter(Boolean).join(" · ")}</p>
-        {code ? (
+        {sig.verify_code ? (
           <p className="mt-1 text-xs text-muted-foreground">
-            {t("site.signing.verify")} <span className="font-mono font-semibold text-foreground">{code}</span>
+            {t("site.signing.verify")} <span className="font-mono font-semibold text-foreground">{sig.verify_code}</span>
           </p>
         ) : null}
       </div>
@@ -365,7 +365,7 @@ function useAnswerError() {
         const words = t(key);
         return { message: words === key ? t("site.signing.otp.OTP_INVALID") : words, codeProblem: true, stale: false };
       }
-      if (code === "NOT_AUTHORISED_SIGNATORY") return { message: t("site.quotation.notListed"), codeProblem: false, stale: false };
+      if (code === "NOT_AUTHORISED_SIGNATORY") return { message: t("site.signing.notListed"), codeProblem: false, stale: false };
       if (code === "SIGNING_UNAVAILABLE") return { message: t("site.quotation.signingUnavailable"), codeProblem: false, stale: false };
       if (code === "QUOTATION_ANSWERED") return { message: t("site.quotation.answeredAlready"), codeProblem: false, stale: true };
       if (code === "QUOTATION_EXPIRED" || (e instanceof PublicApiError && e.isNotFound))
@@ -456,7 +456,7 @@ function AcceptFlow({
   const [note, setNote] = React.useState<string | null>(null);
 
   const who = { full_name: name.trim(), role: role.trim() || null };
-  const nameOk = who.full_name.length >= 2;
+  const nameFirst = useNameFirst(name);
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
@@ -514,7 +514,7 @@ function AcceptFlow({
         <>
           {/* Beside the paper the column is narrow: a whole name needs its full width. */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-            <Input label={t("site.signing.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" required />
+            <Input {...nameFirst.field} label={t("site.signing.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" required />
             {/* No example in the box (E2E-35): a placeholder is a format hint,
                 and "Finance Manager" read as an answer already given. */}
             <Input
@@ -527,7 +527,7 @@ function AcceptFlow({
           </div>
           {!signs ? <p className="text-sm text-muted-foreground">{t("site.quotation.confirmBody")}</p> : null}
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void begin()} disabled={!nameOk || busy} loading={busy}>
+            <Button onClick={() => nameFirst.then(begin)} loading={busy}>
               {signs ? t("site.signing.sendCode") : t("site.quotation.confirm")}
             </Button>
             <Button variant="ghost" onClick={onCancel} disabled={busy}>

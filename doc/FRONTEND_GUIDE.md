@@ -635,6 +635,11 @@ sees that is drawn by the **browser** rather than by us:
 | `window.prompt`  | `usePrompt()` — or a `<Dialog>` with a `<Field>` + `<Input>` |
 | `window.alert`   | `<Callout>` for an outcome they are reading, `useToast()` for one they do not need to read to continue |
 
+**A pop-up never stands on the buttons of an open window** (APP-57). The messages of `useToast()` do it by
+themselves: beside the window, above it, or in room the window makes over its `<footer>`. Anything else of yours
+that is `fixed` above a window (over `z-50`) takes its place from the same rule, `<div ref={place} …>` with
+`const place = usePopupPlace()` (`lib/popup-place.ts`); its test names the one that does not.
+
 `useConfirm()` is the one you will reach for most. It gives you an `await`-able
 call and the element to render, so the call site keeps reading top-to-bottom
 exactly like the `confirm()` it replaces:
@@ -1959,6 +1964,7 @@ all. The transit order is the example: `features/operations/transit-order-action
 | 2 | **View**, the printed paper | `paper` |
 | 3 | **One icon**: the pencil, or the open padlock once it is locked | `change` |
 | 4 | `⋯`: everything else, then Print and History, then what cannot be taken back | `more`, `onHistory`, `destructive` |
+| Under it | Its road, when it has one: three to five steps, the one it is at marked. None once it is cancelled, declined or replaced | `<StepBar>` |
 
 ```tsx
 <WorksheetHeader

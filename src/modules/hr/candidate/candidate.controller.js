@@ -284,7 +284,7 @@ module.exports = {
     const out = await req.tenantDb(async (c) => {
       const timeZone = await timezoneOf(c);
       return service.renderTemplate(c, {
-        id: req.params.id, key: req.body.key, language: req.body.language || "en",
+        id: req.params.id, key: req.body.key, language: req.body.language || null,
         interviewId: req.body.interview_id || null, actor: actor(req), scopeIds: req.scope_ids || null, timeZone,
       });
     });
@@ -295,7 +295,7 @@ module.exports = {
       const request = await service.createRequest(c, { id: req.params.id, input: req.body, actor: actor(req), scopeIds: req.scope_ids || null });
       const timeZone = await timezoneOf(c);
       const email = await service.renderTemplate(c, {
-        id: req.params.id, key: "document_request", language: req.body.language || "en",
+        id: req.params.id, key: "document_request", language: req.body.language || null,
         request, actor: actor(req), scopeIds: req.scope_ids || null, timeZone,
       });
       return { request, email };

@@ -24,6 +24,9 @@ export type Dossier = {
   incoterm?: string | null;
   bl_mawb?: string | null;
   vessel_flight?: string | null;
+  /** The goods, once somebody described them. */
+  commodity?: string | null;
+  commodity_desc?: string | null;
   // Free text = display snapshot; *_place_id = the geo_place reference (0479),
   // which is what gives the Control Tower map exact coordinates.
   pol?: string | null;
@@ -169,8 +172,8 @@ export type PaperSigning = {
   signature_request_id?: string | null;
   /** Who signed it for us: the last approver, or whoever signed it since. */
   our_signature?: PaperSignature | null;
-  /** Who signed it for the client, when they did it online. */
-  client_signature?: PaperSignature | null;
+  /** Who signed it for the client, online or on a printed copy. */
+  client_signature?: ClientSignature | null;
   /** Approved, and it cannot go to the client before we have signed it. */
   awaits_our_signature?: boolean;
   /** Asked to sign and not answered yet: whom, and since when. */
@@ -263,6 +266,8 @@ export type TransitOrderLine = {
 
 /** One signature that stands on a paper: the name and the job title it prints. */
 export type PaperSignature = { name: string; title: string | null; signed_at: string };
+/** The client's. By hand, with the copy they signed and who of ours confirmed it, and when. */
+export type ClientSignature = PaperSignature & { by_hand?: boolean; copy?: string | null; confirmed_by?: string | null; confirmed_at?: string | null };
 
 export type TransitOrder = PaperTrail & {
   transit_order_id: string;
@@ -372,7 +377,7 @@ export const getTransitOrder = (id: string, lang = langParam()) =>
 export type PaperEvent = {
   what:
     | "CREATED" | "CHANGED" | "ASKED_APPROVAL" | "WITHDRAWN" | "APPROVED" | "NOT_APPROVED" | "NUMBERED" | "SIGNED_BY_US"
-    | "UNLOCKED" | "LET_THROUGH" | "NEW_VERSION" | "SENT" | "NOT_SENT" | "CLIENT_REFUSED" | "CLIENT_SIGNED" | "DELIVERED_NOT_SIGNED" | "DECLARED" | "CANCELLED";
+    | "UNLOCKED" | "LET_THROUGH" | "NEW_VERSION" | "SENT" | "NOT_SENT" | "CLIENT_REFUSED" | "CLIENT_SIGNED" | "CLIENT_SIGNED_BY_HAND" | "DELIVERED_NOT_SIGNED" | "DECLARED" | "CANCELLED";
   by: string | null;
   at: string;
   /** The reason, the number, the address: whatever that act says with it. */

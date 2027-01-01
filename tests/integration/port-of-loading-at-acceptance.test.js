@@ -179,7 +179,8 @@ d("the port of loading is asked as the client accepts (real Postgres)", () => {
     expect((await portal.get(c, { ...mine, lang: "fr" })).asks_origin).toMatchObject({ kind: null, label: expect.stringMatching(/gare/i) });
     await expect(portal.shipment(c, { clientId: crypto.randomUUID(), quotationId: q.id, me, answers })).rejects.toMatchObject({ status: 404 });
     await expect(portal.shipment(c, { ...mine, me, answers })).resolves.toEqual({ saved: true });
-    expect((await portal.get(c, mine)).asks_origin).toBeNull();
+    // Their answer shows at once, before the file opens with it.
+    expect(await portal.get(c, mine)).toMatchObject({ asks_origin: null, quotation: { route: { from: "Ngaoundéré", to: "Douala" } } });
     await win(q.id);
     expect((await fileOf(q)).pol).toBe("Ngaoundéré");
   });

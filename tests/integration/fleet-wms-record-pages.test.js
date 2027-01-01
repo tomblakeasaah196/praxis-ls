@@ -64,12 +64,13 @@ d("The record pages of fleet and warehouse", () => {
     expect(await found("wms/inventory", "ci page pal")).toMatchObject([{ ref: "CI-SKU-9", title: "CI page pallet", url: `/wms/inventory/${item.inventory_item_id}` }]);
   });
 
-  test("an outbound order, by its client and by the start of its id", async () => {
+  test("an outbound order, by its client, and by the start of its id for who wrote that down", async () => {
     const client = await one("INSERT INTO client_master (name) VALUES ('CI Page Client') RETURNING client_id");
     const order = await one("INSERT INTO outbound_order (client_id, status) VALUES ($1, 'CREATED') RETURNING *", [client.client_id]);
     const id = order.outbound_order_id;
     expect(await service("wms/outbound").read(c, id)).toMatchObject({ client_name: "CI Page Client", status: "CREATED" });
-    const hit = { ref: `#${id.slice(0, 8)}`, title: "CI Page Client", url: `/wms/outbound/${id}` };
+    // Named in words until it is released and has its number, never by its id (outbound-number.test.js).
+    const hit = { ref: null, title: "Outbound order for CI Page Client", url: `/wms/outbound/${id}` };
     expect(await found("wms/outbound", "ci page cl")).toMatchObject([hit]);
     expect(await found("wms/outbound", id.slice(0, 8))).toMatchObject([hit]);
   });

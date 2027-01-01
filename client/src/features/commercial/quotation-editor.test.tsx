@@ -86,6 +86,7 @@ import { QuotationEditorPage } from "./quotation-editor";
 import { QuotationsPage } from "./quotations";
 import { ProposalLinkPage } from "@/features/sales/old-links";
 import { amount } from "@/lib/format";
+import * as record360 from "@/lib/record-360";
 import { axe } from "jest-axe";
 import { ApiError } from "@/lib/api-client";
 import { findSheet, pdfOf } from "@/test/pdf-pages";
@@ -227,6 +228,27 @@ beforeEach(() => {
 /* ═══════════════════════════════ the worksheet ══════════════════════════ */
 
 const marginCell = () => screen.getByRole("row", { name: /Transport Total/ });
+
+describe("where a quotation is on its road", () => {
+  const step = () => document.querySelector('[aria-current="step"]')?.textContent ?? null;
+  it.each([
+    ["a draft", { status: "DRAFT" }, "Prepare"],
+    ["sent for approval", { status: "DRAFT", approval_state: "PENDING" }, "Approve"],
+    ["refused by the approver", { status: "DRAFT", approval_state: "REJECTED" }, "Prepare"],
+    ["approved", { status: "DRAFT", approval_state: "APPROVED" }, "Send"],
+    ["with the client", { status: "SENT" }, "Client's Answer"],
+    ["accepted", { status: "ACCEPTED" }, "Accepted"],
+    ["invoiced", { status: "CONVERTED" }, "Accepted"],
+    // Its road ended: the page says how.
+    ["declined", { status: "REJECTED" }, null],
+    ["expired", { status: "EXPIRED" }, null],
+    ["replaced by a newer version", { status: "SENT", superseded_at: "2026-11-20T08:00:00Z" }, null],
+  ])("%s", async (_what, over, at) => {
+    editorAt(quotation(over));
+    await screen.findByRole("tab", { name: "Worksheet" });
+    expect(step()).toBe(at);
+  });
+});
 
 describe("the worksheet: cost, price and margin as you type", () => {
   it("shows each line's margin and the family's, and the margin moves the moment a price is typed", async () => {
@@ -461,6 +483,7 @@ describe("the worksheet: cost, price and margin as you type", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     routes.current[`PATCH /quotations/${ID}`] = quotation({ approval_state: "APPROVED" });
     fireEvent.click(screen.getByRole("button", { name: "Save Worksheet" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change It" }));
     await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
     expect((writes(`/quotations/${ID}`)[0].body as { lines: Record<string, unknown>[] }).lines[2]).toMatchObject({ unit_cost: 200_000, unit_price: 200_000 });
     await waitFor(() => expect(screen.queryByText("Set back to cost.")).toBeNull());
@@ -1117,6 +1140,36 @@ describe("the buttons of its worksheet", () => {
     expect(await behindTheDots()).toEqual(["Record Acceptance", "Record Decline", "Copy Link", "Views", "Download PDF", "Print", "Revoke Link"]);
   });
 
+  // Nothing else is left to do with a quotation that came to nothing: its next version is the next step.
+  it.each(["REJECTED", "EXPIRED"])("%s, its next version is the one strong button", async (status) => {
+    editorAt(quotation({ status, sent_at: "2026-11-10T09:00:00Z" }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(offered()).toEqual(["Revise", "View", "Quotation actions"]);
+    routes.current[`POST /quotations/${ID}/revise`] = quotation({ quotation_id: "q-next" });
+    fireEvent.click(screen.getByRole("button", { name: "Revise" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: /into version 2/ })).getByRole("button", { name: "Revise Quotation" }));
+    await waitFor(() => expect(writes(`/quotations/${ID}/revise`)).toHaveLength(1));
+  });
+
+  it("already revised, or read by somebody who makes none, it offers no second one", async () => {
+    const { unmount } = editorAt(quotation({ status: "REJECTED", sent_at: "2026-11-10T09:00:00Z", open_revision_id: "q-next" }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(offered()).toEqual(["View", "Quotation actions"]);
+    unmount();
+    editorAt(quotation({ status: "EXPIRED", sent_at: "2026-11-10T09:00:00Z" }), {}, null, { "MOD-27": ["read"] });
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(offered()).toEqual(["View", "Quotation actions"]);
+  });
+
+  it("its link to the list goes back to the list as it was left", async () => {
+    const left = vi.spyOn(record360, "useListAsLeft").mockReturnValue("/sales/quotations?status=SENT&list_page=2");
+    editorAt(quotation());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.getByRole("link", { name: "Quotations" })).toHaveAttribute("href", "/sales/quotations?status=SENT&list_page=2");
+    expect(left).toHaveBeenCalledWith("/sales/quotations");
+    left.mockRestore();
+  });
+
   it("accepted, the pro forma is the next step and the invoice draft is behind the dots", async () => {
     editorAt(quotation({ status: "ACCEPTED", sent_at: "2026-11-10T09:00:00Z" }));
     await screen.findByRole("heading", { name: /QT-2026-001/ });
@@ -1179,6 +1232,52 @@ describe("the language switch in the header", () => {
     fireEvent.click(segment("FR"));
     await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
     expect(writes(`/quotations/${ID}`)[0].body).toEqual({ language: "FR" });
+  });
+
+  /* Meeting of 31/12/2026: an approved quotation lost its approval in one press. */
+  const APPROVED = { approval_state: "APPROVED", our_signature: null, client_signature: null, awaits_our_signature: false };
+  const AGAIN = "The quotation is a draft again. Send it for approval once more.";
+
+  it("asks before it takes the approval off, and says so afterwards", async () => {
+    editorAt(quotation(APPROVED));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    fireEvent.click(segment("FR"));
+    const ask = await screen.findByRole("dialog", { name: "Change the language?" });
+    expect(ask).toHaveTextContent("This quotation is approved. Changing its language makes it a draft again, to be approved once more.");
+    fireEvent.click(within(ask).getByRole("button", { name: "Keep It as Approved" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(writes(`/quotations/${ID}`)).toHaveLength(0);
+    expect(segment("EN")).toHaveAttribute("aria-checked", "true");
+
+    routes.current[`PATCH /quotations/${ID}`] = quotation({ language: "FR", approval_state: null });
+    fireEvent.click(segment("FR"));
+    fireEvent.click(await screen.findByRole("button", { name: "Change It" }));
+    expect(await screen.findByText(AGAIN)).toBeInTheDocument();
+    expect(writes(`/quotations/${ID}`).map((w) => w.body)).toEqual([{ language: "FR" }]);
+  });
+
+  it("so does another currency, whose message says both things", async () => {
+    editorAt(quotation({ ...APPROVED, our_signature: { name: "Ada Test", title: null, signed_at: "2026-12-26T10:00:00Z" } }), CURRENCIES);
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await untilOffered(screen.getByLabelText("Currency"), "EUR (Euro)");
+    routes.current[`PATCH /quotations/${ID}`] = quotation({ currency: "EUR", approval_state: null });
+    choose(screen.getByLabelText("Currency"), "EUR (Euro)");
+    const ask = await screen.findByRole("dialog", { name: "Change the currency?" });
+    expect(ask).toHaveTextContent("to be approved once more. Our signature comes off it too.");
+    fireEvent.click(within(ask).getByRole("button", { name: "Change It" }));
+    expect(await screen.findByText(`Now in EUR. Every figure stays as you typed it. Nothing was converted. ${AGAIN}`)).toBeInTheDocument();
+  });
+
+  it("and a note typed in passing, which goes back to what it was when the approval is kept", async () => {
+    editorAt(quotation({ ...APPROVED, notes: "As agreed." }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    const notes = () => screen.getByRole("textbox", { name: /^Notes/ });
+    fireEvent.change(notes(), { target: { value: "Something else." } });
+    fireEvent.blur(notes());
+    const ask = await screen.findByRole("dialog", { name: "Change this quotation?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Keep It as Approved" }));
+    await waitFor(() => expect(notes()).toHaveValue("As agreed."));
+    expect(writes(`/quotations/${ID}`)).toHaveLength(0);
   });
 
   const ENGLISH_ONLY = { "/document-templates/languages": { types: { QUOTATION: ["en"] }, families: {} } };

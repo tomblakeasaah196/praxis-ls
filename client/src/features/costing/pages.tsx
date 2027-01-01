@@ -12,7 +12,6 @@ import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
-import { DocButton } from "@/components/doc-button";
 import { Input } from "@/components/ui/input";
 import { InfoHint } from "@/components/ui/info-hint";
 import { AmountInput } from "@/components/amount-input";
@@ -22,39 +21,21 @@ import { ErrorState, EmptyState } from "@/components/ui/states";
 import { ApiError } from "@/lib/api-client";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
-import { Segmented } from "@/components/ui/segmented";
 import { AccessLink } from "@/components/ui/access-link";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Chips } from "@/components/ui/chips";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { exportCsv } from "@/lib/export-csv";
 import { cn } from "@/lib/cn";
-import { RowActions } from "@/components/ui/row-actions";
 import { Panel } from "@/components/ui/panel";
-import { RegieDetail, MyAdvances, WindowPill } from "./regie-detail";
-import { regieStateLabel, regieTone } from "./regie-model";
-import {
-  DisburseForm,
-  JustifyForm,
-  CashRequestActions,
-} from "./cash-request-actions";
-import {
-  CASH_REQUEST_BASE,
-  categoryLabel,
-  requestName,
-  statusLabel as cashStatusLabel,
-  statusTone as cashStatusTone,
-} from "./cash-request-model";
-import { budgetWord, signed, varianceRule } from "./budget-words";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
-import { useDossierRef, useDossierRefs, refOf } from "@/lib/use-dossier-refs";
+import { useDossierRef } from "@/lib/use-dossier-refs";
 import { LoadMore } from "@/components/ui/load-more";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { PICKER_PAGE, pageUrl, useMorePages } from "@/lib/use-more-pages";
 import { useRegister } from "@/lib/use-register";
 import { useDecimalsOf } from "@/lib/use-base-currency";
-import { dateFmt, money, money0, num, percentFmt, todayISO } from "@/lib/format";
-import { reportActionError } from "@/lib/action-error";
+import { dateFmt, money, money0, num, todayISO } from "@/lib/format";
 import { listCurrencies } from "@/lib/masterdata-api";
 import { DictionaryFinder, FORM_BOX } from "@/components/dictionary-finder";
 import * as api from "@/lib/costing-api";
@@ -63,12 +44,8 @@ import { useDebounced } from "@/lib/use-debounced";
 // into it rather than keeping a second copy of either.
 import { COSTING_BASE, stateLabel, stateTone, statusLabel } from "./costing-model";
 import { CostingSheet360Modal } from "./costing-sheet-360";
-import { CashRequest360Modal } from "./cash-request-360";
-import { CashRequestForm } from "./cash-request-form";
-import { costName, costPaper, recordedBy } from "./cost-words";
-import { useSigningProof } from "@/components/signing/use-signing-proof";
-import { useDecideApproval, type DecideAction } from "@/features/governance/use-decide-approval";
-import type { SigningProof } from "@/lib/signing-proof";
+import { costName, costPaper, moneyWords, recordedBy } from "./cost-words";
+import { FileMoney, MoneyTiles, ReceivedLine } from "./file-money";
 import { useRecordOpener, recordPath, recordSheetPath } from "@/lib/record-360";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
@@ -496,69 +473,62 @@ export function CostingPage() {
 }
 
 export function CostTrackingPage() {
-  const [tab, setTab] = React.useState("summary");
-  const [dossierId, setDossierId] = React.useState("");
+  // The file is in the address, so a row, a link and the Back button all open it.
+  const [params, setParams] = useSearchParams();
+  const dossierId = params.get("dossier") || "";
+  const [tab, setTab] = React.useState("money");
+  const [changed, setChanged] = React.useState(0);
+  const openFile = (id: string) => {
+    setTab("money");
+    setParams(id ? { dossier: id } : {});
+  };
 
   return (
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Costing" to="/costing" />}
         title={tr("Cost Tracking")}
-        description={[
-          tr("What each file has really cost, against its plan, and the advances that fund it."),
-          tr("What is paid for the client counts with the supplier's VAT, as the client pays it back. Our own costs count before VAT."),
-          varianceRule(),
-        ].join(" ")}
+        description={moneyWords()}
       />
       <HubTabs />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Chips
-          label={tr("Cost Tracking Tabs")}
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "summary", label: tr("Summary & Balance") },
-            { value: "actuals", label: tr("Actual Costs") },
-            { value: "advances", label: tr("Advances Received") },
-          ]}
-        />
-        {tab !== "summary" && (
-          <div className="max-w-xs">
-            <OperationsFilePicker
-              label={tr("Filter by Operations File")}
-              placeholder={tr("Select an operations file…")}
-              value={dossierId || null}
-              onSelect={(picked) => setDossierId(picked.dossier_id)}
-              onClear={() => setDossierId("")}
-            />
-          </div>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="w-full max-w-md">
+          <OperationsFilePicker
+            label={tr("Operations File")}
+            placeholder={tr("All files. Choose one to see its money…")}
+            value={dossierId || null}
+            onSelect={(picked) => openFile(picked.dossier_id)}
+            onClear={() => openFile("")}
+          />
+        </div>
+        {dossierId && (
+          <Chips
+            label={tr("Cost Tracking Tabs")}
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "money", label: tr("Line by Line") },
+              { value: "costs", label: tr("Costs Recorded") },
+              { value: "received", label: tr("Received from the Client") },
+            ]}
+          />
         )}
       </div>
 
-      {tab === "summary" && (
+      {dossierId ? (
+        <FileMoney dossierId={dossierId} changed={changed}>
+          {tab === "costs" ? (
+            <ActualCostsTab dossierId={dossierId} onChanged={() => setChanged((n) => n + 1)} />
+          ) : tab === "received" ? (
+            <ReceivedTab dossierId={dossierId} />
+          ) : undefined}
+        </FileMoney>
+      ) : (
         <div className="space-y-4">
-          <CostPortfolio />
+          <CostPortfolio onOpen={openFile} />
           <MatrixPanel />
         </div>
       )}
-      {tab === "actuals" &&
-        (dossierId ? (
-          <ActualCostsTab dossierId={dossierId} />
-        ) : (
-          <EmptyState
-            title={tr("Pick an operations file")}
-            hint={tr("Actual costs are recorded against one file at a time.")}
-          />
-        ))}
-      {tab === "advances" &&
-        (dossierId ? (
-          <AdvancesTab dossierId={dossierId} />
-        ) : (
-          <EmptyState
-            title={tr("Pick an operations file")}
-            hint={tr("A client advances money against the file; earmarking part of it to a cost item is optional.")}
-          />
-        ))}
     </section>
   );
 }
@@ -591,7 +561,7 @@ function MatrixPanel() {
             r.cells[it.dictionary_item_id ?? "OTHER"] ?? 0,
         })),
         { header: tr("TOTAL SPEND"), value: (r) => r.total_spend },
-        { header: tr("Advance Received"), value: (r) => r.advance_received },
+        { header: tr("Received from the Client"), value: (r) => r.advance_received },
         { header: tr("TOTAL BALANCE"), value: (r) => r.total_balance },
       ],
       rows,
@@ -635,7 +605,7 @@ function MatrixPanel() {
                   </TH>
                 ))}
                 <TH className="text-right">{tr("Total Spend")}</TH>
-                <TH className="text-right">{tr("Advance")}</TH>
+                <TH className="text-right">{tr("Received from the Client")}</TH>
                 <TH className="text-right">{tr("Total Balance")}</TH>
               </TR>
             </THead>
@@ -643,9 +613,12 @@ function MatrixPanel() {
               {rows.slice(0, shown).map((r) => (
                 <TR key={r.dossier_id}>
                   <TD>
-                    <span className="font-medium text-foreground">
-                      {r.ref || r.dossier_id.slice(0, 8)}
-                    </span>
+                    <Link
+                      to={{ search: `?dossier=${r.dossier_id}` }}
+                      className="font-medium text-primary-ink underline"
+                    >
+                      {r.ref || tr("Open")}
+                    </Link>
                     {r.client_name ? (
                       <span className="ml-2 text-xs text-muted-foreground">
                         {r.client_name}
@@ -689,19 +662,14 @@ function MatrixPanel() {
 }
 
 /** §3.4 — per-file actuals + the fast multi-line sheet (one transaction). */
-function ActualCostsTab({ dossierId }: { dossierId: string }) {
+function ActualCostsTab({ dossierId, onChanged }: { dossierId: string; onChanged: () => void }) {
   const entries = useResource(
     () => api.costEntriesByDossier(dossierId),
-    [dossierId],
-  );
-  const recon = useResource<Record<string, unknown>>(
-    () => api.reconcileDossier(dossierId),
     [dossierId],
   );
   const [sheetOpen, setSheetOpen] = React.useState(false);
   // POST /cost-tracking/bulk is `create` on MOD-47.
   const can = useCan("MOD-47");
-  const rc = (recon.data || {}) as Record<string, number>;
 
   const cols: Column<api.CostEntry>[] = [
     {
@@ -751,37 +719,19 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
 
   return (
     <>
-      <KpiRow stack>
-        {/* `budget`, not `planned_cost` — reconcile() returns
-            { budget, actual, variance, variance_percent, over_budget }
-            and this tile read two keys that have never existed, so it
-            rendered empty for every dossier ever selected. */}
-        <KpiTile label={tr("Budget")} value={money(rc.budget)} />
-        <KpiTile label={tr("Actual")} value={money(rc.actual)} />
-        <KpiTile
-          label={tr("Variance")}
-          value={signed(rc.variance)}
-          hint={budgetWord(rc.variance)}
-          tone={rc.over_budget ? "bad" : "ok"}
-        />
-        <KpiTile
-          label={tr("Advance Received")}
-          value={money(rc.advance_received)}
-        />
-        <KpiTile
-          label={tr("Coverage")}
-          value={
-            rc.coverage_percent == null ? tr("Nothing spent yet") : percentFmt(rc.coverage_percent)
-          }
-        />
-      </KpiRow>
-      {can("create") && (
-        <div className="mb-3 flex justify-end">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <span className="flex items-center gap-1 text-sm text-muted-foreground">
+          {tr("Costs in the books")}
+          <InfoHint label={tr("Costs in the books")}>
+            {tr("What is paid for the client counts with the supplier's VAT, as the client pays it back. Our own costs count before VAT.")}
+          </InfoHint>
+        </span>
+        {can("create") && (
           <Button onClick={() => setSheetOpen(true)}>
             {tr("Record Costs")}
           </Button>
-        </div>
-      )}
+        )}
+      </div>
       <DataList
         columns={cols}
         rows={entries.data}
@@ -804,7 +754,7 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
           onClose={() => setSheetOpen(false)}
           onSaved={() => {
             entries.reload();
-            recon.reload();
+            onChanged();
           }}
         />
       )}
@@ -966,9 +916,9 @@ function BulkCostSheet({
   );
 }
 
-/** §3.4 — advances per FILE, with the optional per-item earmark the owner
+/** §3.4 — what the client gave, per FILE, with the optional per-item earmark the owner
  *  asked for ("this money is for demurrage"). */
-function AdvancesTab({ dossierId }: { dossierId: string }) {
+function ReceivedTab({ dossierId }: { dossierId: string }) {
   const adv = useResource(() => api.dossierAdvances(dossierId), [dossierId]);
   const [allocFor, setAllocFor] = React.useState<api.DossierAdvance | null>(
     null,
@@ -1002,11 +952,11 @@ function AdvancesTab({ dossierId }: { dossierId: string }) {
   return (
     <div className="space-y-4">
       <KpiRow stack>
-        <KpiTile label={tr("Advances Received")} value={money(received)} />
+        <KpiTile label={tr("Received from the Client")} value={money(received)} />
         <KpiTile
           label={tr("Earmarked to Items")}
           value={money(earmarked)}
-          hint={tr("Optional: an advance funds the file either way")}
+          hint={tr("Optional: it funds the file either way")}
         />
         <KpiTile
           label={tr("Unallocated")}
@@ -1018,8 +968,8 @@ function AdvancesTab({ dossierId }: { dossierId: string }) {
         <ErrorState message={adv.error} />
       ) : list.length === 0 && !adv.loading ? (
         <EmptyState
-          title={tr("No advances on this file")}
-          hint={tr("Client advances are recorded in Finance; they appear here against the file.")}
+          title={tr("Nothing received from the client yet")}
+          hint={tr("Finance records what a client pays before its invoice.")}
         />
       ) : (
         <div className="space-y-2">
@@ -1138,8 +1088,8 @@ function AllocateModal({
     <Modal
       open
       onClose={onClose}
-      title={tr("Earmark Advance to a Cost Item")}
-      description={tv("{{received}} received, {{earmarked}} already earmarked. The advance stays on the file: this only records what the client said the money is for.", { received: money(advance.amount), earmarked: money(already) })}
+      title={tr("Earmark This Money to a Cost Item")}
+      description={tv("{{received}} received, {{earmarked}} already earmarked. The money stays on the file: this only records what the client said the money is for.", { received: money(advance.amount), earmarked: money(already) })}
     >
       <form className="space-y-4" onSubmit={submit}>
         <DictionaryFinder
@@ -1179,15 +1129,14 @@ function AllocateModal({
  *
  * The legacy had a master sheet and a KPI view across all files; this module
  * had only `/dossier/:dossierId/…`, so "which files are over budget" could not
- * be asked without one round-trip per dossier. Shown when no single dossier is
- * selected, so the page opens on the overview and narrows on demand.
+ * be asked without one round-trip per dossier. Shown when no file is chosen;
+ * a row opens its file.
  *
- * Every figure here is computed by the SAME `reconcile` and `coverage`
- * functions the single-dossier read uses — not a second implementation in SQL.
- * The legacy computed its status in a view AND again in PHP and the two
- * disagreed; see doc/COST_TRACKING_LEGACY_COMPARISON.md §5.
+ * Every figure is worked out by the SAME rules as the page of one file, never a
+ * second time here. The legacy computed its status in a view AND again in PHP and
+ * the two disagreed; see doc/COST_TRACKING_LEGACY_COMPARISON.md §5.
  */
-function CostPortfolio() {
+function CostPortfolio({ onOpen }: { onOpen: (dossierId: string) => void }) {
   // The newest fifty files, then fifty more on each press: the tiles above count every one.
   const url = pageUrl("/cost-tracking/portfolio");
   const rows = useList<api.CostPortfolioRow>(url);
@@ -1197,6 +1146,7 @@ function CostPortfolio() {
     [],
   );
   const k = kpis.data;
+  const totals = k?.money;
 
   const cols: Column<api.CostPortfolioRow>[] = [
     {
@@ -1215,75 +1165,59 @@ function CostPortfolio() {
       key: "budget",
       label: tr("Budget"),
       className: "num text-right",
-      render: (r) => money(r.budget),
+      // No approved costing is no budget, which is not a budget of nothing.
+      render: (r) => (r.money.budget === null ? "" : money(r.money.budget)),
     },
     {
-      key: "actual",
-      label: tr("Actual"),
+      key: "paid_out",
+      label: trc("Paid Out", "filemoney"),
       className: "num text-right",
-      render: (r) => money(r.actual),
+      render: (r) => money(r.money.paid_out),
     },
     {
-      key: "variance",
-      label: tr("Variance"),
+      key: "spent",
+      label: tr("Spent"),
       className: "num text-right",
-      render: (r) => (
-        <span className={r.over_budget ? "text-bad" : undefined}>
-          {signed(r.variance)}
-        </span>
-      ),
+      render: (r) => <span className={r.money.over_budget ? "text-bad" : undefined}>{money(r.money.spent)}</span>,
+    },
+    {
+      key: "left",
+      label: trc("Left", "filemoney"),
+      className: "num text-right",
+      render: (r) =>
+        r.money.left === null ? "" : <span className={r.money.left < 0 ? "text-bad" : undefined}>{money(r.money.left)}</span>,
     },
     {
       key: "advance_received",
-      label: tr("Advanced"),
+      label: tr("Received from the Client"),
       className: "num text-right",
       render: (r) => money(r.advance_received),
-    },
-    {
-      key: "coverage_percent",
-      label: tr("Coverage"),
-      className: "num text-right",
-      // null means nothing has been spent yet — "0%" would read as "nothing is
-      // covered" when the true answer is "there is nothing to cover".
-      render: (r) =>
-        r.coverage_percent == null ? "" : percentFmt(r.coverage_percent),
     },
   ];
 
   return (
     <>
-      <KpiRow stack>
-        <KpiTile label={tr("Files Tracked")} value={num(k?.files_tracked)} />
-        <KpiTile
-          label={tr("Over Budget")}
-          value={num(k?.over_budget)}
-          tone={k && k.over_budget > 0 ? "bad" : "ok"}
-        />
-        <KpiTile label={tr("Total Actual")} value={money(k?.total_actual)} />
-        <KpiTile
-          label={tr("Variance")}
-          value={signed(k?.total_variance)}
-          hint={budgetWord(k?.total_variance)}
-          tone={k && k.total_variance < 0 ? "bad" : "ok"}
-        />
-        <KpiTile
-          label={tr("Coverage")}
-          value={
-            k?.overall_coverage_percent == null
-              ? tr("Nothing spent yet")
-              : percentFmt(k.overall_coverage_percent)
-          }
-        />
-      </KpiRow>
+      <div className="mb-4 space-y-3">
+        <ReceivedLine received={k?.total_advance_received} spent={totals?.spent} />
+        <MoneyTiles of={totals}>
+          <KpiTile
+            label={tr("Files Tracked")}
+            value={num(k?.files_tracked)}
+            hint={totals?.over_budget ? tv("{{n}} over budget", { n: totals.over_budget }) : undefined}
+            tone={totals?.over_budget ? "bad" : "ok"}
+          />
+        </MoneyTiles>
+      </div>
       <DataList
         columns={cols}
         rows={rows.rows && files.rows}
         error={rows.error || kpis.error}
         loading={rows.loading}
         rowKey={(r) => r.dossier_id}
+        onRowClick={(r) => onOpen(r.dossier_id)}
         empty={{
           title: tr("Nothing tracked yet"),
-          hint: tr("Files appear here once they have an approved costing or a booked actual."),
+          hint: tr("Files appear here once they have an approved costing or a cost."),
         }}
       />
       <LoadMore pages={files} />
@@ -1291,538 +1225,6 @@ function CostPortfolio() {
   );
 }
 
-/* ═══════════════════ Cash requests ═══════════════════ */
-
-export function CashRequestsPage() {
-  const can = useCan("MOD-49");
-  const navigate = useNavigate();
-  // TRX-37: Finance works the queue by stage. Filtered on the server, so a
-  // tab past the first page still shows every request at that stage.
-  // A link can open the queue at a stage (Outflows' Disburse opens
-  // ?stage=to-disburse, Transact restructure §6.1).
-  const [params] = useSearchParams();
-  const [stage, setStage] = React.useState<api.CashRequestStage>(() => {
-    const asked = params.get("stage") as api.CashRequestStage | null;
-    return asked && api.CASH_REQUEST_STAGES.includes(asked) ? asked : "all";
-  });
-  const list = useRegister<api.CashRequest>(
-    "/cash-requests",
-    { stage: stage === "all" ? undefined : stage },
-    { opensBy: "-created_at", bringForward: false },
-  );
-  const { rows, reload } = list;
-  // 12771 — the strip counted statuses in the browser, over whichever page it
-  // had loaded, so "Approved: 3" meant three ON THIS PAGE and was simply wrong
-  // past the first fifty rows. Its own endpoint now, over the same filter.
-  const kpis = useResource(() => api.cashRequestKpis(), []);
-  const [open, setOpen] = React.useState(false);
-  // The costing register's rule: the page on a desktop, a sheet on a phone.
-  const {
-    openRecord: openCashRequest,
-    sheetId,
-    sheetRecord,
-    closeSheet,
-  } = useRecordOpener(CASH_REQUEST_BASE, rows, (r) => r.cash_request_id);
-  const [busyId, setBusyId] = React.useState<string | null>(null);
-  /*
-   * The file column, named from the ids ON THIS PAGE (13930).
-   *
-   * It used to build a map from `useList("/operations")` — the first fifty
-   * files — so a cash request against the fifty-first showed "—" where a
-   * reference belongs. That is the same defect the comment above records for
-   * the KPI strip: counted in the browser, over whichever page had loaded.
-   */
-  const { byId: dossierById } = useDossierRefs(
-    React.useMemo(() => (rows || []).map((r) => r.dossier_id), [rows]),
-  );
-
-  // The two money actions open a dialog; the three status moves are one call.
-  const [disbursing, setDisbursing] = React.useState<api.CashRequest | null>(
-    null,
-  );
-  const [justifying, setJustifying] = React.useState<api.CashRequest | null>(
-    null,
-  );
-
-  const [confirmSign, signUi] = useSigningProof();
-  const [decide, decideUi] = useDecideApproval();
-
-  /** The step of its approval chain that waits is answered here as in Approvals. */
-  async function decideCr(c: api.CashRequest, action: DecideAction) {
-    if (!c.approval) return;
-    setBusyId(c.cash_request_id);
-    try {
-      if (await decide(c.approval, action)) {
-        reload();
-        kpis.reload();
-      }
-    } catch (e) {
-      reportActionError(e);
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function moveCr(
-    c: api.CashRequest,
-    to: "SUBMITTED" | "VALIDATED" | "APPROVED" | "REJECTED",
-  ) {
-    // Approving is signing: the approver's fingerprint or face first.
-    let proof: SigningProof | null = null;
-    if (to === "APPROVED") {
-      proof = await confirmSign({
-        entityRef: `cash_request:${c.cash_request_id}`,
-        docType: "CASH_REQUEST",
-      });
-      if (!proof) return;
-    }
-    setBusyId(c.cash_request_id);
-    try {
-      await api.transitionCashRequest(
-        c.cash_request_id,
-        to,
-        proof ? { proof } : {},
-      );
-      reload();
-    } catch (e) {
-      reportActionError(e);
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  // The legacy cash request imported its lines from the APPROVED_LOCKED costing
-  // (costing_lines_get); the route exists again and DRAFT rows get the button.
-  async function importCosting(c: api.CashRequest) {
-    setBusyId(c.cash_request_id);
-    try {
-      await api.importCostingLines(c.cash_request_id);
-      reload();
-    } catch (e) {
-      reportActionError(e);
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  const columns: Column<api.CashRequest>[] = [
-    {
-      key: "ref",
-      label: tr("Ref"),
-      // The reference is a LINK. A request awaiting a decision has to be
-      // openable from the row it is read on — the same fix 12766 made for the
-      // costing, whose reference was shown everywhere and clickable nowhere.
-      render: (r) => (
-        <Link
-          className="num font-medium text-foreground underline-offset-2 hover:underline"
-          to={`${CASH_REQUEST_BASE}/${r.cash_request_id}`}
-        >
-          {requestName(r)}
-        </Link>
-      ),
-    },
-    {
-      key: "dossier_id",
-      label: tr("File"),
-      render: (r) => refOf(r.dossier_id ? dossierById.get(r.dossier_id) : null),
-    },
-    {
-      key: "beneficiary",
-      label: tr("Beneficiary"),
-      render: (r) => r.beneficiary || "",
-    },
-    {
-      key: "category",
-      label: tr("Type"),
-      render: (r) => (r.category ? <Pill tone="mute">{categoryLabel(r.category)}</Pill> : null),
-    },
-    {
-      key: "total_budget",
-      label: tr("Budget"),
-      className: "num text-right",
-      render: (r) => money(r.total_budget, r.currency || "XAF"),
-    },
-    // What is urgent, for whoever decides (BIL-09). Empty for a request a person typed.
-    { key: "due_on", label: tr("Due"), sort: "due_on", sortAs: "due", render: (r) => dateFmt(r.due_on) },
-    {
-      key: "status",
-      label: tr("Status"),
-      // Said out loud, never raw: nobody outside the schema should read
-      // PARTIALLY_DISBURSED on a screen (FRONTEND_GUIDE §5).
-      render: (r) => (
-        <Pill tone={cashStatusTone(r.status)}>{cashStatusLabel(r.status)}</Pill>
-      ),
-    },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => (
-        <RowActions>
-          <DocButton
-            docType="CASH_REQUEST"
-            id={r.cash_request_id}
-            title={r.ref || tr("Payment Request")}
-            label={tr("View")}
-          />
-          {r.status === "DRAFT" && can("edit") && (
-            <Button
-              size="sm"
-              variant="outline"
-              loading={busyId === r.cash_request_id}
-              onClick={() => importCosting(r)}
-              title={tr("Import Budget Lines from the Approved Costing")}
-            >
-              {tr("Import Costing")}
-            </Button>
-          )}
-          <CashRequestActions
-            request={r}
-            busy={busyId === r.cash_request_id}
-            onTransition={(to) => moveCr(r, to)}
-            onDecide={(action) => decideCr(r, action)}
-            onDisburse={() => setDisbursing(r)}
-            onJustify={() => setJustifying(r)}
-          />
-        </RowActions>
-      ),
-    },
-  ];
-  return (
-    <section className={shell}>
-      <PageHeader
-        eyebrow={<HubCrumb area="Payments" to="/payments" />}
-        title={tr("Payment Requests")}
-        description={tr("Money asked for against an operations file budget or the office's running costs.")}
-        action={
-          can("create") && <Button onClick={() => setOpen(true)}>{tr("New Request")}</Button>
-        }
-      />
-      <HubTabs />
-      <KpiRow>
-        {/* TRX-37: the three figures Finance works from. */}
-        <KpiTile
-          label={tr("Waiting Approval")}
-          value={money(kpis.data?.waiting_approval_xaf)}
-        />
-        <KpiTile
-          label={tr("Approved Not Paid")}
-          value={money(kpis.data?.approved_not_paid_xaf)}
-          tone={Number(kpis.data?.approved_not_paid_xaf) > 0 ? "warn" : undefined}
-        />
-        <KpiTile
-          label={tr("Paid This Month")}
-          value={money(kpis.data?.paid_this_month_xaf)}
-        />
-      </KpiRow>
-      <Segmented<api.CashRequestStage>
-        label={tr("Stage")}
-        value={stage}
-        onChange={setStage}
-        options={[
-          { value: "all", label: trc("All", "requests") },
-          { value: "to-validate", label: `${tr("To Validate")} (${num(kpis.data?.to_validate)})` },
-          { value: "to-approve", label: `${tr("To Approve")} (${num(kpis.data?.to_approve)})` },
-          { value: "to-disburse", label: `${tr("To Disburse")} (${num(Number(kpis.data?.to_disburse || 0) + Number(kpis.data?.partially_disbursed || 0))})` },
-          { value: "advances", label: tr("Cash Advances") },
-          { value: "to-check", label: `${tr("To Check")} (${num(kpis.data?.to_check || 0)})` },
-        ]}
-      />
-      <DataList
-        {...list.table}
-        columns={columns}
-        rowKey={(r) => r.cash_request_id}
-        // The whole row opens the worksheet, exactly as the costing register
-        // above does. The reference cell has been a link since 12771, but a
-        // register whose rows are inert while its neighbour's are clickable
-        // teaches people the detail screen does not exist — which is precisely
-        // what happened.
-        onRowClick={openCashRequest}
-        empty={{
-          title: tr("No payment requests yet"),
-          hint: tr("Request an advance for an operations file."),
-        }}
-      />
-      {open && (
-        <CashRequestForm
-          onClose={() => setOpen(false)}
-          onCreated={(newId, loadFailed) => {
-            setOpen(false);
-            // Straight to the worksheet — the rule the costing already follows
-            // above: an empty request is not a destination. This is where the
-            // budget lines are, with what each claim leaves behind, and it is
-            // the screen the requester actually works on.
-            navigate(
-              isDesktopNow()
-                ? recordPath(CASH_REQUEST_BASE, newId)
-                : recordSheetPath(CASH_REQUEST_BASE, newId),
-              {
-                // Carried rather than shown here: the worksheet is where the
-                // retry lives, so that is where the reason belongs.
-                state: loadFailed ? { loadFailed } : undefined,
-              },
-            );
-          }}
-        />
-      )}
-      {signUi}
-      {decideUi}
-      {sheetId && (
-        <CashRequest360Modal
-          id={sheetId}
-          reference={sheetRecord?.doc_number}
-          onClose={closeSheet}
-          onChanged={() => {
-            reload();
-            kpis.reload();
-          }}
-        />
-      )}
-      {disbursing && (
-        <DisburseForm
-          request={disbursing}
-          onClose={() => setDisbursing(null)}
-          onSaved={() => {
-            reload();
-            kpis.reload();
-          }}
-        />
-      )}
-      {justifying && (
-        <JustifyForm
-          request={justifying}
-          onClose={() => setJustifying(null)}
-          onSaved={reload}
-        />
-      )}
-    </section>
-  );
-}
-
-/* ═══════════════════ Régie d'avance ═══════════════════ */
-
-/**
- * Régie list + the aging watchlist, with the detail view (retire / query /
- * write off / un-age) opening over the row.
- *
- * The watchlist is a SEPARATE endpoint (`/regie/watchlist`) rather than a
- * client-side filter, because "near its window" depends on each advance's own
- * frozen `policy_window_days` and on the tenant's `warn_before_window_days`
- * setting. Filtering here would mean shipping both to the browser and
- * reimplementing `isDueSoon` in TSX.
- */
-export function RegiePage() {
-  const can = useCan("MOD-49");
-  const list = useRegister<api.Regie>("/regie", {}, { opensBy: "-issued_on" });
-  // `error` and `loading` are destructured because DataList REQUIRES them —
-  // they are not optional props. Passing the real ones (rather than nulls to
-  // satisfy the compiler) means a failed watchlist fetch shows as an error
-  // instead of silently rendering as "nothing due", which on an AGEING
-  // watchlist would be the most misleading possible empty state.
-  const {
-    data: watch,
-    error: watchError,
-    loading: watchLoading,
-    reload: reloadWatch,
-  } = useResource(() => api.regieWatchlist(), []);
-  // TRX-43: held, overdue and due this week, over every open advance.
-  const advKpis = useResource(() => api.regieKpis(), []);
-  const [selected, setSelected] = React.useState<string | null>(null);
-  const watchRows = watch || [];
-
-  const refreshAll = () => {
-    list.reload();
-    reloadWatch();
-    advKpis.reload();
-  };
-
-  const columns: Column<api.Regie>[] = [
-    {
-      key: "ref",
-      label: tr("Ref"),
-      render: (r) => (
-        <span className="num font-medium text-foreground">
-          {r.doc_number || r.ref || tr("Not yet numbered")}
-        </span>
-      ),
-    },
-    {
-      key: "amount",
-      label: tr("Amount"),
-      className: "num text-right",
-      render: (r) => money(r.amount, r.currency),
-    },
-    {
-      key: "status",
-      label: tr("Status"),
-      render: (r) => {
-        const st = r.state ?? r.status;
-        // 15570: the holder declared a receipt or returned cash that Finance
-        // has not checked yet; it is posted only once confirmed.
-        const waiting = Number(r.pending_claims) > 0;
-        return (
-          <span className="flex flex-wrap items-center gap-1.5">
-            {st ? <Pill tone={regieTone(st)}>{regieStateLabel(st)}</Pill> : null}
-            {waiting && <Pill tone="warn">{tr("To Check")}</Pill>}
-          </span>
-        );
-      },
-    },
-    {
-      key: "issued_on",
-      label: trc("Issued", "advancedate"),
-      sort: "issued_on",
-      render: (r) => dateFmt(r.issued_on || r.created_at),
-    },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => (
-        <div className="flex justify-end gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={(e) => {
-              e.stopPropagation();
-              setSelected(r.regie_advance_id);
-            }}
-          >
-            {tr("Manage")}
-          </Button>
-          <DocButton
-            docType="REGIE_ADVANCE"
-            id={r.regie_advance_id}
-            title={r.doc_number || r.ref || tr("Régie Advance")}
-            label={tr("View")}
-          />
-        </div>
-      ),
-    },
-  ];
-
-  const watchColumns: Column<api.RegieWatch>[] = [
-    {
-      key: "ref",
-      label: tr("Ref"),
-      render: (r) => (
-        <span className="num font-medium text-foreground">
-          {r.doc_number || r.ref || tr("Not yet numbered")}
-        </span>
-      ),
-    },
-    {
-      key: "open_balance",
-      label: trc("Open", "amount"),
-      className: "num text-right",
-      render: (r) => money(r.open_balance, r.currency),
-    },
-    {
-      key: "days_to_window",
-      label: trc("Window", "advance"),
-      render: (r) => <WindowPill days={r.days_to_window} aged={r.is_aged} />,
-    },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => (
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setSelected(r.regie_advance_id)}
-          >
-            {tr("Manage")}
-          </Button>
-        </div>
-      ),
-    },
-  ];
-
-  return (
-    <section className={shell}>
-      {/* Cash Advances (Avances à justifier) since the Transact restructure
-          (D11, TRX-23): "advance" means one thing, money handed to a person
-          that receipts must justify. The table and API keep `regie`. */}
-      <PageHeader
-        eyebrow={<HubCrumb area="Payments" to="/payments" />}
-        title={tr("Cash Advances")}
-        description={tr("Cash paid out by a payment request marked as a cash advance, its justification and its ageing.")}
-        action={
-          can("create") && (
-            <AccessLink
-              to={CASH_REQUEST_BASE}
-              className="text-sm font-medium text-primary-ink underline-offset-2 hover:underline"
-            >
-              {tr("New Payment Request")}
-            </AccessLink>
-          )
-        }
-      />
-      <HubTabs />
-      <KpiRow>
-        <KpiTile label={tr("Held by Staff")} value={money(advKpis.data?.held)} />
-        <KpiTile
-          label={tr("Overdue")}
-          value={money(advKpis.data?.overdue)}
-          tone={Number(advKpis.data?.overdue_count) > 0 ? "bad" : undefined}
-        />
-        <KpiTile
-          label={tr("Due This Week")}
-          value={money(advKpis.data?.due_this_week)}
-          tone={Number(advKpis.data?.due_this_week_count) > 0 ? "warn" : undefined}
-        />
-        <KpiTile
-          label={tr("To Check")}
-          value={num(advKpis.data?.claims_to_check ?? 0)}
-          tone={Number(advKpis.data?.claims_to_check) > 0 ? "warn" : undefined}
-        />
-      </KpiRow>
-
-      <MyAdvances onManage={(id) => setSelected(id)} />
-
-      {watchRows.length > 0 && (
-        <Panel
-          title={tr("Ageing Watchlist")}
-          subtitle={tr(
-            "Open advances at or near the end of their own policy window. Chase these before they are reclassified to 4211.",
-          )}
-          className="mb-4"
-        >
-          <DataList
-            columns={watchColumns}
-            rows={watchRows}
-            error={watchError}
-            loading={watchLoading}
-            rowKey={(r) => r.regie_advance_id}
-            empty={{ title: tr("Nothing due") }}
-          />
-        </Panel>
-      )}
-
-      <DataList
-        {...list.table}
-        columns={columns}
-        rowKey={(r) => r.regie_advance_id}
-        onRowClick={(r) => setSelected(r.regie_advance_id)}
-        highlightRowKey={selected || list.focusId}
-        empty={{
-          title: tr("No advances"),
-          hint: tr("A cash advance is paid out by disbursing a payment request marked as one."),
-        }}
-      />
-
-      {selected && (
-        <Modal
-          open
-          size="wide"
-          onClose={() => setSelected(null)}
-          title={tr("Régie Advance")}
-          description={tr(
-            "Balance, retirement ledger, and the actions this advance's state allows.",
-          )}
-        >
-          <RegieDetail advanceId={selected} onChanged={refreshAll} />
-        </Modal>
-      )}
-    </section>
-  );
-}
+/* The two lists of Payments, each in its own file. */
+export { CashRequestsPage } from "./cash-requests";
+export { RegiePage } from "./cash-advances";

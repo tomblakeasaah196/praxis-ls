@@ -69,7 +69,7 @@ const stepsLeft = async (client, dn) =>
 /** Asked when it is sent for approval, when it is approved and when it is issued: a step may be reopened in between. */
 async function assertStepsDone(client, dn, actor = {}) {
   const left = await stepsLeft(client, dn);
-  if (left.length) rules.assertStepsDone(dn, left, { french: (await appLanguage(client, actor.user_id)) === "fr" });
+  if (left.length) rules.assertStepsDone(dn, left, { french: (await appLanguage(client, actor.user_id)) === "fr", ceo: actor.is_ceo === true });
 }
 
 /** Our signature on it: the last approver's, who lets the goods go. */
@@ -111,6 +111,7 @@ const nextVersion = paperCorrection({
   prefix: "delivery_note",
   name: "delivery note",
   moduleKey: events.MODULE,
+  eventKey: events.UNLOCKED,
   from: ["DELIVERED"],
   refused: rules.NOT_CORRECTED,
   // Who received it, and what they noted, is what the next version is signed for.
@@ -296,9 +297,10 @@ async function get(client, id, { lang = "en" } = {}) {
     ...dn,
     // What shows that the client has the goods, once it is delivered (BIL-10).
     proof,
-    // Who signed it for us and, when they did it online, for the client.
+    // Who signed it for us, and for the client: online, or by hand on a copy we confirmed.
     our_signature: signed.ours,
-    client_signature: signed.theirs,
+    client_signature: signed.theirs
+      || (await signature.filed(client, id, { copy: dn.signature_vault_id, name: dn.received_by_name, at: dn.status === "DELIVERED" ? dn.received_at : null })),
     // It cannot leave before we have signed it (paper-send).
     awaits_our_signature: dn.status === "ISSUED" && !signed.ours && (await signature.used(client)),
     // It is with the client, whichever button asked them.
@@ -738,7 +740,7 @@ async function dayIn(client) {
  * since, is left alone. One confirmed by hand without a signature gets it now,
  * and keeps the day it was delivered (BIL-10).
  */
-async function deliveredOnline(client, { id, requestId, signedByName = null, signedAt = null, reservations = null, closedBy = null }) {
+async function deliveredOnline(client, { id, requestId, signedByName = null, signedAt = null, reservations = null, byHand = false, closedBy = null }) {
   return atomically(client, async () => {
     const before = await repo.lockDN(client, id);
     const late = Boolean(before) && before.status === "DELIVERED" && deliveryProof.proofOf(before) !== deliveryProof.SIGNED;
@@ -755,10 +757,11 @@ async function deliveredOnline(client, { id, requestId, signedByName = null, sig
     });
     await emitEvent(client, {
       eventTypeKey: events.DELIVERED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: null,
-      payload: { signature_request_id: requestId, online: true, closed_by: closedBy },
+      payload: { signature_request_id: requestId, online: !byHand, closed_by: closedBy },
     });
     await audit(client, {
-      actorUserId: null, outsider: true, action: events.DELIVERED, moduleKey: events.MODULE, entityRef: ref(id), before, after,
+      // By hand, the act recorded here is ours: whoever confirmed the copy (SIG-27).
+      actorUserId: byHand ? closedBy : null, outsider: !byHand, action: events.DELIVERED, moduleKey: events.MODULE, entityRef: ref(id), before, after,
     });
     return after;
   });

@@ -46,7 +46,7 @@ const quotationService = require("../quotation/quotation.service");
 const quotationDocument = require("../quotation/quotation.document");
 const { tokenHash } = require("../quotation/quotation.send");
 const shipmentStart = require("../../sales/quote_request/quote_request.shipment-start");
-const { signingKit, declineReasons, chosenReason, langOf } = require("../../portal/portal_signing");
+const { signingKit, declineReasons, chosenReason, reasonShown, langOf } = require("../../portal/portal_signing");
 const { coarseUserAgent } = require("../../../services/signatures/mask");
 const { signingReady } = require("../../../services/signatures/tokens");
 const { emitEvent, audit } = require("../../../shared/events/emit");
@@ -228,7 +228,7 @@ async function open(c, { token, language = null, ip = null, ua = "", html = true
       valid_until: rules.isoDay(row.valid_until),
       sent_at: row.sent_at || null,
       answered_at: row.answered_at || null,
-      decline_reason: row.status === "REJECTED" ? row.decline_reason || null : null,
+      decline_reason: row.status === "REJECTED" ? await reasonShown(c, row, lang) : null,
       totals: data.totals ? { ht: Number(data.totals.service_ht) || 0, vat: Number(data.totals.vat_total) || 0, ttc: Number(data.totals.total_ttc) || 0 } : null,
       party: data.party ? { name: data.party.name } : null,
       contact: data.contact || null,

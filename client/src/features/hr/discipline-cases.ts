@@ -74,6 +74,8 @@ export type QueryDetail = {
   hr_query_id: string;
   employee_id: string;
   employee_name?: string | null;
+  /** Their employment has ended. */
+  employee_left?: boolean | null;
   subject: string;
   body: string;
   severity: string;
@@ -106,6 +108,7 @@ export type BasisQuery = {
 export type SanctionDetail = SanctionLite & {
   employee_id: string;
   employee_name?: string | null;
+  employee_left?: boolean | null;
   hr_query_id?: string | null;
   issued_by_name?: string | null;
   approved_by_name?: string | null;

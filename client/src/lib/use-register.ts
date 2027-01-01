@@ -54,7 +54,7 @@ export const REGISTER_PAGE = 50;
 export const PAGE_PARAM = "list_page";
 
 /** The page an address names, counted from 0. */
-const pageOf = (params: URLSearchParams) => Math.max(1, Math.trunc(Number(params.get(PAGE_PARAM))) || 1) - 1;
+export const pageOf = (params: URLSearchParams) => Math.max(1, Math.trunc(Number(params.get(PAGE_PARAM))) || 1) - 1;
 
 export function useRegister<T = Record<string, unknown>>(
   path: string | null,

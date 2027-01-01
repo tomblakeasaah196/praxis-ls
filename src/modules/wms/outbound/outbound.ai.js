@@ -11,7 +11,7 @@ module.exports = {
   screens: ["outbound"],
 
   reads: [
-    { key: "list_outbound", service: service.list, permission: { module: "MOD-36", action: "view" }, describe: "List outbound orders." },
+    { key: "list_outbound", service: service.list, permission: { module: "MOD-36", action: "view" }, describe: "List outbound orders. An order has its number (doc_number) once it is dispatched; until then it goes by its file and its client." },
     { key: "get_outbound", service: service.get, permission: { module: "MOD-36", action: "view" }, describe: "Get one outbound order by id." },
     { key: "list_outbound_lines", service: (c, p) => service.listLines(c, p.outbound_order_id), schema: asks({ outbound_order_id: idFrom("list_outbound") }), permission: { module: "MOD-36", action: "view" }, describe: "List the lines of an outbound order." },
   ],
@@ -39,7 +39,7 @@ module.exports = {
       schema: validator.schemas.aiStatus,
       permission: { module: "MOD-36", action: "edit" },
       confirm: true,
-      describe: "Advance an outbound order (CREATED → PICKING → PACKED → DISPATCHED, or CANCELLED).",
+      describe: "Advance an outbound order (CREATED → PICKING → PACKED → DISPATCHED, or CANCELLED). It takes its number when it is dispatched.",
     },
     {
       key: "add_outbound_line",

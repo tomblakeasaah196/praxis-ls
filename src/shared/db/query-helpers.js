@@ -403,7 +403,11 @@ async function appendLine(client, table, parent, data) {
   return insertOne(client, table, { ...data, line_no: rows[0] ? rows[0].line_no : 1 });
 }
 
+/** What somebody typed in a search box, for ILIKE: found anywhere in the text, `%` and `_` read as the letters they are. */
+const likeText = (typed) => `%${String(typed).trim().replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+
 module.exports = {
+  likeText,
   jsonbFields,
   insertOne, appendLine, updateOne, getById, page, listComplete,
   TOTAL_COL, figureCols, splitTotal, listed, sameList, focusFirst, resolveSort,

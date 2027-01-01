@@ -25,6 +25,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { EmailWindowFields } from "@/components/mail/email-window";
+import { SendRefused } from "@/components/mail/email-sender";
 import { useEmailWindow, type EmailOpening } from "@/components/mail/use-email-window";
 import { deliveryLines, type DeliveryPerson } from "./client-message-delivery";
 import { serverWords } from "@/lib/server-words";
@@ -174,7 +175,7 @@ function MessageForm({ message, opening, onClose, onSent }: { message: MessageTo
           copiesAbout={tr("With somebody in copy, or in a conversation, everybody ticked is on the same email. Otherwise each of them gets their own.")}
           disabled={busy}
         />
-        {error ? <ErrorState message={error} /> : null}
+        <SendRefused message={error} />
       </div>
     </Modal>
   );

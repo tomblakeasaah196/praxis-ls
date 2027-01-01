@@ -33,17 +33,9 @@ export function dayFirst(iso: string | null | undefined): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
 }
 
-/** The client's language when it is one we write in, else the reader's own. */
-export function emailLang(
-  clientLanguage: string | null | undefined,
-  readerLanguage: string | null | undefined,
-): EmailLang {
-  const pick = (v: string | null | undefined): EmailLang | null => {
-    const l = String(v ?? "").toLowerCase().slice(0, 2);
-    return l === "fr" ? "fr" : l === "en" ? "en" : null;
-  };
-  return pick(clientLanguage) ?? pick(readerLanguage) ?? "en";
-}
+/** The client's language when it is one we write in, else English: never the language of whoever writes. */
+export const emailLang = (clientLanguage: string | null | undefined): EmailLang =>
+  String(clientLanguage ?? "").toLowerCase().startsWith("fr") ? "fr" : "en";
 
 export type DateMove = {
   ref: string;

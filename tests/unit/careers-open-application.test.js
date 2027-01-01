@@ -193,7 +193,7 @@ describe("job alerts", () => {
     expect(careersRepo.subscribeAlert).not.toHaveBeenCalled();
   });
 
-  it("mints a 32-byte token and defaults an unknown locale to French", async () => {
+  it("mints a 32-byte token and defaults an unknown locale to English", async () => {
     jest
       .spyOn(careersRepo, "getSettings")
       .mockResolvedValue(settings({ alerts_enabled: true }));
@@ -204,7 +204,7 @@ describe("job alerts", () => {
     });
 
     const arg = careersRepo.subscribeAlert.mock.calls[0][1];
-    expect(arg.locale).toBe("fr");
+    expect(arg.locale).toBe("en");
     // base64url of 32 bytes — the same strength as a vacancy's public token,
     // because it is the same kind of thing: the only credential on an
     // unauthenticated action.

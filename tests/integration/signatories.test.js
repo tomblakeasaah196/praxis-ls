@@ -157,7 +157,8 @@ d("who may sign for a client (SIG-23, real Postgres)", () => {
     expect(sent.at(-1).to).toBe(`paul.${tag}@client.test`);
     await link.resendCode(c, { token, fullName: typed });
 
-    await finish(token, typed);
+    // The code that verifies it reads as it is printed, in groups of four.
+    expect((await finish(token, typed)).signature.verify_code).toMatch(/^\w{4}-\w{4}-\w{4}$/);
     expect(await one("SELECT status, answered_by_name, answered_by_email FROM quotation WHERE quotation_id = $1", [id])).toEqual({
       status: "ACCEPTED", answered_by_name: DIRECTOR.full_name, answered_by_email: DIRECTOR.email,
     });
@@ -191,10 +192,43 @@ d("who may sign for a client (SIG-23, real Postgres)", () => {
     await signatories.add(c, { party: { kind: "client", id: clientId }, data: { full_name: "Store Keeper", email: `store.${tag}@client.test`, papers: ["DELIVERY_NOTE"] }, actor: { user_id: staff } });
     expect((await refuses(ask())).code).toBe("SIGNATORY_NEEDED");
 
-    const request = await ask({ signatory: DIRECTOR });
+    // Somebody listed is not enough: whoever the link goes to has to be one of them, the second as well as the first.
+    const director = { party_kind: "COUNTERPARTY", source: "ON_FILE", source_ref: "client_contact:x", full_name: "elodie ngo bassong", email: CONTACT, language: "en" };
+    const refusal = await ask({ signatory: DIRECTOR }).catch((e) => e);
+    expect(refusal).toMatchObject({ code: "SIGNER_NOT_LISTED", status: 422, message: expect.stringContaining("Peter Example is not on the list") });
+    await signatories.name(c, { entityRef: ref, docType: "TRANSIT_ORDER", person: DIRECTOR, actor: { user_id: staff } });
+    const second = { ...director, full_name: "Second Example", email: `second.${tag}@client.test` };
+    expect((await refuses(ask({ parties: [director, second] }))).code).toBe("SIGNER_NOT_LISTED");
+    // The company's own mailbox is nobody's name: a person on the list signs from it.
+    const { name: company } = await one("SELECT name FROM client_master WHERE client_id = $1", [clientId]);
+    await expect(ask({ parties: [{ ...director, source_ref: `client_master:${clientId}`, full_name: company }] })).resolves.toMatchObject({ requires_signatory: true });
+    // Off the list since it was made: their link is not emailed.
+    expect(await signatories.name(c, { entityRef: ref, docType: "TRANSIT_ORDER", person: { full_name: second.full_name, email: second.email }, actor: { user_id: staff } })).toMatchObject({ needed: false, people: [{}, {}] });
+    const chain = await ask({ parties: [second, director] });
+    const other = await ask({ parties: [director, second] });
+    const gone = (await signatories.list(c, { kind: "client", id: clientId })).find((p) => p.email === second.email);
+    await signatories.change(c, { party: { kind: "client", id: clientId }, id: gone.signatory_id, patch: { is_active: false }, actor: { user_id: staff } });
+    expect((await refuses(requests.dispatch(c, { id: chain.request_id, actor: { user_id: staff }, sendEmail: async () => {} }))).code).toBe("SIGNER_NOT_LISTED");
+    // The same person next in a chain: the one before them signs, and that signature stands.
+    await requests.dispatch(c, { id: other.request_id, actor: { user_id: staff }, sendEmail: null });
+    const first = await requests.remintSignToken(c, { partyId: other.parties[0].party_id });
+    sent.length = 0;
+    await signing.sendOtp(c, { token: first.token, fullName: DIRECTOR.full_name });
+    await signing.verifyOtp(c, { token: first.token, code: sent[0].code });
+    const on = [];
+    await signing.complete(c, { token: first.token, presetCode: "STAMP", fullName: DIRECTOR.full_name, sendEmail: async (m) => { on.push(m.party.email); } });
+    expect((await c.query("SELECT status FROM signature_party WHERE request_id = $1 ORDER BY sequence_no", [other.request_id])).rows).toEqual([{ status: "SIGNED" }, { status: "SENT" }]);
+    expect(on).toEqual([second.email]);
+    await later();
+
+    const request = await ask({ parties: [director] });
     await requests.dispatch(c, { id: request.request_id, actor: { user_id: staff }, sendEmail: null });
     const { token } = await requests.remintSignToken(c, { partyId: request.parties[0].party_id });
     expect((await signing.resolve(c, { token })).signer).toMatchObject({ listed_only: true });
+    // No name, no code: nobody can say whose it is, whatever the page did.
+    sent.length = 0;
+    for (const fullName of [undefined, null, "", "  ", "P"]) expect(await refuses(signing.sendOtp(c, { token, fullName }))).toEqual({ code: "NAME_REQUIRED", status: 422 });
+    expect(sent).toEqual([]);
     expect((await refuses(signing.sendOtp(c, { token, fullName: "Store Keeper" }))).code).toBe("NOT_AUTHORISED_SIGNATORY");
     sent.length = 0;
     await signing.sendOtp(c, { token, fullName: DIRECTOR.full_name });

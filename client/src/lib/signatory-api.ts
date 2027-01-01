@@ -2,7 +2,7 @@
  * Who may sign for a client or a lead (SIG-23): the list on Client 360 and Lead
  * 360, and what a Send window is told about the paper it sends.
  */
-import type { PartySignatoryInput, PartySignatoryPaper, PartySignatoryPatch } from "@shared";
+import type { NamedSignatory, PartySignatoryInput, PartySignatoryPaper, PartySignatoryPatch } from "@shared";
 import { tenant } from "./api-client";
 
 export type SignatoryParty = "client" | "lead";
@@ -25,6 +25,10 @@ export type WhoMaySign = {
   company: string;
   people: Pick<Signatory, "signatory_id" | "full_name" | "role" | "email">[];
 } | null;
+
+/** One press beside somebody who may not sign this kind of paper yet. Answers who may now. */
+export const nameSignatory = (paper: { entity_ref: string; doc_type: string }, signatory: NamedSignatory) =>
+  tenant<WhoMaySign>("/signature-requests/signatories", { method: "POST", body: { ...paper, signatory } });
 
 const at = (party: SignatoryParty, id: string) => `/${party === "client" ? "clients" : "leads"}/${encodeURIComponent(id)}/signatories`;
 

@@ -104,6 +104,17 @@ describe("jobTitlesOf", () => {
 });
 
 describe("TrainingSessionPage", () => {
+  it.each([
+    ["SCHEDULED", "Scheduled"],
+    ["LIVE", "Live"],
+    ["DONE", "Done"],
+    ["CANCELLED", undefined],
+  ])("%s: where it is on its road", async (status, step) => {
+    renderSession({ status });
+    await screen.findByRole("heading", { name: "Forklift Safety" });
+    expect(document.querySelector('[aria-current="step"]')?.textContent).toBe(step);
+  });
+
   it("shows what the session is and every participant", async () => {
     renderSession();
     expect(await screen.findByRole("heading", { name: "Forklift Safety" })).toBeInTheDocument();

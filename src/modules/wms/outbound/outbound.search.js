@@ -1,5 +1,5 @@
 /**
- * ⌘K search provider: outbound orders by client or file (MOD-36). An order has no number of its own.
+ * ⌘K search provider: outbound orders by number, client or file (MOD-36).
  *
  * Gated on the module's `view` grant by the search service, run on the
  * request's LIVE or TEST connection, bounded by the service's limit
@@ -7,18 +7,22 @@
  */
 "use strict";
 const { recordProvider } = require("../../../services/search/provider.js");
+const unnumbered = require("../../../shared/records/unnumbered-paper");
 
 module.exports = recordProvider({
   type: "outbound",
   module: "MOD-36",
   label: { en: "Outbound orders", fr: "Ordres de sortie" },
   route: "/wms/outbound",
-  from: `outbound_order o
-         LEFT JOIN dossier_visible d ON d.dossier_id = o.dossier_id
-         LEFT JOIN client_master c ON c.client_id = COALESCE(o.client_id, d.client_id)`,
-  columns: ["o.outbound_order_id", "c.name", "d.ref"],
-  // Its reference is the start of its id, as its list writes it.
-  select: "o.outbound_order_id AS id, '#' || left(o.outbound_order_id::text, 8) AS ref, c.name AS title, d.ref AS sub, o.status AS status",
-  order: "o.created_at DESC",
+  from: `outbound_order t
+         LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
+         LEFT JOIN client_master c ON c.client_id = COALESCE(t.client_id, d.client_id)`,
+  // The start of its id was its reference until 01/01/2027: whoever wrote one down still finds the order.
+  columns: ["t.doc_number", "c.name", "d.ref", "t.outbound_order_id"],
+  select:
+    `t.outbound_order_id AS id, t.doc_number AS ref, COALESCE(t.doc_number, ${unnumbered.nameOf("outbound")}) AS title, ` +
+    `COALESCE(t.doc_number, ${unnumbered.nameOf("outbound", "fr")}) AS title_fr, ` +
+    "CASE WHEN t.doc_number IS NOT NULL THEN concat_ws(' · ', c.name, d.ref) END AS sub, t.status AS status",
+  order: "t.created_at DESC",
   url: (r) => `/wms/outbound/${encodeURIComponent(r.id)}`,
 });

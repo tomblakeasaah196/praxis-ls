@@ -51,7 +51,7 @@ const BLOCK_GATE = {
   credit_notes: { module: "MOD-51", name: "Credit notes" },
   collections: { module: "MOD-09", name: "Collections" },
   costings: { module: "MOD-46", name: "Costing" },
-  cash_requests: { module: "MOD-49", name: "Cash requests" },
+  cash_requests: { module: "MOD-49", name: "Payment requests" },
   supplier_invoices: { module: "MOD-61", name: "Supplier invoices" },
 };
 

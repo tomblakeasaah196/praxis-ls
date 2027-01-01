@@ -69,6 +69,14 @@ test("it is not sent for approval, and the refusal names the steps and the way t
   expect(row.approval_state).toBeNull();
 });
 
+test("the CEO is told how to let it through, not to ask the CEO", async () => {
+  await expect(notes.submitForApproval(client(), { id: ID, actor: CEO })).rejects.toMatchObject({
+    code: "STEPS_NOT_DONE",
+    message: "These steps come before the goods leave and are not done yet: Duties & taxes paid, Carrier release. Finish them on the operations file, or open the delivery note and press Let It Through.",
+  });
+  expect(executor.start).not.toHaveBeenCalled();
+});
+
 test("the steps are named in the reader's language", async () => {
   mockLanguage = "fr";
   await expect(submit()).rejects.toThrow("not done yet: Droits et taxes payés, Mainlevée de la compagnie. Finish");

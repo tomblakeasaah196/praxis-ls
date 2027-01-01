@@ -234,6 +234,8 @@ export const locationLabel = (l?: WarehouseLocation) =>
 /* ── Outbound (pick / pack / dispatch) ── */
 export type OutboundOrder = {
   outbound_order_id: string;
+  /** Its number, which its release gives it (D1): null until it is dispatched. */
+  doc_number?: string | null;
   dossier_id?: string | null;
   client_id?: string | null;
   status: string; // CREATED | PICKING | PACKED | DISPATCHED | CANCELLED

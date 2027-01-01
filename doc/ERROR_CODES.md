@@ -100,6 +100,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `APPLICATION_HAS_NO_CLIENT` | 409 | — |
 | `APPLICATION_LOCKED` | 409 | — |
 | `APPLICATION_NOT_SUBMITTED` | 409 | — |
+| `APPROVAL_LOST` | — | — |
 | `APPROVAL_NEEDED` | 422 | — |
 | `APPROVAL_PENDING` | 422 | — |
 | `ARCHIVED_RETENTION` | 409 | — |
@@ -213,7 +214,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BOXES_ALWAYS_PRINT` | — | — |
 | `BRANDING_READ_SLOW` | 500 | — |
 | `BREACHED_PASSWORD` | 422 | — |
-| `BUDGET_EXHAUSTED` | 422 | — |
+| `BUDGET_EXHAUSTED` | — | — |
 | `BUNDLE_TOO_LARGE` | 413 | — |
 | `CALLEE_BUSY` | 409 | — |
 | `CALLEE_DND` | 409 | — |
@@ -565,6 +566,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LETTER_AWAITING_APPROVAL` | 409 | — |
 | `LIMIT_REACHED` | 422 | — |
 | `LINE_ACCOUNT_REQUIRED` | 422 | — |
+| `LINE_ALREADY_BILLED` | — | — |
 | `LINE_COUNT_MISMATCH` | 422 | — |
 | `LINE_HAS_CLAIMS` | — | — |
 | `LINE_NEEDS_CHARGE` | 422 | — |
@@ -812,6 +814,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SERVICE_TYPE` | 422 | — |
 | `NO_SHARE` | — | — |
 | `NO_SIGNATORIES` | 422 | — |
+| `NO_SIGNATORY_LIST` | 422 | — |
 | `NO_SIGNATURE_ON_FILE` | — | — |
 | `NO_SIGNED_COPY` | 422 | — |
 | `NO_SLUG` | 422 | — |
@@ -1110,6 +1113,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RESTORE_NOT_SUPPORTED` | 422 | — |
 | `RESULT_SET_TOO_LARGE` | 500 | — |
 | `RETIRED_FIELD` | 422 | — |
+| `RETURN_CLOSED` | 409 | — |
+| `RETURN_NOT_APPROVED` | 409 | — |
 | `RETURN_TOO_HIGH` | — | — |
 | `REVIEWS_INCOMPLETE` | 422 | — |
 | `REVISION_OPEN` | 409 | — |
@@ -1188,6 +1193,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SIGNATORY_NEEDED` | 422 | — |
 | `SIGNATURE_REQUIRED` | 409 | — |
 | `SIGNER_IDENTITY_NOT_ACCEPTED` | — | — |
+| `SIGNER_NOT_LISTED` | — | — |
 | `SIGNING_CLOSED` | 409 | — |
 | `SIGNING_INCOMPLETE` | 409 | — |
 | `SIGNING_NOT_STARTED` | 409 | — |

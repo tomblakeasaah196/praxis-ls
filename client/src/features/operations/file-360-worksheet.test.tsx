@@ -79,6 +79,17 @@ describe("the buttons of an operations file", () => {
     expect(screen.getByText("This file can be completed.")).toBeInTheDocument();
   });
 
+  it.each([
+    ["OPEN", "Open"],
+    ["IN_PROGRESS", "In Progress"],
+    ["COMPLETED", "Completed"],
+    ["CANCELLED", null],
+  ])("%s: where it is on its road", async (status, step) => {
+    show({ ...FILE, status });
+    await screen.findByRole("heading", { level: 1, name: "OPS-2027-0001" });
+    expect(document.querySelector('[aria-current="step"]')?.textContent ?? null).toBe(step);
+  });
+
   it("with no milestones: start it", async () => {
     show({ ...FILE, status: "OPEN", milestone_total: 0, milestone_done: 0, milestone_left: 0 });
     expect((await offered())[0]).toBe("Start the File");

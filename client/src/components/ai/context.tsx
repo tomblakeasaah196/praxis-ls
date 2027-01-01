@@ -297,8 +297,8 @@ const AREA_STARTERS: Record<string, Suggestion[]> = {
       prompt: "Which files are running over their costing estimate?",
     },
     {
-      label: "Open Cash Requests",
-      prompt: "What cash requests are open, and what are they for?",
+      label: "Open Payment Requests",
+      prompt: "What payment requests are open, and what are they for?",
     },
   ],
   hr: [

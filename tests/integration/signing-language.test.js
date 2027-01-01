@@ -62,6 +62,14 @@ d("the language a client is asked to sign in (SIG-24)", () => {
     expect(await asked("TRANSIT_ORDER", contact())).toBe("fr");
   });
 
+  test("a supplier asked to sign: their contact's language, then the supplier's", async () => {
+    const { supplier_id: supplier } = await one("INSERT INTO supplier_master (name, preferred_language) VALUES ('Supplier Example', 'fr') RETURNING supplier_id");
+    const { contact_id: theirs } = await one("INSERT INTO supplier_contact (supplier_id, name, email, language) VALUES ($1, 'Sam Example', 'sam@example.test', 'en') RETURNING contact_id", [supplier]);
+    await c.query("DELETE FROM paper_language");
+    expect(await asked("PURCHASE_ORDER", { source_ref: `supplier_master:${supplier}` }, crypto.randomUUID())).toBe("fr");
+    expect(await asked("PURCHASE_ORDER", { source_ref: `supplier_contact:${theirs}` }, crypto.randomUUID())).toBe("en");
+  });
+
   test("every kind of paper is answered, one nobody can find in English", async () => {
     await c.query("DELETE FROM paper_language");
     const { COUNTERPARTY_SQL } = require("../../src/modules/vault/signature_request/signature_request.candidates");

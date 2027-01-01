@@ -6,7 +6,8 @@
  *                  role) that something awaits their approval. Fires when a chain
  *                  opens (executor.start) and when it advances a step (executor.act).
  *   onOutcome    → tells whoever asked for it that it was approved/rejected.
- *   onReopened   → tells whoever approved it that it was unlocked to be changed.
+ *   onReopened   → tells whoever approved it, and whoever works from it, that it
+ *                  was unlocked to be changed.
  *
  * Category is "approvals", so it honours each recipient's per-channel preference
  * (in-app and email by default since 23/12/2026: somebody is waiting). EVERYTHING here is best-effort:
@@ -18,21 +19,36 @@
 
 const { logger } = require("../../config/logger");
 const recordLabel = require("../../shared/notifications/record-label");
+const { workingFrom } = require("../../shared/notifications/paper-people");
 const { moneyText } = require("../../shared/text/figures");
 const { acrossTheWall } = require("../../shared/db/viewer");
 
-/** "invoice:9f8c…" → "invoice 9f8c" (type + short id). */
-function shortEntity(entityRef) {
-  const [type, id] = String(entityRef || "").split(":");
-  if (!type) return "request";
-  const label = type.replace(/_/g, " ");
-  const shortId = id && id.length > 8 ? id.slice(0, 8) : id;
-  return shortId ? `${label} ${shortId}` : label;
-}
-const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** "Quotation QT-2026-0042, Acme", and only what it is when it cannot be read: never its id (APP-55). */
+const whole = (resolved, entityRef) => {
+  if (resolved) return `${resolved.noun} ${recordLabel.describe(resolved)}`;
+  const kind = recordLabel.fallbackRef(entityRef);
+  const noun = recordLabel.nounOf(entityRef);
+  // "An invoice is awaiting your approval", where there is not even a number.
+  return !/\d/.test(kind) && noun ? cap(noun.a[0]) : kind || "A request";
+};
+/** The same after "Your": "quotation QT-2026-0042". */
+const yours = (resolved, entityRef) => {
+  const said = resolved ? `${resolved.noun} ${resolved.label}` : recordLabel.fallbackRef(entityRef) || "request";
+  return said.charAt(0).toLowerCase() + said.slice(1);
+};
 
-/** "Cash count: Treasury account 1a2b3c4d": what is decided, then the record. A change's summary names both, and is said once. */
-const subjectOf = (label, what) => (label && !what.includes(label) ? `${label}: ${what}` : what);
+/**
+ * What is decided, then the record: "Costing unlock request: SLS-CST-2026-0004,
+ * Acme". A record that says what is decided ("Cash count CC-2026-0001", a change
+ * and its summary) is said once, and so is a decision on one that cannot be read.
+ */
+function subjectOf(label, resolved, entityRef) {
+  const what = whole(resolved, entityRef);
+  if (!label || what.includes(label)) return what;
+  if (!resolved) return /\d/.test(what) ? `${label}: ${what}` : label;
+  return `${label}: ${recordLabel.named(resolved)}`;
+}
 
 /**
  * How an approval notification travels, the same for every one of them.
@@ -70,9 +86,8 @@ function delivery(client, entityRef) {
 const fmtAmount = (x) => (Number(x) > 0 ? moneyText(x) : null);
 
 /**
- * What a person can act on, for the records where a short id is not enough.
- * A LEAVE request says who and when (meeting 03/12/2026, B-07): "Leave
- * allowance 1a2b3c4d is awaiting your approval" told HR nothing. Null for
+ * What a person can act on, for the records where a name is not enough.
+ * A LEAVE request says who and when (meeting 03/12/2026, B-07). Null for
  * everything else, and on any failure: the generic line still goes out.
  */
 async function describeEntity(client, entityRef) {
@@ -118,13 +133,10 @@ async function onTaskOpened(client, {
     const recipients = userId ? [userId] : Array.isArray(given) && given.length ? given : await repo.roleRecipients(client, roleId);
     const amt = fmtAmount(amountXaf);
     const described = await describeEntity(client, entityRef);
-    // The record by its reference and name ("Quotation QT-2026-0042, Acme"), and
-    // by type and short id only when it cannot be read (record-label.js).
     const resolved = described ? null : await recordLabel.resolve(client, entityRef);
-    const what = resolved ? `${resolved.noun} ${recordLabel.describe(resolved)}` : cap(shortEntity(entityRef));
     // A colon, never a dash (CLAUDE.md rule six): the bell is copy a tenant reads.
     const waiting = reminder ? "is still awaiting your approval" : "is awaiting your approval";
-    const subject = subjectOf(label, what);
+    const subject = subjectOf(label, resolved, entityRef);
     const body = described
       ? `${described} It ${waiting}.`
       : `${subject} ${waiting}${amt && !subject.includes(amt) ? `: ${amt}` : ""}.`;
@@ -169,7 +181,7 @@ async function onStep(client, { entityRef, actorUserId = null, nextRoleId = null
     const requester = await repo.requesterFor(client, entityRef);
     if (!requester || String(requester) === String(actorUserId || "")) return 0;
     const resolved = await recordLabel.resolve(client, entityRef);
-    const what = resolved ? `${resolved.noun.toLowerCase()} ${resolved.label}` : shortEntity(entityRef);
+    const what = yours(resolved, entityRef);
     const holder = await holderOf(client, { roleId: nextRoleId, userId: nextUserId });
     const who = holder && (holder.isRole ? `the ${holder.name}` : holder.name);
     await service.notify(client, {
@@ -240,7 +252,7 @@ async function onOutcome(client, { entityRef, approved, actorUserId = null, note
     if (actorUserId) people.delete(String(actorUserId)); // not about their own decision
     if (!people.size) return 0;
     const resolved = await recordLabel.resolve(client, entityRef);
-    const what = resolved ? `${resolved.noun.toLowerCase()} ${resolved.label}` : shortEntity(entityRef);
+    const what = yours(resolved, entityRef);
     const back = !approved && COMES_BACK.has(String(entityRef).split(":")[0]);
     for (const userId of people) {
       await service.notify(client, {
@@ -264,33 +276,39 @@ async function onOutcome(client, { entityRef, approved, actorUserId = null, note
 }
 
 /**
- * A paper they approved was opened again to be changed (CST-17): whoever approved
- * it last is told, with the reason, since what they approved is no longer what
- * leaves. It comes back to its chain once it is corrected. Nobody is told of a
- * paper no one approved, nor of their own unlocking.
+ * A paper was opened again to be changed (CST-17, TRO-20). Told, with the
+ * reason: whoever approved it last, since what they approved is no longer what
+ * leaves, and whoever works from it, since it must not be used until it comes
+ * back (paper-people.js, `workingFrom`). Each once, and nobody of their own
+ * unlocking.
  */
-async function onReopened(client, { entityRef, eventKey, actorUserId = null, reason = null }) {
+async function onReopened(client, { entityRef, eventKey, actorUserId = null, reason = null, sentBy = null }) {
   try {
     const { rows } = await client.query(
       "SELECT acted_by FROM approval_task WHERE entity_ref = $1 AND status = 'APPROVED' AND acted_by IS NOT NULL ORDER BY acted_at DESC NULLS LAST LIMIT 1",
       [entityRef],
     );
-    const approver = rows && rows[0] ? rows[0].acted_by : null;
-    if (!approver || String(approver) === String(actorUserId || "")) return 0;
+    const same = (a, b) => String(a || "") === String(b || "");
+    const approver = rows && rows[0] && !same(rows[0].acted_by, actorUserId) ? rows[0].acted_by : null;
+    const team = (await workingFrom(client, { entityRef, sentBy, except: actorUserId })).filter((id) => !same(id, approver));
+    if (!approver && !team.length) return 0;
     const resolved = await recordLabel.resolve(client, entityRef);
-    const noun = resolved ? resolved.noun : cap(String(entityRef).split(":")[0].replace(/_/g, " "));
-    const what = resolved ? `${noun} ${recordLabel.describe(resolved)}` : noun;
-    await require("../../modules/notification/notification.service").notify(client, {
-      userId: approver,
+    const noun = recordLabel.kindOf(entityRef);
+    const what = whole(resolved, entityRef);
+    const why = reason ? ` Reason: ${ended(String(reason).trim())}` : "";
+    const tell = (userId, body, variant = null) => require("../../modules/notification/notification.service").notify(client, {
+      userId,
       eventTypeKey: eventKey,
       title: `${noun} unlocked`,
-      body: `${what} was opened again to be changed, after your approval.${reason ? ` Reason: ${ended(String(reason).trim())}` : ""}`,
+      body,
       entityRef,
       category: "approvals",
-      about: { actorUserId, note: reason },
+      about: { actorUserId, note: reason, ...(variant ? { variant } : {}) },
       ...delivery(client, entityRef),
     });
-    return 1;
+    if (approver) await tell(approver, `${what} was opened again to be changed, after your approval.${why}`);
+    for (const userId of team) await tell(userId, `${what} was opened again to be changed.${why}`, "team");
+    return (approver ? 1 : 0) + team.length;
   } catch (err) {
     logger.error({ err, entityRef }, "[notify-approvals] onReopened failed");
     return 0;
@@ -306,8 +324,7 @@ async function onOverdue(client, { userId, entityRef, label = null, url = null, 
     if (!userId) return 0;
     const service = require("../../modules/notification/notification.service");
     const resolved = await recordLabel.resolve(client, entityRef);
-    const what = resolved ? `${resolved.noun} ${recordLabel.describe(resolved)}` : cap(shortEntity(entityRef));
-    const subject = subjectOf(label, what);
+    const subject = subjectOf(label, resolved, entityRef);
     const holder = await holderOf(client, { roleId, userId: assignedUserId });
     const who = holder && (holder.isRole ? `the ${holder.name}` : holder.name);
     await service.notify(client, {

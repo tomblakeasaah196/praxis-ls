@@ -11,6 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { behindDots } from "@/test/behind-dots";
 import { choose } from "@/test/choose";
 
 import { apiClientMock, authContextMock, many, registerOf, renderScreen } from "@/test/screen-harness";
@@ -30,7 +31,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 import * as apiClient from "@/lib/api-client";
 import * as api from "@/lib/costing-api";
 import { MyRequestsPage } from "./my-requests";
-import { RegieDetail } from "@/features/costing/regie-detail";
+import { CashAdvance360 } from "@/features/costing/cash-advance-360";
 import { CashRequest360 } from "@/features/costing/cash-request-360";
 
 const MY_REQUEST = {
@@ -81,6 +82,17 @@ describe("My Requests: payment", () => {
     expect(paths.some((p) => p.startsWith("/payment-requests/mine"))).toBe(true);
     expect(paths.some((p) => p.startsWith("/cash-requests"))).toBe(false);
     spy.mockRestore();
+  });
+
+  it("brings the requests past the fiftieth when they are asked for", async () => {
+    const user = userEvent.setup();
+    renderScreen(<MyRequestsPage />, {
+      path: "/workspace/my-requests",
+      routes: { "/payment-requests/mine/kpis": {}, "/payment-requests/mine": registerOf(many(61, (n) => ({ ...MY_REQUEST, cash_request_id: `cr-${n}`, doc_number: `PR-2026-1${n}` }))) },
+    });
+    expect((await screen.findAllByText("PR-2026-1050")).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: "Load More" }));
+    expect((await screen.findAllByText("PR-2026-1061")).length).toBeGreaterThan(0);
   });
 
   it("opens the cash advances the person holds on their own sub-tab", async () => {
@@ -199,7 +211,7 @@ describe("the requester's own justification (15570)", () => {
   });
 });
 
-describe("a holder's own advance (RegieDetail with the My Requests port)", () => {
+describe("a holder's own advance (CashAdvance360 with the My Requests port)", () => {
   beforeEach(() => vi.clearAllMocks());
 
   const routes = {
@@ -209,18 +221,19 @@ describe("a holder's own advance (RegieDetail with the My Requests port)", () =>
   };
 
   it("offers a receipt and a cash return, never Finance's query, write-off or un-age", async () => {
-    renderScreen(<RegieDetail advanceId="r-1" port={api.MY_ADVANCES} />, { routes });
+    renderScreen(<CashAdvance360 id="r-1" port={api.MY_ADVANCES} />, { routes });
     expect(await screen.findByRole("button", { name: "Justify" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Return Unspent Cash" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Query" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Write off" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cash advance actions" }));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Return Unspent Cash"]);
+    // The printed paper is Finance's as well.
+    expect(screen.queryByRole("button", { name: "View" })).not.toBeInTheDocument();
   });
 
   it("declares cash returned to a box for Finance to confirm, with no date of its own", async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(apiClient, "tenant");
-    renderScreen(<RegieDetail advanceId="r-1" port={api.MY_ADVANCES} />, { routes });
-    await user.click(await screen.findByRole("button", { name: "Return Unspent Cash" }));
+    renderScreen(<CashAdvance360 id="r-1" port={api.MY_ADVANCES} />, { routes });
+    await behindDots(user, "Cash advance actions", "Return Unspent Cash");
     choose(await screen.findByLabelText(/^cash box/i), "box-1");
     await user.type(screen.getByLabelText(/^amount/i), "30000");
     // The holder declares; the posting date is Finance's, on confirmation.
@@ -241,11 +254,12 @@ describe("a holder's own advance (RegieDetail with the My Requests port)", () =>
     const user = userEvent.setup();
     const spy = vi.spyOn(apiClient, "tenant");
     const uploadFile = apiClient.uploadFile as ReturnType<typeof vi.fn>;
-    renderScreen(<RegieDetail advanceId="r-1" port={api.MY_ADVANCES} />, { routes });
+    renderScreen(<CashAdvance360 id="r-1" port={api.MY_ADVANCES} />, { routes });
     await user.click(await screen.findByRole("button", { name: "Justify" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/^amount/i), "20000");
-    choose(within(dialog).getByLabelText(/^operations file/i), "d-7");
+    await user.click(within(dialog).getByLabelText(/^operations file/i));
+    await user.click(await screen.findByRole("option", { name: /OPS-2026-0007/ }));
     await user.upload(
       within(dialog).getByLabelText("Attach the receipt or invoice"),
       new File([new Uint8Array(512)], "taxi.pdf", { type: "application/pdf" }),
@@ -266,16 +280,17 @@ describe("a holder's own advance (RegieDetail with the My Requests port)", () =>
 
   it("will not submit a receipt with no document attached", async () => {
     const user = userEvent.setup();
-    renderScreen(<RegieDetail advanceId="r-1" port={api.MY_ADVANCES} />, { routes });
+    renderScreen(<CashAdvance360 id="r-1" port={api.MY_ADVANCES} />, { routes });
     await user.click(await screen.findByRole("button", { name: "Justify" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/^amount/i), "20000");
-    choose(within(dialog).getByLabelText(/^operations file/i), "d-7");
+    await user.click(within(dialog).getByLabelText(/^operations file/i));
+    await user.click(await screen.findByRole("option", { name: /OPS-2026-0007/ }));
     expect(within(dialog).getByRole("button", { name: "Submit for Checking" })).toBeDisabled();
   });
 
   it("shows what is waiting for Finance, and gives the holder no way to confirm it", async () => {
-    renderScreen(<RegieDetail advanceId="r-1" port={api.MY_ADVANCES} />, {
+    renderScreen(<CashAdvance360 id="r-1" port={api.MY_ADVANCES} />, {
       routes: {
         ...routes,
         "/regie/mine/r-1": {

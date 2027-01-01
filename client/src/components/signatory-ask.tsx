@@ -6,6 +6,8 @@
  * address. So the window says who they are; when there is nobody yet it asks for
  * one, right there, filled in from the contact the paper is sent to. The person
  * named is listed for this kind of paper only: the Signatories tab says more.
+ * When the person it goes to is not one of them it says so too, with one button:
+ * they can still pass it on to somebody who is.
  *
  *   const signer = useSignatoryAsk(defaults.signatories, contact);
  *   <SignatoryAsk ask={signer} />
@@ -14,6 +16,7 @@
  *   send({ ...body, ...named });   // `signatory`, or nothing to name
  */
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Field } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { tr, tv } from "@/lib/i18n";
@@ -47,6 +50,19 @@ export function SignatoryAsk({ ask, disabled }: { ask: SignatoryAskState; disabl
           <p className="text-sm text-muted-foreground">{tr("Nobody is listed yet. Name the person the client says can sign.")}</p>
         )}
       </Field>
+      {ask.stranger && !ask.asking ? (
+        <Callout
+          tone="warn"
+          title={tr("Not on the list of who may sign")}
+          action={
+            <Button size="sm" variant="outline" disabled={disabled} onClick={ask.addStranger}>
+              {tr("Add to Who May Sign")}
+            </Button>
+          }
+        >
+          {tv("{{name}} receives this email and cannot sign it. Add them, or they pass it on to a person above.", { name: ask.stranger.full_name })}
+        </Callout>
+      ) : null}
       {ask.asking ? (
         <div className="grid gap-2 sm:grid-cols-2">
           <Field label={tr("Full Name")} required error={errors.full_name}>

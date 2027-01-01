@@ -238,25 +238,61 @@ describe("the language each person is asked in", () => {
   });
 
   /** SIG-23: a paper nobody could sign does not leave; the window asks for the person first. */
-  it("asks who may sign when nobody is listed, and the request names them", async () => {
-    const user = userEvent.setup();
+  const listed = (people: object[] = [], needed = !people.length) => ({ needed, company: "Client Example", people });
+  const offer = (over: object, more: Record<string, unknown> = {}) =>
     show(<SendForSignatureModal open entityRef={REF} docType="OTHER_PAPER" onClose={() => {}} onSent={() => {}} />, undefined, { request_id: "r-1", parties: [] } as never, {
       "/signature-requests/candidates": {
         counterparty: { party_id: "c", party_name: "Client Example", party_language: null, signatories: [person(1, "Peter Example", "en", true)] },
-        signatories: { needed: true, company: "Client Example", people: [] },
-        internal: [], signed_by_us: true, message: null, can_override: true, max_overrides: 1,
+        internal: [], signed_by_us: true, message: null, can_override: true, max_overrides: 1, ...over,
       },
+      ...more,
+    });
+  const AWA = { signatory_id: "s-1", full_name: "Awa Example", role: null, email: "awa@example.test" };
+
+  it("asks who may sign when it goes to the company's mailbox and nobody is listed, and the request names them", async () => {
+    const user = userEvent.setup();
+    offer({
+      counterparty: { party_id: "c", party_name: "Client Example", party_language: null, signatories: [{ ...person(1, "Client Example", "en", true), source_ref: "client_master:c" }] },
+      signatories: listed(),
     });
     const ask = await screen.findByRole("region", { name: "Who May Sign" });
     const name = within(ask).getByRole("textbox", { name: /Full Name/ });
-    expect(name).toHaveValue("Peter Example");
-    await user.clear(name);
+    expect(name).toHaveValue("");
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect(ask).toHaveTextContent("Their full name is required.");
     expect(h.sent).toEqual([]);
     await user.type(name, "Awa Example");
     await user.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(h.bodies["/signature-requests"]).toMatchObject({ signatory: { full_name: "Awa Example", role: null, email: "p1@example.test" } }));
+  });
+
+  it("somebody who may not sign is said to be so before it leaves, and one button lists them", async () => {
+    const user = userEvent.setup();
+    offer({ signatories: listed() }, { "/signature-requests/signatories": listed([{ ...AWA, full_name: "Peter Example" }]) });
+    expect(await screen.findByText("Not on the List of Who May Sign")).toBeInTheDocument();
+    expect(screen.getByText(/This cannot be sent yet: Peter Example may not sign it/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Add to Who May Sign" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+    expect(h.bodies["/signature-requests/signatories"]).toEqual({ entity_ref: REF, doc_type: "OTHER_PAPER", signatory: { full_name: "Peter Example", role: null, email: "p1@example.test" } });
+    expect(screen.queryByText("Not on the List of Who May Sign")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(h.bodies["/signature-requests"]).toMatchObject({ parties: [{ full_name: "Peter Example" }] }));
+  });
+
+  it("the person who may sign is the one chosen, and a second one who may not stops it again", async () => {
+    const user = userEvent.setup();
+    offer({
+      counterparty: { party_id: "c", party_name: "Client Example", party_language: null, signatories: [person(1, "Peter Example", "en", true), { ...person(2, "Awa Example", "en"), source_ref: "party_signatory:s-1" }] },
+      signatories: listed([{ ...AWA, full_name: "EXAMPLE Awa" }]),
+    });
+    const order = await screen.findByRole("list", { name: "Signing Order" });
+    expect(order).toHaveTextContent("Awa Example");
+    expect(order).not.toHaveTextContent("Peter Example");
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    await pick(user, /Peter Example/);
+    expect(within(order).getByText("Not on the List of Who May Sign")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
   });
 
   it("the message we wrote follows the person it goes to", async () => {

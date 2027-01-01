@@ -106,14 +106,14 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
       signed_at: s.signed_at || s.created_at,
       mark: s.visual_mark,
       assurance: s.assurance_level,
-      verify_code: s.verify_code ? String(s.verify_code) : null,
+      verify_code: s.verify_code ? tokens.formatCode(s.verify_code) : null,
     };
   }
 
   /** This person's open party on this offer's open request, if there is one. */
   async function openParty(c, { id, email }) {
     const { rows } = await c.query(
-      `SELECT p.party_id, p.request_id, p.status
+      `SELECT p.party_id, p.request_id, p.status, p.full_name
          FROM signature_party p
          JOIN signature_request r ON r.request_id = p.request_id
         WHERE r.entity_ref = $1 AND r.status IN ('DRAFT','SENT','PARTIALLY_SIGNED')
@@ -187,7 +187,7 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
 
     const token = await tokenFor(c, party.party_id);
     const view = await signing.resolve(c, { token, lang: langOf(lang) });
-    const code = await signing.sendOtp(c, { token, lang: langOf(lang), fullName: me.full_name || null, ...(await named(c, id, langOf(lang), tenantName)) });
+    const code = await signing.sendOtp(c, { token, lang: langOf(lang), fullName: me.full_name || party.full_name, ...(await named(c, id, langOf(lang), tenantName)) });
     return {
       signer: listed
         ? { full_name: listed.full_name, email_masked: maskEmail(listed.email) }
@@ -199,11 +199,12 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
     };
   }
 
-  /** Send the code again (the same row; the programme caps resends). */
+  /** Send the code again (the same row; the programme caps resends). A page that
+   *  says nobody asks for whoever it was opened by: a name came with that. */
   async function resend(c, { id, me, lang = "en", tenantName = "" }) {
     const party = await openParty(c, { id, email: me.email });
     if (!party) throw new AppError("SIGNING_NOT_STARTED", "Start signing first", 409);
-    return { otp: await signing.sendOtp(c, { token: await tokenFor(c, party.party_id), lang: langOf(lang), fullName: me.full_name || null, ...(await named(c, id, langOf(lang), tenantName)) }) };
+    return { otp: await signing.sendOtp(c, { token: await tokenFor(c, party.party_id), lang: langOf(lang), fullName: me.full_name || party.full_name, ...(await named(c, id, langOf(lang), tenantName)) }) };
   }
 
   /**
@@ -257,5 +258,18 @@ async function chosenReason(c, reasonCode) {
   return chosen;
 }
 
+/**
+ * Why a client said no, for whoever reads it back: the reason of the list in
+ * their language, then the words typed beside it, as they were typed. It is
+ * stored in the language of whoever declined, which need not be the reader's.
+ */
+async function reasonShown(c, row, lang = "en") {
+  const said = row.decline_reason || null;
+  if (!said || !row.decline_reason_code) return said;
+  const chosen = (await presets.reasons(c, { kind: "DECLINE" })).find((r) => r.reason_code === row.decline_reason_code);
+  const stored = chosen && [chosen.label_en, chosen.label_fr].find((label) => said === label || said.startsWith(`${label}: `));
+  return stored ? (langOf(lang) === "fr" ? chosen.label_fr : chosen.label_en) + said.slice(stored.length) : said;
+}
+
 module.exports = {
-  signingUnavailable, signingKit, declineReasons, chosenReason, DIGITAL, langOf };
+  signingUnavailable, signingKit, declineReasons, chosenReason, reasonShown, DIGITAL, langOf };

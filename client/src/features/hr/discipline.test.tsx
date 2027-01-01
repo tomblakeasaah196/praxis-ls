@@ -228,6 +228,9 @@ describe("who is offered what", () => {
     ["one in effect, holding approve", "sanction", { ...sanction, status: "ACTIVE" }, ["approve"], [], []],
     ["one in effect, holding edit", "sanction", { ...sanction, status: "ACTIVE" }, ["edit"], [], ["Lift Sanction"]],
     ["a dismissal in effect", "sanction", { ...sanction, type: "DISMISSAL", status: "ACTIVE" }, ["edit"], ["End Employment"], ["Lift Sanction"]],
+    ["a dismissal, once the person has left", "sanction", { ...sanction, type: "DISMISSAL", status: "ACTIVE", employee_left: true }, ["edit"], [], ["Open the Person's File", "Lift Sanction"]],
+    ["the query of a dismissal, once the person has left", "query", { ...query, status: "CLOSED", employee_left: true, sanctions: [{ hr_sanction_id: "s1", type: "DISMISSAL", status: "ACTIVE", reason: "Theft", effective_date: "2026-12-08" }] }, [], [], ["Open the Person's File"]],
+    ["another sanction of somebody who has left", "sanction", { ...sanction, status: "ACTIVE", employee_left: true }, ["edit"], [], ["Lift Sanction"]],
   ])("%s", async (_what, kind, record, actions, main, dots) => {
     const read = kind === "query" ? "/hr/queries/x1" : "/hr/sanctions/x1";
     show(`/hr/discipline/${kind}-x1`, { ...ROUTES, [read]: record }, actions);
@@ -273,6 +276,26 @@ describe("a lateness case", () => {
     });
     return userEvent.setup();
   }
+
+  /** Its steps, and the one it is at between brackets. */
+  const road = () => [...document.querySelectorAll('ol:has([aria-current="step"]) > li')].map((li) => (li.querySelector('[aria-current="step"]') ? `[${li.textContent}]` : li.textContent)).join(" ");
+  it.each([
+    ["the employee can still answer", {}, "[Employee's Answer] Decision Outcome"],
+    ["they answered", { status: "RESPONDED", response: "Road works." }, "Employee's Answer [Decision] Outcome"],
+    ["a warning was given", { status: "CLOSED", sanctions: [{ hr_sanction_id: "s5", type: "WARNING", status: "ACTIVE" }] }, "Employee's Answer Decision [Outcome]"],
+    ["a suspension waits for its approval", { status: "CLOSED", sanctions: [{ hr_sanction_id: "s5", type: "SUSPENSION", status: "PENDING_APPROVAL" }] }, "Employee's Answer Decision [Approval] Outcome"],
+    ["a suspension was approved", { status: "CLOSED", sanctions: [{ hr_sanction_id: "s5", type: "SUSPENSION", status: "ACTIVE" }] }, "Employee's Answer Decision Approval [Outcome]"],
+  ])("where it is on its road: %s", async (_what, over, steps) => {
+    openCase(`/hr/discipline/query-${Q}`, { [`/hr/queries/${Q}`]: { ...waiting, ...over } });
+    await pageOfCase();
+    expect(road()).toBe(steps);
+  });
+
+  it("a warning Praxis prepared asked the employee nothing: its road starts at the decision", async () => {
+    openCase(`/hr/discipline/sanction-${S1}`);
+    await pageOfCase();
+    expect(road()).toBe("[Decision] Outcome");
+  });
 
   it("lists each late day with the time due, the clock-in and the minutes", async () => {
     openCase(`/hr/discipline/query-${Q}`);

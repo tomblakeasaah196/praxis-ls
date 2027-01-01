@@ -27,6 +27,7 @@ import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { TENANT_KEY } from "@/lib/query-client";
 import { onReconnect, installConnectionMonitor } from "@/lib/connection";
+import { usePopupPlace } from "@/lib/popup-place";
 import {
   discardEntry,
   flushOutbox,
@@ -107,10 +108,11 @@ function RejectedChanges() {
   React.useEffect(() => subscribeOutbox(bump), []);
 
   const rejected = getOutbox().filter((e) => e.state === "rejected");
+  const place = usePopupPlace();
   if (rejected.length === 0) return null;
 
   return (
-    <div data-transient="" className="pointer-events-auto fixed bottom-4 left-4 z-[59] w-full max-w-sm rounded-lg border border-bad/40 bg-card p-3 shadow-[var(--shadow-l)]">
+    <div ref={place} data-transient="" className="pointer-events-auto fixed inset-x-4 bottom-4 z-[59] max-w-sm rounded-lg border border-bad/40 bg-card p-3 shadow-[var(--shadow-l)]">
       <p role="alert" className="text-sm font-medium text-bad">
         {tn(rejected.length, "{{n}} change wasn't saved", "{{n}} changes weren't saved")}
       </p>

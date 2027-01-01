@@ -10,7 +10,7 @@ import type { Tone } from "@/components/ui/pill";
 import { approvalTurn } from "@/lib/approval-state";
 import { dateFmt } from "@/lib/format";
 import { localName, tn, tr, tv } from "@/lib/i18n";
-import type { DeliveryNote, PaperKind, TransitOrder } from "@/lib/operations-api";
+import type { ClientSignature, DeliveryNote, PaperKind, TransitOrder } from "@/lib/operations-api";
 import { becomesNextVersion } from "./delivery-note-model";
 
 /**
@@ -198,3 +198,14 @@ export const regimeCodes = (o: { customs_regime?: string | null; customs_regime_
 
 /** Who carries the insurance, who calls the surveyor: the client or us. */
 export const partyLabel = (party: string | null | undefined): string => (party === "COMPANY" ? tr("Us") : tr("The client"));
+
+/** How the client signed, and when: online, or by hand and then who of ours confirmed the copy. */
+export function howSigned(signature: ClientSignature | null | undefined, at: string, byHand = false): string {
+  const date = dateFmt(at);
+  if (!byHand && !signature?.by_hand) return tv("Online, {{date}}", { date });
+  if (!signature?.confirmed_by) return tv("By hand, {{date}}", { date });
+  const when = dateFmt(signature.confirmed_at ?? at);
+  return when === date
+    ? tv("By hand. Confirmed by {{name}}, {{date}}", { name: signature.confirmed_by, date })
+    : tv("By hand, {{date}}. Confirmed by {{name}}, {{when}}", { date, name: signature.confirmed_by, when });
+}

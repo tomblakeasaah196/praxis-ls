@@ -33,10 +33,10 @@ const TALK = {
   with: "Ama", participants: ["ama@client.test", "kofi@client.test"], to: ["ama@client.test"], cc: ["kofi@client.test"], preview: null, last_message_at: "2026-12-20T09:00:00Z",
 };
 const OPTIONS = {
-  request_id: "r1", party: { kind: "client", party_id: "p1" }, documents: ["Trade licence", "Bank details"],
+  request_id: "r1", party: { kind: "client", party_id: "p1" },
   to: ["ama@client.test"], cc: ["kofi@client.test"], contacts: [{ contact_id: null, name: "Ama", title: null, email: "ama@client.test", is_primary: true }],
   mailboxes: [{ email_connection_id: BOX, email_address: "ops@company.test", display_name: null, kind: "PERSONAL", is_default: true }], mailbox: BOX,
-  conversation: TALK, subject: "Re: Documents needed", message: "Dear Sir or Madam,\n\nWe are still waiting for:",
+  conversation: TALK, subject: "Re: Documents needed", message: "Dear Sir or Madam,\n\nWe are still waiting for:\n\n- Trade licence\n- Bank details\n\nThank you.",
 };
 const request = {
   request_id: "r1", status: "OPEN", from_address: "ops@company.test", to_addresses: ["ama@client.test"], document_type_ids: [], other_documents: [], due_on: null,
@@ -64,14 +64,21 @@ describe("Chase Again", () => {
   it("opens in the request's conversation, written and ready to send", async () => {
     const changed = vi.fn();
     const { user, box } = await open({}, changed);
-    expect(box).toHaveTextContent("Still outstanding: Trade licence, Bank details.");
     expect(within(box).getByRole("checkbox", { name: "Attach to an Existing Conversation" })).toBeChecked();
     expect(within(box).getByRole("textbox", { name: /^Subject/ })).toHaveAttribute("readonly");
     expect(within(box).getByRole("textbox", { name: /^Message/ })).toHaveValue(OPTIONS.message);
     await user.click(within(box).getByRole("button", { name: "Send Reminder" }));
     await waitFor(() => expect(changed).toHaveBeenCalled());
-    expect(h.posted).toEqual([{ connection_id: BOX, to: ["ama@client.test"], cc: ["kofi@client.test"], conversation_id: TALK.conversation_id, intro: OPTIONS.message }]);
+    expect(h.posted).toEqual([{ connection_id: BOX, to: ["ama@client.test"], cc: ["kofi@client.test"], conversation_id: TALK.conversation_id, message: OPTIONS.message }]);
     expect(await screen.findByText("Reminder sent to ama@client.test.")).toBeInTheDocument();
+  });
+
+  it("sends the text as it was left: a line typed at the end stays at the end", async () => {
+    const { user, box } = await open();
+    await user.type(within(box).getByRole("textbox", { name: /^Message/ }), "{Enter}Ama");
+    await user.click(within(box).getByRole("button", { name: "Send Reminder" }));
+    await waitFor(() => expect(h.posted).toHaveLength(1));
+    expect(h.posted[0]).toMatchObject({ message: `${OPTIONS.message}\nAma` });
   });
 
   it("unticked, it is a new email under its own subject", async () => {

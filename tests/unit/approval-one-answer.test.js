@@ -26,7 +26,7 @@ const act = async (user) => {
   const next = jest.fn();
   await controller.actApproval(req, res, next);
   expect(next).not.toHaveBeenCalled();
-  expect(res.json).toHaveBeenCalledWith({ data: { completed: true, approved: true } });
+  expect(res.json).toHaveBeenCalledWith({ data: { completed: true, approved: true, entityRef: null, next: null } });
   return mockAct.mock.calls.at(-1)[1];
 };
 

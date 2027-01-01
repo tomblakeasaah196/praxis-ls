@@ -27,6 +27,8 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const HELD = new Map(Object.entries({
   client_contact: "SELECT language FROM client_contact WHERE contact_id = $1",
   client_master: "SELECT preferred_language AS language FROM client_master WHERE client_id = $1",
+  supplier_contact: "SELECT language FROM supplier_contact WHERE contact_id = $1",
+  supplier_master: "SELECT preferred_language AS language FROM supplier_master WHERE supplier_id = $1",
 }));
 
 const mail = () => require("./signature_request.mail");

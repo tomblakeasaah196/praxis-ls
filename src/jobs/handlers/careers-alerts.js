@@ -49,6 +49,7 @@ const email = require("../../services/email.service");
 const { systemMailHtml, systemMailText } = require("../../services/mail-layout");
 const { mailBrand } = require("../../services/mail-brand");
 const { kit } = require("../../shared/notifications/mail/format");
+const { outsideLanguage } = require("../../shared/notifications/mail/outside-language");
 const { logger } = require("../../config/logger");
 const { captureIfOurs } = require("../../shared/observability/capture");
 
@@ -130,7 +131,7 @@ const dmy = (d) =>
  * subscriber's `name` on a public one, and `company` is the tenant's own.
  */
 function digest({ rows, locale, baseUrl, token, company, name, brand = null }) {
-  const lang = locale === "en" ? "en" : "fr";
+  const lang = outsideLanguage(locale);
   const t = COPY[lang];
   const one = rows.length === 1 ? rows[0] : null;
   const subject = oneLine(one ? t.subjectOne(company, one.title) : t.subjectMany(company, rows.length));
@@ -207,7 +208,7 @@ module.exports = async function careersAlerts(job) {
       if (!fresh.length) continue;
       const { subject, html, text } = digest({
         rows: fresh,
-        locale: sub.locale === "en" ? "en" : "fr",
+        locale: sub.locale,
         baseUrl,
         token: sub.unsubscribe_token,
         company,
@@ -224,7 +225,7 @@ module.exports = async function careersAlerts(job) {
           moduleKey: "MOD-11",
           entityRef: `careers_alert:${sub.careers_alert_id}`,
           tenantSlug: tenantMeta.slug || null,
-          language: sub.locale === "en" ? "en" : "fr",
+          language: outsideLanguage(sub.locale),
         });
         sentIds.push(sub.careers_alert_id);
       } catch (err) {

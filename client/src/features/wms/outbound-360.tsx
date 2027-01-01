@@ -47,7 +47,7 @@ const STEPS: Record<string, { to: string; label: () => string; title: () => stri
     to: "DISPATCHED",
     label: () => tr("Dispatch the Order"),
     title: () => tr("Dispatch this order?"),
-    body: () => tr("The goods leave the warehouse and the order closes. It cannot be opened again."),
+    body: () => tr("The goods leave the warehouse. The order takes its number and closes: it cannot be opened again."),
   },
 };
 
@@ -230,7 +230,7 @@ export function Outbound360({
       <WorksheetHeader
         variant={variant}
         title={outboundTitle(data)}
-        titleClassName="num"
+        titleClassName={data.doc_number ? "num" : undefined}
         pills={<Pill tone={OUTBOUND_TONE[data.status] || "mute"}>{enumLabel(data.status)}</Pill>}
         meta={line}
         actions={<OrderActions order={data} onChanged={refresh} />}

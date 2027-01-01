@@ -16,7 +16,7 @@
  */
 "use strict";
 
-const { audit } = require("../../../shared/events/emit");
+const { audit, emitEvent } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 
@@ -37,6 +37,7 @@ const AGAIN = {
 /**
  * @param {object} paper
  *   prefix     the entity_ref prefix, `transit_order`
+ *   eventKey   "it was unlocked", the same alert as before the client signed
  *   name       how a person says it, "transit order"
  *   moduleKey  its module, for the audit trail
  *   from       the states it can be corrected in
@@ -48,7 +49,7 @@ const AGAIN = {
  *   lock, update, read   as in paper-approval
  *   fileOpen   (client, dossierId) => throws once its file is closed
  */
-function paperCorrection({ prefix, name, moduleKey, from, refused, again = {}, signed = async () => false, signedOn = () => false, lock, update, read, fileOpen }) {
+function paperCorrection({ prefix, name, moduleKey, eventKey, from, refused, again = {}, signed = async () => false, signedOn = () => false, lock, update, read, fileOpen }) {
   const ref = (id) => `${prefix}:${id}`;
 
   return async function correct(client, { id, reason, actor = {} }) {
@@ -70,6 +71,10 @@ function paperCorrection({ prefix, name, moduleKey, from, refused, again = {}, s
         actorUserId: actor.user_id || null, action: `${prefix}.corrected`, moduleKey, entityRef: ref(id),
         before, after: { ...after, version, reason: why },
       });
+      const unlocked = { entityRef: ref(id), actorUserId: actor.user_id || null };
+      await emitEvent(client, { ...unlocked, eventTypeKey: eventKey, moduleKey, payload: { reason: why } });
+      // Whoever approved it, asked for it, sent it or has its file: the signed paper is not the one to work from (TRO-20).
+      await require("../../../services/workflow/notify-approvals").onReopened(client, { ...unlocked, eventKey, reason: why, sentBy: before.sent_by });
     });
     return read(client, id);
   };

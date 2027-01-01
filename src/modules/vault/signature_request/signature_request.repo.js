@@ -348,7 +348,7 @@ async function ourSignatures(client, { entityRef, userId }) {
 /** The outside party's own signature on a chain: the name they gave, and when. */
 async function outsideSignature(client, requestId) {
   const { rows } = await client.query(
-    `SELECT signer_name, signed_at FROM document_signature
+    `SELECT signer_name, signed_at, assurance_level = 'WET' AS by_hand FROM document_signature
       WHERE signature_request_id = $1 AND party = 'EXTERNAL' AND revoked_at IS NULL
       ORDER BY signed_at DESC LIMIT 1`,
     [requestId],

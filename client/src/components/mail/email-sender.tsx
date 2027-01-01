@@ -8,38 +8,61 @@ import { ConversationPicker } from "@/components/conversation-picker";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Field, Select } from "@/components/ui/modal";
+import { ErrorState } from "@/components/ui/states";
 import { RecipientField, type ExtraRecipient } from "@/features/comms/inbox/composer/recipient-field";
 import { tr } from "@/lib/i18n";
+import { showInvalid } from "@/lib/use-reveal-invalid";
 import type { RecipientsOf, Sender } from "./use-email-sender";
+
+/** What a window refuses to send without: the words, under the name of their field. */
+export type Refused = Record<string, string | undefined>;
+
+/**
+ * Refused: the first field that stopped the email comes into view with the
+ * caret in it (MAI-42). On a phone the button is a screen or two under From, so
+ * the words beside the conversation were never seen and the button looked dead.
+ * It looks at the whole window, whichever field it is, and again at each press:
+ * a window gives a new `errors` every time it refuses.
+ */
+function useRefusalShown(errors?: Refused) {
+  const at = React.useRef<HTMLSpanElement>(null);
+  React.useEffect(() => {
+    if (errors && Object.values(errors).some(Boolean)) showInvalid(at.current?.closest<HTMLElement>('[role="dialog"], form') ?? document);
+  }, [errors]);
+  return <span ref={at} hidden />;
+}
 
 export function SenderFields({
   sender,
   path,
-  error,
+  errors,
   disabled,
   attachable = true,
 }: {
   sender: Sender;
   /** Where this window's conversations are read. */
   path: string;
-  error?: string;
+  /** The whole window's, a new object at each refusal: the first field marked in the window is brought into view. */
+  errors?: Refused;
   disabled?: boolean;
   /** False where the email has its conversation already: a reply kept in Drafts. */
   attachable?: boolean;
 }) {
   const { choices, mailbox, attach, conversation, note } = sender;
+  const shown = useRefusalShown(errors);
   const options = [
     ...(choices.company || !choices.selected ? [{ id: "", address: choices.company || tr("The company's outgoing address") }] : []),
     ...choices.mailboxes.map((m) => ({ id: m.id, address: m.address })),
   ];
   const only = options.length === 1 ? options[0].address : null;
   const joins = choices.mailboxes.length > 0;
-  if (!joins && !choices.company) return null;
+  if (!joins && !choices.company) return shown;
   return (
     <>
+      {shown}
       <Field label={tr("From")}>
         {only ? (
-          <Input readOnly value={only} className="bg-muted/40" />
+          <Input readOnly value={only} className="bg-muted" />
         ) : (
           <Select value={mailbox} disabled={disabled} onChange={(e) => sender.from(e.target.value)}>
             {options.map((o) => (
@@ -61,7 +84,7 @@ export function SenderFields({
           label={tr("Conversation")}
           required
           about={tr("The email leaves as a reply in it, to the same people and under the same subject. You only write the message.")}
-          error={sender.unanswered ? error : undefined}
+          error={sender.unanswered ? errors?.conversation_id : undefined}
         >
           <ConversationPicker
             // Another mailbox is another list: what was found in the last one goes.
@@ -100,7 +123,7 @@ export function Recipients({
   /** The subject of a new email; a conversation has its own. */
   subject: string;
   onSubject: (next: string) => void;
-  errors: Record<string, string>;
+  errors: Refused;
 }) {
   const id = React.useId();
   const search = sender.choices.mailboxes.length > 0;
@@ -108,7 +131,7 @@ export function Recipients({
   return (
     <>
       {!to ? null : many ? (
-        <Field label={tr("To")} htmlFor={`${id}-to`} required={to === true} error={errors.to}>
+        <Field className="min-w-0" label={tr("To")} htmlFor={`${id}-to`} required={to === true} error={errors.to}>
           <RecipientField id={`${id}-to`} value={people.to} onChange={(to) => people.set({ to })} extra={extra} search={search} />
         </Field>
       ) : (
@@ -116,11 +139,12 @@ export function Recipients({
           <Input type="email" value={people.to} onChange={(e) => people.set({ to: e.target.value })} autoComplete="off" />
         </Field>
       )}
-      <Field label={tr("Cc")} htmlFor={`${id}-cc`} about={copiesAbout} error={errors.cc}>
+      {/* min-w-0: in a grid, a long address would widen the whole window on a phone. */}
+      <Field className="min-w-0" label={tr("Cc")} htmlFor={`${id}-cc`} about={copiesAbout} error={errors.cc}>
         <RecipientField id={`${id}-cc`} value={people.cc} onChange={(cc) => people.set({ cc })} extra={extra} search={search} />
       </Field>
       {sender.attach ? null : (
-        <Field label={tr("Bcc")} htmlFor={`${id}-bcc`} about={tr("Hidden from everyone else on the email.")} error={errors.bcc}>
+        <Field className="min-w-0" label={tr("Bcc")} htmlFor={`${id}-bcc`} about={tr("Hidden from everyone else on the email.")} error={errors.bcc}>
           <RecipientField id={`${id}-bcc`} value={people.bcc} onChange={(bcc) => people.set({ bcc })} extra={extra} search={search} />
         </Field>
       )}
@@ -136,9 +160,22 @@ export function Recipients({
 /** The conversation's subject, to read and not to change. */
 export const LockedSubject = ({ subject }: { subject: string }) => (
   <Field label={tr("Subject")} about={tr("It is the conversation's own. Another subject would start a new conversation.")}>
-    <Input readOnly value={subject} className="bg-muted/40" />
+    <Input readOnly value={subject} className="bg-muted" />
   </Field>
 );
+
+/** Why it did not leave, where no field says it. It comes into view: the button may be far from it. */
+export function SendRefused({ message }: { message?: string | null }) {
+  const at = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (message) at.current?.scrollIntoView?.({ block: "nearest" });
+  }, [message]);
+  return message ? (
+    <div ref={at}>
+      <ErrorState message={message} />
+    </div>
+  ) : null;
+}
 
 /** Shown while it leaves: the PDF is printed first, so it can take a few seconds. */
 export const Sending = ({ on }: { on: boolean }) => (

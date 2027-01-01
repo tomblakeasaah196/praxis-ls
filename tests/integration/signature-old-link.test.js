@@ -107,7 +107,12 @@ d("a signing link already sent (SIG-04)", () => {
     // The page a browser kept from before counts this list (SIG-06 took its cards away).
     expect(page.menu.blocked).toEqual([]);
 
-    await request(app).post(`${at}/otp`).send({ lang: "en" }).expect(200);
+    // The name box left empty is refused in words, and no code goes out.
+    for (const body of [{ lang: "en" }, { lang: "en", full_name: " " }]) {
+      expect((await request(app).post(`${at}/otp`).send(body).expect(422)).body.error).toMatchObject({ code: "NAME_REQUIRED", message: expect.stringMatching(/^Enter your full name first\./) });
+    }
+    expect(codes).toEqual([]);
+    await request(app).post(`${at}/otp`).send({ lang: "en", full_name: "Peter Example" }).expect(200);
     await request(app).post(`${at}/verify`).send({ code: codes.at(-1) }).expect(200);
     await request(app).post(`${at}/complete`).send({ preset_code: "STAMP", full_name: "Peter Example", lang: "en" }).expect(201);
 

@@ -153,7 +153,7 @@ describe("ServiceTypeCommercialTab", () => {
     first.unmount();
     mount("/?sub=Spend");
     expect(await screen.findByText("Costing Sheets")).toBeInTheDocument();
-    expect(screen.getByText("Cash Requests")).toBeInTheDocument();
+    expect(screen.getByText("Payment Requests")).toBeInTheDocument();
   });
 
   it("renders a block's rows and its per-currency subtotal", async () => {

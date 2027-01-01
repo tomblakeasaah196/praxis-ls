@@ -235,7 +235,7 @@ const APP_LABEL = {
   delivery_note: "Delivery note",
   costing: "Costing",
   costing_request: "Costing request",
-  cash_request: "Cash request",
+  cash_request: "Payment request",
   corporate_entity: "Company",
   treasury_account: "Treasury account",
   insight_article: "Article",

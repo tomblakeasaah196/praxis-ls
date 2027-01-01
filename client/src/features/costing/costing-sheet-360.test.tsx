@@ -171,6 +171,18 @@ describe("the costing worksheet", () => {
     expect(screen.queryByText("SUBMITTED_FOR_VALIDATION")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["DRAFT", "Prepare"],
+    ["SUBMITTED_FOR_APPROVAL", "Approve"],
+    ["APPROVED_LOCKED", "Approved"],
+    // Somebody asks to change it: it is approved until they are answered.
+    ["UNLOCK_REQUESTED", "Approved"],
+  ])("%s: its road says it is at %s", async (status, step) => {
+    renderSheet({ ...SHEET, status });
+    await screen.findByText("CST-2026-0043");
+    expect(screen.getAllByRole("listitem").find((li) => li.querySelector('[aria-current="step"]'))).toHaveTextContent(step);
+  });
+
   it("gives every line the box for its supplier's VAT, and none for ours (16640)", async () => {
     renderSheet();
     await screen.findByText("CST-2026-0043");
@@ -215,7 +227,7 @@ describe("the costing worksheet", () => {
 
   it("locks the sheet once it is approved, and drops the edit controls", async () => {
     renderSheet({ ...SHEET, status: "APPROVED_LOCKED" });
-    expect(await screen.findByText("Approved")).toBeInTheDocument();
+    expect(await screen.findByText("Approved", { selector: ".status" })).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Suggest charges/i }),
     ).not.toBeInTheDocument();
@@ -266,7 +278,7 @@ describe("the costing worksheet", () => {
   it("asks for the unlock reason in a real dialog, never a browser prompt", async () => {
     const user = userEvent.setup();
     renderSheet({ ...SHEET, status: "APPROVED_LOCKED" });
-    await screen.findByText("Approved");
+    await screen.findByText("Approved", { selector: ".status" });
     await user.click(screen.getByRole("button", { name: /Request unlock/i }));
     // A labelled field, which `window.prompt` can never be: it is drawn by the
     // browser, cannot be translated, and blocks the event loop.
@@ -362,7 +374,7 @@ describe("the next version of an approved costing (15872)", () => {
     expect(screen.getByText(/Proposed by Marie Atangana/)).toBeVisible();
     expect(screen.getByText("20,000 XAF → 161,580 XAF")).toBeVisible();
     // It is still the approved costing, and it is not reopened under the decision.
-    expect(screen.getByText("Approved")).toBeVisible();
+    expect(screen.getByText("Approved", { selector: ".status" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Request Unlock/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Approve" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Reject" })).toBeVisible();

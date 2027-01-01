@@ -149,7 +149,7 @@ d("an unlock request goes to the approval chain (real Postgres)", () => {
     expect(names(alerts)).toEqual(["accountant"]);
     // From the alert to the costing, where Grant and Refuse are.
     expect(alerts[0].link_url).toBe(`/costing/costing/${small}`);
-    expect(alerts[0].body).toMatch(/^Costing unlock request: Costing CST-/);
+    expect(alerts[0].body).toMatch(/^Costing unlock request: CST-/);
 
     const large = await askedToUnlock({ amount: 5000000 });
     expect(names(await told(ref(large)))).toEqual(["accountant", "director"]);
@@ -223,6 +223,38 @@ d("an unlock request goes to the approval chain (real Postgres)", () => {
       const alerts = await told(entityRef, `${prefix}.unlocked`);
       expect(names(alerts)).toEqual(["director"]);
       expect(alerts[0]).toMatchObject({ title: `${noun} unlocked`, body: expect.stringContaining("Reason: The declared value is wrong.") });
+    }
+  }));
+
+  test("whoever asked for it, whoever sent it and the officer of its file hear it too, each once (TRO-20)", () => isolated(async () => {
+    await person("sender", { role: roles.operations });
+    await person("asker", { role: roles.operations });
+    await person("gone", { role: roles.operations });
+    await c.query("UPDATE app_user SET status = 'SUSPENDED' WHERE user_id = $1", [who.gone]);
+    const { dossier_id: file } = await one(
+      "INSERT INTO dossier (ref, client_id, entity_id, status, owner_ops_id) VALUES ($1, $2, $3, 'OPEN', $4) RETURNING dossier_id",
+      [`OPS-${tag}-TRO20`, who.client, ENTITY, who.officer],
+    );
+    for (const [prefix, noun] of [["transit_order", "Transit order"], ["delivery_note", "Delivery note"]]) {
+      const { id } = await one(`INSERT INTO ${prefix} (dossier_id, entity_id) VALUES ($1, $2) RETURNING ${prefix}_id AS id`, [file, ENTITY]);
+      const entityRef = `${prefix}:${id}`;
+      await c.query(
+        "INSERT INTO approval_task (entity_ref, status, requested_by, acted_by, acted_at, created_at) VALUES ($1, 'APPROVED', $2, $4, now(), now() - interval '2 days'), ($1, 'APPROVED', $3, $4, now(), now() - interval '1 day')",
+        [entityRef, who.gone, who.asker, who.director],
+      );
+      const reopen = (actorUserId, sentBy) => notifyApprovals.onReopened(c, { entityRef, eventKey: `${prefix}.unlocked`, actorUserId, reason: "The declared value is wrong", sentBy });
+      expect(await reopen(who.accountant, who.sender)).toBe(4);
+      const alerts = await told(entityRef, `${prefix}.unlocked`);
+      expect(names(alerts)).toEqual(["asker", "director", "officer", "sender"]);
+      // Only the one who approved it reads that they did.
+      for (const a of alerts) {
+        expect(a.title).toBe(`${noun} unlocked`);
+        expect(a.body).toMatch(a.user_id === who.director ? /to be changed, after your approval\. Reason: / : /to be changed\. Reason: The declared value is wrong\./);
+      }
+      // Nobody twice, and nobody of their own unlocking: the officer sent it, and opens it.
+      await c.query("DELETE FROM notification WHERE entity_ref = $1", [entityRef]);
+      expect(await reopen(who.officer, who.officer)).toBe(2);
+      expect(names(await told(entityRef, `${prefix}.unlocked`))).toEqual(["asker", "director"]);
     }
   }));
 });

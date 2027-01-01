@@ -2511,6 +2511,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/cost-tracking/dossier/:dossierId/money": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/cost-tracking/dossier/:dossierId/reconcile": {
       "auth": true,
       "rbac": true,
@@ -13662,6 +13668,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/signature-requests/:id/void": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/signature-requests/signatories": {
       "auth": true,
       "rbac": true,
       "validated": false,

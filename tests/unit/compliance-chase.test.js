@@ -90,7 +90,7 @@ describe("the same email window", () => {
   test("opens on the request's own people, mailbox, conversation and words", async () => {
     const open = await requests.chaseOptions(db, { requestId: "req-1", actor });
     expect(open).toMatchObject({
-      documents: ["Trial Licence"], to: ["awa@example.test"], cc: ["paul@example.test"], mailbox: "conn-1",
+      message: expect.stringContaining("We are still waiting for:\n\n- Trial Licence\n\nYou can simply reply"), to: ["awa@example.test"], cc: ["paul@example.test"], mailbox: "conn-1",
       subject: "Re: Documents needed: Trial Client", conversation: { conversation_id: "thr-own" },
     });
     expect(open.message).toMatch(/^Dear Sir or Madam,\n\n/);
@@ -104,11 +104,11 @@ describe("the same email window", () => {
   });
 
   test("goes from the mailbox, to the people and in the conversation chosen", async () => {
-    await chase({ connection_id: "conn-2", conversation_id: "thr-2", to: ["ama@example.test"], cc: ["kofi@example.test"], intro: "Dear Ama,\n\nStill waiting for this one." });
+    await chase({ connection_id: "conn-2", conversation_id: "thr-2", to: ["ama@example.test"], cc: ["kofi@example.test"], message: "Dear Ama,\n\nStill waiting for this one." });
     expect(sent()).toMatchObject({
       connectionId: "conn-2", email_thread_id: "thr-2", to: ["ama@example.test"], cc: ["kofi@example.test"], subject: "Re: Opening the account",
     });
-    expect(sent().text).toMatch(/^Dear Ama,\n\nStill waiting for this one\.\n\n- Trial Licence/);
+    expect(sent().text).toBe("Dear Ama,\n\nStill waiting for this one.");
     expect(sent()).not.toHaveProperty("in_reply_to");
   });
 
@@ -127,7 +127,7 @@ describe("the same email window", () => {
   test("the form takes all of it, and still takes nothing at all", () => {
     expect(compliance.chase.safeParse({}).success).toBe(true);
     const id = "00000000-0000-4000-8000-0000000000b1";
-    expect(compliance.chase.safeParse({ connection_id: id, conversation_id: id, to: ["a@b.test"], cc: ["c@b.test"], intro: "Hello" }).success).toBe(true);
+    expect(compliance.chase.safeParse({ connection_id: id, conversation_id: id, to: ["a@b.test"], cc: ["c@b.test"], message: "Hello" }).success).toBe(true);
     expect(compliance.chase.safeParse({ connection_id: id, to: ["a@b.test"], bcc: ["c@b.test"], subject: "Your documents" }).success).toBe(true);
     expect(compliance.chase.safeParse({ to: [] }).success).toBe(false);
   });

@@ -108,13 +108,15 @@ function stepsLeft(dn, left = []) {
   return left.filter((step) => !without.includes(step.code));
 }
 
-/** Refused, with what is left to do in the reader's language and where to do it. */
-function assertStepsDone(dn, left, { french = false } = {}) {
+/** Refused, with what is left to do in the reader's language and where to do it. The CEO reads how to let it through. */
+function assertStepsDone(dn, left, { french = false, ceo = false } = {}) {
   if (!left.length) return true;
   const names = left.map((s) => (french ? s.label_fr : s.label_en || s.label_fr)).join(", ");
   throw new AppError(
     "STEPS_NOT_DONE",
-    `These steps come before the goods leave and are not done yet: ${names}. Finish them on the operations file, or ask the CEO to let this delivery note through.`,
+    ceo
+      ? `These steps come before the goods leave and are not done yet: ${names}. Finish them on the operations file, or open the delivery note and press Let It Through.`
+      : `These steps come before the goods leave and are not done yet: ${names}. Finish them on the operations file, or ask the CEO to let this delivery note through.`,
     422,
     { steps: left, link: `/operations/files/${dn.dossier_id}?tab=milestones` },
   );

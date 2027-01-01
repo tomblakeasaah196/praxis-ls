@@ -409,6 +409,12 @@ describe("budgetControl", () => {
     });
   });
 
+  test("what a supplier already invoiced is not left to ask for, and no reason is asked for it", () => {
+    const invoiced = [{ costing_line_id: PORT, label: "Port", bill: "SIN-2027-0001", amount: 30000 }];
+    const c = budgetControl({ lines: [{ costing_line_id: DUTIES, budget_amount: 2500000 }], ledger, invoiced, costing });
+    expect(c).toMatchObject({ invoiced, committed_elsewhere: 100000, remaining_before: 2756115, remaining_after: 256115, is_over_budget: false });
+  });
+
   test("it names both refusals a request can carry", () => {
     const c = budgetControl({
       lines: [{ budget_amount: 5000 }, { costing_line_id: PORT, budget_amount: 90000 }],

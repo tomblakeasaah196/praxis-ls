@@ -30,7 +30,7 @@ const quotationEvents = require("../commercial/quotation/quotation.events");
 const notificationRepo = require("../notification/notification.repo");
 const vault = require("../vault/document_vault/document_vault.service");
 const { priceRows, totalRows, rateNote } = require("../../services/documents/templates/quotation-document");
-const { signingKit, declineReasons, chosenReason, langOf } = require("./portal_signing");
+const { signingKit, declineReasons, chosenReason, reasonShown, langOf } = require("./portal_signing");
 const shipmentStart = require("../sales/quote_request/quote_request.shipment-start");
 const { routeFrom, routeTo } = require("../operations/_shared/file-route");
 const { audit } = require("../../shared/events/emit");
@@ -97,11 +97,12 @@ function kit() {
  */
 const CONTEXT_SELECT = `
   SELECT q.quotation_id, q.doc_number, q.title, q.status, q.currency, q.total_ht, q.total_ttc, q.valid_until,
-         q.sent_at, q.created_at, q.updated_at, q.answered_at, q.decline_reason, q.quote_request_id,
+         q.sent_at, q.created_at, q.updated_at, q.answered_at, q.decline_reason, q.decline_reason_code, q.quote_request_id,
          qr.public_ref AS request_ref,
          COALESCE(qst.name_en, dst.name_en, qst.name_fr, dst.name_fr) AS service_en,
          COALESCE(qst.name_fr, dst.name_fr, qst.name_en, dst.name_en) AS service_fr,
-         COALESCE(NULLIF(qr.origin_location, ''), ${routeFrom("d")}) AS origin,
+         -- What the client said as they accepted shows at once, before the file opens with it (OPS-13).
+         COALESCE(NULLIF(qr.origin_location, ''), ${routeFrom("d")}, NULLIF(qr.shipment_start ->> 'origin_port', '')) AS origin,
          COALESCE(NULLIF(qr.destination_location, ''), ${routeTo("d")}) AS destination,
          CASE WHEN qr.incoterm IS NOT NULL AND qr.incoterm NOT IN ('TBD', 'N/A') THEN qr.incoterm ELSE d.incoterm END AS incoterm,
          d.ref AS dossier_ref
@@ -207,7 +208,7 @@ async function get(c, { clientId, quotationId, lang = "en" }) {
       payment_terms_days: printed.payment_terms_days,
       totals: { ht: Number(row.total_ht || 0), vat, ttc: Number(row.total_ttc || 0), made_of: printed.made_of, rate_note: printed.rate_note },
       lines: printed.lines,
-      decline_reason: row.status === "REJECTED" ? row.decline_reason || null : null,
+      decline_reason: row.status === "REJECTED" ? await reasonShown(c, row, lang) : null,
       answered_at: row.answered_at || null,
     },
     signature: settled ? await kit().signatureOf(c, quotationId) : null,

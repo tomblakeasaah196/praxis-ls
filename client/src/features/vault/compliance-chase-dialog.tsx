@@ -12,7 +12,7 @@ import { Field } from "@/components/ui/modal";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
-import { Recipients, SenderFields, Sending } from "@/components/mail/email-sender";
+import { Recipients, SenderFields, Sending, SendRefused } from "@/components/mail/email-sender";
 import { chooseConversation, useRecipients, useSender } from "@/components/mail/use-email-sender";
 import { parseAddresses } from "@/features/comms/inbox/composer/addresses";
 import { chase, chaseOptions, type ChaseInput, type ChaseOptions } from "@/lib/compliance-api";
@@ -28,13 +28,7 @@ type Props = { requestId: string; onClose: () => void; onSent: () => void };
 export function ChaseDialog({ requestId, onClose, onSent }: Props) {
   const opts = useResource(() => chaseOptions(requestId), [requestId], { fresh: true });
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      size="lg"
-      title={tr("Chase Again")}
-      description={opts.data ? tv("Still outstanding: {{documents}}.", { documents: opts.data.documents.join(", ") }) : undefined}
-    >
+    <Dialog open onClose={onClose} size="lg" title={tr("Chase Again")}>
       {opts.error ? (
         <ErrorState message={opts.error} />
       ) : !opts.data ? (
@@ -82,7 +76,7 @@ function ChaseForm({ options, onClose, onSent }: { options: ChaseOptions; onClos
       ...(joined ? { conversation_id: joined.conversation_id } : bcc.length ? { bcc } : {}),
       // Its own conversation could not be offered: left as it is, the email still answers the request.
       ...(joined || (!own && subject === options.subject) ? {} : { subject: subject.trim() || undefined }),
-      intro: message.trim() || undefined,
+      message: message.trim() || undefined,
     };
     const parsed = compliance.chase.safeParse(body);
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
@@ -105,8 +99,7 @@ function ChaseForm({ options, onClose, onSent }: { options: ChaseOptions; onClos
 
   return (
     <div className="space-y-4">
-      {failure && <ErrorState message={failure} />}
-      <SenderFields sender={sender} attachable={mayWrite} path={conversationsPath(`${options.party.kind}:${options.party.party_id}`)} error={errors.conversation_id} />
+      <SenderFields sender={sender} attachable={mayWrite} path={conversationsPath(`${options.party.kind}:${options.party.party_id}`)} errors={errors} />
       <Recipients
         many
         sender={sender}
@@ -116,9 +109,10 @@ function ChaseForm({ options, onClose, onSent }: { options: ChaseOptions; onClos
         onSubject={setSubject}
         errors={errors}
       />
-      <Field label={tr("Message")} about={tr("The list of documents and the reply instructions are added under your message.")} error={errors.intro}>
-        <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={5} />
+      <Field label={tr("Message")} about={tr("This is the whole email, with the documents still missing. Your signature is added under it.")} error={errors.message}>
+        <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={12} />
       </Field>
+      <SendRefused message={failure} />
       <Sending on={sending} />
       <div className="flex justify-end gap-2 pt-1">
         <Button variant="outline" onClick={onClose} disabled={sending}>

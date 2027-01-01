@@ -14,7 +14,8 @@
  * A draft is written on this very page, so there is nothing for a pencil to
  * open. Once it is with the client it is locked, and the padlock is Revise: the
  * next version opens as a draft, to be approved again, and this one stays as it
- * was sent.
+ * was sent. Declined or expired, nothing else is left to do with it, so Revise is
+ * the next step itself, and no padlock says it twice.
  *
  * ── WHAT IS TYPED AND NOT SAVED ─────────────────────────────────────────────
  *
@@ -158,6 +159,9 @@ export function QuotationActions({
 
   const download = () => void downloadQuotationPdf(id, language, q.doc_number || "quotation").catch((e) => toast.error(errMsg(e)));
 
+  const revisable = ["SENT", "REJECTED", "EXPIRED"].includes(q.status) && !q.open_revision_id && can("create");
+  const reviseNext = revisable && !superseded && q.status !== "SENT";
+
   /** The step after an approval that waits, which `<WorksheetActions>` draws itself. */
   let next: WorksheetStep | null = null;
   if (draft && q.awaits_our_signature) {
@@ -172,9 +176,10 @@ export function QuotationActions({
   } else if (accepted) {
     // The paper to pay on (BIL-01). The deposit is asked for once, then changed beside the paper.
     next = { label: tr("Pro Forma"), onSelect: () => (can("edit") && !q.deposit_asked?.basis ? setOpen("pro-forma") : navigate(proFormaHref(id))) };
+  } else if (reviseNext) {
+    next = { label: tr("Revise"), onSelect: () => void revise() };
   }
 
-  const revisable = ["SENT", "REJECTED", "EXPIRED"].includes(q.status) && !q.open_revision_id && can("create");
   return (
     <WorksheetActions
       menuLabel={tr("Quotation actions")}
@@ -183,7 +188,7 @@ export function QuotationActions({
       waiting={pending}
       withdraw={can("edit") ? { onSelect: () => void withdraw() } : null}
       next={next}
-      change={revisable ? { kind: "unlock", label: tr("Revise"), onSelect: () => void revise() } : null}
+      change={revisable && !reviseNext ? { kind: "unlock", label: tr("Revise"), onSelect: () => void revise() } : null}
       more={[
         withClient && can("approve") && { label: tr("Record Acceptance"), onSelect: () => setOpen("accept") },
         withClient && mayMove("REJECTED") && { label: tr("Record Decline"), onSelect: () => setOpen("decline") },

@@ -2,11 +2,13 @@
 const { makeService } = require("../../../shared/crud/resource");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { atomically } = require("../../../shared/db/tx");
+const recordNumber = require("../../../services/documents/record-number");
 const repo = require("./outbound.repo");
 const events = require("./outbound.events");
 
 // Outbound pick/pack/dispatch flow. Order lifecycle drives line handling;
-// DISPATCHED stamps dispatched_at. Stock decrement on dispatch is handled by the
+// DISPATCHED stamps dispatched_at and numbers the order. Stock decrement on dispatch is handled by the
 // inventory module's move journal (kept decoupled here).
 const TRANSITIONS = {
   CREATED: ["PICKING", "CANCELLED"],
@@ -18,27 +20,47 @@ const TRANSITIONS = {
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "outbound", events });
 
+/**
+ * What releasing an order writes: its date, and its number, which it takes then
+ * and never before (D1, owner, 31/12/2026). The same whichever way it is
+ * released, and the number it has is kept for life.
+ */
+async function released(client, { data, before = {}, actor = {} }) {
+  if (data.status !== "DISPATCHED" || before.status === "DISPATCHED") return data;
+  const order = { ...before, ...data };
+  const doc_number = before.doc_number || (await recordNumber.take(client, {
+    moduleKey: events.MODULE, dossierId: order.dossier_id, clientId: order.client_id, userId: actor.user_id,
+  }));
+  return { ...data, dispatched_at: new Date(), doc_number };
+}
+
 module.exports = {
   ...base,
+  create: (client, { data, actor }) =>
+    atomically(client, async () => base.create(client, { data: await released(client, { data, actor }), actor })),
+  update: (client, { id, patch, actor }) =>
+    atomically(client, async () => {
+      const before = await repo.lock(client, id);
+      if (!before) return null;
+      return base.update(client, { id, patch: await released(client, { data: patch, before, actor }), actor });
+    }),
   /** As its page shows it: every id by its name. */
   read: (client, id) => repo.read(client, id),
   listLines: (client, orderId) => repo.listLines(client, orderId),
 
-  async setStatus(client, { id, status, actor }) {
-    const before = await repo.findById(client, id);
+  setStatus: (client, { id, status, actor }) => atomically(client, async () => {
+    const before = await repo.lock(client, id);
     if (!before) return null;
     const allowed = TRANSITIONS[before.status] || [];
     if (!allowed.includes(status)) {
       throw new AppError("INVALID_TRANSITION", `Cannot move outbound order ${before.status} → ${status}`, 422);
     }
-    const patch = { status };
-    if (status === "DISPATCHED") patch.dispatched_at = new Date();
-    const row = await repo.update(client, id, patch);
+    const row = await repo.update(client, id, await released(client, { data: { status }, before, actor }));
     const entityRef = `outbound:${id}`;
     await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
     await audit(client, { actorUserId: actor.user_id, action: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef, before, after: row });
     return row;
-  },
+  }),
 
   async addLine(client, { orderId, data, actor }) {
     const order = await repo.findById(client, orderId);

@@ -28,6 +28,8 @@ import { money } from "@/lib/format";
 /** Where a cash request lives. One route, page or dialog — a pasted link has to
  *  land on the same request (FRONTEND_GUIDE §3.11). */
 export const CASH_REQUEST_BASE = "/payments/requests";
+/** A supplier's invoice, on its own page in Payables. */
+export const BILL_BASE = "/payments/payables";
 
 /**
  * What a request is called: its number, which it gets at its final approval.
@@ -77,6 +79,9 @@ const METHOD_LABEL: Record<api.DisbursementMethod, string> = {
 export const DISBURSEMENT_METHODS = Object.keys(METHOD_LABEL) as api.DisbursementMethod[];
 export const methodLabel = (m?: string | null) =>
   tr(METHOD_LABEL[m as api.DisbursementMethod] || String(m || "—"));
+
+/** Written by hand, it must say how it is paid. One raised by its source is given its method when it is paid. */
+export const needsMethod = (cr: api.CashRequest) => !cr.disbursement_method && (cr.source_kind || "MANUAL_OPS").startsWith("MANUAL");
 
 const STATUS_TONE: Record<string, Tone> = {
   DRAFT: "mute",
