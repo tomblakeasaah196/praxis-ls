@@ -7,7 +7,7 @@
  * records the money; what is already known is never asked again; and the money
  * always names the deposit invoice it pays.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
@@ -148,6 +148,12 @@ const pick = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
 const dialog = () => screen.findByRole("dialog");
 /** The list is drawn as a table and as phone cards; a test reads the table. */
 const rowOf = async (words: string) => (await within(await screen.findByRole("table")).findByText(words)).closest("tr") as HTMLElement;
+
+// A paper's page loads the steps of its kind when it opens. Loaded here, so no
+// test waits on the machine to compile them.
+beforeAll(async () => {
+  await Promise.all([import("./deposit-steps"), import("./deposit-standing"), import("@/features/commercial/pro-forma-steps")]);
+}, 60_000);
 
 beforeEach(() => {
   vi.clearAllMocks();

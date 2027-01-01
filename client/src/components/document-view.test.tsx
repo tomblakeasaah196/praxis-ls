@@ -10,7 +10,7 @@
  * for signature instead of as an attachment.
  */
 import type * as React from "react";
-import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
+import { describe, expect, it, vi, afterEach, beforeAll, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiClientMock, authContextMock, renderScreen, fixtures } from "@/test/screen-harness";
@@ -126,6 +126,12 @@ const dots = async () => {
 
 const open = (docType: string, routes: Record<string, unknown> = {}) =>
   renderScreen(<DocumentPage />, { path: `/documents/${docType}/abc`, pattern: "/documents/:docType/:id", routes } as never);
+
+// What the page loads on first use. Loaded here, so no test waits on the machine
+// to compile it.
+beforeAll(async () => {
+  await Promise.all([import("@/features/vault/sign-document"), import("@/features/finance/deposit-steps"), import("@/features/finance/deposit-standing")]);
+}, 60_000);
 
 beforeEach(() => {
   fixtures.current = {};
