@@ -157,8 +157,9 @@ export function WorksheetActions({
       await printPdf(await fetchDocumentPdf(p.docType, p.id, null), p.title);
     });
 
-  const step = (s: WorksheetStep) => (
-    <Button size="sm" variant={s.quiet ? "outline" : "default"} disabled={off} loading={s.loading} onClick={s.onSelect}>
+  /** `icon` null: none, whatever its word is. */
+  const step = (s: WorksheetStep, icon?: null) => (
+    <Button size="sm" variant={s.quiet ? "outline" : "default"} disabled={off} loading={s.loading} onClick={s.onSelect} icon={icon}>
       {s.label}
     </Button>
   );
@@ -172,7 +173,8 @@ export function WorksheetActions({
       </>
     );
   } else if (theirTurn) {
-    main = withdraw ? step({ ...withdraw, label: tr("Withdraw"), quiet: true }) : null;
+    // In French its word is also the one for Remove, and drew a bin: nothing is deleted.
+    main = withdraw ? step({ ...withdraw, label: tr("Withdraw"), quiet: true }, null) : null;
   } else if (next) {
     main = step(next);
   }
