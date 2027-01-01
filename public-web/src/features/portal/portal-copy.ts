@@ -1403,7 +1403,7 @@ export const fr = {
       about:
         "Votre e-mail est confirmé par le code ; votre nom et votre fonction sont tels que vous les avez saisis. Les deux figurent sur le certificat de signature, que tout détenteur du document peut vérifier avec son code.",
       submit: "Signer et accepter",
-      signedBy: "Signée par {{name}}",
+      signedBy: "Signé par {{name}}",
       verify: "Code de vérification",
     },
   },

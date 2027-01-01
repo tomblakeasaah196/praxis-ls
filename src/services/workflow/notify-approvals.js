@@ -6,7 +6,8 @@
  *                  role) that something awaits their approval. Fires when a chain
  *                  opens (executor.start) and when it advances a step (executor.act).
  *   onOutcome    → tells whoever asked for it that it was approved/rejected.
- *   onReopened   → tells whoever approved it that it was unlocked to be changed.
+ *   onReopened   → tells whoever approved it, and whoever works from it, that it
+ *                  was unlocked to be changed.
  *
  * Category is "approvals", so it honours each recipient's per-channel preference
  * (in-app and email by default since 23/12/2026: somebody is waiting). EVERYTHING here is best-effort:
@@ -18,6 +19,7 @@
 
 const { logger } = require("../../config/logger");
 const recordLabel = require("../../shared/notifications/record-label");
+const { workingFrom } = require("../../shared/notifications/paper-people");
 const { moneyText } = require("../../shared/text/figures");
 const { acrossTheWall } = require("../../shared/db/viewer");
 
@@ -264,33 +266,39 @@ async function onOutcome(client, { entityRef, approved, actorUserId = null, note
 }
 
 /**
- * A paper they approved was opened again to be changed (CST-17): whoever approved
- * it last is told, with the reason, since what they approved is no longer what
- * leaves. It comes back to its chain once it is corrected. Nobody is told of a
- * paper no one approved, nor of their own unlocking.
+ * A paper was opened again to be changed (CST-17, TRO-20). Told, with the
+ * reason: whoever approved it last, since what they approved is no longer what
+ * leaves, and whoever works from it, since it must not be used until it comes
+ * back (paper-people.js, `workingFrom`). Each once, and nobody of their own
+ * unlocking.
  */
-async function onReopened(client, { entityRef, eventKey, actorUserId = null, reason = null }) {
+async function onReopened(client, { entityRef, eventKey, actorUserId = null, reason = null, sentBy = null }) {
   try {
     const { rows } = await client.query(
       "SELECT acted_by FROM approval_task WHERE entity_ref = $1 AND status = 'APPROVED' AND acted_by IS NOT NULL ORDER BY acted_at DESC NULLS LAST LIMIT 1",
       [entityRef],
     );
-    const approver = rows && rows[0] ? rows[0].acted_by : null;
-    if (!approver || String(approver) === String(actorUserId || "")) return 0;
+    const same = (a, b) => String(a || "") === String(b || "");
+    const approver = rows && rows[0] && !same(rows[0].acted_by, actorUserId) ? rows[0].acted_by : null;
+    const team = (await workingFrom(client, { entityRef, sentBy, except: actorUserId })).filter((id) => !same(id, approver));
+    if (!approver && !team.length) return 0;
     const resolved = await recordLabel.resolve(client, entityRef);
     const noun = resolved ? resolved.noun : cap(String(entityRef).split(":")[0].replace(/_/g, " "));
     const what = resolved ? `${noun} ${recordLabel.describe(resolved)}` : noun;
-    await require("../../modules/notification/notification.service").notify(client, {
-      userId: approver,
+    const why = reason ? ` Reason: ${ended(String(reason).trim())}` : "";
+    const tell = (userId, body, variant = null) => require("../../modules/notification/notification.service").notify(client, {
+      userId,
       eventTypeKey: eventKey,
       title: `${noun} unlocked`,
-      body: `${what} was opened again to be changed, after your approval.${reason ? ` Reason: ${ended(String(reason).trim())}` : ""}`,
+      body,
       entityRef,
       category: "approvals",
-      about: { actorUserId, note: reason },
+      about: { actorUserId, note: reason, ...(variant ? { variant } : {}) },
       ...delivery(client, entityRef),
     });
-    return 1;
+    if (approver) await tell(approver, `${what} was opened again to be changed, after your approval.${why}`);
+    for (const userId of team) await tell(userId, `${what} was opened again to be changed.${why}`, "team");
+    return (approver ? 1 : 0) + team.length;
   } catch (err) {
     logger.error({ err, entityRef }, "[notify-approvals] onReopened failed");
     return 0;

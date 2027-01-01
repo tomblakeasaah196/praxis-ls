@@ -45,7 +45,6 @@ export type OfferAnswerApi = {
 /** "Signed by Marie Nguema, Finance · 28/09/2026", and the code that verifies it. */
 export function SignedCard({ sig }: { sig: OfferSignature }) {
   const { t } = useTranslation();
-  const code = sig.verify_code ? sig.verify_code.replace(/^(.{4})(.{4})$/, "$1-$2") : null;
   return (
     <div className="mt-5 flex items-start gap-3 rounded-[18px] border border-[var(--pt-line)] p-4">
       <IconDisc tone="ok" size={40}>
@@ -54,10 +53,10 @@ export function SignedCard({ sig }: { sig: OfferSignature }) {
       <div className="min-w-0 flex-1">
         <p className="font-bold text-foreground">{t("portal.answer.sign.signedBy", { name: sig.signer_name })}</p>
         <p className="truncate text-sm text-muted-foreground">{[sig.signer_role, dateFmt(sig.signed_at)].filter(Boolean).join(" · ")}</p>
-        {code ? (
+        {sig.verify_code ? (
           <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
             <span>{t("portal.answer.sign.verify")}</span>
-            <span className="pt-mono font-semibold text-foreground">{code}</span>
+            <span className="pt-mono font-semibold text-foreground">{sig.verify_code}</span>
           </p>
         ) : null}
       </div>

@@ -107,14 +107,16 @@ const languageOf = (client, request, party) =>
  *
  * What a client or a lead signs is signed by somebody they were listed for
  * (SIG-23): a request nobody could sign is refused until one is named, in
- * `signatory`. A caller whose paper has left already says itself whether it is
+ * `signatory`, and so is one that asks somebody who is not on that list. A paper
+ * emailed to a contact says itself who may sign it (`anyoneListed`): the contact
+ * may be the one who passes it on. A caller whose paper has left already says itself whether it is
  * held to the rule (`requiresSignatory`), because there is no window to ask in.
  */
 async function create(client, opts) {
   const {
     entityRef, docType, parties = [], message = null,
     allowPaper = true, expiresInDays = DEFAULT_EXPIRY_DAYS,
-    actor = {}, doc = null, language = "en", signatory = null, requiresSignatory = null,
+    actor = {}, doc = null, language = "en", signatory = null, requiresSignatory = null, anyoneListed = false,
   } = opts;
 
   if (!entityRef) throw new AppError("NO_ENTITY_REF", "entity_ref is required", 422);
@@ -188,9 +190,10 @@ async function create(client, opts) {
   }
 
   let seq = 0;
+  const theirs = parties.filter((p) => p.party_kind === "COUNTERPARTY");
   const request = await atomically(client, async () => {
-    const listed = requiresSignatory === null && parties.some((p) => p.party_kind === "COUNTERPARTY")
-      ? Boolean(await signatories.ensure(client, { docType, entityRef, named: signatory, actor }))
+    const listed = requiresSignatory === null && theirs.length
+      ? Boolean(await signatories.ensure(client, { docType, entityRef, named: signatory, signers: anyoneListed ? [] : theirs, actor }))
       : requiresSignatory === true;
     await require("../document_signature/signed_paper.service").assertUnmoved(client, { entityRef, docType, hash });
     const made = await repo.insertRequest(client, {
@@ -323,6 +326,10 @@ async function dispatch(client, { id, actor = {}, language = "en", sendEmail = n
   }
 
   if (!next) throw new AppError("NOTHING_TO_DISPATCH", "Every party has already been sent their link.", 409);
+  // A link emailed to somebody who has come off the list since, or never was on it, would only end in a refusal.
+  if (sendEmail && request.requires_signatory && next.party_kind === "COUNTERPARTY") {
+    await signatories.ensure(client, { docType: request.doc_type, entityRef: request.entity_ref, signers: [next], actor });
+  }
 
   // A DIFFERENT secret from the verify code, minted here and emailed once.
   // §3.7: a leaked verify code shows somebody a summary the tenant chose to
@@ -586,13 +593,14 @@ async function tellSender(client, { request, next, signer, userId }) {
 const ON_COMPLETE = new Map([
   ["EMPLOYMENT_CONTRACT", (client, recordId, actor) =>
     require("../../hr/hr_contract/hr_contract.sign").completeIfBoth(client, recordId, actor)],
-  // The client signed the transit order online, so the order is signed (15754)
+  // The client signed the transit order, online or on a copy of ours sent back, so
+  // the order is signed (15754)
   // and its declaration may be recorded. A chain with nobody from outside on it
   // is our own signature, and moves nothing.
   ["TRANSIT_ORDER", async (client, recordId, actor, request) => {
     const theirs = await repo.outsideSignature(client, request.request_id);
     return theirs && require("../../operations/transit_order/transit_order.service").signedOnline(client, {
-      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at, closedBy: actor.user_id,
+      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at, byHand: theirs.by_hand, closedBy: actor.user_id,
     });
   }],
   // The client signed for the goods online, so the note is delivered (15911), and
@@ -600,7 +608,7 @@ const ON_COMPLETE = new Map([
   ["DELIVERY_NOTE", async (client, recordId, actor, request) => {
     const theirs = await repo.outsideSignature(client, request.request_id);
     return theirs && require("../../operations/delivery_note/delivery_note.service").deliveredOnline(client, {
-      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at, closedBy: actor.user_id,
+      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at, byHand: theirs.by_hand, closedBy: actor.user_id,
       reservations: await repo.signerNotes(client, request.request_id),
     });
   }],

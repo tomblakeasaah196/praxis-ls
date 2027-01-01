@@ -13,7 +13,7 @@ const METHOD_WORDS = {
   AES_OTP_WINDOW: { fr: "Vérifié par code e-mail, dans une fenêtre de signature de 5 minutes", en: "Verified by email code, within a 5-minute signing window" },
   AES_PASSWORD: { fr: "Vérifié par mot de passe", en: "Verified by password" },
   AES_PASSWORD_WINDOW: { fr: "Vérifié par mot de passe, dans une fenêtre de signature de 5 minutes", en: "Verified by password, within a 5-minute signing window" },
-  WET: { fr: "Signé à la main et rapproché", en: "Signed by hand and reconciled" },
+  WET: { fr: "Signé à la main", en: "Signed by hand" },
 };
 
 module.exports = { METHOD_WORDS };

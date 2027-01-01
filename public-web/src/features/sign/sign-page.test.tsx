@@ -134,6 +134,19 @@ describe("signing from the link", () => {
     ]);
   });
 
+  it("with the name left empty it asks for it, sends no code, and goes to the box", async () => {
+    const calls = stub({ [`GET ${BASE}`]: [[200, READ()]] });
+    open();
+    const box = await screen.findByLabelText(new RegExp(L(en.name)));
+    fireEvent.change(box, { target: { value: " " } });
+    fireEvent.click(screen.getByRole("button", { name: L(en.sendCode) }));
+    expect(screen.getByRole("alert").textContent).toBe(sharedEn.nameFirst);
+    expect(document.activeElement).toBe(box);
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    fireEvent.change(box, { target: { value: "Marie Test" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   /** SIG-23: only somebody the company named signs, with a code sent to that person. */
   describe("where the company named who may sign", () => {
     const LISTED = { full_name: "Marie Test", party_role: "Finance", email_masked: "m••••@client.test", listed_only: true };
@@ -160,7 +173,7 @@ describe("signing from the link", () => {
       open();
       await nameIt("Somebody Else");
       fireEvent.click(screen.getByRole("button", { name: L(en.sendCode) }));
-      expect((await screen.findByRole("alert")).textContent).toBe(en.notListed);
+      expect((await screen.findByRole("alert")).textContent).toBe(sharedEn.notListed);
       expect(screen.getByRole("button", { name: L(en.sendCode) })).toBeTruthy();
     });
 

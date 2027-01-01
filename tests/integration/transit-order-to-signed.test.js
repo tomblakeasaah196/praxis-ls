@@ -71,7 +71,7 @@ d("a transit order is approved, numbered and signed in one move", () => {
       "INSERT INTO employee (full_name, job_title, entity_id) VALUES ($1, 'General Manager', $2) RETURNING employee_id",
       [`Boss ${tag}`, process.env.TEST_ENTITY_ID],
     );
-    for (const who of ["ops", "boss"]) {
+    for (const who of ["ops", "boss", "officer"]) {
       person[who] = await one(
         "INSERT INTO app_user (email, full_name, password_hash, status, employee_id) VALUES ($1, $2, $3, 'ACTIVE', $4) RETURNING user_id",
         [`${who}.${tag}@example.test`, `${who === "boss" ? "Boss" : "Ops"} ${tag}`, hash, who === "boss" ? employee : null],
@@ -246,7 +246,14 @@ d("a transit order is approved, numbered and signed in one move", () => {
     expect(kept).toMatchObject({ status: "SIGNED", ref: number, signature_vault_id: scan, signed_by_name: "Awa Test", our_signature: { name: `Boss ${tag}` }, paper: { version: 1, earlier: [] } });
     expect(Number(kept.declared_value)).toBe(1000);
 
+    // Whoever asked for it and the officer of its file hear that it is open again, and why (TRO-20).
+    await c.query("UPDATE dossier SET owner_ops_id = $2 WHERE dossier_id = (SELECT dossier_id FROM transit_order WHERE transit_order_id = $1)", [id, person.officer.user_id]);
+    notifications.notify.mockClear();
     const second = await orders.correct(c, { id, reason, patch: { declared_value: 900 }, lines, actor: person.boss });
+    const told = notifications.notify.mock.calls.map(([, n]) => n).filter((n) => n.eventTypeKey === "transit_order.unlocked");
+    expect(told.map((n) => n.userId).sort()).toEqual([person.ops.user_id, person.officer.user_id].sort());
+    for (const n of told) expect(n).toMatchObject({ entityRef: ref(order), about: { actorUserId: person.boss.user_id, note: reason, variant: "team" } });
+    expect((await one("SELECT count(*)::int AS n FROM event_log WHERE entity_ref = $1 AND payload->>'reason' = $2 AND event_type_key = 'transit_order.unlocked'", [ref(order), reason])).n).toBe(1);
     expect(Number(second.declared_value)).toBe(900);
     // Saved from a page that was open before that: said, and not written over it.
     await expect(orders.correct(c, { id, reason, patch: { declared_value: 800 }, actor: person.boss })).rejects.toMatchObject({ message: expect.stringMatching(/^Somebody else opened/) });
@@ -262,7 +269,7 @@ d("a transit order is approved, numbered and signed in one move", () => {
     await approve(order, PASSWORD);
     expect(await orders.get(c, id)).toMatchObject({ status: "ISSUED", ref: number, our_signature: { name: `Boss ${tag}` }, paper: { version: 2 } });
     const story = await paperHistory(c, { prefix: "transit_order", id });
-    expect(story.map((h) => h.what).slice(4, 7)).toEqual(["CHANGED", "NEW_VERSION", "CLIENT_SIGNED"]);
+    expect(story.map((h) => h.what).slice(4, 7)).toEqual(["CHANGED", "NEW_VERSION", "CLIENT_SIGNED_BY_HAND"]);
     expect(story[5]).toMatchObject({ by: `Boss ${tag}`, note: reason });
   });
 

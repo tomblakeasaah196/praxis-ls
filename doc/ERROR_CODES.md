@@ -812,6 +812,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_SERVICE_TYPE` | 422 | — |
 | `NO_SHARE` | — | — |
 | `NO_SIGNATORIES` | 422 | — |
+| `NO_SIGNATORY_LIST` | 422 | — |
 | `NO_SIGNATURE_ON_FILE` | — | — |
 | `NO_SIGNED_COPY` | 422 | — |
 | `NO_SLUG` | 422 | — |
@@ -1188,6 +1189,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SIGNATORY_NEEDED` | 422 | — |
 | `SIGNATURE_REQUIRED` | 409 | — |
 | `SIGNER_IDENTITY_NOT_ACCEPTED` | — | — |
+| `SIGNER_NOT_LISTED` | — | — |
 | `SIGNING_CLOSED` | 409 | — |
 | `SIGNING_INCOMPLETE` | 409 | — |
 | `SIGNING_NOT_STARTED` | 409 | — |

@@ -35,7 +35,6 @@ export const en = {
   answer: "Your Answer",
   goToAnswer: "Go to Your Answer",
   accept: "Accept",
-  notListed: "You are not an authorised signatory of this company. We have told the team. Reply to the email this quotation came with to be added, then try again.",
   card: {
     STAMP: "Stamp with my name",
     DRAWN: "Draw my signature",
@@ -91,7 +90,6 @@ export const fr = {
   answer: "Votre réponse",
   goToAnswer: "Aller à votre réponse",
   accept: "Accepter",
-  notListed: "Vous n’êtes pas un signataire autorisé de cette société. L’équipe est prévenue. Répondez à l’e-mail qui accompagnait ce devis pour être ajouté, puis réessayez.",
   card: {
     STAMP: "Cachet à mon nom",
     DRAWN: "Dessiner ma signature",

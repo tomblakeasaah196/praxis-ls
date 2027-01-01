@@ -9,5 +9,5 @@
 import type { LabelKeys } from "@/lib/label-case";
 
 export const LABEL_KEYS: LabelKeys = {
-  "site.signing": { not: "codeSent failed otp.OTP_COOLDOWN otp.OTP_EXHAUSTED otp.OTP_EXPIRED otp.OTP_INVALID otp.OTP_NOT_ISSUED otp.OTP_REQUIRED resent" },
+  "site.signing": "cancel clear codeLabel decline declineNote declineTitle digit download draw how langSwitch name next resend role sendCode signedBy verify",
 };

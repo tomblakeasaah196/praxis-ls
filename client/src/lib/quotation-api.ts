@@ -7,7 +7,7 @@
  * lines and no prices, only which request it answers and when it lapses
  * (`@praxis/shared` quotation.fromCosting).
  */
-import type { PaperSignature } from "@/lib/operations-api";
+import type { ClientSignature, PaperSignature } from "@/lib/operations-api";
 import { download, tenant, tenantBlobPost, tenantPaged, uploadFile } from "./api-client";
 import type { MailConversation } from "@/components/conversation-picker";
 import type { FromChoices } from "@/components/mail/use-email-sender";
@@ -315,7 +315,7 @@ export type Quotation = QuotationListRow & {
   approval_decided_at: string | null;
   /** Who signed it for us, given when it was approved (QUO-7), and for the client when they did it online. */
   our_signature?: PaperSignature | null;
-  client_signature?: PaperSignature | null;
+  client_signature?: ClientSignature | null;
   /** Approved, and it cannot leave before somebody signs it for us. */
   awaits_our_signature?: boolean;
   lines: QuotationLine[];

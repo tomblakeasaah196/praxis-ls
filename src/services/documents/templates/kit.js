@@ -740,7 +740,8 @@ function sealBlock(sig = {}, cfg = {}, { titled = false, narrow = false } = {}) 
 
   // §3.12 (14800): under the signature, ONLY the moment and the content hash,
   // labelled. The method and the document number are on the verification
-  // page, which is where a reader who needs them is sent by the QR.
+  // page, which is where a reader who needs them is sent by the QR. One given by
+  // hand says so, and who of ours confirmed it: the ink is on another copy.
   const hashLine = sig.contentHash
     ? `<br>${t({ fr: "Empreinte du contenu", en: "Content hash" }, lang)} ${esc(String(sig.contentHash).slice(0, 16))}`
     : "";
@@ -779,7 +780,7 @@ function sealBlock(sig = {}, cfg = {}, { titled = false, narrow = false } = {}) 
     ${forRow}
     <div class="rule"></div>
     ${identity}
-    <div class="ev">${esc(sig.signedAt)}${hashLine}</div>
+    <div class="ev">${sig.byHand ? `${esc(sig.byHand)}<br>` : ""}${esc(sig.signedAt)}${hashLine}</div>
   </div>`;
   const qr = verifyBlock({ code: sig.code, qrSvg: sig.qrSvg }, c);
 

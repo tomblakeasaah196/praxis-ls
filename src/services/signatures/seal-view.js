@@ -23,6 +23,7 @@
 
 const { getSetting } = require("../../shared/config/settings");
 const presets = require("./presets");
+const byHand = require("./by-hand");
 const verifyLink = require("./verify-link");
 const { METHOD_WORDS } = require("./method-words");
 const { logger } = require("../../config/logger");
@@ -113,6 +114,7 @@ async function build(client, signatures, { entity = {}, docRef = "", language = 
     ? reasons.map((r) => [r.reason_code, L === "en" ? r.label_en : r.label_fr])
     : []);
 
+  const seen = await byHand.confirmations(client, rows);
   const ordered = rows.slice().sort((a, b) => new Date(a.signed_at) - new Date(b.signed_at));
   const out = [];
   for (let i = 0; i < ordered.length; i += 1) {
@@ -137,6 +139,8 @@ async function build(client, signatures, { entity = {}, docRef = "", language = 
       signerName: sig.signer_name || "",
       signerRole: sig.signer_role || "",
       signedAt: stampedAt(sig.signed_at, timezone, L),
+      // Given on paper: the one line of a seal that says how, with who of ours checked it.
+      byHand: byHand.isByHand(sig) ? byHand.wordsOf(seen.get(sig.signature_id), L) : null,
       method: (METHOD_WORDS[sig.assurance_level] || METHOD_WORDS.SES)[L],
       docRef,
       contentHash: sig.content_hash || "",

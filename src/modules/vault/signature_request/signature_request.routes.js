@@ -3,7 +3,7 @@
  *
  * RBAC maps onto the tenant's fixed five-action vocabulary (0110_rbac.sql):
  *   view   — see requests and their chains
- *   create — create a request and dispatch it
+ *   create — create a request and dispatch it, and list who may sign it
  *   edit   — add the ONE manually-entered signatory (§6.3)
  *   delete — void a request
  *
@@ -38,6 +38,8 @@ router.get("/email-window", requirePermission(MODULE, "create"), validator.candi
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
+// Whoever may send the paper may say who signs it, as the Send windows always let them.
+router.post("/signatories", requirePermission(MODULE, "create"), validator.signatory, controller.addSignatory);
 router.post("/:id/dispatch", requirePermission(MODULE, "create"), validator.dispatch, controller.dispatch);
 router.post("/:id/void", requirePermission(MODULE, "delete"), validator.voidRequest, controller.void);
 /*

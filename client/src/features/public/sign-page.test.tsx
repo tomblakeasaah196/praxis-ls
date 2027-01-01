@@ -66,6 +66,25 @@ describe("what is being signed", () => {
   });
 });
 
+describe("the name before the code", () => {
+  it.each([
+    ["en", "Send me a code", "Your name, as it will appear on the document", "Enter your full name first."],
+    ["fr", "Recevoir mon code", "Votre nom, tel qu'il figurera sur le document", "Saisissez d'abord votre nom complet."],
+  ] as const)("asks for it, sends nothing, and goes to the box (%s)", async (lang, send, label, words) => {
+    render(payload(lang));
+    const box = await screen.findByLabelText(new RegExp(`^${label}`));
+    fireEvent.change(box, { target: { value: " " } });
+    fireEvent.click(screen.getByRole("button", { name: send }));
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(document.activeElement).toBe(box);
+    expect(sent).toEqual([]);
+    fireEvent.change(box, { target: { value: "Test Signer" } });
+    expect(screen.queryByText(words)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: send }));
+    await waitFor(() => expect(sent).toEqual([{ path: "/public/sign/tok/otp", body: { lang, full_name: "Test Signer" } }]));
+  });
+});
+
 describe("the language of the page (LAN-02)", () => {
   it("offers the other one", async () => {
     render(payload("en"));

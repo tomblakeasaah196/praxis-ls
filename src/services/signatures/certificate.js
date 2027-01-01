@@ -35,6 +35,7 @@ const canonical = require("./canonical");
 const tokens = require("./tokens");
 const summary = require("./summary");
 const presets = require("./presets");
+const byHand = require("./by-hand");
 const { maskIp, coarseUserAgent } = require("./mask");
 const { getSetting } = require("../../shared/config/settings");
 
@@ -74,6 +75,17 @@ function stamp(value, timezone, language = "en") {
        local rendering is the courtesy. */
   }
   return { utc, local };
+}
+
+/** Of a signature on a printed copy: no code was sent for it, so what stands behind it is whoever of ours checked the copy. */
+function onPaper(seen, timezone, L) {
+  if (!seen || !seen.by) return t({ fr: "Signé sur un exemplaire imprimé, reconnu par son code", en: "Signed on a printed copy, recognised by its code" }, L);
+  const at = stamp(seen.at, timezone, L);
+  const when = (at && (at.local || at.utc)) || "";
+  return t({
+    fr: `Signé sur un exemplaire imprimé, vérifié et confirmé par ${seen.by}, le ${when}`,
+    en: `Signed on a printed copy, checked and confirmed by ${seen.by}, ${when}`,
+  }, L);
 }
 
 /**
@@ -142,6 +154,7 @@ async function build(client, { request, parties, signatures, otps, ledger, entit
 
   // 3. Every signing act, with the evidence ACTUALLY collected (§1.3(b)) —
   //    never what the preset asked for.
+  const seen = await byHand.confirmations(client, signatures);
   const acts = (signatures || []).map((s) => ({
     signer_name: s.signer_name,
     signer_role: s.signer_role || null,
@@ -149,7 +162,9 @@ async function build(client, { request, parties, signatures, otps, ledger, entit
     party: s.party,
     identity_source: s.identity_source,
     // §1.3(d), in the terms the guide insists on.
-    identity_words: s.identity_source === "SESSION"
+    identity_words: byHand.isByHand(s)
+      ? onPaper(seen.get(s.signature_id), timezone, L)
+      : s.identity_source === "SESSION"
       ? t({
         fr: "Nom résolu depuis un compte authentifié",
         en: "Name resolved from an authenticated account",

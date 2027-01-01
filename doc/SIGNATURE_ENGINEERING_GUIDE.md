@@ -1540,7 +1540,7 @@ slot. Each takes the **stored payload** and returns `{ title, fields: [{label, v
 
 Plus, always: signer name and role, whether the name was **claimed or session-resolved** (§1.3(d)),
 the preset card used, the assurance level in plain words ("verified by email code" / "certified by a
-third party" / "signed by hand and reconciled" — never `AES_OTP`), the signing reason, the
+third party" / "signed by hand" — never `AES_OTP`), the signing reason, the
 timestamp, the **masked** IP per §3.13, and the tenant's legal block (`legal_name`, RCCM, NIU,
 address) so a reader can reach the company directly.
 

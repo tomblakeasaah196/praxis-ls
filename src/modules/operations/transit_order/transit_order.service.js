@@ -143,6 +143,7 @@ const nextVersion = paperCorrection({
   prefix: "transit_order",
   name: "transit order",
   moduleKey: events.MODULE,
+  eventKey: events.UNLOCKED,
   from: ["SIGNED"],
   refused: rules.NOT_CORRECTED,
   // `regimes_as_signed` goes with the signatures it was kept for (16410).
@@ -267,9 +268,9 @@ async function get(client, id, { lang = "en" } = {}) {
   const signed = await signature.read(client, id);
   return {
     ...to,
-    // Who signed it for us and, when they did it online, for the client.
+    // Who signed it for us, and for the client: online, or by hand on a copy we confirmed.
     our_signature: signed.ours,
-    client_signature: signed.theirs,
+    client_signature: signed.theirs || (await signature.filed(client, id, { copy: to.signature_vault_id, name: to.signed_by_name, at: to.signed_at })),
     // It cannot leave before we have signed it (paper-send).
     awaits_our_signature: to.status === "ISSUED" && !signed.ours && (await signature.used(client)),
     // It is with the client, whichever button asked them (TRO-05: one email, not two).
@@ -618,8 +619,9 @@ async function sign(client, { id, signatureVaultId = null, signedByName = null, 
  * stayed Issued, and its declaration could not be recorded without a scan of a
  * paper nobody had printed. The chain itself is the evidence, so the order
  * names it. An order already signed by hand, or cancelled since, is left alone.
+ * `byHand`: the chain was closed by a printed copy they signed, which `closedBy` of ours confirmed.
  */
-async function signedOnline(client, { id, requestId, signedByName = null, signedAt = null, closedBy = null }) {
+async function signedOnline(client, { id, requestId, signedByName = null, signedAt = null, byHand = false, closedBy = null }) {
   return atomically(client, async () => {
     const before = await repo.lockTO(client, id);
     if (!before || before.status !== "ISSUED") return null;
@@ -631,10 +633,11 @@ async function signedOnline(client, { id, requestId, signedByName = null, signed
     });
     await emitEvent(client, {
       eventTypeKey: events.SIGNED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: null,
-      payload: { signature_request_id: requestId, online: true, closed_by: closedBy },
+      payload: { signature_request_id: requestId, online: !byHand, closed_by: closedBy },
     });
     await audit(client, {
-      actorUserId: null, outsider: true, action: events.SIGNED, moduleKey: events.MODULE, entityRef: ref(id), before, after,
+      // By hand, the act recorded here is ours: whoever confirmed the copy (SIG-27).
+      actorUserId: byHand ? closedBy : null, outsider: !byHand, action: events.SIGNED, moduleKey: events.MODULE, entityRef: ref(id), before, after,
     });
     return after;
   });

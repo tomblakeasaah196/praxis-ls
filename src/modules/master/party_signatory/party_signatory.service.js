@@ -6,7 +6,9 @@
  *
  *   forPaper      the company a paper is for, and who may sign it for them
  *   ensure        before a paper leaves: somebody can sign it, or it is refused
- *                 with SIGNATORY_NEEDED until one is named in the Send window
+ *                 with SIGNATORY_NEEDED until one is named in the Send window;
+ *                 and everybody asked by name to sign it is on the list, or it
+ *                 is refused with SIGNER_NOT_LISTED
  *   assertListed  as they sign: the name typed is one of them, or it is refused
  *                 with NOT_AUTHORISED_SIGNATORY and the salesperson is told
  *
@@ -25,7 +27,7 @@
 const { URLSearchParams } = require("node:url");
 const { partySignatory } = require("@praxis/shared");
 const repo = require("./party_signatory.repo");
-const { findByName, sameName, keyOf } = require("./signatory-name");
+const { findByName, sameName, keyOf } = require("@praxis/shared/rules/signatory-name");
 const { atomically } = require("../../../shared/db/tx");
 const { acrossTheWall } = require("../../../shared/db/viewer");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
@@ -148,16 +150,36 @@ async function forSending(client, { docType, entityRef }) {
 }
 
 /**
+ * Everybody a link is sent to, to sign, is somebody who may: a link that only
+ * ends in a refusal is not sent. The company's own address is a mailbox and not
+ * a person, so it is let through: whoever opens it there is on the list or not.
+ */
+function assertSigners(who, signers) {
+  const strangers = signers.filter((p) => !findByName(who.people, p.full_name) && !(p.source === "ON_FILE" && sameName(p.full_name, who.party.name)));
+  if (!strangers.length) return;
+  const names = [...new Set(strangers.map((p) => p.full_name))];
+  throw new AppError(
+    "SIGNER_NOT_LISTED",
+    names.length === 1
+      ? `${names[0]} is not on the list of who may sign this for the client. Add them to the list, then send it.`
+      : `These people are not on the list of who may sign this for the client: ${names.join(", ")}. Add them to the list, then send it.`,
+    422,
+    { names },
+  );
+}
+
+/**
  * Before a paper leaves to be signed. `named` is the person given in the Send
  * window: listed for this kind of paper, and no other, until somebody says more
- * on the Signatories tab. Whoever may send the paper may name them.
+ * on the Signatories tab. Whoever may send the paper may name them. `signers` are
+ * the people the links go to, when the paper is sent to them to sign.
  */
-async function ensure(client, { docType, entityRef, named = null, actor = {} }) {
+async function ensure(client, { docType, entityRef, named = null, signers = [], actor = {} }) {
   const who = await forPaper(client, { docType, entityRef });
   if (!who) return null;
   if (named) {
     const person = await add(client, { party: who.party, data: { ...named, papers: [partySignatory.paperOf(docType)] }, actor });
-    return { ...who, people: [...who.people.filter((p) => p.signatory_id !== person.signatory_id), person] };
+    who.people = [...who.people.filter((p) => p.signatory_id !== person.signatory_id), person];
   }
   if (!who.people.length) {
     throw new AppError(
@@ -167,7 +189,15 @@ async function ensure(client, { docType, entityRef, named = null, actor = {} }) 
       { signatory: ["Name who may sign this for the client."] },
     );
   }
+  assertSigners(who, signers);
   return who;
+}
+
+/** One press in a Send window: this person is listed for this kind of paper, and the window reads who may sign again. */
+async function name(client, { docType, entityRef, person, actor = {} }) {
+  const who = await ensure(client, { docType, entityRef, named: person, actor });
+  if (!who) throw new AppError("NO_SIGNATORY_LIST", "No list of signatories is kept for this document.", 422);
+  return forSending(client, { docType, entityRef });
 }
 
 /**
@@ -221,5 +251,5 @@ const tellRefused = acrossTheWall(async (client, { docType, entityRef, party, fu
 });
 
 module.exports = {
-  list, add, change, remove, forPaper, forSending, ensure, assertListed, moveToClient: repo.moveToClient, maySign, addLink,
+  list, add, change, remove, forPaper, forSending, ensure, name, assertListed, moveToClient: repo.moveToClient, maySign, addLink,
 };

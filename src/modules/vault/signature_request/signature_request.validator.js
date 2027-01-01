@@ -100,7 +100,10 @@ const candidatesQuery = z.object({
 const aiVoid = voidRequest.extend({ signature_request_id: z.string().guid() });
 const aiDispatch = dispatchBody.extend({ signature_request_id: z.string().guid() });
 
-const schemas = { create, voidRequest, listQuery, dispatchBody, dispatch, candidatesQuery, aiVoid, aiDispatch };
+/** One press beside somebody who may not sign yet: they are listed for this kind of paper (SIG-23). */
+const signatory = z.object({ entity_ref: z.string().min(1).max(200), doc_type: z.string().min(1).max(64), signatory: partySignatory.named }).strict();
+
+const schemas = { create, signatory, voidRequest, listQuery, dispatchBody, dispatch, candidatesQuery, aiVoid, aiDispatch };
 
 const body = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -129,6 +132,7 @@ const query = (k) => (req, _res, next) => {
 
 module.exports = {
   create: body("create"),
+  signatory: body("signatory"),
   voidRequest: body("voidRequest"),
   dispatchBody: body("dispatchBody"),
   dispatch: body("dispatch"),
