@@ -8,6 +8,10 @@
  * queue and from Approvals; there it is read through the approval itself, so a
  * line manager with no Leave permission can read the request that waits for
  * them, and only that one.
+ *
+ * Every act on a request is here since 31/12/2026 (APP-51): the row of the queue
+ * carries no button and opens this. Stopping leave that is approved is HR's, so
+ * it is offered from the queue and never through an approval.
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
@@ -25,12 +29,16 @@ import {
   isLeave,
   isShort,
   leaveKindLabel,
+  leavePhase,
   leaveStatusLabel,
   leaveStatusTone,
   periodText,
   standingText,
   waitingText,
 } from "./leave-model";
+import { AccessLink } from "@/components/ui/access-link";
+import { useCan } from "@/lib/route-access";
+import { CancelLeaveDialog } from "./leave-cancel";
 import { useLeaveDecision, type LeaveVerdict } from "./use-leave-decision";
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -63,7 +71,13 @@ export function LeaveRequestDialog({
   const [decide, decideDialogs] = useLeaveDecision();
   const [busy, setBusy] = React.useState<LeaveVerdict | "document" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [stopping, setStopping] = React.useState(false);
+  const can = useCan("MOD-15");
   const r = q.data;
+  // The server says whose step it is; without an answer, HR's own right does.
+  const mayDecide = r?.status === "REQUESTED" && (r.approval ? r.approval.can_act : !viaTask && can("approve"));
+  // Cancel is `edit` on MOD-15 (POST /leave/:id/cancel).
+  const mayStop = !viaTask && r?.status === "APPROVED" && can("edit");
 
   async function run(verdict: LeaveVerdict) {
     if (!r) return;
@@ -93,6 +107,17 @@ export function LeaveRequestDialog({
   }
 
   const short = isShort(r?.standing);
+  if (stopping && r)
+    return (
+      <CancelLeaveDialog
+        request={r}
+        onClose={() => setStopping(false)}
+        onDone={() => {
+          onDecided();
+          onClose();
+        }}
+      />
+    );
   return (
     <Modal open onClose={onClose} title={r?.employee_name || tr("Leave Request")}>
       {decideDialogs}
@@ -149,18 +174,31 @@ export function LeaveRequestDialog({
               {tr("Open the Document")}
             </Button>
           )}
-          {short && r.approval?.can_act && (
+          {short && mayDecide && (
             <p className="text-sm text-destructive">{tr("Approving this would overdraw the balance, so it will be refused.")}</p>
           )}
           {error && <ErrorState message={error} />}
           <div className="flex flex-wrap justify-end gap-2 pt-1">
-            {r.status === "REQUESTED" && r.approval?.can_act ? (
+            {r.status === "REQUESTED" && !mayDecide && !viaTask && r.approval?.on_chain && (
+              <AccessLink
+                to={`/approvals?focus=${r.approval.approval_task_id}`}
+                className="mr-auto self-center text-sm font-medium text-primary-ink hover:underline"
+              >
+                {tr("Open in Approvals")}
+              </AccessLink>
+            )}
+            {mayStop && (
+              <Button variant="outline" onClick={() => setStopping(true)}>
+                {leavePhase(r) === "running" ? tr("End Early") : isLeave(r) ? tr("Cancel Leave") : tr("Cancel Mission")}
+              </Button>
+            )}
+            {mayDecide ? (
               <>
                 <Button variant="outline" disabled={busy !== null} loading={busy === "reject"} onClick={() => void run("reject")}>
                   {tr("Reject")}
                 </Button>
                 <Button disabled={busy !== null} loading={busy === "approve"} onClick={() => void run("approve")}>
-                  {r.approval.action === "validate" ? tr("Validate") : tr("Approve")}
+                  {r.approval?.action === "validate" ? tr("Validate") : tr("Approve")}
                 </Button>
               </>
             ) : (

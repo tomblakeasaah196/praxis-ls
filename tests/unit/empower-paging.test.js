@@ -334,10 +334,10 @@ describe("salary advances", () => {
   it("pages the deductions and searches the person, the kind, the reason and the status", async () => {
     const client = fake([{ salary_advance_id: "d1", _total: "75" }]);
     const out = await advances.listPage(client, { limit: "25", offset: "50", q: "damage", kind: "DAMAGE", status: "ACTIVE,SUSPENDED" });
-    const { sql, params } = client.calls[0];
-    expect(params.slice(0, 2)).toEqual([25, 50]);
+    const { sql, params } = client.calls.at(-1);
+    expect(params.slice(-2)).toEqual([25, 50]);
     expect(params).toEqual(expect.arrayContaining(["%damage%", "DAMAGE", ["ACTIVE", "SUSPENDED"]]));
-    expect(sql).toMatch(/e\.full_name ILIKE/);
+    expect(sql).toMatch(/a\.employee_name ILIKE/);
     expect(sql).toMatch(/a\.created_at DESC, a\.salary_advance_id DESC/);
     expect(out.total).toBe(75);
   });
@@ -346,12 +346,13 @@ describe("salary advances", () => {
     const row = { outstanding: "150000.00", monthly: "30000.00", on_hold: 2, unbacked: 1 };
     const client = fake([row]);
     expect(await advances.summary(client)).toEqual(row);
-    const { sql, params } = client.calls[0];
+    const { sql } = client.calls[0];
     expect(sql).not.toMatch(/LIMIT/);
     // The same rule legalWarning applies, so the count and the badge agree.
-    expect(sql).toMatch(/'GARNISHMENT' AND coalesce\(legal_basis, 'NONE'\) <> 'COURT_ORDER'/);
-    expect(params[0]).toEqual(expect.arrayContaining(["GARNISHMENT", "ADVANCE", "LOAN"]));
-    expect(params[0]).not.toContain("ACOMPTE");
+    expect(sql).toMatch(/'GARNISHMENT' AND coalesce\(a\.legal_basis, 'NONE'\) <> 'COURT_ORDER'/);
+    const needsPaper = sql.match(/IN \(([^)]*'DAMAGE'[^)]*)\) AND coalesce\(a\.legal_basis/)[1];
+    expect(needsPaper).toContain("'LOAN'");
+    expect(needsPaper).not.toContain("ACOMPTE");
   });
 
   it("lets the request queue ask for exactly the open states", async () => {
@@ -366,7 +367,7 @@ describe("leave_allowance.repo list", () => {
   it("carries the true count and takes the search, the states and the exclusion as parameters", async () => {
     const client = fake([{ leave_request_id: "l1", _total: "140" }]);
     const rows = await leave.list(client, { limit: "25", offset: "25", q: "ada", status: "REQUESTED", exclude_kind: "salary_advance" });
-    const { sql, params } = client.calls[0];
+    const { sql, params } = client.calls.at(-1);
     expect(rows._total).toBe(140);
     expect(rows[0]).not.toHaveProperty("_total");
     expect(params).toEqual(expect.arrayContaining(["%ada%", ["REQUESTED"], "salary_advance"]));

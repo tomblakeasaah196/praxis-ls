@@ -187,6 +187,11 @@ describe("a payroll that is paid", () => {
 });
 
 describe("the Deductions tab", () => {
+  /** The row opens the deduction; what can be done to it is in its window (APP-51). */
+  const openDeduction = async () => {
+    fireEvent.click((await screen.findAllByText("Ada Mbarga"))[0]);
+    await screen.findByRole("dialog", { name: "Salary Advance" });
+  };
   const advance = {
     salary_advance_id: "adv-1", employee_id: "e-1", employee_name: "Ada Mbarga", kind: "ADVANCE", amount: 60000, outstanding: 60000, recovered: 0,
     monthly: 20000, start_period: "2027-01", status: "ACTIVE", legal_basis: "NONE", payment_state: "NOT_PAID", paid_out: 0, repayments: [],
@@ -205,6 +210,7 @@ describe("the Deductions tab", () => {
     tab();
     // The figure above the table, and the row itself.
     await waitFor(() => expect(screen.getAllByText("Not Paid Out").length).toBeGreaterThan(1));
+    await openDeduction();
     openMenu("Deduction actions");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Mark as Paid Out" }));
     const ask = await screen.findByRole("dialog", { name: "Ada Mbarga already has the money?" });
@@ -215,6 +221,7 @@ describe("the Deductions tab", () => {
   it("cancels one with a reason, and says what happens to money already out", async () => {
     tab({ payment_state: "PAID", paid_out: 60000 });
     await screen.findAllByText("Paid Out");
+    await openDeduction();
     openMenu("Deduction actions");
     expect(screen.queryByRole("menuitem", { name: "Mark as Paid Out" })).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Cancel Deduction" }));

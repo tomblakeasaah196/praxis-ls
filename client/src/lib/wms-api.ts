@@ -164,23 +164,17 @@ export const setInboundQa = (
     body: { qa_status, putaway_location },
   });
 
-/* ── Equipment (allocation board) ── */
-export type Equipment = {
+/* ── Equipment ── */
+export type Equipment = OnSlot & {
   wms_equipment_id: string;
   label: string;
   status: string; // AVAILABLE | IN_USE | MAINTENANCE | OUT_OF_SERVICE
   assigned_to?: string | null;
   assigned_to_name?: string | null;
   location_id?: string | null;
-  zone?: string | null;
-  aisle?: string | null;
-  rack?: string | null;
-  bin?: string | null;
   /** The day somebody last changed it: the grey line on its row. */
   changed_at?: string | null;
 };
-/** The allocation board shows every piece at once: as many as the API sends in one answer. */
-export const listEquipment = () => tenant<Equipment[]>("/equipment?limit=200");
 export const createEquipment = (body: {
   label: string;
   location_id?: string;

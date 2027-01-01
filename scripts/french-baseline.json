@@ -326,24 +326,6 @@
   "Record a fill. The odometer can't go below the last recorded reading.",
   "Vehicle"
  ],
- "client/src/features/fleet/incidents.tsx": [
-  "A clean record — report one if something happens.",
-  "Cancel",
-  "Driver",
-  "Log a fleet incident. It opens for review.",
-  "No incidents",
-  "Occurred",
-  "Occurred At",
-  "Report",
-  "Report fleet incidents and work them through review to closure.",
-  "Report incident",
-  "STATUS_LABEL[…]",
-  "Severity",
-  "Start review",
-  "Status",
-  "Vehicle",
-  "What happened"
- ],
  "client/src/features/fleet/vehicle.tsx": [
   "Add a vehicle to the fleet registry.",
   "Add vehicle",
@@ -739,27 +721,6 @@
  "client/src/features/support/survey-modal.tsx": [
   "survey-${…}-label",
   "survey-${…}-problem"
- ],
- "client/src/features/wms/equipment.tsx": [
-  "Add",
-  "Assign ${…} to an operator.",
-  "Available",
-  "COL_LABEL[…]",
-  "Cancel",
-  "Check out",
-  "Forklift 3T",
-  "Handling equipment allocation — check out, return, maintain.",
-  "In use",
-  "Loading equipment",
-  "Maint.",
-  "New Equipment",
-  "New equipment",
-  "Operator",
-  "Register handling equipment.",
-  "Restore",
-  "Retire",
-  "Return",
-  "assigned"
  ],
  "client/src/features/wms/location-360.tsx": [
   "Add a slotting location — a zone/aisle/rack/bin, or a yard slot.",

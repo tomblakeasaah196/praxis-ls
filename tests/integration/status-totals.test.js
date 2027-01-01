@@ -43,6 +43,35 @@ const LISTS = {
     rows: 2,
     held: { DRAFT: 1, ENDED: 1, SIGNED: 1, ISSUED: 0 },
   },
+  "leave requests": {
+    seed: async (c) => {
+      const { rows: [who] } = await c.query(`INSERT INTO employee (full_name) VALUES ('${MARK} Person') RETURNING employee_id`);
+      await c.query(
+        `INSERT INTO leave_request (employee_id, kind, status, starts_on, ends_on) VALUES
+           ($1, 'leave', 'REQUESTED', '2027-02-01', '2027-02-02'), ($1, 'leave', 'REJECTED', '2027-03-01', '2027-03-02'),
+           ($1, 'mission', 'REQUESTED', '2027-04-01', '2027-04-02'), ($1, 'salary_advance', 'REQUESTED', '2027-04-01', NULL)`, [who.employee_id]);
+    },
+    page: (c, q) => listed("hr/leave_allowance/leave_allowance.service")(c, { exclude_kind: "salary_advance", ...q }),
+    by: "status",
+    totals: { all: 3, requested: 2, approved: 0, rejected: 1, cancelled: 0 },
+    held: { REQUESTED: 2, REJECTED: 1, APPROVED: 0 },
+  },
+  "payroll deductions, by state and by what is still missing": {
+    seed: async (c) => {
+      const { rows: [who] } = await c.query(`INSERT INTO employee (full_name) VALUES ('${MARK} Person') RETURNING employee_id`);
+      const add = (kind, status, basis, outside) => c.query(
+        `INSERT INTO salary_advance (employee_id, kind, amount, instalments, instalment_amount, first_period_code, status, legal_basis, paid_outside)
+         VALUES ($1, $2, 1000, 1, 1000, '2027-01', $3, $4, $5)`, [who.employee_id, kind, status, basis, outside]);
+      await add("ADVANCE", "ACTIVE", "ASSIGNMENT", false); // signed, and nobody has paid it out
+      await add("LOAN", "SUSPENDED", "NONE", true); // paid, on hold, nothing signed
+      await add("DAMAGE", "ACTIVE", "NONE", false); // money owed: nothing to pay out
+      await add("ACOMPTE", "WRITTEN_OFF", "NONE", false);
+    },
+    page: (c, q) => at("hr/payroll/salary_advance.service").listPage(c, q),
+    by: "show",
+    totals: { all: 4, active: 2, on_hold: 1, not_paid_out: 1, unbacked: 2, settled: 0, cancelled: 1 },
+    held: { not_paid_out: 1, unbacked: 2, on_hold: 1, settled: 0 },
+  },
   "training sessions": {
     seed: (c) => c.query(
       `INSERT INTO training (title, status, starts_at) VALUES
@@ -163,6 +192,32 @@ const LISTS = {
     by: "state",
     totals: { all: 3, available: 2, qa_hold: 0, allocated: 0, dispatched: 0, damaged: 1 },
     held: { AVAILABLE: 2, DAMAGED: 1, QA_HOLD: 0 },
+  },
+  "incidents": {
+    seed: async (c) => {
+      // Found by their vehicle, by their driver and by what happened.
+      const { rows: [v] } = await c.query(`INSERT INTO vehicle (registration) VALUES ('${MARK} 3') RETURNING vehicle_id`);
+      const { rows: [who] } = await c.query(`INSERT INTO employee (full_name) VALUES ('${MARK} Driver') RETURNING employee_id`);
+      await c.query("INSERT INTO fleet_incident (vehicle_id, severity, status) VALUES ($1, 'MINOR', 'OPEN')", [v.vehicle_id]);
+      await c.query("INSERT INTO fleet_incident (driver_employee_id, severity, status) VALUES ($1, 'MAJOR', 'UNDER_REVIEW')", [who.employee_id]);
+      await c.query(`INSERT INTO fleet_incident (description, severity, status) VALUES ('Gate ${MARK}', 'MINOR', 'OPEN')`);
+    },
+    page: listed("fleet/incident/incident.service"),
+    by: "status",
+    totals: { all: 3, open: 2, under_review: 1, closed: 0 },
+    held: { OPEN: 2, UNDER_REVIEW: 1, CLOSED: 0 },
+  },
+  "equipment": {
+    seed: async (c) => {
+      const { rows: [l] } = await c.query(`INSERT INTO warehouse_location (zone, aisle) VALUES ('${MARK}', '1') RETURNING location_id`);
+      // Found by its name, and by the place it stands at.
+      await c.query("INSERT INTO wms_equipment (label, status, location_id) VALUES ('Forklift', 'IN_USE', $1)", [l.location_id]);
+      await c.query(`INSERT INTO wms_equipment (label, status) VALUES ('${MARK} 1', 'AVAILABLE'), ('${MARK} 2', 'OUT_OF_SERVICE')`);
+    },
+    page: listed("wms/equipment/equipment.service"),
+    by: "status",
+    totals: { all: 3, available: 1, in_use: 1, maintenance: 0, out_of_service: 1 },
+    held: { AVAILABLE: 1, IN_USE: 1, MAINTENANCE: 0 },
   },
 };
 

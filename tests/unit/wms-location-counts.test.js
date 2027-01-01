@@ -159,7 +159,11 @@ describe("equipment and cycle-count lists report their totals", () => {
     const out = await equipmentRepo.list(client, { location_id: LOC, limit: 20 });
     expect(out._total).toBe(7);
     expect(out[0]).not.toHaveProperty("_total");
-    expect(seen[0].sql).toMatch(/we\.location_id = \$3/);
+    // The slot narrows the totals above the list as it narrows the rows.
+    for (const { sql, params } of seen) {
+      expect(sql).toMatch(/we\.location_id = \$1/);
+      expect(params[0]).toBe(LOC);
+    }
   });
 
   test("cycle counts: the total survives the service's summary mapping", async () => {

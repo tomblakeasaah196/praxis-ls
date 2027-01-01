@@ -26,6 +26,7 @@ import {
   authContextMock,
   renderScreen,
 } from "@/test/screen-harness";
+import { rowOffers } from "@/test/register-row";
 
 /** What the server says is behind the page it sent; a test raises it for a long queue. */
 let serverTotal: number | null = null;
@@ -43,7 +44,7 @@ vi.mock("@/lib/api-client", async () => {
     // `listLeave` is told to return, and the URL it asked with is what is pinned.
     tenantPaged: async (url: string) => {
       const rows = (await listLeave(url)) as unknown[];
-      return { data: rows, total: serverTotal ?? rows.length, limit: 25, offset: 0, hasMore: false, meta: null };
+      return { data: rows, total: serverTotal ?? rows.length, limit: 25, offset: 0, hasMore: false, meta: { figures: { all: 9, requested: 4, approved: 2, rejected: 2, cancelled: 1 } } };
     },
   };
 });
@@ -102,8 +103,19 @@ const table = async () => within(await screen.findByRole("table"));
 const rowFor = async (name: string) =>
   within((await table()).getByText(name).closest("tr") as HTMLElement);
 
+/** The row opens the request, where every act on it is (APP-51). */
+const openRequest = async (name: string) => {
+  await userEvent.click((await table()).getByText(name));
+  const dialog = await screen.findByRole("dialog", { name });
+  await within(dialog).findByText("Period");
+  return within(dialog);
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  // One request is read as the list has it.
+  getLeave.mockImplementation(async (id: string) =>
+    ((await listLeave.getMockImplementation()?.()) as LeaveRequest[]).find((r) => r.leave_request_id === id));
   serverTotal = null;
   sent.length = 0;
   listLeave.mockResolvedValue([REQUEST]);
@@ -166,10 +178,29 @@ describe("the leave queue", () => {
     renderScreen(<LeavePage />, {});
 
     await rowFor("Ada Mbarga");
-    await userEvent.click(screen.getByRole("button", { name: "All" }));
+    await userEvent.click(screen.getByRole("button", { name: /^All Requests/ }));
     await vi.waitFor(() =>
       expect(listLeave.mock.calls.some((c) => !/status=/.test(String(c[0])) && /exclude_kind/.test(String(c[0])))).toBe(true),
     );
+  });
+
+  it("has its totals above it, and a press shows only those", async () => {
+    renderScreen(<LeavePage />, {});
+
+    await rowFor("Ada Mbarga");
+    expect(screen.getByRole("button", { name: "Pending: 4" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Rejected: 2" }));
+    await vi.waitFor(() => expect(listLeave.mock.calls.some((c) => /status=REJECTED/.test(String(c[0])))).toBe(true));
+  });
+
+  it("carries no button on a row: the row opens the request", async () => {
+    renderScreen(<LeavePage />, {});
+
+    const { buttons } = await rowOffers("Ada Mbarga");
+    expect(buttons).toEqual([]);
+    const request = await openRequest("Ada Mbarga");
+    expect(request.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+    expect(request.getByRole("button", { name: "Reject" })).toBeInTheDocument();
   });
 
   it("shows what the request costs and what the employee has", async () => {
@@ -218,22 +249,23 @@ describe("the leave queue", () => {
     ]);
     renderScreen(<LeavePage />, {});
 
-    await (await table()).findByText("Bo Nkemi");
     // APPROVED used to be terminal, so a booking nobody wanted stood forever.
-    expect((await rowFor("Ada Mbarga")).getByRole("button", { name: /cancel/i })).toBeInTheDocument();
+    const booked = await openRequest("Ada Mbarga");
+    expect(booked.getByRole("button", { name: /cancel leave|end early/i })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
     // A rejected request has nothing to give back.
-    expect((await rowFor("Bo Nkemi")).queryByRole("button", { name: /cancel|end early|approve|reject/i })).toBeNull();
+    const refused = await openRequest("Bo Nkemi");
+    expect(refused.queryByRole("button", { name: /cancel|end early|approve|reject/i })).toBeNull();
   });
 
   it("gives the days back when leave still ahead is cancelled", async () => {
     listLeave.mockResolvedValue([{ ...REQUEST, status: "APPROVED", starts_on: "2099-08-03", ends_on: "2099-08-07" }]);
     renderScreen(<LeavePage />, {});
 
-    const row = await rowFor("Ada Mbarga");
-    await userEvent.click(row.getByRole("button", { name: /cancel/i }));
+    await userEvent.click((await openRequest("Ada Mbarga")).getByRole("button", { name: "Cancel Leave" }));
 
     // A note is required: the button stays inert until there is one.
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", { name: "Cancel leave for Ada Mbarga?" });
     expect(within(dialog).getByText("Back on the balance: 5 days. The employee is told.")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: /cancel leave/i }));
     expect(cancelLeave).not.toHaveBeenCalled();
@@ -248,7 +280,7 @@ describe("the leave queue", () => {
     listLeave.mockResolvedValue([{ ...REQUEST, status: "APPROVED", starts_on: "2020-08-03", ends_on: "2099-08-07" }]);
     renderScreen(<LeavePage />, {});
 
-    await userEvent.click((await rowFor("Ada Mbarga")).getByRole("button", { name: /cancel|end/i }));
+    await userEvent.click((await openRequest("Ada Mbarga")).getByRole("button", { name: "End Early" }));
     const dialog = await screen.findByRole("dialog", { name: "End leave early for Ada Mbarga?" });
     await userEvent.type(within(dialog).getByRole("textbox", { name: "Reason for Ending It" }), "Called back");
     await userEvent.click(within(dialog).getByRole("button", { name: "End Early" }));
@@ -259,8 +291,8 @@ describe("the leave queue", () => {
     listLeave.mockResolvedValue([{ ...REQUEST, status: "APPROVED", starts_on: "2020-08-03", ends_on: "2020-08-07" }]);
     renderScreen(<LeavePage />, {});
 
-    await userEvent.click((await rowFor("Ada Mbarga")).getByRole("button", { name: /cancel/i }));
-    const dialog = await screen.findByRole("dialog");
+    await userEvent.click((await openRequest("Ada Mbarga")).getByRole("button", { name: "Cancel Leave" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cancel leave for Ada Mbarga?" });
     await userEvent.type(within(dialog).getByRole("textbox"), "Never went");
     expect(within(dialog).getByRole("button", { name: /cancel leave/i })).toBeDisabled();
     await userEvent.click(within(dialog).getByRole("checkbox"));
@@ -271,7 +303,7 @@ describe("the leave queue", () => {
   it("asks why before HR rejects a request (TIM-26)", async () => {
     renderScreen(<LeavePage />, {});
 
-    await userEvent.click((await rowFor("Ada Mbarga")).getByRole("button", { name: "Reject" }));
+    await userEvent.click((await openRequest("Ada Mbarga")).getByRole("button", { name: "Reject" }));
     const send = await screen.findByRole("button", { name: "Reject Request" });
     expect(send).toBeDisabled();
     expect(decideLeave).not.toHaveBeenCalled();
@@ -294,8 +326,7 @@ describe("the leave queue", () => {
     );
     renderScreen(<LeavePage />, {});
 
-    const row = await rowFor("Ada Mbarga");
-    await userEvent.click(row.getByRole("button", { name: /approve/i }));
+    await userEvent.click((await openRequest("Ada Mbarga")).getByRole("button", { name: "Approve" }));
 
     expect(await screen.findByText("Only 2 days of annual leave are left for 2026.")).toBeInTheDocument();
   });
@@ -312,7 +343,7 @@ describe("a request in an approval chain (TIM-01)", () => {
     listLeave.mockResolvedValue([{ ...REQUEST, approval: step({}) }]);
     renderScreen(<LeavePage />, { routes: { "/approvals/t1/act": { approved: true } } });
 
-    await userEvent.click((await rowFor("Ada Mbarga")).getByRole("button", { name: "Approve" }));
+    await userEvent.click((await openRequest("Ada Mbarga")).getByRole("button", { name: "Approve" }));
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ path: "/approvals/t1/act", body: { action: "approve" } });
     expect(decideLeave).not.toHaveBeenCalled();
@@ -324,22 +355,25 @@ describe("a request in an approval chain (TIM-01)", () => {
 
     const row = await rowFor("Ada Mbarga");
     expect(row.getByText("Waiting for Bo Nkemi")).toBeInTheDocument();
-    expect(row.queryByRole("button", { name: "Approve" })).toBeNull();
-    expect(row.getByRole("link", { name: "Open in Approvals" })).toHaveAttribute("href", "/approvals?focus=t1");
+    const request = await openRequest("Ada Mbarga");
+    expect(request.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(request.getByRole("link", { name: "Open in Approvals" })).toHaveAttribute("href", "/approvals?focus=t1");
   });
 });
 
 describe("opened from an alert", () => {
-  it("shows the request named in ?request, marked, whatever its status, then clears the address", async () => {
+  it("opens the request named in ?request, whatever its status, and closing it leaves the list", async () => {
     getLeave.mockResolvedValue({ ...REQUEST, leave_request_id: "r7", employee_name: "Bo Nkemi", status: "REJECTED", decision_note: "Year end" });
     const Where = () => <output data-testid="where">{useLocation().search}</output>;
     renderScreen(<><LeavePage /><Where /></>, { path: "/hr/leave?request=r7" });
 
     // The queue opens on Pending; the request asked for is not pending any more.
-    await rowFor("Bo Nkemi");
+    const request = within(await screen.findByRole("dialog", { name: "Bo Nkemi" }));
     expect(getLeave).toHaveBeenCalledWith("r7");
-    expect(document.querySelector('[data-row-key="r7"]')?.className).toMatch(/outline-primary/);
-    expect(document.querySelector('[data-row-key="r1"]')?.className ?? "").not.toMatch(/outline-primary/);
+    await request.findByText("Year end");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByTestId("where")).toHaveTextContent(/^$/);
+    await rowFor("Ada Mbarga");
   });
 });
