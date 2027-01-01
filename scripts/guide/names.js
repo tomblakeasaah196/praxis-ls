@@ -34,6 +34,7 @@ const NAMES = Object.freeze([
   ["MAERSK SELAH", "ATLANTIC SELAH"],
   ["MSC LUCIA", "EQUATOR LUCIA"],
   ["MSC KRIBI", "EQUATOR KRIBI"],
+  ["RC/DLA/1948/B/0012", "RC/DLA/2016/B/0417"],
   ["@sodecoton-sample.test", "@coton-mayo.test"],
   ["@dangote.test", "@nkolo.test"],
   ["@total.test", "@nyong-petroleum.test"],

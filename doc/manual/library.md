@@ -479,9 +479,9 @@ open: /library/documents
 as: josiane
 device: desktop
 do:
-  - fill: textbox "Search name, number or party" = RC/DLA/1948
+  - fill: textbox "Search name, number or party" = RC/DLA/2016
   - wait: 1500
-  - click: text "Business Licence / RCCM RC/DLA/1948/B/0012 · Brasseries Mont Fébé SA"
+  - click: text "Business Licence / RCCM RC/DLA/2016/B/0417 · Brasseries Mont Fébé SA"
   - wait: 1500
 crop: viewport
 marks:
@@ -558,9 +558,9 @@ open: /library/documents
 as: josiane
 device: desktop
 do:
-  - fill: textbox "Search name, number or party" = RC/DLA/1948
+  - fill: textbox "Search name, number or party" = RC/DLA/2016
   - wait: 1500
-  - click: text "Business Licence / RCCM RC/DLA/1948/B/0012 · Brasseries Mont Fébé SA"
+  - click: text "Business Licence / RCCM RC/DLA/2016/B/0417 · Brasseries Mont Fébé SA"
   - wait: 1000
   - click: button "Remove"
   - wait: dialog
