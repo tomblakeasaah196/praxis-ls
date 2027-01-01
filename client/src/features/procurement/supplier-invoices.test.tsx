@@ -15,7 +15,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useLocation } from "react-router-dom";
 import { choose, pickRow, untilOffered } from "@/test/choose";
 import { apiError, fixtures, pageOf, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { ApiError } from "@/lib/api-client";
@@ -230,7 +229,6 @@ describe("a bill on an operations file", () => {
     expect(line).toHaveTextContent("Road Haulage");
     choose(line, "Not in the Budget");
     expect((await saved(user, form)).lines).toEqual([expect.objectContaining({ not_budgeted: true })]);
-    await user.click(await screen.findByRole("button", { name: "New Invoice" }));
   });
 
   it("asks which one when two budget lines are for the same charge", async () => {
