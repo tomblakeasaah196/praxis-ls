@@ -62,6 +62,8 @@ export type Dossier = {
   /** How many milestones have still to be done before the file can be completed
    *  as it is. Null on a file with no chain. */
   milestone_left?: number | null;
+  /** Its service asks where the goods leave from, and nobody has said. */
+  origin_missing?: boolean;
 };
 export type DossierInput = {
   entity_id: string;
@@ -1996,6 +1998,25 @@ export const applyMilestonesToOpenFiles = (serviceTypeId: string) =>
     body: { service_type_id: serviceTypeId },
   });
 
+export type FileReceivables = {
+  invoices: {
+    invoice_id: string;
+    ref: string | null;
+    issued_on: string | null;
+    due_on: string | null;
+    billed: number;
+    /** Everything the client paid on it, the deposits it deducted included. */
+    received: number;
+    from_deposits: number;
+    credited: number;
+    left_to_pay: number;
+  }[];
+  unused_deposits: number;
+  /** Deposits somebody asked to give back, and not paid back yet. */
+  refund_waiting: number;
+  /** Paid on an invoice that was credited since. */
+  paid_too_much: number;
+};
 export type OverviewPerson = { user_id: string; name?: string | null } | null;
 type StageName = { code?: string | null; label_fr: string | null; label_en: string | null };
 export type OpenDocument = { code: string; name_en: string | null; name_fr: string | null; stage: StageName; reason: string | null };
@@ -2117,6 +2138,8 @@ export type DossierOverview = {
     current_milestone?: string | null;
     current_milestone_en?: string | null;
     milestone_left?: number | null;
+    /** Its service asks where the goods leave from, and nobody has said. */
+    origin_missing?: boolean;
   };
   /** How the file was closed, and what was still open that day. */
   closing?: FileClosing | null;
@@ -2142,11 +2165,14 @@ export type DossierOverview = {
     total_ttc?: number | null;
   };
   costs: { actual_cost?: number | null; gl_entries: number };
+  /** `count` is of the invoices issued: a draft bills nothing yet. */
   invoicing: {
     count: number;
     billed_ttc?: number | null;
     outstanding?: number | null;
   };
+  /** What explains `outstanding`: each invoice issued, and the client's money none has used. */
+  receivables?: FileReceivables;
   /** Money breakdown; margin keys arrive nulled for roles masked on dossier.margin. */
   money?: {
     service_ht?: number | null;

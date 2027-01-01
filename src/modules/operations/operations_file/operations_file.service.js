@@ -755,6 +755,8 @@ async function overview(client, id) {
       pod: dossier.pod || null,
       place_receipt: dossier.place_receipt || null,
       place_delivery: dossier.place_delivery || null,
+      // Its service asks where the goods leave from, and nobody has said (OPS-13).
+      origin_missing: head.origin_missing === true,
       eta: dossier.eta || null,
       ata: dossier.ata || null,
       promised_delivery_date: dossier.promised_delivery_date || null,
@@ -804,7 +806,9 @@ async function overview(client, id) {
       total_ttc: cp ? Number(cp.total_ttc || 0) : null,
     },
     costs: { actual_cost: actualCost, gl_entries: agg.actual.entries },
-    invoicing: { count: agg.invoices.count, billed_ttc: billed, outstanding: Number(agg.outstanding.outstanding || 0) },
+    // The count is of the invoices behind the figure beside it: a draft bills nothing (OPS-11).
+    invoicing: { count: agg.invoices.posted, billed_ttc: billed, outstanding: Number(agg.outstanding.outstanding || 0) },
+    receivables: agg.receivables,
     money,
     people,
     milestones: milestoneCounts,

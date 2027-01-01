@@ -10,6 +10,8 @@ const { plannedCostSql, currencyJoin } = require("../../../shared/finance/line-m
 const { ordersInFrancs } = require("../../../shared/finance/orders-in-francs");
 const { asRead } = require("../../../shared/db/wall-words");
 const { nameSql } = require("./operations_file.in_charge");
+const { receivablesOf } = require("./operations_file.receivables.repo");
+const { originWantedSql } = require("../_shared/origin-missing.sql");
 const { sortable } = require("../../../shared/records/changed-at");
 
 /**
@@ -222,6 +224,7 @@ async function listPaged(client, q = {}) {
     "st.key AS service_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr, st.territory AS service_territory, " +
     "rp.name AS rate_provider_name, rp.kind AS rate_provider_kind, " +
     IN_CHARGE_COLS +
+    `${originWantedSql("d")} AS origin_missing, ` +
     `(SELECT ${plannedCostSql()} FROM costing_line cl JOIN costing c ON c.costing_id = cl.costing_id ${currencyJoin("c")} WHERE c.dossier_id = d.dossier_id AND c.status <> 'REJECTED') AS costing_total, ` +
     MILESTONE_COLS +
     "FROM dossier_visible d " +
@@ -371,7 +374,7 @@ async function overview(client, dossierId) {
   );
 
   return {
-    costing, actual, invoices, outstanding, milestones, procurement, transit, delivery, vault, supporting, queries,
+    costing, actual, invoices, outstanding, receivables: await receivablesOf(client, dossierId), milestones, procurement, transit, delivery, vault, supporting, queries,
     people: { costing: costingPeople || null, invoice: invoicePeople || null },
     documentRows: {
       invoices: invoiceRows, transit: transitRows, delivery: deliveryRows.map((r) => ({ ...r, proof: deliveryProof.proofOf(r) })), vault: vaultRows,
@@ -404,6 +407,7 @@ async function headerJoins(client, dossierId) {
       "st.transport_mode AS transport_mode, st.territory AS territory, " +
       "(SELECT COALESCE(SUM(l.qty), 0)::int FROM dossier_container_line l WHERE l.dossier_id = d.dossier_id) AS container_boxes, " +
       "rp.name AS rate_provider_name, " +
+      `${originWantedSql("d")} AS origin_missing, ` +
       IN_CHARGE_COLS +
       MILESTONE_COLS +
       "FROM dossier d " +
