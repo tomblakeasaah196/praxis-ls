@@ -71,7 +71,7 @@ async function unmappedCodes(client, jurisdictionId = null) {
          FROM tax_code
         ${where}
         ORDER BY jurisdiction_id, code,
-                 (effective_from <= CURRENT_DATE AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)) DESC,
+                 (effective_from <= (SELECT company_today()) AND (effective_to IS NULL OR effective_to >= (SELECT company_today()))) DESC,
                  effective_from DESC
      )
      SELECT c.tax_code_id, c.jurisdiction_id, c.code, c.kind, c.rate_percent,

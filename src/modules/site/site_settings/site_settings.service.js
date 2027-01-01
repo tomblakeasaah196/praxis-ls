@@ -53,6 +53,7 @@ const { coverage, siteLanguages, siteSettings: siteSettingsShared } = require("@
 const countries = require("@praxis/shared/data/countries");
 // The site's switches are the one live website's, also on a TEST Public Story.
 const { liveSiteSwitches } = require("../one-website");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const ref = (kind, id) => `${kind}:${id}`;
 
@@ -731,7 +732,7 @@ async function publicPartners(client) {
       member_number: p.kind === "network" && p.member_number ? p.member_number : null,
     }));
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await companyToday(client);
   const credentials = (await repo.listCredentials(client))
     .filter((c) => c.is_active)
     .filter((c) => !c.expires_on || String(c.expires_on).slice(0, 10) >= today)

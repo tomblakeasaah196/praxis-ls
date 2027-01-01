@@ -217,7 +217,7 @@ const CHOOSE_INVOICE = "Choose an unpaid invoice of the client who paid.";
 
 /** Ageing report — outstanding open invoices bucketed by overdue age. */
 async function ageing(client, { clientId = null, asOf = null } = {}) {
-  const at = asOf || new Date().toISOString().slice(0, 10);
+  const at = asOf || (await numbering.companyToday(client));
   const open = await repo.openInvoices(client, { clientId });
   const items = open.map((i) => ({ outstanding: i.outstanding, due_on: i.payment_due_on }));
   return { ...ageingBuckets(items, at), open_count: open.length };
@@ -234,7 +234,7 @@ async function ageing(client, { clientId = null, asOf = null } = {}) {
  * different sources (ageing vs raw invoices) and could disagree on screen.
  */
 async function overdue(client, { clientId = null, asOf = null } = {}) {
-  const at = asOf || new Date().toISOString().slice(0, 10);
+  const at = asOf || (await numbering.companyToday(client));
   const open = await repo.openInvoices(client, { clientId });
   const invoices = open
     .filter((i) => i.payment_due_on && daysOverdue(i.payment_due_on, at) > 0)

@@ -24,12 +24,12 @@ const { rounding: { round } } = require("@praxis/shared");
 const currencySvc = require("../../modules/master/currency/currency.service");
 const { decimalsOf, decimalsTable } = require("./currency-decimals");
 const { dayFirst } = require("../date/day-first");
+const { companyToday } = require("../../services/documents/numbering.service");
 const { AppError } = require("../../utils/errors");
 
 const BASE = "XAF";
 const codeOf = (code) => String(code || BASE).trim().toUpperCase();
 const isBase = (code) => codeOf(code) === BASE;
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** What the ledger keeps of a rate, and of a line's francs. */
 const round8 = (n) => Math.round(Number(n || 0) * 1e8) / 1e8;
@@ -40,13 +40,13 @@ const round2 = (n) => round(n, 2);
  * figure that says which currencies it left out. A fixed parity is the law, so
  * no stored rate is read for it.
  */
-async function rateOrNull(client, code, date = today()) {
+async function rateOrNull(client, code, date = null) {
   if (isBase(code)) return 1;
   const c = codeOf(code);
   const fixed = currencySvc.parityToXaf(c, null);
   if (fixed !== null) return fixed;
   try {
-    const hit = await currencySvc.rateFor(client, { base: c, quote: BASE, date });
+    const hit = await currencySvc.rateFor(client, { base: c, quote: BASE, date: date || (await companyToday(client)) });
     const r = Number(hit && hit.rate);
     return Number.isFinite(r) && r > 0 ? r : null;
   } catch (err) {
@@ -56,10 +56,11 @@ async function rateOrNull(client, code, date = today()) {
 }
 
 /** The same, for money that moves: no rate is a refusal, or it would be booked at 1. */
-async function rateToBase(client, code, date = today()) {
-  const rate = await rateOrNull(client, code, date);
+async function rateToBase(client, code, onDate = null) {
+  const rate = await rateOrNull(client, code, onDate);
   if (rate !== null) return rate;
   const c = codeOf(code);
+  const date = onDate || (await companyToday(client));
   throw new AppError("FX_RATE_MISSING", `There is no ${c} rate for ${dayFirst(date)}. Add it in Master Data › Currencies first.`, 422, { currency: c, date });
 }
 
@@ -74,13 +75,13 @@ const lacksRate = (code, rate) => !isBase(code)
 const francsAt = async (client, amount, rate) => (rate === 1 ? Number(amount) : round(Number(amount) * rate, await decimalsOf(client, BASE)));
 
 /** What an amount is worth in francs on a day: what an approval limit is compared with. */
-async function inFrancs(client, amount, code, date = today()) {
+async function inFrancs(client, amount, code, date = null) {
   if (amount === null || amount === undefined) return null;
   return francsAt(client, amount, await rateToBase(client, code, date));
 }
 
 /** The same for a list or a task, which no missing rate may stop: null, and every approval step then applies. */
-async function francsOrNull(client, amount, code, date = today()) {
+async function francsOrNull(client, amount, code, date = null) {
   if (amount === null || amount === undefined) return null;
   const rate = await rateOrNull(client, code, date);
   return rate === null ? null : francsAt(client, amount, rate);
@@ -204,7 +205,7 @@ function withDifference(lines, { fx_loss: loss, fx_gain: gain }) {
  * The two are one figure unless the bank's rate was not the day's: a cent lost
  * in turning francs into euros is not an exchange difference.
  */
-async function exchange(client, { amount, currency, accountCurrency, accountAmount = null, date = today() }) {
+async function exchange(client, { amount, currency, accountCurrency, accountAmount = null, date = null }) {
   const from = codeOf(currency);
   const to = codeOf(accountCurrency);
   const typed = accountAmount === null || accountAmount === undefined || accountAmount === "" ? null : Number(accountAmount);

@@ -248,7 +248,7 @@ async function moveClientRequests(c, { keptId, offId, holders }) {
         AND r.client_id = ANY($2::uuid[])
         AND EXISTS (SELECT 1 FROM client_document d
                      WHERE d.client_id = r.client_id AND d.document_type_id = $1 AND d.verification_status = 'VERIFIED'
-                       AND (d.expires_on IS NULL OR d.expires_on >= current_date))
+                       AND (d.expires_on IS NULL OR d.expires_on >= (SELECT company_today())))
       RETURNING r.client_request_id AS id`,
     [keptId, [...holders, ...rows.map((r) => r.client_id)]],
   );
@@ -420,7 +420,7 @@ async function putValidOnTop(c, { kept, moves, touched }) {
         WHERE document_id IN (
           SELECT DISTINCT ON (${f.party}) document_id FROM ${f.table}
            WHERE document_type_id = $1 AND ${f.party} IN (SELECT ${f.party} FROM ${f.table} WHERE document_id = ANY($2::uuid[]))
-           ORDER BY ${f.party}, (verification_status = 'VERIFIED' AND (expires_on IS NULL OR expires_on >= current_date)) DESC, created_at DESC)`,
+           ORDER BY ${f.party}, (verification_status = 'VERIFIED' AND (expires_on IS NULL OR expires_on >= (SELECT company_today()))) DESC, created_at DESC)`,
       [kept.document_type_id, touched[f.table] || []],
     );
   }

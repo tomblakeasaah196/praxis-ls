@@ -499,9 +499,9 @@ async function listAllowances(client, employeeId, { on = null } = {}) {
     `SELECT * FROM employee_allowance
       WHERE employee_id = $1
         AND CASE WHEN periodicity = 'ONE_OFF'
-                 THEN effective_on IS NULL OR effective_on >= date_trunc('month', COALESCE($2::date, CURRENT_DATE)) - interval '1 month'
-                 ELSE (effective_on IS NULL OR effective_on <= COALESCE($2::date, CURRENT_DATE))
-                  AND (ends_on      IS NULL OR ends_on      >= COALESCE($2::date, CURRENT_DATE)) END
+                 THEN effective_on IS NULL OR effective_on >= date_trunc('month', COALESCE($2::date, (SELECT company_today()))) - interval '1 month'
+                 ELSE (effective_on IS NULL OR effective_on <= COALESCE($2::date, (SELECT company_today())))
+                  AND (ends_on      IS NULL OR ends_on      >= COALESCE($2::date, (SELECT company_today()))) END
       ORDER BY kind ASC, label ASC`,
     [employeeId, on],
   );

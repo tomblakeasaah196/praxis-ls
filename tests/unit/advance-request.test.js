@@ -26,6 +26,7 @@ jest.mock("../../src/shared/rbac/own-record", () => ({ assertNotOwn: jest.fn(asy
 jest.mock("../../src/shared/db/tx", () => ({ atomically: jest.fn(async (_c, fn) => fn()) }));
 jest.mock("../../src/services/documents/numbering.service", () => ({
   allocate: jest.fn(async () => ({ number: "AVS-2026-0007", seq: 7, year: 2026 })),
+  companyToday: jest.fn(async () => new Date().toISOString().slice(0, 10)),
 }));
 jest.mock("../../src/modules/vault/document_signature/signing-proof.service", () => ({
   settle: jest.fn(async () => ({ assurance: "AES_PASSKEY", otpChallengeId: null, passkeyCredentialId: "cred-1" })),

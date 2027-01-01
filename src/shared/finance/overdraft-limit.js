@@ -9,7 +9,7 @@
 const LIMITS = `SELECT e.treasury_account_id, SUM(e.principal) AS agreed
     FROM debt_engagement e JOIN treasury_account t ON t.treasury_account_id = e.treasury_account_id AND t.currency = e.currency
    WHERE e.facility = 'OVERDRAFT' AND e.direction = 'BORROWED' AND e.status = 'ACTIVE'
-     AND e.started_on <= COALESCE($1::date, CURRENT_DATE) AND (e.due_on IS NULL OR e.due_on >= COALESCE($1::date, CURRENT_DATE))`;
+     AND e.started_on <= COALESCE($1::date, (SELECT company_today())) AND (e.due_on IS NULL OR e.due_on >= COALESCE($1::date, (SELECT company_today())))`;
 
 /** Of one account, on the day the money leaves it: 0 when it has none. */
 async function overdraftLimit(client, treasuryAccountId, on = null) {

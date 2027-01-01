@@ -52,6 +52,7 @@ const { signingReady } = require("../../../services/signatures/tokens");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const DOC_TYPE = "QUOTATION";
 const entityRef = (id) => `quotation:${id}`;
@@ -62,7 +63,7 @@ async function resolve(c, token) {
   if (!token || String(token).length > 200) throw notFound();
   const row = await repo.byShareHash(c, tokenHash(token));
   if (!row || rules.linkState(row) !== "OPEN") throw notFound();
-  return row;
+  return { ...row, today: await companyToday(c, row.entity_id) };
 }
 
 /** Answering needs the offer open and in date (and not withdrawn by a newer version). */

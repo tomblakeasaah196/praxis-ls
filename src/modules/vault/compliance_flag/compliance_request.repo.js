@@ -122,7 +122,7 @@ async function onFile(client, kind, partyId) {
             d.document_type_id, d.expires_on::text AS expires_on, d.verification_status
        FROM ${p.documents} d
       WHERE d.${p.pk} = $1 AND d.document_type_id IS NOT NULL AND d.verification_status <> 'REJECTED'
-        AND (d.expires_on IS NULL OR d.expires_on >= current_date)
+        AND (d.expires_on IS NULL OR d.expires_on >= (SELECT company_today()))
       ORDER BY d.document_type_id, d.updated_at DESC`,
     [partyId],
   );

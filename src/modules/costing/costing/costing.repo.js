@@ -434,7 +434,7 @@ async function gateForDossier(client, dossierId) {
             COALESCE(e_a.signatory_name, a.full_name) AS awaiting_user_name,
             r.name AS awaiting_role_name,
             (SELECT count(*) FROM costing_nudge n
-              WHERE n.costing_id = c.costing_id AND n.sent_on = current_date) AS nudges_today
+              WHERE n.costing_id = c.costing_id AND n.sent_on = (SELECT company_today())) AS nudges_today
        FROM costing c
        LEFT JOIN person_seen v ON v.user_id = c.validator_id
        LEFT JOIN staff_seen e_v ON e_v.employee_id = v.employee_id
@@ -576,7 +576,7 @@ async function isSuperAdmin(client, userId) {
 /** Reminders sent about this sheet today. The quota's numerator (12774). */
 async function nudgesToday(client, costingId) {
   const { rows } = await client.query(
-    "SELECT count(*)::int AS n FROM costing_nudge WHERE costing_id = $1 AND sent_on = current_date",
+    "SELECT count(*)::int AS n FROM costing_nudge WHERE costing_id = $1 AND sent_on = (SELECT company_today())",
     [costingId],
   );
   return rows[0] ? rows[0].n : 0;

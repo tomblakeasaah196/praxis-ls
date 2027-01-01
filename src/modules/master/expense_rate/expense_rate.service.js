@@ -19,9 +19,9 @@ const { AppError } = require("../../../utils/errors");
 const { dayFirst } = require("../../../shared/date/day-first");
 const { expenseRate } = require("@praxis/shared");
 const currencyRepo = require("../currency/currency.repo");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const ref = (id) => "expense_rate:" + id;
-const today = () => new Date().toISOString().slice(0, 10);
 const dayOf = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 /** The day before an ISO day: where a superseded rate's window closes. */
 const dayBefore = (iso) => new Date(Date.parse(dayOf(iso) + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
@@ -48,7 +48,7 @@ async function resolveProviderKind(client, rateProviderId) {
  * before saving; applyVatBasis uses the same answer to store the HT.
  */
 async function vatBasisFor(client, { dictionaryItemId, date = null }) {
-  const line = await repo.lineVat(client, dictionaryItemId, date || today());
+  const line = await repo.lineVat(client, dictionaryItemId, date || (await companyToday(client)));
   if (!line) throw new AppError("NOT_FOUND", "Dictionary item not found", 404);
   const isDisbursement = line.is_disbursement === true;
   const rate = line.source && line.rate_percent !== null && line.rate_percent !== undefined ? Number(line.rate_percent) : null;
@@ -121,7 +121,7 @@ async function openSeries(client, dictionaryItemId, data) {
     containerTypeRefId: data.container_type_ref_id || null,
   };
   const providerKind = await resolveProviderKind(client, key.rateProviderId);
-  const from = data.effective_from ? dayOf(data.effective_from) : today();
+  const from = data.effective_from ? dayOf(data.effective_from) : await companyToday(client);
   if (data.effective_to && dayOf(data.effective_to) < from) {
     throw new AppError("BAD_WINDOW", "A rate cannot end before it starts.", 422);
   }
@@ -142,7 +142,7 @@ async function openSeries(client, dictionaryItemId, data) {
   }
   const sameDay = rows.find((r) => dayOf(r.effective_from) === from);
   if (sameDay) {
-    if (from < today()) {
+    if (from < (await companyToday(client))) {
       throw new AppError(
         "RATE_IN_FORCE",
         `This rate has been in force since ${dayFirst(from)} and cannot be changed. Set a new rate from a later day.`,
@@ -184,7 +184,7 @@ async function openSeries(client, dictionaryItemId, data) {
  */
 async function withdrawCore(client, rate) {
   if (!rate) throw new AppError("NOT_FOUND", "Expense rate not found", 404);
-  if (dayOf(rate.effective_from) <= today()) {
+  if (dayOf(rate.effective_from) <= (await companyToday(client))) {
     throw new AppError(
       "RATE_STARTED",
       `This rate has been in force since ${dayFirst(rate.effective_from)}, so it cannot be withdrawn. Set a new rate instead.`,
@@ -251,7 +251,7 @@ async function remove(client, { id, actor = {} }) {
 /** Resolve the effective rate for an item at a date (used by simulators/costing). */
 async function resolve(client, { dictionaryItemId, date = null, rateProviderId = null, containerTypeRefId = null }) {
   const rows = await repo.forItem(client, dictionaryItemId);
-  return rules.pickRate(rows, { date: date || new Date().toISOString().slice(0, 10), rateProviderId, containerTypeRefId });
+  return rules.pickRate(rows, { date: date || (await companyToday(client)), rateProviderId, containerTypeRefId });
 }
 
 /**

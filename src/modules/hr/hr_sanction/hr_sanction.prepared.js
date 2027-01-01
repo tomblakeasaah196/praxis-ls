@@ -65,7 +65,7 @@ async function countedQueries(client, employeeId) {
        FROM hr_query q
       WHERE q.employee_id = $1
         AND q.source = 'WEEKLY' AND q.details IS NOT NULL
-        AND q.work_date > (current_date - ($2 || ' months')::interval)
+        AND q.work_date > ((SELECT company_today()) - ($2 || ' months')::interval)
         AND NOT EXISTS (
               SELECT 1 FROM hr_sanction s
                WHERE s.employee_id = q.employee_id

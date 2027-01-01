@@ -111,7 +111,7 @@ const netBilledBeforeVatSql = (alias) => `(${netBilledSql(alias, "service_ht")} 
  * for one posted before that column, else the day a draft was first saved.
  */
 const invoiceDateSql = (alias = "i") =>
-  `COALESCE(${ident(alias)}.issued_on, (SELECT owed_je.entry_date FROM journal_entry owed_je WHERE owed_je.entry_id = ${alias}.entry_id), ${alias}.created_at::date)`;
+  `COALESCE(${ident(alias)}.issued_on, (SELECT owed_je.entry_date FROM journal_entry owed_je WHERE owed_je.entry_id = ${alias}.entry_id), company_today(${alias}.created_at))`;
 
 /**
  * THE OTHER SIDE: what a supplier is paid for their bill. Its total less the tax

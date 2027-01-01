@@ -13,7 +13,7 @@ const { round, sumOf } = require("@praxis/shared").rounding;
 /** `where` is the caller's own SQL over `purchase_order`, with its `params`. */
 async function ordersInFrancs(client, where, params = []) {
   const { rows } = await client.query(
-    `SELECT currency, CASE WHEN currency = '${fx.BASE}' THEN NULL ELSE created_at::date::text END AS day,
+    `SELECT currency, CASE WHEN currency = '${fx.BASE}' THEN NULL ELSE company_today(created_at)::text END AS day,
             COUNT(*)::int AS n, COALESCE(SUM(total_ttc), 0) AS total
        FROM purchase_order WHERE ${where} GROUP BY 1, 2`,
     params,

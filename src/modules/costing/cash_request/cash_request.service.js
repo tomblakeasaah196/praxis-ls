@@ -440,7 +440,7 @@ async function resolveMoney(client, { ledger = null, currency = null, explicitRa
   if (code === "XAF") return { currency: "XAF", exchange_rate_to_xaf: 1 };
   try {
     const hit = await currencySvc.rateFor(client, {
-      base: code, quote: "XAF", date: new Date().toISOString().slice(0, 10),
+      base: code, quote: "XAF", date: await numbering.companyToday(client),
     });
     const rate = Number(hit && hit.rate);
     if (Number.isFinite(rate) && rate > 0) return { currency: code, exchange_rate_to_xaf: rate };
@@ -1312,7 +1312,7 @@ async function beforeBooks(client, { cr, entityId, date }) {
   const src = cr.source_kind && sources.SOURCES[cr.source_kind];
   if (!src || !src.beforeBooks || cr.is_cash_advance || !entityId) return null;
   const start = await journalEntry.booksStart(client, entityId);
-  const day = date || new Date().toISOString().slice(0, 10);
+  const day = date || (await numbering.companyToday(client, entityId));
   return start && day < start ? { books_start: start } : null;
 }
 
@@ -1375,7 +1375,7 @@ async function disburseWithin(client, { id, amount = null, accountAmount = null,
   }
 
   const acct = await payingAccount(client, treasuryAccountId || cr.treasury_account_id);
-  const date = entryDate || new Date().toISOString().slice(0, 10);
+  const date = entryDate || (await numbering.companyToday(client, cr.entity_id || acct.entity_id));
   const money = await fx.exchange(client, { amount: pay, currency: cr.currency, accountCurrency: acct.currency, accountAmount, date });
   // A payroll or an advance paid before the company's books start has no month
   // to be posted in: it is recorded without an entry, like the payroll itself
@@ -2212,7 +2212,7 @@ async function recordLoss(client, {
     const cr = await raiseAfterTheFact(client, {
       sourceKind: kind, sourceId, statementLineId: null,
       treasuryAccountId: acct.treasury_account_id,
-      amount: pay, paidOn: paidOn || new Date().toISOString().slice(0, 10), settleAccount,
+      amount: pay, paidOn: paidOn || (await numbering.companyToday(client, acct.entity_id)), settleAccount,
       label, costCenter, justification: justification || label,
       beneficiary: beneficiary || acct.label, currency: acct.currency || "XAF", actor,
     });

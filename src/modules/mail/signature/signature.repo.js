@@ -235,8 +235,8 @@ async function loadEntity(client, entityId) {
 /** The roles the website's legal notice publishes too (site_brand.repo legalEntities). */
 const DIRECTORS = `FROM entity_person p
       WHERE p.entity_id = $1 AND p.is_active AND p.holder_type = 'PERSON'
-        AND (p.effective_from IS NULL OR p.effective_from <= CURRENT_DATE)
-        AND (p.effective_to IS NULL OR p.effective_to >= CURRENT_DATE)
+        AND (p.effective_from IS NULL OR p.effective_from <= (SELECT company_today()))
+        AND (p.effective_to IS NULL OR p.effective_to >= (SELECT company_today()))
         AND (p.role IN ('DIRECTOR', 'LEGAL_REPRESENTATIVE')
              OR p.role_tags && ARRAY['DIRECTOR', 'LEGAL_REPRESENTATIVE']::text[])`;
 

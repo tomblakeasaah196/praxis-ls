@@ -405,7 +405,7 @@ async function resolveRate(client, { currencyCode, explicit }) {
   if (code === "XAF") return 1;
   try {
     const hit = await currency.rateFor(client, {
-      base: code, quote: "XAF", date: new Date().toISOString().slice(0, 10),
+      base: code, quote: "XAF", date: await numbering.companyToday(client),
     });
     const rate = Number(hit && hit.rate);
     if (Number.isFinite(rate) && rate > 0) return rate;
@@ -1305,7 +1305,7 @@ const suggestLines = (client, q = {}) =>
  */
 async function fxRate(client, { currency: code, on_date: onDate } = {}) {
   const c = String(code || "XAF").toUpperCase();
-  const date = onDate || new Date().toISOString().slice(0, 10);
+  const date = onDate || (await numbering.companyToday(client));
   if (c === "XAF") return { currency: c, rate_to_xaf: 1, as_of_date: date, source: "identity", found: true, fixed: false };
   try {
     const hit = await currency.rateFor(client, { base: c, quote: "XAF", date });

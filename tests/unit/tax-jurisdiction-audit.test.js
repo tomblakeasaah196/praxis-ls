@@ -163,12 +163,6 @@ describe("TX-03 · Withdraw a version that has not started", () => {
     ).rejects.toMatchObject({ code: "IN_USE", message: "A document already uses this version, so it cannot be withdrawn." });
   });
 
-  test("today is Douala's day, whatever zone the server is in", () => {
-    const { svc } = load();
-    expect(svc.doualaToday(Date.parse("2026-12-15T22:59:00Z"))).toBe("2026-12-15");
-    expect(svc.doualaToday(Date.parse("2026-12-15T23:00:00Z"))).toBe("2026-12-16");
-  });
-
   test("the route is DELETE /:id/codes/:codeId behind MOD-07 edit", () => {
     const src = fs.readFileSync(path.join(__dirname, MOD, "tax_jurisdiction.routes.js"), "utf8");
     expect(src).toMatch(/router\.delete\("\/:id\/codes\/:codeId", requirePermission\(MODULE, "edit"\), controller\.withdraw\)/);

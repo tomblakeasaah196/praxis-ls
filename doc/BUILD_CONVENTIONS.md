@@ -289,6 +289,7 @@ CI is not. Running one file is never a substitute for the suite.
 
 ### 8.3 Conventions worth knowing
 
+- **Today is the company's, never the server's** (APP-21). The server keeps the world clock, so between midnight and one in the morning in Douala it still says yesterday: a record was dated the day before and, on 1 January, numbered in the old year. The day of a record, its number, its rate or a count of days late is `companyToday(client, entityId)` (`services/documents/numbering.service.js`) in JavaScript and `(SELECT company_today())` in SQL, never `new Date().toISOString().slice(0, 10)` or `CURRENT_DATE`. `tests/unit/company-day-everywhere.test.js` reads the code for both, and names the few days that are not the company's, such as the one in a file name.
 - **Validation comes from `packages/shared`**, so the API and the form agree. Do
   not re-declare a validator on one side.
 - **Colour comes from tokens**, never from raw Tailwind palette classes. Accent

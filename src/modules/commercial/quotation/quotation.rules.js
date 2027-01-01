@@ -162,7 +162,7 @@ function linkState(row, now = new Date()) {
 function answerable(row, now = new Date()) {
   if (!row || row.status !== "SENT") return false;
   const until = isoDay(row.valid_until);
-  return !(until && until < now.toISOString().slice(0, 10));
+  return !(until && until < (row.today || now.toISOString().slice(0, 10)));
 }
 
 /** The last day of an offer going out today: the day set, else 30 days from now. */

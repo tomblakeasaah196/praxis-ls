@@ -28,8 +28,8 @@ async function totals(client, q = {}) {
   if (q.entity_id) { params.push(q.entity_id); entityFilter = " AND entity_id = $" + params.length; }
   const { rows } = await client.query(
     `SELECT
-       COALESCE(SUM(amount) FILTER (WHERE date_trunc('month', expense_date) = date_trunc('month', CURRENT_DATE)), 0) AS mtd,
-       COALESCE(SUM(amount) FILTER (WHERE date_trunc('year',  expense_date) = date_trunc('year',  CURRENT_DATE)), 0) AS ytd,
+       COALESCE(SUM(amount) FILTER (WHERE date_trunc('month', expense_date) = date_trunc('month', (SELECT company_today()))), 0) AS mtd,
+       COALESCE(SUM(amount) FILTER (WHERE date_trunc('year',  expense_date) = date_trunc('year',  (SELECT company_today()))), 0) AS ytd,
        COUNT(*) FILTER (WHERE status = 'DRAFT') AS draft_count
      FROM office_expense WHERE true` + entityFilter,
     params,

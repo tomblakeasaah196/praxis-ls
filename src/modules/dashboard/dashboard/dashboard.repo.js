@@ -238,7 +238,7 @@ async function controlTower(client, options = {}) {
       "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status = 'DONE') AS milestone_done, " +
       "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status = 'BLOCKED') AS milestone_blocked, " +
       "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id " +
-      "AND mi.status <> 'DONE' AND mi.due_date IS NOT NULL AND mi.due_date < CURRENT_DATE) AS milestone_overdue, " +
+      "AND mi.status <> 'DONE' AND mi.due_date IS NOT NULL AND mi.due_date < (SELECT company_today())) AS milestone_overdue, " +
       "(SELECT mi.label FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id " +
       "AND mi.status IN ('IN_PROGRESS','PENDING') ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone, " +
       // English name beside the French one (OUT-3): the screen picks the reader's language.

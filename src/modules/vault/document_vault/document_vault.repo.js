@@ -219,8 +219,8 @@ function filtersOf(reach, q, params, c) {
   if (q.to) wh.push(`dv.created_at < ${bind(q.to, "date")} + 1`);
   if (q.format && library.FORMATS[q.format]) wh.push(library.FORMATS[q.format]);
   if (truthy(q.signed)) wh.push(library.SIGNED);
-  if (q.expiry === "soon") wh.push(`${c.expires} BETWEEN CURRENT_DATE AND CURRENT_DATE + ${EXPIRING_DAYS}`);
-  if (q.expiry === "expired") wh.push(`${c.expires} < CURRENT_DATE`);
+  if (q.expiry === "soon") wh.push(`${c.expires} BETWEEN (SELECT company_today()) AND (SELECT company_today()) + ${EXPIRING_DAYS}`);
+  if (q.expiry === "expired") wh.push(`${c.expires} < (SELECT company_today())`);
   if (truthy(q.recent)) wh.push("seen.at IS NOT NULL");
   if (q.belongs_kind && q.belongs_id) {
     const id = bind(q.belongs_id, "uuid");
@@ -299,8 +299,8 @@ function libraryTiles(client, reach, q = {}) {
               count(*) FILTER (WHERE dv.created_at >= date_trunc('month', now()))::int AS this_month,
               count(*) FILTER (WHERE dv.status = 'PENDING')::int AS pending,
               count(*) FILTER (WHERE ${library.SIGNED})::int AS signed,
-              count(*) FILTER (WHERE ${c.expires} BETWEEN CURRENT_DATE AND CURRENT_DATE + ${EXPIRING_DAYS})::int AS expiring,
-              count(*) FILTER (WHERE ${c.expires} < CURRENT_DATE)::int AS expired
+              count(*) FILTER (WHERE ${c.expires} BETWEEN (SELECT company_today()) AND (SELECT company_today()) + ${EXPIRING_DAYS})::int AS expiring,
+              count(*) FILTER (WHERE ${c.expires} < (SELECT company_today()))::int AS expired
          FROM document_vault dv ${library.REF_JOIN}
         WHERE ${wh.join(" AND ")}`,
       params,

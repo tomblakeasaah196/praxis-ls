@@ -130,7 +130,7 @@ const ENTRIES = [
  *
  *   late_vs_eta   a COUNT: an installed tenant with nothing late answers 0,
  *                 and 0 is the truth ("nothing is past its ETA"). ETA is a
- *                 DATE column, so "late" is `eta < CURRENT_DATE` — a file due
+ *                 DATE column, so "late" is `eta < company_today()` — a file due
  *                 today is not late yet — and only while it is still moving
  *                 (OPEN/IN_PROGRESS) with no ATA recorded.
  *
@@ -180,7 +180,7 @@ async function values(client, { count, num, ratio }) {
   out.late_vs_eta = await count(
     client,
     "SELECT count(*) n FROM dossier_visible " +
-      "WHERE status IN ('OPEN','IN_PROGRESS') AND eta IS NOT NULL AND eta < CURRENT_DATE AND ata IS NULL",
+      "WHERE status IN ('OPEN','IN_PROGRESS') AND eta IS NOT NULL AND eta < (SELECT company_today()) AND ata IS NULL",
   );
   out.dwell_days = await num(
     client,

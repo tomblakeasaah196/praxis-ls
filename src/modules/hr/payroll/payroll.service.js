@@ -43,6 +43,7 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { assertNotOwn } = require("../../../shared/rbac/own-record");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const ref = (id) => "payroll_run:" + id;
 
@@ -377,7 +378,7 @@ async function cancelRun(client, { id, reason, actor = {} }) {
 async function reversalDate(client, run) {
   const date = periodEnd(run.period_code);
   const period = await journal.getPeriodForDate(client, { entityId: run.entity_id, date });
-  return period && period.status === "OPEN" ? date : new Date().toISOString().slice(0, 10);
+  return period && period.status === "OPEN" ? date : companyToday(client, run.entity_id);
 }
 
 /**
@@ -832,7 +833,7 @@ async function saveConfig(client, { entityId, effectiveDate, config = {}, actor 
  * something a person can see rather than something they discover in a payslip.
  */
 async function effectiveRates(client, { entityId, asOf = null }) {
-  const date = asOf || new Date().toISOString().slice(0, 10);
+  const date = asOf || (await companyToday(client, entityId));
   const fromTax = await payrollRates.fromTaxCodes(client, date);
   const stored = await repo.configForPeriod(client, entityId, date);
   const override = (stored && stored.config) || {};

@@ -36,6 +36,7 @@ const { OPENING_BALANCE_NOTE } = require("../../hr/leave_allowance/leave.rules")
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const { resolveActorId } = require("../../../shared/events/emit");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const LICENCE_CODE = "EMP_DRIVING_LICENCE";
 const ANNUAL = "ANNUAL";
@@ -118,10 +119,11 @@ async function plan(client, { buffer, departments = [], decisions = {} }) {
   if (rows.length > MAX_ROWS) {
     throw new AppError("IMPORT_TOO_LARGE", `This file has ${rows.length} rows. Split it into files of ${MAX_ROWS} or fewer`, 422);
   }
-  const year = new Date().getUTCFullYear();
+  const today = await companyToday(client);
+  const year = Number(today.slice(0, 4));
   const { existing, annual } = await loadExisting(client, { year });
   const entities = await loadEntities(client);
-  const lookups = { entities, departments };
+  const lookups = { entities, departments, today };
   const out = applyDecisions({ rows, existing, lookups }, decisions);
   return { ...out, unknownHeaders, existing, annual, year };
 }
@@ -222,7 +224,7 @@ function check(schema, data) {
 /** Bring the year's accruals up to date, then post the difference to the target balance. */
 async function setLeaveBalance(client, { employee, annual, year, target, actor }) {
   if (!annual || target === undefined || target === null) return;
-  const upto = new Date().toISOString().slice(0, 10);
+  const upto = await companyToday(client);
   await accrueEmployee(client, { emp: employee, type: annual, upto, year });
   const { rows } = await client.query(
     `SELECT coalesce(sum(days), 0)::float AS balance FROM leave_ledger

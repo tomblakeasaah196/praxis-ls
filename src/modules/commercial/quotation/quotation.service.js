@@ -472,7 +472,7 @@ const signature = paperSignature({ docType: "QUOTATION", prefix: "quotation", re
  */
 async function settle(client, before, { entityId = null } = {}) {
   const fields = {
-    valid_until: rules.lapsesOn(before.valid_until),
+    valid_until: rules.lapsesOn(before.valid_until, new Date(await numbering.companyToday(client, entityId || before.entity_id))),
     ...(await quotationDoc.asSent(client, before)), ...(await inFrancs.fixRate(client, before)),
   };
   if (!before.doc_number) {
@@ -495,7 +495,7 @@ async function assertReadyToSend(client, before) {
     throw new AppError("QUOTATION_NOT_SIGNED_BY_US", "We have not signed this quotation yet. Sign it first, then send it to the client.", 422);
   }
   // Never extended behind the signature: the client would read another date than the one approved.
-  if (rules.isoDay(before.valid_until) < rules.isoDay(new Date())) {
+  if (rules.isoDay(before.valid_until) < (await numbering.companyToday(client, before.entity_id))) {
     throw new AppError("QUOTATION_LAPSED", "This quotation passed its last valid day before it was sent. Change Valid Until, then send it for approval again.", 422);
   }
 }

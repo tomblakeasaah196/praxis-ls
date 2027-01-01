@@ -277,7 +277,7 @@ async function refreshSupplierCache(client, supplierId) {
                 FROM supplier_invoice si
                WHERE supplier_id = $1
                  AND status IN ('POSTED_LOCKED','PAID')
-                 AND due_on IS NOT NULL AND due_on < CURRENT_DATE
+                 AND due_on IS NOT NULL AND due_on < (SELECT company_today())
             ), 0)
       WHERE supplier_id = $1`,
     [supplierId],
@@ -309,7 +309,7 @@ async function chargeBooking(client, dictionaryItemId) {
        LEFT JOIN LATERAL (
          SELECT tc.rate_percent FROM tax_code tc
           WHERE tc.jurisdiction_id = named.jurisdiction_id AND tc.code = named.code
-            AND tc.effective_from <= CURRENT_DATE AND (tc.effective_to IS NULL OR tc.effective_to >= CURRENT_DATE)
+            AND tc.effective_from <= (SELECT company_today()) AND (tc.effective_to IS NULL OR tc.effective_to >= (SELECT company_today()))
           ORDER BY tc.effective_from DESC LIMIT 1
        ) vat ON true
       WHERE di.dictionary_item_id = $1`,

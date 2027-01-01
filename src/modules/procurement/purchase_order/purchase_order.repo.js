@@ -98,7 +98,7 @@ async function listPO(client, q = {}) {
   const first = focusFirst(q, params, "po_id");
   params.push(limit, offset);
   const { rows } = await client.query(
-    `SELECT *, doc_number AS ref, created_at::date::text AS day,
+    `SELECT *, doc_number AS ref, company_today(created_at)::text AS day,
             COALESCE((SELECT s.name FROM supplier_master s WHERE s.supplier_id = purchase_order.supplier_id), supplier_name) AS supplier_name,
             (SELECT pr.doc_number FROM purchase_request pr WHERE pr.pr_id = purchase_order.pr_id) AS request_ref,
             ${ORDER.changed}, ${TOTAL_COL}

@@ -46,6 +46,7 @@ const { AppError } = require("../../utils/errors");
 const MODULE_OPS = "MOD-29";
 const MODULE_FINANCE = "MOD-52";
 const decisions = require("../../services/workflow/decisions");
+const { companyToday } = require("../../services/documents/numbering.service");
 // Read when used: the sender reaches email, push and branding.
 const notify = () => require("./portal_notify.service");
 
@@ -75,7 +76,6 @@ const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
 const notFound = (what = "That item") => new AppError("NOT_FOUND", `${what} was not found`, 404);
 const n = (v) => (v === null || v === undefined || v === "" ? 0 : Number(v));
 const round2 = (v) => Math.round(n(v) * 100) / 100;
-const today = () => new Date().toISOString().slice(0, 10);
 
 /* ── shaping ────────────────────────────────────────────────────────────── */
 
@@ -151,7 +151,7 @@ function requestView(row) {
 }
 
 /** The client's reading of an invoice: what is left, and what state that is. */
-function invoiceView(row, asOf = today()) {
+function invoiceView(row, asOf) {
   const total = round2(row.total_ttc);
   const paid = round2(row.allocated);
   // A credit note takes off what is left to pay, and is never called a payment.
@@ -263,7 +263,7 @@ async function home(c, { clientId, scope = "ALL", lang = "en", me = null, since 
   }
 
   if (canBilling(scope)) {
-    const asOf = today();
+    const asOf = await companyToday(c);
     const invoices = (await repo.billingInvoices(c, clientId)).map((r) => invoiceView(r, asOf));
     const open = invoices.filter((i) => ["DUE", "OVERDUE", "PART_PAID"].includes(i.state));
     const nextDue = open
@@ -356,8 +356,9 @@ async function shipment(c, { clientId, dossierId, scope = "ALL", lang = "en" }) 
   const asks = (await repo.clientRequests(c, clientId)).map(requestView).filter((r) => r.dossier_id === dossierId);
   const openCount = asks.filter((r) => r.status === "OPEN" || r.status === "REJECTED").length;
   const documents = (await portal.clientDocuments(c, { clientId })).filter((d) => d.dossier_id === dossierId);
+  const today = await companyToday(c);
   const invoices = scope === "ALL"
-    ? (await repo.billingInvoices(c, clientId)).filter((i) => i.dossier_id === dossierId).map((r) => invoiceView(r))
+    ? (await repo.billingInvoices(c, clientId)).filter((i) => i.dossier_id === dossierId).map((r) => invoiceView(r, today))
     : [];
 
   return {
@@ -569,7 +570,7 @@ async function companiesToPay(c, { invoices, clientEntityId }) {
 }
 
 async function billing(c, { clientId }) {
-  const asOf = today();
+  const asOf = await companyToday(c);
   const invoices = (await repo.billingInvoices(c, clientId)).map((r) => invoiceView(r, asOf));
   const proofs = await repo.clientProofs(c, clientId);
   const company = await repo.clientIdentity(c, clientId);
@@ -587,7 +588,7 @@ async function invoice(c, { clientId, invoiceId, lang }) {
   const entity = await repo.invoiceEntity(c, clientId, invoiceId);
   return {
     ...detail,
-    summary: row ? invoiceView(row) : null,
+    summary: row ? invoiceView(row, await companyToday(c, entity && entity.entity_id)) : null,
     how_to_pay: entity && entity.entity_id ? (await companyToPay(c, entity.entity_id, [entity.currency])).accounts[0].account : null,
     // The supporting documents finance has shared with this invoice (14160).
     documents: await bundles.clientView(c, { clientId, invoiceId }),
@@ -656,7 +657,7 @@ async function submitProof(c, { clientId, email, name = null, amount, currency, 
   if (!METHODS.includes(method)) throw new AppError("BAD_METHOD", "Choose how you paid", 422);
   const total = round2(amount);
   if (!(total > 0)) throw new AppError("BAD_AMOUNT", "Enter the amount you paid", 422);
-  if (paidOn > today()) throw new AppError("BAD_DATE", "The payment date cannot be in the future", 422);
+  if (paidOn > (await companyToday(c))) throw new AppError("BAD_DATE", "The payment date cannot be in the future", 422);
 
   const seen = new Set();
   const allocs = [];

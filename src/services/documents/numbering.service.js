@@ -250,7 +250,8 @@ function dayIn(timeZone, at = new Date()) {
 
 /**
  * Today in the company's time zone, as YYYY-MM-DD. Between 00:00 and 00:59 in
- * Douala on 1 January, UTC is still in the old year (DN-06).
+ * Douala on 1 January, UTC is still in the old year (DN-06). A query asks
+ * company_today() (migration 16745), never CURRENT_DATE (APP-21).
  */
 async function companyToday(client, entityId = null, info = null) {
   const e = info || (await entityInfo(client, entityId));

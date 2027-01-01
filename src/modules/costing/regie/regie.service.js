@@ -52,6 +52,7 @@ const { sameList } = require("../../../shared/db/query-helpers");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const executor = require("../../../services/workflow/executor");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const ref = (id) => "regie_advance:" + id;
 
@@ -275,7 +276,7 @@ async function retireCore(client, opts) {
   if (!postingEntity) {
     throw new AppError("ENTITY_REQUIRED", "entityId is required (this advance predates 10717 and has none stored)", 422);
   }
-  const date = entryDate || new Date().toISOString().slice(0, 10);
+  const date = entryDate || (await companyToday(client, postingEntity));
   const lines = rules.retirementLines({ kind, amount, dossierId, debitLines, debitAccount }, pol.accounts);
   const till = kind === "CASH_RETURN" ? await heldIn(client, { id: treasuryAccountId, code: lines[0].account_code }) : null;
 
@@ -563,7 +564,7 @@ async function ageOne(client, advance, opts) {
 
 /** Age every advance past its window. `today` defaults to now (YYYY-MM-DD). */
 async function ageDue(client, opts) {
-  const today = opts.today || new Date().toISOString().slice(0, 10);
+  const today = opts.today || (await companyToday(client));
   const pol = await policy(client);
   const candidates = await repo.listAgeable(client);
   const aged = [];
@@ -588,7 +589,7 @@ async function ageDue(client, opts) {
 async function get(client, id) {
   const advance = await repo.get(client, id);
   if (!advance) return null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await companyToday(client, advance.entity_id);
   const pol = await policy(client);
   advance.retirements = await repo.listRetirements(client, id);
   advance.claims = await repo.listClaims(client, id);
@@ -603,7 +604,7 @@ async function get(client, id) {
 
 /** A page of the register, each advance with what is still open on it and the days it has left. */
 async function list(client, q = {}) {
-  const today = q.today || new Date().toISOString().slice(0, 10);
+  const today = q.today || (await companyToday(client));
   const rows = await repo.list(client, q);
   return sameList(rows, rows.map((r) => ({
     ...r, open_balance: rules.openBalance(r), days_to_window: rules.daysToWindow(r, today), is_aged: rules.isAged(r, today),
@@ -625,7 +626,7 @@ async function list(client, q = {}) {
  */
 async function mine(client, holderUserId, q = {}) {
   if (!holderUserId) return [];
-  const today = q.today || new Date().toISOString().slice(0, 10);
+  const today = q.today || (await companyToday(client));
   const pol = await policy(client);
   const rows = await repo.list(client, {
     holder_user_id: holderUserId,
@@ -646,7 +647,7 @@ async function mine(client, holderUserId, q = {}) {
 
 /** The aging watchlist: open advances at or past their own window. */
 async function watchlist(client, q = {}) {
-  const today = q.today || new Date().toISOString().slice(0, 10);
+  const today = q.today || (await companyToday(client));
   const pol = await policy(client);
   const rows = await repo.listAgeable(client);
   return rows
@@ -662,7 +663,7 @@ async function watchlist(client, q = {}) {
 
 /** The Cash Advances KPI strip (TRX-43): held, overdue, due this week. */
 async function kpis(client, q = {}) {
-  const today = q.today || new Date().toISOString().slice(0, 10);
+  const today = q.today || (await companyToday(client));
   const { rows } = await client.query(
     "SELECT amount, justified_amount, returned_amount, exchange_rate_to_xaf, issued_on, policy_window_days, state "
       + "FROM regie_advance WHERE state <> 'JUSTIFIED'",

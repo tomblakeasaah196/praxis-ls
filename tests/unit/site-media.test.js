@@ -609,7 +609,7 @@ describe("the vacancy cover (14720)", () => {
     expect(owner.serve).toMatch(/JOIN vacancy o ON o\.cover_vault_id = v\.doc_id/);
     expect(owner.serve).toMatch(/o\.status = 'OPEN'/);
     expect(owner.serve).toMatch(/o\.public_token IS NOT NULL/);
-    expect(owner.serve).toMatch(/o\.closes_on IS NULL OR o\.closes_on >= current_date/);
+    expect(owner.serve).toMatch(/o\.closes_on IS NULL OR o\.closes_on >= \(SELECT company_today\(\)\)/);
   });
 
   test("a photograph whose role is no longer on the careers page 404s", async () => {
@@ -628,7 +628,7 @@ describe("the vacancy cover (14720)", () => {
           if (!/JOIN vacancy o/.test(q)) return { rows: [] };
           const open = !/o\.status = 'OPEN'/.test(q) || role.status === "OPEN";
           const published = !/o\.public_token IS NOT NULL/.test(q) || role.public_token !== null;
-          const current = !/o\.closes_on >= current_date/.test(q) || !role.closed;
+          const current = !/o\.closes_on >= \(SELECT company_today\(\)\)/.test(q) || !role.closed;
           return { rows: open && published && current ? [doc] : [] };
         },
       };

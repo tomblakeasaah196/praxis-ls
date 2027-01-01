@@ -520,7 +520,7 @@ async function chainVersion(client, quotationId) {
 /** Sent offers past their date (the nightly expiry). */
 async function sentPastValidity(client, limit = 500) {
   const { rows } = await client.query(
-    "SELECT quotation_id FROM quotation WHERE status = 'SENT' AND valid_until IS NOT NULL AND valid_until < CURRENT_DATE ORDER BY valid_until LIMIT $1",
+    "SELECT quotation_id FROM quotation WHERE status = 'SENT' AND valid_until IS NOT NULL AND valid_until < (SELECT company_today()) ORDER BY valid_until LIMIT $1",
     [limit],
   );
   return rows.map((r) => r.quotation_id);

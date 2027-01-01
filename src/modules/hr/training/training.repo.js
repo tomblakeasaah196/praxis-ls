@@ -286,7 +286,7 @@ async function expiringCertificates(client, { days = 60, timeZone = "UTC" } = {}
         ORDER BY a.employee_id, COALESCE(t.training_requirement_id, t.training_id), ${SESSION_DAY("$2")} DESC NULLS LAST
      ) p
       WHERE p.certificate_expires_on IS NOT NULL
-        AND p.certificate_expires_on <= (CURRENT_DATE + ($1 || ' days')::interval)
+        AND p.certificate_expires_on <= ((SELECT company_today()) + ($1 || ' days')::interval)
       ORDER BY p.certificate_expires_on ASC`,
     [String(Math.max(0, Number(days) || 0)), timeZone],
   );

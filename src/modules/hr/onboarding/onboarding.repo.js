@@ -34,7 +34,7 @@ async function listChecklists(client, { status = null, sort } = {}) {
             count(i.onboarding_item_id)::int                                     AS total_items,
             count(i.onboarding_item_id) FILTER (WHERE i.is_done)::int            AS done_items,
             count(i.onboarding_item_id) FILTER (
-              WHERE NOT i.is_done AND i.due_on IS NOT NULL AND i.due_on < CURRENT_DATE
+              WHERE NOT i.is_done AND i.due_on IS NOT NULL AND i.due_on < (SELECT company_today())
             )::int                                                               AS overdue_items,
             count(i.onboarding_item_id) FILTER (
               WHERE NOT i.is_done AND i.is_mandatory
@@ -125,7 +125,7 @@ async function outstandingItems(client, { days = 14 } = {}) {
       WHERE i.is_done = false
         AND c.status = 'OPEN'
         AND i.due_on IS NOT NULL
-        AND i.due_on <= (CURRENT_DATE + ($1 || ' days')::interval)
+        AND i.due_on <= ((SELECT company_today()) + ($1 || ' days')::interval)
       ORDER BY i.due_on ASC`,
     [String(Math.max(0, Number(days) || 0))],
   );

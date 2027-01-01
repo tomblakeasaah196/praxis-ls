@@ -103,7 +103,8 @@ const get = (kind, grants, qs = "", id = ITEM) =>
   request(app()).get(`/${id}/usage/${kind}${qs}`).set("x-grants", grants.join(","));
 
 /** The usage SELECT the request ran — not the item lookup. */
-const usageQuery = () => queries.find((q) => !/FROM dictionary_item WHERE/.test(q.sql));
+/** Neither the item itself nor the company's time zone, which the day is read in. */
+const usageQuery = () => queries.find((q) => !/FROM (?:dictionary_item|setting) WHERE/.test(q.sql));
 
 beforeEach(() => {
   queries = [];

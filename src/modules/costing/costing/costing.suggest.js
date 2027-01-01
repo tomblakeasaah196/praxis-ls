@@ -40,6 +40,7 @@ const { inJourneyOrder } = require("./costing.order");
 const { kilogrammes } = require("../../operations/_shared/dossier-prefill");
 const salesVat = require("../../../shared/finance/sales-vat");
 const { AppError } = require("../../../utils/errors");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v || 0);
@@ -297,7 +298,7 @@ async function deliveredAbroad(client, file) {
  */
 async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", onDate = null, sheet = null }) {
   const wanted = TIERS.includes(String(tier).toUpperCase()) ? String(tier).toUpperCase() : "FULL";
-  const date = onDate || new Date().toISOString().slice(0, 10);
+  const date = onDate || (await companyToday(client));
 
   // ENG-04: a sheet priced for a request (no file yet) suggests from the
   // request's service, and from the containers the request asks for (15610).
@@ -543,7 +544,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
  * file, and then only the item's own (no-carrier) rates apply.
  */
 async function priceOne(client, { dossierId = null, dictionaryItemId, containerTypeRefId = null, onDate = null, sheet = null }) {
-  const date = onDate || new Date().toISOString().slice(0, 10);
+  const date = onDate || (await companyToday(client));
   const { rows } = await client.query(
     "SELECT dictionary_item_id, currency FROM dictionary_item WHERE dictionary_item_id = $1",
     [dictionaryItemId],

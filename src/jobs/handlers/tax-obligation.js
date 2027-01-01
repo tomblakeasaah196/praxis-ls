@@ -52,10 +52,11 @@
 const registry = require("../../services/tenant/registry.service");
 const taxCalendar = require("../../modules/master/corporate_entity/corporate_entity.tax-calendar");
 const { logger } = require("../../config/logger");
+const { companyToday } = require("../../services/documents/numbering.service");
 
 /** Generate + remind on one already-open tenant connection. Exported for tests. */
 async function runOn(client, opts = {}) {
-  const { today = new Date().toISOString().slice(0, 10) } = opts;
+  const today = opts.today || (await companyToday(client));
 
   const generated = await taxCalendar.generateAll(client, {
     today,

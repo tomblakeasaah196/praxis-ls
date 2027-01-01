@@ -75,6 +75,7 @@ const events = require("./corporate_entity.events");
 const repo = require("./corporate_entity.repo");
 const { AppError } = require("../../../utils/errors");
 const metrics = require("../../../shared/observability/metrics");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const MODULE = "MOD-01";
 const ref = (id) => "corporate_entity:" + id;
@@ -441,7 +442,7 @@ const DEFAULT_HORIZON_PERIODS = 3;
  */
 async function generateForEntity(client, entityId, opts = {}) {
   const {
-    today = new Date().toISOString().slice(0, 10),
+    today = await companyToday(client, entityId),
     backfill = DEFAULT_BACKFILL_PERIODS,
     horizon = DEFAULT_HORIZON_PERIODS,
     actor = {},
@@ -757,7 +758,7 @@ function reminderStepFor(daysUntilDue) {
  */
 async function remindOpen(client, opts = {}) {
   const {
-    today = new Date().toISOString().slice(0, 10),
+    today = await companyToday(client),
     // Long enough to cover the top rung of the ladder; a wider window is
     // pointless because `reminderStepFor` returns null past D30 anyway.
     days = REMINDER_LADDER[0].within,
@@ -939,7 +940,7 @@ const entitiesWithRegistrations = (client) => repo.entitiesWithRegistrations(cli
  */
 async function generateAll(client, opts = {}) {
   const {
-    today = new Date().toISOString().slice(0, 10),
+    today = await companyToday(client),
     backfill = DEFAULT_BACKFILL_PERIODS,
     horizon = DEFAULT_HORIZON_PERIODS,
     actor = {},

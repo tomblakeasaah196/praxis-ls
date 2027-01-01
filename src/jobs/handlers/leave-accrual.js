@@ -39,15 +39,16 @@ const repo = require("../../modules/hr/leave_allowance/leave_allowance.repo");
 const { accrueEmployee } = require("../../modules/hr/leave_allowance/leave.accrual");
 const rules = require("../../modules/hr/leave_allowance/leave.rules");
 const { logger } = require("../../config/logger");
+const { companyToday } = require("../../services/documents/numbering.service");
 
 /** Accrue for one already-open tenant connection. Exported for tests.
  *  Every type with an allowance is visited (15450): monthly types earn, yearly
  *  ones are granted once, personal allowances are topped up, and last year's
  *  unused annual leave lapses. Personal allowances are read once, not per
  *  person and type. */
-async function accrueOn(client, { today = new Date() } = {}) {
-  const upto = today.toISOString().slice(0, 10);
-  const year = today.getUTCFullYear();
+async function accrueOn(client, { today = null } = {}) {
+  const upto = today ? today.toISOString().slice(0, 10) : await companyToday(client);
+  const year = Number(upto.slice(0, 4));
 
   const types = (await repo.listTypes(client)).filter((t) => rules.grantKind(t) !== "none");
   if (!types.length) return { employees: 0, posted: 0, types: 0 };

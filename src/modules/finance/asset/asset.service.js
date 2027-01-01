@@ -18,6 +18,7 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { companyToday } = require("../../../services/documents/numbering.service");
 
 const ref = (id) => "asset:" + id;
 /** A sum or a difference of amounts already rounded to their currency: this only drops the binary dust. */
@@ -175,7 +176,7 @@ async function disposeHeld(client, { id, disposed_on, proceeds = 0, actor = {} }
   const nbv = round2(Number(asset.acquisition_cost) - accumulated);
   const sold = round(proceeds, await decimalsOf(client));
   const gainLoss = round2(sold - nbv); // + gain, − loss
-  const row = await repo.update(client, id, { status: "DISPOSED", disposed_on: disposed_on || new Date().toISOString().slice(0, 10) });
+  const row = await repo.update(client, id, { status: "DISPOSED", disposed_on: disposed_on || (await companyToday(client, asset.entity_id)) });
   await emitEvent(client, { eventTypeKey: events.DISPOSED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { nbv, proceeds: sold, gain_loss: gainLoss } });
   await audit(client, { actorUserId: actor.user_id || null, action: events.DISPOSED, moduleKey: events.MODULE, entityRef: ref(id), before: asset, after: row });
   return { asset: row, net_book_value: nbv, proceeds: sold, gain_loss: gainLoss };
