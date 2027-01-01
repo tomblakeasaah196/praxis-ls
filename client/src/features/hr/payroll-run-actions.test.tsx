@@ -44,9 +44,9 @@ const RUN = {
     remittance: { cnps: { lines: [], total: 0 }, tax: { lines: [], total: 0 }, net_pay: 390000, retained: 0, cash_out: 500000, balances: true }, change: null, checks: [], warnings: [],
   },
 };
-/** A step of the approval chain, and an approval with no chain: the right alone decides that one. */
+/** A step of the approval chain, and an approval with no chain. */
 const STEP = { approval_task_id: "t-9", decision: "approve", waits_for: "CEO", may_decide: true, can_override: false };
-const DIRECT = { ...STEP, on_record: true, waits_for: null, may_decide: false };
+const DIRECT = { ...STEP, on_record: true, waits_for: null };
 const VALIDATED = { status: "VALIDATED", entry_id: "je-1" };
 const LEFT = { total: 390000, asked: 200000, paid: 0, left: 190000, requests: [] };
 const ASKED = { ...LEFT, asked: 390000, left: 0 };
@@ -117,8 +117,17 @@ describe("a payroll that waits for an answer", () => {
     expect(screen.queryByRole("link", { name: "Open Approvals" })).not.toBeInTheDocument();
   });
 
-  it("offers no answer to somebody who may not approve payroll", async () => {
-    open({ status: "SUBMITTED", approval: DIRECT }, CLERK);
+  it("with no approval chain, is not approved by whoever submitted it, whatever they may do", async () => {
+    open({ status: "SUBMITTED", approval: { ...DIRECT, may_decide: false } });
+    expect(await offered()).toEqual([]);
+    expect(screen.getByText("Waiting for approval. It is locked while the approver decides.")).toBeInTheDocument();
+  });
+
+  it("submitted before its approvals were listed, is answered by whoever may approve payroll", async () => {
+    const first = open({ status: "SUBMITTED", approval: null });
+    expect(await offered()).toEqual(["Approve", "Reject"]);
+    first.unmount();
+    open({ status: "SUBMITTED", approval: null }, CLERK);
     expect(await offered()).toEqual([]);
   });
 });

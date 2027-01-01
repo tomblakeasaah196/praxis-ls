@@ -38,6 +38,7 @@ const executor = require("../../../services/workflow/executor");
 const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
+const { makerCheck } = require("../../../services/workflow/maker-checker");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { assertNotOwn } = require("../../../shared/rbac/own-record");
 const { atomically } = require("../../../shared/db/tx");
@@ -222,6 +223,14 @@ async function moveStatus(client, { id, status, actor = {}, viaChain = false, ma
   // Approving/rejecting directly while a chain is live would skip it (W4).
   if (status === "APPROVED" || status === "REJECTED") {
     await assertNoPendingChain(client, ref(id), { viaChain, what: "payroll run" });
+  }
+  // With no chain this route is the approval, so the chain's rule holds here too:
+  // whoever submitted it does not approve it, the CEO apart (APR-01).
+  if (status === "APPROVED" && !viaChain) {
+    await makerCheck(client, {
+      actor, makerId: await decisions.askedBy(client, ref(id)), entityRef: ref(id), moduleKey: events.MODULE,
+      message: "You submitted this payroll, so someone else must approve it.", what: "payroll approval",
+    });
   }
 
   let entry_id = before.entry_id;

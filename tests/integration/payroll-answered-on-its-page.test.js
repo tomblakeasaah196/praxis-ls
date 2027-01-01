@@ -60,6 +60,12 @@ d("a payroll is answered on its own page (real Postgres)", () => {
       [company, `2044-0${month}`],
     )).payroll_run_id;
   }
+  /** The approver, with a role that holds this one right on payroll. */
+  async function holding(right) {
+    const { role_id: role } = await one("INSERT INTO role (code, name) VALUES ($1, $2) RETURNING role_id", [`PAY_${right}_${tag}`, `Payroll ${right} ${tag}`]);
+    await c.query(`INSERT INTO permission (role_id, module_key, ${right}) VALUES ($1, 'MOD-17', true)`, [role]);
+    return { ...boss, is_ceo: false, role_ids: [role] };
+  }
   const move = (id, status, actor = clerk) => payroll.setStatus(c, { id, status, actor });
 
   beforeAll(async () => {
@@ -98,8 +104,27 @@ d("a payroll is answered on its own page (real Postgres)", () => {
     await expect(answer(ref(id), "approve")).rejects.toMatchObject({ code: "DECIDE_ON_RECORD" });
     await raw.query("ROLLBACK TO SAVEPOINT list");
     expect((await page(id, ceo())).approval).toMatchObject({ on_record: true, may_decide: true });
+    // Somebody whose role approves payroll, and somebody whose role only reads it.
+    expect((await page(id, await holding("can_approve"))).approval).toMatchObject({ may_decide: true, can_override: false });
+    expect((await page(id, await holding("can_read"))).approval).toMatchObject({ may_decide: false });
     await move(id, "APPROVED", boss);
     expect(await page(id, ceo())).toMatchObject({ status: "APPROVED", approval: null });
+  }));
+
+  test("with no chain, whoever submitted it still does not approve it; the CEO may, and it is written down", () => isolated(async () => {
+    const id = await computed();
+    await move(id, "SUBMITTED");
+    await raw.query("SAVEPOINT own");
+    await expect(move(id, "APPROVED", { ...clerk, is_ceo: false })).rejects.toMatchObject({ code: "SELF_APPROVAL", status: 403 });
+    await raw.query("ROLLBACK TO SAVEPOINT own");
+    expect((await page(id, reader())).approval).toMatchObject({ on_record: true, may_decide: false });
+
+    const own = await computed();
+    await move(own, "SUBMITTED", ceo());
+    expect((await page(own, ceo())).approval).toMatchObject({ may_decide: true, can_override: true });
+    await move(own, "APPROVED", ceo());
+    const { n } = await one("SELECT count(*)::int AS n FROM immutable_ledger WHERE entity_ref = $1 AND action = 'approval.ceo_override'", [ref(own)]);
+    expect(n).toBe(1);
   }));
 
   test("on a chain it names the step that waits, and who may answer it there", () => isolated(async () => {

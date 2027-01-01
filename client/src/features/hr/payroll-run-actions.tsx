@@ -12,8 +12,9 @@
  * ── WHO ANSWERS IT ──────────────────────────────────────────────────────────
  *
  * On an approval chain, whoever its step waits for. With none, whoever may
- * approve payroll, as on the server: Approvals only opens such a run, so an
- * answer that is not offered here is offered nowhere.
+ * approve payroll and did not submit this one, the CEO apart. The server says
+ * which: Approvals only opens such a run, so an answer that is not offered here
+ * is offered nowhere.
  */
 import * as React from "react";
 import { transitionActions } from "@praxis/shared";

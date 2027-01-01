@@ -124,13 +124,15 @@ async function ensureSampleMonths(client, { actor, log }) {
   const payroll = require("../../src/modules/hr/payroll/payroll.service");
   const executor = require("../../src/services/workflow/executor");
   const { entity_id: entityId } = await byName(client, "Emmanuel Tchoua");
+  // Whoever submits a payroll does not approve it.
+  const { user_id: md } = await colleague(client, "patrick");
   const has = async (period) => (await client.query("SELECT 1 FROM payroll_run WHERE entity_id = $1 AND period_code = $2", [entityId, period])).rows[0];
   const validated = async (period) => {
     const { payroll_run_id: id } = await payroll.createRun(client, { data: { entity_id: entityId, period_code: period }, actor });
     await payroll.compute(client, { id, actor });
     await payroll.setStatus(client, { id, status: "SUBMITTED", actor });
     await executor.closeForEntity(client, `payroll_run:${id}`, { note: "Approved" });
-    await payroll.setStatus(client, { id, status: "APPROVED", actor });
+    await payroll.setStatus(client, { id, status: "APPROVED", actor: { user_id: md } });
     await payroll.setStatus(client, { id, status: "VALIDATED", actor });
     return id;
   };
@@ -161,7 +163,6 @@ async function ensureSampleMonths(client, { actor, log }) {
     });
     await executor.closeForEntity(client, `leave_allowance:${asked.leave_request_id}`, { note: "Approved" });
     // Whoever raises a request may not decide it, so the Managing Director does.
-    const { user_id: md } = await colleague(client, "patrick");
     await leave.decide(client, { id: asked.leave_request_id, status: "APPROVED", actor: { user_id: md } });
     await client.query("UPDATE leave_request SET created_at = '2026-10-08 10:20+01', decided_at = '2026-10-09 09:05+01' WHERE leave_request_id = $1", [asked.leave_request_id]);
     await validated("2026-10");
