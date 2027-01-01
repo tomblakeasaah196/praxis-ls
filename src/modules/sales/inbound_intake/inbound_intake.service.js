@@ -308,7 +308,8 @@ async function respond(client, { id, body, subject = null, attachmentDocIds = []
       { email: ["the enquiry was submitted without one"] },
     );
   }
-  rules.assertTransition(before.status, "RESPONDED");
+  // Answered once already: another email to the same person moves nothing.
+  if (before.status !== "RESPONDED") rules.assertTransition(before.status, "RESPONDED");
 
   const to = String(before.email);
   const { choice = null, into = null } = window || {};
@@ -501,11 +502,15 @@ async function triageEnquiry(client, { id, toLead = false, close = false, actor 
  * statuses and omits READ, so every opened-but-unanswered message is counted
  * into Total and shown in no tile.
  */
+/** The tiles in the words every list of the app counts in: `all`, then each status. */
+const figuresOf = ({ TOTAL, ...byStatus }) =>
+  Object.fromEntries([["all", TOTAL], ...Object.entries(byStatus).map(([status, n]) => [status.toLowerCase(), n])]);
+
 async function listEnquiries(client, q = {}) {
   const { rows, total, kpiRows, limit, offset } = await repo.listEnquiries(client, q);
   const kpi = rules.kpiFrom(kpiRows);
   rules.assertPartitions(kpi);
-  return { rows, total, kpi, limit, offset };
+  return { rows, total, kpi, figures: figuresOf(kpi), limit, offset };
 }
 
 async function getEnquiry(client, id) {

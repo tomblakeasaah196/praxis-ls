@@ -18,6 +18,7 @@ router.get("/", either("view"), validator.list, controller.list);
 router.get("/totals", either("view"), controller.totals);
 router.get("/covers", either("view"), validator.covers, controller.covers);
 router.get("/:id", either("view"), controller.get);
+router.get("/:id/standing", either("view"), controller.standing);
 router.post("/", either("create"), validator.issue, controller.issue);
 router.post("/:id/cancel", either("edit"), validator.cancel, controller.cancel);
 

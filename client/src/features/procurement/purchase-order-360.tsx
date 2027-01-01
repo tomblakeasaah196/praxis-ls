@@ -30,6 +30,7 @@ import { dateFmt, money, num, percentFmt } from "@/lib/format";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/procurement-api";
 import { useCanOpenRoute, useCanUseModule } from "@/lib/route-access";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useList, useResource } from "@/lib/use-resource";
 import { categoryName, meansName, noRequestReason, orderStanding, orderTitle, PURCHASE_ORDERS_PATH, supplierOf } from "./order-words";
 import { PurchaseOrderActions } from "./purchase-order-actions";
@@ -282,10 +283,7 @@ export function PurchaseOrder360({
 }) {
   const { data: po, loading, error, reload } = useResource(() => api.getPurchaseOrder(id), [id]);
   const [editing, setEditing] = React.useState(false);
-  const refresh = React.useCallback(() => {
-    reload();
-    onChanged?.();
-  }, [reload, onChanged]);
+  const refresh = useRecordRefresh([reload], onChanged);
   useTrailTitle(variant === "page" && po ? orderTitle(po) : null);
   React.useEffect(() => {
     if (po) onRead?.(po);

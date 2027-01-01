@@ -8,7 +8,7 @@
  * always the number of rows it leaves on screen.
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 
@@ -23,6 +23,9 @@ vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { SupportPage } from "./support-page";
+import { rowOffers } from "@/test/register-row";
+import { Where } from "@/test/where";
+import { where } from "@/test/record-page";
 
 const ticket = (id: string, title: string, status: string, kind = "BUG", by = "Brice Ngono") => ({
   ticket_id: id,
@@ -60,16 +63,34 @@ beforeEach(() => {
   fixtures.current = {};
 });
 
+describe("a ticket", () => {
+  const THREAD = { ...TICKETS[0], attachments: [], replies: [] };
+  const open = (path: string) =>
+    renderScreen(<><SupportPage /><Where /></>, { path, routes: { "/support/tickets": TICKETS, "/support/tickets/t1": THREAD } });
+
+  it("opens from its row, which carries no button, and is rated there", async () => {
+    const user = userEvent.setup();
+    open("/support");
+    const { open: row, buttons } = await rowOffers("Mails not sending from info");
+    expect(buttons).toEqual([]);
+    await user.click(row);
+    expect(where()).toBe("/support?ticket=t1");
+    await user.click(await screen.findByRole("button", { name: "Rate the Fix" }));
+    expect(await screen.findByRole("dialog", { name: "Rate This Resolution" })).toBeInTheDocument();
+  });
+
+  it("opens from the link of an alert", async () => {
+    open("/support?ticket=t1");
+    expect(await screen.findByRole("button", { name: "Rate the Fix" })).toBeInTheDocument();
+  });
+});
+
 describe("SupportPage filters", () => {
   it("counts each status on its card, and the cards add up to the total", async () => {
     renderPage();
     await screen.findAllByText("Mails not sending from info");
-    const total = screen.getByRole("button", { name: "Show all tickets" });
-    expect(total).toHaveTextContent("4");
-    expect(screen.getByRole("button", { name: "Show open tickets" })).toHaveTextContent("2");
-    expect(screen.getByRole("button", { name: "Show resolved tickets" })).toHaveTextContent("1");
-    expect(screen.getByRole("button", { name: "Show declined tickets" })).toHaveTextContent("1");
-    expect(total).toHaveAttribute("aria-pressed", "true");
+    for (const name of ["Open: 2", "Resolved: 1", "Declined: 1"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Total Tickets: 4" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("a card narrows the list, and pressing it again clears it", async () => {
@@ -77,7 +98,7 @@ describe("SupportPage filters", () => {
     renderPage();
     await screen.findAllByText("Mails not sending from info");
 
-    const open = screen.getByRole("button", { name: "Show open tickets" });
+    const open = screen.getByRole("button", { name: "Open: 2" });
     await user.click(open);
     expect(open).toHaveAttribute("aria-pressed", "true");
     // In progress is still open: Praxis has not closed it.
@@ -86,10 +107,10 @@ describe("SupportPage filters", () => {
       expect.stringContaining("Customer name on the Control Tower"),
     ]);
 
-    await user.click(screen.getByRole("button", { name: "Show resolved tickets" }));
+    await user.click(screen.getByRole("button", { name: "Resolved: 1" }));
     expect(titles()).toEqual([expect.stringContaining("Mails not sending from info")]);
 
-    await user.click(screen.getByRole("button", { name: "Show resolved tickets" }));
+    await user.click(screen.getByRole("button", { name: "Resolved: 1" }));
     expect(titles()).toHaveLength(4);
   });
 
@@ -99,7 +120,7 @@ describe("SupportPage filters", () => {
     await screen.findAllByText("Mails not sending from info");
 
     await user.type(screen.getByRole("searchbox", { name: "Search tickets" }), "FACTURE");
-    expect(titles()).toEqual([expect.stringContaining("Facturé twice")]);
+    await waitFor(() => expect(titles()).toEqual([expect.stringContaining("Facturé twice")]));
   });
 
   it("says who raised each ticket, and finds a ticket by who raised it", async () => {
@@ -109,7 +130,7 @@ describe("SupportPage filters", () => {
     expect(screen.getByRole("columnheader", { name: "Raised By" })).toBeInTheDocument();
 
     await user.type(screen.getByRole("searchbox", { name: "Search tickets" }), "serge");
-    expect(titles()).toEqual([expect.stringContaining("Facturé twice")]);
+    await waitFor(() => expect(titles()).toEqual([expect.stringContaining("Facturé twice")]));
   });
 
   it("names the statuses in plain words: Resolved, not Shipped", async () => {
@@ -125,7 +146,7 @@ describe("SupportPage filters", () => {
     renderPage();
     await screen.findAllByText("Mails not sending from info");
 
-    await user.click(screen.getByRole("button", { name: "Show declined tickets" }));
+    await user.click(screen.getByRole("button", { name: "Declined: 1" }));
     await user.type(screen.getByRole("searchbox", { name: "Search tickets" }), "mails");
     expect((await screen.findAllByText("No ticket matches that")).length).toBeGreaterThan(0);
 

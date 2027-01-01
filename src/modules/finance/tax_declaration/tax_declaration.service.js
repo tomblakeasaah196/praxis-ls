@@ -16,6 +16,7 @@ const payrollRepo = require("../../hr/payroll/payroll.repo");
 const { getSetting } = require("../../../shared/config/settings");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
 
@@ -135,12 +136,12 @@ async function approveDeclaration(client, opts) {
   return withMoneyLog(
     "tax_declaration.approved",
     (out) => ({ doc: id, declaration_id: id, amount: out ? out.total_due : null, period: out ? out.period_label : null }),
-    () => approveDeclarationCore(client, opts),
+    () => atomically(client, () => approveDeclarationCore(client, opts)),
   );
 }
 
 async function approveDeclarationCore(client, { id, actor = {} }) {
-  const before = await repo.getDeclaration(client, id);
+  const before = await repo.getDeclaration(client, id, { hold: true });
   if (!before) throw new AppError("NOT_FOUND", "Tax declaration not found", 404);
   if (before.status !== "COMPUTED") throw new AppError("BAD_STATE", "Only a COMPUTED declaration can be approved (was " + before.status + ")", 409);
   const row = await repo.setStatus(client, id, { status: "APPROVED" });
@@ -150,8 +151,9 @@ async function approveDeclarationCore(client, { id, actor = {} }) {
 }
 
 /** File the declaration with the tax authority — records filed_on + filed_ref. */
-async function submitDeclaration(client, { id, filedRef = null, actor = {} }) {
-  const before = await repo.getDeclaration(client, id);
+const submitDeclaration = (client, opts) => atomically(client, () => submitHeld(client, opts));
+async function submitHeld(client, { id, filedRef = null, actor = {} }) {
+  const before = await repo.getDeclaration(client, id, { hold: true });
   if (!before) throw new AppError("NOT_FOUND", "Tax declaration not found", 404);
   if (!["COMPUTED", "APPROVED"].includes(before.status)) {
     throw new AppError("BAD_STATE", "Only a COMPUTED/APPROVED declaration can be filed (was " + before.status + ")", 409);

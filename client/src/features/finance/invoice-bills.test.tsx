@@ -132,7 +132,7 @@ describe("what stands in the way of an invoice", () => {
     show(<BillsNotReady invoiceId={INVOICE} blockers={blockers} />);
     expect(await screen.findByText("Shipping Line Charges has no bill.")).toBeInTheDocument();
     expect(screen.getByText(/slip\.pdf/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open Supporting Bills" })).toHaveAttribute("href", `/billing/supporting-bills/${INVOICE}`);
+    expect(screen.getByRole("link", { name: "Open Supporting Bills" })).toHaveAttribute("href", `/billing/invoices/${INVOICE}?tab=bills`);
   });
 
   it("its file, whose reconciliation is not settled, with the way to it", async () => {

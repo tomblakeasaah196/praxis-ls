@@ -125,13 +125,13 @@ describe("the routes mount the shared map, not a copy", () => {
 
   it("the screens read the same maps", () => {
     const SCREENS = {
-      "client/src/features/hr/payroll-run.tsx": "payrollStatus",
+      "client/src/features/hr/payroll-run-actions.tsx": "payrollStatus",
       // An order's page and the sentence on it both ask this hook.
       "client/src/features/procurement/use-order-moves.ts": "purchaseOrderTransition",
       "client/src/features/procurement/use-request-moves.ts": "purchaseRequestTransition",
       "client/src/features/fleet/work-order-360.tsx": "workOrderStatus",
       "client/src/features/fleet/incidents.tsx": "incidentStatus",
-      "client/src/features/fleet/dispatch.tsx": "dispatchStatus",
+      "client/src/features/fleet/dispatch-360.tsx": "dispatchStatus",
       "client/src/features/wms/equipment.tsx": "equipmentStatus",
       "client/src/features/wms/outbound-360.tsx": "outboundStatus",
       "client/src/features/hr/contract-page.tsx": "contractStatus",
@@ -146,7 +146,7 @@ describe("the routes mount the shared map, not a copy", () => {
       "client/src/features/operations/transit-order-actions.tsx": "transitOrderTransition",
       "client/src/features/operations/delivery-note-actions.tsx": "deliveryNoteTransition",
       "client/src/features/commercial/quotation-actions.tsx": "quotationTransition",
-      "client/src/features/sales/enquiry-forms.tsx": "inboundIntakeTransition",
+      "client/src/features/sales/enquiry-actions.tsx": "inboundIntakeTransition",
     };
     for (const [file, map] of Object.entries(SCREENS))
       expect(read(file)).toContain(`transitionActions.${map}`);

@@ -9,7 +9,8 @@
  */
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
-const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { page, TOTAL_COL, splitTotal, listed, sameList } = require("../../../shared/db/query-helpers");
+const { countByStatus } = require("../../../shared/records/status-counts");
 const { FACTS } = require("./leave.calendar");
 const { sortable } = require("../../../shared/records/changed-at");
 
@@ -18,18 +19,16 @@ const base = makeRepo({ table: "leave_request", pk: "leave_request_id", activeCo
   sortable: ["created_at"],
 });
 
+const STATUSES = ["REQUESTED", "APPROVED", "REJECTED", "CANCELLED"];
 const ORDER = sortable("leave_allowance", "lr", { starts_on: "lr.starts_on" });
 
 module.exports = {
   ...base,
   async list(client, q = {}) {
     const { limit, offset } = page(q);
-    const params = [limit, offset];
+    const params = [];
     const wh = [];
     if (q.employee_id) { params.push(q.employee_id); wh.push("lr.employee_id = $" + params.length); }
-    // One state, or a comma list ("REQUESTED,APPROVED").
-    const statuses = String(q.status || "").split(",").map((x) => x.trim()).filter(Boolean);
-    if (statuses.length) { params.push(statuses); wh.push("lr.status = ANY($" + params.length + "::text[])"); }
     if (q.kind) { params.push(q.kind); wh.push("lr.kind = $" + params.length); }
     /*
      * `exclude_kind` exists because the Leave screen was showing salary
@@ -50,25 +49,27 @@ module.exports = {
       wh.push(`(e.full_name ILIKE $${n} OR lt.name ILIKE $${n} OR lr.status ILIKE $${n}
                 OR coalesce(lr.reason, '') ILIKE $${n})`);
     }
-    const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+    const from = `leave_request lr
+         LEFT JOIN employee e ON e.employee_id = lr.employee_id
+         LEFT JOIN leave_type lt ON lt.leave_type_id = lr.leave_type_id`;
+    // Counted before the status narrows it: the totals above the list.
+    const figures = await countByStatus(client, { column: "lr.status", from, where: wh, params: [...params], statuses: STATUSES });
+    // One state, or a comma list ("REQUESTED,APPROVED").
+    const statuses = String(q.status || "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (statuses.length) { params.push(statuses); wh.push("lr.status = ANY($" + params.length + "::text[])"); }
+    params.push(limit, offset);
     const { rows } = await client.query(
       `SELECT lr.*, e.full_name AS employee_name,
               lt.code AS leave_type_code, lt.name AS leave_type_name, lt.is_paid AS leave_type_is_paid,
               ${ORDER.changed}, ${TOTAL_COL}
-         FROM leave_request lr
-         LEFT JOIN employee e ON e.employee_id = lr.employee_id
-         LEFT JOIN leave_type lt ON lt.leave_type_id = lr.leave_type_id
-         ${where}
+         FROM ${from}
+         ${wh.length ? "WHERE " + wh.join(" AND ") : ""}
         ORDER BY ${ORDER.by(q, "lr.starts_on DESC NULLS LAST, lr.created_at DESC")}, lr.leave_request_id DESC
-        LIMIT $1 OFFSET $2`,
+        LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params,
     );
-    // The shared list's shape: a plain array that carries its true count on
-    // non-enumerable properties, which makeController reads into `meta`.
-    const split = splitTotal(rows);
-    Object.defineProperty(split.rows, "_total", { value: split.total, enumerable: false });
-    Object.defineProperty(split.rows, "_page", { value: { limit, offset }, enumerable: false });
-    return split.rows;
+    const requests = listed(rows, { limit, offset });
+    return sameList(requests, requests, figures);
   },
 
   /**

@@ -640,7 +640,7 @@ function compose({ lang, name, employer, names, note, dueOn, link, kind, brand =
 const writesIn = async (client, person) =>
   (await paperLanguage.fixedInFamily(client, "STAFF"))
   || (await languageOf(client, person.account_user_id))
-  || (person.default_language === "en" ? "en" : "fr");
+  || (person.default_language === "fr" ? "fr" : "en");
 
 /** Email the person. Returns true when it went. Never throws: HR still has the link to copy. */
 async function sendAsk(client, { person, names, note, dueOn, link, kind, actorUserId = null, to = null, choice = null, into = null, ctx = null }, deps = {}) {

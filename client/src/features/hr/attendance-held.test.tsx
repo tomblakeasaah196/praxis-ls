@@ -69,7 +69,9 @@ describe("HeldPunches", () => {
 
   it("asks why before rejecting, because the employee is told", async () => {
     render(<HeldPunches />);
-    await userEvent.click((await screen.findAllByRole("button", { name: "Reject" }))[0]);
+    // Approve is the one button of the row; Reject is behind the dots.
+    await userEvent.click((await screen.findAllByRole("button", { name: "Actions for Diane Ngo" }))[0]);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Reject" }));
     const reason = await screen.findByLabelText(/Reason Shown to the Employee/i);
     await userEvent.type(reason, "Not at the yard that day");
     await userEvent.click(screen.getByRole("button", { name: "Reject Clock-In" }));

@@ -81,7 +81,7 @@ describe("the list of articles", () => {
 
 describe("the article's page", () => {
   const more = async (item: string) => {
-    await userEvent.click(await screen.findByRole("button", { name: "More Actions" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Article actions" }));
     return screen.findByRole("menuitem", { name: item });
   };
   const answer = async (question: string, button: string) =>
@@ -99,14 +99,16 @@ describe("the article's page", () => {
 
   it("does not publish what has no body, nor what is typed and not saved", async () => {
     const { unmount } = open(`${LIST}/a1`, A({ body_en: null }));
-    expect(await screen.findByRole("button", { name: "Publish" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Publish" })).toHaveAttribute("title", "Give it an address and a body first.");
+    await userEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    expect(await screen.findByText("Give it an address and a body first.")).toBeInTheDocument();
     unmount();
     open(`${LIST}/a1`);
-    expect(await screen.findByRole("button", { name: "Publish" })).toBeEnabled();
+    await screen.findByRole("button", { name: "Publish" });
     await userEvent.type(screen.getAllByDisplayValue("Customs in 2027")[0], "!");
-    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Publish" })).toHaveAttribute("title", "Save your changes first.");
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    expect(await screen.findByText("Save your changes first.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(calls.publishInsight).not.toHaveBeenCalled();
   });
 
   it("takes a published one off the site from the three dots, and does not offer to delete it before", async () => {

@@ -1,46 +1,64 @@
 /**
- * Equipment — allocation board (replaces the CRUD table). Handling equipment
- * (forklifts, reach-stackers) grouped by status; check out to an operator, return,
- * send to maintenance or retire, following the status lifecycle.
+ * Equipment: the forklifts and reach-stackers of the warehouse, who has each one
+ * and where it is kept. It has no page: the row says all of it and carries its
+ * next step, Maintenance and Retire behind the three dots (owner, 31/12/2026).
+ * The four columns of the old board are the totals above the list.
  */
-import { pageShell } from "@/lib/layout";
-import { menuName, tr } from "@/lib/i18n";
+import { menuName, tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
+import { MoreMenu } from "@/components/ui/more-menu";
+import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { Pill, type Tone } from "@/components/ui/pill";
+import { SearchField } from "@/components/ui/search-field";
 import { ErrorState } from "@/components/ui/states";
-import { PageHeader } from "@/components/data-list";
-import { SortControl, UpdatedOn } from "@/components/list-order";
-import { TransitionButtons, type Transition } from "@/components/ui/workflow";
+import { useConfirm } from "@/components/ui/use-confirm";
+import type { Column } from "@/components/data-list";
+import { ListPage } from "@/components/list-page";
+import { StateTiles } from "@/components/state-tiles";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useListOrder } from "@/lib/list-order";
 import { LocationSelect, UserSelect } from "@/components/record-select";
-import { useList, errMsg } from "@/lib/use-resource";
+import { errMsg } from "@/lib/use-resource";
+import { useListFilters } from "@/lib/use-list-filters";
+import { useRegister } from "@/lib/use-register";
+import { enumLabel } from "@/lib/format";
 import * as api from "@/lib/wms-api";
-import { useFocusRow } from "@/lib/use-focus-row";
-import { cn } from "@/lib/cn";
 import { reportActionError } from "@/lib/action-error";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useCan, useCanMove } from "@/lib/route-access";
 import type { Picked } from "@/lib/picked";
 import { transitionActions } from "@praxis/shared";
 
-const shell = pageShell.wide;
-const COLUMNS = ["AVAILABLE", "IN_USE", "MAINTENANCE", "OUT_OF_SERVICE"];
-const COL_LABEL: Record<string, string> = {
-  AVAILABLE: "Available",
-  IN_USE: "In use",
-  MAINTENANCE: "Maintenance",
-  OUT_OF_SERVICE: "Out of service",
-};
-const COL_TONE: Record<string, Tone> = {
-  AVAILABLE: "ok",
-  IN_USE: "blue",
-  MAINTENANCE: "warn",
-  OUT_OF_SERVICE: "bad",
-};
+const TONE: Record<string, Tone> = { AVAILABLE: "ok", IN_USE: "blue", MAINTENANCE: "warn", OUT_OF_SERVICE: "bad" };
+
+type Move = { to: string; label: string; title: string; body: string };
+
+/** What can happen to one, by where it stands: its next step, then what is behind the dots. Checking out has its own window. */
+function movesOf(e: api.Equipment): { next: Move | "CHECK_OUT"; more: Move | null } {
+  const name = e.label;
+  const back = tr("It becomes available again.");
+  const maintenance: Move = {
+    to: "MAINTENANCE",
+    label: tr("Send to Maintenance"),
+    title: tv("Send {{name}} to maintenance?", { name }),
+    body: tr("Nobody can take it until it is back in service."),
+  };
+  if (e.status === "AVAILABLE") return { next: "CHECK_OUT", more: maintenance };
+  if (e.status === "IN_USE")
+    return { next: { to: "AVAILABLE", label: tr("Return"), title: tv("Return {{name}}?", { name }), body: back }, more: maintenance };
+  if (e.status === "MAINTENANCE")
+    return {
+      next: { to: "AVAILABLE", label: tr("Back in Service"), title: tv("Put {{name}} back in service?", { name }), body: back },
+      more: {
+        to: "OUT_OF_SERVICE",
+        label: tr("Retire"),
+        title: tv("Retire {{name}}?", { name }),
+        body: tr("It goes out of service. It can be restored later."),
+      },
+    };
+  return { next: { to: "AVAILABLE", label: tr("Restore"), title: tv("Restore {{name}}?", { name }), body: back }, more: null };
+}
 
 function CheckoutModal({
   item,
@@ -76,11 +94,11 @@ function CheckoutModal({
     <Modal
       open
       onClose={onClose}
-      title="Check out"
-      description={`Assign ${item.label} to an operator.`}
+      title={tr("Check Out")}
+      description={tv("Hand {{name}} to an operator.", { name: item.label })}
     >
       <form className="space-y-4" onSubmit={submit}>
-        <Field label="Operator">
+        <Field label={tr("Operator")}>
           <UserSelect label={tr("Operator")} value={user} onChange={setUser} clearable />
         </Field>
         {error && <ErrorState message={error} />}
@@ -91,10 +109,10 @@ function CheckoutModal({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy}>
-            Check out
+            {tr("Check Out")}
           </Button>
         </div>
       </form>
@@ -134,15 +152,15 @@ function NewEquipmentForm({
     <Modal
       open
       onClose={onClose}
-      title="New Equipment"
-      description="Register handling equipment."
+      title={tr("New Equipment")}
+      description={tr("A forklift, a reach-stacker, or anything else the warehouse lends out.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Label")} required>
           <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Forklift 3T"
+            placeholder={tr("Forklift 3T")}
           />
         </Field>
         <Field label={tr("Location")}>
@@ -156,10 +174,10 @@ function NewEquipmentForm({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!label || busy}>
-            Add
+            {tr("Add Equipment")}
           </Button>
         </div>
       </form>
@@ -172,172 +190,93 @@ export function EquipmentPage() {
   // A status move asks for a different grant per target state. The map is the
   // one the route mounts, so only the moves this role may make are offered.
   const mayMove = useCanMove("MOD-37", transitionActions.equipmentStatus);
-  const { sort, ...order } = useListOrder("/equipment", "name", {
-    also: [{ by: "name", label: tr("Name"), as: "name" }],
-  });
-  const equipment = useList<api.Equipment>("/equipment?limit=200", { sort });
-  // `?focus=<wms_equipment_id>` — a location 360's drill-in lands on that card:
-  // scrolled into view (`[data-row-key]`) and ringed. The board has no detail
-  // view to open; the card, with its actions, is the record.
-  const { focusId } = useFocusRow(equipment.rows);
+  const find = useListFilters(["status"]);
+  // `?focus=` comes from a location's page: that piece is brought to the top and marked.
+  const equipment = useRegister<api.Equipment>("/equipment", find.asked, { opensBy: "name", pageInAddress: true });
   const [checkout, setCheckout] = React.useState<api.Equipment | null>(null);
   const [creating, setCreating] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
 
-  const slot = (e: api.Equipment) =>
-    [e.zone, e.aisle, e.rack, e.bin].filter(Boolean).join(" · ");
-
-  async function move(e: api.Equipment, status: string) {
+  async function make(e: api.Equipment, move: Move) {
+    if (!(await confirm({ title: move.title, body: move.body, confirmLabel: move.label }))) return;
     setBusy(e.wms_equipment_id);
     try {
-      await api.setEquipmentStatus(e.wms_equipment_id, status);
+      await api.setEquipmentStatus(e.wms_equipment_id, move.to);
       equipment.reload();
-    } catch (e) {
-      reportActionError(e);
+    } catch (err) {
+      reportActionError(err);
     } finally {
       setBusy(null);
     }
   }
 
-  const byStatus = React.useMemo(() => {
-    const m: Record<string, api.Equipment[]> = {};
-    COLUMNS.forEach((c) => {
-      m[c] = [];
-    });
-    (equipment.rows || []).forEach((e) => {
-      (m[e.status] || (m[e.status] = [])).push(e);
-    });
-    return m;
-  }, [equipment.rows]);
-
-  function actions(e: api.Equipment) {
-    const b = busy === e.wms_equipment_id;
-    const byStatus: Record<string, Transition[]> = {
-      AVAILABLE: [
-        { to: "CHECKOUT", label: "Check out" },
-        { to: "MAINTENANCE", label: "Maint.", variant: "outline" },
-      ],
-      IN_USE: [
-        { to: "AVAILABLE", label: "Return", loading: b },
-        { to: "MAINTENANCE", label: "Maint.", variant: "outline" },
-      ],
-      MAINTENANCE: [
-        { to: "AVAILABLE", label: "Available", loading: b },
-        { to: "OUT_OF_SERVICE", label: "Retire", variant: "outline" },
-      ],
-    };
-    const items = byStatus[e.status] || [
-      { to: "AVAILABLE", label: "Restore", variant: "outline", loading: b },
-    ];
+  const rowAction = (e: api.Equipment) => {
+    const { next, more } = movesOf(e);
+    const mayNext = mayMove(next === "CHECK_OUT" ? "IN_USE" : next.to);
+    const mayMore = more && mayMove(more.to);
+    if (!mayNext && !mayMore) return null;
+    const loading = busy === e.wms_equipment_id;
     return (
-      <TransitionButtons
-        // "Check out" is a move to IN_USE with a name attached.
-        items={items.filter((it) => mayMove(it.to === "CHECKOUT" ? "IN_USE" : it.to))}
-        onTransition={(to) =>
-          to === "CHECKOUT" ? setCheckout(e) : move(e, to)
-        }
-        className="justify-start"
-      />
+      <>
+        {mayNext && (
+          <Button size="sm" loading={loading} onClick={() => (next === "CHECK_OUT" ? setCheckout(e) : void make(e, next))}>
+            {next === "CHECK_OUT" ? tr("Check Out") : next.label}
+          </Button>
+        )}
+        {mayMore && (
+          <MoreMenu label={tv("Actions for {{name}}", { name: e.label })} disabled={loading}>
+            <DropdownItem onSelect={() => void make(e, more)}>{more.label}</DropdownItem>
+          </MoreMenu>
+        )}
+      </>
     );
-  }
+  };
 
+  const cols: Column<api.Equipment>[] = [
+    { key: "label", label: tr("Name"), sort: "name", sortAs: "name", render: (e) => <span className="font-medium text-foreground">{e.label}</span> },
+    { key: "status", label: tr("Status"), render: (e) => <Pill tone={TONE[e.status] || "mute"}>{enumLabel(e.status)}</Pill> },
+    { key: "with", label: tr("Operator"), render: (e) => <span className="text-muted-foreground">{(e.status === "IN_USE" && e.assigned_to_name) || ""}</span> },
+    { key: "slot", label: tr("Location"), render: (e) => <span className="text-muted-foreground">{api.slotLabel(e)}</span> },
+  ];
+
+  const add = can("create") ? <Button onClick={() => setCreating(true)}>{tr("New Equipment")}</Button> : undefined;
   return (
-    <section className={shell}>
-      <PageHeader
-        eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
-        title={menuName("Equipment")}
-        description="Handling equipment allocation — check out, return, maintain."
-        action={
-          can("create") && <Button onClick={() => setCreating(true)}>New equipment</Button>
-        }
-      />
-      <HubTabs />
-      {/*
-        The loading branch used to be absent (found by the Phase 4 screen axe
-        gate, F10). With `data` still null the board rendered four EMPTY columns,
-        which does not read as "loading" — it reads as "this warehouse owns no
-        equipment", which is a different and alarming statement to make to a
-        warehouse manager.
-      */}
-      {equipment.error ? (
-        <ErrorState message={equipment.error} />
-      ) : equipment.loading ? (
-        // One announced region for the whole board: the bare `Skeleton`
-        // primitive carries no role of its own (only SkeletonTable and
-        // PageSkeleton do), and twelve "Loading" announcements would be worse
-        // than none.
-        <div
-          role="status"
-          aria-label="Loading equipment"
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          {COLUMNS.map((col) => (
-            <div key={col} className="space-y-2">
-              <Skeleton className="h-5 w-28" />
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-24 w-full" />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <>
-          {(equipment.rows?.length ?? 0) > 1 && <SortControl order={order} className="mb-3 justify-end" />}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {COLUMNS.map((col) => (
-              <div key={col}>
-                <div className="mb-2 flex items-center justify-between px-1">
-                  <Pill tone={COL_TONE[col]}>{COL_LABEL[col]}</Pill>
-                  <span className="micro">{byStatus[col]?.length || 0}</span>
-                </div>
-                <div className="space-y-2 rounded-lg border bg-muted/30 p-2 min-h-24">
-                  {equipment.loading ? (
-                    <div className="px-2 py-3 micro">{tr("Loading…")}</div>
-                  ) : (
-                    (byStatus[col] || []).map((e) => (
-                      <div
-                        key={e.wms_equipment_id}
-                        data-row-key={e.wms_equipment_id}
-                        className={cn(
-                          "rounded-md border bg-card p-3",
-                          focusId === e.wms_equipment_id &&
-                            "ring-2 ring-ring ring-offset-1 ring-offset-background",
-                        )}
-                      >
-                        <div className="text-sm font-medium text-foreground">
-                          {e.label}
-                        </div>
-                        <div className="mt-0.5 micro">
-                          {e.status === "IN_USE" && e.assigned_to
-                            ? e.assigned_to_name || "assigned"
-                            : slot(e) || "—"}
-                        </div>
-                        <UpdatedOn at={e.changed_at} className="mt-0.5" />
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {actions(e)}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-      {checkout && (
-        <CheckoutModal
-          item={checkout}
-          onClose={() => setCheckout(null)}
-          onSaved={equipment.reload}
+    <ListPage<api.Equipment>
+      eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
+      title={menuName("Equipment")}
+      description={tr("Who has each piece of handling equipment, and what is out for maintenance.")}
+      action={add}
+      tabs={<HubTabs />}
+      kpis={
+        <StateTiles
+          value={find.asked.status}
+          onPick={(status) => find.set("status", status)}
+          tiles={[
+            { value: "", label: tr("All Equipment"), count: equipment.figure("all") },
+            { value: "AVAILABLE", label: enumLabel("AVAILABLE"), count: equipment.figure("available"), tone: "ok" },
+            { value: "IN_USE", label: enumLabel("IN_USE"), count: equipment.figure("in_use"), tone: "info" },
+            { value: "MAINTENANCE", label: enumLabel("MAINTENANCE"), count: equipment.figure("maintenance"), tone: "warn" },
+            { value: "OUT_OF_SERVICE", label: enumLabel("OUT_OF_SERVICE"), count: equipment.figure("out_of_service"), tone: "bad" },
+          ]}
         />
-      )}
-      {creating && (
-        <NewEquipmentForm
-          onClose={() => setCreating(false)}
-          onSaved={equipment.reload}
-        />
-      )}
-    </section>
+      }
+      toolbar={<SearchField {...find.search} label={tr("Search equipment")} placeholder={tr("Search by name, place or person…")} className="sm:max-w-sm" />}
+      {...equipment.table}
+      columns={cols}
+      rowKey={(e) => e.wms_equipment_id}
+      rowAction={rowAction}
+      empty={{ title: tr("No equipment yet"), hint: tr("Add the first forklift or reach-stacker."), action: add }}
+      filtered={find.narrowed}
+      emptyFiltered={{
+        title: tr("No Matching Equipment"),
+        action: <Button variant="outline" onClick={find.clear}>{tr("Clear Filters")}</Button>,
+      }}
+    >
+      {checkout && <CheckoutModal item={checkout} onClose={() => setCheckout(null)} onSaved={equipment.reload} />}
+      {creating && <NewEquipmentForm onClose={() => setCreating(false)} onSaved={equipment.reload} />}
+      {confirmDialog}
+    </ListPage>
   );
 }
 

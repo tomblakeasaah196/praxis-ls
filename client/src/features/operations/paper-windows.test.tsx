@@ -1011,7 +1011,12 @@ describe("the delivery note form", () => {
     await user.type(typing, "MSKU123456{Enter}");
     expect(screen.getByRole("alert")).toHaveTextContent("A container number is four letters and seven digits, like MSKU1234565.");
     expect(typing).toHaveValue("MSKU123456");
-    await user.type(typing, "7");
+    await user.type(typing, "{Backspace}");
+    expect(screen.queryByRole("alert")).toBeNull();
+    // Said when the box is left too, without pressing Add.
+    await user.tab();
+    expect(screen.getByRole("alert")).toHaveTextContent("A container number is four letters and seven digits, like MSKU1234565.");
+    await user.type(typing, "67");
     expect(screen.queryByRole("alert")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Add" }));
     expect(screen.getByText("Check this number: its last digit does not match the others.")).toBeInTheDocument();

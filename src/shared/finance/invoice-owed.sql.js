@@ -44,6 +44,22 @@ const receivedSql = (alias = "i") =>
 /** What the client paid towards it: the money received against it, and their deposits, those used on it since it was posted included. */
 const paidSql = (alias = "i") => `(${receivedSql(alias)} + COALESCE(${alias}.advance_applied, 0) + COALESCE(${alias}.advance_since, 0))`;
 
+/**
+ * `paidSql` line by line, for the invoice `$1`: each deposit with what it stands
+ * for on this invoice today (what was taken when it was posted, and moved on it
+ * or off it since), and each receipt that was not reversed.
+ */
+const PAYMENTS_SQL =
+  "SELECT kind, id, number, received_on, amount::float AS amount FROM ("
+  + "SELECT 'DEPOSIT' AS kind, a.advance_id AS id, COALESCE(di.doc_number, a.doc_number) AS number, a.received_on, a.created_at, SUM(t.amount) AS amount "
+  + "FROM (SELECT advance_id, amount FROM invoice_advance WHERE invoice_id = $1 "
+  + "UNION ALL SELECT advance_id, amount FROM invoice_advance_move WHERE invoice_id = $1) t "
+  + "JOIN advance a ON a.advance_id = t.advance_id LEFT JOIN deposit_invoice di ON di.deposit_invoice_id = a.deposit_invoice_id "
+  + "GROUP BY a.advance_id, di.doc_number "
+  + "UNION ALL SELECT 'RECEIPT', r.receipt_id, r.doc_number, r.received_on, r.created_at, SUM(pa.amount) "
+  + `FROM payment_allocation pa JOIN payment_receipt r ON r.receipt_id = pa.receipt_id WHERE pa.invoice_id = $1 AND ${standsSql("r")} GROUP BY r.receipt_id`
+  + ") money WHERE amount <> 0 ORDER BY received_on, created_at, number";
+
 /** What was credited against it since. */
 const creditedSql = (alias = "i") =>
   "COALESCE((SELECT SUM(owed_cn.total_ttc) FROM invoice owed_cn "
@@ -119,7 +135,7 @@ const billFrancsSql = (sql, alias = "si") =>
 
 module.exports = {
   billTotalSql,
-  POSTED_STATUSES, POSTED_SQL, receivedSql, paidSql, creditedSql, settledSql, owedSql, invoiceDateSql,
+  POSTED_STATUSES, POSTED_SQL, PAYMENTS_SQL, receivedSql, paidSql, creditedSql, settledSql, owedSql, invoiceDateSql,
   netBilledSql, netBilledBeforeVatSql,
   supplierNetSql, supplierOwedSql, billFrancsSql,
 };

@@ -10,9 +10,7 @@
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
-import { MoreMenu } from "@/components/ui/more-menu";
-import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
+import { WorksheetActions } from "@/components/worksheet/worksheet-actions";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { errMsg } from "@/lib/use-resource";
@@ -120,42 +118,33 @@ export function PersonActions({
       return tv("{{name}} is back, with the roles they had.", { name });
     }, onChanged);
 
-  if (user.archived_at) {
-    return (
-      <Button loading={busy} disabled={busy} onClick={() => void restore()}>
-        {tr("Restore")}
-      </Button>
-    );
-  }
-
+  const gone = Boolean(user.archived_at);
   return (
-    <>
-      <Button variant="outline" onClick={() => setEditing(user)}>
-        {tr("Edit")}
-      </Button>
-      <MoreMenu label={tv("User Actions: {{name}}", { name })} disabled={busy}>
-        {/* Safer than handing out a password: they set their own, and an
-            expired invitation and a forgotten password are the same errand,
-            so it is offered for everyone. */}
-        <DropdownItem onSelect={() => void invite()}>{tr("Send Invitation")}</DropdownItem>
-        <DropdownItem onSelect={() => setSettingPassword(true)}>{tr("Set Password")}</DropdownItem>
-        {user.is_2fa_enabled && (
-          <DropdownItem onSelect={() => void resetMfa()}>{tr("Reset Authenticator")}</DropdownItem>
-        )}
-        {can("delete") && me?.user_id !== user.user_id && (
-          <>
-            <DropdownSeparator />
-            <DropdownItem destructive onSelect={() => void remove()}>
-              {tr("Remove User")}
-            </DropdownItem>
-          </>
-        )}
-      </MoreMenu>
+    <WorksheetActions
+      menuLabel={tv("User Actions: {{name}}", { name })}
+      next={gone ? { label: tr("Restore"), onSelect: () => void restore(), loading: busy } : null}
+      change={gone ? null : { kind: "edit", onSelect: () => setEditing(user) }}
+      more={
+        gone
+          ? []
+          : [
+              // Safer than handing out a password: they set their own, and an
+              // expired invitation and a forgotten password are the same errand,
+              // so it is offered for everyone.
+              { label: tr("Send Invitation"), onSelect: () => void invite() },
+              { label: tr("Set Password"), onSelect: () => setSettingPassword(true) },
+              user.is_2fa_enabled && { label: tr("Reset Authenticator"), onSelect: () => void resetMfa() },
+            ]
+      }
+      destructive={[!gone && can("delete") && me?.user_id !== user.user_id && { label: tr("Remove User"), onSelect: () => void remove() }]}
+      busy={busy}
+      onChanged={onChanged}
+    >
       {dialog}
       {editing && (
         <UserForm user={editing} roles={roles} onClose={() => setEditing(null)} onSaved={onChanged} />
       )}
       {settingPassword && <PasswordForm user={user} onClose={() => setSettingPassword(false)} />}
-    </>
+    </WorksheetActions>
   );
 }

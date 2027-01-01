@@ -37,8 +37,9 @@ const TRANSITIONS = {
 const canMove = (from, to) => (TRANSITIONS[String(from || "").toUpperCase()] || []).includes(String(to || "").toUpperCase());
 
 /** The list's stage tabs. */
-const VIEWS = ["to-approve", "to-send", "in-transit", "all"];
+const VIEWS = ["drafts", "to-approve", "to-send", "in-transit", "all"];
 const VIEW_STATUSES = {
+  drafts: ["DRAFT"],
   "to-approve": ["SUBMITTED"],
   "to-send": ["APPROVED"],
   "in-transit": ["IN_TRANSIT"],

@@ -50,10 +50,19 @@ export const recordSheetPath = (basePath: string, id: string, inside = "") =>
  * For the "← Transit Orders" link of a record's page, which went to the bare
  * list and lost all three. Opened from a link, with no list behind it, a record
  * goes back to the whole list.
+ *
+ * A list that is a view of another page (`/billing/invoices?view=ageing`) is found
+ * by its view too: the other views of that page are other lists. `isList` is for a
+ * page whose bare address shows one of its views to some and another to others
+ * (`/hr/training`): it says which of them the record is in.
  */
-export function useListAsLeft(basePath: string): string {
+export function useListAsLeft(basePath: string, isList?: (query: URLSearchParams) => boolean): string {
   const { steps } = useNavTrail();
-  const left = steps(-1).find(({ entry }) => sameScreen(entry.url, basePath))?.entry.url;
+  const own = [...new URLSearchParams(basePath.split("?")[1])];
+  const holds = isList ?? ((query: URLSearchParams) => own.every(([key, value]) => query.get(key) === value));
+  const left = steps(-1).find(
+    ({ entry }) => sameScreen(entry.url, basePath) && holds(new URLSearchParams(entry.url.split("?")[1])),
+  )?.entry.url;
   if (!left) return basePath;
   const [path, query] = left.split("?");
   const kept = new URLSearchParams(query);
@@ -105,7 +114,7 @@ export function useRecordOpener<T>(
   const isDesktop = useIsDesktop();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { id: focusId, record, open, close } = useRecordParam(rows, idOf);
+  const { id: focusId, record, open, close } = useRecordParam(rows, idOf, { inside: INSIDE });
   const focusParam = params.get("focus");
   const inside = insideRecord(params);
 

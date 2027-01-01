@@ -4,7 +4,8 @@
  * employee/period.
  */
 "use strict";
-const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, listed, sameList } = require("../../../shared/db/query-helpers");
+const { countByStatus } = require("../../../shared/records/status-counts");
 
 const insert = (client, data) => insertOne(client, "appraisal", data);
 const findById = (client, id) => getById(client, "appraisal", "appraisal_id", id);
@@ -38,17 +39,22 @@ async function list(client, q = {}) {
   return rows;
 }
 
+/** Where the reward of a rating stands, as the totals above the list say it and filter by it. */
+const REWARDS = ["NONE", "PENDING", "APPLIED"];
+const REWARD = "CASE WHEN ee.status IN ('PENDING', 'APPLIED') THEN ee.status ELSE 'NONE' END";
+
 /**
- * A page of KPI ratings and their true total.
+ * A page of KPI ratings, the newest round first, and their true total.
  *
  * `rated` leaves out the empty line a round opens for every KPI of every person:
  * those are for the employee to rate themselves, and listing hundreds of rows of
  * dashes would bury the ratings that exist. `q` matches the person, the KPI and
- * the round, by its name or its code.
+ * the round, by its name or its code. `reward` keeps those with no reward, one
+ * waiting for its payroll, or one paid.
  */
 async function listPage(client, q = {}) {
   const { limit, offset } = page(q);
-  const params = [limit, offset];
+  const params = [];
   const wh = [];
   if (q.employee_id) { params.push(q.employee_id); wh.push("a.employee_id = $" + params.length); }
   if (q.period_code) { params.push(q.period_code); wh.push("a.period_code = $" + params.length); }
@@ -59,20 +65,26 @@ async function listPage(client, q = {}) {
     const n = params.length;
     wh.push(`(e.full_name ILIKE $${n} OR kt.metric ILIKE $${n} OR a.period_code ILIKE $${n} OR c.name ILIKE $${n})`);
   }
-  const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
-  const { rows } = await client.query(
-    `SELECT a.*, e.full_name AS employee_name, kt.metric, kt.target_value, kt.weight, kt.scale_max,
-            c.name AS cycle_name, ${TOTAL_COL}
-       FROM appraisal a
+  const from = `appraisal a
        LEFT JOIN employee e ON e.employee_id = a.employee_id
        LEFT JOIN kpi_target kt ON kt.kpi_target_id = a.kpi_target_id
        LEFT JOIN appraisal_cycle c ON c.appraisal_cycle_id = a.appraisal_cycle_id
-       ${where}
-      ORDER BY a.period_code DESC, e.full_name
-      LIMIT $1 OFFSET $2`,
+       LEFT JOIN employee_earning ee ON ee.source_ref = 'appraisal:' || a.appraisal_id`;
+  const figures = await countByStatus(client, { column: REWARD, from, where: wh, params: [...params], statuses: REWARDS });
+  if (REWARDS.includes(q.reward)) wh.push(`${REWARD} = '${q.reward}'`);
+  params.push(limit, offset);
+  const { rows } = await client.query(
+    `SELECT a.*, e.full_name AS employee_name, kt.metric, kt.target_value, kt.weight, kt.scale_max,
+            c.name AS cycle_name, r.appraisal_review_id, ${TOTAL_COL}
+       FROM ${from}
+       LEFT JOIN appraisal_review r ON r.appraisal_cycle_id = a.appraisal_cycle_id AND r.employee_id = a.employee_id
+       ${wh.length ? "WHERE " + wh.join(" AND ") : ""}
+      ORDER BY coalesce(c.ends_on, a.created_at::date) DESC, e.full_name, a.appraisal_id
+      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
-  return splitTotal(rows);
+  const ratings = listed(rows, { limit, offset });
+  return sameList(ratings, ratings, figures);
 }
 
 /** The round's own name ("Second Half Review 2026"), for words a person reads. */

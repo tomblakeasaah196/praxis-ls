@@ -37,10 +37,22 @@ beforeEach(() => {
   may.consider = true;
 });
 
+/** Consider is on the row; the rest is behind its three dots. */
+const choose = async (act: string) => {
+  await userEvent.click((await screen.findAllByRole("button", { name: "Actions for Ada M." }))[0]);
+  await userEvent.click(await screen.findByRole("menuitem", { name: act }));
+};
+
 describe("people added by hand", () => {
+  it("carry one button, Consider, and the dots", async () => {
+    renderScreen(<TalentPoolView />, {});
+    await screen.findAllByRole("button", { name: "Consider" });
+    for (const gone of ["Edit", "Remove"]) expect(screen.queryByRole("button", { name: gone })).toBeNull();
+  });
+
   it("can be corrected, email and phone included", async () => {
     renderScreen(<TalentPoolView />, {});
-    await userEvent.click((await screen.findAllByRole("button", { name: "Edit" }))[0]);
+    await choose("Edit");
     expect(await screen.findByRole("textbox", { name: "Email" })).toHaveValue("ada@example.com");
     await userEvent.type(screen.getByRole("textbox", { name: "Phone" }), "+237600000000");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -51,7 +63,7 @@ describe("people added by hand", () => {
 
   it("leave the list only after asking", async () => {
     renderScreen(<TalentPoolView />, {});
-    await userEvent.click((await screen.findAllByRole("button", { name: "Remove" }))[0]);
+    await choose("Remove");
     expect(writes).not.toHaveBeenCalled();
     await userEvent.click(await screen.findByRole("button", { name: "Remove from Pool" }));
     await waitFor(() => expect(writes).toHaveBeenCalledWith("/talent-pool/p1", { method: "DELETE" }));
@@ -60,7 +72,7 @@ describe("people added by hand", () => {
   it("are not offered to a role by somebody without the right to recruit", async () => {
     may.consider = false;
     renderScreen(<TalentPoolView />, {});
-    await screen.findAllByRole("button", { name: "Edit" });
+    await screen.findAllByRole("button", { name: "Actions for Ada M." });
     expect(screen.queryByRole("button", { name: "Consider" })).not.toBeInTheDocument();
   });
 });

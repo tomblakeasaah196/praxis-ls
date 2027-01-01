@@ -2,6 +2,7 @@
  * One container on a line: its number and its seal, and under More Details what
  * a charge per box and per day needs.
  */
+import * as React from "react";
 import { AmountInput } from "@/components/amount-input";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -10,12 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/modal";
 import { tr, tv } from "@/lib/i18n";
 import { CheckThisNumber } from "./check-this-number";
+import { useBoxLeft } from "./use-box-left";
 import { at, numbersIn, type BoxDraft } from "./container-draft";
 
 export function ContainerBox({
   box,
   n,
   errors,
+  numberError,
   onChange,
   onPasteNumbers,
   onRemove,
@@ -24,6 +27,8 @@ export function ContainerBox({
   /** Its place on the line, from 1. */
   n: number;
   errors: Map<string, string>;
+  /** What Save would refuse of its number. Said as soon as nobody is typing it. */
+  numberError?: string;
   onChange: (patch: Partial<BoxDraft>) => void;
   /** More than one number was pasted: the line shares them out. */
   onPasteNumbers: (numbers: string[]) => void;
@@ -33,11 +38,14 @@ export function ContainerBox({
     const message = errors.get(at(box.key, field));
     return message ? tr(message) : undefined;
   };
+  const [typing, setTyping] = React.useState(false);
+  const left = useBoxLeft(() => setTyping(false));
+  const wrongNumber = wrong("container_no") ?? (numberError && !typing ? tr(numberError) : undefined);
   const name = tv("Container {{n}}", { n });
   return (
     <div role="group" aria-label={name} data-box={box.key} className="space-y-2 rounded-md border border-border/60 bg-background p-3">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-        <Field label={tr("Container Number")} error={wrong("container_no")} className="sm:col-span-6">
+        <Field label={tr("Container Number")} error={wrongNumber} className="sm:col-span-6">
           <Input
             className="num uppercase placeholder:normal-case"
             autoComplete="off"
@@ -46,7 +54,11 @@ export function ContainerBox({
             maxLength={20}
             placeholder="MSKU1234565"
             value={box.container_no}
-            onChange={(e) => onChange({ container_no: e.target.value.toUpperCase() })}
+            onChange={(e) => {
+              setTyping(true);
+              onChange({ container_no: e.target.value.toUpperCase() });
+            }}
+            onBlur={left}
             onPaste={(e) => {
               const numbers = numbersIn(e.clipboardData.getData("text"));
               if (numbers.length < 2) return;
@@ -65,7 +77,7 @@ export function ContainerBox({
           />
         </Field>
       </div>
-      {wrong("container_no") ? null : <CheckThisNumber value={box.container_no} />}
+      {wrongNumber ? null : <CheckThisNumber value={box.container_no} />}
 
       {box.open ? (
         <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-12">

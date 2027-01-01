@@ -174,6 +174,15 @@ d("Discipline: records survive 14930, and one flow from query to sanction", () =
     expect(open.map((r) => [r.title, r.stage])).toEqual([["Late arrivals", "TO_DECIDE"]]);
     const summary = await cases.summary(c);
     expect(summary.SANCTIONED).toBeGreaterThanOrEqual(2);
+
+    // Under a search, each total is the number of cases the list then shows at that stage.
+    for (const q of ["forklift", "late arr", "50%"]) {
+      const totals = await cases.summary(c, { q });
+      const found = await cases.list(c, { view: "all", q, limit: 200 });
+      expect(Object.values(totals).reduce((a, b) => a + b, 0)).toBe(found._total);
+      for (const stage of Object.keys(totals)) expect(totals[stage]).toBe(found.filter((r) => r.stage === stage).length);
+    }
+    expect((await cases.summary(c, { q: "forklift" })).SANCTIONED).toBeGreaterThanOrEqual(1);
   });
 
   /* ── 22 December 2026 ──────────────────────────────────────────────────── */

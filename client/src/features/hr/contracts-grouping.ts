@@ -30,6 +30,10 @@ export type ContractGroup = {
   history: Contract[];
 };
 
+/** Each contract on a row of its own: what a total leaves when it is pressed. */
+export const eachContract = (rows: Contract[] | null): ContractGroup[] =>
+  (rows || []).map((head) => ({ key: head.hr_contract_id, head, history: [] }));
+
 export function groupContracts(rows: Contract[] | null): ContractGroup[] {
   const by = new Map<string, Contract[]>();
   for (const c of rows || []) {

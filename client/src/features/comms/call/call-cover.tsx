@@ -23,6 +23,7 @@
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
+import { usePageMark } from "@/lib/page-mark";
 import { ArrowRightIcon } from "@/components/ui/icons";
 
 /** How much of the track the handle must cross. */
@@ -35,6 +36,7 @@ export function CallCover({ line, byKeyboard = false, onOpen }: {
   byKeyboard?: boolean;
   onOpen: () => void;
 }) {
+  usePageMark("data-call-covered");
   const track = React.useRef<HTMLDivElement>(null);
   const from = React.useRef<number | null>(null);
   const [x, setX] = React.useState(0);

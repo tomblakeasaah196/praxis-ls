@@ -1,19 +1,21 @@
 /**
- * HR'S ROW ACTIONS ARE OFFERED ONLY TO A ROLE THAT HOLDS THE GRANT.
+ * WHAT HR CAN DO TO A REQUEST IS OFFERED ONLY TO A ROLE THAT HOLDS THE GRANT.
  *
- * One real screen, end to end: the leave queue. Its row actions ask for two
- * different grants on MOD-15, because the routes do:
+ * One real screen, end to end: the leave queue. The row opens the request, and
+ * what it offers asks for two different grants on MOD-15, because the routes do:
  *
  *   Approve / Reject   POST /leave/:id/decision   requirePermission("MOD-15", "approve")
  *   Cancel             POST /leave/:id/cancel     requirePermission("MOD-15", "edit")
  *   New Request        POST /leave                requirePermission("MOD-15", "create")
  *
  * Opening the queue needs `view`. Until the 08/12/2026 sweep a View role saw
- * every one of those buttons and found out on the click. A role with neither
- * `approve` nor `edit` gets no actions column at all, not an empty one.
+ * every one of those buttons and found out on the click. No row carries a button
+ * since 31/12/2026 (APP-51).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { rowOffers } from "@/test/register-row";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
@@ -40,6 +42,7 @@ vi.mock("@/lib/hr-api", async () => {
   return {
     ...actual,
     listLeave: (...a: unknown[]) => listLeave(...a),
+    getLeave: async (id: string) => [WAITING, BOOKED].find((r) => r.leave_request_id === id),
     leaveBalances: (...a: unknown[]) => leaveBalances(...a),
     leaveTypes: (...a: unknown[]) => leaveTypes(...a),
   };
@@ -105,14 +108,24 @@ function open(access: Partial<NavAccess>, resolved = true) {
 const table = async () => within(await screen.findByRole("table"));
 const rowOf = async (name: string) => within((await table()).getByText(name).closest("tr") as HTMLElement);
 
+/** What each request's window offers, opened from its row. */
+async function offeredOn(name: string, act: RegExp) {
+  await userEvent.click((await table()).getByText(name));
+  const dialog = await screen.findByRole("dialog", { name });
+  await within(dialog).findByText("Period");
+  const offered = within(dialog).queryAllByRole("button", { name: act }).map((b) => b.textContent);
+  await userEvent.keyboard("{Escape}");
+  return offered;
+}
+
 async function buttonsSeen() {
-  const waiting = await rowOf("Ada Mbarga");
-  const booked = await rowOf("Ben Fotso");
+  const newRequest = Boolean((await rowOf("Ada Mbarga")) && screen.queryByRole("button", { name: "New Request" }));
+  expect((await rowOffers("Ada Mbarga")).buttons).toEqual([]);
+  expect((await rowOffers("Ben Fotso")).buttons).toEqual([]);
   return {
-    approve: waiting.queryByRole("button", { name: "Approve" }),
-    reject: waiting.queryByRole("button", { name: "Reject" }),
-    cancel: booked.queryByRole("button", { name: "Cancel" }),
-    newRequest: screen.queryByRole("button", { name: "New Request" }),
+    waiting: await offeredOn("Ada Mbarga", /^(Approve|Reject)$/),
+    booked: await offeredOn("Ben Fotso", /^(Cancel Leave|End Early)$/),
+    newRequest,
   };
 }
 
@@ -132,52 +145,39 @@ describe("Leave queue: each write follows its own grant", () => {
   it("DRAWS NONE OF THEM for a role that can only read the queue", async () => {
     open({ actions: {} });
     const b = await buttonsSeen();
-    expect(b.approve).not.toBeInTheDocument();
-    expect(b.reject).not.toBeInTheDocument();
-    expect(b.cancel).not.toBeInTheDocument();
-    expect(b.newRequest).not.toBeInTheDocument();
-    // No empty actions column either: the header row has no "Actions" cell.
-    expect((await table()).queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
+    expect(b).toEqual({ waiting: [], booked: [], newRequest: false });
   });
 
   it("draws Approve and Reject for `approve`, and not Cancel", async () => {
     open({ actions: { "MOD-15": ["approve"] } });
     const b = await buttonsSeen();
-    expect(b.approve).toBeInTheDocument();
-    expect(b.reject).toBeInTheDocument();
-    expect(b.cancel).not.toBeInTheDocument();
-    expect(b.newRequest).not.toBeInTheDocument();
+    expect(b).toEqual({ waiting: ["Reject", "Approve"], booked: [], newRequest: false });
   });
 
   it("draws Cancel for `edit`, and not the decision", async () => {
     open({ actions: { "MOD-15": ["edit"] } });
     const b = await buttonsSeen();
-    expect(b.cancel).toBeInTheDocument();
-    expect(b.approve).not.toBeInTheDocument();
-    expect(b.reject).not.toBeInTheDocument();
+    expect(b).toEqual({ waiting: [], booked: [expect.stringMatching(/Cancel Leave|End Early/)], newRequest: false });
   });
 
   it("draws every one for a role that holds them all", async () => {
     open({ actions: { "MOD-15": ["create", "edit", "approve"] } });
     const b = await buttonsSeen();
-    expect(b.approve).toBeInTheDocument();
-    expect(b.reject).toBeInTheDocument();
-    expect(b.cancel).toBeInTheDocument();
-    expect(b.newRequest).toBeInTheDocument();
-    expect((await table()).getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
+    expect(b.waiting).toEqual(["Reject", "Approve"]);
+    expect(b.booked).toHaveLength(1);
+    expect(b.newRequest).toBe(true);
   });
 
   it("is not satisfied by the same actions on a different module", async () => {
     open({ actions: { "MOD-14": ["create", "edit", "approve"] } });
     const b = await buttonsSeen();
-    expect(b.approve).not.toBeInTheDocument();
-    expect(b.cancel).not.toBeInTheDocument();
+    expect(b).toEqual({ waiting: [], booked: [], newRequest: false });
   });
 
   it("draws them all while access is still unknown", async () => {
     open({ actions: {} }, false);
     const b = await buttonsSeen();
-    expect(b.approve).toBeInTheDocument();
-    expect(b.cancel).toBeInTheDocument();
+    expect(b.waiting).toEqual(["Reject", "Approve"]);
+    expect(b.booked).toHaveLength(1);
   });
 });

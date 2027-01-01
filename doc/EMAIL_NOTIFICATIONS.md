@@ -95,8 +95,9 @@ person and fails when one has no words, so step 1 cannot be forgotten.
 made on one device follows the person to the others (`client/src/lib/language-sync.ts`). Reading it for
 an email is `personLanguage` in `shared/notifications/mail/language.js`: the person's choice, then the
 language the app was in for them before it followed the company's (the `before` mark of migration 15765),
-then the company's default language (`corporate_entity.default_language`), then French. The screen, the
-phone and the email give one answer (EML-07): whoever works in English is never written to in French.
+then the company's default language (`corporate_entity.default_language`), then English (owner,
+31/12/2026: where nothing was chosen, never French). The screen, the phone and the email give one answer
+(EML-07): whoever works in English is never written to in French.
 
 **In the app, both languages are stored** (migration 15795, `title_fr` and `body_fr` on `notification`).
 `notification.mail.js inFrench()` writes them when the alert is written, from the same words, so no

@@ -128,7 +128,7 @@ async function tellHr(client, row, count) {
         fr: { body: `Avertissement\u00a0: ${count} demandes d'explication pour retard en ${REPEAT_MONTHS} mois. Émettez-le, choisissez une autre sanction ou abandonnez-le.` },
         about: { person: rows[0] && rows[0].full_name },
         entityRef: ref(row.hr_sanction_id),
-        url: `/hr/discipline?sanction=${row.hr_sanction_id}`,
+        url: `/hr/discipline/sanction-${row.hr_sanction_id}`,
       });
     });
   } catch (err) {

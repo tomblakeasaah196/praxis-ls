@@ -299,6 +299,8 @@ describe("paying it back", () => {
   it("gives the borrower's money an answer from somebody else than who recorded it", async () => {
     pageWith({ direction: "LENT", party_kind: "RELATED", facility: "PRIVATE_LOAN", interest_on: "BALANCE", repayments: [received()] });
     await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    expect(sent()).toEqual([]);
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(sent()).toEqual([[`POST /financing/${ID(9)}/repayments/${ID(4)}/approve`, undefined]]));
   });
 
@@ -312,6 +314,8 @@ describe("paying it back", () => {
     pageWith({ changes: [change()] });
     expect((await saysIt("1,700")).length).toBe(1);
     await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    expect(sent()).toEqual([]);
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(sent()).toEqual([[`POST /financing/${ID(9)}/changes/${ID(3)}/approve`, undefined]]));
   });
 

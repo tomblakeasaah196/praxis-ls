@@ -19,5 +19,5 @@ module.exports = recordProvider({
   select: "i.invoice_id AS id, i.doc_number AS ref, COALESCE(i.doc_number, c.name) AS title, CASE WHEN i.doc_number IS NOT NULL THEN c.name END AS sub, i.status AS status, NULLIF(i.total_ttc, 0) AS amount, i.currency AS currency, i.payment_due_on AS date",
   where: "i.type = 'FINAL'",
   order: "i.created_at DESC",
-  url: (r) => `/billing/invoices?focus=${encodeURIComponent(r.id)}`,
+  url: (r) => `/billing/invoices/${encodeURIComponent(r.id)}`,
 });

@@ -131,16 +131,34 @@ async function list(client, q = {}) {
 const ORDER = sortable("salary_advance", "a", { created_at: "a.created_at" });
 
 /**
+ * The totals above the Deductions list, each of which narrows it: a state, or
+ * what still has to be done about it. `unbacked` applies `legalWarning`'s own
+ * rule: what payroll may take only under an instrument, taken with none.
+ */
+const SHOW = {
+  active: "a.status = 'ACTIVE'",
+  on_hold: "a.status = 'SUSPENDED'",
+  not_paid_out: "a.status = 'ACTIVE' AND a.payment_state IN ('NOT_PAID','REQUESTED')",
+  unbacked: `a.status IN ('ACTIVE', 'SUSPENDED') AND (
+               (coalesce(a.kind, 'ADVANCE') = 'GARNISHMENT' AND coalesce(a.legal_basis, 'NONE') <> 'COURT_ORDER')
+               OR (coalesce(a.kind, 'ADVANCE') IN (${[...NEEDS_INSTRUMENT].map((k) => `'${k}'`).join(",")}) AND coalesce(a.legal_basis, 'NONE') = 'NONE'))`,
+  settled: "a.status = 'SETTLED'",
+  cancelled: "a.status = 'WRITTEN_OFF'",
+};
+const count = (name) => `(count(*) FILTER (WHERE ${SHOW[name]}))::int AS ${name}`;
+
+/**
  * One page of deductions, newest first, with the true count of matches.
  *
  * `q` finds the employee, the kind, the reason or the status; `status` takes a
  * comma list; `kind` and `employee_id` narrow it. The same filters `list`
- * takes, plus the page.
+ * takes, plus the page, and `show`: one of the totals above the list. They are
+ * counted under everything else that was asked, so each says what a press gives.
  */
 async function listPage(client, q = {}) {
   const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
   const { limit, offset } = page(q);
-  const params = [limit, offset];
+  const params = [];
   const wh = [];
   if (q.employee_id) { params.push(q.employee_id); wh.push(`a.employee_id = $${params.length}`); }
   const statuses = String(q.status || "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -151,38 +169,35 @@ async function listPage(client, q = {}) {
   if (text) {
     params.push(`%${text}%`);
     const p = `$${params.length}`;
-    wh.push(`(e.full_name ILIKE ${p} OR coalesce(a.kind, 'ADVANCE') ILIKE ${p} OR a.status ILIKE ${p} OR coalesce(a.reason, '') ILIKE ${p})`);
+    wh.push(`(a.employee_name ILIKE ${p} OR coalesce(a.kind, 'ADVANCE') ILIKE ${p} OR a.status ILIKE ${p} OR coalesce(a.reason, '') ILIKE ${p})`);
   }
+  const under = () => (wh.length ? "WHERE " + wh.join(" AND ") : "");
+  const { rows: [figures] } = await client.query(
+    `SELECT count(*)::int AS "all", ${Object.keys(SHOW).map(count).join(", ")} FROM (${SELECT}) a ${under()}`, params);
+  if (q.show) wh.push(`(${Object.hasOwn(SHOW, q.show) ? SHOW[q.show] : "false"})`);
   const { rows } = await client.query(
-    `${SELECT.replace("SELECT a.*,", `SELECT a.*, ${ORDER.changed}, ${TOTAL_COL},`)}
-      ${wh.length ? "WHERE " + wh.join(" AND ") : ""}
+    `SELECT a.*, ${ORDER.changed}, ${TOTAL_COL}
+       FROM (${SELECT}) a
+      ${under()}
       ORDER BY ${ORDER.by(q, "a.created_at DESC")}, a.salary_advance_id DESC
-      LIMIT $1 OFFSET $2`,
-    params,
+      LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, limit, offset],
   );
-  return splitTotal(rows);
+  return { ...splitTotal(rows), figures };
 }
 
 /**
- * The four figures above the Deductions table, over EVERY deduction. A page of
- * twenty-five cannot total the rest, and a total of the page in view would
- * change as somebody turned it. The unbacked count applies `legalWarning`'s own
- * rule: what payroll may take only under an instrument, taken with none. What
- * the next payroll takes is not a sum of instalments: a plan may start later,
- * wait for its payment or meet the legal limit. Payroll works it out
+ * What is owed, over EVERY deduction. A page of twenty-five cannot total the
+ * rest, and a total of the page in view would change as somebody turned it.
+ * What the next payroll takes is not a sum of instalments: a plan may start
+ * later, wait for its payment or meet the legal limit. Payroll works it out
  * (payroll.service.deductionsSummary, PAY-27).
  */
 async function summary(client) {
-  const needs = [...NEEDS_INSTRUMENT];
   const { rows } = await client.query(
-    `SELECT coalesce(sum(outstanding) FILTER (WHERE status IN ('ACTIVE', 'SUSPENDED')), 0)::numeric(18,2) AS outstanding,
-            (count(*) FILTER (WHERE status = 'SUSPENDED'))::int AS on_hold,
-            (count(*) FILTER (WHERE status = 'ACTIVE' AND payment_state IN ('NOT_PAID','REQUESTED')))::int AS not_paid_out,
-            (count(*) FILTER (WHERE status IN ('ACTIVE', 'SUSPENDED') AND (
-               (coalesce(kind, 'ADVANCE') = 'GARNISHMENT' AND coalesce(legal_basis, 'NONE') <> 'COURT_ORDER')
-               OR (coalesce(kind, 'ADVANCE') = ANY($1::text[]) AND coalesce(legal_basis, 'NONE') = 'NONE'))))::int AS unbacked
+    `SELECT coalesce(sum(a.outstanding) FILTER (WHERE a.status IN ('ACTIVE', 'SUSPENDED')), 0)::numeric(18,2) AS outstanding,
+            ${["on_hold", "not_paid_out", "unbacked"].map(count).join(", ")}
        FROM (${SELECT}) a`,
-    [needs],
   );
   return rows[0];
 }

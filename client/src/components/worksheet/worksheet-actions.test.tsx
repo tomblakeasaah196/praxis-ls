@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api-client";
 import type { PendingApproval } from "@/lib/approval-state";
+import i18n from "@/lib/i18n";
 
 const decide = vi.hoisted(() => vi.fn(async () => true));
 const pdf = vi.hoisted(() => ({ fetch: vi.fn(async () => new Blob()), print: vi.fn(async () => {}) }));
@@ -137,6 +138,16 @@ describe("while a worksheet waits for approval", () => {
     unmount();
     show({ approval: THEIRS, next, withdraw });
     expect(offered()).toEqual(["Withdraw", "View", "Costing actions"]);
+  });
+
+  it("draws no bin on Withdraw in French, where the word is also the one for Remove", async () => {
+    await i18n.changeLanguage("fr");
+    try {
+      show({ approval: THEIRS, next, withdraw });
+      expect(screen.getByRole("button", { name: "Retirer" }).querySelector("svg")).toBeNull();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("says why an answer was refused, and still reads the page again", async () => {

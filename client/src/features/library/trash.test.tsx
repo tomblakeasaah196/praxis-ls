@@ -25,6 +25,7 @@ vi.mock("@/lib/route-access", async (importOriginal) => {
 });
 
 import { TrashPage } from "./trash";
+import { rowOffers } from "@/test/register-row";
 
 const removed = new Date().toISOString();
 const ROWS = [
@@ -64,7 +65,7 @@ describe("Library Trash", () => {
     await screen.findAllByText("Trade Register RC-123");
     expect(within(rowOf("Trade Register RC-123") as HTMLElement).queryByRole("button", { name: "Restore" })).not.toBeNull();
     expect(within(rowOf("Tax Card NIU-9") as HTMLElement).queryByRole("button", { name: "Restore" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Delete for Good" })).toBeNull();
+    expect((await rowOffers("Trade Register RC-123")).buttons).toEqual(["Restore"]);
   });
 
   it("offers Restore on a removed Learning document only to who may change it", async () => {
@@ -91,7 +92,10 @@ describe("Library Trash", () => {
     renderScreen(<TrashPage />, { routes });
     await screen.findAllByText("Trade Register RC-123");
     const user = userEvent.setup();
-    await user.click(within(rowOf("Trade Register RC-123") as HTMLElement).getByRole("button", { name: "Delete for Good" }));
+    // Restore is the one button of the row; this is behind the dots.
+    expect((await rowOffers("Trade Register RC-123")).buttons).toEqual(["Restore", "Actions for Trade Register RC-123"]);
+    await user.click(within(rowOf("Trade Register RC-123") as HTMLElement).getByRole("button", { name: "Actions for Trade Register RC-123" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete for Good" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete this document for good?" });
     expect(within(dialog).getByRole("button", { name: "Delete for Good" })).toBeTruthy();
     // Named in the body, whole: a long name in the title was cut short with the question it asked

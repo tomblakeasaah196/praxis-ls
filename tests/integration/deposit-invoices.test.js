@@ -237,6 +237,43 @@ d("deposit invoices (real Postgres)", () => {
     expect(await deposits.totals(c)).toEqual({ unpaid_count: expect.any(Number), unpaid_amount: expect.any(Number), held_amount: expect.any(Number), kept_amount: expect.any(Number) });
   }));
 
+  // The totals above the list: each counts its status, whatever status is shown.
+  test("the register counts every status, within the search and not within the status asked for", isolated(async () => {
+    const file = await acceptedFile();
+    const asked = await ask(file, 700000);
+    const half = await ask(file, 200000);
+    await pay(file, 100000, { depositInvoiceId: half.deposit_invoice_id });
+    await pay(file, 300000);
+    const gone = await ask(file, 5000);
+    await deposits.cancel(c, { id: gone.deposit_invoice_id, reason: "Asked twice", actor });
+    const each = { all: 4, unpaid: 1, part_paid: 1, paid: 1, cancelled: 1 };
+    const of = async (q) => deposits.listPaged(c, { dossier_id: file.dossierId, ...q });
+    expect((await of({})).figures).toEqual(each);
+    const paid = await of({ status: "PAID" });
+    expect([paid.total, paid.figures]).toEqual([1, each]);
+    expect((await of({ q: asked.doc_number })).figures).toEqual({ all: 1, unpaid: 1, part_paid: 0, paid: 0, cancelled: 0 });
+  }));
+
+  // The page of a deposit is its paper: this is what stands beside it.
+  test("where a deposit stands is asked by its deposit invoice or by the receipt of a payment on it", isolated(async () => {
+    const file = await acceptedFile();
+    const it = await ask(file, 700000);
+    expect(await deposits.standing(c, it.deposit_invoice_id)).toMatchObject({ kind: "DEPOSIT_INVOICE", status: "UNPAID", received: 0, payments: [], refundable: [] });
+    const { advance } = await pay(file, 300000, { depositInvoiceId: it.deposit_invoice_id });
+    const byInvoice = await deposits.standing(c, it.deposit_invoice_id);
+    expect(byInvoice).toMatchObject({ id: it.deposit_invoice_id, status: "PART_PAID", received: 300000, left_to_deduct: 300000 });
+    expect(byInvoice.payments).toEqual([expect.objectContaining({ advance_id: advance.advance_id, number: advance.doc_number, amount: 300000 })]);
+    expect(byInvoice.refundable.map((r) => r.advance_id)).toEqual([advance.advance_id]);
+    expect(await deposits.standing(c, advance.advance_id)).toEqual(byInvoice);
+    // A deposit recorded before there were deposit invoices is its own row.
+    const { advance: old } = await pay(file, 100000);
+    await c.query("UPDATE advance SET deposit_invoice_id = NULL WHERE advance_id = $1", [old.advance_id]);
+    expect(await deposits.standing(c, old.advance_id)).toMatchObject({ kind: "ADVANCE", id: old.advance_id, payments: [] });
+    expect(await deposits.standing(c, "5f0c1d2e-0000-4000-8000-000000000042")).toBeNull();
+    // An address that holds no uuid finds nothing instead of failing.
+    expect(await deposits.standing(c, "nothing")).toBeNull();
+  }));
+
   test("Billing lists every accepted quotation as a pro forma, with what it asks and what was asked on it", isolated(async () => {
     const proForma = require("../../src/modules/commercial/quotation/quotation.pro-forma");
     const file = await acceptedFile();

@@ -195,6 +195,10 @@ function SubpathRedirect({ to, idAs }: { to: string; idAs: "path" | "focus" }) {
   const { "*": rest } = useParams();
   return <KeepQueryRedirect to={movedTarget(to, rest, idAs)} />;
 }
+function SupportingBillsMoved() {
+  const { id } = useParams();
+  return <Navigate to={`/billing/invoices/${id}?tab=bills`} replace />;
+}
 function MovedSectionRedirect({
   moved,
   fallback,
@@ -253,6 +257,30 @@ const Inventory360Page = lazyNamed(
   () => import("@/features/wms/inventory-360"),
   "Inventory360Page",
 );
+const Inbound360Page = lazyNamed(
+  () => import("@/features/wms/inbound-360"),
+  "Inbound360Page",
+);
+const CycleCount360Page = lazyNamed(
+  () => import("@/features/wms/cycle-count-360"),
+  "CycleCount360Page",
+);
+const AppraisalReviewPage = lazyNamed(
+  () => import("@/features/hr/appraisal-review"),
+  "AppraisalReviewPage",
+);
+const ProcedurePage = lazyNamed(
+  () => import("@/features/hr/procedure-page"),
+  "ProcedurePage",
+);
+const DisciplineCasePage = lazyNamed(
+  () => import("@/features/hr/discipline-case"),
+  "DisciplineCasePage",
+);
+const Dispatch360Page = lazyNamed(
+  () => import("@/features/fleet/dispatch-360"),
+  "Dispatch360Page",
+);
 const WorkOrder360Page = lazyNamed(
   () => import("@/features/fleet/work-order-360"),
   "WorkOrder360Page",
@@ -308,10 +336,17 @@ const BillingHub = lazyNamed(
   () => import("@/features/finance/billing-hub"),
   "BillingHub",
 );
-const SupportingBillsPage = lazyNamed(
-  () => import("@/features/finance/supporting-bills"),
-  "SupportingBillsPage",
+const Invoice360Page = lazyNamed(
+  () => import("@/features/finance/invoice-360"),
+  "Invoice360Page",
 );
+const CreditNote360Page = lazyNamed(
+  () => import("@/features/finance/credit-note-360"),
+  "CreditNote360Page",
+);
+const Receipt360Page = lazyNamed(() => import("@/features/finance/receipt-360"), "Receipt360Page");
+const Transfer360Page = lazyNamed(() => import("@/features/finance/transfer-360"), "Transfer360Page");
+const Asset360Page = lazyNamed(() => import("@/features/finance/asset-360"), "Asset360Page");
 const PaymentsHub = lazyNamed(
   () => import("@/features/finance/payments-hub"),
   "PaymentsHub",
@@ -357,6 +392,8 @@ const QuoteRequestNewPage = lazyNamed(
   () => import("@/features/comms/inbox/work/convert-pages"),
   "QuoteRequestNewPage",
 );
+const Enquiry360Page = lazyNamed(() => import("@/features/sales/enquiry-360"), "Enquiry360Page");
+const ExtraChargeSimulationPage = lazyNamed(() => import("@/features/commercial/extra-charge-simulation-360"), "ExtraChargeSimulationPage");
 const EnquiryNewPage = lazyNamed(
   () => import("@/features/comms/inbox/work/convert-pages"),
   "EnquiryNewPage",
@@ -728,11 +765,17 @@ export function App() {
               <Route path="fleet" element={<FleetHub />} />
               {/* A record's own page, before the hub whose section it would read as. */}
               <Route path="fleet/work-orders/:orderId" element={<WorkOrder360Page />} />
+              <Route path="fleet/dispatch/:tripId" element={<Dispatch360Page />} />
+              <Route path="hr/discipline/:caseId" element={<DisciplineCasePage />} />
+              <Route path="hr/training/procedures/:procedureId" element={<ProcedurePage />} />
+              <Route path="hr/appraisals/:reviewId" element={<AppraisalReviewPage />} />
               <Route path="fleet/:section" element={<FleetHub />} />
               {/* Warehouse — one hub, deep-linkable tabs */}
               <Route path="wms" element={<WarehouseHub />} />
+              <Route path="wms/inbound/:receiptId" element={<Inbound360Page />} />
               <Route path="wms/outbound/:orderId" element={<Outbound360Page />} />
               <Route path="wms/inventory/:itemId" element={<Inventory360Page />} />
+              <Route path="wms/cycle-counts/:countId" element={<CycleCount360Page />} />
               <Route path="wms/:section" element={<WarehouseHub />} />
               {/* People & HR — one hub, deep-linkable tabs (old /hr/<screen> paths resolve) */}
               <Route path="hr" element={<HrHub />} />
@@ -780,9 +823,14 @@ export function App() {
               <Route path="finance" element={<KeepQueryRedirect to="/billing/invoices" />} />
               <Route path="finance/:section/*" element={<FinanceMovedRedirect />} />
               <Route path="billing" element={<BillingHub />} />
-              {/* The second side of a final invoice (BIL-05): declared before
-                  `billing/:section`. */}
-              <Route path="billing/supporting-bills/:id" element={<SupportingBillsPage />} />
+              <Route path="billing/invoices/:invoiceId" element={<Invoice360Page />} />
+              <Route path="billing/credit-notes/:noteId" element={<CreditNote360Page />} />
+              {/* The receipts are listed on Ageing, a view of Invoices. */}
+              <Route path="billing/receipts" element={<KeepQueryRedirect to="/billing/invoices?view=ageing" />} />
+              <Route path="billing/receipts/:receiptId" element={<Receipt360Page />} />
+              {/* The bills of an invoice are the second tab of its page (BIL-05).
+                  An approval and an alert written before say this address. */}
+              <Route path="billing/supporting-bills/:id" element={<SupportingBillsMoved />} />
               <Route path="billing/:section" element={<BillingHub />} />
               {/* A payment request's worksheet, as the cash request's was:
                   declared before `payments/:section`. */}
@@ -800,11 +848,13 @@ export function App() {
               <Route path="payments/:section" element={<PaymentsHub />} />
               <Route path="accounting" element={<AccountingHub />} />
               <Route path="accounting/:section" element={<AccountingHub />} />
+              <Route path="accounting/assets/:assetId" element={<Asset360Page />} />
               <Route path="treasury" element={<TreasuryHub />} />
               <Route path="treasury/:section" element={<TreasuryHub />} />
               {/* A loan has an address of its own, to send to whoever approves
                   it, pays it or is reminded of it. */}
               <Route path="treasury/financing/:loanId" element={<Loan360Page />} />
+              <Route path="treasury/transfers/:transferId" element={<Transfer360Page />} />
               {/* Control: one hub, deep-linkable tabs (CFG-01, 10/12/2026). The
                   three areas it replaced redirect, tab by tab (VAULT_MOVED,
                   GOVERNANCE_MOVED, AI_CONTROL_MOVED). */}
@@ -992,7 +1042,10 @@ export function App() {
                 path="sales/quote-requests/new"
                 element={<QuoteRequestNewPage />}
               />
+              <Route path="sales/extra-charge-simulation/new" element={<ExtraChargeSimulationPage />} />
+              <Route path="sales/extra-charge-simulation/:simulationId" element={<ExtraChargeSimulationPage />} />
               <Route path="sales/enquiries/new" element={<EnquiryNewPage />} />
+              <Route path="sales/enquiries/:enquiryId" element={<Enquiry360Page />} />
               <Route path="sales/:section" element={<SalesHub />} />
               {/* Operations — hub */}
               <Route path="operations" element={<OperationsHub />} />

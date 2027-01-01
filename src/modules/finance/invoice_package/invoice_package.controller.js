@@ -6,6 +6,7 @@ const sending = require("./invoice_package.send");
 const { sendContext } = require("../../operations/_shared/paper-request");
 const { readUpload } = require("../../../shared/http/upload.middleware");
 const { sendPdf } = require("../../../shared/http/send-pdf");
+const { withApproval } = require("../../workflow/pending-approval");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 
 const actor = (req) => req.user || { user_id: null };
@@ -22,7 +23,11 @@ const release = (req) => () => req.releaseDb && req.releaseDb();
 
 module.exports = {
   fileReady: change((c, req) => service.fileReady(c, { dossierId: req.query.dossier_id })),
-  get: change((c, req) => service.view(c, { invoiceId: req.params.id })),
+  get: asyncHandler(async (req, res) => {
+    const pack = await req.tenantDb((c) => service.view(c, { invoiceId: req.params.id }));
+    // Whose turn it is once the bills are approved on their own. With the invoice, the invoice says it.
+    res.json({ data: await withApproval(req, pack, `invoice_package:${req.params.id}`, pack.stage === "PENDING") });
+  }),
   check: change((c, req) => service.check(c, { invoiceId: req.params.id, slug: slugOf(req) })),
   documents: change((c, req) => service.documents(c, { invoiceId: req.params.id })),
 

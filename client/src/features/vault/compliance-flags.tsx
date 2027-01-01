@@ -23,11 +23,13 @@ import { Pill } from "@/components/ui/pill";
 import { Chips } from "@/components/ui/chips";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/ui/search-field";
 import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { useCan } from "@/lib/route-access";
+import { useListFilters } from "@/lib/use-list-filters";
+import { usePageParam } from "@/lib/use-page-of";
 import { useLiveNotifications } from "@/lib/use-live-notifications";
 import { dateFmt } from "@/lib/format";
 import { tr, trc, tv } from "@/lib/i18n";
@@ -154,26 +156,18 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
   const can = useCan("MOD-65");
   const canParty = useCan("MOD-03");
   const toast = useToast();
-  const [area, setArea] = React.useState("all");
-  const [severity, setSeverity] = React.useState("all");
-  const [search, setSearch] = React.useState("");
-  const [q, setQ] = React.useState("");
-  const [page, setPage] = React.useState(0);
+  // In the address: a card opens a record, and Back finds the board as it was left.
+  const find = useListFilters(["area", "severity"]);
+  const { area, severity, q } = find.asked;
+  const [page, setPage] = usePageParam();
   const [requesting, setRequesting] = React.useState<{ card: BoardCard; typeId?: string } | null>(null);
   const [uploading, setUploading] = React.useState<{ card: BoardCard; typeId: string | null } | null>(null);
-
-  // Typing filters after a pause, not on every key.
-  React.useEffect(() => {
-    const t = setTimeout(() => setQ(search.trim()), 300);
-    return () => clearTimeout(t);
-  }, [search]);
-  React.useEffect(() => setPage(0), [area, severity, q]);
 
   const board = useResource(
     () =>
       getBoard({
-        area: area === "all" ? undefined : area,
-        severity: severity === "all" ? undefined : severity,
+        area: area || undefined,
+        severity: severity || undefined,
         q: q || undefined,
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE,
@@ -212,9 +206,8 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
   React.useEffect(() => {
     // Clearing the last card on the last page lands on the page before it.
     if (shown === 0 && page > 0) setPage(page - 1);
-  }, [shown, page]);
+  }, [shown, page, setPage]);
 
-  const filtered = area !== "all" || severity !== "all" || !!q;
   const uploadKind = uploading?.card.party_kind ?? "client";
   const mayUpload = (kind: string | null) =>
     canParty("create", kind === "supplier" ? "MOD-04" : "MOD-03");
@@ -226,8 +219,8 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Chips
           label={tr("Filter by area")}
-          value={area}
-          onChange={setArea}
+          value={area || "all"}
+          onChange={(picked) => find.set("area", picked === "all" ? "" : picked)}
           options={(["all", "documents", "parties", "staff", "finance", "signatures"] as const)
             // The server leaves the Staff count out for a reader who cannot open Employees.
             .filter((a) => a !== "staff" || data?.can_see_staff !== false)
@@ -238,18 +231,11 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
           }))}
         />
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Input
-            type="search"
-            aria-label={tr("Search by name")}
-            placeholder={tr("Search by name")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-9 w-56"
-          />
+          <SearchField {...find.search} label={tr("Search by name")} placeholder={tr("Search by name")} />
           <Select
             aria-label={tr("Severity")}
-            value={severity}
-            onValueChange={setSeverity}
+            value={severity || "all"}
+            onValueChange={(picked) => find.set("severity", picked === "all" ? "" : picked)}
             className="h-9 w-52"
             options={SEVERITY_OPTIONS.map((o) => ({ ...o, label: trc(o.label, "compliance") }))}
           />
@@ -262,8 +248,8 @@ function FlagsBoard({ nonce, onChanged }: { nonce: number; onChanged: () => void
         <SkeletonTable />
       ) : data.cards.length === 0 ? (
         <EmptyState
-          title={filtered ? tr("Nothing matches these filters") : tr("Nothing open")}
-          hint={filtered ? tr("Clear a filter to see more.") : tr("Every check that ran came back clean.")}
+          title={find.narrowed ? tr("Nothing matches these filters") : tr("Nothing open")}
+          hint={find.narrowed ? tr("Clear a filter to see more.") : tr("Every check that ran came back clean.")}
         />
       ) : (
         <>

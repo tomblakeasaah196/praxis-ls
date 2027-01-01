@@ -9,7 +9,7 @@
  * What a company typed is its own: only a name Praxis ships is translated.
  */
 import { countries, currencies, moduleNames, shippedNames } from "@shared";
-import { currentLocale, screenLang, tr, trc } from "./i18n";
+import { currentLocale, screenLang, tr, trc, tv } from "./i18n";
 import { fold } from "./search-match";
 
 type Kind = "region" | "currency";
@@ -78,6 +78,33 @@ export const SHIPPED_ROLES: ReadonlySet<string> = new Set([
 /** A role Praxis ships in the reader's language; one the company named, as typed. */
 export const roleName = (name?: string | null): string =>
   name && SHIPPED_ROLES.has(name) ? tr(name) : name || "";
+
+/**
+ * What each role is called where one is chosen or read beside others. A company
+ * may name a role "Accountant" next to the one Praxis ships: the two read the
+ * same, and only one of them has the people. Which is which is said then, and
+ * by their code when that is not enough.
+ */
+export function roleLabels(
+  roles: readonly { role_id: string; code?: string | null; name: string; is_system?: boolean }[],
+): Map<string, string> {
+  const alike = (of: (r: (typeof roles)[number]) => string) => {
+    const seen = new Map<string, number>();
+    for (const r of roles) seen.set(of(r), (seen.get(of(r)) ?? 0) + 1);
+    return (r: (typeof roles)[number]) => (seen.get(of(r)) ?? 0) > 1;
+  };
+  const named = (r: (typeof roles)[number]) => roleName(r.name);
+  const origin = (r: (typeof roles)[number]) =>
+    r.is_system ? tv("{{role}} (starter role)", { role: named(r) }) : tv("{{role}} (your company's own)", { role: named(r) });
+  const sameName = alike(named);
+  const sameOrigin = alike(origin);
+  return new Map(
+    roles.map((r) => [
+      r.role_id,
+      !sameName(r) ? named(r) : sameOrigin(r) && r.code ? `${named(r)} (${r.code})` : origin(r),
+    ]),
+  );
+}
 
 /** The five categories of treasury account every company starts with; the others are its own. */
 const SHIPPED_ACCOUNT_CATEGORIES = new Set(["Bank", "Cash", "Petty Cash", "MTN Mobile Money", "Orange Money"]);

@@ -231,7 +231,7 @@ module.exports = {
     list: (c, q) => at("hr/leave_allowance/leave_allowance.service").list(c, q),
   },
   "/sops": {
-    kind: "sop_document", sorts: ["name"],
+    kind: "sop_document", sorts: ["name", "created_at"],
     list: (c, q) => at("hr/sop_onboarding/sop_onboarding.service").list(c, q),
   },
   "/onboarding": {

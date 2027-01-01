@@ -4,41 +4,43 @@
  * Split out of `features/finance/pages.tsx` in Phase 3 (audit F7).
  */
 import * as React from "react";
-import { RequestPaymentButton } from "@/features/costing/request-payment-button";
-import { menuName, tr } from "@/lib/i18n";
-import { dateFmt, money as moneyFmt } from "@/lib/format";
-import { errMsg } from "@/lib/use-resource";
-import { useRegister } from "@/lib/use-register";
+import { useNavigate } from "react-router-dom";
 import { DataList, type Column } from "@/components/data-list";
-import { DateField } from "@/components/ui/date-field";
-import { RowActions } from "@/components/ui/row-actions";
-import { ErrorState } from "@/components/ui/states";
+import { RequestPaymentDialog } from "@/components/request-payment-dialog";
+import { StateTiles } from "@/components/state-tiles";
+import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
+import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/cn";
 import { Modal, Field, Select } from "@/components/ui/modal";
+import { MoreMenu } from "@/components/ui/more-menu";
+import { Pill, StatusPill, type Tone } from "@/components/ui/pill";
+import { RowActions } from "@/components/ui/row-actions";
+import { SearchField } from "@/components/ui/search-field";
+import { ErrorState } from "@/components/ui/states";
+import { CASH_REQUEST_BASE } from "@/features/costing/cash-request-model";
 import * as fin from "@/lib/finance-api";
 import type { TaxKind, TaxDeclaration } from "@/lib/finance-api";
-import { useOptions, optionLabel } from "./shared";
+import { dateFmt, money } from "@/lib/format";
+import { menuName, tr, trc, tv } from "@/lib/i18n";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { LIST_PARAMS, useListFilters } from "@/lib/use-list-filters";
+import { useRegister } from "@/lib/use-register";
+import { errMsg } from "@/lib/use-resource";
+import { useUrlTab } from "@/lib/use-url-tab";
 import { ReportTabs } from "./report-view";
-import { useCan } from "@/lib/route-access";
+import { useOptions, optionLabel } from "./shared";
 
-function DeclStatusPill({ status }: { status: string }) {
-  const s = status.toUpperCase();
-  const tone =
-    s === "FILED"
-      ? "bg-primary/10 text-primary-ink"
-      : s === "APPROVED"
-        ? "bg-[rgb(var(--ok)/0.15)] text-[rgb(var(--ok))]"
-        : s === "COMPUTED"
-          ? "bg-[rgb(var(--warn)/0.15)] text-[rgb(var(--warn))]"
-          : "bg-muted text-muted-foreground";
-  return (
-    <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", tone)}>
-      {s || "DRAFT"}
-    </span>
-  );
-}
+type Status = "COMPUTED" | "APPROVED" | "FILED" | "PAID";
+const STATUS: Record<Status, () => { tone: Tone; word: string }> = {
+  COMPUTED: () => ({ tone: "warn", word: trc("Computed", "return") }),
+  APPROVED: () => ({ tone: "ok", word: trc("Approved", "return") }),
+  FILED: () => ({ tone: "blue", word: trc("Filed", "return") }),
+  PAID: () => ({ tone: "ok", word: trc("Paid", "return") }),
+};
+const statusOf = (r: TaxDeclaration) => String(r.status ?? "").toUpperCase() as Status;
+const nameOf = (r: TaxDeclaration) => [`${r.kind} ${r.period_code}`, r.company_name].filter(Boolean).join(", ");
 
 function FileDeclarationForm({
   open,
@@ -101,18 +103,18 @@ function FileDeclarationForm({
     <Modal
       open={open}
       onClose={onClose}
-      title="File a return"
-      description="Persists the GL-computed return as a declaration (DRAFT/COMPUTED), then approve and submit."
+      title={tr("File a Return")}
+      description={tr("Its amount is worked out from the books. It is then approved, filed and paid.")}
       size="lg"
     >
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Entity")} hint="Leave blank for all entities">
+          <Field label={tr("Entity")} hint={tr("Empty: every company.")}>
             <Select
               value={entityId}
               onChange={(e) => setEntityId(e.target.value)}
             >
-              <option value="">All entities</option>
+              <option value="">{tr("All Companies")}</option>
               {entities.map((o) => (
                 <option key={o.id} value={o.id}>
                   {optionLabel(o)}
@@ -120,7 +122,7 @@ function FileDeclarationForm({
               ))}
             </Select>
           </Field>
-          <Field label="Return Type" required>
+          <Field label={tr("Return Type")} required>
             <Select
               value={kind}
               onChange={(e) => setKind(e.target.value as TaxKind)}
@@ -133,11 +135,11 @@ function FileDeclarationForm({
             </Select>
           </Field>
           <Field
-            label="Period Code"
-            hint="YYYY or YYYY-MM"
+            label={tr("Period")}
+            hint={tr("A month, 2026-06, or a year, 2026.")}
             required
             error={
-              periodCode && !validPeriod ? "Use YYYY or YYYY-MM" : undefined
+              periodCode && !validPeriod ? tr("Write a month, 2026-06, or a year, 2026.") : undefined
             }
           >
             <Input
@@ -168,10 +170,10 @@ function FileDeclarationForm({
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
-            File return
+            {tr("File the Return")}
           </Button>
         </div>
       </div>
@@ -179,214 +181,183 @@ function FileDeclarationForm({
   );
 }
 
-function SubmitDeclarationForm({
-  declaration,
-  onClose,
-  onSubmitted,
-}: {
-  declaration: TaxDeclaration | null;
-  onClose: () => void;
-  onSubmitted: () => void;
-}) {
-  const can = useCan("MOD-07");
-  const [filedRef, setFiledRef] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+type Step = "approve" | "file" | "pay";
 
-  React.useEffect(() => {
-    if (!declaration) return;
-    setFiledRef(String(declaration.filed_ref ?? ""));
-    setError(null);
-  }, [declaration]);
+/** What no payment request asks for yet. */
+const leftOf = (row: TaxDeclaration) => Number(row.left_to_request) || 0;
 
-  async function submit() {
-    if (!declaration) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await fin.submitDeclaration(declaration.tax_declaration_id, {
-        filed_ref: filedRef || undefined,
-      });
-      onSubmitted();
-      onClose();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
+/** What a step does, asked before it is taken. */
+function DeclarationStep({ step, row, onDone, onClose }: { step: Step; row: TaxDeclaration; onDone: () => void; onClose: () => void }) {
+  const [filedRef, setFiledRef] = React.useState(String(row.filed_ref ?? ""));
+  const due = Number(row.amount_due) > 0 ? money(row.amount_due) : null;
+  const id = row.tax_declaration_id;
+  if (step === "pay") {
+    return (
+      <RequestPaymentDialog
+        source={{ source_kind: "TAX", source_id: id, amount: leftOf(row) }}
+        title={tr("Ask for the Payment of This Return?")}
+        body={tv("Finance is asked to pay {{amount}} for {{name}}. Nothing leaves until they approve and pay it.", { amount: money(leftOf(row)), name: nameOf(row) })}
+        onDone={onDone}
+        onClose={onClose}
+      />
+    );
   }
-
-  if (!can("edit")) return null;
-
+  if (step === "approve") {
+    return (
+      <StepDialog
+        title={tr("Approve This Return?")}
+        body={`${nameOf(row)}${due ? ` · ${due}` : ""}. ${tr("Once it is approved, it can be filed and its payment asked for.")}`}
+        confirmLabel={tr("Approve")}
+        act={() => fin.approveDeclaration(id)}
+        onDone={onDone}
+        onClose={onClose}
+      />
+    );
+  }
   return (
-    <Modal
-      open={!!declaration}
+    <StepDialog
+      title={tr("Mark This Return as Filed?")}
+      body={tv("{{name}} was sent to the tax authority. Nothing is sent from here.", { name: nameOf(row) })}
+      confirmLabel={tr("Mark as Filed")}
+      act={() => fin.submitDeclaration(id, { filed_ref: filedRef.trim() || undefined })}
+      onDone={onDone}
       onClose={onClose}
-      title="Submit declaration"
-      description="Marks the return FILED with the tax authority's acknowledgement reference."
     >
-      <div className="space-y-4">
-        <Field
-          label="Filed Reference"
-          hint="Receipt / acknowledgement number from the tax portal"
-        >
-          <Input
-            value={filedRef}
-            onChange={(e) => setFiledRef(e.target.value)}
-            placeholder="DGI-2026-…"
-          />
-        </Field>
-        {error && <ErrorState message={error} />}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button onClick={submit} loading={busy} disabled={busy}>
-            Mark filed
-          </Button>
-        </div>
-      </div>
-    </Modal>
+      <Field label={tr("Filing Reference")} about={tr("The number of the receipt the tax portal gave.")}>
+        <Input value={filedRef} onChange={(e) => setFiledRef(e.target.value)} placeholder="DGI-2026-…" maxLength={120} />
+      </Field>
+    </StepDialog>
   );
 }
 
+const COLUMNS = (act: (r: TaxDeclaration) => React.ReactNode): Column<TaxDeclaration>[] => [
+  { key: "kind", label: tr("Type"), render: (r) => <span className="font-medium text-foreground">{String(r.kind ?? "—")}</span> },
+  { key: "period_code", label: tr("Period"), sort: "period_code", render: (r) => <span className="num">{r.period_code}</span> },
+  { key: "company_name", label: tr("Company"), render: (r) => r.company_name || "—" },
+  { key: "amount_due", label: tr("Amount"), className: "num text-right", render: (r) => money(r.amount_due) },
+  { key: "due_on", label: tr("Due"), sort: "due_on", sortAs: "due", render: (r) => dateFmt(r.due_on ?? null) },
+  {
+    key: "status",
+    label: tr("Status"),
+    render: (r) => {
+      const said = STATUS[statusOf(r)]?.();
+      return (
+        <span className="flex flex-wrap items-center gap-2">
+          {said ? <Pill tone={said.tone}>{said.word}</Pill> : <StatusPill status={r.status} />}
+          {r.filed_ref ? <span className="num text-xs text-muted-foreground">{r.filed_ref}</span> : null}
+        </span>
+      );
+    },
+  },
+  { key: "_a", label: "", render: act },
+];
+
+/**
+ * The returns filed, or to file. A return has no page: it is its period and its
+ * amount. So its row keeps the one step that comes next (owner, 31/12/2026), its
+ * payment is behind the dots, and each of them asks first.
+ */
 function DeclarationsPanel() {
   // POST /tax/declarations is MOD-07 `create`, /:id/approve is `approve`,
-  // /:id/submit is `edit`.
+  // /:id/submit and the payment asked for it are `edit`.
   const can = useCan("MOD-07");
-  const returns = useRegister<TaxDeclaration>("/tax/declarations", {}, { opensBy: "-period_code" });
-  const { reload } = returns;
+  const canOpen = useCanOpenRoute();
+  const navigate = useNavigate();
+  const find = useListFilters(["status"]);
+  const returns = useRegister<TaxDeclaration>("/tax/declarations", find.asked, { opensBy: "-period_code", pageInAddress: true, pageSize: 25 });
   const [fileOpen, setFileOpen] = React.useState(false);
-  const [submitTarget, setSubmitTarget] = React.useState<TaxDeclaration | null>(
-    null,
-  );
-  const [approvingId, setApprovingId] = React.useState<string | null>(null);
-  const [rowError, setRowError] = React.useState<string | null>(null);
+  const [taking, setTaking] = React.useState<{ step: Step; row: TaxDeclaration } | null>(null);
 
-  async function approve(id: string) {
-    setApprovingId(id);
-    setRowError(null);
-    try {
-      await fin.approveDeclaration(id);
-      reload();
-    } catch (e) {
-      setRowError(errMsg(e));
-    } finally {
-      setApprovingId(null);
-    }
-  }
-
-  const statusOf = (r: TaxDeclaration) => String(r.status ?? "").toUpperCase();
-  const columns: Column<TaxDeclaration>[] = [
-    {
-      key: "kind",
-      label: tr("Type"),
-      render: (r) => <span className="font-medium text-foreground">{String(r.kind ?? "—")}</span>,
-    },
-    { key: "period_code", label: tr("Period"), sort: "period_code" },
-    {
-      key: "amount_due",
-      label: tr("Amount"),
-      className: "num text-right",
-      render: (r) => moneyFmt(r.amount_due),
-    },
-    {
-      key: "due_on",
-      label: tr("Due"),
-      sort: "due_on",
-      sortAs: "due",
-      render: (r) => dateFmt(r.due_on as string | null),
-    },
-    { key: "status", label: tr("Status"), render: (r) => <DeclStatusPill status={statusOf(r)} /> },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => {
-        const s = statusOf(r);
-        const id = r.tax_declaration_id;
-        return (
-          <RowActions>
-            {(s === "COMPUTED" || s === "DRAFT") && can("approve") && (
-              <Button size="sm" variant="outline" loading={approvingId === id} onClick={() => approve(id)}>
-                Approve
-              </Button>
-            )}
-            {s === "APPROVED" && can("edit") && (
-              <Button size="sm" onClick={() => setSubmitTarget(r)}>
-                Submit
-              </Button>
-            )}
-            {s === "FILED" && (
-              <span className="text-xs text-muted-foreground">
-                {r.filed_ref ? `filed · ${r.filed_ref}` : "filed"}
-              </span>
-            )}
-            {/* TRX-33: the tax is paid by a payment request; the
-                return turns PAID when Finance disburses it. */}
-            {(s === "APPROVED" || s === "FILED") && (
-              <RequestPaymentButton
-                sourceKind="TAX"
-                sourceId={id}
-                amount={Number(r.amount_due) > 0 ? Number(r.amount_due) : undefined}
-                onRequested={reload}
-              />
-            )}
-          </RowActions>
-        );
-      },
-    },
-  ];
+  const act = (row: TaxDeclaration) => {
+    const status = statusOf(row);
+    const request = row.payment_request_id ? `${CASH_REQUEST_BASE}/${row.payment_request_id}` : null;
+    // Asked for once, or for what one closed short left unpaid.
+    const items = [
+      request && canOpen(request) && { label: tr("Open the Payment Request"), onSelect: () => navigate(request) },
+      leftOf(row) > 0 && can("edit") && { label: tr("Request Payment"), onSelect: () => setTaking({ step: "pay", row }) },
+    ].filter((i) => !!i);
+    return (
+      <RowActions>
+        {status === "COMPUTED" && can("approve") ? (
+          <Button size="sm" variant="outline" onClick={() => setTaking({ step: "approve", row })}>{tr("Approve")}</Button>
+        ) : status === "APPROVED" && can("edit") ? (
+          <Button size="sm" onClick={() => setTaking({ step: "file", row })}>{tr("Submit")}</Button>
+        ) : null}
+        {items.length ? (
+          <MoreMenu label={tr("Tax return actions")}>
+            {items.map((i) => (
+              <DropdownItem key={i.label} onSelect={i.onSelect}>
+                {i.label}
+              </DropdownItem>
+            ))}
+          </MoreMenu>
+        ) : null}
+      </RowActions>
+    );
+  };
 
   return (
     <div>
-      {can("create") && (
-        <div className="mb-4 flex justify-end">
-          <Button onClick={() => setFileOpen(true)}>File a return</Button>
-        </div>
-      )}
-
-      {rowError && (
-        <div className="mb-3">
-          <ErrorState message={rowError} />
-        </div>
-      )}
+      <StateTiles
+        value={find.asked.status}
+        onPick={(status) => find.set("status", status)}
+        tiles={[
+          { value: "", label: tr("All Returns"), count: returns.figure("all") },
+          { value: "COMPUTED", label: trc("To Approve", "returns"), count: returns.figure("computed") },
+          { value: "APPROVED", label: trc("To File", "returns"), count: returns.figure("approved") },
+          { value: "FILED", label: trc("Filed", "returns"), count: returns.figure("filed") },
+          { value: "PAID", label: trc("Paid", "returns"), count: returns.figure("paid") },
+        ]}
+      />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <SearchField {...find.search} label={tr("Search tax returns")} placeholder={tr("Search by tax, period, company or reference…")} className="w-full sm:max-w-sm" />
+        {can("create") && <Button onClick={() => setFileOpen(true)}>{tr("File a Return")}</Button>}
+      </div>
 
       <DataList
         {...returns.table}
-        columns={columns}
+        columns={COLUMNS(act)}
         rowKey={(r) => r.tax_declaration_id}
-        empty={{
-          title: "No declarations yet",
-          hint: "File a computed return to start the filing workflow.",
-        }}
+        empty={
+          find.narrowed
+            ? {
+                title: tr("No Matching Returns"),
+                action: (
+                  <Button variant="outline" onClick={find.clear}>
+                    {tr("Clear Filters")}
+                  </Button>
+                ),
+              }
+            : {
+                title: tr("No returns yet"),
+                hint: tr("The amount of a return is worked out from the books."),
+              }
+        }
       />
 
-      <FileDeclarationForm
-        open={fileOpen}
-        onClose={() => setFileOpen(false)}
-        onFiled={reload}
-      />
-      <SubmitDeclarationForm
-        declaration={submitTarget}
-        onClose={() => setSubmitTarget(null)}
-        onSubmitted={reload}
-      />
+      <FileDeclarationForm open={fileOpen} onClose={() => setFileOpen(false)} onFiled={returns.reload} />
+      {taking ? <DeclarationStep {...taking} onDone={returns.reload} onClose={() => setTaking(null)} /> : null}
     </div>
   );
 }
 
-export const TaxCenterPage = () => (
-  <ReportTabs
-    title={menuName("Tax Center")}
-    description="OHADA/Cameroon tax outputs."
-    tabs={[
-      { key: "vat", label: "TVA Return", path: "/tax/vat-return" },
-      { key: "is", label: "Corporate Tax", path: "/tax/corporate-tax" },
-      {
-        key: "declarations",
-        label: "Declarations / Filing",
-        render: () => <DeclarationsPanel />,
-      },
-    ]}
-  />
-);
+const TAX_TABS = ["vat", "is", "declarations"] as const;
+/** The reports beside the list are searched by nothing. */
+const LEAVES = [...LIST_PARAMS, "status"];
+
+export function TaxCenterPage() {
+  const [tab, setTab] = useUrlTab(TAX_TABS, "vat", undefined, LEAVES);
+  return (
+    <ReportTabs
+      title={menuName("Tax Center")}
+      description={tr("What is owed in tax, worked out from the books, and the returns filed.")}
+      tab={tab}
+      onTab={(next) => setTab(next as (typeof TAX_TABS)[number])}
+      tabs={[
+        { key: "vat", label: tr("TVA Return"), path: "/tax/vat-return" },
+        { key: "is", label: tr("Corporate Tax"), path: "/tax/corporate-tax" },
+        { key: "declarations", label: tr("Declarations / Filing"), render: () => <DeclarationsPanel /> },
+      ]}
+    />
+  );
+}

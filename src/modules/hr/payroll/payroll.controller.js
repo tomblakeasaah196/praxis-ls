@@ -15,6 +15,7 @@ const payslipSeal = require("./payslip.seal");
 const payslipMail = require("./payslip.mail");
 const payListOf = require("./payroll.paylist");
 const pay = require("./payroll.pay");
+const { withApproval } = require("../../workflow/pending-approval");
 const { canSeeRegistrations } = require("../../master/_shared/confidential");
 /** The host the employee opens the acknowledgement link on: the one the payroll officer is using. */
 const origin = (req) => `${req.protocol}://${req.get("host")}`;
@@ -76,7 +77,9 @@ module.exports = {
   get: asyncHandler(async (req, res) => {
     const r = await req.tenantDb((c) => service.get(c, req.params.id));
     if (!r) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
-    res.json({ data: await pay.forReader(req, r) });
+    // Whose answer it waits for: its page offers Approve and Reject to them alone (APP-50).
+    const run = await withApproval(req, r, `payroll_run:${req.params.id}`, r.status === "SUBMITTED");
+    res.json({ data: await pay.forReader(req, run) });
   }),
   create: asyncHandler(async (req, res) => res.status(201).json({ data: await pay.forReader(req, await req.tenantDb((c) => service.createRun(c, { data: req.body, actor: actor(req) }))) })),
   compute: asyncHandler(async (req, res) => res.json({ data: await pay.forReader(req, await req.tenantDb((c) => service.compute(c, { id: req.params.id, config: req.body?.config || null, actor: actor(req) }))) })),

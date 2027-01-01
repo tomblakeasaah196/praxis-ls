@@ -44,13 +44,13 @@ import { TrainingsPage } from "./trainings";
 import { VacanciesPage } from "./vacancy";
 import { TalentPoolView } from "./talent-pool";
 
-const reply = (rows: unknown[], total = rows.length) => ({
+const reply = (rows: unknown[], total = rows.length, figures?: Record<string, number>) => ({
   data: rows,
   total,
   limit: 25,
   offset: 0,
   hasMore: false,
-  meta: null,
+  meta: figures ? { figures } : null,
 });
 const asked = () => paged.mock.calls.map((c) => String(c[0]));
 const askedFor = (re: RegExp) => asked().filter((u) => re.test(u));
@@ -145,12 +145,13 @@ describe("the procedure register", () => {
   };
 
   it("counts the register over every procedure and offers every category", async () => {
-    paged.mockImplementation(async () => reply([SOP], 55));
+    paged.mockImplementation(async () => reply([SOP], 55, { all: 55, active: 50, archived: 5, unwritten: 15 }));
     renderScreen(<SopsPage view="procedures" />, { routes });
 
     await screen.findAllByText("Customs clearance");
-    // 55 procedures, though the page holds one: from the summary.
-    expect(await screen.findByText("55")).toBeInTheDocument();
+    // 55 procedures, though the page holds one: the server counted them.
+    for (const total of ["Procedures: 55", "Active: 50", "Not Written Yet: 15", "Archived: 5"])
+      expect(screen.getByRole("button", { name: total })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Safety" })).toBeInTheDocument();
   });
 

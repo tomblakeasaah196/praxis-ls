@@ -18,8 +18,12 @@
  * shown; the first one they may open is.
  */
 import { tr } from "@/lib/i18n";
+import { useSearchParams } from "react-router-dom";
+import { tabStep } from "@/lib/pressed-tab";
+import { useListAsLeft } from "@/lib/record-360";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useCanUseModule } from "@/lib/route-access";
+import { PROCEDURES_LIST } from "./procedure-words";
 
 /** The query parameter, named once. The hub's own tabs are the path. */
 export const VIEW_PARAM = "view";
@@ -44,7 +48,12 @@ function useViews<T extends string>(
   fallback: T,
   options: Option<T>[],
 ): ViewState<T> {
-  const [raw, setView] = useUrlTab<T>(tabs, fallback, VIEW_PARAM);
+  const [raw] = useUrlTab<T>(tabs, fallback, VIEW_PARAM);
+  const [, setParams] = useSearchParams();
+  // Each view is a list of its own: the search, the filters and the page of the one left stay behind.
+  const setView = (next: T) => {
+    if (next !== raw) setParams(next === fallback ? {} : { [VIEW_PARAM]: next }, tabStep());
+  };
   const open = options.filter((o) => o.allowed);
   const view = open.some((o) => o.value === raw) ? raw : open[0]?.value ?? raw;
   const shown = open.length > 1 ? open.map(({ value, label }) => ({ value, label })) : [];
@@ -70,3 +79,17 @@ export function useTrainingView() {
     { value: "rules", label: tr("House Rules"), allowed: sops },
   ]);
 }
+
+/**
+ * The address a view was left at, for the link back of its records. Each view
+ * is a list of its own, so the search of the one beside it never comes along.
+ * `landsOn` is what the bare address shows this reader.
+ */
+const useViewAsLeft = (list: string, view: string, landsOn: string) =>
+  useListAsLeft(list, (query) => (query.get(VIEW_PARAM) ?? landsOn) === view);
+
+export const useContractsAsLeft = () =>
+  useViewAsLeft("/hr/employees?view=contracts", "contracts", useCanUseModule("MOD-02") ? "staff" : "contracts");
+export const useTrainingsAsLeft = () => useViewAsLeft("/hr/training", "trainings", "trainings");
+export const useProceduresAsLeft = () =>
+  useViewAsLeft(PROCEDURES_LIST, "procedures", useCanUseModule("MOD-18") ? "trainings" : "procedures");

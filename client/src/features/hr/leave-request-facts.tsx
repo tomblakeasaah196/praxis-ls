@@ -26,10 +26,13 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 export function LeaveRequestFacts({
   request: r,
   source,
+  deciding = Boolean(r.approval?.can_act),
 }: {
   request: api.LeaveRequest;
   /** Where it was read from: its document is fetched the same way. */
   source: { requestId: string } | { taskId: string };
+  /** The reader is the one who answers it now: told when the balance would not allow it. */
+  deciding?: boolean;
 }) {
   const [opening, setOpening] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -90,7 +93,7 @@ export function LeaveRequestFacts({
           {tr("Open the Document")}
         </Button>
       )}
-      {short && r.approval?.can_act && (
+      {short && deciding && (
         <p className="text-sm text-destructive">{tr("Approving this would overdraw the balance, so it will be refused.")}</p>
       )}
       {error && <ErrorState message={error} />}

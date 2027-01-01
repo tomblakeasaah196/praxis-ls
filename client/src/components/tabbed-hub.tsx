@@ -36,6 +36,7 @@ import { navT, sectionT, tv } from "@/lib/i18n";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { TabList, TabsRoot, TabsContent } from "@/components/ui/tabs";
+import { PageNotFound } from "@/features/access/page-not-found";
 import { sectionOffered, type HubTab } from "@/app/layout/areas";
 import { buildRibbon } from "@/app/layout/ribbon-model";
 import { useShell } from "@/app/layout/shell-context";
@@ -173,6 +174,12 @@ export function TabbedHub({
       />
     </div>
   );
+
+  /* An address inside the area that none of its sections has: it opened the
+   * first section without a word, so `/billing/wrong` looked like Invoices
+   * (click tests of 1 January 2027). Read from every section, open to this
+   * person or not: what is not theirs is the route gate's to say. */
+  if (section && !allTabs.some((x) => x.key === section)) return <PageNotFound />;
 
   return (
     <TabsRoot value={active.key} onValueChange={go} activationMode="manual">

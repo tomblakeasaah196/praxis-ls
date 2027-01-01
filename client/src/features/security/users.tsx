@@ -5,16 +5,15 @@
  * Split out of `features/security/pages.tsx` in Phase 4 (audit F7).
  */
 
+import { useListFilters } from "@/lib/use-list-filters";
 import * as React from "react";
 import { tr, trc } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill } from "@/components/ui/pill";
 import { useList, errMsg } from "@/lib/use-resource";
 import { useRegister } from "@/lib/use-register";
-import { useDebounced } from "@/lib/use-debounced";
 import { useSearchParams } from "react-router-dom";
 import { Callout } from "@/components/ui/callout";
 import { dateFmt, enumLabel } from "@/lib/format";
@@ -26,7 +25,8 @@ import {
   shell,
   LiveUsersNotice,
 } from "./shared";
-import { StatusTotals } from "@/components/status-totals";
+import { StateTiles } from "@/components/state-tiles";
+import { SearchField } from "@/components/ui/search-field";
 import { useCan } from "@/lib/route-access";
 import { UserForm, type ProvisionSeed } from "./user-form";
 import { PersonPage } from "./person-access";
@@ -34,9 +34,8 @@ import { PersonPage } from "./person-access";
 export function UsersPage() {
   const can = useCan("MOD-67");
   const rolesQ = useList<Role>("/roles");
-  const [q, setQ] = React.useState("");
-  const search = useDebounced(q.trim(), 300);
-  const [filter, setFilter] = React.useState("");
+  const find = useListFilters(["show"]);
+  const { q, show: filter } = find.asked;
   // D6: people removed after signing in are archived, and listed only here.
   const archivedView = filter === "ARCHIVED";
   // The server searches and filters: this screen holds one page of the people.
@@ -44,13 +43,13 @@ export function UsersPage() {
     "/users",
     {
       register: 1,
-      q: search || undefined,
+      q,
       archived: archivedView ? 1 : undefined,
       new_email: filter === "NEW_EMAIL" ? 1 : undefined,
       with_2fa: filter === "WITH_2FA" ? 1 : undefined,
       status: ["ACTIVE", "SUSPENDED", "LOCKED"].includes(filter) ? filter : undefined,
     },
-    { opensBy: "name" },
+    { opensBy: "name", pageInAddress: true },
   );
   const { reload } = users;
   // The New User window, and who it is for when HR sent us here.
@@ -213,29 +212,20 @@ export function UsersPage() {
           {notice}
         </Callout>
       )}
-      <StatusTotals
-        of={users}
+      <StateTiles
         value={filter}
-        onChange={setFilter}
-        totals={[
-          ["", tr("Users")],
-          ["ACTIVE", trc("Active", "count")],
-          ["SUSPENDED", trc("Suspended", "count")],
-          ["LOCKED", trc("Locked", "count")],
-          ["WITH_2FA", tr("2FA Enrolled")],
-          ["ARCHIVED", trc("Archived", "count")],
-          ...(newEmails ? [["NEW_EMAIL", tr("Work Email Changed"), "warn"] as const] : []),
+        onPick={(show) => find.set("show", show)}
+        tiles={[
+          { value: "", label: tr("Users"), count: users.figure("all") },
+          { value: "ACTIVE", label: trc("Active", "count"), count: users.figure("active") },
+          { value: "SUSPENDED", label: trc("Suspended", "count"), count: users.figure("suspended") },
+          { value: "LOCKED", label: trc("Locked", "count"), count: users.figure("locked") },
+          { value: "WITH_2FA", label: tr("2FA Enrolled"), count: users.figure("with_2fa") },
+          { value: "ARCHIVED", label: trc("Archived", "count"), count: users.figure("archived") },
+          ...(newEmails ? [{ value: "NEW_EMAIL", label: tr("Work Email Changed"), count: users.figure("new_email"), tone: "warn" as const }] : []),
         ]}
       />
-      <div className="mb-3 flex justify-end">
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          aria-label={tr("Search name or email…")}
-          placeholder={tr("Search name or email…")}
-          className="w-full max-w-xs"
-        />
-      </div>
+      <SearchField {...find.search} label={tr("Search name or email…")} placeholder={tr("Search name or email…")} className="mb-3 sm:max-w-sm" />
       <DataList
         {...users.table}
         columns={columns}

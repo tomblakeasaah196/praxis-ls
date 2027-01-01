@@ -106,8 +106,7 @@
   "Register one to start its depreciation schedule.",
   "Schedule",
   "Status",
-  "Tag",
-  "columns.label in <DataList>"
+  "Tag"
  ],
  "client/src/features/finance/chart-of-accounts.tsx": [
   "All",
@@ -193,8 +192,7 @@
   "File",
   "Money that left the company for good, by family: what was pa… #96bafbe1",
   "Outflow",
-  "Request",
-  "columns.label in <DataList>"
+  "Request"
  ],
  "client/src/features/finance/report-view.tsx": [
   "All entities",
@@ -285,30 +283,7 @@
   "Status",
   "Track an insurance or visite-technique expiry.",
   "Vehicle",
-  "Visite technique",
-  "cols.label in <DataList>"
- ],
- "client/src/features/fleet/dispatch.tsx": [
-  "Assign",
-  "Assign a vehicle and driver — optionally to an operations fi… #f14871f2",
-  "Assign a vehicle to get started.",
-  "Assign vehicles and drivers; check out and in with odometer readings.",
-  "Cancel",
-  "Check in",
-  "Check in vehicle",
-  "Check out",
-  "Check out vehicle",
-  "Driver",
-  "New Dispatch",
-  "New dispatch",
-  "No dispatches",
-  "Odometer (Km)",
-  "Optional — driver time is costed here on return",
-  "Out at ${…}",
-  "Status",
-  "Trip sheet ${…}",
-  "Vehicle",
-  "cols.label in <DataList>"
+  "Visite technique"
  ],
  "client/src/features/fleet/drivers.tsx": [
   "ADR / dangerous goods…",
@@ -332,8 +307,7 @@
   "Record driver licences to track expiry.",
   "Renew",
   "Renew licence",
-  "Status",
-  "cols.label in <DataList>"
+  "Status"
  ],
  "client/src/features/fleet/fuel.tsx": [
   "Cancel",
@@ -350,27 +324,7 @@
   "Odometer (Km)",
   "Optional — attribute the fuel cost to an operation",
   "Record a fill. The odometer can't go below the last recorded reading.",
-  "Vehicle",
-  "cols.label in <DataList>"
- ],
- "client/src/features/fleet/incidents.tsx": [
-  "A clean record — report one if something happens.",
-  "Cancel",
-  "Driver",
-  "Log a fleet incident. It opens for review.",
-  "No incidents",
-  "Occurred",
-  "Occurred At",
-  "Report",
-  "Report fleet incidents and work them through review to closure.",
-  "Report incident",
-  "STATUS_LABEL[…]",
-  "Severity",
-  "Start review",
-  "Status",
-  "Vehicle",
-  "What happened",
-  "cols.label in <DataList>"
+  "Vehicle"
  ],
  "client/src/features/fleet/vehicle.tsx": [
   "Add a vehicle to the fleet registry.",
@@ -394,12 +348,6 @@
   "Vehicle list width",
   "Vehicle sections"
  ],
- "client/src/features/fleet/work-orders.tsx": [
-  "New Work Order",
-  "No work orders",
-  "Open one to start logging maintenance.",
-  "What needs doing"
- ],
  "client/src/features/help/guide-body.tsx": [
   "${…}:"
  ],
@@ -419,9 +367,6 @@
  "client/src/features/hr/contract-configure.tsx": [
   "Convention collective nationale du commerce",
   "National Collective Agreement for Commerce"
- ],
- "client/src/features/hr/discipline.tsx": [
-  "Choose an employee"
  ],
  "client/src/features/hr/employee-360.tsx": [
   "John DOE",
@@ -499,21 +444,7 @@
   "filled in"
  ],
  "client/src/features/procurement/goods-received.tsx": [
-  "GRN ${…}",
-  "Lines",
-  "New GRN",
-  "No goods received",
-  "Pending",
-  "Purchase Order",
-  "Receipt notes (GRN) against purchase orders.",
-  "Receipts",
-  "Record receipt when a PO is delivered.",
-  "Ref",
-  "Send to warehouse",
-  "Sent",
-  "Supplier Inv. Ref",
-  "Warehouse",
-  "columns.label in <DataList>"
+  "No goods received"
  ],
  "client/src/features/procurement/purchase-orders.tsx": [
   "No purchase orders"
@@ -697,7 +628,6 @@
   "Location 360 — slots grouped by zone; open one for its stock… #e186c7e4",
   "Maintenance workstation — OPEN → IN_PROGRESS → DONE with par… #a6cb66eb",
   "Mapping",
-  "Match",
   "Meeting scheduling and minutes against a lead or client — th… #2f7c8182",
   "Members",
   "Module catalogue",
@@ -772,76 +702,6 @@
  "client/src/features/support/survey-modal.tsx": [
   "survey-${…}-label",
   "survey-${…}-problem"
- ],
- "client/src/features/wms/cycle-count.tsx": [
-  "${…} line${…} off",
-  "Cancel",
-  "Count physical stock against the system and submit any variance.",
-  "Count stock against the system by location; variances raise… #b9bcef81",
-  "Counted",
-  "Cycle count ${…}",
-  "Expected",
-  "Item",
-  "Lines",
-  "Loading stock…",
-  "Location",
-  "Match",
-  "New count",
-  "No counts yet",
-  "No stock recorded at this location.",
-  "No variance",
-  "Pick a location to load its stock.",
-  "Result",
-  "Run a count on a location to check stock accuracy.",
-  "Submit count",
-  "Variance",
-  "cols.label in <DataList>",
-  "columns.label in <LineTable>",
-  "off · net"
- ],
- "client/src/features/wms/equipment.tsx": [
-  "Add",
-  "Assign ${…} to an operator.",
-  "Available",
-  "COL_LABEL[…]",
-  "Cancel",
-  "Check out",
-  "Forklift 3T",
-  "Handling equipment allocation — check out, return, maintain.",
-  "In use",
-  "Loading equipment",
-  "Maint.",
-  "New Equipment",
-  "New equipment",
-  "Operator",
-  "Register handling equipment.",
-  "Restore",
-  "Retire",
-  "Return",
-  "assigned"
- ],
- "client/src/features/wms/inbound.tsx": [
-  "Accept the received goods and slot them into a putaway location.",
-  "Add item",
-  "Cancel",
-  "Condition",
-  "GRN ${…}",
-  "New receipt",
-  "Nothing received",
-  "Open a goods-received note. It starts on hold pending QA.",
-  "Open a receipt when goods arrive.",
-  "Open receipt",
-  "Optional — the operation this delivery belongs to",
-  "Ord.",
-  "Pass QA",
-  "Putaway",
-  "Putaway Location",
-  "QA_LABEL[…]",
-  "Rec.",
-  "Receive goods and clear them through QA before putaway.",
-  "Received items",
-  "Reject",
-  "cols.label in <DataList>"
  ],
  "client/src/features/wms/location-360.tsx": [
   "Add a slotting location — a zone/aisle/rack/bin, or a yard slot.",
@@ -1439,7 +1299,6 @@
   "one of {{WINDOWS}}"
  ],
  "src/modules/commercial/quotation_public/quotation_public.service.js": [
-  "Accept the quotation first",
   "This link is not valid",
   "This quotation cannot be accepted online. Reply to the email… #82194621",
   "This quotation has already been answered",
@@ -1652,7 +1511,6 @@
  ],
  "src/modules/hr/onboarding/onboarding.service.js": [
   "One step is already done on this checklist, so it is kept as… #e29ea816",
-  "Still outstanding: {{b}}",
   "This checklist is already cancelled.",
   "This checklist is complete, so it cannot be cancelled.",
   "This checklist was not raised from a template, so its dates… #e0b4744e",

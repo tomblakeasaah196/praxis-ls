@@ -411,11 +411,11 @@ export function WebsiteInsightEditorPage() {
                 {published ? tr("Published") : tr("Draft")}
               </Pill>
             )}
-            <Button variant="outline" onClick={leave}>
+            <Button size="sm" variant="outline" onClick={leave}>
               {tr("All articles")}
             </Button>
             {editable && (
-              <Button variant={published || dirty ? "default" : "outline"} disabled={!canSave} loading={busy} onClick={save}>
+              <Button size="sm" variant={published || dirty ? "default" : "outline"} disabled={!canSave} loading={busy} onClick={save}>
                 {tr("Save")}
               </Button>
             )}

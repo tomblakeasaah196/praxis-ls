@@ -91,6 +91,14 @@ export const saveSteps = (id: string, steps: StepDraft[], change_note?: string) 
   });
 
 /** Every approvable event with the chain it runs (the Approval Chains screen). */
+/**
+ * What becomes of a record no chain decides: whoever may approve it is asked
+ * (ASKED), it follows the general chain of payment requests (GENERAL), whoever
+ * may approve it posts it (POSTER), or it goes through (PASSES).
+ * The server's `services/workflow/without-chain.js` says which.
+ */
+export type WithoutChain = "ASKED" | "GENERAL" | "POSTER" | "PASSES";
+
 export type ApprovalChain = {
   event_type_id: string;
   event_type_key: string;
@@ -111,6 +119,8 @@ export type ApprovalChain = {
   decider_role_ids?: string[] | null;
   /** Authorities (VALIDATOR, APPROVER) at least one active person holds. */
   capabilities_held?: string[];
+  /** While its chain is missing, empty or off; and once it "needs no approval". */
+  without_chain?: { no_chain: WithoutChain; not_needed: WithoutChain };
 };
 export const listApprovalChains = () => tenant<ApprovalChain[]>("/approval-chains");
 

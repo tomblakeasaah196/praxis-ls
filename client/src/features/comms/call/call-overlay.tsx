@@ -25,6 +25,7 @@ import type { CallScreen } from "@/lib/smartcomm-api";
 import type { QualitySample } from "./call-engine";
 import type { Phase, SessionState } from "./call-session";
 import { HoldLine, OtherCallLines } from "./call-beside";
+import { usePageMark } from "@/lib/page-mark";
 import { useIsTouch } from "@/lib/use-media-query";
 import type { AudioState, PhoneRoute } from "./audio-route";
 import type { Voices } from "./call-voice";
@@ -109,6 +110,7 @@ export function CallOverlay({
   onTapToHear, onHangup, onMute, onToggleNoise, onMinimise, onAudioRoute, onAudioOutput, onAdd, adding = null,
   picture, pictureAt = "in", aside = false, share,
 }: Props) {
+  usePageMark("data-call-screen");
   const who = name || tr("Someone");
   const live = phase === "in_call";
   const soundId = React.useId();

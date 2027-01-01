@@ -64,6 +64,9 @@ export type PaperApproval = {
   final?: boolean;
   /** While it waits: whose turn it is, and whether the reader may answer it. */
   approval_task_id?: string;
+  /** What a yes is called at this step. The server refuses the other word. */
+  decision?: "validate" | "approve";
+  on_record?: boolean;
   waits_for?: string | null;
   may_decide?: boolean;
   can_override?: boolean;

@@ -34,6 +34,13 @@ import { PAGE_PARAM } from "@/lib/use-register";
 
 const SEARCH = "q";
 
+/**
+ * What every list writes in the address besides its own filters: its search, its
+ * page and the row a link names. `leaves` of `useUrlTab`, for views that are
+ * each a list: page 2 of one is not page 2 of the other.
+ */
+export const LIST_PARAMS: readonly string[] = [SEARCH, PAGE_PARAM, "focus"];
+
 export function useListFilters<K extends string = never>(
   names: readonly K[] = [],
   opensOn: Partial<Record<K, string>> = {},

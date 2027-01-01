@@ -40,6 +40,7 @@
  * own homepage. So the date is on the row, and a pin whose date has passed
  * reads as expired rather than as pinned.
  */
+import { useListFilters } from "@/lib/use-list-filters";
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { ListPage } from "@/components/list-page";
@@ -53,9 +54,9 @@ import { Modal, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
 import { HubCrumb } from "@/components/tabbed-hub";
-import { StatusTotals } from "@/components/status-totals";
+import { StateTiles } from "@/components/state-tiles";
+import { SearchField } from "@/components/ui/search-field";
 import { useRegister } from "@/lib/use-register";
-import { useDebounced } from "@/lib/use-debounced";
 import { useRefresh, errMsg } from "@/lib/use-resource";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/insights-api";
@@ -68,25 +69,19 @@ import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl } from "@/lib/image-compress";
 import { IMPORT_ACCEPT, coverKey, sortImportFiles } from "./website-insight-import";
 
-/** The filter's three states. `all` is not a kind — it is the absence of the
- *  filter, which is why it cannot be typed as `InsightKind`. */
-type KindFilter = "all" | api.InsightKind;
-
 export function WebsiteInsightsPage() {
   const can = useCan("MOD-80");
   const refresh = useRefresh();
   const nav = useNavigate();
   const [creating, setCreating] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
-  const [kind, setKind] = React.useState<KindFilter>("all");
-  const [state, setState] = React.useState("");
-  const [term, setTerm] = React.useState("");
-  const q = useDebounced(term.trim(), 300);
+  const find = useListFilters(["state", "kind"]);
+  const { q, state, kind } = find.asked;
   // Searched, narrowed and counted by the server, a page at a time.
   const list = useRegister<api.InsightArticle>(
     "/insights",
-    { q, state, kind: kind === "all" ? "" : kind },
-    { opensBy: "-published_at" },
+    find.asked,
+    { opensBy: "-published_at", pageInAddress: true },
   );
   const [meta, setMeta] = React.useState<site.SiteMeta | null>(null);
 
@@ -240,35 +235,27 @@ export function WebsiteInsightsPage() {
         )
       }
       kpis={
-        <StatusTotals
-          of={list}
+        <StateTiles
           value={state}
-          onChange={setState}
-          totals={[
-            ["", tr("Everything")],
-            ["PUBLISHED", trc("Published", "state"), "ok"],
-            ["SCHEDULED", trc("Scheduled", "articles"), "info"],
-            ["DRAFT", tr("Drafts")],
+          onPick={(picked) => find.set("state", picked)}
+          tiles={[
+            { value: "", label: tr("Everything"), count: list.figure("all") },
+            { value: "PUBLISHED", label: trc("Published", "state"), count: list.figure("published"), tone: "ok" },
+            { value: "SCHEDULED", label: trc("Scheduled", "articles"), count: list.figure("scheduled"), tone: "info" },
+            { value: "DRAFT", label: tr("Drafts"), count: list.figure("draft") },
           ]}
         />
       }
       toolbar={
         <div className="flex w-full flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <Input
-              type="search"
-              className="w-full sm:w-64"
-              aria-label={tr("Search articles")}
-              placeholder={tr("Search")}
-              value={term}
-              onChange={(e) => setTerm(e.target.value)}
-            />
-            <Segmented<KindFilter>
+            <SearchField {...find.search} label={tr("Search articles")} placeholder={tr("Search by title…")} className="sm:max-w-sm" />
+            <Segmented
               label={tr("Show")}
               value={kind}
-              onChange={setKind}
+              onChange={(picked) => find.set("kind", picked)}
               options={[
-                { value: "all", label: tr("Everything") },
+                { value: "", label: tr("Everything") },
                 { value: "article", label: tr("Articles") },
                 { value: "announcement", label: tr("Announcements") },
               ]}
@@ -285,7 +272,7 @@ export function WebsiteInsightsPage() {
       {...list.table}
       rowKey={(r) => r.insight_article_id}
       onRowClick={(r) => nav(`/settings/website/articles/${r.insight_article_id}`)}
-      filtered={!!q || !!state || kind !== "all"}
+      filtered={find.narrowed}
       emptyFiltered={{
         title: kind === "announcement" && !q && !state ? tr("No announcements yet") : tr("No article matches that"),
         hint:
@@ -293,14 +280,7 @@ export function WebsiteInsightsPage() {
             ? tr("An announcement is an article with its kind set to Announcement: a partnership, a certification, a corridor opening. Pin one and it appears in the band under your home page's hero.")
             : undefined,
         action: (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setTerm("");
-              setState("");
-              setKind("all");
-            }}
-          >
+          <Button variant="outline" onClick={find.clear}>
             {tr("Show everything")}
           </Button>
         ),

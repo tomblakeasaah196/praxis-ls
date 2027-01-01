@@ -22,6 +22,7 @@ import {
   reportFailure,
 } from "./fault-capture";
 import { noteSave } from "./typed-window";
+import { noteWrite } from "./write-signal";
 
 /**
  * Field name -> the message(s) that failed for it.
@@ -499,7 +500,10 @@ export async function apiPaged<T = unknown>(
     reportFailure(e, { where: "api-client" });
     throw e;
   }
-  if (method !== "GET") noteSave();
+  if (method !== "GET") {
+    noteSave();
+    noteWrite(path);
+  }
   // Endpoints wrap payloads as { data: ... }; unwrap when present.
   //
   // Envelope-aware: the ~25 action endpoints wrapped with withResult() speak
@@ -704,6 +708,7 @@ export async function apiWithProgress<T = unknown>(
         reportReachable();
         onProgress?.(100);
         noteSave();
+        noteWrite(path);
         const data = (
           json && typeof json === "object" && "data" in json
             ? (json as { data: T }).data

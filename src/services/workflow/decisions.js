@@ -129,6 +129,19 @@ async function open(client, {
 }
 
 /**
+ * Who asked for the decision this record waits on, as its page and the Approvals
+ * list say it: the waiting task, or the record's own history when the task names
+ * nobody.
+ */
+async function askedBy(client, entityRef) {
+  const { rows } = await client.query(
+    "SELECT requested_by FROM approval_task WHERE entity_ref = $1 AND status = 'PENDING' ORDER BY created_at DESC LIMIT 1",
+    [entityRef],
+  );
+  return (rows[0] && rows[0].requested_by) || require("../../modules/notification/notification.repo").requesterFor(client, entityRef);
+}
+
+/**
  * The module's own route decided it. Closes the pending task(s) for the record
  * and tells the requester, with the reason when it was refused.
  *
@@ -180,4 +193,4 @@ async function cancel(client, entityRef, note = "Closed because the request was 
   return require("./executor").closeForEntity(client, entityRef, { note });
 }
 
-module.exports = { open, askToUnlock, settle, cancel, recordUrl };
+module.exports = { open, askToUnlock, askedBy, settle, cancel, recordUrl };

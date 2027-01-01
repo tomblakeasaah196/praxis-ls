@@ -1,12 +1,17 @@
 /**
  * A procedure's text is never lost by a button (Empower QA HIR-04), is edited
  * as text and not as code (HIR-49), and its details can be put right (HIR-22).
+ * The row opens the procedure and carries no button; everything is on its page,
+ * for the same people as before (APP-51).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
-import { SopDocumentModal } from "./sops";
+import { apiClientMock, authContextMock, pageOf } from "@/test/screen-harness";
+import { menuOf, showAs, where } from "@/test/record-page";
+import { rowOffers } from "@/test/register-row";
+import { ProcedurePage } from "./procedure-page";
+import { SopsPage } from "./sops";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
@@ -33,7 +38,20 @@ const SOP = {
   ai_generated: true,
   ai_model: "claude-something",
 };
-const open = () => renderScreen(<SopDocumentModal sopId="s1" onClose={() => undefined} />, {});
+const SCREENS = { "/hr/training": <SopsPage view="procedures" />, "/hr/training/procedures/:procedureId": <ProcedurePage /> };
+const LIST = {
+  "/sops": pageOf([SOP], { all: 3, active: 2, archived: 1, unwritten: 1 }),
+  "/sops/summary": { total: 3, active: 2, drafted: 2, categories: ["Customs"] },
+};
+const EVERYTHING = ["create", "edit", "approve", "delete"];
+const open = (actions = EVERYTHING, path = "/hr/training/procedures/s1") => showAs({ actions: { "MOD-16": actions } }, path, LIST, SCREENS);
+const page = () => screen.findByRole("heading", { level: 1, name: SOP.title });
+/** An act behind the three dots. */
+async function choose(name: string) {
+  await page();
+  await menuOf("Procedure actions");
+  await userEvent.click(screen.getByRole("menuitem", { name }));
+}
 
 beforeEach(() => {
   Object.values(m).forEach((f) => f.mockReset().mockResolvedValue(SOP));
@@ -42,7 +60,7 @@ beforeEach(() => {
 describe("the text of a procedure", () => {
   it("asks before a redraft replaces it, and sends nothing when the answer is no", async () => {
     open();
-    await userEvent.click(await screen.findByRole("button", { name: "Redraft with AI" }));
+    await choose("Redraft with AI");
     await userEvent.click(await screen.findByRole("button", { name: "Redraft with AI" }));
     const ask = await screen.findByRole("alertdialog").catch(() => screen.findByText("Replace the text with a new draft?"));
     expect(ask).toBeInTheDocument();
@@ -64,7 +82,7 @@ describe("the text of a procedure", () => {
     // A redraft lands: the box used to open on the old text, and saving it put
     // the old text back over the new.
     m.get.mockResolvedValue({ ...SOP, body_md: "## Purpose\nThe new draft." });
-    await userEvent.click(await screen.findByRole("button", { name: "Redraft with AI" }));
+    await choose("Redraft with AI");
     await userEvent.click(await screen.findByRole("button", { name: "Redraft with AI" }));
     await userEvent.click(await screen.findByRole("button", { name: "Replace the Text" }));
     expect(await screen.findByText("The new draft.")).toBeInTheDocument();
@@ -98,11 +116,12 @@ describe("the versions of a procedure", () => {
     m.version.mockResolvedValue(two);
     m.get.mockImplementation(async (id: string) => (id === "s2" ? two : { ...SOP, versions: [V(1, true)] }));
     open();
-    await userEvent.click(await screen.findByRole("button", { name: "New Version" }));
+    await choose("New Version");
     expect(screen.queryByRole("group", { name: "Versions" })).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: "Start Version 2" }));
     await waitFor(() => expect(m.version).toHaveBeenCalledWith("s1", { effective_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
     const all = await screen.findByRole("group", { name: "Versions" });
+    expect(where()).toBe("/hr/training/procedures/s2");
     expect(within(all).getByRole("button", { name: /Version 2.*In Force/ })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -115,8 +134,8 @@ describe("the versions of a procedure", () => {
     open();
     await userEvent.click(await screen.findByRole("button", { name: "Version 1" }));
     expect(await screen.findByText("The old words.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "New Version" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
+    expect(await menuOf("Procedure actions")).toEqual(["Make PDF"]);
   });
 });
 
@@ -133,10 +152,9 @@ describe("the rest of a procedure", () => {
 
   it("can be archived after asking", async () => {
     open();
-    await userEvent.click(await screen.findByRole("button", { name: "Archive" }));
+    await choose("Archive");
     expect(m.archive).not.toHaveBeenCalled();
-    const buttons = await screen.findAllByRole("button", { name: "Archive" });
-    await userEvent.click(buttons[buttons.length - 1]);
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Archive" }));
     await waitFor(() => expect(m.archive).toHaveBeenCalledWith("s1"));
   });
 
@@ -145,5 +163,47 @@ describe("the rest of a procedure", () => {
     open();
     await userEvent.click(await screen.findByRole("button", { name: "Make It Again" }));
     await waitFor(() => expect(m.render).toHaveBeenCalledWith("s1"));
+  });
+});
+
+describe("the register of procedures", () => {
+  it("opens the procedure from its row, which carries no button", async () => {
+    open([], "/hr/training?view=procedures");
+    const row = await rowOffers(SOP.title);
+    expect(row.buttons).toEqual([]);
+    await userEvent.click(row.open);
+    expect(await page()).toBeInTheDocument();
+    expect(where()).toBe("/hr/training/procedures/s1");
+    expect(screen.getByText("Every container is checked.")).toBeInTheDocument();
+  });
+
+  it("counts what is active, archived and not written yet", async () => {
+    open([], "/hr/training?view=procedures");
+    for (const total of ["Procedures: 3", "Active: 2", "Not Written Yet: 1", "Archived: 1"])
+      expect(await screen.findByRole("button", { name: total })).toBeInTheDocument();
+  });
+});
+
+describe("who is offered what on the page", () => {
+  const unwritten = { body_md: null };
+  const filed = { pdf_vault_id: "d1" };
+  const archived = { is_active: false };
+  it.each([
+    ["a reader", {}, [], [], []],
+    ["edit", {}, ["edit"], ["Edit Details", "Edit Text"], ["New Version", "Redraft with AI"]],
+    ["edit, signed", { signed: true }, ["edit"], ["Edit Details"], ["New Version"]],
+    ["edit, not written yet", unwritten, ["edit"], ["Draft with AI", "Edit Details"], ["Write Text"]],
+    ["approve", {}, ["approve"], ["Make PDF"], []],
+    ["approve, already filed", filed, ["approve"], ["View"], ["Print"]],
+    ["delete", {}, ["delete"], [], ["Archive"]],
+    ["edit, archived", archived, ["edit"], ["Restore"], []],
+    ["a reader, archived and filed", { ...archived, ...filed }, [], ["View"], ["Print"]],
+  ])("%s", async (_what, over, actions, shown, dots) => {
+    m.get.mockResolvedValue({ ...SOP, ...over });
+    open(actions);
+    await page();
+    const all = ["Draft with AI", "Make PDF", "Restore", "View", "Edit Details", "Edit Text"];
+    expect(all.filter((name) => screen.queryByRole("button", { name }))).toEqual(shown);
+    expect(await menuOf("Procedure actions")).toEqual(dots);
   });
 });

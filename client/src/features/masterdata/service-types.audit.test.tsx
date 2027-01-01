@@ -610,6 +610,37 @@ describe("ST-19 · cards on a phone", () => {
   });
 });
 
+describe("OPS-19 · a link to an archived service opens that service", () => {
+  const ST_OLD = "33333333-aaaa-4aaa-8aaa-333333333333";
+  const old = { is_active: false, key: "RAIL_OLD", name_en: "Rail freight", name_fr: "Fret ferroviaire" };
+  const all = {
+    "/service-types": (path: string) => [svc(ST_ID), svc(ST_B), ...(path.includes("includeInactive=1") ? [svc(ST_OLD, old)] : [])],
+    [`/service-types/${ST_OLD}/360`]: dossier360(ST_OLD, { service_type: svc(ST_OLD, old) }),
+  };
+  const box = () => screen.getByRole("checkbox", { name: "Show archived" });
+
+  it("shows the archived ones to find it, and lets them be hidden again", async () => {
+    const user = userEvent.setup();
+    renderScreen(shell(READER, <ServiceTypesPage />), { routes: routes(all), path: `/?focus=${ST_OLD}` });
+    expect(await screen.findByRole("heading", { name: "Rail freight" })).toBeInTheDocument();
+    expect(box()).toBeChecked();
+    expect(screen.queryByRole("heading", { name: "Sea freight" })).toBeNull();
+
+    await user.click(box());
+    expect(await screen.findByRole("heading", { name: "Sea freight" })).toBeInTheDocument();
+    expect(box()).not.toBeChecked();
+  });
+
+  it("looks no further for one that is not archived, nor for one that is gone", async () => {
+    const { unmount } = renderScreen(shell(READER, <ServiceTypesPage />), { routes: routes(all), path: `/?focus=${ST_B}` });
+    expect(await screen.findByRole("heading", { name: "Air freight" })).toBeInTheDocument();
+    expect(box()).not.toBeChecked();
+    unmount();
+    renderScreen(shell(READER, <ServiceTypesPage />), { routes: routes(all), path: "/?focus=44444444-aaaa-4aaa-8aaa-444444444444" });
+    expect(await screen.findByRole("heading", { name: "Sea freight" })).toBeInTheDocument();
+  });
+});
+
 describe("X-02 · a search moves the pane to its first result", () => {
   it("opens the first result when the picked service leaves the results", async () => {
     const user = userEvent.setup();

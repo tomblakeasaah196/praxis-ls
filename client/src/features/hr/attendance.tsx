@@ -14,6 +14,9 @@ import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
+import { MoreMenu } from "@/components/ui/more-menu";
+import { DropdownItem } from "@/components/ui/dropdown-menu";
+import { SearchField } from "@/components/ui/search-field";
 import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -23,7 +26,6 @@ import { AttendanceMapTab } from "./attendance-map";
 import { periodRange, type Period } from "./attendance-period";
 import { SitePill } from "./attendance-site-pill";
 import { useResource, useListPaged, errMsg, useRefresh } from "@/lib/use-resource";
-import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { dateFmt, dateTimeFmt, distanceFmt, num, timeFmt, todayISO } from "@/lib/format";
@@ -168,29 +170,6 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
         </span>
       ),
     },
-    ...(can("approve")
-      ? [
-          {
-            key: "_a",
-            label: "",
-            render: (r: api.AttendanceRow) => (
-              <div className="flex justify-end gap-1">
-                <Button size="sm" loading={busy === r.attendance_id} onClick={() => decide(r, "APPROVED")}>
-                  {tr("Approve")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy === r.attendance_id}
-                  onClick={() => decide(r, "REJECTED")}
-                >
-                  {tr("Reject")}
-                </Button>
-              </div>
-            ),
-          },
-        ]
-      : []),
   ];
 
   return (
@@ -206,6 +185,20 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
         error={queue.error}
         loading={queue.loading}
         rowKey={(r) => r.attendance_id}
+        rowAction={(r) =>
+          can("approve") && (
+            <>
+              <Button size="sm" loading={busy === r.attendance_id} onClick={() => void decide(r, "APPROVED")}>
+                {tr("Approve")}
+              </Button>
+              <MoreMenu label={tv("Actions for {{name}}", { name: r.employee_name || tr("this clock-in") })} disabled={busy === r.attendance_id}>
+                <DropdownItem destructive onSelect={() => void decide(r, "REJECTED")}>
+                  {tr("Reject")}
+                </DropdownItem>
+              </MoreMenu>
+            </>
+          )
+        }
       />
     </div>
   );
@@ -219,9 +212,9 @@ function AttendanceLog({ date }: { date: string }) {
    * simply not there and nothing said so. The search is the server's, for the
    * same reason: it has to find the person on page three.
    */
-  const [term, setTerm] = React.useState("");
+  const [typed, setTyped] = React.useState("");
+  const q = typed.trim();
   const [page, setPage] = React.useState(0);
-  const q = useDebounced(term.trim(), 300);
   React.useEffect(() => setPage(0), [date, q]);
   const log = useListPaged<api.AttendanceRow>("/attendance", { page, pageSize: PAGE_SIZE, date, q }, { poll: pollFor(date) });
   /*
@@ -319,22 +312,6 @@ function AttendanceLog({ date }: { date: string }) {
         </span>
       ),
     },
-    ...(can("edit")
-      ? [
-          {
-            key: "_a",
-            label: "",
-            render: (r: api.AttendanceRow) =>
-              r.clock_out_at ? (
-                <div className="flex justify-end">
-                  <Button size="sm" variant="outline" onClick={() => setReopening(r)}>
-                    {tr("Reopen")}
-                  </Button>
-                </div>
-              ) : null,
-          },
-        ]
-      : []),
   ];
   return (
     <div>
@@ -345,16 +322,7 @@ function AttendanceLog({ date }: { date: string }) {
         {tr("Clock-ins")} <ZoneNote timeZone={log.rows?.[0]?.timezone} />
       </h2>
       {(q || log.loading || log.total > 0) && (
-        <div className="mb-3">
-          <Input
-            type="search"
-            aria-label={tr("Search clock-ins")}
-            placeholder={tr("Search")}
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            className="w-full sm:w-64"
-          />
-        </div>
+        <SearchField value={typed} onChange={setTyped} label={tr("Search clock-ins")} placeholder={tr("Search by name…")} className="mb-3 sm:max-w-sm" />
       )}
       <DataList
         columns={cols}
@@ -362,6 +330,13 @@ function AttendanceLog({ date }: { date: string }) {
         error={log.error}
         loading={log.loading}
         rowKey={(r) => r.attendance_id}
+        rowAction={(r) =>
+          can("edit") && r.clock_out_at ? (
+            <Button size="sm" variant="outline" onClick={() => setReopening(r)}>
+              {tr("Reopen")}
+            </Button>
+          ) : null
+        }
         empty={
           q
             ? { title: tr("No clock-in matches that.") }
