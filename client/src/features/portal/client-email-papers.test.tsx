@@ -106,10 +106,10 @@ describe("Match, in the Add Document window", () => {
     const onAdded = vi.fn();
     const onClose = vi.fn();
     as(
-      <AddDocumentModal kind="client" partyId="c1" isClient typeOptions={types} canAttach received={paper(1)} initialTypeId={LICENCE} onClose={onClose} onAdded={onAdded} />,
+      <AddDocumentModal kind="client" partyId="c1" partyName="Ama Trading" isClient typeOptions={types} canAttach received={paper(1)} initialTypeId={LICENCE} onClose={onClose} onAdded={onAdded} />,
       ["view", "create", "edit"],
     );
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", { name: "Add Document for Ama Trading" });
     expect(within(dialog).getByText("paper 1.pdf")).toBeInTheDocument();
     expect(within(dialog).queryByText("Document File")).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /Add Another/ })).toBeNull();
@@ -123,7 +123,7 @@ describe("Match, in the Add Document window", () => {
 
   it("a file nobody could guess the type of is not matched until somebody says", async () => {
     as(
-      <AddDocumentModal kind="client" partyId="c1" isClient typeOptions={types} canAttach received={paper(1)} onClose={vi.fn()} onAdded={vi.fn()} />,
+      <AddDocumentModal kind="client" partyId="c1" partyName="Ama Trading" isClient typeOptions={types} canAttach received={paper(1)} onClose={vi.fn()} onAdded={vi.fn()} />,
       ["view", "create", "edit"],
     );
     const dialog = await screen.findByRole("dialog");
