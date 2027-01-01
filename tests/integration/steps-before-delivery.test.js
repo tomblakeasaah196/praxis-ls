@@ -140,8 +140,9 @@ d("a delivery note waits for the steps that hand its goods over (real Postgres)"
     await refused(() => let_(CEO, "  "), { code: "VALIDATION_ERROR", details: { reason: [expect.any(String)] } });
 
     expect(await let_(CEO, "The truck is at the gate")).toMatchObject({ status: "DRAFT", steps_left: [], let_through_reason: "The truck is at the gate" });
-    const { paperHistory } = require("../../src/modules/operations/_shared/paper-history");
+    const { paperHistory, fileHistory } = require("../../src/modules/operations/_shared/paper-history");
     expect(await paperHistory(c, { prefix: "delivery_note", id })).toContainEqual(expect.objectContaining({ what: "LET_THROUGH", note: "The truck is at the gate" }));
+    expect(await fileHistory(c, { id: dossierId })).toContainEqual(expect.objectContaining({ what: "NOTE_LET_THROUGH", note: "The truck is at the gate" }));
     expect((await one("SELECT after_json FROM ledger_seen WHERE action = 'dossier.delivery_let_through' AND entity_ref = $1", [`dossier:${dossierId}`])).after_json)
       .toMatchObject({ delivery_note_id: id, reason: "The truck is at the gate", steps: ["TRANSPORT_ORDER", "DOCS_VERIFIED", "TRUCK_ASSIGNED"] });
     expect(await submit(id)).toMatchObject({ status: "ISSUED" });

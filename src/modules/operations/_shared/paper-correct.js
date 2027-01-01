@@ -1,5 +1,5 @@
 /**
- * Correct This Paper, on a paper of an operations file: the transit order and
+ * A signed paper corrected as its next version, on a paper of an operations file: the transit order and
  * the delivery note (SIG-01, owner decision D4 of 26/12/2026: a signed paper is
  * locked, a correction is a new version both sides sign again, and the old one
  * shows as replaced).

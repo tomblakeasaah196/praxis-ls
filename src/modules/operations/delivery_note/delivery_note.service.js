@@ -26,6 +26,7 @@ const events = require("./delivery_note.events");
 // which document field", so the two cannot drift when a column is added.
 const prefillShared = require("../_shared/dossier-prefill");
 const answer = require("../_shared/paper-answer");
+const fileFacts = require("../_shared/file-facts");
 const { paperApproval } = require("../_shared/paper-approval");
 const { paperCorrection } = require("../_shared/paper-correct");
 const { paperSignature } = require("../_shared/paper-signature");
@@ -102,20 +103,16 @@ const approval = paperApproval({
 });
 
 /**
- * Correct This Paper: the next version, for both sides to sign again (SIG-01).
- * It is for a note the client has signed. Until then an approved one is unlocked
- * (`unlocking`), under the number and the version it has.
+ * A note the client has signed is corrected as its next version, for both sides
+ * to sign again (SIG-01). Until then an approved one is unlocked (`unlocking`),
+ * under the number and the version it has.
  */
-const correct = paperCorrection({
+const nextVersion = paperCorrection({
   prefix: "delivery_note",
   name: "delivery note",
   moduleKey: events.MODULE,
   from: ["DELIVERED"],
-  refused: {
-    DRAFT: "This delivery note is still a draft: change it as it is.",
-    ISSUED: "The client has not signed this delivery note yet. Use Request Unlock to correct it.",
-    CANCELLED: "This delivery note was cancelled. Prepare a new one.",
-  },
+  refused: rules.NOT_CORRECTED,
   // Who received it, and what they noted, is what the next version is signed for.
   again: { received_by_name: null, received_at: null, signature_vault_id: null, signature_request_id: null, reservations: null, proof_kind: null, proof_vault_id: null, proof_reason: null },
   // One of two people on their side has signed: it is no longer unlocked, so it is corrected.
@@ -126,6 +123,22 @@ const correct = paperCorrection({
   read: (client, id) => get(client, id),
   fileOpen: (client, dossierId) => approval.assertFileOpen(client, dossierId),
 });
+
+/**
+ * Correct a signed note, in the transit order's own way (APP-50): opened and
+ * changed by one save, so a correction that is refused leaves the signed note as
+ * it was. Who opened it, and why, stands on the draft like any other unlocking.
+ */
+async function correct(client, { id, reason, patch = {}, lines = null, containers = null, actor = {} }) {
+  await atomically(client, async () => {
+    await nextVersion(client, { id, reason, actor });
+    await repo.update(client, id, {
+      unlocked_at: new Date(), unlock_reason: String(reason).trim(), unlocked_by: await resolveActorId(client, actor.user_id),
+    });
+    if (lines || containers || Object.keys(patch).length) await update(client, { id, patch, lines, containers, actor });
+  });
+  return get(client, id);
+}
 
 /* ── helpers ────────────────────────────────────────────────────────────── */
 
@@ -271,7 +284,7 @@ async function replaceContainers(client, { id, dossierId, containers }) {
 
 /* ── reads ──────────────────────────────────────────────────────────────── */
 
-async function get(client, id) {
+async function get(client, id, { lang = "en" } = {}) {
   const dn = await repo.getFull(client, id);
   if (!dn) return null;
   const { lines, containers } = await cargoOf(client, id);
@@ -292,6 +305,7 @@ async function get(client, id) {
     out_for_signature: toSign && !dn.client_refusal ? await signature.asked(client, id) : null,
     lines,
     containers,
+    ...(await fileFacts.forPage(client, { snapshot: dn.shipment_details_snapshot, dossierId: dn.dossier_id, lang, what: "delivery note" })),
     allowed_transitions: filePaper.transitionsOf(dn, rules.NEXT[dn.status]),
     issue_blockers: dn.status === "DRAFT" ? rules.issueBlockers(dn, { lines, containers }) : [],
     // And what its file has still to do first. Not on the note, so not a blank of its form.

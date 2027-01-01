@@ -24,6 +24,10 @@ const LEFT = [
   { code: "DUTIES_PAID", label_en: "Duties paid", label_fr: "Droits payés" },
   { code: "CARRIER_RELEASE", label_en: "Carrier release", label_fr: "Mainlevée de la compagnie" },
 ];
+const SHIPMENT = {
+  dossier: { dossier_id: "d-1", ref: "SBX-1" }, field_set: null, facets: {}, facet_order: [], route_label: "Antwerp to Douala", groups: [],
+  containers: { enabled: false, lines: [] }, completeness: { total: 0, filled: 0, missing_required: [], is_complete: false },
+};
 const DRAFT = {
   delivery_note_id: "dn-1", dossier_id: "d-1", dossier_ref: "SBX-1", status: "DRAFT", approval_state: null, consignee: "A client", address: "Gate 4",
   allowed_transitions: ["ISSUED", "CANCELLED"], issue_blockers: [], containers: [], lines: [], steps_left: LEFT,
@@ -35,7 +39,7 @@ function show(note: object = {}, { isCeo = false } = {}) {
     <ShellContext.Provider value={{ access, ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {} } as never}>
       <DeliveryNote360Page />
     </ShellContext.Provider>,
-    { routes: { "/delivery-notes/dn-1": { ...DRAFT, ...note } }, path: "/operations/delivery-notes/dn-1", pattern: "/operations/delivery-notes/:noteId" },
+    { routes: { "/delivery-notes/dn-1": { ...DRAFT, ...note }, "/operations/d-1/shipment-details": SHIPMENT }, path: "/operations/delivery-notes/dn-1", pattern: "/operations/delivery-notes/:noteId" },
   );
 }
 const held = async () => (await screen.findByText("The goods cannot leave yet.")).closest("[role]") as HTMLElement;

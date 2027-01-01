@@ -3,7 +3,8 @@
  *
  * Confirm Delivery asks how it was confirmed: the copy they signed, a message
  * from them, or nothing yet. Without the signed copy the note reads "Delivered,
- * Not Signed", and Add Signed Copy finishes it when the copy comes back.
+ * Not Signed", and Client Signed on Paper finishes it when the copy comes back,
+ * in the words of the transit order (APP-50).
  *
  * The file is uploaded first and the note moves after, so a file that will not
  * send never leaves a note delivered without its proof.
@@ -209,7 +210,7 @@ export function AddSignedCopyDialog({ note, onClose, onDone }: { note: api.Deliv
   };
 
   return (
-    <Dialog open onClose={onClose} title={tr("Add Signed Copy")} description={note.ref || undefined}>
+    <Dialog open onClose={onClose} title={tr("Record the Client's Signature")} description={note.ref || undefined}>
       <form onSubmit={submit} className="space-y-4">
         <SignedCopyField
           copy={copy}
@@ -224,7 +225,7 @@ export function AddSignedCopyDialog({ note, onClose, onDone }: { note: api.Deliv
         </Field>
         <Reservations value={reservations} onChange={setReservations} />
         {act.error ? <ErrorState message={act.error} /> : null}
-        <FormButtons busy={act.busy} disabled={!copy.ready || act.busy} onCancel={onClose} saveLabel={tr("Add Signed Copy")} />
+        <FormButtons busy={act.busy} disabled={!copy.ready || act.busy} onCancel={onClose} saveLabel={tr("Record Signature")} />
       </form>
     </Dialog>
   );

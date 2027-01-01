@@ -60,6 +60,14 @@ export function pickedContainers(note: api.DeliveryNote | undefined): api.Delive
 export const boxCount = (picked: api.DeliveryNoteContainer[]): number =>
   picked.reduce((n, c) => n + (c.dossier_container_line_id ? Number(c.qty) || 1 : 1), 0);
 
+/**
+ * Corrected as its next version, which both sides sign again (SIG-01), and not
+ * only opened: the client has signed it, or has the goods. So is a draft that
+ * somebody signed all the same, which nothing else can change.
+ */
+export const becomesNextVersion = (n: Pick<api.DeliveryNote, "status" | "paper" | "client_signature">): boolean =>
+  n.status === "DELIVERED" || (n.status === "DRAFT" && Boolean(n.paper?.signed)) || (n.status === "ISSUED" && Boolean(n.client_signature));
+
 /** The step a note is at, of the four its page shows. A cancelled one is on none. */
 export function noteStep(n: Pick<api.DeliveryNote, "status" | "approval_state" | "awaits_our_signature">): "PREPARE" | "APPROVE" | "SEND" | "SIGNED" | null {
   if (n.status === "CANCELLED") return null;

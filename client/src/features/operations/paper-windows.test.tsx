@@ -431,13 +431,13 @@ describe("what a delivery note offers", () => {
 
   it("delivered without a signature, the signed copy is the step, and they may still sign online (BIL-10)", async () => {
     note({ status: "DELIVERED", proof: "NONE", allowed_transitions: [], ...SENT });
-    expect(offered()).toEqual(["Add Signed Copy", "View", "Delivery note actions"]);
+    expect(offered()).toEqual(["Client Signed on Paper", "View", "Delivery note actions"]);
     expect(await menu("Delivery note actions")).toEqual(["Send Again", "Print", "History"]);
     cleanup();
     // Confirmed before anybody was asked how: offered, never pressed.
     note({ status: "DELIVERED", proof: null, allowed_transitions: [], ...SENT });
     expect(offered()).toEqual(["View", "Delivery note actions"]);
-    expect(await menu("Delivery note actions")).toEqual(["Send the Signed Copy", "Add Signed Copy", "Print", "History"]);
+    expect(await menu("Delivery note actions")).toEqual(["Send the Signed Copy", "Client Signed on Paper", "Print", "History"]);
   });
 
   it("asks why before it opens an approved one, and changes nothing by itself", async () => {

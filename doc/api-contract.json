@@ -4823,6 +4823,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/operations/:id/history": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/operations/:id/itinerary": {
       "auth": true,
       "rbac": true,
