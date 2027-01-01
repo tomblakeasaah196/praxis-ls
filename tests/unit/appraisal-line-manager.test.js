@@ -88,3 +88,43 @@ describe("when scoring starts", () => {
     expect(n).toMatchObject({ title: "Rate your team", body: "3 people in your team are waiting for your ratings for First Half 2027.", about: { variant: "manager", count: 3 } });
   });
 });
+
+describe("when somebody answers their review", () => {
+  it("HR opens the review from the alert, and a manager with no right on Appraisals opens My HR", async () => {
+    jest.spyOn(require("../../src/modules/notification/notification.repo"), "recipientsWithPermission").mockResolvedValue(["user-hr", "user-hr2"]);
+    mockNotifyMany.mockClear();
+    const client = { query: jest.fn(async () => ({ rows: [{ user_id: "user-own" }] })) };
+    const review = { appraisal_review_id: "rv1", employee_id: "own", employee_name: "Test Person", cycle_name: "First Half 2027", submitted_by: "user-boss" };
+    expect(await notify.tellResponded(client, { review, agree: false, comment: "The dates are wrong", actor: { user_id: "user-own" } })).toBe(3);
+    expect(mockNotifyMany.mock.calls.map(([, users, n]) => [users, n.url])).toEqual([
+      [["user-hr", "user-hr2"], "/hr/appraisals/rv1"],
+      [["user-boss"], "/workspace/my-hr?tab=reviews"],
+    ]);
+    // Somebody of HR who also submitted it is told once.
+    mockNotifyMany.mockClear();
+    await notify.tellResponded(client, { review: { ...review, submitted_by: "user-hr" }, agree: true, actor: { user_id: "user-own" } });
+    expect(mockNotifyMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the reward of a rating, on the review", () => {
+  const controller = require("../../src/modules/hr/appraisal/appraisal.controller");
+  const review = require("../../src/modules/hr/appraisal/appraisal.review");
+  const read = async (grants) => {
+    jest.spyOn(review, "getReview").mockResolvedValue({ appraisal_review_id: "rv1", lines: [{ appraisal_id: "a1", rating: 4 }] });
+    mockGrants.mockResolvedValue([Object.fromEntries(grants.map((g) => [g, true]))]);
+    const earnings = { query: async () => ({ rows: [{ source_ref: "appraisal:a1", amount: "50000.00", status: "PENDING", period_code: "2027-01", label: null }] }) };
+    const req = { user: { user_id: "u1", role_ids: ["r"] }, params: { reviewId: "rv1" }, mayRate: true, identityDb: (fn) => fn({}), tenantDb: (fn) => fn(earnings) };
+    let body = null;
+    await controller.getReview(req, { json: (b) => { body = b; } }, (err) => { throw err; });
+    return body.data.lines[0];
+  };
+
+  it("is read by whoever reads the Ratings list", async () => {
+    expect(await read(["can_read"])).toMatchObject({ reward_amount: 50000, reward_status: "PENDING", reward_month: "2027-01" });
+  });
+
+  it("is not told to a line manager who only rates", async () => {
+    expect(await read([])).toEqual({ appraisal_id: "a1", rating: 4 });
+  });
+});

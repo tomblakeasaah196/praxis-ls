@@ -18,6 +18,8 @@
  * shown; the first one they may open is.
  */
 import { tr } from "@/lib/i18n";
+import { useSearchParams } from "react-router-dom";
+import { tabStep } from "@/lib/pressed-tab";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useCanUseModule } from "@/lib/route-access";
 
@@ -44,7 +46,12 @@ function useViews<T extends string>(
   fallback: T,
   options: Option<T>[],
 ): ViewState<T> {
-  const [raw, setView] = useUrlTab<T>(tabs, fallback, VIEW_PARAM);
+  const [raw] = useUrlTab<T>(tabs, fallback, VIEW_PARAM);
+  const [, setParams] = useSearchParams();
+  // Each view is a list of its own: the search, the filters and the page of the one left stay behind.
+  const setView = (next: T) => {
+    if (next !== raw) setParams(next === fallback ? {} : { [VIEW_PARAM]: next }, tabStep());
+  };
   const open = options.filter((o) => o.allowed);
   const view = open.some((o) => o.value === raw) ? raw : open[0]?.value ?? raw;
   const shown = open.length > 1 ? open.map(({ value, label }) => ({ value, label })) : [];

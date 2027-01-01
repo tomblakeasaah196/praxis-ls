@@ -1,32 +1,46 @@
 /**
  * Discipline as one tab (tracker I-07, 4 Dec 2026): the query, the employee's
  * answer and the sanction in one place, and the old Queries and Sanctions
- * addresses landing on it.
+ * addresses landing on it. Since 01/2027 a case is a page of its own (APP-51):
+ * the row opens it, and every decision is on it.
  */
-import { describe, it, expect, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { optionsOf } from "@/test/choose";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { apiClientMock, renderScreen } from "@/test/screen-harness";
-import { DisciplinePage } from "./discipline";
+import { authContextMock } from "@/test/screen-harness";
+// Before the helpers that load the app: the mocks below are built from it.
+import { recordingClientMock, sent } from "@/test/recording-client";
+import { menuOf, showAs, where } from "@/test/record-page";
+import { rowOffers } from "@/test/register-row";
 import { sectionsOf } from "@/app/layout/areas";
 
-/** What the screen sent: the harness answers a path, it does not record it. */
-const sent: { path: string; method: string; body?: unknown }[] = [];
-vi.mock("@/lib/api-client", async () => {
-  const m = await apiClientMock();
-  return {
-    ...m,
-    tenant: (path: string, o: { method?: string; body?: unknown } = {}) => {
-      if (o.method) sent.push({ path, method: o.method, body: o.body });
-      return m.tenant(path);
-    },
-  };
-});
+vi.mock("@/lib/api-client", async () => recordingClientMock());
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+
+import { DisciplinePage } from "./discipline";
+import { DisciplineCasePage } from "./discipline-case";
+
 const sentTo = (path: string) => sent.find((c) => c.path === path)?.body;
+beforeEach(() => {
+  sent.length = 0;
+});
+
+const SCREENS = { "/hr/discipline": <DisciplinePage />, "/hr/discipline/:caseId": <DisciplineCasePage /> };
+const EVERYTHING = ["create", "edit", "approve"];
+const pageOfCase = () => screen.findByRole("heading", { level: 1, name: "Ngo Marie" });
+/** The person's file and its End Employment are another module's. */
+const show = (path: string, routes: Record<string, unknown>, actions = EVERYTHING) =>
+  showAs({ actions: { "MOD-71": actions, "MOD-02": ["edit"] } }, path, routes, SCREENS);
+const button = (name: string) => screen.queryByRole("button", { name });
+async function choose(name: string) {
+  const user = userEvent.setup();
+  await menuOf("Case actions");
+  await user.click(screen.getByRole("menuitem", { name }));
+}
 
 const ROUTES = {
   "/hr/discipline/summary": {
@@ -59,13 +73,13 @@ const ROUTES = {
   },
 };
 
-function open(path = "/hr/discipline") {
-  renderScreen(<DisciplinePage />, { routes: ROUTES, path });
+function open(path = "/hr/discipline", actions?: string[]) {
+  show(path, ROUTES, actions);
   return userEvent.setup();
 }
 
 describe("Discipline", () => {
-  it("lists queries and sanctions together, what needs HR first", async () => {
+  it("lists queries and sanctions together", async () => {
     open();
     // DataList draws the table and the phone cards, so each row appears twice.
     expect((await screen.findAllByText("Ngo Marie")).length).toBeGreaterThan(0);
@@ -75,14 +89,28 @@ describe("Discipline", () => {
     expect(screen.getAllByText("To Decide").length).toBeGreaterThan(0);
   });
 
-  it("opens the case with the employee's answer, and sanctions from it", async () => {
+  it("opens the case from its row, which carries no button", async () => {
     const user = open();
-    await user.click((await screen.findAllByText("Ngo Marie"))[0]);
-    const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("The ferry was cancelled.")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Close Without Sanction" })).toBeInTheDocument();
+    const row = await rowOffers("Late arrivals");
+    expect(row.buttons).toEqual([]);
+    await user.click(row.open);
+    expect(await pageOfCase()).toBeInTheDocument();
+    expect(where()).toBe("/hr/discipline/query-q1");
+  });
 
-    await user.click(within(dialog).getByRole("button", { name: "Sanction" }));
+  it("filters on a total, and counts what is open", async () => {
+    const user = open();
+    await user.click(await screen.findByRole("button", { name: "To Decide: 1" }));
+    expect(screen.getByRole("button", { name: "Open Cases: 2" })).toBeInTheDocument();
+  });
+
+  it("shows the employee's answer, and sanctions from it", async () => {
+    const user = open("/hr/discipline/query-q1");
+    expect(await screen.findByText("The ferry was cancelled.")).toBeInTheDocument();
+    expect(await menuOf("Case actions")).toEqual(["Close Without Sanction"]);
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("button", { name: "Sanction" }));
     const form = await screen.findByRole("dialog", { name: "Record Sanction" });
     // The employee and the reason come from the query: nothing to pick again.
     expect(within(form).getByDisplayValue("Ngo Marie")).toBeDisabled();
@@ -104,11 +132,10 @@ describe("Discipline", () => {
       [`/hr/queries/${Q}`]: detail,
       "/hr/sanctions": { hr_sanction_id: "s5" },
     } as Record<string, unknown>;
-    renderScreen(<DisciplinePage />, { routes, path: `/hr/discipline?query=${Q}` });
+    show(`/hr/discipline/query-${Q}`, routes);
     const user = userEvent.setup();
-    const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText("The ferry was cancelled.");
-    await user.click(within(dialog).getByRole("button", { name: "Sanction" }));
+    await screen.findByText("The ferry was cancelled.");
+    await user.click(screen.getByRole("button", { name: "Sanction" }));
     const form = await screen.findByRole("dialog", { name: "Record Sanction" });
 
     // What the server now says about the query, once the sanction is saved.
@@ -119,9 +146,8 @@ describe("Discipline", () => {
     };
     await user.click(within(form).getByRole("button", { name: "Record Sanction" }));
 
-    const reopened = await screen.findByRole("dialog", { name: "Ngo Marie" });
-    expect(await within(reopened).findByText("In Effect")).toBeInTheDocument();
-    expect(within(reopened).queryByRole("button", { name: "Sanction" })).toBeNull();
+    expect(await screen.findByText("In Effect")).toBeInTheDocument();
+    expect(button("Sanction")).toBeNull();
   });
 
   it("re-reads the case and the counts on every open, not from the 30-second cache", () => {
@@ -129,18 +155,59 @@ describe("Discipline", () => {
     // show the cached copy the app's client (staleTime 30 s) served on TEST.
     // This pins the option that fixes it, on both reads.
     const here = dirname(fileURLToPath(import.meta.url));
-    const src = readFileSync(resolve(here, "discipline.tsx"), "utf8");
-    expect(src).toMatch(/`\/hr\/sanctions\/\$\{id\}`\),\s*\[kind, id\],\s*\{ fresh: true \}/);
-    expect(src).toMatch(/tenant\("\/hr\/discipline\/summary"\), \[\], \{ fresh: true \}/);
+    const of = (file: string) => readFileSync(resolve(here, file), "utf8");
+    expect(of("discipline-case.tsx")).toMatch(/\[kind, id\],\s*\{ fresh: true \}/);
+    expect(of("discipline.tsx")).toMatch(/tenant\("\/hr\/discipline\/summary"\), \[\], \{ fresh: true \}/);
   });
 
-  it("opens a waiting suspension from a bell, with Approve and Decline", async () => {
-    open("/hr/discipline?sanction=s2");
-    const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("Absent without leave")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Approve" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Decline" })).toBeInTheDocument();
-    expect(within(dialog).getAllByText("Awaiting Approval").length).toBeGreaterThan(0);
+  it.each(["/hr/discipline/sanction-s2", "/hr/discipline?sanction=s2"])("opens a waiting suspension from an alert, today's or an old one: %s", async (link) => {
+    const user = open(link);
+    expect(await screen.findByText("Absent without leave")).toBeInTheDocument();
+    expect(where()).toBe("/hr/discipline/sanction-s2");
+    expect(screen.getAllByText("Awaiting Approval").length).toBeGreaterThan(0);
+
+    // Approve asks first, and says what it does.
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    const ask = within(await screen.findByRole("dialog", { name: "Approve this suspension?" }));
+    expect(sent).toEqual([]);
+    await user.click(ask.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(sentTo("/hr/sanctions/s2/approve")).toEqual({}));
+  });
+
+  it("asks why a sanction is rejected", async () => {
+    const user = open("/hr/discipline/sanction-s2");
+    await user.click(await screen.findByRole("button", { name: "Reject" }));
+    const ask = within(await screen.findByRole("dialog", { name: "Reject this sanction?" }));
+    await user.type(ask.getByRole("textbox"), "Speak to them first");
+    await user.click(ask.getByRole("button", { name: "Reject Sanction" }));
+    await waitFor(() => expect(sentTo("/hr/sanctions/s2/reject")).toEqual({ note: "Speak to them first" }));
+  });
+});
+
+/** The same rights as on the panel: a sanction is `create`, a query is closed and a
+ *  sanction lifted with `edit`, and one that waits is answered with `approve`. */
+describe("who is offered what", () => {
+  const query = { ...ROUTES["/hr/queries/q1"], status: "OPEN", response: null, due_at: "2026-12-06T09:00:00Z" };
+  const sanction = { ...ROUTES["/hr/sanctions/s2"], hr_query_id: null, basis: [] };
+  it.each([
+    ["an open query, to a reader", "query", query, [], [], []],
+    ["an open query, holding create", "query", query, ["create"], ["Sanction"], []],
+    ["an open query, holding edit", "query", query, ["edit"], ["Close Without Sanction"], ["Record Their Answer"]],
+    ["an open query, holding both", "query", query, ["create", "edit"], ["Sanction"], ["Close Without Sanction", "Record Their Answer"]],
+    ["a prepared warning, holding edit", "sanction", { ...sanction, status: "PROPOSED" }, ["edit"], [], []],
+    ["a prepared warning, holding create", "sanction", { ...sanction, status: "PROPOSED" }, ["create"], ["Review and Issue"], ["Drop Warning"]],
+    ["a waiting one, holding edit", "sanction", sanction, ["edit"], [], []],
+    ["a waiting one, holding approve", "sanction", sanction, ["approve"], ["Approve", "Reject"], []],
+    ["one in effect, holding approve", "sanction", { ...sanction, status: "ACTIVE" }, ["approve"], [], []],
+    ["one in effect, holding edit", "sanction", { ...sanction, status: "ACTIVE" }, ["edit"], [], ["Lift Sanction"]],
+    ["a dismissal in effect", "sanction", { ...sanction, type: "DISMISSAL", status: "ACTIVE" }, ["edit"], ["End Employment"], ["Lift Sanction"]],
+  ])("%s", async (_what, kind, record, actions, main, dots) => {
+    const read = kind === "query" ? "/hr/queries/x1" : "/hr/sanctions/x1";
+    show(`/hr/discipline/${kind}-x1`, { ...ROUTES, [read]: record }, actions);
+    await pageOfCase();
+    const all = ["Sanction", "Close Without Sanction", "Review and Issue", "Approve", "Reject", "End Employment"];
+    expect(all.filter((name) => button(name))).toEqual(main);
+    expect(await menuOf("Case actions")).toEqual(dots);
   });
 });
 
@@ -169,33 +236,29 @@ describe("a lateness case", () => {
   };
 
   function openCase(path: string, over: Record<string, unknown> = {}) {
-    sent.length = 0;
-    renderScreen(<DisciplinePage />, {
-      path,
-      routes: {
-        ...ROUTES,
-        [`/hr/queries/${Q}`]: waiting,
-        [`/hr/sanctions/${S1}/issue`]: { hr_sanction_id: S1, employee_id: E, type: "WARNING", status: "ACTIVE" },
-        [`/hr/sanctions/${S1}`]: prepared,
-        "/hr/sanctions": { hr_sanction_id: "s5", employee_id: E, type: "WARNING", status: "ACTIVE" },
-        ...over,
-      },
+    show(path, {
+      ...ROUTES,
+      [`/hr/queries/${Q}`]: waiting,
+      [`/hr/sanctions/${S1}/issue`]: { hr_sanction_id: S1, employee_id: E, type: "WARNING", status: "ACTIVE" },
+      [`/hr/sanctions/${S1}`]: prepared,
+      "/hr/sanctions": { hr_sanction_id: "s5", employee_id: E, type: "WARNING", status: "ACTIVE" },
+      ...over,
     });
     return userEvent.setup();
   }
 
   it("lists each late day with the time due, the clock-in and the minutes", async () => {
-    openCase(`/hr/discipline?query=${Q}`);
+    openCase(`/hr/discipline/query-${Q}`);
     const row = (await screen.findByText("08:25")).closest("tr") as HTMLElement;
     expect(row).toHaveTextContent("14 Dec 2026");
     expect(row).toHaveTextContent("08:00");
     expect(row).toHaveTextContent("25 minutes");
-    expect(screen.getByText("Weekly lateness, 14 Dec 2026 to 20 Dec 2026")).toBeInTheDocument();
+    expect(screen.getByText("Weekly lateness, 14 Dec 2026 to 20 Dec 2026", { selector: "span" })).toBeInTheDocument();
     expect(screen.queryByText("Stored in English.")).toBeNull();
   });
 
   it("asks why a sanction cannot wait while the employee can still answer", async () => {
-    const user = openCase(`/hr/discipline?query=${Q}`);
+    const user = openCase(`/hr/discipline/query-${Q}`);
     await user.click(await screen.findByRole("button", { name: "Sanction" }));
     const form = await screen.findByRole("dialog", { name: "Record Sanction" });
     await user.click(within(form).getByRole("button", { name: "Record Sanction" }));
@@ -207,8 +270,9 @@ describe("a lateness case", () => {
   });
 
   it("closing it waives the deduction too, unless HR says no (TIM-09)", async () => {
-    const user = openCase(`/hr/discipline?query=${Q}`);
-    await user.click(await screen.findByRole("button", { name: "Close Without Sanction" }));
+    const user = openCase(`/hr/discipline/query-${Q}`);
+    await pageOfCase();
+    await choose("Close Without Sanction");
     const form = await screen.findByRole("dialog", { name: "Close this query with no sanction?" });
     expect(within(form).getByRole("checkbox")).toBeChecked();
     await user.click(within(form).getByRole("button", { name: "Close Query" }));
@@ -216,8 +280,9 @@ describe("a lateness case", () => {
   });
 
   it("writes down an answer given on paper", async () => {
-    const user = openCase(`/hr/discipline?query=${Q}`);
-    await user.click(await screen.findByRole("button", { name: "Record Their Answer" }));
+    const user = openCase(`/hr/discipline/query-${Q}`);
+    await pageOfCase();
+    await choose("Record Their Answer");
     const form = await screen.findByRole("dialog", { name: "Record Their Answer" });
     await user.type(within(form).getByLabelText(/What They Said/), "My son was ill.");
     await user.click(within(form).getByRole("button", { name: "Save Answer" }));
@@ -225,7 +290,7 @@ describe("a lateness case", () => {
   });
 
   it("issues the warning Praxis prepared, with the queries and answers behind it in view", async () => {
-    const user = openCase(`/hr/discipline?sanction=${S1}`);
+    const user = openCase(`/hr/discipline/sanction-${S1}`);
     expect(await screen.findByText("Road works.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Review and Issue" }));
     const form = await screen.findByRole("dialog", { name: "Issue the Prepared Warning" });
@@ -235,8 +300,9 @@ describe("a lateness case", () => {
   });
 
   it("drops a prepared warning only with a reason", async () => {
-    const user = openCase(`/hr/discipline?sanction=${S1}`);
-    await user.click(await screen.findByRole("button", { name: "Drop Warning" }));
+    const user = openCase(`/hr/discipline/sanction-${S1}`);
+    await pageOfCase();
+    await choose("Drop Warning");
     const form = await screen.findByRole("dialog", { name: "Drop this warning?" });
     const send = within(form).getByRole("button", { name: "Drop Warning" });
     expect(send).toBeDisabled();

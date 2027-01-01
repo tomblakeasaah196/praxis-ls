@@ -12,6 +12,9 @@ import { kpiName } from "./kpi-names";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 
+export const APPRAISALS_LIST = "/hr/appraisals";
+export const reviewPath = (id: string): string => `${APPRAISALS_LIST}/${encodeURIComponent(id)}`;
+
 /** A review's state in words, for every screen that shows one (never the
  *  stored code "DISPUTED"). */
 export const REVIEW_STATUS_LABEL: Record<string, string> = {

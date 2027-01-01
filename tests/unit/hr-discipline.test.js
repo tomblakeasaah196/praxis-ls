@@ -218,7 +218,7 @@ describe("sanctioning from the query", () => {
     // Read inside the app: the kind and the reason, not the email's "sign in to read it".
     expect(opts.fr.body).toMatch(/^(Suspension|Rétrogradation|Licenciement|Amende)\. ./);
     expect(recipients).toEqual(["ceo-user"]); // the issuer is not asked to approve their own
-    expect(opts).toMatchObject({ priority: "HIGH", url: "/hr/discipline?sanction=s-1" });
+    expect(opts).toMatchObject({ priority: "HIGH", url: "/hr/discipline/sanction-s-1" });
   });
 
   test("the CEO's own dismissal takes effect at once, approved by the CEO", async () => {

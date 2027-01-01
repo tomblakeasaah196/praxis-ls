@@ -53,6 +53,43 @@ const LISTS = {
     totals: { all: 3, scheduled: 2, live: 0, done: 1, cancelled: 0 },
     held: { SCHEDULED: 2, DONE: 1, LIVE: 0 },
   },
+  "procedures, by where each stands": {
+    // The second version replaces the first, which is archived: one procedure, one row.
+    seed: async (c) => {
+      const add = (title, active, body, versionOf, no) => c.query(
+        `INSERT INTO sop_document (title, is_active, body_md, version_of, version_no)
+         VALUES ($1, $2, $3, $4, $5) RETURNING sop_document_id`, [title, active, body, versionOf, no]).then((r) => r.rows[0].sop_document_id);
+      const first = await add(`${MARK} one`, false, "Text", null, 1);
+      await add(`${MARK} one`, true, "Text", first, 2);
+      await add(`${MARK} two`, true, " ", null, 1);
+      await add(`${MARK} three`, false, "Text", null, 1);
+    },
+    page: listed("hr/sop_onboarding/sop_onboarding.service"),
+    by: "state",
+    totals: { all: 3, active: 2, archived: 1, unwritten: 1 },
+    held: { ACTIVE: 2, ARCHIVED: 1, UNWRITTEN: 1 },
+  },
+  "appraisal ratings, by their reward": {
+    seed: async (c) => {
+      const { rows: [who] } = await c.query(`INSERT INTO employee (full_name) VALUES ('${MARK} Person') RETURNING employee_id`);
+      const rate = (rating) => c.query(
+        "INSERT INTO appraisal (employee_id, period_code, rating) VALUES ($1, 'ZZ-2027', $2) RETURNING appraisal_id", [who.employee_id, rating]).then((r) => r.rows[0].appraisal_id);
+      const reward = (id, status) => c.query(
+        "INSERT INTO employee_earning (employee_id, period_code, amount, source_ref, status) VALUES ($1, '2027-01', 1000, $2, $3)",
+        [who.employee_id, `appraisal:${id}`, status]);
+      await rate(2);
+      await reward(await rate(4), "PENDING");
+      await reward(await rate(5), "APPLIED");
+      await reward(await rate(3), "CANCELLED");
+    },
+    page: async (c, q) => {
+      const rows = await at("hr/appraisal/appraisal.service").listPage(c, { rated: "1", ...q });
+      return { rows, total: rows._total, figures: rows._figures };
+    },
+    by: "reward",
+    totals: { all: 4, none: 2, pending: 1, applied: 1 },
+    held: { NONE: 2, PENDING: 1, APPLIED: 1 },
+  },
   "articles of the website, by where each stands": {
     seed: (c) => c.query(
       `INSERT INTO insight_article (title_en, slug_en, is_published, published_at) VALUES

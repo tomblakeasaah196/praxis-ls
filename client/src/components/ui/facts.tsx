@@ -7,7 +7,9 @@
  */
 import * as React from "react";
 
-export function Facts({ rows }: { rows: (readonly [label: string, value: React.ReactNode])[] }) {
+export type FactRow = readonly [label: string, value: React.ReactNode];
+
+export function Facts({ rows }: { rows: FactRow[] }) {
   return (
     <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
       {rows

@@ -17,18 +17,24 @@
  * Desktop-first: the KPI table takes the height and scrolls inside itself, with
  * the roll-up and the narrative fixed beside it, so a manager comparing a line
  * against the summary does not lose one to reach the other.
+ *
+ * It is a page since 31/12/2026 (APP-51), and still a window over My HR, for the
+ * line manager who rates a team with no right on Appraisals.
  */
 import * as React from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { useToast } from "@/components/ui/toast";
+import { SkeletonTable } from "@/components/ui/skeleton";
+import { WorksheetActions, WorksheetHeader } from "@/components/worksheet";
 import { DisputeAnswer, DisputeRecord } from "./appraisal-dispute";
 import { onScale, reasonOf, workingOf } from "./appraisal-evidence";
-import { blankLine, reviewStatusLabel, targetOf, toInput, type LineDraft } from "./appraisal-sources";
+import { RewardBadge, RewardForm } from "./appraisal-reward";
+import { APPRAISALS_LIST, blankLine, reviewStatusLabel, targetOf, toInput, type LineDraft } from "./appraisal-sources";
 import { KpiLineRow } from "./appraisal-kpi-line";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
@@ -41,7 +47,12 @@ import { kpiName } from "./kpi-names";
 import { periodText } from "./leave-model";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
+import { pageShell } from "@/lib/layout";
 import { useCan } from "@/lib/route-access";
+import { useLeaveGuard } from "@/lib/use-leave-guard";
+import { useRecordAct } from "@/lib/use-record-act";
+import { useRecordName, type OnNamed } from "@/lib/use-record-name";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 
 const STATUS_TONE: Record<string, Tone> = {
   DRAFT: "mute",
@@ -56,16 +67,26 @@ const statusLabel = reviewStatusLabel;
 
 const num = (v: unknown) => (v == null ? null : Number(v));
 
-export function AppraisalReviewModal({
+/** Asked before the shell around the review closes: is anything typed not saved? */
+type MayClose = React.MutableRefObject<() => Promise<boolean>>;
+
+function AppraisalReview({
   reviewId,
-  onClose,
-  onSaved,
+  variant = "page",
+  onNamed,
+  onChanged,
+  onDone,
+  mayClose,
 }: {
   reviewId: string;
-  onClose: () => void;
-  onSaved: () => void;
+  variant?: "page" | "modal";
+  onNamed?: OnNamed;
+  onChanged?: () => void;
+  /** It is submitted, or its person is out of the round: there is nothing left to do here. */
+  onDone?: (why: "submitted" | "removed") => void;
+  mayClose?: MayClose;
 }) {
-  // Read anew each time the window opens, never from the 30-second copy. The
+  // Read anew each time it opens, never from the 30-second copy. The
   // comment box is filled once, from the first answer: filled from the copy, a
   // review reopened just after Submit still read Draft, and leaving the box
   // wrote the old comment over the new one.
@@ -79,8 +100,12 @@ export function AppraisalReviewModal({
   const canRate = canEdit || q.data?.may_rate === true;
   // Sending a review back and taking somebody out of a round are `approve`.
   const canApprove = can("approve");
+  const refresh = useRecordRefresh([q.reload], onChanged);
+  const { act, busy: acting, dialog } = useRecordAct(refresh);
   const [comment, setComment] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState<string | null>(null);
+  /** The comment as it is typed could not be kept. */
+  const [unkept, setUnkept] = React.useState(false);
+  const [busy, setBusy] = React.useState<"kpi" | "narrate" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   // Manual scoring (10708): the manager's own rating per KPI line, beside the
   // evidence-derived suggestion — never merged. `edits` holds what is typed
@@ -90,10 +115,10 @@ export function AppraisalReviewModal({
   const [lineBusy, setLineBusy] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
   const [confirm, confirmDialog] = useConfirm();
-  const toast = useToast();
   // The mini form that adds a KPI to this person while the round is open.
   const [adding, setAdding] = React.useState(false);
   const [kpi, setKpi] = React.useState<LineDraft>(blankLine());
+  const [rewarding, setRewarding] = React.useState<api.ReviewLine | null>(null);
   const r = q.data;
   // Targets are set while the round is Open; ratings are given once scoring starts.
   const isOpen = r?.cycle_status === "OPEN";
@@ -264,23 +289,27 @@ export function AppraisalReviewModal({
     try {
       await api.saveReviewComment(reviewId, next);
       kept.current = next;
+      setUnkept(false);
       return true;
     } catch (e) {
       setError(errMsg(e));
+      setUnkept(true);
       return false;
     }
   }
 
-  async function close() {
-    if (await keepComment()) return onClose();
-    const leave = await confirm({
-      title: tr("Close without your comment?"),
-      body: tr("It could not be saved, so what you typed is lost."),
-      confirmLabel: tr("Close Anyway"),
-      destructive: true,
-    });
-    if (leave) onClose();
-  }
+  React.useEffect(() => {
+    if (!mayClose) return;
+    mayClose.current = async () =>
+      (await keepComment()) ||
+      (await confirm({
+        title: tr("Close without your comment?"),
+        body: tr("It could not be saved, so what you typed is lost."),
+        confirmLabel: tr("Close Anyway"),
+        destructive: true,
+      }));
+  });
+  const guard = useLeaveGuard(unkept || corrected.length > 0, unkept ? tr("Your comment could not be saved, so what you typed is lost.") : undefined);
 
   async function narrate() {
     setBusy("narrate");
@@ -314,114 +343,97 @@ export function AppraisalReviewModal({
     }
   }
 
-  /** One write on the whole review, after a question that says what it does. */
-  async function act(key: string, ask: Parameters<typeof confirm>[0] | null, write: () => Promise<unknown>, done: string) {
-    if (ask && !(await confirm(ask))) return false;
-    setBusy(key);
-    setError(null);
-    try {
-      await write();
-      toast.success(done);
-      onSaved();
-      return true;
-    } catch (e) {
-      setError(errMsg(e));
-      return false;
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function sendBack() {
-    const ok = await act(
-      "back",
-      {
+    const ok = await act(() => api.sendReviewBack(reviewId), {
+      ask: {
         title: tr("Send this review back to draft?"),
         body: tr("Its overall score is cleared, and its ratings can be changed again. It has to be submitted before the round is released."),
         confirmLabel: tr("Send Back to Draft"),
       },
-      () => api.sendReviewBack(reviewId),
-      tr("The review is a draft again"),
-    );
-    if (ok) {
-      setEdits({});
-      await q.reload();
-    }
+      done: tr("The review is a draft again"),
+    });
+    if (ok) setEdits({});
   }
 
   async function takeOut() {
     const name = r?.employee_name || tr("this employee");
-    const ok = await act(
-      "remove",
-      {
+    const ok = await act(() => api.removeFromRound(reviewId), {
+      ask: {
         title: tv("Take {{name}} out of this round?", { name }),
         body: tr("Their KPIs, their own ratings and this review are deleted, with any reward not paid yet. The rest of the round goes on without them."),
         confirmLabel: tr("Take Out of the Round"),
         destructive: true,
       },
-      () => api.removeFromRound(reviewId),
-      tv("{{name}} is out of the round", { name }),
-    );
-    if (ok) onClose();
+      done: tv("{{name}} is out of the round", { name }),
+    });
+    if (ok) onDone?.("removed");
   }
 
   async function answer(text: string) {
-    const ok = await act(
-      "answer",
-      null,
-      () => api.answerDispute(reviewId, { answer: text, ...(corrected.length ? { ratings: corrected } : {}) }),
-      tr("Answered. The review is finalised."),
-    );
-    if (ok) {
-      setEdits({});
-      await q.reload();
-    }
+    const ok = await act(() => api.answerDispute(reviewId, { answer: text, ...(corrected.length ? { ratings: corrected } : {}) }), {
+      done: tr("Answered. The review is finalised."),
+    });
+    if (ok) setEdits({});
   }
 
   async function submit() {
+    setError(null);
     const missing = (r?.lines || []).filter((l) => num(l.rating) === null && num(l.ai_rating) === null);
     if (missing.length) {
       setError(tv("Rate every KPI before submitting. Still without a rating: {{names}}", { names: missing.map((l) => kpiName(l.metric)).join(", ") }));
       return;
     }
-    const ok = await confirm({
-      title: tr("Submit this review?"),
-      body: tr("Its ratings are fixed. Until the round is released, it can still be sent back to draft."),
-      confirmLabel: tr("Submit Review"),
+    const ok = await act(() => api.submitReview(reviewId, comment || undefined), {
+      ask: {
+        title: tr("Submit this review?"),
+        body: tr("Its ratings are fixed. Until the round is released, it can still be sent back to draft."),
+        confirmLabel: tr("Submit Review"),
+      },
+      done: tr("Review submitted"),
     });
-    if (!ok) return;
-    setBusy("submit");
-    setError(null);
-    try {
-      await api.submitReview(reviewId, comment || undefined);
-      onSaved();
-      onClose();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
+    if (ok) onDone?.("submitted");
   }
 
+  const title = r ? r.employee_name || tr("Review") : null;
+  const line = r ? [r.cycle_name || r.cycle_code, periodText(r.starts_on, r.ends_on)] : [];
+  useRecordName({ variant, title, line, onNamed });
+
+  if (!r) return q.error ? <ErrorState message={q.error} /> : <SkeletonTable rows={4} cols={5} />;
+
+  /* What a rating pays is told by the server to whoever reads the Ratings list,
+     and to nobody else: a line manager sees no such column. */
+  const rewards = canApprove || (r.lines || []).some((l) => l.reward_status === "PENDING" || l.reward_status === "APPLIED");
+  const modal = variant === "modal";
+
   return (
-    <Modal
-      open
-      size="wide"
-      onClose={() => void close()}
-      title={r ? r.employee_name || tr("Review") : tr("Review")}
-      description={r ? `${r.cycle_name || r.cycle_code} · ${periodText(r.starts_on, r.ends_on)}` : ""}
-    >
-      {promptDialog}
-      {confirmDialog}
-      {q.error ? (
-        <ErrorState message={q.error} />
-      ) : !r ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">{tr("Loading…")}</p>
-      ) : (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Pill tone={STATUS_TONE[r.status] || "mute"}>{statusLabel(r.status)}</Pill>
-            {isOpen && <Pill tone="warn">{tr("Round open")}</Pill>}
+          {promptDialog}
+          {confirmDialog}
+          {dialog}
+          {guard}
+          <WorksheetHeader
+            variant={variant}
+            title={title || ""}
+            pills={
+              <>
+                <Pill tone={STATUS_TONE[r.status] || "mute"}>{statusLabel(r.status)}</Pill>
+                {isOpen && <Pill tone="warn">{tr("Round open")}</Pill>}
+              </>
+            }
+            meta={line}
+            actions={
+              <WorksheetActions
+                menuLabel={tr("Review actions")}
+                next={canRate && !locked && !isOpen ? { label: tr("Submit Review"), onSelect: () => void submit() } : null}
+                more={[canApprove && running && r.status === "SUBMITTED" && { label: tr("Send Back to Draft"), onSelect: () => void sendBack() }]}
+                destructive={[canApprove && running && { label: tr("Take Out of the Round"), onSelect: () => void takeOut() }]}
+                busy={acting || !!busy}
+                onChanged={refresh}
+              />
+            }
+          />
+          {error && <ErrorState message={error} />}
+          <div className="flex flex-wrap items-center gap-3 empty:hidden">
             {r.overall_score != null && (
               <span className="text-sm text-muted-foreground">
                 {trc("Overall", "rating")} <span className="num font-semibold text-foreground">{figure(r.overall_score)}</span>
@@ -448,7 +460,7 @@ export function AppraisalReviewModal({
             <DisputeAnswer
               name={r.employee_name || tr("The employee")}
               changes={corrected.length}
-              busy={busy === "answer"}
+              busy={acting}
               onSend={(text) => void answer(text)}
             />
           )}
@@ -492,9 +504,9 @@ export function AppraisalReviewModal({
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
             {/* THE LINES — evidence and judgement, never merged. */}
-            <div className="lux-card overflow-hidden">
-              <div className="max-h-[46vh] overflow-auto">
-                <table className="w-full min-w-[34rem] text-sm">
+            <div className="lux-card self-start overflow-hidden">
+              <div className={cn("overflow-auto", modal && "max-h-[46vh]")}>
+                <table className={cn("w-full text-sm", rewards ? "min-w-[44rem]" : "min-w-[34rem]")}>
                   <thead className="sticky top-0 z-10 bg-secondary">
                     <tr className="border-b text-left">
                       <th className="px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Metric")}</th>
@@ -508,6 +520,7 @@ export function AppraisalReviewModal({
                         {trc("Rating", "score")}
                         {((!locked && !isOpen) || answering) && <span className="block text-[10px] font-normal">{tr("Yours, type to score")}</span>}
                       </th>
+                      {rewards && <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Reward")}</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -655,11 +668,32 @@ export function AppraisalReviewModal({
                             </span>
                           )}
                         </td>
+                        {rewards && (
+                          <td className="px-3 py-1.5 text-right">
+                            <span className="flex flex-col items-end gap-1">
+                              <RewardBadge a={l} />
+                              {/* A rating that is given can be rewarded, until a payroll has paid it. */}
+                              {canApprove && num(l.rating) !== null && l.reward_status !== "APPLIED" && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  aria-label={tv("{{label}}: {{value}}", {
+                                    label: l.reward_status === "PENDING" ? tr("Adjust Reward") : tr("Recommend Reward"),
+                                    value: kpiName(l.metric),
+                                  })}
+                                  onClick={() => setRewarding(l)}
+                                >
+                                  {l.reward_status === "PENDING" ? tr("Adjust Reward") : tr("Recommend Reward")}
+                                </Button>
+                              )}
+                            </span>
+                          </td>
+                        )}
                       </tr>
                     ))}
                     {!(r.lines || []).length && (
                       <tr>
-                        <td colSpan={5} className="px-3 py-6 text-center text-sm text-muted-foreground">
+                        <td colSpan={rewards ? 6 : 5} className="px-3 py-6 text-center text-sm text-muted-foreground">
                           {tr("No KPI targets for this employee in this round.")}
                         </td>
                       </tr>
@@ -708,30 +742,54 @@ export function AppraisalReviewModal({
 
           <RecordDetails kind="appraisal_review" id={reviewId} readWith={r} />
 
-          {error && <ErrorState message={error} />}
-          <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
-            {canApprove && running && (
-              <Button variant="ghost" className="mr-auto" loading={busy === "remove"} disabled={!!busy} onClick={() => void takeOut()}>
-                {tr("Take Out of the Round")}
-              </Button>
-            )}
-            {canApprove && running && r.status === "SUBMITTED" && (
-              <Button variant="outline" loading={busy === "back"} disabled={!!busy} onClick={() => void sendBack()}>
-                {tr("Send Back to Draft")}
-              </Button>
-            )}
-            <Button variant="outline" onClick={() => void close()} disabled={!!busy}>
-              {tr("Close")}
-            </Button>
-            {canRate && !locked && !isOpen && (
-              <Button loading={busy === "submit"} onClick={submit}>
-                {tr("Submit Review")}
-              </Button>
-            )}
-          </div>
+          {rewarding && (
+            <RewardForm
+              appraisal={{ ...rewarding, employee_name: r.employee_name, cycle_name: r.cycle_name, period_code: r.cycle_code }}
+              onClose={() => setRewarding(null)}
+              onSaved={refresh}
+            />
+          )}
         </div>
-      )}
+  );
+}
+
+/** In a window over My HR, for a line manager who has no Appraisals screen to go to. */
+export function AppraisalReviewModal({ reviewId, onClose, onSaved }: { reviewId: string; onClose: () => void; onSaved: () => void }) {
+  const [named, setNamed] = React.useState<{ title: string; line: string } | null>(null);
+  const onNamed = React.useCallback<OnNamed>((title, line) => setNamed({ title, line }), []);
+  const mayClose = React.useRef(async () => true);
+  const close = async () => {
+    if (await mayClose.current()) onClose();
+  };
+  return (
+    <Modal open size="wide" onClose={() => void close()} title={named?.title || tr("Review")} description={named?.line || ""}>
+      {/* Each figure saves when it is left; `close` saves the comment, and asks when it cannot. The window itself has nothing to ask. */}
+      <div data-not-typed>
+        <AppraisalReview reviewId={reviewId} variant="modal" onNamed={onNamed} onChanged={onSaved} onDone={onClose} mayClose={mayClose} />
+      </div>
     </Modal>
+  );
+}
+
+/** `/hr/appraisals/:reviewId`, on a phone too: a table of ratings to type in wants the whole screen. */
+export function AppraisalReviewPage() {
+  const { reviewId = "" } = useParams();
+  const navigate = useNavigate();
+  return (
+    <section className={`${pageShell.wide} space-y-4 pb-10`}>
+      <div className="micro">
+        <Link to={APPRAISALS_LIST} className="text-muted-foreground hover:text-foreground">
+          ← {tr("Appraisals")}
+        </Link>
+      </div>
+      <AppraisalReview
+        key={reviewId}
+        reviewId={reviewId}
+        onDone={(why) => {
+          if (why === "removed") navigate(APPRAISALS_LIST, { replace: true });
+        }}
+      />
+    </section>
   );
 }
 

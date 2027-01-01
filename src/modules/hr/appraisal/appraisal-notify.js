@@ -29,6 +29,7 @@ const EVENTS = {
 
 const MY_REVIEWS_URL = "/workspace/my-hr?tab=reviews";
 const HR_URL = "/hr/appraisals";
+const reviewUrl = (review) => `${HR_URL}/${review.appraisal_review_id}`;
 
 const envCtx = (client) => ({
   // The queued delivery runs in THIS connection's environment: nothing from
@@ -199,11 +200,11 @@ async function tellResponded(client, { review, agree, comment = null, actor = {}
     if (!review) return 0;
     const notifService = require("../../notification/notification.service");
     const owner = await usersOf(client, [review.employee_id]);
-    const targets = new Set(await hrUsers(client));
-    if (review.submitted_by) targets.add(review.submitted_by);
-    const told = [...targets].filter((u) => u !== actor.user_id && !owner.includes(u));
-    if (!told.length) return 0;
-    return await notifService.notifyMany(client, told, {
+    const others = (users) => users.filter((u) => u && u !== actor.user_id && !owner.includes(u));
+    const hr = others(await hrUsers(client));
+    // A line manager rates with no right on Appraisals: their team's reviews are in My HR.
+    const manager = others([review.submitted_by]).filter((u) => !hr.includes(u));
+    const tell = async (users, url) => (users.length ? await notifService.notifyMany(client, users, {
       eventTypeKey: EVENTS.RESPONDED,
       title: agree ? "Review acknowledged" : "Review disputed",
       body: describeResponded({
@@ -214,14 +215,15 @@ async function tellResponded(client, { review, agree, comment = null, actor = {}
       }),
       fr: { body: `${review.cycle_name ? `Son évaluation pour ${review.cycle_name}.` : "Son évaluation."}${!agree && String(comment || "").trim() ? ` Son commentaire\u00a0: ${String(comment).trim()}` : ""}` },
       entityRef: `appraisal_review:${review.appraisal_review_id}`,
-      url: HR_URL,
+      url,
       // What they wrote is about a person's work: it is read in Praxis, never in
       // the email (owner, 23/12/2026; mail/words.js `private`).
       about: { person: review.employee_name, variant: agree ? "agreed" : null },
       category: categoryFor(EVENTS.RESPONDED),
       priority: agree ? "NORMAL" : "HIGH",
       ctx: envCtx(client),
-    });
+    }) : 0);
+    return (await tell(hr, reviewUrl(review))) + (await tell(manager, MY_REVIEWS_URL));
   } catch (err) {
     logger.warn({ err }, "[appraisal] could not tell anyone a review was answered");
     return 0;

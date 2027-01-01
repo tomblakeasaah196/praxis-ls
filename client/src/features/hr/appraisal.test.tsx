@@ -77,7 +77,7 @@ describe("the two sub-tabs", () => {
     expect(await screen.findByText("H1 Review")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New Round" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Templates" })).toBeInTheDocument();
-    expect(await screen.findByText("Punctuality")).toBeInTheDocument();
+    expect((await screen.findAllByText("Punctuality")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Head of Operations")).not.toBeInTheDocument();
     const tabs = screen.getByRole("navigation", { name: "Appraisal Views" });
     expect(within(tabs).getAllByRole("button").map((b) => b.textContent)).toEqual(["Appraisals", "Succession Plans"]);

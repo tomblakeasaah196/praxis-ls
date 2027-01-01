@@ -261,6 +261,18 @@ const CycleCount360Page = lazyNamed(
   () => import("@/features/wms/cycle-count-360"),
   "CycleCount360Page",
 );
+const AppraisalReviewPage = lazyNamed(
+  () => import("@/features/hr/appraisal-review"),
+  "AppraisalReviewPage",
+);
+const ProcedurePage = lazyNamed(
+  () => import("@/features/hr/procedure-page"),
+  "ProcedurePage",
+);
+const DisciplineCasePage = lazyNamed(
+  () => import("@/features/hr/discipline-case"),
+  "DisciplineCasePage",
+);
 const Dispatch360Page = lazyNamed(
   () => import("@/features/fleet/dispatch-360"),
   "Dispatch360Page",
@@ -741,6 +753,9 @@ export function App() {
               {/* A record's own page, before the hub whose section it would read as. */}
               <Route path="fleet/work-orders/:orderId" element={<WorkOrder360Page />} />
               <Route path="fleet/dispatch/:tripId" element={<Dispatch360Page />} />
+              <Route path="hr/discipline/:caseId" element={<DisciplineCasePage />} />
+              <Route path="hr/training/procedures/:procedureId" element={<ProcedurePage />} />
+              <Route path="hr/appraisals/:reviewId" element={<AppraisalReviewPage />} />
               <Route path="fleet/:section" element={<FleetHub />} />
               {/* Warehouse — one hub, deep-linkable tabs */}
               <Route path="wms" element={<WarehouseHub />} />

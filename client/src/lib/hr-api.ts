@@ -1152,6 +1152,8 @@ export type Appraisal = {
   /** What the payslip prints beside it. */
   reward_label?: string | null;
   scale_max?: number | string | null;
+  /** The review this rating is on. Null outside any round. */
+  appraisal_review_id?: string | null;
 };
 /* ── Appraisal cycles + two-sided reviews (0701) ───────────────────────────
  *
@@ -1279,7 +1281,7 @@ export type ReviewLine = {
   self_note?: string | null;
   /** Why the manager's rating differs from the evidence. HR only. */
   override_note?: string | null;
-};
+} & Pick<Appraisal, "reward_amount" | "reward_status" | "reward_month" | "reward_label">; // for who reads the Ratings list
 
 /** Low scores carry this: the metrics that need work, and what is coming up. */
 export type TrainingSuggestion = {
