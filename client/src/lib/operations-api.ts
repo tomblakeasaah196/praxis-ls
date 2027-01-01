@@ -6,7 +6,7 @@ import type { deliveryProof, FilePaperSendInput } from "@shared";
 import type { MailConversation } from "@/components/conversation-picker";
 import type { FromChoices } from "@/components/mail/use-email-sender";
 import type { ApprovalState, PendingApproval } from "./approval-state";
-import { tenant, tenantDownload, tenantWithProgress } from "./api-client";
+import { tenant, tenantBlob, tenantDownload, tenantWithProgress } from "./api-client";
 import type { WhoMaySign } from "./signatory-api";
 import { langParam, screenLang, tr, trc } from "./i18n";
 
@@ -2301,14 +2301,14 @@ export type DossierOverview = {
 export const getOverview = (id: string) =>
   tenant<DossierOverview>(`/operations/${id}/360`);
 
-/** The file's whole story as one PDF (OPS-3). Ours says so in its name: it must not leave by mistake. */
-export const downloadFileReport = (file: { dossier_id: string; ref: string }, reader: "us" | "client") => {
-  const lang = screenLang();
-  const [report, internal] = lang === "fr" ? ["rapport", "-interne"] : ["report", "-internal"];
-  return tenantDownload(
-    `/operations/${file.dossier_id}/report?for=${reader}&lang=${lang}`,
-    `${file.ref}-${report}${reader === "us" ? internal : ""}.pdf`,
-  );
+export type ReportReader = "us" | "client";
+/** The file's whole story as one PDF (OPS-3). */
+export const fetchFileReport = (fileId: string, reader: ReportReader, signal?: AbortSignal) =>
+  tenantBlob(`/operations/${fileId}/report?for=${reader}&lang=${screenLang()}`, signal);
+/** What it is saved as. Ours says so in its name: it must not leave by mistake. */
+export const fileReportName = (ref: string, reader: ReportReader) => {
+  const [report, internal] = screenLang() === "fr" ? ["rapport", "-interne"] : ["report", "-internal"];
+  return `${ref}-${report}${reader === "us" ? internal : ""}.pdf`;
 };
 
 /** One proof of a cost: where it was put, on which paper, and whether this reader may open it. */

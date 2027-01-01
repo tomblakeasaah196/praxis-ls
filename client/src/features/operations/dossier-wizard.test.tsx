@@ -575,7 +575,8 @@ describe("the creation wizard", () => {
       bl_number: "MAEU123456",
       vessel_name: "MSC ARUSHI",
     });
-    expect(onCreated).toHaveBeenCalled();
+    // The file itself: the list opens it.
+    expect(onCreated).toHaveBeenCalledWith(await promoteDossier.mock.results[0].value);
   });
 
   it("says there is no equipment when the service type does not track it", async () => {
