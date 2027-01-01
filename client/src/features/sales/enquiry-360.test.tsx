@@ -130,11 +130,15 @@ describe("the page", () => {
         [`/intake/enquiries/${ID}/respond`]: () => {
           return refuse ? { __error: { status: 502, message: "The mail server refused the address." } } : {};
         },
+        [`/intake/enquiries/${ID}/reply-window`]: {
+          subject: "Re: Two containers", conversation: { suggested: null },
+          from: { mailboxes: [], company: "support@forwarder.test", selected: null },
+        },
       },
     });
     await user.click(await button("Reply by Email"));
     const box = within(await screen.findByRole("dialog"));
-    expect(box.getByLabelText("Subject")).toHaveValue("Re: Two containers");
+    expect(await box.findByRole("textbox", { name: "Subject" })).toHaveValue("Re: Two containers");
     await user.type(box.getByLabelText(/^Message/), "Yes, we can.");
     await user.click(box.getByRole("button", { name: "Send Reply" }));
     expect(await box.findByText(/refused the address/)).toBeInTheDocument();
@@ -142,7 +146,7 @@ describe("the page", () => {
     refuse = false;
     await user.click(box.getByRole("button", { name: "Send Reply" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(sent("/respond")).toEqual({ body: "Yes, we can.", subject: "Re: Two containers" });
+    expect(sent("/respond")).toEqual({ body: "Yes, we can." });
   });
 
   it("raises a lead and closes it only once asked", async () => {
