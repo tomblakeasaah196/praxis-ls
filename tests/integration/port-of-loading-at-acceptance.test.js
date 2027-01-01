@@ -19,6 +19,7 @@
 
 const crypto = require("crypto");
 const { nested } = require("./helpers/nested-transaction");
+const { listedSignatory } = require("./helpers/listed-signatory");
 const { noBrowser } = require("./helpers/no-browser");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
@@ -99,7 +100,7 @@ d("the port of loading is asked as the client accepts (real Postgres)", () => {
     });
     await c.query("UPDATE quotation SET approval_state = 'APPROVED' WHERE quotation_id = $1", [id]);
     const out = await sending.send(c, {
-      id, input: { to: me.email, subject: "Your quotation", message: "Here it is.", follow_up: false }, actor: sales, origin: "https://tenant.test", env: "live",
+      id, input: { to: me.email, subject: "Your quotation", message: "Here it is.", follow_up: false, signatory: listedSignatory() }, actor: sales, origin: "https://tenant.test", env: "live",
     });
     const token = out.link.url.split("/").pop();
     return { id, token, requestId: request.quote_request_id };

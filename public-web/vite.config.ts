@@ -100,6 +100,12 @@ export default defineConfig({
      * tests/unit/public-web-mount.test.js reads both files and pins them together.
      */
     assetsDir: "public-assets",
+    // A part fetched later names what to fetch beside it. The entry and the vendor
+    // bucket are on every page already: naming them again only made each part longer.
+    modulePreload: {
+      resolveDependencies: (_file, deps, { hostType }) =>
+        hostType === "js" ? deps.filter((d) => !/\/(index|vendor)-[^/]+\.js$/.test(d)) : deps,
+    },
     commonjsOptions: { include: shared.commonjsInclude },
     rollupOptions: {
       onwarn(warning, warn) {

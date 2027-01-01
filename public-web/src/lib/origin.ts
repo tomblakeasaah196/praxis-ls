@@ -1,4 +1,5 @@
-import { MIN_CHARS, type PlaceKind, type PortChoice } from "./port-search";
+import { MIN_CHARS } from "./port-name";
+import type { PlaceKind, PortChoice } from "./port-search";
 
 /**
  * Where a client's goods leave from, asked as they accept (OPS-13): what the
