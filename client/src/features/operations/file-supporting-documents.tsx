@@ -4,7 +4,8 @@
  *
  * What is attached to a file in general (its bill of lading, its customs papers)
  * stays on the Documents tab. This one answers a single question: what is there
- * to show for each cost.
+ * to show for each cost. A document this person may not open is counted, and the
+ * server says nothing else about it (INV-45).
  */
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -92,11 +93,13 @@ export function FileSupportingDocuments({ file }: { file: { dossier_id: string; 
 
       {closed > 0 && (
         <Callout tone="info">
-          {tn(
-            closed,
-            "{{n}} document is not open to you, so your download will not hold it.",
-            "{{n}} documents are not open to you, so your download will not hold them.",
-          )}
+          {closed < data.count
+            ? tn(
+                closed,
+                "{{n}} document is not open to you, so your download will not hold it.",
+                "{{n}} documents are not open to you, so your download will not hold them.",
+              )
+            : tn(closed, "{{n}} document is not open to you.", "{{n}} documents are not open to you.")}
         </Callout>
       )}
 
@@ -128,19 +131,15 @@ export function FileSupportingDocuments({ file }: { file: { dossier_id: string; 
                         </div>
                       }
                     >
-                      {doc.can_open ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          aria-label={tv("Preview {{name}}", { name: title })}
-                          onClick={() => setPreview({ doc_id: doc.doc_id, title, filename: doc.original_name })}
-                        >
-                          {tr("Preview")}
-                        </Button>
-                      ) : (
-                        <span className="micro">{tr("You do not have access")}</span>
-                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={tv("Preview {{name}}", { name: title })}
+                        onClick={() => setPreview({ doc_id: doc.doc_id, title, filename: doc.original_name })}
+                      >
+                        {tr("Preview")}
+                      </Button>
                     </DocRow>
                   </li>
                 );

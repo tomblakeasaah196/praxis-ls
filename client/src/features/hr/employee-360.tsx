@@ -284,7 +284,7 @@ const blankIfEmpty = (text: string) => (text === EMPTY_GLYPH ? "" : text);
 /** A day, or blank when there is none. */
 const day = (d: unknown) => (d ? blankIfEmpty(dateFmt(d)) : "");
 /** An amount, or blank when there is none. */
-const cash = (v: unknown) => blankIfEmpty(money(v));
+const cash = (v: unknown, currency?: string | null) => blankIfEmpty(money(v, currency));
 
 /** A read-only fact. A blank value prints nothing (UX-01: no dash on screen);
  *  the label stays, so the shape of the record is still visible. */
@@ -788,7 +788,7 @@ function PayPanel({
           </Td>
           <Td></Td>
           <Td>{tr("Every Month")}</Td>
-          <Td r>{cash(pay?.base_salary)}</Td>
+          <Td r>{cash(pay?.base_salary, pay?.currency)}</Td>
           {canEdit && <Td></Td>}
         </tr>
         {lines.map((a) => (
@@ -802,7 +802,7 @@ function PayPanel({
             </Td>
             <Td>{labelOf(ALLOWANCE_KINDS, a.kind)}</Td>
             <Td>{paidWhen(a)}</Td>
-            <Td r>{cash(a.amount)}</Td>
+            <Td r>{cash(a.amount, a.currency || pay?.currency)}</Td>
             {canEdit && (
               <Td r>
                 <Button size="sm" variant="ghost" onClick={() => remove(a)}>
@@ -821,7 +821,7 @@ function PayPanel({
           <Td></Td>
           <Td></Td>
           <Td r>
-            <span className="font-semibold">{cash(pay?.monthly_gross)}</span>
+            <span className="font-semibold">{cash(pay?.monthly_gross, pay?.currency)}</span>
           </Td>
           {canEdit && <Td></Td>}
         </tr>
@@ -2007,7 +2007,7 @@ export function EmployeeDetail({
                 employmentTypeName(employee.employment_type),
                 employee.cnps_number && `CNPS ${employee.cnps_number}`,
                 employee.base_salary != null &&
-                  tv("Base {{amount}}", { amount: money(employee.base_salary) }),
+                  tv("Base {{amount}}", { amount: money(employee.base_salary, employee.salary_currency) }),
               ]
                 .filter(Boolean)
                 .join(" · ")}

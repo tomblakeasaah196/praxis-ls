@@ -722,4 +722,24 @@ describe("Employee 360: the record in words", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Open Their Account" }));
     expect(screen.getByLabelText("where").textContent).toBe("/control/users?user=user-9");
   });
+
+  it("writes a salary in the currency saved on the record, at the top and on the Pay tab (PPL-25)", async () => {
+    const paid = { ...EMPLOYEE, base_salary: "1500.00", salary_currency: "EUR" } as api.Employee;
+    const line = { employee_allowance_id: "a-1", employee_id: "emp-1", label: "Housing", kind: "HOUSING", amount: "250.00", currency: null, periodicity: "MONTHLY", is_taxable: true, in_gross: true };
+    renderScreen(<EmployeeDetail employee={paid} onChanged={() => {}} />, {
+      routes: { "/employees/emp-1/pay": { base_salary: 1500, currency: "EUR", lines: [line], monthly_gross: 1750 } },
+    });
+    expect(await screen.findByText(/Base 1,500\.00 EUR/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: /^Pay( \d+)?$/ }));
+    for (const amount of ["1,500.00 EUR", "250.00 EUR", "1,750.00 EUR"]) expect(await screen.findByText(amount)).toBeInTheDocument();
+    expect(screen.queryByText(/XAF/)).toBeNull();
+  });
+
+  it("leaves a salary in francs as it was, and one with no currency saved", async () => {
+    for (const salary_currency of ["XAF", null]) {
+      const view = renderScreen(<EmployeeDetail employee={{ ...EMPLOYEE, base_salary: "300000.00", salary_currency } as api.Employee} onChanged={() => {}} />);
+      expect(await screen.findByText(/Base 300,000 XAF/)).toBeInTheDocument();
+      view.unmount();
+    }
+  });
 });

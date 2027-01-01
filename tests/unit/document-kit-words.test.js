@@ -94,3 +94,44 @@ describe("money symbol + decimals from cfg.currencies", () => {
     expect(k.money(1234.56, "USD")).toContain("USD");
   });
 });
+
+describe("one franc, no franc, two francs (INV-23)", () => {
+  const { amountInWords } = require("../../src/services/documents/templates/sheet");
+  const payslip = require("../../src/services/documents/templates/registry").get("PAYSLIP");
+  const contract = require("../../src/modules/hr/hr_contract/library/fields");
+  const fr = (n, ccy = "XAF") => amountInWords(n, ccy, { language: "fr" });
+  const en = (n, ccy = "XAF") => amountInWords(n, ccy, { language: "en" });
+
+  test("French keeps the singular below two", () => {
+    expect(fr(0)).toBe("ZÉRO FRANC CFA");
+    expect(fr(1)).toBe("UN FRANC CFA");
+    expect(fr(2)).toBe("DEUX FRANCS CFA");
+    expect(fr(-1)).toBe("MOINS UN FRANC CFA");
+    expect(fr(1000000)).toBe("UN MILLION DE FRANCS CFA");
+    // What is printed decides, not the cents that are not.
+    expect(fr(1.6)).toBe("DEUX FRANCS CFA");
+    expect(fr(1.5, "EUR")).toBe("UN ET 50/100 EURO");
+    expect(fr(0, "USD")).toBe("ZÉRO ET 00/100 DOLLAR AMÉRICAIN");
+  });
+
+  test("English has one, and the plural for everything else", () => {
+    expect(en(0)).toBe("ZERO CFA FRANCS");
+    expect(en(1)).toBe("ONE CFA FRANC");
+    expect(en(2)).toBe("TWO CFA FRANCS");
+    expect(en(1.5, "EUR")).toBe("ONE AND 50/100 EUROS");
+  });
+
+  test("the payslip and the employment contract say the same", () => {
+    const slip = (net_pay, language) => {
+      const data = { ...payslip.sampleData, slip: { ...payslip.sampleData.slip, net_pay } };
+      return payslip.build(data, k.mergeCfg({}, { language }), { legal_name: "Example SARL" }, null);
+    };
+    expect(slip(0, "fr")).toContain("ZÉRO FRANC CFA");
+    expect(slip(1, "fr")).toContain("UN FRANC CFA");
+    expect(slip(2, "fr")).toContain("DEUX FRANCS CFA");
+    expect(slip(1, "en")).toContain("ONE CFA FRANC");
+    expect(contract.amountInWords(0, "XAF", "fr")).toBe("zéro franc CFA");
+    expect(contract.amountInWords(1, "XAF", "en")).toBe("one CFA franc");
+    expect(contract.amountInWords(250000, "XAF", "fr")).toBe("deux cent cinquante mille francs CFA");
+  });
+});

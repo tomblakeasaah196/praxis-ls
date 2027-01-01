@@ -15,7 +15,7 @@ import { invoiceStatus } from "@/features/finance/shared";
 import { docTypeLabel } from "@/features/vault/signature-vocab";
 import { dateFmt, money } from "@/lib/format";
 import { localName, tr, tv } from "@/lib/i18n";
-import type * as api from "@/lib/operations-api";
+import * as api from "@/lib/operations-api";
 import { useCan, useHoldsModule } from "@/lib/route-access";
 import { DELIVERY_NOTES_PATH } from "./delivery-note-360";
 import { DeliveryForm } from "./delivery-note-form";
@@ -37,6 +37,7 @@ const typeName = (d: { doc_type?: string | null; doc_type_name_en?: string | nul
 
 export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onChanged: () => void }) {
   const docs = d.document_rows;
+  const attached = api.byAccess(docs?.vault);
   const unpriced = d.procurement.unconverted;
   const held = useFileMoneyAccess();
   const canOrder = useCan("MOD-30");
@@ -247,7 +248,8 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
       <DocGroup
         title={tr("Attached Documents")}
         count={d.documents.vault}
-        rows={docs?.vault || []}
+        rows={attached.open}
+        closed={attached.closed}
         empty={tr("Nothing is attached to this file yet.")}
         keyOf={(r) => r.doc_id}
         render={(r) => {

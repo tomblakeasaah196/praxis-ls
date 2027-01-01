@@ -18,6 +18,7 @@ const details = require("../shipment_details/shipment_details.service");
 const { fillMarks } = require("../_shared/file-marks");
 const itinerary = require("../itinerary/itinerary.service");
 const compliance = require("../../master/compliance/compliance.service");
+const supporting = require("./operations_file.supporting");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
@@ -700,7 +701,7 @@ const person = (id, name) => (id ? { user_id: id, name: name || null } : null);
  * Margin keys are named so the `dossier.margin` field-mask catches them
  * (`dossier_margin`, `margin_percent`) — Sales/Ops receive them nulled.
  */
-async function overview(client, id) {
+async function overview(client, id, reader = null) {
   const dossier = await repo.get(client, id);
   if (!dossier) throw new AppError("NOT_FOUND", "Operations file not found", 404);
   const [agg, head] = await Promise.all([repo.overview(client, id), repo.headerJoins(client, id)]);
@@ -857,7 +858,8 @@ async function overview(client, id) {
       invoices: agg.invoices.count,
     },
     queries: { count: agg.queries.count, open: agg.queries.open },
-    document_rows: agg.documentRows,
+    // Only for somebody: a report has no reader to ask for, and gets the count alone.
+    document_rows: { ...agg.documentRows, vault: reader ? await supporting.asSeenBy(client, agg.documentRows.vault, reader) : [] },
   };
 }
 
@@ -867,8 +869,8 @@ const list = (client, q) => repo.list(client, q);
 const listPaged = (client, q) => repo.listPaged(client, q);
 /** The people a file can be given to. */
 const inChargeCandidates = (client, q) => inCharge.candidates(client, q);
-/** The file's vault documents, for screens that must show what is attached. */
-const listDocuments = (client, id) => repo.vaultDocuments(client, id);
+/** The file's vault documents, for screens that must show what is attached. `reader`: { user, reach }. */
+const listDocuments = async (client, id, reader) => supporting.asSeenBy(client, await repo.vaultDocuments(client, id), reader);
 module.exports = {
   create, update, answerFrom, originFromClient, transition, closingCheck, get, list, listPaged, overview, listDocuments, inChargeCandidates,
   // The creation wizard's lifecycle: open a draft, fill it in, promote it.

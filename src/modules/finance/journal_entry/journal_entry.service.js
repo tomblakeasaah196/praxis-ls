@@ -356,7 +356,10 @@ async function get(client, entryId) {
 }
 
 /** One page of entries plus the filter total, for `X-Total-Count`. */
-const listPaged = (client, query) => repo.listEntries(client, query);
+const listPaged = async (client, query) => {
+  const found = await repo.listEntries(client, query);
+  return { ...found, rows: await require("./journal_entry.sources").withPapers(client, found.rows) };
+};
 
 /** Bare array — kept for non-HTTP callers that expect a list, not an envelope. */
 const list = async (client, query) => (await repo.listEntries(client, query)).rows;
