@@ -67,10 +67,12 @@ const SCREENS: Record<string, TwoLanguageScreen> = {
   },
   "the note": {
     ui: <SupportPage />,
-    routes: { "/support/tickets": TICKETS, "/support/surveys": [] },
+    routes: { "/support/tickets": TICKETS, "/support/surveys": [], "/support/tickets/t3": THREAD },
     ready: async () => {
-      await userEvent.click((await screen.findAllByRole("button", { name: /^(Rate the Fix|Noter la résolution)$/ }))[0]);
-      await screen.findByRole("dialog");
+      // From the ticket: its row carries no button.
+      await userEvent.click((await screen.findAllByRole("button", { name: /T3/ }))[0]);
+      await userEvent.click(await screen.findByRole("button", { name: /^(Rate the Fix|Noter la résolution)$/ }));
+      await screen.findByRole("dialog", { name: /^(Rate This Resolution|Noter la résolution)$/ });
     },
   },
   "a ticket": {

@@ -24,32 +24,30 @@ import { tenant } from "@/lib/api-client";
 import { pageShell } from "@/lib/layout";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
-import { PageHeader } from "@/components/data-list";
+import { DataList, PageHeader, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
 import { Pill, type Tone } from "@/components/ui/pill";
-import { Segmented } from "@/components/ui/segmented";
 import { SearchSelect } from "@/components/ui/search-select";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { Callout } from "@/components/ui/callout";
-import { EmptyState, ErrorState } from "@/components/ui/states";
-import { SkeletonTable } from "@/components/ui/skeleton";
+import { SearchField } from "@/components/ui/search-field";
+import { ErrorState } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
-import { RowActions } from "@/components/ui/row-actions";
-import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
+import { StateTiles } from "@/components/state-tiles";
 import { AccessLink } from "@/components/ui/access-link";
 import { errMsg, useList, useRefresh, useResource, type Row } from "@/lib/use-resource";
+import { useListFilters } from "@/lib/use-list-filters";
+import { usePageOf } from "@/lib/use-page-of";
 import { cell, dateFmt, todayISO } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 import { InviteSheet, PersonSheet, peoplePath, type People, type PortalPerson } from "./client-portal-people";
 import { AuditorConversations } from "./auditor-conversations";
 
 type Portal = "CLIENT" | "AUDITOR";
-type View = "ALL" | Portal;
 
 /** How long an auditor's access lasts unless staff choose otherwise. */
 export const AUDITOR_DAYS = 90;
@@ -94,8 +92,7 @@ export function PortalAccessPage() {
   // slow answer never hides a button that then reappears.
   const portals = useResource(() => tenant<{ client: boolean }>("/portals/access/portals"), []);
   const clientOn = portals.data ? portals.data.client : true;
-  const [view, setView] = React.useState<View>("ALL");
-  const [q, setQ] = React.useState("");
+  const find = useListFilters(["portal"]);
   const [addingAuditor, setAddingAuditor] = React.useState(false);
   const [addingClient, setAddingClient] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -142,19 +139,15 @@ export function PortalAccessPage() {
     [rows, loginByEmail, lang],
   );
 
-  const counts = React.useMemo(
-    () => ({
-      ALL: logins.length,
-      CLIENT: logins.filter((l) => l.portal === "CLIENT").length,
-      AUDITOR: logins.filter((l) => l.portal === "AUDITOR").length,
-    }),
-    [logins],
+  const count = (portal: string) => logins.filter((l) => !portal || l.portal === portal).length;
+  const term = find.asked.q.toLowerCase();
+  const shown = usePageOf(
+    rows &&
+      logins
+        .filter((l) => !find.asked.portal || l.portal === find.asked.portal)
+        .filter((l) => !term || [l.email, l.name, l.clientName].some((v) => v && v.toLowerCase().includes(term)))
+        .sort((a, b) => (a.clientName ?? "").localeCompare(b.clientName ?? "") || a.email.localeCompare(b.email)),
   );
-  const term = q.trim().toLowerCase();
-  const shown = logins
-    .filter((l) => view === "ALL" || l.portal === view)
-    .filter((l) => !term || [l.email, l.name, l.clientName].some((v) => v && v.toLowerCase().includes(term)))
-    .sort((a, b) => (a.clientName ?? "").localeCompare(b.clientName ?? "") || a.email.localeCompare(b.email));
 
   /** May this reader resend or remove this login? Asked of the grant its route carries. */
   // D8 (15/12/2026): whoever may edit Portal Access manages client logins here too.
@@ -255,25 +248,40 @@ export function PortalAccessPage() {
       tr("Client")
     );
 
-  const actions = (l: Login, compact: boolean) =>
-    mayManage(l) ? (
-      <>
-        <Button size="sm" variant={compact ? "outline" : "ghost"} icon={null} disabled={busy === l.id} onClick={() => void edit(l)}>
-          {tr("Edit")}
-        </Button>
-        <Button size="sm" variant={compact ? "outline" : "ghost"} icon={null} loading={busy === l.id} onClick={() => void resend(l)}>
-          {tr("Resend Invitation")}
-        </Button>
-        <MoreMenu label={tv("Actions for {{name}}", { name: l.name || l.email })}>
-          {l.portal === "AUDITOR" && (
-            <DropdownItem onSelect={() => setReading(l)}>{tr("Read Conversations")}</DropdownItem>
-          )}
-          <DropdownItem destructive disabled={busy === l.id} onSelect={() => void remove(l)}>
-            {tr("Remove Access")}
-          </DropdownItem>
-        </MoreMenu>
-      </>
-    ) : null;
+  const columns: Column<Login>[] = [
+    {
+      key: "person",
+      label: tr("Person"),
+      render: (l) => (
+        <span className={l.ended ? "opacity-60" : undefined}>
+          <span className="block max-w-[22rem] truncate font-medium text-foreground" title={l.email}>
+            {l.name || l.email}
+          </span>
+          {l.name ? <span className="block max-w-[22rem] truncate text-xs text-muted-foreground">{l.email}</span> : null}
+        </span>
+      ),
+    },
+    { key: "portal", label: tr("Portal"), className: "whitespace-nowrap", render: portalCell },
+    { key: "sign_in", label: tr("Sign-In"), className: "whitespace-nowrap", render: (l) => <Pill tone={l.signIn.tone}>{l.signIn.label}</Pill> },
+    {
+      key: "ends",
+      label: tr("Access Ends"),
+      className: "num whitespace-nowrap",
+      render: (l) => (l.ends && !l.ended ? dateFmt(l.ends) : <span className="text-muted-foreground">{l.ends ? dateFmt(l.ends) : tr("No end date")}</span>),
+    },
+  ];
+
+  /** Nothing on the row but the dots: opening it is Edit, and the rest is not a next step. */
+  const rowAction = (l: Login) =>
+    mayManage(l) && (
+      <MoreMenu label={tv("Actions for {{name}}", { name: l.name || l.email })} disabled={busy === l.id}>
+        <DropdownItem onSelect={() => void resend(l)}>{tr("Resend Invitation")}</DropdownItem>
+        {l.portal === "AUDITOR" && <DropdownItem onSelect={() => setReading(l)}>{tr("Read Conversations")}</DropdownItem>}
+        <DropdownItem destructive onSelect={() => void remove(l)}>
+          {tr("Remove Access")}
+        </DropdownItem>
+      </MoreMenu>
+    );
 
   return (
     <section className={pageShell.wide}>
@@ -297,101 +305,35 @@ export function PortalAccessPage() {
       <HubTabs />
 
       {!clientOn && (
-        <Callout tone="info" title={tr("The client portal is off.")}>
+        <Callout tone="info" className="mb-4" title={tr("The client portal is off.")}>
           {tr("Your company's client portal is not switched on, so client contacts cannot sign in. Ask Praxis to switch it on. Auditors are not affected.")}
         </Callout>
       )}
 
-      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Segmented<View>
-          label={tr("Portal")}
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "ALL", label: tv("All ({{n}})", { n: counts.ALL }) },
-            { value: "CLIENT", label: tv("Clients ({{n}})", { n: counts.CLIENT }) },
-            { value: "AUDITOR", label: tv("Auditors ({{n}})", { n: counts.AUDITOR }) },
-          ]}
-        />
-        <Input
-          type="search"
-          aria-label={tr("Search logins")}
-          placeholder={tr("Name, email or client")}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          className="sm:w-72"
-        />
-      </div>
-
-      <div className="mt-4">
-        {error ? (
-          <ErrorState message={error} />
-        ) : rows === null ? (
-          <SkeletonTable />
-        ) : shown.length === 0 ? (
-          <EmptyState
-            title={logins.length ? tr("Nobody matches") : tr("Nobody outside the company can sign in yet")}
-            hint={logins.length ? tr("Try another name, or show everyone.") : undefined}
-          />
-        ) : (
-          <ResponsiveList
-            items={shown}
-            renderItem={(l) => (
-              <RecordCard
-                title={l.name || l.email}
-                subtitle={l.name ? l.email : undefined}
-                pills={
-                  <>
-                    <Pill tone="blue">{l.portal === "AUDITOR" ? tr("Auditor") : tr("Client")}</Pill>
-                    <Pill tone={l.signIn.tone}>{l.signIn.label}</Pill>
-                  </>
-                }
-                meta={[
-                  [tr("Client"), l.portal === "CLIENT" ? portalCell(l) : null],
-                  [tr("Access Ends"), l.ends && !l.ended ? dateFmt(l.ends) : null],
-                ]}
-                actions={actions(l, true)}
-              />
-            )}
-          >
-            <Table>
-              <THead>
-                <TR>
-                  <TH>{tr("Person")}</TH>
-                  <TH>{tr("Portal")}</TH>
-                  <TH>{tr("Sign-In")}</TH>
-                  <TH>{tr("Access Ends")}</TH>
-                  <TH>
-                    <span className="sr-only">{tr("Actions")}</span>
-                  </TH>
-                </TR>
-              </THead>
-              <TBody>
-                {shown.map((l) => (
-                  <TR key={l.id} className={l.ended ? "opacity-60" : undefined}>
-                    <TD>
-                      <span className="block max-w-[22rem] truncate font-medium text-foreground" title={l.email}>
-                        {l.name || l.email}
-                      </span>
-                      {l.name ? <span className="block max-w-[22rem] truncate text-xs text-muted-foreground">{l.email}</span> : null}
-                    </TD>
-                    <TD className="whitespace-nowrap">{portalCell(l)}</TD>
-                    <TD className="whitespace-nowrap">
-                      <Pill tone={l.signIn.tone}>{l.signIn.label}</Pill>
-                    </TD>
-                    <TD className="num whitespace-nowrap">
-                      {l.ends ? (l.ended ? <span className="text-muted-foreground">{dateFmt(l.ends)}</span> : dateFmt(l.ends)) : <span className="text-muted-foreground">{tr("No end date")}</span>}
-                    </TD>
-                    <TD className="whitespace-nowrap">
-                      <RowActions>{actions(l, false)}</RowActions>
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          </ResponsiveList>
-        )}
-      </div>
+      <StateTiles
+        value={find.asked.portal}
+        onPick={(portal) => find.set("portal", portal)}
+        tiles={[
+          { value: "", label: tr("All Logins"), count: count("") },
+          { value: "CLIENT", label: tr("Clients"), count: count("CLIENT") },
+          { value: "AUDITOR", label: tr("Auditors"), count: count("AUDITOR") },
+        ]}
+      />
+      <SearchField {...find.search} label={tr("Search logins")} placeholder={tr("Name, email or client")} className="mb-3 sm:max-w-sm" />
+      <DataList
+        columns={columns}
+        {...shown}
+        error={error}
+        loading={rows === null && !error}
+        rowKey={(l) => l.id}
+        onRowClick={logins.some(mayManage) ? (l) => mayManage(l) && void edit(l) : undefined}
+        rowAction={rowAction}
+        empty={
+          find.narrowed
+            ? { title: tr("Nobody matches"), hint: tr("Try another name, or show everyone.") }
+            : { title: tr("Nobody outside the company can sign in yet") }
+        }
+      />
 
       <AddAuditor open={addingAuditor} onClose={() => setAddingAuditor(false)} onSaved={reload} />
       <AddClientLogin open={addingClient} onClose={() => setAddingClient(false)} onSaved={reload} />
@@ -461,9 +403,9 @@ function AddAuditor({ open, onClose, onSaved }: { open: boolean; onClose: () => 
           method: "POST",
           body: { email: email.trim(), full_name: name.trim() },
         });
-        if (!r.emailed) problem = tr("Access is given, but the invitation email could not be sent. Use Resend Invitation on their row.");
+        if (!r.emailed) problem = tr("Access is given, but the invitation email could not be sent. Use Resend Invitation in the menu of their row.");
       } catch (err) {
-        problem = tv("Access is given, but the invitation could not be sent: {{why}}. Use Resend Invitation on their row.", { why: errMsg(err) });
+        problem = tv("Access is given, but the invitation could not be sent: {{why}}. Use Resend Invitation in the menu of their row.", { why: errMsg(err) });
       }
       onSaved();
       // Held open on a problem so the message is read.

@@ -16,7 +16,7 @@ import { tn, tr, trc, tv } from "@/lib/i18n";
 import { dateFmt } from "@/lib/format";
 import { useRegister } from "@/lib/use-register";
 import { errMsg, useResource } from "@/lib/use-resource";
-import { useDebounced } from "@/lib/use-debounced";
+import { useListFilters } from "@/lib/use-list-filters";
 import { useCan } from "@/lib/route-access";
 import {
   deleteDocumentForGood,
@@ -28,7 +28,9 @@ import { nameOf, referenceApi, topicName, type RemovedReference } from "@/lib/re
 import { DataList, PageHeader, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { MoreMenu } from "@/components/ui/more-menu";
+import { DropdownItem } from "@/components/ui/dropdown-menu";
+import { SearchField } from "@/components/ui/search-field";
 import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -47,6 +49,26 @@ const TRASH_DAYS = 30;
 export function daysLeft(r: Pick<LibraryRow, "trashed_at" | "trash_days_left">, now = Date.now()): number {
   if (!r.trashed_at) return r.trash_days_left ?? 0;
   return Math.max(0, TRASH_DAYS - Math.floor((now - new Date(r.trashed_at).getTime()) / 86400000));
+}
+
+/** Restore on the row; the one that cannot be undone is behind the dots. */
+function TrashAction({ name, busy, blocked, onRestore, onPurge }: { name: string; busy: boolean; blocked: boolean; onRestore?: () => void; onPurge?: () => void }) {
+  return (
+    <>
+      {onRestore && (
+        <Button size="sm" variant="outline" loading={busy} disabled={blocked} onClick={onRestore}>
+          {tr("Restore")}
+        </Button>
+      )}
+      {onPurge && (
+        <MoreMenu label={tv("Actions for {{name}}", { name })} disabled={blocked}>
+          <DropdownItem destructive onSelect={onPurge}>
+            {tr("Delete for Good")}
+          </DropdownItem>
+        </MoreMenu>
+      )}
+    </>
+  );
 }
 
 const DaysLeft = ({ left }: { left: number }) => (
@@ -101,40 +123,28 @@ function RemovedReferences({ list, canPurge }: { list: ReturnType<typeof useRemo
     { key: "removed_by_name", label: tr("Removed By"), render: (d) => d.removed_by_name || tr("Someone") },
     { key: "removed_at", label: tr("Removed"), render: (d) => <span className="num">{dateFmt(d.removed_at)}</span> },
     { key: "days", label: tr("Days Left"), render: (d) => <DaysLeft left={daysLeft({ trashed_at: d.removed_at, trash_days_left: d.days_left })} /> },
-    {
-      key: "_a",
-      label: "",
-      render: (d) => (
-        <div className="flex justify-end gap-2 whitespace-nowrap">
-          {d.can_change && (
-            <Button
-              size="sm" variant="outline" loading={busy === d.document_id} disabled={!!busy}
-              onClick={() => void act(d, () => referenceApi.restore(d.document_id), tv("{{name}} is back in Learning.", { name: nameOf(d) }))}
-            >
-              {tr("Restore")}
-            </Button>
-          )}
-          {canPurge && (
-            <Button size="sm" variant="ghost" className="shrink-0" disabled={!!busy} onClick={() => void deleteForGood(d)}>
-              {tr("Delete for Good")}
-            </Button>
-          )}
-        </div>
-      ),
-    },
   ];
+  const rowAction = (d: RemovedReference) =>
+    (d.can_change || canPurge) && (
+      <TrashAction
+        name={nameOf(d)}
+        busy={busy === d.document_id}
+        blocked={!!busy}
+        onRestore={d.can_change ? () => void act(d, () => referenceApi.restore(d.document_id), tv("{{name}} is back in Learning.", { name: nameOf(d) })) : undefined}
+        onPurge={canPurge ? () => void deleteForGood(d) : undefined}
+      />
+    );
   return (
     <section className="mb-6 space-y-2">
       <h2 className="text-sm font-semibold">{tr("Learning")}</h2>
-      <DataList columns={columns} rows={list.data} error={null} loading={false} rowKey={(d) => d.document_id} />
+      <DataList columns={columns} rows={list.data} error={null} loading={false} rowKey={(d) => d.document_id} rowAction={rowAction} />
       {confirmDialog}
     </section>
   );
 }
 
 export function TrashPage() {
-  const [q, setQ] = React.useState("");
-  const search = useDebounced(q, 300);
+  const find = useListFilters();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const toast = useToast();
@@ -151,8 +161,8 @@ export function TrashPage() {
 
   const list = useRegister<LibraryRow>(
     "/documents",
-    { tab: "documents", trash: "1", q: search },
-    { opensBy: "-trashed_at", pageSize: PAGE_SIZE, bringForward: false, keptAs: "/documents (Trash)" },
+    { tab: "documents", trash: "1", q: find.asked.q },
+    { opensBy: "-trashed_at", pageSize: PAGE_SIZE, bringForward: false, pageInAddress: true, keptAs: "/documents (Trash)" },
   );
 
   const mayRestore = (row: LibraryRow) =>
@@ -223,24 +233,6 @@ export function TrashPage() {
       label: tr("Days Left"),
       render: (r) => <DaysLeft left={daysLeft(r)} />,
     },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => (
-        <div className="flex justify-end gap-2 whitespace-nowrap">
-          {mayRestore(r) && (
-            <Button size="sm" variant="outline" loading={busy === r.doc_id} disabled={!!busy} onClick={() => void restore(r)}>
-              {tr("Restore")}
-            </Button>
-          )}
-          {canPurge && (
-            <Button size="sm" variant="ghost" className="shrink-0" disabled={!!busy} onClick={() => void deleteForGood(r)}>
-              {tr("Delete for Good")}
-            </Button>
-          )}
-        </div>
-      ),
-    },
   ];
 
   return (
@@ -256,21 +248,24 @@ export function TrashPage() {
       {confirmDialog}
       <RemovedReferences list={removed} canPurge={canPurge} />
 
-      <div className="mb-3 flex justify-end">
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={tr("Search name, number or party")}
-          aria-label={tr("Search the Trash")}
-          className="lg:w-80"
-        />
-      </div>
+      <SearchField {...find.search} label={tr("Search the Trash")} placeholder={tr("Search name, number or party")} className="mb-3 sm:max-w-sm" />
 
       <DataList
         {...list.table}
         columns={columns}
         rowKey={(r) => r.doc_id}
-        empty={{ title: search.trim() ? tr("Nothing in the Trash matches") : besideOthers ? tr("No other document in the Trash") : tr("The Trash is empty") }}
+        rowAction={(r) =>
+          (mayRestore(r) || canPurge) && (
+            <TrashAction
+              name={rowName(r, tr("Document"))}
+              busy={busy === r.doc_id}
+              blocked={!!busy}
+              onRestore={mayRestore(r) ? () => void restore(r) : undefined}
+              onPurge={canPurge ? () => void deleteForGood(r) : undefined}
+            />
+          )
+        }
+        empty={{ title: find.narrowed ? tr("Nothing in the Trash matches") : besideOthers ? tr("No other document in the Trash") : tr("The Trash is empty") }}
       />
     </section>
   );

@@ -12,10 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
+import { MoreMenu } from "@/components/ui/more-menu";
+import { DropdownItem } from "@/components/ui/dropdown-menu";
+import { SearchField } from "@/components/ui/search-field";
 import { DataList, type Column } from "@/components/data-list";
 import { useRegister } from "@/lib/use-register";
 import { errMsg } from "@/lib/use-resource";
-import { useDebounced } from "@/lib/use-debounced";
 import { tenant } from "@/lib/api-client";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
@@ -157,12 +159,11 @@ function PastApplicants() {
   // Putting somebody forward adds a candidate to a role: `edit` on Recruitment,
   // not on the pool (HIR-21).
   const canConsider = useCan("MOD-11")("edit");
-  const [term, setTerm] = React.useState("");
+  const [typed, setTyped] = React.useState("");
+  const q = typed.trim();
   const [considering, setConsidering] = React.useState<ConsiderSource | null>(null);
-  // The query scans applicants across every vacancy, so it waits for a pause in
-  // the typing, and it is read twenty-five at a time: it used to stop at a
+  // Read twenty-five at a time, across every vacancy: it used to stop at a
   // hundred and say nothing about the rest.
-  const q = useDebounced(term.trim(), 400);
   const pool = useRegister<api.Applicant>("/vacancies/talent-pool", { q }, { opensBy: "-ai_score", pageSize: PAGE_SIZE, bringForward: false });
 
   const cols: Column<api.Applicant>[] = [
@@ -238,36 +239,6 @@ function PastApplicants() {
         </span>
       ),
     },
-    {
-      // THE action this table has been missing since 0525. Finding somebody was
-      // never the hard part; going back to them was.
-      key: "_a",
-      label: "",
-      render: (r) => canConsider && (
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              setConsidering({
-                kind: "applicant",
-                id: r.applicant_id,
-                name: r.full_name,
-                // Same distinction as the column above: "considered from an
-                // open application" is a different provenance from "considered
-                // from a vacancy nobody can name any more".
-                from:
-                  r.source === "careers_open"
-                    ? tr("Open application")
-                    : r.vacancy_title,
-              })
-            }
-          >
-            {tr("Consider")}
-          </Button>
-        </div>
-      ),
-    },
   ];
 
   return (
@@ -276,18 +247,40 @@ function PastApplicants() {
         <h2>{tr("Past Applicants")}</h2>
         <span className="ln" />
       </div>
-      <div className="mb-3">
-        <Input
-          value={term}
-          onChange={(e) => setTerm(e.target.value)}
-          placeholder={tr("Search by name, skill or assessment…")}
-          aria-label={tr("Search past applicants")}
-        />
-      </div>
+      <SearchField
+        value={typed}
+        onChange={setTyped}
+        delay={400}
+        label={tr("Search past applicants")}
+        placeholder={tr("Search by name, skill or assessment…")}
+        className="mb-3 sm:max-w-sm"
+      />
       <DataList
         {...pool.table}
         columns={cols}
         rowKey={(r) => r.applicant_id}
+        // Finding somebody was never the hard part; going back to them was.
+        rowAction={(r) =>
+          canConsider && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                setConsidering({
+                  kind: "applicant",
+                  id: r.applicant_id,
+                  name: r.full_name,
+                  // Same distinction as the column above: "considered from an
+                  // open application" is a different provenance from "considered
+                  // from a vacancy nobody can name any more".
+                  from: r.source === "careers_open" ? tr("Open application") : r.vacancy_title,
+                })
+              }
+            >
+              {tr("Consider")}
+            </Button>
+          )
+        }
         empty={{
           title: q ? tr("Nobody matched") : tr("No past applicants yet"),
           hint: q ? tr("Try a different skill or spelling.") : undefined,
@@ -320,8 +313,8 @@ export function TalentPoolView() {
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
   const [editing, setEditing] = React.useState<Talent | null>(null);
-  const [term, setTerm] = React.useState("");
-  const q = useDebounced(term.trim(), 400);
+  const [typed, setTyped] = React.useState("");
+  const q = typed.trim();
   const { table, reload } = useRegister<Talent>("/talent-pool", { q }, { opensBy: "-created_at", pageSize: PAGE_SIZE, bringForward: false });
   const [creating, setCreating] = React.useState(false);
   const [considering, setConsidering] = React.useState<ConsiderSource | null>(null);
@@ -390,40 +383,31 @@ export function TalentPoolView() {
           </span>
         ) : null,
     },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => (
-        <div className="flex justify-end gap-1">
-          {canConsider && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                setConsidering({
-                  kind: "bench",
-                  id: r.talent_pool_id,
-                  name: r.full_name || tr("this candidate"),
-                })
-              }
-            >
-              {tr("Consider")}
-            </Button>
-          )}
-          {can("edit") && (
-            <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>
-              {tr("Edit")}
-            </Button>
-          )}
-          {can("delete") && (
-            <Button size="sm" variant="ghost" onClick={() => void remove(r)}>
-              {tr("Remove")}
-            </Button>
-          )}
-        </div>
-      ),
-    },
   ];
+  /** Consider is the one button of the row; correcting or removing them is behind the dots. */
+  const rowAction = (r: Talent) => {
+    const name = r.full_name || tr("this candidate");
+    if (!canConsider && !can("edit") && !can("delete")) return null;
+    return (
+      <>
+        {canConsider && (
+          <Button size="sm" variant="outline" onClick={() => setConsidering({ kind: "bench", id: r.talent_pool_id, name })}>
+            {tr("Consider")}
+          </Button>
+        )}
+        {(can("edit") || can("delete")) && (
+          <MoreMenu label={tv("Actions for {{name}}", { name })}>
+            {can("edit") && <DropdownItem onSelect={() => setEditing(r)}>{tr("Edit")}</DropdownItem>}
+            {can("delete") && (
+              <DropdownItem destructive onSelect={() => void remove(r)}>
+                {tr("Remove")}
+              </DropdownItem>
+            )}
+          </MoreMenu>
+        )}
+      </>
+    );
+  };
   async function remove(r: Talent) {
     const ok = await confirm({
       title: tv("Remove {{name}} from the talent pool?", { name: r.full_name || tr("this candidate") }),
@@ -455,18 +439,18 @@ export function TalentPoolView() {
           </button>
         )}
       </div>
-      <div className="mb-3">
-        <Input
-          value={term}
-          onChange={(e) => setTerm(e.target.value)}
-          placeholder={tr("Search by name or skill…")}
-          aria-label={tr("Search added by hand")}
-        />
-      </div>
+      <SearchField
+        value={typed}
+        onChange={setTyped}
+        label={tr("Search added by hand")}
+        placeholder={tr("Search by name or skill…")}
+        className="mb-3 sm:max-w-sm"
+      />
       <DataList
         {...table}
         columns={cols}
         rowKey={(r) => r.talent_pool_id}
+        rowAction={rowAction}
         empty={{
           title: q ? tr("Nobody matched") : tr("Nobody added by hand"),
           hint: q ? tr("Try a different skill or spelling.") : undefined,
