@@ -117,6 +117,43 @@ function view() {
   );
 }
 
+/** Owner, 31/12/2026: the totals did nothing on a click, and there was no search. */
+describe("finding one of them", () => {
+  const listed = () => ["Starts when: Cash request raised", "Starts when: Purchase request submitted", "Advance written off"].map((t) => screen.queryAllByText(t).length > 0);
+
+  it("a total shows its own events, and pressed again shows them all", async () => {
+    const user = userEvent.setup();
+    view();
+    await screen.findAllByText("Cash request");
+    expect(listed()).toEqual([true, true, true]);
+    await user.click(screen.getByRole("button", { name: "Chains On: 1" }));
+    expect(listed()).toEqual([true, false, false]);
+    await user.click(screen.getByRole("button", { name: "Need No Approval: 1" }));
+    expect(listed()).toEqual([false, false, true]);
+    // No empty list above the one that has them.
+    expect(screen.queryByText("No Matching Approval Chains")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Need No Approval: 1" }));
+    expect(listed()).toEqual([true, true, true]);
+  });
+
+  it("the search reads the chain, its event and who answers it, and the totals stay whole", async () => {
+    const user = userEvent.setup();
+    view();
+    await screen.findAllByText("Cash request");
+    const box = screen.getByRole("searchbox", { name: "Search approval chains" });
+    await user.type(box, "ceo");
+    await waitFor(() => expect(listed()).toEqual([true, false, false]));
+    await user.clear(box);
+    await user.type(box, "purchase");
+    await waitFor(() => expect(listed()).toEqual([false, true, false]));
+    expect(screen.getByRole("button", { name: "All Events: 3" })).toBeInTheDocument();
+    await user.clear(box);
+    await user.type(box, "zebra");
+    await user.click(await screen.findByRole("button", { name: "Clear Filters" }));
+    await waitFor(() => expect(listed()).toEqual([true, true, true]));
+  });
+});
+
 describe("Approval Chains", () => {
   it("lists every approvable event: a chain, one with no chain yet, and one that needs no approval", async () => {
     view();

@@ -13,7 +13,8 @@ export type ChannelKind =
 export type AttachmentKind = "VAULT" | "MEDIA" | "ERP" | "CALL" | "TASK";
 export type MediaKind = "IMAGE" | "AUDIO" | "VIDEO";
 export type TranscriptStatus = "NONE" | "PENDING" | "DONE" | "FAILED" | "UNAVAILABLE";
-export type ErpKind = "INVOICE" | "DOSSIER" | "CLIENT" | "PURCHASE_ORDER" | "SUPPLIER_INVOICE";
+/** Every kind of record the app's search knows, as the server names it: "TRANSIT_ORDER" (smartcomm.erp.service.js). */
+export type ErpKind = string;
 
 /**
  * A record card, resolved LIVE against the reader.
@@ -28,6 +29,8 @@ export type ErpCard = {
   id: string;
   ref: string | null;
   title: string | null;
+  /** Of the few kinds that are named in both languages. */
+  title_fr?: string | null;
   subtitle: string | null;
   status: string | null;
   amount: number | null;
@@ -648,6 +651,8 @@ export const searchErp = (q: string, kinds?: ErpKind[]) =>
   tenant<ErpCard[]>(
     `/smartcomm/erp/search?q=${encodeURIComponent(q)}${kinds && kinds.length ? `&kinds=${kinds.join(",")}` : ""}`,
   );
+/** The kinds this person may attach, each with its name. */
+export const erpKinds = () => tenant<{ kind: ErpKind; label: { en: string; fr: string } }[]>("/smartcomm/erp/kinds");
 export const getErpCard = (kind: ErpKind, id: string) =>
   tenant<ErpCard>(`/smartcomm/erp/${kind}/${id}`);
 
