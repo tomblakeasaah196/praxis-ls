@@ -24,7 +24,7 @@
  *    reads on its first render, exactly as a real phone's does.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 
@@ -39,7 +39,7 @@ vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import * as operationsApi from "@/lib/operations-api";
-import { OperationFile360Page } from "./file-360";
+import { OperationFile360, OperationFile360Page } from "./file-360";
 import { OperationsFilesPage } from "./operation-files";
 
 /** Renders the router's current location, so a test can assert a navigation
@@ -80,6 +80,15 @@ const OVERVIEW = {
     count: 2,
     billed_ttc: 95_700_000,
     outstanding: 12_300_000,
+  },
+  receivables: {
+    invoices: [
+      { invoice_id: "i-1", ref: "INV-2026-0007", issued_on: "2026-08-02", due_on: "2026-09-01", billed: 119_250, received: 60_000, from_deposits: 50_000, credited: 11_925, left_to_pay: 47_325 },
+      { invoice_id: "i-2", ref: "INV-2026-0008", issued_on: "2026-08-09", due_on: null, billed: 40_000, received: 40_000, from_deposits: 0, credited: 0, left_to_pay: 0 },
+    ],
+    unused_deposits: 25_000,
+    refund_waiting: 0,
+    paid_too_much: 0,
   },
   money: {
     service_ht: 1,
@@ -198,11 +207,79 @@ describe("Operations File 360 · the page", () => {
     renderPage();
 
     const tile = await screen.findByRole("button", {
-      name: /Outstanding: open the Money tab/,
+      name: /Outstanding: see what was paid on each invoice/,
     });
     await user.click(tile);
 
     expect(await screen.findByText("Budget and Actual")).toBeInTheDocument();
+  });
+
+  describe("Paid and Outstanding (OPS-14)", () => {
+    const spaced = (text: string | null) => (text || "").replace(/[\u00a0\u202f]/g, " ");
+
+    it("says invoice by invoice what was billed, received, credited and is left, and the unused deposits", async () => {
+      renderPage(`/operations/files/${ID}?tab=money`);
+      expect(await screen.findByRole("heading", { name: "Paid and Outstanding" })).toBeInTheDocument();
+      const row = spaced(screen.getByRole("row", { name: /INV-2026-0007/ }).textContent);
+      for (const figure of ["119 250", "60 000", "deposits: 50 000", "11 925", "47 325"]) expect(row.replace(/,/g, " ")).toContain(figure);
+      expect(screen.getByRole("row", { name: /INV-2026-0008/ })).toBeInTheDocument();
+      expect(spaced(screen.getByText("Unused Deposits").parentElement!.textContent).replace(/,/g, " ")).toContain("25 000");
+      // Nothing is going back and nothing was paid too much, so neither is said.
+      expect(screen.queryByText("Deposits Being Given Back")).toBeNull();
+      expect(screen.queryByText("Paid on an Invoice Credited Since")).toBeNull();
+    });
+
+    it("says it when no invoice was issued yet", async () => {
+      renderScreen(<OperationFile360Page />, {
+        routes: { ...routes, [`/operations/${ID}/360`]: { ...OVERVIEW, receivables: { invoices: [], unused_deposits: 25_000, refund_waiting: 10_000, paid_too_much: 0 } } },
+        path: `/operations/files/${ID}?tab=money`,
+        pattern: "/operations/files/:fileId",
+      });
+      expect(await screen.findByText("No invoice issued on this file yet")).toBeInTheDocument();
+      expect(screen.getByText("Unused Deposits")).toBeInTheDocument();
+      expect(screen.getByText("Deposits Being Given Back")).toBeInTheDocument();
+    });
+
+    it("warns on a phone only while something is owed: at 0 the tile has the colour of the others", async () => {
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList);
+      const drawn = async (outstanding: number) => {
+        renderScreen(<OperationFile360 fileId={ID} variant="modal" />, {
+          routes: { ...routes, [`/operations/${ID}/360`]: { ...OVERVIEW, invoicing: { ...OVERVIEW.invoicing, outstanding } } },
+          path: `/operations/files?focus=${ID}`,
+          pattern: "/operations/files",
+        });
+        const colours = { owed: (await screen.findByRole("button", { name: /^Outstanding/ })).className, plain: screen.getByRole("button", { name: /^Planned cost/ }).className };
+        cleanup();
+        return colours;
+      };
+      try {
+        const owing = await drawn(12_300_000);
+        expect(owing.owed).not.toBe(owing.plain);
+        const settled = await drawn(0);
+        expect(settled.owed).toBe(settled.plain);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
+  it("says that the port of loading is missing, in the words of its service (OPS-13)", async () => {
+    const without = (over: object) => ({ ...OVERVIEW, dossier: { ...OVERVIEW.dossier, pol: null, origin_missing: true, ...over } });
+    const show = (over: object) =>
+      renderScreen(<OperationFile360Page />, {
+        routes: { ...routes, [`/operations/${ID}/360`]: without(over) },
+        path: `/operations/files/${ID}`,
+        pattern: "/operations/files/:fileId",
+      });
+    show({});
+    expect(await screen.findByText("Port of loading missing")).toBeInTheDocument();
+    cleanup();
+    show({ service_key: "AIR_FREIGHT_IMPORT" });
+    expect(await screen.findByText("Departure airport missing")).toBeInTheDocument();
+    cleanup();
+    renderPage();
+    await screen.findByRole("heading", { level: 1, name: "SBX-2026-0001" });
+    expect(screen.queryByText("Port of loading missing")).toBeNull();
   });
 
   it("counts tabs from the response, not from the capped row lists", async () => {
@@ -496,6 +573,26 @@ describe("Operations File 360 · the page", () => {
       expect(screen.getByText("Jean Mballa")).toBeInTheDocument();
       expect(screen.getByText("Validated By")).toBeInTheDocument();
       expect(screen.getByText("Awa Njoya")).toBeInTheDocument();
+    });
+
+    it("has no Validator line when no sheet had one: that step is gone (OPS-16)", async () => {
+      renderScreen(<OperationFile360Page />, {
+        routes: {
+          ...routes,
+          [`/operations/${ID}/360`]: {
+            ...withCosting,
+            people: {
+              costing: { ...withCosting.people.costing, validator: null, validated_by: null },
+              invoice: { doc_number: "INV-2026-0007", status: "APPROVED_LOCKED", issuer: { user_id: "u-1", name: "Awa Njoya" }, validator: null, approver: null },
+            },
+          },
+        },
+        path: `/operations/files/${ID}?tab=people`,
+        pattern: "/operations/files/:fileId",
+      });
+      await screen.findByText("INV-2026-0007");
+      expect(screen.queryByText("Validator")).toBeNull();
+      expect(screen.getAllByText("Approver")).toHaveLength(2);
     });
 
     it("stays silent about the stand-in when there was none", async () => {

@@ -523,6 +523,34 @@ async function renameOpenInstances(client, { serviceTypeId, code, was, now }) {
   return rowCount;
 }
 
+/**
+ * The same for "must be done before the goods leave" (16701): a service that asks
+ * for one step more, or one less, asks it of the files already open. A delivery
+ * note is held by its file's stages, and nobody could change those one by one.
+ */
+async function markOpenInstances(client, { serviceTypeId, code, before }) {
+  await client.query(
+    `UPDATE milestone_instance mi SET is_before_goods_leave = $3
+       FROM dossier_visible d
+      WHERE d.dossier_id = mi.dossier_id
+        AND d.service_type_id = $1
+        AND d.status NOT IN ('COMPLETED', 'CANCELLED')
+        AND mi.code = $2
+        AND mi.is_before_goods_leave <> $3`,
+    [serviceTypeId, code, before],
+  );
+}
+
+/** What a file has still to do before its goods leave, in order. A stage taken off it is not on it. */
+async function leftBeforeGoodsLeave(client, dossierId) {
+  const { rows } = await client.query(
+    "SELECT code, label AS label_fr, label_en FROM milestone_instance " +
+      " WHERE dossier_id = $1 AND is_before_goods_leave AND status <> 'DONE' ORDER BY stage_seq",
+    [dossierId],
+  );
+  return rows;
+}
+
 /* ── The committed delivery date ────────────────────────────────────────── */
 
 /**
@@ -691,7 +719,7 @@ module.exports = {
   rolesWithPeople, returnsDue, markReminded, lateStages, untoldReleases, forgetTold, markTold,
   commitmentContext, clientContacts, insertCommitmentChange, commitmentHistory, setPromisedDate,
   insertTemplate, updateTemplate, nextVersion, activeTemplate, stages, usualDuration, deactivateOthers, lockService, replaceStages,
-  renameOpenInstances,
+  renameOpenInstances, markOpenInstances, leftBeforeGoodsLeave,
   insertInstance, getInstance, updateInstance, listByDossier, existingInstances, chainHasMoved, dropChain, filesWithoutChain, listTemplates,
   lockFile, startFile, fileDocuments, documentTypes,
   scheduleContext, returnFacts, setFreeDays, workingCalendar, assumptions, replaceAssumptions, logRebaseline, openInstances, takeStageOff, takenOff, getTakenOff, putStageBack,

@@ -26,6 +26,7 @@ const WORDS = {
   client_beneficial_owner: ["client owner on file", "client owners on file"],
   client_contact: ["contact", "contacts"],
   client_document: ["client document", "client documents"],
+  client_email_not_paper: ["emailed file marked not a document", "emailed files marked not a document"],
   client_onboarding_step: ["onboarding step", "onboarding steps"],
   client_request: ["client portal request", "client portal requests"],
   client_notify_person: ["person told about their updates", "people told about their updates"],

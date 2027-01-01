@@ -94,6 +94,8 @@ export function ExtraChargeEstimate({
   const set = (k: keyof TryDraft) => (value: string) => onTries({ ...tries, [k]: value });
   const over = Boolean(result.free_until && result.free_until < result.today.on);
   const many = result.boxes.length > 1;
+  // What is left to pay, as the PDF says it: with the discount where there is one.
+  const paid = result.discount ?? result;
 
   return (
     <div className="space-y-4">
@@ -124,8 +126,8 @@ export function ExtraChargeEstimate({
           <Input inputMode="numeric" className="num" value={tries.return_days} onChange={(e) => set("return_days")(e.target.value)} />
         </Field>
         <Field
-          label={tr("Try a Discount (%)")}
-          about={tr("On what the shipping line bills: demurrage and detention. It is only a try and nothing is saved.")}
+          label={tr("Estimated Discount (%)")}
+          about={tr("On what the shipping line bills: demurrage and detention. Once saved, it prints on the PDF, subject to the agreement of the shipping line. The costing and the quotation keep the full amounts.")}
           aboutLabel={tr("About the discount")}
           error={boxProblem(tries.discount_percent, "percent")}
         >
@@ -189,16 +191,15 @@ export function ExtraChargeEstimate({
 
         <dl className="mt-3 ml-auto w-full space-y-1 text-sm sm:max-w-xs">
           <Sum label={tr("Total Before VAT")} value={money(result.total, cur)} strong />
-          <Sum label={tv("VAT {{rate}}", { rate: percentFmt(result.vat_rate * 100) })} value={money(result.vat, cur)} />
-          <Sum label={tr("Total with VAT")} value={money(result.total_with_vat, cur)} />
           {result.discount && (
-            <Sum
-              label={tv("With {{percent}} off, before VAT", { percent: percentFmt(result.discount.percent) })}
-              value={money(result.discount.total, cur)}
-              strong
-            />
+            <Sum label={tv("Estimated Discount ({{percent}})", { percent: percentFmt(result.discount.percent) })} value={money(-result.discount.amount, cur)} />
           )}
+          <Sum label={tv("VAT {{rate}}", { rate: percentFmt(result.vat_rate * 100) })} value={money(paid.vat, cur)} />
+          <Sum label={tr("Total with VAT")} value={money(paid.total_with_vat, cur)} strong={Boolean(result.discount)} />
         </dl>
+        {result.discount && (
+          <p className="ml-auto mt-1 w-full text-micro text-muted-foreground sm:max-w-xs">{tr("Subject to the agreement of the shipping line")}</p>
+        )}
       </div>
 
       {many && (

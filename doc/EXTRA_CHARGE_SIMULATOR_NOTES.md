@@ -22,7 +22,10 @@ it was replaced.
    used, and the figure is an Estimate.
 7. **Yard occupancy after 15 days**, as a terminal's own bill says, not from day 14 as the old calculator had it.
 8. **Cameroon, and transit to Chad and the Central African Republic.** No exports.
-9. **A discount is a try.** It is never saved on a file.
+9. **A discount is an estimate** (owner, 31/12/2026, in place of "a discount is a try" of 26/12/2026). It is saved
+   on the file or with the simulation, and the client's PDF and email say it: the charges, "Estimated discount
+   (10%)", then the total with VAT counted after it, "Subject to the agreement of the shipping line". It is only
+   on demurrage and detention, which the line bills. With none entered the paper says nothing of it.
 10. **The client pays the exact cost**, as a disbursement. The fee for having paid first is the service charge
     line that quotations and invoices already carry.
 11. **An approved costing is not touched** when the date moves: a new version is proposed for approval.
@@ -74,8 +77,8 @@ Where no container of the file says anything, the day typed on the empty contain
 ## On a costing, a quotation and a PDF
 
 `extra_charge_simulation.papers.js` writes them. One line per charge, at exact cost, with the supplier's VAT beside
-it: the fee for paying first is a service line those papers already have. A discount somebody tried is written
-nowhere. All three read what is SAVED on the file, so the screen offers to save first.
+it: the fee for paying first is a service line those papers already have. The estimated discount is on the PDF
+alone: a costing and a quotation keep the full amounts, as the line has not agreed to it. All three read what is SAVED on the file, so the screen offers to save first.
 
 `extra_charge_item` (migration 15872, seed 90999998) says which line of the catalogue each charge is. Writing them
 again changes the amount of the lines already there and never adds a second one.

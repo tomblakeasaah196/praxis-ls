@@ -2,19 +2,20 @@
  * A record in the words a person knows it by, in the reader's language.
  *
  * The server names a numbered record by its number ("SLAS-CST-2026-0004") and
- * one that has no number yet by what it is for, in English ("Draft transit
- * order for Probe SARL, SLAS-OPS-2026-0001"): workspace.repo REF_NUMBER.
+ * one that has no number yet by what it is for, in English ("Draft costing for
+ * Probe SARL"): workspace.repo REF_NUMBER. A transit order and a delivery note go
+ * by their file, "Delivery note for SLAS-OPS-2026-0001, 2 containers".
  */
 import { loan, orderWithoutRequest } from "@praxis/shared";
 import { dateFmt, money } from "./format";
-import { screenLang, tr, trc, tv } from "./i18n";
+import { screenLang, tn, tr, trc, tv } from "./i18n";
 
 // @french:keep the first of each pair is what the server wrote, looked for and never shown
 const NAMED: [string, string][] = [
   ["Draft quotation for ", "Draft quotation for {{who}}"],
   ["Draft costing for ", "Draft costing for {{who}}"],
-  ["Draft transit order for ", "Draft transit order for {{who}}"],
-  ["Draft delivery note for ", "Draft delivery note for {{who}}"],
+  ["Transit order for ", "Transit order for {{file}}"],
+  ["Delivery note for ", "Delivery note for {{file}}"],
   ["Draft invoice for ", "Draft invoice for {{who}}"],
   ["Draft credit note for ", "Draft credit note for {{who}}"],
   ["Draft supplier invoice from ", "Draft supplier invoice from {{who}}"],
@@ -23,12 +24,18 @@ const NAMED: [string, string][] = [
 const namedBy = (label: string) => NAMED.find(([start]) => label.startsWith(start));
 
 /** Does the label already say what the record is? "Costing Draft costing for…" says it twice. */
-export const saysItsKind = (label: string) => label.startsWith("Draft ") || !!namedBy(label);
+export const saysItsKind = (label: string) => label.startsWith("Draft ") || !!namedBy(label) || !!namedBy(`${label} for `);
 
 export function recordLabel(label: string): string {
   const named = namedBy(label);
-  return named ? tv(named[1], { who: label.slice(named[0].length) }) : tr(label);
+  if (!named) return tr(label);
+  const what = containerWords(label.slice(named[0].length));
+  return tv(named[1], { who: what, file: what });
 }
+
+/** "SLS-2027-0012, 2 containers", as the server names a note that has no number yet, in the reader's language. */
+export const containerWords = (text: string): string =>
+  text.replace(/, (\d+) containers?$/, (_, n: string) => `, ${tn(Number(n), "{{n}} container", "{{n}} containers")}`);
 
 /** The papers approved under their own name, where that name is not how a person says it. */
 // @prose:keep the start of a line, before a number and a name

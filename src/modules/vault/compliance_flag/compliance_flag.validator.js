@@ -15,6 +15,9 @@ const mw = (k) => (req, _res, next) => {
   return next();
 };
 
+const emailPaper = (req, _res, next) =>
+  next(schemas.emailPaperParams.safeParse(req.params).success ? undefined : new AppError("NOT_FOUND", "That file was not found", 404));
+
 module.exports = {
   run: mw("run"),
   waive: mw("waive"),
@@ -22,5 +25,7 @@ module.exports = {
   chase: mw("chase"),
   approveReceived: mw("approveReceived"),
   sendBack: mw("sendBack"),
+  matchEmailPaper: mw("matchEmailPaper"),
+  emailPaper,
   schemas,
 };

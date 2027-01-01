@@ -34,7 +34,7 @@
  * the gear opens, or inline from a carrier tab.
  */
 import * as React from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { localName, tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { SortControl } from "@/components/list-order";
@@ -54,6 +54,7 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { SplitPane } from "@/components/ui/split-pane";
 import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
+import { useRecordParam } from "@/app/layout/nav-trail-context";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useToast } from "@/components/ui/toast";
@@ -765,25 +766,18 @@ export function ExpenseRatesPage() {
   // the server (services audit X-01); a linked line off the page is fetched.
   const reg = useDictionaryRegister({ direction: dir });
   const can = useCan("MOD-10");
-  // `?focus=<dictionary_item_id>` opens that line — how the dictionary 360's
+  // `?focus=<dictionary_item_id>` is the open line — how the dictionary 360's
   // Rates tile lands here on the line it was showing rather than on the first
-  // one. Read once, as the starting selection: the rail owns it after that, and
-  // the parameter is dropped the moment the reader picks or closes something,
-  // so a reload does not drag them back to a line they have moved on from.
-  const [params, setParams] = useSearchParams();
-  const [selId, setSelIdState] = React.useState<string | null>(() =>
-    params.get("focus"),
-  );
-  // The line last opened, kept so paging the rail does not close the pane.
-  const [picked, setPicked] = React.useState<api.DictItem | null>(null);
-  const setSelId = (next: string | null) => {
-    setSelIdState(next);
-    if (params.has("focus")) {
-      const p = new URLSearchParams(params);
-      p.delete("focus");
-      setParams(p, { replace: true });
-    }
-  };
+  // one. It follows what the reader opens, as on Clients, so a reload or a
+  // sign-in opens the line they were on, and paging the rail does not close it.
+  const {
+    record: selected,
+    id: selId,
+    open,
+    openId,
+    close,
+    preselect,
+  } = useRecordParam(reg.known, (r) => r.dictionary_item_id);
   const navigate = useNavigate();
   const canOpen = useCanOpenRoute();
   const [importing, setImporting] = React.useState(false);
@@ -806,18 +800,10 @@ export function ExpenseRatesPage() {
     // where it is a full-screen sheet over the list (SplitPane onClose). And
     // when a search or a filter leaves the open line out of the results, the
     // first result opens rather than a pane saying nothing is open (X-02).
-    if (!selId) setSelIdState(rows[0].dictionary_item_id);
-    else if (filtered && !rows.some((r) => r.dictionary_item_id === selId))
-      setSelId(rows[0].dictionary_item_id);
-    // setSelId is a fresh closure each render; rows and the filter drive this.
+    if (!selId || (filtered && !rows.some((r) => r.dictionary_item_id === selId))) preselect(rows[0]);
+    // The rows and the filter drive this: a line opened by hand is left alone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, filtered]);
-  const fromList = reg.known.find((r) => r.dictionary_item_id === selId) || null;
-  React.useEffect(() => {
-    if (fromList) setPicked(fromList);
-  }, [fromList]);
-  const selected =
-    fromList || (picked && picked.dictionary_item_id === selId ? picked : null);
 
   const ratesChanged = () => setRatesVersion((v) => v + 1);
 
@@ -848,7 +834,7 @@ export function ExpenseRatesPage() {
       />
       <HubTabs />
 
-      <VatNoteReview onOpen={(id) => setSelId(id)} version={ratesVersion} />
+      <VatNoteReview onOpen={openId} version={ratesVersion} />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Input
@@ -879,7 +865,7 @@ export function ExpenseRatesPage() {
           activeKind={tr("Line")}
           active={!!selected}
           recordKey={selId}
-          onClose={() => setSelId(null)}
+          onClose={close}
           sheetTitle={
             selected
               ? `${selected.code} · ${localName(selected.label_en, selected.label_fr)}`
@@ -900,7 +886,7 @@ export function ExpenseRatesPage() {
                   <IndexRow
                     key={r.dictionary_item_id}
                     selected={r.dictionary_item_id === selId}
-                    onClick={() => setSelId(r.dictionary_item_id)}
+                    onClick={() => open(r)}
                     changedAt={r.changed_at}
                     className="items-center justify-between gap-2"
                   >

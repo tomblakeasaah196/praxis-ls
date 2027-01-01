@@ -8,6 +8,7 @@ const validator = require("./compliance_flag.validator");
 const { deprecate } = require("../../../middleware/api-version");
 
 const MODULE = "MOD-65";
+const CLIENTS = "MOD-03";
 const router = express.Router();
 router.use(authMiddleware);
 router.get("/catalogue", requirePermission(MODULE, "view"), controller.catalogue);
@@ -27,6 +28,15 @@ const resolveSunset = deprecate({
 });
 router.post("/:id/resolve", resolveSunset, requirePermission(MODULE, "edit"), validator.waive, controller.waive);
 router.post("/waivers/:id/revoke", requirePermission(MODULE, "edit"), controller.revokeWaiver);
+// "Received by Email" on a client's Documents tab (31/12/2026). The files are
+// the client's papers, so they take the client's own grants (MOD-03), as the
+// Documents tab does; who wrote and the email itself ask for Mail as well,
+// which the controller reads. Match writes a document as Add Document does.
+router.get("/parties/client/:partyId/email-papers", requirePermission(CLIENTS, "view"), controller.emailPapers);
+router.get("/parties/client/:partyId/email-papers/:attachmentId/preview", requirePermission(CLIENTS, "view"), validator.emailPaper, controller.emailPaperPreview);
+router.get("/parties/client/:partyId/email-papers/:attachmentId/download", requirePermission(CLIENTS, "view"), validator.emailPaper, controller.emailPaperDownload);
+router.post("/parties/client/:partyId/email-papers/:attachmentId/match", requirePermission(CLIENTS, "create"), requirePermission(CLIENTS, "edit"), validator.emailPaper, validator.matchEmailPaper, controller.matchEmailPaper);
+router.post("/parties/client/:partyId/email-papers/:attachmentId/dismiss", requirePermission(CLIENTS, "edit"), validator.emailPaper, controller.dismissEmailPaper);
 // Recompute one party's flags after an upload made from the card.
 router.post("/parties/:kind/:partyId/sync", requirePermission(MODULE, "edit"), controller.syncParty);
 // Request by email, from a connected mailbox, and what comes back. A CLIENT is

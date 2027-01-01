@@ -13,7 +13,7 @@
  */
 "use strict";
 
-const { marks, deliveryProof } = require("@praxis/shared");
+const { containerNumber, marks, deliveryProof } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 /**
@@ -87,6 +87,39 @@ function assertCanIssue(dn, ctx) {
       422,
       { missing },
     );
+  }
+  return true;
+}
+
+/**
+ * The steps that still hold the goods (16701, owner decision of 31/12/2026): those
+ * its file must finish before they leave, less the ones the CEO let this note
+ * through without. A step reopened since is not one of them: it stops it again.
+ */
+function stepsLeft(dn, left = []) {
+  const without = dn.let_through_at ? dn.let_through_steps || [] : [];
+  return left.filter((step) => !without.includes(step.code));
+}
+
+/** Refused, with what is left to do in the reader's language and where to do it. */
+function assertStepsDone(dn, left, { french = false } = {}) {
+  if (!left.length) return true;
+  const names = left.map((s) => (french ? s.label_fr : s.label_en || s.label_fr)).join(", ");
+  throw new AppError(
+    "STEPS_NOT_DONE",
+    `These steps come before the goods leave and are not done yet: ${names}. Finish them on the operations file, or ask the CEO to let this delivery note through.`,
+    422,
+    { steps: left, link: `/operations/files/${dn.dossier_id}?tab=milestones` },
+  );
+}
+
+/** Only the CEO lets a note leave before its file's steps are done, and says why. */
+function assertMayLetThrough({ actor, reason }) {
+  if (!actor || actor.is_ceo !== true) {
+    throw new AppError("CEO_ONLY", "Only the CEO can let a delivery note through before the steps of its file are done.", 403);
+  }
+  if (!String(reason || "").trim()) {
+    throw new AppError("VALIDATION_ERROR", "Say why the goods may leave now.", 422, { reason: ["Say why the goods may leave now."] });
   }
   return true;
 }
@@ -180,6 +213,21 @@ function assertSameFile(dn, patch = {}) {
 }
 
 /**
+ * A container typed on the note is a whole number: four letters, seven digits.
+ * The note's own form refuses the same, before it is saved.
+ *
+ * @param held the numbers this note has today: saving it again never asks about them
+ */
+function assertWholeNumbers(rows, held = []) {
+  rows.forEach((r, i) => {
+    if (!r.container_no || containerNumber.mayBeWritten(r.container_no, held)) return;
+    throw new AppError("VALIDATION_ERROR", containerNumber.NOT_A_NUMBER, 422, {
+      [`containers.${i}.container_no`]: [containerNumber.NOT_A_NUMBER],
+    });
+  });
+}
+
+/**
  * Normalise the container selection.
  *
  * Accepts either a pick from the file (`{ dossier_container_unit_id, … }`) or a
@@ -205,7 +253,8 @@ function normaliseContainers(rows) {
     // 10708 — the GROUPED shape: a container line from a file with no per-box
     // numbers yet. A row is identified by unit, by line, or by a typed number.
     const lineId = raw.dossier_container_line_id || null;
-    const no = raw.container_no ? String(raw.container_no).trim().toUpperCase() : null;
+    // Without the spaces and dashes people type: "MSKU 123456-5" is one number.
+    const no = containerNumber.clean(raw.container_no) || null;
 
     if (!unitId && !lineId && !no) {
       throw new AppError("VALIDATION_ERROR", `Container ${i + 1} needs a number.`, 422, {
@@ -427,6 +476,9 @@ module.exports = {
   assertTransition,
   issueBlockers,
   assertCanIssue,
+  stepsLeft,
+  assertStepsDone,
+  assertMayLetThrough,
   assertCanDeliver,
   assertProven,
   assertReceivedOn,
@@ -434,5 +486,6 @@ module.exports = {
   assertStillLocked,
   assertSameFile,
   normaliseContainers,
+  assertWholeNumbers,
   boxType,
 };

@@ -77,6 +77,9 @@ function ActivityRow({
             {record.serviceName}
             {record.facility && ` · ${record.facility.name}`}
           </span>
+          {record.missing && (
+            <span className="mt-0.5 block truncate text-micro normal-case text-[rgb(var(--warn))]">{record.missing}</span>
+          )}
           {(record.stage || record.eta) && (
             <span className="mt-0.5 block truncate text-micro normal-case text-muted-foreground">
               {[record.stage, record.eta].filter(Boolean).join(" · ")}
@@ -122,7 +125,7 @@ export function OperationalActivityPanel({
             {tr("Not on the Map")}
           </h2>
           <p className="mt-1 text-micro normal-case text-muted-foreground">
-            {tr("Facility work, and files whose location is not verified yet.")}
+            {tr("Facility work, and files whose place is missing or not verified yet.")}
           </p>
         </div>
         {needsCount > 0 && <Pill tone="warn">{tv("{{n}} to fix", { n: needsCount })}</Pill>}
