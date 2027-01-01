@@ -49,7 +49,7 @@ const paperName = (papers: DictRef[], code: string) => {
 
 /** What is sent of a stage. Its days are not: they follow from the shares. */
 const SENT = [
-  "code", "label_fr", "label_en", "weight", "owner_tier", "is_anchor", "is_target_lock", "is_client_visible", "is_optional",
+  "code", "label_fr", "label_en", "weight", "owner_tier", "is_anchor", "is_target_lock", "is_client_visible", "is_optional", "is_before_goods_leave",
   "is_clearance_start", "is_clearance_end", "chain_segment", "cadence", "required_evidence_doc_type", "auto_advance_on_event",
 ] as const;
 const sent = (s: Stage) => Object.fromEntries(SENT.filter((k) => s[k] != null).map((k) => [k, s[k]])) as Stage;
@@ -177,6 +177,7 @@ export function ServiceStages({ service, onChanged }: { service: api.ServiceType
             s.is_anchor && (startsItsPart(stages, s) ? tr("This part of the work starts here") : tr("The days to the delivery are counted from here")),
             s.required_evidence_doc_type && tv("Document expected: {{document}}", { document: paperName(papers, s.required_evidence_doc_type) }),
             s.auto_advance_on_event && tv("Completed by itself: {{event}}", { event: stageEventLabel(s.auto_advance_on_event) }),
+            s.is_before_goods_leave && tr("Must be done before the goods leave"),
             s.is_optional && tr("Optional"),
             s.cadence && api.cadenceLabel(s.cadence),
           ].filter(Boolean);
@@ -433,6 +434,16 @@ function StageRules({ rules, stages, papers, set }: { rules: Stage; stages: Stag
               {opens
                 ? tr("This part waits until its work begins: its stages have no date before. Goods leave the warehouse once their release order is received, for example.")
                 : tr("The average from arrival to delivery on the dashboard starts on the day this stage is done. No date of a file changes.")}
+            </InfoHint>
+          </div>
+          <div className="flex items-center gap-1">
+            <Checkbox
+              checked={!!rules.is_before_goods_leave}
+              onCheckedChange={(v) => set({ is_before_goods_leave: v })}
+              label={tr("Must be done before the goods leave")}
+            />
+            <InfoHint label={tr("About goods that leave")}>
+              {tr("A delivery note is refused until this stage is done, on the files already open too. Only the CEO can let one through, with a reason.")}
             </InfoHint>
           </div>
           <Checkbox checked={!!rules.is_optional} onCheckedChange={(v) => set({ is_optional: v })} label={tr("Optional: a file can be completed without it")} />

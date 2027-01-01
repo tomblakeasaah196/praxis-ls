@@ -92,6 +92,39 @@ function assertCanIssue(dn, ctx) {
 }
 
 /**
+ * The steps that still hold the goods (16701, owner decision of 31/12/2026): those
+ * its file must finish before they leave, less the ones the CEO let this note
+ * through without. A step reopened since is not one of them: it stops it again.
+ */
+function stepsLeft(dn, left = []) {
+  const without = dn.let_through_at ? dn.let_through_steps || [] : [];
+  return left.filter((step) => !without.includes(step.code));
+}
+
+/** Refused, with what is left to do in the reader's language and where to do it. */
+function assertStepsDone(dn, left, { french = false } = {}) {
+  if (!left.length) return true;
+  const names = left.map((s) => (french ? s.label_fr : s.label_en || s.label_fr)).join(", ");
+  throw new AppError(
+    "STEPS_NOT_DONE",
+    `These steps come before the goods leave and are not done yet: ${names}. Finish them on the operations file, or ask the CEO to let this delivery note through.`,
+    422,
+    { steps: left, link: `/operations/files/${dn.dossier_id}?tab=milestones` },
+  );
+}
+
+/** Only the CEO lets a note leave before its file's steps are done, and says why. */
+function assertMayLetThrough({ actor, reason }) {
+  if (!actor || actor.is_ceo !== true) {
+    throw new AppError("CEO_ONLY", "Only the CEO can let a delivery note through before the steps of its file are done.", 403);
+  }
+  if (!String(reason || "").trim()) {
+    throw new AppError("VALIDATION_ERROR", "Say why the goods may leave now.", 422, { reason: ["Say why the goods may leave now."] });
+  }
+  return true;
+}
+
+/**
  * Confirming a delivery requires a NAME. Not a checkbox, not a timestamp we
  * generate — the name of the human who signed for the goods.
  *
@@ -427,6 +460,9 @@ module.exports = {
   assertTransition,
   issueBlockers,
   assertCanIssue,
+  stepsLeft,
+  assertStepsDone,
+  assertMayLetThrough,
   assertCanDeliver,
   assertProven,
   assertReceivedOn,
