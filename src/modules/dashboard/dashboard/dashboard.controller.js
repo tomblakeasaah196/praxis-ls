@@ -61,6 +61,11 @@ module.exports = {
         user.user_id && user.is_ceo !== true && req.identityDb
           ? await req.identityDb((c) => identityCache.getApprovableModules(c, user.role_ids || []))
           : [],
+      // A decision another grant takes (a payment proof, decided with `create`) counts too.
+      grants:
+        user.user_id && user.is_ceo !== true && req.identityDb
+          ? await req.identityDb((c) => identityCache.getDecisionGrants(c, user.role_ids || []))
+          : [],
     };
     const options = { ...service.controlTowerOptions(req.query || {}), viewer };
     res.json({ data: await req.tenantDb((c) => service.controlTower(c, options)) });

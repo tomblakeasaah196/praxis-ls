@@ -415,14 +415,16 @@ describe("the customer on each live shipment", () => {
 describe("the hero's approvals are the reader's own (owner, 09/12/2026)", () => {
   const approvalSql = (c) => c.state.sql.find((s) => /FROM approval_task/i.test(s));
 
-  test("a reader's count holds only tasks for their roles, themselves and their modules", async () => {
+  test("a reader's count holds only tasks for their roles, themselves and what they may decide", async () => {
     const c = fakeClient();
-    await repo.controlTower(c, { viewer: { userId: "u-1", roleIds: ["r-1"], moduleKeys: ["MOD-55"], isCeo: false } });
+    const viewer = { userId: "u-1", roleIds: ["r-1"], moduleKeys: ["MOD-55"], grants: ["MOD-52:create"], isCeo: false };
+    await repo.controlTower(c, { viewer });
     const sql = approvalSql(c);
-    expect(sql).toContain("at.assigned_role_id = ANY($1::uuid[])");
-    expect(sql).toContain("at.assigned_user_id = $2");
-    expect(sql).toContain("at.module_key = ANY($3::citext[])");
-    expect(c.state.params[c.state.sql.indexOf(sql)]).toEqual([["r-1"], "u-1", ["MOD-55"]]);
+    // The queue's own statement (approvals-queue-access.test.js reads it beside the list's).
+    const own = require("../../src/modules/workflow/workflow.repo").pendingCount(viewer);
+    expect(sql).toBe(own.sql.replace(/\s+/g, " ").trim());
+    expect(c.state.params[c.state.sql.indexOf(sql)]).toEqual(own.params);
+    expect(own.params).toEqual(expect.arrayContaining(["u-1", ["r-1"], ["MOD-55"], ["MOD-52:create"]]));
   });
 
   test("the CEO, and a read with no reader, count every pending task", async () => {

@@ -54,13 +54,16 @@ export function NoAccessPage({
   moduleKey,
   pathname,
   hiddenFigure = false,
+  partly = false,
 }: {
   moduleKey: string;
   pathname: string;
   /** The role holds the module; the one figure this page shows is hidden from it (Hidden Fields). */
   hiddenFigure?: boolean;
+  /** The reader opens other pages of this module (an approver, Approvals): the refusal is about this page alone. */
+  partly?: boolean;
 }) {
-  const { title, about, screens } = hiddenFigure ? describeScreen(moduleKey, pathname) : describeModule(moduleKey, pathname);
+  const { title, about, screens } = hiddenFigure || partly ? describeScreen(moduleKey, pathname) : describeModule(moduleKey, pathname);
   const leavePage = useLeavePage();
   const [state, setState] = React.useState<
     "idle" | "sending" | "sent" | "failed"

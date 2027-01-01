@@ -27,6 +27,7 @@
  *   · a hub landing page (`/billing`) is gated by its sections, disjunctively;
  *   · a person's own account pages and the record-granted pages need no module;
  *   · a page that is one figure is closed to a role Field Visibility hides it from;
+ *   · the approvals queue opens for whoever has a decision to take (`decides`);
  *   · the CEO opens everything, as rbac.js lets them; keys compare uppercased.
  */
 const { parseAreas } = require("./areas");
@@ -58,6 +59,16 @@ const hidesItsField = (access, pathname) => {
   const field = SHOWS_FIELD[clean(pathname)];
   return Boolean(field) && ((access && access.hiddenFields) || []).includes(field);
 };
+
+/**
+ * Pages that open for whoever has something to decide, with or without the
+ * module that registers them (APP-52). The approvals queue is listed with
+ * Security & Access, and the people it is for are not: an accountant named as the
+ * first step of the payment requests holds nothing there. Its API needs a session
+ * and answers each person their own; `access.decides` (GET /permissions/mine)
+ * says who has any, so nobody else is offered an empty page.
+ */
+const FOR_DECIDERS = Object.freeze(["/control/approvals"]);
 
 const clean = (pathname) => String(pathname || "").split("?")[0].split("#")[0].replace(/\/+$/, "");
 
@@ -168,8 +179,20 @@ const WIDER_READ = [
   { prefix: "/treasury/reconciliation", also: treasuryReader },
 ];
 
+/** Does this address open because its reader has decisions to take? The hub it is in does too. */
+function opensToDecide(access, pathname, model) {
+  if (!access || access.decides !== true) return false;
+  const path = clean(pathname);
+  const off = offSet(access);
+  return FOR_DECIDERS.some((page) => {
+    if (off.has(String(moduleForPath(model, page)).toUpperCase())) return false;
+    if (path === page || path.startsWith(page + "/")) return true;
+    return page.startsWith(path + "/") && moduleForPath(model, path) === undefined;
+  });
+}
+
 /**
- * @param {{modules: string[], isCeo?: boolean, off?: string[]}} access  `GET /permissions/mine`'s answer
+ * @param {{modules: string[], isCeo?: boolean, decides?: boolean, off?: string[]}} access  `GET /permissions/mine`'s answer
  */
 function canOpenRoute(access, pathname, model) {
   const wanted = gatingModulesForPath(model, pathname);
@@ -178,6 +201,7 @@ function canOpenRoute(access, pathname, model) {
   const off = offSet(access);
   if (off.size && wanted.every((m) => off.has(String(m).toUpperCase()))) return false;
   if (access && access.isCeo === true) return true;
+  if (opensToDecide(access, pathname, model)) return true;
   const held = new Set(((access && access.modules) || []).map((k) => String(k).toUpperCase()));
   if (!wanted.some((m) => held.has(String(m).toUpperCase()))) return false;
   const path = String(pathname || "").split("?")[0].split("#")[0].replace(/\/+$/, "");
@@ -209,6 +233,7 @@ function canDo(access, module, action) {
 exports.OWN_ACCOUNT = OWN_ACCOUNT;
 exports.RECORD_GRANTED = RECORD_GRANTED;
 exports.SHOWS_FIELD = SHOWS_FIELD;
+exports.FOR_DECIDERS = FOR_DECIDERS;
 exports.hidesItsField = hidesItsField;
 exports.buildRouteModel = buildRouteModel;
 exports.moduleForPath = moduleForPath;

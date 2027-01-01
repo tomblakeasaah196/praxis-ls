@@ -3225,7 +3225,7 @@ export declare namespace featureSurvey {
 }
 
 /** `GET /permissions/mine`'s answer, as much of it as the route rules read. */
-export type RouteAccessReader = { modules: string[]; actions?: Record<string, string[]>; isCeo?: boolean; off?: string[] };
+export type RouteAccessReader = { modules: string[]; actions?: Record<string, string[]>; isCeo?: boolean; decides?: boolean; off?: string[] };
 
 export declare namespace routeAccess {
   /** The signed-in person's own account pages: a session is enough. */
@@ -3234,6 +3234,8 @@ export declare namespace routeAccess {
   const RECORD_GRANTED: ReadonlyArray<string>;
   /** Pages that are one figure, and the Field Visibility key that hides it. */
   const SHOWS_FIELD: Readonly<Record<string, string>>;
+  /** Pages that open for whoever has something to decide, whatever their modules. */
+  const FOR_DECIDERS: ReadonlyArray<string>;
   /** Is this page closed because its one figure is hidden from the reader's role? */
   function hidesItsField(access: { hiddenFields?: string[] }, pathname: string): boolean;
   type RouteModel = unknown;

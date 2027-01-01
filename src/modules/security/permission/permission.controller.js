@@ -28,7 +28,9 @@ const upsertGrant = asyncHandler(async (req, res) => {
 // enforcement path (rbac.js) rather than with whichever environment the user
 // happens to be looking at.
 const mine = asyncHandler(async (req, res) => {
-  res.json({ data: await req.identityDb((c) => service.navAccess(c, req.user)) });
+  // What waits to be decided is the one part that belongs to the environment
+  // being looked at: TEST has its own chains and its own approvals.
+  res.json({ data: await req.identityDb((c) => service.navAccess(c, req.user, { inTenant: req.tenantDb })) });
 });
 
 // Lean access writes. Identity data, like every grant.

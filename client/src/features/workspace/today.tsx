@@ -190,12 +190,9 @@ export function TodayPage() {
   /*
    * Awaiting Me is offered to someone who can open the approvals queue, and
    * to anyone a chain named for a step (below).
-   * The server lists what the caller may APPROVE (by module), but acting
-   * happens in the queue, and the queue is MOD-67's. A role that may approve
-   * an invoice but not open the queue was shown rows it could do nothing
-   * with: plain text, no button, no way through. Leaving the panel out is
-   * the smallest correct answer; the notification that announced each
-   * approval still reaches them.
+   * Whoever has something to decide opens the queue, whatever their role
+   * (`opensToDecide` in route-access), so the panel is left out only for
+   * somebody nothing ever comes to.
    */
   const queueOpen = canOpen("/control/approvals");
   // A step the chain gave this person by name (they are the requester's line
