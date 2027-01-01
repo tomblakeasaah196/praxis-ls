@@ -333,6 +333,55 @@ describe("the lock", () => {
  * screen, end sessions — they never erase what the device knows about its
  * person or which passkey lives on it.
  */
+describe("TEST or LIVE, through a lock and a sign-out (APP-23)", () => {
+  /** This window is on TEST; another one has since switched to LIVE. */
+  async function onTestWhileAnotherWentLive() {
+    await bootSignedIn();
+    tokenStore.setEnv("sandbox");
+    localStorage.setItem("praxis.env", "live");
+  }
+  const keptForTheNextPage = () => sessionStorage.getItem("praxis.env.window");
+
+  it("a lock keeps TEST, for the same person to come back to", async () => {
+    await onTestWhileAnotherWentLive();
+    await act(async () => {
+      await api?.lockNow();
+    });
+    expect(status()).toBe("locked");
+    expect(tokenStore.getEnv()).toBe("sandbox");
+    expect(keptForTheNextPage()).toBe("sandbox");
+  });
+
+  it("signing out forgets it: the next sign-in here starts in LIVE, as it always has", async () => {
+    await onTestWhileAnotherWentLive();
+    await act(async () => {
+      await api?.logout();
+    });
+    expect(status()).toBe("anon");
+    expect(keptForTheNextPage()).toBeNull();
+    expect(tokenStore.getEnv()).toBe("live");
+  });
+
+  it("so does being signed out from another window, which signs out this one too", async () => {
+    await onTestWhileAnotherWentLive();
+    localStorage.removeItem("praxis.user");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "praxis.user", newValue: null }));
+    });
+    expect(status()).toBe("anon");
+    expect(keptForTheNextPage()).toBeNull();
+    expect(tokenStore.getEnv()).toBe("live");
+  });
+
+  it("a session that ends by itself does not: TEST is still there after signing in", async () => {
+    await onTestWhileAnotherWentLive();
+    act(() => {
+      window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: { reason: "session_max_age" } }));
+    });
+    expect(keptForTheNextPage()).toBe("sandbox");
+  });
+});
+
 describe("the next person starts from nothing", () => {
   // A sign-out keeps the page: until 22/12/2026 it kept the query cache too, and
   // whoever signed in next was shown what the last person's pages had loaded.

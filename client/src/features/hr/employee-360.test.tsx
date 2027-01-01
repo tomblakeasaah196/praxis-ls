@@ -67,6 +67,7 @@ vi.mock("@/lib/hr-api", async () => {
 });
 
 import * as api from "@/lib/hr-api";
+import { tokenStore } from "@/lib/token-store";
 import { EditEmployeeForm, EmployeeDetail, LiveCopyNotice, ProfilePanel } from "./employee-360";
 
 /**
@@ -323,17 +324,17 @@ describe("Edit employee — the driving licence", () => {
 describe("Employee 360 — a live person seen in Test", () => {
   const COPY = { ...EMPLOYEE, copied_from_live_at: "2026-09-29T08:00:00Z" } as api.Employee;
 
-  beforeEach(() => localStorage.removeItem("praxis.env"));
+  beforeEach(() => tokenStore.setEnv("live"));
 
   it("tells you in Test that this is a real employee and that Live replaces edits", async () => {
-    localStorage.setItem("praxis.env", "sandbox");
+    tokenStore.setEnv("sandbox");
     renderScreen(<LiveCopyNotice employee={COPY} />);
     expect(await screen.findByText("A real employee, copied from Live")).toBeInTheDocument();
     expect(screen.getByText(/next change to this person in Live replaces this copy/)).toBeInTheDocument();
   });
 
   it("says nothing about a person created in Test", () => {
-    localStorage.setItem("praxis.env", "sandbox");
+    tokenStore.setEnv("sandbox");
     renderScreen(<LiveCopyNotice employee={EMPLOYEE} />);
     expect(screen.queryByText("A real employee, copied from Live")).not.toBeInTheDocument();
   });

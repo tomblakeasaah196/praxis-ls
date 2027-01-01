@@ -2,11 +2,12 @@
  * Says so when another Praxis window switches TEST or LIVE (live QA-7,
  * 08/12/2026).
  *
- * The environment lives in localStorage, which every window of the origin
- * shares, the installed app included. `token-store` pins each window to the
- * environment its banner shows, so a switch elsewhere no longer moves this
- * window's requests; this notice is the other half, so nobody wonders why two
- * windows disagree. It draws nothing until it speaks, through the toast.
+ * The last environment chosen anywhere is in localStorage, which every window of
+ * the origin shares, the installed app included. `token-store` holds each window
+ * to the environment its banner shows, through reloads too, so a switch elsewhere
+ * no longer moves this window's requests; this notice is the other half, so
+ * nobody wonders why two windows disagree. It draws nothing until it speaks,
+ * through the toast.
  *
  * Mounted once, inside `<ToastProvider>` in `main.tsx`.
  */
@@ -22,8 +23,8 @@ export function EnvElsewhereNotice() {
       const { theirs } = (e as CustomEvent<{ ours: string; theirs: string }>).detail;
       toast.info(
         theirs === "live"
-          ? tr("Another Praxis window switched to LIVE. This window stays in TEST: reload it to follow.")
-          : tr("Another Praxis window switched to TEST. This window stays in LIVE: reload it to follow."),
+          ? tr("Another Praxis window switched to LIVE. This window stays in TEST.")
+          : tr("Another Praxis window switched to TEST. This window stays in LIVE."),
         { duration: 12000 },
       );
     };

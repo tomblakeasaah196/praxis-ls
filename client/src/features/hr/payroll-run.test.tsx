@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, within, fireEvent, waitFor } from "@testing-library/react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { apiClientMock, apiError, authContextMock, renderScreen } from "@/test/screen-harness";
+import { tokenStore } from "@/lib/token-store";
 import { PayrollRunPage } from "./payroll-run";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
@@ -300,11 +301,11 @@ describe("payroll run page", () => {
      thought a payslip was lost. In TEST the panel says so before and after;
      LIVE is unchanged. */
   describe("payslip emails in Test", () => {
-    afterEach(() => localStorage.removeItem("praxis.env"));
+    afterEach(() => tokenStore.setEnv("live"));
     const kept = { ...books, items: items.map((i) => ({ ...i, payslip_emailed_at: null, payslip_email_error: "SUPPRESSED", has_email: true })) };
 
     it("says Test mode sends no email, and does not list withheld payslips as failures", async () => {
-      localStorage.setItem("praxis.env", "sandbox");
+      tokenStore.setEnv("sandbox");
       renderRun("DISBURSED", undefined, [], kept, { [`/payroll/${RUN}/payslips/send`]: { queued: true } });
       expect(await screen.findByText("Test mode sends no email")).toBeInTheDocument();
       expect(screen.getByText(/kept back because Test mode sends no email/)).toBeInTheDocument();

@@ -979,10 +979,11 @@ export function AppShell() {
    * websocket subscription, a module-level cache, a worker) needed its own
    * patch or leaked across. Users met the leak as "I switched to TEST and the
    * page still showed LIVE data until I pressed Ctrl+F5." A reload is what
-   * Ctrl+F5 does, done for them: the new document boots from `praxis.env`
-   * alone, and there is no state to clean because there is no old state. The
-   * service worker never caches `/api` (vite.config.ts), so what the new
-   * document fetches is the new environment's data, not a cached copy.
+   * Ctrl+F5 does, done for them: the new document boots from what `tokenStore`
+   * kept for this window alone, and there is no state to clean because there is
+   * no old state. The service worker never caches `/api` (vite.config.ts), so
+   * what the new document fetches is the new environment's data, not a cached
+   * copy.
    *
    * The cost is that unsaved work does not survive — which is exactly what
    * `EnvSwitchDialog` (env-switcher.tsx) says before anyone gets here. Every
