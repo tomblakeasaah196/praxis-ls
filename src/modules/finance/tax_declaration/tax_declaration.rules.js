@@ -12,6 +12,13 @@ const num = (v) => Number(v || 0);
 const bal = (r) => num(r.debit) - num(r.credit); // debit-positive
 const starts = (code, p) => String(code).startsWith(p);
 
+/** The first and the last day of the period a return is for: "2026-11", or "2026". */
+function daysOf(periodCode) {
+  const [year, month] = String(periodCode).split("-").map(Number);
+  const day = (...at) => new Date(Date.UTC(...at)).toISOString().slice(0, 10);
+  return month ? { from: day(year, month - 1, 1), to: day(year, month, 0) } : { from: day(year, 0, 1), to: day(year, 12, 0) };
+}
+
 /**
  * TVA (VAT) return, KB §16. Output VAT (443/4432, credit balance) − input VAT
  * (445, debit balance). Net > 0 = due (4441); net < 0 = credit carried (4449).
@@ -166,4 +173,4 @@ function dsfDataset(rows, { incomeStatement, balanceSheet, corporateTax: ct } = 
   };
 }
 
-module.exports = { vatReturn, turnoverFrom, corporateTax, withholdingReturn, cnpsSummary, dsfDataset, bal };
+module.exports = { daysOf, vatReturn, turnoverFrom, corporateTax, withholdingReturn, cnpsSummary, dsfDataset, bal };

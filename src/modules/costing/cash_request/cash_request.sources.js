@@ -20,9 +20,13 @@
  *                   in that currency and in francs, and what is paid already.
  *                   Paying it closes that account at those francs (E2E-95)
  *   sharedWith      the record it shares its money with, held in its place while
- *                   it is asked for: a bill and its order (INV-59)
+ *                   it is asked for: a bill and its order (INV-59), the
+ *                   returns of one tax and one period
  *   beforeAsked     what the source settles on its own first: a bill takes the
  *                   money already paid on its purchase order (BIL-08)
+ *   assertPaidOnce  refuses while another record asks for this same money, or
+ *                   paid it: a tax return and the one for every company. Read
+ *                   too when a refused request is opened again
  *   beforePaid      what the source must write in the books before the payment
  *                   does: a loan's interest up to that day. Its answer reaches
  *                   onPaid as `prepared`
@@ -428,6 +432,8 @@ const TAX = {
   module: "MOD-07",
   action: "edit",
   label: "Tax",
+  sharedWith: (client, id) => require("../../finance/tax_declaration/tax_declaration.service").paymentHeldWith(client, id),
+  assertPaidOnce: (client, id) => require("../../finance/tax_declaration/tax_declaration.service").assertPaidOnce(client, id),
   async describe(client, id, { amount = null } = {}) {
     const d = await one(client, "SELECT * FROM tax_declaration WHERE tax_declaration_id = $1", [id]);
     if (!d) throw new AppError("NOT_FOUND", "Tax declaration not found", 404);

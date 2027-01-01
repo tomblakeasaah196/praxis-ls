@@ -1,6 +1,7 @@
 "use strict";
 /** Tax Center (KB §15/§16/§17) — pure, against the ACME worked numbers. */
 const {
+  daysOf,
   vatReturn,
   turnoverFrom,
   corporateTax,
@@ -12,6 +13,21 @@ const {
   incomeStatement,
   balanceSheet,
 } = require("../../src/modules/finance/financial_statement/financial_statement.rules");
+
+describe("the days of a period", () => {
+  it.each([
+    ["2026-11", "2026-11-01", "2026-11-30"],
+    ["2026-12", "2026-12-01", "2026-12-31"],
+    ["2028-02", "2028-02-01", "2028-02-29"],
+    ["2026", "2026-01-01", "2026-12-31"],
+  ])("%s", (period, from, to) => expect(daysOf(period)).toEqual({ from, to }));
+
+  it("a month that does not exist is no period", () => {
+    const { schemas } = require("../../src/modules/finance/tax_declaration/tax_declaration.validator");
+    const made = (period_code) => schemas.file.safeParse({ kind: "TVA", period_code }).success;
+    expect(["2026", "2026-01", "2026-12", "2026-13", "2026-00"].map(made)).toEqual([true, true, true, false, false]);
+  });
+});
 
 describe("VAT return (§16)", () => {
   it("output − input, net due", () => {

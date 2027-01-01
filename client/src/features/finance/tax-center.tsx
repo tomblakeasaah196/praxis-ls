@@ -42,8 +42,32 @@ const STATUS: Record<Status, () => { tone: Tone; word: string }> = {
   FILED: () => ({ tone: "blue", word: trc("Filed", "return") }),
   PAID: () => ({ tone: "ok", word: trc("Paid", "return") }),
 };
-const statusOf = (r: TaxDeclaration) => String(r.status ?? "").toUpperCase() as Status;
-const nameOf = (r: TaxDeclaration) => [`${r.kind} ${r.period_code}`, r.company_name].filter(Boolean).join(", ");
+const statusOf = (r: Pick<TaxDeclaration, "status">) => String(r.status ?? "").toUpperCase() as Status;
+/** Whose return it is: one company's, or the one for every company. */
+const companyOf = (r: Pick<TaxDeclaration, "entity_id" | "company_name">) => r.company_name || (r.entity_id ? "—" : tr("All Companies"));
+const nameOf = (r: TaxDeclaration) => `${r.kind} ${r.period_code}, ${companyOf(r)}`;
+
+const RETURNS = "/accounting/tax?tab=declarations";
+type Covered = { tax_declaration_id: string; kind: string; period_code: string };
+/** The return that has this tax and period already, when that is why a step was refused. */
+const otherReturn = (e: unknown) => (e instanceof ApiError && e.code === "TAX_IN_ANOTHER_RETURN" ? (e.details as Covered | undefined) : undefined);
+
+/** A return has no page: the list shows it, beside the others of its tax and period. */
+function InAnotherReturn({ said, other, onLeave }: { said: string; other: Covered; onLeave: () => void }) {
+  const navigate = useNavigate();
+  const open = () => {
+    onLeave();
+    navigate(`${RETURNS}&q=${encodeURIComponent(`${other.kind} ${other.period_code}`)}&focus=${other.tax_declaration_id}`);
+  };
+  return (
+    <Callout tone="warn" title={tr("A Tax Is Declared and Paid Once")}>
+      <p>{said}</p>
+      <Button type="button" size="sm" className="mt-2" onClick={open}>
+        {tr("Open That Return")}
+      </Button>
+    </Callout>
+  );
+}
 
 function FileDeclarationForm({
   open,
@@ -57,6 +81,11 @@ function FileDeclarationForm({
   const can = useCan("MOD-07");
   const { opts: entities } = useOptions(fin.loadEntities, open);
   const [entityId, setEntityId] = React.useState("");
+  /** Where there is one company, it is that one, and the server takes it too. */
+  const companies = entities.filter((o) => !o.closed);
+  const only = companies.length === 1 ? companies[0].id : "";
+  const unnamed = companies.length > 1 && !entityId;
+  const [tried, setTried] = React.useState(false);
   const [kind, setKind] = React.useState<TaxKind>("TVA");
   const [periodCode, setPeriodCode] = React.useState("");
   const [from, setFrom] = React.useState("");
@@ -66,6 +95,8 @@ function FileDeclarationForm({
   const [error, setError] = React.useState<string | null>(null);
   /** Refused, because a payment request asks for it: what was said, and that request. */
   const [paying, setPaying] = React.useState<{ said: string; request: string } | null>(null);
+  /** Refused, because another return covers it: what was said, and that return. */
+  const [covered, setCovered] = React.useState<{ said: string; other: Covered } | null>(null);
   const navigate = useNavigate();
   const canOpen = useCanOpenRoute();
   const [confirm, overDialog] = useConfirm();
@@ -73,6 +104,7 @@ function FileDeclarationForm({
   React.useEffect(() => {
     if (!open) return;
     setEntityId("");
+    setTried(false);
     setKind("TVA");
     setPeriodCode("");
     setFrom("");
@@ -80,15 +112,19 @@ function FileDeclarationForm({
     setDueOn("");
     setError(null);
     setPaying(null);
+    setCovered(null);
   }, [open]);
 
-  const validPeriod = /^\d{4}(-\d{2})?$/.test(periodCode);
+  const validPeriod = /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(periodCode);
   const canSubmit = validPeriod && !busy;
 
   async function submit(loseApproval = false): Promise<void> {
+    setTried(true);
+    if (unnamed) return;
     setBusy(true);
     setError(null);
     setPaying(null);
+    setCovered(null);
     try {
       await fin.fileDeclaration({
         entity_id: entityId || undefined,
@@ -102,6 +138,7 @@ function FileDeclarationForm({
       onFiled();
       onClose();
     } catch (e) {
+      const other = otherReturn(e);
       const request = e instanceof ApiError && e.code === "RETURN_BEING_PAID" && (e.details as { cash_request_id?: string } | undefined)?.cash_request_id;
       // Approved already: what was approved is its amount, so its approval goes with it.
       if (e instanceof ApiError && e.code === "APPROVAL_LOST" && !loseApproval) {
@@ -117,7 +154,8 @@ function FileDeclarationForm({
           cancelLabel: tr("Keep the Approved One"),
         });
         if (sure) return submit(true);
-      } else if (request) setPaying({ said: errMsg(e), request: `${CASH_REQUEST_BASE}/${request}` });
+      } else if (other) setCovered({ said: errMsg(e), other });
+      else if (request) setPaying({ said: errMsg(e), request: `${CASH_REQUEST_BASE}/${request}` });
       else setError(errMsg(e));
     }
     setBusy(false);
@@ -135,12 +173,16 @@ function FileDeclarationForm({
     >
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Entity")} hint={tr("Empty: every company.")}>
+          <Field
+            label={tr("Entity")}
+            required
+            error={tried && unnamed ? tr("Choose the company this return is for.") : undefined}
+          >
             <Select
-              value={entityId}
+              value={entityId || only}
               onChange={(e) => setEntityId(e.target.value)}
             >
-              <option value="">{tr("All Companies")}</option>
+              {!only && <option value="">{tr("Select entity…")}</option>}
               {entities.map((o) => (
                 <option key={o.id} value={o.id}>
                   {optionLabel(o)}
@@ -180,13 +222,13 @@ function FileDeclarationForm({
               onChange={setDueOn}
             />
           </Field>
-          <Field label={tr("From")}>
+          <Field label={tr("From")} about={tr("Empty: the first day of the period.")}>
             <DateField
               value={from}
               onChange={setFrom}
             />
           </Field>
-          <Field label={tr("To")}>
+          <Field label={tr("To")} about={tr("Empty: the last day of the period.")}>
             <DateField
               value={to}
               onChange={setTo}
@@ -194,6 +236,7 @@ function FileDeclarationForm({
           </Field>
         </div>
         {error && <ErrorState message={error} />}
+        {covered && <InAnotherReturn {...covered} onLeave={onClose} />}
         {paying && (
           <Callout tone="warn" title={tr("Stop Its Payment First")}>
             <p>{paying.said}</p>
@@ -228,12 +271,17 @@ function DeclarationStep({ step, row, onDone, onClose }: { step: Step; row: TaxD
   const [filedRef, setFiledRef] = React.useState(String(row.filed_ref ?? ""));
   const due = Number(row.amount_due) > 0 ? money(row.amount_due) : null;
   const id = row.tax_declaration_id;
+  const refusal = (e: unknown) => {
+    const other = otherReturn(e);
+    return other ? <InAnotherReturn said={errMsg(e)} other={other} onLeave={onClose} /> : errMsg(e);
+  };
   if (step === "pay") {
     return (
       <RequestPaymentDialog
         source={{ source_kind: "TAX", source_id: id, amount: leftOf(row) }}
         title={tr("Ask for the Payment of This Return?")}
         body={tv("Finance is asked to pay {{amount}} for {{name}}. Nothing leaves until they approve and pay it.", { amount: money(leftOf(row)), name: nameOf(row) })}
+        refusal={refusal}
         onDone={onDone}
         onClose={onClose}
       />
@@ -257,6 +305,7 @@ function DeclarationStep({ step, row, onDone, onClose }: { step: Step; row: TaxD
       body={tv("{{name}} was sent to the tax authority. Nothing is sent from here.", { name: nameOf(row) })}
       confirmLabel={tr("Mark as Filed")}
       act={() => fin.submitDeclaration(id, { filed_ref: filedRef.trim() || undefined })}
+      refusal={refusal}
       onDone={onDone}
       onClose={onClose}
     >
@@ -270,7 +319,20 @@ function DeclarationStep({ step, row, onDone, onClose }: { step: Step; row: TaxD
 const COLUMNS = (act: (r: TaxDeclaration) => React.ReactNode): Column<TaxDeclaration>[] => [
   { key: "kind", label: tr("Type"), render: (r) => <span className="font-medium text-foreground">{String(r.kind ?? "—")}</span> },
   { key: "period_code", label: tr("Period"), sort: "period_code", render: (r) => <span className="num">{r.period_code}</span> },
-  { key: "company_name", label: tr("Company"), render: (r) => r.company_name || "—" },
+  {
+    key: "company_name",
+    label: tr("Company"),
+    render: (r) => (
+      <>
+        {companyOf(r)}
+        {r.also_in ? (
+          <span className="block text-xs text-warn">
+            {tv("Also in another return: {{company}}, {{state}}", { company: companyOf(r.also_in), state: STATUS[statusOf(r.also_in)]?.().word ?? r.also_in.status })}
+          </span>
+        ) : null}
+      </>
+    ),
+  },
   { key: "amount_due", label: tr("Amount"), className: "num text-right", render: (r) => money(r.amount_due) },
   { key: "due_on", label: tr("Due"), sort: "due_on", sortAs: "due", render: (r) => dateFmt(r.due_on ?? null) },
   {
