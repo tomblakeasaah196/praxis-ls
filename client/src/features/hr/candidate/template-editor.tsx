@@ -104,7 +104,7 @@ export function TemplateEditor({ onClose }: { onClose: () => void }) {
       {data.loading && <LoadingRow />}
       {data.error && <ErrorState message={data.error} />}
       {tpl && body && (
-        <div className="space-y-4">
+        <div className="space-y-4" data-saved-in-place>
           <div className="flex flex-wrap items-end gap-3">
             <Field label={tr("Template")} htmlFor="tpl-key" className="min-w-0 flex-1">
               <Select id="tpl-key" value={key} onChange={(e) => setKey(e.target.value)}>

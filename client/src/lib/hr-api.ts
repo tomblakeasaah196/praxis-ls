@@ -2192,6 +2192,8 @@ export type EmployeeDocument = {
   created_at?: string | null;
   /** This Passport photograph is the person's HR photo (Use as Avatar). */
   is_avatar?: boolean | null;
+  /** The file states a pay this reader's role does not see: it does not open for them. */
+  pay_hidden?: boolean;
 };
 /** What the wizard and the documents tab post. `file_data_url` is optional on
  *  purpose: a scan is a verification gate, not a creation gate (12764), so a
@@ -2623,6 +2625,8 @@ export const sendMyPaper = (
   });
 /** Where the preview dialog reads one of MY files: my own record, no vault grant. */
 export const myPaperBase = (documentId: string) => `/api/tenant/employees/mine/papers/${documentId}`;
+/** And one of an employee's files, for whoever may accept it (MOD-02 edit). */
+export const employeePaperBase = (employeeId: string, documentId: string) => `/api/tenant/employees/${employeeId}/documents/${documentId}`;
 
 /* Standing pay lines (12765) */
 export const employeeAllowances = (id: string) =>

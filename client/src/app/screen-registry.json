@@ -3207,6 +3207,11 @@
       "why": "Cash Requests is Payments › Payment Requests (TRX-23); /costing/cash-requests/<id> opens /payments/requests/<id>, query kept."
     },
     {
+      "route": "/costing/tracking",
+      "to": "/costing/cost-tracking",
+      "why": "The short name people type for Cost Tracking. The hub opens its first tab, the costing list, for a section it does not have."
+    },
+    {
       "route": "/costing/regie/*",
       "to": "/payments/advances",
       "why": "Régie is Payments › Cash Advances (TRX-23); an id after it becomes ?focus=<id>, query kept."

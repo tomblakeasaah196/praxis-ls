@@ -132,7 +132,7 @@ export function AddReferenceDialog({ onClose, onAdded }: { onClose: () => void; 
 function KeptInput({ value, onKeep, ...rest }: { value: string | null; onKeep: (v: string) => void } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "onBlur">) {
   const [text, setText] = React.useState(value || "");
   React.useEffect(() => setText(value || ""), [value]);
-  return <Input {...rest} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== (value || "") && onKeep(text)} />;
+  return <Input {...rest} data-saved-in-place value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== (value || "") && onKeep(text)} />;
 }
 
 function FileCard({ file: f, notYet, onChange, onReadAgain, onScan, onRemove }: {
@@ -286,6 +286,7 @@ export function EditReferenceDialog({ first, onClose, onPublished }: { first: Re
     <Dialog
       open
       onClose={() => !upload.busy && !publishing && onClose()}
+      dirty={upload.busy || publishing ? false : undefined}
       placement="right"
       size="lg"
       title={replaces ? tv("{{name}}: New Edition", { name: nameOf(doc) }) : nameOf(doc)}

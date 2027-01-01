@@ -67,7 +67,7 @@ beforeEach(() => {
   jest.spyOn(repo, "listLines").mockResolvedValue([{ label: "Cartons", qty: 2 }]);
   jest.spyOn(repo, "listContainers").mockResolvedValue([]);
   jest.spyOn(repo, "refusalTold").mockResolvedValue(false);
-  jest.spyOn(repo, "askedBy").mockResolvedValue([SENDER]);
+  jest.spyOn(repo, "toTell").mockResolvedValue([SENDER]);
   jest.spyOn(repo, "update").mockImplementation(async (_c, _id, patch) => { row = { ...row, ...patch }; return { ...row }; });
 });
 afterEach(() => jest.restoreAllMocks());
@@ -168,7 +168,7 @@ describe("the client signs online", () => {
   test("the note is delivered: by whom and when is what they signed", async () => {
     await complete();
     expect(row).toMatchObject({ status: "DELIVERED", received_by_name: "Awa Ndiaye", received_at: "2026-12-29T15:30:00.000Z", signature_request_id: "r1", reservations: "One carton torn" });
-    expect(emitEvent).toHaveBeenCalledWith(client, expect.objectContaining({ eventTypeKey: "delivery_note.delivered", payload: { signature_request_id: "r1", online: true } }));
+    expect(emitEvent).toHaveBeenCalledWith(client, expect.objectContaining({ eventTypeKey: "delivery_note.delivered", payload: { signature_request_id: "r1", online: true, closed_by: null } }));
   });
 
   test("one with its signed copy already is left alone", async () => {

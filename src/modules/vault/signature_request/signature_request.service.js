@@ -589,18 +589,18 @@ const ON_COMPLETE = new Map([
   // The client signed the transit order online, so the order is signed (15754)
   // and its declaration may be recorded. A chain with nobody from outside on it
   // is our own signature, and moves nothing.
-  ["TRANSIT_ORDER", async (client, recordId, _actor, request) => {
+  ["TRANSIT_ORDER", async (client, recordId, actor, request) => {
     const theirs = await repo.outsideSignature(client, request.request_id);
     return theirs && require("../../operations/transit_order/transit_order.service").signedOnline(client, {
-      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at,
+      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at, closedBy: actor.user_id,
     });
   }],
   // The client signed for the goods online, so the note is delivered (15911), and
   // the containers left on its file go down.
-  ["DELIVERY_NOTE", async (client, recordId, _actor, request) => {
+  ["DELIVERY_NOTE", async (client, recordId, actor, request) => {
     const theirs = await repo.outsideSignature(client, request.request_id);
     return theirs && require("../../operations/delivery_note/delivery_note.service").deliveredOnline(client, {
-      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at,
+      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at, closedBy: actor.user_id,
       reservations: await repo.signerNotes(client, request.request_id),
     });
   }],

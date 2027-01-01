@@ -212,6 +212,7 @@ function MoreFilters({
     <Dialog
       open={open}
       onClose={onClose}
+      dirty={false}
       title={tr("More Filters")}
       placement="right"
       footer={

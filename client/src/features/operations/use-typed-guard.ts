@@ -9,6 +9,7 @@
 import * as React from "react";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { tr } from "@/lib/i18n";
+import { noteLeft } from "@/lib/typed-window";
 import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 
 type Guard = {
@@ -42,7 +43,9 @@ export function useTypedGuard() {
     (go: () => void) => {
       if (!unsaved) return go();
       void confirm({ ...leaveQuestion(), body: tr("What you typed here is not saved yet.") }).then((ok) => {
-        if (ok) go();
+        if (!ok) return;
+        noteLeft();
+        go();
       });
     },
     [confirm, unsaved],

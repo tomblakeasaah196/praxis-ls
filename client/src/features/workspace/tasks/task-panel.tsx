@@ -952,6 +952,7 @@ function DependenciesSection({
         <div className="mt-2 space-y-2">
           <Input
             ref={searchRef}
+            type="search"
             value={search}
             placeholder={tr("Search a task this one must wait for…")}
             aria-label={tr("Search a task to wait for")}
@@ -1328,7 +1329,7 @@ function SubtaskRow({
         onCheckedChange={onToggle}
         disabled={readOnly}
       />
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex items-center gap-1.5" data-saved-in-place>
         <DateTimeField
           ref={fieldRef}
           value={due}

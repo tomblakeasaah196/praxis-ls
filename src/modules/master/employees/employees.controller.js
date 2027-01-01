@@ -15,6 +15,8 @@ const myPapers = require("./employees.papers.self");
 const avatar = require("./employees.avatar");
 const vault = require("../../vault/document_vault/document_vault.service");
 const vaultPreview = require("../../vault/document_vault/document_vault.preview");
+const vaultRepo = require("../../vault/document_vault/document_vault.repo");
+const contractPay = require("../../hr/hr_contract/hr_contract.pay");
 const notifications = require("../../notification/notification.service");
 const { categoryFor } = require("../../../shared/notifications/categories");
 const { readUpload } = require("../../../shared/http/upload.middleware");
@@ -219,7 +221,12 @@ module.exports = {
   // being fetched once per employee.
   documentTypes: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.documentTypes(c)) })),
   documents: asyncHandler(async (req, res) => {
-    const rows = await req.tenantDb((c) => service.listDocuments(c, req.params.id));
+    const noPay = await hidesPayOf(req);
+    const rows = await req.tenantDb(async (c) => {
+      const list = await service.listDocuments(c, req.params.id);
+      const pay = noPay ? await vaultRepo.statingPay(c, list.map((d) => d.vault_id)) : new Set();
+      return list.map((d) => (pay.has(d.vault_id) ? { ...d, pay_hidden: true } : d));
+    });
     res.json({ data: (await hidesIdentity(req)) ? rows.map(withoutNumber) : rows });
   }),
   addDocument: asyncHandler(async (req, res) => {
@@ -339,41 +346,14 @@ module.exports = {
       notifyMany: (n) => papersNotifyCheckers(c, n),
     })),
   })),
-  myPaperPreview: asyncHandler(async (req, res) => {
-    const { docId, doc } = await req.tenantDb(async (c) => {
-      const id = await myPapers.ownVaultId(c, { employeeId: req.user && req.user.employee_id, documentId: req.params.documentId });
-      return { docId: id, doc: await vaultPreview.loadDocument(c, id) };
-    });
-    if (!doc) throw new AppError("NOT_FOUND", "That document is not on your record", 404);
-    const out = await vaultPreview.previewDocument(doc, { slug: req.tenant && req.tenant.slug });
-    res.setHeader("X-Praxis-Preview", out.kind);
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Cache-Control", "private, no-store");
-    if (out.kind === "native" || out.kind === "pdf") {
-      const { fileMeta } = require("../../vault/document_vault/document_vault.controller");
-      const meta = fileMeta(doc);
-      const name = out.kind === "pdf" ? meta.filename.replace(/\.[A-Za-z0-9]{1,8}$/, ".pdf") : meta.filename;
-      res.setHeader("Content-Type", out.kind === "pdf" ? "application/pdf" : out.contentType);
-      res.setHeader("Content-Disposition", `inline; filename="${name}"`);
-      res.send(out.buffer);
-    } else {
-      res.json({ data: { kind: out.kind, html: out.html, truncated: out.truncated, reason: out.reason } });
-    }
-    await recordOwnAccess(req, docId, "OPENED");
-  }),
-  myPaperDownload: asyncHandler(async (req, res) => {
-    const { docId, doc, buffer } = await req.tenantDb(async (c) => {
-      const id = await myPapers.ownVaultId(c, { employeeId: req.user && req.user.employee_id, documentId: req.params.documentId });
-      return { docId: id, ...(await vault.fetchBytes(c, id)) };
-    });
-    const { fileMeta } = require("../../vault/document_vault/document_vault.controller");
-    const meta = fileMeta(doc);
-    res.setHeader("Content-Type", meta.contentType);
-    res.setHeader("Content-Disposition", `${req.query.as === "download" ? "attachment" : "inline"}; filename="${meta.filename}"`);
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.send(buffer);
-    await recordOwnAccess(req, docId, req.query.as === "download" ? "DOWNLOADED" : "OPENED");
-  }),
+  myPaperPreview: asyncHandler((req, res) => previewPaper(req, res, (c) => myPapers.ownVaultId(c, { employeeId: req.user && req.user.employee_id, documentId: req.params.documentId }))),
+  myPaperDownload: asyncHandler((req, res) => downloadPaper(req, res, (c) => myPapers.ownVaultId(c, { employeeId: req.user && req.user.employee_id, documentId: req.params.documentId }))),
+
+  // The same file for whoever decides it: Accept asks for MOD-02 edit, and so
+  // does opening what is accepted. No right on the Library is needed, and the
+  // Library's rule on pay holds here too.
+  paperPreview: asyncHandler(async (req, res) => previewPaper(req, res, await paperToDecide(req))),
+  paperDownload: asyncHandler(async (req, res) => downloadPaper(req, res, await paperToDecide(req))),
 
   /* ── Bulk import ───────────────────────────────────────────────────────── */
   // Departments are scopes, which live in the identity schema (0490), so they
@@ -430,12 +410,64 @@ async function papersNotifyCheckers(client, { title, body, url, dedupeKey, about
   }
 }
 
+/** Is this person's pay hidden from the reader? One's own never is. Asked of the identity schema, so before any tenant read. */
+const hidesPayOf = async (req) => !(req.user && req.user.employee_id === req.params.id) && contractPay.payHidden(req);
+
+/** Finds the file of a paper HR opens, and refuses one that states a pay this reader may not see. */
+async function paperToDecide(req) {
+  const noPay = await hidesPayOf(req);
+  return async (c) => {
+    const vaultId = await papers.vaultIdOf(c, { employeeId: req.params.id, documentId: req.params.documentId });
+    if (noPay && (await vaultRepo.statingPay(c, [vaultId])).size) throw contractPay.refusal();
+    return vaultId;
+  };
+}
+
+/** A staff paper shown in the preview window. `find` says which file, or refuses. */
+async function previewPaper(req, res, find) {
+  const { docId, doc } = await req.tenantDb(async (c) => {
+    const id = await find(c);
+    return { docId: id, doc: await vaultPreview.loadDocument(c, id) };
+  });
+  if (!doc) throw new AppError("NOT_FOUND", "That document is not on this record", 404);
+  const out = await vaultPreview.previewDocument(doc, { slug: req.tenant && req.tenant.slug });
+  res.setHeader("X-Praxis-Preview", out.kind);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Cache-Control", "private, no-store");
+  if (out.kind === "native" || out.kind === "pdf") {
+    const { fileMeta } = require("../../vault/document_vault/document_vault.controller");
+    const meta = fileMeta(doc);
+    const name = out.kind === "pdf" ? meta.filename.replace(/\.[A-Za-z0-9]{1,8}$/, ".pdf") : meta.filename;
+    res.setHeader("Content-Type", out.kind === "pdf" ? "application/pdf" : out.contentType);
+    res.setHeader("Content-Disposition", `inline; filename="${name}"`);
+    res.send(out.buffer);
+  } else {
+    res.json({ data: { kind: out.kind, html: out.html, truncated: out.truncated, reason: out.reason } });
+  }
+  await recordPaperAccess(req, docId, "OPENED");
+}
+
+/** The same file as it was sent. */
+async function downloadPaper(req, res, find) {
+  const { docId, doc, buffer } = await req.tenantDb(async (c) => {
+    const id = await find(c);
+    return { docId: id, ...(await vault.fetchBytes(c, id)) };
+  });
+  const { fileMeta } = require("../../vault/document_vault/document_vault.controller");
+  const meta = fileMeta(doc);
+  res.setHeader("Content-Type", meta.contentType);
+  res.setHeader("Content-Disposition", `${req.query.as === "download" ? "attachment" : "inline"}; filename="${meta.filename}"`);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.send(buffer);
+  await recordPaperAccess(req, docId, req.query.as === "download" ? "DOWNLOADED" : "OPENED");
+}
+
 /** The vault's access log, written after the file went and never costing it. */
-async function recordOwnAccess(req, docId, action) {
+async function recordPaperAccess(req, docId, action) {
   try {
     await req.tenantDb((c) => vault.recordAccess(c, { docId, userId: req.user && req.user.user_id, action }));
   } catch (err) {
-    logger.warn({ err, doc_id: docId }, "[employees] own paper access not recorded");
+    logger.warn({ err, doc_id: docId }, "[employees] the reading of a paper was not recorded");
   }
 }
 

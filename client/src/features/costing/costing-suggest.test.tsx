@@ -129,7 +129,7 @@ describe("Suggest charges — core ticked, more charges collapsed", () => {
     renderScreen(<Harness onImport={() => {}} />, { routes: { "/costings/suggest": SUGGESTION } });
     await user.click(await screen.findByRole("button", { name: /More Charges for This Service/ }));
     expect(screen.getByRole("checkbox", { name: /GPS Tracking/ })).not.toBeChecked();
-    await user.type(screen.getByRole("textbox", { name: /Search more charges/ }), "bank");
+    await user.type(screen.getByRole("searchbox", { name: /Search more charges/ }), "bank");
     expect(screen.getByRole("checkbox", { name: /Bank Charges/ })).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: /GPS Tracking/ })).toBeNull();
   });

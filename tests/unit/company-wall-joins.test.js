@@ -51,6 +51,7 @@ const LISTS_OF_PEOPLE = {
   "src/modules/commercial/quotation/quotation.document.js": "the signer of the paper",
   "src/services/tenant/company-wall.service.js": "which companies the people of a group work for, asked by a CEO",
   "src/services/workflow/executor.js": "read past the wall, finds a line manager",
+  "src/shared/notifications/paper-people.js": "read past the wall, answers ids: who is told of a paper's answer",
 };
 
 const joins = (text, kind) => {
