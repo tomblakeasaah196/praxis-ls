@@ -185,6 +185,17 @@ d("Discipline: records survive 14930, and one flow from query to sanction", () =
     expect((await cases.summary(c, { q: "forklift" })).SANCTIONED).toBeGreaterThanOrEqual(1);
   });
 
+  test("a case says when its person has left, so nobody is asked to end their employment again", async () => {
+    const q = await one("SELECT hr_query_id FROM hr_query WHERE employee_id = $1 LIMIT 1", [emp]);
+    const x = await one("SELECT hr_sanction_id FROM hr_sanction WHERE employee_id = $1 LIMIT 1", [emp]);
+    const left = async () => [(await queries.get(c, q.hr_query_id)).employee_left, (await sanctions.get(c, x.hr_sanction_id)).employee_left];
+    const { status } = await one("SELECT status FROM employee WHERE employee_id = $1", [emp]);
+    expect(await left()).toEqual([false, false]);
+    await c.query("UPDATE employee SET status = 'TERMINATED' WHERE employee_id = $1", [emp]);
+    expect(await left()).toEqual([true, true]);
+    await c.query("UPDATE employee SET status = $2 WHERE employee_id = $1", [emp, status]);
+  });
+
   /* ── 22 December 2026 ──────────────────────────────────────────────────── */
 
   test("a sanction before the deadline says why; an answer given on paper is written down", async () => {

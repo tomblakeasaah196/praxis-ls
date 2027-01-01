@@ -1,7 +1,7 @@
 /**
  * Outbound routes — RBAC-gated (MOD-36) + feature "wms.inventory".
  * Order lifecycle: CREATED → PICKING → PACKED → DISPATCHED | CANCELLED via
- * POST /:id/status (DISPATCHED stamps dispatched_at). Lines: GET/POST /:id/lines,
+ * POST /:id/status (DISPATCHED stamps dispatched_at and gives the order its number). Lines: GET/POST /:id/lines,
  * PATCH /:id/lines/:lineId to flag picked/packed.
  */
 "use strict";

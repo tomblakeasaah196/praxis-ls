@@ -505,6 +505,7 @@ const DOC_NUMBER_MODULES: {
       { key: "MOD-33-WH", label: "Warehouse Receipt" },
       { key: "MOD-30", label: "Transit Order" },
       { key: "MOD-32", label: "Delivery Note" },
+      { key: "MOD-36", label: "Outbound Order" },
       { key: "MOD-38", label: "Stock Count Sheet" },
       { key: "MOD-42", label: "Trip Sheet" },
       { key: "MOD-41", label: "Work Order" },

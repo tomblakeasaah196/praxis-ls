@@ -296,6 +296,10 @@ jest.mock("../../src/shared/events/emit", () => ({
   WATCHER_ROLE_CODES: [],
 }));
 
+// The number a released order takes; its series is another module's subject.
+const mockTake = jest.fn(async () => "OUT-1");
+jest.mock("../../src/services/documents/record-number", () => ({ take: (...args) => mockTake(...args) }));
+
 const inventory = require("../../src/modules/wms/inventory/inventory.service");
 const outbound = require("../../src/modules/wms/outbound/outbound.service");
 
@@ -327,6 +331,7 @@ describe("WMS inventory (TC-C7)", () => {
   beforeEach(() => {
     db = makeDb([item()]);
     client = makeClient(db);
+    mockTake.mockClear();
     mockEmitted.length = 0;
     mockAudited.length = 0;
     mockEmitFails = false;
@@ -885,8 +890,9 @@ describe("WMS inventory (TC-C7)", () => {
           async query(text, params = []) {
             const t = String(text).trim().replace(/\s+/g, " ");
             this.sql.push({ text: t, params });
+            if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(t)) return { rows: [] };
             if (
-              /^SELECT \* FROM outbound_order WHERE "?outbound_order_id"? = \$1$/i.test(
+              /^SELECT \* FROM outbound_order WHERE "?outbound_order_id"? = \$1( FOR UPDATE)?$/i.test(
                 t,
               )
             ) {
@@ -979,6 +985,20 @@ describe("WMS inventory (TC-C7)", () => {
         }),
       );
       expect(err.code).toBe("INVALID_TRANSITION");
+    });
+
+    it("is numbered when it is dispatched, never before, and read under a lock so two people cannot take two", async () => {
+      // tests/integration/outbound-number.test.js reads the numbers themselves.
+      for (const [from, to] of [["CREATED", "PICKING"], ["PICKING", "PACKED"], ["PACKED", "CANCELLED"]]) {
+        const { client: c } = outboundDb(from);
+        await outbound.setStatus(c, { id: "o-1", status: to, actor: ACTOR });
+        expect(mockTake).not.toHaveBeenCalled();
+      }
+      const { client: c } = outboundDb("PACKED");
+      const row = await outbound.setStatus(c, { id: "o-1", status: "DISPATCHED", actor: ACTOR });
+      expect(row.doc_number).toBe("OUT-1");
+      expect(mockTake).toHaveBeenCalledTimes(1);
+      expect(c.sql.some(({ text }) => /FROM outbound_order .*FOR UPDATE$/.test(text))).toBe(true);
     });
 
     it("stamps dispatched_at on dispatch, and only then", async () => {

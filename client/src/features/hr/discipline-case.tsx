@@ -47,6 +47,7 @@ import { CloseQueryDialog, RecordAnswerDialog } from "./discipline-dialogs";
 import { SanctionDialog, type SanctionFrom } from "./discipline-forms";
 import {
   endEmploymentPath,
+  personPath,
   querySubject,
   sanctionApprovalEffect,
   sanctionStatusLabel,
@@ -97,6 +98,7 @@ function CaseActions({ row, onChanged }: { row: Case; onChanged: () => void }) {
   const { query, own, live, stage } = row;
   const can = useCan("MOD-71");
   const canEmployees = useCan("MOD-02");
+  const canOpen = useCanOpenRoute();
   const navigate = useNavigate();
   const toast = useToast();
   const { act, busy, dialog } = useRecordAct(onChanged);
@@ -110,6 +112,7 @@ function CaseActions({ row, onChanged }: { row: Case; onChanged: () => void }) {
   const employeeId = person.employee_id;
   const decidable = Boolean(query && query.status !== "CLOSED" && !live);
   const basis = own?.basis || [];
+  const dismissed = live?.status === "ACTIVE" && live.type === "DISMISSAL";
 
   /** A decision taken in its own window: say so, and read the case again. */
   function decided(done: string) {
@@ -211,7 +214,8 @@ function CaseActions({ row, onChanged }: { row: Case; onChanged: () => void }) {
           answerUntil: answerUntil(basis),
         }),
     };
-  else if (live?.status === "ACTIVE" && live.type === "DISMISSAL" && canEmployees("edit"))
+  // Done once they have left: their file is behind the dots then.
+  else if (dismissed && !person.employee_left && canEmployees("edit"))
     next = { label: tr("End Employment"), onSelect: () => navigate(endEmploymentPath(employeeId)) };
 
   return (
@@ -223,6 +227,7 @@ function CaseActions({ row, onChanged }: { row: Case; onChanged: () => void }) {
       more={[
         mayClose && can("create") && close,
         decidable && query?.status === "OPEN" && can("edit") && { label: tr("Record Their Answer"), onSelect: () => setAsking("answer") },
+        dismissed && person.employee_left && canOpen("/hr/employees") && { label: tr("Open the Person's File"), onSelect: () => navigate(personPath(employeeId)) },
       ]}
       destructive={[
         own?.status === "PROPOSED" && can("create") && { label: tr("Drop Warning"), onSelect: () => void drop(own) },
@@ -468,7 +473,7 @@ export function DisciplineCase({
 
       {data.employee_id && canOpen("/hr/employees") ? (
         <Record360Rail>
-          <Record360Card label={tr("Employee")} value={title || ""} to={`/hr/employees?focus=${encodeURIComponent(data.employee_id)}`} />
+          <Record360Card label={tr("Employee")} value={title || ""} to={personPath(data.employee_id)} />
         </Record360Rail>
       ) : null}
 

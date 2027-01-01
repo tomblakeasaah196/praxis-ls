@@ -27,7 +27,7 @@ const answers = (order: object = {}, line: object = {}) => ({
   [`/outbound/${ID}/lines`]: [{ ...LINE, ...line }],
 });
 const page = (status: string, actions: string[], line = {}) => showAs({ actions: { "MOD-36": actions } }, `/wms/outbound/${ID}`, answers({ status }, line), SCREENS);
-const heading = () => screen.findByRole("heading", { level: 1, name: "Outbound Order #0a1b2c3d" });
+const heading = () => screen.findByRole("heading", { level: 1, name: "Outbound order for SEA-26-001, Demo Client" });
 const button = (name: string) => screen.queryByRole("button", { name });
 const press = (name: string) => userEvent.setup({ delay: null }).click(screen.getByRole("button", { name }));
 
@@ -38,11 +38,19 @@ beforeEach(() => {
 describe("the list", () => {
   it("opens the order from its row, which carries no button", async () => {
     showAs({ actions: { "MOD-36": ["edit", "approve"] } }, "/wms/outbound", answers(), SCREENS);
-    const { row, open, buttons } = await rowOffers("#0a1b2c3d");
+    const { row, open, buttons } = await rowOffers("Outbound order for SEA-26-001, Demo Client");
     expect(buttons).toEqual([]);
     expect(row).toHaveTextContent("Demo Client");
     await userEvent.click(open);
     expect(await heading()).toBeInTheDocument();
+  });
+
+  it("shows the number of an order that is released, and looks for it", async () => {
+    const released = { ...ORDER, outbound_order_id: "r-1", status: "DISPATCHED", doc_number: "DEMO-OUT-2026-0007" };
+    showAs({ actions: { "MOD-36": [] } }, "/wms/outbound", { ...answers(), "/outbound": pageOf([released, ORDER], {}) }, SCREENS);
+    const { row } = await rowOffers("DEMO-OUT-2026-0007");
+    expect(row).not.toHaveTextContent("Outbound order for");
+    expect(screen.getByPlaceholderText("Search by number, client, file or goods…")).toBeInTheDocument();
   });
 
   it("New Order opens the new order", async () => {
@@ -50,6 +58,20 @@ describe("the list", () => {
     await userEvent.click(await screen.findByRole("button", { name: "New Order" }));
     await waitFor(() => expect(where()).toBe(`/wms/outbound/${ID}`));
     expect(sent).toEqual([{ method: "POST", path: "/outbound", body: {} }]);
+  });
+});
+
+/** Its number once it is released (D1), and until then whose goods they are: never a piece of its id. */
+describe("what it is called", () => {
+  it.each([
+    [{ doc_number: "DEMO-OUT-2026-0007", status: "DISPATCHED" }, "DEMO-OUT-2026-0007"],
+    [{}, "Outbound order for SEA-26-001, Demo Client"],
+    [{ dossier_ref: null }, "Outbound order for Demo Client"],
+    [{ client_name: null }, "Outbound order for SEA-26-001"],
+    [{ dossier_ref: null, client_name: null }, "Outbound Order"],
+  ])("%j", async (order, name) => {
+    showAs({ actions: { "MOD-36": [] } }, `/wms/outbound/${ID}`, answers(order), SCREENS);
+    expect(await screen.findByRole("heading", { level: 1, name })).toBeInTheDocument();
   });
 });
 
@@ -76,7 +98,9 @@ describe("the page: who is offered what", () => {
     await heading();
     await press("Dispatch the Order");
     expect(sent).toEqual([]);
-    await userEvent.click(within(await screen.findByRole("dialog", { name: "Dispatch this order?" })).getByRole("button", { name: "Dispatch the Order" }));
+    const ask = within(await screen.findByRole("dialog", { name: "Dispatch this order?" }));
+    expect(ask.getByText(/takes its number/)).toBeInTheDocument();
+    await userEvent.click(ask.getByRole("button", { name: "Dispatch the Order" }));
     await waitFor(() => expect(sent).toEqual([{ method: "POST", path: `/outbound/${ID}/status`, body: { status: "DISPATCHED" } }]));
   });
 

@@ -60,5 +60,7 @@ export const querySubject = (subject: string, details?: LateWeek | null): string
     ? tv("Weekly lateness, {{from}} to {{to}}", { from: dateFmt(details.week_start), to: dateFmt(details.week_end) })
     : dayQuerySubject(subject);
 
+/** The employee's own page. */
+export const personPath = (employeeId: string) => `/hr/employees?focus=${encodeURIComponent(employeeId)}`;
 /** The employee page's End Employment step, opened with the reason chosen. */
-export const endEmploymentPath = (employeeId: string) => `/hr/employees?focus=${encodeURIComponent(employeeId)}&end=employment&reason=DISMISSAL`;
+export const endEmploymentPath = (employeeId: string) => `${personPath(employeeId)}&end=employment&reason=DISMISSAL`;
