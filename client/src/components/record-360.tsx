@@ -149,7 +149,8 @@ export function Record360Header({
           <div className="flex flex-wrap items-center gap-2">
             <Heading
               className={cn(
-                "truncate text-lg font-semibold text-foreground",
+                // On a phone it wraps: one line holds twenty letters, and the end of a name is often its amount.
+                "min-w-0 break-words text-lg font-semibold text-foreground sm:truncate",
                 titleClassName,
               )}
             >

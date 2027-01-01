@@ -13,10 +13,12 @@ import { localName, tr, tv } from "@/lib/i18n";
 import { lineName } from "@/lib/dict-label";
 import { money } from "@/lib/format";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { leaveQuestion } from "@/lib/use-leave-guard";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Field } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
+import { useConfirm } from "@/components/ui/use-confirm";
 import type * as api from "@/lib/procurement-api";
 import type { InvoiceToAttach } from "@/lib/costing-api";
 import { NOT_BUDGETED } from "./bill-budget-answer";
@@ -65,7 +67,8 @@ export function BudgetLineField({ budget, value, onChange }: {
 /**
  * The refusal, with the way on: the invoice as it was typed goes to the line of the
  * reconciliation where the payment waits for its proof. Until that request is paid
- * there is nothing to prove, so its own page is offered.
+ * there is nothing to prove, so its own page is offered: the invoice has nowhere to
+ * go there, so whoever typed it is asked before it is left behind (INV-69).
  */
 export function CoveredCallout({ covered, dossierId, invoice }: {
   covered: api.CoveredLine;
@@ -75,6 +78,7 @@ export function CoveredCallout({ covered, dossierId, invoice }: {
   const navigate = useNavigate();
   const canOpen = useCanOpenRoute();
   const canReconcile = useCan("MOD-76")("edit");
+  const [confirm, leaving] = useConfirm();
   const request = covered.cash_request_id ? `/payments/requests/${covered.cash_request_id}` : "";
   return (
     <Callout tone="warn" title={tr("A Payment Request Already Covers This")}>
@@ -98,10 +102,20 @@ export function CoveredCallout({ covered, dossierId, invoice }: {
         </Button>
       )}
       {!covered.cash_given && request && canOpen(request) && (
-        <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => navigate(request)}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="mt-2"
+          onClick={async () => {
+            const lost = tr("This invoice is not saved: what you typed is lost. Once the request is paid, attach the invoice to it on the file's reconciliation.");
+            if (await confirm({ ...leaveQuestion(lost), destructive: true })) navigate(request);
+          }}
+        >
           {tr("Open the Payment Request")}
         </Button>
       )}
+      {leaving}
     </Callout>
   );
 }

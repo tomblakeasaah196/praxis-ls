@@ -1443,6 +1443,9 @@ export type CashPayment = {
   account_label?: string | null;
   account_currency?: string | null;
   account_amount?: number | null;
+  /** Who the money was handed to: in the app, only they say it was received. */
+  receiver_user_id?: string | null;
+  receiver_name?: string | null;
   received_by?: string | null;
   received_at?: string | null;
   received_ack_kind?: "IN_APP" | "WET_SCAN" | null;
