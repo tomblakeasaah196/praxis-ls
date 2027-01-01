@@ -1057,6 +1057,12 @@ export function App() {
                 path="costing/regie/*"
                 element={<SubpathRedirect to="/payments/advances" idAs="focus" />}
               />
+              {/* Cost Tracking by the short name people type: the hub would open its
+            first tab for it, the costing list. */}
+              <Route
+                path="costing/tracking"
+                element={<KeepQueryRedirect to="/costing/cost-tracking" />}
+              />
               <Route path="costing/:section" element={<CostingHub />} />
               {/* Finance (new) */}
               {/* Master data — one hub, deep-linkable tabs (per-section routes still resolve) */}

@@ -15,6 +15,12 @@ import { chooseConversation, NO_CHOICE, useRecipients, useSender, type FromChoic
 
 /** The server's part of a window's defaults. */
 export type EmailOpening = {
+  /**
+   * What the paper lets this sender choose (mail/email-window.js, `offersFor`).
+   * ALONE: it states somebody's pay, so only what nobody else reads. NONE: and
+   * their own role hides pay, so it goes to the person and there is no choice.
+   */
+  offers?: "ALL" | "ALONE" | "NONE";
   from: FromChoices;
   /** Null for a sender with no mailbox here. */
   conversation: { suggested: MailConversation | null } | null;
@@ -31,6 +37,7 @@ export function useEmailWindow({ opening, to, only }: { opening: EmailOpening; t
   const [errors, setErrors] = React.useState<FieldErrors>({});
 
   return {
+    offers: opening.offers ?? "ALL",
     people,
     sender,
     subject,

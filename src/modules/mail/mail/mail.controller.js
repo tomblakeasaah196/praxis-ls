@@ -284,6 +284,7 @@ module.exports = {
     data: await req.identityDb((c) => recordConversations.find(c, {
       actor: actor(req), q: req.query.q || null, connectionId: req.query.mailbox || null,
       refs: recordConversations.refsOf(req.query.ref), addresses: recordConversations.addressesOf(req.query.with),
+      alone: req.query.alone === "1",
     })),
   })),
 

@@ -408,6 +408,8 @@ export function AppraisalReviewModal({
       open
       size="wide"
       onClose={() => void close()}
+      // Each figure saves when it is left; `close` saves the comment, and asks when it cannot.
+      dirty={false}
       title={r ? r.employee_name || tr("Review") : tr("Review")}
       description={r ? `${r.cycle_name || r.cycle_code} · ${periodText(r.starts_on, r.ends_on)}` : ""}
     >

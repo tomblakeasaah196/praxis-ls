@@ -183,7 +183,7 @@ describe("Group Info", () => {
   it("a big group can be searched", async () => {
     fx.members = [OWNER, ADMIN, MEMBER, ...["Awa", "Bea", "Cyr", "Dan"].map((n, i) => ({ user_id: `u${i}`, full_name: `${n} Fotso`, member_role: "MEMBER" as const }))];
     const user = show(group({ member_count: 7 }), "member");
-    await user.type(await screen.findByRole("textbox", { name: "Search Members" }), "timo");
+    await user.type(await screen.findByRole("searchbox", { name: "Search Members" }), "timo");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Options for Awa Fotso" })).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Options for Timothee Massomba" })).toBeInTheDocument();
   });

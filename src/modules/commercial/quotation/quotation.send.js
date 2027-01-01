@@ -67,6 +67,7 @@ const { numberedSubject } = require("@praxis/shared").paperSubjects;
 const conversations = () => require("../../mail/mail/record-conversations");
 const signatories = require("../../master/party_signatory/party_signatory.service");
 
+const words = () => require("./quotation.mail");
 const ref = (id) => "quotation:" + id;
 const service = () => require("./quotation.service");
 const tokenHash = (token) => crypto.createHash("sha256").update(String(token)).digest("hex");
@@ -128,12 +129,11 @@ async function followUp(client, q, actor) {
  * the document's.
  */
 async function coveringMail(client, q, { message, url, language, attached }) {
-  const words = require("./quotation.mail");
   const [company, asked] = await Promise.all([
-    words.companyName(client, q.entity_id),
-    words.requested(client, q.quote_request_id, language),
+    words().companyName(client, q.entity_id),
+    words().requested(client, q.quote_request_id, language),
   ]);
-  return words.dressed(client, words.covering({
+  return words().dressed(client, words().covering({
     ...asked, message, url, language, attached,
     number: q.doc_number, title: q.title, currency: q.currency, validUntil: q.valid_until,
     total: q.total_ttc, vat: Number(q.total_ttc || 0) - Number(q.total_ht || 0),
@@ -141,7 +141,7 @@ async function coveringMail(client, q, { message, url, language, attached }) {
 }
 
 /** The subject names the quotation: its number joins it when not already there (E2E-25, LAN-04). */
-const subjectWithNumber = (subject, number) => numberedSubject(subject, number, Object.values(require("./quotation.mail").TITLES.QUOTATION));
+const subjectWithNumber = (subject, number) => numberedSubject(subject, number, Object.values(words().TITLES.QUOTATION));
 
 /** Who a conversation about this quotation would be with: the company, its people and its file. */
 async function about(client, id) {
@@ -156,11 +156,12 @@ async function about(client, id) {
   };
 }
 
-/** What the Send window opens on: the From list, the company's people, and the conversation about this very file. */
+/** What the Send window opens on: the From list, the company's people, the message, and the conversation about this very file. */
 async function defaults(client, { id, actor = {}, mail = null }) {
   const { q, contacts, addresses } = await about(client, id);
   return {
     contacts,
+    message: { EN: words().introduction("EN"), FR: words().introduction("FR") },
     signatories: await signatories.forSending(client, { docType: "QUOTATION", entityRef: ref(id) }),
     from: await require("../../mail/mail/send-from").choices(client, { mail, actor, sendPoint: "quotation.sent", entityId: q.entity_id || null, prefer: "SALES" }),
     conversation: mail ? {

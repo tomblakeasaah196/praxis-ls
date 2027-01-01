@@ -33,7 +33,7 @@ describe("what was chosen", () => {
   test("a mailbox or a conversation is asked for again, by whoever sends", async () => {
     conversations.open.mockResolvedValue({ thread: null });
     await emailWindow.chosen({ ctx, choice: { conversation_id: TALK, from_connection_id: BOX } });
-    expect(conversations.open).toHaveBeenCalledWith(MAIL, { actor: ctx.actor, conversationId: TALK, connectionId: BOX });
+    expect(conversations.open).toHaveBeenCalledWith(MAIL, { actor: ctx.actor, conversationId: TALK, connectionId: BOX, alone: false });
     await expect(emailWindow.chosen({ ctx: { ...ctx, mail: null }, choice: { from_connection_id: BOX } })).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
   });
 
@@ -42,6 +42,26 @@ describe("what was chosen", () => {
     expect(shared.choice.safeParse({ cc: ["not one"] }).success).toBe(false);
     expect(shared.choice.safeParse({ cc: Array(11).fill("a@b.cm") }).success).toBe(false);
     expect(shared.choice.safeParse({ to: "a@b.cm" }).success).toBe(false);
+  });
+});
+
+describe("a paper that states somebody's pay (PEO-07)", () => {
+  const reader = (...hidden) => {
+    jest.spyOn(require("../../src/shared/cache/identity-cache"), "getMaskedFieldKeys").mockResolvedValue(hidden);
+    return { user: { user_id: "u-hr" }, identityDb: (fn) => fn({}) };
+  };
+
+  test("a contract and a payslip, by their kind or by their record; any other paper is offered everything", async () => {
+    for (const paper of [{ docType: "EMPLOYMENT_CONTRACT" }, { entityRef: "employment_contract:c1" }, { docType: "PAYSLIP" }]) {
+      expect(await emailWindow.offersFor(reader(), paper)).toBe("ALONE");
+      expect(await emailWindow.offersFor(reader("employee.salary"), paper)).toBe("NONE");
+    }
+    expect(await emailWindow.offersFor(reader("employee.salary"), { docType: "TRANSIT_ORDER", entityRef: "transit_order:t1" })).toBe("ALL");
+  });
+
+  test("the subject is theirs to write, whatever their role sees", async () => {
+    await expect(emailWindow.chosen({ ctx, choice: { subject: "Your contract", cc: [] }, offers: "NONE" })).resolves.toBeNull();
+    await expect(emailWindow.chosen({ ctx, choice: { cc: ["me@company.test"] }, offers: "NONE" })).rejects.toMatchObject({ code: "PAY_HIDDEN", status: 403 });
   });
 });
 

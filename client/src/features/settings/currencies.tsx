@@ -441,6 +441,7 @@ function CountryChips({
       </div>
       {expanded && hidden > 0 && (
         <Input
+          type="search"
           className="mb-2"
           placeholder={tr("Search countries…")}
           aria-label={tr("Search countries")}

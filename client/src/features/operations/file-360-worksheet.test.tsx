@@ -16,7 +16,7 @@ vi.mock("@/lib/api-client", async () => ({ ...(await apiClientMock()), tenantBlo
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 vi.mock("@/components/pdf-pages", () => ({ PdfPages: () => null }));
 
-import { OperationFile360Page } from "./file-360";
+import { OperationFile360Modal, OperationFile360Page } from "./file-360";
 
 const ID = "d-1";
 const FILE = { dossier_id: ID, ref: "OPS-2027-0001", status: "IN_PROGRESS", client_id: "cl-1", milestone_total: 10, milestone_done: 4, milestone_left: 6 };
@@ -29,7 +29,7 @@ const READY = { milestones_complete: true, fully_collected: false, ready_to_comp
 const LEG = { itinerary_leg_id: "leg-1", leg_type: "PICKUP", mode: "ROAD", source: "MANUAL", origin: "Warehouse", destination: "Port", status: "PLANNED", notes: "Gate 2" };
 
 const ALL = ["read", "create", "edit", "approve", "delete"];
-function show(dossier: object, over: object = {}, { actions = ALL, tab = "?tab=tasks" } = {}) {
+function show(dossier: object, over: object = {}, { actions = ALL, tab = "?tab=tasks", sheet = null as (() => void) | null } = {}) {
   const access = {
     modules: ["MOD-29", "MOD-31", "MOD-64C"], groups: [], byGroup: {}, isCeo: false, version: "v",
     actions: { "MOD-29": actions, "MOD-31": ["read"], "MOD-64C": ["read"] },
@@ -38,7 +38,7 @@ function show(dossier: object, over: object = {}, { actions = ALL, tab = "?tab=t
     <ShellContext.Provider
       value={{ access, ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {} }}
     >
-      <OperationFile360Page />
+      {sheet ? <OperationFile360Modal fileId={ID} onClose={sheet} /> : <OperationFile360Page />}
     </ShellContext.Provider>,
     {
       routes: { [`/operations/${ID}/360`]: { ...OVERVIEW, dossier, ...over }, [`/operations/${ID}/itinerary`]: [LEG] },
@@ -118,5 +118,41 @@ describe("something typed on a tab", () => {
     await user.click(screen.getByRole("button", { name: /^Milestones/ }));
     expect(screen.queryByText("Leave without saving?")).toBeNull();
     expect(screen.getByRole("button", { name: /^Milestones/ })).toHaveAttribute("aria-current", "page");
+  });
+});
+
+/** On a phone the file is a sheet over the list: one question, the window's own. */
+describe("the sheet of a phone", () => {
+  const open = async () => {
+    const user = userEvent.setup();
+    const closed = vi.fn();
+    show(FILE, {}, { tab: "?tab=itinerary", sheet: closed });
+    await user.click(await screen.findByRole("button", { name: /^Edit Pickup/ }));
+    return { user, closed };
+  };
+  const shut = () => screen.getAllByRole("button", { name: "Close" })[0];
+
+  it("asks once before it closes on something typed, and keeps it", async () => {
+    const { user, closed } = await open();
+    await user.type(screen.getByDisplayValue("Gate 2"), ", before noon");
+    await user.click(shut());
+    expect(await screen.findAllByText("Close without saving?")).toHaveLength(1);
+    expect(screen.queryByText("Leave without saving?")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Keep Editing" }));
+    expect(screen.getByDisplayValue("Gate 2, before noon")).toBeInTheDocument();
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it("closes at once with nothing typed, and after what was typed was left on purpose", async () => {
+    const { user, closed } = await open();
+    await user.click(shut());
+    expect(closed).toHaveBeenCalledTimes(1);
+
+    await user.type(screen.getByDisplayValue("Gate 2"), ", before noon");
+    await user.click(screen.getByRole("button", { name: /^Milestones/ }));
+    await user.click(await screen.findByRole("button", { name: "Leave Without Saving" }));
+    await waitFor(() => expect(screen.queryByDisplayValue("Gate 2, before noon")).toBeNull());
+    await user.click(shut());
+    expect(closed).toHaveBeenCalledTimes(2);
   });
 });

@@ -261,6 +261,29 @@ d("an invoice and its supporting bills (real Postgres)", () => {
       expect((await view(id)).sends).toHaveLength(0);
     }));
 
+    test("nobody picked a language: the contact's, the client's, else English, though the company is in French (SIG-24)", isolated(async () => {
+      const file = await settledFile([{ item: port, cost: 90000, files: [{ buffer: await pdf(1) }] }]);
+      const id = await draft(file, [[port, 90000, "Port dues"]]);
+      await submitInvoice(id);
+      await c.query("UPDATE corporate_entity SET default_language = 'fr' WHERE entity_id = $1", [ENTITY]);
+      await c.query("UPDATE client_master SET preferred_language = NULL WHERE client_id = $1", [file.clientId]);
+      const spoken = async (to) => {
+        mail.mockClear();
+        await send(id, { language: undefined, to });
+        return mail.mock.calls[0][1].language;
+      };
+      expect((await sending.defaults(c, { invoiceId: id })).language).toBe("EN");
+      expect(await spoken("buyer@client.test")).toBe("en");
+      await c.query("UPDATE client_master SET preferred_language = 'fr' WHERE client_id = $1", [file.clientId]);
+      expect(await spoken("buyer@client.test")).toBe("fr");
+      await c.query("INSERT INTO client_contact (client_id, name, email, language) VALUES ($1, 'Peter Example', 'peter@client.test', 'en')", [file.clientId]);
+      expect(await spoken("peter@client.test")).toBe("en");
+      // Picked in the window, it is what was picked.
+      mail.mockClear();
+      await send(id, { language: "FR", to: "peter@client.test" });
+      expect(mail.mock.calls[0][1].language).toBe("fr");
+    }));
+
     test.each([["EN", "Supporting Bills", "Port dues"], ["FR", "Justificatifs de la facture", "Port dues (fr)"]])("in %s, the list and the email speak it", (language, title, named) => isolated(async () => {
       const file = await settledFile([{ item: port, cost: 9000, files: [{ buffer: await pdf() }] }]);
       const id = await draft(file, [[port, 9000]]);

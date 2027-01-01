@@ -298,9 +298,12 @@ async function openQuoteRequest(client, quoteRequestId) {
   return rows[0] || null;
 }
 
+/** The costing it was priced from, and what our people wrote on it (QUO-31): `notes` is ours alone, no paper or public page reads it. */
 async function costingHead(client, costingId) {
   if (!costingId) return null;
-  const { rows } = await client.query("SELECT costing_id, doc_number, status FROM costing WHERE costing_id = $1", [costingId]);
+  const { rows } = await client.query(
+    "SELECT costing_id, doc_number, status, NULLIF(btrim(remarks, E' \n\r\t'), '') AS notes FROM costing WHERE costing_id = $1", [costingId],
+  );
   return rows[0] || null;
 }
 
