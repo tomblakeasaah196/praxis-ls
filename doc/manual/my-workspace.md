@@ -359,7 +359,7 @@ When a request comes from a company that already has an owner, the task goes to 
 | This task is still waiting on another task. Finish it, or override the dependency first. | A task it waits on is not finished. | Finish that task, or press **Override** ([Make a Task Wait for Another](#ws-task-dependency)). |
 | This task is still waiting on 2 other tasks. Finish them, or override the dependencies first. | Several tasks it waits on are not finished. | The same, for each. |
 | Task not found | The task was deleted, or you can no longer see it. | Refresh the page. |
-| No permission for MOD-00A.edit | Your role cannot change tasks. | Ask the person who manages access at your company. |
+| You do not have the right to do this in Control Tower & My Workspace. Ask an administrator. | Your role cannot change tasks. | Ask the person who manages access at your company. |
 | Can't reach the server | Your device is not connected. | Check your connection. Press **Try again**, or wait: it reloads by itself. |
 
 #### Related
@@ -675,7 +675,7 @@ to those who may use it.
 | This task already has an active blockage. Resolve it before raising another. | A task carries one blockage at a time. | Resolve the first one. |
 | Blockage resolved. The task is unblocked. | The blockage is closed. When the due date moved, it says to when. | Nothing. |
 | Blockage not found on this task, or already resolved | Someone resolved it already. | Refresh the page. |
-| No permission for MOD-00A.delete | The task is not yours, and your role cannot delete other people's tasks. | Ask the person who wrote it, or someone who can delete tasks. |
+| You do not have the right to do this in Control Tower & My Workspace. Ask an administrator. | The task is not yours, and your role cannot delete other people's tasks. | Ask the person who wrote it, or someone who can delete tasks. |
 | This task could not be loaded. | The task could not be read. | Press **Try again**. |
 | Task not found | The task was deleted, or you can no longer see it. | Close the panel and refresh the page. |
 
@@ -1721,7 +1721,7 @@ who report to you. You are told when scoring starts.
 5. Under **Manager's Comments**, write what went well, what needs attention and what to do next.
 6. Press **Submit Review**, at the top, and confirm with **Submit Review**. Every KPI needs a rating.
 
-Your comments save themselves as you write. Press the cross to close the review and finish it later.
+Your comments are kept when you leave the box or close the review. Press the cross to close it and finish it later.
 
 HR releases the results to everybody together. If somebody in your team then disagrees, their review reads
 **Disputed**: press **Answer**, correct a rating if they are right, write **Your Answer** and press
@@ -1950,8 +1950,8 @@ Press a row to open the request's worksheet: its lines, what has been paid, and 
    expense.
 3. For **Operations**, find the file in **Operations File**. The list holds the files you own and the files
    where you have an open task. The file's budget shows under it: money on a file is paid from its approved
-   costing. If the costing is not approved yet, you can raise the request now: it is paid once the costing is
-   approved.
+   costing. If the costing is not approved yet, you can create the request now as a draft, and submit it once the
+   costing is approved.
 4. Fill in **Beneficiary**, and for an overhead request **Cost Centre** and **Justification**. **Remarks** holds
    instructions that print on the request. Choose a **Disbursement Method** and fill in what it asks for.
 5. Press **Create and Open**. The request is a draft, and its worksheet opens.
@@ -2024,7 +2024,7 @@ A proof you filed shows as **Filed**. Finance opens it from its own register.
 
 1. Open the advance, press the three dots beside **Justify**, then **Return Unspent Cash**.
 2. In **Cash Box**, choose where you hand the cash back.
-3. The **Amount** is the whole open balance. Type less to return a part of it.
+3. The **Amount** is all you can still declare. Type less to return a part of it.
 4. Press **Submit for Checking**. Hand the cash in at that box. Once Finance confirms it arrived, it goes
    back into the box in the books and the advance's open balance goes down.
 
@@ -2061,7 +2061,7 @@ comes back to you as **Sent Back**, with the reason: correct it the same way, th
 | No purchase requests yet | You have not asked for a purchase. | Press **New Purchase Request**. |
 | No operations files yet. | You own no open file and have no open task on one. | Choose **Overhead**, or ask Finance to raise the request for the file. |
 | This file has no costing yet | The file has no budget, so no money can be asked for on it. | Ask whoever prepares the file's costing to create it. |
-| The costing is not approved yet | The file's budget still waits for its approval. | You can raise the request now. It is paid once the costing is approved. |
+| The costing is not approved yet | The file's budget still waits for its approval. | Create the request as a draft. Once the costing is approved, open it, press **Load From Budget**, then **Submit**. |
 | How Is It Paid? | You submit a request with no **Disbursement Method**. | Choose one and press **Save**. |
 | You can raise an operations request only on a file you work on. Ask Finance to raise it for you. | The file is not one you own or have an open task on. | Choose one of your files, or ask Finance. |
 | Choose the operations file this money is for | An operations request needs its file. | Choose the file. |
