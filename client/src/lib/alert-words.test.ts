@@ -410,6 +410,17 @@ describe("the title, once", () => {
     expect(plainly({ title: "Payroll posted", body: "Payroll posted." })).toEqual(["Paie comptabilisée", ""]);
   });
 
+  it("in French, a line that no longer says it: the record, its amount, who it came from", () => {
+    const line = (title: string, body: string) => plainly({ title, body })[1];
+    expect(line("Costing approved", "SLS-CST-2027-0019, Acme (1,250,000 XAF). From Paul Ndongo (paul@acme.cm).")).toBe("SLS-CST-2027-0019, Acme (1 250 000 XAF). De Paul Ndongo (paul@acme.cm).");
+    expect(line("Quotation accepted", "SLS-QT-0001, Port of Douala. From Paul Ndongo.")).toBe("SLS-QT-0001, Port of Douala. De Paul Ndongo.");
+    expect(line("Goods received", "For Acme.")).toBe("Pour Acme.");
+    expect(line("Costing approved", "Payment request for Acme (250,000 XAF).")).toBe("Demande de décaissement pour Acme (250 000 XAF).");
+    expect(line("Costing approved", "SLS-CST-2027-0019, Acme.")).toBe("SLS-CST-2027-0019, Acme.");
+    // A sentence nobody put in French stays whole, never half of it.
+    expect(line("Costing approved", "The crane is broken again. From the port to Bali.")).toBe("The crane is broken again. From the port to Bali.");
+  });
+
   it("leaves what a colleague wrote as it is", () => {
     expect(plainly({ title: "Awa Ndiaye", body: "Awa Ndiaye: that is me", event_type_key: "comms.message_posted" })).toEqual(["Awa Ndiaye", "Awa Ndiaye: that is me"]);
   });

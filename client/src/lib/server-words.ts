@@ -667,6 +667,22 @@ function partByPart(line: string): string {
 }
 
 /**
+ * The line under an event's title since January 2027, which no longer says the title again (composeBody): the record,
+ * what it is worth and who it came from, "SLS-QT-0001, Acme (1,250,000 XAF). From Awa Ndiaye.", or "For Acme." while
+ * it has no number. Null for any other line: a sentence is not a record's name.
+ */
+function eventLine(line: string): string | null {
+  const [, said = line, who] = /^([^]*?[.!?]) From ([^]+)\.$/.exec(line) ?? [];
+  const [, record = "", amount] = /^([^]+?)(?: \(([\d,.]+ [A-Z]{3})\))?\.?$/.exec(said) ?? [];
+  const [, whose] = /^(?:\p{Lu}[\p{Ll} ]* for|For) (\S[^]*)$/u.exec(record) ?? [];
+  if (!(who || amount || whose) || !isValue(whose ?? record, "record", false)) return null;
+  const name = record.startsWith("For ") ? named(`for ${whose}`) : (recordWords(record) ?? monthWords(record) ?? (whose ? null : record));
+  if (!name) return null;
+  const what = stopped(`${name.charAt(0).toUpperCase()}${name.slice(1)}${amount ? ` (${figure(amount) ?? amount})` : ""}`);
+  return who ? `${what} ${stopped(tv("From {{who}}", { who }))}` : what;
+}
+
+/**
  * An alert of the bell. The server puts its line together in English (src/shared/notifications/notify-events.js):
  * a sentence, its title again with the record it is about, or parts kept apart by " · " or on lines of their own.
  * A part nobody translated is a name, or what a client typed. So is a line of a word or two, and every line of an
@@ -687,6 +703,8 @@ export function alertWords(title: string, body?: string | null, event?: string |
     return { title: heading, body: stopped(mission(record) ?? named(stated === "Leave request" ? leave(record) : record)) };
   }
   if (!line.includes(PARTS) && isSomebodys(line)) return { title: heading, body: line };
+  const under = heading === title || line.includes(PARTS) ? null : eventLine(line);
+  if (under) return { title: heading, body: under };
   const said = inWords(line, true);
   if (said !== line) return { title: heading, body: said };
   const parts = partByPart(line);
