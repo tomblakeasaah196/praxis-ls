@@ -75,7 +75,8 @@ describe("the movements of a stock item", () => {
     show(<Inventory360 id="i-1" />, { "/inventory/i-1": ITEM, "/inventory/i-1/movements": (path: string) => registerOf(journal)(path) });
     await screen.findByRole("heading", { level: 1, name: "CLI-001 · Malt pallets" });
     const box = document.body;
-    const quantities = () => within(box).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[2].textContent);
+    // Read straight from the table: asked by role, seventy lines take half of the second `waitFor` gives.
+    const quantities = () => [...box.querySelectorAll("tbody tr")].map((r) => r.querySelectorAll("td")[2].textContent);
     await waitFor(() => expect(quantities()).toHaveLength(50));
     fireEvent.click(within(box).getByRole("button", { name: "Load More" }));
     await waitFor(() => expect(quantities()).toHaveLength(70));
