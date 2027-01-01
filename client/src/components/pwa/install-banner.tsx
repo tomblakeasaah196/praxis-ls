@@ -15,6 +15,7 @@ import { XIcon } from "@/components/ui/icons";
 import { InAppBrowserNotice } from "./in-app-browser-notice";
 import { tr, trc, tv, trx } from "@/lib/i18n";
 import { inAppBrowser } from "@/lib/in-app-browser";
+import { usePopupPlace } from "@/lib/popup-place";
 
 const DISMISS_KEY_ANDROID = "pwa-install-dismissed";
 const DISMISS_KEY_IOS = "pwa-ios-a2hs-dismissed";
@@ -67,6 +68,7 @@ export function InstallBanner() {
   const [closed, setClosed] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const webview = React.useMemo(() => inAppBrowser(), []);
+  const place = usePopupPlace();
 
   // React to menu re-entry.
   const firstSignal = React.useRef(openSignal);
@@ -91,6 +93,7 @@ export function InstallBanner() {
   if (webview && !closed) {
     return (
       <div
+        ref={place}
         role="dialog"
         aria-label={tv("Install {{brandName}}", { brandName })}
         data-above-windows=""
@@ -140,6 +143,7 @@ export function InstallBanner() {
 
   return (
     <div
+      ref={place}
       role="dialog"
       aria-label={tv("Install {{brandName}}", { brandName })}
       data-above-windows=""

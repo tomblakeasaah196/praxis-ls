@@ -635,6 +635,11 @@ sees that is drawn by the **browser** rather than by us:
 | `window.prompt`  | `usePrompt()` — or a `<Dialog>` with a `<Field>` + `<Input>` |
 | `window.alert`   | `<Callout>` for an outcome they are reading, `useToast()` for one they do not need to read to continue |
 
+**A pop-up never stands on the buttons of an open window** (APP-57). The messages of `useToast()` do it by
+themselves: beside the window, above it, or in room the window makes over its `<footer>`. Anything else of yours
+that is `fixed` above a window (over `z-50`) takes its place from the same rule, `<div ref={place} …>` with
+`const place = usePopupPlace()` (`lib/popup-place.ts`); its test names the one that does not.
+
 `useConfirm()` is the one you will reach for most. It gives you an `await`-able
 call and the element to render, so the call site keeps reading top-to-bottom
 exactly like the `confirm()` it replaces:

@@ -22,6 +22,7 @@ import * as React from "react";
 import { useBranding } from "@/app/branding/branding-context";
 import { useConnection } from "@/lib/connection";
 import { queuedCount, subscribeOutbox } from "@/lib/outbox";
+import { usePopupPlace } from "@/lib/popup-place";
 import { tr, tn } from "@/lib/i18n";
 
 export function OfflineIndicator() {
@@ -35,6 +36,7 @@ export function OfflineIndicator() {
   React.useEffect(() => subscribeOutbox(bump), []);
   const queued = queuedCount();
 
+  const place = usePopupPlace();
   if (status !== "unreachable") return null;
 
   return (
@@ -42,7 +44,7 @@ export function OfflineIndicator() {
     // press: let through, it landed outside the open window and closed it, with
     // what was typed, at the moment nothing could be saved. The strip beside it
     // lets presses through.
-    <div data-transient="" className="pointer-events-none fixed inset-x-0 top-0 z-[65] flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+8px)]">
+    <div ref={place} data-transient="" className="pointer-events-none fixed inset-x-0 top-0 z-[65] flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+8px)]">
       <div className="pointer-events-auto flex items-center gap-2 rounded-full border bg-popover px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground shadow-m">
         <span
           className={
