@@ -738,7 +738,7 @@ async function dayIn(client) {
  * since, is left alone. One confirmed by hand without a signature gets it now,
  * and keeps the day it was delivered (BIL-10).
  */
-async function deliveredOnline(client, { id, requestId, signedByName = null, signedAt = null, reservations = null }) {
+async function deliveredOnline(client, { id, requestId, signedByName = null, signedAt = null, reservations = null, closedBy = null }) {
   return atomically(client, async () => {
     const before = await repo.lockDN(client, id);
     const late = Boolean(before) && before.status === "DELIVERED" && deliveryProof.proofOf(before) !== deliveryProof.SIGNED;
@@ -755,7 +755,7 @@ async function deliveredOnline(client, { id, requestId, signedByName = null, sig
     });
     await emitEvent(client, {
       eventTypeKey: events.DELIVERED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: null,
-      payload: { signature_request_id: requestId, online: true },
+      payload: { signature_request_id: requestId, online: true, closed_by: closedBy },
     });
     await audit(client, {
       actorUserId: null, outsider: true, action: events.DELIVERED, moduleKey: events.MODULE, entityRef: ref(id), before, after,
@@ -782,22 +782,22 @@ async function clientRefused(client, { id, requestId, reason = null }) {
   });
 }
 
-/** The client signed it online: the goods are delivered, and whoever asked them knows it. */
-async function clientSigned(client, { id, requestId }) {
+/** The client signed it online: the goods are delivered. `closedBy` is whoever of ours gave the last signature: they know. */
+async function clientSigned(client, { id, requestId, closedBy = null }) {
   const note = await repo.getFull(client, id);
   if (!note || note.status !== "DELIVERED") return { skipped: "not signed" };
   return tellAsked(client, {
-    note, requestId, eventTypeKey: events.DELIVERED,
+    note, requestId, except: closedBy, eventTypeKey: events.DELIVERED,
     title: `${note.client_name || "The client"} signed delivery note ${note.ref}`,
     body: note.reservations ? `They wrote: ${note.reservations}` : `Received by ${note.received_by_name}.`,
     about: { client: note.client_name, by: note.received_by_name, reason: note.reservations || null },
   });
 }
 
-/** The client's answer, to whoever asked for it. */
-async function tellAsked(client, { note, requestId, ...said }) {
+/** The client's answer, to whoever sent it, the officer of the file and the client's salesperson (SIG-25). */
+async function tellAsked(client, { note, requestId, except = null, ...said }) {
   return answer.tell(client, {
-    people: await repo.askedBy(client, { id: note.delivery_note_id, requestId }), requestId, ...said,
+    people: await repo.toTell(client, { id: note.delivery_note_id, requestId, except }), requestId, ...said,
     entityRef: ref(note.delivery_note_id), url: `/operations/delivery-notes/${note.delivery_note_id}`,
   });
 }

@@ -23,6 +23,7 @@ import { withChunkReload } from "@/lib/chunk-reload";
 import { cn } from "@/lib/cn";
 import { fileSizeFmt } from "@/lib/format";
 import { tr } from "@/lib/i18n";
+import { useHoldWindow } from "@/lib/typed-window";
 import type { UploadItem } from "@/lib/use-upload";
 import { UploadIcon, ClipboardIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/modal";
@@ -71,6 +72,8 @@ export function FileDrop({
   /** True after the server confirms the upload. */
   uploadSuccess?: boolean;
 }) {
+  // Until it is sent, a chosen file goes with the window it was chosen in.
+  useHoldWindow(Boolean(file) && !uploadSuccess);
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [imageUrl, setImageUrl] = React.useState<string | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);

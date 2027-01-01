@@ -62,9 +62,8 @@ export function AccountOpeningFormsModal({ open, onClose }: { open: boolean; onC
   return (
     <Modal
       open={open}
-      onClose={async () => {
-        if (await leave()) onClose();
-      }}
+      onClose={onClose}
+      dirty={dirty}
       title={tr("Account Opening Form")}
       description={tr("Send the link to a company that wants to open an account. What they sign arrives in To Review.")}
       size="xl"

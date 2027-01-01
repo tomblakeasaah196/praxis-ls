@@ -53,6 +53,7 @@ export function PeoplePicker({
   return (
     <div className="space-y-2">
       <Input
+        type="search"
         value={find}
         onChange={(e) => setFind(e.target.value)}
         placeholder={tr("Search colleagues…")}

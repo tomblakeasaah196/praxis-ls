@@ -192,6 +192,20 @@ describe("client activity reaches the client's list (D3)", () => {
     expect(mockNotifyMany[0].body).toContain("Elisha Godwin (elisha@goum.cm)");
   });
 
+  // SIG-25: the acceptance page a client opens from our email told none of them.
+  test("a quotation accepted from its link: the list and the people on the paper, each once", async () => {
+    const Q = "99999999-9999-4999-8999-999999999999";
+    const c = conn([LIST, COMPANY, [/FROM quotation t/, { rows: [{ user_id: "sender-1" }, { user_id: "am-1" }] }]]);
+    const told = await clientTeam.onEvent(c, {
+      eventTypeKey: "quotation.accepted", entityRef: `quotation:${Q}`,
+      payload: { client_id: CLIENT, doc_number: "QT-2026-0004", via: "LINK", by: { name: "Elisha Godwin", email: "elisha@goum.cm" } },
+    });
+    expect(told.sort()).toEqual(["am-1", "ceo-1", "paul-1", "sender-1"]);
+    expect(mockNotifyMany).toHaveLength(1);
+    expect(mockNotifyMany[0].body).toMatch(/^Accepted from the link we sent\./);
+    expect(mockNotifyMany[0].about).toMatchObject({ variant: "LINK" });
+  });
+
   test("a quotation the team accepted itself is not client activity", async () => {
     const c = conn([LIST, COMPANY]);
     const told = await clientTeam.onEvent(c, { eventTypeKey: "quotation.accepted", entityRef: "quotation:x", payload: { client_id: CLIENT, via: "STAFF" } });

@@ -659,7 +659,7 @@ async function declineSigning(client, { token, reasonCode, note = null, lang = n
   }
 
   const label = language === "en" ? chosen.label_en : chosen.label_fr;
-  const reason = note ? `${label} — ${String(note).slice(0, 400)}` : label;
+  const reason = note ? `${label}: ${String(note).slice(0, 400)}` : label;
 
   await requestService.decline(client, { request, party, reason });
   return { declined: true, reason };

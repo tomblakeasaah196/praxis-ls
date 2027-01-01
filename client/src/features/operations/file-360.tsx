@@ -70,7 +70,6 @@ import { currentLocale, tr, trc, tv } from "@/lib/i18n";
 import { costingName } from "@/lib/record-label";
 import * as api from "@/lib/operations-api";
 import { useCan, useCanUseModule } from "@/lib/route-access";
-import { useCloseGuard } from "@/lib/use-close-guard";
 import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { budgetWord, signed } from "@/features/costing/budget-words";
@@ -902,13 +901,13 @@ export function OperationFile360Modal({
 }) {
   const [named, setNamed] = React.useState<string>();
   const [unsaved, setUnsaved] = React.useState(false);
-  const [close, closeQuestion] = useCloseGuard(unsaved, onClose);
   return (
     // The reference alone, as on the two papers: with a word in front of it, the
     // end of the reference is what a phone cut off.
-    <Dialog open onClose={close} size="xl" title={named || refLabel || tr("Operations File")}>
+    // `dirty` only when a tab says it holds something (a tick, a draft kept from
+    // another tab); otherwise the window watches its own boxes.
+    <Dialog open onClose={onClose} dirty={unsaved || undefined} size="xl" title={named || refLabel || tr("Operations File")}>
       <OperationFile360 fileId={fileId} variant="modal" onChanged={onChanged} onNamed={setNamed} onTyped={setUnsaved} />
-      {closeQuestion}
     </Dialog>
   );
 }
