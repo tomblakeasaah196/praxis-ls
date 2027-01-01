@@ -52,7 +52,7 @@ function paged(rows, limit, offset) {
  */
 async function get(client, id) {
   const { rows } = await client.query(
-    `SELECT hq.*, e.full_name AS employee_name,
+    `SELECT hq.*, e.full_name AS employee_name, e.status = 'TERMINATED' AS employee_left,
             ui.full_name AS issued_by_name, uc.full_name AS closed_by_name,
             ur.full_name AS answer_recorded_by_name,
             COALESCE((

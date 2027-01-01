@@ -228,6 +228,9 @@ describe("who is offered what", () => {
     ["one in effect, holding approve", "sanction", { ...sanction, status: "ACTIVE" }, ["approve"], [], []],
     ["one in effect, holding edit", "sanction", { ...sanction, status: "ACTIVE" }, ["edit"], [], ["Lift Sanction"]],
     ["a dismissal in effect", "sanction", { ...sanction, type: "DISMISSAL", status: "ACTIVE" }, ["edit"], ["End Employment"], ["Lift Sanction"]],
+    ["a dismissal, once the person has left", "sanction", { ...sanction, type: "DISMISSAL", status: "ACTIVE", employee_left: true }, ["edit"], [], ["Open the Person's File", "Lift Sanction"]],
+    ["the query of a dismissal, once the person has left", "query", { ...query, status: "CLOSED", employee_left: true, sanctions: [{ hr_sanction_id: "s1", type: "DISMISSAL", status: "ACTIVE", reason: "Theft", effective_date: "2026-12-08" }] }, [], [], ["Open the Person's File"]],
+    ["another sanction of somebody who has left", "sanction", { ...sanction, status: "ACTIVE", employee_left: true }, ["edit"], [], ["Lift Sanction"]],
   ])("%s", async (_what, kind, record, actions, main, dots) => {
     const read = kind === "query" ? "/hr/queries/x1" : "/hr/sanctions/x1";
     show(`/hr/discipline/${kind}-x1`, { ...ROUTES, [read]: record }, actions);

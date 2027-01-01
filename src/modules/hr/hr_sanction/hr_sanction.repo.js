@@ -49,7 +49,7 @@ async function list(client, q = {}) {
 /** One sanction as the case dialog reads it, with the query it followed. */
 async function get(client, id) {
   const { rows } = await client.query(
-    `SELECT hs.*, e.full_name AS employee_name,
+    `SELECT hs.*, e.full_name AS employee_name, e.status = 'TERMINATED' AS employee_left,
             ui.full_name AS issued_by_name, ua.full_name AS approved_by_name,
             q.subject AS query_subject, q.body AS query_body, q.response AS query_response,
             q.responded_at AS query_responded_at, q.due_at AS query_due_at,

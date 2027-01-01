@@ -5,13 +5,14 @@
  * then a transit order and a delivery note go by their file: "Delivery note for
  * SLS-2027-0012, 2 containers", because one file has several of them, each for a
  * part of its containers. Goods in no container go by the client, and so does a
- * transit order, which is for the whole file. A purchase order goes by its
+ * transit order, which is for the whole file, and an outbound order, numbered
+ * when it is dispatched. A purchase order goes by its
  * supplier, and a purchase request by who asked and what for: "Purchase request
  * by A. Ngono, paper for the front office". The alerts, the emails, Approvals,
  * the search, the chat and the audit log all read it here, so a paper has one
  * name everywhere. The screens say the same from the row they hold (paperTitle,
  * client/src/features/operations/paper-words.ts; orderTitle and requestTitle,
- * client/src/features/procurement).
+ * client/src/features/procurement; outboundTitle, client/src/features/wms).
  *
  * SQL, in the names those lookups share: `t` is the paper, `d` its file (through
  * `dossier_visible`: a file being typed names nothing), `c` its client, `s` its
@@ -38,12 +39,14 @@ const SHORT = `NULLIF(CASE WHEN length(${PURPOSE}) > 60 THEN rtrim(left(${PURPOS
 const PARTS = {
   delivery_note: (lang) => `d.ref, COALESCE(${containers("t", IN_WORDS[lang])}, ${RECEIVER})`,
   transit_order: () => `d.ref, ${CLIENT}`,
+  outbound: () => `d.ref, ${CLIENT}`,
   purchase_order: () => "COALESCE(NULLIF(s.name, ''), NULLIF(t.supplier_name, ''))",
   purchase_request: () => `NULLIF(u.full_name, ''), ${SHORT}`,
 };
 const NOUN = {
   delivery_note: { en: "Delivery note", fr: "Bon de livraison" },
   transit_order: { en: "Transit order", fr: "Ordre de transit" },
+  outbound: { en: "Outbound order", fr: "Ordre de sortie" },
   purchase_order: { en: "Purchase order", fr: "Bon de commande" },
   purchase_request: { en: "Purchase request", fr: "Demande d''achat" },
 };

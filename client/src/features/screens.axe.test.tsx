@@ -2380,11 +2380,12 @@ const AREAS: Area[] = [
             {
               outbound_order_id: "bbbbbbbb-2222",
               status: "PICKING",
+              client_name: "Demo Client",
               created_at: "2026-07-01",
             },
           ],
         },
-        populatedProof: /bbbbbbbb/,
+        populatedProof: /Outbound order for Demo Client/,
       },
     ],
   },
