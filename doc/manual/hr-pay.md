@@ -734,7 +734,7 @@ do:
 crop: viewport
 marks:
   1: heading "Payment" | What was asked and what is paid
-  2: text "Not Asked Yet" | If it is not zero, press Request Payment
+  2: css=dl > div:has-text("Not Asked Yet") | If it is not zero, press Request Payment
   3: button "Payroll actions" | The Pay List, or cancel this payroll
 ```
 
@@ -887,6 +887,7 @@ open: /hr/appraisals
 as: clarisse
 env: test
 device: desktop
+sources: client/src/features/governance/use-decide-approval.tsx, client/src/features/hr/appraisal-dispute.tsx, client/src/features/hr/appraisal-review.tsx
 do:
   - click: button "Reviews"
   - wait: 1000
@@ -907,6 +908,7 @@ open: /hr/appraisals
 as: clarisse
 env: test
 device: desktop
+sources: client/src/features/governance/use-decide-approval.tsx, client/src/features/hr/appraisal-dispute.tsx, client/src/features/hr/appraisal-review.tsx
 do:
   - click: button "Reviews" 3
   - wait: 1000

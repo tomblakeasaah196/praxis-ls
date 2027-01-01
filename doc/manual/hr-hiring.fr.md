@@ -872,7 +872,7 @@ plan indique **Left** (« Sorties ») à côté de son nom.
 
 ```legend hiring-procedure
 1: Change les mots
-2: Le PDF
+2: Produit le document et le classe
 3: Une nouvelle version, un nouveau brouillon, l'archivage
 ```
 

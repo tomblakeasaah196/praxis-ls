@@ -687,6 +687,9 @@ marks:
 open: /hr/contracts/5e0a11ed-7e1e-4c00-8a11-0000000c0002
 as: clarisse
 device: desktop
+do:
+  - wait: css=button[aria-label="Zoom In"]:not([disabled])
+  - wait: 1500
 crop: viewport
 marks:
   1: button "Issue Contract" | Fixes the words, once nothing is left to complete
@@ -700,11 +703,12 @@ as: patrick
 device: desktop
 do:
   - click: tab "Signing"
-  - wait: 800
+  - wait: css=button[aria-label="Zoom In"]:not([disabled])
+  - wait: 1500
 crop: viewport
 marks:
-  1: button "Sign for the Company" | The company signs first
-  2: button "Contract actions" | Send it to the person after that, and everything else
+  1: text "Before you sign for the company" | What is missing before the company can sign
+  2: button "Contract actions" | Sign for the company, send it to the person, and everything else
   3: button "Print" | Or on paper: print it to sign
 ```
 
@@ -712,6 +716,9 @@ marks:
 open: /hr/contracts/configure
 as: clarisse
 device: desktop
+do:
+  - wait: css=button[aria-label="Zoom In"]:not([disabled])
+  - wait: 1500
 crop: viewport
 marks:
   1: button "Save Wording" | New contracts use it

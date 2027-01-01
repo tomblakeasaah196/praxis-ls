@@ -946,13 +946,14 @@ open: /hr/training?view=procedures
 as: clarisse
 env: test
 device: desktop
+sources: client/src/features/governance/use-decide-approval.tsx, client/src/features/hr/contract-text-editor.tsx, client/src/features/hr/contract-tokens.ts, client/src/features/hr/formatted-text.tsx, client/src/features/hr/procedure-page.tsx, client/src/features/hr/use-contract-editor.ts
 do:
   - click: text "Container Receiving"
   - wait: 1500
 crop: viewport
 marks:
   1: button "Edit Text" | Change the words
-  2: button "View" | The PDF
+  2: button "Make PDF" | Makes the document and files it
   3: button "Procedure actions" | A new version, a new draft, archive
 ```
 
@@ -965,6 +966,8 @@ do:
   - click: text "Estelle Manga"
   - wait: dialog
   - wait: 800
+  - scroll: button "Change Start Date"
+  - wait: 300
 crop: modal
 marks:
   1: button "Change Start Date" | Move every step still to do

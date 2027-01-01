@@ -691,8 +691,8 @@ Dans TEST, seul l'organigramme change. Ce que chacun peut voir et approuver se d
 ```
 
 ```legend people-contract-signing
-1: L'entreprise signe en premier
-2: L'envoie ensuite à la personne, et tout le reste
+1: Ce qui manque avant que l'entreprise puisse signer
+2: Signer pour l'entreprise, envoyer à la personne, et tout le reste
 3: Ou sur papier : imprime le contrat à signer
 ```
 
