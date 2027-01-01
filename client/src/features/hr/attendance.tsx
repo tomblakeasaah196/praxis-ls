@@ -488,6 +488,7 @@ function PlaceSearch({ onPick }: { onPick: (hit: api.PlaceHit) => void }) {
   return (
     <div className="space-y-2">
       <Input
+        type="search"
         value={term}
         onChange={(e) => setTerm(e.target.value)}
         placeholder={tr("Search an address or place, e.g. Bonabéri, Douala")}

@@ -517,6 +517,7 @@ export function MailSetupWizard({
             <div className="min-w-[13rem] flex-1">
               <Field label={tr("Send the Test To")} required>
                 <Input
+                  data-not-typed
                   type="email"
                   value={to}
                   onChange={(e) => setTo(e.target.value)}
