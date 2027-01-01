@@ -37,6 +37,7 @@ import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { ApiError } from "./api-client";
 import { reportFailure } from "./fault-capture";
 import { tokenStore } from "./token-store";
+import { changesLists, onWrite } from "./write-signal";
 
 /** What a query key names, for the report: `[tenant, env, path]` → path, `[tenant, "workspace", …]` → workspace. */
 function keyLabel(key: readonly unknown[]): string {
@@ -92,6 +93,26 @@ export const queryClient = makeQueryClient();
  * a write can refresh everything the user is looking at. See `useRefresh()`.
  */
 export const TENANT_KEY = "tenant" as const;
+
+/**
+ * After a write, no list is trusted for the rest of its half minute.
+ *
+ * A record now opens on its own page, so what changes it is no longer on the
+ * list's screen: a draft was submitted on its page, and Back showed it still a
+ * draft until the page was reloaded (click tests of 1 January 2027: payables,
+ * purchase requests, transit orders, costings). Each page had to remember to say
+ * so (`useRecordRefresh`); now the API client says it for all of them.
+ *
+ * Nothing is read at that moment. What is on screen is read again by the page
+ * that made the change, as before, and a list when somebody goes back to it: it
+ * shows its rows at once and puts the new ones in their place.
+ */
+export function forgetListsAfterAWrite(qc: QueryClient): () => void {
+  return onWrite((path) => {
+    if (changesLists(path)) void qc.invalidateQueries({ queryKey: [TENANT_KEY], refetchType: "none" });
+  });
+}
+forgetListsAfterAWrite(queryClient);
 
 /**
  * Build the cache key for a tenant-scoped fetch.
