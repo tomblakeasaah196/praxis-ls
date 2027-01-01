@@ -24,7 +24,7 @@
 - Trouble: no section named "Change the Language"; it is one line in the 7th row of a table of parts of the screen. Needs own small heading + steps.
 - Screenshot "Your workspace on a computer": red stripe text differs. Picture: "TEST MODE: you're viewing sandbox data. Changes here do not affect live operations." in beige. Screen: "TEST MODE: practice only. What you enter here never reaches LIVE." in red stripes. Old picture.
 - Same picture: numbers 5 and 6 and 2 sit on top of words (5 on the edge of Clock In/LIVE, 6 between TEST and EN hiding "TEST", 7 over the bell). Picture very small to read, must be enlarged.
-- Table does not explain: the sun button (light/dark), the circle under the arrows (Refresh data), the pin at the far right of the ribbon, "Actualiser". "Clock In" in the picture; my screen shows a green running clock "01:38:43" with no word; the table does not say that this is the same button once I have clocked in.
+- Table does not explain: the sun button (light/dark), the pin at the far right of the ribbon. "Clock In" in the picture; my screen shows a green running clock "01:38:43" with no word; the table does not say that this is the same button once I have clocked in.
 - "The rail", "the ribbon", "workflow", "area": only understood with the picture.
 
 ## Task 4: open a file, see its paper, arrows, leave unsaved  PASS WITH DOUBTS (arrows part: FAIL inside the Help Center)
@@ -115,3 +115,12 @@
 - Trouble 1: the window says "your passkey stays on it": I have no passkey; small worry. Article explains.
 - Trouble 2: after signing out the sign-in page comes up in FRENCH though I read English, already opened on "Heureux de vous revoir, Carine" with my name and email. Article Sign In explains the language ("The page is in your company's language"), but the article Sign Out does not warn. On a shared computer my name and email stay on show: article says "This device still recognises you", not how to make it forget me ("Not you?" / Ce n'est pas vous ?).
 
+## Task 12: phone: list of files, Help, language, account  PASS
+- Found by: "menu on the phone" and "use it on my phone": On a Phone (Find Your Way) 1st. Three more results below have the same title "On a Phone".
+- Article: Find Your Way > On a Phone. 4 steps, all right: Fulfil at the bottom, Files, round button > Help, initials > Language EN / FR (changes at once, menu stays open), My security.
+- Trouble 1: article says "the six workflows"; I have five (no Empower): I looked for the sixth. Say "your workflows".
+- Trouble 2: the three lines at the top left (Open menu) are not explained in the article or numbered in the picture; the menu lists the areas in another order and with other names ("Comms" for Smart Comms, "Master data" for Master Data).
+- Trouble 3: the picture is long and old (beige TEST box and old sentence); its own orange round button is next to the real one: confusing, looks like two buttons. Number 2 is at the very bottom, one must scroll. No picture of the opened round button, nor of the account menu with Language (step 4), the two things asked about most.
+- Trouble 4: "Quick actions" is a name nobody sees on a phone (only an icon, a star/sun); the article says "the round button above the bar", good; Help > step 1 says only "press Quick actions" : add "the round button".
+- Trouble 5: to return to the list from the article there is no close: the article replaces the screen; the phone's own Back is told.
+- Account menu on the phone also has Theme, Row Density, Install app, Share the App: not explained here.
