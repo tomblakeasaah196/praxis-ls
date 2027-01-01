@@ -847,6 +847,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OPS_MARKER_EXHAUSTED` | 500 | — |
 | `OPS_MARKER_TARGET_GONE` | 422 | — |
 | `ORDER_BILLED` | 409 | — |
+| `ORDER_EMPTY` | 422 | — |
 | `ORDER_LOCKED` | 422 | — |
 | `ORDER_NOT_APPROVED` | — | — |
 | `ORDER_NOT_FOUND` | 422 | — |

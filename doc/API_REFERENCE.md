@@ -2212,6 +2212,7 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/portal/client/quotations/:id` | — |
 | POST | `/api/tenant/portal/client/quotations/:id/accept` | — |
 | POST | `/api/tenant/portal/client/quotations/:id/decline` | — |
+| POST | `/api/tenant/portal/client/quotations/:id/decline/start` | — |
 | GET | `/api/tenant/portal/client/quotations/:id/pdf` | — |
 | POST | `/api/tenant/portal/client/quotations/:id/shipment` | — |
 | POST | `/api/tenant/portal/client/quotations/:id/sign` | — |
@@ -2341,6 +2342,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/public/quotations/:token/accept/resend` | — |
 | POST | `/api/tenant/public/quotations/:token/accept/start` | — |
 | POST | `/api/tenant/public/quotations/:token/decline` | — |
+| POST | `/api/tenant/public/quotations/:token/decline/start` | — |
 | GET | `/api/tenant/public/quotations/:token/pages` | — |
 | GET | `/api/tenant/public/quotations/:token/pdf` | — |
 | POST | `/api/tenant/public/quotations/:token/shipment` | — |
