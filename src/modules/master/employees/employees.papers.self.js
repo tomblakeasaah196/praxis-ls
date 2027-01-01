@@ -189,10 +189,7 @@ async function send(client, { employeeId, body = {}, file, slug, actor = {}, not
 /** The vault row behind one of MY papers, or the 404 another person's id gets. */
 async function ownVaultId(client, { employeeId, documentId }) {
   if (!employeeId) throw unlinked();
-  if (!UUID.test(String(documentId || ""))) throw gone();
-  const d = await repo.document(client, documentId);
-  if (!d || d.employee_id !== employeeId || !d.vault_id) throw gone();
-  return d.vault_id;
+  return papers.vaultIdOf(client, { employeeId, documentId }, gone);
 }
 
 module.exports = { mine, send, ownVaultId, documentStatus };

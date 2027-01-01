@@ -9,7 +9,9 @@
  * signing by emailed link switched off, because the link would not open.
  *
  * From, the people in copy and the conversation are those of every email window
- * (MAI-40). Used by the contract's page and by the document window.
+ * (MAI-40), as far as the contract lets them be: it states the pay, so the
+ * server offers only a mailbox nobody else reads, and none of it to a sender
+ * whose role hides pay (mail/email-window.js). Used by the contract's page and by the document window.
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
@@ -145,7 +147,7 @@ function SendForm({ contractId, options, onClose, onSent }: Props & { options: C
         <EmailWindowFields
           email={email}
           to={false}
-          copiesAbout={tr("They can open the document and read it. Only the person can sign it, with the code sent to their own address.")}
+          copiesAbout={tr("They will read the contract, the pay included. Only the person can sign it, with the code sent to their own address.")}
           disabled={busy}
         />
         <Field label={tr("Message")}>

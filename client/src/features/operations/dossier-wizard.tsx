@@ -56,7 +56,6 @@ import { currentLocale, tr, tv } from "@/lib/i18n";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
 import { useCan } from "@/lib/route-access";
-import { useCloseGuard } from "@/lib/use-close-guard";
 import { errMsg, useList, useResource } from "@/lib/use-resource";
 import type { Picked } from "@/lib/picked";
 import { answerProblems, answersFor, refusedFields } from "./detail-answers";
@@ -130,15 +129,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
   // Absent means required, which is every other service type.
   const carrierRequired = asked?.carrier_required !== false;
 
-  const [close, closeDialog] = useCloseGuard(
-    Boolean(draft || picked || client || serviceTypeId || title.trim() || Object.keys(values).length) && !busy,
-    onClose,
-    {
-      title: tr("Leave without creating this file?"),
-      body: tr("What you have entered so far is not kept."),
-      confirmLabel: tr("Leave Without Saving"),
-    },
-  );
+  const dirty = Boolean(draft || picked || client || serviceTypeId || title.trim() || Object.keys(values).length) && !busy;
 
   // What each step still needs. Entity, client, service type and carrier were
   // agreed as the least a file can open with; the rest is what the service type
@@ -263,13 +254,14 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
     <>
       <Dialog
         open
-        onClose={close}
+        onClose={onClose}
+        dirty={dirty}
         size="lg"
         title={tr("New Operations File")}
         description={tr("Costing, transit, delivery and invoicing all hang off the operations file. Its reference is given when it is created.")}
         footer={
           <>
-            <Button type="button" variant="ghost" className="mr-auto" onClick={close} disabled={busy}>
+            <Button type="button" variant="ghost" className="mr-auto" onClick={onClose} disabled={busy}>
               {tr("Cancel")}
             </Button>
             {step > 0 && (
@@ -428,7 +420,6 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
         </div>
       </Dialog>
       {carrierWindow}
-      {closeDialog}
     </>
   );
 }

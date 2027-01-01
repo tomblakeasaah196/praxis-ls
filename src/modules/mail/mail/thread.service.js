@@ -101,11 +101,11 @@ const list = async (client, actor, q = {}) => {
 };
 
 /** The conversations a paper can be sent in: a record's own, or what a search finds, as the inbox searches. */
-async function toAnswer(client, actor, { q = "", refs = [], addresses = [], connectionId = null, limit }) {
+async function toAnswer(client, actor, { q = "", refs = [], addresses = [], connectionId = null, theirsAlone = false, limit }) {
   const about = refs.length || addresses.length ? { concerning: { refs, addresses } } : {};
   const query = { ...(q ? queryFrom({ q }) : about), ...(connectionId ? { connectionId } : {}) };
   if (query.tsquery && query.words) query.about = await records.named(client, query.words);
-  return repo.listThreads(client, actor.user_id, { ...query, toAnswer: true, limit });
+  return repo.listThreads(client, actor.user_id, { ...query, toAnswer: true, theirsAlone, limit });
 }
 
 async function get(client, actor, threadId) {

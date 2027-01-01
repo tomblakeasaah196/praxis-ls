@@ -55,6 +55,16 @@ function initialFor(connParam) {
                      WHERE c0.email_connection_id = ${connParam}), 'PRIVATE')`;
 }
 
+/**
+ * A conversation nobody but this person reads: in their own mailbox, Private,
+ * shared with nobody, and not a lead's, which whoever opens the lead reads.
+ * For an email that must not be seen by colleagues, as a contract that states a
+ * pay (record-conversations.js). Over `t` and `c`, as the predicate above.
+ */
+const theirsAlone = (userParam) => `(c.kind = 'PERSONAL' AND c.owner_user_id = ${userParam} AND t.visibility = 'PRIVATE'
+  AND COALESCE(t.entity_ref, '') NOT LIKE 'lead:%'
+  AND NOT EXISTS (SELECT 1 FROM email_thread_share s WHERE s.email_thread_id = t.email_thread_id))`;
+
 function canSee(thread, { userId: _userId, isOwner, isMember, isShared, isGodMode }) {
   if (isGodMode) return { ok: true, breakglass: thread.visibility === "PRIVATE" && !isOwner && !isShared };
   if (thread.visibility === "COMPANY") return { ok: true };
@@ -62,4 +72,4 @@ function canSee(thread, { userId: _userId, isOwner, isMember, isShared, isGodMod
   return { ok: Boolean(isOwner || isShared) };
 }
 
-module.exports = { clause, canSee, SQL, TEAM_KINDS, isTeamMailbox, teamVisibility, initialFor };
+module.exports = { clause, theirsAlone, canSee, SQL, TEAM_KINDS, isTeamMailbox, teamVisibility, initialFor };

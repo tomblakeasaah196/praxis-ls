@@ -361,7 +361,7 @@ return `{ rows | data, error, loading, reload }`.
 | Who created, changed, approved it | `<RecordDetails kind id readWith>`                                                       | On a record's own page, for those who approve there; draws nothing for the others. §3.16.                                          |
 | Table                            | `Table, THead, TBody, TR, TH, TD`                                                         | `components/ui/table.tsx`                                                                                                                                       |
 | Surface                          | `<Card>` / `<Panel>`                                                                      | `Panel` = titled card. Never nest cards.                                                                                                                        |
-| Modal                            | `<Dialog>`                                                                                | Has the focus trap + restore the old `Modal` lacked. `Modal` is now an alias of it.                                                                             |
+| Modal                            | `<Dialog>`                                                                                | Has the focus trap + restore the old `Modal` lacked. `Modal` is now an alias of it. Asks before what was typed in it is lost: §3.10.                                                                             |
 | Confirm                          | `<ConfirmDialog>`                                                                         | Name the object and the action, not "Yes/No".                                                                                                                   |
 | Form field                       | `<Field>`                                                                                 | Supplies the label association and `aria-required` / `aria-invalid`.                                                                                            |
 | Text input                       | `<Input>` / `<Textarea>`                                                                  | The browser offers no old values in it (`autoComplete="off"` by default). `type="email"` and `type="tel"` still offer theirs; a contact's name asks for it: `autoComplete="on" name="contact_name"`. `<Textarea grow>` is a single paragraph in a list of them: one line like an `<Input>`, and as tall as its words. |
@@ -672,6 +672,27 @@ Three rules for the copy, and they are the reason the ban is worth the trouble:
    the warning glyph (so the tone is never colour alone — WCAG §1.4.1) and it
    defaults `dismissible` to `false`, so a click outside cannot half-answer a
    question about deleting something.
+
+#### A window never loses what was typed in it
+
+An outside press, Escape and the ✕ ask **"Close without saving?"** when something
+typed would go with the window. Cancel and Save are decisions already: they call
+`onClose` and nothing is asked. Nothing typed: the window closes at once.
+
+**A form writes no code for this.** `<Dialog>` watches its own text boxes
+(`lib/typed-window.ts`), and a file waiting in `<UploadList>` or `<FileDrop>`
+counts too. What does not count: a search box (`type="search"`), a list of
+choices, a tick, a password, a code.
+
+| When | Write |
+| --- | --- |
+| the form can tell better, a choice picked from a list for example | `<Dialog dirty={changed}>` |
+| the window shows choices that apply at once, or asks by itself | `<Dialog dirty={false}>` |
+| a field saves when it is left, or Save keeps the window open | `data-saved-in-place` on it, or around it |
+| a text box holds nothing to save: a test address, a page number | `data-not-typed` on it |
+
+A list of files of your own, not `<UploadList>`, calls `useHoldWindow(waiting)`.
+Never put a second question in `onClose`: the person would be asked twice.
 
 #### The escape hatch
 

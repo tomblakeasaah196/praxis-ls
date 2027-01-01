@@ -1,5 +1,6 @@
 /**
- * transit_order.signed → whoever sent it is told, when the client signed online.
+ * transit_order.signed → whoever sent it, the officer in charge of the file and
+ * the client's salesperson are told, when the client signed online (SIG-25).
  *
  * Nobody was: the order went to Signed by itself, and the person waiting to
  * record the declaration found out by looking. A paper signed by hand is
@@ -13,9 +14,9 @@ module.exports = {
   handlerKey: "transit_order.signed:tell-sender",
   feature: null,
   async run(client, event) {
-    const { online, signature_request_id: requestId } = event.payload || {};
+    const { online, signature_request_id: requestId, closed_by: closedBy = null } = event.payload || {};
     const [, id] = String(event.entity_ref || "").split(":");
     if (!online || !requestId || !id) return { skipped: "recorded by hand" };
-    return require("../../modules/operations/transit_order/transit_order.service").clientSigned(client, { id, requestId });
+    return require("../../modules/operations/transit_order/transit_order.service").clientSigned(client, { id, requestId, closedBy });
   },
 };

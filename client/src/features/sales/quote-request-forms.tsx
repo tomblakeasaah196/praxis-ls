@@ -29,6 +29,7 @@ import { fileToDataUrl } from "@/lib/image-compress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { CurrencySelect } from "@/components/currency-select";
 import { EntityPicker } from "@/components/entity-picker";
 import { Modal, Field } from "@/components/ui/modal";
 import { Select, type SelectOption } from "@/components/ui/select";
@@ -546,7 +547,7 @@ export function QuoteRequestForm({
           <Input type="number" inputMode="decimal" min={0} step="0.01" value={value} onChange={(e) => setValue(e.target.value)} />
         </Field>
         <Field label={tr("Currency")} {...at("currency")}>
-          <Input value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} maxLength={3} />
+          <CurrencySelect value={currency} allowEmpty={false} onChange={setCurrency} />
         </Field>
         <Field label={tr("Requester Name")}>
           <Input autoComplete="on" name="contact_name" value={requesterName} onChange={(e) => setRequesterName(e.target.value)} />

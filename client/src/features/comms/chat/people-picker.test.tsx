@@ -47,10 +47,10 @@ describe("choosing people", () => {
     const picked = vi.fn();
     renderScreen(<Box onPicked={picked} />, { routes: { "/smartcomm/colleagues": registerOf(PEOPLE) } });
     await user.click(await screen.findByRole("checkbox", { name: "Colleague 003" }));
-    await user.type(screen.getByRole("textbox", { name: "Search colleagues" }), "222");
+    await user.type(screen.getByRole("searchbox", { name: "Search colleagues" }), "222");
     await user.click(await screen.findByRole("checkbox", { name: "Colleague 222" }, { timeout: 2000 }));
     expect(picked.mock.lastCall![0].map((p: Colleague) => p.user_id)).toEqual(["u-003", "u-222"]);
-    await user.clear(screen.getByRole("textbox", { name: "Search colleagues" }));
+    await user.clear(screen.getByRole("searchbox", { name: "Search colleagues" }));
     await waitFor(() => expect(screen.getByRole("checkbox", { name: "Colleague 003" })).toBeChecked(), { timeout: 2000 });
   });
 
@@ -65,7 +65,7 @@ describe("choosing people", () => {
     const user = userEvent.setup();
     renderScreen(<Box />, { routes: { "/smartcomm/colleagues": registerOf(PEOPLE) } });
     await screen.findByRole("checkbox", { name: "Colleague 001" });
-    await user.type(screen.getByRole("textbox", { name: "Search colleagues" }), "nobody");
+    await user.type(screen.getByRole("searchbox", { name: "Search colleagues" }), "nobody");
     expect(await screen.findByText("No one matches.", {}, { timeout: 2000 })).toBeInTheDocument();
     expect(more()).toBeNull();
   });
