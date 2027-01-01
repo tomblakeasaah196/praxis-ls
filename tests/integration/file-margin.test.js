@@ -250,8 +250,8 @@ d("what an operations file made (real Postgres)", () => {
     await type(own, 28000);
     await type(passed, 59625);
 
-    // The bill's cost names its charge and waits for a person to put it on a line.
-    const bill = await billed(file, [{ dictionary_item_id: port, label: "Port", qty: 1, unit_price: 50000, vat_amount: 9625 }]);
+    // Entered as not budgeted, the cost of the bill waits for a person to put it on a line.
+    const bill = await billed(file, [{ dictionary_item_id: port, label: "Port", qty: 1, unit_price: 50000, vat_amount: 9625, not_budgeted: true }]);
     const refused = await svc.sheet.submit(c, step).catch((e) => e);
     expect(refused).toMatchObject({ code: "UNACCOUNTED_SPEND" });
     const [waiting] = refused.details.unaccounted;

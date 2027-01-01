@@ -12,6 +12,8 @@ router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 // How a charge is booked on a bill: its account and its VAT, for the bill's form.
 router.get("/charges/:id", requirePermission(MODULE, "view"), controller.chargeBooking);
+// The budget lines of a file, for each line of its bill to name one (INV-61).
+router.get("/budget-lines", requirePermission(MODULE, "view"), validator.budgetLines, controller.budgetLines);
 // The approved orders a bill is entered on, and one with its lines (BIL-06).
 // Under this module's own grant: whoever enters bills may not open Purchase Orders.
 router.get("/orders", requirePermission(MODULE, "view"), controller.ordersToBill);

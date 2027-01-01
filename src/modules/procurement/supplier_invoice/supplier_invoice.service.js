@@ -20,7 +20,7 @@ const { rounding: { round, percentOf } } = require("@praxis/shared");
 const repo = require("./supplier_invoice.repo");
 const events = require("./supplier_invoice.events");
 const orderMoney = require("../order-money");
-const { DRAFTS, matchThreeWay, restsOn, assertOrderFits, BILLABLE_ORDERS, lineHt, vatByLine, billVat, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
+const { DRAFTS, matchThreeWay, restsOn, assertOrderFits, BILLABLE_ORDERS, lineHt, vatByLine, withBudgetLines, coveredLine, billVat, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
 const grnService = require("../goods_received/goods_received.service");
 const orders = require("../purchase_order/purchase_order.repo");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
@@ -42,6 +42,7 @@ const { inputVatAccounts } = require("../../../shared/finance/input-vat");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const fx = require("../../../shared/finance/foreign-currency");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { moneyText } = require("../../../shared/text/figures");
 const { AppError } = require("../../../utils/errors");
 const { assertSupplierUsable } = require("../supplier-eligibility");
 
@@ -56,7 +57,7 @@ async function replaceLines(client, id, lines, decimals) {
   for (const [i, ln] of lines.entries()) {
     // container_type_ref_id (0663) is what makes a carrier invoice reconcilable
     // line-by-line against the rate card it was priced from.
-    await repo.insertLine(client, { supplier_invoice_id: id, line_no: i + 1, dictionary_item_id: ln.dictionary_item_id || null, label: ln.label || "Line", qty: ln.qty || 1, unit_price: ln.unit_price || 0, vat_amount: ln.vat_amount === null || ln.vat_amount === undefined ? null : round(ln.vat_amount, decimals), tax_code_id: ln.tax_code_id || null, container_type_ref_id: ln.container_type_ref_id || null, expense_account: ln.expense_account || null });
+    await repo.insertLine(client, { supplier_invoice_id: id, line_no: i + 1, dictionary_item_id: ln.dictionary_item_id || null, label: ln.label || "Line", qty: ln.qty || 1, unit_price: ln.unit_price || 0, vat_amount: ln.vat_amount === null || ln.vat_amount === undefined ? null : round(ln.vat_amount, decimals), tax_code_id: ln.tax_code_id || null, container_type_ref_id: ln.container_type_ref_id || null, expense_account: ln.expense_account || null, costing_line_id: ln.costing_line_id || null, not_budgeted: ln.not_budgeted === true });
   }
 }
 
@@ -144,7 +145,7 @@ async function basisOf(client, bill, was = {}) {
 async function assertNotEntered(client, bill, { inBooks = false } = {}) {
   if (!String(bill.supplier_ref || "").trim()) return;
   const first = await repo.sameNumber(client, bill, { inBooks });
-  if (!first) return;
+  if (!first) return assertNotAProof(client, bill);
   throw new AppError(
     "BILL_ALREADY_ENTERED",
     first.doc_number
@@ -152,6 +153,53 @@ async function assertNotEntered(client, bill, { inBooks = false } = {}) {
       : `Invoice ${first.supplier_ref} from this supplier is already entered and is not posted yet. Correct that one instead, or check the number.`,
     409,
     { supplier_ref: ["invalid"], supplier_invoice_id: first.supplier_invoice_id },
+  );
+}
+
+/** Attached to a payment as its proof, it was paid: owed again here, it would be paid twice (INV-61). */
+async function assertNotAProof(client, bill) {
+  const proof = await repo.proofNumbered(client, bill);
+  if (!proof) return;
+  throw new AppError(
+    "BILL_ALREADY_A_PROOF",
+    `Invoice ${proof.supplier_ref} from this supplier is already attached on file ${proof.file_ref}, as the proof of what was paid for "${proof.line_label}". Do not enter it here again.`,
+    409,
+    { supplier_ref: ["invalid"] },
+  );
+}
+
+/** What the form offers: the budget lines of a file, each with what covers it already. */
+async function budgetLines(client, { dossierId, exceptBill = null }) {
+  const rows = await repo.budgetLines(client, dossierId, { exceptBill });
+  return rows.map(({ exchange_rate_to_xaf: _rate, ...b }) => ({
+    ...b,
+    budget_ttc: Number(b.budget_ttc), asked: Number(b.asked), billed: Number(b.billed),
+    left: Math.max(0, Number(b.budget_ttc) - Number(b.asked) - Number(b.billed)),
+  }));
+}
+
+/** Whole sentences, each with its French. */
+function coveredWords({ label, cash_request_ref: number, currency }, left) {
+  if (!number) return `"${label}" is already covered by a payment request that is not approved yet.`;
+  if (!(left > 0)) return `"${label}" is already covered by payment request ${number}.`;
+  return `"${label}" is already covered by payment request ${number}, and only ${moneyText(left, currency)} of its budget is left to invoice here.`;
+}
+
+/**
+ * On an operations file the cash is asked first and the supplier's invoice proves
+ * it (D7): here it is refused for a line a payment request covers, by the name of
+ * that request, which the form then offers to attach it to.
+ */
+async function assertNotCovered(client, { budget, lines, vatTotal = null, currency, day, decimals }) {
+  const rate = budget.length ? (await fx.rateOrNull(client, currency, day || undefined)) ?? 1 : 1;
+  const covered = coveredLine({ lines, budget, vats: vatByLine(lines, vatTotal, decimals), rate, decimals });
+  if (!covered) return;
+  const { line, left } = covered;
+  throw new AppError(
+    "BILL_LINE_COVERED",
+    `${coveredWords(line, left)} Attach this invoice to that request instead: it is the proof of what was paid.`,
+    409,
+    { costing_line_id: line.costing_line_id, label: line.label, cash_request_id: line.cash_request_id, cash_request_ref: line.cash_request_ref, cash_given: line.cash_given === true, left, currency: line.currency },
   );
 }
 
@@ -192,9 +240,12 @@ async function createDraft(client, { entityId, supplierId = null, poId = null, n
     const numbered = { supplier_id: supplierId, supplier_ref: supplierRef, invoice_date: invoiceDate };
     await assertNotEntered(client, numbered);
     await assertNotAlike(client, numbered, { accepted: acceptAlike });
-    const lines = await withAccounts(client, asked);
-    await assertFileNamed(client, { dossierId, lines, then: "Choose the file, then save again." });
+    const booked = await withAccounts(client, asked);
+    await assertFileNamed(client, { dossierId, lines: booked, then: "Choose the file, then save again." });
     const decimals = await decimalsOf(client, currency);
+    const budget = dossierId ? await repo.budgetLines(client, dossierId) : [];
+    const lines = withBudgetLines(booked, budget);
+    await assertNotCovered(client, { budget, lines, vatTotal, currency, day: invoiceDate, decimals });
     const withheld = whtTotal ?? (await withheldByOrder(client, { poId, lines, decimals }));
     // What it is worth until it is posted, when the entry's own rate replaces it.
     const rate = (await fx.rateOrNull(client, currency, invoiceDate || undefined)) ?? 1;
@@ -232,9 +283,14 @@ async function updateDraft(client, { supplierInvoiceId, patch: { accept_alike: a
     const renumbered = ["supplier_id", "supplier_ref", "invoice_date"].some((k) => next[k] !== si[k]);
     await assertNotAlike(client, next, { accepted: acceptAlike || !renumbered });
     const stood = await repo.listLines(client, supplierInvoiceId);
-    const lines = asked ? await withAccounts(client, asked) : stood;
-    await assertFileNamed(client, { dossierId: next.dossier_id, lines, then: "Choose the file, then save again." });
+    const given = asked ? await withAccounts(client, asked) : stood;
+    await assertFileNamed(client, { dossierId: next.dossier_id, lines: given, then: "Choose the file, then save again." });
     const decimals = await decimalsOf(client, next.currency);
+    const budget = next.dossier_id ? await repo.budgetLines(client, next.dossier_id, { exceptBill: supplierInvoiceId }) : [];
+    // Its lines name a budget line of its file: moved to another file, they say it again.
+    const refiled = next.dossier_id !== si.dossier_id;
+    const lines = asked || refiled ? withBudgetLines(asked ? given : given.map((l) => ({ ...l, costing_line_id: null })), budget) : given;
+    await assertNotCovered(client, { budget, lines, vatTotal: patch.vat_total ?? si.vat_total, currency: next.currency, day: next.invoice_date, decimals });
     const byLine = lines.some((l) => l.vat_amount !== null && l.vat_amount !== undefined);
     // It follows its order and its lines, unless somebody typed another amount: that one stays.
     const followed = Number(si.wht_total) === (await withheldByOrder(client, { poId: si.po_id, lines: stood, decimals }));
@@ -250,7 +306,7 @@ async function updateDraft(client, { supplierInvoiceId, patch: { accept_alike: a
       // The day chosen for its entry went with the date it had.
       entry_on: next.invoice_date === si.invoice_date ? si.entry_on : null,
     });
-    if (asked) await replaceLines(client, supplierInvoiceId, lines, decimals);
+    if (asked || refiled) await replaceLines(client, supplierInvoiceId, lines, decimals);
     await decisions.cancel(client, ref(supplierInvoiceId), "Closed because the invoice was changed.");
     await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(supplierInvoiceId), before: si, after: updated });
     return get(client, supplierInvoiceId);
@@ -358,12 +414,16 @@ async function entryOf(client, si, entryDate) {
   await assertNotEntered(client, si, { inBooks: true });
   const lines = await repo.listLines(client, si.supplier_invoice_id);
   await assertFileNamed(client, { dossierId: si.dossier_id, lines, then: "Edit the bill and choose its file." });
+  const decimals = await decimalsOf(client, si.currency);
+  // A request may have been raised for the line since the bill was entered.
+  const budget = si.dossier_id ? await repo.budgetLines(client, si.dossier_id, { exceptBill: si.supplier_invoice_id }) : [];
+  await assertNotCovered(client, { budget, lines, vatTotal: si.vat_total, currency: si.currency, day: entryDate, decimals });
   const supplierAccount = await partyAccounting.ownAccount(client, { kind: "supplier", partyId: si.supplier_id });
   const accounts = await financeAccounts(client);
   return buildPostingLines({
     lines, vatTotal: si.vat_total, whtTotal: si.wht_total, dossierId: si.dossier_id, supplierAccount,
     vatAccounts: await inputVatAccounts(client, lines, { onDate: entryDate }),
-    whtAccount: accounts.tax_withheld, disbursementAccount: accounts.disbursement, decimals: await decimalsOf(client, si.currency),
+    whtAccount: accounts.tax_withheld, disbursementAccount: accounts.disbursement, decimals,
   });
 }
 
@@ -658,4 +718,4 @@ onApproved.register("supplier_invoice", (client, { id, actor }) =>
   post(client, { supplierInvoiceId: id, sourceDocRef: "approval:" + id, actor: actor || {}, viaChain: true }), { atomic: true });
 onApproved.registerReject("supplier_invoice", (client, { id, actor }) => sentBack(client, { id, actor: actor || {} }));
 
-module.exports = { ordersToBill, orderToBill, createDraft, updateDraft, match, submit, post, recordPayment, takeOrderPayments, reverse, get, list, chargeBooking };
+module.exports = { ordersToBill, orderToBill, createDraft, updateDraft, match, submit, post, recordPayment, takeOrderPayments, reverse, get, list, chargeBooking, budgetLines };

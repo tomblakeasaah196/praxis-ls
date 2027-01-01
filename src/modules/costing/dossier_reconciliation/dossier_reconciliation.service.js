@@ -36,6 +36,7 @@ const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const { accountFor } = require("../../../shared/config/finance-accounts");
 const { inputVatAccounts } = require("../../../shared/finance/input-vat");
+const bills = require("../../procurement/supplier_invoice/supplier_invoice.repo");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { moneyText } = require("../../../shared/text/figures");
 const { dayFirst } = require("../../../shared/date/day-first");
@@ -531,12 +532,43 @@ async function unaccountedEntryFor(client, { dossierId, costEntryId }) {
  * is uploaded through the vault first (so it is hashed, typed and findable from
  * the file's 360), and this records that it proves THIS line.
  */
-async function attachDocument(client, { dossierId, costingLineId, docId, note = null, amount = null, actor = {}, ip = null }) {
+/**
+ * A supplier's invoice attached as the proof of a line (INV-61): whose it is, its
+ * number and the VAT it shows for this line. Refused when it is owed in Payables
+ * already, or proves what was paid on another file: it would be paid twice. The
+ * same invoice may prove several lines of this file.
+ */
+async function invoiceOf(client, { dossierId, invoice, amount }) {
+  if (!invoice) return null;
+  const supplier = await bills.supplierNamed(client, invoice.supplier_id);
+  if (!supplier) throw new AppError("NOT_FOUND", "Supplier not found", 404, { supplier_id: ["invalid"] });
+  if (amount !== null && Number(invoice.vat_amount || 0) >= amount) {
+    throw new AppError("VAT_TOO_HIGH", "The VAT is as much as the whole amount of the document. Check both.", 422, { vat_amount: ["invalid"] });
+  }
+  const numbered = { supplier_id: invoice.supplier_id, supplier_ref: invoice.supplier_ref, invoice_date: invoice.invoice_date || null };
+  const owed = await bills.sameNumber(client, numbered);
+  if (owed) {
+    throw new AppError(
+      "INVOICE_IN_PAYABLES",
+      `Invoice ${owed.supplier_ref} from ${supplier.name} is already in Payables${owed.doc_number ? `, as ${owed.doc_number}` : ""}. It is paid from there, so it is not the proof of this payment.`,
+      409,
+      { supplier_invoice_id: owed.supplier_invoice_id },
+    );
+  }
+  const proof = await bills.proofNumbered(client, numbered, { exceptFile: dossierId });
+  if (proof) {
+    throw new AppError("INVOICE_ON_OTHER_FILE", `Invoice ${proof.supplier_ref} from ${supplier.name} is already the proof of a payment on file ${proof.file_ref}.`, 409);
+  }
+  return { ...numbered, vat_amount: invoice.vat_amount || 0 };
+}
+
+async function attachDocument(client, { dossierId, costingLineId, docId, note = null, amount = null, invoice = null, actor = {}, ip = null }) {
   const header = await ensureOpen(client, { dossierId, actor });
   assertEditable(header);
   if (!(await repo.costingLineOnDossier(client, { dossierId, costingLineId }))) {
     throw new AppError("NOT_FOUND", "That budget line is not on this file's approved costing", 404);
   }
+  const said = await invoiceOf(client, { dossierId, invoice, amount });
 
   await client.query("BEGIN");
   try {
@@ -550,7 +582,7 @@ async function attachDocument(client, { dossierId, costingLineId, docId, note = 
         actorUserId: actor.user_id || null,
       });
     }
-    await repo.attachDocument(client, { lineId: line.line_id, docId, note, amount, actorUserId: actor.user_id || null });
+    await repo.attachDocument(client, { lineId: line.line_id, docId, note, amount, invoice: said, actorUserId: actor.user_id || null });
     await proofObligations.clearForBudgetLine(client, costingLineId);
     await emitEvent(client, {
       eventTypeKey: events.PROOF_ATTACHED, moduleKey: MODULE,
@@ -558,7 +590,7 @@ async function attachDocument(client, { dossierId, costingLineId, docId, note = 
     });
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.PROOF_ATTACHED, moduleKey: MODULE,
-      entityRef: ref(header.reconciliation_id), after: { costing_line_id: costingLineId, doc_id: docId }, ip,
+      entityRef: ref(header.reconciliation_id), after: { costing_line_id: costingLineId, doc_id: docId, ...(said || {}) }, ip,
     });
     await client.query("COMMIT");
   } catch (err) { await client.query("ROLLBACK"); throw err; }
@@ -691,8 +723,9 @@ async function reject(client, { dossierId, reason, actor = {}, ip = null }) {
  * into the box it came from.
  */
 async function settleAdvances(client, { sheet, header, dossierId, entityId, decimals, policy, actor, ip }) {
+  const vat = new Map(); // budget line → the VAT these receipts put on its account
   const { requests, too_much_back: tooMuch } = rules.cashByRequest(sheet.lines, await repo.cashRequestsForDossier(client, { dossierId }));
-  if (!requests.length) return;
+  if (!requests.length) return vat;
   const money = (n) => moneyText(n, sheet.currency);
 
   // A re-settle can only ADD to what an advance has retired. If the sheet now
@@ -747,7 +780,10 @@ async function settleAdvances(client, { sheet, header, dossierId, entityId, deci
   const proof = sheet.documents && sheet.documents.length ? sheet.documents[0].doc_id : null;
 
   for (const r of requests) {
-    const spentLines = sheet.lines.map((l) => ({ ...l, actual_ttc: r.spent.get(l.costing_line_id) || 0 }));
+    const spentLines = sheet.lines.map((l) => ({
+      ...l, actual_ttc: r.spent.get(l.costing_line_id) || 0,
+      invoiced_net_share: rules.hasInvoice(l) ? 1 - rules.invoicedVat(l) / Math.max(0.01, l.actual_ttc - l.recorded_ttc) : null,
+    }));
     const [receiptDay = today] = daysOf(r).sort();
     for (const { advance: adv, receipt, returned } of rules.overInstalments(r)) {
       const common = { advanceId: adv.regie_advance_id, entityId, sourceDocRef: ref(header.reconciliation_id), actor, ip, policy };
@@ -759,6 +795,7 @@ async function settleAdvances(client, { sheet, header, dossierId, entityId, deci
           debitLines: rules.receiptSplit({
             lines: spentLines, amount: receipt, dossierId, decimals,
             accountOf: (l) => accounts.get(l.costing_line_id), vatAccountOf: (l) => vatAccountByLine.get(l.costing_line_id),
+            onVat: (l, n) => vat.set(l.costing_line_id, rules.round2((vat.get(l.costing_line_id) || 0) + n)),
           }),
           memo: `Settlement of reconciliation ${header.reconciliation_id} (${r.ref || r.cash_request_id})`,
           entryDate: adv.issued_on && String(adv.issued_on) > receiptDay ? String(adv.issued_on) : receiptDay,
@@ -782,6 +819,47 @@ async function settleAdvances(client, { sheet, header, dossierId, entityId, deci
         });
       }
     }
+  }
+  return vat;
+}
+
+/**
+ * The VAT of the supplier's invoices attached to the lines, deducted whole
+ * (INV-61). A payment made straight from an account put the whole amount on the
+ * cost: what the invoice shows moves to the VAT account its charge names. The
+ * receipts of a cash advance have done it already (`byReceipt`), and a file
+ * settled again moves only the difference.
+ */
+async function recoverVat(client, { sheet, header, dossierId, entityId, inFrancs, byReceipt, journalCode, actor, ip }) {
+  const spent = sheet.lines.filter((l) => l.actual_ttc > 0 || l.vat_booked !== null);
+  const paid = await repo.vatPaidOn(client, spent.filter(rules.hasInvoice).map((l) => l.costing_line_id));
+  const today = new Date().toISOString().slice(0, 10);
+  for (const l of spent) {
+    const before = l.vat_booked ?? (l.settled_ttc > 0 ? inFrancs(l.vat_recovered) : 0);
+    const booked = rules.round2(before + inFrancs(byReceipt.get(l.costing_line_id) || 0));
+    const move = rules.vatToMove({ line: l, due: inFrancs(rules.vatDue(l)), booked, paid: paid.get(l.costing_line_id) || 0 });
+    if (move !== 0) {
+      const cost = (await repo.paidAccount(client, { dossierId, dictionaryItemId: l.dictionary_item_id })) || (await costRepo.purchaseRuleAccount(client, l.dictionary_item_id));
+      if (!cost) {
+        throw new AppError("NO_EXPENSE_ACCOUNT", `"${l.label}" has no expense account. Give its charge a purchase rule in the Financial Dictionary.`, 422, { costing_line_id: l.costing_line_id });
+      }
+      // On the day of the cost, or today when the books have closed that month since.
+      const period = l.spent_on ? await journalEntry.getPeriodForDate(client, { entityId, date: l.spent_on }) : null;
+      const entryDate = period && period.status === "OPEN" ? l.spent_on : today;
+      const [vatAccount] = await inputVatAccounts(client, [{ dictionary_item_id: l.dictionary_item_id }], { onDate: entryDate });
+      const [debit, credit] = move > 0 ? ["debit", "credit"] : ["credit", "debit"];
+      const line = (account, side, more = {}) => ({ account_code: account, debit: 0, credit: 0, [side]: Math.abs(move), dossier_id: null, ...more });
+      await journalEntry.buildAndInsert(client, {
+        journalCode, entityId, entryDate, source: "SYSTEM_RULE", validate: true, actor, ip,
+        description: `VAT on the supplier's invoice: ${l.label}`,
+        sourceDocRef: `${ref(header.reconciliation_id)}:vat:r${header.revision}:${l.costing_line_id}`,
+        lines: [line(vatAccount, debit), line(cost, credit, { dossier_id: dossierId, dictionary_item_id: l.dictionary_item_id, is_disbursement: false })],
+      });
+    }
+    await repo.keepVat(client, {
+      reconciliationId: header.reconciliation_id, costingLineId: l.costing_line_id,
+      recovered: l.is_disbursement ? 0 : rules.vatOnCash(l, await decimalsOf(client, sheet.currency)), booked: rules.round2(booked + move),
+    });
   }
 }
 
@@ -902,7 +980,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null,
     for (const l of sheet.lines) {
       // The file already carries what the sheet says. A bill of 59,625 francs
       // reads 90.90 on a sheet in euros, and 90.90 euros are 59,626 francs.
-      if (l.actual_ttc === l.posted_ttc) continue;
+      if (l.actual_ttc === l.posted_ttc && rules.sameVat(l, decimals)) continue;
       const spentOn = l.spent_on || null;
       const delta = rules.round2(inFrancs(rules.carriedFor(l, l.actual_ttc, decimals)) - (Number(l.posted) || 0));
 
@@ -993,7 +1071,8 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null,
     // If retireCore refuses (OVER_RETIRED, PROOF_REQUIRED, …) the whole
     // settlement rolls back rather than leaving a settled sheet over an open
     // advance.
-    await settleAdvances(client, { sheet, header, dossierId, entityId, decimals, policy: regiePol, actor, ip });
+    const byReceipt = await settleAdvances(client, { sheet, header, dossierId, entityId, decimals, policy: regiePol, actor, ip });
+    await recoverVat(client, { sheet, header, dossierId, entityId, inFrancs, byReceipt, journalCode: regiePol.journals.retire, actor, ip });
 
     // ── 4. Flip funding cash requests whose advances are now JUSTIFIED ────
     const crs = await repo.disbursedCashRequests(client, { dossierId });

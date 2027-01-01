@@ -917,6 +917,50 @@ describe("typing what was spent", () => {
     expect(await screen.findByText("The document you chose is not attached to this line yet. Closing leaves it out.")).toBeInTheDocument();
   });
 
+  /** INV-61: the supplier's invoice is the proof of what was paid, and its VAT is deducted. */
+  it("says whose invoice it is and its VAT, filled in when it was begun in Payables", async () => {
+    const user = userEvent.setup();
+    const LINE = `${AT}/lines/cl-1/documents`;
+    const invoice = { costing_line_id: "cl-1", supplier: { id: "sup-1", name: "Example Haulage" }, supplier_ref: "F-12", invoice_date: "2027-01-04", amount: "119250", vat: "19250" };
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({ lines: [line({ is_disbursement: false })] }), {
+        [LINE]: sheet({ lines: [line({ is_disbursement: false, documents: [{ recon_document_id: "r-9", doc_id: "doc-9", costing_line_id: "cl-1", supplier_id: "sup-1", supplier_name: "Example Haulage", supplier_ref: "F-12", amount: 119250, vat_amount: 19250 }] })] }),
+      }),
+      path: { pathname: "/costing/reconciliation", search: `?dossier=${DOSSIER}&line=cl-1`, state: { invoice } } as never,
+    });
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/The invoice you were entering is filled in below/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("textbox", { name: /^Supplier's Invoice Number/ })).toHaveValue("F-12");
+    await user.upload(dialog.querySelector<HTMLInputElement>('input[type="file"]')!, new File(["%PDF-1.4"], "invoice.pdf", { type: "application/pdf" }));
+    const asked = vi.spyOn(apiClient, "tenant");
+    const sent = vi.spyOn(apiClient, "uploadFile").mockResolvedValue({ doc_id: "doc-9" });
+    await user.click(await within(dialog).findByRole("button", { name: "Upload and Attach" }));
+    await waitFor(() => expect(asked).toHaveBeenCalledWith(LINE, {
+      method: "POST",
+      body: expect.objectContaining({ doc_id: "doc-9", amount: 119250, invoice: { supplier_id: "sup-1", supplier_ref: "F-12", invoice_date: "2027-01-04", vat_amount: 19250 } }),
+    }));
+    expect(await within(dialog).findByText("Example Haulage · F-12")).toBeInTheDocument();
+    asked.mockRestore();
+    sent.mockRestore();
+  });
+
+  it("waits to be told what a paper is before it attaches it", async () => {
+    const user = userEvent.setup();
+    renderScreen(<ReconciliationPage />, { routes: routes(sheet()) });
+    await pickFile(user);
+    await user.click(await screen.findByRole("button", { name: "Port Charges" }));
+    const dialog = screen.getByRole("dialog");
+    await user.upload(dialog.querySelector<HTMLInputElement>('input[type="file"]')!, new File(["%PDF-1.4"], "receipt.pdf", { type: "application/pdf" }));
+    const attach = await within(dialog).findByRole("button", { name: "Upload and Attach" });
+    expect(attach).toBeDisabled();
+    choose(within(dialog).getByRole("combobox", { name: /^What This Is/ }), "Supplier's Invoice");
+    expect(attach).toBeDisabled();
+    // Paid for the client: the VAT is theirs, so it is not asked.
+    expect(within(dialog).queryByRole("textbox", { name: /^VAT on This Line/ })).toBeNull();
+    choose(within(dialog).getByRole("combobox", { name: /^What This Is/ }), "Receipt or Other Paper");
+    expect(attach).toBeEnabled();
+  });
+
   it("sets the company's own amount from the three dots, and keeps its other rules", async () => {
     const user = userEvent.setup();
     renderScreen(<ReconciliationPage />, {

@@ -9,6 +9,10 @@
  * sheet's Unaccounted spend tray (`costing_line_id` NULL, 13801/13830), where
  * each one is mapped to a budget line or the costing is amended to carry it.
  *
+ * One exception since 31/12/2026 (INV-61): a line of a supplier's bill that names a
+ * budget line of the file puts its cost there. One that says it was not budgeted
+ * still lands in the tray.
+ *
  * If this file ever starts failing because a handler REFUSES an item the
  * costing does not carry, that is option A being smuggled back in — the
  * decision was recorded in the guide's correction table, and reversing it is
@@ -20,7 +24,7 @@
 
 jest.mock("../../src/modules/costing/cost_tracking/cost_tracking.repo", () => ({
   insertCostEntry: jest.fn(async (c, data) => ({ cost_entry_id: "ce-" + data.category, ...data })),
-  insertBillCosts: jest.fn(async () => [{ cost_entry_id: "ce-1" }, { cost_entry_id: "ce-2" }]),
+  insertBillCosts: jest.fn(async () => [{ cost_entry_id: "ce-1", dictionary_item_id: "port" }, { cost_entry_id: "ce-2", dictionary_item_id: null }]),
   reverseBillCosts: jest.fn(async () => [{ cost_entry_id: "ce-3" }, { cost_entry_id: "ce-4" }]),
 }));
 jest.mock("../../src/modules/costing/cost_tracking/cost_tracking.service", () => ({
@@ -28,6 +32,7 @@ jest.mock("../../src/modules/costing/cost_tracking/cost_tracking.service", () =>
   recordCosts: jest.fn(async () => []),
   recordCostInner: jest.fn(async () => ({ cost_entry: { cost_entry_id: "ce-fuel" }, entry: {} })),
 }));
+jest.mock("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.service", () => ({ mapUnaccounted: jest.fn(async () => ({})) }));
 jest.mock("../../src/shared/config/settings", () => ({
   getSetting: jest.fn(),
 }));
@@ -35,6 +40,7 @@ jest.mock("../../src/shared/config/settings", () => ({
 const costRepo = require("../../src/modules/costing/cost_tracking/cost_tracking.repo");
 const costTracking = require("../../src/modules/costing/cost_tracking/cost_tracking.service");
 const { getSetting } = require("../../src/shared/config/settings");
+const { mapUnaccounted } = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.service");
 
 const supplierInvoice = require("../../src/orchestration/handlers/supplier-invoice-posted-cost-entry");
 const billReversed = require("../../src/orchestration/handlers/supplier-invoice-reversed-cost-entry");
@@ -58,6 +64,7 @@ beforeEach(() => {
   costRepo.insertBillCosts.mockClear();
   costRepo.reverseBillCosts.mockClear();
   costTracking.recordCost.mockClear();
+  mapUnaccounted.mockClear();
   getSetting.mockClear();
 });
 
@@ -79,8 +86,9 @@ test("all five handlers exist and are wired to their events", () => {
 });
 
 /** A bill as its handler finds it; `linked` when its costs are on the file already. */
-const billClient = (bill, linked = false) => ({
+const billClient = (bill, linked = false, lines = []) => ({
   async query(sql) {
+    if (/FROM supplier_invoice_line/.test(sql)) return { rows: lines };
     if (/FROM supplier_invoice/.test(sql)) return { rows: bill ? [bill] : [] };
     if (/FROM cost_entry WHERE entry_id/.test(sql)) return { rows: linked ? [{ "?column?": 1 }] : [] };
     return { rows: [] };
@@ -89,12 +97,37 @@ const billClient = (bill, linked = false) => ({
 const POSTED = { dossier_id: DOSSIER, entry_id: "e-inv", status: "POSTED_LOCKED" };
 const BILL = { entity_ref: "supplier_invoice:si-1" };
 
-test("supplier invoice posted: one cost per line of its own GL entry, on no costing line", async () => {
-  const client = billClient(POSTED);
-  expect(await supplierInvoice.run(client, BILL)).toEqual({ created: true, costs: 2 });
+test("supplier invoice posted: one cost per line of its own GL entry, on no costing line when it names none", async () => {
+  const client = billClient(POSTED, false, [{ dictionary_item_id: "port", costing_line_id: null }, { dictionary_item_id: null, costing_line_id: null }]);
+  expect(await supplierInvoice.run(client, BILL)).toEqual({ created: true, costs: 2, placed: 0 });
+  expect(mapUnaccounted).not.toHaveBeenCalled();
   // What each line costs, its charge and its file are read from the entry, never worked out again here.
   expect(costRepo.insertBillCosts).toHaveBeenCalledWith(client, { entryId: "e-inv", billRef: "supplier_invoice:si-1" });
   expect(costRepo.insertCostEntry).not.toHaveBeenCalled();
+});
+
+describe("supplier invoice posted: a line that names its budget line (INV-61)", () => {
+  const LINES = [{ dictionary_item_id: "port", costing_line_id: "cl-port" }, { dictionary_item_id: null, costing_line_id: null }];
+
+  test("puts its cost there, and the other lines wait for a person", async () => {
+    const client = billClient(POSTED, false, LINES);
+    expect(await supplierInvoice.run(client, BILL)).toEqual({ created: true, costs: 2, placed: 1 });
+    expect(mapUnaccounted.mock.calls).toEqual([[client, { dossierId: DOSSIER, costEntryId: "ce-1", costingLineId: "cl-port" }]]);
+  });
+
+  test("with the sheet at Finance, or its costing revised since, the cost waits in the tray; another fault is not hidden", async () => {
+    for (const code of ["BAD_STATE", "NOT_FOUND"]) {
+      mapUnaccounted.mockRejectedValueOnce(Object.assign(new Error(code), { code }));
+      expect(await supplierInvoice.run(billClient(POSTED, false, LINES), BILL)).toEqual({ created: true, costs: 2, placed: 0 });
+    }
+    mapUnaccounted.mockRejectedValueOnce(new Error("the database is away"));
+    await expect(supplierInvoice.run(billClient(POSTED, false, LINES), BILL)).rejects.toThrow("the database is away");
+  });
+
+  test("the costs and the lines do not pair: none is placed by guess", async () => {
+    expect(await supplierInvoice.run(billClient(POSTED, false, LINES.slice(0, 1)), BILL)).toMatchObject({ placed: 0 });
+    expect(await supplierInvoice.run(billClient(POSTED, false, [{ dictionary_item_id: "truck", costing_line_id: "cl-port" }, LINES[1]]), BILL)).toMatchObject({ placed: 0 });
+  });
 });
 
 test.each([

@@ -19,14 +19,14 @@
 import { pageShell } from "@/lib/layout";
 import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Modal, Field } from "@/components/ui/modal";
-import { RecordSelect, type Register } from "@/components/record-select";
+import { RecordSelect, SupplierSelect, type Register } from "@/components/record-select";
 import { AmountInput } from "@/components/amount-input";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -97,6 +97,7 @@ function LineModal({
   line,
   currency,
   editable,
+  given,
   onClose,
   onChanged,
 }: {
@@ -104,6 +105,8 @@ function LineModal({
   line: api.ReconLine;
   currency: string;
   editable: boolean;
+  /** The supplier's invoice somebody had begun to enter in Payables for this line. */
+  given?: api.InvoiceToAttach;
   onClose: () => void;
   onChanged: (sheet: api.ReconSheet) => void;
 }) {
@@ -116,6 +119,11 @@ function LineModal({
   /** What each picked file proves, by its place in the list. Read as it is sent. */
   const [amounts, setAmounts] = React.useState<Record<string, string>>({});
   const decimals = useDecimalsOf()(currency);
+  /** A supplier's invoice says whose it is and its VAT; a receipt does not. Asked, or its VAT would be lost in silence. */
+  const [kind, setKind] = React.useState<"" | "invoice" | "receipt">(given ? "invoice" : "");
+  const [supplier, setSupplier] = React.useState<Picked>(given?.supplier ?? null);
+  const [inv, setInv] = React.useState({ ref: given?.supplier_ref ?? "", day: given?.invoice_date ?? "", vat: given?.vat ?? "" });
+  const kindSaid = kind === "receipt" || (kind === "invoice" && !!supplier && !!inv.ref.trim());
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
 
   /**
@@ -136,18 +144,25 @@ function LineModal({
         { dossier_id: dossierId, doc_type: "COST_PROOF", original_name: file.name },
         { onProgress: ctx.onProgress, signal: ctx.signal },
       );
-      const typed = roundedAmount(amounts[ctx.id] ?? "", decimals).trim();
+      const typed = roundedAmount(amounts[ctx.id] ?? given?.amount ?? "", decimals).trim();
       return { doc_id, amount: typed === "" ? null : Number(typed) };
     },
     onAllComplete: async (docs) => {
       try {
         let sheet: api.ReconSheet | null = null;
-        for (const d of docs) {
-          sheet = await api.attachReconDocument(dossierId, line.costing_line_id, d.doc_id, note || undefined, d.amount);
+        for (const [i, d] of docs.entries()) {
+          // Several files of one invoice: its number and its VAT count once.
+          const invoice = kind === "invoice" && supplier && i === 0
+            ? { supplier_id: supplier.id, supplier_ref: inv.ref.trim(), invoice_date: inv.day || null, vat_amount: Number(inv.vat || 0) }
+            : undefined;
+          sheet = await api.attachReconDocument(dossierId, line.costing_line_id, d.doc_id, note || undefined, d.amount, invoice);
         }
         upload.reset();
         setNote("");
         setAmounts({});
+        setKind("");
+        setSupplier(null);
+        setInv({ ref: "", day: "", vat: "" });
         if (sheet) onChanged(sheet);
         toast.success(tr("Proof attached"));
       } catch (e) {
@@ -220,7 +235,7 @@ function LineModal({
             {tr("Close")}
           </Button>
           {editable && waiting && (
-            <Button onClick={upload.start} loading={upload.busy}>
+            <Button onClick={upload.start} loading={upload.busy} disabled={!kindSaid}>
               {tr("Upload and Attach")}
             </Button>
           )}
@@ -307,10 +322,10 @@ function LineModal({
                     }
                   >
                     <span className="block truncate text-foreground hover:underline">
-                      {d.note || d.original_name || tr("Supporting document")}
+                      {d.supplier_id ? [d.supplier_name, d.supplier_ref].filter(Boolean).join(" · ") : d.note || d.original_name || tr("Supporting document")}
                     </span>
                     <span className="micro">
-                      {[d.amount === null || d.amount === undefined ? null : money(d.amount, currency), cell(d.uploaded_by_name ?? ""), dateFmt(d.uploaded_at)].filter(Boolean).join(" · ")}
+                      {[d.amount === null || d.amount === undefined ? null : money(d.amount, currency), Number(d.vat_amount) > 0 ? tv("VAT {{amount}}", { amount: money(d.vat_amount, currency) }) : null, cell(d.uploaded_by_name ?? ""), dateFmt(d.uploaded_at)].filter(Boolean).join(" · ")}
                     </span>
                   </button>
                   {editable && (
@@ -340,6 +355,39 @@ function LineModal({
                 hint={tr("PDF, image, Word or Excel, up to 15 MB each. You can add others later.")}
               />
               <UploadList items={upload.items} onRemove={upload.remove} onRetry={upload.retry} />
+              {given && !waiting && <Callout tone="info">{tr("The invoice you were entering is filled in below. Choose its file, then attach it.")}</Callout>}
+              {(waiting || given) && (
+                <>
+                  <Field label={tr("What This Is")} required className="sm:max-w-xs">
+                    <Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+                      <option value="">{tr("Choose…")}</option>
+                      <option value="invoice">{tr("Supplier's Invoice")}</option>
+                      <option value="receipt">{tr("Receipt or Other Paper")}</option>
+                    </Select>
+                  </Field>
+                  {kind === "invoice" && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field label={tr("Supplier")} required>
+                        <SupplierSelect value={supplier} onChange={setSupplier} />
+                      </Field>
+                      <Field label={tr("Supplier's Invoice Number")} required>
+                        <Input value={inv.ref} onChange={(e) => setInv((v) => ({ ...v, ref: e.target.value }))} />
+                      </Field>
+                      <Field label={tr("Invoice Date")}>
+                        <DateField value={inv.day} onChange={(day) => setInv((v) => ({ ...v, day }))} />
+                      </Field>
+                      {!line.is_disbursement && (
+                        <Field
+                          label={tr("VAT on This Line")}
+                          about={tr("The VAT the invoice shows for this line. It is deducted when Finance settles the file. Leave it empty when the invoice has none.")}
+                        >
+                          <AmountInput className="num text-right" value={inv.vat} onChange={(vat) => setInv((v) => ({ ...v, vat }))} decimals={decimals} />
+                        </Field>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
               {upload.items.length > 0 && (
                 <>
                   {upload.items.map((item) => (
@@ -351,7 +399,7 @@ function LineModal({
                     >
                       <AmountInput
                         className="num text-right"
-                        value={amounts[item.id] ?? ""}
+                        value={amounts[item.id] ?? given?.amount ?? ""}
                         onChange={(typed) => setAmounts((all) => ({ ...all, [item.id]: typed }))}
                         decimals={decimals}
                       />
@@ -677,6 +725,9 @@ function FileSheet() {
    * not reopen it and a later pick does not inherit it.
    */
   const [params, setParams] = useSearchParams();
+  // Read once: taking the line off the address drops it.
+  const location = useLocation();
+  const [given, setGiven] = React.useState(() => (location.state as { invoice?: api.InvoiceToAttach } | null)?.invoice);
   const [dossierId, setDossierId] = React.useState(() => params.get("dossier") || "");
   const wantedLine = params.get("line");
   /*
@@ -1276,7 +1327,11 @@ function FileSheet() {
           line={current}
           currency={currency}
           editable={editable}
-          onClose={() => setOpenLine(null)}
+          given={given?.costing_line_id === current.costing_line_id ? given : undefined}
+          onClose={() => {
+            setOpenLine(null);
+            setGiven(undefined);
+          }}
           onChanged={apply}
         />
       )}

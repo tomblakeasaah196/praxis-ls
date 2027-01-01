@@ -5,7 +5,7 @@ const { AppError } = require("../../../utils/errors");
 // `vat_amount` is the VAT printed on that line; `vat_total` their sum, or the one
 // VAT of a bill that does not say it by line. A line that names its charge may
 // leave its account out: the charge's purchase rule gives it.
-const line = z.object({ dictionary_item_id: z.string().guid().optional().nullable(), label: z.string().optional(), qty: z.number().positive().optional(), unit_price: z.number().nonnegative(), vat_amount: z.number().nonnegative().nullish(), tax_code_id: z.string().guid().optional().nullable(), container_type_ref_id: z.string().guid().nullish(), expense_account: z.string().min(1).nullish() })
+const line = z.object({ dictionary_item_id: z.string().guid().optional().nullable(), label: z.string().optional(), qty: z.number().positive().optional(), unit_price: z.number().nonnegative(), vat_amount: z.number().nonnegative().nullish(), tax_code_id: z.string().guid().optional().nullable(), container_type_ref_id: z.string().guid().nullish(), expense_account: z.string().min(1).nullish(), costing_line_id: z.string().guid().nullish(), not_budgeted: z.boolean().optional() })
   .refine((l) => l.expense_account || l.dictionary_item_id, { path: ["expense_account"], message: "Choose the charge, or the account it is recorded on." });
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** Its purchase order, or why it has none: one of the two is asked by the service, with the day it is due (BIL-06). */
@@ -39,6 +39,7 @@ const schemas = {
   // `entry_date`: the day it goes into the books once approved; left out, the date on it.
   submit: z.object({ entry_date: day.optional() }),
   aiSubmit: z.object({ supplier_invoice_id: z.string().guid(), entry_date: day.optional() }),
+  budgetLines: z.object({ dossier_id: z.string().guid(), except_bill: z.string().guid().optional() }),
   match: z.object({}).strict(),
   // AI-facing: the invoice is in the URL for HTTP, in the payload for the copilot.
   aiMatch: z.object({ supplier_invoice_id: z.string().guid() }),
@@ -48,4 +49,8 @@ const mw = (k) => (req, _res, next) => {
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
   req.body = p.data; return next();
 };
-module.exports = { create: mw("create"), update: mw("update"), submit: mw("submit"), post: mw("post"), match: mw("match"), reverse: mw("reverse"), schemas };
+const budgetLines = (req, _res, next) => {
+  const p = schemas.budgetLines.safeParse(req.query);
+  return next(p.success ? undefined : new AppError("VALIDATION_ERROR", "Invalid query", 422, p.error.flatten().fieldErrors));
+};
+module.exports = { budgetLines, create: mw("create"), update: mw("update"), submit: mw("submit"), post: mw("post"), match: mw("match"), reverse: mw("reverse"), schemas };

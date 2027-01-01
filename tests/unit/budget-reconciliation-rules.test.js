@@ -300,6 +300,54 @@ describe("the HT margin indicator — one figure, derived (Q4)", () => {
   });
 });
 
+/* INV-61: the supplier's invoice attached to what was paid says its VAT, and it is deducted whole. */
+describe("the VAT of a supplier's invoice attached to a line", () => {
+  const spent = (over) => rules.lineView(row({ line_id: "rl", actual_ttc: 119250, actual_source: "OVERRIDDEN", ...over }));
+
+  test("is what the invoice shows; without one, the share the budget has, as before", () => {
+    expect([rules.carriedFor(spent(), 119250, 0), rules.vatOnCash(spent(), 0)]).toEqual([100000, 19250]);
+    expect([rules.carriedFor(spent({ invoice_vat: "9000" }), 119250, 0), rules.vatOnCash(spent({ invoice_vat: "9000" }), 0)]).toEqual([110250, 9000]);
+    // An invoice with no VAT has none to deduct, whatever the budget thought.
+    expect(rules.carriedFor(spent({ invoice_vat: "0" }), 119250, 0)).toBe(119250);
+  });
+
+  test("is never ours on a charge paid for the client, nor more than the cash", () => {
+    const passedOn = spent({ is_disbursement: true, invoice_vat: "9000" });
+    expect([rules.carriedFor(passedOn, 119250, 0), rules.vatOnCash(passedOn, 0), rules.vatDue(passedOn)]).toEqual([119250, 0, 0]);
+    expect(rules.invoicedVat(spent({ actual_ttc: 5000, invoice_vat: "9000" }))).toBe(5000);
+  });
+
+  test("beside a bill entered in Payables, each keeps its own VAT", () => {
+    // 59,625 of a bill at the budget's rate (50,000 before VAT), and 59,625 in cash whose invoice shows 2,000.
+    const both = spent({ recorded_ttc: 59625, posted_ttc: 59625, invoice_vat: "2000" });
+    expect(rules.carriedFor(both, 119250, 0)).toBe(50000 + 57625);
+  });
+
+  test("the books take it on the cash we paid, and not on what somebody spent of their own", () => {
+    expect(rules.vatDue(spent({ invoice_vat: "9000" }))).toBe(9000);
+    expect(rules.vatDue(spent({ invoice_vat: "9000", disbursed: 59625, advanced: 59625 }))).toBe(4500);
+  });
+
+  test("a settlement moves only what is not on the VAT account yet, and gives back what should not be", () => {
+    const line = spent({ invoice_vat: "9000" });
+    expect(rules.vatToMove({ line, due: 9000, booked: 0 })).toBe(9000);
+    expect(rules.vatToMove({ line, due: 9000, booked: 8999 })).toBe(0);
+    expect(rules.vatToMove({ line, due: 9000, booked: 0, paid: 4000 })).toBe(5000);
+    expect(rules.vatToMove({ line: spent({ vat_booked: "9000" }), due: 0, booked: 9000 })).toBe(-9000);
+    // No invoice, and never settled since: nothing is touched.
+    expect(rules.vatToMove({ line: spent(), due: 0, booked: 19250 })).toBe(0);
+  });
+
+  test("a line settled already is settled again only when its VAT changed", () => {
+    const settled = { posted_ttc: 119250, settled_net: "110250", vat_recovered: "9000", vat_booked: "9000" };
+    expect(spent({ ...settled, invoice_vat: "9000" }).posted_ttc).toBe(119250);
+    expect(rules.sameVat(spent({ ...settled, invoice_vat: "9000" }), 0)).toBe(true);
+    expect(rules.sameVat(spent({ ...settled, invoice_vat: "8000" }), 0)).toBe(false);
+    expect(rules.sameVat(spent(settled), 0)).toBe(false);
+    expect(rules.sameVat(spent(), 0)).toBe(true);
+  });
+});
+
 describe("the footer and the three grades (Q17)", () => {
   const lines = () => [
     rules.lineView(row({ line_id: "a", label: "Port Charges", actual_ttc: 131250, actual_source: "OVERRIDDEN", justification_required: true, document_count: 1 })),

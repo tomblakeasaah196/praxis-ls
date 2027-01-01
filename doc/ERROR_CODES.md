@@ -202,7 +202,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BASE_CURRENCY_LOCKED` | 409 | — |
 | `BEFORE_BOOKS` | — | — |
 | `BEFORE_START_DATE` | 422 | — |
+| `BILL_ALREADY_A_PROOF` | — | — |
 | `BILL_ALREADY_ENTERED` | — | — |
+| `BILL_LINE_COVERED` | — | — |
 | `BILL_NUMBER_ALIKE` | — | — |
 | `BONUS_NOT_REACHED` | 409 | — |
 | `BONUS_OFF` | 409 | — |
@@ -309,6 +311,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COPY_TOO_LONG` | 422 | — |
 | `COSTING_EMPTY` | 422 | — |
 | `COSTING_EXISTS` | 409 | — |
+| `COSTING_LINE_NOT_ON_FILE` | 422 | — |
+| `COSTING_LINE_REQUIRED` | — | — |
 | `COSTING_NOT_APPROVED` | 403 | — |
 | `COSTING_NOT_READY` | 422 | — |
 | `COSTING_REQUEST_EXISTS` | — | — |
@@ -519,8 +523,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVITE_FAILED` | 502 | — |
 | `INVITE_NOT_SENT` | 502 | — |
 | `INVOICE_INCOMPLETE` | 422 | — |
+| `INVOICE_IN_PAYABLES` | — | — |
 | `INVOICE_NOT_ISSUED` | 409 | — |
 | `INVOICE_NOT_OPEN` | 422 | — |
+| `INVOICE_ON_OTHER_FILE` | 409 | — |
 | `INVOICE_POSTED` | 422 | — |
 | `IN_CHARGE_INACTIVE` | 422 | — |
 | `IN_USE` | 409 | — |
@@ -1306,6 +1312,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VALIDATOR_NOT_LINE_MANAGER` | — | — |
 | `VARIANCE_UNEXPLAINED` | — | — |
 | `VAT_REASON_REQUIRED` | 422 | — |
+| `VAT_TOO_HIGH` | 422 | — |
 | `VAT_TOTAL_MISMATCH` | — | — |
 | `VAULT_DOC_FOREIGN` | 422 | — |
 | `VAULT_DOC_NOT_FOUND` | 422 | — |

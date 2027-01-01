@@ -50,6 +50,14 @@ const schemas = {
     // What this document proves of the line, in the currency of the sheet: asked
     // when a line has several, so an invoice can be checked bill by bill (BIL-05).
     amount: MONEY.nullish(),
+    // A supplier's invoice, and not a receipt: whose, its number, and the VAT it
+    // shows for this line (INV-61).
+    invoice: z.object({
+      supplier_id: UUID,
+      supplier_ref: z.string().trim().min(1).max(120),
+      invoice_date: ISO_DATE.nullish(),
+      vat_amount: MONEY.nullish(),
+    }).strict().nullish(),
   }),
 
   submit: z.object({ note: z.string().trim().max(2000).optional() }),

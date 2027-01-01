@@ -33,6 +33,8 @@ import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
 import { pickedOf } from "@/lib/picked";
 import { BillFigures } from "./bill-figures";
+import { budgetAsStored, budgetLineOf, budgetToSave, useBudgetLines } from "./bill-budget-answer";
+import { BudgetLineField, CoveredCallout } from "./bill-budget-line";
 import { AgainstOrder, BillOrder } from "./bill-order";
 import { reasonSaid } from "./bill-order-reason";
 
@@ -49,11 +51,13 @@ type BillLine = {
   accountName: string;
   /** The account is followed file by file: the ledger refuses it without one. */
   needsFile: boolean;
+  /** The budget line of the file somebody chose, or that it is in none. Empty: the one its charge says. */
+  budget: string;
   /** The line as it was read, for what this form does not show. */
   was?: api.StoredBillLine;
 } & SupplierVat;
 const blankLine = (written = false): BillLine => ({
-  charge: "", label: "", written, amount: "", account: "", accountName: "", needsFile: false, was: undefined, ...NO_SUPPLIER_VAT,
+  charge: "", label: "", written, amount: "", account: "", accountName: "", needsFile: false, budget: "", was: undefined, ...NO_SUPPLIER_VAT,
 });
 const started = (l: BillLine) => !!(l.label.trim() || Number(l.amount) || l.account);
 const complete = (l: BillLine) => Number(l.amount) > 0 && !!l.account;
@@ -92,6 +96,7 @@ function readBack(l: api.StoredBillLine, decimals: number): BillLine {
       ? accountName({ code: l.expense_account, label_en: l.account_label_en, label_fr: l.account_label_fr })
       : "",
     needsFile: l.requires_analytic === true,
+    budget: budgetAsStored(l),
     ...storedSupplierVat(l.vat_amount, netOf(net), decimals),
     was: l,
   };
@@ -269,6 +274,9 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
   };
   const { codes, degraded } = useSalesTaxCodes();
+  const { budget, error: budgetError } = useBudgetLines(f.dossier_id, stored?.supplier_invoice_id);
+  /** The line a payment request covers already, and the invoice as it was typed for it. */
+  const [covered, setCovered] = React.useState<api.CoveredLine | null>(null);
 
   /** The order fills what it says: who it was given to, by which company, on which file, and its lines. */
   async function pickOrder(id: string) {
@@ -326,7 +334,16 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
   // A bill with no order is a debt to pay later: it says why, and when.
   const restsOnSomething = without ? reasonSaid(noOrder) && !!f.due_on : !!order;
   const ready =
-    restsOnSomething && !!entityId && !!supplier && !!f.invoice_date && billed.length > 0 && billed.every(complete) && toPay > 0 && (!needsFile || !!f.dossier_id);
+    restsOnSomething && !!entityId && !!supplier && !!f.invoice_date && billed.length > 0 && billed.every(complete) && toPay > 0 && (!needsFile || !!f.dossier_id) &&
+    !!budget && (!budget.length || billed.every((l) => !!budgetLineOf(l, budget)));
+  const invoiceFor = (line: api.CoveredLine) => {
+    const on = billed.filter((l) => budgetLineOf(l, budget) === line.costing_line_id);
+    const itsVat = sum(on.map((l) => supplierVatToSave(l) ?? 0));
+    return supplier && {
+      costing_line_id: line.costing_line_id, supplier, supplier_ref: f.supplier_ref, invoice_date: f.invoice_date,
+      amount: String(sum(on.map((l) => rounding.round(l.amount, decimals))) + itsVat), vat: itsVat ? String(itsVat) : "",
+    };
+  };
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -337,6 +354,7 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
     if (!supplier) return;
     setBusy(true);
     setError(null);
+    setCovered(null);
     const said = {
       entity_id: entityId,
       supplier_id: supplier.id,
@@ -355,6 +373,7 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
         container_type_ref_id: l.was?.container_type_ref_id,
         vat_amount: supplierVatToSave(l) ?? 0,
         expense_account: l.account,
+        ...budgetToSave(budgetLineOf(l, budget)),
       })),
     };
     try {
@@ -389,6 +408,8 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
           cancelLabel: tr("Go Back"),
         });
         if (another) return save(true);
+      } else if (err instanceof ApiError && err.code === "BILL_LINE_COVERED") {
+        setCovered(err.details as api.CoveredLine);
       } else {
         setError(errMsg(err));
       }
@@ -538,6 +559,11 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
                     compact
                   />
                 </div>
+                {!!budget?.length && started(l) && (
+                  <div className="col-span-full sm:max-w-md">
+                    <BudgetLineField budget={budget} value={budgetLineOf(l, budget)} onChange={(answer) => setLine(i, { budget: answer })} />
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -565,6 +591,8 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
           <BillFigures beforeVat={beforeVat} vat={vat} withheld={withheld} currency={ccy} />
         )}
         {order && !without && beforeVat > 0 && <AgainstOrder order={order} beforeVat={beforeVat} currency={ccy} />}
+        {budgetError && <ErrorState message={budgetError} />}
+        {covered && <CoveredCallout covered={covered} dossierId={f.dossier_id} invoice={invoiceFor(covered)} />}
         {error && <ErrorState message={error} />}
         {alikeDialog}
         <FormButtons busy={busy} disabled={!ready || busy} onCancel={onClose} saveLabel={stored ? tr("Save Changes") : tr("Create Draft")} />

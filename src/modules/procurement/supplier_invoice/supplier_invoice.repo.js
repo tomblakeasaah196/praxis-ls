@@ -4,6 +4,7 @@ const { insertOne, getById, page, updateOne, TOTAL_COL, figureCols, listed, focu
 const { supplierOwedSql, billFrancsSql } = require("../../../shared/finance/invoice-owed.sql");
 const { purchaseRuleJoin } = require("../../../shared/finance/purchase-rule.sql");
 const { sortable } = require("../../../shared/records/changed-at");
+const costings = require("../../costing/costing/costing.repo");
 
 const insertSI = (client, data) => insertOne(client, "supplier_invoice", data);
 const getSI = (client, id) => getById(client, "supplier_invoice", "supplier_invoice_id", id);
@@ -15,6 +16,11 @@ async function getNamed(client, id) {
   return rows[0] || null;
 }
 const insertLine = (client, data) => insertOne(client, "supplier_invoice_line", data);
+/** A supplier by id, as a sentence names them. */
+async function supplierNamed(client, supplierId) {
+  const { rows } = await client.query("SELECT supplier_id, name FROM supplier_master WHERE supplier_id = $1", [supplierId]);
+  return rows[0] || null;
+}
 
 async function deleteLines(client, id) { await client.query("DELETE FROM supplier_invoice_line WHERE supplier_invoice_id = $1", [id]); }
 // The container type is joined so a carrier's invoice can be read line-by-line
@@ -22,8 +28,10 @@ async function deleteLines(client, id) { await client.query("DELETE FROM supplie
 // LEFT JOIN: most lines carry no equipment, and a type retired since the
 // invoice was posted must still render its name. The account comes with its
 // name and whether it is followed file by file, for the form that corrects a draft.
+// `costing_line_id` a second time, so that it is the one read: a budget line its
+// costing has since dropped reads as none (16651 gives it no foreign key).
 const LINE_SELECT =
-  "SELECT sl.*, dr.code AS container_type_code, dr.name_en AS container_type_en, " +
+  "SELECT sl.*, (SELECT cl.costing_line_id FROM costing_line cl WHERE cl.costing_line_id = sl.costing_line_id) AS costing_line_id, dr.code AS container_type_code, dr.name_en AS container_type_en, " +
   "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra, " +
   "coa.label_en AS account_label_en, coa.label_fr AS account_label_fr, coa.requires_analytic " +
   "FROM supplier_invoice_line sl LEFT JOIN dictionary_ref dr ON dr.ref_id = sl.container_type_ref_id " +
@@ -152,6 +160,68 @@ const numberAlike = (client, bill) => billNumbered(client, bill,
   `(${SAME_NUMBER} OR (${bare("$2")} <> '' AND ${bare("supplier_ref")} = ${bare("$2")}))
    AND NOT (${SAME_NUMBER} AND ${SAME_YEAR})
    AND (${SAME_YEAR} OR abs(date_part('year', invoice_date) - date_part('year', $3::date)) = 1)`);
+/**
+ * The same number, on a supplier's invoice already attached to a budget line as
+ * the proof of what was paid for it (INV-61). `exceptFile`: one invoice may be
+ * the proof of several lines of its own file.
+ */
+async function proofNumbered(client, { supplier_id: supplierId, supplier_ref: supplierRef, invoice_date: date }, { exceptFile = null } = {}) {
+  const { rows } = await client.query(
+    `SELECT p.supplier_ref, p.file_ref, p.line_label FROM (
+       SELECT di.supplier_id, di.supplier_ref, di.invoice_date, d.uploaded_at, f.dossier_id, f.ref AS file_ref, cl.label AS line_label
+         FROM dossier_reconciliation_document_invoice di
+         JOIN dossier_reconciliation_document d ON d.recon_document_id = di.recon_document_id
+         JOIN dossier_reconciliation_line rl ON rl.line_id = d.line_id
+         JOIN dossier_reconciliation r ON r.reconciliation_id = rl.reconciliation_id
+         JOIN dossier_visible f ON f.dossier_id = r.dossier_id
+         LEFT JOIN costing_line cl ON cl.costing_line_id = rl.costing_line_id) p
+      WHERE p.supplier_id = $1 AND ${SAME_NUMBER} AND ${SAME_YEAR} AND p.dossier_id IS DISTINCT FROM $4::uuid
+      ORDER BY p.uploaded_at LIMIT 1`,
+    [supplierId, supplierRef, date || null, exceptFile],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * The budget lines of a file, for a supplier's invoice to say which one it is for
+ * (INV-61): what the approved costing allows on each with VAT, what payment
+ * requests ask or paid of it, what other supplier's invoices took, and the
+ * request that covers it. In the currency of the costing, with its rate. Empty
+ * when the file has no approved costing.
+ */
+async function budgetLines(client, dossierId, { exceptBill = null } = {}) {
+  const { rows } = await client.query(
+    `SELECT cl.costing_line_id, cl.line_no, cl.label, cl.dictionary_item_id, cl.is_disbursement,
+            di.label_en AS item_label_en, di.label_fr AS item_label_fr,
+            dr.code AS container_type_code, dr.name_en AS container_type_en, dr.name_fr AS container_type_fr,
+            c.currency, c.exchange_rate_to_xaf,
+            ${costings.LINE_AMOUNTS.ttc} AS budget_ttc, claims.committed + claims.pending AS asked,
+            COALESCE(ROUND(billed.francs / NULLIF(c.exchange_rate_to_xaf, 0), cur.decimals), 0) AS billed,
+            asker.cash_request_id, asker.doc_number AS cash_request_ref, COALESCE(asker.paid, false) AS cash_given
+       FROM costing_line cl
+       JOIN costing c ON c.costing_id = cl.costing_id
+       ${costings.currencyJoin("c")}
+       LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id
+       LEFT JOIN dictionary_item di ON di.dictionary_item_id = cl.dictionary_item_id
+       LEFT JOIN dictionary_ref dr ON dr.ref_id = cl.container_type_ref_id
+       ${costings.claimsLateral({ committing: "$2", pending: "$3" })}
+       LEFT JOIN LATERAL (
+         SELECT SUM((l.qty * l.unit_price + COALESCE(l.vat_amount, 0)) * COALESCE(si.fx_rate, 1)) AS francs
+           FROM supplier_invoice_line l JOIN supplier_invoice si ON si.supplier_invoice_id = l.supplier_invoice_id
+          WHERE l.costing_line_id = cl.costing_line_id AND si.status <> 'REVERSED' AND si.supplier_invoice_id IS DISTINCT FROM $4::uuid
+       ) billed ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT cr.cash_request_id, cr.doc_number, cr.disbursed_amount > 0 AS paid
+           FROM cash_request_line crl JOIN cash_request cr ON cr.cash_request_id = crl.cash_request_id
+          WHERE crl.costing_line_id = cl.costing_line_id AND (cr.status = ANY($2::text[]) OR cr.status = ANY($3::text[]))
+          ORDER BY (cr.disbursed_amount > 0) DESC, cr.created_at DESC LIMIT 1
+       ) asker ON TRUE
+      WHERE c.dossier_id = $1 AND c.status = 'APPROVED_LOCKED'
+      ORDER BY cl.line_no, cl.costing_line_id`,
+    [dossierId, costings.COMMITTING_STATUSES, costings.PENDING_STATUSES, exceptBill],
+  );
+  return rows;
+}
 /** Σ PR line totals (qty × unit_price) — the request's estimated value. */
 async function prTotal(client, prId) {
   if (!prId) return null;
@@ -299,4 +369,4 @@ async function listSI(client, q = {}) {
   );
   return listed(rows, { limit, offset }, FIGURES);
 }
-module.exports = { insertSI, getSI, getNamed, insertLine, deleteLines, listLines, update, poFacts, orderFacts, ordersToBill, orderItems, grnCountForPO, poLineQty, billedLines, sameNumber, numberAlike, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };
+module.exports = { insertSI, getSI, getNamed, insertLine, deleteLines, listLines, update, poFacts, orderFacts, ordersToBill, orderItems, grnCountForPO, poLineQty, billedLines, sameNumber, numberAlike, supplierNamed, proofNumbered, budgetLines, prTotal, insertPayment, listPayments, paymentsTotal, refreshSupplierCache, accountsNeedingFile, chargeBooking, approvalsOf, listSI };

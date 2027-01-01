@@ -64,7 +64,7 @@ module.exports = {
       dossierId: req.params.dossierId,
       costingLineId: req.params.costingLineId,
       docId: req.body.doc_id,
-      note: req.body.note, amount: req.body.amount ?? null,
+      note: req.body.note, amount: req.body.amount ?? null, invoice: req.body.invoice || null,
       actor: actor(req), ip: ip(req),
     })), 201)),
 
