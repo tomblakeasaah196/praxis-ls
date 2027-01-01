@@ -74,11 +74,12 @@ const DOSSIER = {
   capabilities: { edit_rates: false },
 };
 
-/** Costing line n of 57 — newest first, as the server orders them. */
+/** Costing line n of 57 — newest first, as the server orders them. The third is
+ *  not approved yet, so it has no number (D1). */
 const costingLine = (n: number) => ({
   row_id: `cl${n}`,
   doc_id: `co${n}`,
-  doc_number: `CST-2026-${String(n).padStart(4, "0")}`,
+  doc_number: n === 3 ? null : `CST-2026-${String(n).padStart(4, "0")}`,
   status: n === 1 ? "APPROVED_LOCKED" : "DRAFT",
   doc_type: null,
   doc_date: "2026-09-20T10:00:00Z",
@@ -238,6 +239,13 @@ describe("Financial dictionary · usage drill-ins", () => {
         /^\/costing\/costing$/,
       ),
     );
+  });
+
+  it("names a costing that has no number yet by whom it is for, never by a piece of its id", async () => {
+    open();
+    await openCostings();
+    expect(await screen.findByRole("button", { name: "Draft costing for Client 3 Embassy caution" })).toBeInTheDocument();
+    expect(screen.queryByText(/co3/)).toBeNull();
   });
 
   it("says why when the viewer may not list these rows, and offers no link into the module", async () => {

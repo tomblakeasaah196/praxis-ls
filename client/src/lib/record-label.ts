@@ -41,12 +41,22 @@ export function recordLabel(label: string): string {
 export const containerWords = (text: string): string =>
   text.replace(/, (\d+) containers?$/, (_, n: string) => `, ${tn(Number(n), "{{n}} container", "{{n}} containers")}`);
 
+const WITHOUT_NUMBER = {
+  costing: "Draft costing",
+  cash_request: "Payment request",
+  purchase_order: "Purchase order",
+  invoice: "Draft invoice",
+  credit_note: "Draft credit note",
+};
+
 /**
- * A costing by its number, or by who it is for until its approval gives it one
- * (D1, 31/12/2026): "Draft costing for Probe SARL", as its alerts say it.
+ * A paper by its number, or in words until its approval gives it one (D1,
+ * 31/12/2026): "Draft costing for Probe SARL", as its alerts say it. `who` is
+ * whom or which file it is for.
  */
-export const costingName = (number?: string | null, who?: string | null): string =>
-  number || (who ? tv("Draft costing for {{who}}", { who }) : tr("Draft costing"));
+export const paperName = (kind: keyof typeof WITHOUT_NUMBER, number?: string | null, who?: string | null): string =>
+  number || recordLabel(who ? `${WITHOUT_NUMBER[kind]} for ${who}` : WITHOUT_NUMBER[kind]);
+export const costingName = (number?: string | null, who?: string | null): string => paperName("costing", number, who);
 
 /** The papers approved under their own name, where that name is not how a person says it. */
 // @prose:keep the start of a line, before a number and a name
