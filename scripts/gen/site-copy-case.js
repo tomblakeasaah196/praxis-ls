@@ -182,10 +182,10 @@ const CASES = {
       "awaitingCount", "review", "sign.step1", "sign.step2", "sign.codeLabel",
       "sign.resend", "sign.how", "sign.card.STAMP", "sign.card.DRAWN", "sign.name",
       "sign.role", "sign.draw", "sign.clear", "sign.aboutTitle", "sign.submit",
-      "sign.signedBy", "sign.verify",
+      "sign.signedBy", "sign.verify", "sign.who", "sign.sendCode",
     ],
     PROSE: [
-      "acceptBody", "sign.sending", "sign.sentTo", "sign.resent", "sign.rolePlaceholder",
+      "acceptBody", "sign.whoHint", "sign.sentTo", "sign.resent", "sign.rolePlaceholder",
       "sign.about",
     ],
   },
@@ -216,9 +216,10 @@ const CASES = {
       "status.CONVERTED", "switchRequests", "switchQuotations", "back", "details",
       "service", "route", "incoterm", "validUntil", "paymentTerms", "onReceipt",
       "request", "file", "pricing", "ttc", "download", "ask",
-      "acceptTitle", "declineSend",
+      "acceptTitle", "declineSend", "originTitle", "originSend",
     ],
     PROSE: [
+      "originBody", "originSent",
       "sub", "noneHint", "awaiting", "daysAfterInvoice", "accepted", "declined",
       "declinedTitle", "signAgree",
     ],
@@ -712,11 +713,11 @@ const CASES = {
     ],
     PROSE: [
       "pages.page", "pages.loading", "pages.failed", "pages.more", "ship.sent",
-      "codeSent", "resent", "agree", "confirmBody", "accepted",
+      "codeSent", "resent", "notListed", "agree", "confirmBody", "accepted",
       "declined", "failed", "answeredAlready", "expired", "otp.OTP_INVALID",
       "otp.OTP_EXPIRED", "otp.OTP_EXHAUSTED", "otp.OTP_NOT_ISSUED", "otp.OTP_COOLDOWN",
       "otp.OTP_REQUIRED", "unavailable", "unavailableHint", "signingUnavailable",
-      "ship.body", "ship.datePlaceholder",
+      "ship.body", "ship.bodyAsked", "ship.datePlaceholder",
     ],
   },
   "site.sign": {
@@ -730,7 +731,7 @@ const CASES = {
     ],
     PROSE: [
       "pages.page", "pages.loading", "pages.failed", "pages.more", "test", "nameHint", "commentsHint",
-      "codeGoes", "codeSent", "resent", "padWait", "padFailed", "pictureType", "pictureFailed", "agree",
+      "codeGoes", "codeGoesListed", "notListed", "codeSent", "resent", "padWait", "padFailed", "pictureType", "pictureFailed", "agree",
       "paperHint", "paperBody", "paperChosen", "signed", "signedNote", "declined", "amended", "closed",
       "noWay", "unavailable", "unavailableHint", "failed", "otp.OTP_INVALID",
       "otp.OTP_EXPIRED", "otp.OTP_EXHAUSTED", "otp.OTP_NOT_ISSUED", "otp.OTP_COOLDOWN",

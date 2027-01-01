@@ -17,6 +17,7 @@
 
 import type { DocumentKind, HinterlandDirection, QuoteCard, QuoteFlow, QuoteService } from "./quote-scope";
 import type { QuoteFormService } from "./services-api";
+import type { OriginAnswer, OriginAsked } from "./origin";
 import type { PackageSize } from "@praxis/shared/rules/packages";
 import { getLang, tStatic } from "./i18n";
 import { reportLater } from "./report";
@@ -962,6 +963,8 @@ export type QuotationDetail = {
     answered_at: string | null;
   };
   signature: OfferSignature | null;
+  /** Accepted, and nobody knows where the goods leave from: what to ask (OPS-13). */
+  asks_origin?: OriginAsked | null;
   signing: { available: boolean; cards: SignCard[] };
   decline_reasons: DeclineReason[];
 };
@@ -978,10 +981,15 @@ export const portalQuotationDecline = (id: string, reasonCode: string, note?: st
 /** Only where the tenant offers no e-signature — elsewhere accepting IS signing. */
 export const portalQuotationAccept = (id: string) =>
   portalApi<{ accepted: boolean; signature: OfferSignature | null }>(`/client/quotations/${pid(id)}/accept`, { method: "POST", body: {} });
-export const portalQuotationSignStart = (id: string, lang: string) =>
-  portalApi<SigningStart>(`/client/quotations/${pid(id)}/sign?${langQ(lang)}`, { method: "POST", body: {} });
-export const portalQuotationSignResend = (id: string, lang: string) =>
-  portalApi<{ otp: SigningStart["otp"] }>(`/client/quotations/${pid(id)}/sign/resend?${langQ(lang)}`, { method: "POST", body: {} });
+/** Where the goods leave from, or that they do not know it yet (OPS-13). */
+export const portalQuotationShipment = (id: string, body: OriginAnswer) =>
+  portalApi<{ saved: boolean }>(`/client/quotations/${pid(id)}/shipment`, { method: "POST", body });
+/** Who is signing: the code goes to the address their company gave for them (SIG-23). */
+export type Signer = { full_name: string };
+export const portalQuotationSignStart = (id: string, lang: string, who: Signer) =>
+  portalApi<SigningStart>(`/client/quotations/${pid(id)}/sign?${langQ(lang)}`, { method: "POST", body: who });
+export const portalQuotationSignResend = (id: string, lang: string, who: Signer) =>
+  portalApi<{ otp: SigningStart["otp"] }>(`/client/quotations/${pid(id)}/sign/resend?${langQ(lang)}`, { method: "POST", body: who });
 export const portalQuotationSignComplete = (
   id: string,
   lang: string,

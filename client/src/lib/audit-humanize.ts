@@ -446,6 +446,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "dossier.in_charge": { text: "You put somebody in charge of an operations file", kind: "update" },
   "dossier.report": { text: "You downloaded the report of an operations file", kind: "export" },
   "dossier.shipment_start": { text: "The client's shipment answers were put on an operations file", kind: "update" },
+  "dossier.origin_unknown": { text: "The client does not know yet where the goods leave from", kind: "update" },
   "reconciliation.matcher_run": { text: "You ran the reconciliation matcher", kind: "update" },
   "reconciliation.settlement_due": { text: "A settlement fell due for a reconciliation", kind: "money" },
   "regie.unaged": { text: "You cleared the ageing of a cash advance", kind: "update" },

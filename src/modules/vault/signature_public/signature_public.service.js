@@ -15,6 +15,10 @@
  *    `identity_source = 'DECLARED'`, and the portal and certificate both say
  *    the name is CLAIMED while the email is PROVED (§1.3(d)).
  *
+ *    For a client or a lead the name also chooses WHO proves it (SIG-23): it
+ *    must be one of the people they told us may sign, and the code goes to that
+ *    person's own address, wherever the link itself was sent.
+ *
  * 2. EVERY COMPLETION PASSES THROUGH VERIFICATION (Q1, §1.5(b)). STAMP and
  *    DRAWN both require a verified OTP before `/complete` will accept, with no
  *    threshold and no setting that disables it. The database says so too —
@@ -45,6 +49,7 @@ const { normalizeSignature, fromDataUrl } = require("../../../services/signature
 // The stored mark's ceiling, the same as the validator's mark_image_b64 cap.
 const MARK_MAX_B64 = 200_000;
 const sigService = require("../document_signature/document_signature.service");
+const signatories = require("../../master/party_signatory/party_signatory.service");
 const canonical = require("../../../services/signatures/canonical");
 const tokens = require("../../../services/signatures/tokens");
 const presets = require("../../../services/signatures/presets");
@@ -292,6 +297,8 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
       party_role: party.party_role,
       email_masked: otp.maskEmail(party.email),
       party_kind: party.party_kind,
+      // They sign only if they are listed: the page asks for their name before the code.
+      listed_only: needsListed(party, request),
     },
     as_requested: asRequested,
     // A paper with a space for their comments: the page has one too.
@@ -308,16 +315,28 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
 // POST /public/sign/:token/otp  and  /verify
 // ───────────────────────────────────────────────────────────────────────────
 
+/** Only somebody on their company's list signs this (SIG-23): a colleague of ours, and a request made before the rule, are not looked for. */
+const needsListed = (party, request) => request.requires_signatory === true && party.party_kind === "COUNTERPARTY";
+
+/** The person on the list this name is, or null when this paper has no list. Anybody else is refused. */
+const listedPerson = (client, { party, request, fullName }) =>
+  (needsListed(party, request)
+    ? signatories.assertListed(client, { docType: request.doc_type, entityRef: request.entity_ref, fullName: fullName || party.full_name, sentTo: party.email })
+    : null);
+
 /**
  * Send or resend the code.
  *
- * The address comes from the PARTY ROW, never from the caller. The code is
- * bound to the request's snapshotted `content_hash`, so it verifies one
- * payload and cannot be replayed against another document in the same window.
+ * The address comes from the list of signatories, or from the PARTY ROW where
+ * there is no list; never from the caller. The code is bound to the request's
+ * snapshotted `content_hash`, so it verifies one payload and cannot be replayed
+ * against another document in the same window.
  */
-async function sendOtp(client, { token, lang = null, tenantName = "" }) {
-  const { party, request, only } = await resolveToken(client, token);
-  assertSignable(party, request);
+async function sendOtp(client, { token, lang = null, tenantName = "", fullName = null }) {
+  const { party: asked, request, only } = await resolveToken(client, token);
+  assertSignable(asked, request);
+  const person = await listedPerson(client, { party: asked, request, fullName });
+  const party = person ? { ...asked, full_name: person.full_name, email: person.email } : asked;
 
   const { code, otp: row, resent } = await otp.issue(repo, client, {
     partyId: party.party_id,
@@ -481,7 +500,12 @@ async function complete(client, opts) {
       { party_id: party.party_id },
     );
   }
-
+  // The person the code was sent to is the person who signs: another name on
+  // the list asks for a code of their own.
+  const person = await listedPerson(client, { party, request, fullName });
+  if (person && String(person.email).toLowerCase() !== String(challenge.sent_to).toLowerCase()) {
+    throw new AppError("OTP_REQUIRED", "That code was sent to somebody else. Ask for a new code in your own name.", 403, { party_id: party.party_id });
+  }
 
   if (signReason) {
     const allowed = await presets.reasons(client);
@@ -501,8 +525,10 @@ async function complete(client, opts) {
   // Rule 1's other half. The signer MAY refine their own name and role — that
   // is the DECLARED identity, and the portal says the name is claimed. They
   // may not touch the address, and there is no field here that would let them.
-  const signerName = String(fullName || party.full_name).trim().slice(0, 200) || party.full_name;
-  const signerRole = partyRole === null ? party.party_role : String(partyRole).trim().slice(0, 120) || null;
+  // Somebody on the list signs under the name and the role they are listed with.
+  const signerName = person ? person.full_name : String(fullName || party.full_name).trim().slice(0, 200) || party.full_name;
+  const statedRole = partyRole === null ? party.party_role : String(partyRole).trim().slice(0, 120) || null;
+  const signerRole = person ? person.role || statedRole : statedRole;
 
   const vaultDoc = await sigRepo.listByRef(client, request.entity_ref).catch(() => []);
   /*
@@ -512,7 +538,14 @@ async function complete(client, opts) {
    * signature, and nothing let them try again.
    */
   const { settled, row } = await atomically(client, async () => {
-    const done = await repo.settleParty(client, party.party_id, "SIGNED", comments ? { signer_note: comments } : {});
+    const done = await repo.settleParty(client, party.party_id, "SIGNED", {
+      ...(comments ? { signer_note: comments } : {}),
+      // Who signed, where it said who was asked. The address the link went to stays in the audit trail (`sent_to`).
+      ...(person ? {
+        full_name: signerName, party_role: signerRole, email: person.email,
+        source: "ON_FILE", source_ref: `party_signatory:${person.signatory_id}`, override_by_user_id: null, override_reason: null,
+      } : {}),
+    });
     if (!done) throw new AppError("ALREADY_SETTLED", "This party has already responded.", 409);
     // They had asked for a copy to sign by hand: nobody waits for it any more.
     const copy = await wetRepo.openJobForParty(client, party.party_id);
@@ -532,7 +565,7 @@ async function complete(client, opts) {
       identity_source: "DECLARED",
       signer_name: signerName,
       signer_role: signerRole,
-      signer_email: party.email,
+      signer_email: person ? person.email : party.email,
       signature_request_id: request.request_id,
       mark_image_b64: mark,
       verify_code: tokens.mintVerifyCode(),
@@ -554,6 +587,7 @@ async function complete(client, opts) {
       after: {
         signature_id: signature.signature_id, request_id: request.request_id, party_id: party.party_id,
         content_hash: hash, assurance_level: "AES_OTP", otp_id: challenge.otp_id,
+        ...(person ? { signatory_id: person.signatory_id, link_sent_to: party.email } : {}),
       },
       ip,
     });

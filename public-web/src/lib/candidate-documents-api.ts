@@ -7,8 +7,8 @@
  * `fetch` still reports no upload progress, and a silent button on a phone
  * connection reads as a frozen screen.
  */
-import { buildUrl, publicGet, PublicApiError, type FieldErrors } from "./api";
-import { tStatic } from "./i18n";
+import { buildUrl, publicGet } from "./api";
+import { postWithProgress } from "./post-with-progress";
 
 export type RequestedItem = {
   id: string;
@@ -49,36 +49,5 @@ export function uploadTo(
   body: { data_url: string; filename: string },
   onProgress: (pct: number) => void,
 ): Promise<UploadReceipt> {
-  return new Promise<UploadReceipt>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", buildUrl(path));
-    xhr.setRequestHeader("Content-Type", "application/json");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));
-    };
-    xhr.onerror = () => reject(new PublicApiError("NETWORK_ERROR", tStatic("errors.network"), 0));
-    xhr.onload = () => {
-      const requestId = xhr.getResponseHeader("X-Request-Id");
-      let json: unknown = null;
-      if (xhr.responseText) {
-        try {
-          json = JSON.parse(xhr.responseText);
-        } catch {
-          reject(new PublicApiError("BAD_RESPONSE", tStatic("errors.badResponse"), xhr.status, undefined, requestId));
-          return;
-        }
-      }
-      if (xhr.status < 200 || xhr.status >= 300) {
-        const err =
-          json && typeof json === "object" && "error" in json
-            ? (json as { error?: { code?: string; message?: string; fields?: FieldErrors } }).error
-            : undefined;
-        reject(new PublicApiError(err?.code || "ERROR", err?.message || xhr.statusText || "Request failed", xhr.status, err?.fields, requestId));
-        return;
-      }
-      onProgress(100);
-      resolve(json && typeof json === "object" && "data" in json ? (json as { data: UploadReceipt }).data : (json as UploadReceipt));
-    };
-    xhr.send(JSON.stringify(body));
-  });
+  return postWithProgress<UploadReceipt>(buildUrl(path), body, onProgress);
 }

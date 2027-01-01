@@ -153,6 +153,14 @@ const WORDS = {
     lead: [["{by} gave this reason. A call today may still change it.", "{by} en donne la raison. Un appel aujourd'hui peut encore tout changer.", "reason"], ["This is the reason they gave. A call today may still change it.", "Voici la raison donnée. Un appel aujourd'hui peut encore tout changer.", "reason"], ["They gave no reason. A call today may still change it.", "Aucune raison n'est donnée. Un appel aujourd'hui peut encore tout changer."]],
     go: ["Open the Quotation", "Ouvrir le devis"],
   },
+  "party_signatory.refused": {
+    head: [["{by} could not sign for {client}", "{by} n'a pas pu signer pour {client}"], ["Somebody could not sign for a client", "Quelqu'un n'a pas pu signer pour un client"]],
+    lead: [["They are not on the list of people who may sign. If the company agrees, add them in one click; if not, call the client.", "Cette personne n'est pas sur la liste de celles qui peuvent signer. Si la société est d'accord, ajoutez-la en un clic, sinon appelez le client."]],
+    go: ["Add This Person", "Ajouter cette personne"],
+    variants: {
+      nobody: { lead: [["Nobody is listed yet to sign this for them. If the company agrees, add this person in one click; if not, call the client.", "Personne n'est encore inscrit pour signer ce document en leur nom. Si la société est d'accord, ajoutez cette personne en un clic, sinon appelez le client."]] },
+    },
+  },
   "quotation.viewed": {
     contact: true,
     head: [["{client} opened your quotation", "{client} a ouvert votre devis"], ["Your quotation was opened", "Votre devis a été ouvert"]],

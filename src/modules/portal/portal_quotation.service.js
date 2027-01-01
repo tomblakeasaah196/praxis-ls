@@ -31,6 +31,7 @@ const notificationRepo = require("../notification/notification.repo");
 const vault = require("../vault/document_vault/document_vault.service");
 const { priceRows, totalRows, rateNote } = require("../../services/documents/templates/quotation-document");
 const { signingKit, declineReasons, chosenReason, langOf } = require("./portal_signing");
+const shipmentStart = require("../sales/quote_request/quote_request.shipment-start");
 const { routeFrom, routeTo } = require("../operations/_shared/file-route");
 const { audit } = require("../../shared/events/emit");
 const { AppError } = require("../../utils/errors");
@@ -198,6 +199,7 @@ async function get(c, { clientId, quotationId, lang = "en" }) {
   }
   const open = row.status === "SENT" && card.status === "SENT";
   const cards = open ? await kit().digitalCards(c, langOf(lang)) : [];
+  const settled = ["ACCEPTED", "CONVERTED"].includes(row.status);
   const vat = Math.round((Number(row.total_ttc || 0) - Number(row.total_ht || 0)) * 100) / 100;
   return {
     quotation: {
@@ -208,7 +210,9 @@ async function get(c, { clientId, quotationId, lang = "en" }) {
       decline_reason: row.status === "REJECTED" ? row.decline_reason || null : null,
       answered_at: row.answered_at || null,
     },
-    signature: ["ACCEPTED", "CONVERTED"].includes(row.status) ? await kit().signatureOf(c, quotationId) : null,
+    signature: settled ? await kit().signatureOf(c, quotationId) : null,
+    // Accepted, and nobody knows where the goods leave from: the page asks (OPS-13).
+    asks_origin: settled ? await shipmentStart.originAsked(c, { quoteRequestId: row.quote_request_id, lang }) : null,
     signing: { available: cards.length > 0, cards },
     decline_reasons: open ? await declineReasons(c, langOf(lang)) : [],
   };
@@ -264,11 +268,11 @@ async function completeSigning(c, { clientId, quotationId, me, code, presetCode,
   const signed = await kit().sign(c, {
     id: quotationId, me, code, presetCode, fullName, partyRole, markImageB64, ip, userAgent, lang: langOf(lang), origin, slug,
   });
-  await quotationService.accept(c, { id: quotationId, convert: false, actor: {}, by: { name: me.full_name || null, email: me.email || null }, via: "PORTAL" });
+  await quotationService.accept(c, { id: quotationId, convert: false, actor: {}, by: { name: signed.by.name, email: signed.by.email }, via: "PORTAL" });
   await audit(c, {
     actorUserId: null, action: "quotation.accepted_in_portal", moduleKey: quotationEvents.MODULE,
     entityRef: entityRef(quotationId),
-    after: { by: me.email, by_name: me.full_name || null, signed: true, verify_code: signed.verify_code || null },
+    after: { by: signed.by.email, by_name: signed.by.name, signed: true, verify_code: signed.verify_code || null },
     ip,
   });
   return { accepted: true, signature: await kit().signatureOf(c, quotationId) };
@@ -281,12 +285,30 @@ async function accept(c, { clientId, quotationId, me, ip = null, lang = "en" }) 
   if ((await kit().digitalCards(c, langOf(lang))).length) {
     throw new AppError("SIGNATURE_REQUIRED", "This quotation is accepted by signing it", 409);
   }
-  await quotationService.accept(c, { id: quotationId, convert: false, actor: {}, by: { name: me.full_name || null, email: me.email || null }, via: "PORTAL" });
+  const listed = await kit().mustBeListed(c, { row, id: quotationId, me });
+  const by = listed ? { name: listed.full_name, email: listed.email } : { name: me.full_name || null, email: me.email || null };
+  await quotationService.accept(c, { id: quotationId, convert: false, actor: {}, by, via: "PORTAL" });
   await audit(c, {
     actorUserId: null, action: "quotation.accepted_in_portal", moduleKey: quotationEvents.MODULE,
-    entityRef: entityRef(quotationId), after: { by: me.email, by_name: me.full_name || null, signed: false }, ip,
+    entityRef: entityRef(quotationId), after: { by: by.email, by_name: by.name, signed: false }, ip,
   });
   return { accepted: true, signature: null };
+}
+
+/** What the client knows of their shipment once they have accepted: the same answers as on the link (OPS-13). */
+async function shipment(c, { clientId, quotationId, me, answers, ip = null }) {
+  const row = await owned(c, { clientId, quotationId });
+  if (!["ACCEPTED", "CONVERTED"].includes(row.status)) {
+    throw new AppError("QUOTATION_NOT_ACCEPTED", "Accept the quotation first", 409, { status: row.status });
+  }
+  if (!row.quote_request_id) return { saved: false };
+  const out = await shipmentStart.save(c, { quoteRequestId: row.quote_request_id, answers });
+  await audit(c, {
+    actorUserId: null, outsider: out.saved, action: "quotation.shipment_answers", moduleKey: quotationEvents.MODULE,
+    entityRef: entityRef(quotationId), partOf: `quote_request:${row.quote_request_id}`,
+    after: { by: me.email || null, saved: out.saved, on_file: out.on_file }, ip,
+  });
+  return { saved: out.saved };
 }
 
 /** Decline with a reason from the controlled list; an open signing request is declined with it. */
@@ -314,4 +336,4 @@ async function forRequest(c, { clientId, quoteRequestId, lang = "en" }) {
   return rows.map((r) => cardOf(r, lang));
 }
 
-module.exports = { list, get, pdf, startSigning, resendCode, completeSigning, accept, decline, pendingCount, forRequest, VISIBLE, shownStatus, sender };
+module.exports = { list, get, pdf, startSigning, resendCode, completeSigning, accept, decline, shipment, pendingCount, forRequest, VISIBLE, shownStatus, sender };

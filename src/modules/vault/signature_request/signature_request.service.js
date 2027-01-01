@@ -46,6 +46,7 @@ const { atomically } = require("../../../shared/db/tx");
 const { getSetting } = require("../../../shared/config/settings");
 const certificate = require("../../../services/signatures/certificate");
 const verifyLink = require("../../../services/signatures/verify-link");
+const signatories = require("../../master/party_signatory/party_signatory.service");
 const paperLanguage = require("../../../services/documents/paper-language");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -103,12 +104,17 @@ const languageOf = (client, request, party) =>
  * `parties` arrive ordered. Each is either ON_FILE — pulled from the tenant's
  * own records, carrying a source_ref naming the row — or the ONE override,
  * which must name the user who authorised it and why.
+ *
+ * What a client or a lead signs is signed by somebody they were listed for
+ * (SIG-23): a request nobody could sign is refused until one is named, in
+ * `signatory`. A caller whose paper has left already says itself whether it is
+ * held to the rule (`requiresSignatory`), because there is no window to ask in.
  */
 async function create(client, opts) {
   const {
     entityRef, docType, parties = [], message = null,
     allowPaper = true, expiresInDays = DEFAULT_EXPIRY_DAYS,
-    actor = {}, doc = null, language = "en",
+    actor = {}, doc = null, language = "en", signatory = null, requiresSignatory = null,
   } = opts;
 
   if (!entityRef) throw new AppError("NO_ENTITY_REF", "entity_ref is required", 422);
@@ -183,6 +189,9 @@ async function create(client, opts) {
 
   let seq = 0;
   const request = await atomically(client, async () => {
+    const listed = requiresSignatory === null && parties.some((p) => p.party_kind === "COUNTERPARTY")
+      ? Boolean(await signatories.ensure(client, { docType, entityRef, named: signatory, actor }))
+      : requiresSignatory === true;
     await require("../document_signature/signed_paper.service").assertUnmoved(client, { entityRef, docType, hash });
     const made = await repo.insertRequest(client, {
       entity_ref: entityRef,
@@ -191,6 +200,7 @@ async function create(client, opts) {
       content_hash: hash,
       content_payload: JSON.stringify(payload),
       allowed_presets: allowedPresets,
+      requires_signatory: listed,
       status: "DRAFT",
       message,
       expires_at: expiresInDays ? new Date(Date.now() + expiresInDays * 86_400_000) : null,

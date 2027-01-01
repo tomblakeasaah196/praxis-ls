@@ -14,8 +14,9 @@
  * the country (which register, which tax number, which formats) come FROM the
  * server per country, so the two cannot disagree.
  */
-import { buildUrl, publicApi, publicGet, PublicApiError, type FieldErrors } from "./api";
+import { buildUrl, publicApi, publicGet, PublicApiError } from "./api";
 import { tStatic } from "./i18n";
+import { postWithProgress } from "./post-with-progress";
 
 export type AoLang = "en" | "fr" | "de";
 export type AoText = Record<AoLang, string>;
@@ -177,47 +178,13 @@ export const completeSigning = (
   body: { code: string; preset_code: "STAMP" | "DRAWN"; mark_image_b64?: string | null; stamp_image_b64?: string | null },
 ) => publicApi<{ signed: boolean; reference: string; status: ApplicationStatus }>(`${appBase(follow)}/sign/complete`, { method: "POST", body });
 
-/**
- * One paper, with a real progress bar: an XHR, because `fetch` cannot report
- * how much of a 10 MB body has left (the same reason intake-upload.ts uses one).
- */
+/** One paper, with a real progress bar: up to 10 MB on a phone. */
 export function uploadDocument(
   follow: string,
   body: { kind: DocumentKind; filename: string; data_url: string },
   onProgress: (pct: number) => void,
 ): Promise<AoDocument> {
-  return new Promise<AoDocument>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", buildUrl(`${appBase(follow)}/documents`));
-    xhr.setRequestHeader("Content-Type", "application/json");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));
-    };
-    xhr.onerror = () => reject(new PublicApiError("NETWORK_ERROR", tStatic("errors.network"), 0));
-    xhr.onload = () => {
-      const requestId = xhr.getResponseHeader("X-Request-Id");
-      let json: unknown = null;
-      if (xhr.responseText) {
-        try {
-          json = JSON.parse(xhr.responseText);
-        } catch {
-          reject(new PublicApiError("BAD_RESPONSE", tStatic("errors.badResponse"), xhr.status, undefined, requestId));
-          return;
-        }
-      }
-      if (xhr.status < 200 || xhr.status >= 300) {
-        const err =
-          json && typeof json === "object" && "error" in json
-            ? (json as { error?: { code?: string; message?: string; fields?: FieldErrors } }).error
-            : undefined;
-        reject(new PublicApiError(err?.code || "ERROR", err?.message || xhr.statusText || "Request failed", xhr.status, err?.fields, requestId));
-        return;
-      }
-      onProgress(100);
-      resolve(json && typeof json === "object" && "data" in json ? (json as { data: AoDocument }).data : (json as AoDocument));
-    };
-    xhr.send(JSON.stringify(body));
-  });
+  return postWithProgress<AoDocument>(buildUrl(`${appBase(follow)}/documents`), body, onProgress);
 }
 
 /* ── Checks the form runs as the applicant types (the server runs them again) ── */

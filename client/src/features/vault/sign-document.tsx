@@ -49,6 +49,9 @@ import { Callout } from "@/components/ui/callout";
 import { AccessLink } from "@/components/ui/access-link";
 import { getApplyOptions, type ApplyOptions } from "@/lib/my-signature-api";
 import { useCan, useCanUseModule } from "@/lib/route-access";
+import { SignatoryAsk } from "@/components/signatory-ask";
+import { useSignatoryAsk } from "@/lib/use-signatory-ask";
+import type { WhoMaySign } from "@/lib/signatory-api";
 
 /**
  * Sign as the current user.
@@ -383,6 +386,8 @@ type Candidates = {
     signatories: Candidate[];
   } | null;
   internal: Candidate[];
+  /** Who may sign it for the client; when nobody, the window asks for one (SIG-23). */
+  signatories?: WhoMaySign;
   /** Our side has signed: nobody of ours is left to ask. */
   signed_by_us?: boolean;
   /** What the email says, ready to leave: `text` in `language`, and the same words in each language. */
@@ -545,6 +550,10 @@ export function SendForSignatureModal({
     });
   }
 
+  // Only what the client signs is held to the list: a chain of our own people is not.
+  const outside = parties.find((p) => p.party_kind === "COUNTERPARTY");
+  const signer = useSignatoryAsk(outside ? cands?.signatories : null, outside && { name: outside.full_name, role: outside.party_role, email: outside.email });
+
   const overrides = parties.filter((p) => p.source === "OVERRIDE").length;
   const manualReady =
     manual !== null &&
@@ -554,6 +563,8 @@ export function SendForSignatureModal({
 
   async function submit() {
     if (!parties.length) return;
+    const named = signer.read();
+    if (!named) return;
     setBusy(true);
     setError(null);
     try {
@@ -577,6 +588,7 @@ export function SendForSignatureModal({
             entity_ref: entityRef,
             doc_type: docType,
             parties,
+            ...named,
             ...(message.trim() ? { message: message.trim() } : {}),
             allow_paper: allowPaper,
             ...(Number(expiresInDays) > 0
@@ -618,7 +630,7 @@ export function SendForSignatureModal({
       open={open}
       onClose={onClose}
       title={tr("Send for Signature")}
-      description={tr("Each signatory gets their own link, in order. They confirm a code sent to the address we hold. You never type it for them.")}
+      description={tr("Each signatory gets their own link, in order. They confirm a code sent to their own address. You never type it for them.")}
       size="lg"
     >
       <div className="space-y-4">
@@ -851,6 +863,8 @@ export function SendForSignatureModal({
                 </ol>
               )}
             </Field>
+
+            <SignatoryAsk ask={signer} disabled={busy} />
 
             <Field
               label={tr("Message to the Signatories")}

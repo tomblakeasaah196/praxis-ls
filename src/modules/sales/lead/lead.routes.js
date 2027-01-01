@@ -3,6 +3,7 @@ const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const { readerSteps } = require("../../../middleware/reader-steps");
+const { mountSignatories } = require("../../master/party_signatory/party_signatory.mount");
 const controller = require("./lead.controller");
 const validator = require("./lead.validator");
 const MODULE = "MOD-20";
@@ -59,4 +60,6 @@ router.post(
   validator.makeClient,
   controller.makeClient,
 );
+// Who may sign for it; the list moves to the client it becomes (SIG-23).
+mountSignatories(router, { kind: "lead", moduleKey: MODULE });
 module.exports = { basePath: "/leads", feature: null, router };

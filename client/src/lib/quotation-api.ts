@@ -11,6 +11,7 @@ import type { PaperSignature } from "@/lib/operations-api";
 import { download, tenant, tenantBlobPost, tenantPaged, uploadFile } from "./api-client";
 import type { MailConversation } from "@/components/conversation-picker";
 import type { FromChoices } from "@/components/mail/use-email-sender";
+import type { WhoMaySign } from "./signatory-api";
 import type { CompanyVat } from "./vat";
 import type {
   DepositAsked,
@@ -388,6 +389,8 @@ export type SendResult = {
 /** What the Send window opens on. */
 export type QuotationSendDefaults = {
   contacts: { name: string; email: string }[];
+  /** Who may accept it for the client; when nobody, the window asks for one (SIG-23). */
+  signatories?: WhoMaySign;
   from: FromChoices;
   /** Null for a sender with no mailbox; `suggested` is the one about its operations file. */
   conversation: { suggested: MailConversation | null } | null;

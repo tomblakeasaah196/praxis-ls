@@ -41,6 +41,7 @@ export const en = {
   next: "Next",
   name: "Your name",
   role: "Your role (optional)",
+  notListed: "You are not an authorised signatory of this company. We have told the team. Reply to the email this quotation came with to be added, then try again.",
   sendCode: "Send Me a Code",
   codeSent: "We sent a 6-digit code to {{email}}.",
   codeLabel: "Signing code",
@@ -80,6 +81,7 @@ export const en = {
   ship: {
     title: "Start Your Shipment",
     body: "Optional. Tell us what you know now and your file starts with it. You can skip this.",
+    bodyAsked: "We still need to know where your goods leave from. If you do not know it yet, say so. The rest is optional.",
     ready: "Cargo Ready Date",
     pickup: "Pickup Contact",
     delivery: "Delivery Contact",
@@ -124,6 +126,7 @@ export const fr = {
   name: "Votre nom",
   role: "Votre fonction (facultatif)",
   sendCode: "M’envoyer un code",
+  notListed: "Vous n’êtes pas un signataire autorisé de cette société. L’équipe est prévenue. Répondez à l’e-mail qui accompagnait ce devis pour être ajouté, puis réessayez.",
   codeSent: "Nous avons envoyé un code à 6 chiffres à {{email}}.",
   codeLabel: "Code de signature",
   digit: "Chiffre {{n}}",
@@ -162,6 +165,7 @@ export const fr = {
   ship: {
     title: "Lancer votre expédition",
     body: "Facultatif. Indiquez ce que vous savez déjà et votre dossier démarre avec. Vous pouvez passer cette étape.",
+    bodyAsked: "Il nous manque le lieu de départ de votre marchandise. Si vous ne le connaissez pas encore, dites-le. Le reste est facultatif.",
     ready: "Date à laquelle la marchandise est prête",
     pickup: "Contact à l’enlèvement",
     delivery: "Contact à la livraison",

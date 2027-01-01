@@ -23,6 +23,7 @@ const signatures = require("../../src/modules/vault/document_signature/document_
 const signedPaper = require("../../src/modules/vault/document_signature/signed_paper.service");
 const signedRepo = require("../../src/modules/vault/document_signature/signed_paper.repo");
 const sigRepo = require("../../src/modules/vault/document_signature/document_signature.repo");
+const signatories = require("../../src/modules/master/party_signatory/party_signatory.service");
 const page = require("../../src/modules/vault/signature_public/signature_public.service");
 const templates = require("../../src/modules/documents/template/template.service");
 const certificate = require("../../src/services/signatures/certificate");
@@ -102,6 +103,8 @@ describe("every step asks it", () => {
     jest.spyOn(signatures, "loadDoc").mockResolvedValue({ number: "TRO-1", lines: [] });
     jest.spyOn(signedPaper, "assertIssued").mockResolvedValue();
     jest.spyOn(signedPaper, "assertUnmoved").mockResolvedValue();
+    // Who may sign it is another rule, with its own tests (signatories.test.js).
+    jest.spyOn(signatories, "ensure").mockResolvedValue(true);
     jest.spyOn(requestRepo, "insertRequest").mockResolvedValue(request);
     const insert = jest.spyOn(requestRepo, "insertParty").mockResolvedValue(party);
     const c = db({ answers: [[/FROM app_user/, [{ user_id: UUID }]]] });

@@ -1,3 +1,4 @@
+import { MIN_CHARS } from "./port-name";
 import * as React from "react";
 import * as placeSearch from "@praxis/shared/rules/place-search";
 import { publicGet } from "./api";
@@ -82,7 +83,7 @@ export const searchPorts = (
 /** Long enough to skip a request between two quick letters, too short to notice. */
 const DEBOUNCE_MS = 120;
 const LIMIT = 8;
-export const MIN_CHARS = 2;
+export { MIN_CHARS };
 
 const starters = new Map<PlaceKind, Promise<Port[]>>();
 

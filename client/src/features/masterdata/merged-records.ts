@@ -30,6 +30,7 @@ export const MERGED_RECORD: Record<string, string> = {
   office_expense: "Office Expenses",
   outbound_order: "Outbound Orders",
   party_registration: "Registrations",
+  party_signatory: "Signatories",
   payment_proof: "Payment Proofs",
   payment_receipt: "Payment Receipts",
   portal_access: "Portal Access",

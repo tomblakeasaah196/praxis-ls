@@ -52,6 +52,8 @@ const { logger } = require("../../../config/logger");
 const { asLang } = require("../../mail/signature/language");
 
 const languages = () => require("./signature_request.language");
+const signatories = () => require("../../master/party_signatory/party_signatory.service");
+const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 
 /**
  * Whoever a quotation is for. A prospect's names a company row and no client
@@ -120,6 +122,9 @@ const recordIdOf = (entityRef) => String(entityRef || "").split(":").slice(1).jo
  * receive one is not an answer to that question — offering it greyed out
  * invites the operator to override the address of somebody we already hold,
  * which is the one thing §6.3 is written to prevent.
+ *
+ * The people listed as signatories (SIG-23) are on it too, first after the
+ * contacts: they are who signs, and one of them may be no contact of ours.
  */
 async function counterpartyFor(client, { docType, entityRef }) {
   const sql = typeof docType === "string" ? COUNTERPARTY_SQL.get(docType) : undefined;
@@ -141,6 +146,8 @@ async function counterpartyFor(client, { docType, entityRef }) {
         + "ORDER BY is_primary DESC, name",
         [party.party_id],
       );
+    const listed = await signatories().forPaper(client, { docType, entityRef });
+    const alsoListed = ((listed && listed.people) || []).filter((p) => !contacts.some((c) => same(c.email, p.email)));
 
     return {
       party_id: party.party_id,
@@ -156,6 +163,15 @@ async function counterpartyFor(client, { docType, entityRef }) {
           language: c.language || party.party_language || null,
           is_primary: c.is_primary === true,
         })),
+        ...alsoListed.map((p) => ({
+          source: "ON_FILE",
+          source_ref: `party_signatory:${p.signatory_id}`,
+          full_name: p.full_name,
+          party_role: p.role || null,
+          email: p.email,
+          language: party.party_language || null,
+          is_primary: false,
+        })),
         /*
          * The party's own address, when it has one and no contact already
          * carries it. A great many client_master rows have an `email` and no
@@ -166,7 +182,7 @@ async function counterpartyFor(client, { docType, entityRef }) {
          * It is ON_FILE and its `source_ref` is the client row, so the
          * certificate can still say exactly where the address came from.
          */
-        ...(party.party_email && !contacts.some((c) => String(c.email).toLowerCase() === String(party.party_email).toLowerCase())
+        ...(party.party_email && ![...contacts, ...alsoListed].some((c) => same(c.email, party.party_email))
           ? [{
             source: "ON_FILE",
             source_ref: `${ownSource}:${party.party_id}`,
@@ -174,7 +190,7 @@ async function counterpartyFor(client, { docType, entityRef }) {
             party_role: null,
             email: party.party_email,
             language: party.party_language || null,
-            is_primary: contacts.length === 0,
+            is_primary: contacts.length === 0 && alsoListed.length === 0,
           }]
           : []),
       ],
@@ -281,22 +297,37 @@ async function withLanguages(client, { docType, entityRef, counterparty }) {
 }
 
 /**
+ * Who may sign it for the client, for the window to show and, when there is
+ * nobody, to ask for. Best effort: `create` is what refuses.
+ */
+async function maySign(client, { docType, entityRef }) {
+  try {
+    return await signatories().forSending(client, { docType, entityRef });
+  } catch (err) {
+    logger.warn({ err: err && err.message, entity_ref: entityRef }, "signature candidates: the signatories could not be listed");
+    return null;
+  }
+}
+
+/**
  * Everyone this document could be sent to, split by side; whether our side has
- * signed; and the message it leaves with.
+ * signed; who may sign it for the client; and the message it leaves with.
  *
- * @returns {Promise<{counterparty: object|null, internal: object[], signed_by_us: boolean, message: { language: string, text: string, texts: { en: string, fr: string } }|null, can_override: boolean}>}
+ * @returns {Promise<{counterparty: object|null, internal: object[], signed_by_us: boolean, signatories: object|null, message: { language: string, text: string, texts: { en: string, fr: string } }|null, can_override: boolean}>}
  */
 async function list(client, { docType, entityRef, tenantName = "" }) {
-  const [found, internal, signedAlready] = await Promise.all([
+  const [found, internal, signedAlready, listed] = await Promise.all([
     counterpartyFor(client, { docType, entityRef }),
     internalSignatories(client),
     signedByUs(client, entityRef),
+    maySign(client, { docType, entityRef }),
   ]);
   const counterparty = await withLanguages(client, { docType, entityRef, counterparty: found });
   return {
     counterparty,
     internal,
     signed_by_us: signedAlready,
+    signatories: listed,
     message: await messageFor(client, { docType, entityRef, counterparty, tenantName }),
     // Stated rather than implied, so the screen renders the cap as a rule
     // rather than discovering it as a 422 after the operator has typed.

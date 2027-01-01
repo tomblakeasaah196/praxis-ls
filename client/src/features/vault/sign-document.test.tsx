@@ -180,6 +180,28 @@ describe("the language each person is asked in", () => {
     await waitFor(() => expect(h.bodies["/signature-requests"]).toMatchObject({ parties: [{ full_name: "Peter Example", language: "en" }] }));
   });
 
+  /** SIG-23: a paper nobody could sign does not leave; the window asks for the person first. */
+  it("asks who may sign when nobody is listed, and the request names them", async () => {
+    const user = userEvent.setup();
+    show(<SendForSignatureModal open entityRef={REF} docType="OTHER_PAPER" onClose={() => {}} onSent={() => {}} />, undefined, { request_id: "r-1", parties: [] } as never, {
+      "/signature-requests/candidates": {
+        counterparty: { party_id: "c", party_name: "Client Example", party_language: null, signatories: [person(1, "Peter Example", "en", true)] },
+        signatories: { needed: true, company: "Client Example", people: [] },
+        internal: [], signed_by_us: true, message: null, can_override: true, max_overrides: 1,
+      },
+    });
+    const ask = await screen.findByRole("region", { name: "Who May Sign" });
+    const name = within(ask).getByRole("textbox", { name: /Full Name/ });
+    expect(name).toHaveValue("Peter Example");
+    await user.clear(name);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(ask).toHaveTextContent("Their full name is required.");
+    expect(h.sent).toEqual([]);
+    await user.type(name, "Awa Example");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(h.bodies["/signature-requests"]).toMatchObject({ signatory: { full_name: "Awa Example", role: null, email: "p1@example.test" } }));
+  });
+
   it("the message we wrote follows the person it goes to", async () => {
     const user = userEvent.setup();
     open();

@@ -20,6 +20,7 @@
  */
 const { z } = require("zod");
 const { uuid, isoDate, sort } = require("./common");
+const { named: signatory } = require("./party-signatory");
 const { lineAmount, lineCost } = require("../rules/line-money");
 const { round, sumOf } = require("../rules/rounding");
 const { BASES: DEPOSIT_BASES } = require("../rules/deposit-asked");
@@ -420,6 +421,8 @@ const send = z
     entity_id: uuid.nullable().optional(),
     // "Follow up quotation" in three working days, proposed and on by default.
     follow_up: z.boolean().optional(),
+    // Who may accept it for the client, named here when nobody was listed yet (SIG-23).
+    signatory: signatory.optional(),
   })
   .strict();
 
@@ -498,6 +501,12 @@ const linkAcceptStart = z
   })
   .strict();
 
+/** On the link: the code again, for the person it is for. A page opened before they were named says nobody. */
+const linkResend = z.object({ full_name: linkAcceptStart.shape.full_name.optional() }).strict();
+
+/** In the portal: who is accepting. A page opened before it asked says nobody, and the signed-in person is them. */
+const portalAccept = z.object({ full_name: linkAcceptStart.shape.full_name.optional(), role: linkAcceptStart.shape.role }).strict();
+
 /** On the link: the code, and the stamp or the drawn mark. */
 const linkAcceptComplete = z
   .object({
@@ -527,7 +536,7 @@ module.exports = {
   COSTING_QUOTABLE, familyOrder, fromCosting, targetMargin, commercialSettings, commercialSettingsStored, decline,
   SECTION_KEYS, EXTRACT_SECTIONS, TEXT_SECTIONS, TEMPLATE_TEXT_SECTIONS, ALWAYS_ON, LANGUAGES, DEFAULT_LANGUAGE, OUTPUTS, MAX_STORIES,
   section, sections, documentFields, templateSection, templateSections, template, templatePatch,
-  send, revise, share, ACCEPTANCE_WAYS, recordAcceptance, aiRecordAcceptance, askDeposit, aiAskDeposit, proFormasQuery, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,
+  send, revise, share, ACCEPTANCE_WAYS, recordAcceptance, aiRecordAcceptance, askDeposit, aiAskDeposit, proFormasQuery, linkAcceptStart, linkResend, portalAccept, linkAcceptComplete, linkAcceptConfirm, draftSections,
   FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, MAX_NOTES, familyBilling, familyPrices, termsSettings,
   FAMILY_PRICE_REFUSALS, shareFamilyPrice, holdFamilyPrices, familyUnits, familyUnit, printedUnit,
   marginOf, figuresOf, needsLossReason, LOSS_REASON_MIN, submitForApproval,
