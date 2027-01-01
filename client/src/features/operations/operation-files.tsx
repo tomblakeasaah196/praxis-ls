@@ -9,7 +9,10 @@
  * most recent files and reporting "No operations files yet" for a file that
  * existed. Same shape as the Finance hub's defect, same fix: the search, the
  * status filter, the service-type filter and the paging all happen in SQL, and
- * the counts on the chips come from `X-Total-Count` rather than `rows.length`.
+ * the totals above the list come from `X-Total-Count` rather than `rows.length`.
+ *
+ * The list rule (FRONTEND_GUIDE §3.2): the row opens the file, everything that is
+ * done to it is on its page, and what the list is narrowed to is in the address.
  *
  * The service-FAMILY chips are gone, and deliberately. They bucketed files by
  * substring-matching `service_key` against four hardcoded families ("SEA",
@@ -24,46 +27,41 @@ import { useAuth } from "@/app/auth/auth-context";
 import { useTrailTitle } from "@/app/layout/nav-trail-context";
 import type { Column } from "@/components/data-list";
 import { ListPage } from "@/components/list-page";
+import { StateTiles } from "@/components/state-tiles";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
-import { PencilIcon } from "@/components/ui/icons";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
-import { ErrorState } from "@/components/ui/states";
-import { Tooltip } from "@/components/ui/tooltip";
+import { SearchField } from "@/components/ui/search-field";
 import { fileStatusLabel } from "@/features/masterdata/service-type-labels";
 import { money0 } from "@/lib/format";
-import { localName, tr, trc, tv } from "@/lib/i18n";
+import { localName, tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { useRecordOpener } from "@/lib/record-360";
 import { useCan } from "@/lib/route-access";
-import { useDebounced } from "@/lib/use-debounced";
 import { useFocusRow } from "@/lib/use-focus-row";
+import { useListFilters } from "@/lib/use-list-filters";
 import { useRegister } from "@/lib/use-register";
-import { errMsg, useList, useListPaged } from "@/lib/use-resource";
+import { useList, useListPaged } from "@/lib/use-resource";
 import { MilestoneCell } from "./components";
-import { DossierForm } from "./dossier-form";
 import { DossierWizard } from "./dossier-wizard";
 import { OperationFile360Modal } from "./file-360";
 import { originMissingLabel, routeLabel, serviceLabel, tone, transportRefLabel } from "./shared";
 import { useFileMoneyAccess } from "./use-file-money-access";
-import { isClosed, isFinished, nextMove, useFileMoves } from "./use-file-moves";
 
 const PAGE_SIZE = 25;
-/** The chips, in the order a file lives them. The first one is every file. */
-const STATUSES = ["ALL", "OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"] as const;
-type StatusKey = (typeof STATUSES)[number];
+/** The totals, in the order a file lives them. The first one is every file. */
+const STATUSES = ["", "OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"] as const;
 
 /**
  * How many files match across the whole company, not how many are on the loaded
  * page: one row is asked for, and only its `X-Total-Count` is read. It follows
- * the search and the service, so the chips count what the reader narrowed to.
+ * the search and the service, so the totals count what the reader narrowed to.
  */
-function useStatusCount(filters: Record<string, string | undefined>, status: StatusKey) {
+function useStatusCount(filters: Record<string, string | undefined>, status: string) {
   return useListPaged<api.Dossier>("/operations", {
     ...filters,
-    status: status === "ALL" ? undefined : status,
+    status: status || undefined,
     pageSize: 1,
   }).total;
 }
@@ -72,25 +70,32 @@ export function OperationsFilesPage() {
   const can = useCan("MOD-29");
   const { user } = useAuth();
   const held = useFileMoneyAccess();
-  // `?ref=` seeds the search box with a file reference: the Control Tower's
-  // live-shipment rows use it, and it stays the friendlier half of the pair now
-  // that `?focus=<id>` opens the 360 outright.
-  const [searchParams] = useSearchParams();
-  const [q, setQ] = React.useState(() => searchParams.get("ref") || "");
-  const [status, setStatus] = React.useState<StatusKey>("ALL");
-  // Seeded from the URL so a service type's 360 can link to "all its files".
-  const [serviceTypeId, setServiceTypeId] = React.useState(
-    () => searchParams.get("service_type_id") || "",
-  );
-  /** The files the reader is in charge of, and the late ones. Either, both, or
-   *  neither, beside whatever status is chosen. An alert links to them. */
-  const [mine, setMine] = React.useState(() => searchParams.get("mine") === "1");
-  const [late, setLate] = React.useState(() => searchParams.get("late") === "1");
+  // What the list is narrowed to stays in the address, so Back finds it as it was
+  // left and an alert or a service type can link to it (`?late=1`,
+  // `?service_type_id=`). Mine and Late are either, both or neither, beside
+  // whatever status is chosen.
+  const find = useListFilters(["status", "service_type_id", "mine", "late"]);
+  const { status, service_type_id: serviceTypeId } = find.asked;
+  const mine = find.asked.mine === "1";
+  const late = find.asked.late === "1";
+  // `?ref=` is what other screens write to search for a file by its reference.
+  // Handed to the search box, where the reader can clear it.
+  const [params, setParams] = useSearchParams();
+  const linked = params.get("ref");
+  React.useEffect(() => {
+    if (linked === null) return;
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("ref");
+        if (linked && !next.get("q")) next.set("q", linked);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [linked, setParams]);
+  const search = find.asked.q || linked || "";
   const [creating, setCreating] = React.useState(false);
-  const [editing, setEditing] = React.useState<api.Dossier | null>(null);
-  const [editError, setEditError] = React.useState<string | null>(null);
-
-  const search = useDebounced(q, 300);
 
   const { rows: serviceTypes } = useList<api.ServiceType>("/service-types");
 
@@ -100,11 +105,11 @@ export function OperationsFilesPage() {
   const filters = { ...asked, ...(mine ? isMine : {}), ...(late ? isLate : {}) };
   const list = useRegister<api.Dossier>(
     "/operations",
-    { ...filters, status: status === "ALL" ? undefined : status },
-    { opensBy: "-created_at", bringForward: false, pageSize: PAGE_SIZE },
+    { ...filters, status: status || undefined },
+    { opensBy: "-created_at", bringForward: false, pageInAddress: true, pageSize: PAGE_SIZE },
   );
-  const counts: Record<StatusKey, number> = {
-    ALL: useStatusCount(filters, "ALL"),
+  const counts: Record<(typeof STATUSES)[number], number | undefined> = {
+    "": useStatusCount(filters, ""),
     OPEN: useStatusCount(filters, "OPEN"),
     IN_PROGRESS: useStatusCount(filters, "IN_PROGRESS"),
     COMPLETED: useStatusCount(filters, "COMPLETED"),
@@ -126,23 +131,9 @@ export function OperationsFilesPage() {
   } = useRecordOpener("/operations/files", list.rows, (d) => d.dossier_id);
   useTrailTitle(view ? tv("Operations File {{ref}}", { ref: view.ref }) : null);
 
-  // A write refreshes the table AND every chip: each count is its own request,
-  // and reloading only the table left the chips one step behind (OUT-2).
+  // A write refreshes the table AND every total: each count is its own request,
+  // and reloading only the table left them one step behind (OUT-2).
   const refreshFiles = list.reload;
-  const { mayMove, move, busyId, error: moveError, dialog } = useFileMoves(refreshFiles);
-
-  // The form starts from the file as it is now
-  // rather than from a row of this page.
-  async function edit(r: api.Dossier) {
-    setEditError(null);
-    try {
-      // The row in hand knows the client's and the service's names; the file itself
-      // knows only which they are.
-      setEditing({ ...r, ...(await api.getDossier(r.dossier_id)) });
-    } catch (e) {
-      setEditError(errMsg(e));
-    }
-  }
 
   const columns: Column<api.Dossier>[] = [
     {
@@ -163,7 +154,7 @@ export function OperationsFilesPage() {
       ),
     },
     // Two lines when they need them, as the milestone always has: a long name or
-    // route pushed the row's buttons off the edge of a laptop screen.
+    // route pushed the last columns off the edge of a laptop screen.
     {
       key: "client",
       label: tr("Client"),
@@ -213,50 +204,9 @@ export function OperationsFilesPage() {
       label: tr("Status"),
       render: (r) => <Pill tone={tone(r.status)}>{fileStatusLabel(r.status)}</Pill>,
     },
-    {
-      key: "_a",
-      label: "",
-      render: (r) => {
-        // From the list a file is completed when its milestones are all done.
-        // Closing one before that starts on the file, where they are.
-        const step = nextMove(r);
-        const next = step === "COMPLETED" && !isFinished(r) ? null : step;
-        return (
-          <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()} role="presentation">
-            {can("edit") && !isClosed(r.status) && (
-              // A laptop needs the room for the next column: the pencil says it
-              // there, and the word stays on a card, a wide screen and for a
-              // screen reader.
-              <Tooltip content={tr("Edit")}>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="gap-0 sm:px-2.5 2xl:gap-2 2xl:px-3 max-sm:gap-2"
-                  icon={<PencilIcon width={16} height={16} />}
-                  onClick={() => void edit(r)}
-                >
-                  <span className="sm:sr-only 2xl:not-sr-only">{tr("Edit")}</span>
-                </Button>
-              </Tooltip>
-            )}
-            {next && mayMove(next) && (
-              <Button
-                size="sm"
-                variant="outline"
-                loading={busyId === r.dossier_id}
-                onClick={() => void move(r, next)}
-              >
-                {next === "IN_PROGRESS" ? trc("Start", "verb") : tr("Complete")}
-              </Button>
-            )}
-          </div>
-        );
-      },
-    },
   ];
 
   const newFile = can("create") ? <Button onClick={() => setCreating(true)}>{tr("New File")}</Button> : undefined;
-  const problem = moveError || editError;
 
   return (
     <ListPage<api.Dossier>
@@ -265,32 +215,31 @@ export function OperationsFilesPage() {
       description={tr("One file per shipment or job: its route, milestones, costing, money and documents.")}
       action={newFile}
       tabs={<HubTabs />}
+      kpis={
+        <StateTiles
+          value={status}
+          onPick={(to) => find.set("status", to)}
+          tiles={STATUSES.map((key) => ({
+            value: key,
+            label: key ? fileStatusLabel(key) : tr("All Files"),
+            count: counts[key],
+          }))}
+        />
+      }
       toolbar={
         <>
           <div className="chips">
-            {STATUSES.map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setStatus(key)}
-                aria-pressed={status === key}
-                className={`chip ${status === key ? "on" : ""}`}
-              >
-                {key === "ALL" ? tr("All") : fileStatusLabel(key)} <span className="ct num">{counts[key] ?? 0}</span>
-              </button>
-            ))}
-            <span aria-hidden className="mx-1 w-px self-stretch bg-border" />
-            <button type="button" onClick={() => setMine((v) => !v)} aria-pressed={mine} className={`chip ${mine ? "on" : ""}`}>
+            <button type="button" onClick={() => find.set("mine", "1")} aria-pressed={mine} className={`chip ${mine ? "on" : ""}`}>
               {tr("Mine")} <span className="ct num">{mineCount ?? 0}</span>
             </button>
-            <button type="button" onClick={() => setLate((v) => !v)} aria-pressed={late} className={`chip ${late ? "on" : ""}`}>
+            <button type="button" onClick={() => find.set("late", "1")} aria-pressed={late} className={`chip ${late ? "on" : ""}`}>
               {tr("Late")} <span className="ct num">{lateCount ?? 0}</span>
             </button>
           </div>
           <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
             <Select
               value={serviceTypeId}
-              onChange={(e) => setServiceTypeId(e.target.value)}
+              onChange={(e) => find.set("service_type_id", e.target.value)}
               aria-label={tr("Service Type")}
               className="w-full sm:max-w-[14rem]"
             >
@@ -301,13 +250,11 @@ export function OperationsFilesPage() {
                 </option>
               ))}
             </Select>
-            <Input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              aria-label={tr("Search operations files")}
+            <SearchField
+              {...find.search}
+              label={tr("Search operations files")}
               placeholder={tr("Search by reference, client, BL, AWB or vessel…")}
-              className="w-full sm:max-w-sm"
+              className="sm:max-w-sm"
             />
           </div>
         </>
@@ -322,35 +269,29 @@ export function OperationsFilesPage() {
         hint: tr("Open a file to start moving a shipment."),
         action: newFile,
       }}
-      filtered={!!search || status !== "ALL" || !!serviceTypeId || mine || late}
+      filtered={find.narrowed || !!linked}
       emptyFiltered={{
         title: tr("No operations file matches"),
         action: (
-          <Button
-            variant="outline"
-            icon={null}
-            onClick={() => {
-              setQ("");
-              setStatus("ALL");
-              setServiceTypeId("");
-              setMine(false);
-              setLate(false);
-            }}
-          >
+          <Button variant="outline" icon={null} onClick={find.clear}>
             {tr("Clear Filters")}
           </Button>
         ),
       }}
     >
-      {problem && <ErrorState message={problem} />}
       {/* Creating walks the three-step wizard, which opens a DRAFT so documents
-          can be attached before the file is finished. EDITING does not: somebody
-          correcting an ETA should not be walked through three steps. */}
-      {creating && <DossierWizard onClose={() => setCreating(false)} onCreated={refreshFiles} />}
-      {editing && <DossierForm row={editing} onClose={() => setEditing(null)} onSaved={refreshFiles} />}
+          can be attached before the file is finished. */}
+      {creating && (
+        <DossierWizard
+          onClose={() => setCreating(false)}
+          onCreated={(file) => {
+            refreshFiles();
+            openFile(file);
+          }}
+        />
+      )}
       {/* Phone only: a desktop `?focus=` was exchanged for the route above. */}
       {sheetId && <OperationFile360Modal key={sheetId} fileId={sheetId} refLabel={view?.ref} onClose={closeFile} onChanged={refreshFiles} />}
-      {dialog}
     </ListPage>
   );
 }

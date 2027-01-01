@@ -1,5 +1,7 @@
 import * as React from "react";
 import { transitionActions } from "@praxis/shared";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { useCanMove } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
@@ -23,14 +25,10 @@ export const isOver = (file: { status: string; milestone_done?: number | null; m
 export const nextMove = (file: Pick<FileRow, "status" | "milestone_total">): "IN_PROGRESS" | "COMPLETED" | null =>
   file.status === "IN_PROGRESS" ? "COMPLETED" : file.status === "OPEN" && !file.milestone_total ? "IN_PROGRESS" : null;
 
-/** Every milestone is done: the file can be completed as it is. */
-export const isFinished = (file: FileRow) => Boolean(file.milestone_total) && file.milestone_left === 0;
-
 /**
- * Moving a file along its life, from the list and from the file itself.
- *
- * Starting a file is one click. Completing and cancelling are the end of it, so
- * the window that asks first reads the whole file (close-file-dialog.tsx).
+ * Moving a file along its life, from its own page. Every step asks first.
+ * Completing and cancelling are the end of it, so the window that asks reads the
+ * whole file (close-file-dialog.tsx).
  */
 export function useFileMoves(onMoved: () => void) {
   // Each step asks for its own right: the map is the one the route mounts.
@@ -38,6 +36,7 @@ export function useFileMoves(onMoved: () => void) {
   const [closing, setClosing] = React.useState<{ file: FileRow; to: "COMPLETED" | "CANCELLED" } | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [confirm, startQuestion] = useConfirm();
 
   async function move(file: FileRow, to: Move) {
     setError(null);
@@ -45,6 +44,13 @@ export function useFileMoves(onMoved: () => void) {
       setClosing({ file, to });
       return;
     }
+    const sure = await confirm({
+      title: tr("Start this file?"),
+      body: tv("{{ref}} goes from Open to In Progress.", { ref: file.ref }),
+      confirmLabel: tr("Start the File"),
+      cancelLabel: tr("Not Yet"),
+    });
+    if (!sure) return;
     setBusyId(file.dossier_id);
     try {
       await api.transitionDossier(file.dossier_id, to);
@@ -57,8 +63,10 @@ export function useFileMoves(onMoved: () => void) {
   }
 
   // `dialog` is the question itself: the screen that asks renders it.
-  const dialog = closing && (
+  const dialog = closing ? (
     <CloseFileDialog file={closing.file} to={closing.to} onClose={() => setClosing(null)} onClosed={onMoved} />
+  ) : (
+    startQuestion
   );
   return { mayMove, move, busyId, error, dialog };
 }

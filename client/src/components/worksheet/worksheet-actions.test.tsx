@@ -69,6 +69,14 @@ describe("the buttons of a worksheet", () => {
     expect(screen.getAllByRole("separator")).toHaveLength(2);
   });
 
+  it("opens a paper made on demand in the record's own window, where View always is", async () => {
+    const onView = vi.fn();
+    show({ paper: null, onView, change: { kind: "edit", onSelect: nothing } });
+    expect(offered()).toEqual(["View", "Edit"]);
+    await press("View");
+    expect(onView).toHaveBeenCalled();
+  });
+
   it("draws no three dots with nothing behind them", () => {
     show({ paper: null });
     expect(offered()).toEqual([]);
