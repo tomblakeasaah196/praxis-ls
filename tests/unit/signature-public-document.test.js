@@ -17,6 +17,7 @@ const templateSvc = require("../../src/modules/documents/template/template.servi
 const tokens = require("../../src/services/signatures/tokens");
 const presets = require("../../src/services/signatures/presets");
 const canonical = require("../../src/services/signatures/canonical");
+const otp = require("../../src/services/signatures/otp");
 
 /** A connection that records its statements. SAVEPOINT is refused outside BEGIN, as Postgres does. */
 function connection() {
@@ -36,6 +37,10 @@ function connection() {
 }
 
 const REQUEST = { request_id: "r1", entity_ref: "employment_contract:c1", doc_type: "EMPLOYMENT_CONTRACT", status: "SENT", content_hash: "h", document_vault_id: null, allowed_presets: ["DRAWN"] };
+
+/** The code this person was emailed, typed a moment ago. */
+const CODE = "123456";
+const typed = () => ({ otp_id: "o1", code_hash: otp.hashCode(CODE), attempts: 0, verified_at: new Date(), entity_ref: REQUEST.entity_ref, content_hash: REQUEST.content_hash });
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -85,7 +90,7 @@ describe("signing", () => {
     jest.spyOn(canonical, "build").mockReturnValue({ payload: {}, hash: "h", version: 2 });
     jest.spyOn(presets, "resolveMenu").mockResolvedValue([]);
     jest.spyOn(presets, "assertAllowed").mockReturnValue({ preset_code: "DRAWN", visual_mark: "DRAWN", assurance_level: "AES_OTP" });
-    jest.spyOn(repo, "latestOtp").mockResolvedValue({ otp_id: "o1", verified_at: "2026-12-22", entity_ref: REQUEST.entity_ref, content_hash: "h" });
+    jest.spyOn(repo, "latestOtp").mockResolvedValue(typed());
     jest.spyOn(sigRepo, "listByRef").mockResolvedValue([]);
     jest.spyOn(repo, "settleParty").mockResolvedValue({ ...party, status: "SIGNED" });
   });
@@ -94,7 +99,7 @@ describe("signing", () => {
     jest.spyOn(sigRepo, "insert").mockRejectedValue(new Error("the database went away"));
     const advanced = jest.spyOn(requests, "advance");
     const c = connection();
-    await expect(service.complete(c, { token: "t".repeat(40), presetCode: "DRAWN", markImageB64: "data:image/png;base64,AAAA" })).rejects.toThrow("went away");
+    await expect(service.complete(c, { token: "t".repeat(40), code: CODE, presetCode: "DRAWN", markImageB64: "data:image/png;base64,AAAA" })).rejects.toThrow("went away");
     expect(repo.settleParty).toHaveBeenCalled();
     expect(c.sql.indexOf("BEGIN")).toBeGreaterThanOrEqual(0);
     expect(c.sql[c.sql.length - 1]).toBe("ROLLBACK");
@@ -114,12 +119,12 @@ describe("comments written while signing", () => {
     jest.spyOn(canonical, "build").mockReturnValue({ payload: {}, hash: "h", version: 2 });
     jest.spyOn(presets, "resolveMenu").mockResolvedValue([]);
     jest.spyOn(presets, "assertAllowed").mockReturnValue({ preset_code: "STAMP", visual_mark: "STAMP", assurance_level: "AES_OTP" });
-    jest.spyOn(repo, "latestOtp").mockResolvedValue({ otp_id: "o1", verified_at: "2026-12-22", entity_ref: REQUEST.entity_ref, content_hash: request.content_hash });
+    jest.spyOn(repo, "latestOtp").mockResolvedValue(typed());
     jest.spyOn(sigRepo, "listByRef").mockResolvedValue([]);
     // Where this test stops reading: the words are saved with the mark, before this.
     jest.spyOn(sigRepo, "insert").mockRejectedValue(new Error("far enough"));
     const settled = jest.spyOn(repo, "settleParty").mockResolvedValue(party);
-    return { settled, done: service.complete(connection(), { token: "t".repeat(40), presetCode: "STAMP", comments: "One carton torn" }) };
+    return { settled, done: service.complete(connection(), { token: "t".repeat(40), code: CODE, presetCode: "STAMP", comments: "One carton torn" }) };
   };
 
   it("are saved with the signature", async () => {

@@ -25,6 +25,8 @@
  *   No passkey yet → one sheet: "Sign with Face ID" · [Set up Face ID]; on a
  *                    computer without one, "Sign with your phone" · [Use my
  *                    phone], which sets the passkey up ON the phone by QR.
+ *   Cancelled      → "Not Signed Yet": Try Again, or the password. Closing it
+ *                    is the no.
  *   Can't do it    → their login password (14800), and from there the
  *                    six-digit code, emailed, as the last resort.
  *
@@ -61,7 +63,7 @@ import {
 } from "@/lib/signing-proof";
 import * as signingWindow from "@/lib/signing-window";
 
-type Step = "setup" | "password" | "code" | null;
+type Step = "setup" | "again" | "password" | "code" | null;
 
 export type SigningProofOptions = {
   /** Skip the 5-minute window and ask for a proof now (My Signature changes). */
@@ -164,11 +166,13 @@ export function useSigningProof(): [
             else finish(r);
           } catch (e) {
             if (isPasskeyCancel(e)) {
-              // On a computer with its own fingerprint, a cancel is the person
-              // saying no. Without one, it is the phone declined or out of
-              // reach: their password comes next, the emailed code after it.
+              // The browser says the same thing for a person who changed their
+              // mind, a finger not read, and a passkey that is on another
+              // computer. So nothing is signed and the next way is one press
+              // away. Without a fingerprint here, it is the phone declined or
+              // out of reach: the password comes next, the emailed code after.
               if (phone.current) startPassword();
-              else finish(null);
+              else setStep("again");
             } else {
               setError(e instanceof Error ? e.message : String(e));
               setStep("setup");
@@ -179,6 +183,22 @@ export function useSigningProof(): [
     },
     [ceremony, finish, startPassword],
   );
+
+  /** The same prompt once more, after a cancel. */
+  async function again() {
+    if (!target.current) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await ceremony(target.current);
+      if (r === "none") setStep("setup");
+      else finish(r);
+    } catch (e) {
+      if (!isPasskeyCancel(e)) setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function setUp() {
     if (!target.current) return;
@@ -265,6 +285,24 @@ export function useSigningProof(): [
         ) : (
           <span className="sr-only">{tr("Passkey setup")}</span>
         )}
+      </Dialog>
+      <Dialog
+        open={step === "again"}
+        onClose={() => finish(null)}
+        title={tr("Not Signed Yet")}
+        description={tv("{{bio}} did not confirm it's you. Try again, or use your password.", { bio })}
+        footer={
+          <>
+            <Button type="button" variant="ghost" size="sm" icon={null} onClick={startPassword} disabled={busy}>
+              {tr("Use My Password")}
+            </Button>
+            <Button type="button" size="sm" onClick={() => void again()} loading={busy}>
+              {tr("Try Again")}
+            </Button>
+          </>
+        }
+      >
+        {error ? <p className="text-sm text-bad">{error}</p> : <span className="sr-only">{tr("Not Signed Yet")}</span>}
       </Dialog>
       <Dialog
         open={step === "password"}

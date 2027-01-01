@@ -112,6 +112,35 @@ describe("the CEO", () => {
   });
 });
 
+describe("a note without a planned date (DEL-18)", () => {
+  const ISSUED = { status: "ISSUED", ref: "DN-1", steps_left: [], allowed_transitions: ["DELIVERED", "CANCELLED"] };
+
+  it("says so in the question before it goes for approval", async () => {
+    const sent = vi.spyOn(api, "submitDeliveryNote").mockResolvedValue({ ...DRAFT, steps_left: [] } as never);
+    show({ steps_left: [] });
+    await userEvent.click(await screen.findByRole("button", { name: "Send for Approval" }));
+    const ask = await screen.findByRole("dialog");
+    expect(ask).toHaveTextContent("This note has no planned date: the client will not know when the goods should arrive. To add it, use the pencil first.");
+    expect(sent).not.toHaveBeenCalled();
+    await userEvent.click(within(ask).getByRole("button", { name: "Send for Approval" }));
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+  });
+
+  it("asks before it goes to the client, and says how the date is added", async () => {
+    show(ISSUED);
+    await userEvent.click(await screen.findByRole("button", { name: "Send to Client" }));
+    const ask = await screen.findByRole("dialog");
+    expect(ask).toHaveTextContent("Send it without a planned date?");
+    expect(ask).toHaveTextContent("To add the date, use the open padlock: the note is then approved again.");
+  });
+
+  it("says nothing of it when the date is there", async () => {
+    show({ steps_left: [], delivery_date: "2027-01-08" });
+    await userEvent.click(await screen.findByRole("button", { name: "Send for Approval" }));
+    expect(await screen.findByRole("dialog")).not.toHaveTextContent("planned date");
+  });
+});
+
 describe("the refusal of the server", () => {
   const refusal = (steps: string) =>
     new ApiError("STEPS_NOT_DONE", `These steps come before the goods leave and are not done yet: ${steps}. Finish them on the operations file, or ask the CEO to let this delivery note through.`, 422,

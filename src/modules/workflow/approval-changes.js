@@ -12,17 +12,21 @@
  *   lines     what was added, changed and removed, each { what, label, from, to }
  *   unchanged how many lines did not move
  *
- * A costing's lines are compared by its own rule (costing.rules `diffLines`), so
- * this and the costing's page never say two things. Null when it is the first
- * version, or when nobody kept the one before.
+ *   costing   the next version of a costing, in place of the three above: what its
+ *             own page says of it (costing.version.js `describe`), with the planned
+ *             cost before and now
+ *
+ * A costing opened again and changed in place is compared with the lines it was
+ * approved with, by its own rule (costing.rules `diffLines`), so this and its page
+ * never say two things. Null when it is the first version, or when nobody kept the
+ * one before.
  */
 "use strict";
 
 const { decimalsOf } = require("../../shared/finance/currency-decimals");
 const { diffLines, snapshotLines } = require("../costing/costing/costing.rules");
 const costings = require("../costing/costing/costing.repo");
-const costingVersions = require("../costing/costing/costing.version.repo");
-const { sinceRefusal } = require("../costing/costing/costing.version");
+const { describe, sinceRefusal } = require("../costing/costing/costing.version");
 const quotations = require("../commercial/quotation/quotation.repo");
 const papers = require("../vault/document_signature/signed_paper.repo");
 
@@ -50,10 +54,11 @@ async function ofCosting(client, id) {
   const sheet = await costings.get(client, id);
   if (!sheet) return null;
   const shape = { currency: sheet.currency, decimals: await decimalsOf(client, sheet.currency) };
-  const next = sheet.status === "APPROVED_LOCKED" ? await costingVersions.waiting(client, id) : null;
   const lines = await costings.listLines(client, id);
+  const next = await describe(client, sheet, lines, shape.decimals);
   if (next) {
-    return { reason: next.reason, by: next.requested_by_name, at: next.requested_at, shown: "IN_FORCE", ...compared(lines, next.lines || [], shape) };
+    const { currency, total, added, changed, removed, unchanged_count } = next;
+    return { reason: next.reason, by: next.requested_by, at: next.requested_at, shown: "IN_FORCE", costing: { currency, total, added, changed, removed, unchanged_count } };
   }
   // Opened again and changed in place: against the sheet as it was last approved.
   const last = await costings.latestSnapshot(client, id);

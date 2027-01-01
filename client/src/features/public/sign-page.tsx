@@ -25,9 +25,10 @@
  * 3. THE CARDS ARE THE VAULT'S CARDS. `SignatureCardGrid` is imported from
  *    `features/vault/signature-cards` — the same component the sender
  *    renders. Only the ways that are available are on the page (SIG-06).
- * 4. NOTHING SIGNS WITHOUT A VERIFIED CODE. Every completion path passes
- *    through the OTP (Q1, §1.5(b)) — the button does not exist until the code
- *    is verified, and the server refuses regardless of what the button does.
+ * 4. NOTHING SIGNS WITHOUT THE CODE. Every completion path passes through the
+ *    OTP (Q1, §1.5(b)): the button waits for it, the code goes with the
+ *    signature (SIG-35), and the server refuses regardless of what the button
+ *    does. It is kept in this page's memory: opened again, it asks for another.
  *
  * Three ways to sign (SET-02, 10/12/2026): the stamp, the DRAWN card, which
  * takes a drawing OR an uploaded picture of a signature (the same mark by two
@@ -42,7 +43,7 @@
 import * as React from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { holdLang } from "@/lib/i18n";
-import { tenant, tenantBlob } from "@/lib/api-client";
+import { ApiError, tenant, tenantBlob } from "@/lib/api-client";
 import { useBranding } from "@/app/branding/branding-context";
 import { DocumentPreview } from "@/components/document-preview";
 import { Button } from "@/components/ui/button";
@@ -105,7 +106,6 @@ type Payload = {
     attempts_remaining: number;
     resends_remaining: number;
     cooldown_until: string | null;
-    verified_at: string | null;
   } | null;
 };
 
@@ -254,6 +254,7 @@ export function SignPage() {
   const named = name.trim().length > 1;
   const [role, setRole] = React.useState("");
   const [code, setCode] = React.useState("");
+  /** `code` was accepted on this page, which signs with it. */
   const [verified, setVerified] = React.useState(false);
   const [preset, setPreset] = React.useState<string | null>(null);
   const [mark, setMark] = React.useState<string | null>(null);
@@ -307,7 +308,6 @@ export function SignPage() {
       setName((prev) => prev || r.signer.full_name);
       setRole((prev) => prev || r.signer.party_role || "");
       setPreset((prev) => prev ?? r.menu.default ?? null);
-      setVerified(Boolean(r.otp && r.otp.verified_at));
       // A link opened again says where it stands, not a form that would be refused.
       if (r.state === "SIGNED" || r.state === "DECLINED") setOutcome(r.state);
       setGone(r.state === "CLOSED" || r.state === "AMENDED" ? r.state : null);
@@ -348,6 +348,7 @@ export function SignPage() {
         // Who it is for: only somebody their company named may sign (SIG-23).
         method: "POST", body: { lang, full_name: name.trim() }, auth: false,
       });
+      setCode("");
       await load();
     });
 
@@ -358,6 +359,7 @@ export function SignPage() {
       await tenant(`/public/sign/${encodeURIComponent(token)}/verify`, {
         method: "POST", body: { code: typed }, auth: false,
       });
+      setCode(typed);
       setVerified(true);
     });
 
@@ -371,6 +373,7 @@ export function SignPage() {
           // rejects one rather than ignoring it, and there is no control here
           // that could produce it.
           body: {
+            code,
             preset_code: preset,
             full_name: name.trim(),
             party_role: role.trim(),
@@ -382,7 +385,15 @@ export function SignPage() {
           },
           auth: false,
         },
-      );
+      ).catch((e: unknown) => {
+        // It ran out, or is somebody else's: another one is asked for.
+        if (e instanceof ApiError && e.code.startsWith("OTP_")) {
+          setVerified(false);
+          setCode("");
+          void load();
+        }
+        throw e;
+      });
       setOutcome("SIGNED");
     });
 
@@ -568,7 +579,7 @@ export function SignPage() {
 
       {/* Rule 4 — nothing digital signs without the code. */}
       <section className="mt-6 space-y-3">
-        {!data.otp || !verified ? (
+        {!verified ? (
           <>
             {data.otp ? (
               <p className="text-sm">
@@ -600,7 +611,7 @@ export function SignPage() {
             ) : null}
           </>
         ) : (
-          <Callout tone="ok" title={c.verified}>{(data.otp && data.otp.sent_to) || data.signer.email_masked}</Callout>
+          <Callout tone="ok" title={c.verified}>{data.otp?.sent_to || data.signer.email_masked}</Callout>
         )}
       </section>
 

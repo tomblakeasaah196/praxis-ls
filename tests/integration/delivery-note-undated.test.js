@@ -64,7 +64,7 @@ d("a delivery note signed with no planned day (SIG-31, real Postgres)", () => {
   async function signsOnline(p) {
     await signing.sendOtp(c, { token: p.token, fullName: NAME });
     await signing.verifyOtp(c, { token: p.token, code: code() });
-    return signing.complete(c, { token: p.token, presetCode: "STAMP", fullName: NAME });
+    return signing.complete(c, { token: p.token, code: code(), presetCode: "STAMP", fullName: NAME });
   }
   /** As the note's own page, the link, and the page of the printed code read it. */
   async function reads(p) {

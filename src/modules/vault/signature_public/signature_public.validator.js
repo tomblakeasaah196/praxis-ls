@@ -44,6 +44,8 @@ const verifyBody = z
 
 const completeBody = z
   .object({
+    /** The code they were emailed, with the signature it proves (SIG-35). None to take the copy to sign by hand. */
+    code: z.string().regex(/^[0-9]{6}$/, "The code is six digits").optional(),
     preset_code: z.string().min(1).max(32),
     sign_reason: z.string().max(64).optional(),
     /** The signer's own name and role — claimed, and labelled as claimed. */

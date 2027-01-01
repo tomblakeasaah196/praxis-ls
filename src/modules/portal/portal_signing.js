@@ -17,9 +17,9 @@
  *              portal user as its one ON-FILE counterparty — their address is
  *              on file because the tenant invited it), dispatched without the
  *              email link (they are already here), and the code sent.
- *   sign     → the code verified, then `signature_public.complete`, which
- *              re-derives the document's hash — an offer edited since the code
- *              was sent is refused. The caller then moves the offer itself.
+ *   sign     → `signature_public.complete` with the code, which re-derives the
+ *              document's hash (an offer edited since the code was sent is
+ *              refused) and checks the code. The caller then moves the offer itself.
  *
  * The party's signing token never reaches the browser: each step mints a
  * fresh one server-side (`remintSignToken`) and hands it to the public
@@ -224,8 +224,19 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
   }
 
   /**
-   * Verify the code, then sign. The order is the programme's: the code is
-   * checked against THIS payload, and `complete` re-derives the hash.
+   * The code on its own, for a caller whose whole step is one transaction
+   * (SIG-35): a wrong one is counted before it opens, so that what undoes the
+   * step does not undo the count. `sign` takes the same code after it.
+   */
+  async function check(c, { id, me, code, ip = null, userAgent = null }) {
+    const party = await openParty(c, { id, email: me.email });
+    if (!party) throw new AppError("SIGNING_NOT_STARTED", "Start signing first", 409);
+    await signing.verifyOtp(c, { token: await tokenFor(c, party.party_id), code, again: true, ip, userAgent });
+  }
+
+  /**
+   * Sign, with the code (SIG-35). The order is the programme's: `complete`
+   * re-derives the hash, then checks the code against THIS payload.
    * Returns the programme's result and `by`, who signed it: the caller moves
    * the offer in their name.
    */
@@ -234,9 +245,8 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
     const party = await openParty(c, { id, email: me.email });
     if (!party) throw new AppError("SIGNING_NOT_STARTED", "Start signing first", 409);
     const token = await tokenFor(c, party.party_id);
-    await signing.verifyOtp(c, { token, code, ip, userAgent });
     const signed = await signing.complete(c, {
-      token, presetCode, fullName, partyRole, markImageB64, ip, userAgent, lang: langOf(lang), origin, slug,
+      token, code, presetCode, fullName, partyRole, markImageB64, ip, userAgent, lang: langOf(lang), origin, slug,
     });
     if (!signed || signed.signed !== true) {
       throw new AppError("SIGNING_INCOMPLETE", "The signature could not be completed", 409);
@@ -276,7 +286,7 @@ function signingKit({ docType, refOf, senderOf, namesOf = null }) {
     return done.by;
   }
 
-  return { docType, DIGITAL, digitalCards, signatureOf, openParty, mustBeListed, start, resend, sign, startDecline, decline };
+  return { docType, DIGITAL, digitalCards, signatureOf, openParty, mustBeListed, start, resend, check, sign, startDecline, decline };
 }
 
 /** The DECLINE vocabulary — one list wherever a client said no. */

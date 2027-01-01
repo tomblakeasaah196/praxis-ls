@@ -21,6 +21,7 @@ export function usePaperApproval({
   withdraw,
   issue,
   asks = true,
+  caution = "",
   onDone,
 }: {
   kind: PaperKind;
@@ -30,6 +31,8 @@ export function usePaperApproval({
   issue: (id: string) => Promise<Paper>;
   /** Whether a chain applies. Without one nobody is asked: it is approved at once, and the question says so. */
   asks?: boolean | null;
+  /** What the paper lacks, said in the same question before it goes. */
+  caution?: string;
   onDone: () => void;
 }) {
   const toast = useToast();
@@ -56,13 +59,14 @@ export function usePaperApproval({
     /** Render it once on the page: the questions open in it. */
     dialog,
     async onSubmit() {
+      const body = (what: string) => [what, caution].filter(Boolean).join(" ");
       const ok = await confirm(asks === false ? {
         title: paperWord(kind, "issueTitle"),
-        body: paperWord(kind, "noChain"),
+        body: body(paperWord(kind, "noChain")),
         confirmLabel: paperWord(kind, "issueLabel"),
       } : {
         title: paperWord(kind, "submitTitle"),
-        body: tr("It goes to the approval chain and is locked while it waits. Once approved, you can send it to the client."),
+        body: body(tr("It goes to the approval chain and is locked while it waits. Once approved, you can send it to the client.")),
         confirmLabel: tr("Send for Approval"),
       });
       // With no chain switched on, a paper is approved as it stands.

@@ -20,8 +20,8 @@
  *    person's own address, wherever the link itself was sent.
  *
  * 2. EVERY COMPLETION PASSES THROUGH VERIFICATION (Q1, §1.5(b)). STAMP and
- *    DRAWN both require a verified OTP before `/complete` will accept, with no
- *    threshold and no setting that disables it. The database says so too —
+ *    DRAWN both take the emailed code with the signature itself (SIG-35), with
+ *    no threshold and no setting that disables it. The database says so too —
  *    `ck_sig_external_verified` in 10771 — so a future endpoint cannot get it
  *    wrong either.
  *
@@ -313,8 +313,9 @@ async function resolve(client, { token, lang = null, markViewed = true, env = "l
     // The copy they sent back: we are checking it, or we could not use it and why (SIG-27).
     copy: onPaper ? await copies().standing(client, party.party_id) : null,
     decline_reasons: declineReasons,
-    // A code sent to refuse is not one to sign with: the page asks for another.
-    otp: otp.present(challenge && challenge.content_hash === boundTo(request) ? challenge : null),
+    // Only a code still to be typed (SIG-35): one already accepted is known to the page it was typed
+    // on, and one sent to refuse is not one to sign with. For both, the page asks for another.
+    otp: otp.present(challenge && !challenge.verified_at && challenge.content_hash === boundTo(request) ? challenge : null),
   };
 }
 
@@ -408,27 +409,37 @@ async function sendOtp(client, { token, lang = null, tenantName = "", fullName =
 }
 
 /** Verify the code. Returns the challenge's public shape; never the code. */
-async function verifyOtp(client, { token, code, ip = null, userAgent = null }) {
+async function verifyOtp(client, { token, code, again = false, ip = null, userAgent = null }) {
   const { party, request } = await resolveToken(client, token);
   assertSignable(party, request);
+  return otp.present(await codeToSign(client, { party, request, code, again, ip, userAgent }));
+}
 
+/**
+ * The code to sign with, checked. `again` is the signature itself (SIG-35):
+ * the page may have had it checked as it was typed, before the mark was drawn.
+ */
+async function codeToSign(client, { party, request, code, again = false, ip = null, userAgent = null }) {
+  const before = await repo.latestOtp(client, { partyId: party.party_id });
   const row = await otp.verify(repo, client, {
     partyId: party.party_id,
     entityRef: request.entity_ref,
     contentHash: request.content_hash,
     code,
+    again,
   });
 
   // §3.13: captured at the moment of OTP VERIFICATION — not page load, not
   // request creation. The evidentiary claim is about the act of signing.
-  await audit(client, {
-    actorUserId: null, action: "document_signature.otp_verified", moduleKey: events.MODULE,
-    entityRef: request.entity_ref,
-    after: { request_id: request.request_id, party_id: party.party_id, otp_id: row.otp_id, user_agent: userAgent },
-    ip,
-  });
-
-  return otp.present(row);
+  if (!(before && before.verified_at)) {
+    await audit(client, {
+      actorUserId: null, action: "document_signature.otp_verified", moduleKey: events.MODULE,
+      entityRef: request.entity_ref,
+      after: { request_id: request.request_id, party_id: party.party_id, otp_id: row.otp_id, user_agent: userAgent },
+      ip,
+    });
+  }
+  return row;
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -477,7 +488,7 @@ async function cleanUploadedMark(markImageB64, language) {
  */
 async function complete(client, opts) {
   const {
-    token, presetCode, signReason = null, markImageB64 = null, markSource = "DRAWN",
+    token, code = null, presetCode, signReason = null, markImageB64 = null, markSource = "DRAWN",
     fullName = null, partyRole = null, comments = null,
     ip = null, userAgent = null, lang = null, sendEmail = null, origin = null,
   } = opts;
@@ -529,13 +540,11 @@ async function complete(client, opts) {
   // what makes them true. It runs after the paper branch above because the
   // paper card settles out of band, and that ordering is asserted by the
   // wiring test, so it cannot drift back.
-
-  const challenge = await repo.latestOtp(client, { partyId: party.party_id });
-  const verified = challenge
-    && challenge.verified_at
-    && challenge.entity_ref === request.entity_ref
-    && challenge.content_hash === request.content_hash;
-  if (!verified) {
+  //
+  // THE CODE COMES WITH THE SIGNATURE (SIG-35), as it does to refuse (SIG-30):
+  // it is checked here, in the call it proves, against the same record, the
+  // same five attempts and its time.
+  if (!code) {
     throw new AppError(
       "OTP_REQUIRED",
       "Enter the code we emailed you before signing.",
@@ -543,6 +552,7 @@ async function complete(client, opts) {
       { party_id: party.party_id },
     );
   }
+  const challenge = await codeToSign(client, { party, request, code, again: true, ip, userAgent });
   // The person the code was sent to is the person who signs: another name on
   // the list asks for a code of their own.
   const person = await listedPerson(client, { party, request, fullName });

@@ -12,7 +12,9 @@ import * as React from "react";
 import { useParams } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
 import { tr, tv } from "@/lib/i18n";
+import { ApiError } from "@/lib/api-client";
 import { dateTimeFmt } from "@/lib/format";
+import { errText } from "@/lib/use-resource";
 import { Dialog } from "@/components/ui/dialog";
 import { Panel } from "@/components/ui/panel";
 import { Callout } from "@/components/ui/callout";
@@ -35,6 +37,9 @@ import { TranscriptSection } from "./transcript-section";
 export const CALLS_PATH = "/comms/calls";
 
 /** What the person called reads about the caller's summary (C8). */
+/** A link that leads to no call: an id that is not one, or a call that is not there. */
+const isNoSuch = (e: unknown) => e instanceof ApiError && [404, 422].includes(e.status);
+
 function calleeSummaryLine(status: Call["draft_status"]): string {
   if (status === "SENT") return tr("The summary was sent to your conversation.");
   if (status === "DISCARDED") return tr("The caller chose not to send a summary.");
@@ -49,7 +54,7 @@ export function CallRecord({ callId, variant }: { callId: string; variant: "page
     setError(null);
     api.getCall(callId)
       .then(setCall)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : tr("This call could not be loaded.")));
+      .catch((e: unknown) => setError(isNoSuch(e) ? tr("Nothing has this address. Check the link, or open the record from its list.") : errText(e)));
   }, [callId]);
 
   React.useEffect(() => {

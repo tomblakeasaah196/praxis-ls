@@ -1080,12 +1080,12 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
         },
         [`/portal/client/quotations/${Q}/sign/complete`]: (init?: RequestInit) => {
           completed.push(JSON.parse(String(init?.body)));
-          return [200, { data: { accepted: true, signature: null } }];
+          return completed.length === 1 ? [422, { error: { code: "OTP_INVALID", message: "x" } }] : [200, { data: { accepted: true, signature: null } }];
         },
       }),
     );
     sessionStorage.setItem("praxis.portal.token", "tok");
-    const { findByText, findByRole, findByLabelText, getByRole, getByLabelText } = await mount(`/portal/quotations/${Q}`);
+    const { findByText, findByRole, findByLabelText, getByRole, getByLabelText, queryByText } = await mount(`/portal/quotations/${Q}`);
     await findByText("Port charges");
     fireEvent.click(getByRole("button", { name: en.answer.acceptSign }));
     // Only somebody their company named signs (SIG-23): refused, the sheet stays on the name.
@@ -1096,13 +1096,21 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     fireEvent.click(getByRole("button", { name: en.answer.sign.sendCode }));
     await findByText(en.answer.sign.sentTo.replace("{{email}}", "m***@acme.cm"));
     expect(started).toEqual([{ full_name: "Somebody Else" }, { full_name: "Marie Nguema" }]);
-    fireEvent.change(getByLabelText(en.signin.digit.replace("{{n}}", "1")), { target: { value: "123456" } });
-    fireEvent.click(getByRole("button", { name: en.common.next }));
+    const type = (code: string) => {
+      fireEvent.change(getByLabelText(en.signin.digit.replace("{{n}}", "1")), { target: { value: code } });
+      fireEvent.click(getByRole("button", { name: en.common.next }));
+    };
+    type("999999");
+    fireEvent.click(await findByRole("button", { name: en.answer.sign.submit }));
+    // A wrong code comes back to its step with the reason, which goes with the next one.
+    await findByText(en.err.OTP_INVALID);
+    type("123456");
     // Signing a quotation says it accepts THIS quotation.
     await findByText(en.offer.signAgree);
+    expect(queryByText(en.err.OTP_INVALID)).toBeNull();
     fireEvent.click(await findByRole("button", { name: en.answer.sign.submit }));
-    await waitFor(() => expect(completed).toHaveLength(1));
-    expect(completed[0]).toMatchObject({ code: "123456", preset_code: "STAMP", full_name: "Marie Nguema" });
+    await waitFor(() => expect(completed).toHaveLength(2));
+    expect(completed[1]).toMatchObject({ code: "123456", preset_code: "STAMP", full_name: "Marie Nguema" });
   });
 
   it("declines with the name and the code, as it accepts (SIG-30); by the reason alone where accepting is not signing", async () => {

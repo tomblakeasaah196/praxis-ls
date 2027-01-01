@@ -136,7 +136,7 @@ d("whose turn it is on a signing request", () => {
 
     await publicService.sendOtp(c, { token, fullName: "Peter Example" });
     await publicService.verifyOtp(c, { token, code: codes.at(-1) });
-    await publicService.complete(c, { token, presetCode: "STAMP", fullName: "Peter Example" });
+    await publicService.complete(c, { token, code: codes.at(-1), presetCode: "STAMP", fullName: "Peter Example" });
     const { rows } = await c.query("SELECT status FROM signature_print_job WHERE party_id = $1", [party.party_id]);
     expect(rows).toEqual([{ status: "VOIDED" }]);
     expect((await publicService.resolve(c, { token })).paper).toBe(false);

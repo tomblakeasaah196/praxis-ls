@@ -1128,7 +1128,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.sign.messageFrom","sign","Message From","Message","Message"],
   ["site.sign.nameHint","sign","Name Hint","As it will read on the document.","Tel qu’il figurera sur le document."],
   ["site.sign.noWay","sign","No Way","This document cannot be signed online right now. Reply to the email this link came in and the team will help you.","Ce document ne peut pas être signé en ligne pour le moment. Répondez à l’e-mail qui contenait ce lien et l’équipe vous aidera."],
-  ["site.sign.padFailed","sign","Pad Failed","Your code is accepted, but the signature area did not open. Check your connection, then try again. You will not need a new code.","Votre code est accepté, mais la zone de signature ne s’est pas ouverte. Vérifiez votre connexion, puis réessayez. Un nouveau code ne sera pas nécessaire."],
+  ["site.sign.padFailed","sign","Pad Failed","Your code is accepted, but the signature area did not open. Check your connection, then try again. If the page starts again, ask for a new code.","Votre code est accepté, mais la zone de signature ne s’est pas ouverte. Vérifiez votre connexion, puis réessayez. Si la page recommence, demandez un nouveau code."],
   ["site.sign.padWait","sign","Pad Wait","Your code is accepted. The signature area is opening.","Votre code est accepté. La zone de signature s’ouvre."],
   ["site.sign.paperBody","sign","Paper Body","Print the document and sign it by hand. Then send a scan or a photo of every page from here.","Imprimez le document et signez-le à la main. Envoyez ensuite d’ici un scan ou une photo de chaque page."],
   ["site.sign.paperChosen","sign","Paper Chosen","You chose to sign on paper.","Vous avez choisi de signer sur papier."],

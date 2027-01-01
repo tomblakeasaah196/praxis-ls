@@ -348,8 +348,14 @@ describe("the costing worksheet", () => {
 describe("the next version of an approved costing (15872)", () => {
   const next = {
     costing_version_id: "v-1", reason: "The gate-out moved", requested_at: "2026-12-26T10:00:00Z", requested_by: "Marie Atangana", total_ttc: 1_500_000,
-    added: [], removed: [], unchanged_count: 13, before_ht: 1_000_000, after_ht: 1_141_580, delta_ht: 141_580, delta_percent: 14.16, has_changes: true,
-    changed: [{ key: "di-dem|-", label: "Demurrage", qty: 1, unit_cost: 161_580, is_disbursement: true, amount: 161_580, was_amount: 20_000, delta: 141_580 }],
+    currency: "XAF", total: { from: 1_119_250, to: 433_068 }, added: [], removed: [], unchanged_count: 13,
+    changed: [
+      {
+        key: "di-dem|-", label: "Demurrage", qty: 1, unit_cost: 161_580, is_disbursement: true, amount: 161_580, was_amount: 20_000, delta: 141_580,
+        was: { qty: 1, unit_cost: 20_000, amount: 20_000, supplier_vat: 3_850, is_disbursement: true },
+        is: { qty: 1, unit_cost: 161_580, amount: 161_580, supplier_vat: 31_104, is_disbursement: true },
+      },
+    ],
     // The sheet as it would be: the demurrage dearer, storage added, the ocean freight gone.
     lines: [
       {
@@ -373,6 +379,10 @@ describe("the next version of an approved costing (15872)", () => {
     expect(screen.getByText("The gate-out moved")).toBeVisible();
     expect(screen.getByText(/Proposed by Marie Atangana/)).toBeVisible();
     expect(screen.getByText("20,000 XAF → 161,580 XAF")).toBeVisible();
+    // CST-39: the one total of a costing, as the top of the sheet has it, and the supplier's VAT no amount shows.
+    const box = screen.getByRole("heading", { name: "New Version" }).closest<HTMLElement>(".p-5")!;
+    expect(box).toHaveTextContent(/Planned Cost1,119,250 XAF → 433,068 XAF-686,182 XAF \(-61\.31%\)/);
+    expect(box).toHaveTextContent(/Supplier's VAT was 3,850.*13 lines unchanged/);
     // It is still the approved costing, and it is not reopened under the decision.
     expect(screen.getByText("Approved", { selector: ".status" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Request Unlock/ })).toBeNull();
@@ -388,8 +398,9 @@ describe("the next version of an approved costing (15872)", () => {
     expect(screen.queryByText("Ocean Freight")).toBeNull();
     for (const words of ["Quantity was 1", "Unit cost was 100,000", "Supplier's VAT was 19,250"]) expect(screen.getByText(words)).toBeVisible();
     // The planned cost, and the total beside the number, are those being decided.
-    expect(said()).toContain("433,068 XAF");
-    expect(said()).not.toContain("1,119,250");
+    expect(said()).toContain("Total 433,068 XAF");
+    expect(said()).toContain("433,068 XAFPlanned Cost");
+    expect(said()).not.toMatch(/Total 1,119,250|1,119,250 XAFPlanned Cost/);
   });
 
   it("switches to the costing in use, where a line the version takes away says so", async () => {
@@ -399,8 +410,9 @@ describe("the next version of an approved costing (15872)", () => {
     expect(gone).toBeVisible();
     expect(screen.getByText("Ocean Freight")).toBeVisible();
     expect(screen.queryByText("Port Storage")).toBeNull();
-    expect(container.textContent).toContain("1,119,250 XAF");
-    expect(container.textContent).not.toContain("433,068");
+    expect(container.textContent).toContain("Total 1,119,250 XAF");
+    expect(container.textContent).toContain("1,119,250 XAFPlanned Cost");
+    expect(container.textContent).not.toMatch(/Total 433,068|433,068 XAFPlanned Cost/);
     fireEvent.click(screen.getByRole("radio", { name: "New Version" }));
     expect(await screen.findByText("Port Storage")).toBeVisible();
   });

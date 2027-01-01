@@ -197,6 +197,7 @@ d("a costing sent back by its approver (real Postgres)", () => {
   async function refusedOnce(lines = REFUSED) {
     const { id } = await submitted();
     await move(id, "REJECT", boss, { reason: "Not these lines." });
+    await anHourLater(id);
     await costings.updateDraft(c, { id, lines, patch: { remarks: "Two trucks" }, actor: officer });
     await move(id, "SUBMIT_APPROVAL");
     await move(id, "REJECT", boss, { reason: WHY });

@@ -112,6 +112,7 @@ module.exports = {
     const b = req.body;
     const data = await within(req, (c) => service.complete(c, {
       token: token(req),
+      code: b.code || null,
       presetCode: b.preset_code,
       signReason: b.sign_reason || null,
       markImageB64: b.mark_image_b64 || null,

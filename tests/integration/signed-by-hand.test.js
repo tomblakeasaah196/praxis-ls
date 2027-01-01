@@ -225,7 +225,7 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
     await signing.sendCopy(c, { token: p.token, file: photo("page 2.png"), slug: "citenant", fullName, code });
     // Half an hour later it is nobody's pass any more.
     await c.query("UPDATE signature_otp SET verified_at = now() - interval '31 minutes' WHERE party_id = $1 AND verified_at IS NOT NULL", [p.party]);
-    expect(await tries({ fullName, code })).toBe("OTP_NOT_ISSUED");
+    expect(await tries({ fullName, code })).toBe("OTP_EXPIRED");
     expect((await waiting(p)).files.map((f) => f.name)).toEqual(["signed.png", "page 2.png"]);
     expect((await told()).at(-1).title).toMatch(/^Diana Example sent back the signed copy/);
     expect((await one("SELECT after_json AS after FROM immutable_ledger WHERE entity_ref = $1 AND action = 'document_signature.scanned_returned' LIMIT 1", [p.ref])).after)
@@ -316,8 +316,7 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
     mails.length = 0;
     await later();
     await signing.sendOtp(c, { token: p.token, fullName: "Paul Example" });
-    await signing.verifyOtp(c, { token: p.token, code: String(mails[0].text).match(/^\d{6}$/m)[0] });
-    await signing.complete(c, { token: p.token, presetCode: "STAMP", fullName: "Paul Example" });
+    await signing.complete(c, { token: p.token, code: codeIn(mails[0]), presetCode: "STAMP", fullName: "Paul Example" });
     expect(await statusOf(p)).toBe("SIGNED");
     expect(await waiting(p)).toBeNull();
     expect((await refuses(copies.confirm(c, { ingestId: copy.ingest_id, actor: ours }))).code).toBe("COPY_ANSWERED");

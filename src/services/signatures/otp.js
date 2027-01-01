@@ -45,7 +45,7 @@ const OTP = Object.freeze({
   COOLDOWN_MINUTES: 30,
 });
 
-/** How long a code already accepted covers the next pages of one signed copy (`again` in `verify`). Nothing else uses it. */
+/** How long a code already accepted is accepted again (`again` in `verify`): to sign with it, and for the pages of one signed copy. */
 const AGAIN_MINUTES = 30;
 
 /**
@@ -176,15 +176,19 @@ async function issue(repo, client, { partyId = null, userId = null, entityRef, c
  * signer who cannot proceed needs to know to ask for a new code rather than
  * keep guessing.
  *
- * `again`: the pages of a copy signed by hand go up one file at a time under
- * one code (SIG-33), so a code accepted a moment ago is accepted again. It is
- * still typed each time, and a wrong one still counts against the same five.
+ * `again`: a code accepted a moment ago is accepted again. Whoever signs types
+ * it before they draw, and it comes with the signature too (SIG-35); the pages
+ * of a copy signed by hand go up one file at a time under one code (SIG-33).
+ * It is sent each time, and a wrong one still counts against the same five.
  */
 async function verify(repo, client, { partyId = null, userId = null, entityRef, contentHash, code, again = false }) {
   const row = await repo.latestOtp(client, { partyId, userId });
   const open = Boolean(again && row && row.verified_at)
     && !isPast(new Date(row.verified_at).getTime() + AGAIN_MINUTES * 60_000);
 
+  if (again && row && row.verified_at && !open) {
+    throw new AppError("OTP_EXPIRED", "That code has expired. Request a new one.", 410);
+  }
   if (!row || (row.verified_at && !open)) {
     throw new AppError("OTP_NOT_ISSUED", "Request a code before entering one.", 409);
   }
@@ -209,7 +213,11 @@ async function verify(repo, client, { partyId = null, userId = null, entityRef, 
     throw new AppError("OTP_INVALID", "That code is not correct.", 422, { attempts_remaining: left });
   }
 
-  return open ? row : repo.markOtpVerified(client, row.otp_id);
+  if (open) return row;
+  const accepted = await repo.markOtpVerified(client, row.otp_id);
+  // Sent twice at the same moment: the first one has it.
+  if (!accepted) throw new AppError("OTP_NOT_ISSUED", "Request a code before entering one.", 409);
+  return accepted;
 }
 
 /** What the signing page may show about a challenge. Never the code, never the hash. */

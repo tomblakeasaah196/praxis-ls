@@ -33,10 +33,14 @@ export function useStep(explain: (e: unknown) => Refusal, onStale: () => void, o
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const [note, setNote] = React.useState("");
-  async function run(fn: () => Promise<void>) {
-    setBusy(true);
+  /** What was said about the last press goes with the next step. */
+  const clear = () => {
     setError("");
     setNote("");
+  };
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    clear();
     try {
       await fn();
     } catch (e) {
@@ -54,5 +58,5 @@ export function useStep(explain: (e: unknown) => Refusal, onStale: () => void, o
       {error ? <p role="alert" className="text-sm font-medium text-[rgb(var(--bad))]">{error}</p> : null}
     </>
   );
-  return { busy, run, setNote, says };
+  return { busy, run, clear, setNote, says };
 }

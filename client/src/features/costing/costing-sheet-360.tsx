@@ -98,7 +98,7 @@ import {
 } from "./costing-model";
 import { SuggestDialog } from "./costing-suggest";
 import { stoppedWords } from "@/lib/costing-request-api";
-import { ChangedLines, Corrected } from "./costing-changes";
+import { ChangedLines, Corrected, VersionChanges } from "./costing-changes";
 import { CostingActions } from "./costing-actions";
 import { costingStep, costingTurn, useCostingApproval } from "./use-costing-approval";
 import { useCan } from "@/lib/route-access";
@@ -116,22 +116,13 @@ const tone = (s?: string | null): Tone => TONES[String(s || "")] || "mute";
 
 /* ── The amendment block ───────────────────────────────────────────────────── */
 
-/** What moved since the last approval, or in the version that waits. */
-function AmendmentBlock({
-  a,
-  currency,
-  title,
-  children,
-}: {
-  a: Omit<api.CostingAmendment, "since_revision" | "approved_at">;
-  currency: string;
-  title: string;
-  /** What is said above the lines: which revision, or why it changes. */
-  children: React.ReactNode;
-}) {
+/** What moved since the last approval, in a costing opened again. */
+function AmendmentBlock({ a, currency }: { a: api.CostingAmendment; currency: string }) {
   return (
-    <Panel title={title}>
-      {children}
+    <Panel title={tr("Changed Since It Was Approved")}>
+      <p className="micro mb-2">
+        {tv("Revision {{n}}, approved {{date}}", { n: a.since_revision, date: dateFmt(a.approved_at) })}
+      </p>
       <ChangedLines a={a} currency={currency} />
       <div className="mt-2 flex flex-wrap items-baseline gap-3 border-t pt-2">
         <span className="micro">{unchangedWords(a.unchanged_count)}</span>
@@ -721,14 +712,18 @@ export function CostingSheet360({
           <Callout tone="info" title={tr("A new version of this costing is waiting for approval")}>
             {turn} {tr("The approved costing stays in use until it is decided.")}
           </Callout>
-          <AmendmentBlock a={next} currency={ccy} title={tr("New Version")}>
+          <Panel
+            title={tr("New Version")}
+            about={tr("Compared with the costing in use. The total is its planned cost. The amount of a line is before VAT.")}
+          >
             <p className="mb-1 text-sm text-foreground">{next.reason}</p>
             <p className="micro mb-2">
               {next.requested_by
                 ? tv("Proposed by {{name}} on {{date}}", { name: next.requested_by, date: dateFmt(next.requested_at) })
                 : tv("Proposed on {{date}}", { date: dateFmt(next.requested_at) })}
             </p>
-          </AmendmentBlock>
+            <VersionChanges next={next} />
+          </Panel>
         </>
       )}
 
@@ -748,13 +743,7 @@ export function CostingSheet360({
         </Panel>
       )}
 
-      {c.amendment && (
-        <AmendmentBlock a={c.amendment} currency={ccy} title={tr("Changed Since It Was Approved")}>
-          <p className="micro mb-2">
-            {tv("Revision {{n}}, approved {{date}}", { n: c.amendment.since_revision, date: dateFmt(c.amendment.approved_at) })}
-          </p>
-        </AmendmentBlock>
-      )}
+      {c.amendment && <AmendmentBlock a={c.amendment} currency={ccy} />}
 
       {/* The SSDC. A pricer prices the SHIPMENT, not a list of codes — and an
           approved sheet shows what it was approved WITH, not what the file says

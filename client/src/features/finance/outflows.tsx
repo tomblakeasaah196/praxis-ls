@@ -491,7 +491,13 @@ export function OutflowsPage() {
             ))}
           </Select>
         </Field>
-        <SearchField value={q} onChange={setQ} label={tr("Search Outflows")} className="self-end" />
+        <SearchField
+          value={q}
+          onChange={setQ}
+          label={tr("Search Outflows")}
+          placeholder={tr("Payee, number or file…")}
+          className="self-end"
+        />
       </div>
 
       {(byMonth || bySub) && (

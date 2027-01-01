@@ -97,6 +97,9 @@ const body = (schema) => part("body", schema, "body");
 const query = (schema) => part("query", schema, "query parameters");
 const params = (schema) => part("params", schema, "path parameters");
 
+/** What a person reads when a link leads to no record. The message itself: many pages show nothing else. */
+const NO_SUCH_ADDRESS = "Nothing has this address. Check the link, or open the record from its list.";
+
 /**
  * F-16, consequence 2. Reject a path id that cannot possibly address a row,
  * before it reaches Postgres.
@@ -117,7 +120,7 @@ const params = (schema) => part("params", schema, "path parameters");
 function idParamGuard(req, _res, next, value, name) {
   if (UUID_RE.test(value) || DIGITS_RE.test(value)) return next();
   return next(
-    invalid("Invalid path parameters", { [name]: ["Nothing has this address. Check the link, or open the record from its list."] }),
+    invalid(NO_SUCH_ADDRESS, { [name]: [NO_SUCH_ADDRESS] }),
   );
 }
 

@@ -24,6 +24,7 @@ import { useNavigate } from "react-router-dom";
 import { deliveryProof, transitionActions } from "@praxis/shared";
 import { WorksheetActions, type WorksheetStep } from "@/components/worksheet";
 import { SendForSignatureModal, SignatureChainOnRecord, SignaturesOnRecord, SignDocumentModal } from "@/features/vault/sign-document";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { useCan, useCanMove, useCanOpenRoute } from "@/lib/route-access";
@@ -62,6 +63,7 @@ export function NoteActions({
   const navigate = useNavigate();
   const [open, setOpen] = React.useState<Open | null>(null);
   const close = () => setOpen(null);
+  const [confirm, confirmDialog] = useConfirm();
   const approval = usePaperApproval({
     kind: "DELIVERY_NOTE",
     id,
@@ -69,6 +71,7 @@ export function NoteActions({
     withdraw: api.withdrawDeliveryNote,
     issue: api.issueDeliveryNote,
     asks: note.approval_chain,
+    caution: note.delivery_date ? "" : tr("This note has no planned date: the client will not know when the goods should arrive. To add it, use the pencil first."),
     onDone: onChanged,
   });
 
@@ -102,6 +105,17 @@ export function NoteActions({
   const mayCorrect = can("approve") && !over && becomesNextVersion(note);
   const maySend = can("create") && numbered && !unsigned;
 
+  /** A note that does not say when the goods come leaves only once somebody says so (DEL-18). */
+  const toClient = async (how: Open) => {
+    const ok = note.delivery_date || out || (await confirm({
+      title: tr("Send it without a planned date?"),
+      body: tr("The client will not know when the goods should arrive. To add the date, use the open padlock: the note is then approved again."),
+      confirmLabel: tr("Send Without a Date"),
+      cancelLabel: tr("Go Back"),
+    }));
+    if (ok) setOpen(how);
+  };
+
   /** The client said why: nobody types it again. */
   const correct = () => onEdit((refusal?.reason || tr("The client refused to sign.")).slice(0, 500));
 
@@ -121,7 +135,7 @@ export function NoteActions({
   } else if (toCorrect) {
     next = { label: tr("Correct the Note"), onSelect: correct };
   } else if (status === "ISSUED" && maySend && !out) {
-    next = { label: tr("Send to Client"), onSelect: () => setOpen("send") };
+    next = { label: tr("Send to Client"), onSelect: () => void toClient("send") };
   } else if (status === "ISSUED" && onPaper) {
     // The goods are on their way. Signed online it comes back by itself; on the
     // driver's copy somebody records it.
@@ -152,7 +166,7 @@ export function NoteActions({
         maySend && (out || refusal || status !== "ISSUED") && { label: delivered && !toSign ? tr("Send the Signed Copy") : out ? tr("Send Again") : tr("Send to Client"), onSelect: () => setOpen("send") },
         onPaper && !paperIsNext && { label: tr("Confirm Delivery"), onSelect: () => setOpen("deliver") },
         mayAddCopy && !toSign && { label: tr("Client Signed on Paper"), onSelect: () => setOpen("copy") },
-        ((status === "ISSUED" && !unsigned) || toSign) && canSign("create") && { label: tr("Send for Signature"), onSelect: () => setOpen("request") },
+        ((status === "ISSUED" && !unsigned) || toSign) && canSign("create") && { label: tr("Send for Signature"), onSelect: () => (status === "ISSUED" ? void toClient("request") : setOpen("request")) },
       ]}
       onHistory={() => setOpen("history")}
       destructive={[may("CANCELLED") && !pending && { label: paperWord("DELIVERY_NOTE", "cancelLabel"), onSelect: () => setOpen("cancel") }]}
@@ -160,6 +174,7 @@ export function NoteActions({
       onChanged={onChanged}
     >
       {approval.dialog}
+      {confirmDialog}
       {open === "history" ? (
         <PaperHistoryDialog title={tr("Delivery Note History")} load={() => api.deliveryNoteHistory(id)} onClose={close}>
           <SignatureChainOnRecord entityRef={entityRef} title={tr("Out for Signature")} />

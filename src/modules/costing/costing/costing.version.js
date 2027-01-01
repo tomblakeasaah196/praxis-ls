@@ -171,6 +171,7 @@ async function decide(client, { before, version, to, actor = {}, viaChain = fals
 /**
  * What the sheet says about the version that waits: why, by whom, and the whole
  * sheet as approving it would write it, each line with what changes on it (CST-18).
+ * `total` is the planned cost in use and the one it would be: one total everywhere.
  */
 async function describe(client, costing, lines, decimals) {
   if (costing.status !== "APPROVED_LOCKED") return null;
@@ -178,16 +179,18 @@ async function describe(client, costing, lines, decimals) {
   if (!v) return null;
   const next = await costings.describeLines(client, await linesToWrite(client, v));
   const marked = markLines(lines, next, decimals);
+  const totals = computeCosting(next, decimals);
   return {
     costing_version_id: v.costing_version_id,
     reason: v.reason,
     requested_at: v.requested_at,
     requested_by: v.requested_by_name,
     total_ttc: Number(v.total_ttc),
-    totals: computeCosting(next, decimals),
+    totals,
     lines: marked.lines,
     dropped: marked.dropped.map((l) => l.costing_line_id),
-    ...diffLines(snapshotLines(lines, decimals), next, decimals),
+    currency: costing.currency,
+    total: { from: Number(costing.total_ttc), to: totals.total_ttc },
     ...listChanges(marked, decimals),
   };
 }

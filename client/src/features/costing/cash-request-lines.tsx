@@ -31,7 +31,7 @@ import { Panel } from "@/components/ui/panel";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Tooltip } from "@/components/ui/tooltip";
 import { money, num } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { useIsCompact } from "@/lib/use-media-query";
 import {
@@ -184,19 +184,19 @@ export function CashLineGrid({
     // of it, and the cells are close. Narrower than its boxes it scrolls, where the
     // description used to shrink to two letters and the quantity to nothing.
     <div className="overflow-x-auto">
-      <Table className="min-w-[46rem] [&_td]:px-2 [&_th]:px-2">
+      <Table className="min-w-[46rem] [&_td]:px-1.5 [&_th]:px-1.5">
         <THead>
           <TR>
             {!readOnly && <TH className="w-10" />}
-            <TH className="min-w-[8rem]">{tr("Charge")}</TH>
+            <TH className="min-w-[7.25rem]">{tr("Charge")}</TH>
             <TH className="min-w-[5.5rem] text-right">{tr("Qty")}</TH>
             <TH className="min-w-[8rem] whitespace-normal text-right">{tr("Unit cost (TTC)")}</TH>
             {budgeted && <TH className="text-right">{tr("Available")}</TH>}
-            <TH className="text-right">{tr("This request")}</TH>
+            <TH className="whitespace-normal text-right">{tr("This request")}</TH>
             {budgeted && <TH className="text-right">{tr("Remaining")}</TH>}
-            <TH className="w-16 text-center">
+            <TH className="w-16 !px-0 text-center">
               <Tooltip content={tr("A receipt must come back for this line")}>
-                <span>{tr("Just.")}</span>
+                <span>{trc("Receipt", "proof")}</span>
               </Tooltip>
             </TH>
           </TR>

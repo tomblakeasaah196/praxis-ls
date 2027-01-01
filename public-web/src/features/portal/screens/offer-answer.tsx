@@ -102,7 +102,7 @@ function useRun(onFail: (code: string) => void) {
       {error}
     </p>
   ) : null;
-  return { busy, run, says };
+  return { busy, run, says, clear: () => setError("") };
 }
 
 /* ── accept and sign ─────────────────────────────────────────────────────── */
@@ -142,7 +142,7 @@ export function SignSheet({
   const [name, setName] = React.useState(usePortal().me.portal_user.full_name || "");
   const [role, setRole] = React.useState("");
   const [mark, setMark] = React.useState<string | null>(null);
-  const { busy, run, says } = useRun((why) => {
+  const { busy, run, says, clear } = useRun((why) => {
     // A code problem is fixed on the code step.
     if (/^OTP_/.test(why)) {
       setCode("");
@@ -189,7 +189,12 @@ export function SignSheet({
 
   const offer = start?.cards.length ? start.cards : cards;
   const ready = [who.full_name.length >= 2, code.length === 6 && !!start, card !== "DRAWN" || !!mark][step];
-  const next = () => (step === 0 ? void begin() : step === 1 ? setStep(2) : void sign());
+  const next = () => {
+    if (step === 0) return void begin();
+    if (step === 2) return void sign();
+    clear();
+    setStep(2);
+  };
 
   return (
     <Sheet

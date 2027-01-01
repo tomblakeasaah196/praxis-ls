@@ -42,11 +42,12 @@ export type SignPayload = {
   /** The copy they sent back (SIG-27): we are checking it, or we could not use it and why. */
   copy?: { state: "RECEIVED" | "REFUSED"; at: string; reason?: string | null } | null;
   decline_reasons: { reason_code: string; label: string }[];
+  /** A code sent and still to be typed. One already accepted is known only to the page it was typed on (SIG-35). */
   otp: SignCode | null;
 };
 
 /** The code on its way: `sent_to` is masked, and is the address of the person who is signing. */
-export type SignCode = { sent_to?: string; expires_at: string; resends_remaining: number; verified_at: string | null };
+export type SignCode = { sent_to?: string; expires_at: string; resends_remaining: number };
 
 export type SignDone = { signed?: boolean; paper?: boolean; verify_code?: string };
 
@@ -67,10 +68,10 @@ const post = <T>(l: SignLink, path: string, body: unknown) => publicApi<T>(`${ba
 /** The name says who the code is for: where it goes is on the company's own list, never typed here. */
 export const sendCode = (l: SignLink, full_name: string, purpose?: "decline" | "copy") => post<SignCode | null>(l, "otp", { full_name, purpose });
 export const checkCode = (l: SignLink, code: string) => post<unknown>(l, "verify", { code });
-/** No email in this body, ever: a signer cannot say where their own code goes. */
+/** With the code, which is what signs (SIG-35). No email in this body, ever: a signer cannot say where their own code goes. */
 export const completeSigning = (
   l: SignLink,
-  body: { preset_code: string; full_name: string; party_role: string; comments?: string; mark_image_b64?: string; mark_source?: "UPLOADED"; lang: SignLang },
+  body: { code?: string; preset_code: string; full_name: string; party_role: string; comments?: string; mark_image_b64?: string; mark_source?: "UPLOADED"; lang: SignLang },
 ) => post<SignDone>(l, "complete", body);
 /** To refuse: who, and the code emailed to them for it (SIG-30). */
 export const declineSigning = (l: SignLink, body: { reason_code: string; note?: string; full_name: string; code?: string; lang: SignLang }) => post<unknown>(l, "decline", body);
