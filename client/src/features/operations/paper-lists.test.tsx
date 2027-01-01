@@ -82,9 +82,9 @@ describe.each(LISTS)("$name", ({ page, path, summary, rows, called, tile, search
 
 // The list rule (31/12/2026): the row opens the order, and View is on its page.
 it("a transit order's row carries no button but the one that opens it", async () => {
-  const { path, summary, rows, page } = LISTS[0];
+  const { path, summary, rows, page, called } = LISTS[0];
   renderScreen(page, { routes: { [path]: rows, [`${path}/summary`]: summary } });
-  await screen.findAllByText("No number yet");
+  await screen.findAllByText(called);
   const row = within(screen.getByRole("table")).getAllByRole("row")[1];
-  expect(within(row).getAllByRole("button").map((b) => b.textContent)).toEqual(["No number yet"]);
+  expect(within(row).getAllByRole("button").map((b) => b.textContent)).toEqual([called]);
 });
