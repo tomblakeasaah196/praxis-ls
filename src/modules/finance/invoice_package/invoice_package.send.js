@@ -104,6 +104,8 @@ async function defaults(client, { invoiceId, actor = {}, mail = null }) {
   const language = (only && upper(only)) || (theirs && theirs.language) || upper(await template().documentLanguage(client, "FINAL_INVOICE", await template().loadRecord(client, "FINAL_INVOICE", invoiceId), null));
   const { subjectStyle } = await mailBrand(client);
   const subject = (lang) => words.subjectFor({ number: inv.doc_number, language: lang, style: subjectStyle });
+  const documents = packages.tickedDocs(back).length;
+  const opening = (lang) => words.openingFor({ documents, language: lang });
   const on = await repo.switches(client);
   return {
     stage, may_send: stage === "APPROVED", why_not: stage === "APPROVED" ? null : NOT_YET[stage] || NOT_YET.TO_APPROVE,
@@ -111,7 +113,9 @@ async function defaults(client, { invoiceId, actor = {}, mail = null }) {
     client_name: (who && who.party_name) || inv.client_name || null,
     language, languages: only ? [language] : ["EN", "FR"],
     subject: { EN: subject("en"), FR: subject("fr") },
-    documents: packages.tickedDocs(back).length,
+    // What the message box opens on, in each language (DEL-14).
+    message: { EN: opening("en"), FR: opening("fr") },
+    documents,
     on_portal: on.portal,
     from: await sendFrom().choices(client, { mail, actor, sendPoint: "invoice.issued", entityId: inv.entity_id || null }),
     conversation: mail ? {

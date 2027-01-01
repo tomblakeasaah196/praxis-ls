@@ -22,7 +22,7 @@ const ORDER = {
 } as unknown as TransitOrder;
 const SEND = {
   to: "awa@client.example", cc: [], contacts: [{ name: "Awa Ndiaye", email: "awa@client.example", role: null, language: "EN" }],
-  client_name: "Acme", language: "EN", languages: ["EN", "FR"], subject: { EN: "Transit order", FR: "Ordre de transit" }, sign_online: { available: true, reason: null },
+  client_name: "Acme", language: "EN", languages: ["EN", "FR"], subject: { EN: "Transit order", FR: "Ordre de transit" }, message: { EN: "Dear Sir or Madam,", FR: "Madame, Monsieur," }, sign_online: { available: true, reason: null },
 };
 const changed = vi.fn();
 

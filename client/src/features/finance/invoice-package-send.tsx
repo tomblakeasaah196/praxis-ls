@@ -90,13 +90,14 @@ function SendForm({
   const sender = useSender({ choices, suggested: opening, onConversation: people.onConversation });
   const [language, setLanguage] = React.useState<PaperLanguage>(defaults.language);
   const [subject, setSubject] = React.useState(defaults.subject[defaults.language]);
-  const [message, setMessage] = React.useState("");
+  const [message, setMessage] = React.useState(defaults.message[defaults.language]);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
 
-  /** The subject follows the language until somebody writes their own. */
+  /** The subject and the message follow the language until somebody writes their own. */
   function speak(next: PaperLanguage) {
     if (subject === defaults.subject[language]) setSubject(defaults.subject[next]);
+    if (message === defaults.message[language]) setMessage(defaults.message[next]);
     setLanguage(next);
   }
 
@@ -107,7 +108,8 @@ function SendForm({
       subject: subject.trim() || (sender.conversation?.reply_subject ?? ""),
       ...(sender.mailboxId ? { from_connection_id: sender.mailboxId } : {}),
       ...(sender.conversation ? { conversation_id: sender.conversation.conversation_id } : {}),
-      message: message.trim() || null,
+      // Left as it opened, the server writes it: it knows by then how the document travels.
+      message: message === defaults.message[language] ? null : message.trim() || null,
       language,
     });
     if (!parsed.success) {
@@ -167,8 +169,8 @@ function SendForm({
           }}
         />
         <Recipients sender={sender} people={people} extra={defaults.contacts} subject={subject} onSubject={setSubject} errors={errors} />
-        <Field label={tr("Message")} about={tr("Optional. It is added to the standard text of the email.")} error={errors.message}>
-          <Textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} />
+        <Field label={tr("Message")} about={tr("What the client reads first. The details of the document, and what we ask of them, are added under it. If you empty it, this standard text is sent.")} error={errors.message}>
+          <Textarea rows={6} value={message} onChange={(e) => setMessage(e.target.value)} />
         </Field>
         {defaults.languages.length > 1 && (
           <Segmented

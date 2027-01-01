@@ -24,7 +24,7 @@
  */
 "use strict";
 
-const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
+const { systemMailHtml, systemMailText, typedText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
 const { moneyText, langOf } = require("../../../shared/text/figures");
 const { formalGreeting, opensWithGreeting } = require("../../../shared/text/greeting");
@@ -50,7 +50,7 @@ const withRef = (words, ref) => (has(ref) ? `${words} ${text(ref)}` : words);
 function covering({ message, url, language, number, title, service, from, to, total, vat, currency, validUntil, attached = true }) {
   const lang = langOf(language);
   const fr = lang === "fr";
-  const typed = String(message || "").split(/\n\s*\n/).map(text).filter(Boolean);
+  const typed = typedText(message);
   const amount = totalText({ total, vat, currency }, lang);
   const until = has(validUntil) ? dateFmt(validUntil) : "";
   return {
@@ -58,8 +58,8 @@ function covering({ message, url, language, number, title, service, from, to, to
     heading: withRef(fr ? "Devis" : "Quotation", number),
     preheader: [subjectOf({ title, service, from, to }), amount, until ? (fr ? `valable jusqu'au ${until}` : `valid until ${until}`) : ""].filter(has).join(", "),
     // The sender's own words introduce the quotation; ours only when they wrote none.
-    lead: typed.length
-      ? [...(opensWithGreeting(typed[0]) ? [] : [formalGreeting(lang)]), ...typed]
+    lead: typed
+      ? [...(opensWithGreeting(typed) ? [] : [formalGreeting(lang)]), typed]
       : [formalGreeting(lang), fr ? "Veuillez trouver ci-dessous le devis que nous avons établi pour vous." : "Please find below the quotation we have prepared for you."],
     facts: facts([
       [fr ? "Objet" : "Subject", subjectOf({ title, service, from, to })],

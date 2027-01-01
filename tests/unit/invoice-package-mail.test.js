@@ -47,7 +47,8 @@ test("too heavy to attach: a button, the link in full, and until when it works",
 
 test("the sender's own words stand in place of ours, with one greeting", () => {
   const m = said({ message: "Dear Awa,\n\nHere is the invoice we spoke about." });
-  expect(m.lead.slice(0, 2)).toEqual(["Dear Awa,", "Here is the invoice we spoke about."]);
+  expect(m.lead[0]).toBe("Dear Awa,\n\nHere is the invoice we spoke about.");
+  expect(m.text).not.toContain("Dear Sir or Madam");
   expect(m.text).not.toContain("Please find attached");
 });
 

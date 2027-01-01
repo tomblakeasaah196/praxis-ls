@@ -57,8 +57,9 @@ describe("a transit order", () => {
 
   test("what the sender typed replaces our opening, never what we ask", () => {
     const m = mail("TRANSIT_ORDER", ORDER, { message: "Dear Ama,\n\nAs agreed this morning." });
-    expect(m.lead.filter((p) => /^Dear /.test(p))).toEqual(["Dear Ama,"]);
-    expect(m.lead).toContain("As agreed this morning.");
+    // Their words whole, empty lines included (MAI-39), and one greeting.
+    expect(m.lead.filter((p) => /^Dear /.test(p))).toEqual(["Dear Ama,\n\nAs agreed this morning."]);
+    expect(m.lead.join(" ")).not.toContain("Please find attached");
     expect(m.lead.join(" ")).toContain("sign and stamp it");
   });
 });

@@ -531,6 +531,7 @@ describe("Send to Client", () => {
     language: "FR",
     languages: ["EN", "FR"],
     subject: { EN: "Transit order, file F-1", FR: "Ordre de transit, dossier F-1" },
+    message: { EN: "Dear Sir or Madam,\n\nPlease find attached the transit order.", FR: "Madame, Monsieur,\n\nVeuillez trouver ci-joint l'ordre de transit." },
     sign_online: { available: true, reason: null },
   };
   const routes = { "/transit-orders/to-1/send-defaults": DEFAULTS, "/transit-orders/to-1/send": { ref: "TRO-1", mail: { delivered: true, suppressed: false, reason: null, to: "office@client.example", cc: [], signing: true, sign_before: "2027-01-06" } } };
@@ -645,6 +646,35 @@ describe("Send to Client", () => {
     expect(await screen.findByText("Sent to office@client.example.")).toBeInTheDocument();
   });
 
+  /** DEL-14: the box was empty, and the client read words the sender had never seen. */
+  it("the message is already written in the client's language, and yours to change", async () => {
+    const user = userEvent.setup();
+    order({}, OPERATIONS, routes);
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    const message = await within(box).findByRole("textbox", { name: /^Message/ });
+    expect(message).toHaveValue(DEFAULTS.message.FR);
+    // It follows the language like the subject, until somebody writes their own.
+    await user.click(within(box).getByRole("button", { name: "Acme" }));
+    expect(message).toHaveValue(DEFAULTS.message.EN);
+    await user.type(message, "\n\nSee you on Friday.");
+    await user.click(within(box).getByRole("radio", { name: "FR" }));
+    expect(message).toHaveValue(`${DEFAULTS.message.EN}\n\nSee you on Friday.`);
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body.message).toBe(`${DEFAULTS.message.EN}\n\nSee you on Friday.`);
+  });
+
+  it("left as it opened, the server writes it, for the way the document travels", async () => {
+    const user = userEvent.setup();
+    order({}, OPERATIONS, routes);
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    await user.click(await within(box).findByRole("button", { name: "Send to Client" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body.message).toBeNull();
+  });
+
   it("asks nobody we do not know to sign online", async () => {
     const user = userEvent.setup();
     order({}, OPERATIONS, routes);
@@ -714,7 +744,7 @@ describe("sending in TEST", () => {
     vi.spyOn(tokenStore, "getEnv").mockReturnValue("sandbox");
     const user = userEvent.setup();
     order({}, OPERATIONS, {
-      "/transit-orders/to-1/send-defaults": { to: "awa@client.example", cc: [], contacts: [], client_name: "Acme", language: "EN", languages: ["EN"], subject: { EN: "Transit order" }, sign_online: null },
+      "/transit-orders/to-1/send-defaults": { to: "awa@client.example", cc: [], contacts: [], client_name: "Acme", language: "EN", languages: ["EN"], subject: { EN: "Transit order" }, message: { EN: "Dear Sir or Madam,", FR: "Madame, Monsieur," }, sign_online: null },
       "/transit-orders/to-1/send": { ref: "TRO-1", mail: { delivered: false, suppressed: true, reason: "TEST does not send emails or client links.", to: "awa@client.example", cc: [], signing: false, sign_before: null } },
     });
     await user.click(screen.getByRole("button", { name: "Send to Client" }));
