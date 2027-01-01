@@ -4,6 +4,7 @@
  */
 import { tr } from "@/lib/i18n";
 import { loadPdfjs } from "@/lib/pdfjs";
+import type { PdfText } from "@/lib/pdf-text";
 
 /** The parts of a pdf.js document we use. */
 export type PdfViewport = {
@@ -18,7 +19,7 @@ export type PdfPage = {
     cancel: () => void;
   };
   getAnnotations?: () => Promise<{ subtype?: string; url?: string; rect?: number[] }[]>;
-  streamTextContent?: () => ReadableStream;
+  getTextContent?: () => Promise<PdfText>;
 };
 export type PdfDoc = { numPages: number; getPage: (n: number) => Promise<PdfPage>; destroy: () => Promise<void> | void };
 

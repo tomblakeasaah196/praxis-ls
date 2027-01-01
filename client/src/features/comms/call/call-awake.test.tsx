@@ -285,6 +285,18 @@ describe.each(SCREENS)("how soon the screen of %s covers itself", (_name, drawn)
     await comesAfter(ms);
   });
 
+  it("the page says that it is there and that it is covered: the messages that pop up stand clear of it (index.css)", async () => {
+    const root = document.documentElement;
+    const { unmount } = render(drawn({ audio: on("earpiece") }));
+    expect(root.hasAttribute("data-call-screen")).toBe(true);
+    expect(root.hasAttribute("data-call-covered")).toBe(false);
+    await wait(COVER_AT_CHEEK_MS);
+    expect(root.hasAttribute("data-call-covered")).toBe(true);
+    unmount();
+    expect(root.hasAttribute("data-call-screen")).toBe(false);
+    expect(root.hasAttribute("data-call-covered")).toBe(false);
+  });
+
   it("on the earpiece, once somebody has slid it open: later, for the rest of the call and on every screen of it", async () => {
     const first = render(drawn({ audio: on("earpiece") }));
     await comesAfter(COVER_AT_CHEEK_MS);
