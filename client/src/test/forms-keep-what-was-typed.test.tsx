@@ -132,6 +132,7 @@ describe("what was typed stays after a refresh, and a reopened form starts clean
 
   it("an enquiry's notes and reply, and the notes also after an action", async () => {
     routes.current["/intake/enquiries/e1"] = { contact_enquiry_id: "e1", status: "READ", email: "a@example.test", subject: "Rates", internal_notes: "" };
+    routes.current["/intake/enquiries/e1/reply-window"] = { subject: "Re: Rates", conversation: null, from: { mailboxes: [], company: "support@example.test", selected: null } };
     open((o) => <ManageEnquiryModal enquiry={o ? { contact_enquiry_id: "e1", status: "READ" } : null} onClose={nothing} onDone={() => {}} />);
     type(await screen.findByLabelText("Message"), "Good morning");
     type(screen.getByLabelText("Internal Notes"), "Ask Ama first");

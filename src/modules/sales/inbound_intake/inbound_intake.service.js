@@ -58,6 +58,8 @@ const vault = require("../../vault/document_vault/document_vault.service");
 const websiteSettings = require("../public_intake/website-messages.settings");
 const enquiryMail = require("../public_intake/enquiry-mail.service");
 const emailService = require("../../../services/email.service");
+const emailWindow = require("../../mail/mail/email-window");
+const { typedHtml } = require("../../../services/mail-layout");
 const { mapSmtpError, isSmtpError } = require("../../mail/mail/smtp-error.map");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
@@ -267,7 +269,32 @@ const REPLY_EXT_TYPE = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
-async function respond(client, { id, body, subject = null, attachmentDocIds = [], actor = {} }) {
+/** The subject a reply leaves under. A website message has a reference (14620): quoting it keeps the visitor's thread and the inbox's the same. */
+const replySubject = (enquiry) => "Re: " + (enquiry.subject || (enquiry.public_ref ? `your message ${enquiry.public_ref}` : "your enquiry"));
+
+/**
+ * What the reply's email window opens on (MAI-40). The visitor hears back from
+ * the address that acknowledged them, the website's own when it is set up; a
+ * sender who has that mailbox in Praxis sends from it there.
+ */
+async function replyWindow(client, { id, ctx }) {
+  const enquiry = await repo.getEnquiry(client, id);
+  if (!enquiry) throw new AppError("NOT_FOUND", "Enquiry not found", 404);
+  const opening = await emailWindow.opening(client, {
+    ctx, sendPoint: "intake.reply", purpose: MAIL_PURPOSE,
+    file: enquiry.lead_id ? `lead:${enquiry.lead_id}` : null, addresses: enquiry.email ? [enquiry.email] : [],
+  });
+  const website = await websiteSettings.senderMailbox(client);
+  if (website) {
+    const address = String(website.from_address).toLowerCase();
+    const own = opening.from.mailboxes.find((m) => String(m.address).toLowerCase() === address);
+    opening.from = { ...opening.from, company: own ? null : website.from_address, selected: own ? own.id : null };
+  }
+  return { subject: replySubject(enquiry), ...opening };
+}
+
+/** `window` is what the sender chose at the top of the reply: the mailbox, the people in copy, the conversation. */
+async function respond(client, { id, body, subject = null, attachmentDocIds = [], actor = {}, window = null }) {
   const before = await repo.getEnquiry(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Enquiry not found", 404);
   if (rules.isClosed(before.status)) {
@@ -284,9 +311,9 @@ async function respond(client, { id, body, subject = null, attachmentDocIds = []
   rules.assertTransition(before.status, "RESPONDED");
 
   const to = String(before.email);
-  // A website message has a reference (14620); quoting it keeps the visitor's
-  // thread and the inbox's thread the same conversation.
-  const subj = subject || ("Re: " + (before.subject || (before.public_ref ? `your message ${before.public_ref}` : "your enquiry")));
+  const { choice = null, into = null } = window || {};
+  const subj = (into && into.thread && into.subject) || (choice && choice.subject) || subject || replySubject(before);
+  const copies = { ...(choice && choice.cc ? { cc: choice.cc } : {}), ...(choice && choice.bcc ? { bcc: choice.bcc } : {}) };
 
   // 14623: files staged for this reply. Loaded and checked BEFORE the attempt
   // row is written, so a refused file costs nothing.
@@ -307,17 +334,24 @@ async function respond(client, { id, body, subject = null, attachmentDocIds = []
     // Messages; SmartLS: support@), replies to the website inbox: the visitor
     // hears back from the same company address that acknowledged them, not
     // from the system sender. Otherwise the tenant's own chain, as before.
-    const mailbox = await websiteSettings.senderMailbox(client);
-    if (mailbox) {
+    const mailbox = into ? null : await websiteSettings.senderMailbox(client);
+    if (into) {
+      // From their own mailbox, or in a conversation already open: kept in Mail, and signed by whoever writes it.
+      info = await emailWindow.post(client, {
+        ...window, sendPoint: "intake.reply", about: ref(id), signed: true,
+        email: { to, subject: subj, text: body, html: htmlBody(body), files: files.nodemailer },
+      });
+    } else if (mailbox) {
       const delivery = await websiteSettings.delivery(client);
       info = await enquiryMail.sendVia(client, {
-        mailbox, to, replyTo: delivery.inbox || undefined,
+        mailbox, to, ...copies, replyTo: delivery.inbox || undefined,
         subject: subj, text: body, html: htmlBody(body),
         attachments: files.nodemailer, sendPoint: "intake.reply", entityRef: ref(id),
       });
     } else {
       info = await emailService.send(client, {
         to,
+        ...copies,
         subject: subj,
         text: body,
         html: htmlBody(body),
@@ -387,14 +421,10 @@ async function respond(client, { id, body, subject = null, attachmentDocIds = []
   return { enquiry: row, response: settled };
 }
 
-/** Plain text to a minimal HTML part. No template, no branding — this is a
- *  person's own words, and wrapping them in a marketing shell misrepresents
- *  who is writing. */
-function htmlBody(text) {
-  const esc = String(text)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return "<div style=\"font-family:Roboto,'Noto Sans',sans-serif;font-size:14px;line-height:1.6;white-space:pre-wrap\">" + esc + "</div>";
-}
+/** What the person typed, as a minimal HTML part, empty lines included (MAI-39).
+ *  No template, no branding: these are a person's own words, and wrapping them
+ *  in a marketing shell misrepresents who is writing. */
+const htmlBody = (text) => typedHtml(text, { style: "font-family:Roboto,'Noto Sans',sans-serif;font-size:14px;line-height:1.6" });
 
 /* ─── triage ──────────────────────────────────────────────────────────────── */
 
@@ -506,7 +536,7 @@ async function attachmentBytes(client, { id, docId }) {
 const listEnquiriesForExport = (client, q = {}) => repo.listEnquiriesForExport(client, q, EXPORT_CAP);
 
 module.exports = {
-  submitEnquiry, transition, markRead, updateEnquiry, respond, triageEnquiry,
+  submitEnquiry, transition, markRead, updateEnquiry, replyWindow, respond, triageEnquiry,
   listEnquiries, getEnquiry, listEnquiriesForExport, attachmentBytes, stageReplyAttachment, replyFiles,
   EXPORT_CAP, MAIL_PURPOSE,
 };
