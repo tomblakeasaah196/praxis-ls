@@ -9,6 +9,7 @@
  * (`<Field error>`, `<ErrorState>`), and a screen passes it on as it is.
  * See doc/TRANSLATION_GUIDE.md, "What the server says".
  */
+import { moduleNames } from "@shared";
 import { enumLabel } from "./format";
 import { fr } from "./i18n-dict";
 import { currentLocale, tn, tr, trc, trWords, tv } from "./i18n";
@@ -551,7 +552,14 @@ function boxAndProblem(text: string): string | null {
 export function serverWords(message: string): string;
 export function serverWords(message: string | null | undefined): string | undefined;
 export function serverWords(message: string | null | undefined): string | undefined {
-  return message?.trim() ? inWords(message, false) : message ?? undefined;
+  return message?.trim() ? refusedWords(message) ?? inWords(message, false) : message ?? undefined;
+}
+
+/** "No permission for MOD-29.view" names the right in Praxis's own code. The reader is told where it is, as the menu calls it. */
+function refusedWords(message: string): string | null {
+  const [, key] = /^No permission for (MOD-\d+)\.\w+/.exec(message.trim()) ?? [];
+  const area = key && moduleNames.MODULE_NAMES[key]?.name[0];
+  return area ? tv("You do not have the right to do this in {{area}}. Ask an administrator.", { area: permissionName(area) }) : null;
 }
 
 function inWords(message: string, alert: boolean): string {
