@@ -21,6 +21,7 @@ import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
 import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
+import { CheckThisNumber } from "./check-this-number";
 
 type Box = api.DeliveryNoteContainer;
 
@@ -141,7 +142,7 @@ function TypedBox({
 
   async function add() {
     if (!containerNumber.isContainerNumber(no)) {
-      setError(tr("A container number is four letters and seven digits, like MSKU1234565."));
+      setError(tr(containerNumber.NOT_A_NUMBER));
       return;
     }
     setBusy(true);
@@ -187,6 +188,7 @@ function TypedBox({
           </Button>
         </div>
       ) : null}
+      <CheckThisNumber value={no} />
       {error ? <p className="pb-1.5 text-sm text-destructive">{error}</p> : null}
     </li>
   );
@@ -209,6 +211,8 @@ export function ContainerPicker({
 }) {
   const { data, error, loading, reload } = useResource(() => api.availableContainers(dossierId, noteId), [dossierId, noteId]);
   const [typing, setTyping] = React.useState("");
+  const [refused, setRefused] = React.useState(false);
+  const refusedId = React.useId();
 
   if (error) return <ErrorState message={error} />;
   const rows = data || [];
@@ -225,8 +229,10 @@ export function ContainerPicker({
   };
 
   function addTyped() {
-    const no = typing.trim().toUpperCase();
-    if (no && !typed.some((c) => (c.container_no || "").toUpperCase() === no)) onChange([...selected, { container_no: no }]);
+    if (!typing.trim()) return;
+    if (!containerNumber.isContainerNumber(typing)) return setRefused(true);
+    const no = containerNumber.clean(typing);
+    if (!typed.some((c) => containerNumber.clean(c.container_no) === no)) onChange([...selected, { container_no: no }]);
     setTyping("");
   }
 
@@ -281,13 +287,18 @@ export function ContainerPicker({
             value={typing}
             maxLength={40}
             className="num uppercase placeholder:normal-case"
-            onChange={(e) => setTyping(e.target.value)}
+            onChange={(e) => {
+              setTyping(e.target.value);
+              setRefused(false);
+            }}
             onKeyDown={(e) => {
               if (e.key !== "Enter") return;
               e.preventDefault();
               addTyped();
             }}
-            placeholder={tr("e.g. TCLU1234567")}
+            placeholder="MSKU1234565"
+            aria-invalid={refused || undefined}
+            aria-describedby={refused ? refusedId : undefined}
           />
         </Field>
         {/* @access:open adds a container to this form's selection; nothing is written until the note is saved */}
@@ -295,6 +306,11 @@ export function ContainerPicker({
           {tr("Add")}
         </Button>
       </div>
+      {refused ? (
+        <p id={refusedId} role="alert" className="text-sm text-destructive">
+          {tr(containerNumber.NOT_A_NUMBER)}
+        </p>
+      ) : null}
     </div>
   );
 }

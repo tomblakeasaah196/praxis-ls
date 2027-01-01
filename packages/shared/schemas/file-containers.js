@@ -6,16 +6,16 @@
  *   replace   the shape. Every message is a sentence for the person typing, and
  *             the window shows it under the box it is about.
  *   problems  what one row cannot say about itself: more boxes than the line's
- *             quantity, and one number on the file twice.
+ *             quantity, one number on the file twice, and a number that is not
+ *             one, unless the file holds it already.
  *
  * Nothing but the type and the quantity is ever required. A line that only knows
  * "3 x 40' HC" is complete and normal: the numbers arrive with the Bill of
  * Lading, days later.
  */
 const { z } = require("zod");
-const { clean, isContainerNumber } = require("../rules/container-number");
+const { clean, isContainerNumber, mayBeWritten, NOT_A_NUMBER } = require("../rules/container-number");
 
-const NUMBER = "A container number is four letters and seven digits, like MSKU1234565.";
 const WEIGHT = "Enter a weight in kilograms.";
 const QUANTITY = "Enter how many there are, from 1 to 1,000.";
 
@@ -28,8 +28,8 @@ const unit = z.object({
   // Which stored box this is, when the caller knows: it is what keeps a box the
   // same box, with its delivery notes, when its number is corrected.
   dossier_container_unit_id: id,
-  container_no: z.string().transform(clean).refine((s) => s === "" || isContainerNumber(s), { message: NUMBER })
-    .transform((s) => s || null).nullable().optional(),
+  // Its shape is asked in `problems`, which knows what the file already holds.
+  container_no: z.string().max(40, "This text is too long.").transform((s) => clean(s) || null).nullable().optional(),
   seal_no: text(40),
   tare_kg: kilos,
   gross_weight_kg: kilos,
@@ -61,16 +61,17 @@ const replace = z.object({ lines: z.array(line).max(200, "At most 200 lines.") }
 
 /** One container more, by its number, from a paper of the file (DEL-06). */
 const addNumber = z.object({
-  container_no: z.string().transform(clean).refine(isContainerNumber, { message: NUMBER }),
+  container_no: z.string().transform(clean).refine(isContainerNumber, { message: NOT_A_NUMBER }),
   container_type_ref_id: z.string("Choose a container type.").guid("Choose a container type."),
 }).strict();
 
 /**
  * What is wrong with the list as a whole, each with the box it belongs to.
  *
+ * @param held the container numbers the file holds today: they are never refused.
  * @returns {Array<{ code, message, line: number, unit?: number, field: "qty" | "container_no" }>}
  */
-function problems(lines) {
+function problems(lines, held = []) {
   const out = [];
   const seen = new Set();
   (lines || []).forEach((l, i) => {
@@ -83,6 +84,7 @@ function problems(lines) {
     units.forEach((u, j) => {
       const no = clean(u.container_no);
       if (!no) return;
+      if (!mayBeWritten(no, held)) out.push({ code: "CONTAINER_NUMBER", line: i, unit: j, field: "container_no", message: NOT_A_NUMBER });
       // Unique across the WHOLE file, not just a line: the same box cannot be
       // both a reefer and a flat rack on one job.
       if (seen.has(no)) out.push({ code: "DUPLICATE_CONTAINER", line: i, unit: j, field: "container_no", message: "This container number is already on this file." });

@@ -27,6 +27,7 @@
  */
 "use strict";
 
+const { containerNumber } = require("@praxis/shared");
 const repo = require("./shipment_details.repo");
 const rules = require("./shipment_details.rules");
 const paper = require("./shipment_details.paper");
@@ -58,8 +59,8 @@ const FORMATS = {
   PHONE: { re: /^\+?[0-9 ()-]{6,25}$/, hint: "a phone number", said: "Enter a phone number." },
   ALPHANUMERIC: { re: /^[A-Za-z0-9]{1,64}$/, hint: "letters and digits only", said: "Use letters and digits only." },
   UPPER_CODE: { re: /^[A-Z0-9_-]{1,40}$/, hint: "an uppercase code (A-Z, 0-9, _ or -)", said: "Use capital letters, digits, _ and - only." },
-  // ISO 6346, the same shape dossier_container_unit validates a box number by.
-  CONTAINER_NO: { re: /^[A-Z]{4}[0-9]{6,7}$/, hint: "a container number like MSKU1234565", said: "A container number is four letters and seven digits, like MSKU1234565." },
+  // The rule of the file's Containers window (rules/container-number.js).
+  CONTAINER_NO: { re: /^[A-Z]{4}[0-9]{7}$/, hint: "a container number like MSKU1234565", said: containerNumber.NOT_A_NUMBER },
   URL: { re: /^https?:\/\/[^\s]{3,300}$/, hint: "a URL starting http:// or https://", said: "Enter a link that starts with http:// or https://." },
 };
 
@@ -78,8 +79,12 @@ const isBlank = rules.isBlank;
  * reading the error itself (the API, the assistant). `said` is what a person
  * reads beside the control, in their own language: a whole sentence with
  * nothing filled in, because a sentence built here can only ever be English.
+ *
+ * `was` is what the file holds there today. The form sends every answer on every
+ * save, so a container number written when six digits were enough is not asked
+ * about again until somebody changes it.
  */
-function coerce(field, value) {
+function coerce(field, value, was) {
   const label = field.label_en || field.label_fr || field.key;
   const fail = (msg, said) => {
     throw new AppError("VALIDATION_ERROR", `${label}: ${msg}`, 422, { [field.key]: [said] });
@@ -164,7 +169,8 @@ function coerce(field, value) {
         // An unknown format is a definition that predates this list (or a typo).
         // Validating as free text is the safe direction to be wrong in: the save
         // succeeds and the definition is the thing to fix.
-        if (fmt && !fmt.re.test(s)) fail(`must be ${fmt.hint}`, fmt.said);
+        const held = v.format === "CONTAINER_NO" && !isBlank(was) && s === String(was);
+        if (fmt && !held && !fmt.re.test(s)) fail(`must be ${fmt.hint}`, fmt.said);
       }
       return s;
     }
@@ -223,7 +229,7 @@ function partition(fields, values, { existingDetails = {}, enforceRequired = fal
         { [field.key]: ["This service no longer asks for this."] },
       );
     }
-    const clean = coerce(field, incoming[field.key]);
+    const clean = coerce(field, incoming[field.key], existingDetails[field.key]);
     if (field.column_name) columns[field.column_name] = clean;
     else if (clean === null) delete details[field.key];
     else details[field.key] = clean;
@@ -572,7 +578,8 @@ function answersInCommon(asked, pinned, existing) {
     const value = rules.rawValue(old, existing, held);
     if (isBlank(value)) continue;
     try {
-      kept[field.key] = coerce(field, value instanceof Date ? rules.asDateString(value) : value);
+      const answer = value instanceof Date ? rules.asDateString(value) : value;
+      kept[field.key] = coerce(field, answer, answer);
     } catch (err) {
       // The new form does not accept that answer (another list, another limit):
       // it is asked again, like any question the old service never put.

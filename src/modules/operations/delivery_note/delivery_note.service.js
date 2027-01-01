@@ -181,7 +181,8 @@ async function replaceContainers(client, { id, dossierId, containers }) {
    * A note that is corrected has already said its containers left the port. The
    * ones it keeps left the day they left; one taken off it goes back to the port.
    */
-  const leftOn = new Map((await repo.listContainers(client, id))
+  const before = await repo.listContainers(client, id);
+  const leftOn = new Map(before
     .filter((c) => c.left_port_on)
     .map((c) => [c.dossier_container_unit_id || c.dossier_container_line_id, c.left_port_on]));
   if (leftOn.size) await repo.backInPort(client, id, { keep: unitIds });
@@ -189,6 +190,9 @@ async function replaceContainers(client, { id, dossierId, containers }) {
   if (!rows.length) return;
 
   const known = await repo.unitsOnDossier(client, dossierId, unitIds);
+  // The file's own numbers are the file's to correct; what is typed here is asked for.
+  const typed = (r) => !r.dossier_container_line_id && !known.get(r.dossier_container_unit_id)?.container_no;
+  rules.assertWholeNumbers(rows.filter(typed), before.map((c) => c.container_no));
   /*
    * The re-delivery guard, asked HERE and not trusted from the picker.
    *

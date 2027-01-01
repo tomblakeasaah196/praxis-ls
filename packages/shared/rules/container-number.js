@@ -7,6 +7,11 @@
  * the number is being typed, the API refuses what is plainly not one, and the
  * mailbox looks for them in a message.
  *
+ * ALL SEVEN DIGITS (owner, 31/12/2026). Six were let through, because old papers
+ * leave the check digit off; the port does not. It is asked of a number somebody
+ * writes now. One the file, or the paper, already holds is never asked about
+ * again: whoever saves the list for another reason is not stopped by it.
+ *
  * THE CHECK DIGIT IS A WARNING, NEVER A REFUSAL. It catches nearly every slip
  * of the finger, and a wrong number on a file is found at the port gate. But
  * shipper-owned boxes do exist whose painted digit is wrong, and the paper has
@@ -16,8 +21,20 @@
 /** Capitals, with the spaces and dashes people type taken out. */
 const clean = (value) => String(value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
-/** Is it shaped like one? The last digit may be missing: old papers leave it off. */
-const isContainerNumber = (value) => /^[A-Z]{4}\d{6,7}$/.test(clean(value));
+/** What is said of one that is not. */
+const NOT_A_NUMBER = "A container number is four letters and seven digits, like MSKU1234565.";
+
+/** Is it shaped like one? */
+const isContainerNumber = (value) => /^[A-Z]{4}\d{7}$/.test(clean(value));
+
+/**
+ * May it be written: a whole number, or one of those already held.
+ * @param held the numbers the file, or the paper, holds today
+ */
+const mayBeWritten = (value, held = []) => isContainerNumber(value) || held.some((h) => Boolean(clean(h)) && clean(h) === clean(value));
+
+/** A whole number whose last digit disagrees with the rest: "Check this number", never a refusal. */
+const isDoubtful = (value) => isContainerNumber(value) && !checkDigitFits(value);
 
 /**
  * Does the check digit fit? Letters map A=10 upwards, skipping the multiples of
@@ -26,7 +43,7 @@ const isContainerNumber = (value) => /^[A-Z]{4}\d{6,7}$/.test(clean(value));
  */
 function checkDigitFits(value) {
   const s = clean(value);
-  if (!/^[A-Z]{4}\d{7}$/.test(s)) return false;
+  if (!isContainerNumber(s)) return false;
   let sum = 0;
   for (let i = 0; i < 10; i++) {
     const ch = s[i];
@@ -43,4 +60,4 @@ function checkDigitFits(value) {
   return ((sum % 11) % 10) === Number(s[10]);
 }
 
-module.exports = { clean, isContainerNumber, checkDigitFits };
+module.exports = { NOT_A_NUMBER, clean, isContainerNumber, mayBeWritten, isDoubtful, checkDigitFits };
