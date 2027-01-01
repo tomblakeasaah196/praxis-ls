@@ -426,8 +426,18 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * of. About 0.4 kB in the portal's own chunk, with no library: only somebody at
  * the portal downloads it, and first paint is untouched. Measured 282.1; two
  * tenths over it.
+ *
+ * ── 282.3 → 284.1, FOR THE PORT OF LOADING ASKED AT ACCEPTANCE (01/01/2027) ──
+ *
+ * A client who accepts a quotation without a port of loading is asked for it, on
+ * the quotation's link and in the portal (OPS-13), and may say they do not know
+ * it yet. The question is 0.8 kB in chunks of its own and about half a kilobyte
+ * on each of the two pages: its words in two languages, and the lines that send
+ * the answer. The port search is the one the quote form already had, and the
+ * quotation page fetches it only when it asks, so somebody reading a quotation
+ * waits for none of it. No library. Measured 283.9; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 282.3;
+const DEFERRED_BUDGET_KB = 284.1;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

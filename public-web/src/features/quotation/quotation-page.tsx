@@ -30,7 +30,6 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/field";
 import { DateField } from "@/components/ui/date-field";
-import { OriginQuestion } from "@/components/ui/origin-question";
 import { NO_ORIGIN, originAnswer, type OriginAsked } from "@/lib/origin";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState, EmptyState } from "@/components/state";
@@ -38,12 +37,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DocumentPages, useDocumentPagesWords } from "@/components/document-pages";
 import "./quotation.css";
 import { useDocumentMeta } from "@/lib/use-document-meta";
+import { withChunkReload } from "@/lib/report";
 /* The two pieces the portal signs with, reused rather than copied: the six
    boxes for the emailed code and the drawn-signature pad. They take the
    page's own words and the site's look as props, so the portal's dictionary
    and stylesheet stay in the portal's chunk. */
 import { CodeInput } from "@/features/portal/ui/code-input";
 import { SignaturePad } from "@/features/portal/ui/signature-pad";
+
+/** The port field and its search, fetched when the question is asked and not
+ *  before: nobody waits for it to read a quotation (check-bundle F-18). */
+const OriginQuestion = React.lazy(
+  withChunkReload(() => import("@/components/ui/origin-question").then((m) => ({ default: m.OriginQuestion }))),
+);
 
 /**
  * `/q/:token`: a quotation sent to one recipient, the public link of the lean
@@ -662,7 +668,11 @@ function ShipmentStep({
         <h3 className="font-semibold tracking-tight">{t("site.quotation.ship.title")}</h3>
         <p className="mt-1 text-sm text-muted-foreground">{origin ? t("site.quotation.ship.bodyAsked") : t("site.quotation.ship.body")}</p>
       </div>
-      {origin ? <OriginQuestion id="ship-origin" asked={origin} value={from} onChange={setFrom} missing={missing} /> : null}
+      {origin ? (
+        <React.Suspense fallback={<Skeleton className="h-28 w-full" />}>
+          <OriginQuestion id="ship-origin" asked={origin} value={from} onChange={setFrom} missing={missing} />
+        </React.Suspense>
+      ) : null}
       <div className="grid gap-1.5 sm:max-w-xs">
         <label htmlFor="ship-ready" className="field-label">{t("site.quotation.ship.ready")}</label>
         <DateField
