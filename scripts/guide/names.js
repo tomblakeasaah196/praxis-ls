@@ -19,7 +19,9 @@ const NAMES = Object.freeze([
   ["SABC", "BMFB"],
   ["Guinness Cameroun", "Mbam Boissons"],
   ["CIMENCAM", "Ciments du Mbam"],
-  ["Dangote", "Nkolo"],
+  // Not "Nkolo" alone: the My Notes film has a client of its own, Nkolo Trading SARL.
+  ["Dangote Cement", "Nkolo Cement"],
+  ["pour Dangote", "pour Nkolo"],
   ["SODECOTON", "Coton du Mayo"],
   ["Total Energies", "Nyong Petroleum"],
   ["Total Carburants", "Nyong Carburants"],
@@ -49,13 +51,13 @@ const NAMES = Object.freeze([
 const ident = (s) => `"${s.replace(/"/g, '""')}"`;
 const text = (s) => `'${s.replace(/'/g, "''")}'`;
 
-/** Every table of `schema` with its columns that can hold a name. */
+/** Every table of `schema` with its columns that can hold a name, lists included (the people of a mail thread). */
 async function textColumns(client, schema) {
   const { rows } = await client.query(
     `SELECT c.relname AS table, array_agg(a.attname::text) AS columns, array_agg(format_type(a.atttypid, NULL)) AS types
        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = '' AND a.attidentity = ''
-      WHERE n.nspname = $1 AND c.relkind = 'r' AND format_type(a.atttypid, NULL) IN ('text', 'character varying', 'citext', 'public.citext', 'json', 'jsonb')
+      WHERE n.nspname = $1 AND c.relkind = 'r' AND format_type(a.atttypid, NULL) IN ('text', 'character varying', 'citext', 'public.citext', 'json', 'jsonb', 'text[]', 'character varying[]', 'citext[]', 'public.citext[]')
       GROUP BY c.relname`,
     [schema],
   );
@@ -78,12 +80,24 @@ async function rewrite(client, schema, pairs) {
   return changed;
 }
 
-/** Put the sample's own names (`"sample"`) or the invented ones (`"invented"`) on the filming copy. */
+/** Do the sample's clients carry the invented names? Both schemas change in one transaction, so one answers for all. */
+async function isInvented(client) {
+  const { rowCount } = await client.query("SELECT 1 FROM sandbox.client_master WHERE starts_with(name, $1) LIMIT 1", [NAMES[0][1]]);
+  return rowCount > 0;
+}
+
+/**
+ * Put the sample's own names (`"sample"`) or the invented ones (`"invented"`) on the filming copy. A copy no
+ * picture was prepared on has nothing to put back, and is left alone: what a film wrote there is its own.
+ */
 async function putNames(which, log = console.warn) {
   ground.guard();
   const pairs = which === "invented" ? NAMES : NAMES.map(([real, invented]) => [invented, real]);
   const client = await ground.tenantClient();
   try {
+    if (which === "sample" && !(await isInvented(client))) return;
+    // `guard` reads the platform's address; the tenant's own is written in it, and a restored copy may name another machine.
+    if (!["localhost", "127.0.0.1", "::1"].includes(client.host)) throw new Error(`The names are changed on this machine's databases only, not on ${client.host}.`);
     await client.query("BEGIN");
     // A signed or posted record refuses a change, rightly: this is the sample being printed in other words.
     await client.query("SET LOCAL session_replication_role = replica");

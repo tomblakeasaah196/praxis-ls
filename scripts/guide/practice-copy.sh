@@ -115,12 +115,12 @@ start() {
   (. "$CLOCK"; exec setsid node src/jobs/workers.js >"$WORK/worker.log" 2>&1 </dev/null) & echo $! >>"$WORK/pids"
   local i
   for i in $(seq 60); do
+    sleep 1 # first: a process that has not reached its own command yet is not "ours"
     ours "$(head -1 "$WORK/pids")" || break
     if curl -sf -o /dev/null -H "Host: $SLUG.praxisls.com" http://127.0.0.1:8080/; then
       echo "The practice copy is ready (logs in $WORK). Next: bash scripts/guide/practice-copy.sh shots --stale"
       return
     fi
-    sleep 1
   done
   tail -20 "$WORK/api.log" >&2
   exit 1
@@ -134,5 +134,5 @@ case "${1:-}" in
     . "$CLOCK"
     [ "$(TZ=Africa/Douala date +%F)" = 2026-12-01 ] || { echo "The copy's clock has passed its day: bash scripts/guide/practice-copy.sh restart" >&2; exit 1; }
     exec node scripts/guide/shoot.js "$@" ;;
-  *) sed -n '2,8p' "$0"; exit 1 ;;
+  *) sed -n '2,8p' scripts/guide/practice-copy.sh; exit 1 ;;
 esac
