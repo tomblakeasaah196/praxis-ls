@@ -38,6 +38,7 @@ const vacancyEvents = require("../vacancy/vacancy.events");
 const repo = require("./careers.repo");
 const vault = require("../../vault/document_vault/document_vault.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { outsideLanguage } = require("../../../shared/notifications/mail/outside-language");
 const { logger } = require("../../../config/logger");
 
 /** A CV is a document, not a media library. */
@@ -483,7 +484,7 @@ async function subscribeAlert(req, { data }) {
     repo.subscribeAlert(c, {
       email: data.email,
       name: data.name || null,
-      locale: data.locale === "en" ? "en" : "fr",
+      locale: outsideLanguage(data.locale),
       token,
     }));
   return { received: true };

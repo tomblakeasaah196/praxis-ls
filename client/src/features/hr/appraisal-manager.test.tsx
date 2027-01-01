@@ -99,6 +99,20 @@ async function show(review: Partial<AppraisalReview> = {}) {
   await screen.findByText("Punctuality");
   return userEvent.setup();
 }
+describe("where a review is on its road", () => {
+  it.each([
+    ["DRAFT", "[Draft] Submitted Acknowledged"],
+    ["SUBMITTED", "Draft [Submitted] Acknowledged"],
+    ["ACKNOWLEDGED", "Draft Submitted [Acknowledged]"],
+    // The person disagreed: what follows is the answer they get.
+    ["DISPUTED", "Draft Submitted [Disputed] Finalised"],
+    ["FINALISED", "Draft Submitted Disputed [Finalised]"],
+  ])("%s", async (status, steps) => {
+    await show({ status } as Partial<AppraisalReview>);
+    const road = [...document.querySelectorAll('ol:has([aria-current="step"]) > li')].map((li) => (li.querySelector('[aria-current="step"]') ? `[${li.textContent}]` : li.textContent));
+    expect(road.join(" ")).toBe(steps);
+  });
+});
 /** An act behind the three dots. */
 async function choose(user: ReturnType<typeof userEvent.setup>, name: string) {
   await menuOf("Review actions");

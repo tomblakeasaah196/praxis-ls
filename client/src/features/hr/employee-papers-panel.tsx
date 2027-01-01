@@ -38,7 +38,7 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { usePrompt } from "@/components/ui/use-prompt";
-import { Sending } from "@/components/mail/email-sender";
+import { Sending, SendRefused } from "@/components/mail/email-sender";
 import { EmailWindowFields } from "@/components/mail/email-window";
 import { useEmailWindow } from "@/components/mail/use-email-window";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -504,7 +504,7 @@ function RequestForm({ employeeId, papers, options, onClose, onSent }: RequestPr
         <Field label={tr("Message")}>
           <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={tr("Optional")} />
         </Field>
-        {error && <ErrorState message={error} />}
+        <SendRefused message={error} />
         <Sending on={busy} />
       </div>
     </Dialog>

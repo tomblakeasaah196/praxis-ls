@@ -149,7 +149,7 @@ d("an unlock request goes to the approval chain (real Postgres)", () => {
     expect(names(alerts)).toEqual(["accountant"]);
     // From the alert to the costing, where Grant and Refuse are.
     expect(alerts[0].link_url).toBe(`/costing/costing/${small}`);
-    expect(alerts[0].body).toMatch(/^Costing unlock request: Costing CST-/);
+    expect(alerts[0].body).toMatch(/^Costing unlock request: CST-/);
 
     const large = await askedToUnlock({ amount: 5000000 });
     expect(names(await told(ref(large)))).toEqual(["accountant", "director"]);

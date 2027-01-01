@@ -43,6 +43,7 @@ const emailRepo = require("../../../services/email.repo");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand, contextOrigin } = require("../../../services/mail-brand");
 const { organisationLanguage } = require("../../../shared/notifications/mail/language");
+const { outsideLanguage } = require("../../../shared/notifications/mail/outside-language");
 const origin = require("../../mail/mail/origin");
 const { mapSmtpError, isSmtpError } = require("../../mail/mail/smtp-error.map");
 const { smtpTimeouts } = require("../../../shared/mail/smtp-timeouts");
@@ -307,7 +308,7 @@ async function deliverEnquiry(client, { enquiryId, slug, tenantName, siteOrigin,
 
   if (!row.visitor_acked_at && row.email) {
     try {
-      const mail = composeAck({ row, tenantName, language: (await onlyLanguage(client)) || language || company, brand });
+      const mail = composeAck({ row, tenantName, language: outsideLanguage(await onlyLanguage(client), language), brand });
       await sendVia(client, {
         mailbox, to: row.email, replyTo: delivery.inbox || undefined, ...mail,
         sendPoint: "site.enquiry.ack", entityRef, tenantSlug: slug,

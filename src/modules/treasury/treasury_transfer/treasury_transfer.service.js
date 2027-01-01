@@ -158,16 +158,14 @@ async function update(client, { id, data, actor = {} }) {
   } catch (err) { await client.query("ROLLBACK"); throw err; }
 }
 
-/** DRAFT → SUBMITTED: numbered, and on its way to a checker. */
+/** DRAFT → SUBMITTED: on its way to a checker. It has no number yet, and goes by its two accounts (D1). */
 async function submit(client, { id, actor = {} }) {
   await client.query("BEGIN");
   try {
     const t = await repo.getForUpdate(client, id);
     if (!t) throw new AppError("NOT_FOUND", "Transfer not found", 404);
     rules.assertMove(t.status, "SUBMITTED");
-    const fields = { status: "SUBMITTED", submitted_by: await resolveActorId(client, actor.user_id), submitted_at: new Date().toISOString() };
-    if (!t.doc_number) fields.doc_number = (await numbering.allocate(client, { moduleKey: events.MODULE, entityId: t.entity_id, date: today() })).number;
-    const updated = await repo.update(client, id, fields);
+    const updated = await repo.update(client, id, { status: "SUBMITTED", submitted_by: await resolveActorId(client, actor.user_id), submitted_at: new Date().toISOString() });
     await executor.start(client, {
       eventTypeKey: events.SUBMITTED, entityRef: ref(id),
       amountXaf: await inFrancs(client, t.amount, t.currency),
@@ -195,7 +193,10 @@ function assertChecker(t, actor) {
   }
 }
 
-/** SUBMITTED → APPROVED, with the source's balance checked as it stands now. */
+/**
+ * SUBMITTED → APPROVED, with the source's balance checked as it stands now. It
+ * takes its number here, once, and keeps it for life (D1).
+ */
 async function approve(client, { id, actor = {}, viaChain = false }) {
   await assertNoPendingChain(client, ref(id), { viaChain, what: "transfer" });
   await client.query("BEGIN");
@@ -208,6 +209,7 @@ async function approve(client, { id, actor = {}, viaChain = false }) {
     rules.assertFunds({ balance: source.balance, overdraft: source.overdraft_limit, amount: t.amount, fee: t.fee_amount, label: source.label, currency: source.currency });
     const updated = await repo.update(client, id, {
       status: "APPROVED", approved_by: await resolveActorId(client, actor.user_id), approved_at: new Date().toISOString(),
+      doc_number: t.doc_number || (await numbering.allocate(client, { moduleKey: events.MODULE, entityId: t.entity_id, date: today() })).number,
     });
     if (!viaChain) await decisions.settle(client, ref(id), { approved: true, actor });
     await emitEvent(client, { eventTypeKey: events.APPROVED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });

@@ -20,11 +20,12 @@ import { Pill, StatusPill } from "@/components/ui/pill";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { StepBar } from "@/components/ui/workflow";
 import { WorksheetHeader } from "@/components/worksheet";
 import { Fact } from "@/features/operations/components";
 import * as api from "@/lib/enquiry-api";
 import { dateFmt } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { errMsg, useResource } from "@/lib/use-resource";
@@ -38,6 +39,14 @@ function standing(e: api.EnquiryRecord): string {
   if (!e.email) return tr("It was sent without an email address, so there is nowhere to reply to. Write down the outcome in the notes, then close it.");
   return tr("Nobody has answered it yet. Reply by email and it is marked as responded.");
 }
+
+/** Closed without an answer: its road does not say it had one. */
+const roadOf = (e: api.EnquiryRecord) => [
+  { key: "NEW", label: tr("New") },
+  { key: "READ", label: tr("Read") },
+  ...(e.status === "CLOSED" && !e.responded_at ? [] : [{ key: "RESPONDED", label: trc("Responded", "state") }]),
+  { key: "CLOSED", label: tr("Closed") },
+];
 
 function Message({ enquiry }: { enquiry: api.EnquiryRecord }) {
   const toast = useToast();
@@ -157,7 +166,10 @@ export function Enquiry360({
         meta={[enquiry.name || tr("Anonymous"), enquiry.company_name, dateFmt(enquiry.created_at)]}
         actions={<EnquiryActions enquiry={enquiry} known={known ?? null} onChanged={refresh} />}
       />
-      <p className="rounded-xl border bg-card p-4 text-sm text-foreground">{standing(enquiry)}</p>
+      <div className="space-y-2 rounded-xl border bg-card p-4">
+        <StepBar steps={roadOf(enquiry)} current={enquiry.status} />
+        <p className="text-sm text-foreground">{standing(enquiry)}</p>
+      </div>
       <Message enquiry={enquiry} />
       {enquiry.internal_notes ? (
         <Panel title={tr("Internal Notes")} about={tr("For your team only. These notes are never sent to anyone.")}>

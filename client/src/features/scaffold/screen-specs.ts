@@ -318,22 +318,26 @@ export const SPECS: ScreenSpec[] = [
     area: "Costing",
     title: "Cost tracking",
     purpose:
-      "The legacy's three tabs on OUR data model (§3.4): Summary & balance (portfolio + master-ledger matrix, columns derived from the dictionary, Export), Actual costs (per-file entries + one-transaction multi-line sheet), Advances received (per FILE — owner-decided — with optional per-item earmarks).",
+      "Every file's money: budget, paid out, spent and left, for all files and line by line",
     module: "MOD-47",
     status: "ready",
     tabs: [
       {
-        label: "Summary & balance",
-        columns: ["File", "…item columns…", "TOTAL SPEND", "Advance", "TOTAL BALANCE"],
+        label: "All Files",
+        columns: ["File", "Client", "Budget", "Paid Out", "Spent", "Left", "Received from the Client"],
         actions: ["Export"],
       },
       {
-        label: "Actual costs",
+        label: "Line by Line",
+        columns: ["Charge", "Budget", "Paid Out", "Spent", "Left"],
+      },
+      {
+        label: "Costs Recorded",
         columns: ["Item", "Category", "Date", "Amount"],
         actions: ["Record costs (sheet)"],
       },
       {
-        label: "Advances received",
+        label: "Received from the Client",
         columns: ["Amount", "Received", "Applied", "Earmarks"],
         actions: ["Earmark to item"],
       },
@@ -353,7 +357,7 @@ export const SPECS: ScreenSpec[] = [
   {
     path: "costing/cash-requests",
     area: "Costing",
-    title: "Cash requests",
+    title: "Payment requests",
     purpose:
       "Disbursement requests with their own approval + justification cycle (issues a régie advance). §3.5: disbursement method (CASH/BANK/CHEQUE/MOMO) with its conditional fields, per-line VAT + Just.-req flag, TOTAL PAYABLE, and the voucher's VALIDATED BY / APPROVED BY / RECEIVED BY signature blocks.",
     module: "MOD-49",

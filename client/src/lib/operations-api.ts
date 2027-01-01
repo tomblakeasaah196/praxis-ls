@@ -24,6 +24,9 @@ export type Dossier = {
   incoterm?: string | null;
   bl_mawb?: string | null;
   vessel_flight?: string | null;
+  /** The goods, once somebody described them. */
+  commodity?: string | null;
+  commodity_desc?: string | null;
   // Free text = display snapshot; *_place_id = the geo_place reference (0479),
   // which is what gives the Control Tower map exact coordinates.
   pol?: string | null;

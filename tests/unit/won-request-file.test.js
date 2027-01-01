@@ -170,7 +170,7 @@ describe("the notice Operations read", () => {
   });
 
   test("a file with nothing left, or opened by hand, reads as before", () => {
-    const usual = { title: "New operations file opened", body: "New operations file opened: IMP-2026-0007, Sahel Traders." };
+    const usual = { title: "New operations file opened", body: "IMP-2026-0007, Sahel Traders." };
     expect(say({ from_request: true, to_pin: [], to_fill: [] })).toEqual(usual);
     expect(say({})).toEqual(usual);
   });

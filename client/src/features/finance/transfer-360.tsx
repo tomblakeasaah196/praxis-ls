@@ -174,7 +174,8 @@ function Read({ t, variant, onChanged }: { t: api.TransferRecord; variant: "page
         title={transferTitle(t)}
         titleClassName={t.doc_number ? "num" : undefined}
         pills={<Pill tone={tone}>{word}</Pill>}
-        meta={[transferRoute(t), money(t.amount, t.currency)]}
+        // Its two accounts are its name until it has a number: said once.
+        meta={[t.doc_number && transferRoute(t), money(t.amount, t.currency)]}
         actions={<TransferActions t={t} moves={moves} onChanged={onChanged} />}
       />
       <Standing t={t} moves={moves} />
@@ -207,7 +208,7 @@ export function Transfer360Modal({
   const [read, setRead] = React.useState<api.TransferRecord>();
   const t = read ?? row;
   return (
-    <Dialog open onClose={onClose} size="xl" title={t ? transferTitle(t) : tr("Transfer")} description={t ? transferRoute(t) : undefined}>
+    <Dialog open onClose={onClose} size="xl" title={t ? transferTitle(t) : tr("Transfer")} description={t?.doc_number ? transferRoute(t) : undefined}>
       <Transfer360 id={id} variant="modal" onChanged={onChanged} onRead={setRead} />
     </Dialog>
   );

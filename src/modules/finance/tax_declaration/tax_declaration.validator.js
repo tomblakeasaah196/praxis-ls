@@ -23,6 +23,8 @@ const bodySchemas = {
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     due_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    // One that is approved is worked out again only by somebody who was told that its approval is lost.
+    lose_approval: z.boolean().optional(),
   }),
   submit: z.object({ filed_ref: z.string().max(120).optional().nullable() }),
 };

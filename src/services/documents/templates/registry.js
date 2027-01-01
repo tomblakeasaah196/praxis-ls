@@ -210,7 +210,7 @@ const TEMPLATES = {
    * to somebody who brings the receipts back (cash-document.js).
    */
   CASH_REQUEST: {
-    docType: "CASH_REQUEST", title: { fr: "Demande de décaissement", en: "Cash request" }, module: "costing/cash_request",
+    docType: "CASH_REQUEST", title: { fr: "Demande de décaissement", en: "Payment request" }, module: "costing/cash_request",
     fields: ["budget columns", "who asked", "payments", "seals", "justification marks", "VAT totals"],
     build: cashDocument.cashRequest, sampleData: cashDocument.requestSample,
   },

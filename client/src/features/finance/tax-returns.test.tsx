@@ -16,6 +16,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { ShellContext } from "@/app/layout/shell-context";
+import type { FieldErrors } from "@/lib/api-client";
 import type { GrantAction } from "@/lib/nav-access";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import { rowOffers } from "@/test/register-row";
@@ -24,6 +25,8 @@ import { pageOf, renderScreen } from "@/test/screen-harness";
 import { Where } from "@/test/where";
 
 const posts: { path: string; body?: unknown }[] = [];
+/** What the server answers to the writes, in turn; nothing left is a yes. */
+const refusals: [code: string, message: string, details?: FieldErrors][] = [];
 const asked: string[] = [];
 
 vi.mock("@/lib/api-client", async () => {
@@ -32,6 +35,8 @@ vi.mock("@/lib/api-client", async () => {
     ...base,
     tenant: (path: string, init?: { method?: string; body?: unknown }) => {
       if (init?.method) posts.push({ path, body: init.body });
+      const no = init?.method ? refusals.shift() : undefined;
+      if (no) return Promise.reject(new base.ApiError(no[0], no[1], 409, no[2]));
       return base.tenant(path);
     },
   };
@@ -84,6 +89,7 @@ const dialog = async () => within(await screen.findByRole("dialog"));
 beforeEach(() => {
   posts.length = 0;
   asked.length = 0;
+  refusals.length = 0;
 });
 
 describe("the returns filed", () => {
@@ -176,5 +182,48 @@ describe("the returns filed", () => {
     const { user } = await open("ceo", `${HERE}&q=tva&status=FILED&list_page=2`);
     await user.click(await screen.findByRole("button", { name: "TVA Return" }));
     expect(where()).toBe("/accounting/tax");
+  });
+});
+
+describe("working out a return that was made already", () => {
+  /** The window filled in for TVA 2026-11, and File pressed. */
+  async function workOut() {
+    const screenOf = await open(["create"]);
+    await screenOf.user.click(await screen.findByRole("button", { name: "File a Return" }));
+    const box = await dialog();
+    await screenOf.user.type(box.getByLabelText(/^Period/), "2026-11");
+    await screenOf.user.click(box.getByRole("button", { name: "File the Return" }));
+    return { ...screenOf, box };
+  }
+  const APPROVED: (typeof refusals)[number] = ["APPROVAL_LOST", "This return is already approved.", { kind: "TVA", period_code: "2026-11", amount_due: "980000.00" }];
+
+  it("asks first when it is approved, because its approval is lost", async () => {
+    refusals.push(APPROVED);
+    const { user } = await workOut();
+    const ask = within(await screen.findByRole("dialog", { name: "Work Out This Return Again?" }));
+    expect(ask.getByText(/TVA 2026-11 is already approved, for .*980,000.*its approval is lost/)).toBeInTheDocument();
+    expect(posts).toHaveLength(1);
+    expect(posts[0].body).not.toHaveProperty("lose_approval");
+    await user.click(ask.getByRole("button", { name: "Work It Out Again" }));
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts[1].body).toMatchObject({ kind: "TVA", period_code: "2026-11", lose_approval: true });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("keeps the approved one, and what was typed, when the answer is no", async () => {
+    refusals.push(APPROVED);
+    const { user } = await workOut();
+    await user.click(await screen.findByRole("button", { name: "Keep the Approved One" }));
+    const box = await dialog();
+    expect(box.getByLabelText(/^Period/)).toHaveValue("2026-11");
+    expect(box.getByRole("button", { name: "File the Return" })).toBeEnabled();
+    expect(posts).toHaveLength(1);
+  });
+
+  it("says why one that is filed cannot be", async () => {
+    refusals.push(["RETURN_CLOSED", "This return is already filed. It cannot be worked out again."]);
+    const { box } = await workOut();
+    expect(await box.findByText("This return is already filed. It cannot be worked out again.")).toBeInTheDocument();
+    expect(posts).toHaveLength(1);
   });
 });

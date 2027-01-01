@@ -86,6 +86,7 @@ import { QuotationEditorPage } from "./quotation-editor";
 import { QuotationsPage } from "./quotations";
 import { ProposalLinkPage } from "@/features/sales/old-links";
 import { amount } from "@/lib/format";
+import * as record360 from "@/lib/record-360";
 import { axe } from "jest-axe";
 import { ApiError } from "@/lib/api-client";
 import { findSheet, pdfOf } from "@/test/pdf-pages";
@@ -227,6 +228,27 @@ beforeEach(() => {
 /* ═══════════════════════════════ the worksheet ══════════════════════════ */
 
 const marginCell = () => screen.getByRole("row", { name: /Transport Total/ });
+
+describe("where a quotation is on its road", () => {
+  const step = () => document.querySelector('[aria-current="step"]')?.textContent ?? null;
+  it.each([
+    ["a draft", { status: "DRAFT" }, "Prepare"],
+    ["sent for approval", { status: "DRAFT", approval_state: "PENDING" }, "Approve"],
+    ["refused by the approver", { status: "DRAFT", approval_state: "REJECTED" }, "Prepare"],
+    ["approved", { status: "DRAFT", approval_state: "APPROVED" }, "Send"],
+    ["with the client", { status: "SENT" }, "Client's Answer"],
+    ["accepted", { status: "ACCEPTED" }, "Accepted"],
+    ["invoiced", { status: "CONVERTED" }, "Accepted"],
+    // Its road ended: the page says how.
+    ["declined", { status: "REJECTED" }, null],
+    ["expired", { status: "EXPIRED" }, null],
+    ["replaced by a newer version", { status: "SENT", superseded_at: "2026-11-20T08:00:00Z" }, null],
+  ])("%s", async (_what, over, at) => {
+    editorAt(quotation(over));
+    await screen.findByRole("tab", { name: "Worksheet" });
+    expect(step()).toBe(at);
+  });
+});
 
 describe("the worksheet: cost, price and margin as you type", () => {
   it("shows each line's margin and the family's, and the margin moves the moment a price is typed", async () => {
@@ -1116,6 +1138,36 @@ describe("the buttons of its worksheet", () => {
     expect(screen.getByText("Waiting for the client's answer")).toBeInTheDocument();
     expect(offered()).toEqual(["Send Again", "View", "Revise", "Quotation actions"]);
     expect(await behindTheDots()).toEqual(["Record Acceptance", "Record Decline", "Copy Link", "Views", "Download PDF", "Print", "Revoke Link"]);
+  });
+
+  // Nothing else is left to do with a quotation that came to nothing: its next version is the next step.
+  it.each(["REJECTED", "EXPIRED"])("%s, its next version is the one strong button", async (status) => {
+    editorAt(quotation({ status, sent_at: "2026-11-10T09:00:00Z" }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(offered()).toEqual(["Revise", "View", "Quotation actions"]);
+    routes.current[`POST /quotations/${ID}/revise`] = quotation({ quotation_id: "q-next" });
+    fireEvent.click(screen.getByRole("button", { name: "Revise" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: /into version 2/ })).getByRole("button", { name: "Revise Quotation" }));
+    await waitFor(() => expect(writes(`/quotations/${ID}/revise`)).toHaveLength(1));
+  });
+
+  it("already revised, or read by somebody who makes none, it offers no second one", async () => {
+    const { unmount } = editorAt(quotation({ status: "REJECTED", sent_at: "2026-11-10T09:00:00Z", open_revision_id: "q-next" }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(offered()).toEqual(["View", "Quotation actions"]);
+    unmount();
+    editorAt(quotation({ status: "EXPIRED", sent_at: "2026-11-10T09:00:00Z" }), {}, null, { "MOD-27": ["read"] });
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(offered()).toEqual(["View", "Quotation actions"]);
+  });
+
+  it("its link to the list goes back to the list as it was left", async () => {
+    const left = vi.spyOn(record360, "useListAsLeft").mockReturnValue("/sales/quotations?status=SENT&list_page=2");
+    editorAt(quotation());
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.getByRole("link", { name: "Quotations" })).toHaveAttribute("href", "/sales/quotations?status=SENT&list_page=2");
+    expect(left).toHaveBeenCalledWith("/sales/quotations");
+    left.mockRestore();
   });
 
   it("accepted, the pro forma is the next step and the invoice draft is behind the dots", async () => {

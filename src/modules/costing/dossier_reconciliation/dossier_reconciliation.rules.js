@@ -133,6 +133,12 @@ function lineView(row, allowance = DEFAULT_ALLOWANCE) {
     invoice_vat: row.invoice_vat === null || row.invoice_vat === undefined ? null : round2(num(row.invoice_vat)),
     vat_recovered: kept ? round2(num(row.vat_recovered)) : round2(settled - settled * netShare(row)),
     vat_booked: row.vat_booked === null || row.vat_booked === undefined ? null : round2(num(row.vat_booked)),
+    // For Cost Tracking (D18): the cash given for this line, what its papers or a
+    // person say was spent of it, and what the budget has left to pay out. Cash
+    // nobody accounted for yet is paid, and not spent.
+    paid_out: round2(disbursed + num(row.bills_paid)),
+    spent: typed ? actual : round2(recorded + (settled > 0 ? settled : num(row.proved))),
+    left: round2(budget - disbursed - num(row.bills_paid)),
     actual_ttc: actual,
     actual_source: typed ? row.actual_source : "DERIVED",
     spent_on: spentOn,
@@ -301,6 +307,24 @@ function vatDue(line) {
 /** Is the VAT of this line what its last settlement took? Asked only where an invoice says it, or a settlement kept it. */
 const sameVat = (line, decimals) =>
   (!hasInvoice(line) && line.vat_booked === null) || Math.abs(round2(vatOnCash(line, decimals) - num(line.vat_recovered))) < 0.01;
+
+/**
+ * A file's money, in francs (D18). `lines` are its views, `rate` that of its
+ * costing. What was paid or spent on no budget line is `outside`, so the lines and
+ * the total always agree. `budget` is null when no costing is approved.
+ */
+function fileMoney({ lines = [], currency = "XAF", rate = 1, paid = 0, loose = 0 }) {
+  const francs = (key) => round2(lines.reduce((sum, l) => sum + l[key], 0) * (num(rate) || 1));
+  const onLines = francs("paid_out");
+  // A franc or two is the rounding of shares, and a costing in another currency was
+  // paid at the rate of its day; more than that is money on no line.
+  const same = Math.max(2, currency === "XAF" ? 0 : paid * 0.05);
+  const outside = { paid_out: paid - onLines > same ? round2(paid - onLines) : 0, spent: round2(loose) };
+  const budget = lines.length ? francs("budget_ttc") : null;
+  const paidOut = round2(onLines + outside.paid_out);
+  const spent = round2(francs("spent") + outside.spent);
+  return { budget, paid_out: paidOut, spent, left: budget === null ? null : round2(budget - paidOut), over_budget: budget !== null && spent > budget + 1, outside };
+}
 
 /** The VAT in the cash spent on a line: what its invoices show, else the share its budget has. */
 function vatOnCash(line, decimals) {
@@ -615,5 +639,5 @@ function varianceGroups(files = [], { keyOf, nameOf }) {
 module.exports = {
   causeOf, fileVariance, varianceTotals, varianceByMonth, varianceGroups,
   DEFAULT_ALLOWANCE, allowanceFrom, reasonRequired,
-  lineView, summarise, submissionBlockers, spentFromAdvance, cashByRequest, overInstalments, carriedFor, hasInvoice, invoicedVat, vatOnCash, vatDue, sameVat, vatToMove, actualHt, pct, round2, inFrancs, receiptSplit,
+  lineView, summarise, submissionBlockers, spentFromAdvance, cashByRequest, overInstalments, carriedFor, hasInvoice, invoicedVat, fileMoney, vatOnCash, vatDue, sameVat, vatToMove, actualHt, pct, round2, inFrancs, receiptSplit,
 };

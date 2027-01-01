@@ -162,7 +162,7 @@ describe("regie advanceKpis", () => {
       { amount: 70000, justified_amount: 0, returned_amount: 0, state: "ISSUED", issued_on: "2026-12-17", policy_window_days: 30 },
     ];
     expect(regie.advanceKpis(rows, today)).toEqual({
-      held: 210000, overdue: 80000, overdue_count: 2, due_this_week: 60000, due_this_week_count: 1,
+      held: 210000, held_count: 4, overdue: 80000, overdue_count: 2, due_this_week: 60000, due_this_week_count: 1,
     });
   });
 });

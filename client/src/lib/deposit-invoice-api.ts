@@ -4,7 +4,7 @@
  * recorded with `payAdvance` (lib/finance-api), by Finance alone.
  */
 import { tenant } from "@/lib/api-client";
-import type { DepositAsked } from "@shared";
+import type { DepositAsked, quotation } from "@shared";
 
 export type DepositInvoiceStatus = "UNPAID" | "PART_PAID" | "PAID" | "CANCELLED";
 
@@ -78,8 +78,11 @@ export type ProFormaRow = {
   total_ttc: number;
   answered_at: string | null;
   deposit_asked: DepositAsked;
+  /** Where its deposit stands, over every deposit invoice made on it. */
+  deposit_state?: ProFormaDeposit;
   deposit_invoices: { deposit_invoice_id: string; doc_number: string; amount: number }[];
 };
+export type ProFormaDeposit = (typeof quotation.PRO_FORMA_DEPOSITS)[number];
 
 export const DEPOSITS_PATH = "/deposit-invoices";
 export const PRO_FORMAS_PATH = "/quotations/pro-formas";

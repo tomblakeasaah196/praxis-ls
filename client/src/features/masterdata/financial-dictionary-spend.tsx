@@ -322,7 +322,7 @@ const DOC_ROUTE = new Map<string, (d: api.SpendDocument) => string>([
 const DOC_LABEL = new Map<string, string>([
   ["costing", "Costing"],
   ["purchase_order", "Purchase Order"],
-  ["cash_request", "Cash Request"],
+  ["cash_request", "Payment Request"],
   ["cost_entry", "Cost Entry"],
 ]);
 /** Where a drill-in row points. An unknown type gets no link target, not a crash. */

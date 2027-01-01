@@ -23,8 +23,6 @@
  * amount its own ledger entry contradicts.
  */
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
@@ -38,13 +36,10 @@ import { useExchange } from "@/lib/use-exchange";
 import { useList, errMsg } from "@/lib/use-resource";
 import { dateDmy, money, todayISO } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
-import type { DecideAction } from "@/features/governance/use-decide-approval";
 import { lineField } from "./cash-request-model";
 import { useToast } from "@/components/ui/toast";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/costing-api";
-import { useCan, useCanMove, useCanOpenRoute } from "@/lib/route-access";
-import { transitionActions } from "@praxis/shared";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { useUpload } from "@/lib/use-upload";
 
@@ -200,7 +195,7 @@ export function DisburseForm({
     <Modal
       open
       onClose={onClose}
-      title={tr("Disburse payment request")}
+      title={tr("Disburse Payment Request")}
       description={
         advance
           ? tr("A cash advance: the holder justifies it with receipts or returns what was not spent.")
@@ -420,7 +415,7 @@ export function JustifyForm({
       open
       size="wide"
       onClose={onClose}
-      title={self ? tr("Submit Justification") : tr("Justify payment request")}
+      title={self ? tr("Submit Justification") : tr("Justify Payment Request")}
       description={
         self
           ? tr("Say what each line actually spent. Finance checks it against your receipts before the advance is cleared; nothing is recorded until then.")
@@ -520,173 +515,5 @@ export function JustifyForm({
         />
       </form>
     </Modal>
-  );
-}
-
-/**
- * A request in an approval chain is decided by the chain, here as in Approvals
- * (INV-42): whoever's turn it is answers, everybody else reads who it waits for.
- */
-export function WaitingStepActions({
-  step,
-  busy,
-  size,
-  onDecide,
-}: {
-  step: api.WaitingStep;
-  busy: boolean;
-  size?: "sm";
-  onDecide: (action: DecideAction) => void;
-}) {
-  if (!step.may_decide)
-    return (
-      <span className="text-sm text-muted-foreground">
-        {step.waits_for ? tv("Waiting for approval: {{who}}.", { who: step.waits_for }) : tr("Waiting for approval.")}
-      </span>
-    );
-  return (
-    <>
-      <Button size={size} variant={size ? "outline" : undefined} loading={busy} onClick={() => onDecide(step.decision)}>
-        {step.decision === "validate" ? tr("Validate") : tr("Approve")}
-      </Button>
-      <Button size={size} variant="outline" loading={busy} onClick={() => onDecide("reject")}>
-        {tr("Reject")}
-      </Button>
-    </>
-  );
-}
-
-/**
- * The row actions a cash request offers, chosen by its status.
- *
- * Mirrors `cash_request.rules.js` NEXT: DRAFT→SUBMITTED, SUBMITTED→APPROVED
- * /REJECTED, APPROVED→DISBURSED, DISBURSED→JUSTIFIED. The server re-checks every
- * one via `assertTransition`, so this decides what to OFFER, never what is
- * allowed — a 422 from the API is still the authority.
- *
- * AND BY GRANT. This is the one lifecycle in the product with four different
- * people in it: the requester submits and justifies (`edit`), finance gives
- * its visa (`validate`), a manager approves or rejects (`approve`) and the
- * cashier pays (`disburse`). Each used to be shown all of it. The map is the
- * one the route mounts, and Disburse and Justify are their own routes.
- */
-/**
- * The cash of an operations file is accounted for on the file's Budget
- * Reconciliation, line by line. Justify opened a window here, and the server
- * then refused it (click test, 01/01/2027).
- */
-export function ReconcileFile({ dossierId, size }: { dossierId: string; size?: "sm" }) {
-  const navigate = useNavigate();
-  const canOpen = useCanOpenRoute();
-  const can = useCan("MOD-76");
-  if (!canOpen("/costing/reconciliation") || !can("edit")) return null;
-  return (
-    <Button size={size} variant="outline" onClick={() => navigate(`/costing/reconciliation?dossier=${dossierId}`)}>
-      {tr("Reconcile the File")}
-    </Button>
-  );
-}
-
-export function CashRequestActions({
-  request,
-  busy,
-  onTransition,
-  onDecide,
-  onDisburse,
-  onJustify,
-}: {
-  request: api.CashRequest;
-  busy: boolean;
-  /** Answers the step of its approval chain that waits. */
-  onDecide: (action: DecideAction) => void;
-  onTransition: (to: "SUBMITTED" | "VALIDATED" | "APPROVED" | "REJECTED") => void;
-  onDisburse: () => void;
-  onJustify: () => void;
-}) {
-  const st = String(request.status || "DRAFT").toUpperCase();
-  const can = useCan("MOD-49");
-  const mayMove = useCanMove("MOD-49", transitionActions.cashRequestTransition);
-  const step = ["SUBMITTED", "VALIDATED"].includes(st) ? request.approval : null;
-  const toPay = ["APPROVED", "PARTIALLY_DISBURSED"].includes(st);
-  return (
-    <>
-      {st === "DRAFT" && mayMove("SUBMITTED") && (
-        <Button
-          size="sm"
-          variant="outline"
-          loading={busy}
-          onClick={() => onTransition("SUBMITTED")}
-        >
-          {tr("Submit")}
-        </Button>
-      )}
-      {step && <WaitingStepActions step={step} busy={busy} size="sm" onDecide={onDecide} />}
-      {st === "SUBMITTED" && !step && (
-        <>
-          {/* 10721: the legacy two-step — finance validates first. */}
-          {mayMove("VALIDATED") && (
-            <Button
-              size="sm"
-              variant="outline"
-              loading={busy}
-              onClick={() => onTransition("VALIDATED")}
-            >
-              {tr("Validate")}
-            </Button>
-          )}
-          {mayMove("REJECTED") && (
-            <Button
-              size="sm"
-              variant="outline"
-              loading={busy}
-              onClick={() => onTransition("REJECTED")}
-            >
-              {tr("Reject")}
-            </Button>
-          )}
-        </>
-      )}
-      {st === "VALIDATED" && !step && (
-        <>
-          {mayMove("APPROVED") && request.barred !== "APPROVE" && (
-            <Button
-              size="sm"
-              variant="outline"
-              loading={busy}
-              onClick={() => onTransition("APPROVED")}
-            >
-              {tr("Approve")}
-            </Button>
-          )}
-          {mayMove("REJECTED") && (
-            <Button
-              size="sm"
-              variant="outline"
-              loading={busy}
-              onClick={() => onTransition("REJECTED")}
-            >
-              {tr("Reject")}
-            </Button>
-          )}
-        </>
-      )}
-      {/* Paying is its own route and its own grant: POST /:id/disburse. */}
-      {toPay && can("disburse") && request.barred !== "PAY" && (
-        <Button size="sm" variant="outline" onClick={onDisburse}>
-          {st === "APPROVED" ? tr("Disburse") : tr("Pay instalment")}
-        </Button>
-      )}
-      {toPay && can("disburse") && request.barred === "PAY" && (
-        <span className="text-sm text-muted-foreground">{tr("You approved it, so someone else pays it.")}</span>
-      )}
-      {/* Justifying is the requester's own act: POST /:id/justify asks `edit`.
-          An operations file's cash is accounted for on the file instead. */}
-      {st === "DISBURSED" && request.dossier_id && <ReconcileFile dossierId={request.dossier_id} size="sm" />}
-      {st === "DISBURSED" && !request.dossier_id && can("edit") && (
-        <Button size="sm" variant="outline" onClick={onJustify}>
-          {tr("Justify")}
-        </Button>
-      )}
-    </>
   );
 }

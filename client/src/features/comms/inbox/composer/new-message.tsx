@@ -41,7 +41,7 @@ import type { ExtraRecipient } from "./recipient-field";
 import { canWriteFrom } from "./can-write-from";
 import { useCan } from "@/lib/route-access";
 import { SenderFields } from "@/components/mail/email-sender";
-import { useSender } from "@/components/mail/use-email-sender";
+import { chooseConversation, useSender } from "@/components/mail/use-email-sender";
 import type { MailConversation } from "@/components/conversation-picker";
 
 /** "17:34" today, a date and time otherwise. */
@@ -268,6 +268,8 @@ function MessageForm({
     choices: { ...choices, mailboxes: connected.map((c) => ({ id: c.email_connection_id, address: c.email_address, is_default: c.is_default })) },
     suggested: kept,
   });
+  /** Under the conversation's own field; the composer's line beside Send may be a screen away. */
+  const [refused, setRefused] = React.useState<Record<string, string>>({});
   const chosen = connected.find((c) => c.email_connection_id === sender.mailbox) || null;
   // A reply or a forward kept in Drafts is in its conversation already.
   const isNew = !draft || draft.kind === "NEW";
@@ -275,7 +277,7 @@ function MessageForm({
 
   return (
     <>
-      <SenderFields sender={sender} attachable={isNew} path={conversationsPath(refs)} />
+      <SenderFields sender={sender} attachable={isNew} path={conversationsPath(refs)} errors={refused} />
 
       {chosen && <SyncWarning mailbox={chosen} onRetried={onRetried} />}
 
@@ -290,7 +292,7 @@ function MessageForm({
             begunOutside={begunOutside}
             onReopened={onReopened}
             kind={draft?.kind || "NEW"}
-            attach={{ on: sender.attach, conversation: sender.conversation }}
+            attach={{ on: sender.attach, conversation: sender.conversation, onMissing: () => setRefused({ conversation_id: chooseConversation() }) }}
             threadId={isNew ? null : draft?.email_thread_id || null}
             replyToMessageId={draft?.reply_to_message_id || null}
             initialTo={to}

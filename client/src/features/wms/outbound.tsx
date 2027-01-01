@@ -21,7 +21,7 @@ import * as api from "@/lib/wms-api";
 import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
 import { Outbound360 } from "./outbound-360";
-import { OUTBOUND_LIST, OUTBOUND_TONE, outboundRef, outboundTitle } from "./outbound-words";
+import { OUTBOUND_LIST, OUTBOUND_TONE, outboundTitle } from "./outbound-words";
 
 export function OutboundPage() {
   const can = useCan("MOD-36");
@@ -44,7 +44,11 @@ export function OutboundPage() {
   }
 
   const cols: Column<api.OutboundOrder>[] = [
-    { key: "id", label: trc("Order", "warehouse"), render: (o) => <span className="num font-medium text-foreground">{outboundRef(o)}</span> },
+    {
+      key: "number",
+      label: trc("Order", "warehouse"),
+      render: (o) => <span className={o.doc_number ? "num whitespace-nowrap font-medium text-foreground" : "text-muted-foreground"}>{outboundTitle(o)}</span>,
+    },
     { key: "client", label: tr("Client"), render: (o) => o.client_name || "" },
     { key: "file", label: tr("File"), render: (o) => <span className="num text-muted-foreground">{o.dossier_ref || ""}</span> },
     { key: "lines", label: tr("Lines"), className: "text-right", render: (o) => <span className="num">{num(o.line_count || 0)}</span> },
@@ -85,7 +89,7 @@ export function OutboundPage() {
           ]}
         />
       }
-      toolbar={<SearchField {...find.search} label={tr("Search outbound orders")} placeholder={tr("Search by client, file or goods…")} className="sm:max-w-sm" />}
+      toolbar={<SearchField {...find.search} label={tr("Search outbound orders")} placeholder={tr("Search by number, client, file or goods…")} className="sm:max-w-sm" />}
       {...orders.table}
       columns={cols}
       rowKey={(o) => o.outbound_order_id}

@@ -4,7 +4,10 @@ const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/fina
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const { lineAmountSql, lineCostSql } = require("../../../shared/finance/line-money.sql");
 const { saleVatJoin } = require("../../../shared/finance/sales-vat");
+const { standsSql } = require("../../../shared/finance/deposits.sql");
 const { sortable } = require("../../../shared/records/changed-at");
+const { countByStatus } = require("../../../shared/records/status-counts");
+const { quotation: { PRO_FORMA_DEPOSITS } } = require("@praxis/shared");
 
 const insert = (client, data) => insertOne(client, "quotation", data);
 const get = (client, id) => getById(client, "quotation", "quotation_id", id);
@@ -88,12 +91,22 @@ const FIGURES_JOIN = `
  */
 const COUNTS_ONCE = "(q.superseded_at IS NULL AND NOT (q.status = 'DRAFT' AND q.supersedes_id IS NOT NULL))";
 
+/**
+ * Where the deposit of an accepted quotation stands, over its deposit invoices
+ * that were not cancelled: none was asked for, its client still owes some of it,
+ * or all of it came. What came on one is read as the deposit register reads it.
+ */
+const DEPOSIT_STATE = `(SELECT CASE WHEN COUNT(*) = 0 THEN 'TO_ASK' WHEN bool_or(dep.amount > dep.received) THEN 'WAITING' ELSE 'PAID' END
+         FROM (SELECT di.amount, COALESCE((SELECT SUM(adv.amount) FROM advance adv WHERE adv.deposit_invoice_id = di.deposit_invoice_id AND ${standsSql("adv")}), 0) AS received
+                 FROM deposit_invoice di WHERE di.quotation_id = q.quotation_id AND di.cancelled_at IS NULL) dep)`;
+
 /** The list's filters, shared by its rows and its totals so the two cannot differ. */
 function listFilters(q, params) {
   const wh = [];
   if (q.status) { params.push(q.status); wh.push("q.status = $" + params.length); }
   // The accepted ones, each of which prints as a pro forma (Billing, Pro Formas).
   if (q.pro_forma) wh.push("q.status IN ('ACCEPTED', 'CONVERTED')");
+  if (q.deposit_state) { params.push(q.deposit_state); wh.push(`${DEPOSIT_STATE} = $${params.length}`); }
   if (q.client_id) { params.push(q.client_id); wh.push("q.client_id = $" + params.length); }
   if (q.dossier_id) { params.push(q.dossier_id); wh.push("q.dossier_id = $" + params.length); }
   if (q.costing_id) { params.push(q.costing_id); wh.push("q.costing_id = $" + params.length); }
@@ -114,11 +127,12 @@ function listFilters(q, params) {
 }
 const CLOSED_FILE = `(q.status IN ('ACCEPTED', 'CONVERTED')
       AND EXISTS (SELECT 1 FROM dossier_visible d WHERE d.dossier_id = q.dossier_id AND d.status = 'COMPLETED'))`;
-const LIST_FROM = `
-       FROM quotation q
+const LIST_TABLES = `quotation q
        LEFT JOIN quote_request qr ON qr.quote_request_id = q.quote_request_id
        LEFT JOIN client_master cm ON cm.client_id = q.client_id
        LEFT JOIN lead l ON l.lead_id = q.lead_id`;
+const LIST_FROM = `
+       FROM ${LIST_TABLES}`;
 
 const ORDER = sortable("quotation", "q", {
   created_at: "q.created_at", viewed_at: "q.viewed_at", valid_until: "q.valid_until", answered_at: "q.answered_at",
@@ -136,12 +150,19 @@ async function list(client, q = {}, { figures = false } = {}) {
   const { rows } = await client.query(
     `SELECT q.*, qr.public_ref AS quote_request_ref, qr.title AS quote_request_title,
             COALESCE(cm.name, cm.legal_name, l.company_name) AS client_name, l.company_name AS lead_name,
-            ${figures ? "f.line_count AS figure_lines, f.price AS figure_price, f.cost AS figure_cost, f.uncosted AS figure_uncosted, " : ""}${ORDER.changed}, ${TOTAL_COL}
+            ${q.pro_forma ? `${DEPOSIT_STATE} AS deposit_state, ` : ""}${figures ? "f.line_count AS figure_lines, f.price AS figure_price, f.cost AS figure_cost, f.uncosted AS figure_uncosted, " : ""}${ORDER.changed}, ${TOTAL_COL}
        ${LIST_FROM}${figures ? FIGURES_JOIN : ""}
        ${where} ORDER BY ${ORDER.by(q, opensBy)}, q.quotation_id LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows);
+}
+
+/** How many pro formas stand at each state of their deposit, under the list's own filters. */
+function proFormaCounts(client, q = {}) {
+  const params = [];
+  const where = listFilters({ ...q, status: undefined, deposit_state: undefined, pro_forma: true }, params);
+  return countByStatus(client, { column: DEPOSIT_STATE, from: LIST_TABLES, where, params, statuses: PRO_FORMA_DEPOSITS });
 }
 
 /** The list's totals under its filters, one row per currency, the most used first. */
@@ -616,7 +637,7 @@ async function templateFor(client, serviceTypeId) {
 const defaultEntityId = (client) => require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
 
 module.exports = {
-  insert, get, insertLine, updateLine, headingRegistry, deleteLines, listLines, linesOfAll, fileRefsOf, depositInvoicesOf, update, list, figureTotals, marginRows, signingNames, requestOfCosting, clientName, clientParty, defaultEntityId,
+  insert, get, insertLine, updateLine, headingRegistry, deleteLines, listLines, linesOfAll, fileRefsOf, depositInvoicesOf, update, list, proFormaCounts, figureTotals, marginRows, signingNames, requestOfCosting, clientName, clientParty, defaultEntityId,
   quoteRequestForOpportunity, quoteRequestHead, partyLanguage, openQuoteRequests, openQuoteRequest, costingHead, costingToQuote, costingLinesToQuote,
   listSections, upsertSection, byShareHash, insertView, listViews, stampFirstView, stampFirstDownload,
   openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient, withoutClient, fileOfRequest, attachAccepted, proofDocument, proofsToFile,

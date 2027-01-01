@@ -34,6 +34,7 @@ const KIND_LABEL: Record<ErpKind, string> = {
   APPLICANT: "Candidate",
   ASSET: "Asset",
   CASH_REQUEST: "Payment Request",
+  CASH_ADVANCE: "Cash Advance",
   CLIENT: "Client",
   CLIENT_APPLICATION: "Account Opening Application",
   CONTACT: "Client Contact",

@@ -46,9 +46,12 @@ describe("a record in euros", () => {
         },
       },
     });
-    const table = (await screen.findByRole("columnheader", { name: "Balance" })).closest("table") as HTMLElement;
-    const rows = within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").slice(1, 3).map((cell) => cell.textContent));
-    expect(rows).toEqual([["300.00", "286.20"], ["200.00132,000 XAF", "86.20"]]);
+    const list = (await screen.findByText("Left after it: 286.20 EUR")).closest("ul") as HTMLElement;
+    const rows = within(list).getAllByRole("listitem").map((row) => row.textContent);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatch(/300\.00 EUR.*Left after it: 286\.20 EUR/);
+    expect(rows[0]).not.toContain("XAF");
+    expect(rows[1]).toMatch(/200\.00 EUR132,000 XAF.*Left after it: 86\.20 EUR/);
   });
 
   it("is in euros on the list of purchase orders, with what is requested, paid and left of it", () =>

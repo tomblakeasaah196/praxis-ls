@@ -29,5 +29,6 @@ type Ends = Pick<TreasuryTransfer, "source_label" | "target_label">;
 /** "Main bank → Head-office cash box". */
 export const transferRoute = (t: Ends) => `${t.source_label} → ${t.target_label}`;
 
-/** Its number, given when it is sent for approval; until then, where the money goes. */
-export const transferTitle = (t: Ends & Pick<TreasuryTransfer, "doc_number">): string => t.doc_number || tv("Transfer to {{name}}", { name: t.target_label });
+/** Its number, given when it is approved (D1); until then, its two accounts. */
+export const transferTitle = (t: Ends & Pick<TreasuryTransfer, "doc_number">): string =>
+  t.doc_number || tv("Transfer from {{from}} to {{to}}", { from: t.source_label, to: t.target_label });

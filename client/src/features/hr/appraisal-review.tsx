@@ -40,6 +40,7 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState } from "@/components/ui/states";
+import { StepBar } from "@/components/ui/workflow";
 import { RecordDetails } from "@/components/record-details";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { num as figure, percentFmt } from "@/lib/format";
@@ -432,6 +433,11 @@ function AppraisalReview({
                 onChanged={refresh}
               />
             }
+          />
+          {/* The person agrees, and it is over; or disagrees, and is answered. */}
+          <StepBar
+            steps={["DRAFT", "SUBMITTED", ...(r.status === "DISPUTED" || r.status === "FINALISED" ? ["DISPUTED", "FINALISED"] : ["ACKNOWLEDGED"])].map((key) => ({ key, label: statusLabel(key) }))}
+            current={r.status}
           />
           {error && <ErrorState message={error} />}
           <div className="flex flex-wrap items-center gap-3 empty:hidden">

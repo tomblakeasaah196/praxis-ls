@@ -30,16 +30,18 @@
 import { Callout } from "@/components/ui/callout";
 import { XIcon } from "@/components/ui/icons";
 import { tr } from "@/lib/i18n";
+import { usePopupPlace } from "@/lib/popup-place";
 import { useLeaveCall } from "@/lib/use-leave-call";
 import { useShell } from "./shell-context";
 
 export function AccessBanner() {
   const { grantNotice, dismissGrantNotice } = useShell();
   const [leaveCall, leaveCallDialog] = useLeaveCall();
+  const place = usePopupPlace();
   if (!grantNotice) return null;
 
   return (
-    <div data-transient="" className="pointer-events-none fixed bottom-4 right-4 z-[65] w-[min(26rem,calc(100vw-2rem))]">
+    <div ref={place} data-transient="" className="pointer-events-none fixed bottom-4 right-4 z-[65] w-[min(26rem,calc(100vw-2rem))]">
       <Callout
         tone="info"
         className="pointer-events-auto bg-card shadow-[var(--shadow-l)]"

@@ -861,6 +861,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/cost-tracking/bulk` | — |
 | GET | `/api/tenant/cost-tracking/dossier/:dossierId` | — |
 | GET | `/api/tenant/cost-tracking/dossier/:dossierId/advances` | — |
+| GET | `/api/tenant/cost-tracking/dossier/:dossierId/money` | — |
 | GET | `/api/tenant/cost-tracking/dossier/:dossierId/reconcile` | — |
 | GET | `/api/tenant/cost-tracking/kpis` | — |
 | GET | `/api/tenant/cost-tracking/matrix` | — |
@@ -2748,6 +2749,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/signature-requests/:id/void` | — |
 | GET | `/api/tenant/signature-requests/candidates` | — |
 | GET | `/api/tenant/signature-requests/email-window` | — |
+| POST | `/api/tenant/signature-requests/signatories` | — |
 
 ### `tenant/signatures`
 

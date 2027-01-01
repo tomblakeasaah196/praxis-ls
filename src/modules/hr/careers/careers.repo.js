@@ -56,7 +56,7 @@ async function updateSettings(client, patch, actorId) {
  * `last_notified_at` is left alone for the same class of reason in reverse — a
  * returning subscriber should not be mailed the back catalogue they already had.
  */
-async function subscribeAlert(client, { email, name = null, locale = "fr", token }) {
+async function subscribeAlert(client, { email, name = null, locale = "en", token }) {
   const { rows } = await client.query(
     `INSERT INTO careers_alert (email, name, locale, unsubscribe_token)
           VALUES ($1, $2, $3, $4)

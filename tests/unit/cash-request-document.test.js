@@ -172,7 +172,7 @@ describe("the enum never reaches the page", () => {
   test("before it is submitted it has no number: the page says Draft, never a piece of its id", () => {
     const html = voucher({ number: "7f3a9c1e", draft: true, status: "DRAFT", status_words: rules.statusWords("DRAFT") });
     expect(html).not.toContain("7f3a9c1e");
-    expect(text(html)).toContain("Cash Request Draft");
+    expect(text(html)).toContain("Payment Request Draft");
   });
 
   test("the voucher prints the words and not the code", () => {
@@ -498,7 +498,7 @@ describe("the voucher's canonical payload", () => {
 describe("the payment receipt", () => {
   test("it carries the request, the approval date, what was paid and what is left", () => {
     const html = receipt();
-    expect(box(html, "Cash Request")).toBe("DF-2026-0007");
+    expect(box(html, "Payment Request")).toBe("DF-2026-0007");
     // Documents print dd/mm/yyyy — the 27th of July, as a Douala accountant
     // reads it. The stored value is still the ISO "2026-07-27" above.
     expect(box(html, "Approved On")).toBe("27/07/2026");

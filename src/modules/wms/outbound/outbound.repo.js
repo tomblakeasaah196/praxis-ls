@@ -27,8 +27,8 @@ const FROM = `outbound_order o
          LEFT JOIN dossier_visible d ON d.dossier_id = o.dossier_id
          LEFT JOIN client_master c ON c.client_id = COALESCE(o.client_id, d.client_id)`;
 const NAMES = "d.ref AS dossier_ref, c.name AS client_name";
-/** What `?q=` reads: whose order it is, its file, and the stock it takes. */
-const SEARCHED = (at) => `(concat_ws(' ', c.name, d.ref) ILIKE ${at} OR EXISTS (
+/** What `?q=` reads: its number, whose order it is, its file, and the stock it takes. */
+const SEARCHED = (at) => `(concat_ws(' ', o.doc_number, c.name, d.ref) ILIKE ${at} OR EXISTS (
       SELECT 1 FROM outbound_line ol JOIN inventory_item oi ON oi.inventory_item_id = ol.inventory_item_id
        WHERE ol.outbound_order_id = o.outbound_order_id AND concat_ws(' ', oi.sku, oi.description) ILIKE ${at}))`;
 
@@ -63,6 +63,12 @@ module.exports = {
   /** One order as its page shows it: its client and its file by name. */
   async read(client, id) {
     const { rows } = await client.query(`SELECT o.*, ${NAMES} FROM ${FROM} WHERE o.outbound_order_id = $1`, [id]);
+    return rows[0] || null;
+  },
+
+  /** Held until the transaction ends, so two people releasing it cannot take two numbers. */
+  async lock(client, id) {
+    const { rows } = await client.query("SELECT * FROM outbound_order WHERE outbound_order_id = $1 FOR UPDATE", [id]);
     return rows[0] || null;
   },
 

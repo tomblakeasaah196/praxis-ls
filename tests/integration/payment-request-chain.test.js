@@ -69,13 +69,15 @@ d("a payment request and its approval chain (real Postgres)", () => {
     expect((await inList(id, ceo())).approval).toMatchObject({ approval_task_id: next.approval_task_id, may_decide: true });
     await answer(`cash_request:${id}`, "approve");
     expect(await inList(id, ceo())).toMatchObject({ status: "APPROVED" });
-    expect((await inList(id, ceo())).approval).toBeUndefined();
+    expect((await inList(id, ceo())).approval).toBeNull();
   }));
 
   test("with no chain there is none to name: it is validated and approved on the request itself", isolated(async () => {
     const id = await sent();
-    expect((await inList(id, ceo())).approval).toBeNull();
-    expect((await asked("get", ceo(), { id })).approval).toBeNull();
+    // The answer is given on the request, and the page knows it: nothing is asked of a chain.
+    const onRecord = { on_record: true, may_decide: true };
+    expect((await inList(id, ceo())).approval).toMatchObject(onRecord);
+    expect((await asked("get", ceo(), { id })).approval).toMatchObject(onRecord);
     await t.approveRequest(id);
     expect(await status(id)).toBe("APPROVED");
   }));

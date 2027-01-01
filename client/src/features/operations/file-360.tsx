@@ -55,6 +55,7 @@ import { Pill } from "@/components/ui/pill";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
+import { StepBar } from "@/components/ui/workflow";
 import { RecordDetails } from "@/components/record-details";
 import { WorksheetActions, WorksheetHeader } from "@/components/worksheet";
 // A status is never shown raw (FRONTEND_GUIDE §5). The module that owns it says
@@ -787,6 +788,9 @@ export function OperationFile360({
   return (
     <div className="space-y-5">
       <FileHeaderCard variant={variant} header={header} actions={actions} />
+      {header.status === "CANCELLED" ? null : (
+        <StepBar steps={["OPEN", "IN_PROGRESS", "COMPLETED"].map((key) => ({ key, label: fileStatusLabel(key) }))} current={header.status} />
+      )}
       {typed.tabQuestion}
       {typed.linkQuestion}
 

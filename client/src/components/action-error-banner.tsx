@@ -13,6 +13,7 @@
 import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { useActionError, clearActionError } from "@/lib/action-error";
+import { usePopupPlace } from "@/lib/popup-place";
 import { tr } from "@/lib/i18n";
 
 export function ActionErrorBanner() {
@@ -23,10 +24,12 @@ export function ActionErrorBanner() {
     clearActionError();
   }, [pathname]);
 
+  const place = usePopupPlace();
   if (!message) return null;
 
   return (
     <div
+      ref={place}
       role="alert"
       data-above-windows=""
       className="fixed inset-x-0 top-[4.5rem] z-[60] mx-auto flex w-[min(46rem,calc(100%-2rem))] items-start gap-3 rounded-lg border border-[rgb(var(--bad))] bg-[rgb(var(--bad)/0.12)] px-4 py-3 shadow-l backdrop-blur"

@@ -143,6 +143,16 @@ describe("careers alert digest", () => {
     expect(mail.html).toContain("Voir le poste");
   });
 
+  test("a subscriber who never said is written to in English", async () => {
+    mockListPendingAlerts.mockResolvedValue([
+      { careers_alert_id: "a1", email: "x@y.z", name: "Marie", locale: null, unsubscribe_token: "u", since: null },
+    ]);
+    mockPublishedList.mockResolvedValue([VACANCY]);
+    await run();
+    expect(sentMail().html).toContain("Hello Marie,");
+    expect(sentMail().language).toBe("en");
+  });
+
   test("sends nothing to a subscriber with no roles since their watermark", async () => {
     mockListPendingAlerts.mockResolvedValue([
       { careers_alert_id: "a1", email: "x@y.z", name: null, locale: "en", unsubscribe_token: "u", since: "2026-12-01T00:00:00Z" },

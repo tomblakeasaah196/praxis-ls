@@ -230,6 +230,26 @@ describe("the pro formas", () => {
     expect(h.go).toHaveBeenCalledWith(`/documents/PRO_FORMA/${QUOTE}`);
   });
 
+  it("says where each deposit stands, and a total shows only those", async () => {
+    const row = (n: string, state: string) => ({
+      quotation_id: id(n), doc_number: `DEMO-QT-2026-004${n}`, client_name: "Example Trading", dossier_id: null, dossier_ref: null, currency: "XAF",
+      total_ttc: 200000, answered_at: "2026-12-19T09:00:00Z", deposit_asked: { basis: "TBD", percent: null, amount: null }, deposit_state: state, deposit_invoices: [],
+    });
+    const asked: string[] = [];
+    const list = (path: string) => {
+      asked.push(path);
+      return pageOf([row("1", "TO_ASK"), row("2", "WAITING"), row("3", "PAID")], { all: 9, to_ask: 4, waiting: 3, paid: 2 });
+    };
+    show(<ProformasPage />, SALES, { ...ROUTES, "/quotations/pro-formas": list }, "/billing/proformas?view=pro-formas");
+    expect(await rowOf("DEMO-QT-2026-0041")).toHaveTextContent("No Deposit Asked");
+    expect(await rowOf("DEMO-QT-2026-0042")).toHaveTextContent("Waiting for Payment");
+    expect(await rowOf("DEMO-QT-2026-0043")).toHaveTextContent("Deposit Paid");
+    for (const name of ["All Pro Formas: 9", "No Deposit Asked: 4", "Deposit Paid: 2"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Waiting for Payment: 3" }));
+    await waitFor(() => expect(asked.some((p) => p.includes("status=WAITING"))).toBe(true));
+    expect(screen.getByRole("button", { name: "Waiting for Payment: 3" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("starts the window with the file and the figure the pro forma asks for", async () => {
     const user = userEvent.setup();
     proForma(SALES, { "/deposit-invoices": [] });

@@ -106,7 +106,7 @@ export type ComposerProps = {
    * and Cc and lends its subject, which is then locked; taken off, what was
    * there comes back.
    */
-  attach?: { on: boolean; conversation: MailConversation | null };
+  attach?: { on: boolean; conversation: MailConversation | null; /** Sent with none chosen: the window says it under its own field. */ onMissing?: () => void };
   /**
    * A saved draft to reopen, rather than a set of initial values.
    *
@@ -851,7 +851,7 @@ export function Composer({
   async function send() {
     setError(null);
     const recipients = splitAddresses(to);
-    if (attached.on && !joined) { setError(chooseConversation()); return; }
+    if (attached.on && !joined) { attached.onMissing?.(); setError(chooseConversation()); return; }
     if (!recipients.length) { setError(tr("Add at least one recipient.")); return; }
 
     /* Said here, in the composer, rather than by the server twenty milliseconds

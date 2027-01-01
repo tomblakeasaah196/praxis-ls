@@ -462,6 +462,10 @@ const CashRequest360Page = lazyNamed(
   () => import("@/features/costing/cash-request-360"),
   "CashRequest360Page",
 );
+const CashAdvance360Page = lazyNamed(
+  () => import("@/features/costing/cash-advance-360"),
+  "CashAdvance360Page",
+);
 const CostingSheet360Page = lazyNamed(
   () => import("@/features/costing/costing-sheet-360"),
   "CostingSheet360Page",
@@ -837,6 +841,10 @@ export function App() {
               <Route
                 path="payments/requests/:cashRequestId"
                 element={<CashRequest360Page />}
+              />
+              <Route
+                path="payments/advances/:regieAdvanceId"
+                element={<CashAdvance360Page />}
               />
               {/* Office Expenses became the Outflows report (TRX-50). */}
               <Route

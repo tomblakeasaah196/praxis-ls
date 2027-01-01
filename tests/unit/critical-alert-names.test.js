@@ -38,21 +38,21 @@ describe("a security alert", () => {
     const client = connection("Operations Officer");
     await change(client, "permission.changed", `${type}:${ID}`);
     expect(client.alerts).toHaveLength(1);
-    expect(client.alerts[0].body).toBe("Permission changed on Operations Officer by Awa Ndiaye");
-    expect(client.alerts[0].body_fr).toBe("Droits d'accès modifiés\u00a0: Operations Officer, par Awa Ndiaye");
+    expect(client.alerts[0].body).toBe("Operations Officer, by Awa Ndiaye");
+    expect(client.alerts[0].body_fr).toBe("Operations Officer, par Awa Ndiaye");
     expect(JSON.stringify(client.alerts[0])).not.toContain("f64ba62b");
   });
 
   it("names the person whose authority changed", async () => {
     const client = connection("Paul Ndongo");
     await change(client, "role.changed", `user_capability:${ID}`);
-    expect(client.alerts[0].body).toBe("Role changed on Paul Ndongo by Awa Ndiaye");
+    expect(client.alerts[0].body).toBe("Paul Ndongo, by Awa Ndiaye");
   });
 
-  it("keeps the kind and the short id for a role that is gone", async () => {
+  it("says who did it, and no id, for a role that is gone", async () => {
     const client = connection(null);
     await change(client, "permission.changed", `role:${ID}`);
-    expect(client.alerts[0].body).toBe("Permission changed on role f64ba62b by Awa Ndiaye");
-    expect(client.alerts[0].body_fr).toBe("Droits d'accès modifiés par Awa Ndiaye (réf. f64ba62b)");
+    expect(client.alerts[0].body).toBe("By Awa Ndiaye");
+    expect(client.alerts[0].body_fr).toBe("Par Awa Ndiaye");
   });
 });

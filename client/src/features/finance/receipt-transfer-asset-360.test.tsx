@@ -210,9 +210,20 @@ const transfer = (over: object = {}, role: Role = "ceo") =>
   });
 
 describe("A transfer: its page", () => {
-  it("is named by where the money goes until it has a number", async () => {
+  it("is named by its two accounts until it has a number, and says them once", async () => {
+    const { container, unmount } = transfer({ status: "SUBMITTED", created_by: "other" });
+    expect(await screen.findByRole("heading", { level: 1, name: "Transfer from Main Bank to Head Office Cash" })).toBeInTheDocument();
+    expect(screen.queryByText(/Main Bank → Head Office Cash/)).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+    unmount();
+    transfer({ status: "APPROVED", doc_number: "TRF-2027-0003" });
+    expect(await screen.findByRole("heading", { level: 1, name: "TRF-2027-0003" })).toBeInTheDocument();
+    expect(screen.getByText(/Main Bank → Head Office Cash/)).toBeInTheDocument();
+  });
+
+  it("says what a draft is for, in words", async () => {
     const { container } = transfer();
-    expect(await screen.findByRole("heading", { level: 1, name: "Transfer to Head Office Cash" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Transfer from Main Bank to Head Office Cash" })).toBeInTheDocument();
     expect(screen.getByText("A draft: it can still be corrected. No money moves before somebody else approves it.")).toBeInTheDocument();
     expect(screen.getByText("Petty cash for January")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/DRAFT/);
@@ -223,6 +234,7 @@ describe("A transfer: its page", () => {
     transfer({}, ["edit"]);
     await press("Submit for Approval");
     expect(h.submit).not.toHaveBeenCalled();
+    expect((await dialog()).getByText(/It takes its number once it is approved/)).toBeInTheDocument();
     await answer("Submit for Approval");
     await waitFor(() => expect(h.submit).toHaveBeenCalledWith(TRANSFER_ID));
     expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
@@ -261,9 +273,10 @@ describe("A transfer: its page", () => {
   });
 
   it("a refused one says why and is reopened", async () => {
-    transfer({ status: "REJECTED", doc_number: "TRF-2026-0002", rejected_by_name: "Grace Mbarga", rejected_at: "2026-12-30T10:00:00Z", rejection_reason: "Wrong box" }, ["edit"]);
+    transfer({ status: "REJECTED", rejected_by_name: "Grace Mbarga", rejected_at: "2026-12-30T10:00:00Z", rejection_reason: "Wrong box" }, ["edit"]);
     expect(await screen.findByText("Wrong box")).toBeInTheDocument();
     await press("Reopen as Draft");
+    expect((await dialog()).queryByText(/number/)).toBeNull();
     await answer("Reopen as Draft");
     await waitFor(() => expect(h.reopen).toHaveBeenCalledWith(TRANSFER_ID));
   });

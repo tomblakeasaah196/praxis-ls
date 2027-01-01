@@ -45,7 +45,7 @@ import { ErrorState } from "@/components/ui/states";
 import { useOptionalToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { cn } from "@/lib/cn";
-import { currentLocale, tr, tv } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
@@ -115,9 +115,7 @@ export function ChangeDateDialog({
 
   // The email.
   const { only } = useFamilyLanguage("BUSINESS");
-  const [picked, setLang] = React.useState<EmailLang>(() =>
-    emailLang(commitment.client?.language, currentLocale()),
-  );
+  const [picked, setLang] = React.useState<EmailLang>(() => emailLang(commitment.client?.language));
   const lang = only ?? picked;
   const [mailboxes, setMailboxes] = React.useState<mail.Mailbox[] | null>(null);
   const [from, setFrom] = React.useState("");

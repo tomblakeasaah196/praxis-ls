@@ -4,7 +4,7 @@
  */
 import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 import i18n, { tr } from "./i18n";
-import { alertWords } from "./server-words";
+import { alertOf, alertWords } from "./server-words";
 
 vi.mock("./i18n-dict", async (original) => (await import("@/test/lean-dictionary")).lean(await original()));
 
@@ -47,6 +47,9 @@ const APPROVALS: Line[] = [
   // A role the company named itself stays as it named it, even when the app has the word.
   ["Approval step done", "Your costing SLS-CST-0001 passed a step and is now with the Driver.", "Étape d'approbation validée", "Une étape de votre demande est validée : chiffrage SLS-CST-0001. Prochain approbateur : Driver."],
   ["Approved", "Your quotation SLS-QT-0001 was approved.", "Approuvé", "Votre demande est approuvée : devis SLS-QT-0001."],
+  // Read with the number the paper has by now, and as what it is when it is gone (plain-line.js).
+  ["Approval needed", "Payment request CSH-2027-0001, Acme is awaiting your approval: 250,000 XAF.", "Approbation requise", "À approuver : demande de décaissement CSH-2027-0001, Acme. Montant : 250 000 XAF."],
+  ["Approved", "Your payment request CSH-2027-0001 was approved.", "Approuvé", "Votre demande est approuvée : demande de décaissement CSH-2027-0001."],
   ["Approved", "Your request was approved.", "Approuvé", "Votre demande est approuvée."],
   // The reason is somebody's own words, whatever language they are in and however many sentences they make.
   ["Not approved", "Your cash request SLS-CR-0001 was rejected. Reason: the amount is wrong. Ask Paul.", "Non approuvé", "Votre demande est rejetée : demande de décaissement SLS-CR-0001. Motif : the amount is wrong. Ask Paul."],
@@ -391,6 +394,40 @@ describe("an alert, in French", () => {
 
   it("has nothing to add to an alert with no line", () => {
     expect(seen("Approval needed", null)).toEqual(["Approbation requise", undefined]);
+  });
+});
+
+/** The pop-up, the bell and Today put the title over the line, so it is not in the line as well (APP-55). */
+describe("the title, once", () => {
+  const sentBefore = { title: "Costing approved", body: sent("Costing approved: SLS-CST-2027-0019, Acme (1,250,000 XAF). From Paul Ndongo (paul@acme.cm).") };
+  const plainly = (n: Parameters<typeof alertOf>[0]) => Object.values(alertOf(n)).map((t) => t.replace(/[\u00a0\u202f]/g, " "));
+  afterAll(() => i18n.changeLanguage("en"));
+
+  it("in French, from the dictionary or as the server wrote it", async () => {
+    await i18n.changeLanguage("fr");
+    expect(plainly(sentBefore)).toEqual(["Chiffrage approuvé", "SLS-CST-2027-0019, Acme (1 250 000 XAF). De Paul Ndongo (paul@acme.cm)."]);
+    expect(plainly({ ...sentBefore, title_fr: "Chiffrage approuvé", body_fr: "Chiffrage approuvé\u00a0: SLS-CST-2027-0019." })).toEqual(["Chiffrage approuvé", "SLS-CST-2027-0019."]);
+    expect(plainly({ title: "Payroll posted", body: "Payroll posted." })).toEqual(["Paie comptabilisée", ""]);
+  });
+
+  it("in French, a line that no longer says it: the record, its amount, who it came from", () => {
+    const line = (title: string, body: string) => plainly({ title, body })[1];
+    expect(line("Costing approved", "SLS-CST-2027-0019, Acme (1,250,000 XAF). From Paul Ndongo (paul@acme.cm).")).toBe("SLS-CST-2027-0019, Acme (1 250 000 XAF). De Paul Ndongo (paul@acme.cm).");
+    expect(line("Quotation accepted", "SLS-QT-0001, Port of Douala. From Paul Ndongo.")).toBe("SLS-QT-0001, Port of Douala. De Paul Ndongo.");
+    expect(line("Goods received", "For Acme.")).toBe("Pour Acme.");
+    expect(line("Costing approved", "Payment request for Acme (250,000 XAF).")).toBe("Demande de décaissement pour Acme (250 000 XAF).");
+    expect(line("Costing approved", "SLS-CST-2027-0019, Acme.")).toBe("SLS-CST-2027-0019, Acme.");
+    // A sentence nobody put in French stays whole, never half of it.
+    expect(line("Costing approved", "The crane is broken again. From the port to Bali.")).toBe("The crane is broken again. From the port to Bali.");
+  });
+
+  it("leaves what a colleague wrote as it is", () => {
+    expect(plainly({ title: "Awa Ndiaye", body: "Awa Ndiaye: that is me", event_type_key: "comms.message_posted" })).toEqual(["Awa Ndiaye", "Awa Ndiaye: that is me"]);
+  });
+
+  it("in English", async () => {
+    await i18n.changeLanguage("en");
+    expect(plainly(sentBefore)).toEqual(["Costing approved", "SLS-CST-2027-0019, Acme (1,250,000 XAF). From Paul Ndongo (paul@acme.cm)."]);
   });
 });
 

@@ -52,6 +52,7 @@ import { SETTLE_MS } from "@/components/document-preview";
 import { Field } from "@/components/ui/modal";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
+import { StepBar } from "@/components/ui/workflow";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
@@ -814,6 +815,9 @@ export function ContractPage() {
         </Callout>
       )}
       {missing.length > 0 && <ContractRefusal missing={missing} onField={revealField} />}
+      {c && status !== "ENDED" && (
+        <StepBar steps={["DRAFT", "ISSUED", "SIGNED"].map((key) => ({ key, label: tr(STATUS_LABEL[key]) }))} current={status} />
+      )}
       {resolveError && <ErrorState message={resolveError} />}
       {saveState === "error" && saveError && (
         <Callout tone="warn" title={tr("The last change was not saved")}>

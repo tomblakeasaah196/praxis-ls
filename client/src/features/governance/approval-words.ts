@@ -65,7 +65,7 @@ export function approvalLine(r: ApprovalRecord): string {
  * number or code ("dossier:SLAS-OPS-2026-0001") is kept; an id is not, and the
  * row's link opens the record itself.
  */
-function refTitle(ref?: string | null): string {
+export function refTitle(ref?: string | null): string {
   if (!ref) return "";
   const i = ref.indexOf(":");
   const id = i === -1 ? "" : ref.slice(i + 1);

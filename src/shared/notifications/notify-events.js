@@ -284,8 +284,6 @@ function labelled(items, one) {
   return items.length > 4 ? `${named} and ${items.length - 4} more` : named;
 }
 
-// The old "type + short id" line, kept for a record that cannot be labelled.
-const shortEntity = recordLabel.fallbackRef;
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 /** "annual leave, approved" -> "Annual leave, approved." */
 const sentence = (s) => (s ? `${cap(String(s).trim())}.` : null);
@@ -317,22 +315,24 @@ function byLine(by) {
 }
 
 /**
- * The body of an event notification: "Invoice posted: FA-2026-0012, Acme (1,250,000 XAF)."
+ * The line under an event's title: "FA-2026-0012, Acme (1,250,000 XAF)."
  *
+ * The title is over it everywhere it is read, so it is not said again: the
+ * pop-up read "Costing approved: Costing approved: SLS-CST-2027-0019" (APP-55).
  * The record is named by `resolved` (record-label.js: a reference, a name or a
- * subject) when it could be read, and by its type and short id ("Contact enquiry
- * 87817c1a") when not. A COLON, never a dash (CLAUDE.md rule six). The owner's
- * bell read "New enquiry — Contact enquiry 87817c1a." on 25 Nov 2026; every event
- * this builder announces went out the same way. Pure, so the test can read the
- * output of every title in NOTIFIABLE.
+ * subject), and by what it is for while it has no number. One that cannot be
+ * read is not named at all: the title says what happened, and "Contact enquiry
+ * 87817c1a" told nobody anything more. Null when there is nothing to add. Pure,
+ * so the test can read the line of every event in NOTIFIABLE.
  */
-function composeBody({ title, entityRef = null, payload = {}, resolved = null } = {}) {
+function composeBody({ title = "", payload = {}, resolved = null } = {}) {
   const amt = amountSaid(payload);
-  const ent = resolved ? recordLabel.describe(resolved) : cap(shortEntity(entityRef));
-  const who = byLine(payload && payload.by);
-  const line = `${title}${ent ? `: ${ent}` : ""}${amt ? ` (${amt})` : ""}`;
+  const name = recordLabel.named(resolved);
+  // "Goods received" over "For Acme", not over "Goods received for Acme".
+  const ent = title && name && name.startsWith(title) ? cap(recordLabel.describe(resolved)) : name;
+  const line = ent && amt ? `${ent} (${amt})` : ent || amt;
   // A subject can already end on a full stop; do not double it.
-  return `${line}${/[.!?]$/.test(line) ? "" : "."}${who ? ` ${who}` : ""}`;
+  return [line && `${line}${/[.!?]$/.test(line) ? "" : "."}`, byLine(payload && payload.by)].filter(Boolean).join(" ") || null;
 }
 
 /**
@@ -349,8 +349,8 @@ function describeEvent(cfg, { entityRef, payload, resolved }) {
       logger.warn({ err: err && err.message }, "[notify-events] compose failed, using the standard line");
     }
   }
-  // @french:keep the title has its French, and the bell puts this line together from it (alertWords, client/src/lib/server-words.ts)
-  return { title: cfg.title, body: composeBody({ title: cfg.title, entityRef, payload, resolved }) };
+  // @french:keep the title has its French, and the bell puts this line in French by its parts (eventLine, client/src/lib/server-words.ts)
+  return { title: cfg.title, body: composeBody({ title: cfg.title, payload, resolved }) };
 }
 
 /** The screen an event opens, when it is not the record it names. */

@@ -3,8 +3,8 @@
 /**
  * A paper gets its number when it is approved (owner, 31/12/2026). Until then it
  * is called by its file, "Delivery note for SLS-2027-0012, 2 containers", an
- * order by its supplier and a purchase request by who asked and what for, in the
- * lists, the alerts, the emails, the search and the audit log, and never by a
+ * order by its supplier, a purchase request by who asked and what for and a
+ * transfer by its two accounts, in the lists, the alerts, the emails, the search and the audit log, and never by a
  * piece of its id. In both languages wherever the server writes both.
  *
  * One transaction, rolled back. Needs DATABASE_URL and TEST_ENTITY_ID.
@@ -181,6 +181,29 @@ d("a paper that has no number yet (real Postgres)", () => {
       expect(await provider.search(c, { folded: "example supplies", limit: 5, fuzzy: false })).toEqual([expect.objectContaining({ id: poId, title: "PO-2027-0001", sub: SUPPLIER })]);
     }));
   });
+
+  test("a transfer between two of the company's accounts is named by both, wherever it is named", isolated(async () => {
+    const account = async (label) => (await one("INSERT INTO treasury_account (entity_id, label, kind, currency, coa_code) VALUES ($1, $2, 'BANK', 'XAF', '5211') RETURNING treasury_account_id AS id", [bench.ENTITY, label])).id;
+    const [from, to] = [await account("Example Bank"), await account("Head Office Cash")];
+    const { id } = await one(
+      "INSERT INTO treasury_transfer (entity_id, source_account_id, target_account_id, amount, target_amount, status) VALUES ($1, $2, $3, 250000, 250000, 'SUBMITTED') RETURNING treasury_transfer_id AS id", [bench.ENTITY, from, to],
+    );
+    const ref = `treasury_transfer:${id}`;
+    expect(await alert(ref)).toBe("Treasury transfer from Example Bank to Head Office Cash");
+    expect((await email(ref, "approval.pending")).subject).toBe("A treasury transfer from Example Bank to Head Office Cash needs your approval · Acme Freight");
+    expect((await email(ref, "approval.pending", "fr")).subject).toBe("Un virement interne de Example Bank vers Head Office Cash attend votre accord · Acme Freight");
+    const req = { tenantDb: (fn) => fn(c), identityDb: (fn) => fn(c) };
+    expect((await labelsFor(req, [ref])).get(ref)).toMatchObject({ label: "Treasury transfer from Example Bank to Head Office Cash", label_fr: "Virement interne de Example Bank vers Head Office Cash" });
+    // Approvals and Today put its kind before its two accounts themselves.
+    const { factsFor } = require("../../src/modules/workflow/approval-facts");
+    const facts = (await factsFor(c, [ref]))[ref];
+    expect(facts).toMatchObject({ from: "Example Bank", to: "Head Office Cash" });
+    expect(facts.number).toBeUndefined();
+
+    await c.query("UPDATE treasury_transfer SET doc_number = 'TRF-2027-0001' WHERE treasury_transfer_id = $1", [id]);
+    expect(await alert(ref)).toBe("Treasury transfer TRF-2027-0001, Example Bank → Head Office Cash");
+    expect((await email(ref, "approval.pending")).subject).toBe("A treasury transfer needs your approval · TRF-2027-0001 · Acme Freight");
+  }));
 
   test("the lists are given what they need to say it", isolated(async () => {
     const { ref, client, note, order, dossierId } = await papers();

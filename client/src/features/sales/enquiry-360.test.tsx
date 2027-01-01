@@ -65,12 +65,29 @@ const pick = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
   await user.click(await button("Enquiry actions"));
   await user.click(await screen.findByRole("menuitem", { name }));
 };
+const road = () => [...document.querySelectorAll('ol:has([aria-current="step"]) > li')].map((li) => li.textContent);
 const sent = (step: string) => calls.find((c) => c.path === `/intake/enquiries/${ID}${step}`)?.body;
 
 beforeEach(() => {
   calls.length = 0;
   fixtures.current = { routes: {} };
   setLang("en");
+});
+
+describe("where a message is on its road", () => {
+  const step = () => document.querySelector('[aria-current="step"]')?.textContent;
+  it.each([
+    ["READ", {}, "Read", ["New", "Read", "Responded", "Closed"]],
+    ["RESPONDED", { responded_at: "2026-12-23T09:00:00Z" }, "Responded", ["New", "Read", "Responded", "Closed"]],
+    ["CLOSED", { responded_at: "2026-12-23T09:00:00Z" }, "Closed", ["New", "Read", "Responded", "Closed"]],
+    // Nobody answered it: the road does not say somebody did.
+    ["CLOSED", {}, "Closed", ["New", "Read", "Closed"]],
+  ])("%s %o", async (status, row, at, steps) => {
+    show(PAGE, { row: { status, ...row } });
+    await screen.findByText("What Was Written");
+    expect(step()).toBe(at);
+    expect(road()).toEqual(steps);
+  });
 });
 
 describe("the list", () => {

@@ -46,6 +46,7 @@
  * deleted eleven redundant ones for the same reason).
  */
 import * as React from "react";
+import { DateField } from "@/components/ui/date-field";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -63,7 +64,8 @@ export type PromptOptions = {
   /** Starting value, like `window.prompt`'s second argument. */
   defaultValue?: string;
   placeholder?: string;
-  /** `date` renders a date picker rather than asking for YYYY-MM-DD in prose.
+  /** `date` is the app's own date box, day first, and resolves to `YYYY-MM-DD`.
+   *  A day half typed is not an answer: the window says so, never sends nothing.
    *  `password` masks the value and lets a password manager fill it — the
    *  "confirm it's you" step before adding a new way to sign in. */
   type?: "text" | "date" | "email" | "url" | "number" | "password";
@@ -116,7 +118,7 @@ export function usePrompt(): [
     setState((s) => (s ? { ...s, open: false } : null));
   }, []);
 
-  const error = state?.validate ? state.validate(value) : null;
+  const error = state?.validate?.(value) ?? (state?.type === "date" && !state.optional && !value ? tr("Choose the day.") : null);
 
   const submit = () => {
     if (!state) return;
@@ -177,6 +179,8 @@ export function usePrompt(): [
               onBlur={() => setTouched(true)}
               className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
+          ) : state.type === "date" ? (
+            <DateField value={value} onChange={setValue} onBlur={() => setTouched(true)} />
           ) : (
             <Input
               type={state.type ?? "text"}

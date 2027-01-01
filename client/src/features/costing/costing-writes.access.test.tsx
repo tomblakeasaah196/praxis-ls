@@ -7,12 +7,11 @@
  * sheet drew Settle and Send back for anybody who could open it (access
  * sweep, 08/12/2026).
  *
- * A cash request's "Import Costing" is `POST /cash-requests/:id/import-costing`,
- * MOD-49 `edit`, and the row drew it for a role that could only read.
+ * A payment request's own steps are in `cash-request-buttons.test.tsx`.
  */
 import type * as React from "react";
 import { describe, it, expect, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
@@ -33,7 +32,6 @@ vi.mock("@/components/ui/chart", async (importOriginal) => {
 });
 
 import { ReconciliationPage } from "./reconciliation";
-import { CashRequestsPage } from "./pages";
 
 type Who = string[] | "ceo" | "unknown";
 
@@ -122,7 +120,7 @@ describe("Budget Reconciliation: each step asks for its own MOD-76 grant", () =>
     const submitted = await reconButtons("SUBMITTED", []);
     expect(submitted).not.toEqual(expect.arrayContaining(["Settle"]));
     expect(submitted).not.toEqual(expect.arrayContaining(["Send Back"]));
-    expect(submitted).not.toEqual(expect.arrayContaining(["Statement…"]));
+    expect(submitted).not.toEqual(expect.arrayContaining(["View"]));
     expect(submitted).not.toEqual(expect.arrayContaining(["Send…"]));
     expect(submitted).toEqual(expect.arrayContaining(["Full View"]));
     const open = await reconButtons("OPEN", []);
@@ -136,46 +134,15 @@ describe("Budget Reconciliation: each step asks for its own MOD-76 grant", () =>
 
   it("`export` draws the statement and its sending, and nothing else", async () => {
     const names = await reconButtons("SUBMITTED", ["export"]);
-    expect(names).toEqual(expect.arrayContaining(["Statement…", "Send…"]));
+    expect(names).toEqual(expect.arrayContaining(["View", "Send…"]));
     expect(names).not.toEqual(expect.arrayContaining(["Settle"]));
   });
 
   it("the CEO, and an answer with no `actions`, are offered every step", async () => {
     for (const who of ["ceo", "unknown"] as const) {
       expect(await reconButtons("SUBMITTED", who)).toEqual(
-        expect.arrayContaining(["Settle", "Send Back", "Statement…", "Send…"]),
+        expect.arrayContaining(["Settle", "Send Back", "View", "Send…"]),
       );
     }
-  });
-});
-
-/* ── Cash requests: Import costing ─────────────────────────────────────── */
-
-const REQUESTS = [{ cash_request_id: "cr-00000001", doc_number: "CR-1", status: "DRAFT", total_budget: 1000 }];
-
-async function rowButtons(actions: Who) {
-  const { unmount } = open(<CashRequestsPage />, "MOD-49", actions, "/payments/requests", {
-    "/cash-requests": REQUESTS,
-  });
-  const cell = (await screen.findAllByText("CR-1"))[0];
-  const row = (cell.closest("tr") ?? cell.closest("li") ?? cell.closest("[role=row]")) as HTMLElement;
-  const names = within(row).queryAllByRole("button").map((b) => b.textContent?.trim() || "");
-  unmount();
-  return names;
-}
-
-describe("Cash requests: Import costing follows MOD-49 edit", () => {
-  it("draws it for a role that may edit", async () => {
-    expect(await rowButtons(["edit"])).toEqual(expect.arrayContaining(["Import Costing"]));
-  });
-
-  it("DOES NOT DRAW IT for a role that can only read", async () => {
-    const names = await rowButtons([]);
-    expect(names).not.toEqual(expect.arrayContaining(["Import Costing"]));
-    expect(names).toEqual(expect.arrayContaining(["View"]));
-  });
-
-  it("is not satisfied by `create`", async () => {
-    expect(await rowButtons(["create"])).not.toEqual(expect.arrayContaining(["Import Costing"]));
   });
 });

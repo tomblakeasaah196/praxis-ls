@@ -544,8 +544,9 @@ const REGISTRY = {
       "treasury_transfer t LEFT JOIN treasury_account s ON s.treasury_account_id = t.source_account_id " +
       "LEFT JOIN treasury_account g ON g.treasury_account_id = t.target_account_id LEFT JOIN person_seen u ON u.user_id = t.submitted_by",
     pk: "t.treasury_transfer_id",
-    cols: { ref: "t.doc_number", amount: "t.amount", currency: "t.currency", source: "s.label", target: "g.label", purpose: short("NULLIF(t.purpose, '')"), on: isoDay("t.planned_on"), by: "u.full_name" },
+    cols: { ref: "t.doc_number", ...CALLED("treasury_transfer"), amount: "t.amount", currency: "t.currency", source: "s.label", target: "g.label", purpose: short("NULLIF(t.purpose, '')"), on: isoDay("t.planned_on"), by: "u.full_name" },
     card: (r, k) => ({
+      ...calledBy(r, ["a treasury transfer", "un virement interne", "le virement interne"], ["Open the Treasury Transfer", "Ouvrir le virement interne"]),
       reference: r.ref, amount: k.money(r.amount, r.currency), by: r.by,
       hero: amountHero(k.say(["Amount", "Montant"]), k.money(r.amount, r.currency)),
       facts: [[["From", "De"], r.source], [["To", "Vers"], r.target], [["For", "Pour"], r.purpose], [["Planned for", "Prévu le"], k.day(r.on)], [["Asked by", "Demandé par"], r.by]],
@@ -967,7 +968,26 @@ const REGISTRY = {
     card: (r) => ({ who: r.name, title: r.name, facts: [[["User", "Utilisateur"], r.name]] }),
   },
 
+  field_visibility: {
+    a: ["a hidden field", "un champ masqué", "le champ masqué"],
+    from: "field_visibility t JOIN role r ON r.role_id = t.role_id", pk: "t.field_visibility_id",
+    cols: { name: "r.name" },
+    card: (r) => ({ title: r.name, facts: [[["Role", "Rôle"], r.name]] }),
+  },
+
   /* ── fleet, documents, mail, support ────────────────────────────────────── */
+  email_connection: {
+    a: ["a mailbox", "une boîte aux lettres", "la boîte aux lettres"], f: true,
+    from: "email_connection t", pk: "t.email_connection_id",
+    cols: { address: "t.email_address::text" },
+    card: (r) => ({ title: r.address, facts: [[["Mailbox", "Boîte aux lettres"], r.address]] }),
+  },
+  mail_send_point: {
+    a: ["a sending address", "une adresse d'envoi", "l'adresse d'envoi"], f: true,
+    from: "mail_send_point t", pk: "t.send_point_key",
+    cols: { en: "t.label_en", fr: "t.label_fr" },
+    card: (r, k) => ({ title: k.lang === "fr" ? r.fr : r.en, facts: [[["What is sent", "Ce qui est envoyé"], k.lang === "fr" ? r.fr : r.en]] }),
+  },
   vehicle: {
     a: ["a vehicle", "un véhicule", "le véhicule"],
     from: "vehicle t", pk: "t.vehicle_id",

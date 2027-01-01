@@ -207,7 +207,7 @@ module.exports = {
       try {
         const out = await sending.sendToSign(c, {
           id: req.params.id, actor: actorOf(req), email: req.body.email || null, message: req.body.message || null,
-          sendEmail: dispatcher(req, c, choice ? { ctx, choice, into } : null), language: (req.body && req.body.lang) || "fr",
+          sendEmail: dispatcher(req, c, choice ? { ctx, choice, into } : null), language: (req.body && req.body.lang) || null,
           origin: origin(req), env: req.env || "live",
         });
         await c.query("COMMIT");

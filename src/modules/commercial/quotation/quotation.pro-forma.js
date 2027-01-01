@@ -70,10 +70,12 @@ async function paper(client, id) {
 
 /**
  * Every accepted quotation, as Billing lists its pro forma: what it asks for, and
- * the deposit invoices already made on it, so nobody asks twice.
+ * the deposit invoices already made on it, so nobody asks twice. `status` is
+ * where its deposit stands; `figures` counts each, whichever one is shown.
  */
 async function listPaged(client, q = {}) {
-  const { rows, total } = await repo.list(client, { ...q, status: undefined, pro_forma: true });
+  const { rows, total } = await repo.list(client, { ...q, status: undefined, deposit_state: q.status, pro_forma: true });
+  const figures = await repo.proFormaCounts(client, q);
   const ids = rows.map((r) => r.quotation_id);
   const [lines, deposits] = [await repo.linesOfAll(client, ids), await repo.depositInvoicesOf(client, ids)];
   const files = await repo.fileRefsOf(client, rows.map((r) => r.dossier_id));
@@ -84,11 +86,11 @@ async function listPaged(client, q = {}) {
       quotation_id: r.quotation_id, doc_number: r.doc_number, client_id: r.client_id, client_name: r.client_name,
       dossier_id: r.dossier_id, dossier_ref: files[r.dossier_id] || null, entity_id: r.entity_id,
       currency: r.currency, total_ttc: Number(r.total_ttc), answered_at: r.answered_at, changed_at: r.changed_at,
-      deposit_asked: await asked(client, r, mine(lines)),
+      deposit_asked: await asked(client, r, mine(lines)), deposit_state: r.deposit_state,
       deposit_invoices: mine(deposits).map(({ deposit_invoice_id, doc_number, amount }) => ({ deposit_invoice_id, doc_number, amount })),
     });
   }
-  return { rows: out, total };
+  return { rows: out, total, figures };
 }
 
 module.exports = { isAccepted, asked, ask, paper, listPaged };
