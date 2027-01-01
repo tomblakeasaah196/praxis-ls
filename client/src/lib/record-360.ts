@@ -45,6 +45,14 @@ export const recordPath = (basePath: string, id: string, inside = "") =>
 export const recordSheetPath = (basePath: string, id: string, inside = "") =>
   `${basePath}?focus=${encodeURIComponent(id)}${inside ? `&${inside}` : ""}`;
 
+/** A list's own address: a record that was open over it is not where a reader goes back to. */
+export function listAddress(url: string): string {
+  const [path, query] = url.split("?");
+  const kept = new URLSearchParams(query);
+  for (const key of ["focus", ...INSIDE]) kept.delete(key);
+  return kept.size ? `${path}?${kept}` : path;
+}
+
 /**
  * The address of a list as the reader left it: its search, its total, its page.
  * For the "← Transit Orders" link of a record's page, which went to the bare
@@ -63,12 +71,7 @@ export function useListAsLeft(basePath: string, isList?: (query: URLSearchParams
   const left = steps(-1).find(
     ({ entry }) => sameScreen(entry.url, basePath) && holds(new URLSearchParams(entry.url.split("?")[1])),
   )?.entry.url;
-  if (!left) return basePath;
-  const [path, query] = left.split("?");
-  const kept = new URLSearchParams(query);
-  // A record that was open over it is not where the reader asks to go.
-  for (const key of ["focus", ...INSIDE]) kept.delete(key);
-  return kept.size ? `${path}?${kept}` : path;
+  return left ? listAddress(left) : basePath;
 }
 
 /**

@@ -25,7 +25,9 @@ import { usePaperLanguage } from "@/lib/paper-languages";
 import { pageShell } from "@/lib/layout";
 import { dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { BACK } from "@/lib/page-place";
 import { useCan } from "@/lib/route-access";
+import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
@@ -124,6 +126,7 @@ function Wording({ mayChange }: { mayChange: boolean }) {
     setRev((r) => r + 1);
   };
 
+  const leaveDialog = useLeaveGuard(dirty, tr("What was changed since the last save is lost."));
   /** Moving to another kind or language with unsaved wording asks first. */
   async function leave(): Promise<boolean> {
     if (!dirty) return true;
@@ -305,6 +308,7 @@ function Wording({ mayChange }: { mayChange: boolean }) {
         />
       </div>
       {confirmUi}
+      {leaveDialog}
     </div>
   );
 }
@@ -453,7 +457,7 @@ export function ContractConfigurePage() {
   return (
     <section className={cn(pageShell.wide, "space-y-4")}>
       <div className="micro">
-        <AccessLink to={list} className="text-muted-foreground hover:text-foreground">
+        <AccessLink to={list} state={BACK} className="text-muted-foreground hover:text-foreground">
           ← {tr("Contracts")}
         </AccessLink>
       </div>

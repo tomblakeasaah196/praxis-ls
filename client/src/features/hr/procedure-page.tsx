@@ -27,6 +27,7 @@ import { useCan } from "@/lib/route-access";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { useRecordAct, type RecordAct } from "@/lib/use-record-act";
 import { useRecordRefresh } from "@/lib/use-record-refresh";
+import { BACK } from "@/lib/page-place";
 import { useResource } from "@/lib/use-resource";
 import { FormattedText } from "./formatted-text";
 import { DraftFactsFields, NewVersionForm, SopDetailsForm } from "./procedure-forms";
@@ -335,15 +336,11 @@ export function ProcedurePage() {
   const q = useResource(() => api.getSop(procedureId), [procedureId], { fresh: true });
   const refresh = useRecordRefresh([q.reload]);
   const list = useProceduresAsLeft();
-  React.useLayoutEffect(() => {
-    const main = document.getElementById("main-content");
-    if (main) main.scrollTop = 0;
-  }, [procedureId]);
 
   return (
     <section className={`${pageShell.wide} space-y-4 pb-10`}>
       <div className="micro">
-        <Link to={list} className="text-muted-foreground hover:text-foreground">
+        <Link to={list} state={BACK} className="text-muted-foreground hover:text-foreground">
           ← {tr("Procedures")}
         </Link>
       </div>

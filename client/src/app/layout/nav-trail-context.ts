@@ -14,6 +14,7 @@
  */
 import * as React from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { agreeToLeave } from "@/lib/back-guard";
 import { EMPTY_TRAIL, hasParam, sameScreen, type Trail, type TrailEntry } from "./nav-trail";
 
 export type NavTrailValue = {
@@ -221,6 +222,7 @@ export function useRecordParam<T>(
 
   const close = React.useCallback(() => {
     const list = behind((url) => sameScreen(url, location.pathname) && hasParam(url, param));
+    agreeToLeave();
     if (list && sameScreen(list.url, location.pathname)) goTo(list);
     else write(null, true);
   }, [behind, goTo, write, param, location.pathname]);

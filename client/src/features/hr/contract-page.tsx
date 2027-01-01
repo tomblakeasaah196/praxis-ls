@@ -77,6 +77,7 @@ import { UploadSigned } from "./contract-upload";
 import { ContractRefusal, missingOf } from "./contract-refusal";
 import { useContractsAsLeft } from "./section-views";
 import { alreadyGone, useContractGone } from "./use-contract-steps";
+import { BACK } from "@/lib/page-place";
 import { serverWords } from "@/lib/server-words";
 
 const DOC_TYPE = "EMPLOYMENT_CONTRACT";
@@ -646,7 +647,7 @@ export function ContractPage() {
       // Out of the register before it is shown: it answers from a copy up to 30 seconds old (PPL-17).
       gone(contractId);
       toast.success(tr("Draft deleted."));
-      navigate(list, { replace: true });
+      navigate(list, { replace: true, state: BACK });
     });
   }
 
@@ -740,7 +741,7 @@ export function ContractPage() {
   return (
     <section className={`${pageShell.wide} space-y-4`}>
       <div className="micro">
-        <AccessLink to={list} className="text-muted-foreground hover:text-foreground">
+        <AccessLink to={list} state={BACK} className="text-muted-foreground hover:text-foreground">
           ← {tr("Contracts")}
         </AccessLink>
       </div>

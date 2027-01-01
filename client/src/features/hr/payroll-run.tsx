@@ -55,6 +55,7 @@ import * as api from "@/lib/hr-api";
 import type { SigningProof } from "@/lib/signing-proof";
 import { useCan } from "@/lib/route-access";
 import { isEditing } from "@/lib/is-editing";
+import { BACK } from "@/lib/page-place";
 import { testNoEmailDone, testNoEmailTitle, testSendsNoEmail } from "@/lib/test-mail";
 import { PayrollLeftOff } from "./payroll-left-off";
 import { BonusReminder } from "./attendance-bonus";
@@ -1240,7 +1241,7 @@ export function PayrollRunPage() {
   return (
     <section className={`${pageShell.wide} space-y-4`}>
       <div className="text-sm">
-        <Link to="/hr/payroll?tab=history" className="text-muted-foreground hover:text-foreground">
+        <Link to="/hr/payroll?tab=history" state={BACK} className="text-muted-foreground hover:text-foreground">
           ‹ {tr("Run History")}
         </Link>
       </div>

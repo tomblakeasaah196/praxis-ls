@@ -54,6 +54,7 @@ import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { useRecordAct } from "@/lib/use-record-act";
 import { useRecordName, type OnNamed } from "@/lib/use-record-name";
 import { useListAsLeft } from "@/lib/record-360";
+import { BACK } from "@/lib/page-place";
 import { useRecordRefresh } from "@/lib/use-record-refresh";
 
 const STATUS_TONE: Record<string, Tone> = {
@@ -786,7 +787,7 @@ export function AppraisalReviewPage() {
   return (
     <section className={`${pageShell.wide} space-y-4 pb-10`}>
       <div className="micro">
-        <Link to={list} className="text-muted-foreground hover:text-foreground">
+        <Link to={list} state={BACK} className="text-muted-foreground hover:text-foreground">
           ← {tr("Appraisals")}
         </Link>
       </div>
@@ -794,7 +795,7 @@ export function AppraisalReviewPage() {
         key={reviewId}
         reviewId={reviewId}
         onDone={(why) => {
-          if (why === "removed") navigate(list, { replace: true });
+          if (why === "removed") navigate(list, { replace: true, state: BACK });
         }}
       />
     </section>
