@@ -4,8 +4,8 @@
  *
  * ── WHAT THE PAGE ANSWERS, TOP TO BOTTOM ────────────────────────────────────
  *
- *   where is it          the lifecycle, OPEN to Paid, and the one or two
- *                        actions this reader may take next
+ *   where is it          the lifecycle, OPEN to Paid, and the one thing this
+ *                        reader may do next (payroll-run-actions.tsx)
  *   what is in the way   what changed since it was computed, or why it cannot be
  *                        computed as things stand
  *   can it go            the pre-flight list: a missing CNPS number, a
@@ -23,7 +23,6 @@
  * with the payslip would be worse than no page.
  */
 import * as React from "react";
-import { RequestPaymentButton } from "@/features/costing/request-payment-button";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { tr, tv, currentLocale } from "@/lib/i18n";
 import { pageShell } from "@/lib/layout";
@@ -41,13 +40,14 @@ import { StepBar } from "@/components/ui/workflow";
 import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
-import { MoreMenu } from "@/components/ui/more-menu";
-import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/ui/toast";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { getApplyOptions } from "@/lib/my-signature-api";
 import { DataList, type Column } from "@/components/data-list";
 import { RecordDetails } from "@/components/record-details";
+import { WorksheetHeader } from "@/components/worksheet";
+import { approvalTurn } from "@/lib/approval-state";
+import { roleName } from "@/lib/names";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { ApiError } from "@/lib/api-client";
 import { num, dateFmt, dateDmy } from "@/lib/format";
@@ -56,7 +56,6 @@ import type { SigningProof } from "@/lib/signing-proof";
 import { useCan } from "@/lib/route-access";
 import { isEditing } from "@/lib/is-editing";
 import { testNoEmailDone, testNoEmailTitle, testSendsNoEmail } from "@/lib/test-mail";
-import { transitionActions } from "@praxis/shared";
 import { PayrollLeftOff } from "./payroll-left-off";
 import { BonusReminder } from "./attendance-bonus";
 import {
@@ -71,8 +70,9 @@ import {
 } from "./payroll-shared";
 import { daysText } from "./leave-model";
 import { PayrollPayment } from "./payroll-payment";
-import { PayListButton } from "./payroll-pay-list";
 import { PayslipCorrection } from "./payroll-correction";
+import { PayrollRunActions, type PayrollAct } from "./payroll-run-actions";
+import { usePayrollApproval } from "./use-payroll-approval";
 
 /* ── shared bits ──────────────────────────────────────────────────────────── */
 
@@ -96,39 +96,9 @@ function signed(v: number): string {
 
 /* ── the actions ──────────────────────────────────────────────────────────── */
 
-type Act = {
-  key: string;
-  label: string;
-  kind: "compute" | "status";
-  to?: string;
-  variant?: "default" | "outline";
-};
-function actionsFor(status: string): Act[] {
-  switch (status) {
-    case "OPEN":
-      return [{ key: "compute", label: tr("Compute Payslips"), kind: "compute" }];
-    case "COMPUTED":
-      return [
-        { key: "compute", label: tr("Recompute"), kind: "compute", variant: "outline" },
-        { key: "submit", label: tr("Submit for Approval"), kind: "status", to: "SUBMITTED" },
-      ];
-    case "SUBMITTED":
-      return [
-        { key: "reject", label: tr("Reject"), kind: "status", to: "REJECTED", variant: "outline" },
-        { key: "approve", label: tr("Approve"), kind: "status", to: "APPROVED" },
-      ];
-    case "APPROVED":
-      return [
-        { key: "reject", label: tr("Reject"), kind: "status", to: "REJECTED", variant: "outline" },
-        { key: "validate", label: tr("Validate and Post"), kind: "status", to: "VALIDATED" },
-      ];
-    // VALIDATED → DISBURSED is not a button any more (TRX-33): validating asks
-    // Finance to pay the run (BIL-09), and it turns Paid when that payment
-    // request is disbursed (BUILD_CONVENTIONS §1.1).
-    default:
-      return [];
-  }
-}
+/** The acts that move the run to another status. Paying it is not one: it turns Paid when its
+ *  payment request is disbursed (TRX-33, BUILD_CONVENTIONS §1.1). */
+const TO: Partial<Record<PayrollAct, string>> = { submit: "SUBMITTED", approve: "APPROVED", reject: "REJECTED", validate: "VALIDATED" };
 
 /* ── pre-flight ───────────────────────────────────────────────────────────── */
 
@@ -676,6 +646,7 @@ export function RunView({
   const [confirmSign, signUi] = useSigningProof();
   const [params, setParams] = useSearchParams();
   const run = useResource(() => api.getPayrollRun(runId), [runId]);
+  const approval = usePayrollApproval(run.data);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   // Why the payroll could not be posted, in the server's plain words (PAY-03).
@@ -727,9 +698,13 @@ export function RunView({
   }, [filter, summary]);
   const rows = flagged ? items.filter((i) => flagged.has(i.employee_id)) : items;
 
-  async function act(a: Act) {
+  async function act(a: PayrollAct) {
     if (!d) return;
-    if (a.key === "reject") {
+    if (a === "post") return postToLedger();
+    if (a === "cancel") return cancelRun();
+    if (a === "discard") return discard();
+    if (a === "restart") return restart();
+    if (a === "reject") {
       const ok = await confirm({
         title: tv("Reject the {{month}} payroll?", { month }),
         body: tr("The run stops here and nothing is posted. Starting the month again reopens it and computes it from scratch."),
@@ -740,7 +715,7 @@ export function RunView({
       if (!ok) return;
     }
     let proof: SigningProof | null = null;
-    if (a.key === "validate") {
+    if (a === "validate") {
       // Validating seals every payslip in YOUR name, with the company seal
       // (14820). Say so before, when you have not been given the seal.
       const opts = await getApplyOptions("PAYSLIP").catch(() => {
@@ -782,26 +757,15 @@ export function RunView({
         if (!proof) return;
       }
     }
-    if (a.key === "paid") {
-      const ok = await confirm({
-        title: tv("Mark the {{month}} payroll as paid?", { month }),
-        body: testSendsNoEmail()
-          ? tr("Every payslip will show today as the payment date. This is Test mode, so the payslips are not emailed to anyone.")
-          : tr("Every payslip will show today as the payment date."),
-        confirmLabel: tr("Mark as Paid"),
-        cancelLabel: tr("Cancel"),
-      });
-      if (!ok) return;
-    }
-    setBusy(a.key);
+    setBusy(a);
     setError(null);
     setNotPosted(null);
     try {
-      if (a.kind === "compute") {
+      if (a === "compute") {
         const out = await api.computePayroll(runId);
         toast.success(out.item_count === 1 ? tr("1 payslip computed") : tv("{{n}} payslips computed", { n: out.item_count }));
       } else {
-        const out = await api.setPayrollStatus(runId, a.to!, proof);
+        const out = await api.setPayrollStatus(runId, TO[a]!, proof);
         const sealing = out.sealing;
         if (sealing && sealing.failed > 0) {
           toast.error(
@@ -819,10 +783,6 @@ export function RunView({
           toast.error(tv("Validated, but its payment is not requested yet: {{reason}}", { reason: tr(out.payment.error) }));
         } else if (out.payment) {
           toast.success(tr("The payment request is sent for approval."));
-        }
-        if (a.to === "DISBURSED") {
-          if (testSendsNoEmail()) toast.info(testNoEmailDone());
-          else toast.success(tr("Sending the payslips by email"));
         }
       }
       run.reload();
@@ -941,28 +901,9 @@ export function RunView({
     );
   }
 
-  // Computing is `edit`; a status change asks for whatever its target state
-  // asks for on the route. A clerk who may submit is not shown Approve.
-  // While its approval chain is open, the run is decided in Approvals, where
-  // the chain's order and maker-checker apply (APR-02). Approve and Reject here
-  // would only be refused.
-  const waiting = d.status === "SUBMITTED" && d.pending_approval ? d.pending_approval : null;
-  const offered = actionsFor(d.status)
-    .filter((a) => !(waiting && (a.to === "APPROVED" || a.to === "REJECTED")))
-    // A company payroll cannot prepare is refused every time: not offered.
-    .filter((a) => !(a.kind === "compute" && d.blocked?.code === "PAYROLL_COUNTRY"))
-    .filter((a) =>
-      can(a.kind === "compute" ? "edit" : transitionActions.actionFor(transitionActions.payrollStatus, a.to)),
-    );
-  // A payroll whose figures moved is computed again before anybody is asked to
-  // approve it: the server refuses the rest, so it is not offered (PAY-13).
   const changed = d.changed || [];
-  const stale = changed.length > 0 || !!d.blocked;
   const validated = d.status === "VALIDATED" || d.status === "DISBURSED";
   const payment = d.payment || null;
-  const canCancel = d.status === "VALIDATED" && can("approve") && !(payment && payment.paid > 0);
-  const canDiscard = (d.status === "OPEN" || d.status === "COMPUTED") && !d.cancelled_at && can("edit");
-  const Heading = embedded ? "h2" : "h1";
   const t = summary?.totals;
   const change = summary?.change;
 
@@ -1053,73 +994,36 @@ export function RunView({
       {confirmDialog}
       {promptDialog}
       {signUi}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Heading className="text-xl font-semibold">{tv("{{month}} Payroll", { month })}</Heading>
+      <WorksheetHeader
+        heading={embedded ? "h2" : "h1"}
+        title={tv("{{month}} Payroll", { month })}
+        pills={
+          <>
             <Pill tone={RUN_STATUS_TONE[d.status] || "mute"}>{runStatus(d.status)}</Pill>
             {d.entry_id && <Pill tone="ok">{tr("Posted to the Ledger")}</Pill>}
             {unposted && !beforeBooks && <Pill tone="warn">{tr("Not Posted")}</Pill>}
             {unposted && beforeBooks && <Pill tone="mute">{tr("Before the Books")}</Pill>}
-          </div>
-          {d.entity_name && <p className="text-sm text-muted-foreground">{d.entity_name}</p>}
-          {d.status !== "REJECTED" && <StepBar steps={STEPS.map((k) => ({ key: k, label: runStatus(k) }))} current={d.status} />}
-        </div>
-        {(offered.length > 0 || validated || canDiscard) && (
-          <div className="flex flex-wrap items-center gap-2">
-            {offered.map((a) => (
-              <Button
-                key={a.key}
-                variant={a.variant || "default"}
-                loading={busy === a.key}
-                disabled={!!busy || (stale && a.key === "submit")}
-                onClick={() => void act(a)}
-              >
-                {tr(a.label)}
-              </Button>
-            ))}
-            {validated && <PayListButton runId={runId} period={d.period_code} />}
-            {d.status === "VALIDATED" && (!payment || payment.left > 0) && (
-              <RequestPaymentButton
-                sourceKind="PAYROLL"
-                sourceId={runId}
-                size="default"
-                variant="default"
-                onRequested={() => run.reload()}
-              />
-            )}
-            {(canCancel || canDiscard) && (
-              <MoreMenu label={tr("Payroll actions")} disabled={!!busy}>
-                {canCancel && (
-                  <DropdownItem destructive onSelect={() => void cancelRun()}>
-                    {tr("Cancel This Payroll")}
-                  </DropdownItem>
-                )}
-                {canDiscard && (
-                  <DropdownItem destructive onSelect={() => void discard()}>
-                    {tr("Discard Payroll")}
-                  </DropdownItem>
-                )}
-              </MoreMenu>
-            )}
-          </div>
-        )}
-      </div>
+          </>
+        }
+        meta={[d.entity_name]}
+        actions={
+          <PayrollRunActions
+            run={d}
+            month={month}
+            approval={approval}
+            toPost={unposted && !beforeBooks}
+            busy={busy}
+            onAct={act}
+            onChanged={() => {
+              run.reload();
+              onChanged?.();
+            }}
+          />
+        }
+      />
+      {d.status !== "REJECTED" && <StepBar steps={STEPS.map((k) => ({ key: k, label: runStatus(k) }))} current={d.status} />}
 
-      {waiting && (
-        <Callout tone="info" title={tr("Waiting for Approval")}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>
-              {waiting.waits_on
-                ? tv("With {{who}}. The run moves on once it is approved.", { who: waiting.waits_on })
-                : tr("The run moves on once it is approved.")}
-            </span>
-            <AccessLink to="/control/approvals" className="text-sm text-primary-ink underline-offset-2 hover:underline">
-              {tr("Open Approvals")}
-            </AccessLink>
-          </div>
-        </Callout>
-      )}
+      {approval && <Callout tone="info" title={approvalTurn({ ...approval, waits_for: roleName(approval.waits_for) || null })} />}
       {["OPEN", "COMPUTED"].includes(d.status) && <BonusReminder month={d.period_code} />}
       {d.blocked && (
         <Callout tone="bad" title={tr("This payroll cannot be computed again")}>
@@ -1155,14 +1059,7 @@ export function RunView({
       )}
       {d.status === "REJECTED" && (
         <Callout tone="bad" title={tr("This run was rejected")}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{tr("Nothing was posted. Start the month again to compute it from scratch.")}</span>
-            {can("create") && d.entity_id && (
-              <Button size="sm" loading={busy === "restart"} onClick={() => void restart()}>
-                {tv("Start {{month}} Again", { month })}
-              </Button>
-            )}
-          </div>
+          <span className="mt-0.5 block">{tr("Nothing was posted. Start the month again to compute it from scratch.")}</span>
         </Callout>
       )}
       {notPosted && (
@@ -1179,14 +1076,7 @@ export function RunView({
       )}
       {unposted && !beforeBooks && (
         <Callout tone="warn" title={tr("Not posted to the ledger")}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{tr("This run was validated without its ledger entry.")}</span>
-            {can("approve") && (
-              <Button size="sm" loading={busy === "post"} disabled={!!busy} onClick={() => void postToLedger()}>
-                {tr("Post to the Ledger")}
-              </Button>
-            )}
-          </div>
+          <span className="mt-0.5 block">{tr("This run was validated without its ledger entry.")}</span>
         </Callout>
       )}
       {error && <ErrorState message={error} />}
