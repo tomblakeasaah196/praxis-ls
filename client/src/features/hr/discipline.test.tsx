@@ -7,7 +7,8 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { optionsOf } from "@/test/choose";
+import { choose as pick, optionsOf } from "@/test/choose";
+import { forgetOrders } from "@/lib/list-order";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,6 +28,7 @@ import { DisciplineCasePage } from "./discipline-case";
 const sentTo = (path: string) => sent.find((c) => c.path === path)?.body;
 beforeEach(() => {
   sent.length = 0;
+  forgetOrders();
 });
 
 const SCREENS = { "/hr/discipline": <DisciplinePage />, "/hr/discipline/:caseId": <DisciplineCasePage /> };
@@ -104,6 +106,31 @@ describe("Discipline", () => {
     expect(screen.getByRole("button", { name: "Open Cases: 2" })).toBeInTheDocument();
   });
 
+  it("is in the order of its stages on Open Cases, says so, and sends the other order when it is chosen", async () => {
+    const asked: string[] = [];
+    const reads = (key: string) => (path: string) => {
+      asked.push(path);
+      return ROUTES[key as keyof typeof ROUTES];
+    };
+    show("/hr/discipline", { ...ROUTES, "/hr/discipline": reads("/hr/discipline"), "/hr/discipline/summary": reads("/hr/discipline/summary") });
+    const order = await screen.findByRole("combobox", { name: "Sort by" });
+    expect(order).toHaveTextContent("By Stage");
+    expect(asked.some((path) => path.includes("sort="))).toBe(false);
+    pick(order, "Raised, Newest First");
+    await waitFor(() => expect(asked.at(-1)).toContain("sort=-created_at"));
+
+    // The cases of every stage together are the newest first, and there is no stage order to go back to.
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "To Decide: 1" }));
+    await waitFor(() => expect(asked.at(-1)).toContain("stage=TO_DECIDE"));
+    expect(screen.getByRole("combobox", { name: "Sort by" })).toHaveTextContent("Raised, Newest First");
+    expect(optionsOf(screen.getByRole("combobox", { name: "Sort by" }))).not.toContain("By Stage");
+
+    // The totals count what the search finds.
+    await user.type(screen.getByRole("searchbox", { name: "Search employee or subject" }), "Ngo");
+    await waitFor(() => expect(asked).toContain("/hr/discipline/summary?q=Ngo"));
+  });
+
   it("shows the employee's answer, and sanctions from it", async () => {
     const user = open("/hr/discipline/query-q1");
     expect(await screen.findByText("The ferry was cancelled.")).toBeInTheDocument();
@@ -157,7 +184,7 @@ describe("Discipline", () => {
     const here = dirname(fileURLToPath(import.meta.url));
     const of = (file: string) => readFileSync(resolve(here, file), "utf8");
     expect(of("discipline-case.tsx")).toMatch(/\[kind, id\],\s*\{ fresh: true \}/);
-    expect(of("discipline.tsx")).toMatch(/tenant\("\/hr\/discipline\/summary"\), \[\], \{ fresh: true \}/);
+    expect(of("discipline.tsx")).toMatch(/\/hr\/discipline\/summary.*\{ fresh: true \}/);
   });
 
   it.each(["/hr/discipline/sanction-s2", "/hr/discipline?sanction=s2"])("opens a waiting suspension from an alert, today's or an old one: %s", async (link) => {

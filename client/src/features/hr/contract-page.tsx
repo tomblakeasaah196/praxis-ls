@@ -38,6 +38,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/hr-api";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { usePaperLanguage } from "@/lib/paper-languages";
 import { pageShell } from "@/lib/layout";
 import { money, dateFmt } from "@/lib/format";
@@ -72,6 +73,7 @@ import { ContractStatus } from "./contract-status";
 import { DRAFT_FIELD, KIND_LABEL, STATUS_LABEL, STATUS_TONE } from "./contract-vocab";
 import { UploadSigned } from "./contract-upload";
 import { ContractRefusal, missingOf } from "./contract-refusal";
+import { useContractsAsLeft } from "./section-views";
 import { alreadyGone, useContractGone } from "./use-contract-steps";
 import { serverWords } from "@/lib/server-words";
 
@@ -294,6 +296,9 @@ export function ContractPage() {
   /* The boxes a refused Issue still needs (PPL-18). */
   const [missing, setMissing] = React.useState<api.ContractWarning[]>([]);
   const gone = useContractGone();
+  const list = useContractsAsLeft();
+  /* A step taken here shows in the register, which answers from a copy up to 30 seconds old. */
+  const listsAreOld = useRecordRefresh([]);
   const [requestsKey, setRequestsKey] = React.useState(0);
   const [sending, setSending] = React.useState(false);
 
@@ -399,6 +404,7 @@ export function ContractPage() {
         const { fields: _f, clauses: _c, acceptance: _a, ...terms } = body;
         await api.updateContract(contractId, w.editable ? body : terms);
         savedRev.current = Math.max(savedRev.current, target);
+        listsAreOld();
         setSaveError(null);
         setSaveState(revRef.current > target ? "saving" : "saved");
         return true;
@@ -411,7 +417,7 @@ export function ContractPage() {
     const next = chain.current.then(run);
     chain.current = next;
     return next;
-  }, [w, recordTerms, draftState, contractId]);
+  }, [w, recordTerms, draftState, contractId, listsAreOld]);
 
   React.useEffect(() => {
     if (!w || rev <= savedRev.current) return;
@@ -502,6 +508,7 @@ export function ContractPage() {
 
   const reloadAll = async () => {
     reseed.current = true;
+    listsAreOld();
     await Promise.all([ws.reload(), dossier.reload()]);
   };
 
@@ -613,6 +620,7 @@ export function ContractPage() {
     if (!c || !(await confirm(stepQuestion("RENEW", c)))) return;
     await run("renew", async () => {
       const next = await api.renewContract(contractId, {});
+      listsAreOld();
       if (next.already_renewed) toast.info(tr("This contract already has a renewal. It is open now."));
       navigate(`/hr/contracts/${next.hr_contract_id}`);
     });
@@ -632,7 +640,7 @@ export function ContractPage() {
       // Out of the register before it is shown: it answers from a copy up to 30 seconds old (PPL-17).
       gone(contractId);
       toast.success(tr("Draft deleted."));
-      navigate("/hr/employees?view=contracts", { replace: true });
+      navigate(list, { replace: true });
     });
   }
 
@@ -671,6 +679,7 @@ export function ContractPage() {
         employee_id: c.employee_id || undefined,
         amends_contract_id: contractId,
       });
+      listsAreOld();
       navigate(`/hr/contracts/${next.hr_contract_id}`);
     });
   }
@@ -712,7 +721,7 @@ export function ContractPage() {
   return (
     <section className={`${pageShell.wide} space-y-4`}>
       <div className="micro">
-        <AccessLink to="/hr/employees?view=contracts" className="text-muted-foreground hover:text-foreground">
+        <AccessLink to={list} className="text-muted-foreground hover:text-foreground">
           ← {tr("Contracts")}
         </AccessLink>
       </div>

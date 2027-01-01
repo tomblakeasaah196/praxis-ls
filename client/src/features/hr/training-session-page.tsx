@@ -40,6 +40,7 @@ import { useConfirm, type ConfirmOptions } from "@/components/ui/use-confirm";
 import { RecordDetails } from "@/components/record-details";
 import { WorksheetActions, type WorksheetStep } from "@/components/worksheet/worksheet-actions";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { dateTimeFmt, dateFmt, enumLabel, labelOf } from "@/lib/format";
 import { normTitle } from "@/lib/job-titles";
 import { toLocalInput } from "@/lib/local-input";
@@ -48,6 +49,7 @@ import * as api from "@/lib/hr-api";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import { MeetingRecorder, ScheduleForm } from "./trainings";
+import { useTrainingsAsLeft } from "./section-views";
 import { STATUS_TONE, MODE_LABEL, durationLabel } from "./training-shared";
 import { serverWords } from "@/lib/server-words";
 
@@ -644,6 +646,13 @@ export function TrainingSessionPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const t = session.data;
+  const list = useTrainingsAsLeft();
+  const listsAreOld = useRecordRefresh([]);
+  /** The session again, and its list when somebody goes back to it. */
+  const reload = () => {
+    listsAreOld();
+    return session.reload();
+  };
 
   /** Ended after the fact, with its real times. Answers the refusal, if any, so
    *  the dialog can show it beside the times that caused it. */
@@ -651,7 +660,7 @@ export function TrainingSessionPage() {
     try {
       await api.setTrainingStatus(trainingId, "DONE", ran);
       setEnding(false);
-      await session.reload();
+      await reload();
       return null;
     } catch (e) {
       return errMsg(e);
@@ -665,7 +674,7 @@ export function TrainingSessionPage() {
     setError(null);
     try {
       await api.setTrainingStatus(trainingId, status);
-      await session.reload();
+      await reload();
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -675,7 +684,7 @@ export function TrainingSessionPage() {
 
   const back = (
     <div className="text-sm">
-      <Link to="/hr/training" className="text-muted-foreground hover:text-foreground">
+      <Link to={list} className="text-muted-foreground hover:text-foreground">
         ‹ {tr("Training & SOPs")}
       </Link>
     </div>
@@ -724,7 +733,7 @@ export function TrainingSessionPage() {
               more={[other]}
               destructive={[(planned || live) && mayMove("CANCELLED") && { label: tr("Cancel Session"), onSelect: () => void move("CANCELLED") }]}
               busy={!!busy}
-              onChanged={() => void session.reload()}
+              onChanged={() => void reload()}
             />
           </div>
         }
@@ -732,11 +741,11 @@ export function TrainingSessionPage() {
       {error && <ErrorState message={error} />}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <div className="min-w-0 space-y-4">
-          <Participants t={t} canEdit={canEdit} onChanged={session.reload} />
+          <Participants t={t} canEdit={canEdit} onChanged={reload} />
         </div>
         <div className="min-w-0 space-y-4">
           <SessionDetails t={t} />
-          <NotesAndMinutes t={t} canEdit={canEdit} onChanged={session.reload} />
+          <NotesAndMinutes t={t} canEdit={canEdit} onChanged={reload} />
           <RecordDetails kind="training" id={t.training_id} readWith={t} />
         </div>
       </div>
@@ -745,7 +754,7 @@ export function TrainingSessionPage() {
           training={t}
           requirements={requirements.data || []}
           onClose={() => setEditing(false)}
-          onSaved={() => session.reload()}
+          onSaved={reload}
         />
       )}
       {ending && <EndDialog t={t} onClose={() => setEnding(false)} onEnd={endAt} />}

@@ -26,6 +26,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { StateTiles } from "@/components/state-tiles";
 import { HouseRulesView } from "./house-rules";
 import { OnboardingView } from "./onboarding";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useRegister } from "@/lib/use-register";
 import { useListFilters } from "@/lib/use-list-filters";
 import { useResource } from "@/lib/use-resource";
@@ -64,6 +65,11 @@ function ProceduresView() {
     { opensBy: "-created_at", pageSize: PAGE_SIZE, pageInAddress: true },
   );
   const summary = useResource(() => api.sopSummary(), []);
+  const refresh = useRecordRefresh([]);
+  const opened = (sop: api.SopDocument) => {
+    refresh();
+    navigate(procedurePath(sop.sop_document_id));
+  };
   const categories = summary.data?.categories ?? [];
   const cols: Column<api.SopDocument>[] = [
     {
@@ -151,7 +157,7 @@ function ProceduresView() {
       />
       {creating && (
         // Straight from the form into the document the AI just wrote.
-        <SopForm onClose={() => setCreating(false)} onSaved={(sop) => navigate(procedurePath(sop.sop_document_id))} />
+        <SopForm onClose={() => setCreating(false)} onSaved={opened} />
       )}
     </>
   );

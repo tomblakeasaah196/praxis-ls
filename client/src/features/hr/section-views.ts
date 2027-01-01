@@ -20,8 +20,10 @@
 import { tr } from "@/lib/i18n";
 import { useSearchParams } from "react-router-dom";
 import { tabStep } from "@/lib/pressed-tab";
+import { useListAsLeft } from "@/lib/record-360";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useCanUseModule } from "@/lib/route-access";
+import { PROCEDURES_LIST } from "./procedure-words";
 
 /** The query parameter, named once. The hub's own tabs are the path. */
 export const VIEW_PARAM = "view";
@@ -77,3 +79,17 @@ export function useTrainingView() {
     { value: "rules", label: tr("House Rules"), allowed: sops },
   ]);
 }
+
+/**
+ * The address a view was left at, for the link back of its records. Each view
+ * is a list of its own, so the search of the one beside it never comes along.
+ * `landsOn` is what the bare address shows this reader.
+ */
+const useViewAsLeft = (list: string, view: string, landsOn: string) =>
+  useListAsLeft(list, (query) => (query.get(VIEW_PARAM) ?? landsOn) === view);
+
+export const useContractsAsLeft = () =>
+  useViewAsLeft("/hr/employees?view=contracts", "contracts", useCanUseModule("MOD-02") ? "staff" : "contracts");
+export const useTrainingsAsLeft = () => useViewAsLeft("/hr/training", "trainings", "trainings");
+export const useProceduresAsLeft = () =>
+  useViewAsLeft(PROCEDURES_LIST, "procedures", useCanUseModule("MOD-18") ? "trainings" : "procedures");

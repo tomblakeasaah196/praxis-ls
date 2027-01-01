@@ -96,14 +96,17 @@ export function DisciplinePage() {
     if (next !== show) find.set("show", next);
   };
 
+  // What is open comes by stage, what needs HR first (STAGE_ORDER on the server).
+  const byStage = view === "open";
   const cases = useRegister<CaseRow>(
     "/hr/discipline",
     { view: view ?? "all", stage: view ? undefined : show, q: find.asked.q },
-    { opensBy: "-created_at", pageSize: 25, bringForward: false, pageInAddress: true },
+    { opensBy: byStage ? "" : "-created_at", opensAs: byStage ? tr("By Stage") : undefined, pageSize: 25, bringForward: false, pageInAddress: true },
   );
   // `fresh`: an employee's answer arrives from My HR, so a cached count would
   // still say "Awaiting Answer" when HR comes back to the tab.
-  const summary = useResource<Summary>(() => tenant("/hr/discipline/summary"), [], { fresh: true });
+  const { q } = find.asked;
+  const summary = useResource<Summary>(() => tenant(`/hr/discipline/summary${q ? `?q=${encodeURIComponent(q)}` : ""}`), [q], { fresh: true });
   const waiting = (stage: Stage) => summary.data?.[stage] || 0;
 
   const { sheetId, sheetRecord, openRecord, closeSheet } = useRecordOpener(DISCIPLINE_LIST, cases.rows, rowRef);

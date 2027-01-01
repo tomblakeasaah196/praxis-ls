@@ -52,6 +52,7 @@ import { useCan } from "@/lib/route-access";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { useRecordAct } from "@/lib/use-record-act";
 import { useRecordName, type OnNamed } from "@/lib/use-record-name";
+import { useListAsLeft } from "@/lib/record-360";
 import { useRecordRefresh } from "@/lib/use-record-refresh";
 
 const STATUS_TONE: Record<string, Tone> = {
@@ -775,10 +776,11 @@ export function AppraisalReviewModal({ reviewId, onClose, onSaved }: { reviewId:
 export function AppraisalReviewPage() {
   const { reviewId = "" } = useParams();
   const navigate = useNavigate();
+  const list = useListAsLeft(APPRAISALS_LIST);
   return (
     <section className={`${pageShell.wide} space-y-4 pb-10`}>
       <div className="micro">
-        <Link to={APPRAISALS_LIST} className="text-muted-foreground hover:text-foreground">
+        <Link to={list} className="text-muted-foreground hover:text-foreground">
           ← {tr("Appraisals")}
         </Link>
       </div>
@@ -786,7 +788,7 @@ export function AppraisalReviewPage() {
         key={reviewId}
         reviewId={reviewId}
         onDone={(why) => {
-          if (why === "removed") navigate(APPRAISALS_LIST, { replace: true });
+          if (why === "removed") navigate(list, { replace: true });
         }}
       />
     </section>

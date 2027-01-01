@@ -14,6 +14,7 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { StateTiles } from "@/components/state-tiles";
 import { SearchField } from "@/components/ui/search-field";
+import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useRegister } from "@/lib/use-register";
 import { useResource } from "@/lib/use-resource";
 import { PAGE_SIZE } from "./my-hr-paged-state";
@@ -128,6 +129,7 @@ export function ContractsPage() {
   const lapsing = useResource(() => api.lapsingContracts(60), []);
   const navigate = useNavigate();
   const [creating, setCreating] = React.useState(false);
+  const refresh = useRecordRefresh([]);
   /** Opening a contract is a NAVIGATION now, not a dialog. A four-page
    *  document does not fit in one, and a contract needs an address: a URL you
    *  can send, a page that survives a refresh, and a route the shell can
@@ -294,6 +296,7 @@ export function ContractsPage() {
           onClose={() => setCreating(false)}
           onCreated={(c) => {
             setCreating(false);
+            refresh();
             openContract(c.hr_contract_id);
           }}
         />

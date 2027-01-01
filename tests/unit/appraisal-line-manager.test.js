@@ -90,16 +90,30 @@ describe("when scoring starts", () => {
 });
 
 describe("when somebody answers their review", () => {
-  it("HR opens the review from the alert, and a manager with no right on Appraisals opens My HR", async () => {
-    jest.spyOn(require("../../src/modules/notification/notification.repo"), "recipientsWithPermission").mockResolvedValue(["user-hr", "user-hr2"]);
+  it("whoever reads Appraisals opens the review from the alert, and a manager with no right there opens My HR", async () => {
+    const notifications = require("../../src/modules/notification/notification.repo");
+    jest.spyOn(notifications, "recipientsWithPermission").mockResolvedValue(["user-hr", "user-hr2"]);
+    jest.spyOn(notifications, "roleCodeRecipients").mockResolvedValue(["user-ceo"]);
+    const told = () => mockNotifyMany.mock.calls.map(([, users, n]) => [users, n.url]);
     mockNotifyMany.mockClear();
     const client = { query: jest.fn(async () => ({ rows: [{ user_id: "user-own" }] })) };
     const review = { appraisal_review_id: "rv1", employee_id: "own", employee_name: "Test Person", cycle_name: "First Half 2027", submitted_by: "user-boss" };
     expect(await notify.tellResponded(client, { review, agree: false, comment: "The dates are wrong", actor: { user_id: "user-own" } })).toBe(3);
-    expect(mockNotifyMany.mock.calls.map(([, users, n]) => [users, n.url])).toEqual([
+    expect(told()).toEqual([
       [["user-hr", "user-hr2"], "/hr/appraisals/rv1"],
       [["user-boss"], "/workspace/my-hr?tab=reviews"],
     ]);
+    // Somebody who reads Appraisals without approving there, and submitted it: My HR lists only
+    // the people who report to them, so the alert opens the review itself (lead, 01/01/2027).
+    const grants = { approve: ["user-hr"], view: ["user-hr", "user-officer"] };
+    jest.spyOn(notifications, "recipientsWithPermission").mockImplementation(async (_c, _module, action) => grants[action]);
+    mockNotifyMany.mockClear();
+    await notify.tellResponded(client, { review: { ...review, submitted_by: "user-officer" }, agree: false, actor: { user_id: "user-own" } });
+    expect(told()).toEqual([[["user-hr", "user-officer"], "/hr/appraisals/rv1"]]);
+    // So does the person at the top, who holds no grant and opens every page.
+    mockNotifyMany.mockClear();
+    await notify.tellResponded(client, { review: { ...review, submitted_by: "user-ceo" }, agree: false, actor: { user_id: "user-own" } });
+    expect(told()).toEqual([[["user-hr", "user-ceo"], "/hr/appraisals/rv1"]]);
     // Somebody of HR who also submitted it is told once.
     mockNotifyMany.mockClear();
     await notify.tellResponded(client, { review: { ...review, submitted_by: "user-hr" }, agree: true, actor: { user_id: "user-own" } });

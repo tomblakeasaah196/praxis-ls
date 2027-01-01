@@ -201,9 +201,15 @@ async function tellResponded(client, { review, agree, comment = null, actor = {}
     const notifService = require("../../notification/notification.service");
     const owner = await usersOf(client, [review.employee_id]);
     const others = (users) => users.filter((u) => u && u !== actor.user_id && !owner.includes(u));
-    const hr = others(await hrUsers(client));
-    // A line manager rates with no right on Appraisals: their team's reviews are in My HR.
-    const manager = others([review.submitted_by]).filter((u) => !hr.includes(u));
+    const told = others([...new Set([...(await hrUsers(client)), review.submitted_by])]);
+    // Whoever reads Appraisals opens the review there, the top of the company
+    // without a grant. A line manager rates with no right on it: their team's
+    // reviews are in My HR, which lists nobody else.
+    const notifRepo = require("../../notification/notification.repo");
+    const readers = new Set([
+      ...(await notifRepo.recipientsWithPermission(client, MODULE, "view")),
+      ...(await notifRepo.roleCodeRecipients(client, ["CEO"])),
+    ]);
     const tell = async (users, url) => (users.length ? await notifService.notifyMany(client, users, {
       eventTypeKey: EVENTS.RESPONDED,
       title: agree ? "Review acknowledged" : "Review disputed",
@@ -223,7 +229,10 @@ async function tellResponded(client, { review, agree, comment = null, actor = {}
       priority: agree ? "NORMAL" : "HIGH",
       ctx: envCtx(client),
     }) : 0);
-    return (await tell(hr, reviewUrl(review))) + (await tell(manager, MY_REVIEWS_URL));
+    return (
+      (await tell(told.filter((u) => readers.has(u)), reviewUrl(review))) +
+      (await tell(told.filter((u) => !readers.has(u)), MY_REVIEWS_URL))
+    );
   } catch (err) {
     logger.warn({ err }, "[appraisal] could not tell anyone a review was answered");
     return 0;

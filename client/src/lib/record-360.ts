@@ -50,10 +50,15 @@ export const recordSheetPath = (basePath: string, id: string, inside = "") =>
  * For the "← Transit Orders" link of a record's page, which went to the bare
  * list and lost all three. Opened from a link, with no list behind it, a record
  * goes back to the whole list.
+ *
+ * `isList` is for an address that holds several lists, one to a view
+ * (`/hr/training?view=procedures`): it says which of them the record is in.
  */
-export function useListAsLeft(basePath: string): string {
+export function useListAsLeft(basePath: string, isList: (query: URLSearchParams) => boolean = () => true): string {
   const { steps } = useNavTrail();
-  const left = steps(-1).find(({ entry }) => sameScreen(entry.url, basePath))?.entry.url;
+  const left = steps(-1).find(
+    ({ entry }) => sameScreen(entry.url, basePath) && isList(new URLSearchParams(entry.url.split("?")[1])),
+  )?.entry.url;
   if (!left) return basePath;
   const [path, query] = left.split("?");
   const kept = new URLSearchParams(query);

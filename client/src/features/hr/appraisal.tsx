@@ -11,7 +11,7 @@
 import { pageShell } from "@/lib/layout";
 import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Facts } from "@/components/ui/facts";
 import { Modal } from "@/components/ui/modal";
@@ -28,6 +28,7 @@ import { SubTabs } from "./my-hr-paged";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { useListPaged, useResource, errMsg } from "@/lib/use-resource";
 import { useListFilters } from "@/lib/use-list-filters";
+import { usePageParam } from "@/lib/use-page-of";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { num } from "@/lib/format";
@@ -85,6 +86,24 @@ const NEXT_STAGE: Partial<
 /** Rounds shown before "Show All": the older ones could not be opened at all. */
 const RECENT = 6;
 
+/** The round whose reviews are open, in the address: a review is a page of its
+ *  own, and Back has to find the round it was opened from. */
+const ROUND_PARAM = "round";
+function useOpenRound(): [string | null, (id: string | null) => void] {
+  const [params, setParams] = useSearchParams();
+  const open = (id: string | null) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id) next.set(ROUND_PARAM, id);
+        else next.delete(ROUND_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  return [params.get(ROUND_PARAM), open];
+}
+
 /**
  * The round, as opposed to the rows.
  *
@@ -103,7 +122,7 @@ function RoundsPanel({
   canEdit: boolean;
   canApprove: boolean;
 }) {
-  const [openId, setOpenId] = React.useState<string | null>(null);
+  const [openId, setOpenId] = useOpenRound();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [note, setNote] = React.useState<string | null>(null);
@@ -173,7 +192,7 @@ function RoundsPanel({
       {confirmDialog}
       {error && <ErrorState message={error} />}
       {note && <p className="text-xs text-muted-foreground">{note}</p>}
-      {(all ? rows : rows.slice(0, RECENT)).map((c) => {
+      {rows.filter((c, i) => all || i < RECENT || c.appraisal_cycle_id === openId).map((c) => {
         const next = NEXT_STAGE[c.status];
         return (
           <div key={c.appraisal_cycle_id} className="lux-card flex flex-col gap-2 p-3">
@@ -286,9 +305,7 @@ function LooseRating({ rating: a, canReward, onClose, onSaved }: { rating: api.A
 function RatingsList({ canReward }: { canReward: boolean }) {
   const navigate = useNavigate();
   const find = useListFilters(["reward"]);
-  const [at, setAt] = React.useState({ asked: "", page: 0 });
-  const asked = JSON.stringify(find.asked);
-  const page = at.asked === asked ? at.page : 0;
+  const [page, onPageChange] = usePageParam();
   const list = useListPaged<api.Appraisal>("/appraisals", { ...find.asked, rated: "1", page, pageSize: PAGE_SIZE });
   const [loose, setLoose] = React.useState<api.Appraisal | null>(null);
   const cols: Column<api.Appraisal>[] = [
@@ -324,7 +341,7 @@ function RatingsList({ canReward }: { canReward: boolean }) {
         loading={list.loading}
         columns={cols}
         rowKey={(a) => a.appraisal_id}
-        pagination={{ page, pageSize: PAGE_SIZE, total: list.total, onPageChange: (to) => setAt({ asked, page: to }) }}
+        pagination={{ page, pageSize: PAGE_SIZE, total: list.total, onPageChange }}
         onRowClick={(a) => (a.appraisal_review_id ? navigate(reviewPath(a.appraisal_review_id)) : setLoose(a))}
         empty={{ title: find.narrowed ? tr("No rating matches that.") : tr("No ratings yet") }}
       />

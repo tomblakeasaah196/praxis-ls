@@ -30,7 +30,8 @@ import { useRecordRefresh } from "@/lib/use-record-refresh";
 import { useResource } from "@/lib/use-resource";
 import { FormattedText } from "./formatted-text";
 import { DraftFactsFields, NewVersionForm, SopDetailsForm } from "./procedure-forms";
-import { PROCEDURES_LIST, SCOPE_LABEL, procedurePath, stepLines } from "./procedure-words";
+import { SCOPE_LABEL, procedurePath, stepLines } from "./procedure-words";
+import { useProceduresAsLeft } from "./section-views";
 
 const hasText = (sop: api.SopDocument) => Boolean(sop.body_md && sop.body_md.trim());
 
@@ -317,6 +318,7 @@ function ProcedureView({ sop, reload }: { sop: api.SopDocument; reload: () => vo
           onClose={close}
           onStarted={(started) => {
             close();
+            reload();
             toast.success(tr("The next version is started."));
             navigate(procedurePath(started));
           }}
@@ -332,6 +334,7 @@ export function ProcedurePage() {
   // the copy of that one kept from a moment ago still says it is in force.
   const q = useResource(() => api.getSop(procedureId), [procedureId], { fresh: true });
   const refresh = useRecordRefresh([q.reload]);
+  const list = useProceduresAsLeft();
   React.useLayoutEffect(() => {
     const main = document.getElementById("main-content");
     if (main) main.scrollTop = 0;
@@ -340,7 +343,7 @@ export function ProcedurePage() {
   return (
     <section className={`${pageShell.wide} space-y-4 pb-10`}>
       <div className="micro">
-        <Link to={PROCEDURES_LIST} className="text-muted-foreground hover:text-foreground">
+        <Link to={list} className="text-muted-foreground hover:text-foreground">
           ← {tr("Procedures")}
         </Link>
       </div>
