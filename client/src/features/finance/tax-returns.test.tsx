@@ -17,8 +17,10 @@ import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { ShellContext } from "@/app/layout/shell-context";
 import type { FieldErrors } from "@/lib/api-client";
+import i18n from "@/lib/i18n";
 import type { GrantAction } from "@/lib/nav-access";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import { serverWords } from "@/lib/server-words";
 import { rowOffers } from "@/test/register-row";
 import { where } from "@/test/record-page";
 import { pageOf, renderScreen } from "@/test/screen-harness";
@@ -55,6 +57,8 @@ const FIGURES = { all: 4, computed: 1, approved: 1, filed: 1, paid: 1 };
 
 /** The address an alert about a return opens. */
 const HERE = "/accounting/tax?tab=declarations";
+/** The companies there are. */
+const companies: object[] = [];
 const open = async (grants: GrantAction[] | "ceo" = "ceo", path = HERE, returns: object[] = RETURNS, modules = ["MOD-07", "MOD-49"]) => {
   const screenOf = renderScreen(
     <ShellContext.Provider
@@ -72,6 +76,7 @@ const open = async (grants: GrantAction[] | "ceo" = "ceo", path = HERE, returns:
     {
       path,
       routes: {
+        "/entities": () => companies,
         "/tax/declarations": (at: string) => {
           asked.push(at);
           return pageOf(returns, FIGURES);
@@ -90,6 +95,7 @@ beforeEach(() => {
   posts.length = 0;
   asked.length = 0;
   refusals.length = 0;
+  companies.length = 0;
 });
 
 describe("the returns filed", () => {
@@ -210,6 +216,18 @@ describe("working out a return that was made already", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("is for a period that exists, and says which days it takes when none are typed", async () => {
+    const { user } = await open(["create"]);
+    await user.click(await screen.findByRole("button", { name: "New Return" }));
+    const box = await dialog();
+    for (const [field, said] of [["From", "Empty: the first day of the period."], ["To", "Empty: the last day of the period."]]) {
+      expect(box.getByRole("button", { name: `About ${field}` })).toHaveAccessibleDescription(said);
+    }
+    await user.type(box.getByLabelText(/^Period/), "2026-13");
+    expect(box.getByText("Write a month, 2026-06, or a year, 2026.")).toBeInTheDocument();
+    expect(box.getByRole("button", { name: "Work Out the Return" })).toBeDisabled();
+  });
+
   it("keeps the approved one, and what was typed, when the answer is no", async () => {
     refusals.push(APPROVED);
     const { user } = await workOut();
@@ -250,5 +268,120 @@ describe("working out a return that was made already", () => {
     await user.click(box.getByRole("button", { name: "Work Out the Return" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(posts).toHaveLength(2);
+  });
+});
+
+/** A return goes to one tax office, and each company has its own (1 January 2027). */
+describe("the company a new return is for", () => {
+  const FIRST = { entity_id: "e-1", code: "EX", legal_name: "Example Logistics", is_active: true };
+  const SECOND = { entity_id: "e-2", code: "SC", legal_name: "Second Company", is_active: true };
+  const form = async () => {
+    const { user } = await open(["create"]);
+    await user.click(await screen.findByRole("button", { name: "New Return" }));
+    const box = await dialog();
+    await user.type(box.getByLabelText(/^Period/), "2026-11");
+    return { user, box, go: () => user.click(box.getByRole("button", { name: "Work Out the Return" })) };
+  };
+
+  it("is asked for when there are several, and is never every company", async () => {
+    companies.push(FIRST, SECOND);
+    const { user, box, go } = await form();
+    await user.click(box.getByRole("combobox", { name: /^Entity/ }));
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Select entity…", "EX · Example Logistics", "SC · Second Company"]);
+    await user.keyboard("{Escape}");
+    await go();
+    expect(box.getByText("Choose the company this return is for.")).toBeInTheDocument();
+    expect(posts).toEqual([]);
+    await user.click(box.getByRole("combobox", { name: /^Entity/ }));
+    await user.click(await screen.findByRole("option", { name: "SC · Second Company" }));
+    expect(box.queryByText("Choose the company this return is for.")).toBeNull();
+    await go();
+    await waitFor(() => expect(posts).toMatchObject([{ path: "/tax/declarations", body: { entity_id: "e-2", kind: "TVA", period_code: "2026-11" } }]));
+  });
+
+  it("is the only one there is, one that is closed left aside", async () => {
+    companies.push(FIRST, { ...SECOND, is_active: false });
+    const { box, go } = await form();
+    await waitFor(() => expect(box.getByRole("combobox", { name: /^Entity/ })).toHaveTextContent("EX · Example Logistics"));
+    await go();
+    await waitFor(() => expect(posts).toHaveLength(1));
+  });
+});
+
+/**
+ * The VAT of one month had a return for every company, filed, and one for a
+ * single company, so it could be declared and paid twice (1 January 2027).
+ */
+describe("a tax that another return covers already", () => {
+  const SAID = "TVA 2026-11 is already in another return (All Companies), filed on 12/12/2026.";
+  const COVERED: (typeof refusals)[number] = ["TAX_IN_ANOTHER_RETURN", SAID, { tax_declaration_id: "t-all", kind: "TVA", period_code: "2026-11" }];
+  const THERE = "/accounting/tax?tab=declarations&q=TVA%202026-11&focus=t-all";
+  const TWO = [
+    { tax_declaration_id: "t-all", kind: "TVA", period_code: "2026-11", status: "FILED", amount_due: "980000", left_to_request: "980000", entity_id: null, company_name: null, also_in: { tax_declaration_id: "t-own", status: "APPROVED", entity_id: "e-1", company_name: "Example Logistics" } },
+    { tax_declaration_id: "t-own", kind: "TVA", period_code: "2026-11", status: "APPROVED", amount_due: "980000", left_to_request: "980000", entity_id: "e-1", company_name: "Example Logistics", also_in: { tax_declaration_id: "t-all", status: "FILED", entity_id: null, company_name: null } },
+    { tax_declaration_id: "t-other", kind: "WHT", period_code: "2026-11", status: "APPROVED", amount_due: "5000", left_to_request: "5000", entity_id: "e-2", company_name: "Second Company", also_in: null },
+  ];
+  const rowOf = async (company: string) => within((await within(await screen.findByRole("table")).findByText(company)).closest("tr") as HTMLElement);
+
+  it("is said on both returns in one line, and on no other", async () => {
+    const { container } = await open("ceo", HERE, TWO);
+    expect((await rowOf("All Companies")).getByText("Also in another return: Example Logistics, Approved")).toBeInTheDocument();
+    expect((await rowOf("Example Logistics")).getByText("Also in another return: All Companies, Filed")).toBeInTheDocument();
+    expect((await rowOf("Second Company")).queryByText(/Also in another return/)).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("is not worked out a second time: the other one is named, and opened", async () => {
+    refusals.push(COVERED);
+    const { user } = await open(["create"]);
+    await user.click(await screen.findByRole("button", { name: "New Return" }));
+    const box = await dialog();
+    await user.type(box.getByLabelText(/^Period/), "2026-11");
+    await user.click(box.getByRole("button", { name: "Work Out the Return" }));
+    expect(await box.findByText(SAID)).toBeInTheDocument();
+    expect(box.getByText("A Tax Is Declared and Paid Once")).toBeInTheDocument();
+    expect(box.getByLabelText(/^Period/)).toHaveValue("2026-11");
+    await user.click(box.getByRole("button", { name: "Open That Return" }));
+    expect(where()).toBe(THERE);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(asked.at(-1)).toMatch(/q=TVA(\+|%20)2026-11/));
+  });
+
+  it("is refused in the language of the reader, every company included", async () => {
+    await i18n.changeLanguage("fr");
+    try {
+      expect(serverWords(SAID)).toBe("TVA 2026-11 figure déjà dans une autre déclaration (Toutes les sociétés), déposée le 12/12/2026.");
+      expect(serverWords("IS 2026 is already in another return (Kamga S.A.), approved on 02/01/2027, and its payment is asked for.")).toBe(
+        "IS 2026 figure déjà dans une autre déclaration (Kamga S.A.), approuvée le 02/01/2027, et son paiement est demandé.",
+      );
+    } finally {
+      await i18n.changeLanguage("en");
+    }
+  });
+
+  it("is not filed a second time, and what was typed stays", async () => {
+    refusals.push(COVERED);
+    const { user } = await open("ceo", HERE, TWO);
+    await user.click((await rowOf("Example Logistics")).getByRole("button", { name: "Mark as Filed" }));
+    const box = await dialog();
+    await user.type(box.getByLabelText("Filing Reference"), "DGI-88");
+    await user.click(box.getByRole("button", { name: "Mark as Filed" }));
+    expect(await box.findByText(SAID)).toBeInTheDocument();
+    expect(box.getByLabelText("Filing Reference")).toHaveValue("DGI-88");
+    await user.click(box.getByRole("button", { name: "Open That Return" }));
+    expect(where()).toBe(THERE);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("is not asked for a second time", async () => {
+    refusals.push(COVERED);
+    const { user } = await open("ceo", HERE, TWO);
+    await user.click((await rowOf("Example Logistics")).getByRole("button", { name: "Tax return actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Request Payment" }));
+    const box = await dialog();
+    await user.click(box.getByRole("button", { name: "Request Payment" }));
+    expect(await box.findByText(SAID)).toBeInTheDocument();
+    await user.click(box.getByRole("button", { name: "Open That Return" }));
+    expect(where()).toBe(THERE);
   });
 });

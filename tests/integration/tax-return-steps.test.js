@@ -20,6 +20,7 @@ const d = hasDb ? describe : describe.skip;
 
 d("the steps of a tax return (real Postgres)", () => {
   const taxes = require("../../src/modules/finance/tax_declaration/tax_declaration.service");
+  const taxRows = require("../../src/modules/finance/tax_declaration/tax_declaration.repo");
   const requests = require("../../src/modules/costing/cash_request/cash_request.service");
   const cashRequests = require("../../src/modules/costing/cash_request/cash_request.repo");
   const journal = require("../../src/modules/finance/journal_entry/journal_entry.service");
@@ -42,8 +43,8 @@ d("the steps of a tax return (real Postgres)", () => {
   const read = (id) => one("SELECT status, amount_due::float AS amount_due, filed_ref FROM tax_declaration WHERE tax_declaration_id = $1", [id]);
   const waiting = async (id) => Number((await one("SELECT count(*) AS n FROM approval_task WHERE entity_ref = $1 AND status = 'PENDING'", [`tax_declaration:${id}`])).n);
   const made = async (entityId = ENTITY) => Number((await one("SELECT count(*) AS n FROM tax_declaration WHERE entity_id IS NOT DISTINCT FROM $1 AND kind = 'TVA' AND period_code = $2", [entityId, PERIOD])).n);
-  async function at(status, entityId = ENTITY) {
-    const { tax_declaration_id: id } = await workOut({ entityId });
+  async function at(status) {
+    const { tax_declaration_id: id } = await workOut();
     if (status === "COMPUTED") return id;
     await taxes.approveDeclaration(c, { id, actor });
     if (status === "FILED" || status === "PAID") await taxes.submitDeclaration(c, { id, filedRef: "REF-1", actor });
@@ -139,9 +140,10 @@ d("the steps of a tax return (real Postgres)", () => {
     const other = new Client({ connectionString: process.env.DATABASE_URL });
     await other.connect();
     try {
-      const id = await at("APPROVED");
+      // Made without the app, which would hold its tax and period from here on.
+      await c.query("INSERT INTO tax_declaration (entity_id, kind, period_code, status, amount_due) VALUES ($1, 'TVA', $2, 'APPROVED', 500000)", [ENTITY, PERIOD]);
       await other.query("BEGIN");
-      await cashRequests.holdSource(other, { kind: "TAX", id });
+      await cashRequests.holdSource(other, taxRows.moneyOf({ kind: "TVA", period_code: PERIOD }));
       await c.query("SET LOCAL lock_timeout = '200ms'");
       await expect(workOut({ loseApproval: true })).rejects.toMatchObject({ code: "55P03" });
     } finally {
@@ -151,12 +153,52 @@ d("the steps of a tax return (real Postgres)", () => {
   }));
 
   test("one for every company together is one return too", isolated(async () => {
-    const id = await at("FILED", null);
+    // Made before a return had to name its company.
+    await c.query("INSERT INTO tax_declaration (kind, period_code, status) VALUES ('TVA', $1, 'FILED')", [PERIOD]);
     await expect(workOut({ entityId: null })).rejects.toMatchObject({ code: "RETURN_CLOSED" });
     expect(await made(null)).toBe(1);
-    // A company's own is another return.
-    expect((await workOut()).tax_declaration_id).not.toBe(id);
   }));
+
+  /**
+   * A company's own return held the figures of every company, and one made
+   * without typing its days held the whole of the books (found 01/01/2027).
+   */
+  describe("what it holds", () => {
+    const month = today.slice(0, 7);
+    let second;
+    const due = async (entityId, periodCode, over = {}) => Number((await taxes.fileDeclaration(c, { entityId, kind: "TVA", periodCode, actor, ...over })).amount_due);
+    /** VAT collected today by each of two companies. */
+    async function collected(first, other) {
+      ({ entity_id: second } = await one("INSERT INTO corporate_entity (code, legal_name, country_code) VALUES ('TAX2', 'Second Company', 'TD') RETURNING entity_id"));
+      await c.query("INSERT INTO journal (code, name, entity_id) VALUES ('OD', 'Operations diverses', $1) ON CONFLICT DO NOTHING", [second]);
+      await c.query("INSERT INTO accounting_period (entity_id, code, starts_on, ends_on, status) VALUES ($1, $2, date_trunc('month', $3::date), date_trunc('month', $3::date) + interval '1 month - 1 day', 'OPEN') ON CONFLICT DO NOTHING", [second, month, today]);
+      const { code: vat } = await one("SELECT code FROM chart_of_accounts WHERE code LIKE '443%' AND is_postable AND is_active ORDER BY code LIMIT 1");
+      for (const [entityId, amount] of [[ENTITY, first], [second, other]]) {
+        await journal.buildAndInsert(c, {
+          journalCode: "OD", entityId, entryDate: today, description: "VAT collected", sourceDocRef: "vat", source: "SYSTEM_RULE", validate: true, actor,
+          lines: [{ account_code: bank.coa_code, debit: amount, credit: 0 }, { account_code: vat, debit: 0, credit: amount }],
+        });
+      }
+    }
+
+    test("the figures of its own company, and of no other", isolated(async () => {
+      const before = (await taxes.vatReturn(c, { entityId: ENTITY, from: `${month}-01`, to: today })).net;
+      await collected(1000, 700);
+      expect(await due(second, month)).toBe(700);
+      expect(await due(ENTITY, month)).toBe(Math.max(before + 1000, 0));
+    }));
+
+    test("and of its own period when no day is typed, a month or a year", isolated(async () => {
+      await collected(1000, 700);
+      expect(await due(second, "2031-02")).toBe(0);
+      expect(await due(second, "2031")).toBe(0);
+      expect(await due(second, today.slice(0, 4))).toBe(700);
+      // The days that are typed come first.
+      expect(await due(second, "2031-03", { from: today, to: today })).toBe(700);
+      const { days } = await one("SELECT computed_dataset->'period' AS days FROM tax_declaration WHERE entity_id = $1 AND period_code = '2031-02'", [second]);
+      expect(days).toMatchObject({ from: "2031-02-01", to: "2031-02-28" });
+    }));
+  });
 
   test("nobody files one that nobody approved", isolated(async () => {
     const id = await at("COMPUTED");

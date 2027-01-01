@@ -6,6 +6,7 @@
  * The row button of `features/costing/request-payment-button.tsx` asked nothing
  * before it sent it; on a page it is a step like any other, and asks (APP-50).
  */
+import type * as React from "react";
 import { StepDialog } from "@/components/step-dialog";
 import { useToast } from "@/components/ui/toast";
 import { requestPayment } from "@/lib/costing-api";
@@ -15,6 +16,7 @@ export function RequestPaymentDialog({
   source,
   title,
   body,
+  refusal,
   onDone,
   onClose,
 }: {
@@ -22,6 +24,7 @@ export function RequestPaymentDialog({
   title: string;
   /** How much, to whom, and that nothing leaves before Finance approve it. */
   body: string;
+  refusal?: React.ComponentProps<typeof StepDialog>["refusal"];
   onDone: () => void;
   onClose: () => void;
 }) {
@@ -36,6 +39,7 @@ export function RequestPaymentDialog({
         const number = asked.doc_number || asked.ref;
         toast.success(number ? tv("Payment request {{ref}} sent to Finance", { ref: number }) : tr("Payment request sent to Finance."));
       }}
+      refusal={refusal}
       onDone={onDone}
       onClose={onClose}
     />

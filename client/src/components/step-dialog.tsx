@@ -50,14 +50,14 @@ export function StepDialog({
   ready?: boolean;
   /** Takes the step. Answering `false` is backing out: the question stays open. */
   act: (reason: string) => Promise<unknown>;
-  /** Why it was refused, when the record says it better than the server's own sentence. */
-  refusal?: (e: unknown) => string;
+  /** Why it was refused, when the record says it better than the server's own sentence, or has the way out to offer with it. */
+  refusal?: (e: unknown) => React.ReactNode;
   onDone: () => void;
   onClose: () => void;
 }) {
   const [why, setWhy] = React.useState("");
   const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<React.ReactNode>(null);
   const said = why.trim();
   const tooLong = reason?.max && said.length > reason.max ? tv("At most {{n}} characters.", { n: reason.max }) : undefined;
 
@@ -96,7 +96,7 @@ export function StepDialog({
               <Textarea rows={3} value={why} onChange={(e) => setWhy(e.target.value)} placeholder={reason.placeholder} />
             </Field>
           ) : null}
-          {error ? <ErrorState message={error} /> : null}
+          {typeof error === "string" ? <ErrorState message={error} /> : error}
         </div>
       }
     />
