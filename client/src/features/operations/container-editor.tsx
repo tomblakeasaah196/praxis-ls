@@ -278,6 +278,7 @@ function EditorWindow({
                       box={u}
                       n={ux + 1}
                       errors={errors}
+                      numberError={wrong.get(at(u.key, "container_no"))}
                       onChange={(patch) => setBox(r.key, u.key, patch)}
                       onPasteNumbers={(numbers) => setLine(r.key, (l) => pasteInto(l, u.key, numbers))}
                       onRemove={() => {

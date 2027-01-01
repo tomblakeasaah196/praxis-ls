@@ -198,6 +198,45 @@ describe("what is wrong is said beside the box it is about", () => {
     expect(sent()[0].units.map((u: { container_no: string }) => u.container_no)).toEqual(["MSKU123456", "CSQU3054383"]);
   });
 
+  /** OPS-19: it was said only once Save was pressed. */
+  it("says a number is too short when its box is left, and not while it is typed", async () => {
+    const { user } = await open(file());
+    await user.clear(number());
+    await user.type(number(), "MSKU123456");
+    expect(screen.queryByText(/four letters and seven digits/)).toBeNull();
+    await user.tab();
+    expect(screen.getByText(/four letters and seven digits/)).toBeTruthy();
+    // Corrected, it goes as they type: not once the number is whole.
+    await user.type(number(), "5");
+    expect(screen.queryByText(/four letters and seven digits/)).toBeNull();
+    await user.tab();
+    expect(screen.queryByText(/four letters and seven digits/)).toBeNull();
+  });
+
+  /** The line it takes moved the button pressed from under the pointer: the click was lost. */
+  it("says it once the press that left the box is over", async () => {
+    const { user } = await open(file());
+    await user.clear(number());
+    await user.type(number(), "MSKU123456");
+    const more = screen.getByRole("button", { name: "More Details" });
+    await user.pointer({ keys: "[MouseLeft>]", target: more });
+    expect(number()).not.toHaveFocus();
+    expect(screen.queryByText(/four letters and seven digits/)).toBeNull();
+    await user.pointer({ keys: "[/MouseLeft]", target: more });
+    expect(await screen.findByText(/four letters and seven digits/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Fewer Details" })).toBeTruthy();
+  });
+
+  it("says nothing of an empty box, nor of a short number the file already holds", async () => {
+    const { user } = await open(file({ container_no: "MSKU123456" }));
+    await user.click(number());
+    await user.tab();
+    await user.click(screen.getByRole("button", { name: "Add Container Number" }));
+    expect(number(1)).toHaveFocus();
+    await user.tab();
+    expect(screen.queryByText(/four letters and seven digits/)).toBeNull();
+  });
+
   it("warns of a last digit that does not fit, and saves it all the same", async () => {
     const { user } = await open(file({ container_no: "MSKU1234567" }));
     expect(screen.getByText(/^Check this number/)).toBeTruthy();

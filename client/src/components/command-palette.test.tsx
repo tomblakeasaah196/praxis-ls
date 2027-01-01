@@ -236,6 +236,19 @@ describe("records, from /search", () => {
     expect(screen.getByTestId("where").textContent).toBe("/sales/quotations?focus=q1");
   });
 
+  it("says where a record stands as its list says it, never how it is kept", async () => {
+    searchRecords.mockResolvedValue(
+      answer([
+        { type: "costing", module: "MOD-46", label: { en: "Costings", fr: "Coûts" }, route: "/costing/costings",
+          items: [hit({ id: "k1", type: "costing", ref: "CST-2027-0001", title: "CST-2027-0001", status: "APPROVED_LOCKED", url: "/costing/costings?focus=k1" })] },
+      ]),
+    );
+    open(shell(["MOD-46"]));
+    await type("cst");
+    expect(await screen.findByText("Approved")).toBeInTheDocument();
+    expect(screen.queryByText(/locked/i)).toBeNull();
+  });
+
   it("names what the server sends as a code, and leaves a name as it was typed", async () => {
     searchRecords.mockResolvedValue(
       answer([

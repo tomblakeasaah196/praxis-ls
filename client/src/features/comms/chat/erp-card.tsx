@@ -24,7 +24,9 @@ import { Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { tr, trc } from "@/lib/i18n";
 import { cardTitle } from "./card-title";
-import { money, dateDmy, enumLabel } from "@/lib/format";
+import { LockIcon } from "@/components/ui/icons";
+import { money, dateDmy } from "@/lib/format";
+import { statusWords } from "@/lib/status-words";
 import type { ErpCard, ErpKind } from "@/lib/smartcomm-api";
 
 /** One of each kind the server offers. A kind without a name here fails smartcomm-rich-messages.test.js. */
@@ -97,11 +99,12 @@ const KIND_GLYPH: Record<ErpKind, string> = {
  */
 function statusTone(status: string | null): string {
   const s = String(status || "").toUpperCase();
-  if (/PAID|APPROVED|POSTED|COMPLETED|ACTIVE|RECEIVED|CLOSED/.test(s)) {
-    return "border-[rgb(var(--ok))]/40 bg-[rgb(var(--ok-fill)/0.12)] text-foreground";
-  }
+  // First: INACTIVE has ACTIVE in it.
   if (/CANCELLED|REVERSED|INACTIVE/.test(s)) {
     return "border-[rgb(var(--bad))]/40 bg-[rgb(var(--bad-fill)/0.12)] text-foreground";
+  }
+  if (/PAID|APPROVED|POSTED|COMPLETED|ACTIVE|RECEIVED|CLOSED/.test(s)) {
+    return "border-[rgb(var(--ok))]/40 bg-[rgb(var(--ok-fill)/0.12)] text-foreground";
   }
   if (/DRAFT|SUBMITTED|MATCHED|OPEN|IN_PROGRESS/.test(s)) {
     return "border-border bg-muted text-muted-foreground";
@@ -136,6 +139,8 @@ export function ErpCardView({
     );
   }
 
+  // How a decided record is kept, beside where it stands: two facts, said apart.
+  const locked = /_LOCKED$/i.test(card.status || "");
   const body = (
     <>
       <div className="flex items-center gap-2">
@@ -150,9 +155,9 @@ export function ErpCardView({
         </span>
         {card.status && !card.redacted && (
           <span className={cn("ml-auto rounded-full border px-2 py-0.5 text-[10px] font-medium leading-none", statusTone(card.status))}>
-            {/* The status in words, translated (audit K10): it read
-                "partially paid", lowercase and English only. */}
-            {enumLabel(card.status)}
+            {/* The words of the registers, translated (audit K10): it read
+                "partially paid", then "Posted locked". */}
+            {statusWords(card.status, card.kind)}
           </span>
         )}
       </div>
@@ -170,8 +175,8 @@ export function ErpCardView({
           {card.subtitle && (
             <div className="mt-0.5 truncate text-micro text-muted-foreground">{card.subtitle}</div>
           )}
-          {(card.amount !== null || card.date) && (
-            <div className="mt-1 flex items-baseline gap-2">
+          {(card.amount !== null || card.date || locked) && (
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
               {card.amount !== null && (
                 <span className="text-sm font-semibold tabular-nums text-foreground">
                   {money(card.amount, card.currency)}
@@ -179,6 +184,12 @@ export function ErpCardView({
               )}
               {card.date && (
                 <span className="text-micro text-muted-foreground">{shownDate(card.date)}</span>
+              )}
+              {locked && (
+                <span className="ml-auto inline-flex items-center gap-1 self-center text-micro text-muted-foreground">
+                  <LockIcon width={12} height={12} aria-hidden />
+                  {tr("Locked")}
+                </span>
               )}
             </div>
           )}
