@@ -148,6 +148,7 @@ function NewQuote({ onBack, onSent }: { onBack: () => void; onSent: () => void }
     phone: data.requester.phone || "",
     documents: { maxFiles: DOCS_MAX, maxBytes: DOC_MAX_BYTES, stage: portalStageQuoteDocument },
     mustPickPort: data.port_must_pick,
+    places: data.places,
     office: data.offices.length
       ? {
           regions: data.offices.map((o) => o.region),

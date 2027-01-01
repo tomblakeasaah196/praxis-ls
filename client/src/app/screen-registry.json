@@ -1632,8 +1632,11 @@
         "add_itinerary_leg",
         "list_geo_places",
         "search_geo_places",
+        "list_client_places",
+        "search_door_places",
         "create_geo_place",
-        "confirm_geo_place"
+        "confirm_geo_place",
+        "save_delivery_contacts"
       ],
       "title_fr": "Dossiers"
     },

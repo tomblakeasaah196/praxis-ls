@@ -27,7 +27,7 @@
  */
 "use strict";
 
-const { containerNumber } = require("@praxis/shared");
+const { containerNumber, doorPlace } = require("@praxis/shared");
 const repo = require("./shipment_details.repo");
 const rules = require("./shipment_details.rules");
 const paper = require("./shipment_details.paper");
@@ -338,7 +338,7 @@ async function assertPlacesVerified(client, fields, { columns, details }) {
   const checked = placesGiven(fields, { columns, details });
   if (!checked.length) return;
 
-  const { unverified } = await settlePlaces(client, checked, { columns, details });
+  const unverified = portsOf((await settlePlaces(client, checked, { columns, details })).unverified);
 
   if (unverified.length) {
     const fieldsMap = {};
@@ -356,6 +356,15 @@ async function assertPlacesVerified(client, fields, { columns, details }) {
     );
   }
 }
+
+/**
+ * The places that must be on the map: ports, never doors.
+ *
+ * A yard behind a market has no address any map knows, and the truck still goes
+ * there. Words typed for a place of collection or delivery are the answer (owner,
+ * 31/12/2026): they open the file, and nothing asks for them again.
+ */
+const portsOf = (entries) => entries.filter(({ field }) => !doorPlace.isDoorField(field));
 
 /** A field as the lists of what is missing name it, in both languages. */
 const labelOf = (f) => ({ key: f.key, label_en: f.label_en || f.label_fr || f.key, label_fr: f.label_fr || f.label_en || f.key });
@@ -479,7 +488,7 @@ async function openWithWhatIsKnown(client, { serviceTypeId, values = {}, direct 
   // A port linked by its id is known, whatever its text says; the win then
   // rewrites the text from the link (quote_request.win `alignPlaces`).
   const linked = (f) => (f.column_name === "pol" && write.pol_place_id) || (f.column_name === "pod" && write.pod_place_id);
-  let toPin = unverified.filter(({ field }) => !linked(field));
+  let toPin = portsOf(unverified).filter(({ field }) => !linked(field));
 
   const picked = toPin
     .filter(({ field }) => field.column_name === "pol" || field.column_name === "pod")
@@ -519,7 +528,7 @@ async function leftOn(client, { file }) {
   const fields = (await repo.fieldsOf(client, fieldSet.service_type_field_set_id)).filter((f) => f.is_active !== false);
   const columns = { ...file };
   const details = { ...(file.details_json || {}) };
-  const { unverified } = await settlePlaces(client, placesGiven(fields, { columns, details }), { columns, details });
+  const unverified = portsOf((await settlePlaces(client, placesGiven(fields, { columns, details }), { columns, details })).unverified);
   const linked = (f) => (f.column_name === "pol" && file.pol_place_id) || (f.column_name === "pod" && file.pod_place_id);
   return {
     to_pin: unverified.filter(({ field }) => !linked(field)).map(({ field, value }) => ({ ...labelOf(field), value })),

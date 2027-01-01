@@ -75,6 +75,8 @@ async function resolvePlace(client, pick, label, kind = null) {
       providerPlaceId: pick.provider_place_id,
       country: pick.country || null,
       confirmedBy: "the requester",
+      // Without a kind the field asked for a door, and a port is not one.
+      door: !kind,
       actor: {},
     });
     return row ? row.geo_place_id : null;

@@ -442,8 +442,8 @@ describe("adding, editing and removing one leg", () => {
 
   test("a place not in the catalogue is refused on the field, not on legs.N", async () => {
     const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored()] });
-    const err = await itinerary.addLeg(c, "d-1", { origin: "Douala", destination: "Nowhere" }).catch((e) => e);
-    expect(Object.keys(err.details)).toEqual(["destination"]);
+    const err = await itinerary.addLeg(c, "d-1", { origin: "Nowhere", destination: "Yaoundé" }).catch((e) => e);
+    expect(Object.keys(err.details)).toEqual(["origin"]);
     expect(c.state.inserted).toEqual([]);
   });
 

@@ -2013,6 +2013,16 @@ export declare const quoteEngine: typeof import("./rules/quote-engine");
 export declare const placeSearch: typeof import("./rules/place-search");
 /** The two ports of a quote request, and which are still to confirm. See rules/quote-ports.js. */
 export declare const quotePorts: typeof import("./rules/quote-ports");
+/** A place of collection or delivery: a door, never a port. See rules/door-place.js. */
+export declare const doorPlace: typeof import("./rules/door-place");
+/** What the door picker sends. See schemas/door-place.js. */
+export declare namespace doorPlaceSchemas {
+  const pin: z.ZodType;
+  const fileContacts: z.ZodType;
+  const confirm: z.ZodType;
+  const knownQuery: z.ZodType;
+  const searchQuery: z.ZodType;
+}
 
 /**
  * Which part of an email says who the sender works for, and the public

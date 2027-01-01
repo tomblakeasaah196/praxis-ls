@@ -108,6 +108,26 @@ async function upsert(client, {
   return rows[0] || null;
 }
 
+/** Somebody has now looked at a place that only the geocoder had found. */
+async function verify(client, id, provenance) {
+  const { rows } = await client.query(
+    `UPDATE geo_place SET verified_at = now(), provenance = $2
+      WHERE geo_place_id = $1 AND verified_at IS NULL RETURNING ${COLUMNS}`,
+    [id, provenance],
+  );
+  return rows[0] || null;
+}
+
+/** Move the pin of a place somebody put on the map by hand. */
+async function movePin(client, id, { latitude, longitude, formatted = null, provenance }) {
+  const { rows } = await client.query(
+    `UPDATE geo_place SET latitude = $2, longitude = $3, formatted = COALESCE($4, formatted), provenance = $5, resolved_at = now()
+      WHERE geo_place_id = $1 AND source = 'MANUAL' RETURNING ${COLUMNS}`,
+    [id, latitude, longitude, formatted, provenance],
+  );
+  return rows[0] || null;
+}
+
 /** How many rows the database hands the ranking. The busiest come first, so a
  *  two-letter question still sees every port anybody means by it. */
 const CANDIDATES = 300;
@@ -241,4 +261,4 @@ async function list(client, { q = null, limit = 200 } = {}) {
   return rows;
 }
 
-module.exports = { normalise, findByKeys, findByIds, upsert, search, busiest, list, COLUMNS };
+module.exports = { normalise, findByKeys, findByIds, upsert, verify, movePin, search, busiest, list, COLUMNS };

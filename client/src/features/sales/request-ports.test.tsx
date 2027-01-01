@@ -160,7 +160,7 @@ describe("the request form", () => {
 
   it("keeps a town written in on a road request", async () => {
     open({ service_type_id: ROAD_ID, destination_place_id: null, destination_place: null });
-    expect(await screen.findByRole("textbox", { name: "Origin" })).toHaveValue("Port of Nowhere");
+    expect(await screen.findByRole("button", { name: "Origin" })).toHaveTextContent("Port of Nowhere");
     expect(screen.queryByRole("button", { name: "Port of Loading" })).not.toBeInTheDocument();
   });
 });

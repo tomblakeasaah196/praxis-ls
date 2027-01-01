@@ -21,7 +21,11 @@ import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { doorPlace } from "@shared";
+import { DoorContactFields } from "@/components/operations/door-contact";
+import { DoorPicker } from "@/components/operations/door-picker";
 import { PlacePicker } from "@/components/operations/place-picker";
+import type { DoorContacts } from "@/components/operations/use-door-places";
 import { cn } from "@/lib/cn";
 import { useResource } from "@/lib/use-resource";
 import { useCanUseModule } from "@/lib/route-access";
@@ -247,6 +251,8 @@ function Control({
   onNamed,
   onCreateCarrier,
   canCreatePlace = false,
+  clientId,
+  dossierId,
   generated = "",
   waiting = "",
   ...aria
@@ -259,6 +265,9 @@ function Control({
   onCreateCarrier?: (fieldKey: string, term: string, kinds: string[]) => void;
   /** May this user add a place by hand? Resolved once by the group renderer. */
   canCreatePlace?: boolean;
+  /** Whose places of collection and delivery are offered first. */
+  clientId?: string | null;
+  dossierId?: string | null;
   /** What a field the system fills in says now, and what to say until it does. */
   generated?: string;
   waiting?: string;
@@ -376,6 +385,21 @@ function Control({
         />
       );
     case "GEO_PLACE":
+      // Where goods are collected or delivered is an address, not a port: it has a
+      // picker of its own, which takes any place there is.
+      if (doorPlace.isDoorField(field))
+        return (
+          <DoorPicker
+            value={asString(value) || null}
+            label={field.label}
+            placeholder={field.placeholder || undefined}
+            clientId={clientId}
+            dossierId={dossierId}
+            onSelect={({ name }) => onChange(name)}
+            onClear={field.is_required ? undefined : () => onChange(null)}
+            {...aria}
+          />
+        );
       return (
         <PlacePicker
           value={asString(value) || null}
@@ -466,6 +490,8 @@ export function DetailFieldGroups({
   disabled,
   omitKeys,
   equipment,
+  clientId,
+  doors,
 }: {
   groups: DetailGroupDef[];
   values: DetailValues;
@@ -485,6 +511,10 @@ export function DetailFieldGroups({
   /** The containers Marks & Numbers is read from, where the service records any.
    *  Without them it is read from the package count: see `fileMarks`. */
   equipment?: FileEquipment;
+  /** Whose places of collection and delivery are offered first. */
+  clientId?: string | null;
+  /** Who the driver asks for at each of them: on a file's own form only. */
+  doors?: DoorContacts;
 }) {
   // Resolved once here rather than inside each control: hooks cannot be called
   // from a switch, and a form with three place fields should ask about the grant
@@ -516,6 +546,8 @@ export function DetailFieldGroups({
                   onNamed={onNamed}
                   onCreateCarrier={onCreateCarrier}
                   canCreatePlace={canCreatePlace}
+                  clientId={clientId ?? doors?.clientId}
+                  dossierId={doors?.dossierId}
                   generated={isMarks(f) ? marksNow : asString(values[f.key])}
                   waiting={
                     equipment?.enabled
@@ -533,9 +565,10 @@ export function DetailFieldGroups({
                     {error ? <p className="mt-1.5 text-xs text-destructive">{error}</p> : null}
                   </div>
                 );
-              return (
+              const door = doors && f.data_type === "GEO_PLACE" && doorPlace.isDoorField(f);
+              const at = door ? asString(values[f.key]).trim() : "";
+              const field = (
                 <Field
-                  key={f.key}
                   label={f.label}
                   required={f.is_required && !f.is_readonly}
                   about={
@@ -546,10 +579,16 @@ export function DetailFieldGroups({
                       : f.help || undefined
                   }
                   error={error}
-                  className={COL[f.width] || COL.HALF}
                 >
                   {control}
                 </Field>
+              );
+              return (
+                // A door is never narrower than half: the driver's details sit under it.
+                <div key={f.key} className={door ? (f.width === "FULL" ? COL.FULL : COL.HALF) : COL[f.width] || COL.HALF}>
+                  {field}
+                  {at ? <DoorContactFields name={at} contacts={doors!} disabled={disabled} /> : null}
+                </div>
               );
             })}
           </div>

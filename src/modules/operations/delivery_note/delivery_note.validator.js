@@ -1,6 +1,6 @@
 "use strict";
 const { z } = require("zod");
-const { filePaper, deliveryProof } = require("@praxis/shared");
+const { filePaper, deliveryProof, doorPlace } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -50,6 +50,8 @@ const headerFields = {
   consignee: z.string().max(200).optional().nullable(),
   city_zone: z.string().max(120).optional().nullable(),
   contact_person: z.string().max(120).optional().nullable(),
+  // The gate or a landmark: what the driver looks for when the address is not enough.
+  gate_note: z.string().max(doorPlace.CONTACT_MAX.gate_note).optional().nullable(),
   address: z.string().max(500).optional().nullable(),
   phone: z.string().max(60).optional().nullable(),
   delivery_date: z.string().regex(ISO_DATE).optional().nullable(),

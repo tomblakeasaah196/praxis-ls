@@ -49,6 +49,9 @@ const NOT_WRITABLE = new Set([
   // No longer read or written since 15752 (OPS-02): marks and numbers cannot be
   // typed on any service, so there is nothing to flag as typed.
   "marks_numbers_is_manual",
+  // Who the driver asks for at each place (16750). Written by door_place alone,
+  // which keeps the client's own record beside it.
+  "place_contacts",
 ]);
 
 /**

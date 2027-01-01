@@ -12,7 +12,10 @@ import * as React from "react";
 import { localName, tr, tv } from "@/lib/i18n";
 import { AmountInput } from "@/components/amount-input";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
-import { PlacePicker } from "@/components/operations/place-picker";
+import { doorPlace } from "@shared";
+import { DoorPicker } from "@/components/operations/door-picker";
+import { useKnownDoors } from "@/components/operations/use-door-places";
+import type { Door } from "@/lib/door-places-api";
 import { StockItemSelect } from "@/components/record-select";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -28,7 +31,6 @@ import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { dateFmt, num } from "@/lib/format";
 import * as api from "@/lib/operations-api";
-import { useCanUseModule } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
 import { pickedOf, type Picked } from "@/lib/picked";
 import { Fact } from "./components";
@@ -173,8 +175,6 @@ export function DeliveryForm({
   onClose: () => void;
   onSaved: (saved: api.DeliveryNote) => void;
 }) {
-  const canCreatePlace = useCanUseModule("MOD-29");
-
   /** What the picked file says, and whether it moves containers, packages or nothing. */
   const [file, setFile] = React.useState<api.PrefillFile | null>(null);
   /** Taken from the file's client, so right most of the time and worth a look. */
@@ -188,12 +188,27 @@ export function DeliveryForm({
     contact_person: note?.contact_person || "",
     address: note?.address || "",
     phone: note?.phone || "",
+    gate_note: note?.gate_note || "",
     delivery_date: note?.delivery_date || "",
   });
   const set = (k: keyof typeof f, v: string) => {
     setF((s) => ({ ...s, [k]: v }));
     setSuggested((s) => (s.has(k) ? new Set([...s].filter((x) => x !== k)) : s));
   };
+
+  /** The place, its address, and who is known there. Nobody known leaves what was written. */
+  const { known } = useKnownDoors({ dossierId: f.dossier_id || null });
+  function pickDoor(door: Door) {
+    const at = known.file_contacts[door.key] || known.places.find((p) => p.key === door.key)?.contact;
+    const there = doorPlace.hasContact(at) ? doorPlace.contactOf(at) : null;
+    setF((s) => ({
+      ...s,
+      city_zone: door.name,
+      address: door.point?.formatted || door.name,
+      ...(there ? { contact_person: there.contact_name || "", phone: there.contact_phone || "", gate_note: there.gate_note || "" } : {}),
+    }));
+    if (there) setSuggested((s) => new Set([...s].filter((x) => x !== "contact_person" && x !== "phone")));
+  }
 
   const [lines, setLines] = React.useState<GoodsLine[]>(() => goodsFrom(note?.lines));
   const [containers, setContainers] = React.useState<api.DeliveryNoteContainer[]>(() => pickedContainers(note));
@@ -222,6 +237,7 @@ export function DeliveryForm({
       contact_person: "",
       address: "",
       phone: "",
+      gate_note: "",
       delivery_date: "",
     });
     setLines([blankGoods()]);
@@ -239,6 +255,7 @@ export function DeliveryForm({
         address: body.address || "",
         contact_person: body.contact_person || "",
         phone: body.phone || "",
+        gate_note: body.gate_note || "",
         delivery_date: body.delivery_date || "",
       });
       setLines(goodsFrom(body.lines));
@@ -300,6 +317,7 @@ export function DeliveryForm({
         contact_person: f.contact_person.trim() || undefined,
         address: f.address.trim() || undefined,
         phone: f.phone.trim() || undefined,
+        gate_note: f.gate_note.trim() || undefined,
         delivery_date: f.delivery_date || undefined,
         lines: goods.length ? goods : undefined,
         containers,
@@ -360,17 +378,16 @@ export function DeliveryForm({
           <Field label={tr("Planned Date")} about={tr("When the goods should arrive. The real date is recorded when the client signs.")}>
             <DateField value={f.delivery_date} onChange={(v) => set("delivery_date", v)} />
           </Field>
-          <Field label={tr("Town or Area")} about={tr("Search the list of places. The address below is filled from the place you choose.")}>
-            <PlacePicker
+          <Field
+            label={tr("Place of Delivery")}
+            about={tr("This client's places come first. The address and the driver's details below are filled from the place you choose.")}
+          >
+            <DoorPicker
               value={f.city_zone || null}
-              label={tr("Town or Area")}
-              placeholder={tr("Search a town, an area or a warehouse…")}
-              kinds={["CITY", "ADDRESS", "WAREHOUSE", "INLAND", "OTHER"]}
-              canCreate={canCreatePlace}
-              onSelect={({ name, place }) => {
-                set("city_zone", name);
-                set("address", place.formatted || [place.name, place.region, place.country].filter(Boolean).join(", "));
-              }}
+              label={tr("Place of Delivery")}
+              dossierId={f.dossier_id || null}
+              onSelect={pickDoor}
+              onClear={() => set("city_zone", "")}
             />
           </Field>
           <Field label={tr("Delivery Address")}>
@@ -391,6 +408,14 @@ export function DeliveryForm({
               maxLength={60}
               onChange={(e) => set("phone", e.target.value)}
               placeholder="+237 6 99 00 11 22"
+            />
+          </Field>
+          <Field label={tr("Gate or Landmark")} about={tr("What the driver looks for when the address is not enough. It is printed on the note.")}>
+            <Input
+              value={f.gate_note}
+              maxLength={200}
+              onChange={(e) => set("gate_note", e.target.value)}
+              placeholder={tr("e.g. blue gate, behind the market")}
             />
           </Field>
         </div>

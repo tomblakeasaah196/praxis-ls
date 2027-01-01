@@ -89,12 +89,18 @@ describe("this process freezes while a job is being connected", () => {
 });
 
 test("a slow database, met by a process with time to listen, is told at the first try", async () => {
+  // A longer wait than the others: 200 ms of a stalled test machine is most of
+  // LIMIT_MS, which is a freeze, and is then rightly asked twice (CI, 01/01/2027).
+  const limit = LIMIT_MS * 6;
+  process.env.TENANT_POOL_ACQUIRE_TIMEOUT_MS = String(limit);
+  jest.resetModules();
+  registry = require("../../src/services/tenant/registry.service");
   pg.mute = true;
   const from = Date.now();
   const err = await registry.acquire(meta(), "live").catch((e) => e);
   expect(err.message).toBe("Connection terminated due to connection timeout");
   expect(pg.lines).toBe(1);
-  expect(Date.now() - from).toBeLessThan(LIMIT_MS * 3);
+  expect(Date.now() - from).toBeLessThan(limit * 1.8);
 });
 
 /** A few busy milliseconds are ordinary work, not a freeze, however short the wait was. */

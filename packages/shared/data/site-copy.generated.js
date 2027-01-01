@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1328 keys in 41 sections.
+ * 1330 keys in 41 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -928,6 +928,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quote.phone","quote","Phone","Phone (optional)","Téléphone (facultatif)"],
   ["site.quote.placeHint","quote","Place Hint","Start typing and pick from the list, or just type it. Both work.","Commencez à saisir et choisissez dans la liste, ou saisissez librement. Les deux fonctionnent."],
   ["site.quote.placeSuggestions","quote","Place Suggestions","Place suggestions","Suggestions de lieux"],
+  ["site.quote.placesOnMap","quote","Places On Map","On the map","Sur la carte"],
   ["site.quote.privacy","quote","Privacy","Your details are only used to answer your request.","Vos informations ne servent qu’à répondre à votre demande."],
   ["site.quote.projectCargo","quote","Project Cargo","Project or out-of-gauge cargo","Colis lourd ou hors gabarit"],
   ["site.quote.projectCargoHint","quote","Project Cargo Hint","Oversized, heavy-lift, or anything that will not fit a standard container.","Surdimensionné, très lourd, ou tout ce qui n’entre pas dans un conteneur standard."],
@@ -968,6 +969,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quote.weight","quote","Weight","Estimated weight (kg)","Poids estimé (kg)"],
   ["site.quote.weightHint","quote","Weight Hint","A rough figure is enough.","Un ordre de grandeur suffit."],
   ["site.quote.whatHappens","quote","What Happens","What happens next","La suite"],
+  ["site.quote.yourPlaces","quote","Your Places","Your places","Vos lieux"],
   ["site.quoteEngine.directionEXPORT","quoteEngine","Direction EXPORT","Exporting","J’exporte"],
   ["site.quoteEngine.directionIMPORT","quoteEngine","Direction IMPORT","Importing","J’importe"],
   ["site.quoteEngine.handle","quoteEngine","Handle","What We Handle","Ce que nous prenons en charge"],

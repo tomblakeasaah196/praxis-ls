@@ -439,8 +439,15 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * now (`quotation/shipment-step.tsx`), fetched once they have. Whoever opens a
  * quotation waits for 14.8 kB in place of 18.0; the cut itself, and words that
  * compress less well apart, cost 0.8 kB here. Measured 282.9; two tenths over it.
+ *
+ * ── 283.1 → 283.6, FOR A CLIENT'S OWN PLACES ─────────────────────────────────
+ *
+ * On the portal, the quote request offers the places a client's goods were
+ * collected from and delivered to before, ahead of the map search. It is the same
+ * field with one more list in it, no library, and it loads with the quote form.
+ * Measured 283.4; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 283.1;
+const DEFERRED_BUDGET_KB = 283.6;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

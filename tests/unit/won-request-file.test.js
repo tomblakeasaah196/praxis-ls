@@ -4,8 +4,8 @@
  * (E2E-42, E2E-46, E2E-45; owner 17/12/2026: "the file opens at once, whatever
  * they gave").
  *
- *   what is known   a street address keeps its text and goes on Operations'
- *                   list; a required field nobody answered goes on it too; a
+ *   what is known   a street address keeps its text, and only a port goes on
+ *                   Operations' list to pin; a required field nobody answered goes on it too; a
  *                   value the form no longer takes is named and left off;
  *                   nothing refuses. Staff opening a file still go through the
  *                   gates (operations-file-location-verification.test.js).
@@ -51,12 +51,12 @@ function formClient({ fields = FORM, known = KNOWN } = {}) {
 const open = (values, direct, opts) => details.openWithWhatIsKnown(formClient(opts), { serviceTypeId: "st-1", values, direct });
 
 describe("a file opens with whatever is known (E2E-42)", () => {
-  test("a street address keeps the client's words and goes on Operations' list to pin", async () => {
+  test("a street address keeps the client's words, and nobody is asked to pin it", async () => {
     const { write, left } = await open({}, { pol: "antwerp", pod: "DOUALA", place_delivery: "Rue Pau, Akwa, Douala" });
     expect(write.place_delivery).toBe("Rue Pau, Akwa, Douala");
     // A place the catalogue knows is stored under the catalogue's spelling.
     expect(write).toMatchObject({ pol: "Antwerp", pod: "Douala", service_type_field_set_id: "fs-1" });
-    expect(left.to_pin).toEqual([{ key: "place_delivery", label_en: "Place of delivery", label_fr: "Lieu de livraison", value: "Rue Pau, Akwa, Douala" }]);
+    expect(left.to_pin).toEqual([]);
   });
 
   test("a required field nobody has answered is listed, never a refusal", async () => {
@@ -82,7 +82,7 @@ describe("a file opens with whatever is known (E2E-42)", () => {
     );
     expect(write.pol).toBe("Port of Shanghai");
     expect(write.place_delivery).toBe("Rue Pau, Akwa, Douala");
-    expect(left.to_pin.map((f) => f.key)).toEqual(["place_delivery"]);
+    expect(left.to_pin).toEqual([]);
   });
 
   test("what Sales wrote as the goods is the later word than the client's paragraph (OPS-4)", async () => {

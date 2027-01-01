@@ -17,7 +17,7 @@ const HumanCheck = React.lazy(
     import("@/components/site/human-check").then((m) => ({ default: m.HumanCheck })),
   ),
 );
-import type { PlacePick } from "@/lib/places-api";
+import type { PlacePick, KnownPlace } from "@/lib/places-api";
 import type { PlaceKind, PortChoice } from "@/lib/port-search";
 import { sendIntake, useIntake } from "@/lib/use-intake";
 import { useWizardDraft } from "@/lib/use-wizard-draft";
@@ -166,6 +166,8 @@ export type QuoteDoor = {
   documents: { maxFiles: number; maxBytes: number; stage: StageDocument };
   /** Must a sea or air request choose its ports from the list (PRT-05)? */
   mustPickPort: boolean;
+  /** Their own places of collection and delivery, offered before any search. */
+  places?: KnownPlace[];
   /**
    * Which of the company's offices should answer, when there is a choice to make
    * (27/12/2026). The door draws the question, so the website, which never asks
@@ -737,6 +739,7 @@ export function QuoteWizard({
                   value={f.origin_location}
                   onChange={(v) => set("origin_location", v)}
                   onPick={setOriginPick}
+                  known={door?.places}
                   error={err("origin_location")}
                   hint={t("site.quote.placeHint")}
                   placeholder={t("site.quote.originPlaceholder")}
@@ -748,6 +751,7 @@ export function QuoteWizard({
                   value={f.destination_location}
                   onChange={(v) => set("destination_location", v)}
                   onPick={setDestinationPick}
+                  known={door?.places}
                   error={err("destination_location")}
                   placeholder={t("site.quote.destinationPlaceholder")}
                 />
@@ -761,6 +765,7 @@ export function QuoteWizard({
                 value={f.delivery_location}
                 onChange={(v) => set("delivery_location", v)}
                 onPick={setDeliveryPick}
+                known={door?.places}
                 error={err("delivery_location")}
                 placeholder={t("site.quote.deliveryAddressPlaceholder")}
               />

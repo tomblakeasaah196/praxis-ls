@@ -753,7 +753,7 @@ const CASES = {
       "stepNeed", "stepRoute", "stepStorage", "stepDetails", "stepContact", "next",
       "mode", "modeSEA", "modeAIR", "modeROAD", "modeMore", "modeRAIL",
       "modeCUSTOMS", "stepCounter", "originPort", "destinationPort", "originAirport",
-      "destinationAirport", "originPlace", "destinationPlace", "placeSuggestions",
+      "destinationAirport", "originPlace", "destinationPlace", "placeSuggestions", "yourPlaces", "placesOnMap",
       "warehouseLocation", "warehouseDuration", "durationPick",
       "durationLESS_THAN_7_DAYS", "durationDAYS_7_TO_14", "durationDAYS_15_TO_30",
       "durationOVER_30_DAYS", "durationUNKNOWN", "weight", "projectCargo",

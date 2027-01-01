@@ -22,7 +22,7 @@ const events = require("./geo_place.events");
 const geoapify = require("../../../services/geoapify.service");
 const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
-const { placeSearch } = require("@praxis/shared");
+const { placeSearch, doorPlace } = require("@praxis/shared");
 const { logger } = require("../../../config/logger");
 
 /**
@@ -142,9 +142,12 @@ const list = (client, q) => repo.list(client, q);
  */
 const SAME_PLACE_DEGREES = 0.005;
 
-const isSamePoint = (a, b) =>
-  Math.abs(Number(a.latitude) - Number(b.latitude)) < SAME_PLACE_DEGREES &&
-  Math.abs(Number(a.longitude) - Number(b.longitude)) < SAME_PLACE_DEGREES;
+/** Some 20 metres: the same gate, when a person has put the pin there by hand. */
+const SAME_GATE_DEGREES = 0.0002;
+
+const isSamePoint = (a, b, within = SAME_PLACE_DEGREES) =>
+  Math.abs(Number(a.latitude) - Number(b.latitude)) < within &&
+  Math.abs(Number(a.longitude) - Number(b.longitude)) < within;
 
 /**
  * A display label for a provider candidate, specific enough to stand alone.
@@ -165,6 +168,11 @@ function labelFor(candidate) {
     .filter(Boolean);
   if (!parts.length) return name.slice(0, 160);
   const head = parts[0];
+  // A quarter is named with its town: a driver sent to "Centre" asks of which.
+  if (/^(suburb|district)$/i.test(candidate.result_type || "") && candidate.city
+    && repo.normalise(candidate.city) !== repo.normalise(name || head)) {
+    return `${name || head}, ${candidate.city}`.slice(0, 160);
+  }
   // A city needs no qualifier. "Douala, Littoral" is worse than "Douala" on a
   // bill of lading, and the rare genuine collision (two towns of one name) is
   // handled where it belongs — insertDistinct appends the region only when the
@@ -193,8 +201,12 @@ function labelFor(candidate) {
  * So: on a collision, compare coordinates. Same point → that IS the place, reuse
  * it (and never overwrite it — it may be a MANUAL correction). Different point →
  * a real collision, so disambiguate the key and try again, bounded.
+ *
+ * `door`: the place is where goods are collected or delivered. A port holding the
+ * name is then never the answer, however near: the town of Douala is not its
+ * seaport. `exact`: the pin was put by hand, so a place down the road is another.
  */
-async function insertDistinct(client, place, { suffixes }) {
+async function insertDistinct(client, place, { suffixes, door = false, exact = false }) {
   const attempts = ["", ...suffixes.filter(Boolean)];
   for (const suffix of attempts) {
     const name = suffix ? `${place.name} (${suffix})` : place.name;
@@ -203,7 +215,7 @@ async function insertDistinct(client, place, { suffixes }) {
     const row = await repo.upsert(client, { ...place, name, queryKey });
     if (row) return { row, created: true };
     const [existing] = await repo.findByKeys(client, [queryKey]);
-    if (existing && isSamePoint(existing, place)) return { row: existing, created: false };
+    if (existing && isSamePoint(existing, place, exact ? SAME_GATE_DEGREES : undefined) && !(door && doorPlace.isPort(existing))) return { row: existing, created: false };
     // Same key, different point: fall through and try the next suffix.
   }
   return { row: null, created: false };
@@ -297,7 +309,7 @@ async function starter(client, { kinds = null } = {}) {
  * is NOT an operator's judgement and the row must not claim it was. The default
  * is the operator, because that was the only caller when this was written.
  */
-async function confirmSuggestion(client, { query, providerPlaceId, country = null, kind = null, isReferencePoint = false, confirmedBy = "an operator", actor = {} }) {
+async function confirmSuggestion(client, { query, providerPlaceId, country = null, kind = null, isReferencePoint = false, door = false, confirmedBy = "an operator", actor = {} }) {
   const found = await geoapify.searchPlaces(query, {
     limit: geoapify.MAX_RESULTS,
     bias: DEFAULT_BIAS,
@@ -311,7 +323,7 @@ async function confirmSuggestion(client, { query, providerPlaceId, country = nul
       { provider_status: found.status },
     );
   }
-  const candidate = found.results.find((c) => c.provider_place_id === providerPlaceId);
+  const candidate = found.results.find((c) => c.provider_place_id === providerPlaceId && !(door && doorPlace.isPort(c)));
   if (!candidate) {
     throw new AppError(
       "PLACE_SUGGESTION_EXPIRED",
@@ -321,6 +333,7 @@ async function confirmSuggestion(client, { query, providerPlaceId, country = nul
   }
 
   const label = labelFor(candidate);
+  const provenance = `Geoapify autocomplete, confirmed by ${confirmedBy}`;
   const { row, created } = await insertDistinct(
     client,
     {
@@ -339,11 +352,11 @@ async function confirmSuggestion(client, { query, providerPlaceId, country = nul
       isReferencePoint: !!isReferencePoint,
       // A human looked at this and chose it. That is what verified means here.
       verified: true,
-      provenance: `Geoapify autocomplete, confirmed by ${confirmedBy}`,
+      provenance,
     },
     // Disambiguators, tried in order, for the rare case where two different
     // addresses normalise to one key.
-    { suffixes: [candidate.region, candidate.country] },
+    { suffixes: [candidate.region, candidate.country], door },
   );
   if (!row) {
     throw new AppError(
@@ -360,6 +373,9 @@ async function confirmSuggestion(client, { query, providerPlaceId, country = nul
       entityRef: "geo_place:" + row.geo_place_id,
       after: row,
     });
+  } else if (door && !row.verified_at) {
+    // Found by the geocoder once, and looked at only now.
+    return (await repo.verify(client, row.geo_place_id, provenance)) || row;
   }
   return row;
 }
@@ -453,9 +469,11 @@ module.exports = {
   confirmSuggestion,
   resolveVerified,
   createManual,
+  insertDistinct,
   normalise: repo.normalise,
   // Exported for the tests, which assert the ladder and the messages directly
   // rather than through four layers of HTTP.
   labelFor,
   PROVIDER_MESSAGES,
+  DEFAULT_BIAS,
 };

@@ -9,8 +9,12 @@ import {
   placeLabel,
   searchPlaces,
   type PlaceCandidate,
+  type KnownPlace,
   type PlacePick,
 } from "@/lib/places-api";
+
+const NONE: KnownPlace[] = [];
+const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /**
  * An address or town field that suggests, and degrades to a text field that does
@@ -60,6 +64,7 @@ export function PlaceInput({
   placeholder,
   country,
   className,
+  known = NONE,
 }: {
   id: string;
   label: React.ReactNode;
@@ -73,6 +78,8 @@ export function PlaceInput({
   placeholder?: string;
   country?: string;
   className?: string;
+  /** The client's own places, on the portal: first in the list, and there before a letter is typed. */
+  known?: KnownPlace[];
 }) {
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -81,6 +88,13 @@ export function PlaceInput({
   const [active, setActive] = React.useState(-1);
   const [picked, setPicked] = React.useState<string | null>(null);
   const boxRef = React.useRef<HTMLDivElement>(null);
+  const typed = fold(value.trim()).split(/\s+/).filter(Boolean);
+  /** Their own places first, then what the map found. An own place has no provider id. */
+  const own = known
+    .filter((k) => k.name !== value && typed.every((w) => fold(`${k.name} ${k.formatted || ""}`).includes(w)))
+    .slice(0, 6)
+    .map((k) => k as PlaceCandidate);
+  const rows = [...own, ...results];
   // The query the list currently describes. Held in a ref so the effect below
   // does not re-run on its own writes.
   const shownFor = React.useRef("");
@@ -109,7 +123,7 @@ export function PlaceInput({
           }
           setResults(r.results);
           setActive(-1);
-          setOpen(r.results.length > 0);
+          setOpen(r.results.length > 0 || known.length > 0);
         })
         .catch(() => {
           // An aborted request is the normal case here, not a failure. Either
@@ -121,7 +135,7 @@ export function PlaceInput({
       clearTimeout(timer);
       ctl.abort();
     };
-  }, [value, country, available]);
+  }, [value, country, available, known.length]);
 
   // A click outside closes the list. Pointerdown rather than click so it fires
   // before the input's blur repaints anything.
@@ -135,16 +149,20 @@ export function PlaceInput({
   }, [open]);
 
   function choose(c: PlaceCandidate) {
-    const label = placeLabel(c);
+    const id = c.provider_place_id;
+    // An own place goes by its name alone: the server looks it up among theirs.
+    const label = (id ? placeLabel(c) : c.name) || "";
     shownFor.current = label.trim();
-    setPicked(candidateKey(c));
+    setPicked(id || null);
     onChange(label);
-    onPick({ provider_place_id: c.provider_place_id || "", query: label, country: c.country || undefined });
+    onPick(id ? { provider_place_id: id, query: label, country: c.country || undefined } : null);
     setOpen(false);
     setActive(-1);
   }
 
   function edit(v: string) {
+    if (known.length) setOpen(true);
+    setActive(-1);
     onChange(v);
     // The pin described the old text. Keeping it would file a request whose
     // coordinates say something the words do not.
@@ -155,21 +173,21 @@ export function PlaceInput({
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (!open || results.length === 0) {
-      if (e.key === "ArrowDown" && results.length > 0) setOpen(true);
+    if (!open || rows.length === 0) {
+      if (e.key === "ArrowDown" && rows.length > 0) setOpen(true);
       return;
     }
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((i) => (i + 1) % results.length);
+      setActive((i) => (i + 1) % rows.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((i) => (i <= 0 ? results.length - 1 : i - 1));
+      setActive((i) => (i <= 0 ? rows.length - 1 : i - 1));
     } else if (e.key === "Enter" && active >= 0) {
       // Only when something is highlighted — otherwise Enter must submit the
       // step, which is what a visitor who typed a place we do not list expects.
       e.preventDefault();
-      choose(results[active]);
+      choose(rows[active]);
     } else if (e.key === "Escape") {
       setOpen(false);
       setActive(-1);
@@ -198,7 +216,7 @@ export function PlaceInput({
           autoComplete="off"
           spellCheck={false}
           role="combobox"
-          aria-expanded={open}
+          aria-expanded={open && rows.length > 0}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={active >= 0 ? `${id}-opt-${active}` : undefined}
@@ -206,7 +224,7 @@ export function PlaceInput({
           aria-describedby={describedBy}
           onChange={(e) => edit(e.target.value)}
           onKeyDown={onKeyDown}
-          onFocus={() => results.length > 0 && setOpen(true)}
+          onFocus={() => rows.length > 0 && setOpen(true)}
           className="field aria-[invalid=true]:border-[rgb(var(--bad))] pr-9"
         />
         <span
@@ -216,7 +234,7 @@ export function PlaceInput({
           {busy ? <Spinner className="h-4 w-4" /> : <SearchIcon size={16} />}
         </span>
 
-        {open && results.length > 0 && (
+        {open && rows.length > 0 && (
           <ul
             id={listId}
             role="listbox"
@@ -226,31 +244,37 @@ export function PlaceInput({
             // tenant re-brand moves this popover with everything else.
             className="lux-card absolute z-30 mt-1 max-h-64 w-full overflow-auto py-1"
           >
-            {results.map((c, i) => (
-              <li
-                key={candidateKey(c)}
-                id={`${id}-opt-${i}`}
-                role="option"
-                aria-selected={i === active}
-                // Pointerdown, not click: click fires after blur, and blur has
-                // already closed the list.
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  choose(c);
-                }}
-                onMouseEnter={() => setActive(i)}
-                className={cn(
-                  "cursor-pointer px-3 py-2 text-sm",
-                  i === active && "bg-[rgb(var(--ink)/0.06)]",
-                )}
-              >
-                <span className="block truncate font-medium">{c.name || placeLabel(c)}</span>
-                {c.formatted && c.formatted !== c.name && (
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {c.formatted}
-                  </span>
-                )}
-              </li>
+            {rows.map((c, i) => (
+              <React.Fragment key={candidateKey(c) || c.name}>
+                {own.length && (i === 0 || i === own.length) ? (
+                  <li role="presentation" className="px-3 py-1 text-xs text-muted-foreground">
+                    {tStatic(i ? "site.quote.placesOnMap" : "site.quote.yourPlaces")}
+                  </li>
+                ) : null}
+                <li
+                  id={`${id}-opt-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  // Pointerdown, not click: click fires after blur, and blur has
+                  // already closed the list.
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    choose(c);
+                  }}
+                  onMouseEnter={() => setActive(i)}
+                  className={cn(
+                    "cursor-pointer px-3 py-2 text-sm",
+                    i === active && "bg-[rgb(var(--ink)/0.06)]",
+                  )}
+                >
+                  <span className="block truncate font-medium">{c.name || placeLabel(c)}</span>
+                  {c.formatted && c.formatted !== c.name && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {c.formatted}
+                    </span>
+                  )}
+                </li>
+              </React.Fragment>
             ))}
           </ul>
         )}

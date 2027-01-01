@@ -318,7 +318,8 @@ async function fileForm(client, { quoteRequestId, lang = "en" }) {
   const typed = Object.fromEntries(
     Object.entries(request.file_details || {}).filter(([, v]) => v !== null && v !== undefined && !(typeof v === "string" && v.trim() === "")),
   );
-  return { form, values: { ...values, ...typed } };
+  // Whose places of collection and delivery the form offers first.
+  return { form, values: { ...values, ...typed }, client_id: q.client_id || null };
 }
 
 /**

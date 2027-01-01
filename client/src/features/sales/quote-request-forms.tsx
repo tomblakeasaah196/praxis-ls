@@ -57,6 +57,7 @@ import {
 } from "@/lib/quote-request-api";
 import { withClears } from "@/lib/clear-on-edit";
 import { useCan, useCanUseModule } from "@/lib/route-access";
+import { DoorPicker } from "@/components/operations/door-picker";
 import { PlacePicker } from "@/components/operations/place-picker";
 import type { GeoPlace } from "@/lib/operations-api";
 import { endLabel, portKindOf, type PortKind, type RouteEnd } from "./request-port-labels";
@@ -149,6 +150,7 @@ function RouteEndField({
   place,
   onChange,
   error,
+  clientId,
 }: {
   kind: PortKind | null;
   noService: boolean;
@@ -157,13 +159,15 @@ function RouteEndField({
   place: GeoPlace | null;
   onChange: (text: string, place: GeoPlace | null) => void;
   error?: string;
+  /** Whose places a road end offers first. */
+  clientId: string;
 }) {
   const canCreate = useCanUseModule("MOD-29");
   const label = endLabel(kind, end);
   if (!kind && !noService) {
     return (
       <Field label={label} error={error} data-field={`${end}_place`}>
-        <Input value={text} onChange={(e) => onChange(e.target.value, null)} placeholder={tr("City, Country")} />
+        <DoorPicker value={text || null} label={label} clientId={clientId} onSelect={({ name }) => onChange(name, null)} onClear={() => onChange("", null)} />
       </Field>
     );
   }
@@ -600,13 +604,13 @@ export function QuoteRequestForm({
             ))}
           </Select>
         </Field>
-        <RouteEndField kind={portKind} noService={!serviceTypeId} end="origin" text={origin} place={originPlace} onChange={(t, p) => { setOrigin(t); setOriginPlace(p); }} error={fieldError(errors, "origin_place")} />
-        <RouteEndField kind={portKind} noService={!serviceTypeId} end="destination" text={destination} place={destinationPlace} onChange={(t, p) => { setDestination(t); setDestinationPlace(p); }} error={fieldError(errors, "destination_place")} />
+        <RouteEndField clientId={clientId} kind={portKind} noService={!serviceTypeId} end="origin" text={origin} place={originPlace} onChange={(t, p) => { setOrigin(t); setOriginPlace(p); }} error={fieldError(errors, "origin_place")} />
+        <RouteEndField clientId={clientId} kind={portKind} noService={!serviceTypeId} end="destination" text={destination} place={destinationPlace} onChange={(t, p) => { setDestination(t); setDestinationPlace(p); }} error={fieldError(errors, "destination_place")} />
         <Field label={tr("Place of Collection")} about={tr("Door to door: where we collect before the main leg.")}>
-          <Input value={collection} onChange={(e) => setCollection(e.target.value)} placeholder={tr("Address, town or warehouse")} />
+          <DoorPicker value={collection || null} label={tr("Place of Collection")} clientId={clientId} onSelect={({ name }) => setCollection(name)} onClear={() => setCollection("")} />
         </Field>
         <Field label={tr("Place of Delivery")} about={tr("Door to door: where we deliver after the main leg.")}>
-          <Input value={delivery} onChange={(e) => setDelivery(e.target.value)} placeholder={tr("Address, town or warehouse")} />
+          <DoorPicker value={delivery || null} label={tr("Place of Delivery")} clientId={clientId} onSelect={({ name }) => setDelivery(name)} onClear={() => setDelivery("")} />
         </Field>
         <Field label={tr("Warehouse Location")}>
           <Input value={warehouseLocation} onChange={(e) => setWarehouseLocation(e.target.value)} />

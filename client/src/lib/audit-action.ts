@@ -44,6 +44,8 @@ export function auditActionEn(row: Row): string {
 // ── French ───────────────────────────────────────────────────────────────
 
 const SPECIALS_FR: Record<string, string> = {
+  "door_place.pin_moved": "Déplacement de l'épingle d'un lieu",
+  "door_place.contacts_saved": "Mise à jour des informations du chauffeur sur un dossier",
   "quotation.deposit_asked": "Choix de l'acompte demandé sur une facture pro forma",
   "quotation.approval_withdrawn": "Retrait d'un devis de l'approbation",
   "transit_order.submitted": "Envoi d'un ordre de transit en approbation",

@@ -171,6 +171,8 @@ const legLabel = (type) => LEG_LABEL[type] || type;
  * Errors are keyed by leg INDEX (`legs.0.origin`), which is what lets the editor
  * mark the offending row rather than showing one message above the whole form.
  */
+const DOOR_END = { PICKUP: "origin", FINAL_DELIVERY: "destination" };
+
 async function assertLegsResolvable(client, legs, { only = null } = {}) {
   // `only` narrows the check to the legs a write actually touched. Adding a leg
   // must not fail because an OLDER leg carries legacy free text from before the
@@ -184,6 +186,9 @@ async function assertLegsResolvable(client, legs, { only = null } = {}) {
     if (l.destination) wanted.push(l.destination);
   });
   const resolved = wanted.length ? await geoPlace.resolveVerified(client, wanted) : new Map();
+  // Where the route already goes: a leg that joins it names a place the file has.
+  const onRoute = new Set((legs || []).filter((l, i) => l.source === "TEMPLATE" || !checked(i))
+    .flatMap((l) => [l.origin, l.destination]).filter(Boolean).map(geoPlace.normalise));
 
   const fields = {};
   (legs || []).forEach((l, i) => {
@@ -200,6 +205,8 @@ async function assertLegsResolvable(client, legs, { only = null } = {}) {
       // the id and the name, and the id came from the picker.
       if (l[`${side}_place_id`]) return;
       if (resolved.get(String(value).trim())) return;
+      // A door may be kept as typed: the truck goes where no map has an address.
+      if (DOOR_END[l.leg_type] === side || onRoute.has(geoPlace.normalise(value))) return;
       fields[`legs.${i}.${side}`] = [
         `"${value}" is not a place in the catalogue yet. Pick it from the place search, or add it there first.`,
       ];

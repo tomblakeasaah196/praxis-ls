@@ -180,7 +180,7 @@ export const costingOfficers = () => tenant<Officer[]>("/costing-requests/office
 export const whoCanPrice = () => tenant<WhoCanPrice>("/costing-requests/who-can-price");
 
 export const costingFileForm = (quoteRequestId: string, lang: string) =>
-  tenant<{ form: DetailForm | null; values: Record<string, unknown> }>(
+  tenant<{ form: DetailForm | null; values: Record<string, unknown>; client_id?: string | null }>(
     `/costing-requests/file-form?quote_request_id=${encodeURIComponent(quoteRequestId)}&lang=${encodeURIComponent(lang)}`,
   );
 

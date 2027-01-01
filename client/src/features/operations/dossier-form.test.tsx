@@ -24,6 +24,7 @@ vi.mock("@/lib/api-client", async () => {
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
+import { forgetDoors } from "@/lib/door-places-api";
 import { DossierForm } from "./dossier-form";
 
 const field = (o: Record<string, unknown>) => ({
@@ -76,6 +77,7 @@ const open = (over: Record<string, RouteFixture> = {}) =>
 beforeEach(() => {
   h.calls.length = 0;
   h.asked.length = 0;
+  forgetDoors();
   onSaved.mockClear();
 });
 
@@ -101,6 +103,27 @@ describe("Edit Operations File", () => {
     expect(h.calls[0]).toMatchObject({ path: "/operations/d-1", method: "PATCH" });
     // What was not touched is not sent, so it cannot undo a colleague's save.
     expect(h.calls[0].body).toEqual({ title: null, details: { vessel_name: "CMA CGM LOBITO" } });
+  });
+
+  it("saves who the driver asks for, even when nothing else of the file changed", async () => {
+    const user = userEvent.setup();
+    const door = { ...field({ key: "place_delivery", label: "Place of Delivery", data_type: "GEO_PLACE", facet_role: "FINAL_DELIVERY", column_name: "place_delivery" }), value: "Chez Maman Rose", display: "Chez Maman Rose" };
+    const form = ROUTES["/service-types/s-1/detail-form"] as object;
+    const details = ROUTES["/operations/d-1/shipment-details"] as object;
+    open({
+      "/service-types/s-1/detail-form": { ...form, groups: group([COMMODITY, door]) },
+      "/operations/d-1/shipment-details": { ...details, groups: group([{ ...COMMODITY, value: "Cocoa beans", display: "Cocoa beans" }, door]) },
+      "/door-places": { client_id: "c-1", places: [], file_contacts: {}, tile_url: null },
+      "/door-places/files/d-1": { file_contacts: {} },
+    });
+    expect(await screen.findByRole("button", { name: "Place of Delivery" })).toHaveTextContent("Chez Maman Rose");
+    await user.type(screen.getByRole("textbox", { name: "Contact" }), "Marie");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(h.calls).toEqual([{
+      path: "/door-places/files/d-1", method: "PUT",
+      body: { places: [{ name: "Chez Maman Rose", contact_name: "Marie", contact_phone: null, gate_note: null }] },
+    }]);
   });
 
   it("opens on the values just saved, not on a copy kept from an earlier opening", async () => {

@@ -34,6 +34,7 @@
 
 const geoapify = require("../../../services/geoapify.service");
 const geoRepo = require("../geo_place/geo_place.repo");
+const { doorPlace } = require("@praxis/shared");
 const { logger } = require("../../../config/logger");
 
 /** Visitors get three tokens; the browser turns them into sentences. */
@@ -90,7 +91,8 @@ async function search(q, { country = null, limit = 6 } = {}) {
     return { status: "UNAVAILABLE", results: [] };
   }
 
-  return { status, results: found.results.map(publicCandidate) };
+  // An address field asks for a door. A port or an airport has a field of its own.
+  return { status, results: found.results.filter((c) => !doorPlace.isPort(c)).map(publicCandidate) };
 }
 
 /**

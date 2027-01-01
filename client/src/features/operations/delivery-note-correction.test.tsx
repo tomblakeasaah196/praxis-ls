@@ -26,6 +26,7 @@ vi.mock("@/lib/api-client", async () => {
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
+import { forgetDoors } from "@/lib/door-places-api";
 import { DeliveryNote360Page } from "./delivery-note-360";
 import { EarlierVersions } from "./earlier-versions";
 import { versionLine } from "./paper-version";
@@ -54,11 +55,12 @@ function show(ui: React.ReactElement, actions: Record<string, string[]>, routes:
     { routes, path: "/operations/delivery-notes/dn-1", pattern: "/operations/delivery-notes/:noteId" },
   );
 }
-async function page(over: object = {}, actions: Record<string, string[]> = MANAGER) {
+async function page(over: object = {}, actions: Record<string, string[]> = MANAGER, routes: Record<string, RouteFixture> = {}) {
   const out = show(<DeliveryNote360Page />, actions, {
     "/delivery-notes/dn-1": { ...NOTE, ...over },
     "/delivery-notes/progress": { total: 0, captures_containers: false, boxes: [], groups: [] },
     "/delivery-notes/prefill": { body: {}, inferred: [], file: { ref: "F-1", captures_cargo: true, captures_containers: false } },
+    ...routes,
   });
   await screen.findByRole("heading", { level: 1, name: "DN-1" });
   return out;
@@ -78,6 +80,7 @@ async function unlock(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   h.calls.length = 0;
+  forgetDoors();
 });
 
 describe("correcting a delivery note the client has signed", () => {
@@ -134,6 +137,26 @@ describe("correcting a delivery note the client has signed", () => {
     // Its own address: it takes the client's signature out of force, and asks for another grant than an edit.
     expect(h.calls[0]).toMatchObject({ path: "/delivery-notes/dn-1/correct", method: "POST", body: { reason: "The gate was wrong", address: "Gate 4" } });
     for (const key of ["dossier_id", "entity_id", "unlock_reason"]) expect(h.calls[0].body).not.toHaveProperty(key, expect.anything());
+  });
+
+  it("takes another place with its address and the person known there", async () => {
+    const user = userEvent.setup();
+    await page({}, MANAGER, {
+      "/door-places": {
+        client_id: "c-1", file_contacts: {}, tile_url: null,
+        places: [{
+          key: "parc a bois", name: "Parc à bois", contact: { contact_name: "Paul", contact_phone: "+237 6", gate_note: "Blue gate" },
+          point: { geo_place_id: "gp-1", formatted: "Ndobo, Douala", region: null, country: "CM", kind: "ADDRESS", source: "MANUAL", latitude: 4.1, longitude: 9.6 },
+        }],
+      },
+    });
+    await user.click(within(await unlock(user)).getByRole("button", { name: "Unlock and Edit" }));
+    const form = await screen.findByRole("dialog", { name: "Edit DN-1" });
+    await user.click(await within(form).findByRole("button", { name: "Place of Delivery" }));
+    await user.click(await within(form).findByRole("option", { name: /Parc à bois/ }));
+    await user.click(within(form).getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body).toMatchObject({ city_zone: "Parc à bois", address: "Ndobo, Douala", contact_person: "Paul", phone: "+237 6", gate_note: "Blue gate" });
   });
 
   it("delivered without their signature, it does not say that they signed", async () => {
