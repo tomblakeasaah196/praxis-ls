@@ -19,7 +19,9 @@ import { Pill, StatusPill, type Tone } from "@/components/ui/pill";
 import { RowActions } from "@/components/ui/row-actions";
 import { SearchField } from "@/components/ui/search-field";
 import { ErrorState } from "@/components/ui/states";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { CASH_REQUEST_BASE } from "@/features/costing/cash-request-model";
+import { ApiError } from "@/lib/api-client";
 import * as fin from "@/lib/finance-api";
 import type { TaxKind, TaxDeclaration } from "@/lib/finance-api";
 import { dateFmt, money } from "@/lib/format";
@@ -61,6 +63,7 @@ function FileDeclarationForm({
   const [dueOn, setDueOn] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [confirm, overDialog] = useConfirm();
 
   React.useEffect(() => {
     if (!open) return;
@@ -76,7 +79,7 @@ function FileDeclarationForm({
   const validPeriod = /^\d{4}(-\d{2})?$/.test(periodCode);
   const canSubmit = validPeriod && !busy;
 
-  async function submit() {
+  async function submit(loseApproval = false): Promise<void> {
     setBusy(true);
     setError(null);
     try {
@@ -87,14 +90,28 @@ function FileDeclarationForm({
         from: from || undefined,
         to: to || undefined,
         due_on: dueOn || undefined,
+        ...(loseApproval ? { lose_approval: true } : {}),
       });
       onFiled();
       onClose();
     } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(false);
+      // Approved already: what was approved is its amount, so its approval goes with it.
+      if (e instanceof ApiError && e.code === "APPROVAL_LOST" && !loseApproval) {
+        const due = Number((e.details as { amount_due?: string | number | null } | undefined)?.amount_due) || 0;
+        const name = `${kind} ${periodCode}`;
+        const sure = await confirm({
+          title: tr("Work Out This Return Again?"),
+          body: [
+            due > 0 ? tv("{{name}} is already approved, for {{amount}}.", { name, amount: money(due) }) : tv("{{name}} is already approved.", { name }),
+            tr("If it is worked out again, its approval is lost, and somebody has to approve it again before it is filed."),
+          ].join(" "),
+          confirmLabel: tr("Work It Out Again"),
+          cancelLabel: tr("Keep the Approved One"),
+        });
+        if (sure) return submit(true);
+      } else setError(errMsg(e));
     }
+    setBusy(false);
   }
 
   if (!can("create")) return null;
@@ -172,10 +189,11 @@ function FileDeclarationForm({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
-          <Button onClick={submit} loading={busy} disabled={!canSubmit}>
+          <Button onClick={() => void submit()} loading={busy} disabled={!canSubmit}>
             {tr("File the Return")}
           </Button>
         </div>
+        {overDialog}
       </div>
     </Modal>
   );

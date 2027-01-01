@@ -12,16 +12,32 @@ const crud = makeRepo({ table: "tax_declaration", pk: "tax_declaration_id", acti
   filterable: [],
 });
 
-// Upsert on the natural key (entity_id, kind, period_code) — re-filing a period
-// recomputes the same row rather than duplicating it.
-async function upsertDeclaration(client, d) {
+/**
+ * The return made already for this company, tax and period, or null. It is held
+ * until the caller commits, and so is the right to make the first one: two
+ * people who work out the same return take turns. One for every company together
+ * has no company, which the table's own key does not compare, so several may
+ * have been made: the furthest along is the return.
+ */
+async function holdReturn(client, { entity_id: entityId, kind, period_code: period }) {
+  await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`tax_declaration:${entityId || "all"}:${kind}:${period}`]);
   const { rows } = await client.query(
-    "INSERT INTO tax_declaration (entity_id, kind, period_code, computed_dataset, amount_due, status, due_on) " +
-      "VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7) " +
-      "ON CONFLICT (entity_id, kind, period_code) DO UPDATE SET " +
-      "computed_dataset = EXCLUDED.computed_dataset, amount_due = EXCLUDED.amount_due, status = EXCLUDED.status, " +
-      "due_on = COALESCE(EXCLUDED.due_on, tax_declaration.due_on), updated_at = now() RETURNING *",
-    [d.entity_id || null, d.kind, d.period_code, JSON.stringify(d.computed_dataset || {}), d.amount_due, d.status || "COMPUTED", d.due_on || null]);
+    `SELECT * FROM tax_declaration WHERE entity_id IS NOT DISTINCT FROM $1 AND kind = $2 AND period_code = $3
+      ORDER BY array_position(ARRAY['PAID', 'FILED', 'APPROVED'], status) NULLS LAST, created_at DESC LIMIT 1 FOR UPDATE`,
+    [entityId || null, kind, period],
+  );
+  return rows[0] || null;
+}
+/** Its figures, worked out now: on the return held, or on a new one. */
+async function saveComputed(client, held, d) {
+  const figures = [JSON.stringify(d.computed_dataset || {}), d.amount_due, d.due_on || null];
+  const { rows } = held
+    ? await client.query(
+      "UPDATE tax_declaration SET computed_dataset = $2::jsonb, amount_due = $3, due_on = COALESCE($4, due_on), status = 'COMPUTED', updated_at = now() WHERE tax_declaration_id = $1 RETURNING *",
+      [held.tax_declaration_id, ...figures])
+    : await client.query(
+      "INSERT INTO tax_declaration (entity_id, kind, period_code, computed_dataset, amount_due, due_on, status) VALUES ($1, $2, $3, $4::jsonb, $5, $6, 'COMPUTED') RETURNING *",
+      [d.entity_id || null, d.kind, d.period_code, ...figures]);
   return rows[0];
 }
 /** `hold` keeps the row until the caller commits: two people who decide it take turns. */
@@ -77,4 +93,4 @@ async function setStatus(client, id, patch) {
   return rows[0] || null;
 }
 
-module.exports = { ...crud, upsertDeclaration, getDeclaration, listDeclarations, setStatus };
+module.exports = { ...crud, holdReturn, saveComputed, getDeclaration, listDeclarations, setStatus };

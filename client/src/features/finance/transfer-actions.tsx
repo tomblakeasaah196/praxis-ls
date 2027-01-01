@@ -82,7 +82,7 @@ export function TransferActions({ t, moves, onChanged }: { t: api.TransferRecord
       {open === "submit" ? (
         <StepDialog
           title={tr("Send This Transfer for Approval?")}
-          body={tr("It gets its number, and somebody else approves it. You cannot change it while they decide.")}
+          body={tr("Somebody else approves it, and you cannot change it while they decide. It takes its number once it is approved.")}
           confirmLabel={tr("Submit for Approval")}
           act={() => api.submitTransfer(id)}
           onDone={said(tr("Sent for approval."))}
@@ -113,7 +113,7 @@ export function TransferActions({ t, moves, onChanged }: { t: api.TransferRecord
       {open === "reopen" ? (
         <StepDialog
           title={tr("Reopen This Transfer as a Draft?")}
-          body={tr("You can then correct it and send it for approval again. It keeps its number.")}
+          body={t.doc_number ? tr("You can then correct it and send it for approval again. It keeps its number.") : tr("You can then correct it and send it for approval again.")}
           confirmLabel={tr("Reopen as Draft")}
           act={() => api.reopenTransfer(id)}
           onDone={said(tr("Back to draft."))}

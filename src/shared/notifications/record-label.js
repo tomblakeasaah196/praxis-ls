@@ -280,6 +280,18 @@ const REGISTRY = {
     party: "CASE WHEN t.doc_number IS NOT NULL THEN t.beneficiary END",
     unnumbered: { amount: "t.amount", currency: "t.currency" },
   },
+  // Numbered when it is approved. Until then: "Treasury transfer from Main Bank to Office Cash".
+  treasury_transfer: {
+    noun: "Treasury transfer",
+    from:
+      "treasury_transfer t LEFT JOIN treasury_account s ON s.treasury_account_id = t.source_account_id " +
+      "LEFT JOIN treasury_account g ON g.treasury_account_id = t.target_account_id",
+    pk: "t.treasury_transfer_id",
+    label: "t.doc_number",
+    draft: unnumbered.after("treasury_transfer"),
+    name: { en: unnumbered.nameOf("treasury_transfer"), fr: unnumbered.nameOf("treasury_transfer", "fr") },
+    party: "CASE WHEN t.doc_number IS NOT NULL THEN concat_ws(' → ', s.label, g.label) END",
+  },
   dossier_reconciliation: {
     noun: "Reconciliation",
     from:

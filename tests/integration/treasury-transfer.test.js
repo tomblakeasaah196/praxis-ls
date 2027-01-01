@@ -142,15 +142,45 @@ d("treasury transfers (real Postgres)", () => {
 
   /* ── the states and who may move them ─────────────────────────────────── */
 
-  test("a draft is numbered TRF on submission and waits on the Approvals list", () => isolated(async () => {
+  test("a draft sent for approval waits on the Approvals list, and has no number yet", () => isolated(async () => {
     const t = await transfers.create(client, { data: { source_account_id: bank.treasury_account_id, target_account_id: bank2.treasury_account_id, amount: 50000 }, actor: maker });
     expect(t).toMatchObject({ status: "DRAFT", doc_number: null, currency: "XAF", target_currency: "XAF" });
     expect(Number(t.target_amount)).toBe(50000);
     const s = await transfers.submit(client, { id: t.treasury_transfer_id, actor: maker });
     expect(s.status).toBe("SUBMITTED");
-    expect(s.doc_number).toMatch(/TRF/);
+    expect(s.doc_number).toBeNull();
     const task = (await client.query("SELECT module_key, decide_action, status FROM approval_task WHERE entity_ref = $1", ["treasury_transfer:" + t.treasury_transfer_id])).rows;
     expect(task).toEqual([{ module_key: "MOD-82", decide_action: null, status: "PENDING" }]);
+  }));
+
+  test("it is numbered TRF when it is approved, and keeps that number for life", () => isolated(async () => {
+    const between = { source_account_id: bank.treasury_account_id, target_account_id: bank2.treasury_account_id, amount: 50000 };
+    const number = async (id) => (await transfers.get(client, id)).doc_number;
+    const { treasury_transfer_id: id } = await transfers.create(client, { data: between, actor: maker });
+    // Refused and sent again, it is still without one (D1).
+    await transfers.submit(client, { id, actor: maker });
+    await transfers.reject(client, { id, reason: "Wrong account", actor: checker });
+    await transfers.reopen(client, { id, actor: maker });
+    await transfers.submit(client, { id, actor: maker });
+    expect(await number(id)).toBeNull();
+    const given = (await transfers.approve(client, { id, actor: checker })).doc_number;
+    expect(given).toMatch(/TRF/);
+    await transfers.send(client, { id, actor: checker });
+    expect(await number(id)).toBe(given);
+
+    // One that could not be approved takes none: the next one has the number after it.
+    const { treasury_transfer_id: poor } = await transfers.create(client, { data: { ...between, source_account_id: box.treasury_account_id, amount: 9000000 }, actor: maker });
+    await transfers.submit(client, { id: poor, actor: maker });
+    await expect(transfers.approve(client, { id: poor, actor: checker })).rejects.toMatchObject({ code: "INSUFFICIENT_FUNDS" });
+    expect(await number(poor)).toBeNull();
+    const last = (n) => Number(/(\d+)$/.exec(n)[1]);
+    expect(last((await approved(between)).doc_number)).toBe(last(given) + 1);
+
+    // One that was numbered when it was sent, before this rule, keeps it.
+    const { treasury_transfer_id: old } = await transfers.create(client, { data: between, actor: maker });
+    await transfers.submit(client, { id: old, actor: maker });
+    await client.query("UPDATE treasury_transfer SET doc_number = 'TRF-OLD-1' WHERE treasury_transfer_id = $1", [old]);
+    expect((await transfers.approve(client, { id: old, actor: checker })).doc_number).toBe("TRF-OLD-1");
   }));
 
   test("whoever raised it never approves it, the CEO included", () => isolated(async () => {

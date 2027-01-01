@@ -100,6 +100,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `APPLICATION_HAS_NO_CLIENT` | 409 | — |
 | `APPLICATION_LOCKED` | 409 | — |
 | `APPLICATION_NOT_SUBMITTED` | 409 | — |
+| `APPROVAL_LOST` | — | — |
 | `APPROVAL_NEEDED` | 422 | — |
 | `APPROVAL_PENDING` | 422 | — |
 | `ARCHIVED_RETENTION` | 409 | — |
@@ -1110,6 +1111,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RESTORE_NOT_SUPPORTED` | 422 | — |
 | `RESULT_SET_TOO_LARGE` | 500 | — |
 | `RETIRED_FIELD` | 422 | — |
+| `RETURN_CLOSED` | 409 | — |
+| `RETURN_NOT_APPROVED` | 409 | — |
 | `RETURN_TOO_HIGH` | — | — |
 | `REVIEWS_INCOMPLETE` | 422 | — |
 | `REVISION_OPEN` | 409 | — |

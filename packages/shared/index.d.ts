@@ -2598,6 +2598,7 @@ export declare namespace quotation {
   const aiRecordAcceptance: z.ZodTypeAny;
   /** What a pro forma asks for: a basis, and its figure for a percentage or an amount. */
   const askDeposit: z.ZodType<{ basis: DepositBasis; value?: number | null }, unknown>;
+  const PRO_FORMA_DEPOSITS: readonly ["TO_ASK", "WAITING", "PAID"];
   const proFormasQuery: z.ZodTypeAny;
   const aiAskDeposit: z.ZodTypeAny;
   const linkAcceptStart: z.ZodType<{ full_name: string; role?: string | null }, unknown>;

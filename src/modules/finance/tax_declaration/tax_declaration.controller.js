@@ -20,7 +20,7 @@ module.exports = {
   getDeclaration: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.getDeclaration(c, req.params.id)) })),
   fileDeclaration: asyncHandler(async (req, res) => {
     const b = req.body;
-    res.status(201).json({ data: await req.tenantDb((c) => service.fileDeclaration(c, { entityId: b.entity_id, kind: b.kind, periodCode: b.period_code, from: b.from, to: b.to, dueOn: b.due_on, actor: actor(req) })) });
+    res.status(201).json({ data: await req.tenantDb((c) => service.fileDeclaration(c, { entityId: b.entity_id, kind: b.kind, periodCode: b.period_code, from: b.from, to: b.to, dueOn: b.due_on, loseApproval: b.lose_approval === true, actor: actor(req) })) });
   }),
   approveDeclaration: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.approveDeclaration(c, { id: req.params.id, actor: actor(req) })) })),
   submitDeclaration: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.submitDeclaration(c, { id: req.params.id, filedRef: req.body.filed_ref, actor: actor(req) })) })),
