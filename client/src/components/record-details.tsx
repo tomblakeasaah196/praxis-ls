@@ -37,8 +37,8 @@ const ACTIVITY: Record<Activity, string> = {
 };
 
 /** "05 Jan 2027 by JBS Praxis", or the day alone where nobody is known to have done it. */
-function said({ at, by }: { at: string; by: string | null }, outside = false): string {
-  const name = outside ? tr("someone without a Praxis account") : by;
+function said({ at, by, system }: { at: string; by: string | null; system?: boolean }, outside = false): string {
+  const name = outside ? tr("someone without a Praxis account") : by || (system ? trc("System", "author") : null);
   return name ? tv("{{date}} by {{name}}", { date: dateFmt(at), name }) : dateFmt(at);
 }
 

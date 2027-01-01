@@ -61,23 +61,27 @@ const ledger = (sides, where) => sides
   .map((side) => `SELECT ledger_id, actor_user_id, actor_name_snapshot, created_at FROM ${side}ledger_seen WHERE ${where}`)
   .join(" UNION ALL ");
 
+/** A line of the history with no person on it: the app did it by itself (owner, 31/12/2026). */
+const BY_ITSELF = "(l.actor_user_id IS NULL AND l.actor_name_snapshot IS NULL) AS system";
+
 /**
- * Who entered it: the first line of its history, when that line was written as
- * the record was. One written later is somebody else's work, on a record the
- * trail did not see arrive, and then its table may know.
+ * Who entered it, `{ by, system }`: the first line of its history, when that
+ * line was written as the record was. One written later is somebody else's work,
+ * on a record the trail did not see arrive, and then its table may know.
  */
 async function enteredBy(client, { kind, id, at, author, places }) {
   const { rows } = await client.query(
-    `SELECT COALESCE(l.actor_name_snapshot, u.full_name) AS by
+    `SELECT COALESCE(l.actor_name_snapshot, u.full_name) AS by, ${BY_ITSELF}
        FROM (${ledger(places.sides, "entity_ref = ANY($1::text[]) AND created_at BETWEEN $2::timestamptz - interval '1 minute' AND $2::timestamptz + interval '1 minute'")}) l
        LEFT JOIN ${places.people} u ON u.user_id = l.actor_user_id
       ORDER BY l.created_at, l.ledger_id LIMIT 1`,
     [namesOf(kind, id), at],
   );
-  if (rows[0] && rows[0].by) return rows[0].by;
-  if (!author) return null;
+  const system = Boolean(rows[0] && rows[0].system);
+  if (rows[0] && rows[0].by) return { by: rows[0].by, system: false };
+  if (!author) return { by: null, system };
   const { rows: [person] } = await client.query(`SELECT full_name FROM ${places.people} WHERE user_id = $1`, [author]);
-  return person ? person.full_name : null;
+  return person ? { by: person.full_name, system: false } : { by: null, system };
 }
 
 /** The last change a person made to it: `{ at, by, outside }`, or null when there is none kept. */
@@ -92,11 +96,11 @@ async function lastChange(client, { kind, id, places }) {
   return rows[0] || null;
 }
 
-/** Who approved or posted it last: `{ says, at, by }`, or null when the trail has no such line. */
+/** Who approved or posted it last: `{ says, at, by, system }`, or null when the trail has no such line. */
 async function decision(client, { kind, id, places }) {
   const { says, acts, to } = DECISIONS[kind];
   const { rows } = await client.query(
-    `SELECT l.created_at AS at, COALESCE(l.actor_name_snapshot, u.full_name) AS by
+    `SELECT l.created_at AS at, COALESCE(l.actor_name_snapshot, u.full_name) AS by, ${BY_ITSELF}
        FROM (${ledger(places.sides, "entity_ref = ANY($1::text[]) AND action = ANY($2::text[]) AND ($3::text IS NULL OR after_json ->> 'status' = $3)")}) l
        LEFT JOIN ${places.people} u ON u.user_id = l.actor_user_id
       ORDER BY l.created_at DESC, l.ledger_id DESC LIMIT 1`,

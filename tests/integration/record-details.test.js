@@ -87,6 +87,15 @@ d("a record's details (real Postgres)", () => {
       await sameMoment(edited.changed.at);
     }));
 
+    test("one the app made by itself: the system, and an import is not said to be its work", isolated(async () => {
+      const id = await bench.client();
+      expect((await ask("client", id)).created).toMatchObject({ by: null, system: false });
+      await require("../../src/shared/events/emit").audit(c, { actorUserId: null, action: "client.created", moduleKey: "MOD-03", entityRef: `client:${id}` });
+      const made = await ask("client", id);
+      expect(made.created).toMatchObject({ by: null, system: true });
+      expect(made.changed).toEqual({ ...made.created, outside: false });
+    }));
+
     test("one older than the trail, whose table remembers who entered it", isolated(async () => {
       await c.query("UPDATE treasury_account SET created_at = now() - interval '400 days', created_by = $2 WHERE treasury_account_id = $1", [bank.treasury_account_id, actor.Carine.user_id]);
       expect((await ask("treasury_account", bank.treasury_account_id)).created.by).toBe(person.Carine);

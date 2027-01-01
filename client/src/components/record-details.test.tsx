@@ -145,6 +145,11 @@ describe("what it says", () => {
     await waitFor(() => expect(beside("Created")).toBe("05 Jan 2027 · 11 days ago"));
   });
 
+  it("the app itself, for a record nobody entered by hand", async () => {
+    show({ ...FACTS, created: { at: "2027-01-05T09:00:00Z", by: null, system: true } });
+    await waitFor(() => expect(beside("Created")).toBe("05 Jan 2027 by System · 11 days ago"));
+  });
+
   it("somebody who answered from a link, without a name we could be wrong about", async () => {
     show({ ...FACTS, changed: { at: "2027-01-16T13:35:00Z", by: null, outside: true } });
     await waitFor(() => expect(beside("Updated")).toBe("16 Jan 2027 by someone without a Praxis account · 25 minutes ago"));
