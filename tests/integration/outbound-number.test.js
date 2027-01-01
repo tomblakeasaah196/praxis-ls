@@ -26,7 +26,14 @@ d("The number of an outbound order", () => {
   let pool;
   let c;
   const one = async (sql, params = []) => (await c.query(sql, params)).rows[0];
-  const make = (data = {}) => outbound.create(c, { data, actor: ACTOR });
+  const empty = (data = {}) => outbound.create(c, { data, actor: ACTOR });
+  const make = async (data = {}) => {
+    const order = await empty(data);
+    await outbound.addLine(c, { orderId: order.outbound_order_id, data: { qty: 1 }, actor: ACTOR }).catch((e) => {
+      if (e.code !== "ORDER_LOCKED") throw e; // made already released
+    });
+    return order;
+  };
   const to = (o, ...steps) => steps.reduce((p, status) => p.then(() => outbound.setStatus(c, { id: o.outbound_order_id, status, actor: ACTOR })), Promise.resolve());
   const release = (o) => to(o, "PICKING", "PACKED", "DISPATCHED");
   const company = (name, prefix, timezone = null) =>
@@ -65,6 +72,18 @@ d("The number of an outbound order", () => {
     // Pressed twice: refused, and no number is used up.
     await expect(to(order, "DISPATCHED")).rejects.toMatchObject({ code: "INVALID_TRANSITION" });
     expect((await release(await make({ client_id: client }))).doc_number).toBe(`CIOUT-OUT-${year}-0002`);
+  });
+
+  test("with no goods on it, it is neither packed nor dispatched, and no number is used up", async () => {
+    const order = await empty({ client_id: client });
+    const change = (patch) => outbound.update(c, { id: order.outbound_order_id, patch, actor: ACTOR });
+    await to(order, "PICKING");
+    const none = { code: "ORDER_EMPTY", message: "This order has no goods yet. Add at least one line first." };
+    await expect(to(order, "PACKED")).rejects.toMatchObject(none);
+    await expect(change({ status: "DISPATCHED" })).rejects.toMatchObject(none);
+    expect((await c.query("SELECT 1 FROM doc_sequence WHERE module_key = 'MOD-36' AND entity_id = $1", [ours])).rows).toEqual([]);
+    await outbound.addLine(c, { orderId: order.outbound_order_id, data: { qty: 1 }, actor: ACTOR });
+    expect(await to(order, "PACKED", "DISPATCHED")).toMatchObject({ status: "DISPATCHED", doc_number: expect.stringMatching(/-0001$/) });
   });
 
   test("a cancelled order never takes one", async () => {

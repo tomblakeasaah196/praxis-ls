@@ -111,7 +111,7 @@ describe("the returns filed", () => {
   it("offer one step a row, and the payment behind the dots", async () => {
     await open();
     expect((await rowOffers("2026-12")).buttons).toEqual(["Approve"]);
-    expect((await rowOffers("2026-11")).buttons).toEqual(["Submit", "Tax return actions"]);
+    expect((await rowOffers("2026-11")).buttons).toEqual(["Mark as Filed", "Tax return actions"]);
     expect((await rowOffers("2026-10")).buttons).toEqual(["Tax return actions"]);
   });
 
@@ -119,11 +119,11 @@ describe("the returns filed", () => {
     const { unmount } = await open(["approve"]);
     expect((await rowOffers("2026-12")).buttons).toEqual(["Approve"]);
     expect((await rowOffers("2026-11")).buttons).toEqual([]);
-    expect(screen.queryByRole("button", { name: "File a Return" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New Return" })).toBeNull();
     unmount();
     await open(["edit"]);
     expect((await rowOffers("2026-12")).buttons).toEqual([]);
-    expect((await rowOffers("2026-11")).buttons).toEqual(["Submit", "Tax return actions"]);
+    expect((await rowOffers("2026-11")).buttons).toEqual(["Mark as Filed", "Tax return actions"]);
   });
 
   it("are searched, and narrowed by their totals", async () => {
@@ -144,7 +144,7 @@ describe("the returns filed", () => {
 
   it("are marked filed with their own id", async () => {
     const { user, row } = await open();
-    await user.click((await row("2026-11")).getByRole("button", { name: "Submit" }));
+    await user.click((await row("2026-11")).getByRole("button", { name: "Mark as Filed" }));
     const box = await dialog();
     await user.type(box.getByLabelText("Filing Reference"), "DGI-88");
     await user.click(box.getByRole("button", { name: "Mark as Filed" }));
@@ -189,10 +189,10 @@ describe("working out a return that was made already", () => {
   /** The window filled in for TVA 2026-11, and File pressed. */
   async function workOut(modules?: string[]) {
     const screenOf = await open(["create"], HERE, RETURNS, modules);
-    await screenOf.user.click(await screen.findByRole("button", { name: "File a Return" }));
+    await screenOf.user.click(await screen.findByRole("button", { name: "New Return" }));
     const box = await dialog();
     await screenOf.user.type(box.getByLabelText(/^Period/), "2026-11");
-    await screenOf.user.click(box.getByRole("button", { name: "File the Return" }));
+    await screenOf.user.click(box.getByRole("button", { name: "Work Out the Return" }));
     return { ...screenOf, box };
   }
   const APPROVED: (typeof refusals)[number] = ["APPROVAL_LOST", "This return is already approved.", { kind: "TVA", period_code: "2026-11", amount_due: "980000.00" }];
@@ -216,7 +216,7 @@ describe("working out a return that was made already", () => {
     await user.click(await screen.findByRole("button", { name: "Keep the Approved One" }));
     const box = await dialog();
     expect(box.getByLabelText(/^Period/)).toHaveValue("2026-11");
-    expect(box.getByRole("button", { name: "File the Return" })).toBeEnabled();
+    expect(box.getByRole("button", { name: "Work Out the Return" })).toBeEnabled();
     expect(posts).toHaveLength(1);
   });
 
@@ -247,7 +247,7 @@ describe("working out a return that was made already", () => {
     expect(await box.findByText(BEING_PAID)).toBeInTheDocument();
     expect(box.queryByRole("button", { name: "Open the Payment Request" })).toBeNull();
     // Tried again once the request was stopped: the note is gone with the window.
-    await user.click(box.getByRole("button", { name: "File the Return" }));
+    await user.click(box.getByRole("button", { name: "Work Out the Return" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(posts).toHaveLength(2);
   });

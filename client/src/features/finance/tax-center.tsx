@@ -129,7 +129,7 @@ function FileDeclarationForm({
     <Modal
       open={open}
       onClose={onClose}
-      title={tr("File a Return")}
+      title={tr("New Return")}
       description={tr("Its amount is worked out from the books. It is then approved, filed and paid.")}
       size="lg"
     >
@@ -209,7 +209,7 @@ function FileDeclarationForm({
             {tr("Cancel")}
           </Button>
           <Button onClick={() => void submit()} loading={busy} disabled={!canSubmit}>
-            {tr("File the Return")}
+            {tr("Work Out the Return")}
           </Button>
         </div>
         {overDialog}
@@ -318,7 +318,7 @@ function DeclarationsPanel() {
         {status === "COMPUTED" && can("approve") ? (
           <Button size="sm" variant="outline" onClick={() => setTaking({ step: "approve", row })}>{tr("Approve")}</Button>
         ) : status === "APPROVED" && can("edit") ? (
-          <Button size="sm" onClick={() => setTaking({ step: "file", row })}>{tr("Submit")}</Button>
+          <Button size="sm" onClick={() => setTaking({ step: "file", row })}>{tr("Mark as Filed")}</Button>
         ) : null}
         {items.length ? (
           <MoreMenu label={tr("Tax return actions")}>
@@ -348,7 +348,7 @@ function DeclarationsPanel() {
       />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <SearchField {...find.search} label={tr("Search tax returns")} placeholder={tr("Search by tax, period, company or reference…")} className="w-full sm:max-w-sm" />
-        {can("create") && <Button onClick={() => setFileOpen(true)}>{tr("File a Return")}</Button>}
+        {can("create") && <Button onClick={() => setFileOpen(true)}>{tr("New Return")}</Button>}
       </div>
 
       <DataList

@@ -12,7 +12,7 @@ module.exports = {
   list: asyncHandler(async (req, res) => sendList(res, await req.tenantDb((c) => service.list(c, req.query)))),
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => page.get(c, req.params.id));
-    if (!row) throw new AppError("NOT_FOUND", "GRN not found", 404);
+    if (!row) throw new AppError("NOT_FOUND", "Goods received note not found", 404);
     // Its paper waits under its own name, the one its signature goes by.
     res.json({ data: await withApproval(req, row, "goods_received:" + row.grn_id, row.paper?.state === "WAITING") });
   }),

@@ -862,36 +862,39 @@ export function SendForSignatureModal({
                       <Pill tone="mute">
                         {p.party_kind === "ISSUER" ? tr("Us") : tr("Client")}
                       </Pill>
-                      <button
-                        type="button"
-                        aria-label={tr("Move up")}
-                        className="px-1 text-muted-foreground disabled:opacity-30"
-                        disabled={i === 0}
-                        onClick={() => move(i, -1)}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={tr("Move down")}
-                        className="px-1 text-muted-foreground disabled:opacity-30"
-                        disabled={i === parties.length - 1}
-                        onClick={() => move(i, 1)}
-                      >
-                        ↓
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={tr("Remove")}
-                        className="px-1 text-muted-foreground"
-                        onClick={() =>
-                          setParties((prev) =>
-                            prev.filter((x) => keyOf(x) !== keyOf(p)),
-                          )
-                        }
-                      >
-                        ✕
-                      </button>
+                      {/* Together on a narrow screen: never the cross alone on a line. */}
+                      <span className="whitespace-nowrap">
+                        <button
+                          type="button"
+                          aria-label={tr("Move up")}
+                          className="px-1 text-muted-foreground disabled:opacity-30"
+                          disabled={i === 0}
+                          onClick={() => move(i, -1)}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={tr("Move down")}
+                          className="px-1 text-muted-foreground disabled:opacity-30"
+                          disabled={i === parties.length - 1}
+                          onClick={() => move(i, 1)}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={tr("Remove")}
+                          className="px-1 text-muted-foreground"
+                          onClick={() =>
+                            setParties((prev) =>
+                              prev.filter((x) => keyOf(x) !== keyOf(p)),
+                            )
+                          }
+                        >
+                          ✕
+                        </button>
+                      </span>
                       {strangers.includes(p) ? (
                         <div className="flex basis-full flex-wrap items-center justify-between gap-2 pb-1 pl-7">
                           <Pill tone="warn">{tr("Not on the List of Who May Sign")}</Pill>
