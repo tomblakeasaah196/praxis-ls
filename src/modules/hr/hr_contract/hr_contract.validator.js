@@ -1,5 +1,6 @@
 "use strict";
 const { z } = require("zod");
+const { emailWindow } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 /** A contract is a calendar fact — an accepted timestamp would put a timezone
@@ -132,6 +133,8 @@ const sendToSign = z.object({
   // One of the addresses the contract or the staff file holds; the service refuses any other.
   email: z.string().trim().max(320).optional().nullable(),
   message: z.string().trim().max(500).optional().nullable(),
+  // What was chosen at the top of the email window: From, the copies, the conversation.
+  mail: emailWindow.choice.optional(),
 });
 
 /** A renewal (10708). Only the two dates a caller may override — everything

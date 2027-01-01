@@ -2,7 +2,8 @@
  * HR API helpers (typed) — attendance time-clock + worksite geofences.
  * Routes mirror src/modules/hr/attendance.
  */
-import { type employeeLeaving, type WorkSchedule } from "@shared";
+import { type EmailChoice, type employeeLeaving, type WorkSchedule } from "@shared";
+import type { EmailOpening } from "@/components/mail/use-email-window";
 import { readBody, send, tenant, tenantBlob, tenantBlobPost, tenantDownload, tenantPaged, tenantWithProgress, uploadFile } from "./api-client";
 import type { HireFields, HireResult } from "./candidate-api";
 import { tr } from "./i18n";
@@ -2557,9 +2558,12 @@ export const savePapersSettings = (items: Pick<PapersSettingRow, "document_type_
   });
 export const papersCounts = () => tenant<Partial<Record<PapersState, number>>>("/employees/papers/counts");
 export const employeePapers = (id: string) => tenant<EmployeePapers>(`/employees/${id}/papers`);
+/** What the Request Documents window opens on; `to` is empty when no address is on file. */
+export type PapersRequestOptions = EmailOpening & { to: string };
+export const papersRequestOptions = (id: string) => tenant<PapersRequestOptions>(`/employees/${id}/papers/requests/options`);
 export const requestEmployeePapers = (
   id: string,
-  body: { document_type_ids: string[]; note?: string | null; due_on?: string | null },
+  body: { document_type_ids: string[]; note?: string | null; due_on?: string | null; to?: string; mail?: EmailChoice },
 ) => tenant<PapersRequestResult>(`/employees/${id}/papers/requests`, { method: "POST", body });
 export const newPapersLink = (id: string) =>
   tenant<{ link_url: string | null; link_expires_at: string }>(`/employees/${id}/papers/link`, { method: "POST" });
@@ -2936,15 +2940,15 @@ export type ContractSendResult = {
 export type ContractSendAddress = { email: string; where: ("CONTRACT" | "WORK" | "PERSONAL")[] };
 /** Whether the company has signing by emailed link on, and the addresses, the
  *  one printed on the contract first. */
-export type ContractSendOptions = { external_signing: boolean; addresses: ContractSendAddress[] };
+export type ContractSendOptions = EmailOpening & { external_signing: boolean; addresses: ContractSendAddress[] };
 export const contractSendOptions = (id: string) =>
   tenant<ContractSendOptions>(`/contracts/${id}/send-to-sign`);
 
 /** Email the person a link to sign, no account needed. Sending again replaces the earlier link. */
-export const sendContractToSign = (id: string, body: { email?: string; message?: string | null } = {}) =>
+export const sendContractToSign = (id: string, body: { email?: string; message?: string | null; mail?: EmailChoice } = {}) =>
   tenant<ContractSendResult>(`/contracts/${id}/send-to-sign`, {
     method: "POST",
-    body: { ...(body.email ? { email: body.email } : {}), message: body.message || null },
+    body: { ...(body.email ? { email: body.email } : {}), message: body.message || null, ...(body.mail ? { mail: body.mail } : {}) },
   });
 
 /** The Company signs (AGREED): the signatory's own signature and the company seal. */

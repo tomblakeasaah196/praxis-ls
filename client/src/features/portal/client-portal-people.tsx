@@ -45,6 +45,8 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { CheckIcon, MailIcon, ShieldIcon } from "@/components/ui/icons";
 import { MiniTable, Th, Td } from "@/features/masterdata/mini-table";
+import type { EmailWindowHandle } from "@/components/mail/loaded-email-window";
+import { InviteEmail } from "./invite-email";
 import { SCOPE_LABEL, type PortalScope } from "./portal-scope";
 
 /* ── shapes (portal_client.controller staffPeople / peopleWithLogins) ───── */
@@ -509,6 +511,7 @@ export function InviteSheet({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [nameError, setNameError] = React.useState<string | null>(null);
+  const mail = React.useRef<EmailWindowHandle>(null);
 
   React.useEffect(() => {
     if (!open) return;
@@ -538,6 +541,8 @@ export function InviteSheet({
       setNameError(tr("Enter their name."));
       return;
     }
+    const choice = send && mail.current ? mail.current.choice() : {};
+    if (!choice) return;
     setBusy(true);
     setError(null);
     try {
@@ -550,6 +555,7 @@ export function InviteSheet({
           is_client_admin: admin,
           expires_at: until || null,
           send_invite: send,
+          ...(Object.keys(choice).length ? { mail: choice } : {}),
         },
       });
       onDone();
@@ -671,10 +677,19 @@ export function InviteSheet({
               checked={send}
               onCheckedChange={setSend}
               label={tr("Email them the invitation now")}
-              hint={tr("A link to set their own password. It stays valid for 7 days.")}
+              hint={tr("A link to choose a password, or a code sent to their own address.")}
             />
           </div>
         </div>
+        {send ? (
+          <InviteEmail
+            ref={mail}
+            path={`${peoplePath(clientId)}/invite-options`}
+            to={email.trim()}
+            refs={`client:${clientId}`}
+            extra={suggestions}
+          />
+        ) : null}
       </form>
     </Modal>
   );
@@ -732,6 +747,7 @@ export function PersonSheet({
   const [admin, setAdmin] = React.useState(false);
   const [until, setUntil] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const mail = React.useRef<EmailWindowHandle>(null);
 
   React.useEffect(() => {
     if (!person) return;
@@ -753,6 +769,8 @@ export function PersonSheet({
   const nameOk = !!name.trim();
 
   async function save() {
+    const choice = willInvite && mail.current ? mail.current.choice() : {};
+    if (!choice) return;
     setSaving(true);
     try {
       const r = await tenant<PortalPerson & { invite?: { emailed: boolean } }>(`${peoplePath(clientId)}/${encodeURIComponent(p.portal_access_id)}`, {
@@ -760,7 +778,7 @@ export function PersonSheet({
         body: {
           ...(nameChanged ? { full_name: name.trim() } : {}),
           ...(emailChanged ? { email: email.trim() } : {}),
-          ...(willInvite ? { send_invite: true } : {}),
+          ...(willInvite ? { send_invite: true, ...(Object.keys(choice).length ? { mail: choice } : {}) } : {}),
           access_scope: scope,
           is_client_admin: admin,
           expires_at: until || null,
@@ -888,6 +906,9 @@ export function PersonSheet({
             />
           </div>
         </div>
+        {willInvite ? (
+          <InviteEmail ref={mail} path={`${peoplePath(clientId)}/invite-options`} to={email.trim()} refs={`client:${clientId}`} />
+        ) : null}
         <p className="break-words text-xs text-muted-foreground">
           {[
             tv("Access given {{date}}", { date: dateFmt(p.created_at) }),

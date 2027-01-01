@@ -2,7 +2,7 @@
 const { z } = require("zod");
 const { AppError } = require("../../utils/errors");
 const { schemas: qTicket } = require("../operations/q_ticket/q_ticket.validator");
-const { quoteRequest } = require("@praxis/shared");
+const { emailWindow, quoteRequest } = require("@praxis/shared");
 
 /*
  * WebAuthn envelopes — the same shapes the staff validator declares
@@ -156,7 +156,7 @@ const schemas = {
   // login that already exists — the service refuses to CREATE one without it
   // (NAME_REQUIRED): the grant is keyed by email, but the people who read a
   // client's messages need to know who is writing.
-  invite: z.object({ email: z.string().email(), full_name: personName.optional() }),
+  invite: z.object({ email: z.string().email(), full_name: personName.optional(), mail: emailWindow.choice.optional() }),
   forgot: z.object({ email: z.string().email() }),
   accept: z.object({ token: z.string().min(1), password: z.string().min(8), trust_device: trust }),
   // Q tickets raised from the portal. Reuses the module's own shapes so the
@@ -221,12 +221,14 @@ const schemas = {
     is_client_admin: z.boolean().optional().nullable(),
     expires_at: accessUntil.optional().nullable(),
     send_invite: z.boolean().optional(),
+    mail: emailWindow.choice.optional(),
   }).strict(),
   staffPersonUpdate: z.object({
     // A new address moves the access and is always invited; `send_invite`
     // invites the same address again, in the same step as the edit.
     email: z.string().trim().email().max(254).optional(),
     send_invite: z.boolean().optional(),
+    mail: emailWindow.choice.optional(),
     full_name: personName.optional(),
     access_scope: z.enum(SCOPES).optional(),
     is_client_admin: z.boolean().optional(),

@@ -81,8 +81,16 @@ describe("sending the contract to sign", () => {
 
     it("offers the one on the contract first, then the file's, each once", async () => {
       stage({ who: { ...TWO, personal: "AMA@work.test" } });
+      jest.spyOn(require("../../src/modules/vault/signature_request/signature_request.language"), "languageFor").mockResolvedValue("fr");
+      jest.spyOn(repo, "entityIdFor").mockResolvedValue("ent1");
+      jest.spyOn(mail, "signingSubject").mockResolvedValue("Contrat de travail // À signer");
+      jest.spyOn(require("../../src/modules/mail/mail/send-from"), "choices").mockResolvedValue({ mailboxes: [], company: "hr@example.test", selected: null });
       await expect(sending.sendOptions({}, "c1")).resolves.toEqual({
         external_signing: true,
+        offers: "NONE",
+        subject: "Contrat de travail // À signer",
+        from: { mailboxes: [], company: "hr@example.test", selected: null },
+        conversation: null,
         addresses: [{ email: "ama.typed@example.test", where: ["CONTRACT"] }, { email: "ama@work.test", where: ["WORK", "PERSONAL"] }],
       });
     });

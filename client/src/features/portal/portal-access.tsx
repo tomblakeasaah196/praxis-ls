@@ -47,6 +47,11 @@ import { cell, dateFmt, todayISO } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 import { InviteSheet, PersonSheet, peoplePath, type People, type PortalPerson } from "./client-portal-people";
 import { AuditorConversations } from "./auditor-conversations";
+import { InviteEmail } from "./invite-email";
+import type { EmailWindowHandle } from "@/components/mail/loaded-email-window";
+
+/** What the email of an auditor's invitation opens on. */
+const INVITE_OPTIONS = "/portal/users/invite-options";
 
 type Portal = "CLIENT" | "AUDITOR";
 type View = "ALL" | Portal;
@@ -429,6 +434,7 @@ function AddAuditor({ open, onClose, onSaved }: { open: boolean; onClose: () => 
   const [name, setName] = React.useState("");
   const [until, setUntil] = React.useState(dayAfter(AUDITOR_DAYS));
   const [busy, setBusy] = React.useState(false);
+  const mail = React.useRef<EmailWindowHandle>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
 
@@ -447,6 +453,8 @@ function AddAuditor({ open, onClose, onSaved }: { open: boolean; onClose: () => 
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
     if (!valid) return;
+    const choice = mail.current ? mail.current.choice() : {};
+    if (!choice) return;
     setBusy(true);
     setError(null);
     try {
@@ -459,7 +467,7 @@ function AddAuditor({ open, onClose, onSaved }: { open: boolean; onClose: () => 
       try {
         const r = await tenant<{ emailed: boolean }>("/portal/users/invite", {
           method: "POST",
-          body: { email: email.trim(), full_name: name.trim() },
+          body: { email: email.trim(), full_name: name.trim(), ...(Object.keys(choice).length ? { mail: choice } : {}) },
         });
         if (!r.emailed) problem = tr("Access is given, but the invitation email could not be sent. Use Resend Invitation on their row.");
       } catch (err) {
@@ -516,6 +524,7 @@ function AddAuditor({ open, onClose, onSaved }: { open: boolean; onClose: () => 
         <Field label={tr("Last Day of Access")} required>
           <DateField value={until} onChange={setUntil} min={dayAfter(1)} required />
         </Field>
+        <InviteEmail ref={mail} path={INVITE_OPTIONS} to={email.trim()} disabled={busy} />
         {error && <ErrorState message={error} />}
         {notice && <Callout tone="warn">{notice}</Callout>}
       </form>
@@ -543,6 +552,7 @@ function EditAuditor({
   const [email, setEmail] = React.useState(login.email);
   const [until, setUntil] = React.useState(login.ends ? login.ends.slice(0, 10) : "");
   const [busy, setBusy] = React.useState(false);
+  const mail = React.useRef<EmailWindowHandle>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   const emailChanged = email.trim().toLowerCase() !== login.email;
@@ -555,6 +565,8 @@ function EditAuditor({
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
     if (!valid) return;
+    const choice = willInvite && mail.current ? mail.current.choice() : {};
+    if (!choice) return;
     setBusy(true);
     setError(null);
     try {
@@ -575,7 +587,7 @@ function EditAuditor({
       // The change stands whatever happens to the email: the row offers Resend.
       const sent = await tenant<{ emailed: boolean }>("/portal/users/invite", {
         method: "POST",
-        body: { email: email.trim(), full_name: name.trim() },
+        body: { email: email.trim(), full_name: name.trim(), ...(Object.keys(choice).length ? { mail: choice } : {}) },
       }).then((r) => r.emailed, () => false);
       if (sent) toast.success(tv("Invitation sent to {{email}}.", { email: email.trim() }));
       else toast.error(tv("Saved, but the invitation to {{email}} could not be sent. Try again in a moment.", { email: email.trim() }));
@@ -628,6 +640,7 @@ function EditAuditor({
         <Field label={tr("Last Day of Access")} required>
           <DateField value={until} onChange={setUntil} min={dayAfter(1)} required />
         </Field>
+        {willInvite ? <InviteEmail ref={mail} path={INVITE_OPTIONS} to={email.trim()} disabled={busy} /> : null}
         {error && <ErrorState message={error} />}
       </form>
     </Modal>

@@ -253,8 +253,9 @@ describe("New Contract", () => {
 });
 
 describe("Send for Signature (PEO-13, PEO-27, PEO-39)", () => {
-  const open = (options: unknown) => {
-    calls.contractSendOptions.mockResolvedValue(options);
+  const FROM = { subject: "Employment contract // To sign", from: { mailboxes: [], company: "hr@company.test", selected: null }, conversation: null };
+  const open = (options: object) => {
+    calls.contractSendOptions.mockResolvedValue({ ...FROM, ...options });
     calls.sendContractToSign.mockImplementation(async (_id: string, body: { email: string }) => ({ sent_to: body.email }));
     const onSent = vi.fn();
     renderScreen(<SendContractDialog contractId="c1" onClose={() => {}} onSent={onSent} />, { routes: {} });
@@ -275,19 +276,46 @@ describe("Send for Signature (PEO-13, PEO-27, PEO-39)", () => {
     await user.click(screen.getByRole("radio", { name: /own@example.test/ }));
     await user.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(onSent).toHaveBeenCalled());
-    expect(calls.sendContractToSign).toHaveBeenCalledWith("c1", { email: "own@example.test" });
+    expect(calls.sendContractToSign).toHaveBeenCalledWith("c1", { email: "own@example.test", message: null, mail: {} });
+  });
+
+  it("has the email window of every other: From, people in copy, the conversation, and a message (MAI-40)", async () => {
+    const user = userEvent.setup();
+    const talk = {
+      conversation_id: "22222222-2222-4222-8222-222222222222", subject: "Your start", reply_subject: "Re: Your start",
+      connection_id: "11111111-1111-4111-8111-111111111111", mailbox: "me@company.test", with: "Ada", preview: null, last_message_at: "2026-12-30T10:00:00Z",
+      participants: ["other@example.test", "boss@example.test"], to: ["other@example.test"], cc: ["boss@example.test"],
+    };
+    const onSent = open({
+      external_signing: true,
+      addresses: [{ email: "typed@example.test", where: ["CONTRACT"] }],
+      from: { mailboxes: [{ id: talk.connection_id, address: "me@company.test" }], company: "hr@company.test", selected: null },
+      conversation: { suggested: talk },
+    });
+    expect(await screen.findByRole("combobox", { name: "From" })).toHaveTextContent("me@company.test");
+    expect(screen.getByRole("checkbox", { name: "Attach to an Existing Conversation" })).toBeChecked();
+    expect(screen.getByRole("textbox", { name: "Subject" })).toHaveValue("Re: Your start");
+    // Whoever is in the conversation is in copy: the link still goes to the person alone.
+    expect(screen.queryByRole("textbox", { name: "To" })).toBeNull();
+    await user.type(screen.getByRole("textbox", { name: "Message" }), "Welcome");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(onSent).toHaveBeenCalled());
+    expect(calls.sendContractToSign).toHaveBeenCalledWith("c1", {
+      email: "typed@example.test", message: "Welcome",
+      mail: { from_connection_id: talk.connection_id, conversation_id: talk.conversation_id, cc: ["other@example.test", "boss@example.test"] },
+    });
   });
 
   it("says why it cannot send when signing by link is switched off", async () => {
     open({ external_signing: false, addresses: [{ email: "typed@example.test", where: ["CONTRACT"] }] });
     expect(await screen.findByText("Signing by emailed link is switched off for your company")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
   });
 
   it("asks for an address when there is none", async () => {
     open({ external_signing: true, addresses: [] });
     expect(await screen.findByText("No email address on file")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
   });
 });
 

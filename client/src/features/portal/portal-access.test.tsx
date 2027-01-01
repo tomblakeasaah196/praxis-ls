@@ -51,6 +51,7 @@ function open(actions: Record<string, string[]>, clientPortal = true) {
     {
       path: "/control/portal-access",
       routes: {
+        "/portal/users/invite-options": { subject: "Your access to Acme Freight", from: { mailboxes: [], company: "portal@forwarder.test", selected: null }, conversation: null },
         "/portals/access/portals": { client: clientPortal, auditor: true },
         "/portals/access": GRANTS,
         "/portal/users": [],

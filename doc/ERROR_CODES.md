@@ -301,6 +301,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONTRACT_TEXT_FROZEN` | 422 | — |
 | `CONVERSATION_ELSEWHERE` | 422 | — |
 | `CONVERSATION_GONE` | — | — |
+| `CONVERSATION_SHARED` | — | — |
 | `COPY_ANSWERED` | 409 | — |
 | `COPY_EMAILS_GONE` | 409 | — |
 | `COPY_EMAIL_NOT_IN_CONVERSATION` | 422 | — |
@@ -582,6 +583,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MAILBOX_AUTH_FAILED` | — | — |
 | `MAILBOX_FORBIDDEN` | 403 | — |
 | `MAILBOX_OAUTH_REQUIRED` | — | — |
+| `MAILBOX_SHARED` | — | — |
 | `MAILBOX_UNREACHABLE` | — | — |
 | `MAIL_FROM_MISSING` | 422 | — |
 | `MAIL_ROUTE_TRAPPED` | 422 | — |
@@ -920,6 +922,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAYROLL_NOT_POSTED` | — | — |
 | `PAYSLIP_HIDDEN` | — | — |
 | `PAYSLIP_NOT_ISSUED` | 422 | — |
+| `PAY_HIDDEN` | — | — |
 | `PAY_THROUGH_REQUEST` | — | — |
 | `PDF_TIMEOUT` | 503 | — |
 | `PERIOD_CLOSED` | — | — |

@@ -296,6 +296,7 @@ async function listThreads(client, userId, q = {}) {
     const refs = add(q.concerning.refs || []);
     where.push(`(t.entity_ref = ANY(${refs}::text[]) OR t.participants && ${add(q.concerning.addresses || [])}::text[]::citext[])`);
   }
+  if (q.theirsAlone) where.push(visibility.theirsAlone("$1"));
   // Only what a reply can be written in: not a draft of its own, nor thrown away.
   if (q.toAnswer) {
     where.push(`EXISTS (SELECT 1 FROM email_message m WHERE m.email_thread_id = t.email_thread_id AND ${READABLE})`);
@@ -1725,7 +1726,7 @@ const linkedAttachment = (client, scope, attachmentId) =>
 const headIfVisible = (client, userId, threadId) =>
   client.query(
     `SELECT t.email_thread_id, t.email_connection_id, t.subject, t.visibility,
-            t.entity_ref, c.owner_user_id
+            t.entity_ref, c.owner_user_id, ${visibility.theirsAlone("$1")} AS theirs_alone
        FROM email_thread t
        JOIN email_connection c ON c.email_connection_id = t.email_connection_id
       WHERE t.email_thread_id = $2

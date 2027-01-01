@@ -43,6 +43,7 @@ const papersSettings = vi.fn();
 const savePapersSettings = vi.fn();
 const employeePapers = vi.fn();
 const requestEmployeePapers = vi.fn();
+const papersRequestOptions = vi.fn();
 const reviewEmployeeDocument = vi.fn();
 const mergeEmployeePapers = vi.fn();
 const employeeDocumentTypes = vi.fn();
@@ -57,6 +58,7 @@ vi.mock("@/lib/hr-api", async () => {
     savePapersSettings: (...a: unknown[]) => savePapersSettings(...a),
     employeePapers: (...a: unknown[]) => employeePapers(...a),
     requestEmployeePapers: (...a: unknown[]) => requestEmployeePapers(...a),
+    papersRequestOptions: (...a: unknown[]) => papersRequestOptions(...a),
     reviewEmployeeDocument: (...a: unknown[]) => reviewEmployeeDocument(...a),
     mergeEmployeePapers: (...a: unknown[]) => mergeEmployeePapers(...a),
     employeeDocumentTypes: (...a: unknown[]) => employeeDocumentTypes(...a),
@@ -152,16 +154,57 @@ describe("the Documents tab checklist", () => {
     expect(screen.getByText("Too blurry")).toBeInTheDocument();
   });
 
+  const FROM = { subject: "Documents requested", from: { mailboxes: [], company: "hr@company.test", selected: null }, conversation: null };
+
+  it("Request Documents is the email window of every other: To, people in copy and the subject (MAI-40)", async () => {
+    employeePapers.mockResolvedValue(papers());
+    papersRequestOptions.mockResolvedValue({ ...FROM, to: "line@example.test" });
+    requestEmployeePapers.mockResolvedValue({ requests: [], link_url: null, link_expires_at: "2027-01-15", emailed_to: "own@example.test" });
+    renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit onChanged={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Request Documents" }));
+    const dialog = await screen.findByRole("dialog");
+    const to = await within(dialog).findByRole("textbox", { name: /^To/ });
+    expect(to).toHaveValue("line@example.test");
+    expect(within(dialog).getByRole("textbox", { name: "From" })).toHaveValue("hr@company.test");
+    await userEvent.clear(to);
+    await userEvent.type(to, "not one");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Request Document" }));
+    expect(await within(dialog).findByText("Enter a valid email address.")).toBeInTheDocument();
+    expect(requestEmployeePapers).not.toHaveBeenCalled();
+    // Emptied, it would leave for the address on file, the one just removed.
+    await userEvent.clear(to);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Request Document" }));
+    expect(await within(dialog).findByText("Enter a valid email address.")).toBeInTheDocument();
+    expect(requestEmployeePapers).not.toHaveBeenCalled();
+    await userEvent.type(to, "own@example.test");
+    const subject = within(dialog).getByRole("textbox", { name: /^Subject/ });
+    await userEvent.clear(subject);
+    await userEvent.type(subject, "Your file");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Request Document" }));
+    await waitFor(() => expect(requestEmployeePapers).toHaveBeenCalledWith("emp-1", {
+      document_type_ids: ["t-id"], note: null, due_on: null, to: "own@example.test", mail: { subject: "Your file" },
+    }));
+    expect(await screen.findByText("Emailed to own@example.test.")).toBeInTheDocument();
+  });
+
   it("Request Documents ticks what is missing, sends it, and hands back the link", async () => {
     employeePapers.mockResolvedValue(papers({ email: null }));
+    papersRequestOptions.mockResolvedValue({ ...FROM, to: "" });
     requestEmployeePapers.mockResolvedValue({ requests: [], link_url: "https://smartls.cm/careers/staff/tok", link_expires_at: "2027-01-15", emailed_to: null });
     renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit onChanged={() => {}} />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Request Documents" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("No email address on file. You will get a link to send them by chat.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("No email address on file. You will get a link to send them by chat.")).toBeInTheDocument();
     expect(await within(dialog).findByRole("checkbox", { name: "National ID card (CNI) / Passport" })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: "CNPS registration" })).not.toBeChecked();
+    // Somebody in copy of an email nobody receives: it is asked, never dropped.
+    const cc = within(dialog).getByRole("combobox", { name: /^Cc/ });
+    await userEvent.type(cc, "chief@example.test{Enter}");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Request Document" }));
+    expect(await within(dialog).findByText("Enter a valid email address.")).toBeInTheDocument();
+    expect(requestEmployeePapers).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: /chief@example.test/ }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Request Document" }));
 
     await waitFor(() => expect(requestEmployeePapers).toHaveBeenCalledWith("emp-1", { document_type_ids: ["t-id"], note: null, due_on: null }));
