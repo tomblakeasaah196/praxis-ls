@@ -121,6 +121,7 @@ import { TopLayer } from "@/components/ui/top-layer";
 import { ActionErrorBanner } from "@/components/action-error-banner";
 import { AccessBanner } from "@/app/layout/access-banner";
 import { CallElsewhereLine } from "@/features/comms/call/call-elsewhere-line";
+import { KeepPlace } from "@/app/layout/keep-place";
 import { RouteAccessGate } from "@/app/layout/route-access-gate";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { cn } from "@/lib/cn";
@@ -1339,6 +1340,7 @@ export function AppShell() {
                   scrollRef={mainRef}
                   disabled={chatWorkstation || immersive}
                 >
+                  <KeepPlace />
                   {/* Per-route boundary, keyed on the path so navigating away from a
                   crashed screen clears the error rather than stranding the user on it.
                   The root boundary in main.tsx is the backstop; this one keeps the

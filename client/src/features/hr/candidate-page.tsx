@@ -50,6 +50,7 @@ import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useAuth } from "@/app/auth/auth-context";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import * as api from "@/lib/candidate-api";
+import { BACK } from "@/lib/page-place";
 import { listVacancies, scoreApplicant } from "@/lib/hr-api";
 import { scoreBasis, scoreBasisHint } from "./score-basis";
 import { FilePreview } from "./candidate/file-preview";
@@ -407,7 +408,7 @@ export function CandidatePage() {
   return (
     <section className={`${pageShell.wide} space-y-4`}>
       <div className="micro">
-        <AccessLink to="/hr/recruitment?view=list" className="text-muted-foreground hover:text-foreground">
+        <AccessLink to="/hr/recruitment?view=list" state={BACK} className="text-muted-foreground hover:text-foreground">
           ← {tr("Candidates")}
         </AccessLink>
       </div>

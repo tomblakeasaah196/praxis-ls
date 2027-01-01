@@ -47,6 +47,7 @@ export function IndexList({ children, className }: { children: React.ReactNode; 
   return (
     <div
       ref={ref}
+      data-keep-place=""
       className={cn(
         // `relative`: a tick box's own hidden input is positioned, and without
         // this it is placed against the page, which then scrolls to reach it.

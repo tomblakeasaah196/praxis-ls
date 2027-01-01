@@ -30,6 +30,7 @@
  * silently never appears in the chrome.
  */
 import { pageShell } from "@/lib/layout";
+import { BACK } from "@/lib/page-place";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { navT, sectionT, tv } from "@/lib/i18n";
@@ -220,7 +221,7 @@ export function HubCrumb({ area, to }: { area: string; to?: string }) {
       </Link>{" "}
       ›{" "}
       {to && canOpen(to) ? (
-        <Link to={to} className="transition-colors hover:text-primary-ink">
+        <Link to={to} state={BACK} className="transition-colors hover:text-primary-ink">
           {name}
         </Link>
       ) : (
