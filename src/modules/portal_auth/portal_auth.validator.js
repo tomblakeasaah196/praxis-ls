@@ -285,6 +285,7 @@ const schemas = {
   // and never instead of one; the shared definition (`@praxis/shared`
   // quotation.decline).
   quotationDecline: require("@praxis/shared").quotation.decline,
+  quotationShipment: require("@praxis/shared").shipmentStart.answers,
   // Signing — the public signing page's shape exactly, and like it STRICT with
   // no email field: the address a code goes to is the one on file, never one
   // the signer supplies (guide §6.3). The name and role are the signer's own
@@ -358,7 +359,7 @@ module.exports = {
   auditorStart: mw("auditorStart"), auditorSend: mw("auditorSend"),
   chatSend: mw("chatSend"), chatRead: mw("chatRead"), staffChatSend: mw("staffChatSend"), staffChatRead: mw("staffChatRead"),
   offerSignComplete: mw("offerSignComplete"),
-  quotationDecline: mw("quotationDecline"),
+  quotationDecline: mw("quotationDecline"), quotationShipment: mw("quotationShipment"),
   notifySettings: mw("notifySettings"), pushSubscribe: mw("pushSubscribe"), pushUnsubscribe: mw("pushUnsubscribe"),
   onboardingToggle: mwParams("onboardingToggle"),
   isPushService,

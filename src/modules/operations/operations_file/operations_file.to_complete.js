@@ -25,13 +25,26 @@ async function clientName(client, clientId) {
   return rows[0] ? rows[0].name : null;
 }
 
-/** One line per thing missing, in both languages. */
-const missing = (left) => [
+/** The client was asked where the goods leave from as they accepted, and did not know yet (OPS-13). */
+async function clientDoesNotKnow(client, dossierId) {
+  const { rows } = await client.query(
+    "SELECT 1 FROM quote_request WHERE dossier_id = $1 AND (shipment_start ->> 'origin_unknown')::boolean LIMIT 1", [dossierId],
+  );
+  return rows.length > 0;
+}
+
+/** One line per thing missing, in both languages. `unknown`: the client has said they do not know the port of departure yet. */
+const missing = (left, { unknown = false } = {}) => [
   ...left.to_pin.map((f) => ({
     en: ["Pin on the map", `${f.label_en} (${f.value})`],
     fr: ["Placer sur la carte", `${f.label_fr || f.label_en} (${f.value})`],
   })),
-  ...left.to_fill.map((f) => ({ en: ["Fill in", f.label_en], fr: ["Renseigner", f.label_fr || f.label_en] })),
+  ...left.to_fill.map((f) => (f.is_origin && unknown
+    ? {
+      en: ["Fill in", `${f.label_en} (the client does not know it yet)`],
+      fr: ["Renseigner", `${f.label_fr || f.label_en} (le client ne le sait pas encore)`],
+    }
+    : { en: ["Fill in", f.label_en], fr: ["Renseigner", f.label_fr || f.label_en] })),
 ];
 
 /** The file has just been opened by a win: ask for what is missing on it. */
@@ -58,7 +71,8 @@ async function settle(client, { file, actor = {} }) {
     const of = { ...TASK, entityId: file.dossier_id, actor };
     if (file.status === "CANCELLED") return await teamTasks.closeFor(client, { ...of, how: "CLOSED", status: "CANCELLED" });
     const left = isTerminal(file.status) ? { to_pin: [], to_fill: [] } : await details.leftOn(client, { file });
-    const lines = missing(left);
+    const unknown = left.to_fill.some((f) => f.is_origin) && (await clientDoesNotKnow(client, file.dossier_id));
+    const lines = missing(left, { unknown });
     if (!lines.length) return await teamTasks.closeFor(client, { ...of, how: isTerminal(file.status) ? "CLOSED" : "FILE_COMPLETE" });
     await teamTasks.restate(client, task, { ...(task.auto_facts || {}), lines });
     return null;

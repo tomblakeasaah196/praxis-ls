@@ -45,6 +45,7 @@ const events = require("../quotation/quotation.events");
 const quotationService = require("../quotation/quotation.service");
 const quotationDocument = require("../quotation/quotation.document");
 const { tokenHash } = require("../quotation/quotation.send");
+const shipmentStart = require("../../sales/quote_request/quote_request.shipment-start");
 const { signingKit, declineReasons, chosenReason, langOf } = require("../../portal/portal_signing");
 const { coarseUserAgent } = require("../../../services/signatures/mask");
 const { signingReady } = require("../../../services/signatures/tokens");
@@ -215,6 +216,7 @@ async function open(c, { token, language = null, ip = null, ua = "", html = true
   await record(c, row, "VIEW", { ip, ua });
   const data = rendered.data || {};
   const reply = await answering(c, row, lang);
+  const settled = ["ACCEPTED", "CONVERTED"].includes(row.status);
   return {
     quotation: {
       doc_number: row.doc_number || null,
@@ -234,7 +236,9 @@ async function open(c, { token, language = null, ip = null, ua = "", html = true
     language: lang,
     languages: rules.languagesOf(row),
     html: rendered.html,
-    signature: ["ACCEPTED", "CONVERTED"].includes(row.status) ? await kit().signatureOf(c, row.quotation_id) : null,
+    signature: settled ? await kit().signatureOf(c, row.quotation_id) : null,
+    // Accepted, and nobody knows where the goods leave from: the page asks (OPS-13).
+    asks_origin: settled ? await shipmentStart.originAsked(c, { quoteRequestId: row.quote_request_id, lang: langOf(lang) }) : null,
     ...reply,
   };
 }
@@ -311,8 +315,9 @@ async function confirmAccept(c, { token, fullName, role = null, ip = null, lang 
 }
 
 /**
- * The optional shipment answers after accepting (E2E-37): the cargo ready date
- * and the pickup and delivery contacts. Only on an accepted quotation, and
+ * The optional shipment answers after accepting (E2E-37): the cargo ready date,
+ * the pickup and delivery contacts, and where the goods leave from when nobody
+ * knows it (OPS-13). Only on an accepted quotation, and
  * only onto the request it answers; the file takes them when it opens (or at
  * once, when it is already open). A quotation with no request has no file to
  * fill, and says so rather than pretending.
@@ -323,7 +328,7 @@ async function shipment(c, { token, answers }) {
     throw new AppError("QUOTATION_NOT_ACCEPTED", "Accept the quotation first", 409, { status: row.status });
   }
   if (!row.quote_request_id) return { saved: false };
-  const out = await require("../../sales/quote_request/quote_request.shipment-start").save(c, {
+  const out = await shipmentStart.save(c, {
     quoteRequestId: row.quote_request_id, answers,
   });
   await audit(c, {

@@ -209,6 +209,7 @@ router.get("/client/quotations/:id", portalAuth("CLIENT"), OPS, pc.quotation);
 router.get("/client/quotations/:id/pdf", portalAuth("CLIENT"), OPS, pc.quotationPdf);
 router.post("/client/quotations/:id/decline", portalAuth("CLIENT"), OPS, v.quotationDecline, pc.quotationDecline);
 router.post("/client/quotations/:id/accept", portalAuth("CLIENT"), OPS, signLimiter, v.empty, pc.quotationAccept);
+router.post("/client/quotations/:id/shipment", portalAuth("CLIENT"), OPS, v.quotationShipment, pc.quotationShipment);
 router.post("/client/quotations/:id/sign", portalAuth("CLIENT"), OPS, signLimiter, v.empty, pc.quotationSignStart);
 router.post("/client/quotations/:id/sign/resend", portalAuth("CLIENT"), OPS, signLimiter, v.empty, pc.quotationSignResend);
 router.post("/client/quotations/:id/sign/complete", portalAuth("CLIENT"), OPS, signLimiter, v.offerSignComplete, pc.quotationSignComplete);
