@@ -137,15 +137,15 @@ export function cleanLines(lines: QLine[]) {
 }
 
 /** Copy a link, or say how to when the browser will not. */
-export function useCopy() {
+export function useCopy(what: "link" | "notes" = "link") {
   const toast = useToast();
-  return async (url: string) => {
+  return async (text: string) => {
     try {
-      await navigator.clipboard.writeText(url);
-      toast.success(tr("Link copied"));
+      await navigator.clipboard.writeText(text);
+      toast.success(what === "notes" ? tr("Notes copied") : tr("Link copied"));
     } catch {
-      /* @silent:storage: a browser that refuses the clipboard still shows the link to select */
-      toast.info(tr("Select the link and copy it"));
+      /* @silent:storage: a browser that refuses the clipboard still shows the text to select */
+      toast.info(what === "notes" ? tr("Select the notes and copy them") : tr("Select the link and copy it"));
     }
   };
 }
