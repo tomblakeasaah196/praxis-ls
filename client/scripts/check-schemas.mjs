@@ -261,6 +261,12 @@ const ALLOW_LOCAL_SCHEMA = {
     + "document are `@praxis/shared` fileClosing.advance / "
     + "fileClosing.stageDocument. Templates, stages, the promised date and the "
     + "public details have never been shared and are still declared here.",
+  "src/modules/hr/hr_contract/hr_contract.validator.js":
+    "Partly migrated (MAI-40). What the sender chose at the top of the email "
+    + "window (From, the conversation, the copies, the subject) is "
+    + "`@praxis/shared` emailWindow.choice, the same for every window that "
+    + "writes to somebody outside. The contract's own shapes (terms, clauses, "
+    + "templates, signing) have never been shared and are still declared here.",
   "src/modules/portal_auth/portal_auth.validator.js":
     "Partly migrated (meeting 6, PR 2). The portal's quote request and its "
     + "document upload are `@praxis/shared` quoteRequest.portalCreate / "

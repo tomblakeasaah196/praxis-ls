@@ -2759,6 +2759,19 @@ export declare namespace filePaper {
   ): S[];
 }
 
+/** What a sender chose at the top of a record's email window (schemas/email-window.js). */
+export type EmailChoice = {
+  from_connection_id?: string | null;
+  conversation_id?: string | null;
+  cc?: string[];
+  bcc?: string[];
+  subject?: string;
+};
+export declare namespace emailWindow {
+  const address: z.ZodType<string, unknown>;
+  const choice: z.ZodType<EmailChoice, unknown>;
+}
+
 /** The supporting bills of a final invoice (schemas/invoice-package.js). */
 export type InvoiceBillInput = { dictionary_item_id: string; doc_id: string; amount?: number | null; note?: string | null };
 export type InvoiceBillUploadInput = { dictionary_item_id: string; amount?: number | null; note?: string | null };

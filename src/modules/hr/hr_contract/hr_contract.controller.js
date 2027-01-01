@@ -14,6 +14,8 @@ const { KIND_KEYS } = require("./library");
 const signatureRepo = require("../../vault/document_signature/document_signature.repo");
 const signingProof = require("../../vault/document_signature/signing-proof.service");
 const mySignature = require("../../vault/my_signature/my_signature.service");
+const emailWindow = require("../../mail/mail/email-window");
+const { sendContext } = require("../../operations/_shared/paper-request");
 const templateSvc = require("../../documents/template/template.service");
 const { logger } = require("../../../config/logger");
 
@@ -181,7 +183,8 @@ module.exports = {
 
   /** What the "Send for Signature" question shows before anything is sent (PEO-13, 27, 39). */
   sendOptions: asyncHandler(async (req, res) => {
-    const data = await req.tenantDb((c) => require("./hr_contract.send").sendOptions(c, req.params.id));
+    const ctx = await sendContext(req);
+    const data = await req.tenantDb((c) => require("./hr_contract.send").sendOptions(c, req.params.id, ctx));
     if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
     res.json({ data });
   }),
@@ -194,12 +197,16 @@ module.exports = {
   sendToSign: asyncHandler(async (req, res) => {
     const { dispatcher } = require("../../vault/signature_request/signature_request.controller");
     const sending = require("./hr_contract.send");
+    const choice = req.body.mail || null;
+    const ctx = await sendContext(req);
+    // Asked before the earlier link is replaced: a mailbox that is no longer theirs costs the person nothing.
+    const into = await emailWindow.chosen({ ctx, choice });
     const data = await req.tenantDb(async (c) => {
       await c.query("BEGIN");
       try {
         const out = await sending.sendToSign(c, {
           id: req.params.id, actor: actorOf(req), email: req.body.email || null, message: req.body.message || null,
-          sendEmail: dispatcher(req, c), language: (req.body && req.body.lang) || "fr",
+          sendEmail: dispatcher(req, c, choice ? { ctx, choice, into } : null), language: (req.body && req.body.lang) || "fr",
           origin: origin(req), env: req.env || "live",
         });
         await c.query("COMMIT");

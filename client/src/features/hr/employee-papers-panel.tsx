@@ -21,6 +21,7 @@
  * missing one. The single Add Document button sits beside Request Documents.
  */
 import * as React from "react";
+import { emailWindow } from "@shared";
 import { tr, tv } from "@/lib/i18n";
 import { testNoEmailTitle, testSendsNoEmail } from "@/lib/test-mail";
 import { errMsg, useResource } from "@/lib/use-resource";
@@ -35,8 +36,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DateField } from "@/components/ui/date-field";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
-import { ErrorState } from "@/components/ui/states";
+import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { usePrompt } from "@/components/ui/use-prompt";
+import { Sending } from "@/components/mail/email-sender";
+import { EmailWindowFields } from "@/components/mail/email-window";
+import { useEmailWindow } from "@/components/mail/use-email-window";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { PAPERS_STATE_LABEL, PAPERS_STATE_TONE } from "./employee-papers-model";
@@ -378,18 +382,27 @@ export function EmployeePapersPanel({
   );
 }
 
-/** Pick the papers to ask for. The ones missing or lapsing come ticked. */
-function RequestDialog({
-  employeeId,
-  papers,
-  onClose,
-  onSent,
-}: {
+type RequestProps = {
   employeeId: string;
   papers: api.EmployeePapers;
   onClose: () => void;
   onSent: (out: api.PapersRequestResult) => void;
-}) {
+};
+
+/** Request Documents, once the server has said from where and to whom. */
+function RequestDialog(props: RequestProps) {
+  const options = useResource(() => api.papersRequestOptions(props.employeeId), [props.employeeId], { fresh: true });
+  if (options.data) return <RequestForm {...props} options={options.data} />;
+  return (
+    <Dialog open onClose={props.onClose} size="lg" title={tr("Request Documents")}>
+      {options.error ? <ErrorState message={options.error} /> : <LoadingRow label={tr("Loading…")} />}
+    </Dialog>
+  );
+}
+
+/** Pick the papers to ask for. The ones missing or lapsing come ticked. */
+function RequestForm({ employeeId, papers, options, onClose, onSent }: RequestProps & { options: api.PapersRequestOptions }) {
+  const email = useEmailWindow({ opening: options, to: options.to });
   const types = useResource(() => api.employeeDocumentTypes(), []);
   const open = new Set(
     papers.requests.filter((r) => r.status === "OPEN" || r.status === "SUBMITTED" || r.status === "REJECTED").map((r) => r.document_type_id),
@@ -417,13 +430,22 @@ function RequestDialog({
   }
 
   async function send() {
-    setBusy(true);
     setError(null);
+    const { to, cc, bcc } = email.people.addresses();
+    // With no address on file they get the link by chat, so an empty To is an
+    // answer there. Where there is one it would leave for the address just
+    // removed, and people in copy would be dropped without a word.
+    const emailed = Boolean(to || options.to || cc.length || bcc);
+    const mail = emailed ? email.choice() : undefined;
+    if (mail === null) return;
+    if (emailed && !emailWindow.address.safeParse(to).success) return email.setErrors({ to: tr("Enter a valid email address.") });
+    setBusy(true);
     try {
       const out = await api.requestEmployeePapers(employeeId, {
         document_type_ids: [...picked],
         note: note.trim() || null,
         due_on: dueOn || null,
+        ...(emailed ? { to, mail } : {}),
       });
       onSent(out);
     } catch (e) {
@@ -437,6 +459,8 @@ function RequestDialog({
     <Dialog
       open
       onClose={onClose}
+      dismissible={!busy}
+      size="lg"
       title={tr("Request Documents")}
       description={tr(
         "They receive a secure link to send a photo or scan of each document, with no account needed. What they send lands in their Documents tab for you to check.",
@@ -453,7 +477,7 @@ function RequestDialog({
       }
     >
       <div className="space-y-4">
-        {papers.email ? null : (
+        {options.to ? null : (
           <Callout tone="warn">{tr("No email address on file. You will get a link to send them by chat.")}</Callout>
         )}
         <fieldset className="space-y-1">
@@ -478,10 +502,12 @@ function RequestDialog({
         <Field label={tr("Send By")}>
           <DateField value={dueOn} onChange={setDueOn} min={new Date().toISOString().slice(0, 10)} />
         </Field>
+        <EmailWindowFields email={email} refs={`employee:${employeeId}`} to={options.to ? true : "optional"} disabled={busy} />
         <Field label={tr("Message")}>
           <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={tr("Optional")} />
         </Field>
         {error && <ErrorState message={error} />}
+        <Sending on={busy} />
       </div>
     </Dialog>
   );

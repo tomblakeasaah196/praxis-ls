@@ -105,6 +105,9 @@ function answerTo(last, mailbox) {
 /** The records named in a query, "lead:…,client:…"; anything else in it is left out. */
 const refsOf = (value) => String(value || "").split(",").map((r) => r.trim()).filter((r) => /^[a-z_]{2,40}:[\w-]{1,64}$/.test(r)).slice(0, 5);
 
+/** The people named in a query, for a record no conversation is linked to: an employee, an auditor. */
+const addressesOf = (value) => String(value || "").split(",").map((a) => a.trim()).filter((a) => /^[^\s@,]+@[^\s@,]+$/.test(a)).slice(0, 5);
+
 /**
  * `refs` are the record's own (`client:…`, `dossier:…`), `addresses` its people's.
  * With a mailbox chosen and nothing of this record in it, its latest are offered:
@@ -191,7 +194,7 @@ async function send(mail, { actor, into, message, entityRef = null, sendPoint, e
   // same email is kept on that key, and this must not write over it.
   const draft = await outbox.saveDraft(mail, actor, {
     email_connection_id: connectionId, email_thread_id: threadId,
-    to_address: [message.to], cc_address: message.cc || [], bcc_address: message.bcc || [], subject,
+    to_address: [].concat(message.to), cc_address: message.cc || [], bcc_address: message.bcc || [], subject,
   });
   const clearDraft = () => outbox.discardDraft(mail, actor, draft.email_draft_id).catch((e) => {
     if (e && e.code === "NOT_FOUND") return;
@@ -226,4 +229,4 @@ async function send(mail, { actor, into, message, entityRef = null, sendPoint, e
   return { suppressed: env !== "live" };
 }
 
-module.exports = { find, one, suggested, open, send, refsOf };
+module.exports = { find, one, suggested, open, send, refsOf, addressesOf };

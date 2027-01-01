@@ -264,6 +264,13 @@ async function senderOf(client, entityRef, tenantName = "") {
   };
 }
 
+/** The subject the request to sign leaves under, for a window that shows it before. */
+async function signingSubject(client, { docType, entityRef, language }) {
+  const { number, brand } = await senderOf(client, entityRef);
+  const lang = language === "fr" ? "fr" : "en";
+  return subjectOf({ doc: labelOf({ doc_type: docType }, lang), docNumber: number, ask: "SIGN", lang, brand });
+}
+
 /**
  * "Here is your code."
  *
@@ -325,7 +332,14 @@ function otpEmail({ party, request, code, tenantName, language, docNumber = null
 /** Send, through the tenant's documents identity, into the send log. */
 // `entityId`: the entity on the document, so the mail leaves from its sender
 // and signs with its letterhead (E2E-26), not another entity of the group.
-function send(client, { to, subject, html, text, entityRef, documentVaultId = null, sendPoint, env = "live", entityId = null }) {
+// `window`: what a sender chose in the email window (`ctx`, `choice`, `into`).
+function send(client, { to, subject, html, text, entityRef, documentVaultId = null, sendPoint, env = "live", entityId = null, window = null }) {
+  if (window) {
+    return require("../../mail/mail/email-window").post(client, {
+      ...window, sendPoint, entityId, email: { to, subject, html, text },
+      through: { purpose: "DOCUMENTS", moduleKey: "MOD-64", entityRef, documentVaultId, env },
+    }, { email: emailService });
+  }
   return emailService.send(client, {
     to, subject, html, text,
     entityId,
@@ -405,4 +419,4 @@ function copyRefusedEmail({ party, request, reason, url, tenantName, language, b
   }, { brand, company: who });
 }
 
-module.exports = { standardMessage, signingLinkEmail, otpEmail, reminderEmail, copyRefusedEmail, send, aboutDocument, fixedLanguage, writtenIn, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };
+module.exports = { standardMessage, signingSubject, signingLinkEmail, otpEmail, reminderEmail, copyRefusedEmail, send, aboutDocument, fixedLanguage, writtenIn, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };

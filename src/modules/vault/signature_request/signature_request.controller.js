@@ -26,8 +26,11 @@ const origin = (req) =>
  * stays free of HTTP. Injected rather than imported inside the service for the
  * same reason `pdf.renderAndStore` takes a `render`: a chain test must be able
  * to advance without a transport.
+ *
+ * `window` is what the sender chose at the top of the email window: the
+ * mailbox, the people in copy, the conversation (mail/email-window.js).
  */
-const dispatcher = (req, client) => async ({ party, request, token, language }) => {
+const dispatcher = (req, client, window = null) => async ({ party, request, token, language }) => {
   const url = await signUrl(client, token, { origin: origin(req), env: req.env || "live" });
   const from = await mail.senderOf(client, request.entity_ref, (req.tenant && req.tenant.name) || "");
   const { subject, html, text } = mail.signingLinkEmail({
@@ -36,7 +39,7 @@ const dispatcher = (req, client) => async ({ party, request, token, language }) 
   await mail.send(client, {
     to: party.email, subject, html, text,
     entityRef: request.entity_ref, sendPoint: "signature.request",
-    env: req.env || "live", entityId: from.entityId,
+    env: req.env || "live", entityId: from.entityId, window,
   });
 };
 

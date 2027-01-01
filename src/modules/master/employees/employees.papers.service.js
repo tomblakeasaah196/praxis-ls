@@ -40,9 +40,12 @@ const { systemMailHtml, systemMailText } = require("../../../services/mail-layou
 const { mailBrand } = require("../../../services/mail-brand");
 const paperLanguage = require("../../../services/documents/paper-language");
 const { languageOf } = require("../../../shared/notifications/mail/language");
+const emailWindow = require("../../mail/mail/email-window");
 
 const MODULE = events.MODULE;
 const ref = (id) => `employee:${id}`;
+/** The send point these emails leave from. */
+const ASKED = "employee.documents_requested";
 
 /** A link is good for this long past its due date (or past today when none). */
 const LINK_DAYS = 30;
@@ -255,9 +258,11 @@ async function mintLink(client, { employeeId, dueOn = null, createdBy = null, or
 
 /**
  * Ask a person for one or more papers. Returns the requests, the link (for
- * HR to copy into a chat) and whether it was emailed.
+ * HR to copy into a chat) and whether it was emailed. `to`, `choice` and `ctx`
+ * are the email window's (mail/email-window.js): without them it goes to the
+ * address on file, from the company's.
  */
-async function requestDocuments(client, { employeeId, documentTypeIds = [], note = null, dueOn = null, origin = null, actor = {} }, deps = {}) {
+async function requestDocuments(client, { employeeId, documentTypeIds = [], note = null, dueOn = null, origin = null, actor = {}, to = null, choice = null, ctx = null }, deps = {}) {
   const person = await repo.person(client, employeeId);
   if (!person) throw notFound();
   if (person.status === "TERMINATED") {
@@ -274,6 +279,8 @@ async function requestDocuments(client, { employeeId, documentTypeIds = [], note
       throw new AppError("ALREADY_REQUESTED", `${t.name} has already been requested from this person`, 409, { document_type_ids: [id] });
     }
   }
+  // Asked before anything is saved: a mailbox that is no longer theirs asks nobody.
+  const into = await emailWindow.chosen({ ctx, choice });
   const createdBy = await resolveActorId(client, actor.user_id);
   const cleanNote = note && String(note).trim() ? String(note).trim().slice(0, 1000) : null;
   const link = await atomically(client, async () => {
@@ -287,14 +294,29 @@ async function requestDocuments(client, { employeeId, documentTypeIds = [], note
     entityRef: ref(employeeId), after: { document_types: ids.map((id) => types.get(id).code), due_on: dueOn || null },
   });
   const names = ids.map((id) => types.get(id).name);
-  const emailed = await sendAsk(client, { person, names, note: cleanNote, dueOn, link: link.url, kind: "ask", actorUserId: actor.user_id || null }, deps);
+  const emailed = await sendAsk(client, { person, names, note: cleanNote, dueOn, link: link.url, kind: "ask", actorUserId: actor.user_id || null, to, choice, into, ctx }, deps);
   await syncQuietly(client, employeeId);
   const all = await repo.requests(client, employeeId, { openOnly: true });
   return {
     requests: all.filter((r) => ids.includes(r.document_type_id)).map(requestView),
     link_url: link.url,
     link_expires_at: link.expires_at,
-    emailed_to: emailed ? person.email : null,
+    emailed_to: emailed ? to || person.email : null,
+  };
+}
+
+/** What the Request Documents window opens on: their address, the standard subject, and From. */
+async function requestOptions(client, { employeeId, ctx }) {
+  const person = await repo.person(client, employeeId);
+  if (!person) throw notFound();
+  const lang = await writesIn(client, person);
+  const { subject } = compose({ lang, name: person.full_name, names: [], kind: "ask" });
+  return {
+    to: person.email || "",
+    subject,
+    ...(await emailWindow.opening(client, {
+      ctx, sendPoint: ASKED, entityId: person.entity_id || null, file: ref(employeeId), addresses: [person.email].filter(Boolean),
+    })),
   };
 }
 
@@ -612,19 +634,19 @@ const writesIn = async (client, person) =>
   || (person.default_language === "en" ? "en" : "fr");
 
 /** Email the person. Returns true when it went. Never throws: HR still has the link to copy. */
-async function sendAsk(client, { person, names, note, dueOn, link, kind, actorUserId = null }, deps = {}) {
-  if (!person || !person.email || !link) return false;
-  const email = deps.email || require("../../../services/email.service");
+async function sendAsk(client, { person, names, note, dueOn, link, kind, actorUserId = null, to = null, choice = null, into = null, ctx = null }, deps = {}) {
+  const address = to || (person && person.email);
+  if (!address || !link) return false;
   const lang = await writesIn(client, person);
   const brand = await mailBrand(client);
   const { subject, html, text } = compose({ lang, name: person.full_name, employer: person.employer_name, names, note, dueOn, link, kind, brand });
   try {
-    const sent = await email.send(client, {
-      to: person.email, subject, html, text, purpose: "NOTIFICATIONS", moduleKey: MODULE,
-      sendPoint: "employee.documents_requested", entityId: person.entity_id || null,
-      entityRef: ref(person.employee_id), actorUserId, language: lang,
-    });
-    return !(sent && sent.suppressed);
+    const sent = await emailWindow.post(client, {
+      ctx, choice, into, sendPoint: ASKED, entityId: person.entity_id || null,
+      email: { to: address, subject, html, text },
+      through: { purpose: "NOTIFICATIONS", moduleKey: MODULE, entityRef: ref(person.employee_id), actorUserId, language: lang },
+    }, deps);
+    return !sent.suppressed;
   } catch (err) {
     logger.warn({ err: err && err.message, employeeId: person.employee_id }, "[employees] documents request email not sent; HR can copy the link instead");
     return false;
@@ -682,7 +704,7 @@ const stateCounts = (client) => repo.stateCounts(client);
 
 module.exports = {
   LINK_DAYS, REMIND_EVERY_DAYS, MAX_REMINDERS, UPLOAD_MAX_BYTES, hashToken,
-  sync, syncAll, syncQuietly, settings, saveSettings, papers, requestDocuments, newLink, cancelRequest,
+  sync, syncAll, syncQuietly, settings, saveSettings, papers, requestDocuments, requestOptions, newLink, cancelRequest,
   reviewDocument, mergeDoubles, publicView, publicUpload, receive, compose, sendAsk, morning, stateCounts,
   UPLOAD_TYPES, MY_DOCUMENTS_URL,
 };

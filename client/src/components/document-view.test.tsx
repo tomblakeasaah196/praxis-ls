@@ -119,7 +119,10 @@ beforeEach(() => {
   getView.mockReset();
   getPdf.mockReset();
   sendToSign.mockReset();
-  sendOptions.mockReset().mockResolvedValue({ external_signing: true, addresses: [{ email: "awa@example.com", where: ["WORK"] }] });
+  sendOptions.mockReset().mockResolvedValue({
+    external_signing: true, addresses: [{ email: "awa@example.com", where: ["WORK"] }],
+    subject: "Employment contract // To sign", from: { mailboxes: [], company: "hr@example.com", selected: null }, conversation: null,
+  });
   HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 });
 afterEach(async () => { await i18n.changeLanguage("en"); });
@@ -400,7 +403,7 @@ describe("Send", () => {
     const ask = await screen.findByRole("dialog", { name: "Send the contract to sign?" });
     expect(await within(ask).findByText("awa@example.com")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Send" }));
-    await waitFor(() => expect(sendToSign).toHaveBeenCalledWith("abc", { email: "awa@example.com" }));
+    await waitFor(() => expect(sendToSign).toHaveBeenCalledWith("abc", { email: "awa@example.com", message: null, mail: {} }));
   });
 
   it("an invoice opens the composer with a human file name and no dash in its note", async () => {

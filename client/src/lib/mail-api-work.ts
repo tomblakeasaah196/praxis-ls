@@ -678,6 +678,11 @@ export async function downloadCertifiedCopy(threadId: string, c: CertifiedCopy) 
   await tenantDownload(`/mail/threads/${threadId}/certified-copies/${c.email_certified_copy_id}/download`, certifiedCopyFilename(c));
 }
 
-/** Where the conversations a new email can be attached to are read; the records named, "client:…,lead:…", come first. */
-export const conversationsPath = (refs = "") =>
-  refs ? `/mail/conversations?ref=${encodeURIComponent(refs)}` : "/mail/conversations";
+/** Where the conversations a new email can be attached to are read; the records named, "client:…,lead:…", and the people in `people` come first. */
+export const conversationsPath = (refs = "", people: string[] = []) => {
+  const about = new URLSearchParams();
+  if (refs) about.set("ref", refs);
+  if (people.length) about.set("with", people.join(","));
+  const asked = about.toString();
+  return asked ? `/mail/conversations?${asked}` : "/mail/conversations";
+};

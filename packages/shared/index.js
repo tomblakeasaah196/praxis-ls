@@ -78,6 +78,7 @@ const clientApplication = require("./schemas/client-application");
 const treasuryTransfer = require("./schemas/treasury-transfer");
 const quotation = require("./schemas/quotation");
 const filePaper = require("./schemas/file-paper");
+const emailWindow = require("./schemas/email-window");
 const invoicePackage = require("./schemas/invoice-package");
 const fileClosing = require("./schemas/file-closing");
 const lateMilestones = require("./rules/late-milestones");
@@ -373,6 +374,8 @@ exports.quotation = quotation;
 // The papers of an operations file that go to the client (MOD-30, MOD-32):
 // approved, then sent from their own page.
 exports.filePaper = filePaper;
+// From, the conversation and the people in copy of every other email window (MAI-40).
+exports.emailWindow = emailWindow;
 // The supporting bills of a final invoice and the package a client is sent
 // (BIL-05): shared because the page refuses exactly what the API refuses.
 exports.invoicePackage = invoicePackage;

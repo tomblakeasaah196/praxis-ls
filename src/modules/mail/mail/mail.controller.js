@@ -282,7 +282,8 @@ module.exports = {
   /** What "Attach to an Existing Conversation" lists: the mailbox in From, the record's own first (MAIL-1). */
   conversations: asyncHandler(async (req, res) => res.json({
     data: await req.identityDb((c) => recordConversations.find(c, {
-      actor: actor(req), q: req.query.q || null, connectionId: req.query.mailbox || null, refs: recordConversations.refsOf(req.query.ref),
+      actor: actor(req), q: req.query.q || null, connectionId: req.query.mailbox || null,
+      refs: recordConversations.refsOf(req.query.ref), addresses: recordConversations.addressesOf(req.query.with),
     })),
   })),
 
