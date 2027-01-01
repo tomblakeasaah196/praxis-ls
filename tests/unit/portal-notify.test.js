@@ -304,6 +304,7 @@ function deliveryDb({ people, waiting, unread = {}, told = false, claim = () => 
     manuallySent: async () => new Set(),
     quoteRequests: async () => [],
     emailedPackages: async () => new Map(emailed.map(([invoiceId, ...readers]) => [invoiceId, new Set(readers)])),
+    emailedRequests: async () => new Map(),
   });
   return { marked, released };
 }
@@ -455,6 +456,20 @@ describe("everything else, batched", () => {
     expect(asked).toEqual([[INV]]);
     expect(mockEmails.map((m) => m.to)).toEqual(["fin@acme.cm"]);
     expect(mockPushes.map((p) => p.portal_user_id).sort()).toEqual(["pu-1", "pu-3"]);
+  });
+
+  test("and so for something they were just asked for by email: the portal does not write to them again (MAI-40)", async () => {
+    const ASKED = "99999999-9999-4999-8999-999999999999";
+    const waiting = [{ outbox_id: 31, event_key: "client_request.created", item_ref: `client_request:${ASKED}` }];
+    deliveryDb({ people: [MARIE, { ...FIN, scope: "ALL" }], waiting: { push: waiting, email: waiting } });
+    Object.assign(mockDb, {
+      // What `repo.requests` reads for the requests still open.
+      requests: async (_c, { ids }) => (ids.includes(ASKED) ? [{ client_request_id: ASKED, kind: "DOCUMENT", title: "Packing list", status: "OPEN" }] : []),
+      emailedRequests: async (_c, ids) => new Map([[ids[0], new Set(["marie@acme.cm"])]]),
+    });
+    await notify.deliver(null, { tenant: TENANT, clientId: CLIENT, topic: "REQUESTS", thread: null, stage: "both" });
+    expect(mockEmails.map((m) => m.to)).toEqual(["fin@acme.cm"]);
+    expect(mockPushes).toHaveLength(2);
   });
 
   test("the rest of a batch still reaches whoever was emailed the package", async () => {

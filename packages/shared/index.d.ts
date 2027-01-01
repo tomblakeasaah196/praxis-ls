@@ -443,6 +443,12 @@ export declare namespace clientPortal {
   const documentRequests: z.ZodType<
     { items: DocumentRequestItem[]; note?: string; due_on?: string }, { items: DocumentRequestItem[]; note?: string | null; due_on?: string | null }
   >;
+  /** "Ask the Client". */
+  type AskClient = {
+    client_id: string; dossier_id?: string | null; kind: "DOCUMENT" | "INFO"; doc_type_code?: string | null;
+    title?: string | null; note?: string | null; due_on?: string | null; to?: string; mail?: EmailChoice;
+  };
+  const askClient: z.ZodObject<Record<keyof AskClient, z.ZodTypeAny>> & z.ZodType<AskClient, unknown>;
   type AcceptDocument = { issued_on?: string; expires_on?: string; issuing_authority?: string };
   const acceptDocument: z.ZodType<AcceptDocument, Record<string, string | null | undefined>>;
   const reviewRequest: z.ZodType<

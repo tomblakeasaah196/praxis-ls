@@ -249,7 +249,7 @@ async function manuallySent(client, { email, ids }) {
 
 async function requests(client, { clientId, ids }) {
   const { rows } = await client.query(
-    `SELECT r.client_request_id, r.kind, r.title, r.status, r.due_on, r.review_note, r.dossier_id,
+    `SELECT r.client_request_id, r.kind, r.title, r.note, r.status, r.due_on, r.review_note, r.dossier_id,
             d.ref AS dossier_ref,
             COALESCE(dt.name_en, pt.name) AS doc_type_en, COALESCE(dt.name_fr, pt.name) AS doc_type_fr
        FROM client_request r
@@ -452,6 +452,27 @@ async function claimManual(client, { clientId, email, messageId, requestKey, sen
   return rows[0] ? rows[0].sent_id : null;
 }
 
+/** They hold these requests in an email somebody sent them by hand. */
+async function claimRequests(client, { clientId, requestIds, emails }) {
+  await client.query(
+    `INSERT INTO portal_notify_sent (client_id, subject_email, channel, topic, dedupe_key)
+     SELECT $1, e, 'EMAIL', 'REQUESTS', 'asked:' || r FROM unnest($2::text[]) r CROSS JOIN unnest($3::text[]) e
+     ON CONFLICT (subject_email, channel, dedupe_key) DO NOTHING`,
+    [clientId, requestIds, emails],
+  );
+}
+
+/** Who holds each request already: `{ client_request_id: Set(email) }`. */
+async function emailedRequests(client, requestIds) {
+  if (!requestIds.length) return new Map();
+  const { rows } = await client.query(
+    `SELECT substr(dedupe_key, 7) AS id, array_agg(lower(subject_email::text)) AS emails FROM portal_notify_sent
+      WHERE channel = 'EMAIL' AND topic = 'REQUESTS' AND dedupe_key = ANY($1::text[]) GROUP BY dedupe_key`,
+    [requestIds.map((id) => `asked:${id}`)],
+  );
+  return new Map(rows.map((r) => [r.id, new Set(r.emails)]));
+}
+
 /** Who has just received each invoice with its bills by email: the last one sent, `{ invoice_id: Set(email) }`. */
 async function emailedPackages(client, invoiceIds) {
   if (!invoiceIds.length) return new Map();
@@ -464,6 +485,7 @@ async function emailedPackages(client, invoiceIds) {
 }
 
 module.exports = {
+  claimRequests, emailedRequests,
   emailedPackages,
   quoteRequests, manuallySent, reachList, messageOutbox, threadEmails, threadCursors, teamMessage, claimManual,
   setting, saveSetting, rememberLanguage,

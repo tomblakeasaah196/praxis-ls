@@ -9,6 +9,7 @@
  */
 "use strict";
 const service = require("./portal_client.service");
+const asking = require("./portal_ask.service");
 const bundles = require("./invoice_bundle.service");
 const chat = require("./portal_chat.service");
 const quotations = require("./portal_quotation.service");
@@ -634,11 +635,19 @@ module.exports = {
     const lookup = await portalNames(req, rows.map((r) => ({ email: r.answered_by_email })));
     res.json({ data: rows.map((r) => ({ ...r, answered_by_name: lookup({ email: r.answered_by_email }) })) });
   }),
+  staffAskOptions: asyncHandler(async (req, res) => {
+    const send = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => asking.options(c, { clientId: staffClientId(req), send })) });
+  }),
   staffCreateRequest: asyncHandler(async (req, res) => {
     const b = req.body;
+    const window = await windowOf(req);
     res.status(201).json({
       data: await req.tenantDb((c) =>
-        service.createRequest(c, {
+        asking.ask(c, {
+          to: b.to || null,
+          window,
+          tenant: req.tenant,
           clientId: b.client_id,
           dossierId: b.dossier_id || null,
           kind: b.kind,

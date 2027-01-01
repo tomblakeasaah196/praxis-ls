@@ -12,6 +12,8 @@
  *                     of those a type REQUIRES is `acceptFieldsFor` below — the
  *                     Accept dialog asks for exactly those, and the API refuses
  *                     an accept without them, from the one rule.
+ *   askClient         "Ask the Client": one document or one question, by email
+ *                     and in the portal at once.
  *   messageEmail      "Send by email" on a team message: who it goes to, and a
  *                     key that makes a double click or a retry send once.
  *
@@ -46,6 +48,25 @@ const documentRequests = z
       .max(20, "Ask for at most 20 documents at once."),
     note: boundedText(2000),
     due_on: optionalDate,
+  })
+  .strict();
+
+/**
+ * POST /portal/client-requests, "Ask the Client": a document (from the
+ * dictionary, or described) or a question, about one shipment or none. `to` and
+ * `mail` are the email's; the window always names somebody.
+ */
+const askClient = z
+  .object({
+    client_id: uuid,
+    dossier_id: uuid.optional().nullable(),
+    kind: z.enum(["DOCUMENT", "INFO"]),
+    doc_type_code: z.string().trim().max(60).optional().nullable(),
+    title: z.string().trim().max(200).optional().nullable(),
+    note: z.string().trim().max(2000).optional().nullable(),
+    due_on: optionalDate.nullable(),
+    to: z.string().trim().min(1, "Enter an email address to send it to.").pipe(emailWindow.address).optional(),
+    mail: emailWindow.choice.optional(),
   })
   .strict();
 
@@ -117,4 +138,5 @@ exports.acceptDocument = acceptDocument;
 exports.reviewRequest = reviewRequest;
 exports.acceptFieldsFor = acceptFieldsFor;
 exports.missingAcceptFields = missingAcceptFields;
+exports.askClient = askClient;
 exports.messageEmail = messageEmail;

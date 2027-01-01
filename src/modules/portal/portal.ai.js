@@ -2,12 +2,12 @@
 const service = require("./portal.service");
 const quoteForm = require("./portal_quote_form.service");
 const clientPortalService = require("./portal_client.service");
+const asking = require("./portal_ask.service");
 const bundles = require("./invoice_bundle.service");
 const chat = require("./portal_chat.service");
 const notify = require("./portal_notify.service");
 const admin = require("./portal_admin.service");
 const validator = require("./portal.validator");
-const { schemas: portalSchemas } = require("../portal_auth/portal_auth.validator");
 const { z } = require("zod");
 const { clientPortal } = require("@praxis/shared");
 const { asks, idFrom, word } = require("../../services/ai/read-facts");
@@ -19,6 +19,7 @@ const A_THREAD = /^(general|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 // their paths. One definition of a valid Accept or "Request from client".
 const aiReviewRequest = clientPortal.reviewRequest.extend({ client_request_id: z.string().guid() });
 const aiRequestDocuments = clientPortal.documentRequests.extend({ client_id: z.string().guid() });
+const aiAskClient = clientPortal.askClient.omit({ to: true, mail: true });
 // "Send by email" (D8): the key that makes a retry send once is the
 // assistant's to pass, or minted for this one call.
 const aiMessageEmail = clientPortal.messageEmail.omit({ mail: true }).extend({ message_id: z.string().guid(), request_key: z.string().guid().optional() });
@@ -51,7 +52,7 @@ module.exports = {
   ],
   writes: [
     { key: "grant_portal_access", service: (c, p, actor) => service.grantAccess(c, { portal: p.portal, subjectEmail: p.subject_email, clientId: p.client_id, expiresAt: p.expires_at, accessScope: p.access_scope, isClientAdmin: p.is_client_admin, actor }), schema: validator.schemas.grant, permission: { module: "MOD-67", action: "edit" }, confirm: true, describe: "Grant portal access: portal CLIENT (client_id required; a client grant can be limited to OPERATIONS or BILLING) or AUDITOR (expires_at required, a future date: an auditor reads the full Audit Log, read-only, until then)." },
-    { key: "request_client_document", service: (c, p, actor) => clientPortalService.createRequest(c, { clientId: p.client_id, dossierId: p.dossier_id || null, kind: p.kind, docTypeCode: p.doc_type_code || null, title: p.title || null, note: p.note || null, dueOn: p.due_on || null, actor }), schema: portalSchemas.staffCreateRequest, permission: { module: "MOD-29", action: "edit" }, confirm: true, describe: "Ask a client, in their portal, for a document (by document type) or a piece of information, optionally for one shipment and by a due date." },
+    { key: "request_client_document", service: (c, p, actor) => asking.ask(c, { clientId: p.client_id, dossierId: p.dossier_id || null, kind: p.kind, docTypeCode: p.doc_type_code || null, title: p.title || null, note: p.note || null, dueOn: p.due_on || null, actor }), schema: aiAskClient, permission: { module: "MOD-29", action: "edit" }, confirm: true, describe: "Ask a client, in their portal, for a document (by document type) or a piece of information, optionally for one shipment and by a due date. Refused when nobody at the client uses the portal yet: it is then asked by email, from the client's Portal tab." },
     { key: "review_client_request", service: (c, p, actor) => clientPortalService.reviewRequest(c, { requestId: p.client_request_id, decision: p.decision, note: p.note || null, document: p.document || null, actor }), schema: aiReviewRequest, permission: { module: "MOD-29", action: "edit" }, confirm: true, describe: "Accept or reject (with the reason the client reads) what a client sent for a request, or cancel the request. Accepting a client-level KYC document files it on the Client 360 as VERIFIED under its document type and re-runs compliance; when the type requires them, pass document.expires_on (YYYY-MM-DD) and/or document.issuing_authority (list_client_requests shows accept_fields per request)." },
     { key: "request_client_documents", service: (c, p, actor) => clientPortalService.requestDocuments(c, { clientId: p.client_id, items: p.items, note: p.note || null, dueOn: p.due_on || null, mustReach: true, actor }), schema: aiRequestDocuments, permission: { module: "MOD-29", action: "edit" }, confirm: true, describe: "Ask a client, in their portal, for one or more KYC documents by client document type (items: [{document_type_id}] from the client document types, or [{other: 'description'}] for one with no type). One request per type; a type already requested is refused. The people who use the portal are told by email and push; when nobody at the client does yet (client_notification_reach), nothing is requested and it is refused: a person then asks by email, with Request from Client on the client's Documents tab." },
     { key: "confirm_payment_proof", service: (c, p, actor) => clientPortalService.confirmProof(c, { proofId: p.payment_proof_id, treasuryAccountId: p.treasury_account_id || null, actor }), schema: validator.schemas.aiConfirmProof, permission: { module: "MOD-52", action: "create" }, confirm: true, describe: "Confirm a client's proof of payment; when it names invoices a DRAFT receipt is created for finance to post." },
