@@ -16,6 +16,7 @@
 const { nested } = require("./nested-transaction");
 const { noBrowser } = require("./no-browser");
 const { settled, explained } = require("./settled-file");
+const { listedSignatory } = require("./listed-signatory");
 const paper = require("../../helpers/printed-paper");
 
 const today = new Date().toISOString().slice(0, 10);
@@ -74,7 +75,7 @@ function clientPapers() {
   const quote = async (data) => (await svc.quotations.createDraft(c, { data: { entity_id: ENTITY, valid_until: later, lines: [line({ unit_cost: 0 })], ...data }, actor })).quotation_id;
   async function send(id) {
     await c.query("UPDATE quotation SET approval_state = 'APPROVED' WHERE quotation_id = $1 AND status = 'DRAFT'", [id]);
-    await svc.sending.send(c, { id, input: { to: "buyer@client.test", subject: "Your quotation", message: "Here it is.", follow_up: false }, actor, origin: "https://tenant.test", env: "live" });
+    await svc.sending.send(c, { id, input: { to: "buyer@client.test", subject: "Your quotation", message: "Here it is.", follow_up: false, signatory: listedSignatory() }, actor, origin: "https://tenant.test", env: "live" });
   }
   const draftInvoice = async (file, over) => (await svc.invoices.createDraft(c, { entityId: ENTITY, clientId: file.clientId, dossierId: file.dossierId, lines: [line(over)], actor })).invoice_id;
   async function invoiced(file, over) {

@@ -70,6 +70,16 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     /**
+     * Vite's own list, with Chrome and Edge at 91 instead of 87 and 88, and it
+     * turns nobody away: every `?.` was being rewritten into a longer form for
+     * Chrome 87 to 90, which have read `?.` since 80. What they got wrong is a
+     * call that spreads its arguments behind one (`fn?.(...args)`) when there is
+     * no `fn`: here only i18next writes two, on a translator it always has by
+     * then. 2.6 kB less over the site, and every page is lighter (1/1/2027).
+     */
+    target: ["es2020", "edge91", "firefox78", "chrome91", "safari14"],
+    cssTarget: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
+    /**
      * NOT the default "assets", and this is load-bearing.
      *
      * On the tenant host this app is mounted under path prefixes (see the note on
