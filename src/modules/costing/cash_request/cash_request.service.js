@@ -1915,6 +1915,11 @@ async function closeBalance(client, { id, reason = null, actor = {}, inTransacti
  * receipts, so theirs is the acknowledgement worth recording. Paying an
  * external beneficiary is the SPEND, and it is evidenced at justification.
  *
+ * IN THE APP, THEY SAY IT THEMSELVES (1 January 2027). Whoever paid could press
+ * the button in their place: the receipt then named the payer as the one who
+ * got the cash, and carried the payer's seal twice. Nobody else may now, the CEO
+ * included. For somebody who is away there is the signed paper copy (WET_SCAN).
+ *
  * Idempotent by refusal rather than by overwrite: re-acknowledging would move
  * the timestamp of a fact that already happened.
  */
@@ -1928,10 +1933,20 @@ async function acknowledgeReceipt(client, { id, paymentId, ackKind = "IN_APP", r
       received_at: payment.received_at,
     });
   }
+  const onPaper = ackKind === "WET_SCAN";
+  if (!onPaper && !sameUser(payment.receiver_user_id, actor.user_id)) {
+    throw new AppError(
+      "NOT_YOURS_TO_ACKNOWLEDGE",
+      payment.receiver_name
+        ? `Only the person who got this money can acknowledge it: ${payment.receiver_name}.`
+        : "Nothing says who got this money, so nobody can acknowledge it here.",
+      403,
+    );
+  }
   const updated = await repo.updatePayment(client, paymentId, {
     // DATA 2.4 — as everywhere else: an id from LIVE beside SANDBOX data raises
     // 23503, and losing an attribution beats losing the acknowledgement.
-    received_by: await resolveActorId(client, receivedBy || actor.user_id),
+    received_by: await resolveActorId(client, (onPaper && receivedBy) || actor.user_id),
     received_at: new Date().toISOString(),
     received_ack_kind: ackKind,
   });
@@ -1945,15 +1960,13 @@ async function acknowledgeReceipt(client, { id, paymentId, ackKind = "IN_APP", r
    * true. The `allowsWet` ceiling and the PRINT_SIGN card in the tenant menu
    * are how that path is served instead.
    */
-  if (ackKind !== "WET_SCAN") {
+  if (!onPaper) {
     await seal(client, {
       entityRef: receiptRef(paymentId), docType: "CASH_PAYMENT_RECEIPT", recordId: paymentId,
       signReason: RECEIPT_SEAL,
       // The seal is the RECEIVER's, so it must be their session that signs it.
       // `signInternal` takes identity from the actor and nothing from a body
-      // (its rule 1), which is exactly why `receivedBy` cannot be used here:
-      // acknowledging on somebody else's behalf records the delegation, and
-      // must not forge their signature.
+      // (its rule 1), which is why nobody else gets this far.
       actor,
     });
   }

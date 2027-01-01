@@ -117,6 +117,8 @@ type NewMessageProps = {
   title?: string;
   to?: string[];
   cc?: string[];
+  /** Said beside Cc, where people in copy can do more than read: see the composer. */
+  copiesHint?: string;
   subject?: string | null;
   /** The record's number, "ACME-SQ-2026-0012: ", that whatever is typed follows. */
   subjectPrefix?: string;
@@ -233,6 +235,7 @@ function MessageForm({
   onDiscarded,
   to = [],
   cc = [],
+  copiesHint,
   subject = null,
   subjectPrefix = "",
   bodyText = null,
@@ -297,6 +300,7 @@ function MessageForm({
             replyToMessageId={draft?.reply_to_message_id || null}
             initialTo={to}
             initialCc={cc}
+            copiesHint={copiesHint}
             initialSubject={subject}
             subjectPrefix={subjectPrefix}
             initialBodyText={bodyText}

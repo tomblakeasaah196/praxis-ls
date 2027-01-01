@@ -20,16 +20,17 @@
 const repo = require("./costing.version.repo");
 const costings = require("./costing.repo");
 const events = require("./costing.events");
-const { computeCosting, toXaf, snapshotLines, diffLines, markLines, planLineWrites } = require("./costing.rules");
-const { rounding: { round } } = require("@praxis/shared");
+const { computeCosting, toXaf, snapshotLines, diffLines, markLines, listChanges, sinceRefused, planLineWrites } = require("./costing.rules");
 const executor = require("../../../services/workflow/executor");
 const decisions = require("../../../services/workflow/decisions");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
+const { guarded } = require("../../../shared/db/savepoint");
 const { assertOffered } = require("../../../shared/finance/retired-charges");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { AppError } = require("../../../utils/errors");
+const { logger } = require("../../../config/logger");
 
 /** costing.service requires this file, so it is reached when it is needed. */
 const sheet = () => require("./costing.service");
@@ -177,9 +178,6 @@ async function describe(client, costing, lines, decimals) {
   if (!v) return null;
   const next = await costings.describeLines(client, await linesToWrite(client, v));
   const marked = markLines(lines, next, decimals);
-  const diff = diffLines(snapshotLines(lines, decimals), next, decimals);
-  const kind = (k) => marked.lines.filter((l) => l.change && l.change.kind === k);
-  const brief = (l) => snapshotLines([l], decimals)[0];
   return {
     costing_version_id: v.costing_version_id,
     reason: v.reason,
@@ -189,14 +187,63 @@ async function describe(client, costing, lines, decimals) {
     totals: computeCosting(next, decimals),
     lines: marked.lines,
     dropped: marked.dropped.map((l) => l.costing_line_id),
-    ...diff,
-    added: kind("ADDED").map((l) => ({ ...brief(l), delta: brief(l).amount })),
-    changed: kind("CHANGED").map((l) => ({
-      ...brief(l), was_qty: l.change.was.qty, was_unit_cost: l.change.was.unit_cost, was_amount: l.change.was.amount,
-      delta: round(brief(l).amount - l.change.was.amount, decimals),
-    })),
-    removed: marked.dropped.map((l) => ({ ...brief(l), delta: -brief(l).amount })),
-    unchanged_count: marked.lines.filter((l) => !l.change).length,
+    ...diffLines(snapshotLines(lines, decimals), next, decimals),
+    ...listChanges(marked, decimals),
+  };
+}
+
+/* ── The costing itself, sent back and sent again (16643, CST-39) ─────────── */
+
+/** A costing waiting for its approver: the only time anybody asks what was corrected. */
+const WAITS = new Set(["SUBMITTED_FOR_VALIDATION", "SUBMITTED_FOR_APPROVAL"]);
+
+/**
+ * Keep a costing as its approver refuses it, before its author writes over it.
+ * The refusal stands without it: a sheet that could not be kept is logged, and
+ * nobody is told later what changed in it.
+ */
+async function keepRefused(client, { costing, reason = null, actor = {} }) {
+  try {
+    await guarded(client, async () => {
+      const decimals = await decimalsOf(client, costing.currency);
+      const lines = await costings.listLines(client, costing.costing_id);
+      await repo.insert(client, {
+        costing_id: costing.costing_id,
+        status: "REJECTED",
+        sent_back: true,
+        reason: reason || "",
+        lines: JSON.stringify(keptLines(lines, decimals)),
+        currency: costing.currency,
+        exchange_rate_to_xaf: costing.exchange_rate_to_xaf,
+        remarks: costing.remarks,
+        total_ht: costing.total_ht,
+        total_vat: costing.total_vat,
+        total_ttc: costing.total_ttc,
+        total_ttc_xaf: costing.total_ttc_xaf,
+        decided_by: await resolveActorId(client, actor.user_id),
+        decided_at: new Date().toISOString(),
+      });
+    });
+  } catch (err) {
+    logger.error({ err, costing_id: costing.costing_id }, "[costing] the refused costing could not be kept; its approver will not be told what changed in it");
+  }
+}
+
+/**
+ * What changed in a costing since its approver refused it, and why they did: for
+ * its page and for the Review window, so both say one thing. Null unless it was
+ * sent again and waits, and null when the refused one was not kept.
+ */
+async function sinceRefusal(client, costing, { lines = null } = {}) {
+  if (!costing || !WAITS.has(costing.status)) return null;
+  const refused = await repo.lastRefused(client, costing.costing_id);
+  if (!refused) return null;
+  const now = { ...costing, lines: lines || (await costings.listLines(client, costing.costing_id)) };
+  return {
+    reason: refused.reason || null,
+    by_name: refused.decided_by_name || null,
+    at: refused.decided_at,
+    ...sinceRefused(refused, now, await decimalsOf(client, costing.currency)),
   };
 }
 
@@ -212,4 +259,4 @@ function roundsInForce(row, tasks) {
 }
 
 module.exports = {
-  roundStart, roundsInForce, propose, decide, describe, lock: repo.lock, waiting: repo.waiting, lastApproved: repo.lastApproved, assertApproved };
+  roundStart, roundsInForce, propose, decide, describe, keepRefused, sinceRefusal, lock: repo.lock, waiting: repo.waiting, lastApproved: repo.lastApproved, assertApproved };

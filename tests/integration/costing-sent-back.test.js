@@ -189,6 +189,88 @@ d("a costing sent back by its approver (real Postgres)", () => {
     expect(await papers().facts(c, "COSTING", id)).toMatchObject({ signed: false, version: 2, earlier: [{ version_no: 1 }] });
   }));
 
+  /* ── Sent again: what the approver reads the second time (CST-39) ───────── */
+
+  const line = (label, price, more = {}) => ({ label, qty: 1, unit_cost: price, is_disbursement: false, ...more });
+  const REFUSED = [line("Haulage", 500000), line("Escort", 20000), line("Port dues", 100000, { is_disbursement: true })];
+  /** A costing of these lines, refused with its reason and back in its author's hands. */
+  async function refusedOnce(lines = REFUSED) {
+    const { id } = await submitted();
+    await move(id, "REJECT", boss, { reason: "Not these lines." });
+    await costings.updateDraft(c, { id, lines, patch: { remarks: "Two trucks" }, actor: officer });
+    await move(id, "SUBMIT_APPROVAL");
+    await move(id, "REJECT", boss, { reason: WHY });
+    return id;
+  }
+  /** What the Review window is given of it. */
+  const inReview = (id) => require("../../src/modules/workflow/approval-changes").correctedOf(c, ref(id));
+
+  test("sent again, it says what changed since it was refused, why it was, and both totals", () => isolated(async () => {
+    const id = await refusedOnce();
+    // While it is corrected, nobody is asked anything.
+    expect((await sheet(id)).since_refusal).toBeNull();
+    await costings.updateDraft(c, {
+      id, actor: officer,
+      lines: [line("Haulage", 350000), line("Port dues", 100000, { is_disbursement: true, upstream_vat_rate_percent: 19.25 }), line("Toll", 15000)],
+    });
+    await move(id, "SUBMIT_APPROVAL");
+
+    const { since_refusal: since } = await sheet(id);
+    expect(since).toMatchObject({
+      reason: WHY, by_name: `approver ${tag}`, at: expect.anything(), has_changes: true,
+      // The planned cost: what is paid for the client counts with its supplier's VAT.
+      total: { from: 620000, to: 484250 },
+      currency: "XAF", was_currency: null, rate: null, remarks: false, unchanged_count: 0,
+      added: [{ label: "Toll", amount: 15000 }],
+      removed: [{ label: "Escort", amount: 20000 }],
+    });
+    expect(since.changed.map((l) => [l.label, l.was.amount, l.is.amount, l.was.supplier_vat, l.is.supplier_vat])).toEqual([
+      ["Haulage", 500000, 350000, 0, 0],
+      ["Port dues", 100000, 100000, 0, 19250],
+    ]);
+    // The Review window reads the same one.
+    expect(await inReview(id)).toEqual(since);
+
+    // Decided, there is nothing left to compare.
+    await move(id, "APPROVE", boss);
+    expect((await sheet(id)).since_refusal).toBeNull();
+    expect(await inReview(id)).toBeNull();
+    // Nor does a correction after the approval go back to what was refused before it.
+    await costings.unlockTransition(c, { id, action: "REQUEST_UNLOCK", reason: "The carrier changed its rate", actor: officer });
+    await costings.unlockTransition(c, { id, action: "UNLOCK", actor: boss });
+    await move(id, "SUBMIT_APPROVAL");
+    expect((await sheet(id)).since_refusal).toBeNull();
+  }));
+
+  test("sent again without a change, it says so; the remarks alone are one", () => isolated(async () => {
+    const id = await refusedOnce();
+    await raw.query("SAVEPOINT as_it_was");
+    await costings.updateDraft(c, { id, lines: REFUSED, actor: officer });
+    await move(id, "SUBMIT_APPROVAL");
+    expect((await sheet(id)).since_refusal).toMatchObject({ reason: WHY, has_changes: false, total: { from: 620000, to: 620000 }, added: [], changed: [], removed: [], unchanged_count: 3 });
+    await raw.query("ROLLBACK TO SAVEPOINT as_it_was");
+    await costings.updateDraft(c, { id, patch: { remarks: "Two trucks, as the client asked" }, actor: officer });
+    await move(id, "SUBMIT_APPROVAL");
+    expect((await sheet(id)).since_refusal).toMatchObject({ has_changes: true, remarks: true, changed: [] });
+  }));
+
+  test("one refused before it was kept says nothing, and a sheet that cannot be kept is refused all the same", () => isolated(async () => {
+    const versions = require("../../src/modules/costing/costing/costing.version.repo");
+    const { id } = await submitted();
+    const keep = jest.spyOn(versions, "insert").mockImplementation((client) => client.query("SELECT 1 / 0"));
+    try {
+      await move(id, "REJECT", boss, { reason: WHY });
+      expect(keep).toHaveBeenCalled();
+    } finally {
+      keep.mockRestore();
+    }
+    expect(await sheet(id)).toMatchObject({ status: "DRAFT", sent_back: { reason: WHY } });
+    await costings.updateDraft(c, { id, lines: haulage(350000), actor: officer });
+    await move(id, "SUBMIT_APPROVAL");
+    expect((await sheet(id)).since_refusal).toBeNull();
+    expect(await inReview(id)).toBeNull();
+  }));
+
   test("one decision is one bell: in person for whoever submitted, as news for a colleague", () => isolated(async () => {
     await chainOn("costing.submitted");
     const { id } = await submitted();

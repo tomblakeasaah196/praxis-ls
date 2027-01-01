@@ -12,6 +12,8 @@ export type ComposeSeed = {
   subject: string;
   bodyHtml: string;
   language: "en" | "fr";
+  /** Said beside Cc: the email carries a link whoever reads it can use. */
+  copiesHint?: string;
 };
 
 /** Open the composer on a filled template. One instance per page. */
@@ -24,6 +26,7 @@ export function useComposer(candidateId: string, onSent?: () => void) {
       onSent={onSent}
       title={tr("Email the Candidate")}
       to={seed.to}
+      copiesHint={seed.copiesHint}
       subject={seed.subject}
       bodyHtml={seed.bodyHtml}
       entityRef={`applicant:${candidateId}`}
@@ -31,8 +34,8 @@ export function useComposer(candidateId: string, onSent?: () => void) {
     />
   ) : null;
   return {
-    open: (email: api.FilledEmail) =>
-      setSeed({ to: email.to ? [email.to] : [], subject: email.subject, bodyHtml: email.body_html, language: email.language }),
+    open: (email: api.FilledEmail, more: Pick<ComposeSeed, "copiesHint"> = {}) =>
+      setSeed({ to: email.to ? [email.to] : [], subject: email.subject, bodyHtml: email.body_html, language: email.language, ...more }),
     element,
   };
 }

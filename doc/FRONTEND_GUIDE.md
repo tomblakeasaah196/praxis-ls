@@ -251,7 +251,9 @@ the rule below to it.
 5. **Back finds the list as it was left.** The search, the filters and the page are in the address
    (`?q=`, `?status=`, `?list_page=`), written in place, so they are not steps of the back arrow. The
    "← Orders" link of `<Record360Page>` goes there too; a page with its own link uses
-   `useListAsLeft(basePath)`.
+   `useListAsLeft(basePath)` and gives the link `state={BACK}` (`lib/page-place.ts`). Nothing else is
+   needed for the place on the page: `<KeepPlace>` in the shell puts every page gone back to where it was
+   left, and opens any other at its top, so a page never scrolls `<main>` to 0 itself.
 6. **New opens the new record**: hand the saved record to `openRecord`.
 7. **The page is registered for ⌘K with its French title**, and so is the record (§10.4).
 

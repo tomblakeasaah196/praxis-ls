@@ -782,10 +782,13 @@ async function sendBack(client, { before, actor = {}, reason = null, viaChain = 
     if (!viaChain) await decisions.open(client, { entityRef, moduleKey: events.MODULE, label: "Costing approval", notify: false });
     await decisions.settle(client, entityRef, { approved: false, actor, note: reason, notifyRequester: !viaChain });
     const last = returnsOf(await repo.approvalTrail(client, id)).pop();
-    await endSigned(client, id, { actor, reason: (last && last.reason) || reason });
+    const why = reason || (last && last.reason);
+    // Kept as it was refused: the approver is told what was corrected when it comes back (16643).
+    await version.keepRefused(client, { costing: before, reason: why, actor });
+    await endSigned(client, id, { actor, reason: why });
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.statusChange("REJECTED"), moduleKey: events.MODULE,
-      entityRef, before, after: { ...row, reason: (last && last.reason) || reason },
+      entityRef, before, after: { ...row, reason: why },
     });
     return row;
   });
@@ -1149,7 +1152,11 @@ async function get(client, id, { lang = "en" } = {}) {
   // 15872: the approved sheet, and the version that would take its place. Whose
   // answer either waits for is `approval`, which the controller adds: it depends
   // on who is reading.
-  Object.assign(costing, { next_version: await version.describe(client, costing, lines, decimals) });
+  Object.assign(costing, {
+    next_version: await version.describe(client, costing, lines, decimals),
+    // CST-39: what its author corrected, while the costing they sent again waits.
+    since_refusal: await version.sinceRefusal(client, costing, { lines }),
+  });
   Object.assign(costing, await decided(client, costing));
   costing.containers = costing.dossier_id
     ? await repo.containerTypesOnFile(client, costing.dossier_id)

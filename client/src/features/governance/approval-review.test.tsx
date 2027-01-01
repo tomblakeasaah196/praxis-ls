@@ -160,6 +160,25 @@ describe("Review: what is shown", () => {
     expect(screen.getByText("Wrong regime")).toBeInTheDocument();
   });
 
+  it("says what was corrected in a costing sent again, under why it was refused (CST-39)", async () => {
+    const refused = { by: "Brice Ekwalla", at: "2026-12-28", note: "Last year's rate" };
+    const line = { key: "k", label: "Haulage", qty: 1, unit_cost: 350000, is_disbursement: false, amount: 350000, was_amount: 500000, delta: -150000 };
+    const figures = { qty: 1, unit_cost: 350000, amount: 350000, supplier_vat: 0, is_disbursement: false };
+    const corrected = {
+      by_name: "Brice Ekwalla", at: "2026-12-28", reason: "Last year's rate", has_changes: true, currency: "XAF", was_currency: null, rate: null, remarks: false,
+      total: { from: 500000, to: 350000 }, added: [], removed: [], unchanged_count: 2,
+      changed: [{ ...line, was: { ...figures, unit_cost: 500000, amount: 500000 }, is: figures }],
+    };
+    tasks.t1 = task("t1", { entity_ref: "costing:c1", paper: { doc_type: "COSTING", id: "c1" }, refused, corrected });
+    open("t1");
+    const title = await screen.findByText("Changed Since It Was Refused");
+    expect(screen.getByText("Last year's rate").compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const box = title.closest("section")!;
+    expect(box).toHaveTextContent(/Planned Cost500,000 XAF → 350,000 XAF/);
+    expect(within(box).getByRole("listitem")).toHaveTextContent("ChangedHaulage500,000 XAF → 350,000 XAF-150,000 XAF");
+    expect(box).toHaveTextContent("2 lines unchanged");
+  });
+
   it("does not ask for a paper the reader may not open, and says so", async () => {
     tasks.t1 = task("t1", { paper: null, paper_hidden: true, entity_facts: { who: "Probe SARL", amount: 5000, currency: "XAF" } });
     open("t1");

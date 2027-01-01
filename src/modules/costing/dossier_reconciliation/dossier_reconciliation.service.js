@@ -887,11 +887,14 @@ async function settlePreview(client, { dossierId, returned = {} }) {
   }
   const owed = [...held.values()];
   const names = await repo.userNames(client, owed.map((h) => h.holder_user_id));
+  const left = rules.notInBooks(lines);
   const open = lines.reduce((s, l) => s + l.outstanding, 0) - owed.reduce((s, h) => s + h.amount, 0);
   return {
     currency,
     held: owed.map((h) => ({ ...h, holder_name: names.get(h.holder_user_id) || null })),
     unheld: Math.max(0, rules.round2(open)),
+    spent_above_cash: left.spent_above_cash,
+    spent_unpaid: left.spent_unpaid,
   };
 }
 

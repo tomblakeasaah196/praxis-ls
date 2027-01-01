@@ -25,6 +25,7 @@
  * </Field>
  */
 import * as React from "react";
+import { AccessLink } from "@/components/ui/access-link";
 import { SearchSelect, type Row } from "@/components/ui/search-select";
 import type { Vehicle } from "@/lib/fleet-api";
 import { num } from "@/lib/format";
@@ -62,6 +63,8 @@ export type Register<T> = {
   under?: (row: T) => string;
   /** The rows it offers, where its list cannot say it: a row left out is never one the reader could pick. */
   keep?: (row: T) => boolean;
+  /** Where only some of the register is offered: which, and the page that changes it. */
+  only?: { says: () => string; page: string; open: () => string };
   label: () => string;
   placeholder: () => string;
 };
@@ -77,7 +80,7 @@ export function RecordSelect<T extends Row>({
   without,
   ...field
 }: SelectProps<T> & { of: Register<T> }) {
-  const { under, keep } = of;
+  const { under, keep, only } = of;
   return (
     <SearchSelect
       path={of.path}
@@ -97,6 +100,15 @@ export function RecordSelect<T extends Row>({
         ))
       }
       filter={(r) => of.id(r as T) !== without && (!keep || keep(r as T))}
+      noMatch={only && `${tr("No matches.")} ${only.says()}`}
+      // Beside the form, and not in its place: what is typed there stays.
+      noMatchLink={
+        only && (
+          <AccessLink to={only.page} target="_blank" rel="noopener" className="inline-block text-primary-ink underline underline-offset-2">
+            {only.open()}
+          </AccessLink>
+        )
+      }
       onSelect={(r) => onChange({ id: of.id(r as T), name: of.name(r as T) }, r as T)}
       onClear={clearable ? () => onChange(null, null) : undefined}
       id={field.id}
@@ -122,6 +134,11 @@ const USABLE_SUPPLIERS: Register<Supplier> = {
   path: "/suppliers?usable=1",
   id: (s) => s.supplier_id,
   name: (s) => s.name || "",
+  only: {
+    says: () => tr("Only suppliers who are active, verified and approved are listed."),
+    page: "/master/suppliers",
+    open: () => tr("Go to Suppliers"),
+  },
   label: () => tr("Supplier"),
   placeholder: () => tr("Search suppliers…"),
 };

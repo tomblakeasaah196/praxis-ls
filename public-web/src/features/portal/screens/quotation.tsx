@@ -26,10 +26,6 @@ import {
   portalQuotation,
   portalQuotationPdf,
   portalQuotationAccept,
-  portalQuotationDecline,
-  portalQuotationSignStart,
-  portalQuotationSignResend,
-  portalQuotationSignComplete,
   portalQuotationShipment,
   type QuotationLine,
 } from "@/lib/portal-api";
@@ -41,15 +37,8 @@ import { OriginQuestion } from "@/components/ui/origin-question";
 import { usePageChrome, useOpenChat, useSummary } from "../shell/portal-shell";
 import { IconDisc, Pill, ErrorCard, Shimmer, SkeletonCards, useLoad, useToast, errorText, Busy, ConfirmSheet, RouteLine } from "../ui/kit";
 import { QuoteIcon, CheckCircleIcon, DownloadIcon, CheckIcon, ChatIcon, ChevronLeftIcon, CloseIcon } from "../ui/icons";
-import { SignSheet, DeclineSheet, SignedCard, type OfferAnswerApi } from "./offer-answer";
+import { SignSheet, DeclineSheet, SignedCard } from "./offer-answer";
 import { OFFER_TONE } from "./offers";
-
-const QUOTATION_ANSWER: OfferAnswerApi = {
-  signStart: portalQuotationSignStart,
-  signResend: portalQuotationSignResend,
-  signComplete: portalQuotationSignComplete,
-  decline: portalQuotationDecline,
-};
 
 export function QuotationPage() {
   const { t } = useTranslation();
@@ -235,33 +224,34 @@ export function QuotationPage() {
         </button>
       ) : null}
 
-      <SignSheet
-        open={signing}
-        api={QUOTATION_ANSWER}
-        id={id}
-        cards={d.signing.cards}
-        title={q.doc_number || q.service || t("portal.offer.quotation")}
-        agree={t("portal.offer.signAgree")}
-        onClose={() => setSigning(false)}
-        onDone={() => {
-          setSigning(false);
-          toast(t("portal.offer.accepted"));
-          answered();
-        }}
-      />
-      <DeclineSheet
-        open={declining}
-        api={QUOTATION_ANSWER}
-        id={id}
-        reasons={d.decline_reasons}
-        sendLabel={t("portal.offer.declineSend")}
-        onClose={() => setDeclining(false)}
-        onDone={() => {
-          setDeclining(false);
-          toast(t("portal.offer.declined"));
-          answered();
-        }}
-      />
+      {signing ? (
+        <SignSheet
+          id={id}
+          cards={d.signing.cards}
+          title={q.doc_number || q.service || t("portal.offer.quotation")}
+          agree={t("portal.offer.signAgree")}
+          onClose={() => setSigning(false)}
+          onDone={() => {
+            setSigning(false);
+            toast(t("portal.offer.accepted"));
+            answered();
+          }}
+        />
+      ) : null}
+      {declining ? (
+        <DeclineSheet
+          id={id}
+          coded={d.signing.available}
+          reasons={d.decline_reasons}
+          sendLabel={t("portal.offer.declineSend")}
+          onClose={() => setDeclining(false)}
+          onDone={() => {
+            setDeclining(false);
+            toast(t("portal.offer.declined"));
+            answered();
+          }}
+        />
+      ) : null}
       <ConfirmSheet
         open={confirming}
         title={t("portal.offer.acceptTitle")}

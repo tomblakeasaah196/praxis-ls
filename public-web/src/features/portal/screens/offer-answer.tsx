@@ -5,7 +5,8 @@
  * the page reads as the document and these as the two answers.
  *
  *   · DECLINE, with a reason from a short list (sales reads one vocabulary
- *     wherever a client said no) and a line of their own if they want;
+ *     wherever a client said no) and a line of their own if they want, and the
+ *     same name and code as accepting takes (SIG-30);
  *   · ACCEPT AND SIGN: a code to the email on file, then a stamp with their
  *     name or a signature drawn with a finger. That is an e-signature the
  *     tenant's verification portal can answer for (the signature programme,
@@ -16,7 +17,17 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import type { OfferSignature, Signer, SigningStart, SignCard, DeclineReason } from "@/lib/portal-api";
+import {
+  portalQuotationSignStart,
+  portalQuotationSignResend,
+  portalQuotationSignComplete,
+  portalQuotationDeclineStart,
+  portalQuotationDecline,
+  type OfferSignature,
+  type SigningStart,
+  type SignCard,
+  type DeclineReason,
+} from "@/lib/portal-api";
 import { getLang } from "@/lib/i18n";
 import { dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -25,22 +36,6 @@ import { Sheet, IconDisc, TextField, TextArea, useToast, errorText, Busy, InfoBu
 import { CheckIcon, CloseIcon, ShieldIcon, MailIcon, RefreshIcon } from "../ui/icons";
 import { CodeInput } from "../ui/code-input";
 import { SignaturePad } from "../ui/signature-pad";
-
-/**
- * How an offer is answered — the four calls behind the sign and decline
- * sheets. The sheets take them as a value, so a test or a second screen can
- * point them elsewhere without the flow drifting.
- */
-export type OfferAnswerApi = {
-  signStart: (id: string, lang: string, who: Signer) => Promise<SigningStart>;
-  signResend: (id: string, lang: string, who: Signer) => Promise<{ otp: SigningStart["otp"] }>;
-  signComplete: (
-    id: string,
-    lang: string,
-    body: { code: string; preset_code: SignCard["preset_code"]; full_name?: string; party_role?: string; mark_image_b64?: string },
-  ) => Promise<unknown>;
-  decline: (id: string, reasonCode: string, note?: string) => Promise<unknown>;
-};
 
 /** "Signed by Marie Nguema, Finance · 28/09/2026", and the code that verifies it. */
 export function SignedCard({ sig }: { sig: OfferSignature }) {
@@ -64,6 +59,52 @@ export function SignedCard({ sig }: { sig: OfferSignature }) {
   );
 }
 
+/** Where the code went, its six boxes, and another one on a press: to sign, and to decline (SIG-30). */
+function CodeStep({ sentTo, code, onCode, busy, onResend }: { sentTo: string; code: string; onCode: (v: string) => void; busy: boolean; onResend: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-4">
+      <div className="flex items-start gap-3">
+        <IconDisc tone="brand" size={40}>
+          <MailIcon size={20} />
+        </IconDisc>
+        <p className="min-w-0 text-[0.95rem] text-foreground">{t("portal.answer.sign.sentTo", { email: sentTo })}</p>
+      </div>
+      <CodeInput value={code} onChange={onCode} disabled={busy} label={t("portal.answer.sign.codeLabel")} />
+      <button type="button" className="pt-btn pt-btn-ghost pt-btn-sm mt-3" onClick={onResend} disabled={busy}>
+        <RefreshIcon size={16} />
+        {t("portal.answer.sign.resend")}
+      </button>
+    </div>
+  );
+}
+
+/* Both sheets are mounted when they are opened, so each opening starts afresh. */
+
+/** One press at a time, and what went wrong with it. `onFail` is for a step that has to come back. */
+function useRun(onFail: (code: string) => void) {
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+    } catch (e) {
+      setError(errorText(e));
+      onFail((e as { code?: string }).code || "");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const says = error ? (
+    <p role="alert" className="mt-4 text-sm font-medium text-[rgb(var(--bad))]">
+      {error}
+    </p>
+  ) : null;
+  return { busy, run, says };
+}
+
 /* ── accept and sign ─────────────────────────────────────────────────────── */
 
 /**
@@ -74,8 +115,6 @@ export function SignedCard({ sig }: { sig: OfferSignature }) {
  * step with the reason.
  */
 export function SignSheet({
-  open,
-  api,
   id,
   cards,
   title,
@@ -83,8 +122,6 @@ export function SignSheet({
   onClose,
   onDone,
 }: {
-  open: boolean;
-  api: OfferAnswerApi;
   id: string;
   cards: SignCard[];
   title: string;
@@ -95,7 +132,6 @@ export function SignSheet({
 }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const portal = usePortal();
   const lang = getLang();
   const [step, setStep] = React.useState(0);
   const [start, setStart] = React.useState<SigningStart | null>(null);
@@ -103,11 +139,16 @@ export function SignSheet({
   const [startedFor, setStartedFor] = React.useState("");
   const [code, setCode] = React.useState("");
   const [card, setCard] = React.useState<SignCard["preset_code"]>("STAMP");
-  const [name, setName] = React.useState("");
+  const [name, setName] = React.useState(usePortal().me.portal_user.full_name || "");
   const [role, setRole] = React.useState("");
   const [mark, setMark] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const { busy, run, says } = useRun((why) => {
+    // A code problem is fixed on the code step.
+    if (/^OTP_/.test(why)) {
+      setCode("");
+      setStep(1);
+    }
+  });
 
   const who = { full_name: name.trim() };
 
@@ -116,50 +157,27 @@ export function SignSheet({
       setStep(1);
       return;
     }
-    setBusy(true);
-    setError(null);
-    try {
-      const s = await api.signStart(id, lang, who);
+    await run(async () => {
+      const s = await portalQuotationSignStart(id, lang, who);
       setStart(s);
       setStartedFor(who.full_name);
       setCode("");
       const first = (s.cards.length ? s.cards : cards)[0];
       if (first) setCard(first.preset_code);
       setStep(1);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
-  React.useEffect(() => {
-    if (!open) return;
-    setStep(0);
-    setStart(null);
-    setCode("");
-    setMark(null);
-    setError(null);
-    setName(portal.me.portal_user.full_name || "");
-    setRole("");
-  }, [open, portal.me.portal_user.full_name]);
-
-  async function resend() {
-    setError(null);
-    try {
-      const r = await api.signResend(id, lang, who);
+  const resend = () =>
+    run(async () => {
+      const r = await portalQuotationSignResend(id, lang, who);
       setStart((s) => (s ? { ...s, otp: r.otp } : s));
       toast(t("portal.answer.sign.resent"));
-    } catch (e) {
-      setError(errorText(e));
-    }
-  }
+    });
 
-  async function sign() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.signComplete(id, lang, {
+  const sign = () =>
+    run(async () => {
+      await portalQuotationSignComplete(id, lang, {
         code,
         preset_code: card,
         full_name: who.full_name,
@@ -167,18 +185,7 @@ export function SignSheet({
         ...(card === "DRAWN" && mark ? { mark_image_b64: mark } : {}),
       });
       onDone();
-    } catch (e) {
-      setError(errorText(e));
-      // A code problem is fixed on the code step.
-      const c = (e as { code?: string }).code || "";
-      if (/^OTP_/.test(c)) {
-        setCode("");
-        setStep(1);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
   const offer = start?.cards.length ? start.cards : cards;
   const ready = [who.full_name.length >= 2, code.length === 6 && !!start, card !== "DRAWN" || !!mark][step];
@@ -186,7 +193,7 @@ export function SignSheet({
 
   return (
     <Sheet
-      open={open}
+      open
       onClose={onClose}
       full
       title={t(["portal.answer.sign.who", "portal.answer.sign.step1", "portal.answer.sign.step2"][step])}
@@ -214,25 +221,7 @@ export function SignSheet({
           <p className="text-sm text-muted-foreground">{t("portal.answer.sign.whoHint")}</p>
         </div>
       ) : step === 1 ? (
-        <div className="mt-4">
-          {start ? (
-            <div className="flex items-start gap-3">
-              <IconDisc tone="brand" size={40}>
-                <MailIcon size={20} />
-              </IconDisc>
-              <p className="min-w-0 text-[0.95rem] text-foreground">{t("portal.answer.sign.sentTo", { email: start.signer.email_masked })}</p>
-            </div>
-          ) : null}
-          {start ? (
-            <>
-              <CodeInput value={code} onChange={setCode} disabled={busy} label={t("portal.answer.sign.codeLabel")} />
-              <button type="button" className="pt-btn pt-btn-ghost pt-btn-sm mt-3" onClick={() => void resend()}>
-                <RefreshIcon size={16} />
-                {t("portal.answer.sign.resend")}
-              </button>
-            </>
-          ) : null}
-        </div>
+        start ? <CodeStep sentTo={start.signer.email_masked} code={code} onCode={setCode} busy={busy} onResend={() => void resend()} /> : null
       ) : (
         <div className="mt-4 grid gap-4">
           {offer.length > 1 ? (
@@ -265,29 +254,24 @@ export function SignSheet({
         </div>
       )}
 
-      {error ? (
-        <p role="alert" className="mt-4 text-sm font-medium text-[rgb(var(--bad))]">
-          {error}
-        </p>
-      ) : null}
+      {says}
     </Sheet>
   );
 }
 
 /* ── decline ─────────────────────────────────────────────────────────────── */
 
+/** Accepting is signing (`coded`), so declining takes the name and the code too (SIG-30). Elsewhere the reason is enough. */
 export function DeclineSheet({
-  open,
-  api,
   id,
+  coded,
   reasons,
   sendLabel,
   onClose,
   onDone,
 }: {
-  open: boolean;
-  api: OfferAnswerApi;
   id: string;
+  coded: boolean;
   reasons: DeclineReason[];
   /** The button, in the document's own words. */
   sendLabel: string;
@@ -295,59 +279,68 @@ export function DeclineSheet({
   onDone: () => void;
 }) {
   const { t } = useTranslation();
+  const lang = getLang();
   const [reason, setReason] = React.useState<string | null>(null);
   const [note, setNote] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [name, setName] = React.useState(usePortal().me.portal_user.full_name || "");
+  const [sentTo, setSentTo] = React.useState("");
+  const [code, setCode] = React.useState("");
+  const { busy, run, says } = useRun(() => setCode(""));
 
-  React.useEffect(() => {
-    if (!open) return;
-    setReason(null);
-    setNote("");
-    setError(null);
-  }, [open]);
-
-  async function send() {
-    if (!reason) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await api.decline(id, reason, note.trim() || undefined);
+  const who = { full_name: name.trim() };
+  const check = () =>
+    run(async () => {
+      setSentTo((await portalQuotationDeclineStart(id, lang, who)).sent_to);
+      setCode("");
+    });
+  const send = () =>
+    run(async () => {
+      await portalQuotationDecline(id, lang, { reason_code: reason || "", note: note.trim() || undefined, ...(coded ? { ...who, code } : {}) });
       onDone();
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
+  const asks = coded && !sentTo;
+  const ready = asks ? !!reason && who.full_name.length >= 2 : coded ? code.length === 6 : !!reason;
 
   return (
     <Sheet
-      open={open}
+      open
       onClose={onClose}
-      title={t("portal.answer.declineTitle")}
+      title={t(sentTo ? "portal.answer.sign.step1" : "portal.answer.declineTitle")}
       footer={
-        <button type="button" className="pt-btn pt-btn-danger pt-btn-block" disabled={!reason || busy} onClick={() => void send()}>
-          <Busy busy={busy}>
-            <CloseIcon size={20} />
-          </Busy>
-          {sendLabel}
-        </button>
+        <div className="flex items-center gap-3">
+          {sentTo ? (
+            <button type="button" className="pt-btn pt-btn-ghost" onClick={() => setSentTo("")} disabled={busy}>
+              {t("portal.common.back")}
+            </button>
+          ) : null}
+          <button type="button" className={cn("pt-btn flex-1", asks ? "pt-btn-primary" : "pt-btn-danger")} disabled={!ready || busy} onClick={() => void (asks ? check() : send())}>
+            <Busy busy={busy}>{asks ? null : <CloseIcon size={20} />}</Busy>
+            {asks ? t("portal.answer.sign.sendCode") : sendLabel}
+          </button>
+        </div>
       }
     >
-      <div className="grid gap-2">
-        {reasons.map((r) => (
-          <button key={r.reason_code} type="button" className={cn("pt-chip justify-start")} aria-pressed={reason === r.reason_code} onClick={() => setReason(r.reason_code)}>
-            {r.label}
-          </button>
-        ))}
-      </div>
-      <TextArea className="mt-4" label={t("portal.answer.declineNote")} value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={400} />
-      {error ? (
-        <p role="alert" className="mt-3 text-sm font-medium text-[rgb(var(--bad))]">
-          {error}
-        </p>
-      ) : null}
+      {sentTo ? (
+        <CodeStep sentTo={sentTo} code={code} onCode={setCode} busy={busy} onResend={() => void check()} />
+      ) : (
+        <>
+          <div className="grid gap-2">
+            {reasons.map((r) => (
+              <button key={r.reason_code} type="button" className={cn("pt-chip justify-start")} aria-pressed={reason === r.reason_code} onClick={() => setReason(r.reason_code)}>
+                {r.label}
+              </button>
+            ))}
+          </div>
+          <TextArea className="mt-4" label={t("portal.answer.declineNote")} value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={400} />
+          {coded ? (
+            <div className="mt-4 grid gap-2">
+              <TextField label={t("portal.answer.sign.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoComplete="name" />
+              <p className="text-sm text-muted-foreground">{t("portal.answer.declineCheck")}</p>
+            </div>
+          ) : null}
+        </>
+      )}
+      {says}
     </Sheet>
   );
 }

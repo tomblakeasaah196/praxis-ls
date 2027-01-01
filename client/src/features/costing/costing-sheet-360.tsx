@@ -69,7 +69,7 @@ import { useDecimalsOf } from "@/lib/use-base-currency";
 import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { useResource, useList } from "@/lib/use-resource";
 import { chargeRefusal, typePrices } from "@/lib/charge-refusal";
-import { amount, money, dateFmt, dateTimeFmt } from "@/lib/format";
+import { money, dateFmt, dateTimeFmt } from "@/lib/format";
 import { currentLocale, tr, trc, tv } from "@/lib/i18n";
 import { costingName } from "@/lib/record-label";
 import { readerName } from "@/lib/dict-label";
@@ -82,21 +82,23 @@ import {
   BLANK_LINE,
   COSTING_BASE,
   computeTotals,
+  figureWords,
   lineKey,
   fromSaved,
   fromSuggestion,
   convertLines,
   noPrice,
-  qtyText,
   stateLabel,
   stateTone,
   toPayload,
   toPrice,
+  unchangedWords,
   withVatDefault,
   type LineDraft,
 } from "./costing-model";
 import { SuggestDialog } from "./costing-suggest";
 import { stoppedWords } from "@/lib/costing-request-api";
+import { ChangedLines, Corrected } from "./costing-changes";
 import { CostingActions } from "./costing-actions";
 import { costingStep, costingTurn, useCostingApproval } from "./use-costing-approval";
 import { useCan } from "@/lib/route-access";
@@ -114,13 +116,7 @@ const tone = (s?: string | null): Tone => TONES[String(s || "")] || "mute";
 
 /* ── The amendment block ───────────────────────────────────────────────────── */
 
-/**
- * What moved since the last approval.
- *
- * The point is that it is SHORT. An approver asked to re-approve a sheet after
- * an unlock should read three rows, not fourteen — so unchanged lines are
- * counted, never listed.
- */
+/** What moved since the last approval, or in the version that waits. */
 function AmendmentBlock({
   a,
   currency,
@@ -133,55 +129,12 @@ function AmendmentBlock({
   /** What is said above the lines: which revision, or why it changes. */
   children: React.ReactNode;
 }) {
-  const now = (l: api.CostingAmendmentLine) => (l.price_missing ? tr("No price yet") : money(l.amount, currency));
-  const row = (
-    l: api.CostingAmendmentLine,
-    kind: "added" | "changed" | "removed",
-  ) => (
-    <li
-      key={`${kind}-${l.key}`}
-      className="flex flex-wrap items-baseline gap-2 py-1"
-    >
-      <Pill
-        tone={kind === "added" ? "ok" : kind === "removed" ? "bad" : "warn"}
-      >
-        {tr(
-          kind === "added"
-            ? "Added"
-            : kind === "removed"
-              ? "Removed"
-              : "Changed",
-        )}
-      </Pill>
-      <span className="text-sm text-foreground">{l.label}</span>
-      <span className="num micro">
-        {kind === "changed" && l.was_amount !== undefined && l.delta !== 0 ? `${money(l.was_amount, currency)} → ${now(l)}` : now(l)}
-      </span>
-      {!l.price_missing && l.delta !== 0 && (
-        <span
-          className={`num micro ${l.delta >= 0 ? "text-warn" : "text-ok"}`}
-        >
-          {l.delta >= 0 ? "+" : ""}
-          {money(l.delta, currency)}
-        </span>
-      )}
-    </li>
-  );
-
   return (
     <Panel title={title}>
       {children}
-      <ul className="divide-y">
-        {a.changed.map((l) => row(l, "changed"))}
-        {a.added.map((l) => row(l, "added"))}
-        {a.removed.map((l) => row(l, "removed"))}
-      </ul>
+      <ChangedLines a={a} currency={currency} />
       <div className="mt-2 flex flex-wrap items-baseline gap-3 border-t pt-2">
-        <span className="micro">
-          {a.unchanged_count === 1
-            ? tr("1 line unchanged")
-            : tv("{{n}} lines unchanged", { n: a.unchanged_count })}
-        </span>
+        <span className="micro">{unchangedWords(a.unchanged_count)}</span>
         <span className="num text-sm text-foreground">
           {money(a.before_ht, currency)} → {money(a.after_ht, currency)}
         </span>
@@ -253,15 +206,11 @@ function Trail({ steps, waiting }: { steps: Step[]; waiting: string | null }) {
 function ChangeMark({ line, currency }: { line: api.CostingNextVersion["lines"][number]; currency: string }) {
   if (!line.change) return null;
   if (line.change.kind === "ADDED") return <Pill tone="ok">{tr("Added")}</Pill>;
-  const { was } = line.change;
-  const moved = [
-    was.qty !== Number(line.qty) && tv("Quantity was {{n}}", { n: qtyText(was.qty) }),
-    was.unit_cost !== Number(line.unit_cost) && tv("Unit cost was {{amount}}", { amount: amount(was.unit_cost, currency) }),
-    was.supplier_vat !== (Number(line.upstream_vat_amount) || 0) &&
-      tv("Supplier's VAT was {{amount}}", { amount: amount(was.supplier_vat, currency) }),
-    was.is_disbursement !== line.is_disbursement &&
-      (was.is_disbursement ? tr("It was paid for the client") : tr("It was a cost of our own")),
-  ].filter((s): s is string => Boolean(s));
+  const moved = figureWords(
+    line.change.was,
+    { qty: Number(line.qty), unit_cost: Number(line.unit_cost), supplier_vat: Number(line.upstream_vat_amount) || 0, is_disbursement: line.is_disbursement === true },
+    currency,
+  );
   return (
     <>
       <Pill tone="warn">{tr("Changed")}</Pill>
@@ -781,6 +730,22 @@ export function CostingSheet360({
             </p>
           </AmendmentBlock>
         </>
+      )}
+
+      {/* CST-39: refused, corrected and sent again. What was corrected, under the reason. */}
+      {c.since_refusal && (
+        <Panel
+          title={tr("Changed Since It Was Refused")}
+          about={tr("Compared with the costing as it was refused. The total is its planned cost. The amount of a line is before VAT.")}
+        >
+          {c.since_refusal.reason && <p className="mb-1 whitespace-pre-wrap break-words text-sm text-foreground">{c.since_refusal.reason}</p>}
+          <p className="micro mb-2">
+            {c.since_refusal.by_name
+              ? tv("Refused by {{name}} on {{date}}.", { name: c.since_refusal.by_name, date: dateFmt(c.since_refusal.at) })
+              : tv("Refused on {{date}}.", { date: dateFmt(c.since_refusal.at) })}
+          </p>
+          <Corrected since={c.since_refusal} />
+        </Panel>
       )}
 
       {c.amendment && (

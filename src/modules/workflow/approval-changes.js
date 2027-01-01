@@ -22,6 +22,7 @@ const { decimalsOf } = require("../../shared/finance/currency-decimals");
 const { diffLines, snapshotLines } = require("../costing/costing/costing.rules");
 const costings = require("../costing/costing/costing.repo");
 const costingVersions = require("../costing/costing/costing.version.repo");
+const { sinceRefusal } = require("../costing/costing/costing.version");
 const quotations = require("../commercial/quotation/quotation.repo");
 const papers = require("../vault/document_signature/signed_paper.repo");
 
@@ -96,4 +97,14 @@ async function changesOf(client, entityRef, docType = null) {
   return docType ? ofPaper(client, docType, id) : null;
 }
 
-module.exports = { changesOf, compared, MOST };
+/**
+ * What the author corrected since this record was refused (CST-39), as its own
+ * page says it: costing.version.js `sinceRefusal`. Only a costing is kept as it
+ * was refused. Null for everything else, and for one refused before it was kept.
+ */
+async function correctedOf(client, entityRef) {
+  const [prefix, id] = String(entityRef || "").split(":");
+  return prefix === "costing" && id ? sinceRefusal(client, await costings.get(client, id)) : null;
+}
+
+module.exports = { changesOf, correctedOf, compared, MOST };

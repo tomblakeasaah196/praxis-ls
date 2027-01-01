@@ -629,17 +629,30 @@ async function onChainComplete(client, request, actor = {}) {
   }
 }
 
+/** A person on the list answered: who did, where the party said who was asked. */
+const answeredBy = (person, role = person.role) => ({
+  full_name: person.full_name, party_role: role, email: person.email,
+  source: "ON_FILE", source_ref: `party_signatory:${person.signatory_id}`, override_by_user_id: null, override_reason: null,
+});
+
 /**
  * Decline, with a reason.
+ *
+ * `by` is who refused and `proof` how we know (SIG-30): the code they typed and
+ * the address it went to. Whoever calls this has checked it; the signing page's
+ * service is the one way in from outside.
  *
  * A decline does NOT silently cancel the earlier signatures: they remain valid
  * records of what those parties attested to, and the portal keeps reporting
  * them as such. What it stops is the chain.
  */
-async function decline(client, { request, party, reason, actor = {} }) {
+async function decline(client, { request, party, reason, by = null, proof = null, actor = {}, ip = null }) {
   if (!reason) throw new AppError("NO_REASON", "A reason is required to decline.", 422);
 
-  const settled = await repo.settleParty(client, party.party_id, "DECLINED", { decline_reason: reason });
+  const settled = await repo.settleParty(client, party.party_id, "DECLINED", {
+    decline_reason: reason,
+    ...(by && (by.person ? answeredBy(by.person, by.person.role || party.party_role) : { full_name: by.full_name })),
+  });
   if (!settled) throw new AppError("ALREADY_SETTLED", "This party has already responded.", 409);
 
   await repo.transitionRequest(client, request.request_id, "DECLINED",
@@ -653,7 +666,11 @@ async function decline(client, { request, party, reason, actor = {} }) {
   await audit(client, {
     actorUserId: actor.user_id || null, outsider: !actor.user_id, action: events.DECLINED, moduleKey: events.MODULE,
     entityRef: request.entity_ref,
-    after: { request_id: request.request_id, party_id: party.party_id, reason },
+    after: {
+      request_id: request.request_id, party_id: party.party_id, reason,
+      ...(by ? { by_name: by.full_name, link_sent_to: party.email } : {}), ...(proof || {}),
+    },
+    ip,
   });
   return settled;
 }
@@ -887,7 +904,7 @@ async function expireOverdue(client) {
  */
 
 module.exports = {
-  create, get, list, dispatch, advance, moveOn, settleOurs, decline, voidRequest,
+  create, get, list, dispatch, advance, moveOn, settleOurs, decline, answeredBy, voidRequest,
   generateCertificate, dueReminders, remintSignToken, recordReminder, expireOverdue,
   assertUnamended, onAmendment, resolveAllowedPresets, presentParty,
   stepUpNeeded: (client, args) => sigService.stepUpNeeded(client, args),

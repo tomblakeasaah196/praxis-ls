@@ -17,7 +17,7 @@ jest.mock("../../src/middleware/rbac", () => {
 jest.mock("../../src/services/workflow/on-approved", () => ({ register: jest.fn(), registerReject: jest.fn() }));
 
 const { transitionActions } = require("@praxis/shared");
-const { returnsOf, versionsRejected, sentBack, approvedBy } = require("../../src/modules/costing/costing/costing.rules");
+const { returnsOf, versionsRejected, sentBack, approvedBy, sinceRefused } = require("../../src/modules/costing/costing/costing.rules");
 const { UNLOCK_DECISION } = require("../../src/modules/costing/costing/costing.events");
 const validator = require("../../src/modules/costing/costing/costing.validator");
 const router = require("../../src/modules/costing/costing/costing.routes");
@@ -70,6 +70,41 @@ describe("what the approvers sent back", () => {
     const old = { status: "REJECTED", updated_at: "2026-11-03T10:00:00Z" };
     expect(sentBack(old, [no("12", "Last year's rate.")])).toMatchObject({ reason: "Last year's rate." });
     expect(sentBack(old, [])).toEqual({ at: old.updated_at, by_name: null, reason: null });
+  });
+});
+
+describe("what its author corrected since (CST-39)", () => {
+  const line = (label, unit_cost, more = {}) => ({ dictionary_item_id: null, label, qty: 1, unit_cost, is_disbursement: false, client_heading: null, ...more });
+  const was = (lines, more = {}) => ({ lines, currency: "XAF", exchange_rate_to_xaf: "1.00000000", remarks: null, total_ttc: "1000.00", ...more });
+  const nothing = { added: [], changed: [], removed: [], has_changes: false };
+
+  test("nothing, however Postgres wrote its figures, and with a charge that stands twice", () => {
+    const sheet = [line("Haulage", 500), line("Haulage", 500)];
+    const again = sheet.map((l, i) => ({ ...l, costing_line_id: `l-${i}`, qty: "1.0000", unit_cost: "500.00", upstream_vat_amount: null }));
+    expect(sinceRefused(was(sheet), was(again, { exchange_rate_to_xaf: 1, remarks: "", total_ttc: 1000 }), 0))
+      .toMatchObject({ ...nothing, unchanged_count: 2, total: { from: 1000, to: 1000 }, was_currency: null, rate: null, remarks: false });
+  });
+
+  test("never nothing when something moved that no amount shows", () => {
+    const before = was([line("Haulage", 1000)]);
+    const only = (more) => sinceRefused(before, was([line("Haulage", 1000, more)]), 0);
+    // The same money said another way, the supplier's VAT, whose cost it is, and the family the client reads it in.
+    for (const [more, figure] of [[{ qty: 2, unit_cost: 500 }, "qty"], [{ upstream_vat_amount: 193 }, "supplier_vat"], [{ is_disbursement: true }, "is_disbursement"], [{ client_heading: "Port" }, "family"]]) {
+      const since = only(more);
+      expect(since).toMatchObject({ has_changes: true, unchanged_count: 0, changed: [{ label: "Haulage", delta: 0 }] });
+      expect(since.changed[0].was[figure]).not.toBe(since.changed[0].is[figure]);
+    }
+    const item = { dictionary_item_id: "di-1" };
+    const renamed = sinceRefused(was([line("Haulage", 1000, item)]), was([line("Haulage to the quay", 1000, item)]), 0);
+    expect(renamed.changed).toMatchObject([{ label: "Haulage to the quay", was: { label: "Haulage" } }]);
+  });
+
+  test("the rate and the remarks are changes, and two currencies are not subtracted", () => {
+    const euros = was([line("Freight", 10)], { currency: "EUR", exchange_rate_to_xaf: 655.957, total_ttc: 10 });
+    expect(sinceRefused(euros, { ...euros, exchange_rate_to_xaf: 660, remarks: "By sea" }, 2))
+      .toMatchObject({ has_changes: true, rate: { from: 655.957, to: 660 }, remarks: true, changed: [], unchanged_count: 1 });
+    expect(sinceRefused(euros, was([line("Freight", 6560)], { total_ttc: 6560 }), 0))
+      .toMatchObject({ ...nothing, has_changes: true, currency: "XAF", was_currency: "EUR", rate: null, unchanged_count: 0, total: { from: 10, to: 6560 } });
   });
 });
 

@@ -152,10 +152,24 @@ async function deleteLinesExcept(client, id, keepIds = []) {
   );
 }
 
+/**
+ * Who the money of a payment `p` was handed to: the holder of its advance or,
+ * where there is no advance, whoever asked for it. In the app, only they may say
+ * it was received.
+ */
+const RECEIVER = {
+  columns: "receiver.user_id AS receiver_user_id, receiver.full_name AS receiver_name",
+  from: `LEFT JOIN cash_request asked ON asked.cash_request_id = p.cash_request_id
+         LEFT JOIN regie_advance held ON held.regie_advance_id = p.regie_advance_id
+         LEFT JOIN person_seen receiver ON receiver.user_id = COALESCE(held.holder_user_id, asked.requested_by)`,
+};
+
 /** One payment row, for the receipt acknowledgement. */
 async function getPayment(client, paymentId) {
   const { rows } = await client.query(
-    "SELECT * FROM cash_request_payment WHERE cash_request_payment_id = $1",
+    `SELECT p.*, ${RECEIVER.columns}
+       FROM cash_request_payment p ${RECEIVER.from}
+      WHERE p.cash_request_payment_id = $1`,
     [paymentId],
   );
   return rows[0] || null;
@@ -201,9 +215,10 @@ async function listPayments(client, id) {
    * the same reason; they must not drift.
    */
   const { rows } = await client.query(
-    `SELECT p.*, ta.label AS account_label, ta.currency AS account_currency
+    `SELECT p.*, ta.label AS account_label, ta.currency AS account_currency, ${RECEIVER.columns}
        FROM cash_request_payment p
        LEFT JOIN treasury_account ta ON ta.treasury_account_id = p.treasury_account_id
+       ${RECEIVER.from}
       WHERE p.cash_request_id = $1 ORDER BY p.paid_on, p.created_at, p.cash_request_payment_id`,
     [id],
   );

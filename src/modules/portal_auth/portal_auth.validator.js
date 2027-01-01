@@ -277,7 +277,7 @@ const schemas = {
   // from the signing programme's DECLINE list, free text appended to a reason
   // and never instead of one; the shared definition (`@praxis/shared`
   // quotation.decline).
-  quotationDecline: require("@praxis/shared").quotation.decline,
+  quotationDecline: require("@praxis/shared").quotation.clientDecline,
   // Who is accepting it, before the code: somebody the company may sign by (SIG-23).
   quotationAccept: require("@praxis/shared").quotation.portalAccept,
   quotationShipment: require("@praxis/shared").shipmentStart.answers,

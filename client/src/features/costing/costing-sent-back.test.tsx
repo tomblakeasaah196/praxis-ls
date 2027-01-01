@@ -102,6 +102,58 @@ describe("the costing sheet", () => {
     await waitFor(() => expect(posted("/costings/c-1/status").map((c) => c.body)).toEqual([{ to: "REJECT", reason: "Add the toll." }]));
   });
 
+  /* CST-39: corrected and sent again, read by the approver who refused it. */
+  const figures = { qty: 1, unit_cost: 500_000, amount: 500_000, supplier_vat: 0, is_disbursement: false, label: "Haulage", family: null };
+  const moved = (key: string, amount: number, more = {}) => ({ key, label: key, qty: 1, unit_cost: amount, is_disbursement: false, amount, delta: amount, ...more });
+  const SINCE = {
+    ...RETURN, has_changes: true, currency: "XAF", was_currency: null, rate: null, remarks: true, unchanged_count: 1,
+    total: { from: 620_000, to: 484_250 },
+    added: [moved("Toll", 15_000)],
+    removed: [moved("Escort", 20_000, { delta: -20_000 })],
+    changed: [
+      moved("Haulage", 350_000, { was_amount: 500_000, delta: -150_000, was: figures, is: { ...figures, unit_cost: 350_000, amount: 350_000 } }),
+      moved("Port dues", 100_000, { was_amount: 100_000, delta: 0, was: { ...figures, supplier_vat: 0 }, is: { ...figures, supplier_vat: 19_250 } }),
+    ],
+  };
+  const SENT_AGAIN = { status: "SUBMITTED_FOR_APPROVAL", correctable: false, sent_back: null };
+  const block = async (title: string) => (await screen.findByText(title)).closest<HTMLElement>(".p-5")!;
+
+  it("sent again, it says what was corrected, under the reason, with the total before and now", async () => {
+    sheet({ ...SENT_AGAIN, since_refusal: SINCE });
+    const box = await block("Changed Since It Was Refused");
+    expect(box).toHaveTextContent(/Use 350,000.*Refused by Diane Mbarga on 24 Dec 2026\..*Planned Cost620,000 XAF → 484,250 XAF-135,750 XAF/);
+    expect(within(box).getAllByRole("listitem").map((e) => e.textContent)).toEqual([
+      "ChangedHaulage500,000 XAF → 350,000 XAF-150,000 XAF",
+      "ChangedPort dues100,000 XAFSupplier's VAT was 0",
+      "AddedToll15,000 XAF+15,000 XAF",
+      "RemovedEscort20,000 XAF-20,000 XAF",
+    ]);
+    expect(box).toHaveTextContent("The remarks were changed.");
+    expect(box).toHaveTextContent("1 line unchanged");
+    expect(await axe(box)).toHaveNoViolations();
+  });
+
+  it("sent again as it was, it says so, and the reason still stands above", async () => {
+    sheet({ ...SENT_AGAIN, since_refusal: { ...SINCE, has_changes: false, total: { from: 500_000, to: 500_000 }, remarks: false, added: [], removed: [], changed: [] } });
+    const box = await block("Changed Since It Was Refused");
+    expect(box).toHaveTextContent(/Use 350,000.*Sent again without a change\./);
+    expect(box).not.toHaveTextContent("Planned Cost");
+  });
+
+  it("says nothing of a refusal whose costing was not kept", async () => {
+    sheet({ ...SENT_AGAIN, since_refusal: null });
+    await screen.findByText("Trail");
+    expect(screen.queryByText("Changed Since It Was Refused")).toBeNull();
+  });
+
+  it("says it in French, and in which currency it was", async () => {
+    await i18n.changeLanguage("fr");
+    sheet({ ...SENT_AGAIN, since_refusal: { ...SINCE, was_currency: "EUR", total: { from: 945, to: 620_000 }, changed: [], added: [] } });
+    const box = await block("Modifié depuis le refus");
+    expect(box).toHaveTextContent(/Désormais en XAF, auparavant en EUR\. Les lignes ne sont pas comparées/);
+    expect(within(box).getByText("Retirée")).toBeInTheDocument();
+  });
+
   it("says when nobody waits for the price any more", async () => {
     sheet({ costing_request: { ...SHEET.costing_request, status: "CANCELLED", cancelled_at: "2026-12-25T10:00:00Z" } });
     expect(await screen.findByText(/^Sales withdrew this request on .*2026\. There is nothing left to price\.$/)).toBeInTheDocument();

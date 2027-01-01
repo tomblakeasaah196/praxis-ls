@@ -130,6 +130,23 @@ describe("the requester's own worksheet (CashRequest360 with the My Requests por
   });
 });
 
+describe("the cash a person got, acknowledged from My Requests", () => {
+  it("they say it themselves, through their own route", async () => {
+    const spy = vi.spyOn(apiClient, "tenant");
+    renderScreen(<CashRequest360 id="cr-1" variant="modal" port={api.MY_REQUESTS} />, {
+      routes: {
+        "/payment-requests/mine/cr-1": {
+          ...MY_REQUEST, status: "DISBURSED", lines: [], disbursed_amount: 45000,
+          payments: [{ cash_request_payment_id: "pay-1", amount: 45000, paid_on: "2027-01-01", receiver_user_id: "u-test", receiver_name: "Test Operator" }],
+        },
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Acknowledge Receipt" }));
+    await waitFor(() => expect(calls(spy)).toContain("/payment-requests/mine/cr-1/payments/pay-1/receipt"));
+    spy.mockRestore();
+  });
+});
+
 describe("the requester's own justification (15570)", () => {
   beforeEach(() => vi.clearAllMocks());
 

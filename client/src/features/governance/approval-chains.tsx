@@ -99,6 +99,42 @@ function stillAsked(c: wf.ApprovalChain): string | null {
   }
 }
 
+/** What is asked before a chain is switched off, wherever that is done: who decides instead, or that nobody does. */
+function switchingOff(c: wf.ApprovalChain) {
+  const name = chainName(c.name, c.event_name) || eventOf(c);
+  const asked = stillAsked(c);
+  return {
+    title: asked ? tv("Use no chain for {{name}}?", { name }) : tv("{{name}} needs no approval?", { name }),
+    body: asked ? (
+      <>
+        <p>
+          {c.is_active
+            ? tr("Its chain is turned off. Items already waiting keep their approvals. You can turn it back on later.")
+            : tr("You can change this later.")}
+        </p>
+        <p className="mt-2">
+          {asked} {tr("The Audit Log records that you switched it off.")}
+        </p>
+      </>
+    ) : (
+      <>
+        <p>
+          {c.is_active
+            ? tr("Its chain is turned off, so nothing new waits for a decision. Items already waiting keep their approvals. You can turn it back on later.")
+            : tr("Nothing will wait for a decision on it. You can change this later.")}
+        </p>
+        <p className="mt-2">
+          {tv("From now on, {{event}} goes through with nobody checking it. The Audit Log records that you switched it off.", {
+            event: eventOf(c),
+          })}
+        </p>
+      </>
+    ),
+    confirmLabel: asked ? tr("Use No Chain") : tr("Needs No Approval"),
+    cancelLabel: asked ? tr("Keep It") : tr("Keep Approval"),
+  };
+}
+
 /** "Line Manager › CEO", the chain read left to right. */
 function StepTrail({ steps, names }: { steps: wf.WorkflowStep[]; names: Names }) {
   if (!steps.length) return <span className="text-sm text-muted-foreground">{tr("No steps yet")}</span>;
@@ -198,36 +234,7 @@ export function ApprovalChainsPage() {
   async function needsNone(c: wf.ApprovalChain) {
     const name = chainName(c.name, c.event_name) || eventOf(c);
     const asked = stillAsked(c);
-    const ok = await confirm({
-      title: asked ? tv("Use no chain for {{name}}?", { name }) : tv("{{name}} needs no approval?", { name }),
-      body: asked ? (
-        <>
-          <p>
-            {c.is_active
-              ? tr("Its chain is turned off. Items already waiting keep their approvals. You can turn it back on later.")
-              : tr("You can change this later.")}
-          </p>
-          <p className="mt-2">
-            {asked} {tr("The Audit Log records that you switched it off.")}
-          </p>
-        </>
-      ) : (
-        <>
-          <p>
-            {c.is_active
-              ? tr("Its chain is turned off, so nothing new waits for a decision. Items already waiting keep their approvals. You can turn it back on later.")
-              : tr("Nothing will wait for a decision on it. You can change this later.")}
-          </p>
-          <p className="mt-2">
-            {tv("From now on, {{event}} goes through with nobody checking it. The Audit Log records that you switched it off.", {
-              event: eventOf(c),
-            })}
-          </p>
-        </>
-      ),
-      confirmLabel: asked ? tr("Use No Chain") : tr("Needs No Approval"),
-      cancelLabel: asked ? tr("Keep It") : tr("Keep Approval"),
-    });
+    const ok = await confirm(switchingOff(c));
     if (!ok) return;
     setBusy(c.event_type_key);
     try {
@@ -549,6 +556,7 @@ function ChainWindow({
       });
       if (!ok) return;
     }
+    if (chain.is_active && !active && !(await confirm(switchingOff(chain)))) return;
     setBusy(true);
     setError(null);
     try {

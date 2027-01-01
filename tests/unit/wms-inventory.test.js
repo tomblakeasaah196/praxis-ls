@@ -917,6 +917,8 @@ describe("WMS inventory (TC-C7)", () => {
               orders.set(id, next);
               return { rows: [{ ...next }] };
             }
+            // Goods on it: an order with none is outbound-number.test.js.
+            if (/^SELECT 1 FROM outbound_line WHERE outbound_order_id = \$1 LIMIT 1$/i.test(t)) return { rows: [{}], rowCount: 1 };
             if (/^SELECT COALESCE\(MAX\(line_no\), 0\) \+ 1 AS line_no FROM outbound_line WHERE "?outbound_order_id"? = \$1$/i.test(t)) {
               const own = [...lines.values()].filter((l) => l.outbound_order_id === params[0]);
               return { rows: [{ line_no: Math.max(0, ...own.map((l) => l.line_no || 0)) + 1 }] };

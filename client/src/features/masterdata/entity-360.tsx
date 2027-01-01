@@ -79,6 +79,7 @@ import { countryName, documentTypeName } from "@/lib/names";
 import { monthName } from "@/lib/months";
 import { pageShell } from "@/lib/layout";
 import { entityCommon } from "@shared";
+import { BACK } from "@/lib/page-place";
 import * as api from "@/lib/masterdata-api";
 import {
   addressTypeLabel,
@@ -3712,6 +3713,7 @@ export function EntityDossierPage() {
       <div className="micro">
         <AccessLink
           to="/master/corporate-entities"
+          state={BACK}
           className="text-muted-foreground hover:text-foreground"
         >
           ← {tr("Corporate Entities")}

@@ -271,7 +271,14 @@ describe("a bill on an operations file", () => {
     const again = await filled(user);
     await saved(user, again);
     expect(await again.findByText(/is covered by a payment request that is not approved yet\..*Once it is paid, attach this invoice to it/)).toBeInTheDocument();
+    // What was typed goes nowhere from here: it is asked first, and No keeps it (INV-69).
     await user.click(again.getByRole("button", { name: "Open the Payment Request" }));
+    const asked = () => screen.findByRole("dialog", { name: "Leave without saving?" });
+    expect(await asked()).toHaveTextContent("This invoice is not saved: what you typed is lost.");
+    await user.click(within(await asked()).getByRole("button", { name: "Keep Editing" }));
+    expect(screen.queryByText("/payments/requests/req-1", { exact: false })).toBeNull();
+    await user.click(again.getByRole("button", { name: "Open the Payment Request" }));
+    await user.click(within(await asked()).getByRole("button", { name: "Leave Without Saving" }));
     expect(await screen.findByRole("status")).toHaveTextContent("/payments/requests/req-1");
   });
 });

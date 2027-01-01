@@ -14,12 +14,6 @@
 
 export const en = {
   title: "Document to Sign",
-  pages: {
-    page: "Document to sign, page {{n}} of {{total}}",
-    loading: "Preparing the document.",
-    failed: "The document cannot be shown here right now. Try again, or download the PDF.",
-    more: "The rest of this document is in the PDF.",
-  },
   requestedBy: "Requested by {{company}}",
   signBefore: "Sign before {{date}}",
   messageFrom: "Message",
@@ -68,12 +62,6 @@ export const en = {
 
 export const fr = {
   title: "Document à signer",
-  pages: {
-    page: "Document à signer, page {{n}} sur {{total}}",
-    loading: "Préparation du document.",
-    failed: "Le document ne peut pas s’afficher ici pour le moment. Réessayez, ou téléchargez le PDF.",
-    more: "La suite de ce document est dans le PDF.",
-  },
   requestedBy: "Demandé par {{company}}",
   signBefore: "À signer avant le {{date}}",
   messageFrom: "Message",

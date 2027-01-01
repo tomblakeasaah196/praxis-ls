@@ -736,6 +736,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_VOIDABLE` | 409 | — |
 | `NOT_WAITING` | 422 | — |
 | `NOT_YOURS` | 403 | `PERMISSION_DENIED` |
+| `NOT_YOURS_TO_ACKNOWLEDGE` | — | — |
 | `NOT_YOURS_TO_CONFIRM` | 403 | — |
 | `NOT_YOURS_TO_DECIDE` | — | — |
 | `NOT_YOUR_FILE` | 403 | — |
@@ -847,6 +848,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OPS_MARKER_EXHAUSTED` | 500 | — |
 | `OPS_MARKER_TARGET_GONE` | 422 | — |
 | `ORDER_BILLED` | 409 | — |
+| `ORDER_EMPTY` | 422 | — |
 | `ORDER_LOCKED` | 422 | — |
 | `ORDER_NOT_APPROVED` | — | — |
 | `ORDER_NOT_FOUND` | 422 | — |
@@ -1113,6 +1115,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RESTORE_NOT_SUPPORTED` | 422 | — |
 | `RESULT_SET_TOO_LARGE` | 500 | — |
 | `RETIRED_FIELD` | 422 | — |
+| `RETURN_BEING_PAID` | 409 | — |
 | `RETURN_CLOSED` | 409 | — |
 | `RETURN_NOT_APPROVED` | 409 | — |
 | `RETURN_TOO_HIGH` | — | — |

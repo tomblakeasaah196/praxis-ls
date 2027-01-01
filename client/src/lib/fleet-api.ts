@@ -47,7 +47,7 @@ export const setDispatchStatus = (
 ) =>
   tenant<Dispatch>(`/dispatch/${id}/status`, {
     method: "POST",
-    body: { status, odometer: odometer ?? null },
+    body: { status, odometer },
   });
 
 /* ── Work orders (+ parts) ── */

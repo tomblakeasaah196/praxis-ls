@@ -26,6 +26,7 @@
  */
 import * as React from "react";
 import { useParams, useLocation } from "react-router-dom";
+import { useAuth } from "@/app/auth/auth-context";
 import { AccessLink } from "@/components/ui/access-link";
 import { Record360Page } from "@/components/record-360";
 import { RecordSheet, SHEET_ACTIONS } from "@/components/ui/record-sheet";
@@ -50,6 +51,7 @@ import { WorksheetHeader } from "@/components/worksheet";
 import { useFormDraft } from "@/lib/form-draft";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
+import { useCan } from "@/lib/route-access";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
 import { tr, trc, trx, tv } from "@/lib/i18n";
@@ -245,6 +247,8 @@ function PaymentsPanel({
   // one (react-hooks/exhaustive-deps, an error in this codebase). The empty
   // case is handled inside the memo instead.
   const payments = request.payments;
+  const me = useAuth().user?.user_id;
+  const mayWrite = useCan("MOD-49")("edit") || self;
   const requested = Number(request.amount || 0);
   const paid = Number(request.disbursed_amount || 0);
   const outstanding = Math.round((requested - paid) * 100) / 100;
@@ -340,11 +344,15 @@ function PaymentsPanel({
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2 empty:hidden">
-                {!p.received_at && (
+                {/* The receipt names whoever presses this, and carries their seal:
+                    nobody presses it in the place of the person who got the money. */}
+                {!p.received_at && (me && p.receiver_user_id === me && mayWrite ? (
                   <Button size="sm" variant="outline" loading={busy} onClick={() => onAcknowledge(p.cash_request_payment_id)}>
-                    {tr("Acknowledge receipt")}
+                    {tr("Acknowledge Receipt")}
                   </Button>
-                )}
+                ) : p.receiver_name ? (
+                  <span className="micro">{tv("Waiting for {{name}} to acknowledge the cash", { name: p.receiver_name })}</span>
+                ) : null)}
                 {/* Every payment has its own receipt (owner Q16 C): what was paid
                     and what is still to run, signed by who gave it and who took it. */}
                 {!self && (

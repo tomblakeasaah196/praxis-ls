@@ -27,6 +27,7 @@ const repo = require("./delivery_note.repo");
 const rules = require("./delivery_note.rules");
 const { deliveryProof } = require("@praxis/shared");
 const fileFacts = require("../_shared/file-facts");
+const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 
 /** A weight in kilos, or null: nothing weighs nothing, so a 0 is one nobody took. */
 const kg = (v) => Number(v) || null;
@@ -62,6 +63,24 @@ async function onTheFile(client, dn) {
   }
 }
 
+/** The day of an instant, in the company's own time zone. */
+async function dayIn(client) {
+  const timeZone = await timezoneOf(client);
+  return (at) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
+}
+
+/**
+ * No day was planned, so delivering wrote the day the goods were received
+ * (delivery_note.service.js): confirmed by us it is the day typed, signed online
+ * it is the company's own. Any other day is somebody's choice, and a change.
+ */
+async function filledByTheDelivery(client, dn) {
+  if (dn.status !== "DELIVERED" || !dn.delivery_date || !dn.received_at) return [];
+  const written = String(dn.delivery_date).slice(0, 10);
+  const received = [new Date(dn.received_at).toISOString().slice(0, 10), (await dayIn(client))(dn.received_at)];
+  return received.includes(written) ? ["delivery_date"] : [];
+}
+
 /** `{ entity_id, data }` of one note, or null when there is none. */
 async function data(client, id) {
   const { rows } = await client.query(
@@ -89,6 +108,8 @@ async function data(client, id) {
       date: dn.created_at,
       issued_date: dn.issued_at || null,
       delivery_date: dn.delivery_date,
+      // What the delivery itself wrote, for whoever signed before it (services/signatures/canonical.js).
+      filled_in: await filledByTheDelivery(client, dn),
       dossier_ref: dn.dossier_ref || null,
       status: dn.status,
       status_words: rules.statusWords(dn.status, proof),
@@ -141,4 +162,4 @@ async function data(client, id) {
   };
 }
 
-module.exports = { data, whereTo };
+module.exports = { data, whereTo, dayIn };

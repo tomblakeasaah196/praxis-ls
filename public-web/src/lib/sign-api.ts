@@ -65,17 +65,19 @@ export const printCopyUrl = (l: SignLink) => link(l, "print");
 const post = <T>(l: SignLink, path: string, body: unknown) => publicApi<T>(`${base(l)}/${path}`, { method: "POST", body, ...from(l) });
 
 /** The name says who the code is for: where it goes is on the company's own list, never typed here. */
-export const sendCode = (l: SignLink, full_name: string) => post<SignCode | null>(l, "otp", { full_name });
+export const sendCode = (l: SignLink, full_name: string, purpose?: "decline" | "copy") => post<SignCode | null>(l, "otp", { full_name, purpose });
 export const checkCode = (l: SignLink, code: string) => post<unknown>(l, "verify", { code });
 /** No email in this body, ever: a signer cannot say where their own code goes. */
 export const completeSigning = (
   l: SignLink,
   body: { preset_code: string; full_name: string; party_role: string; comments?: string; mark_image_b64?: string; mark_source?: "UPLOADED"; lang: SignLang },
 ) => post<SignDone>(l, "complete", body);
-export const declineSigning = (l: SignLink, body: { reason_code: string; note?: string; lang: SignLang }) => post<unknown>(l, "decline", body);
-/** The copy they signed by hand: one file at a time, a scan or a photo (SIG-27). */
-export function sendSignedCopy(l: SignLink, file: File, onProgress: (pct: number) => void) {
+/** To refuse: who, and the code emailed to them for it (SIG-30). */
+export const declineSigning = (l: SignLink, body: { reason_code: string; note?: string; full_name: string; code?: string; lang: SignLang }) => post<unknown>(l, "decline", body);
+/** The copy they signed by hand: one file at a time, a scan or a photo (SIG-27), with who sends it and the code emailed to them for it (SIG-33). */
+export function sendSignedCopy(l: SignLink, who: { full_name: string; code?: string }, file: File, onProgress: (pct: number) => void) {
   const body = new FormData();
+  Object.entries(who).forEach(([key, value]) => body.append(key, value));
   body.append("file", file, file.name);
   return postWithProgress<{ received: boolean }>(buildUrl(`${base(l)}/scan`, from(l).query), body, onProgress);
 }

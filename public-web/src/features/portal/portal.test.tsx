@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import i18n from "@/lib/i18n";
 import { BrandingProvider } from "@/app/branding";
@@ -1103,6 +1103,60 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     fireEvent.click(await findByRole("button", { name: en.answer.sign.submit }));
     await waitFor(() => expect(completed).toHaveLength(1));
     expect(completed[0]).toMatchObject({ code: "123456", preset_code: "STAMP", full_name: "Marie Nguema" });
+  });
+
+  it("declines with the name and the code, as it accepts (SIG-30); by the reason alone where accepting is not signing", async () => {
+    const sent: unknown[] = [];
+    const keep = (data: unknown) => (init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return [200, { data }] as [number, Json];
+    };
+    let signing: { available: boolean; cards: unknown[] } = DETAIL.signing;
+    let answeredAlready = false;
+    stubApi(
+      true,
+      offerRoutes({
+        [`/portal/client/quotations/${Q}`]: () => [200, { data: { ...DETAIL, signing } }],
+        [`/portal/client/quotations/${Q}/decline/start`]: (init?: RequestInit) =>
+          answeredAlready ? [409, { error: { code: "QUOTATION_ANSWERED", message: "x" } }] : keep({ sent_to: "m***@acme.cm" })(init),
+        [`/portal/client/quotations/${Q}/decline`]: keep({ declined: true }),
+      }),
+    );
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const first = await mount(`/portal/quotations/${Q}`);
+    await first.findByText("Port charges");
+    fireEvent.click(first.getByRole("button", { name: en.answer.decline }));
+    fireEvent.click(await first.findByRole("button", { name: "The price" }));
+    first.getByText(en.answer.declineCheck);
+    expect(first.queryByRole("button", { name: en.offer.declineSend })).toBeNull();
+    fireEvent.change(first.getByLabelText(en.answer.sign.name), { target: { value: "Marie Nguema" } });
+    fireEvent.click(first.getByRole("button", { name: en.answer.sign.sendCode }));
+    await first.findByText(en.answer.sign.sentTo.replace("{{email}}", "m***@acme.cm"));
+    const refuse = () => first.getByRole("button", { name: en.offer.declineSend }) as HTMLButtonElement;
+    expect(refuse().disabled).toBe(true);
+    fireEvent.change(first.getByLabelText(en.signin.digit.replace("{{n}}", "1")), { target: { value: "123456" } });
+    fireEvent.click(refuse());
+    await waitFor(() => expect(sent).toEqual([{ full_name: "Marie Nguema" }, { reason_code: "PRICE", full_name: "Marie Nguema", code: "123456" }]));
+    cleanup();
+
+    // Answered elsewhere meanwhile: said as it is, not "Something went wrong".
+    answeredAlready = true;
+    const late = await mount(`/portal/quotations/${Q}`);
+    await late.findByText("Port charges");
+    fireEvent.click(late.getByRole("button", { name: en.answer.decline }));
+    fireEvent.click(await late.findByRole("button", { name: "The price" }));
+    fireEvent.click(late.getByRole("button", { name: en.answer.sign.sendCode }));
+    await late.findByText("This quotation has already been answered.");
+    cleanup();
+
+    signing = { available: false, cards: [] };
+    const plain = await mount(`/portal/quotations/${Q}`);
+    await plain.findByText("Port charges");
+    fireEvent.click(plain.getByRole("button", { name: en.answer.decline }));
+    fireEvent.click(await plain.findByRole("button", { name: "The price" }));
+    expect(plain.queryByText(en.answer.declineCheck)).toBeNull();
+    fireEvent.click(plain.getByRole("button", { name: en.offer.declineSend }));
+    await waitFor(() => expect(sent.at(-1)).toEqual({ reason_code: "PRICE" }));
   });
 
   it("once accepted, asks where the goods leave from while nobody knows it, and takes not known yet (OPS-13)", async () => {

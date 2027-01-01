@@ -84,6 +84,7 @@ describe("the page: who is offered what", () => {
     const ask = within(await screen.findByRole("dialog", { name: "Cancel this trip?" }));
     expect(sent).toEqual([]);
     await userEvent.click(ask.getByRole("button", { name: "Cancel the Trip" }));
-    await waitFor(() => expect(sent).toMatchObject([{ path: "/dispatch/t-1/status", body: { status: "CANCELLED" } }]));
+    // No odometer is asked here, and none is sent: the server refuses an empty one.
+    await waitFor(() => expect(sent).toEqual([{ method: "POST", path: "/dispatch/t-1/status", body: { status: "CANCELLED" } }]));
   });
 });

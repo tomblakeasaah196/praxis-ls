@@ -87,10 +87,43 @@ describe("a payment request in an approval chain, on its page", () => {
     expect(await screen.findByRole("button", { name: "Approve" })).toBeInTheDocument();
   });
 
+  it("a step that validates says so, in the word of its button", async () => {
+    open("page", { status: "SUBMITTED", approval: { ...STEP, decision: "validate" } });
+    expect(await screen.findByText("It waits for you to validate it. Read it, then validate or reject it.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Validate" })).toBeInTheDocument();
+  });
+
   it("with no chain it is validated on the request itself, as before", async () => {
     open("page", { status: "SUBMITTED", approval: null });
     await userEvent.click(await screen.findByRole("button", { name: "Validate" }));
     await waitFor(() => expect(api.calls[0]?.path).toBe("/cash-requests/cr-1/transition"));
+  });
+});
+
+/** The receipt names whoever acknowledges the cash, and carries their seal: the payer pressed it in the place of the person who got it. */
+describe("the cash of a payment is acknowledged by whoever got it", () => {
+  const paid = (receiver: string | null, name: string | null) => ({
+    status: "DISBURSED", disbursed_amount: 20000,
+    payments: [{ cash_request_payment_id: "pay-1", amount: 20000, paid_on: "2027-01-01", receiver_user_id: receiver, receiver_name: name }],
+  });
+  const button = () => screen.queryByRole("button", { name: "Acknowledge Receipt" });
+
+  it("they are offered the button", async () => {
+    open("page", paid("u-test", "Test Operator"), ["view", "edit"]);
+    await userEvent.click(await screen.findByRole("button", { name: "Acknowledge Receipt" }));
+    await waitFor(() => expect(api.calls).toEqual([{ path: "/cash-requests/cr-1/payments/pay-1/receipt", body: {} }]));
+  });
+
+  it("anybody else reads who is waited for, whatever they may do on requests", async () => {
+    open("page", paid("u-2", "Awa Njoya"), ["view", "create", "edit", "validate", "approve", "disburse"]);
+    expect(await screen.findByText("Waiting for Awa Njoya to acknowledge the cash")).toBeInTheDocument();
+    expect(button()).toBeNull();
+  });
+
+  it("where nothing says who got it, nobody is offered it", async () => {
+    open("page", paid(null, null), ["view", "edit"]);
+    expect(await screen.findByText("Not acknowledged")).toBeInTheDocument();
+    expect(button()).toBeNull();
   });
 });
 
