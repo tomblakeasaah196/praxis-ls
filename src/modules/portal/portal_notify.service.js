@@ -49,6 +49,7 @@ const { kit } = require("../../shared/notifications/mail/format");
 const { systemMailHtml, systemMailText, typedText } = require("../../services/mail-layout");
 const { AppError } = require("../../utils/errors");
 const emailWindow = require("../mail/mail/email-window");
+const { heldForOne, outsideLanguage } = require("../../shared/notifications/mail/outside-language");
 const { onlyLanguage } = require("../site/site_settings/site_switches");
 
 const MODULE = "MOD-67";
@@ -1238,18 +1239,18 @@ async function emailTeamMessage(c, { messageId, recipients = [], requestKey, act
 
 /* ── "Ask the Client", by email (MAI-40) ───────────────────────────────── */
 
-/** The client's language, and the subject the window opens on. */
-async function askWords(c, { clientId }) {
-  const language = languageOf({}, await repo.clientProfile(c, clientId), await onlyLanguage(c));
+/** The language of whoever is asked (`to`; the client's while nobody is chosen), and the subject the window opens on. */
+async function askWords(c, { clientId, to = null }) {
+  const language = (await onlyLanguage(c)) || outsideLanguage(await heldForOne(c, { clientId, email: to }));
   return { language, subject: COPY[language].requests.subject(1) };
 }
 
 /**
- * The email of one request, in the client's language: what is asked for, how to
+ * The email of one request, in the language of whoever it goes to: what is asked for, how to
  * answer it by replying, and the portal only for somebody who can open it there.
  */
 async function askEmail(c, { clientId, requestId, to, tenant = null }) {
-  const { language: lang, subject } = await askWords(c, { clientId });
+  const { language: lang, subject } = await askWords(c, { clientId, to });
   const ctx = await context(c, await tenantOf(tenant));
   const batch = await resolve(c, { clientId, topic: "REQUESTS", rows: [{ item_ref: `client_request:${requestId}` }] });
   const person = (await repo.reachList(c, { clientId })).find((p) => clean(p.email) === clean(to) && p.status !== "DISABLED" && !isExpired(p) && sees(p.scope, "REQUESTS"));

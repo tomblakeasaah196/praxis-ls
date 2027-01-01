@@ -15,7 +15,7 @@ const { logger } = require("../../config/logger");
 const emailService = require("../../services/email.service");
 const { systemMailHtml, systemMailText } = require("../../services/mail-layout");
 const { mailBrand, PRODUCT } = require("../../services/mail-brand");
-const { organisationLanguage, known } = require("../../shared/notifications/mail/language");
+const { outsideLanguage, heldForOne } = require("../../shared/notifications/mail/outside-language");
 const { guarded } = require("../../shared/notifications/record-label");
 const { deviceName } = require("../../shared/text/device");
 const repo = require("./portal_auth.repo");
@@ -234,13 +234,14 @@ const codeHash = (portalUserId, code) => sha256(`${portalUserId}:${code}`);
 /**
  * How a portal sign-in email looks and reads: the tenant's name, logo and
  * colour (an external contact has no idea what the product is called), and the
- * language of the page they asked from, else the one they were last written to.
+ * language of the page they asked from, else theirs, their company's, English
+ * (outside-language.js): never the forwarder's own.
  * A portal allowed one language only (LAN-03) writes in that one.
  */
 async function writtenFor(client, { email, language = null, origin = null, tenantName = "" }) {
   const look = await mailBrand(client, { origin });
   const brand = { ...look, name: look.name !== PRODUCT.name ? look.name : tenantName || look.name };
-  const lang = (await onlyLanguage(client)) || known(language) || known(await guarded(client, () => repo.languageOf(client, email))) || (await organisationLanguage(client));
+  const lang = (await onlyLanguage(client)) || outsideLanguage(language, await guarded(client, () => heldForOne(client, { email })));
   return { brand, lang };
 }
 

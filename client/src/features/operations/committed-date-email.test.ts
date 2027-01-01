@@ -30,13 +30,11 @@ describe("dayFirst", () => {
 
 describe("emailLang", () => {
   it("uses the client's language when it is one we write in", () => {
-    expect(emailLang("fr", "en-US")).toBe("fr");
-    expect(emailLang("en", "fr-FR")).toBe("en");
+    expect(emailLang("fr")).toBe("fr");
+    expect(emailLang("en")).toBe("en");
   });
-  it("falls back to the reader's language, then English", () => {
-    expect(emailLang(null, "fr-FR")).toBe("fr");
-    expect(emailLang("de", "fr")).toBe("fr");
-    expect(emailLang(null, null)).toBe("en");
+  it("is English when the client's file says nothing, whoever writes", () => {
+    for (const none of [null, undefined, "", "de"]) expect(emailLang(none)).toBe("en");
   });
 });
 

@@ -69,6 +69,8 @@ export type Candidate = CandidateRow & {
   ai_summary?: string | null;
   ai_scored_at?: string | null;
   ai_model?: string | null;
+  /** The language they applied in: an email to them opens on it. */
+  applied_language?: string | null;
   vacancy_closes_on?: string | null;
   other_applications_list: OtherApplication[];
   /** `grant`: opened through a colleague's @mention, read-only. */

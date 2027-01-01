@@ -44,7 +44,7 @@ export function DocumentPicker({ documents, asked, errors }: { documents: Reques
   );
   return (
     <>
-      <fieldset className="space-y-2">
+      <fieldset className="space-y-2" data-invalid={errors.document_type_ids ? "" : undefined}>
         <legend className="mb-1.5 text-sm font-medium text-foreground">{tr("Documents")}</legend>
         {documents.length > MANY ? (
           <Input

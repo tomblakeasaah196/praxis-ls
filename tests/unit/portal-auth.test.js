@@ -59,6 +59,11 @@ let mockAccessGrant = { allowed: false, grant: null };
 let mockMailFails = false;
 /** What the portal knows of the reader's language; null when it knows nothing. */
 let mockLanguage = null;
+/* What is held for the person (theirs, else their company's) is read by outside-language.test.js, on a real database. */
+jest.mock("../../src/shared/notifications/mail/outside-language", () => ({
+  ...jest.requireActual("../../src/shared/notifications/mail/outside-language"),
+  heldForOne: async () => mockLanguage,
+}));
 
 const mockCalls = {
   bumpFailed: [],
@@ -158,7 +163,6 @@ jest.mock("../../src/modules/portal_auth/portal_auth.repo", () => ({
     mockCalls.markInviteUsed.push(inviteId);
   },
   inviteStatus: async () => ({ pending: false }),
-  languageOf: async () => mockLanguage,
   // 14150 — a password set by staff, a reset and a disable end every
   // remembered device. The trusted-session behaviour itself is covered in
   // portal-sessions.test.js; here it only has to exist.

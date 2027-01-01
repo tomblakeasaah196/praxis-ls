@@ -19,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
 import { Segmented } from "@/components/ui/segmented";
-import { Recipients, Sending, SenderFields } from "@/components/mail/email-sender";
+import { Recipients, SenderFields, Sending, SendRefused } from "@/components/mail/email-sender";
 import { chooseConversation, useRecipients, useSender } from "@/components/mail/use-email-sender";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EntityPicker } from "@/components/entity-picker";
@@ -242,7 +242,7 @@ function SendForm({
       }
     >
       <div className="space-y-3">
-        <SenderFields sender={sender} path={`/quotations/${encodeURIComponent(q.quotation_id)}/conversations`} error={errors.conversation_id} disabled={busy} />
+        <SenderFields sender={sender} path={`/quotations/${encodeURIComponent(q.quotation_id)}/conversations`} errors={errors} disabled={busy} />
         <Recipients sender={sender} people={people} extra={defaults.contacts} subject={subject} onSubject={setSubject} errors={errors} />
         <SignatoryAsk ask={signer} disabled={busy} />
         <Field label={tr("Message")} about={tr("The total, the last valid day and the button to answer come after it. Left empty, the email says the words that were here.")} error={errors.message}>
@@ -257,7 +257,7 @@ function SendForm({
           </Field>
         ) : null}
         <Checkbox checked={followUp} onCheckedChange={setFollowUp} label={tr("Follow Up in Three Working Days")} />
-        {errors.form ? <ErrorState message={errors.form} /> : null}
+        <SendRefused message={errors.form} />
         <Sending on={busy} />
       </div>
     </Dialog>

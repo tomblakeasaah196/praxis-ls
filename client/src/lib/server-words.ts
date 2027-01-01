@@ -705,9 +705,17 @@ const linesApart = (body?: string | null): string => (body ?? "").trim().replace
  * its French there, is said from the dictionary (`alertWords`). Title and line together, never one of each.
  */
 export function alertOf(n: SentAlert): { title: string; body: string } {
-  if (inFrench() && n.title_fr) return { title: n.title_fr, body: linesApart(n.body_fr) };
-  const said = alertWords(n.title ?? "", n.body, n.event_type_key);
-  return { title: said.title, body: linesApart(said.body) };
+  const french = inFrench() && n.title_fr;
+  const said = french ? { title: n.title_fr as string, body: n.body_fr } : alertWords(n.title ?? "", n.body, n.event_type_key);
+  const body = linesApart(said.body);
+  return { title: said.title, body: MESSAGE.test(n.event_type_key ?? "") ? body : saidOnce(said.title, body) };
+}
+
+/** An alert written before January 2027 says its title again in its line: "Costing approved", "Costing approved: SLS-CST-2027-0019." */
+function saidOnce(title: string, body: string): string {
+  if (!title || !body.startsWith(title)) return body;
+  const rest = body.slice(title.length);
+  return /^[.!]?$/.test(rest) ? "" : (/^\s?: ?(\S[^]*)$/.exec(rest)?.[1] ?? body);
 }
 
 /** What an approval is about, as the server puts it: "Client · Kribi Imports · Credit limit: 50,000,000 to 75,000,000".

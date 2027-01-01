@@ -7,7 +7,7 @@
 import * as React from "react";
 import { invoicePackage } from "@shared";
 import { ContactPicks } from "@/components/mail/contact-picks";
-import { Recipients, Sending, SenderFields } from "@/components/mail/email-sender";
+import { Recipients, SenderFields, Sending, SendRefused } from "@/components/mail/email-sender";
 import { chooseConversation, NO_CHOICE, useRecipients, useSender } from "@/components/mail/use-email-sender";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -159,7 +159,7 @@ function SendForm({
           {tn(defaults.documents, "The invoice and {{n}} bill, in one PDF.", "The invoice and {{n}} bills, in one PDF.")}{" "}
           {defaults.on_portal ? tr("The client also finds them on their portal.") : tr("Your client portal is off, so they get the email only.")}
         </Callout>
-        <SenderFields sender={sender} path={packageConversations(invoiceId)} error={errors.conversation_id} disabled={busy} />
+        <SenderFields sender={sender} path={packageConversations(invoiceId)} errors={errors} disabled={busy} />
         <ContactPicks
           contacts={defaults.contacts}
           chosen={defaults.contacts.find((c) => sameAddress(c.email, people.to))}
@@ -180,7 +180,7 @@ function SendForm({
             onChange={speak}
           />
         )}
-        {errors.form && <ErrorState message={errors.form} />}
+        <SendRefused message={errors.form} />
         <Sending on={busy} />
       </div>
     </Dialog>

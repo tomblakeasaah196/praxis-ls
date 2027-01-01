@@ -112,7 +112,7 @@ export function RequestDialog({
   const [other, setOther] = React.useState("");
   const [due, setDue] = React.useState("");
   const { only } = useFamilyLanguage("STAFF");
-  const [picked, setLanguage] = React.useState<"en" | "fr">("en");
+  const [picked, setLanguage] = React.useState<"en" | "fr">(candidate.applied_language === "fr" ? "fr" : "en");
   const language = only ?? picked;
   const [message, setMessage] = React.useState("");
   const [busy, setBusy] = React.useState(false);

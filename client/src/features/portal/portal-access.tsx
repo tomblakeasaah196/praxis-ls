@@ -47,6 +47,7 @@ import { useCan } from "@/lib/route-access";
 import { InviteSheet, PersonSheet, peoplePath, type People, type PortalPerson } from "./client-portal-people";
 import { AuditorConversations } from "./auditor-conversations";
 import { InviteEmail } from "./invite-email";
+import { SendRefused } from "@/components/mail/email-sender";
 import type { EmailWindowHandle } from "@/components/mail/loaded-email-window";
 
 /** What the email of an auditor's invitation opens on. */
@@ -467,7 +468,7 @@ function AddAuditor({ open, onClose, onSaved }: { open: boolean; onClose: () => 
           <DateField value={until} onChange={setUntil} min={dayAfter(1)} required />
         </Field>
         <InviteEmail ref={mail} path={INVITE_OPTIONS} to={email.trim()} disabled={busy} />
-        {error && <ErrorState message={error} />}
+        <SendRefused message={error} />
         {notice && <Callout tone="warn">{notice}</Callout>}
       </form>
     </Modal>
@@ -583,7 +584,7 @@ function EditAuditor({
           <DateField value={until} onChange={setUntil} min={dayAfter(1)} required />
         </Field>
         {willInvite ? <InviteEmail ref={mail} path={INVITE_OPTIONS} to={email.trim()} disabled={busy} /> : null}
-        {error && <ErrorState message={error} />}
+        <SendRefused message={error} />
       </form>
     </Modal>
   );

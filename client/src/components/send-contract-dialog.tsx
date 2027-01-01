@@ -27,7 +27,7 @@ import { ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
-import { Sending } from "@/components/mail/email-sender";
+import { Sending, SendRefused } from "@/components/mail/email-sender";
 import { EmailWindowFields } from "@/components/mail/email-window";
 import { useEmailWindow } from "@/components/mail/use-email-window";
 
@@ -153,7 +153,7 @@ function SendForm({ contractId, options, onClose, onSent }: Props & { options: C
         <Field label={tr("Message")}>
           <Textarea rows={3} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={500} placeholder={tr("Optional")} />
         </Field>
-        {error && <ErrorState message={error} />}
+        <SendRefused message={error} />
         <Sending on={busy} />
       </div>
     </Dialog>

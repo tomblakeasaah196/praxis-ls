@@ -20,6 +20,7 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { ContactPicks } from "@/components/mail/contact-picks";
 import { EmailWindowFields } from "@/components/mail/email-window";
+import { SendRefused } from "@/components/mail/email-sender";
 import { useEmailWindow, type EmailOpening } from "@/components/mail/use-email-window";
 
 type DocType = { code: string; name_en: string | null; name_fr: string | null };
@@ -178,7 +179,7 @@ function AskForm({ opening, clientId, dossiers, onClose, onSaved }: Props & { op
           extra={opening.contacts}
           disabled={busy}
         />
-        {error ? <ErrorState message={error} /> : null}
+        <SendRefused message={error} />
       </form>
     </Modal>
   );

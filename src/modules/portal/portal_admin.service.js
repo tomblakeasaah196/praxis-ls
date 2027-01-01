@@ -21,6 +21,7 @@ const { SCOPES, INVITE_DEFAULTS_KEY, normalizeInviteDefaults, resolveClientAdmin
 const { emitEvent, audit, resolveActorId } = require("../../shared/events/emit");
 const { AppError } = require("../../utils/errors");
 const { onlyLanguage } = require("../site/site_settings/site_switches");
+const { heldFor, outsideLanguage } = require("../../shared/notifications/mail/outside-language");
 
 const normEmail = (e) => String(e || "").trim().toLowerCase();
 
@@ -115,22 +116,16 @@ async function moveOnboardingStep(client, { stepKey, direction, actor = {} }) {
 const people = (client, { clientId }) => repo.clientGrants(client, clientId);
 
 /**
- * The language each person reads the portal in, for a link staff share by
- * WhatsApp (tenant review 29 Sep 2026, D4): their own notification setting
- * when they made one, else the client's preferred language. A portal allowed
- * one language only (LAN-03) is read in that one by everybody.
+ * The language each person is written to in, for an invitation and for a link
+ * staff share by WhatsApp (tenant review 29 Sep 2026, D4): theirs, else the
+ * client's, else English (outside-language.js). A portal allowed one language
+ * only (LAN-03) is read in that one by everybody.
  */
-async function languages(client, { clientId }) {
+async function languages(client, { clientId, emails = [] }) {
   const only = await onlyLanguage(client);
   if (only) return () => only;
-  const { rows } = await client.query(
-    "SELECT subject_email::text AS email, language FROM portal_notify_setting WHERE client_id = $1 AND language IS NOT NULL",
-    [clientId],
-  );
-  const { rows: [cm] } = await client.query("SELECT preferred_language FROM client_master WHERE client_id = $1", [clientId]);
-  const fallback = cm && cm.preferred_language === "fr" ? "fr" : "en";
-  const byEmail = new Map(rows.map((r) => [String(r.email).toLowerCase(), r.language]));
-  return (email) => byEmail.get(String(email || "").toLowerCase()) || fallback;
+  const held = await heldFor(client, { clientId, emails });
+  return (email) => outsideLanguage(held(email));
 }
 
 async function mustOwn(client, clientId, grantId) {

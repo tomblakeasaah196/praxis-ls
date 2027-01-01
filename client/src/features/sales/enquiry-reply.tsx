@@ -7,12 +7,12 @@
  * needs it back. The files go up first, so nobody receives a reply that lacks one.
  */
 import * as React from "react";
+import { SendRefused } from "@/components/mail/email-sender";
 import { LoadedEmailWindow, type EmailWindowHandle } from "@/components/mail/loaded-email-window";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { Input } from "@/components/ui/input";
 import { Field, Modal } from "@/components/ui/modal";
-import { ErrorState } from "@/components/ui/states";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import * as api from "@/lib/enquiry-api";
@@ -87,7 +87,7 @@ export function EnquiryReplyForm({ enquiry, onClose, onDone }: { enquiry: api.En
         </Field>
         <FilePicker accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.xlsx" multiple onPick={upload.pick} label={tr("Attach Files")} />
         <UploadList items={upload.items} onRemove={upload.remove} onRetry={upload.retry} />
-        {error ? <ErrorState message={error} /> : null}
+        <SendRefused message={error} />
         <FormButtons onCancel={onClose} busy={busy || upload.busy} disabled={!body.trim()} saveLabel={tr("Send Reply")} />
       </form>
     </Modal>
