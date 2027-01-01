@@ -536,7 +536,7 @@ describe("portal auth (TC-C10)", () => {
       }
     });
 
-    it("writes in the reader's language: the page they asked from, then the one they are written to in", async () => {
+    it("writes in the reader's language: the page they asked from, then the one they are written to in, else English", async () => {
       mockLanguage = "en";
       await svc.requestReset(client, { email: "client@acme.example", language: "fr" });
       await svc.requestReset(client, { email: "client@acme.example" });
@@ -544,7 +544,7 @@ describe("portal auth (TC-C10)", () => {
       await svc.requestReset(client, { email: "client@acme.example", language: "de" });
       mockLanguage = null;
       await svc.requestReset(client, { email: "client@acme.example" });
-      expect(mockCalls.mail.map((m) => m.language)).toEqual(["fr", "en", "en", "fr"]);
+      expect(mockCalls.mail.map((m) => m.language)).toEqual(["fr", "en", "en", "en"]);
       expect(mockCalls.mail[0].text).toContain("Bonjour Ada,");
       expect(mockCalls.mail[0].subject).toBe("Réinitialisez le mot de passe de votre portail");
     });

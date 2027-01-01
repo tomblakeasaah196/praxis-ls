@@ -96,7 +96,8 @@ describe("D1: a CEO's account", () => {
   });
 
   test("the old address and the new one are told when an email changes", async () => {
-    await svc.tellBothAddresses(client, { user: people["u-marie"], newEmail: "marie.ngo@co.test", actor: ADMIN });
+    const french = { query: jest.fn(async (sql) => ({ rows: /default_language/.test(sql) ? [{ default_language: "fr" }] : [] })) };
+    await svc.tellBothAddresses(french, { user: people["u-marie"], newEmail: "marie.ngo@co.test", actor: ADMIN });
     expect(mockMail.map((m) => m.to)).toEqual(["marie@co.test", "marie.ngo@co.test"]);
     // The new one reads which address it replaces, and that the password stays (D15).
     expect(mockMail[1].text).toContain("marie@co.test");

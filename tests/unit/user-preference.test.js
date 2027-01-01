@@ -564,8 +564,8 @@ describe("the language a person picked", () => {
   it("starts somebody who never picked in the company's Default Language", async () => {
     await expect(service.getLanguage(fakeClient("fr"), USER)).resolves.toEqual({ language: null, start: "fr" });
     await expect(service.getLanguage(fakeClient("en"), USER)).resolves.toEqual({ language: null, start: "en" });
-    // A company with no language set is a French one, as its emails already assume.
-    await expect(service.getLanguage(fakeClient(null), USER)).resolves.toEqual({ language: null, start: "fr" });
+    // Nothing chosen anywhere is English, on the screen and in the emails (owner, 31/12/2026).
+    await expect(service.getLanguage(fakeClient(null), USER)).resolves.toEqual({ language: null, start: "en" });
   });
 
   it("leaves in English whoever was using Praxis before it followed the company", async () => {
