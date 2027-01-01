@@ -74,6 +74,15 @@ export FAKETIME_NO_CACHE=1
 E
 }
 
+# The browser the app draws its papers with crashes under libfaketime too: it gets the real time.
+paper_browser() {
+  local chromium
+  chromium=$(node -p 'require("./src/services/chromium").resolveChromiumPath() || ""' | tail -1)
+  [ -n "$chromium" ] || { echo "No Chromium for the app's papers: npx playwright install chromium" >&2; exit 1; }
+  printf '#!/bin/sh\nunset LD_PRELOAD\nexec "%s" "$@"\n' "$chromium" >"$WORK/chromium"
+  chmod +x "$WORK/chromium"
+}
+
 start() {
   [ -f .env ] || sed 's/^REDIS_PASSWORD=.*/REDIS_PASSWORD=/' .env.example >.env
   # Only ever a development database on this machine: what the .env or the session names is asked first.
@@ -100,6 +109,8 @@ start() {
       node scripts/ai/sync-actions.js --tenant=$SLUG) >"$WORK/provision.log" 2>&1 ||
       { tail -20 "$WORK/provision.log" >&2; exit 1; }
   fi
+  paper_browser
+  export PUPPETEER_EXECUTABLE_PATH="$WORK/chromium"
   (. "$CLOCK"; exec setsid node src/server.js >"$WORK/api.log" 2>&1 </dev/null) & echo $! >"$WORK/pids"
   (. "$CLOCK"; exec setsid node src/jobs/workers.js >"$WORK/worker.log" 2>&1 </dev/null) & echo $! >>"$WORK/pids"
   local i

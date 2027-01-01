@@ -156,7 +156,8 @@ What the arrows remember:
 
 - Every page, every record and every tab you open is a step. The list names the tab beside its page, such as
   *Notifications · Preferences*.
-- A search, a filter or another page of the same list is not a step of its own.
+- A search, a filter or another page of the same list is not a step of its own. On a few pages, such as a quotation
+  you are writing, neither are the tabs.
 - Going back, then opening something new, empties **Forward**.
 - The last 50 steps are kept, for you alone and for this window only.
 - The list is empty after you sign out, and when you close Praxis and open it again. Reloading the page keeps it.
@@ -320,8 +321,8 @@ on a computer you share.
 
 If someone else needs the device, press **Not you?** to sign in as them.
 
-A call goes on while the screen is locked. A small bar shows its time, with **Mute** and **End Call**. Pressing
-**Not you?** during a call asks first, because signing in as someone else ends it.
+A call goes on while the screen is locked. A small bar shows its time, with **Mute** and **End Call**, or **Leave** in a
+group call. Pressing **Not you?** during a call asks first, because signing in as someone else ends it.
 
 [Watch: locking the screen](video:p2-secure-sign-in@03:09)
 

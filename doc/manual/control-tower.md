@@ -215,7 +215,6 @@ data from the start.
 | No live shipments | No open file matches the filters. | Press **Reset**. |
 | No routes to plot | None of the files shown has a route to draw. | Look under the map, or press **Reset**. |
 | No structured itinerary | The file has no legs yet. | Press **Open the operations file** and add its legs. |
-| Everything is on the map | Every open file's places are verified. | Nothing. |
 | Nothing is waiting on you. | No count in your briefing. | Nothing. |
 | No activity yet | You have not done anything in Praxis yet. | Nothing. |
 | Test data: the Control Tower is in TEST. | You are in TEST: the files are sample data. | Switch to LIVE for your real work ([LIVE and TEST](#gs-live-test)). |

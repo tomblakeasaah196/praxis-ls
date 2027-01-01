@@ -140,12 +140,12 @@ Quand tous les dossiers ouverts peuvent être tracés, ce panneau n'est pas affi
 
 [Vidéo : ce qui n'est pas sur la carte](video:mt1-control-tower@02:20)
 
-## Votre bande d'indicateurs {#ct-kpi-band screen=/}
+## Votre bandeau d'indicateurs {#ct-kpi-band screen=/}
 
 Quatre indicateurs clés se trouvent sous la carte, choisis pour votre rôle. Appuyez sur l'un d'eux pour voir
 ce qu'il compte.
 
-![Votre bande d'indicateurs](shot:ct-kpi-band)
+![Votre bandeau d'indicateurs](shot:ct-kpi-band)
 
 1. Appuyez sur un indicateur. Une fenêtre s'ouvre avec les chiffres qui le composent et un tableau de ce
    qu'il compte.
@@ -157,7 +157,7 @@ taux affiche un tiret et n'est pas compté dans le total.
 ### Choisir vos quatre indicateurs {#ct-kpi-edit}
 
 1. Appuyez sur **Edit Tiles** (« Modifier les tuiles ») sous les indicateurs. **Your KPI Band** (« Votre
-   bande d'indicateurs ») s'ouvre. ![Choisir vos indicateurs](shot:ct-kpi-picker)
+   bandeau d'indicateurs ») s'ouvre. ![Choisir vos indicateurs](shot:ct-kpi-picker)
 2. Vos quatre emplacements sont en haut, de gauche à droite. Appuyez sur `←` ou `→` pour déplacer un
    indicateur, et sur `✕` pour le retirer.
 3. Tapez dans **Search metrics…** (« Rechercher un indicateur… ») pour trouver un indicateur, et appuyez
@@ -234,7 +234,6 @@ départ.
 | No live shipments (« Aucune expédition en cours ») | Aucun dossier ouvert ne correspond aux filtres. | Appuyez sur **Reset** (« Réinitialiser »). |
 | No routes to plot (« Aucun trajet à tracer ») | Aucun des dossiers affichés n'a de trajet à tracer. | Regardez sous la carte, ou appuyez sur **Reset**. |
 | No structured itinerary (« Aucun itinéraire détaillé ») | Le dossier n'a pas encore de tronçons. | Appuyez sur **Open the operations file** (« Ouvrir le dossier d'opérations ») et ajoutez ses tronçons. |
-| Everything is on the map (« Tout est sur la carte ») | Les lieux de chaque dossier ouvert sont vérifiés. | Rien. |
 | Nothing is waiting on you. (« Rien ne vous attend. ») | Votre synthèse n'a aucun nombre. | Rien. |
 | No activity yet (« Aucune activité pour l'instant ») | Vous n'avez encore rien fait dans Praxis. | Rien. |
 | Test data: the Control Tower is in TEST. (« Données de test : la Tour de contrôle est en TEST. ») | Vous êtes dans TEST : les dossiers sont des données d'exemple. | Passez à LIVE pour votre vrai travail ([LIVE et TEST](#gs-live-test)). |

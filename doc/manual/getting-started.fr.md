@@ -166,7 +166,8 @@ Ce que les flèches retiennent :
 
 - Chaque page, chaque fiche et chaque onglet que vous ouvrez est une étape. La liste nomme l'onglet à côté de sa
   page, par exemple *Notifications · Préférences*.
-- Une recherche, un filtre ou une autre page de la même liste n'est pas une étape à part.
+- Une recherche, un filtre ou une autre page de la même liste n'est pas une étape à part. Sur quelques pages, par
+  exemple un devis en cours de rédaction, les onglets non plus.
 - Revenir en arrière, puis ouvrir autre chose, vide **Forward**.
 - Les 50 dernières étapes sont gardées, pour vous seul et pour cette fenêtre seulement.
 - La liste est vide après une déconnexion, et quand vous fermez Praxis puis le rouvrez. Recharger la page la
@@ -352,7 +353,7 @@ journée, ou sur un ordinateur partagé.
 Si quelqu'un d'autre a besoin de l'appareil, appuyez sur **Not you?** (« Ce n'est pas vous ? ») pour qu'il se connecte.
 
 Un appel continue pendant que l'écran est verrouillé. Une petite barre affiche sa durée, avec **Mute** (« Couper le
-micro ») et **End Call** (« Raccrocher »). Si vous appuyez sur **Not you?** pendant un appel, Praxis vous demande
+micro ») et **End Call** (« Raccrocher »), ou **Leave** (« Quitter ») dans un appel de groupe. Si vous appuyez sur **Not you?** pendant un appel, Praxis vous demande
 d'abord de confirmer, car se connecter avec un autre compte y met fin.
 
 [Vidéo : verrouiller l'écran](video:p2-secure-sign-in@03:09)
