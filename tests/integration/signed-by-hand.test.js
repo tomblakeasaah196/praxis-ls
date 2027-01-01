@@ -232,7 +232,7 @@ d("a paper signed by hand and sent back (SIG-27, real Postgres)", () => {
     await c.query("UPDATE signature_request SET requires_signatory = false WHERE request_id = $1", [p.request]);
     mails.length = 0;
     await signing.sendOtp(c, { token: p.token });
-    await signing.verifyOtp(c, { token: p.token, code: String(mails[0].text).match(/\b\d{6}\b/)[0] });
+    await signing.verifyOtp(c, { token: p.token, code: String(mails[0].text).match(/^\d{6}$/m)[0] });
     await signing.complete(c, { token: p.token, presetCode: "STAMP", fullName: "Paul Example" });
     expect(await statusOf(p)).toBe("SIGNED");
     expect(await waiting(p)).toBeNull();
