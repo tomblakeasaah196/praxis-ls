@@ -771,8 +771,8 @@ that day.
 1. Open [My Workspace · Calendar](/workspace/calendar).
 2. Press **Week**. The seven days of this week show as a list, Monday to Sunday, each with its events and
    deadlines and the place of each event. ![This week, day by day](shot:ws-calendar-week)
-3. Press an event or a deadline to open it. Press a day's name to open that day. A deadline given without a time shows
-   at 17:00, the end of the working day.
+3. Press an event or a deadline to open it. Press a day's name to open that day. A deadline with no time beside it
+   is due at 17:00.
 4. On an empty day, press **Nothing yet: open the day** to open it.
 5. Press **Month** to go back to the month grid.
 

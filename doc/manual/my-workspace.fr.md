@@ -872,7 +872,7 @@ où dans un jour pour l'ouvrir.
    lundi au dimanche, chacun avec ses événements et ses échéances et le lieu de chaque
    événement. ![Cette semaine, jour par jour](shot:ws-calendar-week)
 3. Appuyez sur un événement ou une échéance pour l'ouvrir. Appuyez sur le nom d'un jour pour ouvrir ce jour.
-   Une échéance donnée sans heure s'affiche à 17:00, la fin de la journée de travail.
+   Une échéance sans heure à côté est due à 17:00.
 4. Sur un jour vide, appuyez sur **Nothing yet: open the day** (« Rien pour l'instant : ouvrir la journée »)
    pour l'ouvrir.
 5. Appuyez sur **Month** (« Mois ») pour revenir à la grille du mois.
