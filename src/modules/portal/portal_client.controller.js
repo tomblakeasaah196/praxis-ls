@@ -460,6 +460,12 @@ module.exports = {
         quotations.accept(c, { clientId: clientId(req), quotationId: uuidOf(req.params.id, "id"), me: signerOf(req), ip: ipOf(req), lang: langOf(req) })),
     });
   }),
+  quotationShipment: asyncHandler(async (req, res) => {
+    res.json({
+      data: await req.tenantDb((c) =>
+        quotations.shipment(c, { clientId: clientId(req), quotationId: uuidOf(req.params.id, "id"), me: signerOf(req), answers: req.body, ip: ipOf(req) })),
+    });
+  }),
   quotationSignStart: asyncHandler(async (req, res) => {
     res.json({
       data: await req.tenantDb((c) =>

@@ -9,5 +9,5 @@
 import type { LabelKeys } from "@/lib/label-case";
 
 export const LABEL_KEYS: LabelKeys = {
-  "site.quotation": { not: "accepted agree answeredAlready codeSent confirmBody declined expired failed notListed otp.OTP_COOLDOWN otp.OTP_EXHAUSTED otp.OTP_EXPIRED otp.OTP_INVALID otp.OTP_NOT_ISSUED otp.OTP_REQUIRED pages.failed pages.loading pages.more pages.page resent ship.body ship.datePlaceholder ship.sent signingUnavailable unavailable unavailableHint" },
+  "site.quotation": { not: "accepted agree answeredAlready codeSent confirmBody declined expired failed notListed otp.OTP_COOLDOWN otp.OTP_EXHAUSTED otp.OTP_EXPIRED otp.OTP_INVALID otp.OTP_NOT_ISSUED otp.OTP_REQUIRED pages.failed pages.loading pages.more pages.page resent ship.body ship.bodyAsked ship.datePlaceholder ship.sent signingUnavailable unavailable unavailableHint" },
 };

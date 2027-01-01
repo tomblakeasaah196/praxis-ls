@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QuotationPage } from "@/features/quotation/quotation-page";
 import { en, fr } from "@/features/quotation/quotation-copy";
+import { en as port } from "@/components/ui/port-copy";
 import { setLang } from "@/lib/i18n";
 
 /**
@@ -245,6 +246,60 @@ describe("the public quotation page", () => {
     expect(screen.getAllByText(L(en.status.ACCEPTED)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: L(en.accept) })).toBeNull();
     expect(screen.queryByRole("button", { name: L(en.decline) })).toBeNull();
+  });
+
+  describe("where the goods leave from, when nobody knows it (OPS-13)", () => {
+    const SHANGHAI = {
+      geo_place_id: "p1", name: "Shanghai", official_name: null, city: "Shanghai", country: "CN", kind: "SEAPORT",
+      unlocode: "CNSHA", iata: null, icao: null, other_names: [], traffic_rank: 1,
+    };
+    const PLACES = "/api/tenant/public/places";
+    const ASKING = { ...ANSWERED, asks_origin: { label: "Port of Loading (POL)", kind: "SEAPORT" } };
+    const ask = (over = {}) => {
+      const calls = stub({
+        [`GET ${BASE}`]: [[200, { ...ASKING, ...over }], [200, { ...ANSWERED, asks_origin: null }]],
+        [`GET ${PLACES}/starter`]: () => [200, [SHANGHAI]],
+        [`GET ${PLACES}`]: () => [200, { status: "OK", results: [SHANGHAI] }],
+        [`POST ${BASE}/shipment`]: () => [200, { saved: true }],
+      });
+      renderAt("/public/q/tok123");
+      return calls;
+    };
+    const sent = (calls: { path: string; body: unknown }[]) => calls.filter((c) => c.path.endsWith("/shipment")).map((c) => c.body);
+
+    it("asks on a later visit too, wants an answer, and sends the port picked", async () => {
+      const calls = ask();
+      const box = await screen.findByLabelText(L("Port of Loading (POL)"));
+      screen.getByText(en.ship.bodyAsked);
+      // No way round it: "I do not know it yet" is the answer of whoever does not.
+      expect(screen.queryByRole("button", { name: L(en.ship.skip) })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: L(en.ship.send) }));
+      await screen.findByText(port.unanswered);
+      expect(sent(calls)).toEqual([]);
+
+      fireEvent.focus(box);
+      fireEvent.change(box, { target: { value: "shang" } });
+      fireEvent.pointerDown(await screen.findByRole("option", { name: /Shanghai/ }));
+      fireEvent.click(screen.getByRole("button", { name: L(en.ship.send) }));
+      await screen.findByText(en.ship.sent);
+      expect(sent(calls)).toEqual([{ origin_port: "Shanghai", origin_place_id: "p1" }]);
+      await waitFor(() => expect(screen.queryByLabelText(L("Port of Loading (POL)"))).toBeNull());
+    });
+
+    it("takes I do not know it yet, which empties the field, and typing unticks it", async () => {
+      const calls = ask({ asks_origin: { label: "Origin Rail Station", kind: null } });
+      const box = (await screen.findByLabelText(L("Origin Rail Station"))) as HTMLInputElement;
+      const unknown = screen.getByLabelText(port.unknown) as HTMLInputElement;
+      fireEvent.change(box, { target: { value: "Belabo" } });
+      fireEvent.click(unknown);
+      expect([box.value, unknown.checked]).toEqual(["", true]);
+      fireEvent.change(box, { target: { value: "Bel" } });
+      expect(unknown.checked).toBe(false);
+      fireEvent.click(unknown);
+      fireEvent.click(screen.getByRole("button", { name: L(en.ship.send) }));
+      await screen.findByText(en.ship.sent);
+      expect(sent(calls)).toEqual([{ origin_unknown: true }]);
+    });
   });
 
   it("sends a wrong code back to the code step with the reason", async () => {

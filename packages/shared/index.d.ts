@@ -3354,9 +3354,14 @@ export type ShipmentStartAnswers = {
   pickup_contact_phone?: string;
   delivery_contact_name?: string;
   delivery_contact_phone?: string;
+  /** Where the goods leave from, asked only when nobody knew it (OPS-13). */
+  origin_port?: string;
+  origin_place_id?: string;
+  origin_unknown?: true;
 };
 export declare namespace shipmentStart {
   const FIELDS: readonly (keyof ShipmentStartAnswers)[];
+  const ORIGIN_FIELDS: readonly (keyof ShipmentStartAnswers)[];
   const answers: z.ZodType<ShipmentStartAnswers, ShipmentStartAnswers>;
   function answeredAny(v: Record<string, unknown> | null | undefined): boolean;
 }

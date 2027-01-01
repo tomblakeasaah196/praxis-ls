@@ -14,6 +14,7 @@
  */
 import { publicApi, publicGet } from "./api";
 import type { DocumentPictures } from "@/components/document-pages";
+import type { OriginAnswer, OriginAsked } from "./origin";
 
 export type QuotationLang = "EN" | "FR";
 export type QuotationStatus = "SENT" | "ACCEPTED" | "CONVERTED" | "REJECTED" | "EXPIRED";
@@ -47,6 +48,8 @@ export type PublicQuotation = {
   language: QuotationLang;
   languages: QuotationLang[];
   signature: QuotationSignature | null;
+  /** Accepted, and nobody knows where the goods leave from: what to ask (OPS-13). */
+  asks_origin?: OriginAsked | null;
   /** SENT and in date: the only state that takes an answer. */
   open: boolean;
   /** `unavailable`: the tenant signs online but this server cannot right now (E2E-04). */
@@ -104,6 +107,6 @@ export type ShipmentAnswers = {
   pickup_contact_phone?: string;
   delivery_contact_name?: string;
   delivery_contact_phone?: string;
-};
+} & OriginAnswer;
 export const sendShipmentAnswers = (token: string, lang: QuotationLang, body: ShipmentAnswers) =>
   publicApi<{ saved: boolean }>(`${base(token)}/shipment`, { method: "POST", body, ...q(lang) });

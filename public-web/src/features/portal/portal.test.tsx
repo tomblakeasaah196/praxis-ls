@@ -11,6 +11,7 @@ import { parseAmount } from "./lib/numbers";
 import { errorText } from "./ui/kit";
 import { en, fr } from "./portal-copy";
 import { en as steps } from "@/components/quote/quote-steps-copy";
+import { en as port } from "@/components/ui/port-copy";
 
 import { PLATE_GROUND_FLOOR, SCRIM_DOOR_VEIL, SCRIM_DOOR_WASH, SCRIM_FLOOR } from "@/components/site/hero-scrim";
 
@@ -1102,6 +1103,33 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     fireEvent.click(await findByRole("button", { name: en.answer.sign.submit }));
     await waitFor(() => expect(completed).toHaveLength(1));
     expect(completed[0]).toMatchObject({ code: "123456", preset_code: "STAMP", full_name: "Marie Nguema" });
+  });
+
+  it("once accepted, asks where the goods leave from while nobody knows it, and takes not known yet (OPS-13)", async () => {
+    const answers: unknown[] = [];
+    const quotation = { ...DETAIL.quotation, status: "ACCEPTED" };
+    stubApi(
+      true,
+      offerRoutes({
+        [`/portal/client/quotations/${Q}`]: () => [200, {
+          data: { ...DETAIL, quotation, asks_origin: answers.length ? null : { label: "Origin Rail Station", kind: null } },
+        }],
+        [`/portal/client/quotations/${Q}/shipment`]: (init?: RequestInit) => {
+          answers.push(JSON.parse(String(init?.body)));
+          return [200, { data: { saved: true } }];
+        },
+      }),
+    );
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText, findByLabelText, getByRole, queryByText } = await mount(`/portal/quotations/${Q}`);
+    await findByText(en.offer.originTitle);
+    fireEvent.click(getByRole("button", { name: en.offer.originSend }));
+    await findByText(port.unanswered);
+    expect(answers).toEqual([]);
+    fireEvent.click(await findByLabelText(port.unknown));
+    fireEvent.click(getByRole("button", { name: en.offer.originSend }));
+    await waitFor(() => expect(queryByText(en.offer.originTitle)).toBeNull());
+    expect(answers).toEqual([{ origin_unknown: true }]);
   });
 
   it("asks about the quotation in the chat, with the quotation as a chip on the first message only", async () => {

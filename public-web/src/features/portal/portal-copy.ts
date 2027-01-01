@@ -660,6 +660,10 @@ export const en = {
     declinedTitle: "You declined this quotation.",
     declineSend: "Decline the quotation",
     signAgree: "Signing accepts this quotation and its terms.",
+    originTitle: "One more thing about your shipment",
+    originBody: "We still need to know where your goods leave from. If you do not know it yet, say so.",
+    originSend: "Send",
+    originSent: "Thank you. The team has your answer.",
   },
   docs: {
     filter: "Show",
@@ -1440,6 +1444,10 @@ export const fr = {
     declinedTitle: "Vous avez refusé ce devis.",
     declineSend: "Refuser le devis",
     signAgree: "Signer vaut acceptation de ce devis et de ses conditions.",
+    originTitle: "Une dernière question sur votre expédition",
+    originBody: "Il nous manque le lieu de départ de votre marchandise. Si vous ne le connaissez pas encore, dites-le.",
+    originSend: "Envoyer",
+    originSent: "Merci. L’équipe a votre réponse.",
   },
   docs: {
     filter: "Afficher",

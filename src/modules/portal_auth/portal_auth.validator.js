@@ -287,6 +287,7 @@ const schemas = {
   quotationDecline: require("@praxis/shared").quotation.decline,
   // Who is accepting it, before the code: somebody the company may sign by (SIG-23).
   quotationAccept: require("@praxis/shared").quotation.portalAccept,
+  quotationShipment: require("@praxis/shared").shipmentStart.answers,
   // Signing — the public signing page's shape exactly, and like it STRICT with
   // no email field: the address a code goes to is the one on file, never one
   // the signer supplies (guide §6.3). The name and role are the signer's own
@@ -360,7 +361,7 @@ module.exports = {
   auditorStart: mw("auditorStart"), auditorSend: mw("auditorSend"),
   chatSend: mw("chatSend"), chatRead: mw("chatRead"), staffChatSend: mw("staffChatSend"), staffChatRead: mw("staffChatRead"),
   offerSignComplete: mw("offerSignComplete"),
-  quotationDecline: mw("quotationDecline"), quotationAccept: mw("quotationAccept"),
+  quotationDecline: mw("quotationDecline"), quotationAccept: mw("quotationAccept"), quotationShipment: mw("quotationShipment"),
   notifySettings: mw("notifySettings"), pushSubscribe: mw("pushSubscribe"), pushUnsubscribe: mw("pushUnsubscribe"),
   onboardingToggle: mwParams("onboardingToggle"),
   isPushService,

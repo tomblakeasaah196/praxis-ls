@@ -145,6 +145,12 @@ function routeOf(q) {
   // the text the linked place's name.
   if (q.origin_place_id) data.pol_place_id = q.origin_place_id;
   if (q.destination_place_id) data.pod_place_id = q.destination_place_id;
+  // Nobody knew where the goods leave from, and the client said it as they accepted (OPS-13).
+  const said = q.shipment_start || {};
+  if (!data.pol && !data.pol_place_id && said.origin_port) {
+    data.pol = said.origin_port;
+    if (said.origin_place_id) data.pol_place_id = said.origin_place_id;
+  }
   if (q.collection_location) data.place_receipt = q.collection_location;
   if (q.delivery_location) data.place_delivery = q.delivery_location;
   if (q.estimated_weight !== null && q.estimated_weight !== undefined) {
