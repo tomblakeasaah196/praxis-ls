@@ -602,7 +602,36 @@ export type CostPortfolioRow = {
   advance_applied: number;
   balance: number;
   coverage_percent: number | null;
+  money: FileMoneyFigures;
 };
+/** In francs. With no approved costing there is no budget, so `budget` and `left` are null. */
+export type FileMoneyFigures = {
+  budget: number | null;
+  paid_out: number;
+  spent: number;
+  left: number | null;
+  over_budget: boolean;
+};
+/** One line of the budget, in the currency of the costing. */
+export type FileMoneyLine = Pick<
+  ReconLine,
+  "costing_line_id" | "line_no" | "label" | "item_label_en" | "item_label_fr" | "container_type_code" | "container_type_en" | "container_type_fr" | "is_disbursement" | "document_count"
+> & { budget: number; paid_out: number; spent: number; left: number };
+export type FileMoney = {
+  dossier_id: string;
+  ref: string | null;
+  client_name: string | null;
+  currency: string;
+  totals: FileMoneyFigures;
+  /** Money on no budget line, in francs. */
+  outside: { paid_out: number; spent: number };
+  received: number;
+  applied: number;
+  lines: FileMoneyLine[];
+};
+/** What a file may cost, what was paid out, spent and is left, line by line (CST-26). */
+export const fileMoney = (dossierId: string) =>
+  tenant<FileMoney>(`/cost-tracking/dossier/${dossierId}/money`);
 export type CostPortfolioKpis = {
   files_tracked: number;
   over_budget: number;
@@ -612,15 +641,12 @@ export type CostPortfolioKpis = {
   total_advance_received: number;
   total_balance: number;
   overall_coverage_percent: number | null;
+  money: { budget: number; paid_out: number; spent: number; left: number; over_budget: number };
 };
 /** The figures of the portfolio-wide sheet (`/cost-tracking/portfolio`), over every file. */
 export const costPortfolioKpis = () =>
   tenant<CostPortfolioKpis>("/cost-tracking/kpis");
 
-export const reconcileDossier = (dossierId: string) =>
-  tenant<Record<string, unknown>>(
-    `/cost-tracking/dossier/${dossierId}/reconcile`,
-  );
 export const recordCostEntry = (body: CostEntryInput) =>
   tenant<CostEntry>("/cost-tracking", { method: "POST", body });
 
@@ -1847,8 +1873,6 @@ const MINE = "/payment-requests/mine";
 /** The files the person works on, which is what a request of theirs may be for: given to
  *  `<OperationsFilePicker path>`, searched and paged as `/operations` is. */
 export const MY_FILES = `${MINE}/files`;
-/** The person's own payment requests, newest first. */
-export const myRequests = () => tenant<CashRequest[]>(MINE);
 export const myRequestKpis = () =>
   tenant<{
     total: number;

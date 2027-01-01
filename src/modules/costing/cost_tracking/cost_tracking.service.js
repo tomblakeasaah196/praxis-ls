@@ -15,6 +15,7 @@ const { rounding: { round } } = require("@praxis/shared");
 const repo = require("./cost_tracking.repo");
 const events = require("./cost_tracking.events");
 const { reconcile } = require("../costing/costing.rules");
+const { moneyOfFiles } = require("../dossier_reconciliation/dossier_reconciliation.money");
 const proofObligations = require("../../../services/compliance/proof-obligation.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
@@ -163,14 +164,42 @@ async function reconcileDossier(client, { dossierId }) {
  * legacy computed its status in a view AND again in PHP, and the two disagreed
  * (doc/COST_TRACKING_LEGACY_COMPARISON.md §5). One definition, applied twice.
  */
-async function portfolio(client, q = {}, opts = {}) {
+async function portfolio(client, q = {}, { money = true, ...opts } = {}) {
   const rows = await repo.portfolio(client, q, opts);
+  const moneyOf = money && rows.length ? await moneyOfFiles(client, { dossierIds: rows.map((r) => r.dossier_id) }) : new Map();
   return rows.map((r) => ({
     ...r,
+    ...(money ? { money: figures(moneyOf.get(r.dossier_id)) } : {}),
     ...reconcile(r.budget, r.actual),
     ...coverage(r.actual, r.advance_received),
     advance_applied: round2(r.advance_applied),
   }));
+}
+
+/** What a file shows of its money, in francs. One with no approved costing has no budget, so nothing is left of it. */
+const figures = ({ budget = null, paid_out: paidOut = 0, spent = 0, left = null, over_budget: over = false } = {}) => ({ budget, paid_out: paidOut, spent, left, over_budget: over });
+
+/**
+ * One file's money, line by line (D18): what its approved costing allows, the cash
+ * given on payment requests, what receipts and supplier's invoices say was spent,
+ * and what is left to pay out. Amounts of the lines are in the currency of the
+ * costing, the totals in francs. What the client gave is a figure of its own.
+ */
+async function fileMoney(client, { dossierId }) {
+  const file = await repo.fileNamed(client, dossierId);
+  if (!file) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+  const all = await moneyOfFiles(client, { dossierIds: [dossierId] });
+  const { lines = [], currency = "XAF", outside = { paid_out: 0, spent: 0 }, ...totals } = all.get(dossierId) || {};
+  const received = await repo.advanceTotals(client, dossierId);
+  return {
+    ...file, currency, totals: figures(totals), outside,
+    received: round2(received.received), applied: round2(received.applied),
+    lines: lines.map((l) => ({
+      costing_line_id: l.costing_line_id, line_no: l.line_no, label: l.label, item_label_en: l.item_label_en, item_label_fr: l.item_label_fr,
+      container_type_code: l.container_type_code, container_type_en: l.container_type_en, container_type_fr: l.container_type_fr,
+      is_disbursement: l.is_disbursement, budget: l.budget_ttc, paid_out: l.paid_out, spent: l.spent, left: l.left, document_count: l.document_count,
+    })),
+  };
 }
 
 /** Portfolio-wide KPIs — the legacy's view_cost_tracking_kpis, minus the
@@ -182,7 +211,9 @@ async function portfolioKpis(client, q = {}) {
   const budget = sum("budget");
   const actual = sum("actual");
   const received = sum("advance_received");
+  const money = (f) => round2(rows.reduce((a, r) => a + Number(r.money[f] || 0), 0));
   return {
+    money: { budget: money("budget"), paid_out: money("paid_out"), spent: money("spent"), left: money("left"), over_budget: rows.filter((r) => r.money.over_budget).length },
     files_tracked: rows.length,
     over_budget: rows.filter((r) => r.over_budget).length,
     total_budget: budget,
@@ -209,7 +240,7 @@ const listByDossier = (client, dossierId, q) => repo.listByDossier(client, dossi
  */
 async function matrix(client, q = {}, opts = {}) {
   const [rows, cells] = await Promise.all([
-    portfolio(client, q, opts),
+    portfolio(client, q, { ...opts, money: false }),
     repo.matrixCells(client, q),
   ]);
   const items = new Map();
@@ -278,4 +309,4 @@ async function removeAllocation(client, { allocationId, actor = {} }) {
   return row;
 }
 
-module.exports = { recordCost, recordCosts, recordCostInner, reconcileDossier, portfolio, portfolioKpis, listByDossier, matrix, advances, allocateAdvance, removeAllocation };
+module.exports = { recordCost, recordCosts, recordCostInner, reconcileDossier, fileMoney, portfolio, portfolioKpis, listByDossier, matrix, advances, allocateAdvance, removeAllocation };

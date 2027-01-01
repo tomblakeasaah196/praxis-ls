@@ -34,5 +34,6 @@ module.exports = {
   // BEFORE /dossier/:dossierId so "portfolio" is never captured as a param.
   portfolio: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.portfolio(c, req.query)) })),
   kpis: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.portfolioKpis(c, req.query)) })),
+  money: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.fileMoney(c, { dossierId: req.params.dossierId })) })),
   reconcile: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.reconcileDossier(c, { dossierId: req.params.dossierId })) })),
 };

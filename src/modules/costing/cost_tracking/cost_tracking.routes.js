@@ -22,6 +22,8 @@ router.get("/kpis", requirePermission(MODULE, "view"), controller.kpis);
 // from the dictionary rather than a fixed list of 15.
 router.get("/matrix", requirePermission(MODULE, "view"), controller.matrix);
 router.get("/dossier/:dossierId", requirePermission(MODULE, "view"), controller.list);
+// Budget, paid out, spent and left, line by line (CST-26).
+router.get("/dossier/:dossierId/money", requirePermission(MODULE, "view"), controller.money);
 router.get("/dossier/:dossierId/reconcile", requirePermission(MODULE, "view"), controller.reconcile);
 // §3.4 — advances per FILE with optional per-item earmarks (owner-decided).
 router.get("/dossier/:dossierId/advances", requirePermission(MODULE, "view"), controller.advances);

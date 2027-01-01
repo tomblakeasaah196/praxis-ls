@@ -481,6 +481,47 @@ d("settling the cash of an operations file (real Postgres)", () => {
     await expect(svc.bills.post(c, { supplierInvoiceId: late.supplier_invoice_id, entryDate: today, actor })).rejects.toMatchObject({ code: "BILL_LINE_COVERED" });
   }));
 
+  test("Cost Tracking says what was paid out before anything is settled, and agrees with the file's page", () => isolated(async () => {
+    const tracking = require("../../src/modules/costing/cost_tracking/cost_tracking.service");
+    const file = await newFile();
+    const read = async () => {
+      const money = await tracking.fileMoney(c, { dossierId: file.dossierId });
+      const [row] = await tracking.portfolio(c, { dossier_id: file.dossierId });
+      expect(row.money).toEqual(money.totals);
+      const line = (item) => { const l = money.lines.find((x) => x.costing_line_id === file.lineOf(item).costing_line_id); return [l.paid_out, l.spent, rules.round2(l.budget - l.left)]; };
+      return { money, line, totals: [money.totals.paid_out, money.totals.spent, rules.round2(money.totals.budget - money.totals.left)], outside: money.outside };
+    };
+    const nowhere = { paid_out: 0, spent: 0 };
+    expect((await read()).totals).toEqual([0, 0, 0]);
+
+    await paid(file, pass, [20000, 5000], { isCashAdvance: true, from: till });
+    let now = await read();
+    expect([now.totals, now.line(pass), now.outside]).toEqual([[25000, 0, 25000], [25000, 0, 25000], nowhere]);
+
+    // A receipt says what was spent, and a person's own figure goes over it.
+    const { doc_id: docId } = await one("INSERT INTO document_vault (storage_path, doc_type, status, dossier_id) VALUES ('test://receipt', 'RECEIPT', 'VERIFIED', $1) RETURNING doc_id", [file.dossierId]);
+    await svc.sheet.attachDocument(c, { ...file.step, costingLineId: file.lineOf(pass).costing_line_id, docId, amount: 18000 });
+    expect((await read()).line(pass)).toEqual([25000, 18000, 25000]);
+    await svc.sheet.patchLine(c, { ...file.step, costingLineId: file.lineOf(pass).costing_line_id, fields: { actual_ttc: 24000, spent_on: today } });
+    expect((await read()).line(pass)).toEqual([25000, 24000, 25000]);
+
+    // A supplier's invoice is spent when it is posted, and paid out when it is paid: once.
+    const bill = await entered(file, port, 50000, { vat: 9625 });
+    await posted(bill);
+    expect((await read()).line(port)).toEqual([0, 59625, 0]);
+    const { prepareRequest } = require("../../src/modules/costing/cash_request/cash_request.prepare");
+    const { cash_request_id: id } = await prepareRequest(c, { sourceKind: "SUPPLIER_INVOICE", sourceId: bill.supplier_invoice_id, entityRef: `supplier_invoice:${bill.supplier_invoice_id}`, enteredAs: "supplier_invoice.created", actor, inTransaction: true });
+    for (const to of ["VALIDATED", "APPROVED"]) await svc.requests.transition(c, { id, to, entityId: ENTITY, actor });
+    await svc.requests.disburse(c, { id, amount: 59625, entryDate: today, treasuryAccountId: bank.treasury_account_id, actor });
+    now = await read();
+    expect([now.line(port), now.totals, now.outside]).toEqual([[59625, 59625, 59625], [84625, 83625, 84625], nowhere]);
+
+    // A cost on no budget line is spent on the file, and said apart.
+    await posted(await entered(file, truck, 700, { not_budgeted: true }));
+    now = await read();
+    expect([now.totals, now.outside]).toEqual([[84625, 84325, 84625], { paid_out: 0, spent: 700 }]);
+  }));
+
   test("a charge the costing does not hold is said to be in no budget, and waits for a person", () => isolated(async () => {
     const file = await newFile();
     const other = await charge("Extra", "EXPENSE", ["6051", null]);

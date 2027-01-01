@@ -152,10 +152,7 @@ async function sheetFor(client, { dossierId }) {
     };
   }
 
-  const rows = await repo.gridFor(client, {
-    dossierId,
-    reconciliationId: header ? header.reconciliation_id : null,
-  });
+  const rows = await repo.gridFor(client, { dossierId });
   const lines = rows.map((r) => rules.lineView(r, allowance));
 
   const [documents, settlements] = header
