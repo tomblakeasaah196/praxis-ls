@@ -25,8 +25,9 @@ type Line = api.CostingAmendmentLine & { was?: api.CostingLineFigures; is?: api.
 
 function ChangedLine({ line: l, kind, currency }: { line: Line; kind: Change; currency: string }) {
   const now = l.price_missing ? tr("No price yet") : money(l.amount, currency);
-  // The two amounts say a quantity and a price already; what they do not say is in words.
-  const words = l.was && l.is ? figureWords(l.delta === 0 ? l.was : { ...l.was, qty: l.is.qty, unit_cost: l.is.unit_cost }, l.is, currency) : [];
+  // The two amounts say a price that moved alone; what they do not say is in words, a quantity first.
+  const priceAlone = Boolean(l.was && l.is && l.delta !== 0 && l.was.qty === l.is.qty);
+  const words = l.was && l.is ? figureWords(priceAlone ? { ...l.was, unit_cost: l.is.unit_cost } : l.was, l.is, currency) : [];
   return (
     <li className="flex flex-wrap items-baseline gap-2 py-1">
       <Pill tone={CHANGE[kind].tone}>{trc(CHANGE[kind].word, "line")}</Pill>
