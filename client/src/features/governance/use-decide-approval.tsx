@@ -78,6 +78,7 @@ function whatNow(done: Decided, action: DecideAction): string | null {
       ? tv("Step {{n}} of {{of}} validated. Step {{next}} is yours too.", step)
       : tv("Step {{n}} of {{of}} approved. Step {{next}} is yours too.", step);
   }
+  if (!who && !done.advanced) return tr("Your answer is recorded. The next step is somebody else's.");
   if (!who) return tr("Your answer is recorded. The next person in the chain decides now.");
   if (!step) return tv("Your answer is recorded. It now waits for: {{who}}.", { who });
   return checked

@@ -387,6 +387,7 @@ describe("Review: deciding", () => {
     ["somebody else's, by name, after a check", "validate", { advanced: true, step: { n: 1, of: 3, next: 2 }, next: { yours: false, waits_for: "Accountant" } }, "Step 1 of 3 validated. It now waits for: Accountant."],
     ["a second chain, theirs too", "validate", { completed: true, approved: true, next: { yours: true, waits_for: null } }, "Your answer is recorded. The next step is yours too."],
     ["a second chain, somebody else's", "approve", { completed: true, approved: true, next: { yours: false, waits_for: "Accountant" } }, "Your answer is recorded. It now waits for: Accountant."],
+    ["a decision after the chain, and nobody named", "approve", { completed: true, approved: true, next: { yours: false, waits_for: null } }, "Your answer is recorded. The next step is somebody else's."],
     ["nobody named", "approve", { advanced: true, step: { n: 1, of: 2, next: 2 }, next: { yours: false, waits_for: null } }, "Your answer is recorded. The next person in the chain decides now."],
   ])("says what was done and whose turn it is: %s", async (_case, action, answer, said) => {
     if (action === "validate") tasks.t1 = task("t1", { step_kind: "VALIDATE" });
