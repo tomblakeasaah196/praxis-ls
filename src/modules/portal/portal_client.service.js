@@ -794,8 +794,14 @@ const staffRequests = async (c, { clientId = null, status = null }) =>
     client_document_id: r.client_document_id || null,
   }));
 
-/** Staff ask a client for a document or a piece of information. */
-async function createRequest(c, { clientId, dossierId = null, kind, docTypeCode = null, title = null, note = null, dueOn = null, actor = {} }) {
+/** Nobody would be told: refused before anything is written, so that no screen says "sent" of it. */
+async function assertToldSomebody(c, clientId) {
+  if ((await notify().toldOf(c, { clientId, topic: "REQUESTS" })).length) return;
+  throw new AppError("NOBODY_TO_TELL", "Nobody at this client would be told: nobody there receives news from the client portal yet. Nothing was requested. Ask by email instead.", 409);
+}
+
+/** Staff ask a client for a document or a piece of information. `mustReach` as `requestDocuments` has it. */
+async function createRequest(c, { clientId, dossierId = null, kind, docTypeCode = null, title = null, note = null, dueOn = null, mustReach = false, actor = {} }) {
   const company = await repo.clientIdentity(c, clientId);
   if (!company) throw notFound("That client");
   if (dossierId && !(await repo.ownsDossier(c, clientId, dossierId))) throw notFound("That file for this client");
@@ -806,6 +812,7 @@ async function createRequest(c, { clientId, dossierId = null, kind, docTypeCode 
   if (docTypeCode && !(await repo.documentType(c, docTypeCode))) {
     throw new AppError("BAD_DOC_TYPE", "Choose a document type from the list", 422);
   }
+  if (mustReach) await assertToldSomebody(c, clientId);
   const row = await repo.insertRequest(c, {
     client_id: clientId, dossier_id: dossierId, source: "STAFF", kind, doc_type_code: docTypeCode,
     title, note, due_on: dueOn, status: "OPEN", created_by: await resolveActorId(c, actor.user_id),
@@ -861,9 +868,7 @@ async function requestDocuments(c, { clientId, items = [], note = null, dueOn = 
   const company = await repo.clientIdentity(c, clientId);
   if (!company) throw notFound("That client");
   if (!items.length) throw new AppError("VALIDATION_ERROR", "Pick at least one document", 422);
-  if (mustReach && !(await notify().toldOf(c, { clientId, topic: "REQUESTS" })).length) {
-    throw new AppError("NOBODY_TO_TELL", "Nobody at this client would be told: nobody there receives news from the client portal yet. Nothing was requested. Ask by email instead.", 409);
-  }
+  if (mustReach) await assertToldSomebody(c, clientId);
   const open = await repo.openRequestTypes(c, clientId);
   const other = await repo.clientDocumentTypeByCode(c, "OTHER");
   const seen = new Set();

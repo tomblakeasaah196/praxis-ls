@@ -1,6 +1,6 @@
 /**
  * Delivery note 360° — the per-note rollup: where it stands, then Details /
- * Cargo / Progress.
+ * Cargo / Documents / Progress.
  *
  * ── ONE BODY, TWO SHELLS ────────────────────────────────────────────────────
  * A page on desktop (`/operations/delivery-notes/:noteId`), the sheet on a
@@ -18,9 +18,11 @@
  * things further away.
  *
  * Details is this note: who it is for and where it goes. Cargo is what it
- * carries. PROGRESS is the file it belongs to, box by box, and a tab of its own
- * because it answers another question: "is another note needed". What can be DONE
- * to the note is `delivery-note-actions.tsx`; who did what is its History.
+ * carries, and Documents what its file has on hand: the three tabs of a transit
+ * order, in its order (APP-50). PROGRESS is the file it belongs to, box by box,
+ * and a tab of its own because it answers another question: "is another note
+ * needed". What can be DONE to the note is `delivery-note-actions.tsx`; who did
+ * what is its History.
  */
 import * as React from "react";
 import { useParams } from "react-router-dom";
@@ -35,13 +37,13 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { RecordDetails } from "@/components/record-details";
 import { WorksheetHeader } from "@/components/worksheet";
 import { dateFmt, num } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { currentLocale, tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
-import { Fact } from "./components";
-import { EarlierVersions } from "./correct-paper";
+import { DossierDocuments, Fact } from "./components";
+import { EarlierVersions } from "./earlier-versions";
 import { versionLine } from "./paper-version";
 import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
@@ -49,17 +51,19 @@ import { NoteStanding } from "./delivery-note-standing";
 import { DeliveryProgressPanel } from "./delivery-progress";
 import { PaperPills, SentPanel } from "./paper-approval";
 import { paperTitle, type NamedPaper } from "./paper-words";
+import { ShipmentDetailsPanel } from "./shipment-details";
 import { useDeliveryProgress } from "./use-delivery-progress";
 
-export type DeliveryNote360Tab = "details" | "cargo" | "progress";
+export type DeliveryNote360Tab = "details" | "cargo" | "documents" | "progress";
 
 /** Tab order. `details` is first and is the default: who this note is for and
- *  what state it is in is the question the other two are about. */
-export const DELIVERY_360_TABS: readonly DeliveryNote360Tab[] = ["details", "cargo", "progress"] as const;
+ *  what state it is in is the question the others are about. */
+export const DELIVERY_360_TABS: readonly DeliveryNote360Tab[] = ["details", "cargo", "documents", "progress"] as const;
 
 const TAB_LABEL: Record<DeliveryNote360Tab, string> = {
   details: "Details",
   cargo: "Cargo",
+  documents: "Documents",
   progress: "Progress",
 };
 
@@ -99,6 +103,20 @@ function DetailsTab({ note, countable, onJump }: { note: api.DeliveryNote; count
       <SentPanel paper={note} />
       <EarlierVersions paper={note.paper} />
 
+      {note.dossier_id && (
+        <ShipmentDetailsPanel
+          data={note.shipment_details || undefined}
+          dossierId={note.shipment_details ? undefined : note.dossier_id}
+          variant="summary"
+          title={tr("Shipment")}
+          about={
+            note.shipment_details_source === "SNAPSHOT"
+              ? tr("As it was when the note was issued. A later change to the file does not change this note.")
+              : undefined
+          }
+        />
+      )}
+
       <Record360Rail title={tr("Related")}>
         {note.dossier_id && (
           <Record360Card
@@ -107,7 +125,7 @@ function DetailsTab({ note, countable, onJump }: { note: api.DeliveryNote; count
             to={canOpen("/operations/files") ? `/operations/files/${encodeURIComponent(note.dossier_id)}` : undefined}
           />
         )}
-        {note.client_name && <Record360Card label={tr("Client")} value={note.client_name} />}
+        {note.client_name && <Record360Card label={tr("Client")} value={note.client_name} hint={note.entity_name || undefined} />}
         <Record360Card
           label={tr("Cargo")}
           value={
@@ -202,6 +220,16 @@ function CargoTab({ note }: { note: api.DeliveryNote }) {
   );
 }
 
+/** What the file it belongs to has on hand. The note itself is one press away, on View. */
+function DocumentsTab({ note }: { note: api.DeliveryNote }) {
+  if (!note.dossier_id) return <EmptyState title={tr("No documents")} />;
+  return (
+    <Panel title={tr("On the Operations File")} about={tr("What is already attached to the file, so you can check it without leaving this note.")}>
+      <DossierDocuments dossierId={note.dossier_id} />
+    </Panel>
+  );
+}
+
 /* ── The 360 ───────────────────────────────────────────────────────────────── */
 
 /**
@@ -224,7 +252,7 @@ export function DeliveryNote360({
   /** The sheet around this view takes its title from the note itself. */
   onRead?: (paper: NamedPaper) => void;
 }) {
-  const note = useResource(() => api.getDeliveryNote(id), [id]);
+  const note = useResource(() => api.getDeliveryNote(id), [id, currentLocale()]);
   const data = note.data;
   // Before the early returns below: the file is not known until `data` lands,
   // and a hook cannot be called conditionally. An empty id fetches nothing.
@@ -286,7 +314,15 @@ export function DeliveryNote360({
             {variant === "modal" && delivered ? <span className="text-sm text-muted-foreground">{delivered}</span> : null}
           </>
         }
-        meta={[versionLine(data.paper), data.consignee, data.dossier_ref && tv("File {{ref}}", { ref: data.dossier_ref }), whenLine(data), delivered]}
+        meta={[
+          versionLine(data.paper),
+          data.client_name,
+          // The one who receives the goods, where that is not the client.
+          data.consignee !== data.client_name && data.consignee,
+          data.dossier_ref && tv("File {{ref}}", { ref: data.dossier_ref }),
+          whenLine(data),
+          delivered,
+        ]}
         actions={actions}
       />
 
@@ -303,6 +339,7 @@ export function DeliveryNote360({
 
       {activeTab === "details" && <DetailsTab note={data} countable={countable} onJump={setTab} />}
       {activeTab === "cargo" && <CargoTab note={data} />}
+      {activeTab === "documents" && <DocumentsTab note={data} />}
       {activeTab === "progress" &&
         (progress.error ? (
           <ErrorState message={progress.error} />

@@ -35,11 +35,18 @@ const NEXT = {
 /** What a locked note says to somebody who tries to change it, or to open it again. */
 const LOCKED = {
   approved: "This delivery note is approved, so it is locked. Unlock it first, and say why.",
-  signed: "The client has signed this delivery note, so it is locked. Use Correct This Paper to make the next version.",
-  delivered: "This delivery note is delivered, so it is locked. Use Correct This Paper to make the next version.",
+  signed: "The client has signed this delivery note, so it is locked. Unlock it to correct it as a new version.",
+  delivered: "This delivery note is delivered, so it is locked. Unlock it to correct it as a new version.",
   open: "This delivery note is not locked: it can be changed as it is.",
   meanwhile: "Somebody else opened this delivery note in the meantime, so your correction is not saved. Reload the page to see it as it is now, then make your correction.",
   numbered: "This delivery note has its number, so its file and its company no longer change. For another file, cancel this note and write a new one.",
+};
+
+/** Why a note in each of these states is not corrected as a new version. */
+const NOT_CORRECTED = {
+  DRAFT: LOCKED.meanwhile,
+  ISSUED: "The client has not signed this delivery note yet. Use Request Unlock to correct it.",
+  CANCELLED: "This delivery note was cancelled. Prepare a new one.",
 };
 
 function assertTransition(from, to) {
@@ -473,6 +480,7 @@ module.exports = {
   deliveryPosition,
   assertRedeliveryExplained,
   LOCKED,
+  NOT_CORRECTED,
   assertTransition,
   issueBlockers,
   assertCanIssue,

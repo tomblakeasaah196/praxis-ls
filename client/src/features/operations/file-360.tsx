@@ -84,6 +84,7 @@ import { FileTasksTab } from "./file-tasks";
 import { InChargeDialog } from "./in-charge-dialog";
 import { ItineraryEditor } from "./itinerary-editor";
 import { MilestoneChain } from "./milestone-chain";
+import { PaperHistoryDialog } from "./paper-history";
 import { QTickets } from "./q-tickets";
 import { originMissingLabel, routeLabel, serviceLabel, tone, transportRefLabel } from "./shared";
 import { FileReceivables } from "./file-receivables";
@@ -603,7 +604,7 @@ function FileActions({
   const { mayMove, move, busyId, error, dialog } = useFileMoves(onChanged);
   const form = useFileEdit(header, onChanged);
   const deposits = useDepositRights();
-  const [open, setOpen] = React.useState<"deposit" | "report" | null>(null);
+  const [open, setOpen] = React.useState<"deposit" | "report" | "history" | null>(null);
   const closed = isClosed(header.status);
   const step = nextMove(header);
   const busy = busyId !== null;
@@ -630,10 +631,12 @@ function FileActions({
           onExtraCharges && { label: tr("Extra Charges"), onSelect: onExtraCharges },
           deposits.ask && header.client_id && !closed && { label: tr("Ask for a Deposit"), onSelect: () => setOpen("deposit") },
         ]}
-        destructive={[!closed && mayMove("CANCELLED") && { label: tr("Cancel the File"), onSelect: () => void move(header, "CANCELLED") }]}
+        onHistory={() => setOpen("history")}
+        destructive={[!closed && mayMove("CANCELLED") && { label: tr("Cancel File"), onSelect: () => void move(header, "CANCELLED") }]}
       >
         {form.form}
         {dialog}
+        {open === "history" && <PaperHistoryDialog title={tr("Operations File History")} load={() => api.dossierHistory(header.dossier_id)} onClose={() => setOpen(null)} />}
         {open === "report" && <FileReportWindow file={header} onClose={() => setOpen(null)} />}
         <DepositInvoiceDialog open={open === "deposit"} start={{ dossierId: header.dossier_id }} onClose={() => setOpen(null)} />
       </WorksheetActions>

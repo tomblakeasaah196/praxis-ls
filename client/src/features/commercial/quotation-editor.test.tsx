@@ -456,7 +456,9 @@ describe("the worksheet: cost, price and margin as you type", () => {
     expect(screen.getByText("Set back to cost.")).toBeInTheDocument();
     expect(screen.getByText(/billed at what it cost us: Port dues\. Save the worksheet to keep it\./)).toBeInTheDocument();
     // What is on screen is not what is stored yet, so it cannot go to the client.
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Save the worksheet first. A change after approval is approved again.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
     routes.current[`PATCH /quotations/${ID}`] = quotation({ approval_state: "APPROVED" });
     fireEvent.click(screen.getByRole("button", { name: "Save Worksheet" }));
     await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
@@ -716,7 +718,7 @@ describe("approval before it is sent", () => {
   it("while it waits it is locked and offers Withdraw", async () => {
     editorAt(quotation({ approval_state: "PENDING" }));
     await screen.findByRole("heading", { name: /QT-2026-001/ });
-    expect(screen.getByText("Waiting for approval.")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for approval. It is locked while the approver decides.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save Worksheet" })).toBeNull();
     routes.current[`POST /quotations/${ID}/withdraw-approval`] = quotation();
     fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
@@ -916,8 +918,8 @@ describe("actions on a quotation", () => {
     editorAt(quotation({ status: "SENT", share_active: true, sent_at: "2026-11-10T09:00:00Z" }));
     await screen.findByRole("heading", { name: /QT-2026-001/ });
     routes.current["POST /quotations/" + ID + "/revise"] = quotation({ quotation_id: NEXT, version: 2 });
-    await userEvent.click(screen.getByRole("button", { name: "Quotation actions" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Revise" }));
+    // The open padlock: a sent quotation is changed by its next version.
+    await userEvent.click(screen.getByRole("button", { name: "Revise" }));
     const confirm = await screen.findByRole("dialog");
     expect(within(confirm).getByText(/version 2/)).toBeInTheDocument();
     expect(writes("/revise")).toHaveLength(0);
@@ -1069,6 +1071,99 @@ describe("actions on a quotation", () => {
     expect(screen.queryByRole("button", { name: "Save Worksheet" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Import From Costing" })).toBeNull();
     expect(screen.getByRole("button", { name: "Send Again" })).toBeInTheDocument();
+  });
+});
+
+/* ═════════════════ one worksheet for every paper (APP-50, D8) ═══════════ */
+
+describe("the buttons of its worksheet", () => {
+  const TASK = "3f0e0d0c-0b0a-4908-8706-050403020103";
+  const waits = (over: object = {}) => ({ approval_task_id: TASK, decision: "approve", on_record: false, waits_for: "Managing Director", may_decide: false, can_override: false, ...over });
+  /** Every button of the header, in its order: its words, or the name of its icon. */
+  const offered = () => {
+    const bar = screen.getByRole("button", { name: "Quotation actions" }).parentElement as HTMLElement;
+    return within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label") || b.textContent);
+  };
+  const behindTheDots = async () => {
+    await userEvent.click(screen.getByRole("button", { name: "Quotation actions" }));
+    return (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+  };
+  const at = () => screen.queryByTestId("where")?.textContent;
+  const typeAPrice = () => fireEvent.change(screen.getByLabelText("Unit price of Road haulage"), { target: { value: "1100000" } });
+
+  it("waiting for the reader, it is approved on the page, and read again", async () => {
+    editorAt(quotation({ approval_state: "PENDING", approval: waits({ may_decide: true }) }));
+    expect(await screen.findByText("It waits for your approval. Read it, then approve or reject it.")).toBeInTheDocument();
+    expect(offered().slice(0, 3)).toEqual(["Approve", "Reject", "View"]);
+    routes.current[`/quotations/${ID}`] = quotation({ approval_state: "APPROVED" });
+    routes.current[`POST /approvals/${TASK}/act`] = { advanced: false, entityRef: `quotation:${ID}` };
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(writes(`/approvals/${TASK}/act`)[0]?.body).toMatchObject({ action: "approve" }));
+    expect(await screen.findByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it("waiting for somebody else, it says who, and offers no strong button: only to take it back", async () => {
+    editorAt(quotation({ approval_state: "PENDING", approval: waits() }));
+    expect(await screen.findByText("Waiting for approval: Managing Director. It is locked while they decide.")).toBeInTheDocument();
+    expect(offered()).toEqual(["Withdraw", "View", "Quotation actions"]);
+  });
+
+  it("sent, it waits for the client: Send Again is quiet, and the padlock opens its next version", async () => {
+    editorAt(quotation({ status: "SENT", share_active: true, sent_at: "2026-11-10T09:00:00Z" }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.getByText("Waiting for the client's answer")).toBeInTheDocument();
+    expect(offered()).toEqual(["Send Again", "View", "Revise", "Quotation actions"]);
+    expect(await behindTheDots()).toEqual(["Record Acceptance", "Record Decline", "Copy Link", "Views", "Download PDF", "Print", "Revoke Link"]);
+  });
+
+  it("accepted, the pro forma is the next step and the invoice draft is behind the dots", async () => {
+    editorAt(quotation({ status: "ACCEPTED", sent_at: "2026-11-10T09:00:00Z" }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(offered()).toEqual(["Pro Forma", "View", "Quotation actions"]);
+    expect(await behindTheDots()).toEqual(["Create Invoice Draft", "Views", "Download PDF", "Print"]);
+  });
+
+  it("read by a role that changes nothing, it can still be opened and printed", async () => {
+    editorAt(quotation(), {}, null, { "MOD-27": ["read"] });
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(offered()).toEqual(["View", "Quotation actions"]);
+    expect(await behindTheDots()).toEqual(["Download PDF", "Print"]);
+  });
+
+  it("View saves what was typed first, then opens the paper", async () => {
+    editorAt(quotation(), {}, "LINE");
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    typeAPrice();
+    routes.current[`PATCH /quotations/${ID}`] = quotation();
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    await waitFor(() => expect(at()).toBe(`/documents/QUOTATION/${ID}?title=QT-2026-001`));
+    expect(writes(`/quotations/${ID}`)).toHaveLength(1);
+  });
+
+  it("approved and changed since, nothing takes the approval off by surprise: it says to save first", async () => {
+    editorAt(quotation({ approval_state: "APPROVED" }), {}, "LINE");
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    typeAPrice();
+    for (const name of ["Send", "View"]) fireEvent.click(screen.getByRole("button", { name }));
+    expect((await screen.findAllByText("Save the worksheet first. A change after approval is approved again.")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(at()).toBeUndefined();
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+
+  it("with no line yet, Send for Approval says what is missing instead of being dead", async () => {
+    editorAt(quotation({ lines: [] }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    fireEvent.click(screen.getByRole("button", { name: "Send for Approval" }));
+    expect(await screen.findByText("Add at least one line before sending this quotation for approval.")).toBeInTheDocument();
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+
+  it("reads without a fault to a screen reader", async () => {
+    const { container } = editorAt(quotation({ approval_state: "PENDING", approval: waits({ may_decide: true }), costing: { costing_id: "c1", doc_number: "CST-2026-004", status: "APPROVED", notes: "Crane booked twice." } }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(await axe(container)).toHaveNoViolations();
   });
 });
 

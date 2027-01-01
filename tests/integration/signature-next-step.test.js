@@ -69,7 +69,7 @@ d("whose turn it is on a signing request", () => {
     publicService = require("../../src/modules/vault/signature_public/signature_public.service");
     repo = require("../../src/modules/vault/signature_request/signature_request.repo");
     const mail = require("../../src/modules/vault/signature_request/signature_request.mail");
-    jest.spyOn(mail, "send").mockImplementation(async (_c, m) => { codes.push((String(m.text).match(/\b\d{6}\b/) || [])[0]); });
+    jest.spyOn(mail, "send").mockImplementation(async (_c, m) => { codes.push((String(m.text).match(/^\d{6}$/m) || [])[0]); });
     jest.spyOn(service, "generateCertificate").mockResolvedValue({ doc_id: null });
   });
 

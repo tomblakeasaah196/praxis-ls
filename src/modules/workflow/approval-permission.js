@@ -76,19 +76,22 @@ function roleDecides(task, user) {
  * The same answer as the act route's middleware, for routes that decide a
  * task they found themselves (a 360's Pending Approval card).
  */
-async function assertMayDecide(req, approvalTaskId) {
+const assertMayDecide = async (req, approvalTaskId) => {
   if (!req.user) throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
-  if (req.user.is_ceo) return;
+  if (!(await mayDecide(req, approvalTaskId))) throw new AppError("PERMISSION_DENIED", "This approval is for someone else to decide.", 403);
+};
+
+/** The same answer as a yes or a no, for a screen that offers the buttons. A task that is gone is not refused here. */
+async function mayDecide(req, approvalTaskId) {
+  if (req.user.is_ceo) return true;
   const task = await req.tenantDb((c) => taskGate(c, approvalTaskId));
-  if (!task) return;
-  if (task.assignedUserId && String(task.assignedUserId) === String(req.user.user_id)) return;
-  if (roleDecides(task, req.user)) return;
+  if (!task) return true;
+  if (task.assignedUserId && String(task.assignedUserId) === String(req.user.user_id)) return true;
+  if (roleDecides(task, req.user)) return true;
   const grants = await req.identityDb((c) =>
     identityCache.getGrants(c, { role_ids: req.user.role_ids, module: task.moduleKey }),
   );
-  if (!grants.some((g) => g.can_approve === true)) {
-    throw new AppError("PERMISSION_DENIED", "This approval is for someone else to decide.", 403);
-  }
+  return grants.some((g) => g.can_approve === true);
 }
 
 /**
@@ -146,4 +149,4 @@ function requireApprovalPermission() {
   };
 }
 
-module.exports = { requireApprovalPermission, holdsApprove, moduleForTask, taskGate, assertMayDecide, roleDecides, ROLE_DECIDES, FALLBACK_MODULE };
+module.exports = { requireApprovalPermission, holdsApprove, moduleForTask, taskGate, assertMayDecide, mayDecide, roleDecides, ROLE_DECIDES, FALLBACK_MODULE };

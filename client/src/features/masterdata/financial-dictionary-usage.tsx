@@ -35,6 +35,7 @@ import { localName, tr, trc, tv } from "@/lib/i18n";
 import { dictLabel } from "@/lib/dict-label";
 import { useListPaged } from "@/lib/use-resource";
 import { dateFmt, enumLabel, money, num } from "@/lib/format";
+import { paperName } from "@/lib/record-label";
 import * as api from "@/lib/masterdata-api";
 import {
   KpiDetailsModal,
@@ -93,6 +94,8 @@ type DocSpec = {
   viewAll: { label: string; href: string };
   empty: string;
   opens: string;
+  /** The document number, or what it is called until it has one: in words, never a piece of its id (D1). */
+  name: (r: api.DictUsageDoc) => string;
 };
 
 const DOC_SPECS: Record<Exclude<api.DictUsageKind, "rates">, DocSpec> = {
@@ -104,6 +107,7 @@ const DOC_SPECS: Record<Exclude<api.DictUsageKind, "rates">, DocSpec> = {
     viewAll: { label: "View more in Costing", href: COSTING_ROUTE },
     empty: "No costing sheet uses this line yet.",
     opens: "Click a row to open the costing sheet.",
+    name: (r) => paperName("costing", r.doc_number, r.party_name || r.dossier_ref),
   },
   cash_requests: {
     title: "Cash requests",
@@ -113,6 +117,7 @@ const DOC_SPECS: Record<Exclude<api.DictUsageKind, "rates">, DocSpec> = {
     viewAll: { label: "View more in Cash requests", href: CASH_REQUEST_ROUTE },
     empty: "No cash request uses this line yet.",
     opens: "Click a row to open the cash request.",
+    name: (r) => paperName("cash_request", r.doc_number, r.dossier_ref || r.party_name),
   },
   invoices: {
     title: "Invoices",
@@ -122,6 +127,7 @@ const DOC_SPECS: Record<Exclude<api.DictUsageKind, "rates">, DocSpec> = {
     viewAll: { label: "View more in Invoices", href: INVOICE_ROUTE },
     empty: "No invoice uses this line yet.",
     opens: "Click a row to open it in Invoices.",
+    name: (r) => paperName(r.doc_type === "CREDIT_NOTE" ? "credit_note" : "invoice", r.doc_number, r.party_name || r.dossier_ref),
   },
   purchase_orders: {
     title: "Purchase orders",
@@ -134,6 +140,7 @@ const DOC_SPECS: Record<Exclude<api.DictUsageKind, "rates">, DocSpec> = {
     },
     empty: "No purchase order uses this line yet.",
     opens: "Click a row to open it in Purchase orders.",
+    name: (r) => paperName("purchase_order", r.doc_number, r.party_name || r.dossier_ref),
   },
 };
 
@@ -176,11 +183,6 @@ function OneLine({
   );
 }
 
-/** The document number, or — for a draft that has not been numbered yet — the
- *  word Draft and enough of the id to tell two drafts apart. */
-const docName = (r: api.DictUsageDoc) =>
-  r.doc_number || `${tr("Draft")} ${r.doc_id.slice(0, 8)}`;
-
 function docRow(r: api.DictUsageDoc, spec: DocSpec): KpiDetailRow {
   // The type rides on the second line for invoices ("Proforma · Transport"),
   // where the number alone does not say which kind of document it is.
@@ -192,7 +194,7 @@ function docRow(r: api.DictUsageDoc, spec: DocSpec): KpiDetailRow {
     href: spec.href(r),
     cells: [
       <span key="doc">
-        <span className="num whitespace-nowrap font-medium">{docName(r)}</span>
+        <span className={r.doc_number ? "num whitespace-nowrap font-medium" : "font-medium"}>{spec.name(r)}</span>
         {sub ? <SubLine>{sub}</SubLine> : null}
       </span>,
       <OneLine key="file" num>

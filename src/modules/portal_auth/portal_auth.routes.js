@@ -229,6 +229,7 @@ router.get("/users", authMiddleware, requirePermission(M, "view"), c.listUsers);
 router.post("/users", authMiddleware, requirePermission(M, "create"), v.create, c.createUser);
 // Invite = create-or-find + email a set-password link. Takes no password: staff
 // must never choose an external party's credentials. Doubles as "resend".
+router.get("/users/invite-options", authMiddleware, requirePermission(M, "create"), c.inviteOptions);
 router.post("/users/invite", authMiddleware, requirePermission(M, "create"), v.invite, c.invite);
 router.post("/users/:id/password", authMiddleware, requirePermission(M, "edit"), v.password, c.setPassword);
 router.post("/users/:id/status", authMiddleware, requirePermission(M, "edit"), v.status, c.setStatus);
@@ -278,7 +279,9 @@ const PORTAL_CLIENT = requireFeature("portal.client");
 router.get("/client-requests", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "view"), pc.staffRequests);
 // What staff may ask for — the same registry the client picks from.
 router.get("/client-requests/document-types", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "view"), pc.documentTypes);
-router.post("/client-requests", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "edit"), v.staffCreateRequest, pc.staffCreateRequest);
+// What its window opens on: who at the client can be written to, and the mailbox.
+router.get("/clients/:clientId/ask-options", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "edit"), pc.staffAskOptions);
+router.post("/client-requests", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "edit"), body(clientPortal.askClient), pc.staffCreateRequest);
 router.post("/client-requests/:id/review", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "edit"), body(clientPortal.reviewRequest), pc.staffReviewRequest);
 router.get("/client-requests/:id/file", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-29", "view"), pc.staffRequestFile);
 router.get("/payment-proofs", authMiddleware, PORTAL_CLIENT, requirePermission("MOD-52", "view"), pc.staffProofs);
@@ -307,6 +310,11 @@ const CP = (action) => requirePermission("MOD-29", action);
 // whoever may edit Portal Access (MOD-67 edit, the Super Admin), owner
 // decision D8 of 15/12/2026. Account managers keep doing it from the client.
 const CP_OR_ACCESS = (action) => requireAnyPermission([["MOD-29", action], ["MOD-67", "edit"]]);
+// What the email window of an invitation opens on, for whoever may give access or change one.
+router.get(
+  "/clients/:clientId/people/invite-options", authMiddleware, PORTAL_CLIENT,
+  requireAnyPermission([["MOD-29", "create"], ["MOD-29", "edit"], ["MOD-67", "edit"]]), pc.staffInviteOptions,
+);
 router.get("/clients/:clientId/people", authMiddleware, PORTAL_CLIENT, CP_OR_ACCESS("view"), pc.staffPeople);
 router.post("/clients/:clientId/people", authMiddleware, PORTAL_CLIENT, CP_OR_ACCESS("create"), v.staffPersonAdd, pc.staffPeopleAdd);
 router.post("/clients/:clientId/people/:id", authMiddleware, PORTAL_CLIENT, CP_OR_ACCESS("edit"), v.staffPersonUpdate, pc.staffPeopleUpdate);

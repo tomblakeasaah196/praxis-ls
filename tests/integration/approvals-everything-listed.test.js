@@ -130,6 +130,43 @@ d("Every approval is on the list", () => {
     expect(await decisions.settle(c, pr, { approved: true, actor: {}, notifyRequester: false })).toBe(0);
   });
 
+  test("APP-52: an accountant who may approve payment requests alone opens the queue and sees only their own tasks", async () => {
+    const identityCache = require("../../src/shared/cache/identity-cache");
+    const role = async (code) =>
+      (await c.query("INSERT INTO role (code, name) VALUES ($1, $2) RETURNING role_id", [`${code}_${stamp}`, code])).rows[0].role_id;
+    const accountant = await role("ACCT");
+    const other = await role("OTHER");
+    const reader = await role("READER");
+    await c.query("INSERT INTO permission (role_id, module_key, can_read, can_approve) VALUES ($1, 'MOD-49', true, true), ($2, 'MOD-49', true, false)", [accountant, reader]);
+    const as = async (roleId, userId = stranger) => ({
+      userId, roleIds: [roleId],
+      moduleKeys: await identityCache.getApprovableModules(c, [roleId]),
+      grants: await identityCache.getDecisionGrants(c, [roleId]),
+    });
+    const waits = (entityRef, moduleKey, roleId) =>
+      c.query("INSERT INTO approval_task (entity_ref, module_key, status, assigned_role_id) VALUES ($1, $2, 'PENDING', $3)", [entityRef, moduleKey, roleId]);
+    await waits(ref("cash_request", 201), "MOD-49", accountant);
+    await waits(ref("cash_request", 202), "MOD-49", other);
+    await waits(ref("payroll_run", 203), "MOD-17", null);
+
+    const them = await as(accountant);
+    expect(await workflowRepo.decides(c, them)).toBe(true);
+    const mine = (await pending(them)).map((r) => r.entity_ref);
+    expect(mine).toContain(ref("cash_request", 201));
+    expect(mine).not.toContain(ref("cash_request", 202));
+    expect(mine).not.toContain(ref("payroll_run", 203));
+    // The figure on the home page is the number of rows it opens.
+    const { sql, params } = workflowRepo.pendingCount(them);
+    expect((await c.query(sql, params)).rows[0].awaiting).toBe(mine.length);
+
+    // Reading payment requests is not deciding them.
+    expect(await workflowRepo.decides(c, await as(reader))).toBe(false);
+    // ...until one is given to them by name, and it stays so once it is answered.
+    if (!someone) return;
+    await c.query("INSERT INTO approval_task (entity_ref, module_key, status, assigned_user_id) VALUES ($1, 'MOD-49', 'APPROVED', $2)", [ref("cash_request", 204), someone]);
+    expect(await workflowRepo.decides(c, await as(reader, someone))).toBe(true);
+  });
+
   test("the lists do not stop at fifty", async () => {
     for (let i = 0; i < 60; i += 1) {
       await decisions.open(c, { entityRef: ref("cash_count", 100 + i), moduleKey: "MOD-59", label: "Cash count", notify: false });

@@ -32,38 +32,26 @@ const inFrancs = (amount, rateToXaf, decimals) => {
   return rate === 1 ? num(amount) : round(num(amount) * rate, decimals);
 };
 
-/** Tenant defaults for the overspend allowance (Q13). Owner-accepted: 1 000 and
- *  2%, BOTH of which must be exceeded before a reason is demanded. */
-const DEFAULT_ALLOWANCE = { amount: 1000, percent: 2 };
+/** How far over its budget a line may go before it needs a reason, in francs, where the company set nothing. */
+const DEFAULT_ALLOWANCE = { amount: 1000 };
 
-function allowanceFrom(setting = {}) {
-  const amount = Number(setting.overspend_allowance_amount);
-  const percent = Number(setting.overspend_allowance_percent);
-  return {
-    amount: Number.isFinite(amount) && amount >= 0 ? amount : DEFAULT_ALLOWANCE.amount,
-    percent: Number.isFinite(percent) && percent >= 0 ? percent : DEFAULT_ALLOWANCE.percent,
-  };
+/** The setting is in francs; the answer is in the currency of the sheet, whose rate this is. */
+function allowanceFrom(setting = {}, rateToXaf = 1) {
+  const given = setting.overspend_allowance_amount;
+  const amount = given === null || given === undefined || given === "" ? NaN : Number(given);
+  const francs = Number.isFinite(amount) && amount >= 0 ? amount : DEFAULT_ALLOWANCE.amount;
+  return { amount: round2(francs / (Number(rateToXaf) > 0 ? Number(rateToXaf) : 1)) };
 }
 
 /**
  * Does this line's overspend need explaining?
  *
- * BOTH thresholds must be exceeded, and that is the point. 2% of a 2 500 000
- * customs line is 50 000 and must be explained; 2% of a 5 000 line is 100 and
- * must not. A percentage alone nags on small lines, an absolute alone waves
- * through six figures on a large one.
- *
- * A line with no budget at all cannot be judged by a percentage, so the
- * absolute floor decides it on its own — the honest reading of "we spent money
- * against a line worth nothing", which is the largest overrun there is.
+ * As soon as it is over its budget by more than the company allows, however large
+ * the line is (owner, 31/12/2026). A share of the budget counted too until then:
+ * 40,000 F over on a customs line of 2,500,000 went by without a word.
  */
 function reasonRequired(line, allowance = DEFAULT_ALLOWANCE) {
-  const budget = num(line.budget_ttc);
-  const overspend = round2(num(line.actual_ttc) - budget);
-  if (overspend <= 0) return false;
-  if (overspend <= num(allowance.amount)) return false;
-  if (budget <= 0) return true;
-  return overspend > budget * (num(allowance.percent) / 100);
+  return round2(num(line.actual_ttc) - num(line.budget_ttc)) > num(allowance.amount);
 }
 
 /**
@@ -94,7 +82,10 @@ function lineView(row, allowance = DEFAULT_ALLOWANCE) {
   const disbursed = round2(num(row.disbursed));
   const postedTtc = round2(num(row.posted_ttc));
   const recorded = round2(num(row.recorded_ttc));
-  const settled = round2(postedTtc - recorded);
+  // What its last settlement took off as VAT is known (16651); before that, it is the budget's share.
+  const byBudget = round2(postedTtc - recorded);
+  const kept = row.vat_recovered !== null && row.vat_recovered !== undefined;
+  const settled = kept ? round2(num(row.settled_net) + num(row.vat_recovered)) : byBudget;
   const typed = row.line_id !== null && row.line_id !== undefined && row.actual_source !== "DERIVED";
   const actual = typed ? round2(num(row.actual_ttc)) : round2(recorded + (settled > 0 ? settled : disbursed));
   const returned = round2(num(row.returned_amount));
@@ -135,13 +126,18 @@ function lineView(row, allowance = DEFAULT_ALLOWANCE) {
     // The part of it a person took as a cash advance, and answers for.
     advanced: round2(num(row.advanced)),
     posted: round2(num(row.posted)),
-    posted_ttc: postedTtc,
+    posted_ttc: kept ? round2(recorded + settled) : postedTtc,
     recorded_ttc: recorded,
+    settled_ttc: settled,
+    // The VAT of the supplier's invoices attached here; null when none is (16651).
+    invoice_vat: row.invoice_vat === null || row.invoice_vat === undefined ? null : round2(num(row.invoice_vat)),
+    vat_recovered: kept ? round2(num(row.vat_recovered)) : round2(settled - settled * netShare(row)),
+    vat_booked: row.vat_booked === null || row.vat_booked === undefined ? null : round2(num(row.vat_booked)),
     actual_ttc: actual,
     actual_source: typed ? row.actual_source : "DERIVED",
     spent_on: spentOn,
     // The books need a day for what this line still has to record.
-    day_missing: !spentOn && Math.abs(round2(actual - postedTtc)) >= 0.005,
+    day_missing: !spentOn && Math.abs(round2(actual - recorded - settled)) >= 0.005,
     // Positive = under budget, which is the direction a reader expects "good"
     // to point. Negative is the overspend that has to be explained.
     variance,
@@ -265,10 +261,65 @@ function overInstalments({ advances, spent, back }) {
  * no rate, so its amount is read as it is.
  */
 function carriedFor(line, ttc, decimals) {
+  if (!line.is_disbursement && hasInvoice(line)) {
+    const recorded = Math.min(num(line.recorded_ttc), num(ttc));
+    return round2(round(recorded * netShare(line), decimals) + round(num(ttc) - recorded - invoicedVat(line, ttc), decimals));
+  }
+  return round(num(ttc) * netShare(line), decimals);
+}
+
+/** What is left of a franc spent on this line once the VAT its budget has is taken off. */
+function netShare(line) {
   const net = num(line.net);
   const gross = num(line.budget_ttc);
-  const ratio = !line.is_disbursement && net > 0 && gross > 0 ? net / gross : 1;
-  return round(num(ttc) * ratio, decimals);
+  return !line.is_disbursement && net > 0 && gross > 0 ? net / gross : 1;
+}
+
+/** A supplier's invoice is attached to the line (INV-61): the VAT is what it shows, and no longer the budget's share. */
+const hasInvoice = (line) => line.invoice_vat !== null && line.invoice_vat !== undefined;
+
+/** The VAT of those invoices in the cash spent on the line, never more than that cash. 0 on a charge paid for the client. */
+function invoicedVat(line, ttc = line.actual_ttc) {
+  if (line.is_disbursement || !hasInvoice(line)) return 0;
+  return Math.max(0, Math.min(num(line.invoice_vat), round2(num(ttc) - num(line.recorded_ttc))));
+}
+
+/**
+ * The VAT of a line that belongs on its VAT account, once the file is settled.
+ * What its supplier's invoices show, on the cash we paid: what somebody spent of
+ * their own, which no payment of ours booked, has no cost in the ledger to take it
+ * from. With no invoice, the share its budget has of what a cash advance paid, as
+ * the receipts book it.
+ */
+function vatDue(line) {
+  if (line.is_disbursement) return 0;
+  if (!hasInvoice(line)) return round2(spentFromAdvance(line) * (1 - netShare(line)));
+  const cash = round2(num(line.actual_ttc) - num(line.recorded_ttc));
+  return cash > 0 ? round2(invoicedVat(line) * Math.min(1, num(line.disbursed) / cash)) : 0;
+}
+
+/** Is the VAT of this line what its last settlement took? Asked only where an invoice says it, or a settlement kept it. */
+const sameVat = (line, decimals) =>
+  (!hasInvoice(line) && line.vat_booked === null) || Math.abs(round2(vatOnCash(line, decimals) - num(line.vat_recovered))) < 0.01;
+
+/** The VAT in the cash spent on a line: what its invoices show, else the share its budget has. */
+function vatOnCash(line, decimals) {
+  if (hasInvoice(line)) return invoicedVat(line);
+  const cash = Math.max(0, round2(num(line.actual_ttc) - num(line.recorded_ttc)));
+  return round2(cash - round(cash * netShare(line), decimals));
+}
+
+/**
+ * What a settlement still has to move from a line's cost to its VAT account, in
+ * francs (back, when negative): what is due there, less what the settlements put
+ * (`booked`) and what a payment made straight from an account did (`paid`). Only
+ * for a line with a supplier's invoice, or one settled before, whose invoice may
+ * have been taken off since. Two francs are the rounding of receipts booked in parts.
+ */
+function vatToMove({ line, due, booked, paid = 0 }) {
+  if (!hasInvoice(line) && line.vat_booked === null) return 0;
+  const move = round2(due - booked - (hasInvoice(line) ? paid : 0));
+  return Math.abs(move) > 2 ? move : 0;
 }
 
 /**
@@ -434,7 +485,7 @@ function submissionBlockers(lines, { receiptMissing = false } = {}) {
  *
  * Pure, so the arithmetic is pinned by a test without a database.
  */
-function receiptSplit({ lines = [], amount, accountOf, vatAccountOf = () => null, dossierId = null, decimals }) {
+function receiptSplit({ lines = [], amount, accountOf, vatAccountOf = () => null, onVat = () => {}, dossierId = null, decimals }) {
   const total = round2(amount);
   const spent = lines.filter((l) => Number(l.actual_ttc) > 0);
   if (!(total > 0) || !spent.length) return [];
@@ -453,11 +504,16 @@ function receiptSplit({ lines = [], amount, accountOf, vatAccountOf = () => null
     const gross = Number(l.budget_ttc) || 0;
     const net = Number(l.net) || 0;
     const vatAccount = vatAccountOf(l);
-    const ratio = !l.is_disbursement && vatAccount && gross > 0 && net > 0 && net < gross ? net / gross : 1;
+    // A supplier's invoice on the line says its VAT; with none, the budget does.
+    const byBudget = gross > 0 && net > 0 && net < gross ? net / gross : 1;
+    const ratio = l.is_disbursement || !vatAccount ? 1 : l.invoiced_net_share ?? byBudget;
     if (ratio < 1) {
       const ht = round(share * ratio, decimals);
-      out.push({ ...base, amount: ht });
-      if (round2(share - ht) > 0) out.push({ account_code: vatAccount, amount: round2(share - ht), dossier_id: null });
+      if (ht > 0) out.push({ ...base, amount: ht });
+      if (round2(share - ht) > 0) {
+        out.push({ account_code: vatAccount, amount: round2(share - ht), dossier_id: null });
+        onVat(l, round2(share - ht));
+      }
     } else {
       out.push({ ...base, amount: share });
     }
@@ -559,5 +615,5 @@ function varianceGroups(files = [], { keyOf, nameOf }) {
 module.exports = {
   causeOf, fileVariance, varianceTotals, varianceByMonth, varianceGroups,
   DEFAULT_ALLOWANCE, allowanceFrom, reasonRequired,
-  lineView, summarise, submissionBlockers, spentFromAdvance, cashByRequest, overInstalments, carriedFor, actualHt, pct, round2, inFrancs, receiptSplit,
+  lineView, summarise, submissionBlockers, spentFromAdvance, cashByRequest, overInstalments, carriedFor, hasInvoice, invoicedVat, vatOnCash, vatDue, sameVat, vatToMove, actualHt, pct, round2, inFrancs, receiptSplit,
 };

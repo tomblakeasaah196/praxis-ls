@@ -443,6 +443,12 @@ export declare namespace clientPortal {
   const documentRequests: z.ZodType<
     { items: DocumentRequestItem[]; note?: string; due_on?: string }, { items: DocumentRequestItem[]; note?: string | null; due_on?: string | null }
   >;
+  /** "Ask the Client". */
+  type AskClient = {
+    client_id: string; dossier_id?: string | null; kind: "DOCUMENT" | "INFO"; doc_type_code?: string | null;
+    title?: string | null; note?: string | null; due_on?: string | null; to?: string; mail?: EmailChoice;
+  };
+  const askClient: z.ZodObject<Record<keyof AskClient, z.ZodTypeAny>> & z.ZodType<AskClient, unknown>;
   type AcceptDocument = { issued_on?: string; expires_on?: string; issuing_authority?: string };
   const acceptDocument: z.ZodType<AcceptDocument, Record<string, string | null | undefined>>;
   const reviewRequest: z.ZodType<
@@ -457,7 +463,7 @@ export declare namespace clientPortal {
     document: Partial<Record<"issued_on" | "expires_on" | "issuing_authority", string | null>> | null | undefined,
   ): Array<"expires_on" | "issuing_authority">;
   const messageEmail: z.ZodType<
-    { recipients: string[]; request_key: string }, { recipients: string[]; request_key: string }
+    { recipients: string[]; request_key: string; mail?: EmailChoice }, { recipients: string[]; request_key: string; mail?: EmailChoice }
   >;
 }
 
@@ -2759,6 +2765,19 @@ export declare namespace filePaper {
   ): S[];
 }
 
+/** What a sender chose at the top of a record's email window (schemas/email-window.js). */
+export type EmailChoice = {
+  from_connection_id?: string | null;
+  conversation_id?: string | null;
+  cc?: string[];
+  bcc?: string[];
+  subject?: string;
+};
+export declare namespace emailWindow {
+  const address: z.ZodType<string, unknown>;
+  const choice: z.ZodType<EmailChoice, unknown>;
+}
+
 /** The supporting bills of a final invoice (schemas/invoice-package.js). */
 export type InvoiceBillInput = { dictionary_item_id: string; doc_id: string; amount?: number | null; note?: string | null };
 export type InvoiceBillUploadInput = { dictionary_item_id: string; amount?: number | null; note?: string | null };
@@ -3255,7 +3274,7 @@ export declare namespace featureSurvey {
 }
 
 /** `GET /permissions/mine`'s answer, as much of it as the route rules read. */
-export type RouteAccessReader = { modules: string[]; actions?: Record<string, string[]>; isCeo?: boolean; off?: string[] };
+export type RouteAccessReader = { modules: string[]; actions?: Record<string, string[]>; isCeo?: boolean; decides?: boolean; off?: string[] };
 
 export declare namespace routeAccess {
   /** The signed-in person's own account pages: a session is enough. */
@@ -3264,6 +3283,8 @@ export declare namespace routeAccess {
   const RECORD_GRANTED: ReadonlyArray<string>;
   /** Pages that are one figure, and the Field Visibility key that hides it. */
   const SHOWS_FIELD: Readonly<Record<string, string>>;
+  /** Pages that open for whoever has something to decide, whatever their modules. */
+  const FOR_DECIDERS: ReadonlyArray<string>;
   /** Is this page closed because its one figure is hidden from the reader's role? */
   function hidesItsField(access: { hiddenFields?: string[] }, pathname: string): boolean;
   type RouteModel = unknown;

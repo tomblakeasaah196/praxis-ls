@@ -71,7 +71,7 @@ d("a signing link already sent (SIG-04)", () => {
     const mail = require("../../src/modules/vault/signature_request/signature_request.mail");
     const requests = require("../../src/modules/vault/signature_request/signature_request.service");
     codes = [];
-    jest.spyOn(mail, "send").mockImplementation(async (_c, m) => { codes.push((String(m.text).match(/\b\d{6}\b/) || [])[0]); });
+    jest.spyOn(mail, "send").mockImplementation(async (_c, m) => { codes.push((String(m.text).match(/^\d{6}$/m) || [])[0]); });
     jest.spyOn(requests, "generateCertificate").mockResolvedValue({ doc_id: null });
     await c.query("BEGIN");
     await c.query(

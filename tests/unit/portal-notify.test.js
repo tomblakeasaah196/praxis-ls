@@ -61,6 +61,17 @@ jest.mock("../../src/services/email.service", () => ({
     return { messageId: "m" };
   },
 }));
+// The sender's own mailboxes (MAI-40).
+const mockPosted = [];
+jest.mock("../../src/modules/mail/mail/record-conversations", () => ({
+  suggested: async () => null,
+  send: async (m, a) => {
+    if (a.into.refuses) throw a.into.refuses;
+    mockPosted.push(a);
+    return { suppressed: false };
+  },
+}));
+jest.mock("../../src/modules/mail/mail/send-from", () => ({ choices: async () => ({ mailboxes: [], company: "hello@acme.cm", selected: null }) }));
 // A team message's files, read once for every recipient (Send by email, B4).
 jest.mock("../../src/services/storage.service", () => ({
   get: async () => Buffer.from("%PDF-1.4"),
@@ -293,6 +304,7 @@ function deliveryDb({ people, waiting, unread = {}, told = false, claim = () => 
     manuallySent: async () => new Set(),
     quoteRequests: async () => [],
     emailedPackages: async () => new Map(emailed.map(([invoiceId, ...readers]) => [invoiceId, new Set(readers)])),
+    emailedRequests: async () => new Map(),
   });
   return { marked, released };
 }
@@ -444,6 +456,20 @@ describe("everything else, batched", () => {
     expect(asked).toEqual([[INV]]);
     expect(mockEmails.map((m) => m.to)).toEqual(["fin@acme.cm"]);
     expect(mockPushes.map((p) => p.portal_user_id).sort()).toEqual(["pu-1", "pu-3"]);
+  });
+
+  test("and so for something they were just asked for by email: the portal does not write to them again (MAI-40)", async () => {
+    const ASKED = "99999999-9999-4999-8999-999999999999";
+    const waiting = [{ outbox_id: 31, event_key: "client_request.created", item_ref: `client_request:${ASKED}` }];
+    deliveryDb({ people: [MARIE, { ...FIN, scope: "ALL" }], waiting: { push: waiting, email: waiting } });
+    Object.assign(mockDb, {
+      // What `repo.requests` reads for the requests still open.
+      requests: async (_c, { ids }) => (ids.includes(ASKED) ? [{ client_request_id: ASKED, kind: "DOCUMENT", title: "Packing list", status: "OPEN" }] : []),
+      emailedRequests: async (_c, ids) => new Map([[ids[0], new Set(["marie@acme.cm"])]]),
+    });
+    await notify.deliver(null, { tenant: TENANT, clientId: CLIENT, topic: "REQUESTS", thread: null, stage: "both" });
+    expect(mockEmails.map((m) => m.to)).toEqual(["fin@acme.cm"]);
+    expect(mockPushes).toHaveLength(2);
   });
 
   test("the rest of a batch still reaches whoever was emailed the package", async () => {
@@ -826,6 +852,48 @@ describe("Send by email (B4)", () => {
     await expect(notify.emailTeamMessage(conn("live"), { messageId: MSG, recipients: ["fails@acme.cm"], requestKey: "k", actor: {}, tenant: TENANT }))
       .rejects.toMatchObject({ code: "EMAIL_FAILED" });
     expect(released).toEqual([5]);
+  });
+
+  const FIRST = { ...ELISHA, email: "first@client.example", full_name: "First Person" };
+  const SECOND = { ...ELISHA, email: "second@client.example", full_name: "Second Person", portal_user_id: "pu-10", language: "fr" };
+  const send = { actor: { user_id: "u-tom" }, mail: (fn) => fn({}), env: "live", slug: "acme" };
+  const both = { messageId: MSG, recipients: ["first@client.example", "second@client.example"], requestKey: "k-1", actor: send.actor, tenant: TENANT };
+
+  test("the window opens on who may receive it, the client's subject and the company's address (MAI-40)", async () => {
+    sendDb({ people: [FIRST, SECOND] });
+    const w = await notify.messageWindow(conn("live"), { messageId: MSG, tenant: TENANT, send });
+    expect(w.recipients.map((r) => r.email)).toEqual(["first@client.example", "second@client.example"]);
+    expect(w.email).toMatchObject({ subject: `${TEAM_MSG.client_name} · ${TEAM_MSG.dossier_ref}`, from: { company: "hello@acme.cm" }, conversation: { suggested: null } });
+    expect(w.email.refs).toEqual([`dossier:${TEAM_MSG.dossier_id}`, `client:${TEAM_MSG.client_id}`]);
+  });
+
+  test("one email each, in each one's language, until somebody is in copy; then one to them all", async () => {
+    sendDb({ people: [FIRST, SECOND] });
+    await notify.emailTeamMessage(conn("live"), { ...both, window: { ctx: send, choice: {}, into: null } });
+    expect(mockEmails.map((m) => [m.to, m.language])).toEqual([["first@client.example", "en"], ["second@client.example", "fr"]]);
+    mockEmails.length = 0;
+    const out = await notify.emailTeamMessage(conn("live"), { ...both, window: { ctx: send, choice: { cc: ["boss@client.example"] }, into: null } });
+    expect(mockEmails).toHaveLength(1);
+    expect(mockEmails[0]).toMatchObject({ to: ["first@client.example", "second@client.example"], cc: ["boss@client.example"], language: "en" });
+    expect(mockEmails[0].text).not.toContain("First");
+    expect(out.emailed).toEqual(["first@client.example", "second@client.example"]);
+  });
+
+  test("into a conversation: one email, signed, in that mailbox; a refusal is the mailbox's own, and gives the claims back", async () => {
+    let n = 0;
+    const { released } = sendDb({ people: [FIRST, SECOND], claimed: () => (n += 1) });
+    const into = { thread: { email_thread_id: "th-1" }, subject: "Re: Your container" };
+    await notify.emailTeamMessage(conn("live"), { ...both, window: { ctx: send, choice: {}, into } });
+    expect(mockEmails).toEqual([]);
+    expect(mockPosted).toHaveLength(1);
+    expect(mockPosted[0]).toMatchObject({
+      signed: true, entityRef: `client:${TEAM_MSG.client_id}`,
+      message: { to: ["first@client.example", "second@client.example"], subject: "Re: Your container", files: [expect.objectContaining({ filename: "BL.pdf" })] },
+    });
+    const { AppError } = require("../../src/utils/errors");
+    const refuses = new AppError("MAILBOX_SIGN_IN", "Connect this mailbox again.", 422);
+    await expect(notify.emailTeamMessage(conn("live"), { ...both, window: { ctx: send, choice: {}, into: { ...into, refuses } } })).rejects.toBe(refuses);
+    expect(released).toEqual([3, 4]);
   });
 
   test("the shared body is strict: who, and the key that makes it once", () => {

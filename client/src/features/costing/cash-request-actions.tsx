@@ -23,6 +23,7 @@
  * amount its own ledger entry contradicts.
  */
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
@@ -42,7 +43,7 @@ import { lineField } from "./cash-request-model";
 import { useToast } from "@/components/ui/toast";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/costing-api";
-import { useCan, useCanMove } from "@/lib/route-access";
+import { useCan, useCanMove, useCanOpenRoute } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { useUpload } from "@/lib/use-upload";
@@ -569,6 +570,23 @@ export function WaitingStepActions({
  * cashier pays (`disburse`). Each used to be shown all of it. The map is the
  * one the route mounts, and Disburse and Justify are their own routes.
  */
+/**
+ * The cash of an operations file is accounted for on the file's Budget
+ * Reconciliation, line by line. Justify opened a window here, and the server
+ * then refused it (click test, 01/01/2027).
+ */
+export function ReconcileFile({ dossierId, size }: { dossierId: string; size?: "sm" }) {
+  const navigate = useNavigate();
+  const canOpen = useCanOpenRoute();
+  const can = useCan("MOD-76");
+  if (!canOpen("/costing/reconciliation") || !can("edit")) return null;
+  return (
+    <Button size={size} variant="outline" onClick={() => navigate(`/costing/reconciliation?dossier=${dossierId}`)}>
+      {tr("Reconcile the File")}
+    </Button>
+  );
+}
+
 export function CashRequestActions({
   request,
   busy,
@@ -661,8 +679,10 @@ export function CashRequestActions({
       {toPay && can("disburse") && request.barred === "PAY" && (
         <span className="text-sm text-muted-foreground">{tr("You approved it, so someone else pays it.")}</span>
       )}
-      {/* Justifying is the requester's own act: POST /:id/justify asks `edit`. */}
-      {st === "DISBURSED" && can("edit") && (
+      {/* Justifying is the requester's own act: POST /:id/justify asks `edit`.
+          An operations file's cash is accounted for on the file instead. */}
+      {st === "DISBURSED" && request.dossier_id && <ReconcileFile dossierId={request.dossier_id} size="sm" />}
+      {st === "DISBURSED" && !request.dossier_id && can("edit") && (
         <Button size="sm" variant="outline" onClick={onJustify}>
           {tr("Justify")}
         </Button>

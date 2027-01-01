@@ -25,7 +25,7 @@
  *             one: the number would be one nobody signed.
  *   says      it prints its version in its own words; the others have it under
  *             their number.
- *   door      how a signed one is corrected. CORRECT is Correct This Paper: the
+ *   door      how a signed one is corrected. CORRECT is its open padlock: the
  *             same record, back to draft, as the next version. The others are
  *             the way the paper already had, and it ends the version as well.
  */
@@ -67,7 +67,7 @@ const RULES = new Map(Object.entries({
 
 /** What the refusal tells the reader to do. One plain sentence each. */
 const WAYS = {
-  CORRECT: "Use Correct This Paper to make the next version.",
+  CORRECT: "Use Request Unlock to make the next version.",
   REVISE: "Use Revise to make the next version.",
   UNLOCK: "Use Request Unlock to make the next version.",
   REJECT: "Reject it with the reason, then open it again as a draft.",

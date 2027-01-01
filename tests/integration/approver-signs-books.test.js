@@ -114,6 +114,8 @@ d("our own books are signed by who approves them (real Postgres)", () => {
       });
       await c.query("UPDATE costing SET status = 'APPROVED_LOCKED' WHERE costing_id = $1", [costing.costing_id]);
       const [line] = (await sheet.sheetFor(c, { dossierId })).lines;
+      // The cost is on the file already: a file nothing was paid for is not reconciled.
+      await c.query("INSERT INTO cost_entry (dossier_id, dictionary_item_id, category, amount, costing_line_id, spent_on) VALUES ($1, $2, 'service', 30000, $3, $4)", [dossierId, charge, line.costing_line_id, today]);
       const { reconciliation_id: id } = await sheet.patchLine(c, { dossierId, costingLineId: line.costing_line_id, fields: { actual_ttc: 30000, spent_on: today }, actor: ops });
       await sheet.submit(c, { dossierId, actor: ops });
       return { dossierId, id };

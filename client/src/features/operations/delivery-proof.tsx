@@ -3,7 +3,8 @@
  *
  * Confirm Delivery asks how it was confirmed: the copy they signed, a message
  * from them, or nothing yet. Without the signed copy the note reads "Delivered,
- * Not Signed", and Add Signed Copy finishes it when the copy comes back.
+ * Not Signed", and Client Signed on Paper finishes it when the copy comes back,
+ * in the words of the transit order (APP-50).
  *
  * The file is uploaded first and the note moves after, so a file that will not
  * send never leaves a note delivered without its proof.
@@ -171,9 +172,9 @@ export function ConfirmDeliveryDialog({ note, onClose, onDone }: { note: api.Del
           </Field>
         )}
         <Reservations value={reservations} onChange={setReservations} />
-        <Callout tone="warn" title={signed ? tr("This is final.") : tr("It will read Delivered, Not Signed.")}>
+        <Callout tone="warn" title={signed ? tr("It will be locked.") : tr("It will read Delivered, Not Signed.")}>
           {signed
-            ? tr("A confirmed delivery can no longer be changed: it records what the client accepted.")
+            ? tr("It records what the client accepted. A mistake on it is then corrected as a new version, which both sides sign again.")
             : tr("The delivery itself can no longer be changed. Add the signed copy when it comes back, or send the note for the client to sign online.")}
         </Callout>
         {act.error ? <ErrorState message={act.error} /> : null}
@@ -209,7 +210,7 @@ export function AddSignedCopyDialog({ note, onClose, onDone }: { note: api.Deliv
   };
 
   return (
-    <Dialog open onClose={onClose} title={tr("Add Signed Copy")} description={note.ref || undefined}>
+    <Dialog open onClose={onClose} title={tr("Record the Client's Signature")} description={note.ref || undefined}>
       <form onSubmit={submit} className="space-y-4">
         <SignedCopyField
           copy={copy}
@@ -224,7 +225,7 @@ export function AddSignedCopyDialog({ note, onClose, onDone }: { note: api.Deliv
         </Field>
         <Reservations value={reservations} onChange={setReservations} />
         {act.error ? <ErrorState message={act.error} /> : null}
-        <FormButtons busy={act.busy} disabled={!copy.ready || act.busy} onCancel={onClose} saveLabel={tr("Add Signed Copy")} />
+        <FormButtons busy={act.busy} disabled={!copy.ready || act.busy} onCancel={onClose} saveLabel={tr("Record Signature")} />
       </form>
     </Dialog>
   );

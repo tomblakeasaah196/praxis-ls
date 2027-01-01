@@ -102,7 +102,7 @@ export function CloseFileDialog({
       onClose={onClose}
       title={completing ? tv("Complete file {{ref}}?", { ref: file.ref }) : tv("Cancel file {{ref}}?", { ref: file.ref })}
       cancelLabel={serious ? tr("Keep the File Open") : tr("Not Yet")}
-      confirmLabel={!completing ? tr("Cancel the File") : serious ? tr("Complete It Anyway") : tr("Complete the File")}
+      confirmLabel={!completing ? tr("Cancel File") : serious ? tr("Complete It Anyway") : tr("Complete the File")}
       confirmDisabled={!found || (serious && !said)}
       onConfirm={refused ? undefined : () => void close()}
       body={

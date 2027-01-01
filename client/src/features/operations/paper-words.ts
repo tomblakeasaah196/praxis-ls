@@ -10,7 +10,8 @@ import type { Tone } from "@/components/ui/pill";
 import { approvalTurn } from "@/lib/approval-state";
 import { dateFmt } from "@/lib/format";
 import { localName, tn, tr, tv } from "@/lib/i18n";
-import type { PaperKind, TransitOrder } from "@/lib/operations-api";
+import type { DeliveryNote, PaperKind, TransitOrder } from "@/lib/operations-api";
+import { becomesNextVersion } from "./delivery-note-model";
 
 /**
  * ISSUED is `warn` on both: the paper is out and somebody else has still to
@@ -49,7 +50,7 @@ const STATUS_HINT: Record<PaperKind, Record<string, string>> = {
   DELIVERY_NOTE: {
     DRAFT: "It gets its number when it is approved.",
     ISSUED: "The goods are on their way. Nobody has signed for them yet.",
-    DELIVERED: "The client has signed for the goods. This note is final.",
+    DELIVERED: "Signed for by the client, so it is locked.",
     CANCELLED: "Withdrawn. Its number is kept and never used again.",
   },
 };
@@ -74,7 +75,7 @@ export const paperHint = (
   if (paper.client_refusal) return tr("The client did not sign it. Correct it and send it again: it keeps its number.");
   if (paper.status === "DRAFT" && paper.unlocked_at) return tr("Opened to be corrected. It keeps its number, and is approved and signed again.");
   if (paper.awaits_our_signature) return tr("Approved. It waits for our signature before it can go to the client.");
-  // Numbered, so it was issued before: Correct This Paper brought it back.
+  // Numbered, so it was issued before: a correction brought it back.
   if (paper.status === "DRAFT" && paper.ref) return tr("Being corrected. It keeps its number, and is approved and signed again.");
   // Asked to sign by a link of its own, without our email: they have it all the same.
   if (paper.status === "ISSUED" && !paper.sent_at && paper.out_for_signature)
@@ -135,11 +136,22 @@ export const correctionEffect = (order: Pick<TransitOrder, "status" | "paper" | 
     ? tr("The order keeps its number, but the client's link stops working and our signature is removed: it is approved, signed and sent again.")
     : tr("The order keeps its number, but our signature is removed: it is approved and signed again.");
 
-/** The same, for a delivery note the client has not signed yet. `out`: they have it. */
-export const noteCorrectionEffect = (out: boolean): string =>
-  out
+/** The same, for a delivery note. Delivered without the client's signature, it was still signed for us. */
+export const noteCorrectionEffect = (
+  note: Pick<DeliveryNote, "status" | "paper" | "proof" | "client_signature" | "sent_at" | "out_for_signature" | "client_refusal">,
+): string => {
+  if (becomesNextVersion(note)) {
+    const n = String((note.paper?.version || 1) + 1);
+    if (note.client_signature || note.proof === "SIGNED")
+      return tv("The client has signed this note. It goes back to draft as version {{n}}, with the same number: it is approved and sent again, and both sides sign it again. The version they signed is kept.", { n });
+    return note.paper?.signed
+      ? tv("It goes back to draft as version {{n}}, with the same number, and everybody signs it again. The signed version is kept, and its check page says it was replaced.", { n })
+      : tr("It goes back to draft with the same number, so you can change it. If it is out for signature, that request is cancelled.");
+  }
+  return note.sent_at || note.out_for_signature || note.client_refusal
     ? tr("The note keeps its number, but the client's link stops working and our signature is removed: it is approved, signed and sent again.")
     : tr("The note keeps its number, but our signature is removed: it is approved and signed again.");
+};
 
 /** What a sheet needs of a paper to name itself: its number and its file's. */
 export type NamedPaper = {

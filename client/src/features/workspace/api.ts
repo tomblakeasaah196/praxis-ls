@@ -428,10 +428,13 @@ export type WorkspaceApproval = {
   subject_fr?: string | null;
   /** The record's own number ("FAC-2026-0012"), when its kind has one. */
   entity_label?: string | null;
+  /** The reader's own request, and whether they may answer it all the same (the CEO, APR-01). */
+  raised_by_me?: boolean;
+  can_override?: boolean;
   /** Set when the chain named this person for the step (a line manager). */
   assigned_user_id?: string | null;
-  /** Decided on the record's own screen (a salary advance, a held punch): the
-   *  row opens the record rather than offering Approve and Reject here. */
+  /** Decided on the record's own screen (a salary advance, a held punch): its
+   *  Review window has a link there in place of the answer. */
   decided_on_record?: boolean | null;
   /** Where Open goes when the record's type has no page of its own. */
   open_url?: string | null;

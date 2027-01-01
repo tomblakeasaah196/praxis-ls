@@ -61,6 +61,9 @@ async function confirmLast(client, entityRef, { actor = {}, proof = null } = {})
   return fn ? fn(client, { id, entityRef, actor, proof }) : null;
 }
 
+/** Is the last approver of this record asked to sign it? The Review window says so before they answer. */
+const asksLast = (entityRef) => lastHandlers.has(String(entityRef || "").split(":")[0]);
+
 /** Register the REJECT counterpart — called when a chain completes as rejected,
  *  so the module can move its record to a terminal rejected state. Optional. */
 function registerReject(prefix, fn) {
@@ -90,4 +93,4 @@ async function dispatchReject(client, entityRef, actor = {}) {
   return { dispatched: true, result };
 }
 
-module.exports = { register, registerReject, registerLast, confirmLast, dispatch, dispatchReject, handlerFor, isAtomic, _handlers: handlers };
+module.exports = { register, registerReject, registerLast, asksLast, confirmLast, dispatch, dispatchReject, handlerFor, isAtomic, _handlers: handlers };

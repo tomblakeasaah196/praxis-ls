@@ -174,18 +174,25 @@ d("a signed paper (SIG-01, 02, 03)", () => {
     await c.query("ROLLBACK TO SAVEPOINT try");
   });
 
-  test("Correct This Paper: version 2 keeps the number, version 1 shows as replaced, and its file stays", async () => {
+  test("corrected once the client has signed: version 2 keeps the number, version 1 shows as replaced, and its file stays", async () => {
     const id = await issued();
     const [ours, theirs] = await both(id);
     const { file: v1 } = await signed.file(c, { docType: TYPE, recordId: id });
     const { doc_number: number } = await notes.get(c, id);
     expect((await check(theirs.verify_code)).status).toBe("VALID");
 
-    const draft = await notes.correct(c, { id, reason: "The gate was wrong", actor: user });
-    expect(draft).toMatchObject({ status: "DRAFT", ref: number, approval_state: null });
+    // One move, as on the transit order: a correction that is refused leaves the signed note as it was.
+    await c.query("SAVEPOINT refused");
+    expect(await codeOf(notes.correct(c, { id, reason: "The gate was wrong", containers: [{}], actor: user }))).toBeTruthy();
+    await c.query("ROLLBACK TO SAVEPOINT refused");
+    expect(await notes.get(c, id)).toMatchObject({ status: "ISSUED", address: "Gate 4", paper: { version: 1, signed: true } });
+
+    const draft = await notes.correct(c, { id, reason: "The gate was wrong", patch: { address: "Gate 9" }, actor: user });
+    expect(draft).toMatchObject({ status: "DRAFT", ref: number, approval_state: null, address: "Gate 9", unlock_reason: "The gate was wrong" });
+    // Saved from a page that was open before that: said, and not written over it.
+    await expect(notes.correct(c, { id, reason: "The gate was wrong", patch: { address: "Gate 5" }, actor: user })).rejects.toMatchObject({ message: expect.stringMatching(/^Somebody else opened/) });
     expect(draft.paper).toMatchObject({ version: 2, locked: false });
     expect(draft.paper.earlier).toEqual([expect.objectContaining({ version_no: 1, reason: "The gate was wrong", doc_id: v1.doc_id })]);
-    await notes.update(c, { id, patch: { address: "Gate 9" }, actor: user });
 
     for (const s of [ours, theirs]) {
       const out = await check(s.verify_code);

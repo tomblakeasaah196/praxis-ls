@@ -2,6 +2,7 @@
 const { routeFrom, routeTo } = require("../../operations/_shared/file-route");
 const { originMissingSql } = require("../../operations/_shared/origin-missing.sql");
 const { netBilledSql } = require("../../../shared/finance/invoice-owed.sql");
+const workflowRepo = require("../../workflow/workflow.repo");
 /** Role-filtered KPI counts. Each count is guarded so a missing table/feature
  *  never breaks the dashboard. */
 async function count(client, sql) {
@@ -253,18 +254,11 @@ async function controlTower(client, options = {}) {
   );
   // Approvals waiting on THIS reader (owner, 09/12/2026): the hero says "N
   // awaiting your approval", and it counted every pending task in the company.
-  // The same eligibility as My Workspace's approvals and the decision route: a
-  // task for a role, a person or a module the reader does not hold is not
-  // theirs; the CEO sees all. No viewer (the AI's read) keeps the company count.
-  const appr = viewer && viewer.isCeo !== true
-    ? await one(
-      "SELECT COUNT(*)::int AS awaiting FROM approval_task at WHERE at.status = 'PENDING' " +
-        "AND (at.assigned_role_id IS NULL OR at.assigned_role_id = ANY($1::uuid[])) " +
-        "AND (at.assigned_user_id IS NULL OR at.assigned_user_id = $2) " +
-        "AND (at.module_key IS NULL OR at.module_key = ANY($3::citext[]))",
-      [viewer.roleIds || [], viewer.userId || null, viewer.moduleKeys || []],
-    )
-    : await one("SELECT COUNT(*)::int AS awaiting FROM approval_task WHERE status = 'PENDING'");
+  // Counted by the list's own rule (workflow.repo `answerable`), so the figure is
+  // the number of rows its link opens; the CEO sees all. No viewer (the AI's
+  // read) keeps the company count.
+  const waiting = workflowRepo.pendingCount(viewer);
+  const appr = await one(waiting.sql, waiting.params);
 
   const hasMore = shipments.length > pageLimit;
   const pageRows = hasMore ? shipments.slice(0, pageLimit) : shipments;

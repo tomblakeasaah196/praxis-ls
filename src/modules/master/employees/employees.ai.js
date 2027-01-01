@@ -15,7 +15,7 @@ const { asks, idFrom } = require("../../../services/ai/read-facts");
 
 // Employee papers (15280): the HTTP forms, with the ids the routes take from
 // their paths. One definition of a valid request, review and settings save.
-const aiPapersRequest = validator.schemas.papersRequest.extend({ employee_id: z.string().guid() });
+const aiPapersRequest = validator.schemas.papersRequest.omit({ to: true, mail: true }).extend({ employee_id: z.string().guid() });
 const aiPapersReview = validator.schemas.papersReview.extend({ employee_id: z.string().guid(), document_id: z.string().guid() });
 const aiUseAsAvatar = z.object({ employee_id: z.string().guid(), document_id: z.string().guid() }).strict();
 

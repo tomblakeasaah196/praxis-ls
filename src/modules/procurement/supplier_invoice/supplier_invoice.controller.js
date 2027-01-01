@@ -14,6 +14,8 @@ module.exports = {
     res.json({ data: await withApproval(req, row, `supplier_invoice:${req.params.id}`, Boolean(row.standing && row.standing.waiting)) });
   }),
   chargeBooking: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.chargeBooking(c, req.params.id)) })),
+  budgetLines: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.budgetLines(c, { dossierId: req.query.dossier_id, exceptBill: req.query.except_bill || null })) })),
   ordersToBill: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.ordersToBill(c, req.query)) })),
   orderToBill: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.orderToBill(c, req.params.id)) })),
   create: asyncHandler(async (req, res) => {

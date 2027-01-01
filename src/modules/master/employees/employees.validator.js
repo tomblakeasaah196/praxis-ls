@@ -1,7 +1,7 @@
 /** Employee master (MOD-02) Zod validators — full column coverage. */
 "use strict";
 const { z } = require("zod");
-const { workSchedule, employeeLeaving } = require("@praxis/shared");
+const { workSchedule, employeeLeaving, emailWindow } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 // Cameroon/OHADA employment categories (soft enum: unknown strings still allowed
@@ -235,6 +235,9 @@ const papersRequest = z.object({
   document_type_ids: z.array(z.string().guid()).min(1, "Pick at least one document").max(30),
   note: z.string().trim().max(1000).optional().nullable(),
   due_on: isoDay.optional().nullable(),
+  // The email window: whom it goes to, and what was chosen at the top of it.
+  to: emailWindow.address.optional(),
+  mail: emailWindow.choice.optional(),
 }).strict();
 const papersReview = z.object({
   decision: z.enum(["ACCEPT", "REJECT"]),

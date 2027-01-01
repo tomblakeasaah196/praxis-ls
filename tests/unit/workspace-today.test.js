@@ -39,6 +39,13 @@ function approvalsClient(rows, numbers = {}) {
 const INVOICE = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
 
 describe("Awaiting Me names what is waiting", () => {
+  it("says which request is the reader's own, and that only the CEO may answer theirs", async () => {
+    const rows = [{ approval_task_id: "a1", entity_ref: `invoice:${INVOICE}`, raised_by: ME }, { approval_task_id: "a2", entity_ref: "x:1", raised_by: "somebody" }];
+    const asked = (isCeo) => workspaceService.approvals(approvalsClient(rows), null, { userId: ME, roleIds: [], moduleKeys: [], isCeo });
+    expect((await asked(false)).map((r) => [r.raised_by_me, r.can_override])).toEqual([[true, false], [false, false]]);
+    expect((await asked(true)).map((r) => [r.raised_by_me, r.can_override])).toEqual([[true, true], [false, false]]);
+  });
+
   it("reads the queue's decoration and the record's own number", async () => {
     const client = approvalsClient(
       [{ approval_task_id: "a1", entity_ref: `invoice:${INVOICE}`, module_key: "MOD-51", status: "PENDING", workflow_name: "Invoice approval" }],

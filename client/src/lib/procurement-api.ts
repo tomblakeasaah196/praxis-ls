@@ -343,6 +343,43 @@ export type SupplierInvoiceLine = {
   vat_amount?: number;
   /** Left out, it is the account the charge is booked on. */
   expense_account?: string;
+  /** The line of the file's approved costing it is for, or that it was in no budget (INV-61). */
+  costing_line_id?: string | null;
+  not_budgeted?: boolean;
+};
+/** A budget line of a file, as its supplier's invoice chooses one. Amounts with VAT, in the costing's currency. */
+export type BillBudgetLine = {
+  costing_line_id: string;
+  label: string;
+  dictionary_item_id: string | null;
+  item_label_en: string | null;
+  item_label_fr: string | null;
+  container_type_code: string | null;
+  container_type_en: string | null;
+  container_type_fr: string | null;
+  currency: string;
+  budget_ttc: number;
+  /** What payment requests ask or paid of it, and the request that does. */
+  asked: number;
+  cash_request_id: string | null;
+  cash_request_ref: string | null;
+  /** What other supplier's invoices took of it. */
+  billed: number;
+  left: number;
+};
+/** The budget lines of a file, none when it has no approved costing. `exceptBill`: the invoice being corrected. */
+export const billBudgetLines = (dossierId: string, exceptBill?: string) =>
+  tenant<BillBudgetLine[]>(`/supplier-invoices/budget-lines?dossier_id=${dossierId}${exceptBill ? `&except_bill=${exceptBill}` : ""}`);
+/** What `BILL_LINE_COVERED` says of the line and of the payment request that covers it. */
+export type CoveredLine = {
+  costing_line_id: string;
+  label: string;
+  cash_request_id: string | null;
+  cash_request_ref: string | null;
+  /** Some of it was paid: there is a payment for the invoice to prove. */
+  cash_given: boolean;
+  left: number;
+  currency: string;
 };
 /** Where a charge is booked when a supplier bills it to us. */
 export type ChargeBooking = {
@@ -441,6 +478,8 @@ export type StoredBillLine = {
   account_label_en: string | null;
   account_label_fr: string | null;
   requires_analytic: boolean | null;
+  costing_line_id?: string | null;
+  not_budgeted?: boolean;
 };
 export type StoredSupplierInvoice = SupplierInvoice & {
   entity_id: string;

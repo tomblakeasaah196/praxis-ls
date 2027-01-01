@@ -67,12 +67,12 @@ import {
 import { TaskDialog } from "./tasks/task-dialog";
 import { EventDialog } from "./calendar/event-dialog";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
-import { useDecideApproval } from "@/features/governance/use-decide-approval";
+import { ApprovalReview } from "@/features/governance/approval-review";
+import { answerable, useOpenApproval } from "@/features/governance/use-open-approval";
 import { leaveKindLabel } from "@/features/hr/leave-model";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import { approvalName, recordKind, recordLabel, recordLine, saysItsKind, whoseRecord, type RecordFacts } from "@/lib/record-label";
 import { alertOf, subjectOf } from "@/lib/server-words";
-import { entityRoute } from "@praxis/shared";
 
 /* ── focused Today panel reads ──────────────────────────────────────────── */
 
@@ -99,6 +99,8 @@ const PANEL_CAP = 8;
  *  `?dossier=` to pick the file and `?line=` to open that line's modal. */
 const reconLineLink = (r: ReceiptOwed) =>
   `/costing/reconciliation?dossier=${encodeURIComponent(r.dossier_id)}&line=${encodeURIComponent(r.costing_line_id)}`;
+
+const approvalId = (a: WorkspaceApproval) => String(a.approval_task_id || a.id || "");
 
 /**
  * What an approval row is called: the same words the approvals queue uses
@@ -188,25 +190,22 @@ export function TodayPage() {
   /*
    * Awaiting Me is offered to someone who can open the approvals queue, and
    * to anyone a chain named for a step (below).
-   * The server lists what the caller may APPROVE (by module), but acting
-   * happens in the queue, and the queue is MOD-67's. A role that may approve
-   * an invoice but not open the queue was shown rows it could do nothing
-   * with: plain text, no button, no way through. Leaving the panel out is
-   * the smallest correct answer; the notification that announced each
-   * approval still reaches them.
+   * Whoever has something to decide opens the queue, whatever their role
+   * (`opensToDecide` in route-access), so the panel is left out only for
+   * somebody nothing ever comes to.
    */
   const queueOpen = canOpen("/control/approvals");
   // A step the chain gave this person by name (they are the requester's line
-  // manager, WF-01) is theirs to answer here even without the queue: the
-  // panel then shows it with its own Approve and Reject.
+  // manager, WF-01) is theirs to answer here even without the queue.
   const named = Array.isArray(approvals) && approvals.some((a) => !!a.assigned_user_id);
-  // A decision taken on its own record (a payment proof, a held punch) opens
-  // that record, not the queue, so it needs no queue access to be useful: the
-  // person holding the grant that decides it sees it here either way.
+  // A decision taken on its own record (a payment proof, a held punch) is
+  // answered there, not in the queue, so it needs no queue access to be useful:
+  // the person holding the grant that decides it sees it here either way.
   const onRecord = Array.isArray(approvals) && approvals.some((a) => !!a.decided_on_record);
   const showApprovals = queueOpen || named || onRecord;
-  const [decide, decideDialogs] = useDecideApproval();
-  const [deciding, setDeciding] = React.useState<string | null>(null);
+  // A row opens the Review window here, as on Approvals: the paper, its facts, and
+  // the answer under them (owner decision D10, 31/12/2026).
+  const review = useOpenApproval(approvals, approvalId, "approval");
 
   // "Cash to account for" (MOD-76, owner Q10) — its own fetch so it never gates
   // the day timeline, and its own panel below the day.
@@ -220,21 +219,6 @@ export function TodayPage() {
   /** Opening an alert reads it, as the bell does. The list is re-read either
    *  way, so a failure leaves the alert where it was and says so. */
   const toast = useToast();
-  async function decideHere(a: WorkspaceApproval, action: "approve" | "reject") {
-    const id = String(a.approval_task_id || a.id || "");
-    setDeciding(id + action);
-    try {
-      if (await decide(a, action)) {
-        toast.success(action === "approve" ? tr("Approved.") : tr("Rejected, with your reason."));
-        void approvalsQ.refetch();
-      }
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setDeciding(null);
-    }
-  }
-
   const markRead = React.useCallback(
     async (id: string) => {
       try {
@@ -322,7 +306,15 @@ export function TodayPage() {
           The inner fix is the `min-w-0` on the alert title below; this is the
           boundary that stops any future row doing the same thing to the pair.
         */}
-        {decideDialogs}
+        {review.id && approvalsQ.data && (
+          <ApprovalReview
+            id={review.id}
+            queue={answerable(approvals).map(approvalId)}
+            onGo={review.go}
+            onClose={review.close}
+            onDecided={() => void approvalsQ.refetch()}
+          />
+        )}
         <div className={`grid gap-4 ${showApprovals ? "lg:grid-cols-2" : ""}`}>
           {showApprovals && (
             <Panel
@@ -355,12 +347,13 @@ export function TodayPage() {
               ) : approvals.length ? (
                 <>
                   <ul className="space-y-2">
-                    {approvals.slice(0, PANEL_CAP).map((a, i) => {
-                      // B-06: the row opens THIS approval (the queue, scrolled
-                      // to it and ringed, with its Approve and Reject beside it).
-                      const id = a.approval_task_id || a.id || "";
-                      const row = (
-                        <>
+                    {approvals.slice(0, PANEL_CAP).map((a) => (
+                      <li key={approvalId(a)}>
+                        <button
+                          type="button"
+                          onClick={() => review.open(a)}
+                          className="flex w-full items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
                           {/* Two lines: the new limit or the new account number, which is what is approved, comes last. */}
                           <span className="line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]">
                             {approvalLabel(a)}
@@ -368,60 +361,9 @@ export function TodayPage() {
                           <span className="num shrink-0 text-muted-foreground">
                             {money(a.amount_xaf)}
                           </span>
-                        </>
-                      );
-                      // Decided on its own screen: the row opens the record.
-                      const record = a.decided_on_record
-                        ? (a.open_url ? { url: a.open_url } : entityRoute.linkFor(a.entity_ref ?? null))
-                        : null;
-                      if (a.assigned_user_id && id && !a.decided_on_record) {
-                        return (
-                          <li
-                            key={id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
-                          >
-                            {/* A line of its own on a phone: whose leave it is must be readable before deciding. */}
-                            <span className="flex min-w-0 flex-1 items-center justify-between gap-3 max-sm:basis-full">{row}</span>
-                            <span className="ml-auto flex shrink-0 gap-1.5">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                loading={deciding === id + "reject"}
-                                disabled={!!deciding}
-                                onClick={() => void decideHere(a, "reject")}
-                              >
-                                {tr("Reject")}
-                              </Button>
-                              <Button
-                                size="sm"
-                                loading={deciding === id + "approve"}
-                                disabled={!!deciding}
-                                onClick={() => void decideHere(a, "approve")}
-                              >
-                                {tr("Approve")}
-                              </Button>
-                            </span>
-                          </li>
-                        );
-                      }
-                      return (
-                        <li key={id || i}>
-                          {id ? (
-                            <AccessLink
-                              to={record ? record.url : { pathname: "/control/approvals", search: `?focus=${encodeURIComponent(id)}` }}
-                              whenDenied="text"
-                              className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                              {row}
-                            </AccessLink>
-                          ) : (
-                            <div className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
-                              {row}
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
+                        </button>
+                      </li>
+                    ))}
                   </ul>
                   <More count={approvals.length - PANEL_CAP} to="/control/approvals" />
                 </>

@@ -112,6 +112,7 @@ router.get("/:id/documents/:documentId/download", requirePermission(MODULE, "edi
 // Asking a person for papers, and checking what they send (15280). All `edit`:
 // each one writes to the person's file or sends them an email.
 router.post("/:id/documents/:documentId/review", requirePermission(MODULE, "edit"), validator.papersReview, controller.reviewDocument);
+router.get("/:id/papers/requests/options", requirePermission(MODULE, "edit"), controller.requestPapersOptions);
 router.post("/:id/papers/requests", requirePermission(MODULE, "edit"), validator.papersRequest, controller.requestPapers);
 router.post("/:id/papers/requests/:requestId/cancel", requirePermission(MODULE, "edit"), controller.cancelPapersRequest);
 router.post("/:id/papers/link", requirePermission(MODULE, "edit"), controller.papersLink);

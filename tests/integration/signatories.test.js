@@ -93,7 +93,7 @@ d("who may sign for a client (SIG-23, real Postgres)", () => {
     signing = require("../../src/modules/vault/signature_public/signature_public.service");
     jest.spyOn(requests, "generateCertificate").mockResolvedValue({ doc_id: null });
     jest.spyOn(require("../../src/modules/vault/signature_request/signature_request.mail"), "send")
-      .mockImplementation(async (_c, m) => { sent.push({ to: m.to, code: (String(m.text).match(/\b\d{6}\b/) || [])[0] }); });
+      .mockImplementation(async (_c, m) => { sent.push({ to: m.to, code: (String(m.text).match(/^\d{6}$/m) || [])[0] }); });
     await raw.query("UPDATE workflow SET is_active = false");
     const user = async (name) => (await one("INSERT INTO app_user (email, full_name, password_hash, status) VALUES ($1, $2, 'x', 'ACTIVE') RETURNING user_id", [`${name}.${tag}@example.test`, name])).user_id;
     staff = await user("sender");

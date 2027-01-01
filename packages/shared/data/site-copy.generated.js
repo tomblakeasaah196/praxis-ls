@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1332 keys in 41 sections.
+ * 1333 keys in 41 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -838,6 +838,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quotation.declineSend","quotation","Decline Send","Decline the Quotation","Refuser le devis"],
   ["site.quotation.declined","quotation","Declined","Declined. The team will be in touch.","Refusé. L’équipe va vous recontacter."],
   ["site.quotation.expired","quotation","Expired","This quotation is no longer valid. Ask your contact for an updated one.","Ce devis n’est plus valable. Demandez-en un nouveau à votre contact."],
+  ["site.quotation.goToAnswer","quotation","Go To Answer","Go to Your Answer","Aller à votre réponse"],
   ["site.quotation.notListed","quotation","Not Listed","You are not an authorised signatory of this company. We have told the team. Reply to the email this quotation came with to be added, then try again.","Vous n’êtes pas un signataire autorisé de cette société. L’équipe est prévenue. Répondez à l’e-mail qui accompagnait ce devis pour être ajouté, puis réessayez."],
   ["site.quotation.pages.failed","quotation","Pages · Failed","The quotation cannot be shown here right now. Try again, or download the PDF.","Le devis ne peut pas s’afficher ici pour le moment. Réessayez, ou téléchargez le PDF."],
   ["site.quotation.pages.loading","quotation","Pages · Loading","Preparing the quotation.","Préparation du devis."],

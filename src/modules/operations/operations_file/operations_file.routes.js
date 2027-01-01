@@ -40,6 +40,7 @@ router.get("/", requirePermission(MODULE, "view"), controller.list);
 router.get("/in-charge-candidates", requireAnyPermission([[MODULE, "create"], [MODULE, "edit"]]), controller.inChargeCandidates);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.get("/:id/360", requirePermission(MODULE, "view"), controller.overview);
+router.get("/:id/history", requirePermission(MODULE, "view"), controller.history);
 /** What is still open on the file, before it is completed or cancelled (15758).
  *  The money in it is cut to what the reader may see. */
 router.get("/:id/closing", requirePermission(MODULE, "view"), validator.closingQuery, controller.closing);

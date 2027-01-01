@@ -688,6 +688,29 @@
     background: color-mix(in srgb, var(--primary) 4%, var(--card));
   }
 
+  /*
+   * THE ONE BUTTON OF A ROW (<DataList rowAction>) stays in view when the table is
+   * wider than the screen: Approvals at 1024px had its Review off the right edge.
+   * The backgrounds are explicit for the reason given above.
+   */
+  .table-action :is(td, th):last-child {
+    position: sticky;
+    right: 0;
+    width: 1px;
+    white-space: nowrap;
+  }
+  .table-action thead th:last-child {
+    z-index: 3;
+    background: var(--secondary);
+  }
+  .table-action tbody td:last-child {
+    z-index: 1;
+    background: var(--card);
+  }
+  .table-action tbody tr:hover td:last-child {
+    background: color-mix(in srgb, var(--primary) 4%, var(--card));
+  }
+
   /* Status pills */
   .status {
     padding: 2px 8px;

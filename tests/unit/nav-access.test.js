@@ -371,6 +371,48 @@ describe("navAccess: `actions` says what the caller may do beyond reading", () =
   });
 });
 
+/**
+ * `decides` — WHO IS OFFERED THE APPROVALS QUEUE (APP-52). It is registered with
+ * Security & Access, and the people it is for hold nothing there.
+ */
+describe("navAccess: `decides` says whether anything comes to the caller to be approved", () => {
+  const me = { user_id: "u1", role_ids: ["r1"] };
+  const answering = (decides) => ({
+    asked: [],
+    async query(sql, params) {
+      this.asked.push({ sql, params });
+      return { rows: /AS decides/.test(sql) ? [{ decides }] : [] };
+    },
+  });
+
+  it("is true for an approver on any register, and for the CEO, with nothing looked up", async () => {
+    const svc = load({ granted: ["MOD-51"], actions: { "MOD-51": ["approve"] } });
+    const client = answering(false);
+    expect((await svc.navAccess(client, me)).decides).toBe(true);
+    expect((await svc.navAccess(client, { ...me, is_ceo: true })).decides).toBe(true);
+    expect(client.asked.filter((q) => /AS decides/.test(q.sql))).toEqual([]);
+  });
+
+  it("is looked up for everybody else, in the environment being read", async () => {
+    const svc = load({ granted: ["MOD-51"], actions: { "MOD-51": ["create"] } });
+    const live = answering(false);
+    const test = answering(true);
+    expect((await svc.navAccess(live, me)).decides).toBe(false);
+    expect((await svc.navAccess(live, me, { inTenant: (read) => read(test) })).decides).toBe(true);
+    expect(test.asked.some((q) => /AS decides/.test(q.sql))).toBe(true);
+  });
+
+  it("is false when it cannot be read: the page is then not offered", async () => {
+    const svc = load({ granted: ["MOD-51"] });
+    expect((await svc.navAccess({ query: async () => { throw new Error("down"); } }, me)).decides).toBe(false);
+  });
+
+  it("moves the digest, so a shell drawn before it was held learns of it", async () => {
+    const svc = load({ granted: ["MOD-51"] });
+    expect((await svc.navAccess(answering(true), me)).version).not.toBe((await svc.navAccess(answering(false), me)).version);
+  });
+});
+
 describe("grantedActions: the query behind `actions`", () => {
   const realRepo = jest.requireActual(
     "../../src/modules/security/permission/permission.repo",

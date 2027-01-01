@@ -25,6 +25,7 @@ const { maskForUserVia, maskedKeysFor, maskedPropsFor } = require("../../../shar
 const { sendListOrPage } = require("../../../shared/http/paged");
 const { withDepartment } = require("../../../shared/rbac/department-scope");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { sendContext } = require("../../operations/_shared/paper-request");
 const actor = (req) => req.user || { user_id: null };
 
 /* ── What a write answers (PEO-18, PEO-30) ─────────────────────────────────
@@ -310,12 +311,21 @@ module.exports = {
   })),
   papersCounts: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => papers.stateCounts(c)) })),
   papers: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => papers.papers(c, req.params.id)) })),
-  requestPapers: asyncHandler(async (req, res) => res.status(201).json({
-    data: await req.tenantDb((c) => papers.requestDocuments(c, {
-      employeeId: req.params.id, documentTypeIds: req.body.document_type_ids, note: req.body.note || null,
-      dueOn: req.body.due_on || null, origin: originOf(req), actor: actor(req),
-    })),
-  })),
+  /** What the Request Documents window opens on. */
+  requestPapersOptions: asyncHandler(async (req, res) => {
+    const ctx = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => papers.requestOptions(c, { employeeId: req.params.id, ctx })) });
+  }),
+  requestPapers: asyncHandler(async (req, res) => {
+    const ctx = await sendContext(req);
+    res.status(201).json({
+      data: await req.tenantDb((c) => papers.requestDocuments(c, {
+        employeeId: req.params.id, documentTypeIds: req.body.document_type_ids, note: req.body.note || null,
+        dueOn: req.body.due_on || null, origin: originOf(req), actor: actor(req),
+        to: req.body.to || null, choice: req.body.mail || null, ctx,
+      })),
+    });
+  }),
   papersLink: asyncHandler(async (req, res) => res.status(201).json({
     data: await req.tenantDb((c) => papers.newLink(c, { employeeId: req.params.id, origin: originOf(req), actor: actor(req) })),
   })),

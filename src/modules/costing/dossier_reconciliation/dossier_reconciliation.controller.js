@@ -54,12 +54,17 @@ module.exports = {
       actor: actor(req), ip: ip(req),
     })))),
 
+  sameDay: asyncHandler(async (req, res) =>
+    sendSheet(req, res, await req.tenantDb((c) => service.sameDay(c, {
+      dossierId: req.params.dossierId, spentOn: req.body.spent_on, actor: actor(req), ip: ip(req),
+    })))),
+
   attachDocument: asyncHandler(async (req, res) =>
     sendSheet(req, res, await req.tenantDb((c) => service.attachDocument(c, {
       dossierId: req.params.dossierId,
       costingLineId: req.params.costingLineId,
       docId: req.body.doc_id,
-      note: req.body.note, amount: req.body.amount ?? null,
+      note: req.body.note, amount: req.body.amount ?? null, invoice: req.body.invoice || null,
       actor: actor(req), ip: ip(req),
     })), 201)),
 

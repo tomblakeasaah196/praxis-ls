@@ -8,6 +8,7 @@ const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { sentBackAtSql, ofRejectedVersionSql } = require("./sent-back.sql");
 const { kgPerUnit } = require("../../operations/_shared/standard-fields");
 const { sortable } = require("../../../shared/records/changed-at");
+const { askedJoins, askedBy, costedFor } = require("../../../shared/records/costed-for");
 
 const insert = (client, data) => insertOne(client, "costing", data);
 const get = (client, id) => getById(client, "costing", "costing_id", id);
@@ -252,6 +253,11 @@ async function describeLines(client, lines) {
 
 const ORDER = sortable("costing", "c", { created_at: "c.created_at" });
 
+/** Whom a sheet of the register is for. Its request is read only until it has a file. */
+const PRICED = { file: "cm", asked: "qc", request: "rq", lead: "rl" };
+const REQUEST_BEFORE_A_FILE = "CASE WHEN c.dossier_id IS NULL THEN c.quote_request_id END";
+const WHO = costedFor(PRICED);
+
 /**
  * The registry query — search, status, period, dossier, with the true match
  * count alongside the page.
@@ -280,7 +286,7 @@ async function list(client, q = {}) {
       "(c.doc_number ILIKE $" + params.length +
       " OR d.ref ILIKE $" + params.length +
       " OR rq.public_ref ILIKE $" + params.length +
-      " OR COALESCE(cm.name, rl.company_name) ILIKE $" + params.length + ")",
+      " OR " + WHO + " ILIKE $" + params.length + ")",
     );
   }
   // Period is bounded on the SHEET's own date, not created_at: a costing drafted
@@ -290,7 +296,7 @@ async function list(client, q = {}) {
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const first = focusFirst(q, params, "c.costing_id");
   const { rows } = await client.query(
-    "SELECT c.*, d.ref AS dossier_ref, COALESCE(cm.name, rl.company_name) AS client_name, rq.public_ref AS request_ref, " +
+    "SELECT c.*, d.ref AS dossier_ref, " + WHO + " AS client_name, rq.public_ref AS request_ref, " +
       "st.key AS service_type_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr, " +
       sentBackAtSql("c") + ` AS sent_back_at, ${ORDER.changed}, ` +
       TOTAL_COL + " " +
@@ -298,8 +304,7 @@ async function list(client, q = {}) {
       "LEFT JOIN dossier_visible d ON d.dossier_id = c.dossier_id " +
       "LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
       // ENG-04: a sheet priced for a request before any file names its company.
-      "LEFT JOIN quote_request rq ON rq.quote_request_id = c.quote_request_id AND c.dossier_id IS NULL " +
-      "LEFT JOIN lead rl ON rl.lead_id = rq.lead_id " +
+      askedJoins(REQUEST_BEFORE_A_FILE, PRICED) + " " +
       "LEFT JOIN service_type st ON st.service_type_id = COALESCE(d.service_type_id, rq.service_type_id) " +
       where + ` ORDER BY ${first}${ORDER.by(q, "c.created_at DESC")}, c.costing_id LIMIT $1 OFFSET $2`,
     params,
@@ -332,7 +337,7 @@ async function kpis(client, q = {}) {
       "(c.doc_number ILIKE $" + params.length +
       " OR d.ref ILIKE $" + params.length +
       " OR rq.public_ref ILIKE $" + params.length +
-      " OR COALESCE(cm.name, rl.company_name) ILIKE $" + params.length + ")",
+      " OR " + WHO + " ILIKE $" + params.length + ")",
     );
   }
   if (q.from) { params.push(q.from); wh.push("c.created_at >= $" + params.length); }
@@ -350,8 +355,7 @@ async function kpis(client, q = {}) {
       "FROM costing c " +
       "LEFT JOIN dossier_visible d ON d.dossier_id = c.dossier_id " +
       "LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
-      "LEFT JOIN quote_request rq ON rq.quote_request_id = c.quote_request_id AND c.dossier_id IS NULL " +
-      "LEFT JOIN lead rl ON rl.lead_id = rq.lead_id " + where,
+      askedJoins(REQUEST_BEFORE_A_FILE, PRICED) + " " + where,
     params,
   );
   const r = rows[0] || {};
@@ -640,7 +644,7 @@ async function requestForCosting(client, quoteRequestId) {
             COALESCE(${detailNumber("q.file_details", "package_count")}::int, q.package_count) AS package_count,
             COALESCE(${detailNumber("q.file_details", "volume_cbm")}, q.volume_cbm) AS volume_cbm,
             ${detailNumber("q.file_details", "chargeable_weight")} AS chargeable_weight,
-            COALESCE(cm.name, l.company_name, q.requester_company) AS client_name,
+            ${askedBy({ asked: "cm", request: "q", lead: "l" })} AS client_name,
             q.origin_location, q.destination_location, q.cargo_description,
             st.key AS service_type_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr,
             NULL::text AS rate_provider_name,

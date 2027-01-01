@@ -1,5 +1,5 @@
 /**
- * What happened to a paper of the file, in the reader's words, newest first:
+ * What happened to a paper of the file, or to the file, in the reader's words, newest first:
  * who did what, when, and why. Behind the three dots, because it is read when
  * something is in doubt and not while doing the work (TRO-01).
  *
@@ -10,12 +10,14 @@ import { Dialog } from "@/components/ui/dialog";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { dateTimeFmt } from "@/lib/format";
-import { tr } from "@/lib/i18n";
-import type { PaperEvent } from "@/lib/operations-api";
+import { localName, tr } from "@/lib/i18n";
+import type { FileEvent, PaperEvent } from "@/lib/operations-api";
 import { testSendsNoEmail } from "@/lib/test-mail";
 import { useResource } from "@/lib/use-resource";
 
-const WORDS: Record<PaperEvent["what"], string> = {
+type What = PaperEvent["what"] | FileEvent["what"];
+
+const WORDS: Record<What, string> = {
   CREATED: "Draft made",
   CHANGED: "Changed",
   ASKED_APPROVAL: "Sent for approval",
@@ -34,10 +36,26 @@ const WORDS: Record<PaperEvent["what"], string> = {
   DELIVERED_NOT_SIGNED: "Delivered, not signed",
   DECLARED: "Declaration recorded",
   CANCELLED: "Cancelled",
+  // The operations file's own.
+  FILE_OPENED: "File opened",
+  CLIENT_ANSWERED: "Shipment details given at acceptance",
+  ORIGIN_UNKNOWN: "Port of loading not known yet",
+  CONTAINERS: "Containers changed",
+  EXTRA_CHARGES: "Extra charges changed",
+  NOTE_LET_THROUGH: "Delivery note let through before the steps were done",
+  REPORT: "Report downloaded",
+  STARTED: "File started",
+  COMPLETED: "File completed",
+  MILESTONE_DONE: "Milestone completed",
+  MILESTONE_REOPENED: "Milestone reopened",
+  MILESTONE_ADDED: "Milestone added",
+  MILESTONE_OFF: "Milestone taken off, not needed",
+  MILESTONE_BACK: "Milestone put back",
+  COMMITTED_DATE: "Committed delivery date changed",
 };
 
 /** In TEST a paper is sent without an email, and its history says so. */
-const wordsOf = (what: PaperEvent["what"]) => (what === "SENT" && testSendsNoEmail() ? "Test mode: no email was sent" : WORDS[what]);
+const wordsOf = (what: What) => (what === "SENT" && testSendsNoEmail() ? "Test mode: no email was sent" : WORDS[what]);
 
 export function PaperHistoryDialog({
   title,
@@ -46,7 +64,7 @@ export function PaperHistoryDialog({
   children,
 }: {
   title: string;
-  load: () => Promise<PaperEvent[]>;
+  load: () => Promise<(PaperEvent | FileEvent)[]>;
   onClose: () => void;
   /** What else belongs to its story: who was asked to sign, and each signature. */
   children?: React.ReactNode;
@@ -64,6 +82,7 @@ export function PaperHistoryDialog({
               <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2 text-sm">
                 <span className="min-w-0">
                   <span className="font-medium text-foreground">{tr(wordsOf(h.what))}</span>
+                  {"stage" in h && h.stage ? <span className="text-foreground">{` · ${localName(h.stage.en, h.stage.fr)}`}</span> : null}
                   {h.note ? <span className="block text-muted-foreground">{h.note}</span> : null}
                 </span>
                 <span className="micro">{[h.by, dateTimeFmt(h.at)].filter(Boolean).join(", ")}</span>

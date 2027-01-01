@@ -12,11 +12,12 @@
  *   · The client signs when the goods arrive, so their signature IS the
  *     delivery. Online it comes back by itself; on the driver's copy somebody
  *     records it with Confirm Delivery: who, when, how we know, and what they
- *     noted. Delivered without a signature, the next step is Add Signed Copy.
+ *     noted. Delivered without a signature, the next step is Client Signed on
+ *     Paper, as on the transit order.
  *   · Print stays one press away: the driver leaves with a copy.
  *   · Our signature reads "Approved for dispatch".
- *   · Once delivered it is corrected as its next version, which both sides sign
- *     again (`correct-paper.tsx`), and no longer unlocked.
+ *   · Once delivered the padlock makes its next version, which both sides sign
+ *     again: the window says so, and nothing changes until the form is saved.
  */
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
@@ -27,15 +28,14 @@ import { tr } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
 import { useCan, useCanMove, useCanOpenRoute } from "@/lib/route-access";
 import { AskDialog } from "./ask-dialog";
-import { CorrectPaperDialog } from "./correct-paper";
 import { AddSignedCopyDialog, ConfirmDeliveryDialog } from "./delivery-proof";
 import { PaperHistoryDialog } from "./paper-history";
 import { PaperSendDialog } from "./paper-send-dialog";
 import { noteCorrectionEffect, paperWord } from "./paper-words";
-import { milestonesAreNext, milestonesPath } from "./delivery-note-model";
+import { becomesNextVersion, milestonesAreNext, milestonesPath } from "./delivery-note-model";
 import { usePaperApproval } from "./use-paper-approval";
 
-type Open = "send" | "deliver" | "copy" | "cancel" | "countersign" | "request" | "unlock" | "correct" | "history";
+type Open = "send" | "deliver" | "copy" | "cancel" | "countersign" | "request" | "unlock" | "history";
 
 export function NoteActions({
   note,
@@ -46,7 +46,7 @@ export function NoteActions({
   note: api.DeliveryNote;
   /** Drawn beside the document itself, which needs no button to open or print it. */
   beside?: boolean;
-  /** Opens its form. `unlock` is why an approved note is corrected: saving the form opens it again. */
+  /** Opens its form. `unlock` is why an approved or signed note is corrected: saving the form opens it again. */
   onEdit: (unlock?: string) => void;
   onChanged: () => void;
 }) {
@@ -97,10 +97,9 @@ export function NoteActions({
   const refusal = note.client_refusal;
   // Locked once approved, until the client has signed: then it stays as it is.
   const mayUnlock = can("edit") && !over && ((status === "ISSUED" && !note.client_signature) || approved);
-  // Once they have, a mistake on it is corrected as the next version (SIG-01). So
-  // is a draft somebody signed all the same, which nothing else can change.
+  // Once they have, it opens as its next version, for whoever may take a signature out of force (SIG-01).
   const signedDraft = draft && Boolean(note.paper?.signed);
-  const mayCorrect = can("approve") && !over && (delivered || signedDraft || Boolean(status === "ISSUED" && note.client_signature));
+  const mayCorrect = can("approve") && !over && becomesNextVersion(note);
   const maySend = can("create") && numbered && !unsigned;
 
   /** The client said why: nobody types it again. */
@@ -128,7 +127,7 @@ export function NoteActions({
     // driver's copy somebody records it.
     next = { label: tr("Confirm Delivery"), onSelect: () => setOpen("deliver"), quiet: true };
   } else if (toSign && mayAddCopy) {
-    next = { label: tr("Add Signed Copy"), onSelect: () => setOpen("copy") };
+    next = { label: tr("Client Signed on Paper"), onSelect: () => setOpen("copy") };
   }
   const paperIsNext = status === "ISSUED" && !unsigned && !toCorrect && !(maySend && !out);
   const mayEdit = draft && !pending && !approved && !signedDraft && !over && can("edit");
@@ -142,13 +141,18 @@ export function NoteActions({
       waiting={pending}
       withdraw={can("create") ? { onSelect: () => void approval.onWithdraw(), loading: approval.busy } : null}
       next={next}
-      change={mayEdit ? { kind: "edit", onSelect: () => onEdit() } : mayUnlock && !refusal ? { kind: "unlock", onSelect: () => setOpen("unlock") } : null}
+      change={
+        mayEdit
+          ? { kind: "edit", onSelect: () => onEdit() }
+          : (mayUnlock && !refusal) || mayCorrect
+            ? { kind: "unlock", onSelect: () => setOpen("unlock") }
+            : null
+      }
       more={[
         maySend && (out || refusal || status !== "ISSUED") && { label: delivered && !toSign ? tr("Send the Signed Copy") : out ? tr("Send Again") : tr("Send to Client"), onSelect: () => setOpen("send") },
         onPaper && !paperIsNext && { label: tr("Confirm Delivery"), onSelect: () => setOpen("deliver") },
-        mayAddCopy && !toSign && { label: tr("Add Signed Copy"), onSelect: () => setOpen("copy") },
+        mayAddCopy && !toSign && { label: tr("Client Signed on Paper"), onSelect: () => setOpen("copy") },
         ((status === "ISSUED" && !unsigned) || toSign) && canSign("create") && { label: tr("Send for Signature"), onSelect: () => setOpen("request") },
-        mayCorrect && { label: tr("Correct This Paper"), onSelect: () => setOpen("correct") },
       ]}
       onHistory={() => setOpen("history")}
       destructive={[may("CANCELLED") && !pending && { label: paperWord("DELIVERY_NOTE", "cancelLabel"), onSelect: () => setOpen("cancel") }]}
@@ -178,7 +182,7 @@ export function NoteActions({
       {open === "unlock" ? (
         <AskDialog
           title={tr("Unlock This Delivery Note")}
-          body={`${tr("Nothing changes until you save your correction.")} ${noteCorrectionEffect(out)}`}
+          body={`${tr("Nothing changes until you save your correction.")} ${noteCorrectionEffect(note)}`}
           label={tr("Reason")}
           placeholder={tr("e.g. The delivery address changed")}
           confirmLabel={tr("Unlock and Edit")}
@@ -200,9 +204,6 @@ export function NoteActions({
           onDone={onChanged}
           onClose={close}
         />
-      ) : null}
-      {open === "correct" ? (
-        <CorrectPaperDialog paper={note.paper} act={(reason) => api.correctDeliveryNote(id, reason)} onDone={onChanged} onClose={close} />
       ) : null}
       <SignDocumentModal open={open === "countersign"} entityRef={entityRef} docType="DELIVERY_NOTE" reasonCode="APPROVED_DISPATCH" onClose={close} onSaved={onChanged} />
       <SendForSignatureModal open={open === "request"} entityRef={entityRef} docType="DELIVERY_NOTE" onClose={close} onSent={onChanged} />

@@ -105,6 +105,14 @@ describe("own account and record-granted pages (server twin)", () => {
     }
   });
 
+  it("opens the approvals queue, and nothing beside it, for whoever has something to decide", () => {
+    const accountant = { ...user(["MOD-49"]), decides: true };
+    expect(canOpen(accountant, "/control/approvals")).toBe(true);
+    expect(canOpen(accountant, "/control")).toBe(true);
+    expect(canOpen(accountant, "/control/approval-chains")).toBe(false);
+    expect(canOpen({ ...accountant, off: ["MOD-67"] }, "/control/approvals")).toBe(false);
+  });
+
   it("opens a record-granted page's records, which the server decides", () => {
     expect(gating("/hr/candidates/abc")).toEqual([]);
   });

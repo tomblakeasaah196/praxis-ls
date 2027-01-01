@@ -68,6 +68,9 @@ function paperOf(entityRef) {
   return paper && id && !paper.onPage ? { ...paper, id } : null;
 }
 
+/** Does approving this record sign its paper, in a company that signs in the app? */
+const signs = (entityRef) => Boolean(paperOf(entityRef));
+
 async function confirm(client, entityRef, { actor = {}, proof = null, marks = null } = {}) {
   const paper = paperOf(entityRef);
   if (!paper) return null;
@@ -111,4 +114,4 @@ async function standing(client, { docType, recordId, status }) {
   return { state: "REFUSED", counts: false, ...(paper.final ? { final: true } : {}), by: last.by, at: last.at, note: last.note || null };
 }
 
-module.exports = { PAPERS, REASON, confirm, seal, awaited, standing };
+module.exports = { PAPERS, REASON, signs, confirm, seal, awaited, standing };

@@ -82,6 +82,19 @@ async function loadParty(c, kind, partyId) {
 
 const partyName = (p) => p.name || p.legal_name || "your company";
 
+/** Whom a party can be written to: its contacts with an email, then its own address. */
+async function contactsOf(c, kind, party) {
+  const people = await repo.contacts(c, kind, party.party_id);
+  if (party.email && !people.some((p) => String(p.email).toLowerCase() === String(party.email).toLowerCase())) {
+    people.push({ contact_id: null, name: partyName(party), title: null, email: party.email, is_primary: people.length === 0, language: null });
+  }
+  return people;
+}
+
+/** The same, for another window that writes to them. */
+const addressesOf = async (c, { kind, partyId }) =>
+  (await contactsOf(c, kind, await loadParty(c, kind, partyId))).map((p) => ({ name: p.name, email: p.email, role: p.title }));
+
 /** The document flags open on a party, each with its type resolved. */
 async function gapsOf(c, entityRef) {
   const types = await flagRepo.documentTypes(c);
@@ -125,15 +138,6 @@ async function closeIfDone(c, requestId) {
   if (!(await outstanding(c, req)).names.length) await repo.closeRequest(c, requestId);
 }
 
-/** Its contacts with an email, and the address on its own record. */
-async function peopleOf(c, kind, partyId, party) {
-  const people = await repo.contacts(c, kind, partyId);
-  if (party.email && !people.some((p) => String(p.email).toLowerCase() === String(party.email).toLowerCase())) {
-    people.push({ contact_id: null, name: partyName(party), title: null, email: party.email, is_primary: people.length === 0, language: null });
-  }
-  return people;
-}
-
 /**
  * What the Request dialog opens with: every document type this party can be
  * asked for, the ones in question first (`problem` says what is wrong; one
@@ -160,7 +164,7 @@ async function options(c, { kind, partyId }) {
       on_file: d ? { until: d.expires_on || null, verified: d.verification_status === "VERIFIED" } : null,
     };
   };
-  const people = await peopleOf(c, kind, partyId, party);
+  const people = await contactsOf(c, kind, party);
   const only = await paperLanguage().fixedInFamily(c, "BUSINESS");
   const language = mail.lang(only || party.preferred_language || (people[0] && people[0].language));
   return {
@@ -254,6 +258,8 @@ async function recordRequest(c, { plan, requestId, input, queued, actor }) {
       if (items.length) {
         const rows = await portalService().requestDocuments(c, { clientId: plan.partyId, items, dueOn: input.due_on || null, actor });
         clientRequestIds = rows.map((r) => r.client_request_id);
+        // This email is how they hear of it, not a second one from the portal.
+        await portalNotify().emailedRequests(c, { clientId: plan.partyId, requestIds: clientRequestIds, emails: [...input.to, ...(input.cc || [])] });
       }
     }
     await repo.recordFirstSend(c, requestId, {
@@ -367,7 +373,7 @@ async function chaseOptions(db, { requestId, actor }) {
   const { req, names, contacts } = await db.tenantDb(async (c) => {
     const found = await toChase(c, requestId);
     const party = await loadParty(c, found.req.party_kind, found.req.party_id);
-    return { ...found, contacts: await peopleOf(c, found.req.party_kind, found.req.party_id, party) };
+    return { ...found, contacts: await contactsOf(c, found.req.party_kind, party) };
   });
   const { boxes, conversation } = await db.identityDb(async (c) => {
     const thread = await repo.sentThread(c, req.message_ids);
@@ -506,6 +512,6 @@ async function sendBack(db, { receivedId, input, actor, env, slug }) {
 }
 
 module.exports = {
-  options, outstanding, senderMailboxes, prepareRequest, saveRequest, recordRequest, request,
+  options, addressesOf, outstanding, senderMailboxes, prepareRequest, saveRequest, recordRequest, request,
   chaseOptions, chase, nextChaseAt, approve, sendBack, closeIfDone,
 };

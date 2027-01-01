@@ -31,7 +31,7 @@ const { AppError } = require("../../../utils/errors");
  * do by clicking it and getting a 403. A ribbon whose tabs differ per role
  * cannot be built on that.
  *
- * SHAPE. `{ modules, actions, groups, byGroup, isCeo, version, off }`:
+ * SHAPE. `{ modules, actions, groups, byGroup, isCeo, decides, version, off }`:
  *   modules  the MOD-xx keys this caller can read
  *   actions  MOD-xx -> what this caller may do on it beyond reading
  *            (`create`, `edit`, `delete`, `approve`, `export`, `validate`,
@@ -47,6 +47,9 @@ const { AppError } = require("../../../utils/errors");
  *            ribbon
  *   off      modules switched off for the company (shared/http/feature-modules.js),
  *            already left out of everything above, the CEO's answer included
+ *   decides  whether anything comes to this caller to be approved, whatever
+ *            module it belongs to: it opens Control, Approvals to somebody who
+ *            holds nothing in Security & Access (workflow.repo `decides`)
  *   version  a short digest of the resolved set
  *
  * WHY `byGroup` AND NOT JUST `groups`. `groups` says which tabs exist; it does
@@ -82,7 +85,14 @@ const { AppError } = require("../../../utils/errors");
 /** Modules every signed-in person may open, whatever their role: see permission.repo.js. */
 const { OPEN_TO_EVERYONE } = repo;
 
-async function navAccess(client, user) {
+/**
+ * @param {object} client  the identity connection: grants are LIVE data
+ * @param {object} user
+ * @param {object} [o]
+ * @param {(read: (client) => Promise<any>) => Promise<any>} [o.inTenant]  where the
+ *        approvals are, when the caller reads another mode than the identity (TEST)
+ */
+async function navAccess(client, user, { inTenant = (read) => read(client) } = {}) {
   const catalogue = await catalogueRepo.listModules();
 
   // The CEO bypass is not a shortcut here — rbac.js grants the CEO every module
@@ -116,6 +126,7 @@ async function navAccess(client, user) {
   const actions = user.is_ceo
     ? Object.fromEntries([...visible].sort().map((k) => [k, everyAction]))
     : withoutOff(await repo.grantedActions(client, user.role_ids || []), off);
+  const decides = await decidesSomething(client, user, actions, inTenant);
   const groups = [];
   const byGroup = {};
   for (const m of catalogue) {
@@ -166,12 +177,12 @@ async function navAccess(client, user) {
       [...visible]
         .map((key) => `${verbOf.get(key) ?? ""}:${key}`)
         .sort()
-        .join(",") + (held ? `|${held}` : "") + (off.length ? `|off:${off.join(",")}` : ""),
+        .join(",") + (held ? `|${held}` : "") + (off.length ? `|off:${off.join(",")}` : "") + (decides ? "|decides" : ""),
     )
     .digest("hex")
     .slice(0, 12);
 
-  return { modules: [...visible].sort(), actions, groups, byGroup, isCeo: Boolean(user.is_ceo), version, off };
+  return { modules: [...visible].sort(), actions, groups, byGroup, isCeo: Boolean(user.is_ceo), decides, version, off };
 }
 
 /** The company's off modules; none when the switch cannot be read (the routes still refuse). */
@@ -183,6 +194,25 @@ async function offModules(client) {
     // still refuses, which is the state before D3; the refusal is the control.
     logger.warn({ err }, "[permissions] company feature switch unreadable: nothing hidden for it");
     return [];
+  }
+}
+
+/**
+ * Does anything come to this person to be approved? Whoever holds `approve` on a
+ * register answers from the grants already read; only the others are looked up.
+ */
+async function decidesSomething(client, user, actions, inTenant) {
+  const approves = Object.keys(actions).filter((key) => actions[key].includes("approve"));
+  if (user.is_ceo || approves.length) return true;
+  try {
+    const roleIds = user.role_ids || [];
+    const grants = await require("../../../shared/cache/identity-cache").getDecisionGrants(client, roleIds);
+    return await inTenant((c) => require("../../workflow/workflow.repo").decides(c, { userId: user.user_id, roleIds, moduleKeys: approves, grants }));
+  } catch (err) {
+    // taxonomy: degraded-optional — the page is then not offered, which is how it
+    // was before; what waits is still in Awaiting Me and in the notification.
+    logger.warn({ err }, "[permissions] what this person decides could not be read: Approvals is not offered for it");
+    return false;
   }
 }
 

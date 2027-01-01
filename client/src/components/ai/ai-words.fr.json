@@ -817,6 +817,7 @@
     "cost_center": "Centre de coût",
     "costing_id": "Chiffrage",
     "costing_line_id": "Ligne du chiffrage",
+    "not_budgeted": "Hors budget",
     "counted_by": "Compté par",
     "counterpart_account": "Compte de contrepartie",
     "countersigned_by_name": "Contresigné par",

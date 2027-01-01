@@ -53,12 +53,13 @@
 
 const { logger } = require("../../config/logger");
 const unnumbered = require("../records/unnumbered-paper");
+const { askedJoins, costedFor } = require("../records/costed-for");
 const { moneyText } = require("../text/figures");
 
 /** Who a quotation is for: its client, else the company that asked, else the lead. */
 const QUOTED_TO = "COALESCE(NULLIF(c.name, ''), NULLIF(q.requester_company, ''), NULLIF(l.company_name, ''), NULLIF(l.contact_name, ''))";
-/** Who a costing is for: the client of its file, else whoever its request came from, read as above. */
-const COSTED_FOR = `COALESCE(NULLIF(dc.name, ''), ${QUOTED_TO})`;
+const COSTING = { file: "dc", asked: "c", request: "q", lead: "l" };
+const COSTED_FOR = costedFor(COSTING);
 
 /** A role and, where it is one person's own access (`personal_user_id`), that person. */
 const ROLE = "role t LEFT JOIN person_seen u ON u.user_id = t.personal_user_id";
@@ -258,8 +259,7 @@ const REGISTRY = {
     unlabelled: "Draft costing",
     from:
       "costing t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN client_master dc ON dc.client_id = d.client_id " +
-      "LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id LEFT JOIN client_master c ON c.client_id = q.client_id " +
-      "LEFT JOIN lead l ON l.lead_id = q.lead_id",
+      askedJoins("t.quote_request_id", COSTING),
     pk: "t.costing_id",
     label: "t.doc_number",
     draft: `'for ' || ${COSTED_FOR}`,

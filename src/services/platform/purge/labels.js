@@ -115,6 +115,7 @@ const WORDS = {
   dossier_reconciliation: ["file reconciliation", "file reconciliations"],
   dossier_reconciliation_line: ["file reconciliation line", "file reconciliation lines"],
   dossier_reconciliation_document: ["file reconciliation paper", "file reconciliation papers"],
+  dossier_reconciliation_document_invoice: ["supplier's invoice on a file reconciliation", "suppliers' invoices on file reconciliations"],
   dossier_reconciliation_settlement: ["file settlement", "file settlements"],
   q_ticket: ["client question on a milestone", "client questions on milestones"],
   q_ticket_reply: ["reply to a client question", "replies to client questions"],

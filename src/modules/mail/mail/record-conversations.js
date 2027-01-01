@@ -22,6 +22,10 @@
  * from: the email leaves from that mailbox, as any reply does. Both are asked
  * again when it is sent, because the id comes from a browser.
  *
+ * `alone`: only what nobody else reads. An email that states somebody's pay
+ * stands in the Sent of the mailbox it leaves from, and in its conversation, for
+ * everybody who works there (owner, PEO-07; email-window.js).
+ *
  * ── WHAT KEEPS IT IN THE CONVERSATION ───────────────────────────────────────
  *
  * For us, the conversation it is written in. For the client, the message it
@@ -105,19 +109,22 @@ function answerTo(last, mailbox) {
 /** The records named in a query, "lead:…,client:…"; anything else in it is left out. */
 const refsOf = (value) => String(value || "").split(",").map((r) => r.trim()).filter((r) => /^[a-z_]{2,40}:[\w-]{1,64}$/.test(r)).slice(0, 5);
 
+/** The people named in a query, for a record no conversation is linked to: an employee, an auditor. */
+const addressesOf = (value) => String(value || "").split(",").map((a) => a.trim()).filter((a) => /^[^\s@,]+@[^\s@,]+$/.test(a)).slice(0, 5);
+
 /**
  * `refs` are the record's own (`client:…`, `dossier:…`), `addresses` its people's.
  * With a mailbox chosen and nothing of this record in it, its latest are offered:
  * an empty list would read as an empty mailbox.
  */
-async function find(mail, { actor, refs = [], addresses = [], q = null, connectionId = null }) {
+async function find(mail, { actor, refs = [], addresses = [], q = null, connectionId = null, alone = false }) {
   if (!actor || !actor.user_id) return [];
   const words = String(q || "").trim();
   const people = addresses.map((a) => String(a || "").trim().toLowerCase()).filter(Boolean);
   const about = Boolean(refs.length || people.length);
   if (connectionId && !(UUID.test(connectionId) && (await maySend(mail, actor, connectionId)))) return [];
   if (!words && !about && !connectionId) return [];
-  const search = (of) => threads.toAnswer(mail, actor, { ...of, connectionId, limit: words ? FOUND : SHOWN * 2 });
+  const search = (of) => threads.toAnswer(mail, actor, { ...of, connectionId, theirsAlone: alone, limit: words ? FOUND : SHOWN * 2 });
   let rows = words || about ? await search({ q: words, refs, addresses: people }) : [];
   if (!words && !rows.length && connectionId) rows = await search({});
   const boxes = new Map();
@@ -143,26 +150,29 @@ async function one(mail, { actor, conversationId }) {
  * this very file that the client is on. Nothing less certain is chosen for the
  * sender, only offered: a paper in the wrong conversation cannot be taken back.
  */
-async function suggested(mail, { actor, file = null, addresses = [] }) {
+async function suggested(mail, { actor, file = null, addresses = [], alone = false }) {
   if (!file || !addresses.length) return null;
-  const about = await find(mail, { actor, refs: [file] });
+  const about = await find(mail, { actor, refs: [file], alone });
   const theirs = new Set(addresses.map((a) => String(a || "").trim().toLowerCase()));
   return about.find((c) => c.participants.some((a) => theirs.has(a))) || null;
 }
 
 /** A new email from one of our mailboxes: this sender's to send from, today. */
-async function openMailbox(mail, { actor, connectionId }) {
+async function openMailbox(mail, { actor, connectionId, alone }) {
   const mailbox = await mailboxRepo.getConnection(mail, connectionId);
   if (!mailbox || mailbox.status === "ARCHIVED") {
     throw new AppError("MAILBOX_ARCHIVED", "This mailbox is no longer here. Choose another one in From.", 422);
   }
   await access.assertCanSend(mail, connectionId, actor.user_id);
+  if (alone && mailbox.kind !== "PERSONAL") {
+    throw new AppError("MAILBOX_SHARED", "Colleagues read this mailbox, and this document states the person's pay. Send it from your own mailbox, or from the company's address.", 422);
+  }
   return { thread: null, parent: null, subject: null, connectionId, mailbox: mailbox.email_address };
 }
 
 /** What the sender chose: a conversation, or only the mailbox. */
-async function open(mail, { actor, conversationId = null, connectionId = null }) {
-  if (!conversationId) return openMailbox(mail, { actor, connectionId });
+async function open(mail, { actor, conversationId = null, connectionId = null, alone = false }) {
+  if (!conversationId) return openMailbox(mail, { actor, connectionId, alone });
   const thread = actor && actor.user_id ? await threadRepo.headIfVisible(mail, actor.user_id, conversationId) : null;
   if (!thread) throw gone();
   const parent = await threadRepo.newestToAnswer(mail, thread.email_thread_id);
@@ -171,6 +181,9 @@ async function open(mail, { actor, conversationId = null, connectionId = null })
     throw new AppError("CONVERSATION_ELSEWHERE", "This conversation is in another mailbox than the one in From. Choose it again.", 422);
   }
   await access.assertCanSend(mail, thread.email_connection_id, actor.user_id);
+  if (alone && !thread.theirs_alone) {
+    throw new AppError("CONVERSATION_SHARED", "Colleagues read this conversation, and this document states the person's pay. Send it in a new email instead.", 422);
+  }
   const mailbox = await mailRepo.getConnection(mail, thread.email_connection_id);
   return { thread, parent, subject: replySubject(thread.subject), connectionId: thread.email_connection_id, mailbox: mailbox && mailbox.email_address };
 }
@@ -191,7 +204,7 @@ async function send(mail, { actor, into, message, entityRef = null, sendPoint, e
   // same email is kept on that key, and this must not write over it.
   const draft = await outbox.saveDraft(mail, actor, {
     email_connection_id: connectionId, email_thread_id: threadId,
-    to_address: [message.to], cc_address: message.cc || [], bcc_address: message.bcc || [], subject,
+    to_address: [].concat(message.to), cc_address: message.cc || [], bcc_address: message.bcc || [], subject,
   });
   const clearDraft = () => outbox.discardDraft(mail, actor, draft.email_draft_id).catch((e) => {
     if (e && e.code === "NOT_FOUND") return;
@@ -226,4 +239,4 @@ async function send(mail, { actor, into, message, entityRef = null, sendPoint, e
   return { suppressed: env !== "live" };
 }
 
-module.exports = { find, one, suggested, open, send, refsOf };
+module.exports = { find, one, suggested, open, send, refsOf, addressesOf };
