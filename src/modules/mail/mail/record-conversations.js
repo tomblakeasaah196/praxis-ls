@@ -129,6 +129,15 @@ async function find(mail, { actor, refs = [], addresses = [], q = null, connecti
   return offered.map((t) => row({ ...t, answer: answerTo(last.get(t.email_thread_id), t.mailbox_address) }));
 }
 
+/** One conversation, for a window that opens on it, or null when this person cannot answer in it. */
+async function one(mail, { actor, conversationId }) {
+  if (!actor || !actor.user_id || !UUID.test(String(conversationId || ""))) return null;
+  const [t] = await threadRepo.listThreads(mail, actor.user_id, { threadId: conversationId, toAnswer: true, limit: 1 });
+  if (!t || !(await maySend(mail, actor, t.email_connection_id))) return null;
+  const [last] = await threadRepo.lastToAnswer(mail, [t.email_thread_id]);
+  return row({ ...t, answer: answerTo(last, t.mailbox_address) });
+}
+
 /**
  * The conversation proposed before anybody chooses: the latest one linked to
  * this very file that the client is on. Nothing less certain is chosen for the
@@ -217,4 +226,4 @@ async function send(mail, { actor, into, message, entityRef = null, sendPoint, e
   return { suppressed: env !== "live" };
 }
 
-module.exports = { find, suggested, open, send, refsOf };
+module.exports = { find, one, suggested, open, send, refsOf };

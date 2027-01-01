@@ -63,6 +63,9 @@ module.exports = {
   request: asyncHandler(async (req, res) => res.status(202).json({
     data: await requests.request(dbs(req), { kind: req.params.kind, partyId: req.params.partyId, input: req.body, ...sendCtx(req) }),
   })),
+  chaseOptions: asyncHandler(async (req, res) => res.json({
+    data: await requests.chaseOptions(dbs(req), { requestId: req.params.id, actor: actor(req) }),
+  })),
   chase: asyncHandler(async (req, res) => res.status(202).json({
     data: await requests.chase(dbs(req), { requestId: req.params.id, input: req.body, ...sendCtx(req) }),
   })),

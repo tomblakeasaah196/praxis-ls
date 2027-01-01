@@ -248,6 +248,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CHANGE_ALREADY_PENDING` | 409 | — |
 | `CHARGE_NEVER_BILLED` | 422 | — |
 | `CHARGE_RETIRED` | 422 | — |
+| `CHASED_RECENTLY` | 409 | — |
 | `CHAT_ARCHIVED` | 409 | — |
 | `CHECKLIST_CANCELLED` | — | — |
 | `CHECKLIST_CLOSED` | — | — |

@@ -11,7 +11,7 @@
 "use strict";
 
 const { typedHtml, typedText } = require("../../../services/mail-layout");
-const { formalGreeting } = require("../../../shared/text/greeting");
+const { formalGreeting, opensWithGreeting } = require("../../../shared/text/greeting");
 const { kit } = require("../../../shared/notifications/mail/format");
 
 const WORDS = {
@@ -69,6 +69,12 @@ const defaultIntro = (language) => {
   return `${w.greeting}\n\n${w.intro}`;
 };
 
+/** What the Chase Again window opens on. */
+const defaultChase = (language) => {
+  const w = words(language);
+  return `${w.greeting}\n\n${w.chaseIntro}`;
+};
+
 /** "Please send them by 15 January 2027.", when a day was given. */
 const dueLine = (language, dueOn) => (dueOn ? [words(language).due(kit(lang(language)).day(dueOn, { year: "always" }))] : []);
 
@@ -87,7 +93,8 @@ function requestEmail({ partyName, documents, language, intro = null, subject = 
 /** A chase, in the same conversation: what is still outstanding. */
 function chaseEmail({ subject, documents, language, intro = null, portal = false }) {
   const w = words(language);
-  const blocks = [w.greeting, typedText(intro) || w.chaseIntro, documents.slice(), w.reply];
+  const typed = typedText(intro);
+  const blocks = [...(opensWithGreeting(typed) ? [] : [w.greeting]), typed || w.chaseIntro, documents.slice(), w.reply];
   if (portal) blocks.push(w.portal);
   blocks.push(w.thanks);
   return { subject: reSubject(subject), ...render(blocks) };
@@ -133,4 +140,4 @@ function suggestType(filename, types) {
   return bestScore > 0 && !tie ? best : null;
 }
 
-module.exports = { WORDS, lang, defaultIntro, requestEmail, chaseEmail, sendBackEmail, suggestType, escape };
+module.exports = { WORDS, lang, defaultIntro, defaultChase, requestEmail, chaseEmail, sendBackEmail, suggestType, reSubject, escape };

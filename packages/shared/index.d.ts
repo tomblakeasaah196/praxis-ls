@@ -497,7 +497,9 @@ export declare namespace compliance {
     intro?: string;
   };
   const documentRequest: z.ZodType<DocumentRequest, unknown>;
-  const chase: z.ZodType<{ intro?: string }, unknown>;
+  const chase: z.ZodType<
+    { connection_id?: string; to?: string[]; cc?: string[]; bcc?: string[]; conversation_id?: string | null; subject?: string; intro?: string }, unknown
+  >;
   const approveReceived: z.ZodType<
     { document_type_id: string; document?: clientPortal.AcceptDocument | null }, unknown
   >;
