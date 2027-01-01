@@ -75,6 +75,11 @@ d("the steps of a payment request (real Postgres)", () => {
 
   test("the CEO may do both, and the audit log says so", isolated(async () => {
     const ceo = { ...t.boss, is_ceo: true };
+    // Who asks works for a company: the request takes its number there.
+    await t.c.query(
+      "WITH e AS (INSERT INTO employee (full_name, entity_id) VALUES ('The CEO', $2) RETURNING employee_id) UPDATE app_user SET employee_id = (SELECT employee_id FROM e) WHERE user_id = $1",
+      [ceo.user_id, t.ENTITY],
+    );
     const id = await sent(ceo);
     await move(id, "VALIDATED", t.payer);
     await move(id, "APPROVED", ceo);

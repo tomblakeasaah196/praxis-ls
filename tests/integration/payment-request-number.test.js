@@ -37,7 +37,8 @@ d("the number of a payment request (real Postgres)", () => {
   const given = async (entity) => Number((await one("SELECT COALESCE(SUM(seq), 0) AS n FROM doc_sequence WHERE module_key = 'MOD-49' AND entity_id = $1", [entity])).n);
   const number = async (id) => (await one("SELECT doc_number FROM cash_request WHERE cash_request_id = $1", [id])).doc_number;
   const move = (id, to, more = {}) => t.requests.transition(t.c, { id, to, actor: to === "SUBMITTED" || to === "DRAFT" ? t.clerk : t.boss, ...more });
-  const pay = (id, amount = null) => t.requests.disburse(t.c, { id, amount, entryDate: DAY, treasuryAccountId: t.bank.treasury_account_id, actor: t.boss });
+  // Nobody pays what they approved (D4).
+  const pay = (id, amount = null) => t.requests.disburse(t.c, { id, amount, entryDate: DAY, treasuryAccountId: t.bank.treasury_account_id, actor: t.payer });
 
   /** An office request, sent as the screens send it: with no company. */
   async function office(over = {}) {
