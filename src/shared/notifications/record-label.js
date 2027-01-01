@@ -432,9 +432,9 @@ const REGISTRY = {
 
   // What a role may not read: the role. The field is a code.
   field_visibility: { noun: "Hidden field", from: `${ROLE} JOIN field_visibility fv ON fv.role_id = t.role_id`, pk: "fv.field_visibility_id", label: ROLE_NAME },
-  // A mailbox, by its address: who may read it is a matter for the watchers.
   // What an address sends, by its name on the settings screen: its id is a code.
   mail_send_point: { noun: "Sending address", from: "mail_send_point t", pk: "t.send_point_key", key: true, label: "t.label_en", label_fr: "t.label_fr" },
+  // A mailbox, by its address: who may read it is a matter for the watchers.
   email_connection: { noun: "Mailbox", from: "email_connection t", pk: "t.email_connection_id", label: "t.email_address::text" },
 
   // Fleet. Written `incident:<id>`; the row is a fleet_incident.
