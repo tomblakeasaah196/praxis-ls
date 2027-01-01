@@ -204,9 +204,16 @@ describe("the languages the admin console allows the website (LAN-03)", () => {
     expect(screen.queryByRole("button", { name: "English" })).toBeNull();
   });
 
-  it("both: French first, and a button for English, as it always was", async () => {
+  it("both, and a code that says neither: the paper's own language, and a button for the other (SIG-24)", async () => {
     visit(["en", "fr"], "");
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Vérification de document");
+    expect(await screen.findByText("Invoice INV-2026-0311")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Document verification");
+    expect(screen.getByRole("button", { name: "Français" })).toBeInTheDocument();
+  });
+
+  it("a paper in French opens the page in French", async () => {
+    renderScreen(<VerifyPage />, { path: `/v/${CODE}`, pattern: "/v/:code", routes: { ...allowed(["en", "fr"]), [`/v/${CODE}`]: { ...signed, language: "fr" } } });
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vérification de document"));
     expect(screen.getByRole("button", { name: "English" })).toBeInTheDocument();
   });
 });
