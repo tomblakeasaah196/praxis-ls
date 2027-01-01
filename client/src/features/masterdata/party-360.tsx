@@ -3484,10 +3484,10 @@ export function PartyDossier({
         <AddDocumentModal
           kind={kind}
           partyId={partyId}
-          partyName={p.legal_name || p.name}
           isClient={isClient}
           typeOptions={docTypeOptions}
           canAttach={mayAttach}
+          partyName={p.legal_name || p.name}
           received={matching.paper}
           initialTypeId={matching.paper.suggested_document_type_id || undefined}
           onClose={() => setMatching(null)}
