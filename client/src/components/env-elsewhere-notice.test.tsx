@@ -45,7 +45,7 @@ describe("EnvElsewhereNotice", () => {
     );
     otherWindowSwitches("sandbox", "live");
     expect(
-      await screen.findByText("Another Praxis window switched to LIVE. This window stays in TEST: reload it to follow."),
+      await screen.findByText("Another Praxis window switched to LIVE. This window stays in TEST."),
     ).toBeInTheDocument();
     expect(tokenStore.getEnv()).toBe("sandbox");
   });

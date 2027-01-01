@@ -750,6 +750,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // no sign-out, however it ends, can make the device forget its person or
     // its passkey. Removing a passkey in My security is the only way off.
     clearSessionKeepDevice();
+    tokenStore.forgetEnv();
     // And what this person's pages had loaded, and their steps, as in becomeAnon.
     queryClient.clear();
     forgetTrail();
