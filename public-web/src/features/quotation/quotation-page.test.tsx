@@ -259,7 +259,7 @@ describe("the public quotation page", () => {
       role: "Finance",
     });
     // E2E-37: the optional shipment questions; the client answers one contact.
-    const ship = screen.getByRole("button", { name: L(en.ship.send) }) as HTMLButtonElement;
+    const ship = (await screen.findByRole("button", { name: L(en.ship.send) })) as HTMLButtonElement;
     expect(ship.disabled).toBe(true);
     fireEvent.change(screen.getAllByLabelText(L(en.ship.name))[0], { target: { value: "Paul Ewane" } });
     fireEvent.change(screen.getAllByLabelText(L(en.ship.phone))[0], { target: { value: "+237 699 00 11 22" } });
