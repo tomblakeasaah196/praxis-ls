@@ -124,7 +124,7 @@ describe("the /mine routes carry no grant, and read the owner from the session",
     const routes = code("procurement", "purchase_request", "purchase_request.routes.js");
     const lines = routeLines(routes);
     const mineLines = lines.filter((l) => l.includes('"/mine'));
-    expect(mineLines.length).toBe(4);
+    expect(mineLines.length).toBe(5);
     for (const l of mineLines) expect(l).not.toMatch(/requirePermission/);
     expect(routes.indexOf('"/mine/:id"')).toBeLessThan(routes.indexOf('"/:id"'));
     for (const l of lines.filter((x) => !x.includes('"/mine'))) expect(l).toMatch(/requir\w*Permission\(MODULE/);

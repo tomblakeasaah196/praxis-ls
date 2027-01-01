@@ -4,7 +4,8 @@
  * The server names a numbered record by its number ("SLAS-CST-2026-0004") and
  * one that has no number yet by what it is for, in English ("Draft costing for
  * Probe SARL"): workspace.repo REF_NUMBER. A transit order and a delivery note go
- * by their file, "Delivery note for SLAS-OPS-2026-0001, 2 containers".
+ * by their file, "Delivery note for SLAS-OPS-2026-0001, 2 containers", a purchase
+ * order by its supplier, and a purchase request by who asked and what for.
  */
 import { loan, orderWithoutRequest } from "@praxis/shared";
 import { dateFmt, money } from "./format";
@@ -16,15 +17,18 @@ const NAMED: [string, string][] = [
   ["Draft costing for ", "Draft costing for {{who}}"],
   ["Transit order for ", "Transit order for {{file}}"],
   ["Delivery note for ", "Delivery note for {{file}}"],
+  ["Purchase order for ", "Purchase order for {{who}}"],
+  ["Purchase request by ", "Purchase request by {{who}}"],
   ["Draft invoice for ", "Draft invoice for {{who}}"],
   ["Draft credit note for ", "Draft credit note for {{who}}"],
   ["Draft supplier invoice from ", "Draft supplier invoice from {{who}}"],
   ["Budget reconciliation of ", "Budget reconciliation of {{who}}"],
+  ["Payment request for ", "Payment request for {{who}}"],
 ];
 const namedBy = (label: string) => NAMED.find(([start]) => label.startsWith(start));
 
 /** Does the label already say what the record is? "Costing Draft costing for…" says it twice. */
-export const saysItsKind = (label: string) => label.startsWith("Draft ") || !!namedBy(label) || !!namedBy(`${label} for `);
+export const saysItsKind = (label: string) => label.startsWith("Draft ") || !!namedBy(label) || !!namedBy(`${label} for `) || !!namedBy(`${label} by `);
 
 export function recordLabel(label: string): string {
   const named = namedBy(label);
@@ -36,6 +40,13 @@ export function recordLabel(label: string): string {
 /** "SLS-2027-0012, 2 containers", as the server names a note that has no number yet, in the reader's language. */
 export const containerWords = (text: string): string =>
   text.replace(/, (\d+) containers?$/, (_, n: string) => `, ${tn(Number(n), "{{n}} container", "{{n}} containers")}`);
+
+/**
+ * A costing by its number, or by who it is for until its approval gives it one
+ * (D1, 31/12/2026): "Draft costing for Probe SARL", as its alerts say it.
+ */
+export const costingName = (number?: string | null, who?: string | null): string =>
+  number || (who ? tv("Draft costing for {{who}}", { who }) : tr("Draft costing"));
 
 /** The papers approved under their own name, where that name is not how a person says it. */
 // @prose:keep the start of a line, before a number and a name

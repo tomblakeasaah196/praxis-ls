@@ -8,6 +8,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { axe } from "jest-axe";
+import { useLocation } from "react-router-dom";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 
 const paged = vi.fn();
@@ -91,5 +94,58 @@ describe("a costing request, opened from the queue", () => {
     const sheet = await screen.findByRole("dialog");
     await within(sheet).findByText("12500 kg");
     expect(await axe(sheet)).toHaveNoViolations();
+  });
+});
+
+/** D9 (meeting of 31/12/2026): the row opens what is being priced; one button, while nobody has started. */
+describe("the list of costing requests", () => {
+  const STARTED = { ...ROW, costing_request_id: "cr2", company_name: "Baobab", status: "IN_PROGRESS", costing_id: "c-2", costing_doc_number: null };
+  const PRICED = { ...ROW, costing_request_id: "cr3", company_name: "Cedar", status: "DONE", costing_id: "c-3", costing_doc_number: "CST-2026-0003" };
+  function Where() {
+    const at = useLocation();
+    return <output data-testid="at">{at.pathname + at.search}</output>;
+  }
+  const list = (actions = ["view", "create"]) =>
+    renderScreen(
+      <ShellContext.Provider
+        value={{
+          access: { modules: ["MOD-46"], groups: [], byGroup: {}, isCeo: false, version: "v", actions: { "MOD-46": actions } },
+          ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {},
+        }}
+      >
+        <CostingRequestsPage />
+        <Where />
+      </ShellContext.Provider>,
+      { path: "/costing/requests" },
+    );
+  /** The list draws each row twice, in its table and as a phone card: the table's is taken. */
+  const row = async (name: string) => (await screen.findAllByText(name)).map((e) => e.closest("tr")).find(Boolean)!;
+
+  beforeEach(() => paged.mockResolvedValue({ data: [ROW, STARTED, PRICED], total: 3, meta: {} }));
+
+  it.each([["Baobab", "/costing/costing/c-2"], ["Cedar", "/costing/costing/c-3"], ["Acme", "/costing/requests?focus=cr1"]])("a click on %s opens %s", async (name, to) => {
+    list();
+    fireEvent.click(await row(name));
+    await waitFor(() => expect(screen.getByTestId("at")).toHaveTextContent(to));
+  });
+
+  it("offers Start Pricing alone, and only while nobody has started", async () => {
+    list();
+    expect(within(await row("Acme")).getByRole("button", { name: "Start Pricing" })).toBeVisible();
+    for (const name of ["Baobab", "Cedar"]) expect(within(await row(name)).queryByRole("button", { name: /Pricing|Open/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open Costing" })).toBeNull();
+  });
+
+  it("offers nothing to whoever only reads", async () => {
+    list(["view"]);
+    await row("Acme");
+    expect(screen.queryByRole("button", { name: "Start Pricing" })).toBeNull();
+  });
+
+  it("the request itself, opened by an alert, leads to its costing", async () => {
+    answers.current["/costing-requests/cr2"] = { ...FULL, ...STARTED };
+    renderScreen(<><CostingRequestsPage /><Where /></>, { path: "/costing/requests?focus=cr2" });
+    fireEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Open Costing" }));
+    await waitFor(() => expect(screen.getByTestId("at")).toHaveTextContent("/costing/costing/c-2"));
   });
 });

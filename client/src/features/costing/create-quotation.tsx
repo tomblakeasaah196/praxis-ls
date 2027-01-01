@@ -17,24 +17,21 @@
  * opens the DRAFT. Each line keeps its cost, which is what the quotation's
  * Margin tab reads.
  *
- * Offered on an approved costing (E2E-02): on any other the button is
- * disabled and says why.
+ * Offered on an approved costing (E2E-02), by `costing-actions.tsx`.
  */
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { lineMoney, quotation as shared } from "@shared";
+import { lineMoney } from "@shared";
 import { Button } from "@/components/ui/button";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { DateField } from "@/components/ui/date-field";
 import { Callout } from "@/components/ui/callout";
 import { LeftOut } from "@/components/left-out";
 import { Pill } from "@/components/ui/pill";
-import { Tooltip } from "@/components/ui/tooltip";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { useCanUseModule } from "@/lib/route-access";
 import { useDecimalsOf } from "@/lib/use-base-currency";
 import { amount, money, num, dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
@@ -50,53 +47,6 @@ import {
 } from "@/lib/quotation-api";
 
 const NONE = "__none__";
-
-/** Why the button is off, in the words the pricer needs. */
-function notReadyReason(status: string): string {
-  if (status === "DRAFT" || status === "SUBMITTED_FOR_VALIDATION") return tr("Submit the costing for approval first. A quotation is created once it is approved.");
-  if (status === "SUBMITTED_FOR_APPROVAL") return tr("Waiting for approval. A quotation is created once the costing is approved.");
-  if (status === "REJECTED") return tr("This costing was rejected. Correct it and send it through again.");
-  return tr("A quotation is created from an approved costing.");
-}
-
-export function CreateQuotationButton({
-  costingId,
-  status,
-  dirty,
-}: {
-  costingId: string;
-  status: string;
-  /** Unsaved edits on the sheet: the quotation is priced from the SAVED costing. */
-  dirty: boolean;
-}) {
-  const [open, setOpen] = React.useState(false);
-  // MOD-27 is the quotation's module: a pricer without it would get a 403.
-  const canQuote = useCanUseModule("MOD-27");
-  if (!canQuote) return null;
-  const ready = shared.COSTING_QUOTABLE.includes(status);
-  if (!ready) {
-    const reason = notReadyReason(status);
-    return (
-      <Tooltip content={reason}>
-        {/* A disabled button fires no pointer events; the span carries the
-            tooltip and is reachable by Tab (tooltip.tsx). */}
-        <span tabIndex={0} aria-label={`${tr("Create Quotation")}. ${reason}`}>
-          <Button variant="outline" disabled>
-            {tr("Create Quotation")}
-          </Button>
-        </span>
-      </Tooltip>
-    );
-  }
-  return (
-    <>
-      <Button variant="outline" onClick={() => setOpen(true)} disabled={dirty} title={dirty ? tr("Save the costing first: the quotation is priced from the saved sheet.") : undefined}>
-        {tr("Create Quotation")}
-      </Button>
-      {open && <CreateQuotationDialog costingId={costingId} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
 
 export function CreateQuotationDialog({ costingId, onClose }: { costingId: string; onClose: () => void }) {
   const navigate = useNavigate();

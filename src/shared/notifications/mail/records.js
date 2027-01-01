@@ -57,9 +57,9 @@ const unlocking = (about) => /unlock/i.test(String((about && about.label) || "")
 /** The operations file a money record is for. */
 const FILE_COLS = { file: "d.ref", client: "c.name", pol: "COALESCE(d.pol, d.place_receipt)", pod: "COALESCE(d.pod, d.place_delivery)" };
 
-/** A paper of a file goes by its file until it has its number: "a delivery note for SLS-2027-0012, 2 containers". */
-const CALLED = (kind) => ({ called_en: unnumbered.forWhat(kind, "en"), called_fr: unnumbered.forWhat(kind, "fr") });
-const calledBy = (r, [en, fr, the], go) => (r.ref || !r.called_en ? {} : { noun: { a: [`${en} for ${r.called_en}`, `${fr} pour ${r.called_fr}`, the], go } });
+/** What a paper goes by until it has its number: "a delivery note for SLS-2027-0012, 2 containers". */
+const CALLED = (kind) => ({ called_en: unnumbered.after(kind, "en"), called_fr: unnumbered.after(kind, "fr") });
+const calledBy = (r, [en, fr, the], go, f = false) => (r.ref || !r.called_en ? {} : { noun: { a: [`${en} ${r.called_en}`, `${fr} ${r.called_fr}`, the], go, ...(f ? { f } : {}) } });
 
 /** Who a quote request came from, for a costing that has no operations file yet: a client, a company, or somebody by name. */
 const ASKED_BY = "COALESCE(NULLIF(qc.name, ''), NULLIF(q.requester_company, ''), NULLIF(l.company_name, ''), NULLIF(l.contact_name, ''), NULLIF(q.requester_name, ''))";
@@ -67,6 +67,7 @@ const ASKED_BY = "COALESCE(NULLIF(qc.name, ''), NULLIF(q.requester_company, ''),
 /* ── rows of facts ────────────────────────────────────────────────────────── */
 
 const FILE_FACT = (r) => [["File", "Dossier"], [r.file, r.client].filter(has).join(", ")];
+const draftCosting = (who, k) => k.say(["Draft costing", "Chiffrage en brouillon"]) + (has(who) ? k.say([` for ${who}`, ` pour ${who}`]) : "");
 const lane = (r) => [r.pol, r.pod].filter(has).join(" → ");
 
 /** "Guangzhou, China" drawn as a place over its country. */
@@ -347,11 +348,15 @@ const REGISTRY = {
       "LEFT JOIN lead l ON l.lead_id = q.lead_id LEFT JOIN costing_version v ON v.costing_id = t.costing_id AND v.status = 'PENDING'",
     pk: "t.costing_id",
     cols: { ref: "t.doc_number", ...FILE_COLS, total: "COALESCE(v.total_ttc, t.total_ttc)", next: short("v.reason"), currency: "t.currency", quote: "q.public_ref", company: ASKED_BY, unlock: short("NULLIF(t.unlock_reason, '')") },
-    card: (r, k, about) => ({
-      reference: r.ref, client: r.client || r.company, amount: k.money(r.total, r.currency),
-      hero: amountHero(k.say(["Total", "Total"]), k.money(r.total, r.currency)),
-      facts: [FILE_FACT(r), [["Quote request", "Demande de devis"], r.quote], [["Route", "Trajet"], lane(r)], unlocking(about) && [["Why unlock it", "Motif du déverrouillage"], r.unlock], [["New version", "Nouvelle version"], r.next]],
-    }),
+    card: (r, k, about) => {
+      // Numbered at its approval: until then it goes by who it is for.
+      const name = r.ref ? "" : draftCosting(r.client || r.company || r.quote || r.file, k);
+      return {
+        reference: r.ref || name, client: r.client || r.company, amount: k.money(r.total, r.currency), ...(name ? { line: name } : {}),
+        hero: amountHero(k.say(["Total", "Total"]), k.money(r.total, r.currency)),
+        facts: [FILE_FACT(r), [["Quote request", "Demande de devis"], r.quote], [["Route", "Trajet"], lane(r)], unlocking(about) && [["Why unlock it", "Motif du déverrouillage"], r.unlock], [["New version", "Nouvelle version"], r.next]],
+      };
+    },
   },
   costing_request: {
     a: ["a costing request", "une demande de coûts", "la demande de coûts"], f: true,
@@ -499,7 +504,7 @@ const REGISTRY = {
     card: (r, k) => ({ reference: r.ref, title: r.name, facts: [[["Asset", "Immobilisation"], r.name], [["Disposed on", "Cédée le"], k.day(r.on)]] }),
   },
   cash_request: {
-    a: ["a cash request", "une demande de décaissement", "la demande de décaissement"], f: true,
+    a: ["a payment request", "une demande de décaissement", "la demande de décaissement"], f: true,
     from: `cash_request t ${FILE} LEFT JOIN person_seen u ON u.user_id = t.requested_by`, pk: "t.cash_request_id",
     cols: {
       ref: "t.doc_number", ...FILE_COLS, amount: "t.amount", paid: "t.disbursed_amount", currency: "t.currency", payee: "NULLIF(t.beneficiary, '')",
@@ -507,7 +512,9 @@ const REGISTRY = {
       reason: short("NULLIF(t.rejection_reason, '')", 500), settled: short("NULLIF(t.settlement_reason, '')", 500),
     },
     card: (r, k) => ({
-      reference: r.ref, client: r.client, by: r.by, amount: k.money(r.amount, r.currency), reason: r.reason,
+      // Numbered when it is approved: until then, what it is for and how much.
+      reference: r.ref || `${k.say(["Payment request for", "Demande de décaissement pour"])} ${[r.file || r.payee || text(r.purpose).slice(0, 60) || k.say(["the office", "le bureau"]), k.money(r.amount, r.currency)].filter(has).join(", ")}`,
+      client: r.client, by: r.by, amount: k.money(r.amount, r.currency), reason: r.reason,
       hero: amountHero(k.say(["Amount", "Montant"]), k.money(r.amount, r.currency)),
       facts: [
         [["For", "Pour"], r.purpose],
@@ -666,14 +673,18 @@ const REGISTRY = {
   purchase_request: {
     a: ["a purchase request", "une demande d'achat", "la demande d'achat"], f: true,
     from: "purchase_request t LEFT JOIN person_seen u ON u.user_id = t.requested_by", pk: "t.pr_id",
-    cols: { ref: "t.doc_number", by: "u.full_name", department: "NULLIF(t.department, '')", purpose: short("NULLIF(t.justification, '')") },
-    card: (r) => ({ reference: r.ref, by: r.by, facts: [[["For", "Pour"], r.purpose], [["Department", "Service"], r.department], [["Asked by", "Demandé par"], r.by]] }),
+    cols: { ref: "t.doc_number", ...CALLED("purchase_request"), by: "u.full_name", department: "NULLIF(t.department, '')", purpose: short("NULLIF(t.justification, '')") },
+    card: (r) => ({
+      ...calledBy(r, ["a purchase request", "une demande d'achat", "la demande d'achat"], ["Open the Purchase Request", "Ouvrir la demande d'achat"], true),
+      reference: r.ref, by: r.by, facts: [[["For", "Pour"], r.purpose], [["Department", "Service"], r.department], [["Asked by", "Demandé par"], r.by]],
+    }),
   },
   purchase_order: {
     a: ["a purchase order", "un bon de commande", "le bon de commande"],
     from: `purchase_order t ${FILE} LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id LEFT JOIN person_seen u ON u.user_id = t.issuer_id`, pk: "t.po_id",
-    cols: { ref: "t.doc_number", ...FILE_COLS, supplier: "COALESCE(s.name, t.supplier_name)", total: "t.total_ttc", currency: "t.currency", due: isoDay("t.due_on"), by: "u.full_name", unlock: short("NULLIF(t.unlock_reason, '')") },
+    cols: { ref: "t.doc_number", ...CALLED("purchase_order"), ...FILE_COLS, supplier: "COALESCE(s.name, t.supplier_name)", total: "t.total_ttc", currency: "t.currency", due: isoDay("t.due_on"), by: "u.full_name", unlock: short("NULLIF(t.unlock_reason, '')") },
     card: (r, k, about) => ({
+      ...calledBy(r, ["a purchase order", "un bon de commande", "le bon de commande"], ["Open the Purchase Order", "Ouvrir le bon de commande"]),
       reference: r.ref, client: r.supplier, by: r.by, amount: k.money(r.total, r.currency),
       hero: amountHero(k.say(["Total", "Total"]), k.money(r.total, r.currency)),
       facts: [[["Supplier", "Fournisseur"], r.supplier], FILE_FACT(r), [["To pay by", "À payer avant le"], k.day(r.due)], [["Raised by", "Établi par"], r.by], unlocking(about) && [["Why unlock it", "Motif du déverrouillage"], r.unlock]],

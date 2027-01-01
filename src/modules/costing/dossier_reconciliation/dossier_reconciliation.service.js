@@ -959,6 +959,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null,
       // Read after the retirements above. A request paid straight from an account
       // (bank, MoMo, cheque) has no advance holding it open.
       if (cr.advance_open) continue;
+      await require("../cash_request/cash_request.service").numberIfMissing(client, cr.cash_request_id);
       await repo.closeCashRequest(client, cr.cash_request_id);
     }
 

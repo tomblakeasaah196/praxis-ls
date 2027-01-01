@@ -72,7 +72,9 @@ function loadWith({ jobStatus = "PRINTED", duplicate = false } = {}) {
     hash: jest.fn().mockReturnValue("hash-1"),
     baseVersion: () => 1,
   }));
+  const moveOn = jest.fn().mockResolvedValue({ completed: true });
   jest.doMock("../../src/modules/vault/signature_request/signature_request.service", () => ({
+    moveOn,
     assertUnamended: jest.fn().mockResolvedValue({}),
     generateCertificate: jest.fn().mockResolvedValue({ doc_id: "cert-1" }),
   }));
@@ -84,7 +86,7 @@ function loadWith({ jobStatus = "PRINTED", duplicate = false } = {}) {
   jest.doMock("../../src/shared/config/settings", () => ({ getSetting: jest.fn().mockResolvedValue(7) }));
 
   const service = require("../../src/modules/vault/signature_wet/signature_wet.service");
-  return { service, repo, sigRepo, requestRepo };
+  return { service, repo, sigRepo, requestRepo, moveOn };
 }
 
 /** An issued paper that nobody corrected since it was printed. */
@@ -92,7 +94,7 @@ const db = { query: async (sql) => ({ rows: /FROM "delivery_note"/.test(sql) ? [
 
 describe("wet-signature reconciliation behaviour", () => {
   test("all corroborating checks passing writes one WET / INK signature and completes the chain", async () => {
-    const { service, repo, sigRepo, requestRepo } = loadWith();
+    const { service, repo, sigRepo, requestRepo, moveOn } = loadWith();
 
     const out = await service.decodeAndReconcile(db, { ingestId: "ingest-1", actor: { user_id: "user-1" } });
 
@@ -104,7 +106,11 @@ describe("wet-signature reconciliation behaviour", () => {
       document_vault_id: "scan-doc-1",
     });
     expect(repo.transitionJob).toHaveBeenCalledWith(expect.anything(), "job-1", "RECONCILED", ["ISSUED", "PRINTED", "REVIEW"], expect.objectContaining({ scan_vault_id: "scan-doc-1" }));
-    expect(requestRepo.settleParty).toHaveBeenCalledWith(expect.anything(), "party-1", "SIGNED");
+    expect(requestRepo.settleParty).toHaveBeenCalledWith(expect.anything(), "party-1", "SIGNED", {});
+    // The request goes on the way it does after a signature online, so the paper follows (SIG-27).
+    expect(moveOn).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ settled: { party_id: "party-1" }, via: "WET" }));
+    // The only values the database takes for a signature nobody signed in to give.
+    expect(sigRepo.insert.mock.calls[0][1]).toMatchObject({ party: "EXTERNAL", identity_source: "DECLARED" });
     expect(out.match_status).toBe("AUTO");
   });
 

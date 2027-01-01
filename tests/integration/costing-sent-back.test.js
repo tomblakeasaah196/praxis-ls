@@ -6,7 +6,8 @@
  *
  * A rejection used to end the costing: no screen could open it again, its
  * request stayed "Being Priced", and Sales could not ask for another. Now it
- * returns to Draft with its number and the reason, and the request says so.
+ * returns to Draft with the reason, and the request says so. It is numbered at
+ * its approval (costing-number-at-approval.test.js), so it has no number yet.
  *
  * Everything happens inside one transaction that is rolled back. Runs only with
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID, as CI's
@@ -99,7 +100,7 @@ d("a costing sent back by its approver (real Postgres)", () => {
     const { costing_id: id } = await asks.start(c, { id: ask.costing_request_id, actor: officer });
     await costings.updateDraft(c, { id, lines: haulage(500000), actor: officer });
     await move(id, "SUBMIT_APPROVAL");
-    return { id, request, ask: ask.costing_request_id, number: (await sheet(id)).doc_number };
+    return { id, request, ask: ask.costing_request_id };
   }
 
   beforeAll(async () => {
@@ -142,10 +143,9 @@ d("a costing sent back by its approver (real Postgres)", () => {
     if (pool) await pool.end();
   });
 
-  test("corrected, sent again and approved: one number, and the Trail keeps the rejection with its reason", () => isolated(async () => {
+  test("corrected, sent again and approved: a number at the end, and the Trail keeps the rejection with its reason", () => isolated(async () => {
     await chainOn("costing.submitted");
-    const { id, ask, number } = await submitted();
-    expect(number).toBeTruthy();
+    const { id, ask } = await submitted();
 
     // Whoever submitted it sealed it: that is not a signed costing yet (SIG-01).
     expect(await papers().facts(c, "COSTING", id)).toMatchObject({ signed: true, version: 1 });
@@ -153,7 +153,7 @@ d("a costing sent back by its approver (real Postgres)", () => {
     expect(await papers().facts(c, "COSTING", id)).toMatchObject({ signed: false, version: 1, earlier: [] });
     const back = await sheet(id);
     expect(back).toMatchObject({
-      status: "DRAFT", doc_number: number, correctable: true,
+      status: "DRAFT", doc_number: null, correctable: true,
       sent_back: { reason: WHY, by_name: `approver ${tag}` },
       returns: [{ reason: WHY, by_name: `approver ${tag}` }],
     });
@@ -170,7 +170,7 @@ d("a costing sent back by its approver (real Postgres)", () => {
     await costings.updateDraft(c, { id, lines: [{ ...haulage(350000)[0], costing_line_id: line.costing_line_id }], actor: officer });
     await move(id, "SUBMIT_APPROVAL");
     const again = await sheet(id);
-    expect(again).toMatchObject({ status: "SUBMITTED_FOR_APPROVAL", doc_number: number, correctable: false, sent_back: null });
+    expect(again).toMatchObject({ status: "SUBMITTED_FOR_APPROVAL", doc_number: null, correctable: false, sent_back: null });
     expect(again.returns).toHaveLength(1);
     expect(await toCorrect(id)).toBeUndefined();
     expect(await asks.detail(c, ask)).toMatchObject({ costing_sent_back_at: null, costing_sent_back_reason: null, costing_sent_back_by_name: null });
@@ -179,7 +179,7 @@ d("a costing sent back by its approver (real Postgres)", () => {
     // Decided on the Approvals list: the chain asks for no fingerprint, so it is signed on their session.
     expect(await approval(id)).toEqual([{ signer_user_id: boss.user_id, assurance_level: "SES" }]);
     const approved = await sheet(id);
-    expect(approved).toMatchObject({ status: "APPROVED_LOCKED", doc_number: number, sent_back: null, returns: [{ reason: WHY }], approved_by_name: `approver ${tag}` });
+    expect(approved).toMatchObject({ status: "APPROVED_LOCKED", doc_number: expect.any(String), sent_back: null, returns: [{ reason: WHY }], approved_by_name: `approver ${tag}` });
     expect(Number(approved.total_ht)).toBe(350000);
     expect(await asks.markPriced(c, { id: ask, actor: officer })).toMatchObject({ status: "PRICED" });
 
@@ -208,30 +208,30 @@ d("a costing sent back by its approver (real Postgres)", () => {
 
   test("sent back twice: both are kept, and the sheet asks for the last one", () => isolated(async () => {
     await chainOn("costing.submitted");
-    const { id, number, ask } = await submitted();
+    const { id, ask } = await submitted();
     await sendBack(id, WHY);
     await move(id, "SUBMIT_APPROVAL");
     await sendBack(id, "Add the toll.");
     const back = await sheet(id);
-    expect(back).toMatchObject({ status: "DRAFT", doc_number: number, sent_back: { reason: "Add the toll." } });
+    expect(back).toMatchObject({ status: "DRAFT", doc_number: null, sent_back: { reason: "Add the toll." } });
     expect(back.returns.map((r) => r.reason)).toEqual([WHY, "Add the toll."]);
     expect((await asks.detail(c, ask)).costing_sent_back_reason).toBe("Add the toll.");
   }));
 
   test("with no chain it is sent back from the sheet, which asks why", () => isolated(async () => {
-    const { id, number } = await submitted();
+    const { id } = await submitted();
     await refused(() => move(id, "REJECT", boss), { code: "REASON_REQUIRED", status: 422 });
     expect((await sheet(id)).status).toBe("SUBMITTED_FOR_APPROVAL");
 
     await move(id, "REJECT", boss, { reason: WHY });
     await anHourLater(id);
-    expect(await sheet(id)).toMatchObject({ status: "DRAFT", doc_number: number, sent_back: { reason: WHY, by_name: `approver ${tag}` } });
+    expect(await sheet(id)).toMatchObject({ status: "DRAFT", doc_number: null, sent_back: { reason: WHY, by_name: `approver ${tag}` } });
     // Whoever submitted it is told, with the reason.
     const told = await one("SELECT body FROM notification WHERE user_id = $1 AND entity_ref = $2 ORDER BY created_at DESC LIMIT 1", [officer.user_id, ref(id)]);
     expect(told.body).toContain("Use 350,000");
     await move(id, "SUBMIT_APPROVAL");
     await move(id, "APPROVE", boss);
-    expect(await sheet(id)).toMatchObject({ status: "APPROVED_LOCKED", doc_number: number, returns: [{ reason: WHY }] });
+    expect(await sheet(id)).toMatchObject({ status: "APPROVED_LOCKED", doc_number: expect.any(String), returns: [{ reason: WHY }] });
     // Signed with their fingerprint, on what the sheet says once it is approved (SIG-01).
     expect(await approval(id)).toEqual([{ signer_user_id: boss.user_id, assurance_level: "AES_PASSKEY" }]);
   }));
@@ -296,7 +296,7 @@ d("a costing sent back by its approver (real Postgres)", () => {
 
   test("Sales withdraw it: the task closes, the costing says so, and asking again takes the same sheet up", () => isolated(async () => {
     await chainOn("costing.submitted");
-    const { id, request, ask, number } = await submitted();
+    const { id, request, ask } = await submitted();
     await sendBack(id, WHY);
     const { task_id: task } = await one("SELECT task_id FROM costing_request WHERE costing_request_id = $1", [ask]);
     expect(await asks.cancel(c, { id: ask, actor: seller })).toMatchObject({ status: "CANCELLED" });
@@ -309,7 +309,7 @@ d("a costing sent back by its approver (real Postgres)", () => {
     const next = await askFor(request);
     const taken = await asks.start(c, { id: next.costing_request_id, actor: officer });
     expect(taken.costing_id).toBe(id);
-    expect(await sheet(id)).toMatchObject({ doc_number: number, sent_back: { reason: WHY }, costing_request: { status: "IN_PROGRESS" } });
+    expect(await sheet(id)).toMatchObject({ doc_number: null, sent_back: { reason: WHY }, costing_request: { status: "IN_PROGRESS" } });
   }));
 
   test("one refused before this rule opens again, unless another costing has replaced it", () => isolated(async () => {
@@ -318,8 +318,9 @@ d("a costing sent back by its approver (real Postgres)", () => {
     const created = await costings.createDraft(c, { data: { dossier_id: file, lines: haulage(500000) }, actor: officer });
     const id = created.costing_id;
     await move(id, "SUBMIT_APPROVAL");
-    const { doc_number: number } = await sheet(id);
-    // As a rejection left it: the decision taken, and the costing closed.
+    // As a rejection left it: the decision taken, and the costing closed. It was numbered at its submission then.
+    const number = `OLD-${tag}`;
+    await c.query("UPDATE costing SET doc_number = $2 WHERE costing_id = $1", [id, number]);
     await c.query("UPDATE approval_task SET status = 'REJECTED', acted_by = $2, acted_at = now(), note = $3 WHERE entity_ref = $1", [ref(id), boss.user_id, WHY]);
     await c.query("UPDATE costing SET status = 'REJECTED' WHERE costing_id = $1", [id]);
     await anHourLater(id);

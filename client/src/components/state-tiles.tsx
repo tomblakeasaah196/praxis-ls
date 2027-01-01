@@ -43,7 +43,8 @@ export function StateTiles({
   children?: React.ReactNode;
 }) {
   return (
-    <KpiRow>
+    // An amount beside its label on one line was cut ("123,250,00…"): with one, the figures stand above their labels.
+    <KpiRow stack={React.Children.toArray(children).length > 0}>
       {tiles.map(({ value: state, label, count, ...look }) => (
         <KpiTile
           key={state}

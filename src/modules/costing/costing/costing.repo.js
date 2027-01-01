@@ -56,7 +56,7 @@ async function claimsOnLines(client, lineIds = []) {
   const { rows } = await client.query(
     `SELECT crl.costing_line_id,
             COUNT(*)::int                                   AS claim_count,
-            ARRAY_AGG(DISTINCT COALESCE(cr.doc_number, LEFT(cr.cash_request_id::text, 8))) AS doc_numbers
+            ARRAY_REMOVE(ARRAY_AGG(DISTINCT cr.doc_number), NULL) AS doc_numbers
        FROM cash_request_line crl
        JOIN cash_request cr ON cr.cash_request_id = crl.cash_request_id
       WHERE crl.costing_line_id = ANY($1::uuid[])
@@ -196,7 +196,7 @@ async function budgetForCosting(client, costingId, { excludeCashRequestId = null
 // nature and its VAT were DERIVED from the catalogue or overridden by hand, and
 // whether its disbursement should disclose upstream VAT — none of which can be
 // re-derived from the line alone once the catalogue moves on.
-const LINE_SELECT =
+const LINE_COLUMNS =
   "SELECT cl.*, dr.code AS container_type_code, dr.name_en AS container_type_en, " +
   "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra, " +
   "tc.rate_percent AS tax_rate_percent, tc.code AS tax_code, " +
@@ -207,8 +207,9 @@ const LINE_SELECT =
   "di.label_en AS item_label_en, di.label_fr AS item_label_fr, " +
   "di.disbursement_vat_transparent, di.varies_by_equipment, " +
   // 14130: the catalogue's default family, beside the line's own override.
-  CLIENT_HEADING_COLUMNS + " " +
-  "FROM costing_line cl LEFT JOIN dictionary_ref dr ON dr.ref_id = cl.container_type_ref_id " +
+  CLIENT_HEADING_COLUMNS + " ";
+const LINE_JOINS =
+  " LEFT JOIN dictionary_ref dr ON dr.ref_id = cl.container_type_ref_id " +
   "LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id " +
   "LEFT JOIN dictionary_item di ON di.dictionary_item_id = cl.dictionary_item_id " +
   clientHeadingJoin("di") + " ";
@@ -234,8 +235,17 @@ async function listLines(client, costingId) {
   // `costing_line_id` — a uuid — so the order was arbitrary AND changed on every
   // save, because replaceLines deletes and re-inserts with fresh uuids.
   const { rows } = await client.query(
-    LINE_SELECT + "WHERE cl.costing_id = $1 ORDER BY cl.line_no, cl.costing_line_id",
+    LINE_COLUMNS + "FROM costing_line cl" + LINE_JOINS + "WHERE cl.costing_id = $1 ORDER BY cl.line_no, cl.costing_line_id",
     [costingId],
+  );
+  return rows;
+}
+
+/** Lines that are not on a sheet yet, those of a version (15872), read as `listLines` reads a sheet's. */
+async function describeLines(client, lines) {
+  const { rows } = await client.query(
+    LINE_COLUMNS + "FROM jsonb_populate_recordset(NULL::costing_line, $1::jsonb) WITH ORDINALITY cl" + LINE_JOINS + "ORDER BY cl.ordinality",
+    [JSON.stringify(lines)],
   );
   return rows;
 }
@@ -438,28 +448,6 @@ async function gateForDossier(client, dossierId) {
       ORDER BY (c.status = 'APPROVED_LOCKED') DESC, c.created_at DESC
       LIMIT 1`,
     [dossierId],
-  );
-  return rows[0] || null;
-}
-
-/**
- * The oldest open approval task on one costing (E2E-02): the chain step or the
- * sheet's own decision it is waiting on, with the role or person named. The
- * same joins as `gateForDossier`, for one costing rather than one file.
- */
-async function pendingApproval(client, costingId) {
-  const { rows } = await client.query(
-    `SELECT t.approval_task_id, t.workflow_id, t.assigned_user_id, t.assigned_role_id,
-            COALESCE(e.signatory_name, u.full_name) AS assigned_user_name,
-            r.name AS assigned_role_name
-       FROM approval_task t
-       LEFT JOIN person_seen u ON u.user_id = t.assigned_user_id
-       LEFT JOIN staff_seen e ON e.employee_id = u.employee_id
-       LEFT JOIN role r ON r.role_id = t.assigned_role_id
-      WHERE t.entity_ref = $1 AND t.status = 'PENDING'
-      ORDER BY t.created_at
-      LIMIT 1`,
-    ["costing:" + costingId],
   );
   return rows[0] || null;
 }
@@ -855,12 +843,12 @@ async function ratesForItems(client, itemIds) {
 }
 
 module.exports = {
-  insert, get, update, deleteLinesExcept, insertLine, updateLine, listLines, list, kpis,
+  insert, get, update, deleteLinesExcept, insertLine, updateLine, listLines, describeLines, list, kpis,
   claimsOnLines, budgetForCosting, lineIdentities, COMMITTING_STATUSES, PENDING_STATUSES,
   // Shared with MOD-76 Budget Reconciliation so the budget and the actual are
   // computed off one definition each (see claimsLateral's header).
   LINE_AMOUNTS, currencyJoin, claimsLateral, CLAIM_SQL, PAID_RATIO_SQL,
-  liveForDossier, otherLive, gateForDossier, pendingApproval, approvalTrail, roleNames, preparedBy, preparerOf, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
+  liveForDossier, otherLive, gateForDossier, approvalTrail, roleNames, preparedBy, preparerOf, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
   nudgesToday, insertNudge,
   insertSnapshot, latestSnapshot, snapshotCount,
   dossierForCosting, tieredItems, containerTypesOnFile, containerTypesOnRequest, ratesForItems,

@@ -1,7 +1,7 @@
-// search:none — stock is read by SKU and location on Warehouse › Inventory, which has its own SKU search.
 "use strict";
 const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { pageOf } = require("../../../shared/records/record-paper");
 const service = require("./inventory.service");
 
 const actor = (req) => req.user || { user_id: null };
@@ -9,6 +9,7 @@ const base = makeController(service, "Inventory item");
 
 module.exports = {
   ...base,
+  get: pageOf(service.read, null, "Inventory item"),
   setState: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.setState(c, { id: req.params.id, state: req.body.state, actor: actor(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Inventory item not found", 404);

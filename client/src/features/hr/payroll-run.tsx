@@ -818,7 +818,7 @@ export function RunView({
         if (out.payment?.error) {
           toast.error(tv("Validated, but its payment is not requested yet: {{reason}}", { reason: tr(out.payment.error) }));
         } else if (out.payment) {
-          toast.success(tv("Payment request {{number}} is waiting for approval", { number: out.payment.doc_number || "" }));
+          toast.success(tr("The payment request is sent for approval."));
         }
         if (a.to === "DISBURSED") {
           if (testSendsNoEmail()) toast.info(testNoEmailDone());

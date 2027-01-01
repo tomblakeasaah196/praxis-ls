@@ -487,6 +487,19 @@ describe("money received", () => {
     await waitFor(() => expect(h.postReceipt).toHaveBeenCalledWith(NOTE, { entity_id: undefined, entry_date: "2026-12-15", source_doc_ref: undefined }));
   });
 
+  it("a receipt opens with what the client still owes, and keeps what somebody typed instead (CST-24)", async () => {
+    const user = await receipts({}, { "/receivables/ageing": { total: 118000, open_count: 2 } });
+    await user.click(await screen.findByRole("button", { name: "New Receipt" }));
+    const form = within(await screen.findByRole("dialog"));
+    const amount = form.getByRole("textbox", { name: /amount/i });
+    expect(amount).toHaveValue("");
+    await pickRow(form.getByRole("button", { name: "Client" }), "Example Trading");
+    await waitFor(() => expect(amount).toHaveValue("118,000"));
+    await user.type(amount, "50000");
+    await user.click(form.getByRole("button", { name: "Create Receipt" }));
+    await waitFor(() => expect(h.createReceipt).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT, amount: 50000 })));
+  });
+
   it("a link to a receipt opens it once: what is recorded while its window is closed does not bring it back", async () => {
     const { ReceivablesPage } = await import("./receivables");
     let status = "DRAFT";

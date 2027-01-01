@@ -2,6 +2,7 @@
 "use strict";
 
 const service = require("./signature_wet.service");
+const copies = require("./signed_copy.service");
 const { enqueue } = require("../../../jobs/queue-producer");
 const { asyncHandler } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -86,5 +87,15 @@ module.exports = {
       actor: actor(req),
     }));
     res.json({ data });
+  }),
+
+  /** The copy a signer sent back from the page: we have looked at it, and it is signed. */
+  confirmCopy: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => copies.confirm(c, { ingestId: req.params.id, comments: req.body.comments || null, actor: actor(req) })) });
+  }),
+
+  /** Or we cannot use it, and they are told why. */
+  refuseCopy: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => copies.refuse(c, { ingestId: req.params.id, reason: req.body.reason, actor: actor(req) })) });
   }),
 };

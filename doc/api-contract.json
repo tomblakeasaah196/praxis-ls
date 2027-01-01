@@ -8501,6 +8501,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "PATCH /api/tenant/purchase-requests/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PATCH /api/tenant/purchase-requests/mine/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "PATCH /api/tenant/quotations/:id": {
       "auth": true,
       "rbac": true,
@@ -14256,6 +14268,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/supplier-invoices/:id/post": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/supplier-invoices/:id/refuse": {
       "auth": true,
       "rbac": true,
       "validated": false,

@@ -18,6 +18,7 @@ const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
+const requestService = () => require("./compliance_request.service");
 // The party engine is required lazily: it requires the client master, whose
 // module graph reaches back into the vault.
 const partyCompliance = () => require("../../master/compliance/compliance.service");
@@ -221,6 +222,8 @@ async function board(client, q = {}, { canSeeStaff = true } = {}) {
         due_on: r.due_on || null,
         chase_count: r.chase_count,
         last_sent_at: r.last_sent_at,
+        // Once a day (MAI-41): the moment Chase Again can be used, or null when it can be now.
+        chase_from: requestService().nextChaseAt(r.last_sent_at),
         last_reply_at: r.last_reply_at,
         created_at: r.created_at,
       })),

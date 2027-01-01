@@ -7,6 +7,7 @@ const { asyncHandler, AppError } = require("../../../utils/errors");
 const { originForSlug } = require("../../../services/signatures/verify-link");
 const { signUrl } = require("../../../services/signatures/sign-link");
 const { sendPictures, sendPdf } = require("../../../shared/http/send-pdf");
+const { readUpload } = require("../../../shared/http/upload.middleware");
 
 /**
  * ⚠ EVERY HANDLER READS THROUGH `req.tenantDbIn(env, …)`, NEVER `req.tenantDb`.
@@ -133,6 +134,13 @@ module.exports = {
       token: token(req), reasonCode: req.body.reason_code, note: req.body.note || null, lang: lang(req),
     }));
     res.json({ data });
+  }),
+
+  /** The copy they signed by hand, sent back from the page: one file a request. */
+  scan: asyncHandler(async (req, res) => {
+    const file = readUpload(req);
+    const slug = (req.tenant && req.tenant.slug) || "tenant";
+    res.status(201).json({ data: await within(req, (c) => service.sendCopy(c, { token: token(req), file, slug })) });
   }),
 
   /**

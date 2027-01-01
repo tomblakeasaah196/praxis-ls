@@ -121,6 +121,7 @@ export function QuickPhrases({
         )}
       </div>
       <Input
+        type="search"
         aria-label={tr("Search phrases")}
         placeholder={tr("Search phrases…")}
         value={query}

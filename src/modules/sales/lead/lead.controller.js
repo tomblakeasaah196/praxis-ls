@@ -2,6 +2,7 @@
 const service = require("./lead.service");
 const sales360 = require("../sales-360.service");
 const leadMail = require("./lead.mail");
+const { sendImage } = require("../../mail/mail/remote-image.http");
 const { canSeeFinancials } = require("../../master/_shared/confidential");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { contentDisposition } = require("../../../shared/http/content-disposition");
@@ -48,6 +49,10 @@ module.exports = {
   mail: asyncHandler(async (req, res) => {
     const of = await req.tenantDb((c) => leadMail.scope(c, req.params.id));
     res.json({ data: await req.identityDb((c) => leadMail.read(c, of, req.params.threadId, { userId: actor(req).user_id })) });
+  }),
+  mailImage: asyncHandler(async (req, res) => {
+    const of = await req.tenantDb((c) => leadMail.scope(c, req.params.id));
+    sendImage(res, await req.identityDb((c) => leadMail.image(c, of, req.params.messageId, req.query.url)));
   }),
   mailAttachment: asyncHandler(async (req, res) => {
     const of = await req.tenantDb((c) => leadMail.scope(c, req.params.id));

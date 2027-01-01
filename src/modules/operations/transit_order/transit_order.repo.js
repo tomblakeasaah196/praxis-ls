@@ -2,6 +2,7 @@
 "use strict";
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 const answer = require("../_shared/paper-answer");
+const { peopleOn } = require("../../../shared/notifications/paper-people");
 const { sortable } = require("../../../shared/records/changed-at");
 
 const insertTO = (client, data) => insertOne(client, "transit_order", data);
@@ -104,7 +105,7 @@ async function listPaged(client, q = {}) {
 }
 
 /** Whom to tell of the client's answer, and whether it was told. */
-const askedBy = (client, { id, requestId }) => answer.askedBy(client, { prefix: "transit_order", id, requestId });
+const toTell = (client, about) => peopleOn(client, { prefix: "transit_order", ...about });
 const { refusalTold } = answer;
 
 /**
@@ -202,5 +203,5 @@ function dossierForPrefill(client, dossierId) {
 module.exports = {
   dossierForPrefill,
   insertTO, getTO, lockTO, getFull, update, listPaged, statusCounts,
-  insertLine, listLines, deleteLines, liveForDossier, holdDossier, dossierBrief, askedBy, refusalTold,
+  insertLine, listLines, deleteLines, liveForDossier, holdDossier, dossierBrief, toTell, refusalTold,
 };

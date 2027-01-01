@@ -25,6 +25,7 @@ const schemas = {
   mails: lead.mailsQuery,
   mail: lead.mailParams,
   mailFile: lead.mailFileParams,
+  mailImage: lead.mailImageParams,
   // AI-facing variants carry lead_id in the payload (REST gets it from the URL).
   aiActivity: lead.aiActivity,
   aiNextStep: lead.aiNextStep,
@@ -67,6 +68,7 @@ module.exports = {
   mails: mwQuery("mails"),
   mail: mwParams("mail", "This conversation is not linked to this lead."),
   mailFile: mwParams("mailFile", "This file is not in an email linked to this lead."),
+  mailImage: mwParams("mailImage", "This picture is not available."),
   schemas,
   CLIENT_TYPE: lead.CLIENT_TYPES,
   SOURCES: lead.SOURCES,

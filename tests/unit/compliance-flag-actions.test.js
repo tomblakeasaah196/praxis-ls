@@ -69,7 +69,7 @@ describe("the request email", () => {
 
   test("a typed intro replaces the default and is escaped", () => {
     const e = mail.requestEmail({ partyName: "A", documents, language: "en", intro: "Dear Awa,\n\nPlease <b>send</b>" });
-    expect(e.html).toContain("<p>Dear Awa,</p>");
+    expect(e.html).toMatch(/<p[^>]*>Dear Awa,<\/p><p[^>]*>&nbsp;<\/p><p/);
     expect(e.html).toContain("&lt;b&gt;send&lt;/b&gt;");
     expect(e.text).not.toContain("we need the following");
   });

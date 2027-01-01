@@ -51,6 +51,7 @@ router.get("/parties/client/:partyId/request-options", ASK_CLIENT, asClient, con
 router.post("/parties/client/:partyId/requests", ASK_CLIENT, asClient, validator.documentRequest, controller.request);
 router.get("/parties/:kind/:partyId/request-options", requirePermission(MODULE, "edit"), controller.requestOptions);
 router.post("/parties/:kind/:partyId/requests", requirePermission(MODULE, "edit"), validator.documentRequest, controller.request);
+router.get("/requests/:id/chase", requirePermission(MODULE, "edit"), controller.chaseOptions);
 router.post("/requests/:id/chase", requirePermission(MODULE, "edit"), validator.chase, controller.chase);
 router.post("/received/:id/approve", requirePermission(MODULE, "edit"), validator.approveReceived, controller.approve);
 router.post("/received/:id/send-back", requirePermission(MODULE, "edit"), validator.sendBack, controller.sendBack);

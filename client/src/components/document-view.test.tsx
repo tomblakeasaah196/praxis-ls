@@ -324,16 +324,16 @@ describe("DocumentPage shows the real document", () => {
     expect(title.parentElement).toHaveTextContent(/^Draft Costing$/);
     expect(screen.getByText("Example Client SA")).toBeInTheDocument();
     const details = screen.getByRole("complementary", { name: "Document Details" });
-    expect(within(details).getByText("It gets its number once it is submitted for approval.")).toBeInTheDocument();
+    expect(within(details).getByText("It gets its number once it is approved.")).toBeInTheDocument();
     expect(within(details).getByText("DEMO-REQ-2026-0004")).toBeInTheDocument();
   });
 
-  it("an order not issued yet is a draft that is not sent", async () => {
+  it("an order not approved yet is a draft that is not sent", async () => {
     getView.mockResolvedValue({ ...INVOICE, doc_type: "PURCHASE_ORDER", ref: "purchase_order:abc", title: { en: "Purchase order", fr: "Bon de commande" }, module_key: "MOD-60", number: null, status: "APPROVED_LOCKED", draft: true });
     pdfOf(1);
     open("PURCHASE_ORDER");
     expect(await screen.findByRole("heading", { name: "Draft Purchase Order" })).toBeInTheDocument();
-    expect(await screen.findByText("It gets its number, and can be sent, once it is issued.")).toBeInTheDocument();
+    expect(await screen.findByText("It gets its number, and can be sent, as soon as it is approved.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
   });
 

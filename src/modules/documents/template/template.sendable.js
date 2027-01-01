@@ -13,7 +13,7 @@
  *
  * What can still change, or be refused, is not sent either: a payslip whose
  * payroll is not validated (PAY-42), an invoice, a credit note or a receipt not
- * posted yet, a letter not approved yet, or a purchase order not issued yet, which has no number (E2E-92,
+ * posted yet, a letter or a purchase order not approved yet, which has no number (E2E-92,
  * E2E-114). Nor is a paper its approver has not approved yet (SIG-08): a receipt
  * is printed with a mark until then, and leaves the company once it is approved.
  */
@@ -35,7 +35,7 @@ const UNSENT_WHILE_DRAFT = {
   PAYMENT_RECEIPT: ["RECEIPT_NOT_ISSUED", "This receipt is a draft until it is posted. It cannot be sent yet."],
   DUNNING_LETTER: ["REMINDER_NOT_ISSUED", "This reminder has no effect until it is approved. It cannot be sent yet."],
   BANK_AUTHORISATION: ["LETTER_NOT_ISSUED", "This letter has no effect until it is approved. It cannot be sent yet."],
-  PURCHASE_ORDER: ["ORDER_NOT_ISSUED", "This purchase order is a draft until it is issued. It cannot be sent yet."],
+  PURCHASE_ORDER: ["ORDER_NOT_ISSUED", "This purchase order is a draft until it is approved. It cannot be sent yet."],
 };
 
 /** Why it may not be sent, as the error Send answers with, or null. `rec` is the loaded record. */

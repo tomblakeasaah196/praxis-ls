@@ -6,17 +6,21 @@ import { orderWithoutRequest } from "@shared";
 import { type Tone } from "@/components/ui/pill";
 import { labelOf } from "@/lib/format";
 import { readerName } from "@/lib/dict-label";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import type { PurchaseOrder } from "@/lib/procurement-api";
 import { tone } from "./shared";
 
 /** `/procurement/purchase-orders/<id>`: the base path, in one place. */
 export const PURCHASE_ORDERS_PATH = "/procurement/purchase-orders";
 
-/** What an order is called: its number, and before it has one, what it is. */
-export const orderTitle = (po?: Pick<PurchaseOrder, "ref"> | null) => po?.ref || tr("Draft Purchase Order");
 /** The supplier, as they are called now. */
-export const supplierOf = (po: PurchaseOrder) => po.supplier?.name || po.supplier_name || "";
+export const supplierOf = (po: Pick<PurchaseOrder, "supplier" | "supplier_name">) => po.supplier?.name || po.supplier_name || "";
+/** What an order is called: its number, and until it is approved and has one, who it is for (D1). */
+export function orderTitle(po?: Pick<PurchaseOrder, "ref" | "supplier" | "supplier_name"> | null): string {
+  if (po?.ref) return po.ref;
+  const name = po ? supplierOf(po) : "";
+  return name ? tv("Purchase Order for {{supplier}}", { supplier: name }) : tr("Draft Purchase Order");
+}
 
 const CATEGORY: Record<string, string> = { OPERATIONS: "Operations", OVERHEAD: "Overhead" };
 export const categoryName = (v: string) => labelOf(CATEGORY, v);

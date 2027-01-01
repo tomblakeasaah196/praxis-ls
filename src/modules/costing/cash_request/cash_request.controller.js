@@ -22,14 +22,27 @@ const ctxOf = (b) => {
  * waits: the screen answers that step (INV-42). Null with no chain: it is then
  * validated and approved on the request itself.
  */
+/**
+ * What is somebody else's to do on this request, whatever rights the reader
+ * holds (D4): to pay what they approved, or to approve what they asked for.
+ * The CEO may do both. The service refuses the same.
+ */
+function barredFor(user, r) {
+  const me = user && user.is_ceo !== true && user.user_id ? String(user.user_id) : null;
+  if (!me) return null;
+  if (["APPROVED", "PARTIALLY_DISBURSED"].includes(r.status) && String(r.approver_id) === me) return "PAY";
+  return r.status === "VALIDATED" && String(r.requested_by) === me ? "APPROVE" : null;
+}
+
 async function withApproval(req, rows) {
   const ref = (r) => "cash_request:" + r.cash_request_id;
   const open = (r) => ["SUBMITTED", "VALIDATED"].includes(r.status);
   const waiting = await pendingApprovalsFor(req, rows.filter(open).map(ref));
   return rows.map((r) => {
-    if (!open(r)) return r;
+    const barred = barredFor(req.user, r);
+    if (!open(r)) return { ...r, barred };
     const step = waiting.get(ref(r));
-    return { ...r, approval: step && !step.on_record ? step : null };
+    return { ...r, barred, approval: step && !step.on_record ? step : null };
   });
 }
 
@@ -67,8 +80,8 @@ module.exports = {
     const b = req.body;
     const proof = await signingProof.fromRequest(req);
     const data = await req.tenantDb((c) => service.transition(c, { id: req.params.id, to: b.to, entityId: b.entity_id, date: b.date, reason: b.reason, overBudgetReason: b.over_budget_reason, actor: actor(req), proof }));
-    // Submitting numbers + captures the request — mint its PDF then too.
-    if (data && b.to === "SUBMITTED") {
+    // Submitting captures the request and approving gives it its number: its PDF is made at both.
+    if (data && ["SUBMITTED", "APPROVED"].includes(b.to)) {
       enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "CASH_REQUEST", recordId: req.params.id });
     }
     // A payroll paid by its request: the payslips go out as they did when the

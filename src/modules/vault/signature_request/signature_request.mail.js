@@ -374,4 +374,35 @@ function reminderEmail({ party, request, url, tenantName, language, nudge, brand
   }, { brand, company: who });
 }
 
-module.exports = { standardMessage, signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, fixedLanguage, writtenIn, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };
+/**
+ * "We cannot use the signed copy you sent" (SIG-27): what is wrong with it, in
+ * the words of whoever looked, and a new link to send another.
+ */
+function copyRefusedEmail({ party, request, reason, url, tenantName, language, brand = null, docNumber = null, theirs = null }) {
+  const lang = language === "fr" ? "fr" : "en";
+  const doc = labelOf(request, lang);
+  const who = tenantName || "";
+  return dressed({
+    lang,
+    subject: subjectOf({ doc, docNumber, ask: "SIGN_AGAIN", lang, brand }),
+    heading: t({ fr: "Merci de renvoyer votre copie signée", en: "Please send your signed copy again" }, lang),
+    preheader: [doc, who].filter(Boolean).join(", "),
+    lead: [
+      greetingFor(party, request, lang, theirs),
+      t({ fr: `Nous avons bien reçu votre copie signée de « ${doc} », mais nous ne pouvons pas l'utiliser.`, en: `We received your signed copy of “${doc}”, but we cannot use it.` }, lang),
+      t({ fr: `La raison : « ${reason} »`, en: `The reason: “${reason}”` }, lang),
+    ],
+    facts: aboutFacts({ doc, docNumber, who, expires: request.expires_at }, lang),
+    action: { href: url, label: t({ fr: "Renvoyer la copie signée", en: "Send the Signed Copy" }, lang) },
+    linkIntro: linkIntro(lang),
+    notes: [
+      t({
+        fr: "Ce message contient un nouveau lien : celui que vous avez reçu précédemment ne fonctionne plus.",
+        en: "This message contains a new link: the one you were sent earlier no longer works.",
+      }, lang),
+      personal(lang),
+    ],
+  }, { brand, company: who });
+}
+
+module.exports = { standardMessage, signingLinkEmail, otpEmail, reminderEmail, copyRefusedEmail, send, aboutDocument, fixedLanguage, writtenIn, senderOf, ABOUT_KINDS: [...ABOUT.keys()] };

@@ -39,6 +39,9 @@ const { firstNameOf } = require("../../../shared/text/greeting");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
 const paperLanguage = require("../../../services/documents/paper-language");
+const { languageOf } = require("../../../shared/notifications/mail/language");
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const MODULE = events.MODULE;
 const ref = (id) => `employee:${id}`;
@@ -239,6 +242,13 @@ const requestView = (r) => ({
   submitted_at: r.submitted_at || null,
   reviewed_at: r.reviewed_at || null,
 });
+
+/** The file behind one of this person's papers. Another person's paper is not found. */
+async function vaultIdOf(client, { employeeId, documentId }, gone = () => new AppError("NOT_FOUND", "That document is not on this record", 404)) {
+  const d = UUID.test(String(documentId || "")) ? await repo.document(client, documentId) : null;
+  if (!d || d.employee_id !== employeeId || !d.vault_id) throw gone();
+  return d.vault_id;
+}
 
 /* ── asking ──────────────────────────────────────────────────────────────── */
 
@@ -600,9 +610,15 @@ function compose({ lang, name, employer, names, note, dueOn, link, kind, brand =
   };
 }
 
-/** The language we write to them in: their employer's, unless the company allows its staff papers only one. */
+/**
+ * The language we write to them in: the one they use Praxis in when they have an
+ * account (EML-07), else their employer's; unless the company allows its staff
+ * papers only one.
+ */
 const writesIn = async (client, person) =>
-  (await paperLanguage.fixedInFamily(client, "STAFF")) || (person.default_language === "en" ? "en" : "fr");
+  (await paperLanguage.fixedInFamily(client, "STAFF"))
+  || (await languageOf(client, person.account_user_id))
+  || (person.default_language === "en" ? "en" : "fr");
 
 /** Email the person. Returns true when it went. Never throws: HR still has the link to copy. */
 async function sendAsk(client, { person, names, note, dueOn, link, kind, actorUserId = null }, deps = {}) {
@@ -676,6 +692,6 @@ const stateCounts = (client) => repo.stateCounts(client);
 module.exports = {
   LINK_DAYS, REMIND_EVERY_DAYS, MAX_REMINDERS, UPLOAD_MAX_BYTES, hashToken,
   sync, syncAll, syncQuietly, settings, saveSettings, papers, requestDocuments, newLink, cancelRequest,
-  reviewDocument, mergeDoubles, publicView, publicUpload, receive, compose, sendAsk, morning, stateCounts,
+  reviewDocument, mergeDoubles, vaultIdOf, publicView, publicUpload, receive, compose, sendAsk, morning, stateCounts,
   UPLOAD_TYPES, MY_DOCUMENTS_URL,
 };

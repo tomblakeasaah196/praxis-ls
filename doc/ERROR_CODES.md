@@ -248,6 +248,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CHANGE_ALREADY_PENDING` | 409 | — |
 | `CHARGE_NEVER_BILLED` | 422 | — |
 | `CHARGE_RETIRED` | 422 | — |
+| `CHASED_RECENTLY` | 409 | — |
 | `CHAT_ARCHIVED` | 409 | — |
 | `CHECKLIST_CANCELLED` | — | — |
 | `CHECKLIST_CLOSED` | — | — |
@@ -298,8 +299,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CONTRACT_TEXT_FROZEN` | 422 | — |
 | `CONVERSATION_ELSEWHERE` | 422 | — |
 | `CONVERSATION_GONE` | — | — |
+| `COPY_ANSWERED` | 409 | — |
 | `COPY_EMAILS_GONE` | 409 | — |
 | `COPY_EMAIL_NOT_IN_CONVERSATION` | 422 | — |
+| `COPY_FULL` | — | — |
 | `COPY_NOT_READY` | 409 | — |
 | `COPY_NOT_RETRYABLE` | 409 | — |
 | `COPY_NOT_WITHDRAWABLE` | 409 | — |
@@ -690,6 +693,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_NUMBERED` | — | — |
 | `NOT_ON_FILE` | 422 | — |
 | `NOT_ON_ORDER` | — | — |
+| `NOT_ON_PAPER` | — | — |
 | `NOT_ON_THE_CALL_NOW` | 409 | — |
 | `NOT_ON_THIS_CALL` | 409 | — |
 | `NOT_ON_THIS_FILE` | 409 | — |
@@ -718,6 +722,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_TWO_BANKS` | — | — |
 | `NOT_VERIFIABLE` | 422 | — |
 | `NOT_VOIDABLE` | 409 | — |
+| `NOT_WAITING` | 422 | — |
 | `NOT_YOURS` | 403 | `PERMISSION_DENIED` |
 | `NOT_YOURS_TO_CONFIRM` | 403 | — |
 | `NOT_YOURS_TO_DECIDE` | — | — |

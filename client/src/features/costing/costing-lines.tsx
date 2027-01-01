@@ -59,6 +59,7 @@ import {
   lineKey,
   lineNet,
   lineRecovered,
+  vatIsCost,
   lineVat,
   moveTo,
   noPrice,
@@ -196,6 +197,7 @@ export function LineGrid({
   selection,
   fulfilment,
   markUnpriced = false,
+  mark,
 }: {
   lines: LineDraft[];
   /** Who this costing charges (meeting 6, F2) — a client's file is "billed":
@@ -223,6 +225,8 @@ export function LineGrid({
   selection?: LineSelection;
   /** The sheet was not submitted for want of a price: mark the boxes that are empty. */
   markUnpriced?: boolean;
+  /** What changes on a line, on a sheet with a version waiting. */
+  mark?: (i: number) => React.ReactNode;
 }) {
   const wide = useMediaQuery(GRID_QUERY, true);
   const decimals = useDecimalsOf()(currency);
@@ -522,6 +526,7 @@ export function LineGrid({
           <Pill tone="blue">{l.container_type_label}</Pill>
         )}
         {l.price_note && <span>{l.price_note}</span>}
+        {mark?.(i)}
       </p>
     </>
   );
@@ -769,7 +774,9 @@ export function LineGrid({
                 <span className="inline-flex items-center gap-1">
                   {tr("Supplier's VAT")}
                   <InfoHint label={tr("About the supplier's VAT")}>
-                    {tr("The VAT a supplier bills us. On a charge paid for the client it is part of the cost. On a cost of our own we recover it, so it is in the cash to pay and not in the cost. The VAT we charge the client is added by the quotation.")}
+                    {lines.some((l) => l.vat_not_recovered)
+                      ? tr("The VAT a supplier bills us. This company charges no VAT, so it recovers none: it is part of the cost.")
+                      : tr("The VAT a supplier bills us. On a charge paid for the client it is part of the cost. On a cost of our own we recover it, so it is in the cash to pay and not in the cost. The VAT we charge the client is added by the quotation.")}
                   </InfoHint>
                 </span>
               </TH>
@@ -832,7 +839,13 @@ export function VatPanel({
       name: tr("Our own costs: recovered"),
       hint: tr("About the supplier's VAT we recover"),
       about: tr("The supplier is paid in full, and we get this VAT back. It is in the cash budget and not in the cost."),
-      ...row(taxed.filter((l) => !l.is_disbursement)),
+      ...row(taxed.filter((l) => !vatIsCost(l))),
+    },
+    {
+      name: tr("Our own costs: in the cost"),
+      hint: tr("About the supplier's VAT we do not recover"),
+      about: tr("This company charges no VAT, so it recovers none. What its suppliers charge is part of the cost."),
+      ...row(taxed.filter((l) => !l.is_disbursement && vatIsCost(l))),
     },
   ].filter((r) => r.vat > 0);
   if (!rows.length) return null;
@@ -872,9 +885,12 @@ export function TotalsFooter({
   totals: t,
   currency,
   unpriced = 0,
+  vatKept = false,
 }: {
   totals: SheetTotals;
   currency: string;
+  /** The company recovers no VAT: its suppliers' is in the cost, whatever the charge. */
+  vatKept?: boolean;
   /** Charges nobody has priced yet: the total is short of them, and says so. */
   unpriced?: number;
 }) {
@@ -890,7 +906,7 @@ export function TotalsFooter({
             : undefined
         }
       />
-      <KpiTile label={tr("Supplier VAT on Disbursements")} value={fig(t.vat_total)} />
+      <KpiTile label={vatKept ? tr("Supplier VAT in the Cost") : tr("Supplier VAT on Disbursements")} value={fig(t.vat_total)} />
       <KpiTile
         label={tr("Planned Cost")}
         value={money(t.total_ttc, currency)}

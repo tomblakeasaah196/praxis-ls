@@ -464,7 +464,7 @@ async function onAmendment(client, request, liveDoc, currentHash, asked = null) 
  * lock is what stops two simultaneous completions each enqueuing a
  * certificate.
  */
-async function advance(client, { request, party, actor = {}, sendEmail = null, language = "en" }) {
+async function advance(client, { request, party, actor = {}, sendEmail = null, language = "en", via = null }) {
   await repo.lockRequest(client, request.request_id);
 
   const remaining = await repo.nextPendingParty(client, request.request_id);
@@ -494,7 +494,7 @@ async function advance(client, { request, party, actor = {}, sendEmail = null, l
   });
   await audit(client, {
     actorUserId: actor.user_id || null, action: events.COMPLETED, moduleKey: events.MODULE,
-    entityRef: request.entity_ref, after: { request_id: request.request_id },
+    entityRef: request.entity_ref, after: { request_id: request.request_id, ...(via ? { via } : {}) },
   });
   await onChainComplete(client, request, actor);
   return { completed: true };
@@ -526,21 +526,30 @@ async function settleOurs(client, { entityRef, userId, doc, actor = {} }) {
     await repo.lockRequest(client, place.request_id);
     const settled = await repo.settleParty(client, place.party_id, "SIGNED");
     if (!settled) continue;
-    const request = await repo.getRequest(client, place.request_id);
-    const next = await repo.nextPendingParty(client, place.request_id);
-    if (next) {
-      await repo.transitionRequest(client, place.request_id, "PARTIALLY_SIGNED",
-        ["DRAFT", "SENT", "PARTIALLY_SIGNED"]);
-      await tellSender(client, { request, next, signer: settled, userId });
-    } else {
-      await advance(client, { request, party: settled, actor });
-    }
+    await moveOn(client, { request: await repo.getRequest(client, place.request_id), settled, actor, userId });
   }
   return places.length;
 }
 
 /**
- * A colleague signed and somebody outside is next: whoever asked is told, since
+ * A place was taken where there is no mailer: one of ours signed in the app, or
+ * a copy signed by hand was confirmed (SIG-27). The last one completes the
+ * request and its paper follows. Before the last, whoever asked is told that the
+ * next link can be sent: `advance` would mark it sent, and email it to nobody.
+ *
+ * @param {string|null} [userId]  the one of ours who signed: not told what they just did.
+ * @param {string|null} [via]     how, for the trail.
+ */
+async function moveOn(client, { request, settled, actor = {}, userId = null, via = null }) {
+  const next = await repo.nextPendingParty(client, request.request_id);
+  if (!next) return advance(client, { request, party: settled, actor, via });
+  await repo.transitionRequest(client, request.request_id, "PARTIALLY_SIGNED", ["DRAFT", "SENT", "PARTIALLY_SIGNED"]);
+  await tellSender(client, { request, next, signer: settled, userId });
+  return { completed: false, next_party_id: next.party_id };
+}
+
+/**
+ * A signature came in and somebody outside is next: whoever asked is told, since
  * only they can send that link. Nobody was, and the client waited for an email
  * that never came. Not when they signed it themselves: the page they are on says
  * who is next.
@@ -580,18 +589,18 @@ const ON_COMPLETE = new Map([
   // The client signed the transit order online, so the order is signed (15754)
   // and its declaration may be recorded. A chain with nobody from outside on it
   // is our own signature, and moves nothing.
-  ["TRANSIT_ORDER", async (client, recordId, _actor, request) => {
+  ["TRANSIT_ORDER", async (client, recordId, actor, request) => {
     const theirs = await repo.outsideSignature(client, request.request_id);
     return theirs && require("../../operations/transit_order/transit_order.service").signedOnline(client, {
-      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at,
+      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at, closedBy: actor.user_id,
     });
   }],
   // The client signed for the goods online, so the note is delivered (15911), and
   // the containers left on its file go down.
-  ["DELIVERY_NOTE", async (client, recordId, _actor, request) => {
+  ["DELIVERY_NOTE", async (client, recordId, actor, request) => {
     const theirs = await repo.outsideSignature(client, request.request_id);
     return theirs && require("../../operations/delivery_note/delivery_note.service").deliveredOnline(client, {
-      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at,
+      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at, closedBy: actor.user_id,
       reservations: await repo.signerNotes(client, request.request_id),
     });
   }],
@@ -843,6 +852,9 @@ async function expireOverdue(client) {
         SET status = 'EXPIRED'
       WHERE status IN ('SENT','PARTIALLY_SIGNED')
         AND expires_at IS NOT NULL AND expires_at < now()
+        -- Signed in time, and waiting for us to look at it.
+        AND NOT EXISTS (SELECT 1 FROM signature_party p
+                         WHERE p.request_id = signature_request.request_id AND EXISTS (SELECT 1 ${repo.COPY_WAITS}))
       RETURNING request_id, entity_ref`,
   );
   for (const r of rows) {
@@ -865,7 +877,7 @@ async function expireOverdue(client) {
  */
 
 module.exports = {
-  create, get, list, dispatch, advance, settleOurs, decline, voidRequest,
+  create, get, list, dispatch, advance, moveOn, settleOurs, decline, voidRequest,
   generateCertificate, dueReminders, remintSignToken, recordReminder, expireOverdue,
   assertUnamended, onAmendment, resolveAllowedPresets, presentParty,
   stepUpNeeded: (client, args) => sigService.stepUpNeeded(client, args),

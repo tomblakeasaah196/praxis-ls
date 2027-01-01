@@ -88,6 +88,7 @@ const SecureLinkPage = lazyNamed(
   () => import("@/features/public/secure-link-page"),
   "SecureLinkPage",
 );
+const PageNotFound = lazyNamed(() => import("@/features/access/page-not-found"), "PageNotFound");
 // The public legal pages. Google's OAuth consent screen (Gmail) links to both,
 // and its verification review reads the privacy policy — see legal-content.ts.
 const PrivacyPage = lazyNamed(() => import("@/features/legal/legal-page"), "PrivacyPage");
@@ -244,6 +245,18 @@ const ControlHub = lazyNamed(
   () => import("@/features/control/hub"),
   "ControlHub",
 );
+const Outbound360Page = lazyNamed(
+  () => import("@/features/wms/outbound-360"),
+  "Outbound360Page",
+);
+const Inventory360Page = lazyNamed(
+  () => import("@/features/wms/inventory-360"),
+  "Inventory360Page",
+);
+const WorkOrder360Page = lazyNamed(
+  () => import("@/features/fleet/work-order-360"),
+  "WorkOrder360Page",
+);
 const FleetHub = lazyNamed(() => import("@/features/fleet/hub"), "FleetHub");
 const WarehouseHub = lazyNamed(
   () => import("@/features/wms/hub"),
@@ -376,6 +389,18 @@ const OperationFile360Page = lazyNamed(
 // The transit order and delivery note 360s, for the same reason: an OT number
 // and a delivery-note reference are what a broker, a client and a driver refer
 // to those documents by, so each has to be something you can send.
+const SupplierInvoice360Page = lazyNamed(
+  () => import("@/features/procurement/supplier-invoice-360"),
+  "SupplierInvoice360Page",
+);
+const PurchaseRequest360Page = lazyNamed(
+  () => import("@/features/procurement/purchase-request-360"),
+  "PurchaseRequest360Page",
+);
+const GoodsReceipt360Page = lazyNamed(
+  () => import("@/features/procurement/goods-receipt-360"),
+  "GoodsReceipt360Page",
+);
 const PurchaseOrder360Page = lazyNamed(
   () => import("@/features/procurement/purchase-order-360"),
   "PurchaseOrder360Page",
@@ -701,9 +726,13 @@ export function App() {
               <Route path="security/:section" element={<SecurityMovedRedirect />} />
               {/* Fleet — one hub, deep-linkable tabs */}
               <Route path="fleet" element={<FleetHub />} />
+              {/* A record's own page, before the hub whose section it would read as. */}
+              <Route path="fleet/work-orders/:orderId" element={<WorkOrder360Page />} />
               <Route path="fleet/:section" element={<FleetHub />} />
               {/* Warehouse — one hub, deep-linkable tabs */}
               <Route path="wms" element={<WarehouseHub />} />
+              <Route path="wms/outbound/:orderId" element={<Outbound360Page />} />
+              <Route path="wms/inventory/:itemId" element={<Inventory360Page />} />
               <Route path="wms/:section" element={<WarehouseHub />} />
               {/* People & HR — one hub, deep-linkable tabs (old /hr/<screen> paths resolve) */}
               <Route path="hr" element={<HrHub />} />
@@ -766,6 +795,7 @@ export function App() {
                 path="payments/office-expenses/*"
                 element={<SubpathRedirect to="/payments/outflows" idAs="focus" />}
               />
+              <Route path="payments/payables/:billId" element={<SupplierInvoice360Page />} />
               <Route path="payments" element={<PaymentsHub />} />
               <Route path="payments/:section" element={<PaymentsHub />} />
               <Route path="accounting" element={<AccountingHub />} />
@@ -995,6 +1025,8 @@ export function App() {
                 path="procurement/purchase-orders/:poId"
                 element={<PurchaseOrder360Page />}
               />
+              <Route path="procurement/purchase-requests/:requestId" element={<PurchaseRequest360Page />} />
+              <Route path="procurement/goods-received/:receiptId" element={<GoodsReceipt360Page />} />
               <Route path="procurement/:section" element={<ProcurementHub />} />
               {/* Mail conversion landing (§7.7) — see the note above the task one. */}
               <Route
@@ -1024,6 +1056,12 @@ export function App() {
               <Route
                 path="costing/regie/*"
                 element={<SubpathRedirect to="/payments/advances" idAs="focus" />}
+              />
+              {/* Cost Tracking by the short name people type: the hub would open its
+            first tab for it, the costing list. */}
+              <Route
+                path="costing/tracking"
+                element={<KeepQueryRedirect to="/costing/cost-tracking" />}
               />
               <Route path="costing/:section" element={<CostingHub />} />
               {/* Finance (new) */}
@@ -1159,10 +1197,10 @@ export function App() {
                 path="settings/deliverability"
                 element={<Navigate to="/settings" replace />}
               />
-              {/* An address nobody knows. INSIDE the signed-in frame: outside it
-                  the whole frame went away for the length of the redirect, and
-                  the call somebody was on ended with it (31/12/2026). */}
-              <Route path="*" element={<Navigate to="/" replace />} />
+              {/* An address nobody knows: the page says so. INSIDE the signed-in
+                  frame: outside it the whole frame went away, and the call
+                  somebody was on ended with it (31/12/2026). */}
+              <Route path="*" element={<PageNotFound />} />
             </Route>
           </Routes>
         </Suspense>

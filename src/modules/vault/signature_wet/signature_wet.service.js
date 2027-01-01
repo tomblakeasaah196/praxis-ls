@@ -186,7 +186,6 @@ async function ingest(client, opts) {
     dataUrl,
     entityRef: null,
     docType: "WET_SIGNATURE_SCAN",
-    fileContext: "SIGNATURE_INGEST",
     maxBytes: 25 * 1024 * 1024,
     allowedTypes: UPLOAD_TYPES,
     sniff: true,
@@ -310,11 +309,15 @@ async function reconcileCode(client, { ingestRow, code, actor = {}, docTypeHint 
   });
 }
 
-async function finalizeReconciliation(client, { ingestRow, job, request, actor = {}, matchStatus, matchNotes, decodedCode = null }) {
+async function finalizeReconciliation(client, { ingestRow, job, request, actor = {}, matchStatus, matchNotes, decodedCode = null, comments = null }) {
   const signer = await signerForWet(client, job, request);
-  const sig = await atomically(client, async () => {
+  // Their place and the signature, together or not at all, as for a signature
+  // online: a copy confirmed twice, or by somebody who has signed online since,
+  // used to leave the second signature behind the refusal.
+  const { sig, party } = await atomically(client, async () => {
     await signedPaper().assertCopyInForce(client, job);
-    return sigRepo.insert(client, {
+    const settled = await settleWetParty(client, { job, request, comments });
+    const signature = await sigRepo.insert(client, {
       entity_ref: job.entity_ref,
       doc_type: job.doc_type,
       document_vault_id: ingestRow.document_vault_id,
@@ -341,10 +344,11 @@ async function finalizeReconciliation(client, { ingestRow, job, request, actor =
       signature_request_id: job.request_id,
       verify_code: tokens.mintVerifyCode(),
     });
+    return { sig: signature, party: settled };
   });
 
   const actorId = await resolveActorId(client, actor.user_id).catch(() => null);
-  const settled = await settleWetParty(client, { job, request, actor });
+  const settled = await moveOn(client, { request, party, actor });
 
   await repo.transitionJob(client, job.print_job_id, "RECONCILED", ["ISSUED", "PRINTED", "REVIEW"], {
     scan_vault_id: ingestRow.document_vault_id,
@@ -380,48 +384,36 @@ async function finalizeReconciliation(client, { ingestRow, job, request, actor =
   return { ...presentIngest(row), signature_id: sig.signature_id, verify_code: tokens.formatCode(sig.verify_code) };
 }
 
-async function settleWetParty(client, { job, request, actor = {} }) {
-  if (!job.party_id || !request) return { settled: false, completed: false };
-
-  const settled = await requestRepo.settleParty(client, job.party_id, "SIGNED");
+/** The place this copy was printed for is taken. Null when it was printed for nobody's request. */
+async function settleWetParty(client, { job, request, comments = null }) {
+  if (!job.party_id || !request) return null;
+  const settled = await requestRepo.settleParty(client, job.party_id, "SIGNED", comments ? { signer_note: comments } : {});
   if (!settled) {
     throw new AppError("ALREADY_SETTLED", "This signing party has already been settled.", 409,
       { party_id: job.party_id });
   }
+  return settled;
+}
 
-  const remaining = await requestRepo.nextPendingParty(client, request.request_id);
-  if (remaining) {
-    await requestRepo.transitionRequest(client, request.request_id, "PARTIALLY_SIGNED",
-      ["DRAFT", "SENT", "PARTIALLY_SIGNED"]);
-    return { settled: true, completed: false, next_party_id: remaining.party_id };
-  }
-
-  const completed = await requestRepo.transitionRequest(
-    client,
-    request.request_id,
-    "COMPLETED",
-    ["DRAFT", "SENT", "PARTIALLY_SIGNED"],
-    { completed_at: new Date() },
-  );
-
-  if (completed) {
+/**
+ * The request goes on, and the paper with it, exactly as after a signature
+ * online (SIG-27). It was completed here on its own, and the paper was never
+ * told: a transit order whose signed copy was matched stayed Issued, and a
+ * delivery note was never Delivered.
+ */
+async function moveOn(client, { request, party, actor = {} }) {
+  if (!party) return { settled: false, completed: false };
+  const requestService = require("../signature_request/signature_request.service");
+  const on = await requestService.moveOn(client, { request, settled: party, actor, via: "WET" });
+  if (on.completed && !on.already) {
     try {
-      const requestService = require("../signature_request/signature_request.service");
       await requestService.generateCertificate(client, { id: request.request_id });
     } catch {
       /* @silent:storage — reconciliation is the legal act; the certificate is
          recoverable through POST /signature-requests/:id/certificate. */
     }
-    await audit(client, {
-      actorUserId: actor.user_id || null,
-      action: "document_signature.completed",
-      moduleKey: events.MODULE,
-      entityRef: request.entity_ref,
-      after: { request_id: request.request_id, via: "WET" },
-    });
   }
-
-  return { settled: true, completed: Boolean(completed) };
+  return { settled: true, ...on };
 }
 
 async function signerForWet(client, job, request) {
@@ -430,8 +422,11 @@ async function signerForWet(client, job, request) {
     const p = parties.find((x) => x.party_id === job.party_id);
     if (p) {
       return {
-        party: p.party_kind === "ISSUER" ? "ISSUER" : "EXTERNAL",
-        identity_source: p.source === "ON_FILE" ? "ON_FILE" : "OVERRIDE",
+        party: p.party_kind === "ISSUER" ? "INTERNAL" : "EXTERNAL",
+        // Nobody signed in to sign on paper: the name is stated, whoever it is. What
+        // the request says of the party (on file, or typed) is another list, and the
+        // database refused it here: no scan was ever matched (SIG-27).
+        identity_source: "DECLARED",
         signer_user_id: null,
         signer_name: p.full_name,
         signer_role: p.party_role,
@@ -449,7 +444,7 @@ async function signerForWet(client, job, request) {
   };
 }
 
-async function bind(client, { ingestId, printJobId, actor = {} }) {
+async function bind(client, { ingestId, printJobId, comments = null, notes = "Bound by operator after review.", actor = {} }) {
   const ingestRow = await repo.getIngest(client, ingestId);
   let job = await repo.getJob(client, printJobId);
   if (!ingestRow || !job) throw new AppError("NOT_FOUND", "Ingest row or print job not found", 404);
@@ -475,7 +470,8 @@ async function bind(client, { ingestId, printJobId, actor = {} }) {
     request,
     actor,
     matchStatus: "MANUAL",
-    matchNotes: "Bound by operator after review.",
+    matchNotes: notes,
+    comments,
     decodedCode: ingestRow.decoded_code || job.print_code,
   });
 }
@@ -532,5 +528,5 @@ async function printedRecord(client, { doc_type: docType, entity_ref: entityRef 
 
 module.exports = {
   issue, reprint, barcodeFor, markPrinted, ingest, decodeAndReconcile, bind, reject, queue,
-  unreconciledOffenders, printedRecord, presentJob, presentIngest,
+  unreconciledOffenders, printedRecord, presentJob, presentIngest, UPLOAD_TYPES,
 };

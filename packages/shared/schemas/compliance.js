@@ -10,7 +10,8 @@
  *                   documents (types from the list, or "Other", described),
  *                   by when, from which connected mailbox, to whom (a contact
  *                   on file or any address typed), and the words of the email.
- *   chase           Chase again, in the same conversation.
+ *   chase           Chase again: every field left out is the request's own, in
+ *                   the same conversation.
  *   approveReceived Approve a file that came back by email, with the fields
  *                   its document type is filed with (clientPortal.acceptDocument).
  *   sendBack        Send a file back, with the reason the party will read.
@@ -58,6 +59,13 @@ const documentRequest = z
 
 const chase = z
   .object({
+    connection_id: uuid.optional(),
+    to: z.array(email).min(1, "Add at least one recipient.").max(10).optional(),
+    cc: z.array(email).max(10).optional(),
+    bcc: z.array(email).max(10).optional(),
+    conversation_id: uuid.optional().nullable(),
+    // Only for a new email: a conversation has its own.
+    subject: blankToUndefined(z.string().trim().max(200)),
     intro: blankToUndefined(z.string().trim().max(4000)),
   })
   .strict();

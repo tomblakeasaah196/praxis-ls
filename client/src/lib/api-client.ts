@@ -21,6 +21,7 @@ import {
   TIMEOUT,
   reportFailure,
 } from "./fault-capture";
+import { noteSave } from "./typed-window";
 
 /**
  * Field name -> the message(s) that failed for it.
@@ -498,6 +499,7 @@ export async function apiPaged<T = unknown>(
     reportFailure(e, { where: "api-client" });
     throw e;
   }
+  if (method !== "GET") noteSave();
   // Endpoints wrap payloads as { data: ... }; unwrap when present.
   //
   // Envelope-aware: the ~25 action endpoints wrapped with withResult() speak
@@ -701,6 +703,7 @@ export async function apiWithProgress<T = unknown>(
       if (xhr.status >= 200 && xhr.status < 300) {
         reportReachable();
         onProgress?.(100);
+        noteSave();
         const data = (
           json && typeof json === "object" && "data" in json
             ? (json as { data: T }).data

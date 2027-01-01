@@ -13,6 +13,7 @@ import "@/features/account-opening/account-opening-i18n";
 import "@/features/portal/portal-i18n";
 import "@/features/quotation/quotation-i18n";
 import "@/features/sign/sign-i18n";
+import "@/components/signing/signing-i18n";
 import { caseInterpolated, caseLabel, isLabelKey, setLabelCase } from "./label-case";
 
 // The harness pins "As written" for component tests (src/test/setup.ts); the

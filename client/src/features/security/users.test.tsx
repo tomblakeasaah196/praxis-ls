@@ -19,16 +19,18 @@
  *     unique constraint, so a second account is otherwise one silent click.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
   apiClientMock,
   authContextMock,
+  pageOf,
   renderScreen,
 } from "@/test/screen-harness";
 
 const posts: { path: string; init?: { method?: string; body?: unknown } }[] = [];
+let created: Record<string, unknown> | null = null;
 
 vi.mock("@/lib/api-client", async () => {
   const base = await apiClientMock();
@@ -36,6 +38,7 @@ vi.mock("@/lib/api-client", async () => {
     ...base,
     tenant: (path: string, init?: { method?: string; body?: unknown }) => {
       if (init?.method) posts.push({ path, init });
+      if (created && path === "/users" && init?.method === "POST") return Promise.resolve(created);
       return base.tenant(path);
     },
   };
@@ -43,6 +46,7 @@ vi.mock("@/lib/api-client", async () => {
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { UsersPage } from "./users";
+import { rowOffers } from "@/test/register-row";
 
 const STAFF = [
   {
@@ -94,6 +98,7 @@ const openNew = async (u: ReturnType<typeof setup>) => {
 
 beforeEach(() => {
   posts.length = 0;
+  created = null;
   vi.clearAllMocks();
 });
 
@@ -191,6 +196,17 @@ describe("the employee picker", () => {
   });
 });
 
+/** What `/users/:id/access` answers for somebody with these roles and nothing else. */
+const accessOf = (user: Record<string, unknown>, roles: { role_id: string; name: string }[] = [], is_ceo = false) => ({
+  user, is_ceo, roles, personal_role_id: null, modules: [], capabilities: [], scopes: [],
+});
+/** Press the row: the person opens. */
+const openPerson = async (u: ReturnType<typeof setup>, name: string) => {
+  const { open } = await rowOffers(name);
+  await u.click(open);
+  await screen.findByRole("heading", { level: 1, name });
+};
+
 /*
  * USR-01 (owner, 10/12/2026): Edit User shows and saves the person's roles,
  * through the same PATCH /users/:id the Access page's Save Roles uses, and the
@@ -212,16 +228,16 @@ describe("Edit User carries the roles", () => {
         "/roles": ROLES,
         "/capabilities": [],
         "/users/u-marie": { ...MARIE, role_ids: ["r-fin"] },
+        "/users/u-marie/access": accessOf(MARIE, [{ role_id: "r-fin", name: "Finance" }]),
         "/users/u-boss": { ...BOSS, role_ids: ["r-ceo"] },
+        // The page's own reading does not say CEO here: the form must see it by itself.
+        "/users/u-boss/access": accessOf(BOSS, [{ role_id: "r-ceo", name: "CEO" }]),
       },
     });
   const openEdit = async (u: ReturnType<typeof setup>, name: string) => {
     renderEdit();
-    // The list draws a table row and a phone card for each person: use the row.
-    const row = (await screen.findAllByText(name))
-      .map((el) => el.closest("tr"))
-      .find(Boolean) as HTMLElement;
-    await u.click(within(row).getByRole("button", { name: /^Edit$/ }));
+    await openPerson(u, name);
+    await u.click(await screen.findByRole("button", { name: /^Edit$/ }));
     return dialog();
   };
 
@@ -261,9 +277,10 @@ describe("Edit User carries the roles", () => {
 });
 
 /*
- * D6 (owner, 15/12/2026, Control audit U-03): Remove. Behind the row's ⋮,
- * confirmed with what it does to THIS person, then DELETE /users/:id; the
- * server decides delete or archive. Archived people are listed under Archived.
+ * D6 (owner, 15/12/2026, Control audit U-03): Remove. Behind the three dots of
+ * the person's page, confirmed with what it does to THIS person, then DELETE
+ * /users/:id; the server decides delete or archive, and the list comes back.
+ * Archived people are listed under Archived.
  */
 describe("Remove a user", () => {
   const SIGNED_IN = { user_id: "u-marie", email: "marie@tenant.cm", full_name: "Marie NGO", status: "ACTIVE", last_login_at: "2026-12-01T09:00:00Z" };
@@ -271,7 +288,12 @@ describe("Remove a user", () => {
   const renderList = () =>
     renderScreen(<UsersPage />, {
       routes: {
-        "/users": (path: string) => [path.includes("archived=1") ? GONE : SIGNED_IN],
+        "/users": (path: string) =>
+          pageOf([path.includes("archived=1") ? GONE : SIGNED_IN], { all: 1, active: 1, suspended: 0, locked: 0, with_2fa: 0, new_email: 0, archived: 1 }),
+        "/users/u-marie": SIGNED_IN,
+        "/users/u-marie/access": accessOf(SIGNED_IN),
+        "/users/u-gone": GONE,
+        "/users/u-gone/access": accessOf(GONE),
         "/roles": [],
         "/users/employees": STAFF,
       },
@@ -280,25 +302,137 @@ describe("Remove a user", () => {
   it("says what happens to someone who has signed in, then removes them", async () => {
     const u = setup();
     renderList();
-    const row = (await screen.findAllByText("Marie NGO")).map((el) => el.closest("tr")).find(Boolean) as HTMLElement;
-    await u.click(within(row).getByRole("button", { name: "User Actions: Marie NGO" }));
+    await openPerson(u, "Marie NGO");
+    await u.click(await screen.findByRole("button", { name: "User Actions: Marie NGO" }));
     await u.click(await screen.findByRole("menuitem", { name: "Remove User" }));
     const confirm = await screen.findByRole("dialog", { name: /Remove Marie NGO/ });
     expect(within(confirm).getByText(/signed out and archived/i)).toBeInTheDocument();
     await u.click(within(confirm).getByRole("button", { name: "Remove User" }));
     expect(posts.some((p) => p.path === "/users/u-marie" && p.init?.method === "DELETE")).toBe(true);
+    // Nothing is left on that page to act on: the list again.
+    expect(await screen.findByRole("heading", { level: 1, name: "Users" })).toBeInTheDocument();
   });
 
   it("lists removed people under Archived, with Restore", async () => {
     const u = setup();
     renderList();
     await screen.findAllByText("Marie NGO");
-    await u.click(screen.getByRole("button", { name: "Archived" }));
+    await u.click(screen.getByRole("button", { name: "Archived: 1" }));
     const row = (await screen.findAllByText("Paul Parti")).map((el) => el.closest("tr")).find(Boolean) as HTMLElement;
     // Their status says what happened to them, not how it is stored (filmed 16/12/2026).
     expect(within(row).getByText("Archived")).toBeInTheDocument();
     expect(within(row).queryByText(/Suspended/i)).not.toBeInTheDocument();
-    await u.click(within(row).getByRole("button", { name: "Restore" }));
+    await openPerson(u, "Paul Parti");
+    // Restore is all there is to do to somebody who was removed.
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    await u.click(await screen.findByRole("button", { name: "Restore" }));
     expect(posts.some((p) => p.path === "/users/u-gone/restore" && p.init?.method === "POST")).toBe(true);
+  });
+});
+
+/*
+ * The rule of every list (owner, 31/12/2026): the row opens the person and
+ * carries no button, the totals filter it, and a new login opens.
+ */
+describe("the list of users", () => {
+  const MARIE = { user_id: "u-marie", email: "marie@tenant.cm", full_name: "Marie NGO", status: "ACTIVE", is_2fa_enabled: true, new_work_email: "marie@new.cm" };
+  const asked: string[] = [];
+  const renderList = (more: Record<string, unknown> = {}) =>
+    renderScreen(<UsersPage />, {
+      routes: {
+        "/users": (path: string) => {
+          asked.push(path);
+          return pageOf([MARIE], { all: 9, active: 6, suspended: 2, locked: 1, with_2fa: 4, new_email: 1, archived: 3 });
+        },
+        "/users/employees": STAFF,
+        "/roles": [{ role_id: "r-1", name: "Accountant" }],
+        "/users/u-marie": { ...MARIE, role_ids: [] },
+        "/users/u-marie/access": accessOf(MARIE),
+        ...more,
+      },
+    });
+  beforeEach(() => {
+    asked.length = 0;
+  });
+
+  it("opens the person from the row, which carries no button", async () => {
+    const u = setup();
+    renderList();
+    const { open, buttons } = await rowOffers("Marie NGO");
+    expect(buttons).toEqual([]);
+    await u.click(open);
+    expect(await screen.findByRole("heading", { level: 1, name: "Marie NGO" })).toBeInTheDocument();
+  });
+
+  it("filters by the total that is pressed, and lets go of it when it is pressed again", async () => {
+    const u = setup();
+    renderList();
+    for (const [total, word] of [
+      ["Active: 6", "status=ACTIVE"],
+      ["Suspended: 2", "status=SUSPENDED"],
+      ["Locked: 1", "status=LOCKED"],
+      ["2FA Enrolled: 4", "with_2fa=1"],
+      ["Archived: 3", "archived=1"],
+      ["Work Email Changed: 1", "new_email=1"],
+    ]) {
+      const tile = await screen.findByRole("button", { name: total });
+      await u.click(tile);
+      expect(tile).toHaveAttribute("aria-pressed", "true");
+      await waitFor(() => expect(asked.at(-1)).toContain(word));
+    }
+    await u.click(screen.getByRole("button", { name: "Work Email Changed: 1" }));
+    expect(screen.getByRole("button", { name: "Users: 9" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("has every action of the old row on the person's page", async () => {
+    const u = setup();
+    renderList();
+    await openPerson(u, "Marie NGO");
+    expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm New Email" })).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "User Actions: Marie NGO" }));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual([
+      "Send Invitation", "Set Password", "Reset Authenticator", "Remove User",
+    ]);
+    await u.click(screen.getByRole("menuitem", { name: "Send Invitation" }));
+    expect(posts).toEqual([{ path: "/users/u-marie/invite", init: { method: "POST", body: {} } }]);
+    expect(await screen.findByText("Invitation sent to marie@tenant.cm.")).toBeInTheDocument();
+  });
+
+  it("asks before it clears an authenticator", async () => {
+    const u = setup();
+    renderList();
+    await openPerson(u, "Marie NGO");
+    await u.click(await screen.findByRole("button", { name: "User Actions: Marie NGO" }));
+    await u.click(await screen.findByRole("menuitem", { name: "Reset Authenticator" }));
+    const ask = within(await screen.findByRole("dialog", { name: "Reset this authenticator?" }));
+    expect(posts).toEqual([]);
+    await u.click(ask.getByRole("button", { name: "Reset Authenticator" }));
+    expect(posts.map((p) => p.path)).toEqual(["/users/u-marie/2fa/reset"]);
+  });
+
+  it("keeps the roles pressed and not saved yet when something else on the page is written", async () => {
+    const u = setup();
+    renderList();
+    await openPerson(u, "Marie NGO");
+    await u.click(await screen.findByRole("button", { name: "Accountant" }));
+    await u.click(screen.getByRole("button", { name: "User Actions: Marie NGO" }));
+    await u.click(await screen.findByRole("menuitem", { name: "Reset Authenticator" }));
+    await u.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Reset Authenticator" }));
+    await screen.findByText("Authenticator reset for marie@tenant.cm.");
+    expect(screen.getByRole("button", { name: "Accountant" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Save Roles" })).toBeEnabled();
+  });
+
+  it("opens the person a new login was made for", async () => {
+    const u = setup();
+    created = { ...MARIE };
+    renderList();
+    await u.click(await screen.findByRole("button", { name: "New User" }));
+    await u.type(dialog().getByLabelText(/^Full Name/i), "Marie NGO");
+    await u.type(dialog().getByRole("textbox", { name: /^Email/i }), "marie@tenant.cm");
+    await u.click(dialog().getByRole("button", { name: "Create User" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Marie NGO" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

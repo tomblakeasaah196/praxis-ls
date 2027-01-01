@@ -270,6 +270,8 @@ async function dropUnstartedChain(client, { dossierId }) {
   return repo.dropChain(client, dossierId);
 }
 
+const alreadyHasChain = () => new AppError("ALREADY_INSTANTIATED", "This operations file already has milestones", 409);
+
 /**
  * Stamp the active template onto a dossier, with all three dates computed.
  *
@@ -282,7 +284,7 @@ async function dropUnstartedChain(client, { dossierId }) {
  * silently change weight or ownership underneath the file it is scheduling.
  */
 async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor = {} }) {
-  if ((await repo.existingInstances(client, dossierId)) > 0) throw new AppError("ALREADY_INSTANTIATED", "This operations file already has milestones", 409);
+  if ((await repo.existingInstances(client, dossierId)) > 0) throw alreadyHasChain();
   const tpl = await repo.activeTemplate(client, serviceTypeId);
   if (!tpl) throw new AppError("NO_TEMPLATE", "This service has no stages yet. Add them first.", 422);
   const stageRows = await repo.stages(client, tpl.milestone_template_id);
@@ -325,6 +327,11 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
 
   await client.query("BEGIN");
   try {
+    // The request that opens a file and the worker that hears of it both come
+    // here. The second waits for the first, then looks again: without it a file
+    // got every step twice.
+    await repo.holdFile(client, dossierId);
+    if ((await repo.existingInstances(client, dossierId)) > 0) throw alreadyHasChain();
     const out = [];
     for (const s of stageRows) {
       const first = s === stageRows[0];

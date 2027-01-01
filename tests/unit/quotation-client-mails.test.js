@@ -79,10 +79,19 @@ describe("the quotation's own email", () => {
     expect(mail).not.toMatch(/Dear|Quotation|Valid until|reply/);
   });
 
+  test("the window opens on the very words the email would say, and sent as they are they change nothing", () => {
+    for (const language of ["EN", "FR"]) {
+      const written = words.introduction(language);
+      expect(words.covering({ ...QUOTE, language, message: written })).toEqual(words.covering({ ...QUOTE, language }));
+    }
+    expect(words.introduction("EN")).toBe("Dear Sir or Madam,\n\nPlease find below the quotation we have prepared for you.");
+    expect(words.introduction("FR")).toBe("Madame, Monsieur,\n\nVeuillez trouver ci-dessous le devis que nous avons établi pour vous.");
+  });
+
   test("the sender's own words replace ours, and a greeting is never said twice", () => {
     const typed = words.covering({ ...QUOTE, language: "EN", message: "Please find our offer.\nThe rate holds until Friday." });
     expect(typed.lead).toEqual(["Dear Sir or Madam,", "Please find our offer.\nThe rate holds until Friday."]);
-    expect(words.covering({ ...QUOTE, language: "FR", message: "Bonjour Marie,\n\nVoici notre offre." }).lead).toEqual(["Bonjour Marie,", "Voici notre offre."]);
+    expect(words.covering({ ...QUOTE, language: "FR", message: "Bonjour Marie,\n\nVoici notre offre." }).lead).toEqual(["Bonjour Marie,\n\nVoici notre offre."]);
     expect(words.covering({ ...QUOTE, language: "EN", message: "Dear Ms Nguema, our offer is attached." }).lead).toHaveLength(1);
     // "Highlights" is not "Hi".
     expect(words.covering({ ...QUOTE, language: "EN", message: "Highlights of our offer below." }).lead).toHaveLength(2);

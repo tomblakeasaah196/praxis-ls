@@ -7,7 +7,7 @@
  */
 import i18n from "i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { axe } from "jest-axe";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -135,6 +135,7 @@ describe("a charge nobody has priced", () => {
     });
     await screen.findByLabelText(/^Coût unitaire, Haulage/);
     fireEvent.click(button("Soumettre pour approbation"));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Soumettre pour approbation" }));
     expect(await screen.findByText(/Pas encore de prix pour Surestaries \(40' High Cube\)\./)).toBeInTheDocument();
   });
 });

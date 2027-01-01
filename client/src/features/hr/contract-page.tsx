@@ -964,6 +964,7 @@ export function ContractPage() {
                           entityRef={api.contractSignRef(contractId)}
                           title={tr("Signature Requests")}
                           refreshKey={requestsKey}
+                          onChanged={() => void reloadAll()}
                         />
                       )}
                       {(status === "ISSUED" || status === "SIGNED") && can("edit") && c && (

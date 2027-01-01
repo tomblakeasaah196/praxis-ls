@@ -2,6 +2,7 @@
  * Costing API helpers — costing sheets, cost tracking (actuals), cash requests,
  * régie d'avance. Routes mirror src/modules/costing/*.
  */
+import type { PendingApproval } from "@/lib/approval-state";
 import type { SigningProof } from "@/lib/signing-proof";
 import { tenant, tenantDownload, uploadFile } from "./api-client";
 import { langParam } from "./i18n";
@@ -39,6 +40,8 @@ export type CostingLine = {
    *  demurrage invoice). On a débours it is part of the planned cost; on a
    *  service of ours we recover it, so it is cash to pay and no cost (16640). */
   upstream_vat_amount?: number | null;
+  /** The company recovers no VAT: this one is part of the cost (16642). */
+  vat_not_recovered?: boolean;
   /** 12768 — the rate a débours was priced at (default TVA_STD 19.25). The
    *  amount above is derived from it; NULL means the amount was typed by hand
    *  or the supplier bills none. */
@@ -176,15 +179,9 @@ export type Costing = {
   file?: CostingFile | null;
   /** ENG-04: a sheet priced for a request before any file names it here. */
   request?: CostingRequestSource | null;
-  /** E2E-02: the open approval task, when the sheet waits on one. `in_chain`
-   *  is a step of the Costing approval chain (decided from Approvals); false is
-   *  a decision taken on the sheet itself (no chain configured). */
-  approval?: {
-    approval_task_id: string;
-    in_chain: boolean;
-    role_name: string | null;
-    user_name: string | null;
-  } | null;
+  /** Whose answer it waits for, and whether the reader may give it: its approval,
+   *  its next version's, or a request to open it again. */
+  approval?: PendingApproval | null;
   /** ENG-04: the ask this sheet answers, if Operations price it from the queue. */
   costing_request?: {
     costing_request_id: string;
@@ -266,7 +263,17 @@ export type CostingNextVersion = Omit<CostingAmendment, "since_revision" | "appr
   requested_at: string;
   requested_by: string | null;
   total_ttc: number;
+  /** The sheet as approving the version would write it, each line with what
+   *  changes on it (CST-18): null when nothing does. */
+  lines: (CostingLine & { change: CostingLineChange | null })[];
+  totals: NonNullable<Costing["totals"]>;
+  /** The approved lines the version takes away. */
+  dropped: string[];
 };
+/** What the approver of a new version is told on a line: it is new, or what it was. */
+export type CostingLineChange =
+  | { kind: "ADDED" }
+  | { kind: "CHANGED"; was: { qty: number; unit_cost: number; amount: number; supplier_vat: number; is_disbursement: boolean } };
 
 export type CostingInput = {
   dossier_id: string;
@@ -1271,6 +1278,8 @@ export type CashRequestStatus =
 
 export type CashRequest = {
   cash_request_id: string;
+  /** Somebody else's to do: pay what this reader approved, approve what they asked for. */
+  barred?: "PAY" | "APPROVE" | null;
   /** 15570: the requester submitted what they spent, for Finance to check.
    *  Nothing posts until Finance confirms; cleared when Finance sends it back. */
   justification_submitted_at?: string | null;
@@ -1280,8 +1289,10 @@ export type CashRequest = {
   /** The cash advance this request was paid out as, if it was one. */
   regie_advance_id?: string | null;
   ref?: string | null;
+  /** Given at the final approval (owner, 31/12/2026); `requestName` says what it is called before. */
   doc_number?: string | null;
   dossier_id?: string | null;
+  dossier_ref?: string | null;
   costing_id?: string | null;
   status: string;
   total_budget?: number | null;

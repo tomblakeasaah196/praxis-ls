@@ -1,7 +1,7 @@
 /**
  * Sending a PDF to be compared with the certified copy a printed code names
- * (POST /v/:code/check). An XMLHttpRequest for the same reason intake-upload.ts
- * uses one: `fetch` reports no upload progress, and a copy with pictures in it
+ * (POST /v/:code/check). An XMLHttpRequest for the same
+ * reason post-with-progress.ts uses one: `fetch` reports no upload progress, and a copy with pictures in it
  * takes a while on a phone.
  *
  * The file goes as it is. A PDF saved again is what the check is about, so

@@ -17,6 +17,7 @@ type Lang = "fr" | "en";
 
 export type ConversationAnswer = {
   kind: "CONVERSATION";
+  language?: "fr" | "en";
   test_environment?: boolean;
   certificate: {
     number: string;

@@ -14,6 +14,8 @@
  *   3. THE VAT A SUPPLIER CHARGES ON A SERVICE OF OURS is money to pay and no
  *      cost: it is in the budget a payment request draws on, and in nothing else.
  *   4. A COSTING APPROVED BEFORE keeps its paper to the letter, and its seals.
+ *   5. A COMPANY THAT CHARGES NO VAT recovers none (16642): what its suppliers
+ *      charge is part of its cost, on every reading of 2.
  *
  * Everything happens inside one transaction that is rolled back. Runs only with
  * DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID, as CI's
@@ -244,15 +246,15 @@ d("our own VAT has left the costing (real Postgres)", () => {
     // [currency, quantity, price for one, the supplier's VAT]
     const cases = [["XAF", "3", "333.33", "192"], ["XAF", "2.5", "17.77", null], ["XAF", "1", "0", "0"], ["EUR", "3", "333.33", "192.5"], ["EUR", "2.5", "17.77", "0.01"]];
     for (const [currency, qty, cost, vat] of cases) {
-      for (const passedOn of [true, false]) {
+      for (const [passedOn, kept] of [[true, false], [false, false], [false, true]]) {
         const row = await one(
           `SELECT ${["net", "vat", "cost", "recoverable", "cash", "ttc"].map((key) => `(${costingRepo.LINE_AMOUNTS[key]})::float AS ${key}`).join(", ")}, cur.decimals
-             FROM (SELECT $1::numeric(18,4) AS qty, $2::numeric(18,2) AS unit_cost, $3::numeric(18,2) AS upstream_vat_amount, $4::boolean AS is_disbursement) cl
+             FROM (SELECT $1::numeric(18,4) AS qty, $2::numeric(18,2) AS unit_cost, $3::numeric(18,2) AS upstream_vat_amount, $4::boolean AS is_disbursement, $6::boolean AS vat_not_recovered) cl
              JOIN currency cur ON cur.code = $5`,
-          [qty, cost, vat, passedOn, currency],
+          [qty, cost, vat, passedOn, currency, kept],
         );
         const { decimals, ttc, ...said } = row;
-        const line = { qty, unit_cost: cost, upstream_vat_amount: vat, is_disbursement: passedOn };
+        const line = { qty, unit_cost: cost, upstream_vat_amount: vat, is_disbursement: passedOn, vat_not_recovered: kept };
         expect([line, said]).toEqual([line, rules.lineAmounts(line, decimals)]);
         expect(ttc).toBe(said.cash);
       }
@@ -332,5 +334,34 @@ d("our own VAT has left the costing (real Postgres)", () => {
     // One planned cost, and the paper as it was signed.
     expect(await row(file.id)).toMatchObject({ total_vat: 0, total_ttc: 400000, paper_totals: { total_ttc: 477000 } });
     expect(canonical.hash("COSTING", (await printed(file.id)).data)).toBe(sealed);
+  }));
+
+  test("a company that charges no VAT recovers none: its suppliers' VAT is part of its cost, on every reading", () => isolated(async () => {
+    const hired = { dictionary_item_id: truck, label: "Truck Hire", qty: 2, unit_cost: 40000, is_disbursement: false, upstream_vat_rate_percent: 19.25 };
+    const cash = { dictionary_item_id: port, label: "Port Charges", qty: 1, unit_cost: 100000, is_disbursement: true, upstream_vat_rate_percent: 19.25 };
+    const before = await approved([hired, cash]);
+    expect(totals(await costings.get(c, before.id))).toEqual({ ht: 180000, vat: 19250, cost: 199250, recovered: 15400, cash: 214650 });
+
+    await c.query("DELETE FROM entity_tax_registration WHERE entity_id = $1 AND tax_kind = 'VAT'", [ENTITY]);
+    await c.query("INSERT INTO entity_tax_registration (entity_id, tax_kind, regime, country_code, is_active) VALUES ($1, 'VAT', 'FRANCHISE', 'CM', true)", [ENTITY]);
+    const { id, dossierId } = await approved([hired, cash]);
+    const costing = await costings.get(c, id);
+    expect(totals(costing)).toEqual({ ht: 180000, vat: 34650, cost: 214650, recovered: 0, cash: 214650 });
+    expect(await one("SELECT total_vat::float8, total_ttc::float8, total_ttc_xaf::float8 FROM costing WHERE costing_id = $1", [id]))
+      .toEqual({ total_vat: 34650, total_ttc: 214650, total_ttc_xaf: 214650 });
+    expect(await tracking.approvedBudgetTotal(c, dossierId)).toBe(214650);
+    const budget = await costings.budget(c, id);
+    expect(budget.totals).toMatchObject({ cost: 214650, recoverable_vat: 0 });
+    const paperOf = (await printed(id)).html;
+    expect(paper.boxes(paperOf).find((b) => /^Total Planned Cost/.test(b.label))).toMatchObject({ value: "214 650" });
+    expect(paper.text(paperOf)).toContain("Supplier VAT in the Cost 34 650");
+    expect(paper.text(paperOf)).not.toMatch(/we recover|Cash budget/);
+
+    // A new version is weighed the same way, and becomes the costing it was approved as.
+    const version = require("../../src/modules/costing/costing/costing.version");
+    const next = await version.propose(c, { costingId: id, lines: [{ ...hired, qty: 3 }, cash], reason: "One more truck", actor });
+    expect(Number(next.total_ttc)).toBe(262350);
+    // What was approved while the company charged VAT stays as it was approved.
+    expect(totals(await costings.get(c, before.id))).toMatchObject({ cost: 199250, recovered: 15400 });
   }));
 });

@@ -48,10 +48,11 @@ import {
   type PersonAccess,
 } from "@/lib/access-api";
 import { AccessEditor } from "./access-editor";
-import { LiveUsersNotice, type Capability, type Role, type Session, type User, shell } from "./shared";
+import { LiveUsersNotice, statusTone, type Capability, type Role, type Session, type User, shell } from "./shared";
 import { SessionHistory } from "./session-history";
 import { WorkEmailNotice } from "./work-email";
-import { RoleChips } from "./role-chips";
+import { RoleChips, sameRoles } from "./role-chips";
+import { PersonActions } from "./person-actions";
 import { useSessionHistory } from "./use-session-history";
 import { authorityLabel } from "@/lib/rbac";
 import type { Picked } from "@/lib/picked";
@@ -130,12 +131,18 @@ export function PersonPage({
   const [scopes, setScopes] = React.useState<ScopeNode[]>([]);
   const sessions = useSessionHistory(seesSessions ? `/sessions/users/${userId}` : null);
 
+  // What the server last said they hold: roles pressed here and not saved yet
+  // are kept when something else on the page is written and read again.
+  const held = React.useRef<string[]>([]);
   const load = React.useCallback(() => {
     setLoadErr(null);
     fetchPersonAccess(userId)
       .then((p) => {
+        const ids = p.roles.map((r) => r.role_id);
+        const before = held.current;
+        held.current = ids;
         setData(p);
-        setRoleIds(p.roles.map((r) => r.role_id));
+        setRoleIds((now) => (sameRoles(now, before) ? ids : now));
       })
       .catch((e) => setLoadErr(errMsg(e)));
   }, [userId]);
@@ -152,8 +159,13 @@ export function PersonPage({
   if (!data) return <PageSkeleton rows={8} cols={2} />;
 
   const name = data.user.full_name || data.user.email;
-  const rolesDirty =
-    [...roleIds].sort().join() !== data.roles.map((r) => r.role_id).sort().join();
+  const rolesDirty = !sameRoles(roleIds, data.roles.map((r) => r.role_id));
+  /** Their login changed here: this page and the list both say it. */
+  const reread = () => {
+    onChanged();
+    login.reload();
+    load();
+  };
   const mayRoles = can("edit") && !self && !data.is_ceo;
   const mayExtras = can("approve") && !self && !data.is_ceo;
   const signing = new Set(
@@ -188,6 +200,8 @@ export function PersonPage({
       await copyPersonAccess(userId, copyFrom.id);
       toast.success(tr("Access copied."));
       setCopyFrom(null);
+      // The copy replaces their roles, the ones not saved here included.
+      setRoleIds(held.current);
       load();
     } catch (e) {
       toast.error(errMsg(e));
@@ -276,22 +290,48 @@ export function PersonPage({
         title={name}
         description={data.user.email}
         action={
-          <Button variant="outline" onClick={onBack}>
-            {tr("All Users")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={onBack}>
+              {tr("All Users")}
+            </Button>
+            {login.data && (
+              <PersonActions
+                user={login.data}
+                isCeo={data.is_ceo}
+                roles={roles}
+                onChanged={reread}
+                onGone={() => {
+                  onChanged();
+                  onBack();
+                }}
+              />
+            )}
+          </div>
         }
       />
       <HubTabs />
       <LiveUsersNotice className="mb-4" />
+      {login.data && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          {login.data.archived_at ? (
+            <Pill tone="mute">{tr("Archived")}</Pill>
+          ) : (
+            login.data.status && <Pill tone={statusTone(login.data.status)}>{enumLabel(login.data.status)}</Pill>
+          )}
+          {login.data.is_2fa_enabled ? <Pill tone="ok">{tr("2FA On")}</Pill> : <Pill tone="mute">{tr("2FA Off")}</Pill>}
+          <span>
+            {login.data.last_login_at
+              ? tv("Last signed in {{date}}", { date: dateTimeFmt(login.data.last_login_at) })
+              : tr("Never signed in")}
+          </span>
+        </div>
+      )}
+      {login.error && <ErrorState message={login.error} />}
       <div className="space-y-8">
         <WorkEmailNotice
           user={login.data ?? undefined}
           canAnswer={can("edit") && (!data.is_ceo || access.isCeo)}
-          onChanged={() => {
-            onChanged();
-            login.reload();
-            load();
-          }}
+          onChanged={reread}
         />
         {data.is_ceo ? (
           <Callout tone="info" title={tr("Always Full Access")}>

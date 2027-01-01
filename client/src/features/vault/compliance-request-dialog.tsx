@@ -23,6 +23,7 @@ import { answered, chooseConversation, useSender } from "@/components/mail/use-e
 import { conversationsPath } from "@/lib/mail-api-work";
 import { RecipientField } from "@/features/comms/inbox/composer/recipient-field";
 import { useResource, errMsg } from "@/lib/use-resource";
+import { fieldErrors } from "@/lib/zod-errors";
 import { tr, tv } from "@/lib/i18n";
 import { useFamilyLanguage } from "@/lib/paper-languages";
 import { serverWords } from "@/lib/server-words";
@@ -43,16 +44,6 @@ const split = (v: string) =>
     .split(/[,;\s]+/)
     .map((s) => s.trim())
     .filter(Boolean);
-
-/** First message per field from a Zod error, keyed by the field's top-level name. */
-function fieldErrors(issues: readonly { path: readonly PropertyKey[]; message: string }[]) {
-  const out: Record<string, string> = {};
-  for (const i of issues) {
-    const k = String(i.path[0] ?? "");
-    if (!out[k]) out[k] = i.message;
-  }
-  return out;
-}
 
 export function RequestDocumentsDialog({
   kind,
@@ -195,7 +186,7 @@ function RequestForm({
     };
     const parsed = compliance.documentRequest.safeParse(body);
     if (!parsed.success) {
-      setErrors(fieldErrors(parsed.error.issues));
+      setErrors(fieldErrors(parsed.error));
       return;
     }
     setErrors({});

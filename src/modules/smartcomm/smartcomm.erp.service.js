@@ -54,6 +54,7 @@
 
 const { AppError } = require("../../utils/errors");
 const { routeFrom, routeTo } = require("../operations/_shared/file-route");
+const unnumbered = require("../../shared/records/unnumbered-paper");
 const registry = require("../../services/search/registry");
 const recordSearch = require("../../services/search/search.service");
 
@@ -168,6 +169,22 @@ const card = ({ kind, id, ref, title, title_fr: titleFr, subtitle, status, amoun
 
 /** The same card from what the search says of a record. */
 const cardOf = (kind, item) => card({ ...item, kind, subtitle: item.sub });
+
+/** A purchase order, under the name it has everywhere until it is approved and numbered: "Purchase order for Acme". */
+const ORDERS = `
+  SELECT t.po_id AS id, t.doc_number, t.status, t.total_ttc, t.currency, t.created_at, s.name AS supplier_name,
+         ${unnumbered.nameOf("purchase_order")} AS called, ${unnumbered.nameOf("purchase_order", "fr")} AS called_fr
+    FROM purchase_order t
+    LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id`;
+const orderCard = (r) => card({
+  kind: "PURCHASE_ORDER", id: r.id,
+  // The reference is what somebody who may not open it still reads, so it never names the supplier.
+  ref: r.doc_number || "(draft)",
+  title: r.doc_number || r.called, title_fr: r.doc_number ? null : r.called_fr,
+  // Said once: the name of one with no number says who it is for.
+  subtitle: r.doc_number ? r.supplier_name : null, status: r.status,
+  amount: r.total_ttc, currency: r.currency, date: r.created_at,
+});
 
 /**
  * One entry per attachable record.
@@ -327,43 +344,14 @@ const REGISTRY = new Map(Object.entries({
   PURCHASE_ORDER: {
     async search(client, term, limit) {
       const { rows } = await client.query(
-        `SELECT p.po_id AS id, p.doc_number, p.status, p.total_ttc, p.created_at, s.name AS supplier_name
-           FROM purchase_order p
-           LEFT JOIN supplier_master s ON s.supplier_id = p.supplier_id
-          WHERE p.doc_number ILIKE $1 OR s.name ILIKE $1
-          ORDER BY p.created_at DESC
-          LIMIT $2`,
+        `${ORDERS} WHERE t.doc_number ILIKE $1 OR s.name ILIKE $1 ORDER BY t.created_at DESC LIMIT $2`,
         [term, limit],
       );
-      return rows.map((r) => ({
-        row: r,
-        card: card({
-          kind: "PURCHASE_ORDER", id: r.id, ref: r.doc_number || "(draft)",
-          title: r.doc_number || "Draft purchase order",
-          subtitle: r.supplier_name, status: r.status,
-          amount: r.total_ttc, currency: null, date: r.created_at,
-        }),
-      }));
+      return rows.map((r) => ({ row: r, card: orderCard(r) }));
     },
     async get(client, id) {
-      const { rows } = await client.query(
-        `SELECT p.po_id AS id, p.doc_number, p.status, p.total_ttc, p.created_at, s.name AS supplier_name
-           FROM purchase_order p
-           LEFT JOIN supplier_master s ON s.supplier_id = p.supplier_id
-          WHERE p.po_id = $1`,
-        [id],
-      );
-      const r = rows[0];
-      if (!r) return null;
-      return {
-        row: r,
-        card: card({
-          kind: "PURCHASE_ORDER", id: r.id, ref: r.doc_number || "(draft)",
-          title: r.doc_number || "Draft purchase order",
-          subtitle: r.supplier_name, status: r.status,
-          amount: r.total_ttc, currency: null, date: r.created_at,
-        }),
-      };
+      const { rows } = await client.query(`${ORDERS} WHERE t.po_id = $1`, [id]);
+      return rows[0] ? { row: rows[0], card: orderCard(rows[0]) } : null;
     },
   },
 

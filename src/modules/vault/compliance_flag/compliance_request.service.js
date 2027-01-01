@@ -53,6 +53,7 @@ const { atomically } = require("../../../shared/db/tx");
 const decisions = require("../../../services/workflow/decisions");
 const { clientPortal } = require("@praxis/shared");
 const { logger } = require("../../../config/logger");
+const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 
 const outbox = () => require("../../mail/mail/outbox.service");
 const mailRepo = () => require("../../mail/mail/mail.repo");
@@ -124,6 +125,15 @@ async function closeIfDone(c, requestId) {
   if (!(await outstanding(c, req)).names.length) await repo.closeRequest(c, requestId);
 }
 
+/** Its contacts with an email, and the address on its own record. */
+async function peopleOf(c, kind, partyId, party) {
+  const people = await repo.contacts(c, kind, partyId);
+  if (party.email && !people.some((p) => String(p.email).toLowerCase() === String(party.email).toLowerCase())) {
+    people.push({ contact_id: null, name: partyName(party), title: null, email: party.email, is_primary: people.length === 0, language: null });
+  }
+  return people;
+}
+
 /**
  * What the Request dialog opens with: every document type this party can be
  * asked for, the ones in question first (`problem` says what is wrong; one
@@ -150,10 +160,7 @@ async function options(c, { kind, partyId }) {
       on_file: d ? { until: d.expires_on || null, verified: d.verification_status === "VERIFIED" } : null,
     };
   };
-  const people = await repo.contacts(c, kind, partyId);
-  if (party.email && !people.some((p) => String(p.email).toLowerCase() === String(party.email).toLowerCase())) {
-    people.push({ contact_id: null, name: partyName(party), title: null, email: party.email, is_primary: people.length === 0, language: null });
-  }
+  const people = await peopleOf(c, kind, partyId, party);
   const only = await paperLanguage().fixedInFamily(c, "BUSINESS");
   const language = mail.lang(only || party.preferred_language || (people[0] && people[0].language));
   return {
@@ -316,29 +323,102 @@ async function request(db, { kind, partyId, input: asked, actor, env, slug }) {
 }
 
 /**
- * Chase again, in the same conversation, for what is still outstanding.
+ * Once a day for a request, whoever presses (MAI-41, 31/12/2026): counted from
+ * the last email that left about it, the request itself included.
+ */
+const CHASE_EVERY_HOURS = 24;
+
+/** The moment a request may be chased again, or null when it may be now. */
+function nextChaseAt(last, now = new Date()) {
+  if (!last) return null;
+  const at = new Date(new Date(last).getTime() + CHASE_EVERY_HOURS * 3600000);
+  return at > now ? at : null;
+}
+
+/** 409, with the day it can be done again. */
+async function chasedRecently(c, last) {
+  const timeZone = await timezoneOf(c);
+  const moment = (at) => new Intl.DateTimeFormat("en-GB", {
+    timeZone, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(new Date(at)).replace(",", "");
+  return new AppError(
+    "CHASED_RECENTLY",
+    `They were last written to about this on ${moment(last)}. You can chase them again from ${moment(nextChaseAt(last))}.`,
+    409,
+  );
+}
+
+/** A request that can be chased, and what is still outstanding on it. */
+async function toChase(c, requestId) {
+  const req = await repo.requestById(c, requestId);
+  if (!req || req.status === "CLOSED") throw new AppError("NOT_FOUND", "That request is closed", 404);
+  if (nextChaseAt(req.last_sent_at)) throw await chasedRecently(c, req.last_sent_at);
+  const { names } = await outstanding(c, req);
+  if (!names.length) throw new AppError("NOTHING_OUTSTANDING", "Everything this request asked for is on file", 409);
+  return { req, names };
+}
+
+/**
+ * What the Chase Again window opens with (MAI-40): the request's own people,
+ * mailbox and conversation, and the words, ready to send. A mailbox this person
+ * may not send from is not proposed: they write from their own.
+ */
+async function chaseOptions(db, { requestId, actor }) {
+  const { req, names, contacts } = await db.tenantDb(async (c) => {
+    const found = await toChase(c, requestId);
+    const party = await loadParty(c, found.req.party_kind, found.req.party_id);
+    return { ...found, contacts: await peopleOf(c, found.req.party_kind, found.req.party_id, party) };
+  });
+  const { boxes, conversation } = await db.identityDb(async (c) => {
+    const thread = await repo.sentThread(c, req.message_ids);
+    return {
+      boxes: await senderMailboxes(c, actor),
+      conversation: thread ? await conversations().one(c, { actor, conversationId: thread.email_thread_id }) : null,
+    };
+  });
+  const own = [boxes.find((m) => m.email_connection_id === req.email_connection_id), boxes.find((m) => m.is_default), boxes[0]].find(Boolean);
+  return {
+    request_id: requestId, party: { kind: req.party_kind, party_id: req.party_id },
+    documents: names, to: req.to_addresses || [], cc: req.cc_addresses || [], contacts,
+    mailboxes: boxes, mailbox: own ? own.email_connection_id : null, conversation,
+    subject: mail.reSubject(req.subject), message: mail.defaultChase(req.language),
+  };
+}
+
+/**
+ * Chase again for what is still outstanding: in the same conversation and to the
+ * same people, or as the window says.
  *
  * Nothing is written before the queue here (the request already exists), so
  * the order is check, queue, record; a record that fails takes the queued
  * chase back, so a retry does not send the client two.
  */
 async function chase(db, { requestId, input = {}, actor, env, slug }) {
+  // Asked first, as for a request: a conversation that is not theirs sends nothing.
+  const into = input.conversation_id
+    ? await db.identityDb((c) => conversations().open(c, { actor, conversationId: input.conversation_id, connectionId: input.connection_id }))
+    : null;
   const plan = await db.tenantDb(async (c) => {
-    const req = await repo.requestById(c, requestId);
-    if (!req || req.status === "CLOSED") throw new AppError("NOT_FOUND", "That request is closed", 404);
-    if (!req.email_connection_id) throw new AppError("NO_MAILBOX", "The mailbox this request was sent from is no longer connected", 409);
-    const { names } = await outstanding(c, req);
-    if (!names.length) throw new AppError("NOTHING_OUTSTANDING", "Everything this request asked for is on file", 409);
+    const { req, names } = await toChase(c, requestId);
+    const connectionId = (into && into.connectionId) || input.connection_id || req.email_connection_id;
+    if (!connectionId) throw new AppError("NO_MAILBOX", "The mailbox this request was sent from is no longer connected", 409);
     const portal = req.party_kind === "client" && (await repo.clientHasPortalUsers(c, req.party_id));
-    return { req, email: mail.chaseEmail({ subject: req.subject, documents: names, language: req.language, intro: input.intro, portal }) };
+    const email = mail.chaseEmail({ subject: req.subject, documents: names, language: req.language, intro: input.intro, portal });
+    const subject = into ? into.subject : input.subject;
+    return {
+      req, connectionId, email: subject ? { ...email, subject } : email,
+      // From its own mailbox and under its own subject it answers the request.
+      reply: !into && !input.subject && connectionId === req.email_connection_id ? { messageIds: req.message_ids } : null,
+    };
   });
   const queued = await db.identityDb((c) => queueEmail(c, actor, {
-    connectionId: plan.req.email_connection_id, to: plan.req.to_addresses, cc: plan.req.cc_addresses, email: plan.email, env, slug,
-    reply: { messageIds: plan.req.message_ids }, sendPoint: "compliance.chase",
+    connectionId: plan.connectionId, to: input.to || plan.req.to_addresses, cc: input.cc || plan.req.cc_addresses, bcc: into ? [] : input.bcc,
+    email: plan.email, env, slug, reply: plan.reply, conversationId: input.conversation_id, sendPoint: "compliance.chase",
   }));
   try {
     return await db.tenantDb((c) => atomically(c, async () => {
-      if (queued.message_id_header) await repo.addSent(c, requestId, { messageId: queued.message_id_header, chase: true });
+      const first = await repo.addSent(c, requestId, { messageId: queued.message_id_header || null, chase: true, after: plan.req.chase_count });
+      if (!first) throw await chasedRecently(c, new Date());
       await audit(c, { actorUserId: actor.user_id || null, action: "compliance.documents_chased", moduleKey: events.MODULE, entityRef: plan.req.entity_ref, after: { request_id: requestId } });
       return { request_id: requestId, release_at: queued.release_at, undo_seconds: queued.undo_seconds, test_mode: !!queued.test_mode };
     }));
@@ -425,4 +505,7 @@ async function sendBack(db, { receivedId, input, actor, env, slug }) {
   }
 }
 
-module.exports = { options, outstanding, senderMailboxes, prepareRequest, saveRequest, recordRequest, request, chase, approve, sendBack, closeIfDone };
+module.exports = {
+  options, outstanding, senderMailboxes, prepareRequest, saveRequest, recordRequest, request,
+  chaseOptions, chase, nextChaseAt, approve, sendBack, closeIfDone,
+};

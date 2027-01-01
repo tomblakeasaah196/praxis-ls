@@ -291,22 +291,20 @@ describe("E2E-02: Submit for Approval, straight into the chain", () => {
     render();
     await screen.findByText("CST-2026-0050");
     await user.click(screen.getByRole("button", { name: "Submit for Approval" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Submit for Approval" }));
     expect(await screen.findByText("Submitted for approval")).toBeInTheDocument();
     const post = rec.calls.find((c) => c.path === `/costings/${ID}/status`);
     expect(post?.opts?.body).toEqual({ to: "SUBMIT_APPROVAL" });
   });
 
-  it("in the chain, it says whom it waits on and links to Approvals, with no Approve button", async () => {
+  it("in the chain, it says whom it waits on, and offers no answer to somebody else", async () => {
     render({
       ...SHEET,
       status: "SUBMITTED_FOR_APPROVAL",
-      approval: { approval_task_id: "t-9", in_chain: true, role_name: "CEO", user_name: null },
+      approval: { approval_task_id: "t-9", decision: "approve", waits_for: "CEO", may_decide: false, can_override: false },
     });
-    expect(await screen.findAllByText("Waiting for CEO approval")).not.toHaveLength(0);
-    expect(screen.getByRole("link", { name: "Open in Approvals" })).toHaveAttribute(
-      "href",
-      "/control/approvals?focus=t-9",
-    );
+    expect(await screen.findByText("Waiting for approval: CEO. It is locked while they decide.")).toBeVisible();
+    expect(screen.queryByRole("link", { name: /Approvals/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Create quotation/i })).not.toBeInTheDocument();
   });
@@ -315,7 +313,7 @@ describe("E2E-02: Submit for Approval, straight into the chain", () => {
     render({
       ...SHEET,
       status: "SUBMITTED_FOR_APPROVAL",
-      approval: { approval_task_id: "t-9", in_chain: false, role_name: null, user_name: null },
+      approval: { approval_task_id: "t-9", decision: "approve", on_record: true, waits_for: null, may_decide: false, can_override: false },
     });
     expect(await screen.findByRole("button", { name: "Approve" })).toBeInTheDocument();
     expect(screen.getAllByText("Waiting for approval").length).toBeGreaterThan(0);

@@ -1,7 +1,7 @@
-// search:none — outbound orders are worked from the Outbound queue by date and client.
 "use strict";
 const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { pageOf } = require("../../../shared/records/record-paper");
 const service = require("./outbound.service");
 
 const actor = (req) => req.user || { user_id: null };
@@ -9,6 +9,7 @@ const base = makeController(service, "Outbound order");
 
 module.exports = {
   ...base,
+  get: pageOf(service.read, null, "Outbound order"),
   setStatus: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, status: req.body.status, actor: actor(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Outbound order not found", 404);

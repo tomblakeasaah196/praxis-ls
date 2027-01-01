@@ -88,7 +88,7 @@ describe("the costing sheet", () => {
   });
 
   it("asks why before it sends one back, and the reason goes with it", async () => {
-    sheet({ status: "SUBMITTED_FOR_APPROVAL", correctable: false, sent_back: null, returns: [], approval: { approval_task_id: "t-9", in_chain: false } });
+    sheet({ status: "SUBMITTED_FOR_APPROVAL", correctable: false, sent_back: null, returns: [], approval: { approval_task_id: "t-9", on_record: true, waits_for: null, may_decide: false, can_override: false } });
     fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
     const ask = await screen.findByRole("dialog");
     expect(ask).toHaveTextContent("They read your reason, correct it and submit it again.");

@@ -193,13 +193,14 @@ function BilledCell({ line, index, dossierId, onCharge, onWrite }: {
 }
 
 /** Correcting a draft: read as it is stored, then the same form. */
-export function EditSupplierInvoice({ bill, onClose, onSaved }: {
-  bill: api.SupplierInvoice;
+export function EditSupplierInvoice({ id, sentBack, onClose, onSaved }: {
+  id: string;
+  /** Why its approver sent it back. */
+  sentBack?: string | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const id = bill.supplier_invoice_id;
-  const [stored, setStored] = React.useState<api.StoredSupplierInvoice | null>(null);
+  const [stored, setStored] = React.useState<api.SupplierInvoiceRecord | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   React.useEffect(() => {
     let live = true;
@@ -216,7 +217,7 @@ export function EditSupplierInvoice({ bill, onClose, onSaved }: {
     return (
       <SupplierInvoiceForm
         stored={stored}
-        sentBack={bill.approval?.refused_because}
+        sentBack={sentBack}
         onClose={onClose}
         onSaved={onSaved}
       />
@@ -231,11 +232,11 @@ export function EditSupplierInvoice({ bill, onClose, onSaved }: {
 
 export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
   /** The draft to correct. Left out, a new one is entered. */
-  stored?: api.StoredSupplierInvoice;
+  stored?: Omit<api.StoredSupplierInvoice, "approval">;
   /** Why its approver sent it back. */
   sentBack?: string | null;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved: api.SupplierInvoice) => void;
 }) {
   const [ccy, setCcy] = React.useState(stored?.currency ?? CCY);
   const [order, setOrder] = React.useState<api.OrderToBill | null>(stored?.order ?? null);
@@ -358,23 +359,24 @@ export function SupplierInvoiceForm({ stored, sentBack, onClose, onSaved }: {
       })),
     };
     try {
+      let saved: api.SupplierInvoice;
       if (stored) {
-        await api.updateSupplierInvoice(stored.supplier_invoice_id, {
+        saved = await api.updateSupplierInvoice(stored.supplier_invoice_id, {
           ...said,
           dossier_id: f.dossier_id || null,
           supplier_ref: f.supplier_ref || null,
           due_on: f.due_on || null,
         });
       } else {
-        await api.createSupplierInvoice({
+        saved = await api.createSupplierInvoice({
           ...said,
           dossier_id: f.dossier_id || undefined,
           supplier_ref: f.supplier_ref || undefined,
           due_on: f.due_on || undefined,
         });
       }
-      onSaved();
       onClose();
+      onSaved(saved);
     } catch (err) {
       if (err instanceof ApiError && err.code === "BILL_NUMBER_ALIKE" && !acceptAlike) {
         const { entered, invoice_date: day, other_year: otherYear } = err.details as api.AlikeNumber;

@@ -45,7 +45,7 @@ d("loans: due soon, overdrafts and accounts (real Postgres)", () => {
     expect(mine(await agenda(60), id)).toHaveLength(5);
     // Asked for, a late payment is still late.
     await t.loans.ask(t.c, { id, data: { line_id: (await get(id)).schedule[0].debt_schedule_line_id, everything: false, amount: null, fees: null, on: null }, actor: t.clerk });
-    expect((await agenda(30)).rows.find((r) => r.debt_engagement_id === id)).toMatchObject({ late: true, status: "ASKED", request_number: expect.any(String) });
+    expect((await agenda(30)).rows.find((r) => r.debt_engagement_id === id)).toMatchObject({ late: true, status: "ASKED", cash_request_id: expect.any(String), request_number: null });
   }));
 
   test("an account that will not hold what its loans take is named, with what is missing", isolated(async () => {

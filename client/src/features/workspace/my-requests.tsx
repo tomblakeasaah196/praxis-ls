@@ -17,7 +17,7 @@
  * The request form, its worksheet and lines, the justification and the cash
  * advance detail are Finance's own components, handed the `MY_REQUESTS` and
  * `MY_ADVANCES` ports from `costing-api.ts`; the purchase form is
- * Procurement's, handed `createMyPurchaseRequest`. What differs is the routes
+ * Procurement's, handed `createMyPurchaseRequest` and `updateMyPurchaseRequest`. What differs is the routes
  * they call and the steps they offer (a requester submits and reopens; Finance
  * validates, approves and pays), not the screens.
  */
@@ -32,7 +32,8 @@ import { pageUrl, useMorePages } from "@/lib/use-more-pages";
 import { money, num, dateFmt } from "@/lib/format";
 import { heldTotal } from "@/lib/held-total";
 import { Button } from "@/components/ui/button";
-import { Pill, type Tone } from "@/components/ui/pill";
+import { RefusalCallout } from "@/components/refusal-callout";
+import { Pill } from "@/components/ui/pill";
 import { Modal } from "@/components/ui/modal";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -47,10 +48,10 @@ import * as api from "@/lib/costing-api";
 import * as procurement from "@/lib/procurement-api";
 import { CashRequestForm } from "@/features/costing/cash-request-form";
 import { CashRequest360Modal } from "@/features/costing/cash-request-360";
-import { statusLabel, statusTone } from "@/features/costing/cash-request-model";
+import { requestName, statusLabel, statusTone } from "@/features/costing/cash-request-model";
 import { RegieDetail, WindowPill } from "@/features/costing/regie-detail";
-import { PrForm } from "@/features/procurement/purchase-requests";
-import { prStanding } from "@/features/procurement/purchase-request-model";
+import { PrForm } from "@/features/procurement/purchase-request-form";
+import { prStanding, requestTitle, requestTone } from "@/features/procurement/purchase-request-model";
 
 /* ── the tabs ─────────────────────────────────────────────────────────────── */
 
@@ -65,8 +66,6 @@ type PaymentView = (typeof PAYMENT_TABS)[number];
 const VIEW_PARAM = "view";
 const VIEW_LABEL: Record<PaymentView, string> = { requests: "Requests", advances: "Cash Advances" };
 
-const prTone = (s: string): Tone =>
-  s === "APPROVED" || s === "ORDERED" ? "ok" : s === "REJECTED" ? "bad" : s === "SUBMITTED" ? "warn" : "mute";
 const n = (v: unknown) => (v == null ? 0 : Number(v));
 
 /* ── Payment › Requests ───────────────────────────────────────────────────── */
@@ -86,7 +85,7 @@ function PaymentRequests() {
     {
       key: "ref",
       label: tr("Reference"),
-      render: (r) => <span className="num">{r.doc_number || tr("Not yet numbered")}</span>,
+      render: (r) => <span className="num">{requestName(r)}</span>,
     },
     {
       key: "for",
@@ -146,7 +145,7 @@ function PaymentRequests() {
       {open && (
         <CashRequest360Modal
           id={open.cash_request_id}
-          reference={open.doc_number}
+          reference={requestName(open)}
           port={api.MY_REQUESTS}
           onClose={() => setOpen(null)}
           onChanged={reload}
@@ -225,6 +224,7 @@ function PurchaseDetail({
   const toast = useToast();
   const [confirm, confirmUi] = useConfirm();
   const [busy, setBusy] = React.useState(false);
+  const [editing, setEditing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const lines = pr?.lines || [];
   const total = lines.reduce((s, l) => s + n(l.qty) * n(l.unit_price), 0);
@@ -255,7 +255,7 @@ function PurchaseDetail({
       open
       size="wide"
       onClose={onClose}
-      title={pr?.ref || tr("Purchase Request")}
+      title={pr ? requestTitle(pr) : tr("Purchase Request")}
     >
       {res.error ? (
         <ErrorState message={res.error} />
@@ -264,9 +264,10 @@ function PurchaseDetail({
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={prTone(pr.status)}>{prStanding(pr)}</Pill>
+            <Pill tone={requestTone(pr)}>{prStanding(pr)}</Pill>
             {pr.department && <span className="text-sm text-muted-foreground">{pr.department}</span>}
           </div>
+          <RefusalCallout refusal={pr.refusal} />
           {pr.justification && <p className="text-sm text-foreground">{pr.justification}</p>}
           {lines.length === 0 ? (
             <EmptyState title={tr("No items")} />
@@ -300,13 +301,27 @@ function PurchaseDetail({
           )}
           {error && <ErrorState message={error} />}
           {pr.status === "DRAFT" && (
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                {tr("Edit")}
+              </Button>
               <Button loading={busy} onClick={submit}>
                 {tr("Submit")}
               </Button>
             </div>
           )}
         </div>
+      )}
+      {editing && pr && (
+        <PrForm
+          request={pr}
+          save={(body) => procurement.updateMyPurchaseRequest(id, body)}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            res.reload();
+            onChanged();
+          }}
+        />
       )}
       {confirmUi}
     </Modal>
@@ -337,7 +352,7 @@ function PurchaseRequests() {
     {
       key: "status",
       label: tr("Status"),
-      render: (r) => <Pill tone={prTone(r.status)}>{prStanding(r)}</Pill>,
+      render: (r) => <Pill tone={requestTone(r)}>{prStanding(r)}</Pill>,
     },
     { key: "created", label: tr("Raised"), render: (r) => dateFmt(r.created_at) },
   ];
@@ -362,7 +377,7 @@ function PurchaseRequests() {
       <LoadMore pages={mine} />
       {creating && (
         <PrForm
-          create={procurement.createMyPurchaseRequest}
+          save={procurement.createMyPurchaseRequest}
           onClose={() => setCreating(false)}
           onSaved={(id) => {
             list.reload();

@@ -237,7 +237,7 @@ function bell({ alert, lang, tz, now }) {
   const which = (t.card.line ? [t.card.line] : [reference, client, shown.includes(person) ? person : ""])
     .concat(planned && planned.kind === "when" ? [heroLine(planned)] : [])
     .concat(amount && digits(shown).includes(digits(amount)) ? [amount] : [])
-    .filter((v, i, all) => has(v) && !already.includes(v) && all.indexOf(v) === i);
+    .filter((v, i, all) => has(v) && !already.includes(v) && !all.slice(0, i).some((said) => has(said) && said.includes(v)));
   const wrote = t.quoted && shown.includes(flat(t.quoted).slice(0, 40)) ? t.quoted : "";
   const body = [which.length ? ended(which.join(", ")) : "", t.sentence, wrote].filter(has).join(" ");
   return { title: t.heading, body: body ? clamp(body, 500) : null };

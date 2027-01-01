@@ -37,16 +37,24 @@ export function CurrencySelect({
   /** Shown as the empty option. Omit `allowEmpty` to make the field required-ish. */
   placeholder = tr("Choose a currency"),
   allowEmpty = true,
+  disabled = false,
   id,
   "aria-label": ariaLabel,
+  "aria-describedby": describedBy,
+  "aria-invalid": invalid,
   className,
 }: {
   value: string;
   onChange: (code: string) => void;
   placeholder?: string;
   allowEmpty?: boolean;
+  /** Read, not chosen: a record that is locked, or a reader who may not change it. */
+  disabled?: boolean;
   id?: string;
   "aria-label"?: string;
+  /** From `<Field>`: what is wrong with the choice, and where it is said. */
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
   className?: string;
 }) {
   const currencies = useResource(() => listCurrencies(), []);
@@ -73,8 +81,10 @@ export function CurrencySelect({
   return (
     <Select
       id={id}
+      disabled={disabled}
       aria-label={ariaLabel}
-      aria-invalid={failed || undefined}
+      aria-describedby={describedBy}
+      aria-invalid={failed || invalid || undefined}
       title={failed ? String(currencies.error) : undefined}
       className={className}
       value={current}

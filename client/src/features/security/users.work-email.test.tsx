@@ -37,6 +37,7 @@ vi.mock("@/lib/route-access", async (orig) => ({
 }));
 
 import { UsersPage } from "./users";
+import { rowOffers } from "@/test/register-row";
 
 const LINKED = {
   user_id: "u-ada", email: "ada@old.test", full_name: "Ada Second", status: "ACTIVE", employee_id: "e-ada",
@@ -45,22 +46,33 @@ const LINKED = {
 const DESK = { user_id: "u-desk", email: "desk@co.test", full_name: "Operations Desk", status: "ACTIVE", employee_id: null };
 const STAFF = [{ employee_id: "e-ada", full_name: "Ada Second", staff_no: "EMP-001", email: "ada@new.test", status: "ACTIVE", has_account: true }];
 
+const accessOf = (user: Record<string, unknown>) => ({
+  user, is_ceo: false, roles: [], personal_role_id: null, modules: [], capabilities: [], scopes: [],
+});
+
 const render = () =>
   renderScreen(<UsersPage />, {
     routes: {
       // The server filters the list, and counts who is waiting whatever the filter.
       "/users": (path: string) =>
-        pageOf(path.includes("new_email=1") ? [LINKED] : [LINKED, DESK], { people: 2, active: 2, with_2fa: 0, new_email: 1 }),
+        pageOf(path.includes("new_email=1") ? [LINKED] : [LINKED, DESK], { all: 2, active: 2, suspended: 0, locked: 0, with_2fa: 0, new_email: 1, archived: 0 }),
       "/users/employees": STAFF,
       "/roles": [],
       "/capabilities": [],
       "/users/u-ada": { ...LINKED, role_ids: [] },
+      "/users/u-ada/access": accessOf(LINKED),
       "/users/u-desk": { ...DESK, role_ids: [] },
+      "/users/u-desk/access": accessOf(DESK),
     },
   });
 const rowOf = async (name: string) =>
   (await screen.findAllByText(name)).map((el) => el.closest("tr")).find(Boolean) as HTMLElement;
 const setup = () => userEvent.setup({ delay: null });
+/** Press the row: the person opens, and the answer is given there. */
+const openPerson = async (u: ReturnType<typeof setup>, name: string) => {
+  await u.click((await rowOffers(name)).open);
+  await screen.findByRole("heading", { level: 1, name });
+};
 
 beforeEach(() => {
   posts.length = 0;
@@ -82,7 +94,8 @@ describe("a work email HR changed (PPL-02)", () => {
   it("shows both addresses, and sends the one that was read", async () => {
     const u = setup();
     render();
-    await u.click(within(await rowOf("Ada Second")).getByRole("button", { name: "Confirm New Email" }));
+    await openPerson(u, "Ada Second");
+    await u.click(await screen.findByRole("button", { name: "Confirm New Email" }));
     const d = within(await screen.findByRole("dialog", { name: /Work Email Changed/ }));
     expect(d.getByText("ada@old.test")).toBeInTheDocument();
     expect(d.getByText("ada@new.test")).toBeInTheDocument();
@@ -94,7 +107,8 @@ describe("a work email HR changed (PPL-02)", () => {
   it("can keep the one in use instead", async () => {
     const u = setup();
     render();
-    await u.click(within(await rowOf("Ada Second")).getByRole("button", { name: "Confirm New Email" }));
+    await openPerson(u, "Ada Second");
+    await u.click(await screen.findByRole("button", { name: "Confirm New Email" }));
     const d = within(await screen.findByRole("dialog", { name: /Work Email Changed/ }));
     await u.click(d.getByRole("button", { name: "Keep the Current Email" }));
     expect(posts[0].init?.body).toEqual({ email: "ada@new.test", use: false });
@@ -105,7 +119,8 @@ describe("a work email HR changed (PPL-02)", () => {
     refusal = new ApiError("EMAIL_TAKEN", "Another login already uses ada@new.test. Change that one first.", 409);
     const u = setup();
     render();
-    await u.click(within(await rowOf("Ada Second")).getByRole("button", { name: "Confirm New Email" }));
+    await openPerson(u, "Ada Second");
+    await u.click(await screen.findByRole("button", { name: "Confirm New Email" }));
     const d = within(await screen.findByRole("dialog", { name: /Work Email Changed/ }));
     await u.click(d.getByRole("button", { name: "Use the New Email" }));
     expect(await d.findByText(/Another login already uses/)).toBeInTheDocument();
@@ -113,17 +128,20 @@ describe("a work email HR changed (PPL-02)", () => {
 
   it("offers no answer to somebody who can only read Users", async () => {
     mockCan = false;
+    const u = setup();
     render();
-    const ada = await rowOf("Ada Second");
-    expect(within(ada).getByText("Work Email Changed")).toBeInTheDocument();
-    expect(within(ada).queryByRole("button", { name: "Confirm New Email" })).toBeNull();
+    expect(within(await rowOf("Ada Second")).getByText("Work Email Changed")).toBeInTheDocument();
+    await openPerson(u, "Ada Second");
+    // Both addresses are there to read.
+    expect(await screen.findByText(/now says ada@new.test/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm New Email" })).toBeNull();
   });
 
   it("lists who is waiting for an answer", async () => {
     const u = setup();
     render();
     await rowOf("Operations Desk");
-    await u.click(screen.getByRole("button", { name: /Work Email Changed 1/ }));
+    await u.click(screen.getByRole("button", { name: "Work Email Changed: 1" }));
     await waitFor(() => expect(screen.queryByText("Operations Desk")).toBeNull());
     expect(await rowOf("Ada Second")).toBeTruthy();
   });
@@ -132,7 +150,8 @@ describe("a work email HR changed (PPL-02)", () => {
 describe("the name of a login (PPL-01)", () => {
   const edit = async (u: ReturnType<typeof setup>, name: string) => {
     render();
-    await u.click(within(await rowOf(name)).getByRole("button", { name: /^Edit$/ }));
+    await openPerson(u, name);
+    await u.click(await screen.findByRole("button", { name: /^Edit$/ }));
     return within(await screen.findByRole("dialog"));
   };
 

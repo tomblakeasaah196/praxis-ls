@@ -2385,10 +2385,12 @@ Every mounted route, grouped by path prefix.
 | GET | `/api/tenant/purchase-requests/` | — |
 | POST | `/api/tenant/purchase-requests/` | — |
 | GET | `/api/tenant/purchase-requests/:id` | — |
+| PATCH | `/api/tenant/purchase-requests/:id` | — |
 | POST | `/api/tenant/purchase-requests/:id/transition` | — |
 | GET | `/api/tenant/purchase-requests/mine` | — |
 | POST | `/api/tenant/purchase-requests/mine` | — |
 | GET | `/api/tenant/purchase-requests/mine/:id` | — |
+| PATCH | `/api/tenant/purchase-requests/mine/:id` | — |
 | POST | `/api/tenant/purchase-requests/mine/:id/submit` | — |
 
 ### `tenant/q-tickets`
@@ -3035,6 +3037,7 @@ Every mounted route, grouped by path prefix.
 | PATCH | `/api/tenant/supplier-invoices/:id` | — |
 | POST | `/api/tenant/supplier-invoices/:id/match` | — |
 | POST | `/api/tenant/supplier-invoices/:id/post` | — |
+| POST | `/api/tenant/supplier-invoices/:id/refuse` | — |
 | POST | `/api/tenant/supplier-invoices/:id/reverse` | — |
 | POST | `/api/tenant/supplier-invoices/:id/submit` | — |
 | GET | `/api/tenant/supplier-invoices/charges/:id` | — |

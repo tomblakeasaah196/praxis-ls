@@ -23,8 +23,7 @@
 import { rounding } from "@shared";
 import { boxName } from "@/lib/container-types";
 import { dictLabel, lineName } from "@/lib/dict-label";
-import { tr, tv, currentLocale } from "@/lib/i18n";
-import { roleName } from "@/lib/names";
+import { tr, currentLocale } from "@/lib/i18n";
 import { amount } from "@/lib/format";
 import { STD_RATE } from "@/lib/supplier-vat";
 import { rateOf, rateText, type VatCode } from "@/lib/vat";
@@ -141,9 +140,13 @@ export const lineNet = (l: LineDraft, decimals: number): number =>
 /** The VAT the line's supplier charges us, as an amount. */
 export const lineVat = (l: LineDraft, decimals: number): number => rounding.round(l.upstream_vat_amount, decimals);
 
+/** Is that VAT part of the cost? On a charge paid for the client it is, and on
+ *  every line of a company that charges no VAT, which recovers none (16642). */
+export const vatIsCost = (l: LineDraft): boolean => Boolean(l.is_disbursement || l.vat_not_recovered);
+
 /** Of that VAT, what we get back: it is billed on a service of ours, so it is
  *  in the cash to pay and not in the cost (costing.rules `lineAmounts`). */
-export const lineRecovered = (l: LineDraft, decimals: number): number => (l.is_disbursement ? 0 : lineVat(l, decimals));
+export const lineRecovered = (l: LineDraft, decimals: number): number => (vatIsCost(l) ? 0 : lineVat(l, decimals));
 
 /** How a line's supplier VAT is being entered: a rate the standard case
  *  derives the amount from, or a free-text amount for the rare bill whose VAT
@@ -175,6 +178,8 @@ export type LineDraft = {
   upstream_vat_rate_percent?: number | null;
   /** 15600 (E2E-10) — the code that rate was picked as. Null = No VAT. */
   upstream_vat_tax_code_id?: string | null;
+  /** This company recovers no VAT, so that VAT is part of the cost. The server says it. */
+  vat_not_recovered?: boolean;
   /** Which of the two boxes the supplier's VAT is entered through. */
   vat_mode?: VatMode;
   /** True when the catalogue says this charge discloses its upstream VAT. */
@@ -348,6 +353,7 @@ export const fromSaved = (l: api.CostingLine): LineDraft => ({
   upstream_vat_amount: rateOf(l.upstream_vat_amount),
   upstream_vat_rate_percent: rateOf(l.upstream_vat_rate_percent),
   upstream_vat_tax_code_id: l.upstream_vat_tax_code_id ?? null,
+  vat_not_recovered: l.vat_not_recovered === true,
   // Which box to show it in: rate if it was priced from one, otherwise the
   // free-text amount it carries.
   vat_mode: l.upstream_vat_rate_percent != null || l.upstream_vat_amount == null ? "RATE" : "AMOUNT",
@@ -393,13 +399,13 @@ export type SheetTotals = Pick<
  * The planned cost (`total_ttc`) is a service before VAT and a disbursement with
  * the VAT its supplier charges, like every other planned cost of the file. The
  * supplier's VAT on a service of ours is recovered: it is in the cash budget and
- * not in the cost (16640). Each line is rounded, then added up.
+ * not in the cost (16640), unless the company recovers none (16642). Each line is rounded, then added up.
  */
 export function computeTotals(lines: LineDraft[], decimals: number): SheetTotals {
   const sum = (of: (l: LineDraft) => number) => round2(lines.reduce((total, l) => total + of(l), 0));
   const service = sum((l) => (l.is_disbursement ? 0 : lineNet(l, decimals)));
   const disbursement = sum((l) => (l.is_disbursement ? lineNet(l, decimals) : 0));
-  const vat = sum((l) => (l.is_disbursement ? lineVat(l, decimals) : 0));
+  const vat = sum((l) => (vatIsCost(l) ? lineVat(l, decimals) : 0));
   const recovered = sum((l) => lineRecovered(l, decimals));
   const cost = round2(service + disbursement + vat);
   return {
@@ -412,15 +418,4 @@ export function computeTotals(lines: LineDraft[], decimals: number): SheetTotals
     recoverable_vat: recovered,
     cash_budget: round2(cost + recovered),
   };
-}
-
-/**
- * Whom an approval waits on, in the owner's words (E2E-02): "Waiting for CEO
- * approval" for a role, "Waiting for approval from Awa Njoya" for a person,
- * "Waiting for approval" when the task names neither.
- */
-export function waitingWords(a?: api.Costing["approval"] | null): string {
-  if (a?.role_name) return tv("Waiting for {{role}} approval", { role: roleName(a.role_name) });
-  if (a?.user_name) return tv("Waiting for approval from {{name}}", { name: a.user_name });
-  return tr("Waiting for approval");
 }

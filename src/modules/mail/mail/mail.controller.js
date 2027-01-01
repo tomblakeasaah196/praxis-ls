@@ -14,6 +14,7 @@ const body = require("./body.service");
 const syncNow = require("./sync-now");
 const imageTrust = require("./image-trust.service");
 const remoteImages = require("./remote-image.service");
+const { sendImage } = require("./remote-image.http");
 const recordConversations = require("./record-conversations");
 const { cpanelPreset, zohoPreset } = require("./autodiscover");
 const msOAuth = require("./providers/microsoftOAuth");
@@ -424,14 +425,7 @@ module.exports = {
   remoteImage: asyncHandler(async (req, res) => {
     const found = await req.identityDb((c) => remoteImages.imageFor(c, req.params.id, req.query.url));
     if (!found) throw new AppError("NOT_FOUND", "image not available", 404);
-    res.setHeader("Content-Type", found.contentType);
-    // Private: the request carries the reader's token. A day, because the same
-    // newsletter reopened should not fetch its pictures again.
-    res.setHeader("Cache-Control", "private, max-age=86400");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
-    res.setHeader("Referrer-Policy", "no-referrer");
-    res.end(found.buffer);
+    sendImage(res, found);
   }),
   downloadAttachment: asyncHandler(async (req, res) => {
     const att = req.mailAttachment;

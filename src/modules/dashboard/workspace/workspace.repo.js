@@ -107,6 +107,15 @@ const INVOICE_NAME = {
         || COALESCE(' for ' || NULLIF(CONCAT_WS(', ', NULLIF(cm.name, ''), d.ref), ''), ''))`,
 };
 
+/** An order is numbered when it is approved: until then "Purchase order for <supplier>". */
+const PURCHASE_ORDER_NAME = {
+  table: "purchase_order",
+  pk: "po_id",
+  col: "doc_number",
+  from: "purchase_order t LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id",
+  label: `COALESCE(t.doc_number, ${unnumbered.nameOf("purchase_order")})`,
+};
+
 /**
  * The record's own number, for the reference prefixes that have one. Table,
  * key and column are constants here, never caller input; the ids stay bound.
@@ -129,9 +138,17 @@ const REF_NUMBER = Object.freeze({
       'Draft quotation for ' || NULLIF(COALESCE(cm.name, ql.company_name), ''),
       'Draft quotation')`,
   },
-  purchase_order: { table: "purchase_order", pk: "po_id", col: "doc_number" },
-  po: { table: "purchase_order", pk: "po_id", col: "doc_number" },
-  purchase_request: { table: "purchase_request", pk: "pr_id", col: "doc_number" },
+  // Numbered when they are approved: an order goes by its supplier until then,
+  // and a request by who asked and what for.
+  purchase_order: PURCHASE_ORDER_NAME,
+  po: PURCHASE_ORDER_NAME,
+  purchase_request: {
+    table: "purchase_request",
+    pk: "pr_id",
+    col: "doc_number",
+    from: "purchase_request t LEFT JOIN person_seen u ON u.user_id = t.requested_by",
+    label: `COALESCE(t.doc_number, ${unnumbered.nameOf("purchase_request")})`,
+  },
   // A supplier's bill is numbered when it is posted too. Their own number names
   // it for whoever holds the paper, else the file it is for.
   supplier_invoice: {
@@ -146,7 +163,16 @@ const REF_NUMBER = Object.freeze({
       'Draft supplier invoice')`,
   },
   deposit_invoice: { table: "deposit_invoice", pk: "deposit_invoice_id", col: "doc_number" },
-  cash_request: { table: "cash_request", pk: "cash_request_id", col: "doc_number" },
+  // Numbered when it is approved, so one that waits is named by its file and who it pays.
+  cash_request: {
+    table: "cash_request",
+    pk: "cash_request_id",
+    col: "doc_number",
+    from: "cash_request t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id",
+    label: `COALESCE(t.doc_number,
+      'Payment request for ' || NULLIF(CONCAT_WS(', ', d.ref, COALESCE(NULLIF(t.beneficiary, ''), NULLIF(left(t.overhead_justification, 60), ''))), ''),
+      'Payment request')`,
+  },
   // The papers of what has already happened, by the names they are approved under (SIG-08).
   payment_receipt: { table: "payment_receipt", pk: "receipt_id", col: "doc_number" },
   bank_authorisation: { table: "company_letter", pk: "letter_id", col: "doc_number" },
@@ -169,7 +195,7 @@ const REF_NUMBER = Object.freeze({
       LEFT JOIN client_master cm ON cm.client_id = d.client_id`,
     label: `'Budget reconciliation of ' || NULLIF(CONCAT_WS(', ', d.ref, NULLIF(cm.name, '')), '')`,
   },
-  // A costing is numbered at its first submit, so a draft has no number yet.
+  // A costing is numbered at its approval, so one that waits has no number yet.
   // It reads "Draft costing for <company>" rather than a fragment of its id
   // ("Costing b9ed1e9e", end-to-end test of 17/12/2026, E2E-24).
   costing: {

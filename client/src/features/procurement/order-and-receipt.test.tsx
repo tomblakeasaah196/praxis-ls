@@ -13,21 +13,20 @@ vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 const h = vi.hoisted(() => {
   const ok = () => vi.fn((..._a: unknown[]) => Promise.resolve({}));
-  return { create: ok(), receive: ok(), move: ok(), request: ok() };
+  return { create: ok(), receive: ok(), move: ok() };
 });
 vi.mock("@/lib/procurement-api", async (original) => ({
   ...(await original<object>()),
   createPurchaseOrder: h.create,
   createGrn: h.receive,
   transitionPO: h.move,
-  transitionPR: h.request,
 }));
 
 import { ApiError } from "@/lib/api-client";
 import { GoodsReceivedPage } from "./goods-received";
 import { PurchaseOrder360Page } from "./purchase-order-360";
 import { PurchaseOrdersPage } from "./purchase-orders";
-import { PurchaseRequestsPage } from "./purchase-requests";
+import { PurchaseRequest360Page } from "./purchase-request-360";
 
 const STRAPS = "11111111-1111-4111-8111-111111111111";
 const TARPS = "22222222-2222-4222-8222-222222222222";
@@ -91,16 +90,18 @@ describe("what a purchase order comes from", () => {
 
   it("is made from an approved request, with what is still to order on it", async () => {
     const user = userEvent.setup();
-    renderScreen(<PurchaseRequestsPage />, {
-      path: "/procurement/purchase-requests",
+    h.create.mockResolvedValueOnce({ po_id: "po-10" });
+    renderScreen(<PurchaseRequest360Page />, {
+      path: "/procurement/purchase-requests/pr-1",
+      pattern: "/procurement/purchase-requests/:requestId",
       routes: {
         "/purchase-orders/requests/pr-1": REQUEST,
-        "/purchase-requests": [{ pr_id: "pr-1", ref: "PR-2026-0004", status: "APPROVED", order_state: "PART", orders: [{ po_id: "po-9", ref: "PO-9", status: "ISSUED_LOCKED" }] }],
+        "/purchase-requests/pr-1": { pr_id: "pr-1", ref: "PR-2026-0004", status: "APPROVED", order_state: "PART", lines: REQUEST.lines, orders: [{ po_id: "po-9", ref: "PO-9", status: "ISSUED_LOCKED" }] },
       },
     });
-    expect((await screen.findAllByText("Partly Ordered")).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("link", { name: "PO-9" })[0]).toHaveAttribute("href", "/procurement/purchase-orders/po-9");
-    await user.click(screen.getAllByRole("button", { name: "Make Order" })[0]);
+    expect(await screen.findByText("Partly Ordered")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /PO-9/ })).toHaveAttribute("href", "/procurement/purchase-orders/po-9");
+    await user.click(screen.getByRole("button", { name: "Make Order" }));
     const box = await screen.findByRole("dialog", { name: "New Purchase Order" });
     await within(box).findByText(/PR-2026-0004/);
     await user.click(within(box).getByRole("button", { name: "Create Order" }));
@@ -111,15 +112,6 @@ describe("what a purchase order comes from", () => {
       no_request_reason: null,
       items: [{ dictionary_item_id: STRAPS, label: "Lashing Straps", qty: 6, unit_price: 5000 }],
     });
-  });
-
-  it("ends a request nobody will order the rest of", async () => {
-    renderScreen(<PurchaseRequestsPage />, {
-      path: "/procurement/purchase-requests",
-      routes: { "/purchase-requests": [{ pr_id: "pr-1", ref: "PR-1", status: "APPROVED", order_state: "PART", orders: [] }] },
-    });
-    await userEvent.setup().click((await screen.findAllByRole("button", { name: "Nothing More to Order" }))[0]);
-    await waitFor(() => expect(h.request).toHaveBeenCalledWith("pr-1", "ORDERED"));
   });
 
   it("is said on the list: the request's number, or the reason", async () => {
@@ -220,7 +212,7 @@ describe("Goods Received", () => {
       routes: { "/goods-received": [], "/purchase-orders": register(() => rows), "/entities": [] },
     });
     const record = async () => {
-      await user.click((await screen.findAllByRole("button", { name: "New GRN" }))[0]);
+      await user.click((await screen.findAllByRole("button", { name: "Record Goods Received" }))[0]);
       const box = await screen.findByRole("dialog", { name: "Record Goods Received" });
       await pickRow(within(box).getByRole("button", { name: "Purchase Order" }), /PO-1/);
       return box;
@@ -240,7 +232,7 @@ describe("Goods Received", () => {
       path: "/procurement/goods-received",
       routes: { "/goods-received": [], "/purchase-orders": [PARTLY, order({ po_id: "po-2", ref: "PO-2", status: "PAID", receipt: { state: "ALL", items: [] } })], "/entities": [] },
     });
-    await user.click((await screen.findAllByRole("button", { name: "New GRN" }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: "Record Goods Received" }))[0]);
     const box = await screen.findByRole("dialog", { name: "Record Goods Received" });
     await user.click(within(box).getByRole("button", { name: "Purchase Order" }));
     expect(await screen.findByRole("option", { name: /PO-1.*Partly Received/ })).toBeInTheDocument();

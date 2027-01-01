@@ -196,7 +196,9 @@ const RECORDS = {
    * Test parties (PRG-07). A party purge takes everything that hangs off the
    * party: its contacts, aliases, domains and portal access (the walk, the
    * traces and LOOSE in plan.js), its Library documents, and its leads, quotations,
-   * operation files, meetings and quote requests with what hangs off each.
+   * operation files, meetings and quote requests with what hangs off each. The
+   * quote requests are named here, not left to the walk: a costing priced for one
+   * is tied to it by no foreign key, and stayed behind (CLN-10).
    * `party` switches plan.js to the party rules: the links in PARTY_OWNED go
    * with it, and posted accounting, an issued invoice or a payment refuses it.
    */
@@ -232,6 +234,7 @@ const RECORDS = {
       add("quotation", (await c.query("SELECT quotation_id FROM quotation WHERE client_id = $1 ORDER BY created_at", [row.client_id])).rows, "quotation_id");
       add("invoice", (await c.query("SELECT invoice_id FROM invoice WHERE client_id = $1 ORDER BY (type = 'CREDIT_NOTE'), created_at", [row.client_id])).rows, "invoice_id");
       add("lead", (await c.query("SELECT lead_id FROM lead WHERE client_id = $1 ORDER BY created_at", [row.client_id])).rows, "lead_id");
+      add("quote_request", (await c.query("SELECT quote_request_id FROM quote_request WHERE client_id = $1 ORDER BY created_at", [row.client_id])).rows, "quote_request_id");
       return out;
     },
     async related(c, row) {
@@ -305,9 +308,13 @@ const RECORDS = {
       return rows;
     },
     async children(c, row) {
-      // quotation.lead_id is not a foreign key, so the walk cannot see it.
-      const { rows } = await c.query("SELECT quotation_id FROM quotation WHERE lead_id = $1 ORDER BY created_at", [row.lead_id]);
-      return rows.map((r) => ({ type: "quotation", id: r.quotation_id }));
+      // Neither quotation.lead_id nor the costing of a quote request is a foreign key, so the walk cannot see them.
+      const quotations = await c.query("SELECT quotation_id FROM quotation WHERE lead_id = $1 ORDER BY created_at", [row.lead_id]);
+      const requests = await c.query("SELECT quote_request_id FROM quote_request WHERE lead_id = $1 ORDER BY created_at", [row.lead_id]);
+      return [
+        ...quotations.rows.map((r) => ({ type: "quotation", id: r.quotation_id })),
+        ...requests.rows.map((r) => ({ type: "quote_request", id: r.quote_request_id })),
+      ];
     },
     async related() {
       return [];

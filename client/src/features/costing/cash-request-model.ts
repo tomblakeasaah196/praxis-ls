@@ -23,10 +23,23 @@ import { rounding } from "@shared";
 import { tr, trc, tv } from "@/lib/i18n";
 import type { Tone } from "@/components/ui/pill";
 import * as api from "@/lib/costing-api";
+import { money } from "@/lib/format";
 
 /** Where a cash request lives. One route, page or dialog — a pasted link has to
  *  land on the same request (FRONTEND_GUIDE §3.11). */
 export const CASH_REQUEST_BASE = "/payments/requests";
+
+/**
+ * What a request is called: its number, which it gets at its final approval.
+ * Until then "Payment request for SLAS-OPS-2026-0001, 250,000 XAF", or who or
+ * what it pays when it is for no file. The alerts and emails say the same.
+ */
+export function requestName(r: Pick<api.CashRequest, "doc_number" | "dossier_ref" | "beneficiary" | "overhead_justification" | "amount" | "total_budget" | "currency">): string {
+  if (r.doc_number) return r.doc_number;
+  const asked = Number(r.amount || r.total_budget || 0);
+  const what = [r.dossier_ref || r.beneficiary || r.overhead_justification, asked > 0 ? money(asked, r.currency || "XAF") : ""].filter(Boolean).join(", ");
+  return what ? tv("Payment request for {{who}}", { who: what }) : tr("Payment Request");
+}
 
 /** Statuses are said out loud, never shown raw (FRONTEND_GUIDE §5). */
 const STATUS_LABEL: Record<string, string> = {

@@ -146,8 +146,8 @@ describe("editing a company's Account Opening Form", () => {
     await user.click(await screen.findByRole("button", { name: "Keep Editing" }));
     expect(onClose).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Close" }));
-    const ask = await screen.findByRole("dialog", { name: "Leave without publishing?" });
-    await user.click(within(ask).getByRole("button", { name: "Discard Changes" }));
+    const ask = await screen.findByRole("dialog", { name: "Close without saving?" });
+    await user.click(within(ask).getByRole("button", { name: "Close Without Saving" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
