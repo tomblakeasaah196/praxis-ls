@@ -205,9 +205,21 @@ d("who may sign for a client (SIG-23, real Postgres)", () => {
     // Off the list since it was made: their link is not emailed.
     expect(await signatories.name(c, { entityRef: ref, docType: "TRANSIT_ORDER", person: { full_name: second.full_name, email: second.email }, actor: { user_id: staff } })).toMatchObject({ needed: false, people: [{}, {}] });
     const chain = await ask({ parties: [second, director] });
+    const other = await ask({ parties: [director, second] });
     const gone = (await signatories.list(c, { kind: "client", id: clientId })).find((p) => p.email === second.email);
     await signatories.change(c, { party: { kind: "client", id: clientId }, id: gone.signatory_id, patch: { is_active: false }, actor: { user_id: staff } });
     expect((await refuses(requests.dispatch(c, { id: chain.request_id, actor: { user_id: staff }, sendEmail: async () => {} }))).code).toBe("SIGNER_NOT_LISTED");
+    // The same person next in a chain: the one before them signs, and that signature stands.
+    await requests.dispatch(c, { id: other.request_id, actor: { user_id: staff }, sendEmail: null });
+    const first = await requests.remintSignToken(c, { partyId: other.parties[0].party_id });
+    sent.length = 0;
+    await signing.sendOtp(c, { token: first.token, fullName: DIRECTOR.full_name });
+    await signing.verifyOtp(c, { token: first.token, code: sent[0].code });
+    const on = [];
+    await signing.complete(c, { token: first.token, presetCode: "STAMP", fullName: DIRECTOR.full_name, sendEmail: async (m) => { on.push(m.party.email); } });
+    expect((await c.query("SELECT status FROM signature_party WHERE request_id = $1 ORDER BY sequence_no", [other.request_id])).rows).toEqual([{ status: "SIGNED" }, { status: "SENT" }]);
+    expect(on).toEqual([second.email]);
+    await later();
 
     const request = await ask({ parties: [director] });
     await requests.dispatch(c, { id: request.request_id, actor: { user_id: staff }, sendEmail: null });

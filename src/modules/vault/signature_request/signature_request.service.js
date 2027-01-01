@@ -302,7 +302,7 @@ const list = (client, filters) => repo.listRequests(client, filters || {});
  * them a token would be theatre — so `dispatch` refuses while they are the next
  * one awaited, wherever they stand in the order.
  */
-async function dispatch(client, { id, actor = {}, language = "en", sendEmail = null }) {
+async function dispatch(client, { id, actor = {}, language = "en", sendEmail = null, movedOn = false }) {
   await repo.lockRequest(client, id);
   const request = await repo.getRequest(client, id);
   if (!request) throw new AppError("NOT_FOUND", "Signature request not found", 404);
@@ -327,7 +327,9 @@ async function dispatch(client, { id, actor = {}, language = "en", sendEmail = n
 
   if (!next) throw new AppError("NOTHING_TO_DISPATCH", "Every party has already been sent their link.", 409);
   // A link emailed to somebody who has come off the list since, or never was on it, would only end in a refusal.
-  if (sendEmail && request.requires_signatory && next.party_kind === "COUNTERPARTY") {
+  // Not when the chain moves on by itself (`movedOn`): the one before has just signed, and a refusal here would
+  // undo their signature. Whoever opens that link is refused there, and the sender is told.
+  if (sendEmail && !movedOn && request.requires_signatory && next.party_kind === "COUNTERPARTY") {
     await signatories.ensure(client, { docType: request.doc_type, entityRef: request.entity_ref, signers: [next], actor });
   }
 
@@ -481,7 +483,7 @@ async function advance(client, { request, party, actor = {}, sendEmail = null, l
     // The next link goes out only for a party who has not been sent one; an
     // ISSUER at sequence 1 is handled by the internal path.
     if (remaining.status === "PENDING" && remaining.party_kind !== "ISSUER") {
-      await dispatch(client, { id: request.request_id, actor, language, sendEmail });
+      await dispatch(client, { id: request.request_id, actor, language, sendEmail, movedOn: true });
     }
     return { completed: false, next_party_id: remaining.party_id };
   }
