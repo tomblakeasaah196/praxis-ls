@@ -96,7 +96,7 @@ jusqu'à ce que vous le recalculiez depuis son traitement de paie.
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
 | Payroll recomputed with the new rate: January 2027 | Les mois nommés utilisent désormais le nouveau taux | Vérifiez les totaux du traitement de paie |
-| The January 2027 payroll was not recomputed and keeps the old rate: *reason* | Ce mois n'a pas pu être recalculé | Ouvrez le traitement de paie et appuyez sur **Compute** une fois la cause réglée |
+| The January 2027 payroll was not recomputed and keeps the old rate: *reason* | Ce mois n'a pas pu être recalculé | Ouvrez le traitement de paie et appuyez sur **Recompute** (« Recalculer ») une fois la cause réglée |
 | The table needs one top band, for everything above the last limit. | **Above** (« Au-delà de ») n'a pas de montant | Saisissez le montant de la tranche supérieure |
 | Each band's upper limit must be higher than the one before it. | Deux limites sont égales ou dans le désordre | Corrigez les limites |
 | Every band needs an amount of 0 or more. | Une tranche n'a pas de montant | Saisissez `0` pour une tranche où rien n'est dû |

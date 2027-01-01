@@ -361,8 +361,8 @@ The destructive ones, **Deactivate**, **Block** and **Discard Draft**, are at th
 2. Add what is missing: the legal name with **Edit**, each paper with its scan on **Documents**
    ([Add a Paper](#mdp-document-add)).
 3. For a client, each required paper must also be verified and not expired. Press **Verify** on its row, or
-   replace the one that has expired.
-4. When **Required to Activate** is gone, press the ⋮ and **Activate**.
+   replace the one that has expired: it shows as a compliance issue, not under **Required to Activate**.
+4. When **Required to Activate** is gone and no required paper has expired, press the ⋮ and **Activate**.
 
 If anything is still missing, Activate refuses and lists it at the top of the page. Press a paper in that list
 to open **Documents**. Nothing changes until the list is clear.
@@ -777,8 +777,8 @@ Their details print on every invoice and document they issue.
 | **People & Shareholding** | Its shareholders, with **Add Shareholder**, and its directors, officers and signatories, with **Add Person** and **Add Role** |
 | **Contacts & Addresses** | Its addresses, the **Registered Office** first, and its departmental contacts, with **Add Address** and **Add Contact** |
 | **Structure** | Its place in your group: parent, ownership, consolidation, its subsidiaries and establishments, with **Edit Structure** and **Add Establishment** |
-| **Banking & Treasury** | Its accounts, read only. An invoice prints an open account in its own currency; the account chosen here comes first. **Open Treasury** manages them |
-| **Letterhead** | What its documents print at the top and bottom, in French and English, with **Save Wording and Brand** |
+| **Banking & Treasury** | Its primary account, read only, and how many others it has. **Open Treasury** manages them |
+| **Letterhead** | What its documents print at the top and bottom, in French and English, with **Save Wording and Brand**. An invoice prints an open account in its own currency; the account chosen under **Payment Block** comes first |
 | **Renewals** | What has expired or expires soon: **Expired**, **Due Now** and **Approaching** |
 | **Working Calendar** | Its opening hours and public holidays, with **Add a Holiday** and **Give This Entity Its Own Calendar** |
 | **Public Story** | Whether your public website shows it, and what it says |
@@ -796,7 +796,7 @@ Their details print on every invoice and document they issue.
    and the **Legal Name**. The rest can follow: its country and **Legal Form**, contact, **Registered
    Office**, incorporation and capital, **Document Prefix**, **Accounting Framework**, **Default Currency**,
    **Payroll Country**, **VAT Registered**, **VAT on Deposits** and its **Parent Entity** in your group. The **Document Prefix**
-   leads the company's own numbers, so each company needs a different one: `SLAS` and `SLAS-DE`, for example.
+   leads the company's own numbers, so each company needs a different one: `SBX` and `SBX-DE`, for example.
    Choose **Yes** on **VAT on Deposits** only once your accountant has confirmed it: the VAT on a client's
    deposit is then booked the day the money arrives.
 4. Pick the **Opening Status**: **Draft** to complete it later, **Pending Review** or **Active**.

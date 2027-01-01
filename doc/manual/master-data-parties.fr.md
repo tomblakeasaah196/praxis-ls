@@ -383,8 +383,9 @@ d'abord confirmation.
 2. Ajoutez ce qui manque : la raison sociale avec **Edit** (« Modifier »), chaque document avec son scan dans
    **Documents** ([Ajouter un document](#mdp-document-add)).
 3. Pour un client, chaque document obligatoire doit aussi être vérifié et non expiré. Appuyez sur **Verify**
-   (« Vérifier ») sur sa ligne, ou remplacez celui qui a expiré.
-4. Quand **Required to Activate** a disparu, appuyez sur le ⋮ puis sur **Activate** (« Activer »).
+   (« Vérifier ») sur sa ligne, ou remplacez celui qui a expiré : il s'affiche parmi les problèmes de
+   conformité, pas sous **Required to Activate**.
+4. Quand **Required to Activate** a disparu et qu'aucun document obligatoire n'a expiré, appuyez sur le ⋮ puis sur **Activate** (« Activer »).
 
 S'il manque encore quelque chose, l'activation est refusée et ce qui manque est listé en haut de la page. Appuyez
 sur un document de cette liste pour ouvrir **Documents**. Rien ne change tant que la liste n'est pas vide.
@@ -839,8 +840,8 @@ chaque document qu'elles émettent.
 | **People & Shareholding** (« Dirigeants et actionnaires ») | Ses actionnaires, avec **Add Shareholder** (« Ajouter un actionnaire »), et ses administrateurs, dirigeants et signataires, avec **Add Person** (« Ajouter une personne ») et **Add Role** (« Ajouter un rôle ») |
 | **Contacts & Addresses** (« Contacts et adresses ») | Ses adresses, le **Registered Office** (« Siège social ») en premier, et ses contacts par département, avec **Add Address** (« Ajouter une adresse ») et **Add Contact** (« Ajouter un contact ») |
 | **Structure** | Sa place dans votre groupe : société mère, participation, consolidation, ses filiales et ses établissements, avec **Edit Structure** (« Modifier la structure ») et **Add Establishment** (« Ajouter un établissement ») |
-| **Banking & Treasury** (« Banque et trésorerie ») | Ses comptes, en lecture seule. Une facture imprime un compte ouvert dans sa propre devise ; le compte choisi ici passe en premier. **Open Treasury** (« Ouvrir les comptes de trésorerie ») permet de les gérer |
-| **Letterhead** (« En-tête ») | Ce que ses documents impriment en haut et en bas, en français et en anglais, avec **Save Wording and Brand** (« Enregistrer l'en-tête ») |
+| **Banking & Treasury** (« Banque et trésorerie ») | Son compte principal, en lecture seule, et le nombre des autres. **Open Treasury** (« Ouvrir les comptes de trésorerie ») permet de les gérer |
+| **Letterhead** (« En-tête ») | Ce que ses documents impriment en haut et en bas, en français et en anglais, avec **Save Wording and Brand** (« Enregistrer l'en-tête »). Une facture imprime un compte ouvert dans sa propre devise ; le compte choisi sous **Payment Block** (« Bloc de paiement ») passe en premier |
 | **Renewals** (« Documents à renouveler ») | Ce qui a expiré ou expire bientôt : **Expired** (« Expiré »), **Due Now** (« À renouveler maintenant ») et **Approaching** (« Bientôt à renouveler ») |
 | **Working Calendar** (« Calendrier de travail ») | Ses horaires d'ouverture et ses jours fériés, avec **Add a Holiday** (« Ajouter un jour férié ») et **Give This Entity Its Own Calendar** (« Donner à cette entité son propre calendrier ») |
 | **Public Story** (« Présentation publique ») | Si votre site web public la présente, et ce qu'il en dit |
@@ -859,7 +860,7 @@ chaque document qu'elles émettent.
    Form** (« Forme juridique »), son contact, son **Registered Office** (« Siège social »), sa constitution et son capital, son **Document Prefix**
    (« Préfixe de document »), son **Accounting Framework** (« Référentiel comptable »), sa **Default Currency** (« Devise par défaut »), son **Payroll Country** (« Pays de paie »),
    **VAT Registered** (« Assujettie à la TVA »), **VAT on Deposits** (« TVA sur les acomptes ») et sa **Parent Entity** (« Société mère ») dans votre groupe. Le **Document Prefix** ouvre les numéros propres
-   à la société, donc chaque société a le sien : `SLAS` et `SLAS-DE`, par exemple.
+   à la société, donc chaque société a le sien : `SBX` et `SBX-DE`, par exemple.
    Ne choisissez **Yes** (« Oui ») pour **VAT on Deposits** qu'une fois que votre comptable l'a confirmé : la TVA
    sur l'acompte d'un client est alors comptabilisée le jour où l'argent arrive.
 4. Choisissez l'**Opening Status** (« Statut initial ») : **Draft** (« Brouillon ») pour la compléter plus tard, **Pending Review** (« À vérifier ») ou **Active** (« Actif »).

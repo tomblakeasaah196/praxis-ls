@@ -96,7 +96,7 @@ un service pour ouvrir sa page, puis sur retour pour revenir à la liste.
    | Champ | Ce qu'il faut saisir | Obligatoire |
    |---|---|---|
    | **Key** (« Clé ») | Le code du service en majuscules, par exemple `RAIL_TRANSIT`. Il ne peut pas être modifié plus tard | Oui |
-   | **Territory** (« Territoire ») | Où le service s'exerce : à l'import, à l'export, en local ou de bout en bout | Oui |
+   | **Territory** (« Territoire ») | Où le service s'exerce : à l'import, à l'export, en local ou de bout en bout | Non |
    | **Name (FR)** (« Nom (FR) ») | Le nom en français, tel que les documents l'impriment | Oui |
    | **Name (EN)** (« Nom (EN) ») | Le nom en anglais | Non |
    | **Usual Duration** (« Durée habituelle ») | Le temps que prend un travail de ce service, en **Working Days** (« Jours ouvrés »), **Calendar Days** (« Jours calendaires ») ou **Months** (« Mois »), 365 au maximum. Elle date un nouveau dossier quand personne n'y saisit de date | Oui |
@@ -105,7 +105,7 @@ un service pour ouvrir sa page, puis sur retour pour revenir à la liste.
    | **Quote Form Card** (« Carte du formulaire de devis ») | Le texte de la carte du service sur le formulaire de devis | Non |
    | **Incoterms Offered** (« Incoterms proposés ») | Les incoterms qu'un visiteur peut choisir pour ce service, parmi ceux qui sont actifs dans les [Référentiels d'exploitation](#mds-standards) | Non |
 
-3. Appuyez sur **Save** (« Enregistrer »).
+3. Appuyez sur **Create** (« Créer »).
 
 Un nouveau service n'a encore ni étapes ni lignes du catalogue : sa ligne de préparation indique donc
 **No Milestones** (« Aucun jalon »). Donnez-lui les deux avant l'ouverture du premier dossier
@@ -171,8 +171,15 @@ Dans un dossier, chaque étape dit où elle en est :
 | **At Risk** (« À risque ») | Une étape avant elle est en retard : sa propre date peut glisser |
 | **Late** (« En retard ») | Sa date est passée et elle n'est pas terminée |
 
-Appuyez sur **Scheduling Policy**, cochez **Give this service a policy of its own** (« Donner à ce service sa
-propre politique ») et réglez ce qui diffère de la politique que suivent tous les services :
+Quand une étape est terminée, la fenêtre nomme la suivante, avec **Start the next one** (« Démarrer le jalon
+suivant ») déjà coché. Décochez pour démarrer l'étape suivante plus tard.
+
+### Donner à un service sa propre politique {#mds-st-policy needs="MOD-70 edit"}
+
+1. Dans l'onglet **Milestones** du service, appuyez sur **Scheduling Policy** (« Politique de planification »).
+2. Cochez **Give this service a policy of its own** (« Donner à ce service sa propre politique ») et réglez ce
+   qui diffère de la politique que suivent tous les services.
+3. Appuyez sur **Save Policy** (« Enregistrer la politique »).
 
 | Réglage | Ce qu'il décide |
 |---|---|
@@ -180,9 +187,6 @@ propre politique ») et réglez ce qui diffère de la politique que suivent tous
 | **When a Promised Date Can No Longer Be Met** (« Quand une date promise ne peut plus être tenue ») | **Hold the date and raise the breach** (« Garder la date et signaler le retard ») : la date reste, et le responsable et le CEO sont prévenus. **Release the lock and move the date** (« Lever le verrou et déplacer la date ») : elle bouge avec le travail, et les mêmes personnes sont prévenues |
 | **Due Soon Within (Working Hours)** (« Seuil « Échéance proche » (heures ouvrées) ») | Combien de temps avant sa date une étape s'affiche **Due Soon** : 19 heures ouvrées au départ, soit deux jours environ |
 | **Empty Container Back After (Days)** (« Retour du conteneur vide après (jours) ») | Combien de jours après la livraison un conteneur vide est attendu en retour : 1 au départ |
-
-Quand une étape est terminée, la fenêtre nomme la suivante, avec **Start the next one** (« Démarrer le jalon
-suivant ») déjà coché. Décochez pour démarrer l'étape suivante plus tard.
 
 ### Choisir qui est prévenu d'un retard {#mds-st-late needs="MOD-70 edit"}
 
@@ -275,9 +279,9 @@ tout seul.
 - **Filled Automatically** (« Rempli automatiquement ») signale un champ que personne ne saisit : le
   dossier le remplit. Les marques et numéros viennent des conteneurs, par exemple `02*40'HC`, ou du nombre
   de colis quand il n'y a pas de conteneur, par exemple `24*PKG`.
-- **New Version from Live** (« Nouvelle version depuis celle en vigueur ») démarre une nouvelle version des
-  champs à partir de celle en vigueur, si bien qu'une modification ne touche jamais les dossiers déjà
-  ouverts. Modifiez-la, puis appuyez sur **Publish** (« Publier ») : les dossiers suivants demandent la nouvelle
+- La version en vigueur est en lecture seule. **New Version from Live** (« Nouvelle version depuis celle en
+  vigueur ») en démarre une nouvelle à partir d'elle, si bien qu'une modification ne touche jamais les dossiers
+  déjà ouverts. Modifiez la nouvelle, puis appuyez sur **Publish** (« Publier ») : les dossiers suivants demandent la nouvelle
   version.
 
 Un champ livré avec le service peut être retiré (**Retire** (« Retirer »)) mais pas supprimé ; un champ que vous
@@ -653,7 +657,7 @@ L'ⓘ à côté du nom d'une liste dit à quoi elle sert et où elle est utilis�
    |---|---|
    | **Customs Regimes** | Le **CAMCIS Code** (« Code CAMCIS »), l'**Old Code** ou les deux, la **Direction** (« Sens »), et **When to Use It** dans chaque langue |
    | **Incoterms** | Les trois lettres, s'il vaut pour **Sea and Inland Waterway Only** (« Mer et voies navigables uniquement »), et **When to Use It** |
-   | **Container Types** | Le **TEU**, la **Size Key** qui sert à trouver ses tarifs, la **Family** (« Famille »), les autres noms sous lesquels on le connaît et le **Marks Token** (« Marque imprimée ») imprimé dans les marques et numéros |
+   | **Container Types** | Un **Code**, le **TEU**, la **Size Key** qui sert à trouver ses tarifs, la **Family** (« Famille »), les autres noms sous lesquels on le connaît et le **Marks Token** (« Marque imprimée ») imprimé dans les marques et numéros |
    | **Weight Units** | Le **Symbol** (« Symbole ») écrit après un chiffre, et les **Kilograms in One** |
    | Les autres listes | Un code. Laissez-le vide : il est formé à partir du nom |
 
@@ -662,8 +666,9 @@ L'ⓘ à côté du nom d'une liste dit à quoi elle sert et où elle est utilis�
 ### Modifier ou désactiver une valeur {#mds-standard-edit needs="MOD-84 edit"}
 
 1. Appuyez sur **Edit** (« Modifier ») sur sa rangée, modifiez ce qu'il faut et appuyez sur **Save Changes**
-   (« Enregistrer les modifications »). Un code ne peut pas être modifié plus tard. Le nom d'un incoterm et le
-   poids d'une unité livrés avec le produit non plus.
+   (« Enregistrer les modifications »). Un code ne peut pas être modifié plus tard, sauf le
+   **CAMCIS Code** (« Code CAMCIS ») d'un régime. Le nom d'un incoterm et le
+   poids d'une unité livrés avec le produit ne peuvent pas être modifiés non plus.
 2. Pour cesser de proposer une valeur, appuyez sur **Deactivate** (« Désactiver ») sur sa rangée et confirmez.
    Ce qui l'utilise déjà la conserve.
 3. Pour la proposer de nouveau, appuyez sur **Activate** (« Activer »).

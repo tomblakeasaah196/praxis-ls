@@ -86,7 +86,7 @@ press back to return to the list.
    | Field | What to enter | Needed |
    |---|---|---|
    | **Key** | The service's code in capitals, such as `RAIL_TRANSIT`. It cannot be changed later | Yes |
-   | **Territory** | Where the service runs: an import, an export, local or end to end | Yes |
+   | **Territory** | Where the service runs: an import, an export, local or end to end | No |
    | **Name (FR)** | The name in French, as documents print it | Yes |
    | **Name (EN)** | The name in English | No |
    | **Usual Duration** | How long one job of this service takes, in **Working Days**, **Calendar Days** or **Months** (up to 365). It dates a new file when nobody types a date on it | Yes |
@@ -95,7 +95,7 @@ press back to return to the list.
    | **Quote Form Card** | The words on the service's card on the quote form | No |
    | **Incoterms Offered** | The incoterms a visitor may pick for it, from the active ones in [Operating Standards](#mds-standards) | No |
 
-3. Press **Save**.
+3. Press **Create**.
 
 A new service has no stages and no dictionary lines yet, so its readiness line says **No Milestones**.
 Give it both before the first file is opened ([Change the Milestones of a Service](#mds-st-chain),
@@ -154,8 +154,14 @@ On a file, each stage says where it stands:
 | **At Risk** | A stage before it is late, so its own date may slip |
 | **Late** | Its date has passed and it is not done |
 
-Press **Scheduling Policy**, tick **Give this service a policy of its own** and set what differs from the
-policy every service follows:
+When a stage is completed, the window names the next one with **Start the next one** already ticked. Untick
+it to start the next stage later.
+
+### Give a Service a Policy of Its Own {#mds-st-policy needs="MOD-70 edit"}
+
+1. On the service's **Milestones** tab, press **Scheduling Policy**.
+2. Tick **Give this service a policy of its own** and set what differs from the policy every service follows.
+3. Press **Save Policy**.
 
 | Setting | What it decides |
 |---|---|
@@ -163,9 +169,6 @@ policy every service follows:
 | **When a Promised Date Can No Longer Be Met** | **Hold the date and raise the breach**: the date stands, and the person in charge and the CEO are told. **Release the lock and move the date**: it moves with the work, and the same people are told |
 | **Due Soon Within (Working Hours)** | How long before its date a stage shows **Due Soon**: 19 working hours, about two days, from the start |
 | **Empty Container Back After (Days)** | How many days after the delivery an empty container is expected back: 1 from the start |
-
-When a stage is completed, the window names the next one with **Start the next one** already ticked. Untick
-it to start the next stage later.
 
 ### Choose Who Hears That Work Is Late {#mds-st-late needs="MOD-70 edit"}
 
@@ -250,8 +253,8 @@ The Details tab sets what a file of this service records. It is changed in LIVE,
 - **Filled Automatically** marks a field nobody types: the file fills it. Marks and numbers comes from
   the containers, such as `02*40'HC`, or from the package count where there is no container, such as
   `24*PKG`.
-- **New Version from Live** starts a new version of the fields from the live one, so a change never
-  alters files already open. Change it, then press **Publish**: the next files ask for the new version.
+- The live version is read-only. **New Version from Live** starts a new one from it, so a change never
+  alters files already open. Change the new one, then press **Publish**: the next files ask for the new version.
 
 A field the service shipped with can be retired (**Retire**) but not deleted; a field you added can be deleted
 (**Delete**) while no file has used it. Both ask first.
@@ -593,7 +596,7 @@ The ⓘ beside a list's name says what the list is for and where it is used. Eac
    |---|---|
    | **Customs Regimes** | The **CAMCIS Code**, the **Old Code** or both, the **Direction**, and **When to Use It** in each language |
    | **Incoterms** | The three letters, whether it is for **Sea and Inland Waterway Only**, and **When to Use It** |
-   | **Container Types** | The **TEU**, the **Size Key** its rates are looked up by, the **Family**, the other names it is known by and the **Marks Token** printed in the marks and numbers |
+   | **Container Types** | A **Code**, the **TEU**, the **Size Key** its rates are looked up by, the **Family**, the other names it is known by and the **Marks Token** printed in the marks and numbers |
    | **Weight Units** | The **Symbol** written after a figure, and the **Kilograms in One** |
    | The other lists | A code. Leave it empty and it is made from the name |
 
@@ -602,7 +605,8 @@ The ⓘ beside a list's name says what the list is for and where it is used. Eac
 ### Change or Deactivate a Value {#mds-standard-edit needs="MOD-84 edit"}
 
 1. Press **Edit** on its row, change what you need and press **Save Changes**. A code cannot be changed
-   later. Neither can the name of an incoterm, nor the weight of a unit, that shipped with the product.
+   later, except a regime's **CAMCIS Code**. The name of an incoterm and the weight of a unit that shipped with
+   the product cannot be changed either.
 2. To stop offering a value, press **Deactivate** on its row and confirm. What already uses it keeps it.
 3. To offer it again, press **Activate**.
 
