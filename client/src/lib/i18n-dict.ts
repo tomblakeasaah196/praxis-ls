@@ -39832,7 +39832,7 @@ export const fr: Dict = {
     "Remove this bank account?": "Retirer ce compte bancaire ?",
     "{{what}} is deleted from this record. This cannot be undone.": "{{what}} ne figurera plus sur cette fiche. Cette action est irréversible.",
     "It is the primary contact, and no other contact becomes primary in its place.": "C'est le contact principal, et aucun autre contact ne devient principal à sa place.",
-    "It is the turn of {{full_name}}, who has no right to open or to sign it. Have the right given to them, or ask somebody else.": "C'est le tour de {{full_name}}, qui n'a pas le droit de l'ouvrir ou de le signer. Faites-lui donner ce droit, ou demandez à quelqu'un d'autre.",
+    "It is the turn of {{full_name}}, who has no right to open or to sign it. Have the right given to them, or ask somebody else.": "C'est le tour de {{full_name}}, qui n'a pas le droit d'ouvrir ou de signer ce document. Faites-lui donner ce droit, ou demandez à quelqu'un d'autre.",
     "It is too late to undo.": "Il est trop tard pour annuler.",
     "It is too late to undo. Ask a manager to reopen the shift": "Il est trop tard pour annuler. Demandez à un responsable de rouvrir la journée de travail",
     "It is under review from now on, and stays on the list until it is closed.": "Il est en cours de revue à partir de maintenant, et reste sur la liste jusqu'à sa clôture.",

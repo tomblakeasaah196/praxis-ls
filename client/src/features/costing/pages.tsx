@@ -119,7 +119,7 @@ function CostingForm({
 
   const { file } = useDossierRef(dossierId || null);
   const openExisting = existing
-    ? () => navigate(`${COSTING_BASE}/${existing.costing_id}`)
+    ? () => navigate(`${COSTING_BASE}/${existing.costing_id}`, { replace: Boolean(startWith) })
     : null;
 
   return (

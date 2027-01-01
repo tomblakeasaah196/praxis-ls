@@ -206,7 +206,7 @@ d("whose turn it is on a signing request", () => {
       user_id: sender,
       title: "Test Colleague cannot sign it yet",
       title_fr: "Test Colleague ne peut pas encore signer votre ordre de transit",
-      body_fr: expect.stringContaining("n'a pas le droit de l'ouvrir ou de le signer"),
+      body_fr: expect.stringContaining("n'a pas le droit d'ouvrir ou de signer ce document"),
     }]);
   });
 
@@ -225,6 +225,14 @@ d("whose turn it is on a signing request", () => {
     const { request_id: id } = await ask([ours, client]);
     await c.query("UPDATE signature_request SET expires_at = now() - interval '1 day' WHERE request_id = $1", [id]);
     expect(await service.isTurnOf(c, { entityRef: REF, userId: colleague })).toBe(false);
+  });
+
+  test("past its day, a signature still passes the turn on, and nobody is told of a turn they cannot take", async () => {
+    const second = { ...ours, source_ref: `app_user:${sender}`, full_name: "Sender Test", email: "sender@example.test" };
+    const { request_id: id } = await ask([ours, second, client]);
+    await c.query("UPDATE signature_request SET expires_at = now() - interval '1 day' WHERE request_id = $1", [id]);
+    await colleagueSigns();
+    expect(await told(sender)).toEqual([]);
   });
 
   test("somebody else signs before them: they are not told a second time", async () => {

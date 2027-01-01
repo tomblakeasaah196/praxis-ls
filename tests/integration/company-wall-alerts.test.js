@@ -70,6 +70,21 @@ d("The company wall, in what is written to a person", () => {
     }
   });
 
+  // Whoever signs just before may not see the next one, who read as somebody with no right to sign (SIG-10).
+  it("the next to sign is known to have the right, whoever signed before them", async () => {
+    const { maySignHere } = require("../../src/modules/vault/signature_request/signature_request.repo");
+    const { rows: [role] } = await su.query("INSERT INTO live.role (code, name) VALUES ('SIGNS_T2', 'Signs') RETURNING role_id");
+    await su.query("INSERT INTO live.permission (role_id, module_key, can_read, can_approve) VALUES ($1, 'MOD-64', true, true), ($1, 'MOD-TEST', true, false)", [role.role_id]);
+    await su.query("INSERT INTO live.user_role (user_id, role_id) VALUES ($1, $2)", [w.sam.user, role.role_id]);
+    const may = (person) => as(w.ann.user, () => maySignHere(su, { userId: person.user, modules: ["MOD-TEST"] }));
+    expect(await may(w.sam)).toBe(true);
+    expect(await may(w.ceo)).toBe(true);
+    expect(await may(w.abe)).toBe(false);
+    // Their login is closed: whoever asked has to hear of it.
+    await su.query("UPDATE live.app_user SET status = 'SUSPENDED' WHERE user_id = $1", [w.sam.user]);
+    expect(await may(w.sam)).toBe(false);
+  });
+
   it("says nothing at all about a record of the other side's", async () => {
     await as("system", async () => {
       await notifications.notifyMany(su, [w.ann.user, w.sam.user], { eventTypeKey: "company.wall.test", title: "A contract ends", entityRef: `employee:${w.sue.staff}`, category: "hr" });

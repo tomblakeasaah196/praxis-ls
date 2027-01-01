@@ -1201,7 +1201,7 @@ const WORDS = {
     variants: {
       no_right: {
         head: [["{person} cannot sign your {noun} yet", "{person} ne peut pas encore signer votre {noun}"], ["A document waits for somebody who cannot sign it", "Un document attend une personne qui ne peut pas le signer"]],
-        lead: [["It is their turn, and they have no right to open or to sign it. Have the right given to them, or ask somebody else.", "C'est son tour, mais cette personne n'a pas le droit de l'ouvrir ou de le signer. Faites-lui donner ce droit, ou demandez à quelqu'un d'autre."]],
+        lead: [["It is their turn, and they have no right to open or to sign it. Have the right given to them, or ask somebody else.", "C'est son tour, mais cette personne n'a pas le droit d'ouvrir ou de signer ce document. Faites-lui donner ce droit, ou demandez à quelqu'un d'autre."]],
         go: ["Open the Document", "Ouvrir le document"],
       },
     },

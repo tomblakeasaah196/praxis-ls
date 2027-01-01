@@ -15,6 +15,7 @@
 "use strict";
 
 const { insertOne, updateOne, ident } = require("../../../shared/db/query-helpers");
+const { acrossTheWall } = require("../../../shared/db/viewer");
 
 const REQ_COLS = `request_id, entity_ref, doc_type, document_vault_id, payload_version,
   content_hash, allowed_presets, status, message, expires_at, completed_at,
@@ -360,8 +361,10 @@ async function isTurnOf(client, { entityRef, userId }) {
 
 /**
  * May this person open the paper (any one of `modules`) and sign for the
- * company? The CEO may everything. Roles are read where identity lives: in TEST
- * the unqualified tables are empty copies.
+ * company, their login still open? The CEO may everything. Roles are read where
+ * identity lives: in TEST the unqualified tables are empty copies. And as the
+ * system, like every lookup of who to tell: whoever has just signed may not see
+ * a colleague of another company, who would read as somebody with no right.
  */
 async function maySignHere(client, { userId, modules }) {
   const id = await require("../../../shared/db/identity-schema").identityPrefix(client);
@@ -372,19 +375,11 @@ async function maySignHere(client, { userId, modules }) {
        FROM ${id}user_role ur
        JOIN ${id}role r ON r.role_id = ur.role_id
        LEFT JOIN ${id}permission p ON p.role_id = ur.role_id
-      WHERE ur.user_id = $1`,
+      WHERE ur.user_id = $1
+        AND EXISTS (SELECT 1 FROM ${id}app_user u WHERE u.user_id = ur.user_id AND u.status = 'ACTIVE')`,
     [userId, modules],
   );
   return Boolean(rows[0] && rows[0].may);
-}
-
-/** Has this person been told already that it is their turn on this request? */
-async function toldOfTurn(client, { userId, eventTypeKey, entityRef, since }) {
-  const { rows } = await client.query(
-    "SELECT 1 FROM notification WHERE user_id = $1 AND event_type_key = $2 AND entity_ref = $3 AND created_at >= $4 LIMIT 1",
-    [userId, eventTypeKey, entityRef, since],
-  );
-  return rows.length > 0;
 }
 
 /** One of our people's live signatures on a document, newest first, with what each was made on. */
@@ -443,5 +438,5 @@ module.exports = {
   insertParty, listParties, getParty, getPartyByTokenHmac, nextPendingParty, updateParty,
   settleParty, partiesDueReminder,
   insertOtp, latestOtp, bumpOtpAttempt, resendOtp, setOtpCooldown, markOtpVerified,
-  otpsForRequest, COPY_WAITS, outsideSignature, signerNotes, awaitedFromUs, isTurnOf, maySignHere, toldOfTurn, ourSignatures, ledgerForRequest,
+  otpsForRequest, COPY_WAITS, outsideSignature, signerNotes, awaitedFromUs, isTurnOf, maySignHere: acrossTheWall(maySignHere), ourSignatures, ledgerForRequest,
 };

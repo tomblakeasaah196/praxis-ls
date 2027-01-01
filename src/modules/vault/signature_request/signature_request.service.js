@@ -597,7 +597,8 @@ async function tellSender(client, { request, next, signer, userId }) {
  * the paper, with Sign beside it (SIG-10). They are never emailed a link (rule
  * 2), and nobody told them: the paper waited for somebody who did not know.
  *
- * Once per person and request, however many of the others sign meanwhile. Not
+ * Once per person and request, however many of the others sign meanwhile, and
+ * not on a request past its day: their page would offer nothing to sign. Not
  * whoever has just put themselves first: the page they are on says so.
  *
  * Somebody who may not open it, or may not sign for the company, is not sent to
@@ -612,11 +613,12 @@ async function tellSender(client, { request, next, signer, userId }) {
 async function tellColleague(client, { request, next, signer = null, askedBy = null }) {
   const userId = next.party_kind === "ISSUER" && next.status === "PENDING" ? userIdOf(next.source_ref) : null;
   if (!userId || userId === askedBy) return;
+  // Somebody after them signed first: it was their turn already, and they know.
+  if (signer && signer.sequence_no > next.sequence_no) return;
+  if (request.expires_at && new Date(request.expires_at) <= new Date()) return;
   const { isolated } = require("../../hr/payroll/payslip.seal");
   try {
     await isolated(client, async () => {
-      const about = { eventTypeKey: events.YOUR_TURN, entityRef: request.entity_ref, since: request.created_at };
-      if (await repo.toldOfTurn(client, { ...about, userId })) return;
       const modules = [moduleKeyForDocType(request.doc_type), ...alsoReadDocType(request.doc_type)];
       if (!(await repo.maySignHere(client, { userId, modules }))) {
         await tellCannotSign(client, { request, next });
