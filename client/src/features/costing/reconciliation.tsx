@@ -1655,8 +1655,11 @@ function SettleModal({
       }),
     );
   });
-  const figures = Object.fromEntries(Object.entries(returned).map(([k, v]) => [k, Number(v || 0)]));
-  const total = Object.values(figures).reduce((s, v) => s + v, 0);
+  const total = Object.values(returned).reduce((s, v) => s + Number(v || 0), 0);
+  // The server counts all that came back on a line, an earlier settlement's cash included.
+  const figures = Object.fromEntries(
+    owing.map((l) => [l.costing_line_id, Math.round((l.returned_amount + Number(returned[l.costing_line_id] || 0)) * 100) / 100]),
+  );
   const asked = useDebounced(JSON.stringify(figures), 300);
   const preview = useResource(() => api.previewSettlement(dossierId, JSON.parse(asked)), [dossierId, asked]);
   // The last answer stays until the next one is in: the window would jump at every figure typed.
@@ -1687,7 +1690,10 @@ function SettleModal({
               <tbody>
                 {owing.map((l) => (
                   <tr key={l.costing_line_id} className="border-b border-border/60 last:border-0">
-                    <td className="py-2 pr-3 text-foreground">{budgetLineName(l)}</td>
+                    <td className="py-2 pr-3 text-foreground">
+                      {budgetLineName(l)}
+                      {l.returned_amount > 0 && <div className="micro">{tv("{{amount}} handed back before.", { amount: money(l.returned_amount, currency) })}</div>}
+                    </td>
                     <td className="num py-2 pr-3 text-right tabular-nums text-muted-foreground">
                       {money(l.outstanding, currency)}
                     </td>

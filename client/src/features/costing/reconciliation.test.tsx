@@ -436,6 +436,29 @@ describe("the sheet", () => {
     asked.mockRestore();
   });
 
+  /** The server counts all that came back on the line: given the new part alone, it refused the file. */
+  it("adds what is handed back now to what was handed back before, on a file settled again", async () => {
+    const user = userEvent.setup();
+    const asked = vi.spyOn(apiClient, "tenant");
+    const at = `/costing/reconciliations/${DOSSIER}/settle`;
+    renderScreen(<ReconciliationPage />, {
+      routes: routes(sheet({
+        status: "SUBMITTED",
+        reconciliation_id: "r-1",
+        lines: [line({ line_id: "rl-1", actual_source: "OVERRIDDEN", disbursed: 30000, actual_ttc: 21500, returned_amount: 6000, outstanding: 2500 })],
+      })),
+    });
+    await pickFile(user);
+    await user.click(await screen.findByRole("button", { name: "Settle" }));
+    const box = within(screen.getByRole("dialog"));
+    expect(box.getByRole("textbox", { name: "Handed back on Port Charges" })).toHaveValue("2,500");
+    expect(box.getByText("6,000 XAF handed back before.")).toBeInTheDocument();
+    await waitFor(() => expect(asked).toHaveBeenCalledWith(`${at}/preview`, { method: "POST", body: { returned: { "cl-1": 8500 } } }));
+    await user.click(box.getByRole("button", { name: "Settle" }));
+    await waitFor(() => expect(asked).toHaveBeenCalledWith(at, { method: "POST", body: { returned: { "cl-1": 8500 } } }));
+    asked.mockRestore();
+  });
+
   /** The refusal used to land on the page behind the window: the button seemed to do nothing. */
   it.each([
     ["Settle", "settle", async () => {}],

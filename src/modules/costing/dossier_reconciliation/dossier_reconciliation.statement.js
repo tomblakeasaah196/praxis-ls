@@ -49,6 +49,13 @@ const signedPaper = () => require("../../vault/document_signature/signed_paper.s
 /* ════════════════════ ONE MODEL, TWO RENDERINGS ══════════════════════════ */
 
 /**
+ * The settlement of the round the sheet is in, whose paper is then the one to
+ * show. Opened again, a file is in a new round, and the paper of the last one
+ * no longer says what its figures say.
+ */
+const settledRound = (sheet) => (sheet.settlements || []).find((s) => s.revision === (sheet.revision || 1)) || null;
+
+/**
  * The statement's data, in the shape the template and the xlsx read it.
  *
  * This is a projection over `sheetFor` — never a second query for the numbers
@@ -64,7 +71,7 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
   const names = await repo.userNames(client, [sheet.submitted_by, sheet.settled_by]);
 
   const number = `REC-${head.ref || "file"}-r${sheet.revision || 1}`;
-  const latest = Array.isArray(sheet.settlements) && sheet.settlements.length ? sheet.settlements[0] : null;
+  const settled = settledRound(sheet);
 
   const lines = (sheet.lines || []).map((l) => ({
     costing_line_id: l.costing_line_id,
@@ -156,7 +163,7 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
     status: sheet.status,
     status_words: wordsFor(sheet.status),
     revision: sheet.revision || 1,
-    settled_at: latest ? latest.settled_at : sheet.settled_at,
+    settled_at: sheet.status === "SETTLED" ? (settled || sheet).settled_at : null,
     currency: sheet.currency || "XAF",
     exchange_rate_to_xaf: sheet.exchange_rate_to_xaf,
     party_ref: head.client_id || null,
@@ -180,8 +187,8 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
     findings,
     prepared_by_name: sheet.submitted_by ? names.get(sheet.submitted_by) || null : null,
     prepared_at: sheet.submitted_at || null,
-    settled_by_name: sheet.settled_by ? names.get(sheet.settled_by) || null : null,
-    statement_doc_id: latest ? latest.statement_doc_id : null,
+    settled_by_name: sheet.status === "SETTLED" && sheet.settled_by ? names.get(sheet.settled_by) || null : null,
+    statement_doc_id: settled ? settled.statement_doc_id : null,
   };
 }
 
@@ -396,9 +403,9 @@ async function sendStatement(client, { dossierId, actor, ip, note, target = "cha
   // Render — reuses the settled render when one is on the record, mints
   // otherwise. The vault is the source of the attachment either way.
   const sheet = await service.sheetFor(client, { dossierId });
-  const latest = Array.isArray(sheet.settlements) && sheet.settlements.length ? sheet.settlements[0] : null;
-  const doc = latest && latest.statement_doc_id
-    ? { doc_id: latest.statement_doc_id }
+  const settled = settledRound(sheet);
+  const doc = settled && settled.statement_doc_id
+    ? { doc_id: settled.statement_doc_id }
     : await statementPdf(client, { dossierId, actor });
 
   // ── Destination ────────────────────────────────────────────────────────
