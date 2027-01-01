@@ -10,6 +10,7 @@ const { originForSlug } = require("../../../services/signatures/verify-link");
 const { signUrl } = require("../../../services/signatures/sign-link");
 const { sendContext } = require("../../operations/_shared/paper-request");
 const { windowOf } = require("../../mail/mail/email-window.http");
+const { offersFor } = require("../../mail/mail/email-window");
 
 /** The words of our own screen. Who is asked to sign is written to in theirs (signature_request.language.js). */
 const lang = (req) => (req.validatedQuery && req.validatedQuery.lang) || (req.body && req.body.lang) || "en";
@@ -70,7 +71,9 @@ module.exports = {
   emailWindow: asyncHandler(async (req, res) => {
     const { entity_ref: entityRef, doc_type: docType } = req.validatedQuery;
     const ctx = await sendContext(req);
-    res.json({ data: await req.tenantDb((c) => mail.windowFor(c, { ctx, docType, entityRef })) });
+    // A contract states the pay: what its window offers is decided there (PEO-07).
+    const offers = await offersFor(req, { docType, entityRef });
+    res.json({ data: await req.tenantDb((c) => mail.windowFor(c, { ctx, docType, entityRef, offers })) });
   }),
 
   get: asyncHandler(async (req, res) => {
@@ -79,6 +82,9 @@ module.exports = {
 
   create: asyncHandler(async (req, res) => {
     const b = req.body;
+    // The addresses come with the request, so whoever may not read a contract's
+    // pay makes none for it here: the contract's own Send writes to the person.
+    if ((await offersFor(req, { docType: b.doc_type, entityRef: b.entity_ref })) === "NONE") throw require("../../hr/hr_contract/hr_contract.pay").refusal();
     const data = await req.tenantDb((c) => service.create(c, {
       entityRef: b.entity_ref,
       docType: b.doc_type,
@@ -95,7 +101,8 @@ module.exports = {
 
   dispatch: asyncHandler(async (req, res) => {
     // Theirs alone is this link: the ones after it leave when this one is signed, from the company's address.
-    const window = await windowOf(req);
+    const asked = req.body && req.body.mail ? await req.tenantDb((c) => service.get(c, req.params.id)) : null;
+    const window = await windowOf(req, asked && { docType: asked.doc_type, entityRef: asked.entity_ref });
     const data = await req.tenantDb(async (c) => {
       // Keep token/status/event writes atomic with dispatch. Previously an SMTP
       // error happened after party.status='SENT'; the UI truthfully showed the

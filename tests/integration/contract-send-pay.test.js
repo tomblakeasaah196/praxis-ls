@@ -28,6 +28,8 @@ jest.mock("../../src/modules/operations/_shared/paper-request", () => ({
 const crypto = require("crypto");
 const controller = require("../../src/modules/hr/hr_contract/hr_contract.controller");
 const sending = require("../../src/modules/hr/hr_contract/hr_contract.send");
+const signatures = require("../../src/modules/vault/signature_request/signature_request.controller");
+const requests = require("../../src/modules/vault/signature_request/signature_request.service");
 const mailController = require("../../src/modules/mail/mail/mail.controller");
 
 const d = process.env.DATABASE_URL ? describe : describe.skip;
@@ -46,11 +48,11 @@ d("a contract to sign, and who may read its pay", () => {
   /** The whole suite is one transaction, taken back at the end: the controller's own are left out. */
   const inside = { query: (sql, ...rest) => (/^(BEGIN|COMMIT|ROLLBACK)$/.test(sql) ? Promise.resolve({ rows: [] }) : c.query(sql, ...rest)) };
 
-  const ask = async (handler, { body = {}, query = {} } = {}) => {
+  const ask = async (handler, { id = contract, body = {}, query = {} } = {}) => {
     const res = { json: jest.fn(), status: () => res };
     let refused = null;
     await handler({
-      user: person.hr, params: { id: contract }, query, body, get: () => null, protocol: "https",
+      user: person.hr, params: { id }, query, validatedQuery: query, body, get: () => null, protocol: "https",
       tenantDb: (fn) => fn(inside), identityDb: (fn) => fn(inside),
     }, res, (e) => { refused = e; });
     return { refused, data: res.json.mock.calls[0] && res.json.mock.calls[0][0].data };
@@ -136,5 +138,28 @@ d("a contract to sign, and who may read its pay", () => {
     expect(sent).not.toHaveBeenCalled();
     for (const mail of [{ from_connection_id: box.own, cc: ["boss@company.test"] }, { conversation_id: talk.own }]) expect((await send(mail)).refused).toBeNull();
     expect(sent).toHaveBeenCalledTimes(2);
+  });
+
+  test("the same through Send for Signature, which takes a contract as well", async () => {
+    const paper = { entity_ref: `employment_contract:${contract}`, doc_type: "EMPLOYMENT_CONTRACT" };
+    const { request_id: id } = await one("INSERT INTO signature_request (entity_ref, doc_type, status, content_hash, allowed_presets, created_by) VALUES ($1, $2, 'DRAFT', $3, '{}', $4) RETURNING request_id", [paper.entity_ref, paper.doc_type, "0".repeat(64), person.hr.user_id]);
+    const left = jest.spyOn(requests, "dispatch").mockResolvedValue({ party: {} });
+    const dispatch = (mail) => ask(signatures.dispatch, { id, body: { mail } });
+
+    expect((await ask(signatures.emailWindow, { query: paper })).data).toMatchObject({ offers: "ALONE", from: { mailboxes: [{ id: box.own }] } });
+    expect((await dispatch({ from_connection_id: box.team })).refused).toMatchObject({ code: "MAILBOX_SHARED" });
+    mockHides.keys = ["employee.salary"];
+    expect((await ask(signatures.emailWindow, { query: paper })).data).toMatchObject({ offers: "NONE", from: { mailboxes: [] } });
+    expect((await dispatch({ cc: [`hr.${tag}@company.test`] })).refused).toMatchObject({ code: "PAY_HIDDEN", status: 403 });
+    expect(left).not.toHaveBeenCalled();
+    expect((await dispatch({})).refused).toBeNull();
+    expect(left).toHaveBeenCalledTimes(1);
+
+    // Nor is one made by them, whose addresses are typed by whoever calls.
+    const made = jest.spyOn(requests, "create").mockResolvedValue({});
+    const party = { party_kind: "COUNTERPARTY", source: "OVERRIDE", override_reason: "asked", full_name: "Me", email: `hr.${tag}@company.test` };
+    expect((await ask(signatures.create, { body: { ...paper, parties: [party] } })).refused).toMatchObject({ code: "CONTRACT_PAY_HIDDEN", status: 403 });
+    expect(made).not.toHaveBeenCalled();
+    expect((await ask(signatures.create, { body: { entity_ref: "transit_order:t1", doc_type: "TRANSIT_ORDER", parties: [party] } })).refused).toBeNull();
   });
 });
