@@ -574,7 +574,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const s = statusRef.current;
       // localStorage.clear() (a sign-out elsewhere) or the user record removed.
       if (e.key === null || (e.key === USER_KEY && !e.newValue)) {
-        if (s === "authed" || s === "locked") becomeAnon();
+        if (s === "authed" || s === "locked") {
+          // Signed out everywhere, so TEST or LIVE starts again here as well.
+          tokenStore.forgetEnv();
+          becomeAnon();
+        }
         return;
       }
       if (e.key !== tokenStore.REFRESH_KEY) return;
@@ -750,6 +754,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // no sign-out, however it ends, can make the device forget its person or
     // its passkey. Removing a passkey in My security is the only way off.
     clearSessionKeepDevice();
+    tokenStore.forgetEnv();
     // And what this person's pages had loaded, and their steps, as in becomeAnon.
     queryClient.clear();
     forgetTrail();

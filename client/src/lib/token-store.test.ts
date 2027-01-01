@@ -113,7 +113,106 @@ describe("TEST or LIVE switched in another window", () => {
     window.dispatchEvent(
       new StorageEvent("storage", { key: "praxis.refresh", oldValue: "a", newValue: "b", storageArea: localStorage }),
     );
-    localStorage.setItem("praxis.env", "live");
-    expect(tokenStore.getEnv()).toBe("live");
+    expect(tokenStore.getEnv()).toBe("sandbox");
+  });
+});
+
+/**
+ * APP-23: a reload, which is also what an app update ends in, read the key every
+ * window shares. A window showing TEST came back on LIVE without a word once
+ * another window had switched, and test data could be typed into the real books.
+ *
+ * A reload is a new copy of this module over the same storage. A NEW window is
+ * the same with a sessionStorage of its own, which starts empty.
+ */
+describe("TEST or LIVE after a reload or an update", () => {
+  async function reloaded() {
+    vi.resetModules();
+    return (await import("./token-store")).tokenStore;
+  }
+  async function newWindow() {
+    sessionStorage.clear();
+    return reloaded();
+  }
+  /** Another window wrote the shared key, whether or not this one heard of it. */
+  const elsewhere = (to: string) => localStorage.setItem("praxis.env", to);
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it("a window on TEST is still on TEST after another window switched to LIVE", async () => {
+    (await newWindow()).setEnv("sandbox");
+    elsewhere("live");
+    expect((await reloaded()).getEnv()).toBe("sandbox");
+    // And however many updates follow.
+    expect((await reloaded()).getEnv()).toBe("sandbox");
+  });
+
+  it("so is one that only ever OPENED on TEST, and never pressed the switch", async () => {
+    elsewhere("sandbox");
+    expect((await newWindow()).getEnv()).toBe("sandbox");
+    elsewhere("live");
+    expect((await reloaded()).getEnv()).toBe("sandbox");
+  });
+
+  it("a window on LIVE stays on LIVE the same way", async () => {
+    expect((await newWindow()).getEnv()).toBe("live");
+    elsewhere("sandbox");
+    expect((await reloaded()).getEnv()).toBe("live");
+  });
+
+  it("this window sends what it shows even before it hears of the other's switch", async () => {
+    const store = await newWindow();
+    store.setEnv("sandbox");
+    elsewhere("live");
+    expect(store.getEnv()).toBe("sandbox");
+  });
+
+  it("this window's own switch is what the next page opens in", async () => {
+    (await newWindow()).setEnv("sandbox");
+    (await reloaded()).setEnv("live");
+    expect((await reloaded()).getEnv()).toBe("live");
+  });
+
+  it("a new window opens in the last one chosen anywhere, and in LIVE when there is none", async () => {
+    expect((await newWindow()).getEnv()).toBe("live");
+    (await newWindow()).setEnv("sandbox");
+    expect((await newWindow()).getEnv()).toBe("sandbox");
+    elsewhere("live");
+    expect((await newWindow()).getEnv()).toBe("live");
+  });
+
+  it("the end of the session forgets it: the next sign-in here starts like a new window", async () => {
+    const store = await newWindow();
+    store.setEnv("sandbox");
+    localStorage.removeItem("praxis.env"); // clearSessionKeepDevice, at sign-out
+    store.forgetEnv();
+    expect(store.getEnv()).toBe("live");
+    expect((await reloaded()).getEnv()).toBe("live");
+  });
+
+  it("locking the screen does not: tokens go, TEST stays", async () => {
+    const store = await newWindow();
+    store.setEnv("sandbox");
+    elsewhere("live");
+    store.clear();
+    expect(store.getEnv()).toBe("sandbox");
+    expect((await reloaded()).getEnv()).toBe("sandbox");
+  });
+
+  it("a browser that refuses storage still keeps the choice while the page is open", async () => {
+    const store = await newWindow();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    store.setEnv("sandbox");
+    expect(store.getEnv()).toBe("sandbox");
   });
 });
