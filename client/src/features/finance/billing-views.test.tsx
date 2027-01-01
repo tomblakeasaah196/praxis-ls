@@ -48,8 +48,10 @@ describe("Changing the view of a billing list", () => {
   ])("%s starts on its first page, searched for nothing", async (_name, from, tab, to, api) => {
     open(from);
     await userEvent.click(await screen.findByRole("radio", { name: tab }));
-    await waitFor(() => expect(first(api)).toBeDefined());
-    expect(where()).toBe(to);
+    await waitFor(() => {
+      expect(first(api)).toBeDefined();
+      expect(where()).toBe(to);
+    });
     const question = new URLSearchParams(first(api)!.split("?")[1]);
     expect([question.get("q"), question.get("status"), question.get("state")].filter(Boolean)).toEqual([]);
     expect(Number(question.get("offset") || 0)).toBe(0);
