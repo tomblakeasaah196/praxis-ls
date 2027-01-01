@@ -138,7 +138,7 @@ async function deliverRun(client, { runId, origin = null, env = "live" }, deps =
       const { buffer } = await vault.fetchBytes(client, rendered.doc_id);
       // The language the PDF was printed in is the one the email speaks.
       const rec = await templateSvc.loadRecord(client, "PAYSLIP", id);
-      const lang = only || (rec && rec.data && rec.data.reader_language) || it.default_language || "fr";
+      const lang = only || (rec && rec.data && rec.data.reader_language) || it.default_language || "en";
       const { subject, html, text } = compose({
         lang, name: it.full_name, period: it.period_code, employer: it.legal_name, link: acknowledgeLink(origin, id), brand,
       });

@@ -66,10 +66,10 @@ d("the language of a staff email (real Postgres)", () => {
   });
 
   test("a request for an employee's papers is in the language of their account, else their employer's", async () => {
-    const write = async (account_user_id) => {
+    const write = async (account_user_id, default_language = "fr") => {
       const sent = [];
       await papers.sendAsk(client, {
-        person: { employee_id: people.kept, full_name: "Trial", email: "trial@staff.test", default_language: "fr", employer_name: "Trial Co", account_user_id },
+        person: { employee_id: people.kept, full_name: "Trial", email: "trial@staff.test", default_language, employer_name: "Trial Co", account_user_id },
         names: ["Identity card"], link: "https://t.test/x", kind: "request",
       }, { email: { send: async (_c, m) => { sent.push(m); return {}; } } });
       return sent[0].language;
@@ -77,5 +77,12 @@ d("the language of a staff email (real Postgres)", () => {
     expect(await write(people.kept)).toBe("en");
     expect(await write(people.never)).toBe("fr");
     expect(await write(null)).toBe("fr");
+    // On nobody's payroll yet: nothing was chosen, so English (D13).
+    expect(await write(null, null)).toBe("en");
+  });
+
+  test("a company saved without a language speaks English (16692)", async () => {
+    const { rows } = await q("INSERT INTO corporate_entity (code, legal_name) VALUES ($1, 'Language trial') RETURNING default_language", [`LG${process.pid}`]);
+    expect(rows[0].default_language).toBe("en");
   });
 });

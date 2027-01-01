@@ -160,16 +160,16 @@ describe("creating a login by invitation", () => {
     const mail = emailService.send.mock.calls[0][1];
     expect(mail.html).toMatch(/https:\/\/smartls\.praxisls\.com\/reset-password\?token=/);
     // Branded with the company's Display Name: an invitation from "Praxis LS"
-    // to somebody who has never heard of Praxis LS reads as phishing. In French,
-    // the company's own default, until the person picks a language.
-    expect(mail.subject).toBe("Activez votre compte Smart LS");
+    // to somebody who has never heard of Praxis LS reads as phishing. In
+    // English where neither the person nor the company chose a language.
+    expect(mail.subject).toBe("Activate your Smart LS account");
   });
 
   test("it is written in the person's language, and says who to sign in as and where", async () => {
     const french = fakeClient();
     const known = french.query.getMockImplementation();
     french.query.mockImplementation(async (sql, params) =>
-      (/section = 'language'/.test(sql) ? { rows: [{ language: "fr" }] } : known(sql, params)));
+      (/user_preference/.test(sql) ? { rows: [{ key: "code", value: "fr" }] } : known(sql, params)));
     await svc.createUser(french, {
       data: { email: "a@b.cm", full_name: "A B", invite: true },
       origin: "https://smartls.praxisls.com",
