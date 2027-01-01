@@ -33,7 +33,7 @@ import { errMsg } from "@/lib/use-resource";
 import { pickedOf, type Picked } from "@/lib/picked";
 import { Fact } from "./components";
 import { ContainerPicker } from "./container-picker";
-import { boxCount, deliveryNotePatch, pickedContainers } from "./delivery-note-model";
+import { becomesNextVersion, boxCount, deliveryNotePatch, pickedContainers } from "./delivery-note-model";
 import { noteCorrectionEffect } from "./paper-words";
 import { DeliveryProgressPanel } from "./delivery-progress";
 import { routeLabel } from "./shared";
@@ -166,7 +166,7 @@ export function DeliveryForm({
   onSaved,
 }: {
   note?: api.DeliveryNote;
-  /** Why an approved note is corrected: saving opens it again and changes it, in one move. */
+  /** Why an approved or signed note is corrected: saving opens it again and changes it, in one move. */
   unlock?: string;
   /** The file a new note is for, when it is started from that file. */
   dossierId?: string;
@@ -304,10 +304,13 @@ export function DeliveryForm({
         lines: goods.length ? goods : undefined,
         containers,
       };
+      const changes = note ? deliveryNotePatch(note, body) : body;
       onSaved(
-        note
-          ? await api.updateDeliveryNote(note.delivery_note_id, { ...deliveryNotePatch(note, body), unlock_reason: unlock })
-          : await api.createDeliveryNote(body),
+        !note
+          ? await api.createDeliveryNote(changes)
+          : unlock && becomesNextVersion(note)
+            ? await api.correctDeliveryNote(note.delivery_note_id, { ...changes, reason: unlock })
+            : await api.updateDeliveryNote(note.delivery_note_id, { ...changes, unlock_reason: unlock }),
       );
       onClose();
     } catch (err) {
@@ -330,7 +333,7 @@ export function DeliveryForm({
       <form onSubmit={submit} className="space-y-5">
         {unlock ? (
           <Callout tone="warn" title={tr("Nothing changes until you save your correction.")}>
-            {noteCorrectionEffect(Boolean(note?.sent_at || note?.out_for_signature || note?.client_refusal))}
+            {note ? noteCorrectionEffect(note) : null}
           </Callout>
         ) : null}
 

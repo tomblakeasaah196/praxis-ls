@@ -378,6 +378,19 @@ export type PaperEvent = {
   /** The reason, the number, the address: whatever that act says with it. */
   note: string | null;
 };
+/** The same for the operations file itself, its milestones included for whoever may read them. */
+export type FileEvent = {
+  what:
+    | "FILE_OPENED" | "CHANGED" | "CLIENT_ANSWERED" | "ORIGIN_UNKNOWN" | "CONTAINERS" | "EXTRA_CHARGES" | "NOTE_LET_THROUGH" | "REPORT"
+    | "STARTED" | "COMPLETED" | "CANCELLED"
+    | "MILESTONE_DONE" | "MILESTONE_REOPENED" | "MILESTONE_ADDED" | "MILESTONE_OFF" | "MILESTONE_BACK" | "COMMITTED_DATE";
+  by: string | null;
+  at: string;
+  note: string | null;
+  /** The milestone it was about. */
+  stage: { en: string; fr: string } | null;
+};
+export const dossierHistory = (id: string) => tenant<FileEvent[]>(`/operations/${id}/history`);
 export const transitOrderHistory = (id: string) => tenant<PaperEvent[]>(`/transit-orders/${id}/history`);
 
 export const transitOrderSummary = () =>
@@ -643,6 +656,7 @@ export type DeliveryNote = PaperTrail & {
   dossier_ref?: string | null;
   entity_id?: string | null;
   client_name?: string | null;
+  entity_name?: string | null;
   /** How many containers it is for; none when its goods are in none. */
   container_count?: number | null;
   consignee?: string | null;
@@ -675,6 +689,9 @@ export type DeliveryNote = PaperTrail & {
   /** Present on the detail read only. */
   lines?: DeliveryNoteLine[];
   containers?: DeliveryNoteContainer[];
+  shipment_details?: ShipmentDetails | null;
+  /** Whether the facts shown are the frozen copy or the live file. */
+  shipment_details_source?: "SNAPSHOT" | "LIVE" | null;
   allowed_transitions?: DeliveryStatus[];
   paper?: PaperVersions;
   issue_blockers?: string[];
@@ -723,8 +740,8 @@ export const listDeliveryNotes = (q?: Record<string, string>) =>
   tenant<DeliveryNote[]>(
     `/delivery-notes${q && Object.keys(q).length ? `?${new URLSearchParams(q)}` : ""}`,
   );
-export const getDeliveryNote = (id: string) =>
-  tenant<DeliveryNote>(`/delivery-notes/${id}`);
+export const getDeliveryNote = (id: string, lang = langParam()) =>
+  tenant<DeliveryNote>(`/delivery-notes/${id}${lang ? `?lang=${lang}` : ""}`);
 /** Counted in the database — the tiles must not count one loaded page. */
 export const deliveryNoteSummary = () =>
   tenant<DeliverySummary>("/delivery-notes/summary");
@@ -806,9 +823,9 @@ export const cancelDeliveryNote = (id: string, reason: string) =>
     method: "POST",
     body: { reason },
   });
-/** Correct This Paper: back to draft as its next version, with its number. */
-export const correctDeliveryNote = (id: string, reason: string) =>
-  tenant<DeliveryNote>(`/delivery-notes/${id}/correct`, { method: "POST", body: { reason } });
+/** It is signed. Saving its correction makes it the next version: a draft again, with its number. */
+export const correctDeliveryNote = (id: string, body: DeliveryNoteInput & { reason: string }) =>
+  tenant<DeliveryNote>(`/delivery-notes/${id}/correct`, { method: "POST", body });
 
 /* ── Service taxonomy (/service-types) ────────────────────────────────────────
  * "Services as DATA, not code" (0310_operations.sql:7). Had no module until

@@ -14,7 +14,7 @@
  *   waiting   somebody has still to sign, or its record is not finished.
  *   changed   it no longer says what was signed. No signed file is made for
  *             it: that would put today's page under yesterday's signatures. It
- *             is for a person to correct (Correct This Paper).
+ *             is for a person to correct (the padlock on its page).
  *
  * Without --apply it only reads and counts. LIVE is only ever applied by a
  * person, after the owner has seen the count and typed his yes.

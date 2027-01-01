@@ -8,6 +8,8 @@
  * line is a `what` the screen has its words for; anything the trail holds that
  * is not in KINDS is somebody else's business (a certificate, a hash) and is
  * left out.
+ *
+ * The operations file has the same window over the same trail: `fileHistory`.
  */
 "use strict";
 
@@ -70,4 +72,61 @@ async function paperHistory(client, { prefix, id }) {
   });
 }
 
-module.exports = { paperHistory };
+/** What the trail calls it on the file itself: what the page calls it, and the fact it says with it. */
+const FILE_KINDS = {
+  "dossier.created": ["FILE_OPENED"],
+  "dossier.updated": ["CHANGED"],
+  "dossier.shipment_start": ["CLIENT_ANSWERED"],
+  "dossier.origin_unknown": ["ORIGIN_UNKNOWN"],
+  "dossier.containers_replaced": ["CONTAINERS", "added"],
+  "dossier.extra_charges_saved": ["EXTRA_CHARGES"],
+  "dossier.delivery_let_through": ["NOTE_LET_THROUGH", "reason"],
+  "dossier.report": ["REPORT"],
+  "dossier.status.in_progress": ["STARTED"],
+  "dossier.status.completed": ["COMPLETED", "closing_reason"],
+  "dossier.status.cancelled": ["CANCELLED", "closing_reason"],
+};
+/** And on its milestones, for whoever may read those. */
+const MILESTONE_KINDS = {
+  "milestone.advanced": ["MILESTONE_DONE", "evidence_missing_reason"],
+  "milestone.reopened": ["MILESTONE_REOPENED", "reopen_reason"],
+  "milestone.stage_inserted": ["MILESTONE_ADDED"],
+  "milestone.stage_taken_off": ["MILESTONE_OFF", "reason"],
+  "milestone.stage_put_back": ["MILESTONE_BACK"],
+  "milestone.committed_date_changed": ["COMMITTED_DATE", "reason"],
+};
+
+/**
+ * The same page for the operations file itself (APP-50): `{ what, by, at, note,
+ * stage }`, newest first. `stage` is the milestone it was about, in both
+ * languages; `milestones` is whether this reader may see what was done on them.
+ */
+async function fileHistory(client, { id, milestones = false }) {
+  const kinds = { ...FILE_KINDS, ...(milestones ? MILESTONE_KINDS : {}) };
+  const people = await identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT l.action, l.before_json AS was, l.after_json AS facts, l.created_at AS at,
+            COALESCE(l.actor_name_snapshot, u.full_name) AS by
+       FROM ledger_seen l
+       LEFT JOIN ${people}person_seen u ON u.user_id = l.actor_user_id
+      WHERE l.entity_ref = ANY (ARRAY[$1] || ARRAY(
+              SELECT 'milestone_instance:' || milestone_instance_id FROM milestone_instance WHERE $4 AND dossier_id = $2))
+        AND l.action = ANY ($3)
+        -- Started, or its note changed: the step itself is not done by it.
+        AND (l.action <> 'milestone.advanced' OR l.after_json ->> 'status' = 'DONE')
+      ORDER BY l.created_at DESC, l.ledger_id DESC
+      LIMIT ${LIMIT}`,
+    [`dossier:${id}`, id, Object.keys(kinds), milestones],
+  );
+  return rows.map(({ action, was, facts, at, by }) => {
+    const [what, word] = kinds[action];
+    const stage = [facts, was].find((x) => x && x.label);
+    return {
+      what, by, at,
+      note: (word && facts && facts[word]) || null,
+      stage: what.startsWith("MILESTONE") && stage ? { en: stage.label_en || stage.label, fr: stage.label } : null,
+    };
+  });
+}
+
+module.exports = { paperHistory, fileHistory };

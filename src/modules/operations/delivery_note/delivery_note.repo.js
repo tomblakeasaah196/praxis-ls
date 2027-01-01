@@ -18,6 +18,7 @@ const COLUMNS = `dn.*, dn.doc_number AS ref,
          d.ref AS dossier_ref,
          COALESCE(d.status IN ('COMPLETED', 'CANCELLED'), false) AS file_closed,
          c.name AS client_name,
+         e.legal_name AS entity_name,
          ${containerCount("dn")} AS container_count,
          s.full_name AS sent_by_name,
          u.full_name AS unlocked_by_name,
@@ -27,6 +28,7 @@ const FROM = `
     FROM delivery_note dn
     LEFT JOIN dossier_visible d ON d.dossier_id = dn.dossier_id
     LEFT JOIN client_master c ON c.client_id = d.client_id
+    LEFT JOIN corporate_entity e ON e.entity_id = dn.entity_id
     LEFT JOIN person_seen s ON s.user_id = dn.sent_by
     LEFT JOIN person_seen l ON l.user_id = dn.let_through_by
     LEFT JOIN person_seen u ON u.user_id = dn.unlocked_by${answer.refusalJoin({

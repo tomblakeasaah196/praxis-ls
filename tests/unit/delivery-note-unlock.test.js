@@ -136,8 +136,8 @@ test("goods are not received before the day their note was issued", async () => 
 });
 
 /** SIG-01: once the client has signed, a mistake is corrected as the next version. */
-describe("Correct This Paper", () => {
-  const next = () => notes.correct(client, { id: ID, reason: "Wrong gate", actor: ME });
+describe("corrected as the next version", () => {
+  const next = (more = {}) => notes.correct(client, { id: ID, reason: "Wrong gate", actor: ME, ...more });
 
   test("is for a delivered note: one still waiting for the client is unlocked instead", async () => {
     await expect(next()).rejects.toMatchObject({ code: "BAD_STATE", message: expect.stringMatching(/Use Request Unlock/) });
@@ -158,6 +158,15 @@ describe("Correct This Paper", () => {
     expect(row).toMatchObject({
       status: "DRAFT", doc_number: "DN-2026-0007", approval_state: null, received_by_name: null, received_at: null, reservations: null, signature_request_id: null,
     });
+  });
+
+  // APP-50: the transit order's own way. One save opens it and changes it, and the draft says who opened it and why.
+  test("one save opens it and changes it", async () => {
+    jest.spyOn(require("../../src/modules/vault/document_signature/signed_paper.service"), "end").mockImplementation(async () => { signed = []; return { version: 2 }; });
+    row = { ...row, status: "DELIVERED", received_by_name: "Awa", received_at: "2026-12-28" };
+    expect(await next({ patch: { address: "Gate 4" } })).toMatchObject({ status: "DRAFT", ref: "DN-2026-0007", address: "Gate 4" });
+    expect(row).toMatchObject({ unlock_reason: "Wrong gate", unlocked_by: ME.user_id });
+    expect(audit.mock.calls.map(([, a]) => a.action)).toEqual(["delivery_note.corrected", "delivery_note.updated"]);
   });
 });
 
@@ -195,5 +204,24 @@ describe("the client signs online", () => {
   test("refused: whoever sent it is told why", async () => {
     expect(await declined.run(client, { entity_ref: REF, payload: { request_id: "r1", reason: "One box is missing" } })).toEqual({ told: 1 });
     expect(notify).toHaveBeenCalledWith(client, expect.objectContaining({ title: "Acme refused delivery note DN-2026-0007", body: "Reason: One box is missing" }));
+  });
+});
+
+describe("what its form reads of the file", () => {
+  const cache = require("../../src/shared/cache/identity-cache");
+  const { router } = require("../../src/modules/operations/delivery_note/delivery_note.routes");
+  const guard = router.stack.find((l) => l.route && l.route.path === "/prefill").route.stack[0].handle;
+  const ask = async (column) => {
+    jest.spyOn(cache, "getGrants").mockResolvedValue([{ [column]: true }]);
+    jest.spyOn(cache, "getUserScopeClosure").mockResolvedValue([]);
+    return guard({ user: { user_id: ME.user_id, role_ids: ["r"] }, identityDb: (fn) => fn({}) }, {}, () => "in");
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each(["can_create", "can_update", "can_approve"])("is for whoever may raise or correct one: %s", async (column) => {
+    expect(await ask(column)).toBe("in");
+  });
+  it("and for nobody who may only read", async () => {
+    await expect(ask("can_read")).rejects.toMatchObject({ code: "PERMISSION_DENIED", status: 403 });
   });
 });

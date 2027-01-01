@@ -63,13 +63,13 @@ const rules = require("./transit_order.rules");
 const prefillShared = require("../_shared/dossier-prefill");
 const customsRegimes = require("../_shared/customs-regimes");
 const answer = require("../_shared/paper-answer");
+const fileFacts = require("../_shared/file-facts");
 const { paperApproval } = require("../_shared/paper-approval");
 const { paperCorrection } = require("../_shared/paper-correct");
 const { paperSignature } = require("../_shared/paper-signature");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const shipmentDetails = require("../shipment_details/shipment_details.service");
-const shipmentRules = require("../shipment_details/shipment_details.rules");
 const files = require("../operations_file/operations_file.service");
 const { assertOpenFile } = require("../operations_file/operations_file.rules");
 const currency = require("../../master/currency/currency.service");
@@ -78,7 +78,6 @@ const { filePaper } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
-const { logger } = require("../../../config/logger");
 
 const ref = (id) => "transit_order:" + id;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -265,20 +264,6 @@ async function get(client, id, { lang = "en" } = {}) {
   if (!to) return null;
   const lines = await repo.listLines(client, id);
 
-  let details = shipmentRules.inLanguage(to.shipment_details_snapshot, lang);
-  let source = details ? "SNAPSHOT" : null;
-  if (!details && to.dossier_id) {
-    try {
-      details = await shipmentDetails.forDossier(client, to.dossier_id, { lang, bothLanguages: true });
-      source = "LIVE";
-    } catch (err) {
-      // A file whose service type lost its field set must not make the order
-      // unreadable — same forgiving-read rule shipment_details itself follows.
-      logger.warn({ err, transit_order_id: id }, "[transit_order] shipment details unavailable");
-      details = null;
-    }
-  }
-
   const signed = await signature.read(client, id);
   return {
     ...to,
@@ -291,8 +276,7 @@ async function get(client, id, { lang = "en" } = {}) {
     out_for_signature: to.status === "ISSUED" && !to.client_refusal ? await signature.asked(client, id) : null,
     lines,
     totals: rules.computeValues(to, lines),
-    shipment_details: details,
-    shipment_details_source: source,
+    ...(await fileFacts.forPage(client, { snapshot: to.shipment_details_snapshot, dossierId: to.dossier_id, lang, what: "transit order" })),
     // What the UI may offer, decided by the same table the service enforces —
     // so a button can never exist for a transition the API would refuse.
     allowed_transitions: filePaper.transitionsOf(to, rules.NEXT[to.status]),

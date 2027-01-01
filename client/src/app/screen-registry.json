@@ -2839,7 +2839,7 @@
       "route": "/operations/delivery-notes/:noteId",
       "area": "operations",
       "module_key": "MOD-32",
-      "purpose": "One delivery note: details, cargo, progress, signatures.",
+      "purpose": "One delivery note: details, cargo, the documents of its file, progress, signatures.",
       "actions": []
     },
     {
@@ -4776,6 +4776,16 @@
       "value": "cargo",
       "title": "Cargo",
       "title_fr": "Marchandise",
+      "record_types": [
+        "delivery_note"
+      ]
+    },
+    {
+      "id": "delivery_note_360_documents",
+      "source": "client/src/features/operations/delivery-note-360.tsx",
+      "value": "documents",
+      "title": "Documents",
+      "title_fr": "Documents",
       "record_types": [
         "delivery_note"
       ]

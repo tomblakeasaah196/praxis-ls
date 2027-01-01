@@ -9,6 +9,7 @@ const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
 
 const actor = (req) => req.user || { user_id: null };
+const lang = (req) => (req.query && req.query.lang === "fr" ? "fr" : "en");
 
 /** Only the keys the caller actually sent — an absent key must not blank a column. */
 const patchOf = (b) => {
@@ -68,7 +69,7 @@ module.exports = {
   }),
 
   get: asyncHandler(async (req, res) => {
-    const row = await req.tenantDb((c) => service.get(c, req.params.id));
+    const row = await req.tenantDb((c) => service.get(c, req.params.id, { lang: lang(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Delivery note not found", 404);
     // Whose turn it is while it waits, and whether that is the reader (DEL-01).
     const waiting = row.status === "DRAFT" && row.approval_state === "PENDING";
@@ -160,12 +161,14 @@ module.exports = {
       })),
     })),
 
-  correct: asyncHandler(async (req, res) =>
-    res.json({
-      data: await req.tenantDb((c) => service.correct(c, {
-        id: req.params.id, reason: req.body.reason, actor: actor(req),
-      })),
-    })),
+  /** Correct a signed note: its next version, saved with what is corrected on it. */
+  correct: asyncHandler(async (req, res) => {
+    const b = req.body;
+    const data = await req.tenantDb((c) => service.correct(c, {
+      id: req.params.id, reason: b.reason, patch: patchOf(b), lines: b.lines ?? null, containers: b.containers ?? null, actor: actor(req),
+    }));
+    res.json({ data });
+  }),
 
   transition: asyncHandler(async (req, res) =>
     res.json({

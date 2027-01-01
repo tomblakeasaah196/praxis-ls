@@ -40,6 +40,10 @@ function LocationProbe() {
 
 const ID = "dn-1";
 
+const SHIPMENT = {
+  dossier: { dossier_id: "d-1", ref: "SBX-2026-0001" }, field_set: null, facets: {}, facet_order: [], route_label: "Antwerp to Douala", groups: [],
+  containers: { enabled: false, lines: [] }, completeness: { total: 0, filled: 0, missing_required: [], is_complete: false },
+};
 const NOTE = {
   delivery_note_id: ID,
   ref: "DN-2026-0231",
@@ -105,6 +109,7 @@ const NO_BOXES = { ...PROGRESS, total: 0, delivered: 0, in_transit: 0, outstandi
 const routes = {
   [`/delivery-notes/${ID}`]: NOTE,
   "/delivery-notes/progress": PROGRESS,
+  "/operations/d-1/shipment-details": SHIPMENT,
   "/delivery-notes/summary": { DRAFT: 0, ISSUED: 1, DELIVERED: 0, CANCELLED: 0 },
   "/delivery-notes": [NOTE],
   "/operations": [{ dossier_id: "d-1", ref: "SBX-2026-0001", status: "OPEN" }],
@@ -133,6 +138,24 @@ describe("Delivery note 360 · the page", () => {
         "Brasseries du Cameroun SA · File SBX-2026-0001 · Planned for 22 Aug 2026 · Delivered: 4 of 12 containers",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("has the three tabs of a transit order, in its order, with the documents and the shipment of its file (APP-50)", async () => {
+    const user = userEvent.setup();
+    renderPage(undefined, {
+      [`/delivery-notes/${ID}`]: {
+        ...NOTE, client_name: "Brasseries SA", shipment_details_source: "SNAPSHOT",
+        shipment_details: SHIPMENT,
+      },
+      "/operations/d-1/documents": [{ doc_id: "v-1", doc_type: "BILL_OF_LADING", original_name: "bl.pdf", version_no: 1 }],
+    });
+    expect(await screen.findByText("Antwerp to Douala")).toBeInTheDocument();
+    // The client is named first, as on the two other pages, then who receives the goods.
+    expect(screen.getByText(/^Brasseries SA · Brasseries du Cameroun SA · File SBX-2026-0001/)).toBeInTheDocument();
+    const tabs = ["Details", "Cargo", "Documents", "Progress"].map((name) => screen.getByRole("button", { name: new RegExp(`^${name}\\s*\\d*$`) }));
+    for (let i = 1; i < tabs.length; i += 1) expect(tabs[i - 1].compareDocumentPosition(tabs[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(tabs[2]);
+    expect(await screen.findByText("bl.pdf")).toBeInTheDocument();
   });
 
   it("says how many containers the FILE has left, and the same on its Progress tab", async () => {

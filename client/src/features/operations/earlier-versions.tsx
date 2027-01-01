@@ -1,12 +1,9 @@
 /**
- * Correct This Paper: a paper of the file that has gone out is not changed, it
- * is replaced (owner decision, 26/12/2026). It goes back to draft as its next
- * version, with its number; what was signed is kept, and its check page says
- * which version took its place, and when.
- *
- * Here because the transit order and the delivery note say it in the same
- * words: the button that stands where Edit was, the window, and the list of
- * the versions before.
+ * The versions of a paper before this one. A paper of the file that the client
+ * has signed is not changed, it is replaced (owner decision, 26/12/2026): its
+ * padlock makes it a draft again as its next version, with its number, and what
+ * was signed is kept. Here because the transit order and the delivery note list
+ * them in the same words.
  */
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -15,36 +12,6 @@ import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vaul
 import { dateTimeFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import type { PaperVersions } from "@/lib/operations-api";
-import { AskDialog } from "./ask-dialog";
-
-export function CorrectPaperDialog({
-  paper,
-  act,
-  onDone,
-  onClose,
-}: {
-  paper?: PaperVersions | null;
-  act: (reason: string) => Promise<unknown>;
-  onDone: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <AskDialog
-      title={tr("Correct This Paper")}
-      body={
-        paper?.signed
-          ? tv("It goes back to draft as version {{n}}, with the same number, and everybody signs it again. The signed version is kept, and its check page says it was replaced.", { n: String(paper.version + 1) })
-          : tr("It goes back to draft with the same number, so you can change it. If it is out for signature, that request is cancelled.")
-      }
-      label={tr("What Is Being Corrected")}
-      placeholder={tr("e.g. The port of loading was wrong")}
-      confirmLabel={tr("Correct This Paper")}
-      act={act}
-      onDone={onDone}
-      onClose={onClose}
-    />
-  );
-}
 
 /** The versions before this one: why each was corrected, by whom, and its signed file. */
 export function EarlierVersions({ paper }: { paper?: PaperVersions | null }) {

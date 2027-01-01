@@ -28,6 +28,11 @@ const DONE = { ...FILE, milestone_done: 10, milestone_left: 0 };
 const READY = { milestones_complete: true, fully_collected: false, ready_to_complete: true };
 const LEG = { itinerary_leg_id: "leg-1", leg_type: "PICKUP", mode: "ROAD", source: "MANUAL", origin: "Warehouse", destination: "Port", status: "PLANNED", notes: "Gate 2" };
 
+const HISTORY = [
+  { what: "MILESTONE_OFF", by: "Awa Ndongo", at: "2027-01-01T09:00:00Z", note: "Not asked for", stage: { en: "Customs inspection", fr: "Visite douanière" } },
+  { what: "FILE_OPENED", by: "Awa Ndongo", at: "2026-12-30T09:00:00Z", note: null, stage: null },
+];
+
 const ALL = ["read", "create", "edit", "approve", "delete"];
 function show(dossier: object, over: object = {}, { actions = ALL, tab = "?tab=tasks" } = {}) {
   const access = {
@@ -41,7 +46,7 @@ function show(dossier: object, over: object = {}, { actions = ALL, tab = "?tab=t
       <OperationFile360Page />
     </ShellContext.Provider>,
     {
-      routes: { [`/operations/${ID}/360`]: { ...OVERVIEW, dossier, ...over }, [`/operations/${ID}/itinerary`]: [LEG] },
+      routes: { [`/operations/${ID}/360`]: { ...OVERVIEW, dossier, ...over }, [`/operations/${ID}/itinerary`]: [LEG], [`/operations/${ID}/history`]: HISTORY },
       path: `/operations/files/${ID}${tab}`,
       pattern: "/operations/files/:fileId",
     },
@@ -62,7 +67,7 @@ describe("the buttons of an operations file", () => {
     expect(await offered()).toEqual(["Complete the File", "Edit", "Operations file actions"]);
     expect(screen.getByRole("button", { name: "Complete the File" }).className).not.toMatch(/btn-primary/);
     await userEvent.setup().click(screen.getByRole("button", { name: "Operations file actions" }));
-    expect((await screen.findAllByRole("menuitem")).at(-1)).toHaveTextContent("Cancel the File");
+    expect((await screen.findAllByRole("menuitem")).at(-1)).toHaveTextContent("Cancel File");
   });
 
   it("once they are done: complete it, said once, and its report is there to view", async () => {
@@ -77,17 +82,35 @@ describe("the buttons of an operations file", () => {
     expect((await offered())[0]).toBe("Start the File");
   });
 
-  it("once closed: only its report", async () => {
+  it("once closed: its report, and its history", async () => {
     show({ ...DONE, status: "COMPLETED" });
-    expect(await offered()).toEqual(["View"]);
+    expect(await offered()).toEqual(["View", "Operations file actions"]);
     await userEvent.setup().click(screen.getByRole("button", { name: "View" }));
     expect(await screen.findByRole("dialog", { name: "Report of OPS-2027-0001" })).toBeInTheDocument();
     expect(report).toHaveBeenCalledWith("/operations/d-1/report?for=us&lang=en", expect.anything());
   });
 
-  it("a reader who may change nothing is offered nothing", async () => {
+  it("a reader who may change nothing is offered its history alone", async () => {
     show(FILE, {}, { actions: ["read"] });
-    expect(await offered()).toEqual([]);
+    expect(await offered()).toEqual(["Operations file actions"]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Operations file actions" }));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["History"]);
+  });
+
+  it("its history says who did what, when, on which milestone and why, as on its papers (APP-50)", async () => {
+    const user = userEvent.setup();
+    show(FILE);
+    await user.click(await screen.findByRole("button", { name: "Operations file actions" }));
+    const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+    // Where the two papers have it: after what can be done, before what cannot be taken back.
+    expect(items.slice(-2)).toEqual(["History", "Cancel File"]);
+    await user.click(screen.getByRole("menuitem", { name: "History" }));
+    const box = await screen.findByRole("dialog", { name: "Operations File History" });
+    const lines = (await screen.findAllByRole("listitem")).filter((li) => box.contains(li));
+    expect(lines.map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/^Milestone taken off, not needed · Customs inspectionNot asked forAwa Ndongo, /),
+      expect.stringMatching(/^File openedAwa Ndongo, /),
+    ]);
   });
 });
 

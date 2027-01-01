@@ -1985,6 +1985,7 @@ Every mounted route, grouped by path prefix.
 | POST | `/api/tenant/operations/:id/containers` | — |
 | PUT | `/api/tenant/operations/:id/containers` | — |
 | GET | `/api/tenant/operations/:id/documents` | — |
+| GET | `/api/tenant/operations/:id/history` | — |
 | GET | `/api/tenant/operations/:id/itinerary` | — |
 | PUT | `/api/tenant/operations/:id/itinerary` | — |
 | POST | `/api/tenant/operations/:id/itinerary/legs` | — |

@@ -13,6 +13,7 @@ const pdf = require("../../../services/pdf.service");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const { sendPaged } = require("../../../shared/http/paged");
+const { fileHistory } = require("../_shared/paper-history");
 const actor = (req) => req.user || { user_id: null };
 /** May this person close a file that is not finished, and what of its money may they read? */
 async function closingRights(req) {
@@ -27,6 +28,11 @@ module.exports = {
   inChargeCandidates: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.inChargeCandidates(c, { q: req.query.q, limit: req.query.limit, offset: req.query.offset })) })),
   get: asyncHandler(async (req, res) => { const r = await req.tenantDb((c) => service.get(c, req.params.id)); if (!r) throw new AppError("NOT_FOUND", "Operations file not found", 404); res.json({ data: r }); }),
+  /** Who did what to it, and when. What was done on its milestones is theirs to show. */
+  history: asyncHandler(async (req, res) => {
+    const [milestones] = await readPermissions(req, [["MOD-31", "view"]]);
+    res.json({ data: await req.tenantDb((c) => fileHistory(c, { id: req.params.id, milestones })) });
+  }),
   create: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.create(c, { data: req.body, actor: actor(req) })) })),
   // The creation wizard: open a draft, then promote it. See the service.
   createDraft: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.createDraft(c, { data: req.body, actor: actor(req) })) })),
