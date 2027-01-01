@@ -478,8 +478,8 @@ L'approbateur appuie sur **Approve** (« Approuver ») ou **Reject** (« Rejeter
 depuis **Approvals**. Quand votre entreprise signe ses documents dans Praxis, la signature de l'approbateur est
 apposée sur le devis avec l'approbation. Si elle manque encore, **Sign** (« Signer ») prend la place de **Send**.
 
-Une modification faite après l'approbation retire l'approbation et la signature : Praxis demande d'abord, et le
-devis est renvoyé pour approbation. Il garde son numéro.
+Une modification enregistrée après l'approbation retire l'approbation et la signature : Praxis vous le dit avant
+l'enregistrement, et le devis est renvoyé pour approbation. Il garde son numéro.
 
 ### Envoyer le devis {#sales-quotations-send needs="MOD-27 edit"}
 
@@ -524,6 +524,19 @@ preuve.
    d'opérations qui s'ouvre. Cette action est irréversible.
 
 Quand le client refuse, appuyez plutôt sur **Record Decline** (« Enregistrer le refus ») et choisissez la raison.
+
+### Lire pourquoi les clients refusent {#sales-quotations-declined needs="MOD-27 view"}
+
+1. Ouvrez [Sales & CRM · Quotations](/sales/quotations) et appuyez sur **Declined** (« Refusé »).
+   **Why Clients Decline** (« Pourquoi les clients refusent ») s'ouvre au-dessus de la liste : chaque motif,
+   combien de devis il vous a coûtés et, si votre rôle voit les montants, ce qu'ils valaient.
+2. Choisissez jusqu'où remonter : 3, 6, 12 ou 24 mois.
+3. Appuyez sur un motif pour ne lister que ses devis. **Show All Declined** (« Voir tous les refus ») fait
+   revenir les autres.
+
+Les motifs sont les mêmes, que le client réponde sur le lien ou que vous l'enregistriez pour lui : le prix, un
+autre prestataire, les dates, une expédition reportée ou annulée, quelque chose qui manque ou une erreur, ou un
+autre motif.
 
 ### Demander au client de payer {#sales-quotations-pro-forma needs="MOD-27 edit"}
 

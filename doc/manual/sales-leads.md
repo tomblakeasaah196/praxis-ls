@@ -428,8 +428,8 @@ The approver presses **Approve** or **Reject** on the quotation itself, or answe
 your company signs its papers in Praxis, the approver's signature goes on the quotation with the approval.
 If it is still missing, **Sign** stands in the place of **Send**.
 
-A change made after approval takes the approval and the signature away: Praxis asks first, and the quotation
-is sent for approval again. It keeps its number.
+A change saved after approval takes the approval and the signature away: Praxis tells you before you save,
+and the quotation is sent for approval again. It keeps its number.
 
 ### Send the Quotation {#sales-quotations-send needs="MOD-27 edit"}
 
@@ -470,6 +470,17 @@ Most clients answer on the link. When one answers another way, write it down for
    file it opens. This cannot be undone.
 
 When the client refuses, press **Record Decline** instead and choose the reason.
+
+### Read Why Clients Decline {#sales-quotations-declined needs="MOD-27 view"}
+
+1. Open [Sales & CRM · Quotations](/sales/quotations) and press **Declined**. **Why Clients Decline** opens
+   above the list: each reason, how many quotations it cost you and, if your role sees money, what they were
+   worth.
+2. Choose how far back to look: 3, 6, 12 or 24 months.
+3. Press a reason to list only its quotations. **Show All Declined** brings the others back.
+
+The reasons are the same whether the client answers on the link or you record it for them: the price, another
+provider, the dates, a shipment postponed or cancelled, something missing or wrong, or another reason.
 
 ### Ask the Client to Pay {#sales-quotations-pro-forma needs="MOD-27 edit"}
 
@@ -611,7 +622,7 @@ marks:
 open: /sales/leads
 as: arlette
 do:
-  - click: text "Chococam SA"
+  - click: text "Choco Mungo SA"
   - wait: button "Company Actions"
 marks:
   1: button "Email" | Writes to the company
@@ -623,7 +634,7 @@ marks:
 open: /sales/leads
 as: arlette
 do:
-  - click: text "Chococam SA"
+  - click: text "Choco Mungo SA"
   - click: button "Company Actions"
   - click: menuitem "Request Documents"
   - wait: dialog
@@ -639,7 +650,7 @@ device: desktop
 do:
   - click: text "SBX-QUO-0002"
   - wait: button "Save Worksheet"
-sources: client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-worksheet-model.ts, client/src/features/commercial/quotation-families.tsx, client/src/features/commercial/quotation-dialogs.tsx, client/src/features/commercial/quotation-lines.tsx, client/src/features/commercial/quotation-model.ts, client/src/features/commercial/quotation-rate.tsx, client/src/features/commercial/quotation-words.ts, client/src/features/sales/old-links.tsx
+sources: client/src/features/commercial/accept-dialog.tsx, client/src/features/commercial/pro-forma-dialog.tsx, client/src/features/commercial/quotation-actions.tsx, client/src/features/commercial/quotation-dialogs.tsx, client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-families.tsx, client/src/features/commercial/quotation-lines.tsx, client/src/features/commercial/quotation-model.ts, client/src/features/commercial/quotation-rate.tsx, client/src/features/commercial/quotation-worksheet-model.ts, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/comms/drawer/drawer-store.ts, client/src/features/comms/inbox/composer/addresses.ts, client/src/features/comms/inbox/composer/recipient-field.tsx, client/src/features/comms/inbox/use-mail-ai.ts, client/src/features/comms/inbox/work/assist.tsx, client/src/features/finance/before-posting.tsx, client/src/features/finance/deposit-covers.tsx, client/src/features/finance/deposit-invoice-dialog.tsx, client/src/features/finance/deposit-views.ts, client/src/features/finance/file-not-ready-data.ts, client/src/features/finance/file-not-ready.tsx, client/src/features/finance/shared.ts, client/src/features/finance/use-deposit-share.ts, client/src/features/governance/use-decide-approval.tsx, client/src/features/help/help-bus.ts, client/src/features/notes/note-icons.tsx, client/src/features/notes/note-sessions.ts, client/src/features/notes/notes-store.ts, client/src/features/notes/on-screen.ts, client/src/features/operations/delivery-note-model.ts, client/src/features/operations/paper-signatures.tsx, client/src/features/operations/paper-words.ts, client/src/features/operations/signed-copy-field.tsx, client/src/features/operations/use-signed-copy.ts, client/src/features/sales/old-links.tsx, client/src/features/support/raise-ticket-bus.ts, client/src/features/vault/returned-copy.tsx, client/src/features/vault/send-hint.ts, client/src/features/vault/shared.ts, client/src/features/vault/sign-document.tsx, client/src/features/vault/signature-cards.tsx, client/src/features/vault/signature-vocab.ts
 marks:
   1: combobox "Print All Families As" | How every family prints
   2: button "Send for Approval" | Sends it to the Quotation chain
@@ -661,7 +672,7 @@ marks:
 open: /sales/leads
 as: arlette
 do:
-  - click: text "Chococam SA"
+  - click: text "Choco Mungo SA"
   - click: button "Request Costing"
   - wait: dialog
 crop: modal

@@ -1104,7 +1104,7 @@ open: /comms/clients
 as: brice
 marks:
   1: radio "Waiting 2" | Waiting, Mine or All
-  2: text "Brasseries du Cameroun SA" | A client waiting for an answer
+  2: text "Brasseries Mont Fébé SA" | A client waiting for an answer
 ```
 
 ```shot sc-client-conversation
@@ -1112,7 +1112,7 @@ open: /comms/clients
 as: brice
 device: desktop
 do:
-  - click: text "Brasseries du Cameroun SA"
+  - click: text "Brasseries Mont Fébé SA"
   - wait: button "Add to the Reply"
 crop: viewport
 marks:
@@ -1127,7 +1127,7 @@ open: /comms/clients
 as: brice
 device: desktop
 do:
-  - click: text "Brasseries du Cameroun SA"
+  - click: text "Brasseries Mont Fébé SA"
   - click: button "Print and Authenticate"
   - wait: text "What Will Be Printed"
   - wait: 1500
@@ -1143,6 +1143,8 @@ open: /comms/setup
 as: josiane
 device: desktop
 crop: viewport
+do:
+  - wait: heading "Live Preview"
 marks:
   1: navigation "Email setup sections" | Your own, or the company's
   2: button "Connect My Mailbox" | Connects your mailbox
@@ -1168,6 +1170,8 @@ marks:
 open: /comms/setup
 as: brice
 device: desktop
+do:
+  - wait: heading "Your Details"
 marks:
   1: heading "Your Details" | From HR
   2: heading "What You Can Set" | Your phones
