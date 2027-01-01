@@ -37,6 +37,8 @@ const { atomically } = require("../../../shared/db/tx");
 const { logger } = require("../../../config/logger");
 const { lead: shape } = require("@praxis/shared");
 
+// Read when used: the mail module reaches back into the records it links.
+const mailThreads = () => require("../../mail/mail/thread.repo");
 const ref = (id) => "lead:" + id;
 
 /** The request service requires this one; reached lazily to keep the cycle out of load order. */
@@ -940,6 +942,10 @@ async function makeClient(client, { id, clientData = {}, actor = {}, strict = tr
     await client.query("UPDATE quote_request SET client_id = $2, updated_at = now() WHERE lead_id = $1 AND client_id IS NULL", [id, clientId]);
     // The people who may sign for it sign for the client now (16670).
     await require("../../master/party_signatory/party_signatory.service").moveToClient(client, { leadId: id, clientId });
+    // Its conversations: what the company writes and sends from now on is the
+    // client's, and so is what it wrote before (31/12/2026). The lead's own
+    // Emails tab reads both (lead.mail.js).
+    await mailThreads().leadBecameClient(client, { leadId: id, clientId });
     // Its quotations too, the one it has just accepted first of all (15730).
     await require("../../commercial/quotation/quotation.service").adoptClient(client, { leadId: id, clientId });
     await emitEvent(client, { eventTypeKey: events.CONVERTED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });

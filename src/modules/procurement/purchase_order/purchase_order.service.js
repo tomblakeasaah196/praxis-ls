@@ -13,7 +13,7 @@ const repo = require("./purchase_order.repo");
 const orderMoney = require("../order-money");
 const { goodsOf } = require("../order-goods");
 const events = require("./purchase_order.events");
-const { assertTransition, comesFrom, computeTotals, netPayable, dueOn, UNLOCK_FLOW, PAYABLE, OPEN, poPayState } = require("./purchase_order.rules");
+const { assertTransition, movesOf, comesFrom, computeTotals, netPayable, dueOn, UNLOCK_FLOW, PAYABLE, OPEN, poPayState } = require("./purchase_order.rules");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
@@ -21,6 +21,7 @@ const executor = require("../../../services/workflow/executor");
 const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
+const { refusalOf, decidedByChain } = require("../../../services/workflow/refusal");
 const compliance = require("../../master/compliance/compliance.service");
 const { decimalsOf, decimalsSettling } = require("../../../shared/finance/currency-decimals");
 const fx = require("../../../shared/finance/foreign-currency");
@@ -153,11 +154,14 @@ async function transition(client, { poId, to, reason = null, entityId = null, da
   if (to === "CLOSED" && !because) {
     throw new AppError("REASON_REQUIRED", "Say why this purchase order is closed now.", 422, { reason: ["required"] });
   }
+  if (to === "DRAFT" && !because) {
+    throw new AppError("REASON_REQUIRED", "Say why this purchase order is refused.", 422, { reason: ["required"] });
+  }
   if (to === "CANCELLED") await assertNothingArrived(client, poId);
-  // Approving directly while a chain is live would skip it entirely (W4). Only
-  // the approval transition is guarded — issuing, receiving and cancelling are
-  // not decisions the chain owns.
-  if (to === "APPROVED_LOCKED") {
+  // Deciding directly while a chain is live would skip it entirely (W4). Only
+  // the decision is guarded — issuing, receiving and cancelling are not ones the
+  // chain owns.
+  if (to === "APPROVED_LOCKED" || to === "DRAFT") {
     await assertNoPendingChain(client, ref(poId), { viaChain, what: "purchase order" });
   }
   const signed = to === "APPROVED_LOCKED" && !viaChain;
@@ -168,21 +172,25 @@ async function transition(client, { poId, to, reason = null, entityId = null, da
     // under a row lock at issue time, before allocating a number or capturing.
     if (to === "ISSUED_LOCKED") await assertSupplierUsable(client, po.supplier_id, { required: true, lock: true });
     const fields = { status: to };
+    // Its number is given once and kept: one refused or reopened is issued again under it.
     if (to === "ISSUED_LOCKED" && !po.doc_number) {
-      if (!entityId) throw new AppError("ENTITY_REQUIRED", "entity_id required to issue (number allocation)", 422);
-      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId, date: date || null });
+      const { issues_for: company } = entityId ? { issues_for: { entity_id: entityId } } : await repo.aroundPO(client, po);
+      if (!company) throw new AppError("ENTITY_REQUIRED", "Choose the company this purchase order is issued for.", 422, { entity_id: ["required"] });
+      const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: company.entity_id, date: date || null });
       fields.doc_number = number;
+      fields.entity_id = company.entity_id;
+    }
+    if (to === "ISSUED_LOCKED") {
       // The document must not change under the supplier after it is issued: the
       // facts it printed are captured here, the same pattern as the transit-order
-      // shipment snapshot (0661) and the 0476 line labels.
+      // shipment snapshot (0661) and the 0476 line labels. Each time it is
+      // issued: its supplier or its lines may have changed since the last.
       const snap = await repo.supplierSnapshot(client, po.supplier_id);
-      fields.supplier_name = snap.name || po.supplier_name || null;
-      fields.supplier_niu = snap.niu || po.supplier_niu || null;
+      // One whose supplier's record is gone keeps what it printed before.
+      const from = snap.name ? { supplier_name: snap.name, supplier_niu: snap.niu, supplier_address: snap.address, supplier_city: snap.city } : po;
       // 10721: the full block — a post-issue address change must not alter the
       // printed document, same rule as name/NIU.
-      fields.supplier_address = snap.address || po.supplier_address || null;
-      fields.supplier_city = snap.city || po.supplier_city || null;
-      fields.entity_id = entityId;
+      for (const k of ["supplier_name", "supplier_niu", "supplier_address", "supplier_city"]) fields[k] = from[k] || null;
       // Net payable is fixed at issue from the agreed terms (TTC − WHT − advance).
       // A PO that never got items has no total yet; leave net_payable null rather
       // than printing a zero that looks like a real settlement.
@@ -207,9 +215,10 @@ async function transition(client, { poId, to, reason = null, entityId = null, da
         fallback: { moduleKey: events.MODULE, label: "Purchase order approval" },
       });
     }
-    // Approved here (or by the chain, which already closed its own task and
-    // told the requester): nothing about it waits any more.
+    // Decided here (or by the chain, which already closed its own task and told
+    // the requester): nothing about it waits any more.
     if (to === "APPROVED_LOCKED") await decisions.settle(client, ref(poId), { approved: true, actor, notifyRequester: !viaChain });
+    if (to === "DRAFT") return refusedNow(client, { before: po, after: updated, reason: because, actor, viaChain });
     // Cancelled while waiting: its approval is withdrawn, not left on the list.
     if (to === "CANCELLED") {
       await decisions.cancel(client, ref(poId), "Closed because the purchase order was cancelled.");
@@ -223,6 +232,30 @@ async function transition(client, { poId, to, reason = null, entityId = null, da
     const sealed = await approverSigns().seal(client, ref(poId), { actor, signing });
     return sealed === undefined ? updated : { ...updated, signed: sealed };
   });
+}
+
+/**
+ * Refused: a draft again under the number it has, with the reason, so that
+ * whoever wrote it corrects it and issues it again. It stayed Issued before, and
+ * anybody who may approve could then approve it as if nobody had said no.
+ */
+async function refusedNow(client, { before, after, reason, actor, viaChain }) {
+  const id = before.po_id;
+  await decisions.settle(client, ref(id), { approved: false, actor, note: reason, notifyRequester: !viaChain });
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: events.REJECTED, moduleKey: events.MODULE, entityRef: ref(id),
+    before: { status: before.status }, after: { status: after.status, reason },
+  });
+  return after;
+}
+
+/** Its approval chain refused it. One cancelled or decided meanwhile is left as it is. */
+async function rejectedByChain(client, { id, actor }) {
+  const po = await repo.lockPO(client, id);
+  if (!po || po.status !== "ISSUED_LOCKED") return null;
+  const said = await refusalOf(client, ref(id));
+  const updated = await repo.update(client, id, { status: "DRAFT" });
+  return refusedNow(client, { before: po, after: updated, reason: (said && said.note) || null, actor, viaChain: true });
 }
 
 // ── On W8 (autoApproved), and why nothing auto-finalises here ────────────────
@@ -384,11 +417,11 @@ async function unlockTransition(client, { poId, action, reason = null, actor = {
     // is the audit trail (same as costing).
     const updated = await repo.update(client, poId, patch);
     // An unlock request waits on an approver: on the Approvals list and in
-    // Awaiting Me until it is granted or refused, and the approvers told.
+    // Awaiting Me until it is granted or refused. The people of the order's own
+    // approval chain are told, by alert and by email (CST-17).
     if (action === "REQUEST_UNLOCK") {
-      await decisions.open(client, {
-        entityRef: ref(poId), moduleKey: events.MODULE, label: "Purchase order unlock request",
-        requestedBy: actor.user_id || null,
+      await decisions.askToUnlock(client, {
+        entityRef: ref(poId), requestedBy: actor.user_id || null,
         amountXaf: await fx.francsOrNull(client, po.total_ttc, po.currency),
       });
     } else {
@@ -433,6 +466,10 @@ async function get(client, id) {
   const [po] = await shown(client, [found]);
   po.items = await repo.listItems(client, id);
   po.payments = await repo.listPayments(client, id);
+  Object.assign(po, { ref: po.doc_number }, await repo.aroundPO(client, found));
+  // What its page may offer next, and why it came back when it was refused.
+  Object.assign(po, movesOf(po.status, { arrived: po.receipt.state !== "NONE", chain: await decidedByChain(client, ref(id)) }));
+  po.refusal = po.status === "DRAFT" ? await refusalOf(client, ref(id)) : null;
   return po;
 }
 async function list(client, q = {}) {
@@ -443,5 +480,6 @@ async function list(client, q = {}) {
 // A cleared approval chain approves+locks the issued PO (BUILD_CONVENTIONS §2/§5).
 // In one transaction with the decision: its last approver signs it (approver-signs.js).
 onApproved.register("purchase_order", (client, { id, actor }) => transition(client, { poId: id, to: "APPROVED_LOCKED", actor: actor || {}, viaChain: true }), { atomic: true });
+onApproved.registerReject("purchase_order", (client, { id, actor }) => rejectedByChain(client, { id, actor: actor || {} }));
 
 module.exports = { createDraft, updateDraft, transition, recordPayment, recordReceipt, followBills, unlockTransition, get, list, assertSupplierUsable };

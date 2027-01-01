@@ -60,7 +60,7 @@ d("A rate says whether it includes VAT (14344)", () => {
     return row;
   }
 
-  test("a VAT-inclusive standard rate stores its HT and shows both; a costing adds VAT once", async () => {
+  test("a VAT-inclusive standard rate stores its HT and shows both; a costing counts it once", async () => {
     const line = await item(`Pr3 Vat Gate Fee ${STAMP}`);
     const basis = await rates().vatBasisFor(c, { dictionaryItemId: line.dictionary_item_id });
     expect(basis.offered).toBe(true);
@@ -87,12 +87,14 @@ d("A rate says whether it includes VAT (14344)", () => {
     const byItem = await costingRepo.ratesForItems(c, [line.dictionary_item_id]);
     const unitCost = Number(byItem.get(line.dictionary_item_id)[0].rate);
     expect(unitCost).toBe(60964.36);
-    // …so the sheet adds 19,25 % once and lands on the price typed, not 86 695.
+    // …so a supplier's 19,25 % on top of it lands on the price typed, not 86 695.
     const { computeCosting } = require("../../src/modules/costing/costing/costing.rules");
-    const totals = computeCosting([{ qty: 1, unit_cost: unitCost, tax_rate_percent: 19.25, is_disbursement: false }], 0);
+    const totals = computeCosting([{ qty: 1, unit_cost: unitCost, upstream_vat_amount: 11736, is_disbursement: false }], 0);
     // In whole francs (E2E-83): 60,964 and 11,736 of VAT.
     expect(totals.total_ht).toBe(60964);
-    expect(totals.total_ttc).toBe(72700);
+    expect(totals.cash_budget).toBe(72700);
+    // We recover that VAT: the cost is the price before it.
+    expect(totals.total_ttc).toBe(60964);
   });
 
   test("the expense-rate API path stores the same; a new figure is a new rate, never an edit", async () => {

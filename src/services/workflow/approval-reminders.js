@@ -14,7 +14,9 @@
  *   a person   the step was assigned to (a line manager, a costing validator);
  *   the holders of the step's role, for a chain;
  *   the holders of the grant that decides it, for a decision a module takes
- *   on its own screen (decisions.js: module_key and decide_action).
+ *   on its own screen (decisions.js: module_key and decide_action);
+ *   the people of the paper's approval chain, for a request to unlock it
+ *   (unlock-deciders.js).
  * The requester is never reminded of their own request.
  *
  * Bunched: somebody owed more than BUNCH reminders in one sweep gets one
@@ -59,6 +61,13 @@ async function claim(client, column, hours) {
 async function decidersOf(client, task) {
   if (task.assigned_user_id) return [task.assigned_user_id];
   if (task.assigned_role_id) return repo().roleRecipients(client, task.assigned_role_id);
+  const unlocks = require("./unlock-deciders");
+  if (unlocks.isUnlock(task)) {
+    return unlocks.decidersOf(client, {
+      entityRef: task.entity_ref, except: task.requested_by,
+      amountXaf: task.amount_xaf === null || task.amount_xaf === undefined ? null : Number(task.amount_xaf),
+    });
+  }
   if (task.module_key) return repo().recipientsWithPermission(client, task.module_key, task.decide_action || "approve");
   return [];
 }

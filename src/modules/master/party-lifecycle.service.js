@@ -106,18 +106,25 @@ function assertNoMissingFields(kind, missingFields) {
  * flags (missing documents, scans not yet on file, the legal name, and the
  * fields the company marked required to activate), so the checklist a person
  * reads and the refusal they get are the same evaluation, as Verify's is.
- * Verify stays the approver's confirmation of the scans.
+ *
+ * D16 (owner, 31/12/2026): a CLIENT's required papers must also be checked and
+ * not expired, so its refusal adds the papers the engine says do not count yet.
+ * `details.papers` says which, for the page to link each one. Accepting a
+ * quotation and opening a file do not come through here.
  */
 async function assertActivatable(c, { kind, partyId }) {
   const evalr = await compliance.evaluateParty(c, { kind, partyId });
-  const onboarding = (evalr.flags || []).filter((f) => f.onboarding);
-  if (!onboarding.length) return evalr;
-  const items = onboarding.map((f) => f.message || f.rule_key);
+  const papers = kind === "client" ? evalr.papers || [] : [];
+  const items = [...new Set([
+    ...(evalr.flags || []).filter((f) => f.onboarding).map((f) => f.message || f.rule_key),
+    ...papers.map((p) => p.message),
+  ])];
+  if (!items.length) return evalr;
   throw new AppError(
     "ACTIVATION_REQUIREMENTS_MISSING",
     `Cannot activate this ${kind} yet. Still to put right: ${items.join(", ")}.`,
     422,
-    { registration_status: items },
+    { registration_status: items, ...(papers.length ? { papers } : {}) },
   );
 }
 
@@ -126,7 +133,7 @@ async function assertActivatable(c, { kind, partyId }) {
  * reach VERIFIED, and a supplier AVL-APPROVED, once:
  *
  *   1. every ACTIVATION document type has a verified digital scan in the vault
- *      (`can_verify`), so a missing scan cannot pass; and
+ *      that is still in date (`can_verify`), so a missing scan cannot pass; and
  *   2. every field the tenant marked "required to activate" is filled.
  *
  * Both come from the SAME evaluation the 360 renders, so the checklist a user
@@ -142,7 +149,7 @@ async function assertVerifiable(c, { kind, partyId }) {
   if (!evalr.can_verify) {
     throw new AppError(
       "SCAN_REQUIRED",
-      "Cannot verify yet: every required document needs a verified scan on file.",
+      "Cannot verify yet: every required document needs a verified scan on file that has not expired.",
       422,
     );
   }

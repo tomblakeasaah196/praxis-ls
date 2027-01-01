@@ -249,6 +249,8 @@ const SPECIALS_FR: Record<string, string> = {
   "compliance_flag.resolved": "Clôture d'une alerte de conformité",
   "compliance_flag.waived": "Dispense accordée pour une alerte de conformité",
   "compliance.document_sent_back": "Renvoi d'un document pour correction",
+  "client.email_paper_matched": "Association d'un fichier reçu par e-mail",
+  "client.email_paper_dismissed": "Fichier reçu par e-mail écarté",
   "contact_enquiry.routed_to_lead": "Transformation d'une demande de contact en prospect",
   "cycle_count.discrepancy_found": "Écart constaté lors d'un comptage",
   "document_signature.disowned.lockout": "Blocage de la signature après un désaveu",
@@ -271,6 +273,7 @@ const SPECIALS_FR: Record<string, string> = {
   "final_invoice.pricing_override": "Motif d'une facture différente de son devis",
   "goods_received.sent_to_warehouse": "Envoi d'une réception à l'entrepôt",
   "goods_received.delivery_note": "Choix du bon de livraison d'une réception",
+  "delivery_note.let_through": "Passage d'un bon de livraison avant la fin des étapes de son dossier",
   "delivery_note.signed_copy_added": "Ajout de la copie signée d'un bon de livraison",
   "hr_contract.probation_ending": "Fin prochaine d'une période d'essai",
   "milestone.sla_breach_forecast": "Dépassement prévu du délai d'un jalon",
@@ -326,6 +329,7 @@ const SPECIALS_FR: Record<string, string> = {
   "employee.documents_link_created": "Création d'un lien de dépôt de documents pour un employé",
   "employee.document_received": "Réception d'un document d'un employé",
   "employee.document_accepted": "Acceptation d'un document d'un employé",
+  "employee.documents_merged": "Réunion de documents d'un employé enregistrés en double",
   "employee.document_rejected": "Rejet d'un document d'un employé",
   "employee.avatar_from_passport": "Photo de passeport utilisée comme photo de profil d'un employé",
   "employee.papers_settings_changed": "Modification des réglages des documents du personnel",
@@ -491,6 +495,7 @@ const SPECIALS_FR: Record<string, string> = {
   "costing.version_rejected": "Nouvelle version d'un chiffrage refusée",
   "purchase_order.issued_locked": "Émission d'un bon de commande",
   "purchase_order.approved_locked": "Approbation d'un bon de commande",
+  "purchase_order.rejected": "Refus d'un bon de commande",
   "purchase_order.partial": "Paiement partiel d'un bon de commande",
   "purchase_order.unlock_requested": "Demande de déverrouillage d'un bon de commande",
   "purchase_order.unlock_denied": "Refus de déverrouiller un bon de commande",
@@ -643,6 +648,7 @@ const SPECIALS_FR: Record<string, string> = {
   "dossier.extra_charges_saved": "Modification des charges additionnelles d'un dossier",
   "extra_charges.free_time_ending": "Fin de franchise proche sur un dossier",
   "extra_charges.started": "Début des charges additionnelles d'un dossier",
+  "dossier.delivery_let_through": "Passage d'un bon de livraison du dossier avant la fin de ses étapes",
   "dossier.containers_left_port": "Sortie du port des conteneurs d'un bon de livraison",
   "event_type.approval_needed_set": "Choix de soumettre ou non un événement à approbation",
   "role.kpi_changed": "Modification des indicateurs d'un rôle",
@@ -1334,8 +1340,9 @@ export function auditRecordName(
   lang: string,
 ): string | null {
   if (!row.entity_label) return auditRecordNoun(row.entity_ref, lang);
-  if (refType(row.entity_ref) !== "party_change") return row.entity_label;
-  return subjectOf({ subject: row.entity_label, subject_fr: row.entity_label_fr });
+  if (refType(row.entity_ref) === "party_change") return subjectOf({ subject: row.entity_label, subject_fr: row.entity_label_fr });
+  // A paper that has no number yet is named by a sentence, which the server writes in both.
+  return (lang.startsWith("fr") && row.entity_label_fr) || row.entity_label;
 }
 
 /**

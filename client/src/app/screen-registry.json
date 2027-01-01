@@ -298,6 +298,9 @@
         "list_clients",
         "get_client",
         "client_credit_check",
+        "client_papers_by_email",
+        "match_client_paper_by_email",
+        "dismiss_client_paper_by_email",
         "create_client",
         "update_client",
         "request_client_document",
@@ -708,6 +711,7 @@
         "cancel_end_of_employment",
         "request_employee_documents",
         "review_employee_document",
+        "merge_employee_papers",
         "use_passport_photo_as_avatar",
         "set_employee_papers_settings"
       ],
@@ -2745,6 +2749,16 @@
       "area": "operations",
       "module_key": "MOD-29",
       "purpose": "One operations file: details, containers, extra charges, itinerary, milestones, tasks, queries, money, people, documents.",
+      "actions": []
+    },
+    {
+      "id": "proc_order_360",
+      "title": "Purchase Order",
+      "title_fr": "Bon de commande",
+      "route": "/procurement/purchase-orders/:poId",
+      "area": "procurement",
+      "module_key": "MOD-60",
+      "purpose": "One purchase order: where it stands, its next step, what was ordered, its terms, its payments and what arrived.",
       "actions": []
     },
     {

@@ -612,6 +612,16 @@ describe("SSDC — a field definition names a format, never a regex", () => {
     ).toThrow(/container number/);
   });
 
+  /** OPS-15: six digits passed. The form sends every answer on every save. */
+  it("asks all seven digits of a container number, and not of the one the file already holds", () => {
+    const field = withRule({ format: "CONTAINER_NO" });
+    expect(() => service.coerce(field, "MSKU123456")).toThrow(/container number/);
+    expect(() => service.coerce(field, "MSKU123457", "MSKU123456")).toThrow(/container number/);
+    expect(service.coerce(field, "MSKU123456", "MSKU123456")).toBe("MSKU123456");
+    const saved = service.partition([field], { [field.key]: "MSKU123456" }, { existingDetails: { [field.key]: "MSKU123456" } });
+    expect(saved.details[field.key]).toBe("MSKU123456");
+  });
+
   it("ignores an unknown format rather than failing the save", () => {
     // A definition written against a format this build does not know is the
     // thing to fix; refusing the user's save is not.

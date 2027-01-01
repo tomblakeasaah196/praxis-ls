@@ -6,6 +6,7 @@
  *                  role) that something awaits their approval. Fires when a chain
  *                  opens (executor.start) and when it advances a step (executor.act).
  *   onOutcome    → tells whoever asked for it that it was approved/rejected.
+ *   onReopened   → tells whoever approved it that it was unlocked to be changed.
  *
  * Category is "approvals", so it honours each recipient's per-channel preference
  * (in-app and email by default since 23/12/2026: somebody is waiting). EVERYTHING here is best-effort:
@@ -263,6 +264,40 @@ async function onOutcome(client, { entityRef, approved, actorUserId = null, note
 }
 
 /**
+ * A paper they approved was opened again to be changed (CST-17): whoever approved
+ * it last is told, with the reason, since what they approved is no longer what
+ * leaves. It comes back to its chain once it is corrected. Nobody is told of a
+ * paper no one approved, nor of their own unlocking.
+ */
+async function onReopened(client, { entityRef, eventKey, actorUserId = null, reason = null }) {
+  try {
+    const { rows } = await client.query(
+      "SELECT acted_by FROM approval_task WHERE entity_ref = $1 AND status = 'APPROVED' AND acted_by IS NOT NULL ORDER BY acted_at DESC NULLS LAST LIMIT 1",
+      [entityRef],
+    );
+    const approver = rows && rows[0] ? rows[0].acted_by : null;
+    if (!approver || String(approver) === String(actorUserId || "")) return 0;
+    const resolved = await recordLabel.resolve(client, entityRef);
+    const noun = resolved ? resolved.noun : cap(String(entityRef).split(":")[0].replace(/_/g, " "));
+    const what = resolved ? `${noun} ${recordLabel.describe(resolved)}` : noun;
+    await require("../../modules/notification/notification.service").notify(client, {
+      userId: approver,
+      eventTypeKey: eventKey,
+      title: `${noun} unlocked`,
+      body: `${what} was opened again to be changed, after your approval.${reason ? ` Reason: ${ended(String(reason).trim())}` : ""}`,
+      entityRef,
+      category: "approvals",
+      about: { actorUserId, note: reason },
+      ...delivery(client, entityRef),
+    });
+    return 1;
+  } catch (err) {
+    logger.error({ err, entityRef }, "[notify-approvals] onReopened failed");
+    return 0;
+  }
+}
+
+/**
  * 48 hours and still waiting: the CEO is told (approval-reminders.js), with
  * who it is waiting on, so the next move is a call rather than a search.
  */
@@ -347,5 +382,5 @@ async function subjectUsers(client, entityRef) {
 module.exports = {
   // Who decides and who asked can be of either company, whoever pressed the button.
   onTaskOpened: acrossTheWall(onTaskOpened), onStep: acrossTheWall(onStep), onOutcome: acrossTheWall(onOutcome),
-  onOverdue: acrossTheWall(onOverdue), onBunch: acrossTheWall(onBunch), delivery,
+  onOverdue: acrossTheWall(onOverdue), onBunch: acrossTheWall(onBunch), onReopened: acrossTheWall(onReopened), delivery,
 };

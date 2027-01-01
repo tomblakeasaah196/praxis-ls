@@ -168,12 +168,25 @@ describe("a charge with no price says so, and never reads as one that costs noth
 /* ── 3. VAT is an amount, with no word beside it ─────────────────────────── */
 
 describe("the VAT column is an amount and nothing else", () => {
-  test("a taxed line shows the VAT amount, not the rate", () => {
-    // 2 × 500,000 at 19.25% = 192,500. 12768: just the figure — the "(19.25%)"
-    // in brackets was noise on a document (the reader has the amount).
-    const html = render();
-    expect(html).toContain(">192 500<");
-    expect(html).not.toContain("192 500 (19.25%)");
+  test("a service of ours shows no VAT: what we sell it at is the quotation's (owner, 31/12/2026)", () => {
+    // 2 × 500,000, sold at 19.25%.
+    const row = render().split("<tr").find((r) => r.includes("Sea freight") && r.includes("1 000 000"));
+    expect(row).toMatch(/>1 000 000<[\s\S]*>0<[\s\S]*>1 000 000</);
+    expect(row).not.toContain("192 500");
+  });
+
+  test("the VAT its supplier bills on a service of ours is said beside it, and in the cash, never in the cost", () => {
+    const lines = TPL.sampleData.lines.map((l) => (l.is_disbursement ? l : { ...l, upstream_vat: 192500 }));
+    const totals = { ...TPL.sampleData.totals, recoverable_vat: 192500, cash_budget: 1631750 };
+    for (const [language, said] of [
+      ["en", ["Supplier's VAT we recover: 192 500", "Cash budget: 1 631 750 XAF. It counts the supplier's VAT we recover, which is not a cost: 192 500 XAF."]],
+      ["fr", ["TVA fournisseur récupérée : 192 500", "Budget de trésorerie : 1 631 750 XAF. Il compte la TVA fournisseur que nous récupérons, qui n'est pas un coût : 192 500 XAF."]],
+    ]) {
+      const html = render({ lines, totals }, language);
+      for (const words of said) expect(paper.text(html)).toContain(words);
+      expect(paper.boxes(html).find((b) => /^(Total Planned Cost|Coût prévu total)/.test(b.label))).toMatchObject({ value: "1 439 250" });
+    }
+    expect(paper.text(render())).not.toMatch(/Cash budget|we recover/);
   });
 
   test.each(["en", "fr"])("a débours shows its supplier VAT as a figure, no word in brackets (CST-07, %s)", (language) => {
@@ -181,8 +194,8 @@ describe("the VAT column is an amount and nothing else", () => {
     const html = render({}, language);
     expect(html).toContain(">19 250<");
     for (const word of ["(supplier)", "(fournisseur)", "(PT)"]) expect(html).not.toContain(word);
-    // Whose VAT it is stays said once, under the total.
-    expect(html).toContain(language === "fr" ? "dont TVA fournisseur sur débours" : "of which supplier VAT on disbursements");
+    // Whose VAT it is stays said once, beside the total.
+    expect(html).toContain(language === "fr" ? "TVA fournisseur sur débours" : "Supplier VAT on Disbursements");
   });
 
   test("a débours with no VAT shows 0, an amount like every other line (owner, 23/12/2026)", () => {
@@ -208,7 +221,7 @@ describe("the VAT column is an amount and nothing else", () => {
 describe("the sheet has ONE currency: named over its columns and on the total", () => {
   test("the headings name the currency; lines and sub-totals carry bare figures", () => {
     const html = render();
-    for (const heading of ["Unit Price (XAF)", "Total HT (XAF)", "VAT (XAF)", "Total TTC (XAF)", "Total Estimate, VAT Included (XAF)"]) expect(html).toContain(`>${heading}<`);
+    for (const heading of ["Unit Price (XAF)", "Total HT (XAF)", "Supplier's VAT (XAF)", "Cost (XAF)", "Total Planned Cost (XAF)"]) expect(html).toContain(`>${heading}<`);
     // A line amount, a line unit and the sub-total: no currency beside them.
     expect(html).toContain(">1 000 000<");
     expect(html).toContain(">500 000<");
@@ -218,14 +231,14 @@ describe("the sheet has ONE currency: named over its columns and on the total", 
 
   test("the total is written out, in the currency's own words", () => {
     const html = render();
-    expect(paper.boxes(html).find((b) => b.label.startsWith("Total Estimate"))).toMatchObject({ value: "1 631 750", words: "ONE MILLION SIX HUNDRED THIRTY-ONE THOUSAND SEVEN HUNDRED FIFTY CFA FRANCS" });
+    expect(paper.boxes(html).find((b) => b.label.startsWith("Total Planned Cost"))).toMatchObject({ value: "1 439 250", words: "ONE MILLION FOUR HUNDRED THIRTY-NINE THOUSAND TWO HUNDRED FIFTY CFA FRANCS" });
     expect(html.match(/XAF/g)).toHaveLength(5);
   });
 
   test("a sheet in another currency prints its one rate to XAF under the total", () => {
     const eur = { currency: "EUR", exchange_rate: 655.957 };
     const html = render(eur);
-    expect(html).toContain(">Total Estimate, VAT Included (EUR)<");
+    expect(html).toContain(">Total Planned Cost (EUR)<");
     expect(html).toContain("1 EUR = 655.957 XAF");
     expect(render(eur, "fr")).toContain("1 EUR = 655,957 XAF");
     // A sheet in francs has no rate to say.
@@ -236,19 +249,16 @@ describe("the sheet has ONE currency: named over its columns and on the total", 
 /* ── 4. The supplier's VAT is budgeted into the total ─────────────────────── */
 
 describe("débours VAT is in the total, and named", () => {
-  test("the VAT total includes the débours VAT (192,500 + 19,250 = 211,750)", () => {
-    // The sample's VAT is the service line's 192,500 PLUS the débours 19,250,
-    // which is the whole point of 12768: the budget accounts for the cash.
-    expect(render()).toContain(">211 750<");
+  test("the cost is before VAT, and the VAT suppliers charge on what is paid for the client", () => {
+    expect(paper.text(render())).toContain("Supplier VAT on Disbursements 19 250");
   });
 
-  test("a memo names how much of the VAT is the supplier's on débours", () => {
-    expect(render()).toContain("of which supplier VAT on disbursements");
-  });
-
-  test("a sheet with no débours VAT prints no such memo", () => {
-    const html = render({ totals: { ...TPL.sampleData.totals, upstream_vat_total: 0 } });
-    expect(html).not.toContain("of which supplier VAT on disbursements");
+  test("a sheet signed when our own VAT was counted prints as it did", () => {
+    const old = { with_our_vat: true, totals: { ...TPL.sampleData.totals, vat_total: 211750, total_ttc: 1631750 }, amount_in_words: 1631750 };
+    const html = render(old);
+    for (const words of [">192 500<", ">211 750<", ">VAT (XAF)<", ">Total TTC (XAF)<", "of which supplier VAT on disbursements"]) expect(html).toContain(words);
+    expect(paper.boxes(html).find((b) => b.label.startsWith("Total Estimate, VAT Included"))).toMatchObject({ value: "1 631 750" });
+    expect(render({ ...old, totals: { ...old.totals, upstream_vat_total: 0 } })).not.toContain("of which supplier VAT on disbursements");
   });
 
   test("ONE remark line explains disbursements, however many — then the pricer's own note", () => {

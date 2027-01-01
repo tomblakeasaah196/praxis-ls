@@ -20,7 +20,6 @@ const ON_ITS_PAPER: Partial<Record<RecordKind, string>> = {
   deposit_invoice: "DEPOSIT_INVOICE",
   advance: "PROFORMA_ADVANCE",
   purchase_request: "PURCHASE_REQUEST",
-  purchase_order: "PURCHASE_ORDER",
   supplier_invoice: "SUPPLIER_INVOICE",
   goods_received_note: "GOODS_RECEIVED",
   inbound: "GRN",

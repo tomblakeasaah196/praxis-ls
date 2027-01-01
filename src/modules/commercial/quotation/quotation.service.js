@@ -652,6 +652,21 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
   }
 }
 
+/** The lines of an accepted quotation as an invoice bills them, in francs: null when it kept no rate to say them at. */
+async function acceptedInFrancs(client, quotation) {
+  const lines = await inFrancs.linesInFrancs(client, quotation, await repo.listLines(client, quotation.quotation_id));
+  return lines && lines.map(asChosen);
+}
+
+/** G2: the invoice prints the families in the order the client accepted them, and as many of each. `lines` are all of the quotation's, in francs. */
+async function printAsAccepted(client, { quotation, lines, invoiceId }) {
+  const units = await familyPrice.unitsInFrancs(client, quotation, lines);
+  if (!quotation.family_order && !units) return;
+  await client.query("UPDATE invoice SET family_order = $2::jsonb, family_units = $3::jsonb WHERE invoice_id = $1", [
+    invoiceId, quotation.family_order ? JSON.stringify(quotation.family_order) : null, units ? JSON.stringify(units) : null,
+  ]);
+}
+
 /**
  * The quotation's lines → a final-invoice DRAFT, and the quotation CONVERTED.
  *
@@ -673,8 +688,8 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
  * with (E2E-74).
  */
 async function convertToInvoice(client, quotation, actor = {}) {
-  const lines = await inFrancs.linesInFrancs(client, quotation, await repo.listLines(client, quotation.quotation_id));
-  const econLines = lines.map(asChosen).map((l) => ({
+  const lines = await acceptedInFrancs(client, quotation);
+  const econLines = lines.map((l) => ({
     dictionary_item_id: l.dictionary_item_id,
     qty: Number(l.qty) || 1,
     unit_price: Number(l.unit_price) || 0,
@@ -696,13 +711,7 @@ async function convertToInvoice(client, quotation, actor = {}) {
   const inv = await finalInvoice.createDraftCore(client, {
     entityId: quotation.entity_id, clientId: quotation.client_id, dossierId: quotation.dossier_id, quotationId: quotation.quotation_id, lines: econLines, asAccepted: true, actor,
   });
-  // G2: and in the order the client accepted them, as many of each.
-  const units = await familyPrice.unitsInFrancs(client, quotation, lines);
-  if (quotation.family_order || units) {
-    await client.query("UPDATE invoice SET family_order = $2::jsonb, family_units = $3::jsonb WHERE invoice_id = $1", [
-      inv.invoice_id, quotation.family_order ? JSON.stringify(quotation.family_order) : null, units ? JSON.stringify(units) : null,
-    ]);
-  }
+  await printAsAccepted(client, { quotation, lines, invoiceId: inv.invoice_id });
   await repo.update(client, quotation.quotation_id, { status: "CONVERTED" });
   await emitEvent(client, { eventTypeKey: events.CONVERTED, moduleKey: events.MODULE, entityRef: ref(quotation.quotation_id), actorUserId: actor.user_id || null });
   return inv.invoice_id;
@@ -1299,5 +1308,5 @@ module.exports = {
   createDraft, updateDraft, transition, acceptable, accept, convert, decline, declineByStaff, declineReasons, fromCostingPreview, createFromCosting, get, list, listPage,
   targetMargin, readSettings, saveSettings, readTerms, saveTerms, replaceLines, writeLines, resolveQuoteRequest, issue, ensureRequest, strip, requestFull,
   submitForApproval, withdrawApproval, approvedByChain, rejectedByChain, APPROVAL_EVENT,
-  adoptClient, fileOf, attachToFile, signature,
+  adoptClient, fileOf, attachToFile, signature, acceptedInFrancs, printAsAccepted,
 };

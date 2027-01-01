@@ -1,7 +1,7 @@
 /**
  * Project costing (MOD-46, KB §6.7). A dossier BUDGET: what this file will cost
- * us, HT / VAT / TTC, with a draft → validate → approve lifecycle. No GL
- * (budget only) — actuals post via cost_tracking (MOD-47) and are reconciled
+ * us, our own sales VAT left out (costing.rules), with a draft → approve
+ * lifecycle. No GL (budget only) — actuals post via cost_tracking (MOD-47) and are reconciled
  * against this by dossier_reconciliation. SQL in the repo.
  *
  * WHAT A COSTING IS NOT (12766). It is not a price, and it does not open an
@@ -33,6 +33,7 @@ const { atomically, afterCommit } = require("../../../shared/db/tx");
 const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
+const { vatOn } = require("../../../shared/finance/line-vat");
 const { assertOffered } = require("../../../shared/finance/retired-charges");
 const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const fx = require("../../../shared/finance/foreign-currency");
@@ -136,17 +137,19 @@ async function unlockTransition(client, { id, action, reason = null, actor = {} 
     // The sheet is editable again, so it is no longer locked. Leaving the old
     // stamp would make the printed document claim a lock that is not in force.
     patch.locked_at = null;
+    // The paper it had ends with it (`endSigned` below).
+    patch.paper_totals = null;
   }
   // DENY_UNLOCK deliberately keeps unlock_reason and the request metadata: the
   // fact that a reopening was asked for and refused is the audit trail.
 
   const row = await repo.update(client, id, patch);
   // An unlock request waits on an approver: on the Approvals list and in
-  // Awaiting Me until it is granted or refused, and the approvers told.
+  // Awaiting Me until it is granted or refused. The people of the costing's own
+  // approval chain are told, by alert and by email (CST-17).
   if (action === "REQUEST_UNLOCK") {
-    await decisions.open(client, {
-      entityRef: "costing:" + id, moduleKey: events.MODULE, label: events.UNLOCK_DECISION,
-      requestedBy: actor.user_id || null, amountXaf: Number(before.total_ttc_xaf) || null,
+    await decisions.askToUnlock(client, {
+      entityRef: "costing:" + id, requestedBy: actor.user_id || null, amountXaf: Number(before.total_ttc_xaf) || null,
     });
   } else {
     await decisions.settle(client, "costing:" + id, { approved: action === "UNLOCK", actor });
@@ -178,19 +181,17 @@ async function unlockTransition(client, { id, action, reason = null, actor = {} 
 }
 
 /**
- * A disbursement line's VAT columns, resolved server-side (12768).
+ * The VAT a line's SUPPLIER charges us, resolved server-side (12768), whether the
+ * line is paid for the client or a service of ours (`rules.lineAmounts` says what
+ * each does with it).
  *
  * The rate is the source of truth when present: the amount is DERIVED from it
  * here (net × rate), never trusted from the client, so a payload cannot ship a
  * rate of 19.25% with an amount that says something else. A free-text amount
- * (no rate) is stored as given — the exception for a supplier bill whose VAT is
- * not a clean rate. Both are NULL on a service line, whose VAT lives in its tax
- * code, and on a débours the user set to "No VAT".
+ * (no rate) is stored as given: the exception for a supplier bill whose VAT is
+ * not a clean rate. All NULL when nobody said the supplier charges any.
  */
-function debours(l, decimals) {
-  if (l.is_disbursement !== true) {
-    return { upstream_vat_rate_percent: null, upstream_vat_amount: null, upstream_vat_tax_code_id: null };
-  }
+function supplierVat(l, decimals) {
   const rate = l.upstream_vat_rate_percent;
   if (rate !== undefined && rate !== null && Number.isFinite(Number(rate))) {
     const { net } = lineAmounts({ qty: l.qty || 1, unit_cost: l.unit_cost }, decimals);
@@ -226,9 +227,9 @@ function lineFields(l, lineNo, decimals) {
     // 15842: the 0 above is then no price, and the sheet does not go for approval.
     price_missing: unpriced(l),
     is_disbursement: l.is_disbursement === true,
-    // A disbursement carries its VAT as an amount (12766) and now a rate
-    // (12768), never a tax code — a tax code on a débours would post output
-    // tax we do not owe. A code arriving on one is dropped rather than stored.
+    // The VAT this service is SOLD at, kept for the quotation. It adds nothing
+    // to the costing (`withSaleVat`). Never on a disbursement: a tax code there
+    // would post output tax we do not owe, so one arriving is dropped.
     tax_code_id: l.is_disbursement === true ? null : (l.tax_code_id || null),
     // Which box this charge was priced for (0663). NULL for anything with no
     // equipment dimension, which is most of the catalogue.
@@ -236,7 +237,7 @@ function lineFields(l, lineNo, decimals) {
     // 14130: the pricer's family for this line on this file; blank = the
     // catalogue's. Carried to the quotation and invoice.
     client_heading: l.client_heading && String(l.client_heading).trim() ? String(l.client_heading).trim() : null,
-    ...debours(l, decimals),
+    ...supplierVat(l, decimals),
   };
 }
 
@@ -272,6 +273,32 @@ async function assertNoClaims(client, dropping) {
 }
 
 /**
+ * The lines, each service with the VAT code it is sold at.
+ *
+ * Nobody chooses our VAT on a costing any more (owner, 31/12/2026), and nothing
+ * here adds it up. The quotation made from the costing still needs it, so a line
+ * keeps it without showing it: the code it was saved with, "no VAT" included,
+ * else the one its charge is sold at, else the company's rate. A caller that
+ * names one is heard.
+ */
+async function withSaleVat(client, { costing_id: costingId }, lines, prior) {
+  const { writes } = planLineWrites(prior, lines);
+  const before = new Map(prior.map((p) => [p.costing_line_id, p]));
+  const read = writes.map(({ index, id }) => {
+    const line = lines[index];
+    if (line.is_disbursement === true || line.tax_code_id !== undefined) return line;
+    const was = before.get(id);
+    return was && was.is_disbursement !== true ? { ...line, tax_code_id: was.tax_code_id ?? null } : line;
+  });
+  const unsaid = read.filter((l) => l.is_disbursement !== true && l.tax_code_id === undefined);
+  if (!unsaid.length) return read;
+  const costing = await repo.get(client, costingId);
+  const vat = await vatOn(client, unsaid, { entityId: costing ? await entityForCosting(client, costing) : null });
+  const said = new Map(vat.said(unsaid).map((l, i) => [unsaid[i], l.tax_code_id || null]));
+  return read.map((l) => (said.has(l) ? { ...l, tax_code_id: said.get(l) } : l));
+}
+
+/**
  * Write the payload's lines onto the sheet, KEEPING the id of every line that
  * survives (12771).
  *
@@ -292,16 +319,17 @@ async function assertNoClaims(client, dropping) {
  * The claims guard runs BEFORE any write, so a refused amendment leaves the
  * sheet exactly as it was rather than half-applied and rolled back.
  */
-async function replaceLines(client, { costing_id: costingId, currency: code }, lines, { checked = false } = {}) {
+async function replaceLines(client, { costing_id: costingId, currency: code }, asked, { checked = false } = {}) {
   const decimals = await decimalsOf(client, code);
   const prior = await repo.lineIdentities(client, costingId);
-  const { writes, keptIds, dropped } = planLineWrites(prior, lines);
+  const { writes, keptIds, dropped } = planLineWrites(prior, asked);
 
   // Before ANY write, so a refused amendment leaves the sheet exactly as it
   // was rather than half-applied and rolled back.
   await assertNoClaims(client, dropped);
   // `checked`: a version was held to this when it was proposed (costing.version).
-  if (!checked) await assertOffered(client, lines, { kept: prior });
+  if (!checked) await assertOffered(client, asked, { kept: prior });
+  const lines = await withSaleVat(client, { costing_id: costingId }, asked, prior);
 
   await repo.deleteLinesExcept(client, costingId, keptIds);
   for (const w of writes) {
@@ -316,10 +344,12 @@ async function replaceLines(client, { costing_id: costingId, currency: code }, l
 /**
  * Recompute the stored totals from the lines as they now stand.
  *
- * Read back through `listLines` rather than trusting the payload: that join is
- * what supplies each line's own VAT rate from its tax code, and it is the same
- * read `get` uses — so the number stored on the row and the number the
- * worksheet footer shows cannot diverge.
+ * Read back through `listLines` rather than trusting the payload: it is the same
+ * read `get` uses, so the number stored on the row and the number the worksheet
+ * footer shows cannot diverge.
+ *
+ * What an older paper said (`paper_totals`, 16640) ends here: these are new
+ * figures, and the next paper says them.
  */
 async function persistTotals(client, { costing_id: costingId, currency }, exchangeRateToXaf) {
   const lines = await repo.listLines(client, costingId);
@@ -329,6 +359,7 @@ async function persistTotals(client, { costing_id: costingId, currency }, exchan
     total_vat: totals.vat_total,
     total_ttc: totals.total_ttc,
     total_ttc_xaf: toXaf(totals.total_ttc, exchangeRateToXaf, await decimalsOf(client, "XAF")),
+    paper_totals: null,
   });
   return totals;
 }
@@ -901,6 +932,8 @@ async function setStatus(client, { id, to, actor = {}, viaChain = false, proof =
   if (SUBMIT.has(to)) {
     const number = await ensureDocNumber(client, before);
     if (number && !before.doc_number) patch.doc_number = number;
+    // Submitted again, it is a new paper, in the figures of today (16640).
+    patch.paper_totals = null;
     // Its budget and its approval limits are in francs: a rate nobody had when
     // it was drafted is looked up now, and none on file is a refusal (E2E-95).
     if (fx.lacksRate(before.currency, before.exchange_rate_to_xaf)) {
@@ -1111,7 +1144,8 @@ async function get(client, id, { lang = "en" } = {}) {
     costing_request: costing.quote_request_id
       ? await repo.costingRequestFor(client, costing.costing_id)
       : null,
-    // The VAT a line added by hand starts with (E2E-10), while lines can be added.
+    // The rate a supplier's VAT starts at on a line added by hand (E2E-10),
+    // while lines can be added.
     sales_vat: costing.correctable
       ? await companySalesVat(client, { entityId: (costing.file || costing.request || {}).entity_id || null })
       : null,
@@ -1176,6 +1210,11 @@ async function get(client, id, { lang = "en" } = {}) {
  * that makes that true rather than merely said: per line, what was approved,
  * what cash requests have committed against it, what has actually been paid,
  * and what a new request may still claim.
+ *
+ * A line's `budget` is CASH, what it takes to pay its supplier in full:
+ * `cost` + `recoverable_vat` (`rules.cashBudget`). The second is the VAT a
+ * supplier charges us on a service of ours. We pay it and we recover it, so it
+ * may be asked for, and it is no cost.
  *
  * Read from the LIVE costing line, never from an approval snapshot. Amending
  * the budget is precisely how the remaining balance is meant to move — raise
@@ -1489,7 +1528,7 @@ module.exports = {
   createDraft, createForRequest, attachToFile, preparerForRequest, updateDraft, setStatus, unlockTransition, get, budget, signatories,
   list, listPaged, kpis, suggestLines, priceLine, fxRate, gate, nudge,
   /* The parts of a sheet its next version is written with (costing.version). */
-  lineFields, assertNoClaims, replaceLines, persistTotals, afterApproval, endSigned, giveToSales, rejectionReason, sealTransition, sealDoc,
+  lineFields, withSaleVat, assertNoClaims, replaceLines, persistTotals, afterApproval, endSigned, giveToSales, rejectionReason, sealTransition, sealDoc,
   validatorCandidates: (client) => repo.validatorCandidates(client),
   /* Exported for the unit tests: the rate a sheet is stamped with. */
   resolveRate,

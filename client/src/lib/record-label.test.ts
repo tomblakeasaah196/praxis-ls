@@ -12,19 +12,27 @@ describe("a record waiting for approval", () => {
   });
 
   it("is what it is for before that, in the reader's language", async () => {
-    const label = "Draft transit order for Probe SARL, SLAS-OPS-2026-0001";
+    const label = "Draft invoice for Probe SARL, SLAS-OPS-2026-0001";
     expect(recordLabel(label)).toBe(label);
     expect(saysItsKind(label)).toBe(true);
     await inFrench();
-    expect(recordLabel(label)).toBe("Ordre de transit en brouillon pour Probe SARL, SLAS-OPS-2026-0001");
-    expect(recordLabel("Draft delivery note")).toBe("Bon de livraison en brouillon");
+    expect(recordLabel(label)).toBe("Facture en brouillon pour Probe SARL, SLAS-OPS-2026-0001");
     // The one word for each, wherever a French reader meets them.
     expect(recordLabel("Draft costing for Probe SARL")).toBe("Chiffrage en brouillon pour Probe SARL");
     expect(recordLabel("Draft quotation for Probe SARL")).toBe("Devis en brouillon pour Probe SARL");
-    expect(recordLabel("Draft invoice for Probe SARL, SLAS-OPS-2026-0001")).toBe("Facture en brouillon pour Probe SARL, SLAS-OPS-2026-0001");
     expect(recordLabel("Draft credit note for Probe SARL")).toBe("Avoir en brouillon pour Probe SARL");
     expect(recordLabel("Draft supplier invoice from Garage SARL, B-12")).toBe("Facture fournisseur en brouillon de Garage SARL, B-12");
     expect(recordLabel("Draft supplier invoice")).toBe("Facture fournisseur en brouillon");
+  });
+
+  it("is the file of a transit order or a delivery note, with the containers of the note", async () => {
+    const [order, note, one] = ["Transit order for SLAS-OPS-2026-0001, Probe SARL", "Delivery note for SLAS-OPS-2026-0001, 2 containers", "Delivery note for SLAS-OPS-2026-0001, 1 container"];
+    for (const label of [order, note, one]) expect([recordLabel(label), saysItsKind(label)]).toEqual([label, true]);
+    expect(saysItsKind("Delivery note")).toBe(true);
+    await inFrench();
+    expect(recordLabel(order)).toBe("Ordre de transit pour SLAS-OPS-2026-0001, Probe SARL");
+    expect(recordLabel(note)).toBe("Bon de livraison pour SLAS-OPS-2026-0001, 2 conteneurs");
+    expect(recordLabel(one)).toBe("Bon de livraison pour SLAS-OPS-2026-0001, 1 conteneur");
   });
 
   it("says what it is once, whatever its name starts with", async () => {

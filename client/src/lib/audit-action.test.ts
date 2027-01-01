@@ -76,6 +76,9 @@ describe("the record an audit row is about", () => {
   it("leaves a name as it was typed, even one the app has a word for", async () => {
     await i18n.changeLanguage("fr");
     expect(auditRecordName({ entity_ref: `client:${ID}`, entity_label: "Driver" }, "fr")).toBe("Driver");
+    // A paper that has no number yet: the server names it in both languages.
+    const note = { entity_ref: `delivery_note:${ID}`, entity_label: "Delivery note for F-1, 2 containers", entity_label_fr: "Bon de livraison pour F-1, 2 conteneurs" };
+    expect([auditRecordName(note, "en"), auditRecordName(note, "fr")]).toEqual([note.entity_label, note.entity_label_fr]);
     expect(auditRecordName({ entity_ref: `employee:${ID}`, entity_label: null }, "fr")).toBe("Employé");
   });
 });

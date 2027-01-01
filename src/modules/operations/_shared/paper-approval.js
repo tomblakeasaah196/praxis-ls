@@ -28,8 +28,9 @@
  * back to a draft, keeps the number the client was told, loses its approval and
  * our signature, and the link the client was sent stops working. It is then
  * corrected, approved, signed and sent again. Nobody approves the unlocking
- * itself: what it leads to is approved. Once the client has signed, it is not
- * opened again at all.
+ * itself: what it leads to is approved. Whoever approved the paper is told that
+ * it was opened, and why. Once the client has signed, it is not opened again at
+ * all.
  *
  * The state lives BESIDE the status (`approval_state`), so the lifecycle, the
  * numbering and every reader of `status` are unchanged. When no chain applies
@@ -70,7 +71,7 @@ const executor = () => require("../../../services/workflow/executor");
  *   lock       (client, id) => the row, held until the transaction ends
  *   update     (client, id, fields) => the row
  *   read       (client, id) => the paper as its page reads it
- *   ready      (client, row) => throws when the draft is not complete
+ *   ready      (client, row, actor) => throws when the draft is not complete
  *   amount     (row) => the amount in XAF for the chain's thresholds, or null
  *   issue      (client, { id, actor }) numbers an approved draft. Given, the
  *              approval does it; left out, somebody issues it afterwards
@@ -125,7 +126,7 @@ function paperApproval({
       if (row.approval_state === "PENDING") throw new AppError("PAPER_AWAITING_APPROVAL", `This ${name} is already waiting for approval.`, 409);
       if (row.approval_state === "APPROVED") throw new AppError("PAPER_ALREADY_APPROVED", `This ${name} is already approved. Send it to the client.`, 409);
       await assertFileOpen(client, row.dossier_id);
-      await ready(client, row);
+      await ready(client, row, actor);
       await update(client, id, { approval_state: "PENDING", approval_note: null, approval_requested_at: new Date(), approval_decided_at: null });
       const started = await executor().start(client, {
         eventTypeKey: chain, entityRef: ref(id), amountXaf: amount(row), actorUserId: actor.user_id || null,
@@ -185,6 +186,10 @@ function paperApproval({
         actorUserId: actor.user_id || null, action: unlocking.eventKey, moduleKey, entityRef: ref(id),
         before: { status: row.status, approval_state: row.approval_state, sent_at: row.sent_at, sent_to: row.sent_to },
         after: { status: "DRAFT", approval_state: null, reason },
+      });
+      // Whoever approved it hears that it is no longer the paper they approved.
+      await require("../../../services/workflow/notify-approvals").onReopened(client, {
+        entityRef: ref(id), eventKey: unlocking.eventKey, actorUserId: actor.user_id || null, reason,
       });
     });
   }

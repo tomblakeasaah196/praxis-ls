@@ -9,7 +9,7 @@
  */
 "use strict";
 
-const { lineMoney, rounding: { round, sumOf } } = require("@praxis/shared");
+const { lineMoney, rounding: { round, sumOf, units } } = require("@praxis/shared");
 const repo = require("./final_invoice.repo");
 const reconciliation = require("../../costing/dossier_reconciliation/dossier_reconciliation.service");
 const events = require("./final_invoice.events");
@@ -33,6 +33,8 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { AppError } = require("../../../utils/errors");
 // Read when used: the package reads the invoice's paper, which reads this module.
 const supportingBills = () => require("../invoice_package/invoice_package.service");
+// And the quotation makes invoices with it.
+const quotationService = () => require("../../commercial/quotation/quotation.service");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
 const { catalogueItems, withNature, naturesOf, assertBilled } = require("../../../shared/finance/billed-charges");
 const { assertOffered } = require("../../../shared/finance/retired-charges");
@@ -309,6 +311,8 @@ async function checkedLines(client, { entityId, dossierId, quotationId = null, l
  * the price for one beside it has two decimals. Worked out again from that
  * price, 12,500 of them would come to another total than the one accepted. A
  * line whose quantity, price or nature changed is worked out like any other.
+ * A new draft has no line yet: the ones the client accepted answer for it
+ * (`toBill` put them on the screen).
  */
 function amountsAgreed(saved) {
   const same = (money) => [Number(money.qty), round(money.unit_price, 2), money.is_disbursement === true, Number(money.supplier_vat_amount) || 0].join("|");
@@ -341,9 +345,10 @@ function amountsAgreed(saved) {
  * `tax_code_id` is persisted (0230:88), and so is why there is none (15855): the
  * paper and the ledger both read the line, so they charge the same VAT.
  */
-async function replaceLines(client, invoice, lines) {
+async function replaceLines(client, invoice, lines, { accepted = [] } = {}) {
   const decimals = await decimalsOf(client, invoice.currency);
-  const agreed = amountsAgreed(await repo.listLines(client, invoice.invoice_id));
+  const saved = await repo.listLines(client, invoice.invoice_id);
+  const agreed = amountsAgreed(saved.length ? saved : accepted);
   await repo.deleteLines(client, invoice.invoice_id);
   for (let i = 0; i < lines.length; i += 1) {
     const ln = lines[i];
@@ -442,7 +447,11 @@ async function createDraftCore(client, opts) {
     status: "DRAFT", issued_by: await resolveActorId(client, actor.user_id),
     pricing_override_reason: priced.reason,
   });
-  if (lines.length) await replaceLines(client, invoice, lines);
+  if (lines.length) {
+    const offer = asAccepted || !dossierId ? null : await acceptedOffer(client, { dossierId });
+    await replaceLines(client, invoice, lines, { accepted: offer ? offer.lines : [] });
+    if (offer && billsItAll(lines, offer.lines)) await quotationService().printAsAccepted(client, { ...offer, invoiceId: invoice.invoice_id });
+  }
   await keepTrail(client, invoice.invoice_id, priced, actor);
   await audit(client, { actorUserId: actor.user_id || null, action: events.DRAFTED, moduleKey: events.MODULE, entityRef: ref(invoice.invoice_id), after: invoice });
   return get(client, invoice.invoice_id);
@@ -788,6 +797,52 @@ async function realCosts(client, { dossierId, invoiceId = null }) {
 }
 
 /**
+ * What a new invoice on this file starts with (INV-63): the lines the client
+ * accepted, as they were accepted, less what the file's other invoices bill of
+ * them already, a draft included. Filling an invoice used to be one press on
+ * the quotation, which takes the right to edit quotations: whoever keeps the
+ * invoices typed every line again. A line billed in part comes with the
+ * quantity left. `left_out` counts the ones with nothing left.
+ */
+async function toBill(client, { dossierId, invoiceId = null }) {
+  const offer = await acceptedOffer(client, { dossierId });
+  if (!offer) return { quotation: null, lines: [], left_out: 0 };
+  const { quotation, lines } = offer;
+  const decimals = await decimalsOf(client, INVOICE_CURRENCY);
+  const papers = await repo.otherInvoices(client, { dossierId, quotationId: quotation.quotation_id, invoiceId });
+  const already = billedAlready(papers, lines, { decimals });
+  const left = lines.flatMap((l, k) => {
+    const [quoted, billed] = [units(Number(l.qty) || 1, 4), already[k].quantity];
+    if (billed >= quoted) return [];
+    if (!billed) return [l];
+    const vat = l.supplier_vat_amount;
+    return [{ ...l, qty: (quoted - billed) / 1e4, line_ht: null, supplier_vat_amount: vat ? round((Number(vat) * (quoted - billed)) / quoted, decimals) : vat }];
+  });
+  return { quotation: { quotation_id: quotation.quotation_id, doc_number: quotation.doc_number }, lines: left.map(shown), left_out: lines.length - left.length };
+}
+
+/** A quoted line as the invoice window reads it: what it costs us and our margin are not the reader's to see. */
+const SHOWN = [
+  "dictionary_item_id", "label", "item_label_en", "item_label_fr", "qty", "unit_price", "line_ht", "is_disbursement", "supplier_vat_amount",
+  "tax_code_id", "vat_reason", "sale_tax_code_id", "sale_tax_rate_percent", "client_heading",
+  "container_type_ref_id", "container_type_code", "container_type_en", "container_type_fr", "container_type_extra",
+];
+const shown = (l) => Object.fromEntries(SHOWN.filter((k) => l[k] !== undefined).map((k) => [k, l[k]]));
+
+/** The quotation the client accepted on a file with its lines in francs. Null with none, and with one that kept no rate. */
+async function acceptedOffer(client, { dossierId }) {
+  const quotation = await repo.acceptedQuotationFor(client, { dossierId });
+  const lines = quotation && (await quotationService().acceptedInFrancs(client, quotation));
+  return lines && lines.length ? { quotation, lines } : null;
+}
+
+/** Whether these lines are the whole offer, each line as it was accepted: only then do its families count as many of each. */
+function billsItAll(lines, accepted) {
+  const key = (l) => [l.dictionary_item_id, l.container_type_ref_id || "", Number(l.qty) || 1, round(l.unit_price, 2)].join("|");
+  return lines.length === accepted.length && lines.map(key).sort().join() === accepted.map(key).sort().join();
+}
+
+/**
  * What the file's other invoices bill already, charge by charge, for the
  * invoice window to say before anything is saved (E2E-117): the very invoices
  * the check above counts. A company that prices its invoices freely compares
@@ -803,6 +858,6 @@ async function alreadyBilled(client, { dossierId, invoiceId = null }) {
 }
 
 module.exports = {
-  createDraft, createDraftCore, updateDraft, submit, postApproved, previewTotals, realCosts, alreadyBilled, list, listPaged, get,
+  createDraft, createDraftCore, updateDraft, submit, postApproved, previewTotals, realCosts, alreadyBilled, toBill, list, listPaged, get,
   assertPostable, missingToPost, econLinesFrom, CLIENT_HEADING,
 };

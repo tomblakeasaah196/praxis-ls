@@ -5,6 +5,7 @@ const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const { requireTransitionPermission, requireTransitionCapability } = require("../../../shared/http/transition-permission");
 const { transitionActions } = require("@praxis/shared");
+const { namedByChain } = require("../../../services/workflow/unlock-deciders");
 const controller = require("./purchase_order.controller");
 const validator = require("./purchase_order.validator");
 
@@ -36,7 +37,7 @@ router.post(
   "/:id/unlock",
   validator.unlock,
   requireTransitionPermission(MODULE, UNLOCK_ACTION, { field: "action" }),
-  requireTransitionCapability(UNLOCK_CAPABILITY, { field: "action" }),
+  requireTransitionCapability(UNLOCK_CAPABILITY, { field: "action", unless: namedByChain("purchase_order") }),
   controller.unlock,
 );
 

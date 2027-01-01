@@ -18,6 +18,7 @@ import {
   toLanes,
   toLiveShipment,
 } from "./model";
+import { buildNeedsLocationDrill } from "./drilldowns";
 
 describe("shipmentMode", () => {
   it("trusts the dossier's service_type key over any text", () => {
@@ -200,6 +201,25 @@ describe("toLanes", () => {
     const [record] = toActivityRecords([local]);
     expect(record.reason).toBe("activity");
     expect(record.facility).toMatchObject({ name: "Douala", lat: 4.05, lng: 9.7 });
+  });
+});
+
+describe("a file without its port of loading (OPS-13)", () => {
+  const file = (over: object) => ({ dossier_id: "d-1", ref: "REF-1", service_key: "SEA_FREIGHT_IMPORT", destination: "Douala", is_movement: true, needs_location: true, ...over });
+
+  it("is listed with the files that need a location, and says what is missing", () => {
+    expect(toActivityRecords([file({ origin_missing: true })])).toMatchObject([{ reason: "needs-location", missing: "Port of loading missing" }]);
+    expect(toActivityRecords([file({ origin_missing: true, service_key: "AIR_FREIGHT_EXPORT" })])[0].missing).toBe("Departure airport missing");
+    expect(toActivityRecords([file({ origin_missing: true, service_key: "RAIL_TRANSPORTATION" })])[0].missing).toBe("Departure station missing");
+  });
+
+  it("says nothing is missing when the place was typed and only has to be checked", () => {
+    expect(toActivityRecords([file({ origin: "Shanghai" })])).toMatchObject([{ reason: "needs-location", missing: null }]);
+  });
+
+  it("is said in the window of the files to fix, in place of the origin", () => {
+    const drill = buildNeedsLocationDrill([file({ origin_missing: true }), file({ origin: "Shanghai", dossier_id: "d-2" })]);
+    expect(drill.rows!.map((r) => r.cells[1])).toEqual(["Port of loading missing", "Shanghai"]);
   });
 });
 

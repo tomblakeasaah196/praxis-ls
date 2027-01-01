@@ -59,12 +59,17 @@ import { PAYMENT_METHOD_LABEL } from "./party-labels";
 import { PendingChangesCard } from "./pending-changes-card";
 import { sentForApproval } from "./pending-changes";
 import { useUrlTab } from "@/lib/use-url-tab";
+import { activationRefusal, type ToPutRight } from "@/lib/activation-refusal";
+import { ActivationRefusal, PutRight } from "./activation-refusal";
 import { useRefreshEvent } from "@/lib/open-in-app";
 import { ClientPortalTab } from "@/features/portal/client-portal-staff";
 import { ClientChatPanel } from "@/features/portal/client-chat-panel";
 import { ClientQuoteRequestsTab } from "@/features/sales/client-quote-requests";
 import { AccountManagerCard } from "@/features/portal/account-manager";
 import { ClientSentFiles } from "@/features/portal/client-kyc";
+import { ClientEmailPapers } from "@/features/portal/client-email-papers";
+import { emailPaperPreview, matchEmailPaper, type EmailPaper } from "@/lib/compliance-api";
+import { VaultPreviewDialog } from "@/components/vault-preview-dialog";
 import { RequestDocumentsDialog } from "@/features/vault/compliance-request-dialog";
 import { SignatoriesTab } from "./signatories-tab";
 import { useCan, useCanUseModule } from "@/lib/route-access";
@@ -659,15 +664,20 @@ function RowMenu({
 export function AddDocumentModal({
   kind,
   partyId,
+  partyName,
   isClient,
   typeOptions,
   canAttach,
   onClose,
   onAdded,
   initialTypeId,
+  received,
 }: {
   kind: api.PartyKind;
   partyId: string;
+  /** Whose document it is, said in the title (PPL-28): the window covers the
+   *  page that would say it. */
+  partyName: string;
   isClient: boolean;
   typeOptions: { value: string; label: string }[];
   /** Attaching the file is a second write (`edit` on the party, `create` in the
@@ -677,6 +687,11 @@ export function AddDocumentModal({
   onAdded: (fileAttached: boolean) => void;
   /** The type to open on: Upload on a Compliance Flags card knows which document is missing. */
   initialTypeId?: string;
+  /**
+   * A file already here: one the client sent by email. It is shown in place of
+   * the file box, and saving matches it instead of uploading (31/12/2026).
+   */
+  received?: EmailPaper;
 }) {
   const [values, setValues] = React.useState<Record<string, string>>(
     initialTypeId ? { document_type_id: initialTypeId } : {},
@@ -695,6 +710,7 @@ export function AddDocumentModal({
    * file, rather than creating a second document.
    */
   const [createdId, setCreatedId] = React.useState<string | null>(null);
+  const [viewing, setViewing] = React.useState(false);
   const set = (k: string, v: string) => setValues((s) => ({ ...s, [k]: v }));
 
   function pick(f: File | null) {
@@ -718,6 +734,10 @@ export function AddDocumentModal({
     const submitter = (e.nativeEvent as SubmitEvent)
       .submitter as HTMLButtonElement | null;
     const keepOpen = submitter?.value === "add-another";
+    if (received && !values.document_type_id) {
+      setError(tr("Say which document this is."));
+      return;
+    }
     setBusy(true);
     setError(null);
     setUploadProgress(file ? 0 : null);
@@ -731,6 +751,12 @@ export function AddDocumentModal({
         expires_on: values.expires_on || undefined,
         physical_ref: values.physical_ref || undefined,
       };
+      if (received) {
+        await matchEmailPaper(partyId, received.email_attachment_id, fields);
+        onAdded(true);
+        onClose();
+        return;
+      }
       let documentId = createdId;
       if (documentId) {
         await api.documents.update(kind, partyId, documentId, fields);
@@ -780,7 +806,7 @@ export function AddDocumentModal({
     <Modal
       open
       onClose={onClose}
-      title={createdId ? tr("Edit Document") : tr("Add Document")}
+      title={createdId ? tv("Edit Document for {{name}}", { name: partyName }) : tv("Add Document for {{name}}", { name: partyName })}
     >
       <form onSubmit={save} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -832,7 +858,15 @@ export function AddDocumentModal({
           </Field>
         </div>
 
-        {canAttach && (
+        {received && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
+            <p className="min-w-0 break-words text-sm text-foreground">{received.filename}</p>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setViewing(true)}>
+              {tr("View")}
+            </Button>
+          </div>
+        )}
+        {canAttach && !received && (
           <FileDrop
             label={tr("Document File")}
             file={file}
@@ -848,7 +882,7 @@ export function AddDocumentModal({
 
         {error && <ErrorState message={error} />}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-          {createdId ? (
+          {createdId || received ? (
             <span />
           ) : (
             <Button
@@ -864,10 +898,13 @@ export function AddDocumentModal({
           <FormButtons
             busy={busy}
             onCancel={onClose}
-            saveLabel={createdId ? tr("Save Changes") : tr("Add Document")}
+            saveLabel={createdId ? tr("Save Changes") : received ? tr("Match") : tr("Add Document")}
           />
         </div>
       </form>
+      {received && viewing ? (
+        <VaultPreviewDialog document={emailPaperPreview(partyId, received)} onClose={() => setViewing(false)} />
+      ) : null}
     </Modal>
   );
 }
@@ -1893,6 +1930,8 @@ export function PartyDossier({
     | "owner"
   >(null);
   const [blocking, setBlocking] = React.useState(false);
+  // Match on "Received by Email": Add Document, with that file in.
+  const [matching, setMatching] = React.useState<{ paper: EmailPaper; done: () => void } | null>(null);
   // "Request from Client" on Documents.
   const [requesting, setRequesting] = React.useState(false);
   const [converting, setConverting] = React.useState(false);
@@ -1935,6 +1974,8 @@ export function PartyDossier({
   } | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  /** What Activate was refused for, each paper a link (D16). */
+  const [notYet, setNotYet] = React.useState<ToPutRight[] | null>(null);
   const [kpiOpen, setKpiOpen] = React.useState<
     ClientKpiKind | SupplierKpiKind | null
   >(null);
@@ -1964,6 +2005,7 @@ export function PartyDossier({
   // after the name was saved (filming 15/12/2026).
   React.useEffect(() => {
     setError(null);
+    setNotYet(null);
   }, [dossier.data]);
   async function act(
     fn: () => Promise<unknown>,
@@ -1971,11 +2013,14 @@ export function PartyDossier({
   ) {
     setBusy(true);
     setError(null);
+    setNotYet(null);
     try {
       const result = await fn();
       await changed(typeof ok === "function" ? ok(result) : ok);
     } catch (e) {
-      setError(errMsg(e));
+      const refused = activationRefusal(e);
+      if (refused) setNotYet(refused);
+      else setError(errMsg(e));
     } finally {
       setBusy(false);
     }
@@ -2024,6 +2069,11 @@ export function PartyDossier({
   );
   const papersMissing =
     p.compliance_state === "WARN" && missingPapers.length > 0;
+  // Required papers on file that nobody has checked (D16): what stands between
+  // a client and Active, said on its page whether it is live already or not.
+  const uncheckedPapers = (comp?.flags ?? []).filter(
+    (f) => f.rule_key === "party.doc_unchecked",
+  );
   const docTypeOptions = (docTypes.data || []).map((t) => ({
     value: t.document_type_id,
     label: documentTypeName(t.name),
@@ -2242,11 +2292,21 @@ export function PartyDossier({
                   <Pill tone="warn">{tr("Documents Missing")}</Pill>
                 </span>
               ) : (
-                p.compliance_state && (
+                p.compliance_state &&
+                !(p.compliance_state === "WARN" && uncheckedPapers.length > 0) && (
                   <Pill tone={STATE_TONE[p.compliance_state] || "mute"}>
                     {enumLabel(p.compliance_state, "compliance")}
                   </Pill>
                 )
+              )}
+              {uncheckedPapers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setTab("Documents")}
+                  title={uncheckedPapers.map((f) => serverWords(f.message)).join(", ")}
+                >
+                  <Pill tone="warn">{tr("Papers Not Checked Yet")}</Pill>
+                </button>
               )}
               {p.registration_status && (
                 <Pill tone={REG_TONE[p.registration_status] || "mute"}>
@@ -2401,6 +2461,9 @@ export function PartyDossier({
           <div className="mt-3">
             <ErrorState message={error} />
           </div>
+        )}
+        {notYet && (
+          <ActivationRefusal kind={kind} items={notYet} onDocuments={() => setTab("Documents")} />
         )}
       </div>
 
@@ -2576,10 +2639,13 @@ export function PartyDossier({
                             key={f.flag_id}
                             className="flex items-center gap-2 text-sm"
                           >
-                            <span className="text-muted-foreground">
-                              {serverWords(f.message) ||
-                                tr("A compliance check needs attention")}
-                            </span>
+                            <PutRight
+                              item={{
+                                message: f.message || tr("A compliance check needs attention"),
+                                paper: /^party\.(doc|scan)_/.test(f.rule_key),
+                              }}
+                              onDocuments={() => setTab("Documents")}
+                            />
                           </li>
                         ))}
                       </ul>
@@ -2679,6 +2745,13 @@ export function PartyDossier({
               yet — accepted files are simply documents below (14260, D1). */}
           {isClient && canClientPortal ? (
             <ClientSentFiles clientId={partyId} onChanged={reload} />
+          ) : null}
+          {isClient ? (
+            <ClientEmailPapers
+              clientId={partyId}
+              typeOptions={docTypeOptions}
+              onMatch={(paper, done) => setMatching({ paper, done })}
+            />
           ) : null}
           {/* One set of records, two shells (see `responsive-list.tsx`). The
               phone branch is not a squeezed table: it is six columns of data
@@ -3422,10 +3495,28 @@ export function PartyDossier({
           onSent={reload}
         />
       ) : null}
+      {matching && (
+        <AddDocumentModal
+          kind={kind}
+          partyId={partyId}
+          isClient={isClient}
+          typeOptions={docTypeOptions}
+          canAttach={mayAttach}
+          received={matching.paper}
+          initialTypeId={matching.paper.suggested_document_type_id || undefined}
+          onClose={() => setMatching(null)}
+          onAdded={() => {
+            toast.success(tr("Document matched. Verify it once you have checked it."));
+            matching.done();
+            reload();
+          }}
+        />
+      )}
       {adding === "document" && (
         <AddDocumentModal
           kind={kind}
           partyId={partyId}
+          partyName={p.legal_name || p.name}
           isClient={isClient}
           typeOptions={docTypeOptions}
           canAttach={mayAttach}

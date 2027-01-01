@@ -19,18 +19,20 @@
  *     again (`correct-paper.tsx`), and no longer unlocked.
  */
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { deliveryProof, transitionActions } from "@praxis/shared";
 import { WorksheetActions, type WorksheetStep } from "@/components/worksheet";
 import { SendForSignatureModal, SignatureChainOnRecord, SignaturesOnRecord, SignDocumentModal } from "@/features/vault/sign-document";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/operations-api";
-import { useCan, useCanMove } from "@/lib/route-access";
+import { useCan, useCanMove, useCanOpenRoute } from "@/lib/route-access";
 import { AskDialog } from "./ask-dialog";
 import { CorrectPaperDialog } from "./correct-paper";
 import { AddSignedCopyDialog, ConfirmDeliveryDialog } from "./delivery-proof";
 import { PaperHistoryDialog } from "./paper-history";
 import { PaperSendDialog } from "./paper-send-dialog";
 import { noteCorrectionEffect, paperWord } from "./paper-words";
+import { milestonesAreNext, milestonesPath } from "./delivery-note-model";
 import { usePaperApproval } from "./use-paper-approval";
 
 type Open = "send" | "deliver" | "copy" | "cancel" | "countersign" | "request" | "unlock" | "correct" | "history";
@@ -56,6 +58,8 @@ export function NoteActions({
   // The signatures engine is the vault's (MOD-64): countersigning is `approve`,
   // sending a chain is `create`.
   const canSign = useCan("MOD-64");
+  const canOpen = useCanOpenRoute();
+  const navigate = useNavigate();
   const [open, setOpen] = React.useState<Open | null>(null);
   const close = () => setOpen(null);
   const approval = usePaperApproval({
@@ -78,6 +82,9 @@ export function NoteActions({
   // Approved before approving gave the number (27/12/2026): it still asks for it.
   const approved = draft && !over && note.approval_state === "APPROVED";
   const unsigned = Boolean(note.awaits_our_signature);
+  // Its file has steps to finish before the goods leave: until then nobody approves it.
+  const held = Boolean(note.steps_left?.length);
+  const milestones = milestonesPath(note);
   const numbered = !draft && status !== "CANCELLED";
   // The client has it, by our email or by a request to sign of its own.
   const out = Boolean(note.sent_at) || Boolean(note.out_for_signature);
@@ -104,12 +111,13 @@ export function NoteActions({
   /** The step after an approval that waits, which `<WorksheetActions>` draws itself. */
   let next: WorksheetStep | null = null;
   if (approved) {
-    if (may("ISSUED")) next = { label: paperWord("DELIVERY_NOTE", "issueLabel"), onSelect: () => void approval.onIssue(), loading: approval.busy };
+    if (may("ISSUED") && !held) next = { label: paperWord("DELIVERY_NOTE", "issueLabel"), onSelect: () => void approval.onIssue(), loading: approval.busy };
   } else if (unsigned) {
     if (canSign("approve")) next = { label: tr("Sign"), onSelect: () => setOpen("countersign") };
   } else if (draft && !over) {
     // Something is missing on it: filling that in is the step, not a dead button.
     if (note.issue_blockers?.length) next = can("edit") ? { label: tr("Complete the Note"), onSelect: () => onEdit() } : null;
+    else if (milestonesAreNext(note)) next = canOpen(milestones) ? { label: tr("Open the Milestones"), onSelect: () => navigate(milestones) } : null;
     else if (can("create")) next = { label: tr("Send for Approval"), onSelect: () => void approval.onSubmit(), loading: approval.busy };
   } else if (toCorrect) {
     next = { label: tr("Correct the Note"), onSelect: correct };

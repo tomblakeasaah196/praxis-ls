@@ -80,7 +80,7 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
         empty={tr("No transit order on this file yet.")}
         keyOf={(r) => r.transit_order_id}
         render={(r) => {
-          const title = paperTitle("TRANSIT_ORDER", r);
+          const title = paperTitle("TRANSIT_ORDER", { ...r, dossier_ref: d.dossier.ref, client_name: d.dossier.client_name });
           return (
             <DocRow
               label={
@@ -117,7 +117,7 @@ export function FileDocumentsTab({ d, onChanged }: { d: api.DossierOverview; onC
         empty={tr("No delivery note on this file yet.")}
         keyOf={(r) => r.delivery_note_id}
         render={(r) => {
-          const title = paperTitle("DELIVERY_NOTE", r);
+          const title = paperTitle("DELIVERY_NOTE", { ...r, dossier_ref: d.dossier.ref, client_name: d.dossier.client_name });
           return (
             <DocRow
               label={

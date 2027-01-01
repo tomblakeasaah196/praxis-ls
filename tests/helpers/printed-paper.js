@@ -24,7 +24,7 @@ function priceRows(html) {
   for (const [, table] of html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/g)) {
     const [head, ...body] = rowsOf(table);
     const at = (name) => (head ? head.cells.findIndex((c) => name.test(c.text)) : -1);
-    const col = { label: at(/^(Description|Désignation)/), qty: at(/^(Qty|Qté)/), unit: at(/^(Unit|P\.U\.|Prix unitaire)/), vat: at(/^(VAT|TVA)/), amount: at(/^(Amount|Montant|Total HT)/), ttc: at(/^Total TTC/) };
+    const col = { label: at(/^(Description|Désignation)/), qty: at(/^(Qty|Qté)/), unit: at(/^(Unit|P\.U\.|Prix unitaire)/), vat: at(/^(VAT|TVA|Supplier's VAT)/), amount: at(/^(Amount|Montant|Total HT)/), ttc: at(/^Total TTC/) };
     if (col.label < 0 || col.amount < 0) continue;
     for (const { cells } of body) {
       if (!cells.length || cells.some((c) => c.wide)) continue;

@@ -108,7 +108,7 @@ function EditorWindow({
   const [error, setError] = React.useState<string | null>(null);
 
   const [close, closeDialog] = useCloseGuard(JSON.stringify(linesToSend(rows)) !== started && !busy, onClose);
-  const wrong = errorsOf(rows);
+  const wrong = errorsOf(rows, lines);
   const errors = tried ? wrong : new Map<string, string>();
 
   React.useEffect(() => {

@@ -63,6 +63,8 @@ export type Dossier = {
   /** How many milestones have still to be done before the file can be completed
    *  as it is. Null on a file with no chain. */
   milestone_left?: number | null;
+  /** Its service asks where the goods leave from, and nobody has said. */
+  origin_missing?: boolean;
 };
 export type DossierInput = {
   entity_id: string;
@@ -368,7 +370,7 @@ export const getTransitOrder = (id: string, lang = langParam()) =>
 export type PaperEvent = {
   what:
     | "CREATED" | "CHANGED" | "ASKED_APPROVAL" | "WITHDRAWN" | "APPROVED" | "NOT_APPROVED" | "NUMBERED" | "SIGNED_BY_US"
-    | "UNLOCKED" | "NEW_VERSION" | "SENT" | "NOT_SENT" | "CLIENT_REFUSED" | "CLIENT_SIGNED" | "DELIVERED_NOT_SIGNED" | "DECLARED" | "CANCELLED";
+    | "UNLOCKED" | "LET_THROUGH" | "NEW_VERSION" | "SENT" | "NOT_SENT" | "CLIENT_REFUSED" | "CLIENT_SIGNED" | "DELIVERED_NOT_SIGNED" | "DECLARED" | "CANCELLED";
   by: string | null;
   at: string;
   /** The reason, the number, the address: whatever that act says with it. */
@@ -639,6 +641,8 @@ export type DeliveryNote = PaperTrail & {
   dossier_ref?: string | null;
   entity_id?: string | null;
   client_name?: string | null;
+  /** How many containers it is for; none when its goods are in none. */
+  container_count?: number | null;
   consignee?: string | null;
   city_zone?: string | null;
   contact_person?: string | null;
@@ -672,6 +676,12 @@ export type DeliveryNote = PaperTrail & {
   allowed_transitions?: DeliveryStatus[];
   paper?: PaperVersions;
   issue_blockers?: string[];
+  /** On a draft: what its file has still to do before the goods leave. It is refused until then. */
+  steps_left?: { code: string; label_fr: string; label_en?: string | null }[];
+  /** The CEO let it through without them, and why. */
+  let_through_at?: string | null;
+  let_through_reason?: string | null;
+  let_through_by_name?: string | null;
 };
 
 export type DeliveryNoteInput = {
@@ -764,6 +774,9 @@ export const submitDeliveryNote = (id: string) =>
   tenant<DeliveryNote>(`/delivery-notes/${id}/submit-for-approval`, { method: "POST", body: {} });
 export const withdrawDeliveryNote = (id: string) =>
   tenant<DeliveryNote>(`/delivery-notes/${id}/withdraw-approval`, { method: "POST", body: {} });
+/** The CEO's alone: it may leave before the steps of its file are done. */
+export const letDeliveryNoteThrough = (id: string, reason: string) =>
+  tenant<DeliveryNote>(`/delivery-notes/${id}/let-through`, { method: "POST", body: { reason } });
 export const deliveryNoteSendDefaults = (id: string) =>
   tenant<PaperSendDefaults>(`/delivery-notes/${id}/send-defaults`);
 export const sendDeliveryNote = (id: string, body: FilePaperSendInput) =>
@@ -1548,6 +1561,8 @@ export type MilestoneStage = {
   is_target_lock?: boolean;
   is_client_visible?: boolean;
   is_optional?: boolean;
+  /** A delivery note of the file is refused until it is done. */
+  is_before_goods_leave?: boolean;
   is_clearance_start?: boolean;
   is_clearance_end?: boolean;
   chain_segment?: string | null;
@@ -1988,6 +2003,25 @@ export const applyMilestonesToOpenFiles = (serviceTypeId: string) =>
     body: { service_type_id: serviceTypeId },
   });
 
+export type FileReceivables = {
+  invoices: {
+    invoice_id: string;
+    ref: string | null;
+    issued_on: string | null;
+    due_on: string | null;
+    billed: number;
+    /** Everything the client paid on it, the deposits it deducted included. */
+    received: number;
+    from_deposits: number;
+    credited: number;
+    left_to_pay: number;
+  }[];
+  unused_deposits: number;
+  /** Deposits somebody asked to give back, and not paid back yet. */
+  refund_waiting: number;
+  /** Paid on an invoice that was credited since. */
+  paid_too_much: number;
+};
 export type OverviewPerson = { user_id: string; name?: string | null } | null;
 type StageName = { code?: string | null; label_fr: string | null; label_en: string | null };
 export type OpenDocument = { code: string; name_en: string | null; name_fr: string | null; stage: StageName; reason: string | null };
@@ -2109,6 +2143,8 @@ export type DossierOverview = {
     current_milestone?: string | null;
     current_milestone_en?: string | null;
     milestone_left?: number | null;
+    /** Its service asks where the goods leave from, and nobody has said. */
+    origin_missing?: boolean;
   };
   /** How the file was closed, and what was still open that day. */
   closing?: FileClosing | null;
@@ -2134,11 +2170,14 @@ export type DossierOverview = {
     total_ttc?: number | null;
   };
   costs: { actual_cost?: number | null; gl_entries: number };
+  /** `count` is of the invoices issued: a draft bills nothing yet. */
   invoicing: {
     count: number;
     billed_ttc?: number | null;
     outstanding?: number | null;
   };
+  /** What explains `outstanding`: each invoice issued, and the client's money none has used. */
+  receivables?: FileReceivables;
   /** Money breakdown; margin keys arrive nulled for roles masked on dossier.margin. */
   money?: {
     service_ht?: number | null;
@@ -2229,6 +2268,8 @@ export type DossierOverview = {
       received_by_name?: string | null;
       received_at?: string | null;
       proof?: deliveryProof.Standing;
+      /** How many containers it is for; none when its goods are in none. */
+      container_count?: number | null;
       created_at?: string;
     }[];
     costings?: {

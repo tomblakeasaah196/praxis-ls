@@ -632,6 +632,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_TO_DISPATCH` | 409 | — |
 | `NOTHING_TO_DOWNLOAD` | 404 | — |
 | `NOTHING_TO_DRAFT` | 422 | — |
+| `NOTHING_TO_MERGE` | 409 | — |
 | `NOTHING_TO_PAY` | 422 | — |
 | `NOTHING_TO_POST` | 422 | — |
 | `NOTHING_TO_RENUMBER` | 409 | — |
@@ -1199,6 +1200,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `START_DATE_REQUIRED` | 422 | — |
 | `STATEMENT_DOES_NOT_FOOT` | 409 | — |
 | `STAY_UNKNOWN` | 409 | — |
+| `STEPS_DONE` | 409 | — |
+| `STEPS_NOT_DONE` | — | — |
 | `STEPUP_REQUIRED` | 403 | — |
 | `STEP_EXISTS` | 409 | — |
 | `STILL_DRAWN` | — | — |
