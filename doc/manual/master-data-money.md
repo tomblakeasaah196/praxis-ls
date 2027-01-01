@@ -475,6 +475,7 @@ device: desktop
 do:
   - click: button "New Account"
   - wait: dialog
+  - fill: textbox "Label" = Main Bank Account
 crop: modal
 marks:
   1: combobox "Category" | Decides the details it asks for; permanent
