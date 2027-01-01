@@ -122,21 +122,38 @@ function recordProvider(spec) {
     const { rows: read } = await c.query(sql, params);
     // 2 and 3 are the term as typed; below that, likeness alone.
     const rows = fuzzyOn ? read.filter((r) => !(Number(r.search_rank) < 2) || isSlip(q, r.search_words)).slice(0, limit) : read;
-    // Amounts, dates and statuses travel as data, not as words: the palette
-    // formats them in the reader's language (lib/format.ts, day-first).
-    return rows.map((r) => ({
-      id: String(r.id),
-      type: spec.type,
-      ref: r.ref || null,
-      title: r.title || r.ref || null,
-      title_fr: r.title_fr || null,
-      sub: r.sub || null,
-      status: r.status || null,
-      amount: r.amount === null || r.amount === undefined ? null : Number(r.amount),
-      currency: r.currency || null,
-      date: r.date || null,
-      url: spec.url(r),
-    }));
+    return rows.map(itemOf);
+  }
+
+  // Amounts, dates and statuses travel as data, not as words: the palette
+  // formats them in the reader's language (lib/format.ts, day-first).
+  const itemOf = (r) => ({
+    id: String(r.id),
+    type: spec.type,
+    ref: r.ref || null,
+    title: r.title || r.ref || null,
+    title_fr: r.title_fr || null,
+    sub: r.sub || null,
+    status: r.status || null,
+    amount: r.amount === null || r.amount === undefined ? null : Number(r.amount),
+    currency: r.currency || null,
+    date: r.date || null,
+    url: spec.url(r),
+  });
+
+  /**
+   * One record by its id, exactly as the search gives it, or null when it is
+   * gone or the search would no longer offer it: a record shared in a chat
+   * (smartcomm.erp.service.js). Not for a provider that restricts its rows to
+   * what each reader may reach: there is no reader here to ask about.
+   */
+  async function one(c, id) {
+    if (spec.restrict) throw new Error(`search provider ${spec.type}: its rows are not all open to its module's readers`);
+    const { rows } = await c.query(
+      `SELECT * FROM (SELECT ${spec.select} FROM ${spec.from}${spec.where ? ` WHERE ${spec.where}` : ""}) found WHERE found.id = $1`,
+      [id],
+    );
+    return rows[0] ? itemOf(rows[0]) : null;
   }
 
   return {
@@ -145,6 +162,8 @@ function recordProvider(spec) {
     label: spec.label,
     route: spec.route,
     search,
+    one,
+    url: spec.url,
     prepare: spec.prepare || null,
     // For tests and the gate: what it reads.
     columns: spec.columns,

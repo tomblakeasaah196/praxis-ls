@@ -106,7 +106,7 @@ describe("Match, in the Add Document window", () => {
     const onAdded = vi.fn();
     const onClose = vi.fn();
     as(
-      <AddDocumentModal kind="client" partyId="c1" isClient typeOptions={types} canAttach received={paper(1)} initialTypeId={LICENCE} onClose={onClose} onAdded={onAdded} />,
+      <AddDocumentModal kind="client" partyId="c1" partyName="Example Services" isClient typeOptions={types} canAttach received={paper(1)} initialTypeId={LICENCE} onClose={onClose} onAdded={onAdded} />,
       ["view", "create", "edit"],
     );
     const dialog = await screen.findByRole("dialog");
@@ -123,7 +123,7 @@ describe("Match, in the Add Document window", () => {
 
   it("a file nobody could guess the type of is not matched until somebody says", async () => {
     as(
-      <AddDocumentModal kind="client" partyId="c1" isClient typeOptions={types} canAttach received={paper(1)} onClose={vi.fn()} onAdded={vi.fn()} />,
+      <AddDocumentModal kind="client" partyId="c1" partyName="Example Services" isClient typeOptions={types} canAttach received={paper(1)} onClose={vi.fn()} onAdded={vi.fn()} />,
       ["view", "create", "edit"],
     );
     const dialog = await screen.findByRole("dialog");
