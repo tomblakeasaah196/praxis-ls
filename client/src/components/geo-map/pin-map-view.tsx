@@ -103,7 +103,7 @@ export default function PinMapView({ spot, onMove, tileUrl, label, className }: 
 
   return (
     <div className={className}>
-      <div ref={host} className="geo-map geo-map--pin" role="region" aria-label={label} />
+      <div ref={host} className="geo-map geo-map-pin" role="region" aria-label={label} />
     </div>
   );
 }

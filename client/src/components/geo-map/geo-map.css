@@ -127,7 +127,7 @@
 }
 
 /* PinMap: one place, its height set by whoever draws it, and the pin that is moved. */
-.geo-map.geo-map--pin {
+.geo-map.geo-map-pin {
   height: 100%;
 }
 .geo-drop span {
