@@ -40,6 +40,7 @@
 
 const { nested } = require("./helpers/nested-transaction");
 const { noBrowser } = require("./helpers/no-browser");
+const companyDay = require("./helpers/company-day");
 const rules = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.rules");
 
 const hasDb = !!process.env.DATABASE_URL && !!process.env.TEST_ENTITY_ID;
@@ -47,7 +48,6 @@ const d = hasDb ? describe : describe.skip;
 
 d("settling the cash of an operations file (real Postgres)", () => {
   const ENTITY = process.env.TEST_ENTITY_ID;
-  const today = new Date().toISOString().slice(0, 10);
   const tag = `${Date.now()}`.slice(-7);
   const actor = { user_id: null };
   const till = {};
@@ -57,6 +57,7 @@ d("settling the cash of an operations file (real Postgres)", () => {
   let raw;
   let c;
   let svc;
+  let today; // where the company works
   let pass; // our own cost, paid in cash
   let port; // paid for the client, on a supplier's bill
   let truck; // paid for the client, by transfer
@@ -131,7 +132,8 @@ d("settling the cash of an operations file (real Postgres)", () => {
     [`Example Supplies ${tag}${Math.random()}`, ENTITY],
   )).supplier_id;
   /** A supplier's invoice typed in Payables for one charge of the file. */
-  const entered = async (file, item, price, { vat = 0, supplierRef = null, supplierId = null, ...line } = {}) => svc.bills.createDraft(c, {
+  const entered = async (file, item, price, { vat = 0, supplierRef = null, supplierId = null, currency = "XAF", ...line } = {}) => svc.bills.createDraft(c, {
+    currency,
     entityId: ENTITY, supplierId: supplierId || (await newSupplier()), dossierId: file.dossierId, noPoReason: "CARRIER_CREDIT", dueOn: today, invoiceDate: today, supplierRef, actor,
     lines: [{ dictionary_item_id: item, label: "Billed", qty: 1, unit_price: price, vat_amount: vat, ...line }],
   });
@@ -192,6 +194,8 @@ d("settling the cash of an operations file (real Postgres)", () => {
     raw = await pool.connect();
     await raw.query("BEGIN");
     c = nested(raw);
+    await companyDay.read(c);
+    today = companyDay.day(0);
     const at = (p) => require(`../../src/modules/${p}`);
     svc = {
       requests: at("costing/cash_request/cash_request.service"), costings: at("costing/costing/costing.service"),
@@ -503,13 +507,13 @@ d("settling the cash of an operations file (real Postgres)", () => {
     // 40 000 in the budget and 25 000 invoiced: 15 000 is left to ask for. No reason opens the rest.
     await posted(bill);
     const tooMuch = await ask(20000);
-    await expect(tooMuch.send()).rejects.toMatchObject({ code: "LINE_ALREADY_BILLED", status: 409, details: { left: 15000 } });
+    await expect(tooMuch.send()).rejects.toMatchObject({ code: "LINE_ALREADY_BILLED", status: 409, details: { left: 15000, supplier_invoice_id: bill.supplier_invoice_id } });
     await expect(tooMuch.send({ overBudgetReason: "The truck waits" })).rejects.toMatchObject({ code: "LINE_ALREADY_BILLED", message: expect.stringContaining("only") });
     await (await ask(15000)).send();
     // The page says so before anybody is refused.
     const { doc_number: number } = await one("SELECT doc_number FROM supplier_invoice WHERE supplier_invoice_id = $1", [bill.supplier_invoice_id]);
     const { budget_control: said } = await svc.requests.get(c, tooMuch.id);
-    expect(said.invoiced).toEqual([{ costing_line_id: file.lineOf(truck).costing_line_id, label: file.lineOf(truck).label, bill: number, amount: 25000 }]);
+    expect(said.invoiced).toEqual([{ costing_line_id: file.lineOf(truck).costing_line_id, label: file.lineOf(truck).label, bill: number, supplier_invoice_id: bill.supplier_invoice_id, amount: 25000 }]);
     expect(said.remaining_before).toBe(said.budget_total - said.committed_elsewhere - 25000);
 
     // Loaded from the budget, the line comes with what the invoice leaves of it.
@@ -647,6 +651,31 @@ d("settling the cash of an operations file (real Postgres)", () => {
     await receiptOn(file, pass);
     await settleIt();
     expect([await moved(), await carried()]).toEqual([isCashAdvance ? [30000, 0] : [0, 0], 30000]);
+  }));
+
+  test("settled just after midnight, the cash comes back on the company's day, not on the day before", () => isolated(async () => {
+    const file = await newFile();
+    await paid(file, pass, [30000], { isCashAdvance: true, from: till });
+    await svc.sheet.patchLine(c, { ...file.step, costingLineId: file.lineOf(pass).costing_line_id, fields: { actual_ttc: 25000 } });
+    await receiptOn(file, pass);
+    companyDay.justAfterMidnight();
+    try {
+      await settle(file, { [pass]: 5000 });
+    } finally {
+      jest.useRealTimers();
+    }
+    const { rows } = await c.query(
+      `SELECT je.entry_date::text AS day, jl.debit::float8 AS back FROM journal_line jl JOIN journal_entry je USING (entry_id)
+        WHERE jl.account_code = $1 AND jl.debit = 5000 AND je.created_at = now()`, [till.coa_code]);
+    expect(rows).toEqual([{ day: today, back: 5000 }]);
+  }));
+
+  test("an invoice in dollars that waits for its approval takes its budget line at the rate of its day", () => isolated(async () => {
+    await c.query("INSERT INTO fx_rate_daily (base_code, quote_code, rate, as_of_date, source) VALUES ('USD','XAF',600,$1,'manual') ON CONFLICT (base_code, quote_code, as_of_date, source) DO UPDATE SET rate = 600", [today]);
+    const file = await newFile();
+    await entered(file, port, 50, { currency: "USD" });
+    const line = (await svc.bills.budgetLines(c, { dossierId: file.dossierId })).find((l) => l.dictionary_item_id === port);
+    expect([line.billed, line.left]).toEqual([30000, line.budget_ttc - 30000]);
   }));
 
   test("one supplier's invoice is the proof of a payment, or owed in Payables, never both", () => isolated(async () => {

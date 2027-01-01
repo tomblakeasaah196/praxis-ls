@@ -807,7 +807,7 @@ async function lessBilled(client, budget) {
   const billed = await repo.billedOn(client, budget.map((l) => l.costing_line_id));
   return budget.map((l) => {
     const b = billed.get(l.costing_line_id);
-    return b ? { ...l, remaining: round2(Math.max(0, Number(l.remaining || 0) - b.billed)), bill: b.bill, billed: b.billed } : l;
+    return b ? { ...l, remaining: round2(Math.max(0, Number(l.remaining || 0) - b.billed)), bill: b.bill, bill_id: b.bill_id, billed: b.billed } : l;
   });
 }
 
@@ -834,7 +834,7 @@ async function assertNotBilled(client, lines, budget, { currency, decimals }) {
     "LINE_ALREADY_BILLED",
     `${billedWords(line, over.remaining > 0 ? moneyText(over.remaining, currency) : null)} Ask for its payment from the invoice instead, or take the line off this request.`,
     409,
-    { costing_line_id: line.costing_line_id, label: line.label, bill: line.bill, left: over.remaining },
+    { costing_line_id: line.costing_line_id, label: line.label, bill: line.bill, supplier_invoice_id: line.bill_id, left: over.remaining },
   );
 }
 
@@ -2295,7 +2295,7 @@ async function budgetControlFor(client, cr) {
   try {
     const ledger = await costingService.budget(client, cr.costing_id, { excludeCashRequestId: cr.cash_request_id });
     const invoiced = (await lessBilled(client, ledger.lines)).filter((l) => l.billed > 0)
-      .map((l) => ({ costing_line_id: l.costing_line_id, label: l.label, bill: l.bill, amount: l.billed }));
+      .map((l) => ({ costing_line_id: l.costing_line_id, label: l.label, bill: l.bill, supplier_invoice_id: l.bill_id, amount: l.billed }));
     return {
       ...budgetControl({ lines: cr.lines, ledger: ledger.lines, invoiced, costing: ledger, decimals: await decimalsSettling(client, cr.currency, cr.amount) }),
       can_fund: ledger.can_fund,

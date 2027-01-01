@@ -28,6 +28,8 @@ import { money } from "@/lib/format";
 /** Where a cash request lives. One route, page or dialog — a pasted link has to
  *  land on the same request (FRONTEND_GUIDE §3.11). */
 export const CASH_REQUEST_BASE = "/payments/requests";
+/** A supplier's invoice, on its own page in Payables. */
+export const BILL_BASE = "/payments/payables";
 
 /**
  * What a request is called: its number, which it gets at its final approval.

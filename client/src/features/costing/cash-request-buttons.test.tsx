@@ -7,6 +7,7 @@
  * shows one main button: the next step of the one who reads it (31/12/2026).
  */
 import { describe, expect, it, vi } from "vitest";
+import { useLocation } from "react-router-dom";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ShellContext } from "@/app/layout/shell-context";
@@ -26,12 +27,16 @@ type Request = Partial<api.CashRequestDetail>;
 
 const LINES = { count: 1, unsaved: false, overBudget: false, total: 50000, save: async () => true, saving: false, load: () => {} };
 
+/** The address the page is at. */
+const Where = () => <p data-testid="where">{useLocation().pathname}</p>;
+
 function Page({ request, lines }: { request: api.CashRequestDetail; lines?: Partial<typeof LINES> }) {
   const may = useRequestMoves(request, false);
   return (
     <>
       <CashRequestButtons request={request} may={may} lines={{ ...LINES, ...lines }} port={api.FINANCE_REQUESTS} onChanged={() => {}} />
       <p data-testid="turn">{may.turn}</p>
+      <Where />
     </>
   );
 }
@@ -208,6 +213,19 @@ describe("a step asks first, and a refusal keeps what was typed", () => {
     expect(sent()).toHaveLength(0);
     await userEvent.click(within(dialog).getByRole("button", { name: "Submit" }));
     await waitFor(() => expect(sent()[0]?.[1]).toMatchObject({ body: { to: "SUBMITTED" } }));
+    send.mockRestore();
+  });
+
+  it("offers the supplier's invoice when it refuses a line already on it", async () => {
+    const send = vi.spyOn(apiClient, "tenant").mockRejectedValue(
+      new apiClient.ApiError("LINE_ALREADY_BILLED", "\"Haulage\" is already on supplier invoice SIN-2027-0001 in Payables.", 409, { supplier_invoice_id: "si-1" } as never));
+    open({ status: "DRAFT" }, { "MOD-49": ["edit"], "MOD-61": ["view"] });
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Submit" }));
+    expect(await within(dialog).findByText(/already on supplier invoice SIN-2027-0001/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Open the Invoice" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/payments/payables/si-1");
     send.mockRestore();
   });
 

@@ -7,6 +7,7 @@
  *   beforeEach(() => companyDay.read(c));
  *   companyDay.day(-3)          three days ago, as "YYYY-MM-DD"
  *   companyDay.clockAt("23:30") the same UTC day at that hour, until jest.useRealTimers()
+ *   companyDay.justAfterMidnight()  00:30 of that day in Douala, still the day before in UTC
  */
 const { todayOf } = require("../../../src/modules/dashboard/workspace/workspace.time");
 
@@ -22,11 +23,14 @@ function day(n) {
 }
 
 /** Only the date is made up: the database and its pool keep their real timers. */
-function clockAt(utcTime) {
+function clock(now) {
   jest.useFakeTimers({
-    now: new Date(`${new Date().toISOString().slice(0, 10)}T${utcTime}:00Z`),
+    now: new Date(now),
     doNotFake: ["nextTick", "setImmediate", "clearImmediate", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "queueMicrotask", "performance", "hrtime"],
   });
 }
 
-module.exports = { read, day, clockAt };
+const clockAt = (utcTime) => clock(`${new Date().toISOString().slice(0, 10)}T${utcTime}:00Z`);
+const justAfterMidnight = () => clock(`${day(-1)}T23:30:00Z`);
+
+module.exports = { read, day, clockAt, justAfterMidnight };

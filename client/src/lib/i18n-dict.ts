@@ -6194,6 +6194,7 @@ export const en = {
     "Open the CV": "Open the CV",
     "Open the File": "Open the File",
     "Open the File_operations": "Open the File",
+    "Open the Invoice": "Open the Invoice",
     "Draft": "Draft",
     "Draft a reply": "Draft a reply",
     "Draft saved": "Draft saved",
@@ -12269,6 +12270,7 @@ export const en = {
     "Exit Meeting View": "Exit Meeting View",
     "Read-Only View": "Read-Only View",
     "Itinerary saved": "Itinerary saved",
+    "Its Supplier Already Invoiced This": "Its Supplier Already Invoiced This",
     "Its approval was refused.": "Its approval was refused.",
     "Its approver signs the paper. The goods count already, whatever they answer.": "Its approver signs the paper. The goods count already, whatever they answer.",
     // The itinerary tab (operations/itinerary-editor.tsx).
@@ -32283,6 +32285,7 @@ export const fr: Dict = {
     "Open the CV": "Ouvrir le CV",
     "Open the File": "Ouvrir le fichier",
     "Open the File_operations": "Ouvrir le dossier",
+    "Open the Invoice": "Ouvrir la facture",
     "Draft": "Brouillon",
     "Draft a reply": "Rédiger une réponse",
     "Draft saved": "Brouillon enregistré",
@@ -38359,6 +38362,7 @@ export const fr: Dict = {
     "Exit Meeting View": "Quitter la vue réunion",
     "Read-Only View": "Vue en lecture seule",
     "Itinerary saved": "Itinéraire enregistré",
+    "Its Supplier Already Invoiced This": "Son fournisseur l'a déjà facturé",
     "Its approval was refused.": "Son approbation a été refusée.",
     "Its approver signs the paper. The goods count already, whatever they answer.": "Son approbateur signe le document. Les marchandises comptent déjà, quelle que soit sa réponse.",
     // The itinerary tab (operations/itinerary-editor.tsx).

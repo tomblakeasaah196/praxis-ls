@@ -41,6 +41,7 @@ const { decimalsOf } = require("../../../shared/finance/currency-decimals");
 const { moneyText } = require("../../../shared/text/figures");
 const { dayFirst } = require("../../../shared/date/day-first");
 const { atomically } = require("../../../shared/db/tx");
+const { companyToday } = require("../../../services/documents/numbering.service");
 const { SETTLED_CATEGORY, REVERSAL_CATEGORY } = require("../../../shared/finance/cost-entry-sql");
 const costTracking = require("../cost_tracking/cost_tracking.service");
 const proofObligations = require("../../../services/compliance/proof-obligation.service");
@@ -767,7 +768,7 @@ async function settleAdvances(client, { sheet, header, dossierId, entityId, deci
   }
   // The cash handed back comes in today: the till is counted by day, and it was
   // not there before.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await companyToday(client, entityId);
   const daysOf = (r) => sheet.lines.filter((l) => r.spent.get(l.costing_line_id) > 0 && l.spent_on).map((l) => String(l.spent_on));
   const [firstDay = today] = requests.flatMap(daysOf).sort();
   // By charge alone: the code on a costing line is the VAT we charge the client.
@@ -830,7 +831,7 @@ async function settleAdvances(client, { sheet, header, dossierId, entityId, deci
 async function recoverVat(client, { sheet, header, dossierId, entityId, inFrancs, byReceipt, journalCode, actor, ip }) {
   const spent = sheet.lines.filter((l) => l.actual_ttc > 0 || l.vat_booked !== null);
   const paid = await repo.vatPaidOn(client, spent.filter(rules.hasInvoice).map((l) => l.costing_line_id));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await companyToday(client, entityId);
   for (const l of spent) {
     const before = l.vat_booked ?? (l.settled_ttc > 0 ? inFrancs(l.vat_recovered) : 0);
     const booked = rules.round2(before + inFrancs(byReceipt.get(l.costing_line_id) || 0));

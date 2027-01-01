@@ -14,16 +14,20 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { StepDialog } from "@/components/step-dialog";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
+import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { WorksheetActions, type WorksheetAction, type WorksheetStep } from "@/components/worksheet";
 import { useDecideApproval, type DecideAction } from "@/features/governance/use-decide-approval";
+import { ApiError } from "@/lib/api-client";
 import * as api from "@/lib/costing-api";
 import { money } from "@/lib/format";
 import { tr, trc, tv } from "@/lib/i18n";
+import { useCanOpenRoute } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
 import { DisburseForm, JustifyForm } from "./cash-request-actions";
-import { requestName } from "./cash-request-model";
+import { BILL_BASE, requestName } from "./cash-request-model";
 import type { RequestMoves } from "./use-request-moves";
 
 /** The lines on the page, which the buttons save and send. */
@@ -62,7 +66,13 @@ export function CashRequestButtons({
   const [confirm, confirmUi] = useConfirm();
   const [confirmSign, signUi] = useSigningProof();
   const [decide, decideUi] = useDecideApproval();
-  const close = () => setOpen(null);
+  const canOpen = useCanOpenRoute();
+  /** Refused, because its supplier already invoiced a line of it: what was said, and that invoice. */
+  const [billed, setBilled] = React.useState<{ said: string; bill: string } | null>(null);
+  const close = () => {
+    setOpen(null);
+    setBilled(null);
+  };
   /** It went through: said, and the page is read again. */
   const done = (said: string) => () => {
     toast.success(said);
@@ -118,13 +128,37 @@ export function CashRequestButtons({
     setOpen(lines.overBudget ? "over" : "submit");
   }
 
+  /** Sends it. A line already invoiced keeps the window open, with the way to that invoice. */
+  async function send(reason?: string) {
+    setBilled(null);
+    try {
+      await port.transition(id, "SUBMITTED", reason ? { over_budget_reason: reason } : undefined);
+    } catch (e) {
+      const bill = e instanceof ApiError && e.code === "LINE_ALREADY_BILLED" && (e.details as { supplier_invoice_id?: string } | undefined)?.supplier_invoice_id;
+      if (!bill) throw e;
+      setBilled({ said: errMsg(e), bill });
+      return false;
+    }
+  }
+  const billPage = billed ? `${BILL_BASE}/${billed.bill}` : "";
+  const invoiced = billed ? (
+    <Callout tone="warn" title={tr("Its Supplier Already Invoiced This")}>
+      <p>{billed.said}</p>
+      {canOpen(billPage) && (
+        <Button type="button" size="sm" className="mt-2" onClick={() => navigate(billPage)}>
+          {tr("Open the Invoice")}
+        </Button>
+      )}
+    </Callout>
+  ) : null;
+
   // Nothing on it yet: the empty sheet offers the budget in its own middle.
   const empty = Boolean(cr.costing_id) && lines.count === 0;
-  const send: WorksheetAction | null = may.submit && !empty ? { label: tr("Submit"), onSelect: () => void submit() } : null;
+  const toSend: WorksheetAction | null = may.submit && !empty ? { label: tr("Submit"), onSelect: () => void submit() } : null;
 
   let next: WorksheetStep | null = null;
   if (may.edit && lines.unsaved) next = { label: tr("Save"), onSelect: () => void lines.save(), loading: lines.saving };
-  else if (send) next = { ...send, loading: lines.saving };
+  else if (toSend) next = { ...toSend, loading: lines.saving };
   else if (may.validate) next = { label: tr("Validate"), onSelect: () => void run(() => answer("validate")), loading: acting };
   else if (may.approve) next = { label: tr("Approve"), onSelect: () => void run(() => answer("approve")), loading: acting };
   else if (may.reopen) next = { label: tr("Reopen and Correct"), onSelect: () => void run(reopen), loading: acting };
@@ -142,7 +176,7 @@ export function CashRequestButtons({
       onDecide={both ? answer : undefined}
       next={next}
       more={[
-        next?.label === tr("Save") && send,
+        next?.label === tr("Save") && toSend,
         may.edit && Boolean(cr.costing_id) && !empty && { label: tr("Load From Budget"), onSelect: lines.load },
         may.reject && !both && { label: tr("Reject"), onSelect: () => setOpen("reject") },
         may.settle && { label: tr("Settle at What Was Paid"), onSelect: () => setOpen("settle") },
@@ -158,10 +192,12 @@ export function CashRequestButtons({
           title={tr("Submit This Payment Request?")}
           body={tv("{{amount}} is asked for. It is checked, then approved, and its lines are locked meanwhile.", { amount: money(lines.total, currency) })}
           confirmLabel={tr("Submit")}
-          act={() => port.transition(id, "SUBMITTED")}
+          act={() => send()}
           onDone={done(tr("Submitted"))}
           onClose={close}
-        />
+        >
+          {invoiced}
+        </StepDialog>
       ) : null}
       {open === "over" ? (
         <StepDialog
@@ -169,10 +205,12 @@ export function CashRequestButtons({
           body={tr("Say why. It can be submitted with a reason, but it cannot be approved until the costing is unlocked and amended.")}
           reason={{ placeholder: tr("What should the next person know?") }}
           confirmLabel={tr("Submit Anyway")}
-          act={(reason) => port.transition(id, "SUBMITTED", { over_budget_reason: reason })}
+          act={send}
           onDone={done(tr("Submitted"))}
           onClose={close}
-        />
+        >
+          {invoiced}
+        </StepDialog>
       ) : null}
       {open === "reject" ? (
         <StepDialog

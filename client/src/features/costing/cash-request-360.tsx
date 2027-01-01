@@ -69,6 +69,7 @@ import {
   statusLabel,
   statusTone,
   toPayload,
+  BILL_BASE,
   BLANK_LINE,
   type LineDraft,
 } from "./cash-request-model";
@@ -176,7 +177,15 @@ function BudgetControlPanel({ control }: { control: api.BudgetControl }) {
         <ul className="mt-3 space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
           {invoiced.map((l) => (
             <li key={l.costing_line_id}>
-              {tv("{{line}}: {{amount}} on supplier invoice {{ref}}", { line: l.label || "—", amount: money(l.amount, ccy), ref: l.bill })}
+              {trx("{{line}}: {{amount}} on supplier invoice {{ref}}", {
+                line: l.label || "—",
+                amount: money(l.amount, ccy),
+                ref: (
+                  <AccessLink className="underline underline-offset-2" to={`${BILL_BASE}/${l.supplier_invoice_id}`} whenDenied="text">
+                    {l.bill}
+                  </AccessLink>
+                ),
+              })}
             </li>
           ))}
         </ul>

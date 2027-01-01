@@ -131,7 +131,7 @@ async function billedOn(client, lineIds) {
   const { rows } = await client.query(
     `SELECT l.costing_line_id,
             ROUND(SUM((l.qty * l.unit_price + COALESCE(l.vat_amount, 0)) * COALESCE(si.fx_rate, 1)) / COALESCE(NULLIF(MAX(c.exchange_rate_to_xaf), 0), 1), 2)::float8 AS billed,
-            (array_agg(si.doc_number ORDER BY si.created_at))[1] AS bill
+            (array_agg(si.doc_number ORDER BY si.created_at))[1] AS bill, (array_agg(si.supplier_invoice_id ORDER BY si.created_at))[1] AS bill_id
        FROM supplier_invoice_line l
        JOIN supplier_invoice si ON si.supplier_invoice_id = l.supplier_invoice_id AND si.status <> ALL('{DRAFT,MATCHED,REVERSED}')
        JOIN costing_line cl ON cl.costing_line_id = l.costing_line_id

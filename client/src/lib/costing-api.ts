@@ -1411,7 +1411,7 @@ export type BudgetControl = {
   budget_total: number;
   committed_elsewhere: number;
   /** Already on a supplier's invoice in Payables, so not left to ask for here. */
-  invoiced?: { costing_line_id: string; label: string | null; bill: string; amount: number }[];
+  invoiced?: { costing_line_id: string; label: string | null; bill: string; supplier_invoice_id: string; amount: number }[];
   remaining_before: number;
   claimed_here: number;
   remaining_after: number;
